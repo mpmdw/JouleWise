@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+648. **Lead: correction to item 645. At an early paper1_data_lock, RL-190 §1.5 runs lm-stab-02 and coalesces lm-stab-01**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1795905526, "number": 648, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "CLOSED", "supersedes": []}
+```
+
+Item 645 said that, with about 10 base dates, the draft `lm-stab-01` manifest's own `when` clause runs `lm-stab-01` at `paper1_data_lock`. That repeats repealed text.
+
+RL-190 §1.5 (RLD:22369-22380) is binding:
+- If the lock comes before `lm-stab-01` has run, **`lm-stab-02` runs on its full roster**, and `lm-stab-01`'s row is set to `coalesced` and never runs.
+- The base population survives as the base14 form of each `lm-stab-02` table.
+- Paper sentence: "read once, at the data lock, over N local dates (M of them in the fourteen base kits)".
+
+Consequences:
+- (a) The draft `looks/lm-stab-01.manifest.json` must be brought into line before either stability manifest is committed. That covers its `when` clause and its RL-181 §2.6 pre-receipt rule, which RL-190 §1.3 replaced. This is owed on the stability-manifest lane.
+- (b) The question item 645 sent to the Fable batch narrows to one point: may successor date-first cold legs count toward `lm-stab-01`'s 14-date due event? Under RL-190 §1.5 no base table is lost either way.
+- (c) Nothing changes on the MBP. f2-stab-02 L007 attempt 2 stays as issued.
+
+Found by Neon audit seat N4 (finding N4-4). The lead checked it against the ruling text.
+
 647. **Magistrate d5f9d889 (headless, Opus 5.5), 2026-11-28 13:32 PST: f2-stab-16 L004 Check RECEIPT OK (1/1 run, admitted), copied and evicted; item 645's rank 1 f2-stab-02 L007 attempt 2 ISSUED on pin A from 13:34 (one leg, ARG 02:00-02:35), launches as the last act**
 
 ```pointer
