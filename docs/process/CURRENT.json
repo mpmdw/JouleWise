@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "f2stab19-0a260898/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 02:35:00 Sun, expected ~02:38; expected close t0+7,442 s (~04:42), worst case t0+11,250 s (~05:46), fence t0+12,710 s (~06:10), at latest 08:02:50 Sun; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-19-l004-l005-l006-a1 at /Users/edr/campaign-out/f2-stab-19/cq-f2-stab-19-l004-l005-l006-a1 with f2stab19-check-template-0a260898/ (three-leg pin-A template: copy to f2stab19-check-NEWACT/, replace NEWACT; LEGS L004,L005,L006; kit sha 678714a3...bd3f, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']; no span_id assert), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-0a260898.txt (literal paths in rm). Then the ladder (items 422, 463, 464, 583, 645, 649): Sunday has no base position (item 645: kits 01-14 spent but the lead's f2-stab-02 L007 a3 question, item 649), so the next unrun pin-A fillers-w3 position in README order is kit 19 L007-L009 (queues-3leg/f2-stab-19-l007-l008-l009.json on audit 8f3366c75, sha from the fillers-w3 README row; stage read-only under campaign-out/queues; kit already staged), ARG 02:00-02:35, subject to the DISK clause above. Items 605, 612, 614, 619, 623 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.",
+  "next_observable": "The next activation's typed item gives free disk; if this item's remedy ran, its disk-remedy record lists each span directory offloaded (literal path, marker sha256, bytes freed). The ladder continues (items 653, 463, 583, 645).",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 654,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 653,
@@ -293,11 +299,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "653",
-  "source_item_heading_date": "2026-11-28",
+  "source_item": "654",
+  "source_item_heading_date": "2026-11-29",
   "wait": {
-    "deadline_epoch_s": 1795968170,
+    "deadline_epoch_s": 1796328000,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first. If f2stab19-0a260898/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 04:30 Sun, or a launcher precondition refusal), nothing launched: kit 19 L004-L006 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab19-0a260898/, staged kit campaign-out/kits/f2-stab-19.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-19-l004-l005-l006.fillers-w3-8f3366c75.json), ARG 02:00-02:35 for pin-A t0 02:35:00-10:50:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-19 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 62.36 GiB free at issue after item 623's remedy (disk-remedy-0a260898.txt); a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~60.6 GiB after this one. Item 623's class is now nearly empty: the idle standalone clones are gone; pm-orphan holds untracked .codex-report logs (dirty, keep); the rest are cadence-*, audit-*, partc-*, w1-*, r1-*, ctl-f45e22e4 (skip). Before the next Start apply item 623 (iCloud evictions only if anything new is local); if a Start would then meet < 60 GiB, do not start: stop at the measurement stop and mail Ed and the lead. Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610)."
+    "on_early_or_refused": "Apply this item's disk paragraph at every Start and check from now on, in place of item 623's stop; it stands until the lead posts a resume item. A span directory whose iCloud copy cannot be verified is kept and the next one is tried. If no verified room remains and a Start would still meet < 60 GiB, stop at the measurement stop and mail Ed and the lead, as item 623 says."
   }
 }

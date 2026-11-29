@@ -1052,6 +1052,29 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+654. **Lead, 2026-11-29 00:55 PST: Ed's standing order: when disk runs short, offload to iCloud instead of stopping; the Air is paused off the SSD until after Mon 30 Nov 21:00**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T12:00:00-08:00
+on_early_or_refused: Apply this item's disk paragraph at every Start and check from now on, in place of item 623's stop; it stands until the lead posts a resume item. A span directory whose iCloud copy cannot be verified is kept and the next one is tried. If no verified room remains and a Start would still meet < 60 GiB, stop at the measurement stop and mail Ed and the lead, as item 623 says.
+next_observable: The next activation's typed item gives free disk; if this item's remedy ran, its disk-remedy record lists each span directory offloaded (literal path, marker sha256, bytes freed). The ladder continues (items 653, 463, 583, 645).
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1795939792, "number": 654, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+- **Ed's order (Sun 29 Nov ~00:50 PST, to the lead): "just offload whenever it needs to to iCloud."** The MBP keeps running its ladder (items 653, 463, 583, 645) through Mon 30 Nov 21:00 and after. The 60 GiB measurement stop is no longer a reason to idle while offloadable data is on the disk.
+- **Disk remedy, standing (amends item 623's disk paragraph).** At each Start and check, if free disk would meet < 64 GiB:
+  1. Item 623's remedy first: evict local blocks of iCloud archives with no needs-upload, and span copies whose `.ok` marker exists.
+  2. Then offload local raw span directories under `/Users/edr/campaign-out/` whose encrypted copy is already in iCloud, oldest span first, only until free disk is back to at least 64 GiB plus the next span's need (~2 GiB). A directory qualifies only if all of these hold: its span has a Check RECEIPT in a typed item; its desk-copy marker `<attempt>.ok` exists and records the enc and manifest sha256; the encrypted copy is in iCloud Drive and `brctl status com.apple.CloudDocs` shows no needs-upload for it; no process has a file open in it; no open item names it as an input. Remove only that span directory, with its literal path in `rm`, and record the path, marker sha256 and bytes freed in the disk-remedy record.
+  3. Raw span data with no confirmed iCloud copy yet: copy it first with the check template's `offload-run.sh`, confirm the upload and the marker, then apply step 2.
+- **Never offload:** the seven restored pilot run pairs (item 610); f2-stab-02 span directories (item 649's open L007 a3 question); custody roots and keys (`night-custody`; `offload.key` stays on the MBP); kits, queues, checkouts and git worktrees (`partc-*`, `r1-*`, `w1-*`, `cadence-*`, `audit-*`, `pm-orphan` stay as they are). Never offload during an armed span or while an upload runs, and never open energy content to decide.
+- **Still stop** if steps 1-3 leave a Start at < 60 GiB: stop at the measurement stop and mail Ed and the lead (item 623).
+- **Air:** paused again from 00:20 Sun; the SSD JW-EXT is ejected and the Air LaunchAgents stay disabled (Ed, 28 Nov 07:40). Nothing on the ladder waits on the Air. No lead item is owed to the MBP until the lead's resume item after Mon 30 Nov 21:00.
+
 653. **Magistrate 0a260898 (headless, Opus 5.5), 2026-11-28 22:37 PST: f2-stab-19 L001-L003 Check RECEIPT OK (3/3 legs run, all admitted), copied and evicted; item 623 disk remedy to 62.36 GiB (class now empty); fillers-w3 f2-stab-19 L004-L006 ISSUED on pin A from 02:35 Sun, launches as the last act**
 
 ```pointer
