@@ -51,7 +51,8 @@ HOST = re.compile(r"hw1:[0-9a-f]{64}")
 SPAN_FIELDS = ("kit_id", "kit_sha256", "span_id", "attempt", "runner_pin", "legs")
 DESK_RECORDS = ("hand_table", "q1", "desk_final")
 DROP_WITNESSES = {"ended_without_member": "receipt", "queue_retired": "queue"}
-FINISHED = frozenset(("completed", "coalesced", "failed", "interrupted"))
+# A look that reached any of these is spent. `run` and `frozen` are the terminal words main's ledger uses.
+FINISHED = frozenset(("completed", "coalesced", "failed", "interrupted", "run", "frozen"))
 AUTHORITY = {"first_native": "authority/native.json", "piece1": "authority/piece1.json",
              "freeze": "authority/freeze.json", "cold": "authority/cold.json", "copy": "authority/copy.json"}
 SINGLE_TYPED_ITEM = re.compile(r"(?P<heading>[1-9][0-9]*\. \*\*[^\n]+\*\*)\n\n"
@@ -458,6 +459,7 @@ class Snapshot:
         reserved, published = exact_directory(self.restricted.parent), exact_directory(self.public.parent)
         self._require_unspent()
         require(reserved[-1][0] == published[-1][0], "publication requires one filesystem")
+        self.public_directory = published[-1]       # the worker publishes into this directory and no other
 
     def _require_unspent(self):
         require(not os.path.lexists(self.restricted) and not os.path.lexists(self.public),
@@ -989,11 +991,11 @@ EXECUTABLE_DEPENDENCIES = {
     "joulewise/cadence_looks/description_inputs.py":
         "2982fb746d8df9d391e333b57f266c1833d4832e2117da563f2423c906ca69ed",
     "joulewise/cadence_looks/description_prints.py":
-        "9f32ce1657a2167d58c666895df7cc09960e10cab4c0934588044d6c57bd37dc",
+        "e1fd8faf08fded21d995ea72d57cc9d0d9e36b890c59f6fea678afb5a60c7719",
     "joulewise/cadence_looks/description_verify.py":
         "4a601d6ad12e911d638974b263d9dbb3da70b5e9f423673c08588a5bbbe33fbd",
     "joulewise/cadence_looks/description_worker.py":
-        "02936cfa1d52b514f06f89e1880208db7fc65ce74148ac17f589529d6960ed62",
+        "175be356b53e3474d5cdfaaa2e39d3c903e77a6474cd9d61b7d81fd288647d38",
     "joulewise/cadence_looks/transfer_release.py":
         "9f826ee253b4f4039d5172c3e3535b6003e9499593bf3166907bb15d4776d953",
     "joulewise/idle_admission.py":

@@ -12,16 +12,16 @@ observation in every test is invented.
 
 | File | Lines | What it is |
 |---|---|---|
-| `joulewise/cadence_looks/description.py` | 1,011 | Ledger row and manifest admission, exact-path and root-identity checks, the energy-blind census, the gates, `score`. The manifest's `reader` pin |
-| `joulewise/cadence_looks/description_prints.py` | 821 | One leg's interval admission and the hold, turn, gain and edge prints, in exact rationals |
-| `joulewise/cadence_looks/description_worker.py` | 160 | Process boundary: `host-id`, `stage1`, `stage2`, `validate-public`; reservation, confinement, publication |
+| `joulewise/cadence_looks/description.py` | 1,013 | Ledger row and manifest admission, exact-path and root-identity checks, the energy-blind census, the gates, `score`. The manifest's `reader` pin |
+| `joulewise/cadence_looks/description_prints.py` | 845 | One leg's interval admission and the hold, turn, gain and edge prints, in exact rationals |
+| `joulewise/cadence_looks/description_worker.py` | 183 | Process boundary: `host-id`, `stage1`, `stage2`, `validate-public`; reservation, confinement, publication |
 | `joulewise/cadence_looks/description_verify.py` | 107 | RL-194a hash-only verifier, run as a separate `-I` process |
 | `scripts/cadence_description_run.py` | 14 | Launcher, same path and arguments as PR #868 |
 | `tests/contracts/description_looks/frozen_suite.py` | 100 | Collector that cuts the frozen suite to its `lm-inst-01` cases |
-| `tests/contracts/description_looks/test_inst01_builder.py` | 610 | This build's own checks |
+| `tests/contracts/description_looks/test_inst01_builder.py` | 940 | This build's own checks, 47 tests |
 
-Executor code is 2,113 lines against PR #868's 2,523 for three looks (`description.py` 2,246, worker 143, inputs
-120, launcher 14). The whole PR is 2,961 added lines outside three sets of bytes carried over unchanged:
+Executor code is 2,162 lines against PR #868's 2,523 for three looks (`description.py` 2,246, worker 143, inputs
+120, launcher 14). The whole PR is about 3,400 added lines outside three sets of bytes carried over unchanged:
 
 - **PR #868's frozen suite v5** (`tests/contracts/description_looks/frozen/`): five test modules, the design
   archive, the stability index and the edge oracle, all eight digests equal to `description-v5.sha256`.
@@ -68,6 +68,27 @@ if any other module of this checkout is imported.
 | Audit 2, decode before pin check | Under RL-194 pins, a span's operational file passes its Check-time hash before it is decoded, roster files and unlisted identities alike | builder `PinnedInputs.test_an_operational_file_*` |
 | RL-202 section 3, open reason list | `hold.json`'s null reasons are a closed list in the writer, equal to the list lm-ctl-01 pins; any other reason fails closed | builder `ControlsContract.test_rl202_*` |
 
+An independent seat read the four modules against the rulings (no suite run) and reported eleven findings, none a
+wrong number on admitted data. Fixed in this PR, each with a builder test (`NativeRows`, `Boundary`):
+
+| Finding | Fix |
+|---|---|
+| The bundle writer's `power_trace.csv` has its columns in another order than the fixture's (`joulewise/bundle.py:57-62`); an exact-order check, which PR #868 also has, would have refused the first real leg after the read and spent the look | Columns are taken by name, as the pinned step-3 loader takes them |
+| The writer derives each interval start from its end in binary64 (`adapters/powermetrics.py:2013`), so neighbours can overlap by float dust; overlap was a refusal after the read | Overlapping rows are integrated row by row, as the pinned step-3 `Trace` integrates them. Ledger membership stays exact. **This is a research question; see Open questions 7** |
+| A malformed row of a rail no print reads refused the look | Only the three listed rails are held to the row checks |
+| A sensor record with no `fan_keys` raised after the read | It is an incomplete fan reading, `no_complete_fan_reading` |
+| `recovery_s` printed `hold_or_sd_undefined` where the hold had refused | It prints the hold's own reason (RL-191 section 1.1) |
+| A pre-read refusal reached the caller as one fixed line, so RL-200a's "names the span and the failed row" held only in process | Before the first read the notice carries the refusal's text, which names records and paths and never a value |
+| A ledger mismatch under a manifest with no input pins failed after scoring with nothing in custody | The count is published (RL-194b: "the look continues and publishes") |
+| `PUBLIC.json` was published by a rename, which replaces | One exclusive link into the directory admitted before the reservation, then both directories are synced |
+| The ledger words `run` and `frozen` were not treated as spent | They are |
+| A float threshold through the public `cross()` seam interpolated in binary64 | Exact for any numeric threshold |
+
+Reported and left as they are: a support ledger that lacks its clock or stage stamps still fails the leg after the
+read (the stage-2 schema has no null form for `unobserved_s`; the ledger's shape belongs in the review record);
+`validate-public` cannot check a pinned record's count (PR #868's contract); the receipt's `legs` must list the
+legs that ran, as the fixtures write it.
+
 Not addressed, and why: **N4-8** (an attempt-2 leg refused because the attempt-1 zero-leg receipt is in `ops/`) was
 found on a stability leg. Whether any `f2-inst` span closed with no leg and was re-issued is a custody fact I did
 not look up; an unlisted bundle for one of the three kits still refuses. **N4-9** is in main's
@@ -105,7 +126,33 @@ that holds the artifact it already names by path and sha256.
 
 ## Results
 
-RESULTS_PLACEHOLDER
+HOSTED is PR #986's `ci` run 46632034566 on head `ffede48d0` (ubuntu-latest, Python 3.13), where the reservation
+directory has its real name. LOCAL is this seat on the final code, Python 3.13.
+
+| Module | Kept | HOSTED | LOCAL, final code |
+|---|---|---|---|
+| `test_desc_looks_acceptance` (4 parts) | 2,322 | 2,322 pass | 2,017 pass on the final code. 204 more passed on the code before the review fixes and were not rerun. 37 need the reservation: with a stand-in directory name on the final code 36 pass, and `once_post_mkdir` injects its fault on the literal name. 64 filler-registry cases were not run here |
+| `test_desc_looks_v22` (6 parts) | 11,323 | 11,323 pass | 11,323 pass |
+| `test_desc_looks_rl190` | 174 | 165 pass, 9 errors | 174 pass, before the review fixes; not rerun |
+| `test_desc_looks_rl192b` | 9 | 9 pass | 9 pass, before the review fixes; not rerun |
+| `test_desc_looks_rl193` | 36 | 35 pass, 1 error | 36 pass, before the review fixes; not rerun |
+| `test_inst01_builder` | 34 then, 47 now | 34 pass | 47 pass |
+
+- **The ten hosted errors are one cause:** `ModuleNotFoundError: No module named 'jsonschema'`. Nine RL-190
+  `schema_*` cases and RL-193 `legacy_bare_drop_invalid_in_committed_schema` import it and hosted CI did not
+  install it. They pass locally with jsonschema 4.25.1. The branch now installs that pin in the two shards that
+  run those modules (`ci.yml`, `ci-reusable.yml`), as PR #868 did. The builder tests also check stage 1, the
+  public record and the four custody tables against the committed schemas without jsonschema.
+- **No other frozen case failed on hosted CI.** Every publication, post-read failure and once-only case passed
+  there on the real `RESTRICTED` name; this seat cannot create a directory of that name, so hosted CI was their
+  first real run.
+- **The commits after `ffede48d0`** (the CI change, the independent review's fixes, more builder tests) have the
+  local evidence in the right-hand column and no more: the three supplements and 204 CLI acceptance cases were
+  last run locally before the review fixes. Their hosted run is the PR's latest `ci` run; read it there.
+- **In process, on invented legs:** the prints equal the research lead's RL-188 edge oracle
+  (`description-edge-ruling.json`) and the frozen suite's full hold, turn, gain and edge expectations.
+- Hosted run times: acceptance parts 154 to 195 s, v22 parts 128 to 250 s, RL-190 103 s, RL-193 52 s. They are
+  now the weights in `scripts/test_timings.json`.
 
 ## Open questions for the research lead
 
@@ -133,9 +180,17 @@ RESULTS_PLACEHOLDER
 5. **Stage 1 and the cold-pass lists.** RL-190 section 3.1 has the cold-pass record list dropped and not-qualified
    positions. The executor checks the cold record's look, manifest sha256 and `passed`; it does not compare those
    two lists with its own census. PR #868 does not either.
-6. **A leg with a ledger mismatch under a manifest that pins no inputs.** RL-194b publishes a count. A legacy
-   manifest's `PUBLIC.json` has five fields and no place for it, so such a run fails after the read (exit 1) and
-   spends the look, as in PR #868. The real manifest will pin its inputs, where the count publishes.
+6. **A ledger mismatch under a manifest that pins no inputs** now publishes the count as a sixth public field
+   (RL-194b says the look continues and publishes). PR #868 failed such a run after the read. RL-190 section 3.7
+   says `PUBLIC.json` stays five fields; I read RL-194b as the later and more specific text. The real manifest
+   will pin its inputs, where the count always publishes.
+7. **Native rail rows and "no tolerance".** The bundle writer computes `interval_start_s` as the end less the
+   elapsed time in binary64, so consecutive recorded intervals can overlap (or leave a gap) by float dust. RL-192
+   compares recorded literals as written and allows no tolerance. This executor keeps ledger membership exact and
+   integrates overlapping rows as the pinned step-3 `Trace` does, so nothing refuses and an overlap is counted
+   twice in the energy, by its width. PR #868 refused the leg after the read. RL-194b lists "a definition of an
+   interval the recording contains that needs a tolerance" as a thing that returns to the research lead; this is
+   that case, met before any real row was read.
 
 ## Unverified
 
@@ -145,13 +200,12 @@ RESULTS_PLACEHOLDER
   that derivation, and the Check-bound inventory behind it, to the lead; so does this PR. Main's ctl-01 reader
   (`controls_reader.py`) derives rails and DC-in natively and may be the base for it.
 - **The native ledger layout** (`docs/process/cadence/looks/LOOKS.json`, manifest under the audit evidence path,
-  stage 1 under `looks/stage1/`) is exercised only by the frozen `native_preflight` cases and the freeze-2 builder
-  test. `Book.require_public_tip` (local `origin/main` equals the remote's) has never run; it needs a remote.
+  stage 1 under `looks/stage1/`) is exercised by the frozen `native_preflight` cases and, in process, through
+  stage 1's gates on the real freeze-2 record (`NativeLayout`). It has not been run through the CLI.
+  `Book.require_public_tip` is tested against a local bare remote, never against GitHub.
 - **The pinned-input (RL-194) mode** is tested in process on an invented book: census, gates, scoring, the
   verifier's refusals, the stage-2 pin, the Check chain. It has not been run through the CLI to a publication.
   The Check chain uses main's `custody_pins.check_chain_problems`, which accepts the digest anywhere in the item;
   PR #868's later rule (one field labelled as the offload manifest's sha256) is not reproduced.
 - **RL-190 section 3.6's literal host rehearsal** (real directory name, real `host-id`, outside a seat) is the
   lead's and is owed once for this executor revision.
-- **Schema validity.** Eleven frozen cases validate stage 1 with `jsonschema`, which hosted CI does not install;
-  see Results for where they ran.

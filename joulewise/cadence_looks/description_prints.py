@@ -312,8 +312,10 @@ class Signals:
         return self.paths[name].open(encoding="utf-8", newline="")
 
     def _rail_reader(self, stream):
+        # Columns are taken by name, as the pinned step-3 loader takes them: the bundle writer's order is not
+        # the order of this module's tuple.
         reader = csv.DictReader(stream)
-        require(reader.fieldnames == list(RAIL_CSV_COLUMNS), "wrong rail file columns")
+        require(sorted(reader.fieldnames or ()) == sorted(RAIL_CSV_COLUMNS), "wrong rail file columns")
         return reader
 
     def _index_rails(self):
@@ -328,11 +330,13 @@ class Signals:
                     continue
                 identity = tuple(row[field] for field in RAIL_CSV_COLUMNS[:-1])
                 left, right, stamp = (time_ns(Decimal(text)) for text in identity[:3])
-                require(left < right and left <= stamp <= right, "invalid rail interval")
-                end = right if end is None else max(end, right)       # ancillary rails still show the capture's end
                 rail = row["rail"]
                 if rail not in RAILS:
+                    if left < right:        # an ancillary rail still shows the capture's end, and judges nothing
+                        end = right if end is None else max(end, right)
                     continue
+                require(left < right and left <= stamp <= right, "invalid rail interval")
+                end = right if end is None else max(end, right)
                 require(((left, right), rail) not in rows, "repeated rail in the same interval")
                 if (left, right) not in self._ledger_rails[rail]:
                     raise IntervalLedgerMismatch("recorded rail interval is absent from its ledger")
@@ -340,9 +344,10 @@ class Signals:
                 recorded[rail].append((left, right))
         support = {}
         for channel, rail in RAIL_CHANNELS.items():
-            series = sorted(recorded[rail])
-            require(all(a[1] <= b[0] for a, b in zip(series, series[1:])), "overlapping intervals for one rail")
-            support[channel] = RailSupport(series)
+            # Recorded bounds are compared as written (RL-192). The writer derives each start from its end in
+            # binary64, so neighbours may overlap by float dust; they are integrated row by row, as the pinned
+            # step-3 Trace integrates them, and are not a refusal.
+            support[channel] = RailSupport(sorted(recorded[rail]))
         # A rail-sum sample needs every listed rail on the same start and end (RL-185 section 4).
         support["rail_sum"] = RailSupport(sorted(set.intersection(*(set(recorded[rail]) for rail in RAILS))))
         self._rail_rows, self._rail_support, self._rail_end = rows, support, end
@@ -354,7 +359,7 @@ class Signals:
             return
         with self._open("dc_points.csv") as stream:
             reader = csv.DictReader(stream)
-            require(reader.fieldnames == ["epoch_s", "watts"], "wrong decoded point columns")
+            require(sorted(reader.fieldnames or ()) == ["epoch_s", "watts"], "wrong decoded point columns")
             tokens = [row["epoch_s"] for row in reader]
         stamps = [time_ns(Decimal(text)) for text in tokens]
         if not set(stamps) <= set(self.meter_ns):
@@ -467,7 +472,7 @@ class Signals:
             return refused
         if channel == "sidecar":
             if self._sensor_source is None:
-                return self.meta["sensors"]
+                return self.meta.get("sensors") or []
             stream, span = self._sensor_source
             stream.seek(span.start)
             return decode(stream.read(span.end - span.start), parse_float=exact, parse_int=exact)
@@ -572,6 +577,7 @@ class Signals:
         rows = self.interval_values(channel, (seconds_of(a), seconds_of(b)))
         if isinstance(rows, dict):
             return rows
+        threshold = threshold if isinstance(threshold, Fraction) else exact(str(threshold))
         across = (lambda watts: watts <= threshold) if falls else (lambda watts: watts >= threshold)
         if channel != "dc_in":
             # A rail crosses at the start of the first interval of [a, b) whose mean is across.
@@ -587,7 +593,7 @@ class Signals:
                 if index == 0:
                     return missing("crossed_before_span")
                 before, low = inside[index - 1]
-                return before + Fraction(threshold - low) / Fraction(watts - low) * (t - before)
+                return before + (threshold - low) / (watts - low) * (t - before)
         return missing("crossing_unobserved")
 
 
@@ -667,8 +673,8 @@ def _sensors(keys, readings, names):
     as_exact = lambda value: value if isinstance(value, Fraction) else exact(str(value))     # noqa: E731
     rpm, sensors = [], defaultdict(list)
     for record in readings:
-        fans = record["fan_keys"]
-        if keys and all(key in fans and number(fans[key]) for key in keys):
+        fans = record.get("fan_keys")
+        if keys and isinstance(fans, dict) and all(key in fans and number(fans[key]) for key in keys):
             rpm.append(mean(as_exact(fans[key]) for key in keys))
         for name, value in record.items():
             if name != "fan_keys":
@@ -681,8 +687,11 @@ def _sensors(keys, readings, names):
 def _recovery(signal, channel, anchor, origin, hold, spread, stop):
     """RL-188 section 4.2 with RL-189 section 4.1 and RL-190 section 3.8: (print, reasons of skipped windows)."""
     skipped = []
-    if anchor is None or not number(hold) or not isinstance(spread, Root):
-        return missing("hold_or_sd_undefined"), skipped
+    for operand in (hold, spread):      # no threshold: the hold's own reason prints, and nothing is searched
+        if isinstance(operand, dict):
+            return missing(operand["reason"]), skipped
+    if anchor is None:
+        return missing("coverage"), skipped
     window = RECOVERY_WINDOW_S * NS_PER_SECOND
     last_end = anchor
     for index in range(max(0, (stop - anchor) // window)):

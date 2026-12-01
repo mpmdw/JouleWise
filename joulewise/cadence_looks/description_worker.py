@@ -2,12 +2,13 @@
 
 ``stage1`` writes the energy-blind census for the lead to commit. ``stage2`` re-derives it, proves every gate,
 binds the public record, then makes the one-use ``RESTRICTED`` reservation, confines its own stdout and stderr
-there, scores, and publishes ``PUBLIC.json`` by one rename. ``validate-public`` checks a candidate public record
+there, scores, and publishes ``PUBLIC.json`` by one exclusive link. ``validate-public`` checks a candidate public record
 against the committed sources and reserves nothing. ``host-id`` prints RL-184's literal for this machine.
 
 Exit 0 is success. Exit 2 is a refusal before any scoring input was read: nothing is consumed unless the
-reservation directory already exists. Exit 1 is a failure after the first read: the look's id is spent
-(RL-180 row 4) and the notice carries a type name only.
+reservation directory already exists, and the notice says why (a refusal's text names records and paths, never a
+value, because nothing was read). Exit 1 is a failure after the first read: the look's id is spent (RL-180 row 4)
+and the notice carries a type name only.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ import traceback
 import warnings
 
 from . import description as reader
+from .custody_pins import PinRefusal
 from .manifest_dispatch import PRE_READ_REFUSAL, exit_with_failure, finish_notice, save_public_stderr
 from .transfer_release import POST_READ_FAILURE, _failure_type, _redirect, _sync_directory
 
@@ -82,20 +84,37 @@ def _candidate(snapshot, path):
 
 
 def _final_public(snapshot, expected, prebound, tables):
-    """RL-194b: a manifest that pins its inputs publishes the count of legs with ``interval_ledger_mismatch``."""
+    """RL-194b: the look continues and publishes, and the public file prints the count of legs with
+    ``interval_ledger_mismatch``. A manifest that pins its inputs always carries the count. One that does not
+    keeps the five-field record unless a leg did mismatch: then the count is published too, since the
+    alternative is to spend the look with nothing in custody."""
     mismatched = reader.interval_ledger_mismatches(tables)
-    if snapshot.input_files is None:
-        reader.require(mismatched == 0, "interval mismatch requires the RL-194 public count")
+    if snapshot.input_files is None and mismatched == 0:
         return prebound
     final = dict(expected, **{reader.INTERVAL_LEDGER_COUNT: mismatched})
     return snapshot.validate_public(final, final)
+
+
+def _publish(snapshot, pending):
+    """One complete public record appears, exclusively, in the directory admitted before the reservation."""
+    reader.require(reader.exact_directory(snapshot.public.parent)[-1] == snapshot.public_directory,
+                   "public directory changed after admission")
+    os.link(pending, snapshot.public, follow_symlinks=False)        # refuses an existing record; never replaces
+    pending.unlink()
+    _sync_directory(snapshot.public.parent)
+    _sync_directory(snapshot.restricted)
 
 
 def _notice(error, read_started, confined):
     if confined:
         with suppress(BaseException):
             traceback.print_exception(error)        # into RESTRICTED/stderr, never to the caller
-    return f"stage2_error\n{_failure_type(error)}\n" if read_started else "REFUSE description look before read\n"
+    if read_started:
+        return f"stage2_error\n{_failure_type(error)}\n"
+    # RL-200a section 2 wants a refusal that names the span and the failed row. Before the first read a
+    # refusal's own text is energy-blind; any other exception keeps the fixed line.
+    reason = f": {error}" if isinstance(error, (reader.Refusal, PinRefusal)) else ""
+    return f"REFUSE description look before read{reason}\n"
 
 
 def main(argv=None):
@@ -107,7 +126,13 @@ def main(argv=None):
         read_started = True
 
     try:
-        arguments = _arguments(argv)
+        try:
+            arguments = _arguments(argv)
+        except SystemExit as leaving:
+            if not leaving.code:        # --help has printed and is not a refusal
+                sys.stdout.flush()
+                os._exit(0)
+            raise
         warnings.simplefilter("ignore")
         sys.warnoptions = []
         saved = save_public_stderr()
@@ -147,12 +172,10 @@ def main(argv=None):
                        "wrong custody inventory")
         pending = snapshot.restricted / ".publication"
         _write_private(pending, public_bytes)
-        pending.chmod(0o644)                            # public by contract once renamed
+        pending.chmod(0o644)                            # public by contract once published
         if finish_notice(0, flush_streams=True):
             raise OSError("worker streams could not be flushed")
-        reader.exact_directory(snapshot.public.parent)
-        reader.require(not os.path.lexists(snapshot.public), "look already published")
-        pending.rename(snapshot.public)
+        _publish(snapshot, pending)
     except BaseException as error:
         status = POST_READ_FAILURE if read_started else PRE_READ_REFUSAL
         exit_with_failure(status, lambda: _notice(error, read_started, confined), stderr_fd=saved,

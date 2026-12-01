@@ -627,6 +627,118 @@ class Schemas(Scratch):
         self.check("restricted_schema", self.restricted(tables))
 
 
+class NativeRows(Scratch):
+    """What the bundle writer really puts in power_trace.csv, which the fixture's rows do not show (found by the
+    independent review of this build): its own column order, and bounds derived in binary64."""
+
+    def rewrite(self, leg, columns=None, edit=None):
+        rows = leg.rows[frozen.RAIL_FILE]
+        if edit:
+            rows = [edit(dict(row)) for row in rows]
+        columns = columns or list(rows[0])
+        leg.rows[frozen.RAIL_FILE] = [{name: row[name] for name in columns} for row in rows]
+
+    def test_the_bundle_writers_column_order_is_read_by_name(self):
+        plain = report(one_leg(self.base / "a"))
+        leg = one_leg(self.base / "b")
+        self.rewrite(leg, ["timestamp_s", "power_w", "source", "rail", "interval_start_s", "interval_end_s"])
+        self.assertEqual(report(leg), plain)
+
+    def test_float_dust_overlap_between_neighbours_is_integrated_not_refused(self):
+        leg = one_leg(self.base)
+
+        def early(row):
+            if row["source"] == "powermetrics" and float(row["interval_start_s"]) == 300:
+                row["interval_start_s"] = "299.9999996"
+            return row
+        self.rewrite(leg, edit=early)
+        leg.meta["rail_intervals"] = [[299.9999996, 301] if row[0] == 300 else row for row in leg.meta["rail_intervals"]]
+        self.assertIsInstance(report(leg)["hold"]["gpu_rail"]["mean_w"], float)
+
+    def test_a_malformed_row_of_a_rail_no_print_reads_judges_nothing(self):
+        plain = report(one_leg(self.base / "a"))
+        leg = one_leg(self.base / "b")
+        leg.rows[frozen.RAIL_FILE].append(dict(leg.rows[frozen.RAIL_FILE][0], rail="dram_power",
+                                               interval_start_s="5", interval_end_s="4", timestamp_s="9"))
+        self.assertEqual(report(leg), plain)
+
+    def test_a_sensor_record_without_fans_is_an_incomplete_fan_reading(self):
+        leg = one_leg(self.base)
+        for record in leg.meta["sensors"]:
+            del record["fan_keys"]
+        self.assertEqual(report(leg)["gain"]["mean_fan_rpm"], {"value": None, "reason": "no_complete_fan_reading"})
+
+    def test_recovery_without_a_threshold_prints_the_holds_own_reason(self):
+        leg = one_leg(self.base)
+        leg.meta["rail_manifest"] = list(reversed(leg.meta["rail_manifest"]))
+        leg.meta["meter_present"] = False
+        recovery = report(leg)["edges"]["recovery_s"]
+        self.assertEqual(recovery["rail_sum"], {"value": None, "reason": "rail_manifest"})
+        self.assertEqual(recovery["dc_in"], {"value": None, "reason": "meter_absent"})
+        gpu = recovery["gpu_rail"]              # its hold is defined, so its search ran
+        self.assertTrue(type(gpu) is float or gpu["reason"] in ("under", "not returned"), gpu)
+
+    def test_cross_is_exact_for_a_float_threshold(self):
+        from fractions import Fraction
+        signal = one_leg(self.base).signal()
+        self.assertEqual(signal._cross_ns("dc_in", 602 * 10 ** 9, 606 * 10 ** 9, 40.1),
+                         signal._cross_ns("dc_in", 602 * 10 ** 9, 606 * 10 ** 9, Fraction(401, 10)))
+
+
+class Boundary(Scratch):
+    """The process boundary beyond what the frozen suite asserts."""
+
+    def test_n4_6_the_cli_refusal_names_the_span_and_the_ruling(self):
+        def strip(w, refs):
+            if refs["key"] == "f2-inst-02/L001":
+                receipt = frozen.read(w.repo / refs["receipt"])
+                del receipt["span_id"]
+                frozen.put(w.repo / refs["receipt"], receipt)
+        w = world(self.base, edit=strip)
+        code, out, err, events = frozen.invoke(w, "stage1")
+        self.assertEqual((code, out), (2, b""))
+        self.assertIn(b"ops/span-f2-inst-02-L001/runner_receipt.json", err)
+        self.assertIn(b"RL-200a", err)
+        self.assertFalse([event for event in events if event[0] in ("open", "write")], events)
+
+    def test_help_is_not_a_refusal(self):
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/cadence_description_run.py"), "--help"],
+                                capture_output=True, cwd=self.base)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b"stage2", result.stdout)
+
+    def test_a_ledger_mismatch_publishes_its_count_with_or_without_pins(self):
+        from joulewise.cadence_looks import description_worker as worker
+        expected = dict(look_id=INST, commit="a" * 40, manifest_sha256="b" * 64, stage1_sha256="c" * 64, n_legs=2)
+
+        class Snapshot:
+            validate_public = reader.Snapshot.validate_public
+        for pins, mismatched, fields in ((None, 0, 5), (None, 1, 6), ({}, 0, 6), ({}, 1, 6)):
+            snapshot = Snapshot()
+            snapshot.input_files = pins
+            tables = {"hold": {"f2-inst-02/L001": MISMATCH if mismatched else {"gpu_rail": {}}, "f2-inst-03/L002": {}}}
+            record = json.loads(worker._final_public(snapshot, expected, reader.canonical(expected), tables))
+            with self.subTest(pins=pins is not None, mismatched=mismatched):
+                self.assertEqual(len(record), fields)
+                self.assertEqual(record.get(reader.INTERVAL_LEDGER_COUNT, 0), mismatched)
+
+    def test_the_ledgers_terminal_words_spend_the_look(self):
+        self.assertLessEqual({"run", "frozen", "completed", "failed"}, reader.FINISHED)
+
+        def spent_then_restored(w):
+            if getattr(w, "restored", False):
+                return
+            w.restored = True
+            row = dict(w.row)
+            w.row = dict(row, status="run")
+            frozen.World.save_row(w)
+            w.book.seal("invented terminal row")
+            w.row = row
+        w = world(self.base, row_edit=spent_then_restored)
+        with self.assertRaisesRegex(reader.Refusal, "spent"):
+            reader.Snapshot(w.repo, INST, "stage1")
+
+
 class NativeLayout(Scratch):
     """The production ledger layout end to end through stage 1's gates: ledger under docs/process/cadence/looks,
     manifest and kits under the audit evidence path, and freeze 2 taken from lm-interim-01's own committed record."""
