@@ -1,0 +1,976 @@
+{
+ "schema": "joulewise.lm_inst_01_input_record.v1",
+ "look_id": "lm-inst-01",
+ "status": "draft",
+ "rulings": [
+  "RL-230 section 1.3: the span ID of an f2-inst span is its issued attempt ID, through this typed index",
+  "RL-230 section 6.3 item 1: the span index, RL-194's pin list and review record, row 7's evidence and the lines on the two lost positions are one committed file",
+  "RL-200a section 2: the seven-part match, extended to lm-inst-01 by RL-230 with rows 1, 6 and 7 as 1.3 has them",
+  "RL-194 conditions 1-6 and the record its condition 3 produces",
+  "RL-194a section 2: a printed digest binds when every printed character matches",
+  "RL-193 section 6: the two lost instrument positions",
+  "RL-190 section 3.3: the piece-1 hand-read"
+ ],
+ "sources": {
+  "run_state": {
+   "repository": "mpmdw/JouleWise",
+   "commit": "c1822cd9936125985560599f6b16615afc5f4b36",
+   "path": "RUN_STATE.md",
+   "items": "406-482, public text and typed headers only"
+  },
+  "ruling": {
+   "commit": "8c7f1153567f17818a1f7a55f470e39bd5d1f05c",
+   "path": "docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md",
+   "entry": "RL-230"
+  },
+  "manifest_draft": {
+   "commit": "c1822cd9936125985560599f6b16615afc5f4b36",
+   "path": "docs/research-audits/2026-11-10-fable/evidence/align-v4-campaign/looks/lm-inst-01.manifest.json"
+  },
+  "kit_files": [
+   {
+    "kit_id": "f2-inst-01",
+    "commit": "8c7f1153567f17818a1f7a55f470e39bd5d1f05c",
+    "path": "docs/research-audits/2026-11-10-fable/evidence/align-v4-campaign/item-drafts-f2/f2-inst-01.v1.1.json"
+   },
+   {
+    "kit_id": "f2-inst-02",
+    "commit": "8c7f1153567f17818a1f7a55f470e39bd5d1f05c",
+    "path": "docs/research-audits/2026-11-10-fable/evidence/align-v4-campaign/item-drafts-f2-0203/f2-inst-02/f2-inst-02.v1.1.json"
+   },
+   {
+    "kit_id": "f2-inst-03",
+    "commit": "8c7f1153567f17818a1f7a55f470e39bd5d1f05c",
+    "path": "docs/research-audits/2026-11-10-fable/evidence/align-v4-campaign/item-drafts-f2-0203/f2-inst-03/f2-inst-03.v1.1.json"
+   }
+  ]
+ },
+ "span_index": [
+  {
+   "attempt_id": "cq-f2-inst-p1-a1",
+   "kit_id": "f2-inst-01",
+   "kit_sha256": "651d1815ca87ee23640a8db1483d4ecaf42d70d029855ad03c14bfa076116f2b",
+   "kit_sha256_printed": [
+    {
+     "item": 406,
+     "text": "651d1815ca87ee23640a8db1483d4ecaf42d70d029855ad03c14bfa076116f2b"
+    },
+    {
+     "item": 406,
+     "text": "651d1815…6f2b"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L001",
+    "L002",
+    "L003"
+   ],
+   "issue_item": {
+    "number": 406,
+    "issued_epoch_s": 1794962338
+   },
+   "check_item": {
+    "number": 411,
+    "issued_epoch_s": 1794970561
+   },
+   "offload_manifest_sha256_printed": "e48abce7…30a85",
+   "offload_manifest_files_printed": 124,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l004-l005-a1",
+   "kit_id": "f2-inst-01",
+   "kit_sha256": "651d1815ca87ee23640a8db1483d4ecaf42d70d029855ad03c14bfa076116f2b",
+   "kit_sha256_printed": [
+    {
+     "item": 449,
+     "text": "651d1815…6f2b"
+    },
+    {
+     "item": 450,
+     "text": "651d1815…6f2b"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L004",
+    "L005"
+   ],
+   "issue_item": {
+    "number": 449,
+    "issued_epoch_s": 1795067448
+   },
+   "check_item": {
+    "number": 450,
+    "issued_epoch_s": 1795073088
+   },
+   "offload_manifest_sha256_printed": "bdf0e3fb…076ff",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l006-a1",
+   "kit_id": "f2-inst-01",
+   "kit_sha256": "651d1815ca87ee23640a8db1483d4ecaf42d70d029855ad03c14bfa076116f2b",
+   "kit_sha256_printed": [
+    {
+     "item": 450,
+     "text": "651d1815…6f2b"
+    },
+    {
+     "item": 451,
+     "text": "651d1815…6f2b"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L006"
+   ],
+   "issue_item": {
+    "number": 450,
+    "issued_epoch_s": 1795073088
+   },
+   "check_item": {
+    "number": 451,
+    "issued_epoch_s": 1795077214
+   },
+   "offload_manifest_sha256_printed": "207f1b09…a92cb7",
+   "offload_manifest_files_printed": 56,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l007-l008-a1",
+   "kit_id": "f2-inst-01",
+   "kit_sha256": "651d1815ca87ee23640a8db1483d4ecaf42d70d029855ad03c14bfa076116f2b",
+   "kit_sha256_printed": [
+    {
+     "item": 453,
+     "text": "651d1815…6f2b"
+    },
+    {
+     "item": 454,
+     "text": "651d1815…6f2b"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L007",
+    "L008"
+   ],
+   "issue_item": {
+    "number": 453,
+    "issued_epoch_s": 1795088371
+   },
+   "check_item": {
+    "number": 454,
+    "issued_epoch_s": 1795093493
+   },
+   "offload_manifest_sha256_printed": "60544254…8444",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l009-l010-a1",
+   "kit_id": "f2-inst-01",
+   "kit_sha256": "651d1815ca87ee23640a8db1483d4ecaf42d70d029855ad03c14bfa076116f2b",
+   "kit_sha256_printed": [
+    {
+     "item": 454,
+     "text": "651d1815…6f2b"
+    },
+    {
+     "item": 455,
+     "text": "651d1815…6f2b"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L009",
+    "L010"
+   ],
+   "issue_item": {
+    "number": 454,
+    "issued_epoch_s": 1795093493
+   },
+   "check_item": {
+    "number": 455,
+    "issued_epoch_s": 1795098877
+   },
+   "offload_manifest_sha256_printed": "c6bff6fa…7003",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l011-l012-a1",
+   "kit_id": "f2-inst-01",
+   "kit_sha256": "651d1815ca87ee23640a8db1483d4ecaf42d70d029855ad03c14bfa076116f2b",
+   "kit_sha256_printed": [
+    {
+     "item": 455,
+     "text": "651d1815…6f2b"
+    },
+    {
+     "item": 456,
+     "text": "651d1815…6f2b"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L011",
+    "L012"
+   ],
+   "issue_item": {
+    "number": 455,
+    "issued_epoch_s": 1795098877
+   },
+   "check_item": {
+    "number": 456,
+    "issued_epoch_s": 1795104443
+   },
+   "offload_manifest_sha256_printed": "a7b88317…1485",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l001-l002-a1",
+   "kit_id": "f2-inst-02",
+   "kit_sha256": "cfd03677e3629b34a8bcd794a623ee3eaae1033408492eb1d1ddb3229273ed65",
+   "kit_sha256_printed": [
+    {
+     "item": 456,
+     "text": "cfd03677e3629b34a8bcd794a623ee3eaae1033408492eb1d1ddb3229273ed65"
+    },
+    {
+     "item": 456,
+     "text": "cfd03677…ed65"
+    },
+    {
+     "item": 457,
+     "text": "cfd03677…ed65"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L001",
+    "L002"
+   ],
+   "issue_item": {
+    "number": 456,
+    "issued_epoch_s": 1795104443
+   },
+   "check_item": {
+    "number": 457,
+    "issued_epoch_s": 1795109400
+   },
+   "offload_manifest_sha256_printed": "32129876…86dd",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l003-l004-a1",
+   "kit_id": "f2-inst-02",
+   "kit_sha256": "cfd03677e3629b34a8bcd794a623ee3eaae1033408492eb1d1ddb3229273ed65",
+   "kit_sha256_printed": [
+    {
+     "item": 457,
+     "text": "cfd03677…ed65"
+    },
+    {
+     "item": 458,
+     "text": "cfd03677…ed65"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L003",
+    "L004"
+   ],
+   "issue_item": {
+    "number": 457,
+    "issued_epoch_s": 1795109400
+   },
+   "check_item": {
+    "number": 458,
+    "issued_epoch_s": 1795114498
+   },
+   "offload_manifest_sha256_printed": "6f45b3df…c44e",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l005-l006-a1",
+   "kit_id": "f2-inst-02",
+   "kit_sha256": "cfd03677e3629b34a8bcd794a623ee3eaae1033408492eb1d1ddb3229273ed65",
+   "kit_sha256_printed": [
+    {
+     "item": 467,
+     "text": "cfd03677…ed65"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L005",
+    "L006"
+   ],
+   "issue_item": {
+    "number": 461,
+    "issued_epoch_s": 1795122995
+   },
+   "check_item": {
+    "number": 467,
+    "issued_epoch_s": 1795128438
+   },
+   "offload_manifest_sha256_printed": "1f02cc9e…e536",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l007-l008-a1",
+   "kit_id": "f2-inst-02",
+   "kit_sha256": "cfd03677e3629b34a8bcd794a623ee3eaae1033408492eb1d1ddb3229273ed65",
+   "kit_sha256_printed": [
+    {
+     "item": 468,
+     "text": "cfd03677…ed65"
+    },
+    {
+     "item": 469,
+     "text": "cfd03677…ed65"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L007",
+    "L008"
+   ],
+   "issue_item": {
+    "number": 468,
+    "issued_epoch_s": 1795132506
+   },
+   "check_item": {
+    "number": 469,
+    "issued_epoch_s": 1795137930
+   },
+   "offload_manifest_sha256_printed": "b6506ac9…e026",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l009-l010-a1",
+   "kit_id": "f2-inst-02",
+   "kit_sha256": "cfd03677e3629b34a8bcd794a623ee3eaae1033408492eb1d1ddb3229273ed65",
+   "kit_sha256_printed": [
+    {
+     "item": 469,
+     "text": "cfd03677…ed65"
+    },
+    {
+     "item": 470,
+     "text": "cfd03677…ed65"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L009",
+    "L010"
+   ],
+   "issue_item": {
+    "number": 469,
+    "issued_epoch_s": 1795137930
+   },
+   "check_item": {
+    "number": 470,
+    "issued_epoch_s": 1795142993
+   },
+   "offload_manifest_sha256_printed": "41ff6a2d…65a6",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l011-l012-a1",
+   "kit_id": "f2-inst-02",
+   "kit_sha256": "cfd03677e3629b34a8bcd794a623ee3eaae1033408492eb1d1ddb3229273ed65",
+   "kit_sha256_printed": [
+    {
+     "item": 470,
+     "text": "cfd03677…ed65"
+    },
+    {
+     "item": 474,
+     "text": "cfd03677…ed65"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L011",
+    "L012"
+   ],
+   "issue_item": {
+    "number": 470,
+    "issued_epoch_s": 1795142993
+   },
+   "check_item": {
+    "number": 474,
+    "issued_epoch_s": 1795147833
+   },
+   "offload_manifest_sha256_printed": "996e1676…bd7",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l001-l002-a1",
+   "kit_id": "f2-inst-03",
+   "kit_sha256": "286842217313e13ac5f8f25917b3325e3e512cd621b90b78b6201d331e9dcf25",
+   "kit_sha256_printed": [
+    {
+     "item": 474,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 474,
+     "text": "286842217313…cf25"
+    },
+    {
+     "item": 475,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 475,
+     "text": "28684221…cf25"
+    },
+    {
+     "item": 475,
+     "text": "286842217313…cf25"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L001",
+    "L002"
+   ],
+   "issue_item": {
+    "number": 474,
+    "issued_epoch_s": 1795147833
+   },
+   "check_item": {
+    "number": 475,
+    "issued_epoch_s": 1795152939
+   },
+   "offload_manifest_sha256_printed": "441b5fb0…622f",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l003-l004-a1",
+   "kit_id": "f2-inst-03",
+   "kit_sha256": "286842217313e13ac5f8f25917b3325e3e512cd621b90b78b6201d331e9dcf25",
+   "kit_sha256_printed": [
+    {
+     "item": 475,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 475,
+     "text": "28684221…cf25"
+    },
+    {
+     "item": 475,
+     "text": "286842217313…cf25"
+    },
+    {
+     "item": 476,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 476,
+     "text": "28684221…cf25"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L003",
+    "L004"
+   ],
+   "issue_item": {
+    "number": 475,
+    "issued_epoch_s": 1795152939
+   },
+   "check_item": {
+    "number": 476,
+    "issued_epoch_s": 1795158139
+   },
+   "offload_manifest_sha256_printed": "45873392…4f60",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l005-l006-a1",
+   "kit_id": "f2-inst-03",
+   "kit_sha256": "286842217313e13ac5f8f25917b3325e3e512cd621b90b78b6201d331e9dcf25",
+   "kit_sha256_printed": [
+    {
+     "item": 476,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 476,
+     "text": "28684221…cf25"
+    },
+    {
+     "item": 477,
+     "text": "28684221…cf25"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L005",
+    "L006"
+   ],
+   "issue_item": {
+    "number": 476,
+    "issued_epoch_s": 1795158139
+   },
+   "check_item": {
+    "number": 477,
+    "issued_epoch_s": 1795163472
+   },
+   "offload_manifest_sha256_printed": "6febcf3e…4318",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "13:14-13:15"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l007-l008-a1",
+   "kit_id": "f2-inst-03",
+   "kit_sha256": "286842217313e13ac5f8f25917b3325e3e512cd621b90b78b6201d331e9dcf25",
+   "kit_sha256_printed": [
+    {
+     "item": 478,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 478,
+     "text": "28684221…cf25"
+    },
+    {
+     "item": 479,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 479,
+     "text": "28684221…cf25"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L007",
+    "L008"
+   ],
+   "issue_item": {
+    "number": 478,
+    "issued_epoch_s": 1795167049
+   },
+   "check_item": {
+    "number": 479,
+    "issued_epoch_s": 1795172470
+   },
+   "offload_manifest_sha256_printed": "ad362205…7c97",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "13:14-13:15"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l009-l010-a1",
+   "kit_id": "f2-inst-03",
+   "kit_sha256": "286842217313e13ac5f8f25917b3325e3e512cd621b90b78b6201d331e9dcf25",
+   "kit_sha256_printed": [
+    {
+     "item": 479,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 479,
+     "text": "28684221…cf25"
+    },
+    {
+     "item": 481,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 481,
+     "text": "28684221…cf25"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L009",
+    "L010"
+   ],
+   "issue_item": {
+    "number": 479,
+    "issued_epoch_s": 1795172470
+   },
+   "check_item": {
+    "number": 481,
+    "issued_epoch_s": 1795177925
+   },
+   "offload_manifest_sha256_printed": "fe41ee9c…6640",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l011-l012-a1",
+   "kit_id": "f2-inst-03",
+   "kit_sha256": "286842217313e13ac5f8f25917b3325e3e512cd621b90b78b6201d331e9dcf25",
+   "kit_sha256_printed": [
+    {
+     "item": 481,
+     "text": "2868…cf25"
+    },
+    {
+     "item": 481,
+     "text": "28684221…cf25"
+    },
+    {
+     "item": 482,
+     "text": "28684221…cf25"
+    }
+   ],
+   "frozen_pin": "2d347f721552fe03bdd19f113e7bad7a7c24908e",
+   "legs": [
+    "L011",
+    "L012"
+   ],
+   "issue_item": {
+    "number": 481,
+    "issued_epoch_s": 1795177925
+   },
+   "check_item": {
+    "number": 482,
+    "issued_epoch_s": 1795183018
+   },
+   "offload_manifest_sha256_printed": "1068c24b…9d64",
+   "offload_manifest_files_printed": 90,
+   "batch_window_check_printed": "02:00-02:35"
+  }
+ ],
+ "arg_named_spans": [
+  "cq-f2-inst-03-l005-l006-a1",
+  "cq-f2-inst-03-l007-l008-a1"
+ ],
+ "chain": [
+  {
+   "attempt_id": "cq-f2-inst-p1-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l004-l005-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l006-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l007-l008-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l009-l010-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-01-l011-l012-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l001-l002-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l003-l004-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l005-l006-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l007-l008-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l009-l010-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-02-l011-l012-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l001-l002-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l003-l004-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l005-l006-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l007-l008-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l009-l010-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l011-l012-a1",
+   "sums_sha256": "TODO_MAGISTRATE",
+   "sums_line_count": "TODO_MAGISTRATE",
+   "marker_sha256": "TODO_MAGISTRATE",
+   "marker_manifest_sha256": "TODO_MAGISTRATE",
+   "marker_enc_sha256": "TODO_MAGISTRATE",
+   "outer_sha256_lines": "TODO_MAGISTRATE",
+   "original_directory": "TODO_MAGISTRATE"
+  }
+ ],
+ "pins": "TODO_LEAD",
+ "row7": {
+  "rule": "RL-179 register row 7 (RLD:18914): the hand-table sample, the Q1 record and desk-final exist before a look reads the span. RL-230 section 6.3 item 1: row 7 is the sample, drawn by its own seed and stratified by kit and G0 shape (RLD:17264), always taken on a span with a redo, an exclusion or a schema change; it is not eighteen hand tables",
+  "required_spans": [
+   "cq-f2-inst-02-l005-l006-a1",
+   "cq-f2-inst-03-l007-l008-a1"
+  ],
+  "seed": "TODO_LEAD",
+  "sample": "TODO_LEAD",
+  "records": "TODO_LEAD",
+  "piece1_hand_read": {
+   "attempt_id": "cq-f2-inst-p1-a1",
+   "check_item": 411,
+   "signed_item": 473,
+   "signed_issued_epoch_s": 1795146711,
+   "deviation": "Signed late (RL-190 section 3.3): f2-inst-01 queue b, f2-inst-02 and f2-inst-03 ran or were issued before the signature (RS465, RS473). An operational gate's order was missed; no blinding rule was touched."
+  }
+ },
+ "lost_positions": [
+  {
+   "attempt_id": "cq-f2-inst-02-l005-l006-a1",
+   "kit_id": "f2-inst-02",
+   "leg_id": "L005",
+   "reason": "not_qualified:loaded",
+   "runner_flag": "cpu_load",
+   "check_item": 467,
+   "cause_items": [
+    467,
+    462,
+    471
+   ],
+   "cause": "The runner's load rule flagged L005 (cpu_load) while the lead's return with the Air and the SSD at about 13:56 on 19 November started iCloud sync, which the Check item records as the likely cause (RS467, RS462).",
+   "flag_before_read": "The flag was set in the runner's receipt at the span's close, before any of the look's energy was read, and the leg was not and will not be re-run (RLD:16760, RS471).",
+   "cell": {
+    "nominal_prefill_tokens": 19458,
+    "legs": [
+     "L003",
+     "L005",
+     "L007",
+     "L010"
+    ],
+    "layout": "kit f2-inst-02.v1.1 (sha256 cfd03677…ed65) leg list; a cell is a kit's nominal prefill size (RLD:22296, RLD:22448)"
+   },
+   "remaining_in_cell": 3
+  },
+  {
+   "attempt_id": "cq-f2-inst-03-l007-l008-a1",
+   "kit_id": "f2-inst-03",
+   "leg_id": "L007",
+   "reason": "not_qualified:loaded",
+   "runner_flag": "cpu_load",
+   "check_item": 479,
+   "cause_items": [
+    479,
+    480
+   ],
+   "cause": "The runner's load rule flagged L007 (cpu_load) while its span ran through the OS batch window that opens at 02:00, whose nightly maintenance burst the span's maintenance log records (RS479, RS480).",
+   "flag_before_read": "The flag was set in the runner's receipt at the span's close, before any of the look's energy was read, and the leg was not and will not be re-run (RLD:16760, RS480).",
+   "cell": {
+    "nominal_prefill_tokens": 256,
+    "legs": [
+     "L002",
+     "L004",
+     "L007",
+     "L012"
+    ],
+    "layout": "kit f2-inst-03.v1.1 (sha256 28684221…cf25) leg list; a cell is a kit's nominal prefill size (RLD:22296, RLD:22448)"
+   },
+   "remaining_in_cell": 3
+  }
+ ],
+ "review_record": "TODO_REVIEW_SEAT",
+ "todo": [
+  {
+   "path": "$.chain[*].sums_sha256",
+   "owner": "TODO_MAGISTRATE",
+   "what": "sha256 in 64 hex of iCloud JouleWise-offload/<plan>/<plan>.SHA256SUMS, the close-time inventory; it must match the Check's printed digest in every printed character (RL-194a section 2)"
+  },
+  {
+   "path": "$.chain[*].sums_line_count",
+   "owner": "TODO_MAGISTRATE",
+   "what": "line count of that SHA256SUMS; must equal offload_manifest_files_printed"
+  },
+  {
+   "path": "$.chain[*].marker_sha256",
+   "owner": "TODO_MAGISTRATE",
+   "what": "sha256 of /Users/Shared/JouleWise/desk-copy/<plan>.ok, or MISSING (RS655 reports none for f2-inst)"
+  },
+  {
+   "path": "$.chain[*].marker_manifest_sha256",
+   "owner": "TODO_MAGISTRATE",
+   "what": "the marker's manifest digest field in 64 hex, or MISSING; a second record, cited not required"
+  },
+  {
+   "path": "$.chain[*].marker_enc_sha256",
+   "owner": "TODO_MAGISTRATE",
+   "what": "the marker's encrypted-archive digest field in 64 hex, MISSING, or NOT IN MARKER"
+  },
+  {
+   "path": "$.chain[*].outer_sha256_lines",
+   "owner": "TODO_MAGISTRATE",
+   "what": "the two '<digest>  <name>' lines of <plan>.outer.sha256, or MISSING; cited only (RL-195 section 2.2)"
+  },
+  {
+   "path": "$.chain[*].original_directory",
+   "owner": "TODO_MAGISTRATE",
+   "what": "the literal raw attempt directory name under /Users/edr/campaign-out/<kit>/ (attempt ID, '-', UTC stamp), or GONE or MISSING"
+  },
+  {
+   "path": "$.pins",
+   "owner": "TODO_LEAD",
+   "what": "the RL-194 pin list (joulewise.cadence_look_input_pins.v1): each span's SHA256SUMS lines in order as {path, sha256, size}, from the lead's addendum item that prints the inventories in full"
+  },
+  {
+   "path": "$.row7.seed",
+   "owner": "TODO_LEAD",
+   "what": "the row-7 sample's own seed (RLD:17264)"
+  },
+  {
+   "path": "$.row7.sample",
+   "owner": "TODO_LEAD",
+   "what": "the sampled spans, stratified by kit and G0 shape, including both required spans"
+  },
+  {
+   "path": "$.row7.records",
+   "owner": "TODO_LEAD",
+   "what": "per sampled span: the hand table, Q1 record and desk-final, each by path and sha256"
+  },
+  {
+   "path": "$.review_record",
+   "owner": "TODO_REVIEW_SEAT",
+   "what": "RL-194 condition 3's record from the once-only review seat (a model not the executor's builder's): header, per span, per receipt F01-F05 shapes and verdicts, per source desk and seat verdicts"
+  }
+ ]
+}
