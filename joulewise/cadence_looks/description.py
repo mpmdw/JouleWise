@@ -283,6 +283,7 @@ def _select_row(ledger, look):
 def _binding_commit(book, ledger_path, row):
     """The first commit on main's first-parent line that holds this exact row; a spent look has none."""
     look, status = row["look_id"], row["status"]
+    unpointed = {key: value for key, value in row.items() if key != "stage1_commit"}
     bound, seen = None, set()
     for commit in reversed(book.history(book.head, ledger_path)):
         if ledger_path not in book.tree(commit):
@@ -297,8 +298,9 @@ def _binding_commit(book, ledger_path, row):
         item = rows[0]
         require(item.get("status") not in FINISHED, "ledger already spent the look")
         if item.get("status") == status:
-            # Stage 1 may follow revised blind prerequisites. Once stage 1 is committed the row is immutable.
-            require(status != "stage1_committed" or item == row, "stage-1 binding changed after commitment")
+            # Stage 1 may follow revised blind prerequisites. Once stage 1 is committed its identity is fixed:
+            # the row may only gain the pointer to the commit that holds the artifact it already names.
+            require(status != "stage1_committed" or item in (row, unpointed), "stage-1 binding changed after commitment")
             if item == row and bound is None:
                 bound = commit
         seen.add(item.get("status"))
@@ -991,7 +993,7 @@ EXECUTABLE_DEPENDENCIES = {
     "joulewise/cadence_looks/description_verify.py":
         "4a601d6ad12e911d638974b263d9dbb3da70b5e9f423673c08588a5bbbe33fbd",
     "joulewise/cadence_looks/description_worker.py":
-        "ccc8055bf5e195d8ed6463a306f995d01c2fd19b714da03c1203b8b501268228",
+        "02936cfa1d52b514f06f89e1880208db7fc65ce74148ac17f589529d6960ed62",
     "joulewise/cadence_looks/transfer_release.py":
         "9f826ee253b4f4039d5172c3e3535b6003e9499593bf3166907bb15d4776d953",
     "joulewise/idle_admission.py":

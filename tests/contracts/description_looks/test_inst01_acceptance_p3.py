@@ -1,4 +1,4 @@
 """lm-inst-01 cases of the frozen `test_desc_looks_acceptance`, part 3 of 4 (see frozen_suite)."""
-from .frozen_suite import selection
+from . import frozen_suite
 
-load_tests = selection("test_desc_looks_acceptance", 3, 4)
+frozen_suite.export(globals(), "test_desc_looks_acceptance", 3, 4)

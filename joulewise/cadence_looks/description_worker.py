@@ -72,10 +72,12 @@ def _commit_stage1(snapshot, document):
 
 
 def _candidate(snapshot, path):
+    """A candidate public record from outside the scoring copy and the custody root, by directory identity."""
     path = reader.public_path(path.absolute())
-    chains = [reader.exact_directory(directory) for directory in
-              (path.parent, snapshot.copy_root, snapshot.restricted.parent.parent)]
-    reader.require(reader._apart(*chains), "candidate path overlaps the scoring or custody root")
+    above = reader.exact_directory(path.parent)
+    roots = [reader.exact_directory(directory)[-1] for directory in
+             (snapshot.copy_root, snapshot.restricted.parent.parent)]
+    reader.require(not any(root in above for root in roots), "candidate path lies in the scoring or custody root")
     return reader.decode(reader.read_exact(path))
 
 

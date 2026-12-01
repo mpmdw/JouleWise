@@ -3,9 +3,9 @@
 ``frozen/`` holds the suite byte for byte as PR #868 froze it (``description-v5.sha256``): five modules, the
 public design archive, the committed stability index and the research lead's edge oracle. That directory is not a
 package, so discovery never collects it whole: the suite also carries the two stability looks, which this build
-does not implement. Each ``test_inst01_*.py`` beside this file exposes one frozen module through ``load_tests``,
-keeping every case except those ``dropped`` names, each with its reason. The two large modules are cut into
-parts by a stable hash of the case name, so that no CI shard carries one of them whole.
+does not implement. Each ``test_inst01_*.py`` beside this file defines, for one frozen module, a subclass of each
+frozen test class that keeps every case except those ``dropped`` names, each with its reason. The two large
+modules are cut into parts by a stable hash of the case name, so that no CI shard carries one of them whole.
 """
 from __future__ import annotations
 
@@ -31,11 +31,12 @@ OUT_OF_SCOPE = "the case runs lm-stab-01 or lm-stab-02; this build is lm-inst-01
 STABILITY = re.compile(r"lm_stab_0[12]|stability|^test_wall_stab15_|^test_lm_stab_lock_|^test_v2_\w*?_stab_")
 HOST_CLI = ("RL-184 section 1.1 names `scripts/cadence_look_run.py host-id`, the interim look's launcher, which "
             "main keeps in history and not in its tree (RUN_STATE 612). The same literal is served by "
-            "`scripts/cadence_description_run.py host-id`; test_inst01_builder runs these five vectors against it")
+            "`scripts/cadence_description_run.py host-id`; test_inst01_builder runs the same vectors against it")
 # Cases dropped by name, each with the ruling or fact that says why.
 DROPPED = {
     "test_desc_looks_rl190": {f"test_host_cli_{mode}": HOST_CLI
                               for mode in ("lower", "mixed", "missing", "malformed", "two")},
+    "test_desc_looks_rl193": {"test_hardware_identical_lines_one_value": HOST_CLI},
 }
 
 
@@ -63,35 +64,37 @@ def dropped_reason(module, case):
     return DROPPED.get(module, {}).get(case)
 
 
-def cases(name):
-    """(kept test cases, {dropped case name: reason}) of one frozen module."""
-    kept, dropped = [], {}
+def _classes(name):
+    module = frozen_module(name)
+    return [value for value in vars(module).values()
+            if isinstance(value, type) and issubclass(value, unittest.TestCase) and value.__module__ == name]
 
-    def walk(suite):
-        for item in suite:
-            if isinstance(item, unittest.TestSuite):
-                walk(item)
-                continue
-            case = item.id().rsplit(".", 1)[1]
+
+def cases(name):
+    """({class name: [kept case names]}, {dropped case name: reason}) of one frozen module."""
+    kept, dropped = {}, {}
+    for cls in _classes(name):
+        for case in unittest.defaultTestLoader.getTestCaseNames(cls):
             reason = dropped_reason(name, case)
             if reason is None:
-                kept.append(item)
+                kept.setdefault(cls.__name__, []).append(case)
             else:
                 dropped[case] = reason
-
-    walk(unittest.defaultTestLoader.loadTestsFromModule(frozen_module(name)))
     unknown = set(DROPPED.get(name, {})) - set(dropped)
     if unknown:
         raise ValueError(f"dropped cases that the frozen module does not have: {sorted(unknown)}")
     return kept, dropped
 
 
-def selection(name, part=1, parts=1):
-    """A ``load_tests`` exposing part ``part`` of ``parts`` of ``name``'s lm-inst-01 cases."""
+def export(namespace, name, part=1, parts=1):
+    """Define in the test module ``namespace`` one subclass per frozen test class of ``name``, holding part
+    ``part`` of ``parts`` of its lm-inst-01 cases. A case outside the part, or dropped, is hidden, not skipped:
+    the subclass's attribute is None, which unittest does not collect."""
     if not 1 <= part <= parts:
         raise ValueError("part out of range")
-
-    def load_tests(loader, tests, pattern):
-        return unittest.TestSuite(case for case in cases(name)[0]
-                                  if crc32(case.id().rsplit(".", 1)[1].encode()) % parts == part - 1)
-    return load_tests
+    kept, _ = cases(name)
+    for cls in _classes(name):
+        chosen = {case for case in kept.get(cls.__name__, ()) if crc32(case.encode()) % parts == part - 1}
+        hidden = {case: None for case in unittest.defaultTestLoader.getTestCaseNames(cls) if case not in chosen}
+        namespace[cls.__name__] = type(cls.__name__, (cls,), {**hidden, "__module__": namespace["__name__"],
+                                                                "__qualname__": cls.__name__})

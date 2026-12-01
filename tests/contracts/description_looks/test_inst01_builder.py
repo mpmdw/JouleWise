@@ -30,7 +30,7 @@ INST = "lm-inst-01"
 MISMATCH = {"value": None, "reason": "interval_ledger_mismatch"}
 # kept and dropped per frozen module: a change in either is a change of what this build is judged against.
 SELECTION = {"test_desc_looks_acceptance": (2325, 1072), "test_desc_looks_v22": (11323, 1980),
-             "test_desc_looks_rl190": (174, 13), "test_desc_looks_rl192b": (9, 22), "test_desc_looks_rl193": (37, 0)}
+             "test_desc_looks_rl190": (174, 13), "test_desc_looks_rl192b": (9, 22), "test_desc_looks_rl193": (36, 1)}
 
 
 class Scratch(unittest.TestCase):
@@ -64,7 +64,7 @@ class Inventory(Scratch):
         for module, expected in SELECTION.items():
             kept, dropped = frozen_suite.cases(module)
             with self.subTest(module=module):
-                self.assertEqual((len(kept), len(dropped)), expected)
+                self.assertEqual((sum(map(len, kept.values())), len(dropped)), expected)
 
 
 class HostLiteral(Scratch):
@@ -294,6 +294,203 @@ class MainBook(frozen.Book):
                 mode, key, oid = "100644", child.name, self.obj("blob", child.read_bytes())
             entries.append((key, f"{mode} {child.name}".encode() + b"\0" + bytes.fromhex(oid)))
         return self.obj("tree", b"".join(data for _, data in sorted(entries)))
+
+
+class ControlsContract(Scratch):
+    """RL-197: lm-ctl-01 reads the instrument manifest, its restricted schema, the committed stage-1 artifact and
+    the custody files hold.json and edges.json. Main's own consumer code is run on what this executor writes."""
+
+    def outputs(self, ledger_edit=None):
+        from joulewise.cadence_looks import controls_manifest as controls
+
+        w = world(self.base)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        document, qualified = reader.census(snapshot)
+        sources = reader.verify_gates(snapshot, qualified)
+        if ledger_edit:
+            key = sorted(qualified)[0]
+            support = sources[key]["support.json"]
+            meta = frozen.read(support)
+            ledger_edit(meta)
+            frozen.put(support, meta)
+        tables = reader.score(snapshot, sources, qualified, lambda: None)
+        manifest, schema_path = w.man.read_bytes(), reader.PIN_PATHS["restricted_schema"]
+        schema = (w.repo / schema_path).read_bytes()
+        pin = {"commit": w.reg, "path": schema_path, "sha256": frozen.sha(schema)}
+        instrument, channels, _ = controls._instrument_schema(
+            {"instrument_manifest": manifest, "instrument_floor_schema": schema}, {w.reg: {schema_path: schema}}, pin)
+        stage1 = reader.canonical(document)
+        event = {"look_id": INST, "kind": "stage1", "status": "committed", "revision": w.reg,
+                 "stage1_sha256": frozen.sha(stage1), "manifest_sha256": frozen.sha(manifest),
+                 "n_legs": document["counts"]["n_legs"]}
+        members = controls._instrument_members({w.reg: {"instrument_stage1": stage1}}, [event],
+                                               {"ledger_commit": w.reg, "stage1_sha256": frozen.sha(stage1)},
+                                               instrument, frozen.sha(manifest))
+        vocabulary = json.loads((ROOT / "docs/process/cadence/looks/lm-ctl-01.hold-reasons.v1.json").read_bytes())
+        return controls, tables, members, channels, vocabulary, set(qualified)
+
+    def test_hold_and_edges_are_what_controls_manifest_consumes(self):
+        controls, tables, members, channels, vocabulary, qualified = self.outputs()
+        self.assertEqual(set(members), qualified)
+        pool = controls._hold_pool(reader.canonical(tables["hold"]), members, channels,
+                                   frozenset(vocabulary["leaf_reasons"]),
+                                   whole_reasons=frozenset(vocabulary["whole_member_reasons"]))
+        self.assertTrue(pool)
+        # controls_run._operands: edges carries the hold's keys, each an object.
+        self.assertEqual(tables["edges"].keys(), tables["hold"].keys())
+        self.assertTrue(all(type(row) is dict for row in tables["edges"].values()))
+
+    def test_a_mismatched_leg_is_the_whole_member_form_controls_accepts(self):
+        def omit(meta):
+            meta["rail_intervals"] = [row for row in meta["rail_intervals"] if row[0] != 300]
+        controls, tables, members, channels, vocabulary, _ = self.outputs(omit)
+        self.assertIn(MISMATCH, tables["hold"].values())
+        self.assertEqual(reader.interval_ledger_mismatches(tables), 1)
+        controls._hold_pool(reader.canonical(tables["hold"]), members, channels, frozenset(vocabulary["leaf_reasons"]),
+                            whole_reasons=frozenset(vocabulary["whole_member_reasons"]))
+
+    def test_every_hold_reason_is_in_the_ctl_vocabulary(self):
+        vocabulary = json.loads((ROOT / "docs/process/cadence/looks/lm-ctl-01.hold-reasons.v1.json").read_bytes())
+        leg = one_leg(self.base)
+        leg.meta["rail_manifest"] = list(reversed(leg.meta["rail_manifest"]))      # rail_manifest on the sum
+        leg.meta["meter_clean"] = False                                           # meter_contaminated on DC-in
+        leg.omit("gpu_power", [float(t) for t in range(0, 600, 2)])               # coverage, then fewer_than_two
+        hold = report(leg)["hold"]
+        found = set()
+        for channel in prints.CHANNELS:
+            for field in ("mean_w", "sd10_w", "sd40_w", "sd128_w", "drift_w_per_600s"):
+                if isinstance(hold[channel][field], dict):
+                    found.add(hold[channel][field]["reason"])
+            for reasons in hold[channel].get("drop_reasons", {}).values():
+                found.update(reasons)
+        self.assertLessEqual({"rail_manifest", "meter_contaminated", "coverage", "fewer_than_two"}, found)
+        self.assertLessEqual(found, set(vocabulary["leaf_reasons"]))
+
+
+class PinnedWorld(frozen.World):
+    """The frozen World re-registered under RL-194: every span's files, operational and scoring, are pinned from an
+    invented offload manifest whose digest an invented Check item names; the copy holds exactly those files."""
+    PINS = "inputs/lm-inst-01.pins.json"
+    tamper = staticmethod(lambda world, document: None)
+    printed_digest = staticmethod(lambda span: span["offload_manifest_sha256"])
+
+    def leg(self, kit, pos, *rest):
+        refs = super().leg(kit, pos, *rest)
+        key = refs["key"]
+        leg_id = key.split("/")[1]
+        span = self.repo / refs["receipt"]
+        target = self.copy / span.parent.name
+        (target / "legs").mkdir(parents=True)
+        (self.copy / key).rename(target / "legs" / leg_id)
+        for path in span.parent.rglob("*.json"):
+            frozen.put(target / path.relative_to(span.parent), path.read_bytes())
+        if not any((self.copy / key.split("/")[0]).iterdir()):
+            (self.copy / key.split("/")[0]).rmdir()
+        return refs
+
+    def named(self, name, rel, doc):
+        if name == "roster":
+            self.register_pins()
+        return super().named(name, rel, doc)
+
+    def register_pins(self):
+        spans = []
+        for number, folder in enumerate(sorted(path for path in self.copy.iterdir()), start=1):
+            receipt = frozen.read(folder / "runner_receipt.json")
+            files = [{"path": path.relative_to(folder).as_posix(), "sha256": frozen.sha(path.read_bytes()),
+                      "size": path.stat().st_size} for path in sorted(folder.rglob("*")) if path.is_file()]
+            span = {"span_id": folder.name, "runner_commit": receipt["runner_pin"], "close_item": 2 * number - 1,
+                    "check_item": 2 * number, "files": files}
+            span["offload_manifest_sha256"] = offload_manifest_bytes_sha256(span)
+            spans.append(span)
+        document = {"schema": PIN_SCHEMA, "spans": spans}
+        type(self).tamper(self, document)
+        checks = [f"{span['check_item']}. **Invented Check of {span['span_id']}.** offload manifest sha256 "
+                  f"{type(self).printed_digest(span)}\n\n{span['close_item']}. **Invented close of {span['span_id']}.**\n"
+                  for span in document["spans"]]
+        pins = frozen.wire(document)
+        frozen.put(self.repo / self.PINS, pins)
+        state = self.repo / "RUN_STATE.md"
+        state.write_bytes(state.read_bytes() + "\n".join(reversed(checks)).encode())
+        manifest = frozen.read(self.man)
+        manifest["inputs"] = {"pins": {"path": self.PINS, "sha256": frozen.sha(pins)}}
+        schema = reader.PIN_PATHS["manifest_schema"]
+        frozen.put(self.repo / schema, (ROOT / schema).read_bytes())
+        manifest["code_pins"]["manifest_schema"]["sha256"] = frozen.sha((ROOT / schema).read_bytes())
+        frozen.put(self.man, manifest)
+        self.reg = self.book.seal("invented final registration with RL-194 input pins")
+
+
+def pinned(base, **seams):
+    kind = type("Pinned", (PinnedWorld,), {name: staticmethod(seam) for name, seam in seams.items()})
+    return kind(base / "world", INST)
+
+
+class PinnedInputs(Scratch):
+    """RL-194 conditions 1 to 3, RL-194a section 1 and RL-194b, on a book whose manifest pins its inputs."""
+
+    def test_pinned_census_scores_and_counts_mismatches(self):
+        w = pinned(self.base)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        self.assertEqual(len(snapshot.input_spans), len(w.records))
+        document, qualified = reader.census(snapshot)
+        self.assertEqual(document["counts"], {"n_legs": len(w.good)})
+        sources = reader.verify_gates(snapshot, qualified)
+        tables = reader.score(snapshot, sources, qualified, lambda: None)
+        self.assertEqual(set(tables["hold"]), set(w.good))
+        self.assertTrue(all(type(row["gpu_rail"]["mean_w"]) is float for row in tables["hold"].values()))
+        self.assertEqual(reader.interval_ledger_mismatches(tables), 0)
+
+    def test_a_changed_stream_fails_the_hash_only_verifier_before_the_census(self):
+        w = pinned(self.base)
+        key = sorted(w.good)[0]
+        stream = w.copy / ("span-" + key.replace("/", "-")) / "legs" / key.split("/")[1] / "dc_points.csv"
+        stream.write_bytes(stream.read_bytes() + b"9999,1\n")
+        with mock.patch.object(reader, "census", side_effect=AssertionError("census ran")):
+            with self.assertRaises(verify.PinRefusal):
+                reader.Snapshot(w.repo, INST, "stage1")
+
+    def test_a_stream_changed_after_the_verifier_refuses_at_its_stage2_open(self):
+        w = pinned(self.base)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        document, qualified = reader.census(snapshot)
+        sources = reader.verify_gates(snapshot, qualified)
+        stream = sources[sorted(qualified)[0]]["power_trace.csv"]
+        stream.write_bytes(stream.read_bytes().replace(b"powermetrics", b"powermetricz", 1))
+        with self.assertRaises(verify.PinRefusal):
+            reader.score(snapshot, sources, qualified, lambda: None)
+
+    def test_an_operational_file_passes_its_pin_before_it_is_decoded(self):
+        def wrong_pin(world, document):
+            span = document["spans"][0]
+            next(item for item in span["files"] if item["path"] == "runner_receipt.json")["sha256"] = "0" * 64
+            span["offload_manifest_sha256"] = offload_manifest_bytes_sha256(span)
+            world.unpinned = f"ops/{span['span_id']}/runner_receipt.json"
+        w = pinned(self.base, tamper=wrong_pin)
+
+        def agree(root, raw):       # past the verifier, stage 1 still checks the bytes it is about to parse
+            return frozen.wire({"status": "pass", "digests": {
+                name: {"pinned_sha256": entry["sha256"], "observed_sha256": entry["sha256"]}
+                for name, entry in verify.inventory(json.loads(raw)).items()}})
+        with mock.patch.object(verify, "run_verifier", side_effect=agree):
+            snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        decoded, real = [], reader.decode
+
+        def spy(payload, **options):
+            decoded.append(payload)
+            return real(payload, **options)
+        with mock.patch.object(reader, "decode", side_effect=spy):
+            with self.assertRaisesRegex(reader.Refusal, "Check-time pin"):
+                reader.census(snapshot)
+        self.assertNotIn((w.repo / w.unpinned).read_bytes(), decoded)
+
+    def test_pins_must_chain_to_a_public_check_item(self):
+        with self.subTest("chained"):
+            reader.Snapshot(pinned(self.base / "a").repo, INST, "stage1")
+        with self.subTest("another digest in the Check item"):
+            w = pinned(self.base / "b", printed_digest=lambda span: "f" * 64)
+            with self.assertRaisesRegex(reader.Refusal, "Check items"):
+                reader.Snapshot(w.repo, INST, "stage1")
 
 
 class Freeze2(Scratch):
