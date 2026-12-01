@@ -1,0 +1,413 @@
+"""This build's own checks of lm-inst-01: what PR #868's frozen suite does not reach or cannot name on main.
+
+Every observation is invented. The fixtures are the frozen suite's ``World`` and ``TraceLeg``; nothing here reads
+a custody root. Each class names the ruling or the audit finding it holds the executor to.
+"""
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+
+from joulewise.cadence_looks import description as reader
+from joulewise.cadence_looks import description_prints as prints
+from joulewise.cadence_looks import description_verify as verify
+from joulewise.cadence_looks.custody_pins import SCHEMA as PIN_SCHEMA, offload_manifest_bytes_sha256
+
+from . import frozen_suite
+
+frozen = frozen_suite.frozen_module("test_desc_looks_acceptance")
+rl190 = frozen_suite.frozen_module("test_desc_looks_rl190")
+ROOT = frozen_suite.ROOT
+INST = "lm-inst-01"
+MISMATCH = {"value": None, "reason": "interval_ledger_mismatch"}
+# kept and dropped per frozen module: a change in either is a change of what this build is judged against.
+SELECTION = {"test_desc_looks_acceptance": (2325, 1072), "test_desc_looks_v22": (11323, 1980),
+             "test_desc_looks_rl190": (174, 13), "test_desc_looks_rl192b": (9, 22), "test_desc_looks_rl193": (37, 0)}
+
+
+class Scratch(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name).resolve()
+
+
+class Inventory(Scratch):
+    def test_dependency_digests_are_current(self):
+        stale = {path for path, digest in reader.EXECUTABLE_DEPENDENCIES.items()
+                 if sha256((ROOT / path).read_bytes()).hexdigest() != digest}
+        self.assertFalse(stale, "refresh EXECUTABLE_DEPENDENCIES in joulewise/cadence_looks/description.py")
+        self.assertEqual(sha256((ROOT / reader.STEP3_PATH).read_bytes()).hexdigest(), reader.STEP3_SHA256)
+        self.assertEqual(sha256((ROOT / reader.PIN_PATHS["manifest_schema"]).read_bytes()).hexdigest(),
+                         reader.V2_SCHEMA_WITH_INPUTS)
+
+    def test_worker_imports_only_pinned_code(self):
+        # Import what a stage imports, lazily loaded pieces included, in a fresh interpreter.
+        program = ("import json, sys\nsys.path.insert(0, sys.argv[1])\n"
+                   "from joulewise.cadence_looks import description_worker, description as d\n"
+                   "from joulewise.cadence_looks import description_verify, description_inputs, custody_pins\n"
+                   "d._typed_items()\n"
+                   "print(json.dumps(sorted(d.loaded_code() - {*d.EXECUTABLE_DEPENDENCIES, *d.PIN_PATHS.values()})))\n")
+        result = subprocess.run([sys.executable, "-B", "-c", program, str(ROOT)], capture_output=True, cwd=self.base,
+                                env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+        self.assertEqual((result.returncode, json.loads(result.stdout or b"null")), (0, []), result.stderr)
+
+    def test_frozen_selection_is_the_recorded_one(self):
+        for module, expected in SELECTION.items():
+            kept, dropped = frozen_suite.cases(module)
+            with self.subTest(module=module):
+                self.assertEqual((len(kept), len(dropped)), expected)
+
+
+class HostLiteral(Scratch):
+    """RL-184 section 1.1's five vectors, through the CLI this checkout has."""
+
+    def host_id(self, tokens):
+        probe = self.base / "device"
+        frozen.put(probe / "sitecustomize.py", rl190.HARDWARE.encode())
+        with rl190.device(rl190.HOSTNAME, tokens):
+            env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(probe), str(ROOT))))
+            return subprocess.run([sys.executable, "-B", str(ROOT / "scripts/cadence_description_run.py"), "host-id"],
+                                  cwd=self.base, env=env, capture_output=True, check=False)
+
+    def test_one_uuid_in_either_case_prints_the_literal(self):
+        for tokens in ((rl190.UUID,), (rl190.UUID.swapcase(),), (rl190.UUID, rl190.UUID)):
+            with self.subTest(tokens=tokens):
+                result = self.host_id(tokens)
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (0, (rl190.HOST + "\n").encode(), b""))
+
+    def test_no_malformed_or_two_values_print_nothing(self):
+        for tokens in ((), ("not-a-uuid",), (rl190.UUID, rl190.OTHER_UUID)):
+            with self.subTest(tokens=tokens):
+                result = self.host_id(tokens)
+                self.assertEqual((result.returncode, result.stdout), (2, b""))
+
+
+class EditedWorld(frozen.World):
+    """A frozen World whose operational files are edited before its ledger row hashes them."""
+    edit = staticmethod(lambda world, refs: None)
+    row_edit = staticmethod(lambda world: None)
+
+    def leg(self, *args):
+        refs = super().leg(*args)
+        type(self).edit(self, refs)
+        return refs
+
+    def save_row(self):
+        type(self).row_edit(self)
+        return super().save_row()
+
+
+def world(base, *, edit=None, row_edit=None):
+    kind = type("Edited", (EditedWorld,), {})
+    if edit:
+        kind.edit = staticmethod(edit)
+    if row_edit:
+        kind.row_edit = staticmethod(row_edit)
+    return kind(base / "world", INST)
+
+
+def census(w, stage="stage1"):
+    return reader.census(reader.Snapshot(w.repo, INST, stage))
+
+
+class Stage1(Scratch):
+    def test_n4_6_receipt_without_span_id_refuses_by_name(self):
+        def strip(w, refs):
+            if refs["key"] == "f2-inst-02/L001":
+                receipt = frozen.read(w.repo / refs["receipt"])
+                del receipt["span_id"]
+                frozen.put(w.repo / refs["receipt"], receipt)
+        w = world(self.base, edit=strip)
+        with self.assertRaisesRegex(reader.Refusal, r"ops/span-f2-inst-02-L001/runner_receipt\.json.*RL-200a"):
+            census(w)
+
+    def test_rl200a_span_id_source_is_pluggable(self):
+        def strip(w, refs):
+            receipt = frozen.read(w.repo / refs["receipt"])
+            del receipt["span_id"]
+            frozen.put(w.repo / refs["receipt"], receipt)
+        w = world(self.base, edit=strip)
+
+        def from_issue(snapshot, references, receipt):      # a stand-in for the unruled issued-item match
+            return snapshot.source(references["issue"])["span_id"]
+        sources = (reader.SPAN_ID_SOURCES[0], ("issued_item", from_issue))
+        with mock.patch.object(reader, "SPAN_ID_SOURCES", sources):
+            document, qualified = census(w)
+        self.assertEqual(document["counts"], {"n_legs": len(w.good)})
+        self.assertEqual({detail[-1]["span_id_source"] for detail in qualified.values()}, {"issued_item"})
+
+    def wall(self, budget_delta, wall_delta, flag):
+        def planner(w, refs):
+            if refs["key"] != "f2-inst-02/L001":
+                return
+            op = frozen.read(w.repo / refs["leg_record"])
+            ceiling = frozen.read(w.repo / "kits/f2-inst-02.json")["span_template"]["leg_budget_s"]
+            op.update(leg_budget_s=ceiling + budget_delta, wall_s=ceiling + wall_delta, over_time_budget=flag)
+            frozen.put(w.repo / refs["leg_record"], op)
+        return world(self.base, edit=planner)
+
+    def test_n4_5_wall_is_judged_against_the_legs_own_planner_budget(self):
+        # A real leg carries its planner budget, under the kit's ceiling. Over that budget and under the ceiling
+        # is over_time_budget true; the kit ceiling is not the comparison.
+        document, _ = census(self.wall(-300, -100, True))
+        row = document["positions"]["f2-inst-02/L001"]
+        self.assertEqual((row["disposition"], row["over_time_budget"]), ("qualified", True))
+
+    def test_n4_5_wrong_flag_or_budget_over_the_ceiling_refuses(self):
+        for label, arguments in (("flag", (-300, -100, False)), ("ceiling", (1, 0, False))):
+            with self.subTest(label), tempfile.TemporaryDirectory() as base:
+                self.base = Path(base).resolve()
+                with self.assertRaises(reader.Refusal):
+                    census(self.wall(*arguments))
+
+    def test_n4_10_root_aliases_refuse(self):
+        def case_variant(w):
+            w.row["custody_root"] = str(w.base / "PRIVATE")
+
+        def linked_into_book(w):
+            target = w.repo / "public" / "inside"
+            target.mkdir(exist_ok=True)
+            link = w.base / "alias"
+            if not link.exists():
+                link.symlink_to(target)
+            w.row["custody_root"] = str(link)
+
+        def inside_book(w):
+            target = w.repo / "public" / "custody"
+            (target / INST).mkdir(parents=True, exist_ok=True)
+            w.row["custody_root"] = str(target)
+        for label, mutate in (("case", case_variant), ("symlink", linked_into_book), ("inside", inside_book)):
+            with self.subTest(label), tempfile.TemporaryDirectory() as base:
+                w = world(Path(base).resolve(), row_edit=mutate)
+                with self.assertRaises((reader.Refusal, OSError)):
+                    reader.Snapshot(w.repo, INST, "stage1")
+
+    def test_census_matches_the_committed_stage1_schema_shape(self):
+        document, _ = census(world(self.base))
+        schema = json.loads((ROOT / reader.PIN_PATHS["stage1_schema"]).read_bytes())
+        self.assertEqual(set(document), set(schema["required"]))
+        member = schema["$defs"]["position"]["oneOf"][0]
+        dropped = schema["$defs"]["position"]["oneOf"][1]
+        for key, row in document["positions"].items():
+            shape = dropped if row["disposition"].startswith("dropped:") else member
+            with self.subTest(key=key):
+                self.assertEqual(set(row), set(shape["required"]))
+                self.assertLessEqual(set(row), set(shape["properties"]))
+
+
+def one_leg(folder):
+    leg = frozen.TraceLeg(folder)
+    return leg
+
+
+def report(leg):
+    return frozen.print_one(leg.signal(), INST)
+
+
+class Stage2Ledger(Scratch):
+    """RL-194b and the audit-2 findings on PR #868: the ledger bounds the recording from above."""
+
+    def test_nominal_slots_without_a_recording_are_coverage_and_the_look_goes_on(self):
+        leg = one_leg(self.base)
+        ledger = list(leg.meta["meter_times"])
+        leg.omit("dc_in", [float(t) for t in range(100, 107)])       # 593 of the hold's 600 recorded
+        leg.meta["meter_times"] = ledger                              # the ledger still lists all 600
+        leg.meta["meter_counts"]["decoded"] = len(ledger)
+        tables = report(leg)
+        self.assertEqual(tables["hold"]["dc_in"]["mean_w"], {"value": None, "reason": "coverage"})
+        self.assertIsInstance(tables["hold"]["gpu_rail"]["mean_w"], float)
+        self.assertIsInstance(tables["turn"]["energy_j"]["rail_sum"], float)
+
+    def test_a_recorded_stamp_the_ledger_omits_nulls_the_leg_whatever_its_flags(self):
+        for label, flags in (("clean", {}), ("contaminated", {"meter_clean": False}),
+                             ("bad_count", {"meter_counts": {"decoded": 1, "bad": 3, "usb_errors": 0}})):
+            with self.subTest(label), tempfile.TemporaryDirectory() as base:
+                leg = one_leg(Path(base))
+                leg.meta["meter_times"] = [t for t in leg.meta["meter_times"] if t != 300]
+                leg.meta.update(flags)
+                self.assertEqual(report(leg), dict.fromkeys(("hold", "turn", "gain", "edges"), MISMATCH))
+
+    def test_an_absent_stream_is_not_opened(self):
+        leg = one_leg(self.base)
+        leg.meta["meter_present"] = False
+        leg.meta["meter_times"] = [t for t in leg.meta["meter_times"] if t != 300]
+        signal = leg.signal()
+        signal.paths = dict(signal.paths, **{"dc_points.csv": self.base / "never-opened.csv"})
+        tables = frozen.print_one(signal, INST)
+        self.assertEqual(tables["hold"]["dc_in"]["mean_w"], {"value": None, "reason": "meter_absent"})
+        self.assertIsInstance(tables["hold"]["gpu_rail"]["mean_w"], float)
+
+    def test_a_recorded_rail_interval_the_ledger_omits_nulls_the_leg(self):
+        leg = one_leg(self.base)
+        leg.meta["rail_intervals"] = [row for row in leg.meta["rail_intervals"] if row[0] != 300]
+        self.assertEqual(report(leg), dict.fromkeys(("hold", "turn", "gain", "edges"), MISMATCH))
+
+    def test_recovery_grid_starts_at_the_recorded_first_stamp_even_when_dc_is_contaminated(self):
+        prints_by_flag = {}
+        for clean in (True, False):
+            with tempfile.TemporaryDirectory() as base:
+                leg = one_leg(Path(base))
+                ledger = list(leg.meta["meter_times"])
+                leg.omit("dc_in", [float(t) for t in range(-20, -10)])     # the recording starts at -10 s
+                leg.meta["meter_times"] = ledger                           # the ledger still starts at -20 s
+                leg.meta["meter_counts"]["decoded"] = len(ledger)
+                leg.meta["meter_clean"] = clean
+                prints_by_flag[clean] = report(leg)["edges"]["recovery_s"]
+        for channel in ("gpu_rail", "rail_sum"):
+            self.assertEqual(prints_by_flag[True][channel], {"value": None, "reason": "under", "bound_s": 19.0})
+            self.assertEqual(prints_by_flag[False][channel], prints_by_flag[True][channel])
+
+    def test_a_root_prints_correctly_rounded(self):
+        from fractions import Fraction
+        import math
+        self.assertEqual(float(prints.Root(Fraction(0))), 0.0)
+        self.assertEqual(float(prints.Root(Fraction(9, 4))), 1.5)
+        for squared in (Fraction(2), Fraction(1, 3), Fraction(10 ** 40 + 1, 7), Fraction(3, 10 ** 30)):
+            root = float(prints.Root(squared))
+            below, above = (Fraction(math.nextafter(root, direction)) for direction in (0.0, math.inf))
+            # The printed double is the nearest one: both neighbours' midpoints bracket the exact root.
+            self.assertLess(((below + Fraction(root)) / 2) ** 2, squared)
+            self.assertGreater(((above + Fraction(root)) / 2) ** 2, squared)
+
+
+class MainBook(frozen.Book):
+    """The frozen fixture book, except that `public/` is committed, as main commits lm-interim-01's report."""
+
+    def tree(self, path):
+        entries = []
+        for child in path.iterdir():
+            if child.name == ".git":
+                continue
+            if child.is_dir():
+                mode, key, oid = "40000", child.name + "/", self.tree(child)
+            else:
+                mode, key, oid = "100644", child.name, self.obj("blob", child.read_bytes())
+            entries.append((key, f"{mode} {child.name}".encode() + b"\0" + bytes.fromhex(oid)))
+        return self.obj("tree", b"".join(data for _, data in sorted(entries)))
+
+
+class Freeze2(Scratch):
+    """The real record: lm-interim-01's row, manifest, schema and committed report (RL-221; ruling pending)."""
+
+    def book(self, **changes):
+        book = MainBook(self.base / "main")
+        looks = reader.CONTROL
+        schema = frozen.wire({"type": "object"})
+        frozen.put(book.path / looks / "lm-interim-01.output.schema.json", schema)
+        manifest = frozen.wire({"look_id": "lm-interim-01", "status": "committed", "outputs": {"schema": {
+            "path": f"{looks}/lm-interim-01.output.schema.json", "sha256": frozen.sha(schema)}}})
+        frozen.put(book.path / looks / "lm-interim-01.json", manifest)
+        execution = book.seal("invented interim execution commit")
+        coefficients, stage1 = frozen.sha(b"invented coefficients"), frozen.sha(b"invented stage 1")
+        public = dict(look_id="lm-interim-01", manifest_sha256=frozen.sha(manifest), commit=execution,
+                      stage1_sha256=stage1, coefficients_sha256=coefficients, twin_agrees="yes", stage2_error="no")
+        public.update(changes.get("public", {}))
+        report = frozen.wire(public)
+        (book.git / "info/exclude").write_bytes(b"")
+        frozen.put(book.path / "public/lm-interim-01/PUBLIC.json", report)
+        row = dict(look_id="lm-interim-01", status="run", manifest_path=f"{looks}/lm-interim-01.json",
+                   sha256=frozen.sha(manifest), stage1_sha256=stage1, output_sha256=frozen.sha(report),
+                   coefficients_sha256=coefficients, public_root="public")
+        row.update(changes.get("row", {}))
+        frozen.put(book.path / looks / "LOOKS.json", {"schema": reader.LEDGER_SCHEMA, "looks": [row]})
+        head = book.seal("invented interim report on main")
+        return SimpleNamespace(book=reader.Book(book.path), commit=head, ledger_path=f"{looks}/LOOKS.json",
+                               native=True), coefficients
+
+    def test_agreed_interim_report_puts_freeze2_in_effect(self):
+        snapshot, coefficients = self.book()
+        self.assertEqual(reader.verify_freeze2(snapshot), coefficients)
+
+    def test_real_record_refusals(self):
+        for label, changes in (("twin", {"public": {"twin_agrees": "no"}}),
+                               ("unevaluable", {"public": {"twin_agrees": "not_evaluable"}}),
+                               ("status", {"row": {"status": "stage1_committed"}}),
+                               ("report_pin", {"row": {"output_sha256": "0" * 64}}),
+                               ("coefficients", {"row": {"coefficients_sha256": "1" * 64}}),
+                               ("execution", {"public": {"commit": "2" * 40}})):
+            with self.subTest(label), tempfile.TemporaryDirectory() as base:
+                self.base = Path(base).resolve()
+                snapshot, _ = self.book(**changes)
+                with self.assertRaises((reader.Refusal, subprocess.CalledProcessError)):
+                    reader.verify_freeze2(snapshot)
+
+
+class HashOnlyVerifier(Scratch):
+    """RL-194a section 1: a separate process, opaque bytes, words and hashes only."""
+
+    def pins(self):
+        copy = self.base / "copy"
+        files = {"legs/L001/power_trace.csv": b"invented,stream\n1,2\n", "runner_receipt.json": b"{}\n"}
+        for name, payload in files.items():
+            frozen.put(copy / "invented-span" / name, payload)
+        span = {"span_id": "invented-span", "runner_commit": "a" * 40, "close_item": 1, "check_item": 2,
+                "files": [{"path": name, "sha256": frozen.sha(payload), "size": len(payload)}
+                          for name, payload in files.items()]}
+        span["offload_manifest_sha256"] = offload_manifest_bytes_sha256(span)
+        return copy, frozen.wire({"schema": PIN_SCHEMA, "spans": [span]})
+
+    def run_cli(self, copy, pins):
+        return subprocess.run([sys.executable, "-I", "-B", str(Path(verify.__file__).resolve()), str(copy)],
+                              input=pins, capture_output=True)
+
+    def test_pass_reports_words_and_hashes_only(self):
+        copy, pins = self.pins()
+        result = self.run_cli(copy, pins)
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        document = json.loads(result.stdout)
+        self.assertEqual(document["status"], "pass")
+        self.assertEqual(json.loads(verify.run_verifier(copy, pins)), document)
+        for entry in document["digests"].values():
+            self.assertEqual(set(entry), {"pinned_sha256", "observed_sha256"})
+            self.assertEqual(entry["pinned_sha256"], entry["observed_sha256"])
+
+    def test_changed_missing_extra_and_linked_files_fail(self):
+        def flip(copy):
+            target = copy / "invented-span/legs/L001/power_trace.csv"
+            target.write_bytes(target.read_bytes().replace(b"1,2", b"1,3"))
+
+        def remove(copy):
+            (copy / "invented-span/runner_receipt.json").unlink()
+
+        def extra(copy):
+            (copy / "invented-span/unlisted.csv").write_bytes(b"x")
+
+        def link(copy):
+            target = copy / "invented-span/runner_receipt.json"
+            other = self.base / "elsewhere.json"
+            other.write_bytes(target.read_bytes())
+            target.unlink()
+            target.symlink_to(other)
+
+        def stray_span(copy):
+            (copy / "another-span").mkdir()
+        for mutate in (flip, remove, extra, link, stray_span):
+            with self.subTest(mutate.__name__), tempfile.TemporaryDirectory() as base:
+                self.base = Path(base).resolve()
+                copy, pins = self.pins()
+                mutate(copy)
+                result = self.run_cli(copy, pins)
+                self.assertEqual((result.returncode, json.loads(result.stdout)["status"]), (2, "fail"))
+                with self.assertRaises(verify.PinRefusal):
+                    verify.run_verifier(copy, pins)
+
+    def test_the_verifier_imports_no_look_code(self):
+        program = ("import sys\nsys.path.insert(0, sys.argv[1])\nimport description_verify\n"
+                   "print(sorted(name for name in sys.modules if name.startswith(('joulewise', 'csv', 'decimal'))))\n")
+        result = subprocess.run([sys.executable, "-I", "-B", "-c", program, str(Path(verify.__file__).parent)],
+                                capture_output=True, text=True, cwd=self.base)
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "[]"), result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
