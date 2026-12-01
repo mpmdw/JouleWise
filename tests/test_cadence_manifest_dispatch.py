@@ -14,7 +14,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from joulewise.cadence_looks import controls_manifest
 from joulewise.cadence_looks import manifest_dispatch as dispatch
+from tests.contracts.cadence_looks import ctl_v2_adapter
 
 ROOT = Path(__file__).resolve().parents[1]
 LOOKS = ROOT / (
@@ -26,7 +28,7 @@ QUALIFICATION = LOOKS / "lm-qual-01.manifest.json"
 INSTRUMENT = LOOKS / "lm-inst-01.manifest.json"
 STABILITY = LOOKS / "lm-stab-01.manifest.json"
 H = sha256(b"synthetic digest").hexdigest()
-INTERIM_REF = "2f67206528f46d227815355ce701bd738233f647"
+INTERIM_REF = "97cbe9b16b9dd1bc84f81c1a2edd3ecce23761dc"  # committed at freeze 2
 RAIL_SUM_COLUMNS = ["cpu_power", "gpu_power", "ane_power"]
 CUSTODY = {
     INSTRUMENT: ["hold.json", "turn.json", "gain.json", "edges.json", "stdout", "stderr"],
@@ -35,6 +37,7 @@ CUSTODY = {
 V1_SCHEMA_PINS = {
     "5c0724bd39cb41d2a0e155de31b9930a850286d395213e658be3e0e0e231b723",  # 9a7defbb
     "78f312feb24e3ee95ac8bdd386cdb38f56fc0ab6846d27edc66f522f3a7acd3d",  # f09469894
+    "468e5038dc58acf095bc71774e0f13a8c1864e87f48d715136198b022759dba6",  # freeze 2 (97cbe9b16)
 }
 MALFORMED_JSON = (
     b'{"synthetic": "\xff"}',
@@ -52,6 +55,12 @@ def registered_fixture():
     draft = json.loads(DRAFT.read_bytes())
     draft.update(status="registered", title="Synthetic registration fixture")
     return encode(draft)
+
+
+def controls_fixture():
+    pins = {role: sha256(role.encode()).hexdigest() for role in controls_manifest.ROLES}
+    pins["instrument_floor_schema"] = ctl_v2_adapter.SCHEMA_SHA
+    return ctl_v2_adapter.make_manifest("lm-ctl-01", "controls", pins)
 
 
 def cli(*args):
@@ -98,6 +107,33 @@ def object_paths(value, path=()):
 
 
 class VariantContractTests(unittest.TestCase):
+    def test_shared_dispatcher_validates_final_controls_and_refuses_other_routes(self):
+        raw = controls_fixture()
+        controls = controls_manifest.validate_manifest(raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = Path(tmp) / "synthetic-controls.json"
+            candidate.write_bytes(raw)
+            admitted = cli(candidate, "--final")
+            self.assertEqual((admitted.returncode, admitted.stdout, admitted.stderr),
+                             (0, b"ok lm-ctl-01 (final)\n", b""))
+
+            invalid = (
+                (dict(schema="unknown"), b"REFUSE unknown cadence manifest schema ID\n"),
+                (dict(schema="joulewise.cadence_look_manifest.hp.v1", look_id="lm-hp-01"),
+                 b"REFUSE unknown cadence manifest schema ID\n"),
+                (dict(look_id="lm-hp-01"),
+                 b"REFUSE unrecognized cadence manifest schema, look_kind and look_id combination\n"),
+                (dict(kit_id="hp-01"), b"REFUSE manifest failed validation\n"),
+                (dict(status="draft"), b"REFUSE manifest failed validation\n"),
+                (dict(pins=dict(controls["pins"], output_schema="0" * 64)),
+                 b"REFUSE manifest failed validation\n"),
+            )
+            for changes, notice in invalid:
+                with self.subTest(fields=tuple(changes)):
+                    candidate.write_bytes(encode(dict(controls, **changes)))
+                    refused = cli(candidate, "--final")
+                    self.assertEqual((refused.returncode, refused.stdout, refused.stderr), (2, b"", notice))
+
     def test_v2_variants_are_closed(self):
         for source in (QUALIFICATION, INSTRUMENT, STABILITY, DRAFT):
             original = json.loads(source.read_bytes())
@@ -136,6 +172,7 @@ class VariantContractTests(unittest.TestCase):
     def test_dispatch_accepts_only_closed_manifest_identity_triples(self):
         allowed = {
             (dispatch.V1, "interim", "lm-interim-01"),
+            (controls_manifest.SCHEMA_ID, "controls", "lm-ctl-01"),
             (dispatch.V2, "qualification", "lm-qual-01"),
             (dispatch.V2, "description", "lm-inst-01"),
             (dispatch.V2, "description", "lm-stab-01"),
@@ -147,9 +184,10 @@ class VariantContractTests(unittest.TestCase):
             for document in (json.loads(source.read_bytes()) for source in (QUALIFICATION, INSTRUMENT, STABILITY, DRAFT))
         }
         templates["lm-stab-02"] = dict(templates["lm-stab-01"], kit_index_path="f2-stab/KITS.json")
+        templates["lm-ctl-01"] = json.loads(controls_fixture())
         schemas = {schema for schema, _, _ in allowed} | {"unknown"}
-        kinds = {kind for _, kind, _ in allowed} | {"controls"}
-        look_ids = {look_id for _, _, look_id in allowed} | {"lm-qual-42", "lm-qualification-01"}
+        kinds = {kind for _, kind, _ in allowed}
+        look_ids = {look_id for _, _, look_id in allowed} | {"lm-qual-42", "lm-qualification-01", "lm-hp-01"}
         with tempfile.TemporaryDirectory() as tmp:
             candidate = Path(tmp) / "candidate.json"
             tool = Path(tmp) / "legacy.py"
@@ -213,7 +251,7 @@ class VariantContractTests(unittest.TestCase):
                         result = cli_with_closed_consumer(*args, channel="stderr", unbuffered=unbuffered)
                         self.assertEqual((result.returncode, result.stdout), (2, b""))
             connected = cli(interim, "--v1-tool", v1_tool, "--final")
-            self.assertEqual((connected.returncode, connected.stderr), (2, b"synthetic legacy refusal\n"))
+            self.assertEqual((connected.returncode, connected.stderr), (2, b"REFUSE manifest failed validation\n"))
 
     def test_dispatch_stdout_notices_survive_disconnected_reader(self):
         for args in (["validate", DRAFT], ["--help"], ["validate", "--help"]):
@@ -265,8 +303,8 @@ with patch.object(dispatch, "_dispatch", check_startup):
                 for case, argv, notice in (
                     ("parser", ["validate", "--bad-argument"], b"usage:"),
                     ("validator", ["validate", candidate], b"REFUSE unknown cadence manifest schema ID\n"),
-                    ("legacy", ["validate", interim, "--v1-tool", tool], b"fixture legacy refusal\n"),
-                    ("outer", ["outer-failure"], b"REFUSE synthetic outer refusal\n"),
+                    ("legacy", ["validate", interim, "--v1-tool", tool], b"REFUSE manifest failed validation\n"),
+                    ("outer", ["outer-failure"], b"REFUSE manifest failed validation\n"),
                 ):
                     with self.subTest(fd=fd, case=case):
                         marker = folder / f"{fd}-{case}"
@@ -362,6 +400,65 @@ raise SystemExit(97)
                         self.assertEqual((result.returncode, result.stdout, result.stderr),
                                          (2, b"", b"REFUSE invalid UTF-8 JSON manifest\n"))
 
+    def test_cli_candidate_schema_refusal_is_fixed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = Path(tmp) / "candidate.json"
+            for source in (DRAFT, QUALIFICATION, INSTRUMENT, STABILITY):
+                document = json.loads(source.read_bytes())
+                variants = (
+                    dict(document, unexpected=0),
+                    dict(document, outputs=dict(document["outputs"], synthetic_nested_key=0)),
+                )
+                for index, invalid in enumerate(variants):
+                    with self.subTest(look=source.name, case=index):
+                        candidate.write_bytes(encode(invalid))
+                        result = cli(candidate)
+                        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                         (2, b"", b"REFUSE manifest failed validation\n"))
+
+    def test_cli_registration_schema_refusal_is_fixed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = Path(tmp) / "candidate.json"
+            registration = Path(tmp) / "registration.json"
+            for registered in (registered_fixture(), QUALIFICATION.read_bytes()):
+                candidate.write_bytes(registered.replace(
+                    dispatch.REGISTRATION_PLACEHOLDER, json.dumps(H).encode()
+                ))
+                document = json.loads(registered)
+                variants = (
+                    dict(document, unexpected=0),
+                    dict(document, outputs=dict(document["outputs"], synthetic_nested_key=0)),
+                )
+                for index, invalid in enumerate(variants):
+                    with self.subTest(look=document["look_id"], case=index):
+                        registration.write_bytes(encode(invalid))
+                        result = cli(candidate, "--final", "--registration", registration)
+                        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                         (2, b"", b"REFUSE manifest failed validation\n"))
+
+    def test_cli_legacy_schema_refusal_is_fixed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidate = root / "candidate.json"
+            candidate.write_bytes(encode({
+                "schema": dispatch.V1, "look_kind": "interim", "look_id": "lm-interim-01",
+                "synthetic_unexpected_key": 0,
+            }))
+            tool = root / "legacy.py"
+            tool.write_text(
+                "import json, sys\n"
+                "from pathlib import Path\n"
+                "key = next(key for key in json.loads(Path(sys.argv[2]).read_bytes()) "
+                "if key.startswith('synthetic_'))\n"
+                "print(f'REFUSE unexpected key {key}')\n"
+                "print(f'REFUSE unexpected key {key}', file=sys.stderr)\n"
+                "raise SystemExit(1)\n",
+                encoding="utf-8",
+            )
+            result = cli(candidate, "--v1-tool", tool)
+            self.assertEqual((result.returncode, result.stdout, result.stderr),
+                             (2, b"", b"REFUSE manifest failed validation\n"))
+
     def test_dispatch_boundary_contains_arbitrary_pre_read_exceptions(self):
         script = """
 from pathlib import Path
@@ -426,6 +523,7 @@ raise SystemExit(97)
                                             capture_output=True, check=False)
                     self.assertEqual((result.returncode, result.stdout), (2, b""))
                     self.assertNotIn(b"Traceback", result.stderr)
+                    self.assertNotIn(b"synthetic injected failure", result.stderr)
 
     def test_v1_refuses_v2_look_ids_and_final_markers_before_delegating(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -513,7 +611,7 @@ raise SystemExit(97)
                             candidate.write_bytes(encode(trial))
                             result = cli("--final", candidate, *options)
                             self.assertEqual((result.returncode, result.stdout), (2, b""))
-                            self.assertIn(marker.encode(), result.stderr)
+                            self.assertEqual(result.stderr, b"REFUSE final manifest contains PENDING:CODE or OPEN-n\n")
 
     def test_filler_ban_by_kind(self):
         for source, mutate in (
@@ -678,6 +776,8 @@ raise SystemExit(97)
         with tempfile.TemporaryDirectory() as tmp:
             registration = Path(tmp).resolve() / "registration.json"
             description = Path(tmp) / "description.json"
+            controls = Path(tmp) / "controls.json"
+            controls.write_bytes(controls_fixture())
             payload = json.loads(INSTRUMENT.read_bytes())
             payload["status"] = "committed"
             for pin in payload["code_pins"].values():
@@ -694,6 +794,7 @@ raise SystemExit(97)
                 (description, ["--final"]),
                 (DRAFT, ["--final"]),
                 (QUALIFICATION, []),
+                (controls, ["--final"]),
             ):
                 with self.subTest(candidate=candidate.name), patch.object(Path, "read_bytes", guard):
                     with redirect_stderr(StringIO()) as stderr:
@@ -722,6 +823,25 @@ raise SystemExit(97)
                     dispatch.ManifestError, "qual-01.*span commitment"
                 ):
                     dispatch.validate_v2(final, final=True, registration=trusted)
+
+    def test_qualification_final_uses_rl188_registration(self):
+        registered = QUALIFICATION.read_bytes()
+        self.assertEqual(dispatch.validate_v2(registered)["look_id"], "lm-qual-01")
+        final = registered.replace(dispatch.REGISTRATION_PLACEHOLDER, json.dumps(H).encode())
+        self.assertEqual(
+            dispatch.validate_v2(final, final=True, registration=registered)["look_id"],
+            "lm-qual-01",
+        )
+        corrected = b"first_stamp + 1 + last_stamp"
+        self.assertEqual(final.count(corrected), 1)
+        for change, candidate in (
+            ("old tail formula", final.replace(corrected, b"first_stamp + last_stamp", 1)),
+            ("extra newline", final + b"\n"),
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(
+                dispatch.ManifestError, "differs outside the registered hash slots"
+            ):
+                dispatch.validate_v2(candidate, final=True, registration=registered)
 
     def test_rejects_invalid_final_candidate_before_registration_open(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -825,7 +945,7 @@ raise SystemExit(97)
     def test_qualification_bytes_unchanged(self):
         self.assertEqual(
             sha256(QUALIFICATION.read_bytes()).hexdigest(),
-            "d6fde6918023ea69051da45a6b0e3c06ffcfdafd8975a1773989324fa7c9bdab",
+            "82a8da3deadbc43fb61d213b748b57c6c29dab101e3c06ac4e36b9e69a83c3a0",
         )
         self.assertEqual(
             subprocess.check_output(
@@ -843,18 +963,32 @@ raise SystemExit(97)
             self.skipTest(f"interim comparison commit {INTERIM_REF} is absent from this checkout")
         self.assertEqual(ref.returncode, 0, ref.stderr)
 
-        def tree(ref):
-            result = subprocess.run(
-                ["git", "ls-tree", "-r", ref, "--", "docs/process/cadence/looks", "joulewise/cadence_looks"],
-                cwd=ROOT, capture_output=True, check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            return dict(line.split(b"\t")[::-1] for line in result.stdout.splitlines())
+        # Route B projects the public interim artifacts onto main. Its execution
+        # checkout carries the implementation pins checked by the v1 validator.
+        cadence = "docs/process/cadence"
+        look_dir = f"{cadence}/looks"
+        public_paths = (
+            f"{cadence}/kits/cl-dev-01.json",
+            f"{cadence}/kits/cl-dev-02.json",
+            f"{look_dir}/evidence/2026-11-14-mythos-passrate-rerun-REPORT.md",
+            f"{look_dir}/evidence/2026-11-15-q11-drift-10k-REPORT.md",
+            f"{look_dir}/look_manifest.schema.json",
+        )
 
-        interim = tree(INTERIM_REF)
+        def tree(ref):
+            entries = subprocess.check_output(
+                ["git", "ls-tree", "-r", ref, "--", look_dir, *public_paths], cwd=ROOT,
+                text=True,
+            )
+            return {
+                path: entry for entry, path in (line.split("\t") for line in entries.splitlines())
+                if path.startswith(f"{look_dir}/lm-interim-01.") or path in public_paths
+            }
+
         current = tree("HEAD")
-        for path in (interim.keys() & current.keys()) - {b"docs/process/cadence/looks/LOOKS.json"}:
-            self.assertEqual(current[path], interim[path], path)
+        ledger = json.loads((ROOT / look_dir / "LOOKS.json").read_bytes())
+        if current or any(row["look_id"] == "lm-interim-01" for row in ledger["looks"]):
+            self.assertEqual(current, tree(INTERIM_REF))
 
 
 class TransferManifestTests(unittest.TestCase):

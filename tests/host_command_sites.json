@@ -180,6 +180,24 @@
     "seam": "kit mode text only: exact match in the authenticated description kit rule"
   },
   {
+    "file": "joulewise/cadence_looks/description_pin_check.py",
+    "locator": "run_verifier:490e136ce1f59bbf",
+    "command": "python-isolated",
+    "seam": "Hash-only description input verifier: isolated child that hashes pinned opaque bytes before any decoder (RL-194a)."
+  },
+  {
+    "file": "joulewise/cadence_looks/controls_metadata.py",
+    "locator": "<module>:9d2be7ac15275504",
+    "command": "pmset",
+    "seam": "Pinned environment error-map field name in the ancillary metadata schema. The projector only validates JSON."
+  },
+  {
+    "file": "joulewise/cadence_looks/controls_metadata.py",
+    "locator": "<module>:f9ac4d62fd74bc36",
+    "command": "pmset",
+    "seam": "Pinned environment error-map field list in the ancillary metadata schema. The projector only validates JSON."
+  },
+  {
     "file": "joulewise/calibration_ledger.py",
     "locator": "_stop_custody_worker:80730f9e4c2a3989",
     "command": "kill",
@@ -642,6 +660,12 @@
     "seam": "documentation only: README prose quoting the installer's launchctl bootstrap/bootout; not executed (install_air_watch.sh runs it, and only when Ed runs the installer)"
   },
   {
+    "file": "scripts/align_r1_part_c.py",
+    "locator": "_pinned_trace_problems:2bd56ab03eeb3e96",
+    "command": "python-isolated",
+    "seam": "subprocess.run, imported at call time (PinnedD018ClosureTests patches it); the child loads only the pinned D-018 closure from a private directory"
+  },
+  {
     "file": "scripts/b5_e2e_synthetic.py",
     "locator": "_production_interrupt.killing_run:d9f606b4af0199bb",
     "command": "kill",
@@ -975,6 +999,12 @@
     "file": "scripts/gen_derivation_night.py",
     "locator": "render_region:4eb4fa4d76520b72",
     "command": "kill",
+    "seam": "none"
+  },
+  {
+    "file": "scripts/init_attempt_ledger.py",
+    "locator": "initialize:348b9f2fb40c4b57",
+    "command": "python-isolated",
     "seam": "none"
   },
   {

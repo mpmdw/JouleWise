@@ -734,7 +734,7 @@ class ContentAddressedInstrumentTests(unittest.TestCase):
                 "close_item": 1, "check_item": 2, "files": [entry]}
         span["offload_manifest_sha256"] = offload_manifest_bytes_sha256(span)
         pins = {"schema": "joulewise.cadence_look_input_pins.v1", "spans": [span]}
-        verifier = reader.CODE_ROOT / "joulewise/cadence_looks/description_inputs.py"
+        verifier = reader.CODE_ROOT / "joulewise/cadence_looks/description_pin_check.py"
         report = folder / "verification.json"
         result = subprocess.run([sys.executable, "-I", "-B", str(verifier), str(root), str(report)],
                                 input=fixture.wire(pins), capture_output=True, check=False)
@@ -1114,7 +1114,7 @@ os.path.lexists = _with_reservation
 
     def test_hash_only_verifier_and_confined_leg_nulls(self):
         world, witness, stream, pins = self._pinned_world()
-        verifier = reader.CODE_ROOT / "joulewise/cadence_looks/description_inputs.py"
+        verifier = reader.CODE_ROOT / "joulewise/cadence_looks/description_pin_check.py"
         command = [sys.executable, "-I", "-B", str(verifier), str(world.copy)]
         expected = fixture.sha(stream.read_bytes())
         path = str(stream.relative_to(world.copy))

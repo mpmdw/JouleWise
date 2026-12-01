@@ -341,7 +341,7 @@ class Snapshot:
         require(self.book.ancestor(self.receipts, self.commit), "unproven receipt chronology")
 
     def _verify_input_pins(self):
-        from .description_inputs import load_pin_list, pin_inventory, run_verifier
+        from .description_pin_check import load_pin_list, pin_inventory, run_verifier
 
         require(self.instrument, "input pins are authorized only for the instrument look")
         reference = self.manifest["inputs"]["pins"]
@@ -2215,13 +2215,15 @@ EXECUTABLE_DEPENDENCIES = {
     "scripts/run_state_items.py":
         "5f5b21cd0993bb1c6f5917384db56122c79a12cc935c040f2a696ab7cdccd125",
     "scripts/gen_current.py":
-        "8bc54f9d34ec7ee36139ddf5552478610aee1d05f4a04b3ab6477f0bf38216b4",
+        "c7875023aadfc102bb461f11826fef795750cdd03c6fece53230a462340540fb",
     "scripts/cadence_description_run.py":
         "6a16157e3e071518c78d71b1f1e01b3818d8008c32a76339ff764346ab9ad60c",
     "joulewise/cadence_looks/description_worker.py":
         "637f748460aa3e670f5809ebf34022dfd2dc416222765af6ca55e82386f344df",
     "joulewise/cadence_looks/description_inputs.py":
-        "4243d4b9a4335de0735e6738b812e30113129fcd798cd6278f9ef451799294de",
+        "2982fb746d8df9d391e333b57f266c1833d4832e2117da563f2423c906ca69ed",
+    "joulewise/cadence_looks/description_pin_check.py":
+        "81f604c0d3ad464f788519dae61655317d75a6e5a2c75b98612c31083ed497c3",
     "joulewise/cadence_looks/custody_pins.py":
         "cb764b6112597f8b43c8b366ace7f889a4339f880e3717515d48f0ca9fb5b44f",
     "joulewise/cadence_looks/transfer_release.py":
