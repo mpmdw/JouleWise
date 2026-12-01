@@ -1145,11 +1145,16 @@ def census(snapshot):
                     if positions[key]["disposition"] == "qualified"}
 
 
-def verify_gates(snapshot, qualified):
-    manifest_hash = snapshot.row["sha256"]
-    cold = snapshot.doc(AUTHORITY["cold"])
-    require(cold["look_id"] == snapshot.look and cold["manifest_sha256"] == manifest_hash
-            and cold["passed"] is True, "missing exact-manifest cold pass")
+def freeze2_from_authority_record(snapshot):
+    """Freeze 2 from the registered input inventory's authority/freeze.json.
+
+    This is the binding the frozen suites exercise: lm-interim-01's coefficient
+    hash with an agreeing twin, or a research-lead ruling naming that exact
+    hash. The executed record is lm-interim-01's LOOKS row and the
+    authorize-freeze2 item (RUN_STATE 612/614). Which committed record the
+    description looks must bind awaits a ruling; replace FREEZE2_AUTHORITY with
+    that verifier, which returns the effective hash or raises Refusal.
+    """
     freeze = snapshot.doc(AUTHORITY["freeze"])
     effective = freeze["freeze2_sha256"]
     ruling = freeze.get("ruling", {})
@@ -1157,6 +1162,18 @@ def verify_gates(snapshot, qualified):
             and (freeze["twin_agrees"] == "yes"
                  or (type(ruling.get("id")) is str and bool(ruling["id"])
                      and ruling["effective_sha256"] == effective)), "no effective freeze")
+    return effective
+
+
+FREEZE2_AUTHORITY = freeze2_from_authority_record
+
+
+def verify_gates(snapshot, qualified):
+    manifest_hash = snapshot.row["sha256"]
+    cold = snapshot.doc(AUTHORITY["cold"])
+    require(cold["look_id"] == snapshot.look and cold["manifest_sha256"] == manifest_hash
+            and cold["passed"] is True, "missing exact-manifest cold pass")
+    FREEZE2_AUTHORITY(snapshot)
     native = snapshot.doc(AUTHORITY["first_native"])
     require(native["gate"] == "native" and native["passed"] is True, "native hand-read pending")
     if snapshot.instrument:

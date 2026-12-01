@@ -207,5 +207,26 @@ class InstrumentKitTests(unittest.TestCase):
             reader._kit(Snapshot, "f2-hp-01", "b" * 64)
 
 
+class FreezeSeamTests(unittest.TestCase):
+    def test_gates_consult_the_freeze2_authority_seam(self):
+        class Snapshot:
+            look = reader.IDS[0]
+            row = {"sha256": "c" * 64}
+
+            @staticmethod
+            def doc(name):
+                if name == reader.AUTHORITY["cold"]:
+                    return {"look_id": reader.IDS[0], "manifest_sha256": "c" * 64, "passed": True}
+                raise AssertionError(f"read {name} after the freeze gate")
+
+        def pending(snapshot):
+            raise reader.Refusal("freeze 2 binding pending")
+
+        self.assertIs(reader.FREEZE2_AUTHORITY, reader.freeze2_from_authority_record)
+        with patch.object(reader, "FREEZE2_AUTHORITY", pending), \
+                self.assertRaisesRegex(reader.Refusal, "freeze 2 binding pending"):
+            reader.verify_gates(Snapshot, {})
+
+
 if __name__ == "__main__":
     unittest.main()
