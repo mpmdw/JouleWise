@@ -627,6 +627,70 @@ class Schemas(Scratch):
         self.check("restricted_schema", self.restricted(tables))
 
 
+class NativeLayout(Scratch):
+    """The production ledger layout end to end through stage 1's gates: ledger under docs/process/cadence/looks,
+    manifest and kits under the audit evidence path, and freeze 2 taken from lm-interim-01's own committed record."""
+
+    def native(self, twin):
+        w = world(self.base)
+        root = self.base / "native"
+        book = MainBook(root)
+        looks = reader.CONTROL
+
+        def path(name):
+            if name.startswith("manifests/"):
+                return f"{reader.CAMPAIGN}/looks/{Path(name).stem}.manifest.json"
+            return f"{reader.CAMPAIGN}/{name}" if name.startswith("kits/") else name
+
+        def project(commit):
+            names = subprocess.check_output(["git", "-C", str(w.repo), "ls-tree", "-rz", "--name-only", commit])
+            for name in filter(None, names.decode().split("\0")):
+                if name != "LOOKS.json":
+                    frozen.put(root / path(name), (w.repo / name).read_bytes())
+        project(w.reg)
+        registration = book.seal("invented native registration")
+        project(w.receipts)
+        receipts = book.seal("invented native receipts")
+        project(w.book.head)
+        for name in ("authority/copy.json", "roster.json"):
+            frozen.put(root / name, dict(frozen.read(root / name), receipt_commit=receipts))
+        schema = frozen.wire({"type": "object"})
+        frozen.put(root / looks / "lm-interim-01.output.schema.json", schema)
+        manifest = frozen.wire({"look_id": "lm-interim-01", "status": "committed", "outputs": {"schema": {
+            "path": f"{looks}/lm-interim-01.output.schema.json", "sha256": frozen.sha(schema)}}})
+        frozen.put(root / looks / "lm-interim-01.json", manifest)
+        coefficients, stage1 = frozen.sha(b"invented coefficients"), frozen.sha(b"invented interim stage 1")
+        report = frozen.wire(dict(look_id="lm-interim-01", manifest_sha256=frozen.sha(manifest), commit=registration,
+                                  stage1_sha256=stage1, coefficients_sha256=coefficients, twin_agrees=twin,
+                                  stage2_error="no"))
+        frozen.put(root / "public/lm-interim-01/PUBLIC.json", report)
+        (root / "public" / INST).mkdir()
+        interim = dict(look_id="lm-interim-01", status="run", manifest_path=f"{looks}/lm-interim-01.json",
+                       sha256=frozen.sha(manifest), stage1_sha256=stage1, output_sha256=frozen.sha(report),
+                       coefficients_sha256=coefficients, public_root="public")
+        row = dict(w.row, manifest_path=path(w.row["manifest_path"]), registration_commit=registration,
+                   input_hashes={path(name): frozen.sha((root / path(name)).read_bytes())
+                                 for name in w.row["input_hashes"]})
+        frozen.put(root / looks / "LOOKS.json", {"schema": reader.LEDGER_SCHEMA, "looks": [interim, row]})
+        book.seal("invented native admission")
+        return w, reader.Snapshot(root, INST, "stage1")
+
+    def test_stage1_gates_pass_on_the_real_freeze2_record(self):
+        w, snapshot = self.native("yes")
+        self.assertTrue(snapshot.native)
+        self.assertEqual(snapshot.stage_name, f"{reader.CONTROL}/stage1/{INST}.json")
+        document, qualified = reader.census(snapshot)
+        self.assertEqual(document["counts"], {"n_legs": len(w.good)})
+        self.assertEqual(set(reader.verify_gates(snapshot, qualified)), set(w.good))
+
+    def test_an_unagreed_twin_holds_stage1_whatever_the_fixture_record_says(self):
+        _, snapshot = self.native("no")
+        self.assertEqual(frozen.read(snapshot.book.root / "authority/freeze.json")["twin_agrees"], "yes")
+        _, qualified = reader.census(snapshot)
+        with self.assertRaisesRegex(reader.Refusal, "freeze 2"):
+            reader.verify_gates(snapshot, qualified)
+
+
 class PublicTip(Scratch):
     """A production ledger is read only when the local origin/main is the remote's main now."""
 
