@@ -281,11 +281,14 @@ jobs:
           print("ORDINARY SHARD ESTIMATES", ",".join(f"{value:.3f}" for value in totals))
           index = int(os.environ["SHARD_INDEX"])
           assigned = partitions[index - 1]
-          # The frozen lm-inst-01 supplements validate stage 1 with jsonschema. Only the shards that
-          # run them install it (the pin PR #868 used).
+          # The frozen lm-inst-01 supplements validate stage 1 with jsonschema, and the two builder
+          # modules hold it against their own schema reader. Only the shards that run them install it
+          # (the pin PR #868 used).
           schema_modules = {
               "tests.contracts.description_looks.test_inst01_rl190",
               "tests.contracts.description_looks.test_inst01_rl193",
+              "tests.contracts.description_looks.test_inst01_builder",
+              "tests.contracts.description_looks.test_inst01_registered",
           }
           if any(shard_tests._owning_module(unit, discovered) in schema_modules for unit in assigned):
               import subprocess

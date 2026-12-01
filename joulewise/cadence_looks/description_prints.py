@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 import io
+from itertools import accumulate
 import json
 import math
 import re
@@ -28,6 +29,9 @@ NS_PER_SECOND = 1_000_000_000
 HOLD_NS = 600 * NS_PER_SECOND
 MIN_SAMPLE_COVERAGE_PERCENT = 99            # RL-166 Q7, applied to each description print by RL-181
 SIDECAR_GAP_NS = 2 * NS_PER_SECOND          # U1 for the sidecar and for DC-in
+# The bundle writer derives an interval's start from its end in binary64. At an epoch below 2**31 s one ulp is
+# 2**-22 s (238 ns), so neighbours may share a few hundred nanoseconds. One microsecond bounds that dust.
+FLOAT_DUST_NS = 1_000
 RECOVERY_WINDOW_S = 10                      # RL-188 section 4.2: contiguous 10 s windows from the common anchor
 INTERVAL_LEDGER_MISMATCH = "interval_ledger_mismatch"
 RAIL_CSV_COLUMNS = ("interval_start_s", "interval_end_s", "timestamp_s", "source", "rail", "power_w")
@@ -215,6 +219,9 @@ class RailSupport:
     def __init__(self, bounds):
         self.bounds = bounds
         self.starts = [left for left, _ in bounds]
+        # The furthest end among the rows up to each one. An earlier, longer row may enclose later ones, so
+        # the last row that starts before a time is not the last row that covers it.
+        self.reach = list(accumulate((right for _, right in bounds), max))
 
     def __iter__(self):
         # (starts, bounds) in seconds: the interval evidence an admission observer may compare with its own.
@@ -224,7 +231,7 @@ class RailSupport:
     def gaps(self, start, stop):
         """Uncovered runs of [start, stop)."""
         edge = start
-        for left, right in self.bounds[max(0, bisect_right(self.starts, start) - 1):]:
+        for left, right in self.bounds[bisect_right(self.reach, start):]:     # every row before ends by ``start``
             if right <= start:
                 continue
             if left >= stop:
@@ -482,6 +489,16 @@ class Signals:
     def _rail_values_in(self, channel, a, b):
         chosen = [bounds for bounds in self._rail_support[channel].bounds if bounds[1] > a and bounds[0] < b]
         rails = RAILS if channel == "rail_sum" else (RAIL_CHANNELS[channel],)
+        if channel == "rail_sum":
+            # The GPU rail's rows are integrated row by row, overlap and all, because the pinned step-3 Trace
+            # integrates them so (RL-181 section 2.4). No ruling says what the summed waveform is where two
+            # triples share time, and adding both would count that time twice. Beyond binary64 dust the look
+            # stops, before any value of the interval is read, rather than print a doubled energy.
+            reach = None
+            for left, right in chosen:
+                require(reach is None or min(reach, right) - left <= FLOAT_DUST_NS,
+                        "rail_sum: recorded intervals share time beyond float dust; the summed waveform there is not ruled")
+                reach = right if reach is None else max(reach, right)
         wanted = {self._rail_rows[bounds, rail][0]: (bounds, rail)
                   for bounds in chosen for rail in rails if (bounds, rail) not in self._rail_values}
         gpu = {}

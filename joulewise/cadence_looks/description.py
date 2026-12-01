@@ -6,6 +6,13 @@ RL-193 section 4) and returns the census that is committed before the reservatio
 census, proves the gates, and scores each qualified leg through ``description_prints`` inside the confined worker.
 Nothing in this module opens a scoring file before ``score``.
 
+Under RL-230: a span's ID is the attempt ID the lead issued it under, taken from the one typed span index the
+manifest pins and matched on seven rows (``description_spans``); freeze 2 is decided by the audited row-scoped
+reader behind the one function ``freeze2_authority`` (``description_freeze2``), at stage 1 and again before the
+reservation, and no file of the look's own tree authorizes it; row-7 desk records are owed on the sample the
+manifest names. On the look's own ledger layout no gate passes unless the manifest pins its inputs
+(``Snapshot.require_registered_bindings``), and stage 1 commits an evidence record beside the census.
+
 The frozen acceptance contract of PR #868 names this path, the entry points ``Snapshot``, ``census``,
 ``verify_gates`` and ``score``, and the schemas lm-inst-01.{stage1,output,restricted}.schema.json. lm-ctl-01 reads
 the committed stage-1 artifact and the custody files ``hold.json`` and ``edges.json`` (RL-197).
@@ -25,7 +32,9 @@ import subprocess
 import sys
 from types import ModuleType
 
+from . import description_freeze2 as freeze2_reader
 from . import description_prints as prints
+from . import description_spans as spans
 from .description_prints import (                                    # noqa: F401  (the acceptance seam)
     CHANNELS, INTERVAL_LEDGER_MISMATCH, NS_PER_SECOND, RAILS, IntervalLedgerMismatch, Refusal, Signals,
     _support_metadata, decode, missing, print_leg, printed, require,
@@ -53,18 +62,24 @@ DESK_RECORDS = ("hand_table", "q1", "desk_final")
 DROP_WITNESSES = {"ended_without_member": "receipt", "queue_retired": "queue"}
 # A look that reached any of these is spent. `run` and `frozen` are the terminal words main's ledger uses.
 FINISHED = frozenset(("completed", "coalesced", "failed", "interrupted", "run", "frozen"))
+# Freeze 2 has no entry here: no file of the look's own tree authorizes it (RL-230 section 2.1).
 AUTHORITY = {"first_native": "authority/native.json", "piece1": "authority/piece1.json",
-             "freeze": "authority/freeze.json", "cold": "authority/cold.json", "copy": "authority/copy.json"}
+             "cold": "authority/cold.json", "copy": "authority/copy.json"}
+RULING = re.compile(r"RL-[0-9]+[a-z]?")
+STAGE1_EVIDENCE_SCHEMA = "joulewise.cadence_description_stage1_evidence.v1"
+# What the registered look's manifest must carry (RL-194, RL-194b, RL-230 sections 1.3, 2.2 and 6.3).
+PRODUCTION_INPUTS = ("pins", "span_index", "record", "row7_sample")
 SINGLE_TYPED_ITEM = re.compile(r"(?P<heading>[1-9][0-9]*\. \*\*[^\n]+\*\*)\n\n"
                                r"```item\n(?P<header>[^\n]+)\n```\n\n(?P<body>[^\n]+(?:\n[^\n]+)*)\n?")
 # The interim look pins the step-3 loader's bytes; the GPU rail is read through it (RL-181 section 2.4).
 STEP3_COMMIT = "eb449af6404ad302fd8e659fa733f97665044c5f"
 STEP3_PATH = "joulewise/cadence_looks/step3_energy_ratios.py"
 STEP3_SHA256 = "84a1a5530ab06e688b000c84f248b2c4e561e8330f37d3132ec47aa2572eb173"
-# The v2 manifest schema gained one optional member, the RL-194 ``inputs`` envelope. A manifest without that
-# member may keep the predecessor's pin while the extended schema validates it.
+# The v2 manifest schema gained optional members only: the RL-194 ``inputs`` envelope (pins, span index, input
+# record, row-7 sample), freeze 2's coefficient digest and RL-194b's public count. A manifest with no ``inputs``
+# may keep the predecessor's pin while the extended schema validates it; the registered look never does.
 V2_SCHEMA_BEFORE_INPUTS = "ca2e36dff49d4c9112a9ad9b9e880b8cfe7e6cb226df1f862f2459034c4e8320"
-V2_SCHEMA_WITH_INPUTS = "671bfcb65c4fcb75008bfa1758367672026fad7befc0d1ba26dde1e208653fa9"
+V2_SCHEMA_WITH_INPUTS = "53e027d1e006a1736fd19c152be2fe0ef93835271d4f8bcad70af9c9b9a918ad"
 PIN_PATHS = {
     "reader": "joulewise/cadence_looks/description.py",
     "manifest_schema": f"{CONTROL}/look_manifest.v2.schema.json",
@@ -282,32 +297,43 @@ def _select_row(ledger, look):
 
 
 def _binding_commit(book, ledger_path, row):
-    """The first commit on main's first-parent line that holds this exact row; a spent look has none."""
-    look, status = row["look_id"], row["status"]
+    """(the first commit of the unbroken run of this exact row up to main's tip, the first commit of the row
+    without its ``stage1_commit``) on main's first-parent line. A spent look has no binding.
+
+    The row's history runs one way (RL-193 section 5 item 7). ``committed`` rows come first, and blind
+    prerequisites may still revise them. Then, at most, the final row before it names its artifact's commit.
+    Then the final row, unchanged from its first commit to the tip. The pointer is gained at most once and
+    never lost, and after the complete row nothing appears but that row. (The acceptance suite's RL-193 control
+    introduces the row already complete, so an earlier form is not required.)
+    """
+    look, final = row["look_id"], row["status"] == "stage1_committed"
     unpointed = {key: value for key, value in row.items() if key != "stage1_commit"}
-    bound, seen = None, set()
+    history = []
     for commit in reversed(book.history(book.head, ledger_path)):
         if ledger_path not in book.tree(commit):
-            require(bound is None, "ledger removed after binding")
+            require(not history, "ledger removed after the look's row")
             continue
         rows = [item for item in decode(book.blob(commit, ledger_path))["looks"]
                 if type(item) is dict and item.get("look_id") == look]
         require(len(rows) <= 1, "duplicate look in ledger history")
-        if not rows:
-            require(bound is None, "look removed from ledger after binding")
+        require(bool(rows) or not history, "look removed from the ledger after its row")
+        if rows:
+            require(rows[0].get("status") not in FINISHED, "ledger already spent the look")
+            history.append((commit, rows[0]))
+    run = len(history)
+    while run and history[run - 1][1] == row:
+        run -= 1
+    require(run < len(history), "unbound or already committed stage-1 row")
+    first_unpointed = None
+    for commit, item in history[:run]:
+        if final and item == unpointed:
+            first_unpointed = first_unpointed or commit
             continue
-        item = rows[0]
-        require(item.get("status") not in FINISHED, "ledger already spent the look")
-        if item.get("status") == status:
-            # Stage 1 may follow revised blind prerequisites. Once stage 1 is committed its identity is fixed:
-            # the row may only gain the pointer to the commit that holds the artifact it already names.
-            require(status != "stage1_committed" or item in (row, unpointed), "stage-1 binding changed after commitment")
-            if item == row and bound is None:
-                bound = commit
-        seen.add(item.get("status"))
-    require(bound is not None and (status != "committed" or "stage1_committed" not in seen),
-            "unbound or already committed stage-1 row")
-    return bound
+        # Before its last run the complete row may not appear at all: that would be a pointer lost and regained.
+        require(item.get("status") == "committed",
+                "stage-1 binding changed after commitment" if final else "unbound or already committed stage-1 row")
+        require(first_unpointed is None, "the look's ledger row went backwards")
+    return history[run][0], first_unpointed
 
 
 class Snapshot:
@@ -327,12 +353,13 @@ class Snapshot:
         require(self.row.get("status") == ("committed" if stage == "stage1" else "stage1_committed"),
                 "wrong look ledger status")
         require(token(self.row.get("execution_host"), HOST), "the ledger row names no RL-184 execution host")
-        self.commit = _binding_commit(self.book, self.ledger_path, self.row)
+        self.commit, self.unpointed_commit = _binding_commit(self.book, self.ledger_path, self.row)
         self.registration = self.row["registration_commit"]
         # RL-190 section 3.4: the final manifest's commit precedes the row that binds this read.
         require(self.registration != self.commit and self.book.ancestor(self.registration, self.commit),
                 "registration must precede this read")
         self.stage_name = (f"{CONTROL}/stage1/" if self.native else "stage1/") + look + ".json"
+        self.evidence_name = self.stage_name.removesuffix(".json") + ".evidence.json"
         self.manifest_name = f"{CAMPAIGN}/looks/{look}.manifest.json" if self.native else f"manifests/{look}.json"
         require(self.row["manifest_path"] == self.manifest_name, "wrong registered manifest path")
         self.hashes = self.row["input_hashes"]
@@ -347,9 +374,12 @@ class Snapshot:
         self._destinations(root)
         self.step3_code = _validate_executables()
         self._validate_manifest()
-        self.input_spans = self.input_files = None
+        self.input_spans = self.input_files = self.span_index = self.row7_sample = None
+        self.freeze2 = self.provenance = self.positions = None
+        self.input_bindings, self.input_checks = {}, {}
         if "inputs" in self.manifest:
             self._verify_input_pins()
+            self._bind_span_inputs()
         self.roster = self.doc("roster.json")
         self.receipts = self.roster["receipt_commit"]
         # The collection may have closed before the final registration; it must precede this read.
@@ -366,25 +396,34 @@ class Snapshot:
     def doc(self, name, **options):
         return decode(self.read(name), **options)
 
-    def source_bytes(self, name, *, span_input=False):
-        """An operational record of the closed collection. Under RL-194 pins a span's file is admitted by its
-        Check-time hash before anything decodes it."""
-        entry = None
-        if span_input and self.input_files is not None:
-            parts = relative(name).parts
-            require(len(parts) >= 3 and parts[0] == "ops", "operational input is outside its pinned span")
-            entry = self.input_files.get("/".join(parts[1:]))
-            require(entry is not None, "operational input is absent from its Check-time pins")
+    def source_bytes(self, name):
+        """A committed input of the closed collection whose path this code chose (a kit): never a path taken
+        from the roster. Roster references go through ``operational``."""
         raw = self.read(name)
         require(self.book.tree(self.receipts).get(name) == self.book.tree(self.commit).get(name),
                 "input does not belong to the closed source snapshot")
+        return raw
+
+    def source(self, name, **options):
+        return decode(self.source_bytes(name), **options)
+
+    def operational_bytes(self, role, name, *, check_pinned=True):
+        """An operational record the roster names, in the one path form its role may have. The role and the
+        path are judged from the string before anything is opened, and no scoring file's name fits a role.
+        Under RL-194 pins a span's own file is admitted by its Check-time hash before anything decodes it."""
+        spans.role_path(role, name)
+        entry = None
+        if check_pinned and self.input_files is not None:
+            entry = self.input_files.get(name.removeprefix("ops/"))
+            require(entry is not None, f"{role}: {name} is absent from its Check-time pins")
+        raw = self.source_bytes(name)
         if entry is not None:
             require(len(raw) == entry["size"] and digest(raw) == entry["sha256"],
                     "operational bytes differ from their Check-time pin")
         return raw
 
-    def source(self, name, *, span_input=False, **options):
-        return decode(self.source_bytes(name, span_input=span_input), **options)
+    def operational(self, role, name, *, check_pinned=True, **options):
+        return decode(self.operational_bytes(role, name, check_pinned=check_pinned), **options)
 
     # ------------------------------------------------------------------------------------------------- manifest
     def _manifest(self):
@@ -427,7 +466,7 @@ class Snapshot:
     def _verify_input_pins(self):
         """RL-194 conditions 1 to 3 and RL-194a section 1: the manifest's pin list chains to the spans' public
         Check items, and a separate hash-only process finds every pinned file equal to its pin, first."""
-        from .custody_pins import check_chain_problems, load_pin_list
+        from .custody_pins import load_pin_list, run_state_item
         from .description_verify import inventory, run_verifier
 
         reference = self.manifest["inputs"]["pins"]
@@ -435,7 +474,18 @@ class Snapshot:
         require(digest(raw) == reference["sha256"], "input pin list differs from manifest")
         document = load_pin_list(raw)
         checks = self.book.blob(self.registration, "RUN_STATE.md").decode("utf-8")
-        require(not check_chain_problems(document, checks), "input pins do not chain to their public Check items")
+        self.input_checks = {}
+        for span in document["spans"]:
+            # RL-194 condition 2 on the item's labelled field: a digest elsewhere in the item binds nothing.
+            name, number, full = span["span_id"], span["check_item"], span["offload_manifest_sha256"]
+            item = run_state_item(checks, number)
+            require(item is not None, f"{name}: RUN_STATE has no single Check item {number}")
+            labelled = {match.group(1) for match in spans.LABELLED.finditer(item)}
+            require(len(labelled) == 1 and spans.printed_matches(next(iter(labelled)), full),
+                    f"{name}: Check item {number} does not name this span's offload manifest in its "
+                    f"labelled `manifest sha256` field ({len(labelled)} labelled digests)")
+            receipts = [entry["sha256"] for entry in span["files"] if entry["path"] == "runner_receipt.json"]
+            self.input_checks[name] = (receipts[0] if receipts else None, full, number, labelled.pop())
         files = inventory(document)
         expected = {"status": "pass", "digests": {name: {"pinned_sha256": entry["sha256"],
                                                          "observed_sha256": entry["sha256"]}
@@ -443,6 +493,43 @@ class Snapshot:
         require(decode(run_verifier(self.copy_root, raw)) == expected, "hash-only input verification refused")
         self.input_spans = {span["span_id"]: span["runner_commit"] for span in document["spans"]}
         self.input_files = files
+
+    def require_registered_bindings(self):
+        """The registered look passes no gate on less than its rulings bind: the RL-194 pins, the span index, the
+        input record and the row-7 sample (RL-230 sections 1.3 and 6.3), freeze 2's coefficient digest (section
+        2.2 item 3) and RL-194b's public count are all in the manifest. ``verify_gates`` calls this first, so an
+        unbound manifest writes no stage 1, makes no reservation and is handed no scoring path. (It is a gate
+        and not a condition of construction because the acceptance suite's ``test_v2_native_inst_*`` cases
+        build a snapshot and a census on this layout from a manifest with no ``inputs``.)"""
+        doc = self.manifest
+        inputs = doc.get("inputs")
+        require(type(inputs) is dict and all(name in inputs for name in PRODUCTION_INPUTS),
+                "the registered manifest must pin its inputs: " + ", ".join(f"inputs.{name}" for name in PRODUCTION_INPUTS))
+        require(token(doc["freeze2"].get("coefficients_sha256"), SHA),
+                "the registered manifest pins no freeze-2 coefficient digest")
+        require(doc["outputs"]["counts"] == ["n_legs", INTERVAL_LEDGER_COUNT],
+                "the registered manifest does not declare the public interval-ledger mismatch count")
+
+    def _bind_span_inputs(self):
+        """The lead's typed span index and the one input record, each by the sha256 the manifest pins, and the
+        row-7 sample the manifest names."""
+        inputs = self.manifest["inputs"]
+        self.input_bindings = {}
+        for name in ("span_index", "record"):
+            if name in inputs:
+                reference = inputs[name]
+                raw = self.read(reference["path"])
+                require(digest(raw) == reference["sha256"], f"inputs.{name} differs from the sha256 the manifest pins")
+                self.input_bindings[name] = reference["sha256"]
+                if name == "span_index":
+                    self.span_index = spans.SpanIndex(raw)
+        if "row7_sample" in inputs:
+            sample = inputs["row7_sample"]
+            require(type(sample) is list and bool(sample) and len(set(sample)) == len(sample)
+                    and all(type(span) is str and bool(span) for span in sample), "invalid row-7 sample list")
+            require(self.span_index is None or set(sample) <= self.span_index.rows.keys(),
+                    "the row-7 sample names a span the index does not hold")
+            self.row7_sample = frozenset(sample)
 
     # --------------------------------------------------------------------------------------------- destinations
     def _destinations(self, root):
@@ -489,17 +576,63 @@ class Snapshot:
 
     def check_stage1(self, census):
         """RL-190 section 3.4: manifest commit before the stage-1 artifact, the artifact before the row that
-        binds the reservation, and the committed bytes are this census."""
+        binds the reservation, and the committed bytes are this census. On the registered route the stage-1
+        evidence record committed beside it is checked too."""
         artifact = self.row.get("stage1_commit")
         require(self.row.get("stage1_path") == self.stage_name and token(self.row.get("stage1_sha256"), SHA)
                 and token(artifact, OID), "invalid stage-1 binding")
         require(artifact not in (self.registration, self.commit) and self.book.ancestor(self.registration, artifact)
                 and self.book.ancestor(artifact, self.commit), "stage-1 artifact is out of order")
+        # The row may say `stage1_committed` before it names the artifact's commit, never before that commit.
+        require(self.unpointed_commit is None or self.book.ancestor(artifact, self.unpointed_commit),
+                "the ledger called stage 1 committed before its artifact was")
         require(self.stage_name not in self.book.tree(self.registration),
                 "stage 1 already exists at manifest registration")
         raw = self.book.working(self.stage_name, self.commit, self.row["stage1_sha256"])
         require(self.book.blob(artifact, self.stage_name) == raw, "wrong stage-1 artifact bytes")
         require(raw == canonical(census), "stage 1 disagrees with its source snapshot")
+        self._check_stage1_event(census)
+
+    def _check_stage1_event(self, census):
+        """lm-ctl-01's reader takes the instrument's stage 1 from a ``stage1`` event of the ledger. Where the
+        ledger carries one for this look it is the only one, and it says what the row and the census say."""
+        events = self.ledger.get("events", [])
+        require(type(events) is list, "invalid ledger event list")
+        mine = [event for event in events if type(event) is dict and event.get("look_id") == self.look
+                and event.get("kind") == "stage1"]
+        require(len(mine) <= 1 and all(event == {
+            "kind": "stage1", "look_id": self.look, "stage1_sha256": self.row["stage1_sha256"],
+            "n_legs": census["counts"]["n_legs"], "manifest_sha256": self.row["sha256"]} for event in mine),
+            "the ledger's stage1 event disagrees with the row or the census")
+
+    def stage1_evidence(self, census):
+        """What stage 1 commits beside the census (RL-230 sections 1.3 and 2.2 item 4): the five values the
+        freeze-2 reader returned, and each span's ID source. Hashes, ids, listed words and item numbers only."""
+        require(self.freeze2 is not None and self.provenance is not None, "stage-1 evidence precedes its gates")
+        return {"schema": STAGE1_EVIDENCE_SCHEMA, "look_id": self.look, "manifest_sha256": self.row["sha256"],
+                "stage1_sha256": digest(canonical(census)), "freeze2": self.freeze2,
+                "span_index_sha256": self.input_bindings.get("span_index"),
+                "input_record_sha256": self.input_bindings.get("record"), "spans": self.provenance}
+
+    def check_stage1_evidence(self, census):
+        """On the registered route, after the gates and before the reservation: the evidence record stage 1
+        committed beside the census is the one the ledger row binds. Stage 2 requires its last three freeze-2
+        values unchanged and its ``main_commit`` to be stage 1's or a descendant (RL-230 section 2.2 item 4);
+        every other member is re-derived and must be equal."""
+        artifact, bound = self.row.get("stage1_commit"), self.row.get("stage1_evidence_sha256")
+        require(token(bound, SHA), "the ledger row does not bind the stage-1 evidence record")
+        raw = self.book.working(self.evidence_name, self.commit, bound)
+        require(self.book.blob(artifact, self.evidence_name) == raw, "wrong stage-1 evidence bytes")
+        recorded, expected = decode(raw), self.stage1_evidence(census)
+        require(type(recorded) is dict and recorded.keys() == expected.keys() and raw == canonical(recorded),
+                "malformed stage-1 evidence record")
+        then = freeze2_reader.checked(recorded["freeze2"])
+        require(all(recorded[name] == expected[name] for name in expected if name != "freeze2"),
+                "stage-1 evidence disagrees with its source snapshot")
+        require(all(then[name] == self.freeze2[name] for name in freeze2_reader.STABLE),
+                "freeze 2 changed after stage 1")
+        require(self.book.ancestor(then["main_commit"], self.freeze2["main_commit"]),
+                "freeze 2 was read at stage 1 on a main that is not in this main's history")
 
     @cached_property
     def drop_authorizations(self):
@@ -615,30 +748,29 @@ def eligibility_reasons(op, receipt, cap):
     return [reason for reason, passed in checks if not passed]
 
 
-def _receipt_span_id(snapshot, references, receipt):
-    span_id = receipt.get("span_id")
-    require(span_id is None or (type(span_id) is str and bool(span_id)), "invalid receipt span ID")
-    return span_id
+def _span_identity(snapshot, receipt_path, receipt, raw, kit, kit_sha):
+    """(span ID, its source, the attempt) of the span whose receipt is at ``receipt_path``.
 
-
-def _issued_item_span_id(snapshot, references, receipt):
-    """RL-200a section 2: where a receipt carries no ``span_id``, the attempt ID of the one RUN_STATE item that
-    issued the span, under the seven-part match. NOT BUILT: whether and how that rule reaches the f2-inst
-    receipts is with the research lead. Returning None refuses the span by name instead of guessing."""
-    return None
-
-
-# In order. Each source answers a span ID or None; a span no source answers is refused (never a KeyError).
-SPAN_ID_SOURCES = (("receipt_span_id", _receipt_span_id), ("issued_item", _issued_item_span_id))
-
-
-def span_identity(snapshot, references, receipt):
-    for name, source in SPAN_ID_SOURCES:
-        span_id = source(snapshot, references, receipt)
-        if span_id is not None:
-            return span_id, name
-    raise Refusal(f"{references['receipt']}: no admitted source gives this span an ID "
-                  "(RL-200a: the receipt has no span_id and the issued-item match is not ruled for this look)")
+    With the lead's typed span index (RL-230 section 1.3, the only source on the registered route) the span ID is
+    the attempt ID of the one index row this receipt meets on all seven rows of the match; ``issued_item`` is the
+    source. A receipt that carries its own ``span_id`` must then carry that same ID. With no index, which only a
+    synthetic book of the acceptance suite has, the receipt's own field answers. A span no source answers is
+    refused by name: order, path or the nearest item in time never stands in (RL-200a section 2).
+    """
+    directory = relative(receipt_path).parent.name
+    own = receipt.get("span_id")
+    require(own is None or (type(own) is str and bool(own)), f"{receipt_path}: invalid receipt span ID")
+    if snapshot.span_index is None:
+        require(own is not None, f"{receipt_path}: no admitted source gives this span an ID (RL-230 section 1.3: "
+                "the receipt has no span_id and the manifest pins no span index)")
+        return own, spans.SOURCE_RECEIPT, receipt.get("attempt")
+    row = snapshot.span_index.for_directory(directory)
+    span_id, attempt = spans.match_span(
+        row, directory=directory, receipt=receipt, kit_sha256=kit_sha, kit_pin=kit["frozen"]["commit"],
+        receipt_sha256=digest(raw), pinned=snapshot.input_checks.get(directory))
+    require(own in (None, span_id) and receipt.get("attempt", attempt) == attempt,
+            f"{span_id}: the receipt carries another span ID or attempt than the item that issued it")
+    return span_id, spans.SOURCE_INDEX, attempt
 
 
 def _wall(op, kit):
@@ -654,39 +786,55 @@ def _wall(op, kit):
 
 
 def _member(snapshot, references, kit, kit_sha):
-    """A position with a member bundle: never dropped, never re-run (RL-169a); its disposition and its detail."""
-    require(references.keys() == {"key", "issue", "receipt", "leg_record", *DESK_RECORDS},
-            "invalid position source inventory")
+    """A position with a member bundle: never dropped, never re-run (RL-169a); its disposition and its detail.
+
+    Every reference's role and path is settled before the first record is opened: the paths follow from the
+    receipt's own, so a reference cannot bring a file of another kind into an operational role.
+    """
+    indexed = snapshot.span_index is not None
     key = references["key"]
     kit_id, leg_id = key.split("/")
-    issue = snapshot.source(references["issue"], span_input=True)
-    receipt = snapshot.source(references["receipt"], span_input=True, parse_float=Decimal)
-    op = snapshot.source(references["leg_record"], span_input=True, parse_float=Decimal)
-    require(type(issue) is dict and type(receipt) is dict and type(op) is dict, "malformed operational record")
-    span_id, span_source = span_identity(snapshot, references, receipt)
-    attempt, roster = receipt.get("attempt"), receipt.get("legs")
+    require(type(references.get("receipt")) is str, "invalid position source inventory")
+    prefix = relative(spans.role_path("receipt", references["receipt"])).parent.as_posix()
+    directory = prefix.removeprefix("ops/")
+    sampled = True
+    if snapshot.row7_sample is not None:
+        # RL-230 section 6.3 item 1: row-7 evidence is owed on the sample the manifest names, not on every span.
+        require(indexed, "a row-7 sample needs the span index that names its spans")
+        sampled = snapshot.span_index.for_directory(directory)["attempt_id"] in snapshot.row7_sample
+    desk = DESK_RECORDS if sampled else ()
+    expected = {"leg_record": f"{prefix}/legs/{leg_id}/leg_record.json", **{role: f"{prefix}/{role}.json" for role in desk}}
+    if not indexed:
+        expected["issue"] = f"{prefix}/issue.json"      # with an index, its row is the typed issue record
+    require(references.keys() == {"key", "receipt", *expected}, "invalid position source inventory")
+    for role, path in expected.items():
+        require(references[role] == spans.role_path(role, path), f"{role}: position is not physically bound to its receipt")
+
+    raw = snapshot.operational_bytes("receipt", references["receipt"])
+    receipt = decode(raw, parse_float=Decimal)
+    require(type(receipt) is dict, "malformed operational record")
+    span_id, span_source, attempt = _span_identity(snapshot, references["receipt"], receipt, raw, kit, kit_sha)
+    op = snapshot.operational("leg_record", references["leg_record"], parse_float=Decimal)
+    require(type(op) is dict, "malformed operational record")
+    roster = receipt.get("legs")
     # RL-190 section 3.4 test 1: the receipt asserts its kit's sha256, and that digest is the manifest's.
     require(receipt.get("closed") is True and receipt.get("kit_id") == kit_id and receipt.get("kit_sha256") == kit_sha
             and integer(attempt, 1) and receipt.get("runner_pin") == kit["frozen"]["commit"]
             and type(roster) is list and 1 <= len(roster) <= 3 and all(token(leg, LEG) for leg in roster)
-            and len(set(roster)) == len(roster) and leg_id in roster
-            and issue == {**{field: receipt.get(field) for field in SPAN_FIELDS}, "span_id": span_id},
-            "receipt does not close its issued roster")
+            and len(set(roster)) == len(roster) and leg_id in roster, "receipt does not close its issued roster")
+    if not indexed:
+        require(snapshot.operational("issue", references["issue"])
+                == {**{field: receipt.get(field) for field in SPAN_FIELDS}, "span_id": span_id},
+                "receipt does not close its issued roster")
+        require(snapshot.input_spans is None or prefix == f"ops/{span_id}",
+                "operational projection has the wrong pinned span path")
     require(receipt.get("fresh_soak") is True, "no fresh soak for the issued span")
-    path = relative(references["receipt"])
-    require(len(path.parts) >= 3 and path.parts[0] == "ops" and path.name == "runner_receipt.json",
-            "receipt is outside the operational inventory")
-    prefix = path.parent.as_posix()
-    require(snapshot.input_spans is None or prefix == f"ops/{span_id}",
-            "operational projection has the wrong pinned span path")
-    require(references["issue"] == f"{prefix}/issue.json"
-            and references["leg_record"] == f"{prefix}/legs/{leg_id}/leg_record.json" and op.get("leg_id") == leg_id,
-            "position is not physically bound to its issue")
-    for role in DESK_RECORDS:
-        require(references[role] == f"{prefix}/{role}.json", "wrong desk evidence source")
-        evidence = snapshot.source(references[role], span_input=True)
-        require(evidence["span_id"] == span_id and type(evidence["attempt"]) is int and evidence["attempt"] == attempt
-                and evidence["record"] == role and evidence["passed"] is True,
+    require(op.get("leg_id") == leg_id, "position is not physically bound to its issue")
+    for role in desk:
+        # A desk record is the lead's projection of row-7 evidence, never a file of the span's offload.
+        evidence = snapshot.operational(role, references[role], check_pinned=not indexed)
+        require(type(evidence) is dict and evidence.get("span_id") == span_id and type(evidence.get("attempt")) is int
+                and evidence["attempt"] == attempt and evidence.get("record") == role and evidence.get("passed") is True,
                 "desk evidence does not prove this attempt")
     require(type(op["decode_cap_reached"]) is bool and type(op["loaded_flag"]) is bool and integer(op["decode_tokens"])
             and (op["prefill_tokens"] is None or integer(op["prefill_tokens"])) and type(op["quiet_spans_ns"]) is list
@@ -702,8 +850,14 @@ def _member(snapshot, references, kit, kit_sha):
     position = {"disposition": f"not_qualified:{reasons[0]}" if reasons else "qualified", "reasons": reasons,
                 "loaded_flag": op["loaded_flag"], "receipt": references["receipt"], "span_id": span_id,
                 "attempt": attempt, "span_leg_index": roster.index(leg_id), "over_time_budget": _wall(op, kit)}
+    provenance = {"span_id_source": span_source, "receipt": references["receipt"], "receipt_sha256": digest(raw),
+                  "legs": list(roster), "row7_sample": bool(desk) and snapshot.row7_sample is not None}
+    if indexed:
+        row = snapshot.span_index.rows[span_id]
+        provenance.update(issue_item=row["issue_item"]["number"], check_item=row["check_item"]["number"],
+                          batch_windows=list(receipt["batch_windows"]))
     row = {"nominal_prefill_tokens": plan["prefill_tokens"], "realised_decode_tokens": op["decode_tokens"],
-           "span_id_source": span_source}
+           "span_id_source": span_source, "span_directory": directory, "provenance": provenance}
     return position, (op, receipt, None, None, row)
 
 
@@ -736,8 +890,8 @@ def _drop_authorizations(snapshot):
 
 
 def _drop_witness(snapshot, key, role, path, kit_id, kit, kit_sha):
-    payload = snapshot.source_bytes(path, span_input=role == "receipt")
-    witness = decode(payload)
+    payload = snapshot.operational_bytes(f"drop_{role}", path, check_pinned=role == "receipt")
+    witness = decode(payload, parse_float=Decimal)
     require(type(witness) is dict, "invalid terminal drop witness")
     unrun = witness.get("unrun")
     require(type(unrun) is list and all(token(item, POSITION_KEY) for item in unrun) and len(set(unrun)) == len(unrun)
@@ -746,13 +900,15 @@ def _drop_witness(snapshot, key, role, path, kit_id, kit, kit_sha):
     if role == "receipt":
         members = witness.get("member_legs")
         require(witness.get("closed") is True and witness.get("kit_id") == kit_id and witness.get("kit_sha256") == kit_sha
-                and type(witness.get("span_id")) is str and bool(witness["span_id"]) and type(members) is list
-                and all(token(leg, LEG) for leg in members) and len(set(members)) == len(members)
+                and type(members) is list and all(token(leg, LEG) for leg in members) and len(set(members)) == len(members)
                 and all(item.startswith(kit_id + "/") and item.rsplit("/", 1)[1] not in members for item in unrun),
                 "drop witness is not a closed span for the committed kit")
+        span_id, _, _ = _span_identity(snapshot, path, witness, payload, kit, kit_sha)
+        witness = dict(witness, span_id=span_id)
         if snapshot.input_spans is not None:
             require(witness.get("runner_pin") == kit["frozen"]["commit"]
-                    and path == f"ops/{witness['span_id']}/runner_receipt.json",
+                    and path == f"ops/{relative(path).parent.name}/runner_receipt.json"
+                    and (snapshot.span_index is not None or relative(path).parent.name == span_id),
                     "closed span drop witness is not the pinned span's receipt")
     else:
         require(witness.get("final") is True and type(witness.get("queue_id")) is str and bool(witness["queue_id"]),
@@ -762,9 +918,11 @@ def _drop_witness(snapshot, key, role, path, kit_id, kit, kit_sha):
 
 def _dropped(snapshot, row, kit_id, kit, kit_sha):
     """RL-190 section 3.1: no member bundle exists and none will. The lead's typed item names the position and
-    each witness (the receipt of the span that ended without it, or the final queue record showing it unrun)."""
-    require(row.keys() == {"key", "drop"}, "invalid terminal drop roster row")
-    declaration = snapshot.doc(row["drop"])
+    each witness (the receipt of the span that ended without it, or the final queue record showing it unrun).
+    The declaration's path, and each witness's, is one its role may have before any of them is opened."""
+    require(row.keys() == {"key", "drop"} and row["drop"] == f"drops/{row['key']}.json",
+            "invalid terminal drop roster row")
+    declaration = snapshot.doc(spans.role_path("drop", row["drop"]))
     require(type(declaration) is dict, "invalid terminal drop declaration")
     reason = declaration.get("reason")
     primary = DROP_WITNESSES.get(reason) if type(reason) is str else None
@@ -774,6 +932,8 @@ def _dropped(snapshot, row, kit_id, kit, kit_sha):
             and declaration["key"] == row["key"] and declaration["status"] == "dropped"
             and declaration["authority"] == "lead", "unproven terminal drop")
     require(len({declaration[role] for role in roles}) == len(roles), "repeated drop witness")
+    for role in roles:
+        spans.role_path(f"drop_{role}", declaration[role])
     reference = declaration["typed_item_ref"]
     require(type(reference) is dict and reference.keys() == {"path", "number"} and reference["path"] == "RUN_STATE.md"
             and integer(reference["number"], 1), "invalid terminal drop item reference")
@@ -790,7 +950,10 @@ def _dropped(snapshot, row, kit_id, kit, kit_sha):
 
 def _reconcile_bundles(snapshot, kits, issued, empty_closes):
     """The closed operational tree against the roster: a bundle the roster does not name, for one of the three
-    kits, is a concealed member or a second attempt, and refuses."""
+    kits, is a concealed member or a second attempt, and refuses. With a span index its rows and the tree's
+    receipts are one to one (RL-230 section 1.3): no row without its receipt, no receipt without its row."""
+    indexed = snapshot.span_index is not None
+    identity_files = ("runner_receipt.json",) if indexed else ("issue.json", "runner_receipt.json")
     receipts = {path: members for _, path, members in issued.values()}
     bundles = defaultdict(set)
     for name in snapshot.book.tree(snapshot.receipts):
@@ -805,13 +968,12 @@ def _reconcile_bundles(snapshot, kits, issued, empty_closes):
         receipt = f"{prefix}/runner_receipt.json"
         if receipt in receipts:
             require(receipt not in empty_closes, "member receipt also claims an empty span")
-            require(entries == {"issue.json", "runner_receipt.json",
-                                *(f"legs/{leg}/leg_record.json" for leg in receipts[receipt])},
+            require(entries == {*identity_files, *(f"legs/{leg}/leg_record.json" for leg in receipts[receipt])},
                     "operational bundle differs from its issued roster")
         elif receipt in empty_closes:
-            require(entries <= {"issue.json", "runner_receipt.json"}, "closed empty span has a concealed member")
+            require(entries <= set(identity_files), "closed empty span has a concealed member")
             if "issue.json" in entries:
-                issue = snapshot.source(f"{prefix}/issue.json", span_input=True)
+                issue = snapshot.operational("issue", f"{prefix}/issue.json")
                 require(all(issue[field] == empty_closes[receipt][field] for field in ("kit_id", "kit_sha256", "span_id")),
                         "empty span close differs from its issue")
         else:
@@ -819,9 +981,15 @@ def _reconcile_bundles(snapshot, kits, issued, empty_closes):
             require(bool(identities), "operational member bundle has no source identity")
             for entry in identities:
                 # Under pins the identity passes its Check-time hash before it is decoded, like a roster file.
-                identity = (snapshot.source(f"{prefix}/{entry}", span_input=True) if snapshot.input_files is not None
-                            else decode(snapshot.book.blob(snapshot.receipts, f"{prefix}/{entry}")))
+                role = "issue" if entry == "issue.json" else "receipt"
+                identity = (snapshot.operational(role, f"{prefix}/{entry}") if snapshot.input_files is not None
+                            else decode(snapshot.book.blob(snapshot.receipts, spans.role_path(role, f"{prefix}/{entry}"))))
                 require(identity["kit_id"] not in kits, "unlisted operational bundle for admitted kit")
+    if indexed:
+        matched = {span_id for _, span_id in issued} | {witness["span_id"] for witness in empty_closes.values()}
+        absent = sorted(snapshot.span_index.rows.keys() - matched)
+        require(not absent, f"{absent[0] if absent else ''}: span index row has no receipt in the closed collection "
+                f"({len(absent)} such rows)")
 
 
 def census(snapshot):
@@ -830,7 +998,8 @@ def census(snapshot):
     require(type(rows) is list and all(type(row) is dict and type(row.get("key")) is str for row in rows),
             "malformed commitment roster")
     kits = _kits(snapshot)
-    positions, details, issued, spans, empty_closes = {}, {}, {}, defaultdict(set), {}
+    indexed = snapshot.span_index is not None
+    positions, details, issued, legs_of, empty_closes = {}, {}, {}, defaultdict(set), {}
     by_kit = {kit_id: {"qualified": 0, "not_qualified": 0, "dropped": 0, "reasons": {"not_qualified": {}, "dropped": {}}}
               for kit_id in kits}
     for row in sorted(rows, key=lambda entry: entry["key"]):
@@ -843,11 +1012,14 @@ def census(snapshot):
             if empty_close is not None:
                 empty_closes[empty_close[0]] = empty_close[1]
         else:
+            # RL-230 section 1.3: stage 1 refuses a roster leg with no index row.
+            require(not indexed or (kit_id, leg_id) in snapshot.span_index.legs,
+                    f"{key}: the roster leg has no span index row")
             position, details[key] = _member(snapshot, row, kit, kit_sha)
             identity = (kit_id, position["span_id"])
             binding = (position["attempt"], position["receipt"], tuple(details[key][1]["legs"]))
             require(issued.setdefault(identity, binding) == binding, "conflicting span attempts")
-            spans[identity].add(leg_id)
+            legs_of[identity].add(leg_id)
         positions[key] = position
         category, _, reason = position["disposition"].partition(":")
         by_kit[kit_id][category] += 1
@@ -855,15 +1027,26 @@ def census(snapshot):
             by_kit[kit_id]["reasons"][category][reason] = by_kit[kit_id]["reasons"][category].get(reason, 0) + 1
     # RL-190 section 3.1 and register row 3: all 36 positions are terminal; none is pending or silently absent.
     require(len(positions) == POSITIONS, "instrument population is not terminal")
-    require(all(spans[identity] == set(binding[2]) for identity, binding in issued.items()),
+    require(all(legs_of[identity] == set(binding[2]) for identity, binding in issued.items()),
             "receipt names positions absent from the snapshot")
     _reconcile_bundles(snapshot, kits, issued, empty_closes)
     if snapshot.input_spans is not None:
+        # The Check-time pins are the spans of this roster, each on its own runner: by receipt directory.
         runners = {}
-        for receipt in (*(detail[1] for detail in details.values()), *empty_closes.values()):
-            require(runners.setdefault(receipt["span_id"], receipt["runner_pin"]) == receipt["runner_pin"],
+        for path, receipt in (*((detail[4]["provenance"]["receipt"], detail[1]) for detail in details.values()),
+                              *empty_closes.items()):
+            directory = relative(path).parent.name
+            require(runners.setdefault(directory, receipt["runner_pin"]) == receipt["runner_pin"],
                     "conflicting Check-time runner for one span")
         require(runners == snapshot.input_spans, "Check-time pins differ from the issued span roster")
+    provenance = {}
+    for key, detail in details.items():
+        span = positions[key]["span_id"]
+        require(provenance.setdefault(span, detail[4]["provenance"]) == detail[4]["provenance"],
+                "one span has two receipts")
+    require(snapshot.row7_sample is None or snapshot.row7_sample <= provenance.keys(),
+            "the row-7 sample names a span with no member on the roster")
+    snapshot.provenance, snapshot.positions = dict(sorted(provenance.items())), positions
     qualified = {key: detail for key, detail in details.items() if positions[key]["disposition"] == "qualified"}
     document = {"look_id": snapshot.look,
                 "source_snapshot": {"receipt_commit": snapshot.receipts,
@@ -873,59 +1056,56 @@ def census(snapshot):
 
 
 # ------------------------------------------------------------------------------------------------------ gates
-def _freeze2_authority_record(snapshot):
-    """The committed authority record PR #868's acceptance contract gates on."""
-    freeze = snapshot.doc(AUTHORITY["freeze"])
-    effective, ruling = freeze["freeze2_sha256"], freeze.get("ruling", {})
-    require(freeze["look_id"] == snapshot.manifest["freeze2"]["look_id"] == "lm-interim-01" and token(effective, SHA)
-            and (freeze["twin_agrees"] == "yes" or (type(ruling.get("id")) is str and bool(ruling["id"])
-                                                    and ruling["effective_sha256"] == effective)),
-            "no effective freeze")
-    return effective
-
-
-def _freeze2_interim_record(snapshot):
-    """The real record on main: lm-interim-01's own row, manifest, schema and committed PUBLIC.json, each bound
-    to the next by sha256, with ``twin_agrees = yes`` (RL-221; RL-184 section 2.3 reads the naming record only
-    when the twin did not agree, and no such record exists). Every byte is read from the binding commit."""
-    book, at = snapshot.book, snapshot.commit
-    row = _select_row(decode(book.blob(at, snapshot.ledger_path)), "lm-interim-01")
-    require(row.get("status") in ("run", "frozen") and row.get("public_root") == "public"
-            and row.get("manifest_path") == f"{CONTROL}/lm-interim-01.json", "freeze 2: the interim look has not run")
-    manifest_raw = book.blob(at, row["manifest_path"])
-    require(digest(manifest_raw) == row["sha256"], "freeze 2: the interim manifest differs from its ledger pin")
-    manifest = decode(manifest_raw)
-    schema = manifest["outputs"]["schema"]
-    require((manifest.get("status"), manifest.get("look_id")) == ("committed", "lm-interim-01")
-            and schema["path"] == f"{CONTROL}/lm-interim-01.output.schema.json"
-            and digest(book.blob(at, schema["path"])) == schema["sha256"],
-            "freeze 2: the interim manifest or its public schema is not the committed one")
-    report_raw = book.blob(at, "public/lm-interim-01/PUBLIC.json")
-    require(digest(report_raw) == row["output_sha256"], "freeze 2: the public report differs from its ledger pin")
-    report = decode(report_raw)
-    effective = row["coefficients_sha256"]
-    require(report.get("look_id") == "lm-interim-01" and report.get("manifest_sha256") == row["sha256"]
-            and report.get("stage1_sha256") == row["stage1_sha256"] and report.get("coefficients_sha256") == effective
-            and token(effective, SHA) and report.get("stage2_error") == "no" and report.get("twin_agrees") == "yes",
-            "freeze 2: the public report does not record an agreed freeze")
-    require(token(report.get("commit"), OID) and book.ancestor(report["commit"], at),
-            "freeze 2: the execution commit is not in main's history")
-    return effective
+def freeze2_authority(snapshot):
+    """The ONE freeze-2 read (RL-230 section 2.2): the audited row-scoped reader, run unchanged from a clean
+    export of its pinned commit against current main, with the coefficient digest this look's manifest pins.
+    Returns the reader's five values. Tests replace this function, never the path that calls it, as RL-184 ruled
+    for the host. There is no second reader and no fallback: no file of the look's own tree is consulted."""
+    return freeze2_reader.audited_freeze2(snapshot.book.root, snapshot.manifest["freeze2"].get("coefficients_sha256"))
 
 
 def verify_freeze2(snapshot):
-    """Freeze 2 is in effect. This is the ONE place that decides it (RL-190 section 3.5: stage 1 and the
-    reservation each check it). Which record is the authority is pending with the research lead: PR #868's
-    contract gates on a committed ``authority/freeze.json``; the real record is lm-interim-01's ledger row and
-    public report (RUN_STATE 612 and 614, RL-221). A production ledger takes the real record."""
-    return (_freeze2_interim_record if snapshot.native else _freeze2_authority_record)(snapshot)
+    """Freeze 2 is in effect on the main this book authenticated; stage 1 and the reservation each call this
+    (RL-190 section 3.5). The five returned values are kept for stage 1's evidence and stage 2's comparison."""
+    require(snapshot.manifest["freeze2"]["look_id"] == freeze2_reader.INTERIM, "wrong freeze-2 look")
+    evidence = freeze2_reader.checked(freeze2_authority(snapshot),
+                                      snapshot.manifest["freeze2"].get("coefficients_sha256"))
+    # An older or a newer main than the one whose ledger row this run read is another book: start again.
+    require(evidence["main_commit"] == snapshot.book.head, "freeze 2 was read on a main this run did not authenticate")
+    require(snapshot.freeze2 in (None, evidence), "freeze 2 changed during this run")
+    snapshot.freeze2 = evidence
+    return evidence
+
+
+def _verify_cold_pass(snapshot, positions):
+    """RL-190 sections 3.1 and 3.5: one named ruling passes this exact manifest and lists the dropped and the
+    not-qualified positions separately, by id and reason. The census must be the population that ruling passed."""
+    cold = snapshot.doc(AUTHORITY["cold"])
+    require(cold["look_id"] == snapshot.look and cold["manifest_sha256"] == snapshot.row["sha256"]
+            and cold["passed"] is True, "missing exact-manifest cold pass")
+    lists = {"dropped": {}, "not_qualified": {}}
+    for key, position in positions.items():
+        category, _, reason = position["disposition"].partition(":")
+        if category != "qualified":
+            lists[category][key] = reason
+    for name, expected in lists.items():
+        if name in cold or snapshot.native:
+            require(type(cold.get(name)) is dict and cold[name] == expected,
+                    f"the cold pass lists other {name} positions than this census")
+    if snapshot.native:
+        bindings = cold.get("bindings")
+        require(token(cold.get("ruling"), RULING), "the cold pass names no ruling")
+        require(type(bindings) is dict and bindings.get("manifest_sha256") == snapshot.row["sha256"]
+                and bindings.get("input_record_sha256") == snapshot.input_bindings["record"],
+                "the cold pass does not bind this manifest and its input record")
 
 
 def verify_gates(snapshot, qualified):
     """Every gate that governs the reservation; returns each qualified leg's scoring paths, unopened."""
-    cold = snapshot.doc(AUTHORITY["cold"])
-    require(cold["look_id"] == snapshot.look and cold["manifest_sha256"] == snapshot.row["sha256"]
-            and cold["passed"] is True, "missing exact-manifest cold pass")
+    if snapshot.native:
+        snapshot.require_registered_bindings()
+    positions = snapshot.positions if snapshot.positions is not None else census(snapshot)[0]["positions"]
+    _verify_cold_pass(snapshot, positions)
     verify_freeze2(snapshot)
     for name in ("first_native", "piece1"):
         gate = snapshot.doc(AUTHORITY[name])
@@ -943,8 +1123,10 @@ def verify_gates(snapshot, qualified):
     for key, detail in qualified.items():
         sources[key] = {}
         for filename in VALUE_FILES:
+            # Under pins a leg's streams lie in its span's directory, which the census took from the receipt's
+            # own path: nothing here reads a receipt field.
             name = (f"{key}/{filename}" if snapshot.input_files is None
-                    else f"{detail[1]['span_id']}/legs/{detail[0]['leg_id']}/{filename}")
+                    else f"{detail[4]['span_directory']}/legs/{key.split('/')[1]}/{filename}")
             require(name in entries, "copy verification omits a per-leg input")
             if snapshot.input_files is not None:
                 pin = snapshot.input_files.get(name)
@@ -988,14 +1170,18 @@ EXECUTABLE_DEPENDENCIES = {
         "fab53ea66a636458bb8c36f0c5f5f3f014478db8351e246746c9b6bc7c62dd93",
     "joulewise/cadence_looks/custody_pins.py":
         "cb764b6112597f8b43c8b366ace7f889a4339f880e3717515d48f0ca9fb5b44f",
+    "joulewise/cadence_looks/description_freeze2.py":
+        "518ba77346f9d36c6d59a593ca435bdb9522e8547edd251e2290e0f5596bd655",
     "joulewise/cadence_looks/description_inputs.py":
         "2982fb746d8df9d391e333b57f266c1833d4832e2117da563f2423c906ca69ed",
     "joulewise/cadence_looks/description_prints.py":
-        "e1fd8faf08fded21d995ea72d57cc9d0d9e36b890c59f6fea678afb5a60c7719",
+        "e0a29345120082f465b6d5024f981f286625a78f75f6b88cba6b4552fbc7ffe1",
+    "joulewise/cadence_looks/description_spans.py":
+        "74aa1ca53754e1300d83d3879ea26a86c10745adde5c04ea888c0cd66fba0a50",
     "joulewise/cadence_looks/description_verify.py":
         "4a601d6ad12e911d638974b263d9dbb3da70b5e9f423673c08588a5bbbe33fbd",
     "joulewise/cadence_looks/description_worker.py":
-        "175be356b53e3474d5cdfaaa2e39d3c903e77a6474cd9d61b7d81fd288647d38",
+        "c9b780d822259da37ccd32a54f70628537b7e637a08e040708b8b40ce0fc86d0",
     "joulewise/cadence_looks/transfer_release.py":
         "9f826ee253b4f4039d5172c3e3535b6003e9499593bf3166907bb15d4776d953",
     "joulewise/idle_admission.py":

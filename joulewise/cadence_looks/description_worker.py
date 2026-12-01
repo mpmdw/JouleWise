@@ -1,8 +1,9 @@
 """Dedicated process and publication boundary of lm-inst-01.
 
-``stage1`` writes the energy-blind census for the lead to commit. ``stage2`` re-derives it, proves every gate,
-binds the public record, then makes the one-use ``RESTRICTED`` reservation, confines its own stdout and stderr
-there, scores, and publishes ``PUBLIC.json`` by one exclusive link. ``validate-public`` checks a candidate public record
+``stage1`` writes the energy-blind census for the lead to commit, and beside it, on the registered route, the
+evidence record of its freeze-2 read and span sources. ``stage2`` re-derives both, proves every gate, binds the
+public record, reads freeze 2 once more, then makes the one-use ``RESTRICTED`` reservation, confines its own
+stdout and stderr there, scores, and publishes ``PUBLIC.json`` by one exclusive link. ``validate-public`` checks a candidate public record
 against the committed sources and reserves nothing. ``host-id`` prints RL-184's literal for this machine.
 
 Exit 0 is success. Exit 2 is a refusal before any scoring input was read: nothing is consumed unless the
@@ -55,21 +56,32 @@ def _write_private(path, payload):
         _write(stream, payload)
 
 
+def _place(destination, payload):
+    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".stage1-", delete=False) as stream:
+        pending = Path(stream.name)
+        try:
+            _write(stream, payload)
+            os.link(pending, destination, follow_symlinks=False)
+        finally:
+            pending.unlink()
+
+
 def _commit_stage1(snapshot, document):
-    """The census appears under its registered name complete or not at all; an existing artifact refuses."""
+    """The census appears under its registered name complete or not at all; an existing artifact refuses. On the
+    registered route the evidence record (freeze 2's five values, each span's ID source) is placed first, so a
+    census never stands without it."""
     destination = snapshot.book.root / snapshot.stage_name
-    reader.require(not os.path.lexists(destination), "stage 1 already exists")
+    files = [(destination, reader.canonical(document))]
+    if snapshot.native:
+        files.insert(0, (snapshot.book.root / snapshot.evidence_name,
+                         reader.canonical(snapshot.stage1_evidence(document))))
+    reader.require(not any(os.path.lexists(path) for path, _ in files), "stage 1 already exists")
     reader.exact_directory(destination.parent.parent)
     with suppress(FileExistsError):
         destination.parent.mkdir()
     reader.exact_directory(destination.parent)
-    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".stage1-", delete=False) as stream:
-        pending = Path(stream.name)
-        try:
-            _write(stream, reader.canonical(document))
-            os.link(pending, destination, follow_symlinks=False)
-        finally:
-            pending.unlink()
+    for path, payload in files:
+        _place(path, payload)
     _sync_directory(destination.parent)
 
 
@@ -153,6 +165,8 @@ def main(argv=None):
             os._exit(0)
 
         snapshot.check_stage1(document)
+        if snapshot.native:
+            snapshot.check_stage1_evidence(document)
         expected = snapshot.public_record(document)
         if arguments.stage == "validate-public":
             reader.require(snapshot.input_files is None, "the mismatch count requires confined scoring")
@@ -160,6 +174,7 @@ def main(argv=None):
             os._exit(0)
         public_bytes = snapshot.validate_public(expected, expected)
 
+        reader.verify_freeze2(snapshot)                 # again, on current main, as the last act before the reservation
         snapshot.restricted.mkdir(mode=0o700)           # the one-use reservation: exclusive, never removed
         _redirect(snapshot.restricted)
         confined = True

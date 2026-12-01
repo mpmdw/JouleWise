@@ -12,7 +12,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -29,15 +28,21 @@ ROOT = frozen_suite.ROOT
 INST = "lm-inst-01"
 MISMATCH = {"value": None, "reason": "interval_ledger_mismatch"}
 # kept and dropped per frozen module: a change in either is a change of what this build is judged against.
+# Every dropped case is a stability case (RL-230 section 6.2). No instrument case is masked.
 SELECTION = {"test_desc_looks_acceptance": (2322, 1075), "test_desc_looks_v22": (11323, 1980),
-             "test_desc_looks_rl190": (174, 13), "test_desc_looks_rl192b": (9, 22), "test_desc_looks_rl193": (36, 1)}
+             "test_desc_looks_rl190": (179, 8), "test_desc_looks_rl192b": (9, 22), "test_desc_looks_rl193": (37, 0)}
+REAL_FREEZE2 = reader.freeze2_authority
 
 
 class Scratch(unittest.TestCase):
+    """A scratch directory, with the one freeze-2 function answered by the synthetic book's own record
+    (frozen_suite.FREEZE2_FIXTURE). The Freeze2Reader tests put the real function back."""
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name).resolve()
+        frozen_suite.replace_freeze2(self)
 
 
 class Inventory(Scratch):
@@ -65,6 +70,21 @@ class Inventory(Scratch):
             kept, dropped = frozen_suite.cases(module)
             with self.subTest(module=module):
                 self.assertEqual((sum(map(len, kept.values())), len(dropped)), expected)
+                self.assertEqual(set(dropped.values()) - {frozen_suite.OUT_OF_SCOPE}, set())
+
+    def test_rl230_6_2_no_instrument_case_is_masked(self):
+        # Gate H5: the six host cases RL-193 did not retire run, by the entry point they name.
+        self.assertEqual(frozen_suite.RETIRED, {})
+        kept = {module: {case for names in frozen_suite.cases(module)[0].values() for case in names}
+                for module in ("test_desc_looks_rl190", "test_desc_looks_rl193")}
+        self.assertLessEqual({f"test_host_cli_{mode}" for mode in ("lower", "mixed", "missing", "malformed", "two")},
+                             kept["test_desc_looks_rl190"])
+        self.assertIn("test_hardware_identical_lines_one_value", kept["test_desc_looks_rl193"])
+        self.assertTrue((ROOT / "scripts/cadence_look_run.py").is_file())
+
+    def test_m2_the_suites_fixture_adapter_is_its_own_bytes(self):
+        self.assertEqual(sha256((ROOT / "tests/fixtures/description_gpu_rows.py").read_bytes()).hexdigest(),
+                         "e49dc65a1903dc9f6dd8ee489d9471bec76ae7a1a82fab48a5b77007242a750f")
 
 
 class HostLiteral(Scratch):
@@ -121,30 +141,15 @@ def census(w, stage="stage1"):
 
 
 class Stage1(Scratch):
-    def test_n4_6_receipt_without_span_id_refuses_by_name(self):
+    def test_n4_6_receipt_without_span_id_and_without_an_index_refuses_by_name(self):
         def strip(w, refs):
             if refs["key"] == "f2-inst-02/L001":
                 receipt = frozen.read(w.repo / refs["receipt"])
                 del receipt["span_id"]
                 frozen.put(w.repo / refs["receipt"], receipt)
         w = world(self.base, edit=strip)
-        with self.assertRaisesRegex(reader.Refusal, r"ops/span-f2-inst-02-L001/runner_receipt\.json.*RL-200a"):
+        with self.assertRaisesRegex(reader.Refusal, r"ops/span-f2-inst-02-L001/runner_receipt\.json.*RL-230"):
             census(w)
-
-    def test_rl200a_span_id_source_is_pluggable(self):
-        def strip(w, refs):
-            receipt = frozen.read(w.repo / refs["receipt"])
-            del receipt["span_id"]
-            frozen.put(w.repo / refs["receipt"], receipt)
-        w = world(self.base, edit=strip)
-
-        def from_issue(snapshot, references, receipt):      # a stand-in for the unruled issued-item match
-            return snapshot.source(references["issue"])["span_id"]
-        sources = (reader.SPAN_ID_SOURCES[0], ("issued_item", from_issue))
-        with mock.patch.object(reader, "SPAN_ID_SOURCES", sources):
-            document, qualified = census(w)
-        self.assertEqual(document["counts"], {"n_legs": len(w.good)})
-        self.assertEqual({detail[-1]["span_id_source"] for detail in qualified.values()}, {"issued_item"})
 
     def wall(self, budget_delta, wall_delta, flag):
         def planner(w, refs):
@@ -311,7 +316,9 @@ class MainBook(frozen.Book):
 
 class ControlsContract(Scratch):
     """RL-197: lm-ctl-01 reads the instrument manifest, its restricted schema, the committed stage-1 artifact and
-    the custody files hold.json and edges.json. Main's own consumer code is run on what this executor writes."""
+    the custody files hold.json and edges.json. Main's own consumer code is run on the files this executor
+    writes. What main's ledger reader makes of this executor's ledger history is in test_inst01_registered
+    (ControlsLedger), which runs that reader itself and synthesizes no event."""
 
     def outputs(self, ledger_edit=None):
         from joulewise.cadence_looks import controls_manifest as controls
@@ -332,13 +339,8 @@ class ControlsContract(Scratch):
         pin = {"commit": w.reg, "path": schema_path, "sha256": frozen.sha(schema)}
         instrument, channels, _ = controls._instrument_schema(
             {"instrument_manifest": manifest, "instrument_floor_schema": schema}, {w.reg: {schema_path: schema}}, pin)
-        stage1 = reader.canonical(document)
-        event = {"look_id": INST, "kind": "stage1", "status": "committed", "revision": w.reg,
-                 "stage1_sha256": frozen.sha(stage1), "manifest_sha256": frozen.sha(manifest),
-                 "n_legs": document["counts"]["n_legs"]}
-        members = controls._instrument_members({w.reg: {"instrument_stage1": stage1}}, [event],
-                                               {"ledger_commit": w.reg, "stage1_sha256": frozen.sha(stage1)},
-                                               instrument, frozen.sha(manifest))
+        kit_pins = {kit["kit_id"]: kit["sha256"] for kit in instrument["kits"]}
+        members = {key: (key.split("/")[0], kit_pins[key.split("/")[0]], key.split("/")[1]) for key in qualified}
         vocabulary = json.loads((ROOT / "docs/process/cadence/looks/lm-ctl-01.hold-reasons.v1.json").read_bytes())
         return controls, tables, members, channels, vocabulary, set(qualified)
 
@@ -438,6 +440,7 @@ class PinnedWorld(frozen.World):
         state.write_bytes(state.read_bytes() + "\n".join(reversed(checks)).encode())
         manifest = frozen.read(self.man)
         manifest["inputs"] = {"pins": {"path": self.PINS, "sha256": frozen.sha(pins)}}
+        manifest["outputs"]["counts"] = ["n_legs", reader.INTERVAL_LEDGER_COUNT]      # RL-194b, with the pins
         schema = reader.PIN_PATHS["manifest_schema"]
         frozen.put(self.repo / schema, (ROOT / schema).read_bytes())
         manifest["code_pins"]["manifest_schema"]["sha256"] = frozen.sha((ROOT / schema).read_bytes())
@@ -513,7 +516,7 @@ class PinnedInputs(Scratch):
             reader.Snapshot(pinned(self.base / "a").repo, INST, "stage1")
         with self.subTest("another digest in the Check item"):
             w = pinned(self.base / "b", printed_digest=lambda span: "f" * 64)
-            with self.assertRaisesRegex(reader.Refusal, "Check items"):
+            with self.assertRaisesRegex(reader.Refusal, "Check item .* labelled `manifest sha256` field"):
                 reader.Snapshot(w.repo, INST, "stage1")
 
 
@@ -698,7 +701,7 @@ class Boundary(Scratch):
         code, out, err, events = frozen.invoke(w, "stage1")
         self.assertEqual((code, out), (2, b""))
         self.assertIn(b"ops/span-f2-inst-02-L001/runner_receipt.json", err)
-        self.assertIn(b"RL-200a", err)
+        self.assertIn(b"RL-230", err)
         self.assertFalse([event for event in events if event[0] in ("open", "write")], events)
 
     def test_help_is_not_a_refusal(self):
@@ -739,70 +742,6 @@ class Boundary(Scratch):
             reader.Snapshot(w.repo, INST, "stage1")
 
 
-class NativeLayout(Scratch):
-    """The production ledger layout end to end through stage 1's gates: ledger under docs/process/cadence/looks,
-    manifest and kits under the audit evidence path, and freeze 2 taken from lm-interim-01's own committed record."""
-
-    def native(self, twin):
-        w = world(self.base)
-        root = self.base / "native"
-        book = MainBook(root)
-        looks = reader.CONTROL
-
-        def path(name):
-            if name.startswith("manifests/"):
-                return f"{reader.CAMPAIGN}/looks/{Path(name).stem}.manifest.json"
-            return f"{reader.CAMPAIGN}/{name}" if name.startswith("kits/") else name
-
-        def project(commit):
-            names = subprocess.check_output(["git", "-C", str(w.repo), "ls-tree", "-rz", "--name-only", commit])
-            for name in filter(None, names.decode().split("\0")):
-                if name != "LOOKS.json":
-                    frozen.put(root / path(name), (w.repo / name).read_bytes())
-        project(w.reg)
-        registration = book.seal("invented native registration")
-        project(w.receipts)
-        receipts = book.seal("invented native receipts")
-        project(w.book.head)
-        for name in ("authority/copy.json", "roster.json"):
-            frozen.put(root / name, dict(frozen.read(root / name), receipt_commit=receipts))
-        schema = frozen.wire({"type": "object"})
-        frozen.put(root / looks / "lm-interim-01.output.schema.json", schema)
-        manifest = frozen.wire({"look_id": "lm-interim-01", "status": "committed", "outputs": {"schema": {
-            "path": f"{looks}/lm-interim-01.output.schema.json", "sha256": frozen.sha(schema)}}})
-        frozen.put(root / looks / "lm-interim-01.json", manifest)
-        coefficients, stage1 = frozen.sha(b"invented coefficients"), frozen.sha(b"invented interim stage 1")
-        report = frozen.wire(dict(look_id="lm-interim-01", manifest_sha256=frozen.sha(manifest), commit=registration,
-                                  stage1_sha256=stage1, coefficients_sha256=coefficients, twin_agrees=twin,
-                                  stage2_error="no"))
-        frozen.put(root / "public/lm-interim-01/PUBLIC.json", report)
-        (root / "public" / INST).mkdir()
-        interim = dict(look_id="lm-interim-01", status="run", manifest_path=f"{looks}/lm-interim-01.json",
-                       sha256=frozen.sha(manifest), stage1_sha256=stage1, output_sha256=frozen.sha(report),
-                       coefficients_sha256=coefficients, public_root="public")
-        row = dict(w.row, manifest_path=path(w.row["manifest_path"]), registration_commit=registration,
-                   input_hashes={path(name): frozen.sha((root / path(name)).read_bytes())
-                                 for name in w.row["input_hashes"]})
-        frozen.put(root / looks / "LOOKS.json", {"schema": reader.LEDGER_SCHEMA, "looks": [interim, row]})
-        book.seal("invented native admission")
-        return w, reader.Snapshot(root, INST, "stage1")
-
-    def test_stage1_gates_pass_on_the_real_freeze2_record(self):
-        w, snapshot = self.native("yes")
-        self.assertTrue(snapshot.native)
-        self.assertEqual(snapshot.stage_name, f"{reader.CONTROL}/stage1/{INST}.json")
-        document, qualified = reader.census(snapshot)
-        self.assertEqual(document["counts"], {"n_legs": len(w.good)})
-        self.assertEqual(set(reader.verify_gates(snapshot, qualified)), set(w.good))
-
-    def test_an_unagreed_twin_holds_stage1_whatever_the_fixture_record_says(self):
-        _, snapshot = self.native("no")
-        self.assertEqual(frozen.read(snapshot.book.root / "authority/freeze.json")["twin_agrees"], "yes")
-        _, qualified = reader.census(snapshot)
-        with self.assertRaisesRegex(reader.Refusal, "freeze 2"):
-            reader.verify_gates(snapshot, qualified)
-
-
 class PublicTip(Scratch):
     """A production ledger is read only when the local origin/main is the remote's main now."""
 
@@ -821,52 +760,6 @@ class PublicTip(Scratch):
         with self.assertRaisesRegex(reader.Refusal, "published main"):
             reader.Book(book.path).require_public_tip()
         self.assertNotEqual(reader.Book(book.path).head, first)
-
-
-class Freeze2(Scratch):
-    """The real record: lm-interim-01's row, manifest, schema and committed report (RL-221; ruling pending)."""
-
-    def book(self, **changes):
-        book = MainBook(self.base / "main")
-        looks = reader.CONTROL
-        schema = frozen.wire({"type": "object"})
-        frozen.put(book.path / looks / "lm-interim-01.output.schema.json", schema)
-        manifest = frozen.wire({"look_id": "lm-interim-01", "status": "committed", "outputs": {"schema": {
-            "path": f"{looks}/lm-interim-01.output.schema.json", "sha256": frozen.sha(schema)}}})
-        frozen.put(book.path / looks / "lm-interim-01.json", manifest)
-        execution = book.seal("invented interim execution commit")
-        coefficients, stage1 = frozen.sha(b"invented coefficients"), frozen.sha(b"invented stage 1")
-        public = dict(look_id="lm-interim-01", manifest_sha256=frozen.sha(manifest), commit=execution,
-                      stage1_sha256=stage1, coefficients_sha256=coefficients, twin_agrees="yes", stage2_error="no")
-        public.update(changes.get("public", {}))
-        report = frozen.wire(public)
-        (book.git / "info/exclude").write_bytes(b"")
-        frozen.put(book.path / "public/lm-interim-01/PUBLIC.json", report)
-        row = dict(look_id="lm-interim-01", status="run", manifest_path=f"{looks}/lm-interim-01.json",
-                   sha256=frozen.sha(manifest), stage1_sha256=stage1, output_sha256=frozen.sha(report),
-                   coefficients_sha256=coefficients, public_root="public")
-        row.update(changes.get("row", {}))
-        frozen.put(book.path / looks / "LOOKS.json", {"schema": reader.LEDGER_SCHEMA, "looks": [row]})
-        head = book.seal("invented interim report on main")
-        return SimpleNamespace(book=reader.Book(book.path), commit=head, ledger_path=f"{looks}/LOOKS.json",
-                               native=True), coefficients
-
-    def test_agreed_interim_report_puts_freeze2_in_effect(self):
-        snapshot, coefficients = self.book()
-        self.assertEqual(reader.verify_freeze2(snapshot), coefficients)
-
-    def test_real_record_refusals(self):
-        for label, changes in (("twin", {"public": {"twin_agrees": "no"}}),
-                               ("unevaluable", {"public": {"twin_agrees": "not_evaluable"}}),
-                               ("status", {"row": {"status": "stage1_committed"}}),
-                               ("report_pin", {"row": {"output_sha256": "0" * 64}}),
-                               ("coefficients", {"row": {"coefficients_sha256": "1" * 64}}),
-                               ("execution", {"public": {"commit": "2" * 40}})):
-            with self.subTest(label), tempfile.TemporaryDirectory() as base:
-                self.base = Path(base).resolve()
-                snapshot, _ = self.book(**changes)
-                with self.assertRaises((reader.Refusal, subprocess.CalledProcessError)):
-                    reader.verify_freeze2(snapshot)
 
 
 class HashOnlyVerifier(Scratch):
