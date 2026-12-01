@@ -171,15 +171,26 @@ def public_path(path):
     return path
 
 
+def _spelled_entry(parent, component):
+    # A case-insensitive volume opens a differently spelled member. Only the
+    # directory's own entry decides the spelling (Neon N4-10, audit 3 rule P1).
+    # An absent entry is left to lstat, which raises FileNotFoundError.
+    names = [name for name in os.listdir(parent) if name.casefold() == component.casefold()]
+    require(not names or names == [component], "path spelling differs from its directory entry")
+
+
 def exact_path(path, *, directory=False, absent=False):
-    """Reject symlinks in any component, including a final dangling symlink."""
+    """Reject symlinks and respelled components, including a final dangling symlink."""
     require(path.is_absolute() and ".." not in path.parts, "path outside canonical root")
     cursor = Path(path.anchor)
     for component in path.parts[1:-1]:
+        _spelled_entry(cursor, component)
         cursor /= component
         require(stat.S_ISDIR(cursor.lstat().st_mode), "non-directory path component")
     if absent and not os.path.lexists(path):
         return path
+    if len(path.parts) > 1:
+        _spelled_entry(cursor, path.name)
     mode = path.lstat().st_mode
     require((stat.S_ISDIR if directory else stat.S_ISREG)(mode), "unexpected path type")
     return path
@@ -191,9 +202,25 @@ def _absolute(root, value):
     return path if path.is_absolute() else root / relative(value)
 
 
+def _lineage(path):
+    """Physical identities of a path and of every ancestor directory."""
+    identities = []
+    cursor = Path(path.anchor)
+    for component in ("", *path.parts[1:]):
+        cursor /= component
+        info = os.stat(cursor)
+        identities.append((info.st_dev, info.st_ino))
+    return identities
+
+
 def _disjoint(*roots):
-    return all(not a.is_relative_to(b) and not b.is_relative_to(a)
-               for i, a in enumerate(roots) for b in roots[:i])
+    """Lexical and physical disjointness: a case variant or alias cannot nest."""
+    lexical = all(not a.is_relative_to(b) and not b.is_relative_to(a)
+                  for i, a in enumerate(roots) for b in roots[:i])
+    lineages = [_lineage(root) for root in roots]
+    physical = all(a[-1] not in b and b[-1] not in a
+                   for i, a in enumerate(lineages) for b in lineages[:i])
+    return lexical and physical
 
 
 def _git_environment():

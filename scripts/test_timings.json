@@ -827,6 +827,7 @@
     "tests.twins.test_harvest_twin_comparison": 7.145
   },
   "timing_exemptions": {
+    "tests.test_cadence_description_conformance": "PR #868 Neon N4 regressions (synthetic, seconds); pending hosted timing, packed at the conservative unknown weight.",
     "tests.test_desc_looks_rl193": "The frozen v5 supplement awaits its first hosted measurement and is packed at the conservative unknown weight.",
     "tests.test_part_c_evidence_ledger": "RL-183c synthetic evidence binding; pending hosted timing.",
     "tests.test_part_c_gate_evidence": "Round 10 Astra finding 2 synthetic evaluator regression; pending hosted timing. Discovery packs it at the default conservative weight.",
