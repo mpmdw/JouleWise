@@ -940,17 +940,17 @@
   {
    "path": "$.chain[*].outer_sha256_lines",
    "owner": "TODO_MAGISTRATE",
-   "what": "the two '<digest>  <name>' lines of <plan>.outer.sha256, or MISSING; cited only (RL-195 section 2.2)"
+   "what": "the two '<sha256>  <name>' lines of <plan>.outer.sha256, one carrying sums_sha256, or MISSING; cited only (RL-195 section 2.2)"
   },
   {
    "path": "$.chain[*].original_directory",
    "owner": "TODO_MAGISTRATE",
-   "what": "the literal raw attempt directory name under /Users/edr/campaign-out/<kit>/ (attempt ID, '-', UTC stamp), or GONE or MISSING"
+   "what": "the literal raw attempt directory name under /Users/edr/campaign-out/<kit>/ (attempt ID, '-', UTC stamp), or GONE or MISSING; row 1 matches the receipt's directory by this name, so a restore keeps it"
   },
   {
    "path": "$.pins",
    "owner": "TODO_LEAD",
-   "what": "the RL-194 pin list (joulewise.cadence_look_input_pins.v1): each span's SHA256SUMS lines in order as {path, sha256, size}, from the lead's addendum item that prints the inventories in full"
+   "what": "the RL-194 pin list (joulewise.cadence_look_input_pins.v1): each span's SHA256SUMS lines in order as {path, sha256, size}; close_item is the span's Check item and check_item the lead's addendum item that prints each inventory's digest in full (the RS593 pattern)"
   },
   {
    "path": "$.row7.seed",
@@ -960,17 +960,17 @@
   {
    "path": "$.row7.sample",
    "owner": "TODO_LEAD",
-   "what": "the sampled spans, stratified by kit and G0 shape, including both required spans"
+   "what": "the sampled spans in index order, stratified by kit and G0 shape (at least one per kit), including both required spans"
   },
   {
    "path": "$.row7.records",
    "owner": "TODO_LEAD",
-   "what": "per sampled span: the hand table, Q1 record and desk-final, each by path and sha256"
+   "what": "per index span: its Q1 record and desk-final, each {path, sha256}, and its hand table {path, sha256} if sampled, else null (RL-179 register row 7)"
   },
   {
    "path": "$.review_record",
    "owner": "TODO_REVIEW_SEAT",
-   "what": "RL-194 condition 3's record from the once-only review seat (a model not the executor's builder's): header, per span, per receipt F01-F05 shapes and verdicts, per source desk and seat verdicts"
+   "what": "RL-194 condition 3's record and RL-230 section 1.3's result per span, from the once-only review seat (a family other than the executor builder's): header (pin-list hash, seat, command, files opened, date); per span its pin entry, receipt directory and digest, and rows 1-7; per receipt F01-F05 shapes with writer file:line and a verdict; per sampled source the desk and seat verdicts"
   }
  ]
 }
