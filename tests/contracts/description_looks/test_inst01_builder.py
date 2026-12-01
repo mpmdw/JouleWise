@@ -627,6 +627,26 @@ class Schemas(Scratch):
         self.check("restricted_schema", self.restricted(tables))
 
 
+class PublicTip(Scratch):
+    """A production ledger is read only when the local origin/main is the remote's main now."""
+
+    def test_stale_or_ahead_local_main_refuses(self):
+        book = frozen.Book(self.base / "main")
+        frozen.put(book.path / "note", b"first\n")
+        first = book.seal("invented first main")
+        origin = self.base / "origin.git"
+        subprocess.run(["git", "clone", "--quiet", "--bare", str(book.path), str(origin)], check=True,
+                       capture_output=True)
+        with (book.git / "config").open("ab") as config:
+            config.write(f'[remote "origin"]\n\turl = {origin}\n'.encode())
+        reader.Book(book.path).require_public_tip()
+        frozen.put(book.path / "note", b"second\n")
+        book.seal("invented local commit the remote does not have")
+        with self.assertRaisesRegex(reader.Refusal, "published main"):
+            reader.Book(book.path).require_public_tip()
+        self.assertNotEqual(reader.Book(book.path).head, first)
+
+
 class Freeze2(Scratch):
     """The real record: lm-interim-01's row, manifest, schema and committed report (RL-221; ruling pending)."""
 
