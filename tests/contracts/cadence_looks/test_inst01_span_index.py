@@ -4,6 +4,7 @@ The committed record is checked against public RUN_STATE and the draft manifest.
 synthetic receipts only: each synthetic span gets a synthetic offload manifest, and the synthetic record's printed
 digests are made from those, because no real receipt or inventory is opened here (register row 1's test, RL-230)."""
 
+import ast
 from contextlib import redirect_stdout
 from copy import deepcopy
 import hashlib
@@ -11,6 +12,7 @@ import io
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -381,10 +383,23 @@ def opened_files(doc):
     return out + [{"root": "evidence", "path": path, "sha256": sha} for path, sha in refs]
 
 
+def hand_tables(records, agreement="agrees"):
+    """The synthetic seat's comparison of each sampled hand table with that span's desk-final."""
+    return [{"span_id": r["span_id"], "hand_table_sha256": r["hand_table"]["sha256"],
+             "desk_final_sha256": r["desk_final"]["sha256"], "agreement": agreement}
+            for r in records if r["hand_table"] is not None]
+
+
 def refresh_review(doc):
-    """Recompute the seat's files_opened and evidence after a test changes row 7's references."""
+    """Recompute the seat's files_opened, evidence and hand-table comparisons after a test changes row 7."""
     doc["review_record"]["header"]["files_opened"] = opened_files(doc)
     doc["review_record"]["evidence"] = seat_evidence(doc["row7"]["records"])
+    doc["review_record"]["hand_tables"] = hand_tables(doc["row7"]["records"])
+
+
+# One admissible class per predicate, as the pin-A receipts would show them (no soak record at that pin).
+F_FOUND = {"F01": ["relative_posix_path"], "F02": ["absent"], "F03": ["no_attempts"], "F04": ["no_history"],
+           "F05": ["not_recorded"]}
 
 
 def final_record(synthetic):
@@ -425,7 +440,8 @@ def final_record(synthetic):
     def observations(row, directory):
         receipt = f"{directory}/{si.RECEIPT_ENTRY}"
         legs = [f"{directory}/{si.LEG_RECORD.format(leg=leg)}" for leg in row["legs"]]
-        return {f: {"shape": f"synthetic {f} shape (test)", "writer": f"scripts/cadence_legs_runner.py:{300 + n}",
+        return {f: {"classes": list(F_FOUND[f]), "shape": f"synthetic {f} shape (test)",
+                    "writer": f"scripts/cadence_legs_runner.py:{300 + n}",
                     "files": [receipt] + (legs if f in ("F02", "F03", "F04") else [])}
                 for n, f in enumerate(si.F_KEYS)}
     doc["review_record"] = {
@@ -437,7 +453,7 @@ def final_record(synthetic):
                       "verdict": "admissible"} for row, span in zip(doc["span_index"], reviewed)],
         "sources": [{"span_id": r["span_id"], "desk_final_sha256": r["desk_final"]["sha256"],
                      "desk_verdict": "admissible", "seat_verdict": "admissible"} for r in records],
-        "evidence": []}
+        "hand_tables": [], "evidence": []}
     refresh_review(doc)
     doc["todo"] = []
     doc["status"] = "final"
@@ -497,7 +513,9 @@ class TestFinalRecord(unittest.TestCase):
         doc = final_record(Synthetic())
         doc["status"] = "draft"
         doc["review_record"]["receipts"][3]["verdict"] = "inadmissible"
+        doc["review_record"]["receipts"][3]["F04"]["classes"] = ["incoherent"]
         doc["review_record"]["spans"][4]["rows"]["6"] = "fail"
+        doc["review_record"]["hand_tables"][0]["agreement"] = "disagrees"
         self.assertEqual(si.record_problems(doc), [])
         self.assertTrue(si.record_problems(doc, final=True))
 
@@ -1406,7 +1424,7 @@ class TestGateRound2(unittest.TestCase):
     def test_a_wrong_pin_on_the_issue_heading_is_found(self):
         found = self.public(text=self.scoped(406, "detached pin `2d347f721552fe03bdd19f113e7bad7a7c24908e`",
                                              "detached pin `2d347f721552fe03bdd19f113e7bad7a7c24908f`"))
-        self.assertTrue(any("p1-a1.issue_item: an issue line asserts a pin that is not this row's" in p
+        self.assertTrue(any("p1-a1.issue_item: the issue clause asserts a pin that is not this row's" in p
                             for p in found), found)
 
     def test_an_unquoted_copy_bullet_is_counted(self):
@@ -1517,6 +1535,237 @@ class TestGateRound2(unittest.TestCase):
         self.assertTrue(any("item 465 does not make f2-inst-03 eligible" in p for p in found), found)
         found = self.public(text=self.scoped(465, '"issued_epoch_s": 1795126600,', '"issued_epoch_s": 1795146800,'))
         self.assertTrue(any("item 465 does not make f2-inst-03 eligible" in p for p in found), found)
+
+
+class TestGateRound3(unittest.TestCase):
+    """The false accepts of the third RL-230 section 5 gate (Sol 6.2, seat gate-r3 on eb793e879), each now refused."""
+
+    def setUp(self):
+        self.run_state = RUN_STATE.read_text(encoding="utf-8")
+        ruled(self)
+
+    def public(self, doc=None, text=None, **kwargs):
+        return si.public_problems(doc if doc is not None else committed(), text if text is not None else self.run_state,
+                                  **kwargs)
+
+    def scoped(self, number, old, new, text=None):
+        text = text if text is not None else self.run_state
+        items = si.run_state_items(text)
+        self.assertIn(old, items[number])
+        return text.replace(items[number], items[number].replace(old, new, 1))
+
+    def final(self, doc):
+        return si.record_problems(doc, final=True)
+
+    # HIGH 1: the seat opens operational files only, and F01-F05 cite only those
+    def test_a_pinned_stream_in_files_opened_is_refused(self):
+        doc = final_record(Synthetic())
+        self.assertEqual(self.final(doc), [])
+        span = doc["review_record"]["spans"][0]
+        pins = {f["path"]: f["sha256"] for f in doc["pins"]["spans"][0]["files"]}
+        stream = next(path for path in pins if path not in si.operational_files(doc["span_index"][0]))
+        doc["review_record"]["header"]["files_opened"].append(
+            {"root": "restore", "path": f"{span['receipt_directory']}/{stream}", "sha256": pins[stream]})
+        found = self.final(doc)
+        self.assertTrue(any("1 pinned file(s) that are not operational" in p for p in found), found)
+        doc["review_record"]["receipts"][0]["F01"]["files"].append(f"{span['receipt_directory']}/{stream}")
+        found = self.final(doc)
+        self.assertTrue(any("an F01-F05 observation read from a file" in p for p in found), found)
+
+    # HIGH 2: each sampled hand table is compared with the desk-final, and a disagreement holds
+    def test_every_sampled_hand_table_has_a_bound_comparison(self):
+        doc = final_record(Synthetic())
+        doc["review_record"]["hand_tables"] = []
+        found = self.final(doc)
+        self.assertTrue(any("one comparison per sampled hand table" in p for p in found), found)
+        doc = final_record(Synthetic())
+        doc["review_record"]["hand_tables"][1]["desk_final_sha256"] = doc["review_record"]["hand_tables"][0][
+            "desk_final_sha256"]
+        found = self.final(doc)
+        self.assertTrue(any("1 comparison(s) not of that span's row-7 hand table and desk-final" in p for p in found),
+                        found)
+        doc = final_record(Synthetic())
+        doc["review_record"]["hand_tables"][0]["agreement"] = "disagrees"
+        self.assertTrue(any("a hand table disagrees" in p for p in self.final(doc)))
+        doc["status"] = "draft"
+        self.assertEqual(si.record_problems(doc), [])
+        doc = final_record(Synthetic())
+        del doc["review_record"]["hand_tables"]
+        self.assertTrue(self.final(doc))
+
+    def test_f01_to_f05_are_predicate_classes_with_writers_at_the_pin(self):
+        def mutated(change):
+            doc = final_record(Synthetic())
+            change(doc["review_record"]["receipts"][2])
+            return self.final(doc)
+        found = mutated(lambda r: r["F01"].update(classes=["absent"]))          # an F02 class under F01
+        self.assertTrue(any("not distinct classes of that predicate's own vocabulary" in p for p in found), found)
+        found = mutated(lambda r: r["F05"].update(classes=["slope", "slope"]))
+        self.assertTrue(any("not distinct classes of that predicate's own vocabulary" in p for p in found), found)
+        found = mutated(lambda r: r.update(verdict="inadmissible"))
+        self.assertTrue(any("1 verdict(s) that are not what the classes found make them" in p for p in found), found)
+        found = mutated(lambda r: r["F04"].update(classes=["incoherent"]))
+        self.assertTrue(any("1 verdict(s) that are not what the classes found make them" in p for p in found), found)
+        for writer in ("file.py:12", "scripts/cadence_legs_runner.py:872", "joulewise/cadence/legs.py:9999"):
+            found = mutated(lambda r: r["F03"].update(writer=writer))
+            self.assertTrue(any("1 writer location(s) that are not a line of a writer at the spans' pin" in p
+                                for p in found), (writer, found))
+        found = mutated(lambda r: r["F03"].update(classes=[]))
+        self.assertTrue(any("F01-F05 each {classes, shape" in p for p in found), found)
+        doc = final_record(Synthetic())
+        receipt = doc["review_record"]["receipts"][2]
+        receipt["verdict"] = "inadmissible"
+        receipt["F05"]["classes"] = ["load", "other_kind"]
+        found = self.final(doc)
+        self.assertEqual([p for p in found if "verdict" in p and "classes" in p], [], found)
+        self.assertTrue(any("an inadmissible receipt" in p for p in found), found)
+
+    # MED 3: each public assertion is read from the clause it describes
+    def test_an_unquoted_wrong_pin_or_a_wrong_generic_kit_digest_on_the_issue_line_is_found(self):
+        at = "span_index[8] cq-f2-inst-02-l005-l006-a1.issue_item"
+        found = self.public(text=self.scoped(461, "seq 5, attempt 1.", "seq 5, attempt 1, pin 2d347f7aa."))
+        self.assertTrue(any(p.startswith(at) and "asserts a pin that is not this row's" in p for p in found), found)
+        found = self.public(text=self.scoped(461, "seq 5, attempt 1.", "seq 5, attempt 1, kit sha256 `deadbeef…0000`."))
+        self.assertTrue(any(p.startswith(at) and "prints a kit digest that is not this row's kit's" in p
+                            for p in found), found)
+        found = self.public(text=self.scoped(461, "seq 5, attempt 1.", "seq 5, attempt 1, kit sha256 `cfd03677…ed65`."))
+        self.assertFalse(any(p.startswith(at) and "kit digest that is not" in p for p in found), found)
+
+    def test_a_whole_campaign_token_on_the_receipt_line_is_compared(self):
+        at = "cq-f2-inst-03-l007-l008-a1: the receipt line names a kit or campaign that is not this row's"
+        for new in ("campaign f2-inst-04 and frozen", "campaign f2-inst-03x and frozen", "campaign f2-stab-15 and frozen"):
+            found = self.public(text=self.scoped(479, "campaign f2-inst-03 and frozen", new))
+            self.assertTrue(any(at in p for p in found), (new, found))
+        found = self.public(text=self.scoped(479, "frozen commit `2d347f721` asserted", "frozen commit 2d347f7aa asserted"))
+        self.assertTrue(any("l007-l008-a1: the receipt line does not assert this pin" in p for p in found), found)
+
+    def test_the_check_heading_and_receipt_subject_name_the_copy_bullets_span(self):
+        at = "span_index[15] cq-f2-inst-03-l007-l008-a1"
+        found = self.public(text=self.scoped(479, "f2-inst-03-l007-l008 CHECK", "f2-inst-03-l009-l010 CHECK"))
+        self.assertIn(f"{at}: the Check item's heading does not check this span, and only it", found)
+        found = self.public(text=self.scoped(479, "**f2-inst-03-l007-l008 (item 478) Check",
+                                             "**f2-inst-03-l009-l010 (item 478) Check"))
+        self.assertIn(f"{at}: the Check item's receipt line is not under the bullet that checks this span", found)
+        found = self.public(text=self.scoped(411, "(item 406) CHECK", "(item 405) CHECK"))
+        self.assertIn("span_index[0] cq-f2-inst-p1-a1: the Check item's heading does not check this span, and only it",
+                      found)
+
+    # MED 4: authority is derived at a documented verification epoch, expiry included
+    def test_an_expired_corrected_check_is_not_in_force(self):
+        doc = final_record(Synthetic())
+        header = (f'"expires_epoch_s": null, "issued_epoch_s": {ADDENDUM_EPOCH}, "number": {ADDENDUM}')
+        text = final_run_state(doc)
+        self.assertEqual(text.count(header), 1)
+        expired = text.replace(header, header.replace("null", str(ADDENDUM_EPOCH + 50)))
+        self.assertEqual(si.verification_epoch(doc, si.typed_state(expired)), DRAW_EPOCH)
+        found = self.public(doc, expired)
+        self.assertEqual(len([p for p in found if "in force at the verification epoch" in p]), 18, found)
+        self.assertEqual(self.public(doc, expired, as_of_epoch_s=ADDENDUM_EPOCH + 10), [])
+        draw = (f'"expires_epoch_s": null, "issued_epoch_s": {DRAW_EPOCH}, "number": {DRAW_ITEM}')
+        lapsed = text.replace(draw, draw.replace("null", str(DRAW_EPOCH + 50)))
+        self.assertEqual(self.public(doc, lapsed), [])
+        found = self.public(doc, lapsed, as_of_epoch_s=DRAW_EPOCH + 60)
+        self.assertTrue(any(p.startswith(f"row7.draw: item {DRAW_ITEM}") for p in found), found)
+
+    # MED 5: no agreement before both directory names exist
+    def test_the_original_directory_cannot_agree_before_the_review(self):
+        doc = final_record(Synthetic())
+        doc["review_record"] = si.TODO_REVIEW_SEAT
+        doc["status"] = "draft"
+        doc["todo"] = [{"path": "$.review_record", "owner": si.TODO_REVIEW_SEAT, "what": "the seat's record"}]
+        found = si.record_problems(doc)
+        self.assertEqual(len([p for p in found if p.endswith("witnesses.original_directory: recorded agrees, but the "
+                                                             "record's values make it unavailable")]), 18, found)
+        for entry in doc["chain"]:
+            entry["witnesses"]["original_directory"]["disposition"] = "unavailable"
+        self.assertEqual(si.record_problems(doc), [])
+
+    # LOW 6: the decoder's limits are explicit and hold for receipts
+    def test_receipts_outside_the_decoder_limits_refuse_row_seven(self):
+        for payload in (b"[" * 1500 + b"]" * 1500, b"[" * 17 + b"]" * 17, b'"\\ud800"', b"1e1000", b"-1e400"):
+            synthetic = Synthetic()
+            raw = encode(synthetic_receipt(synthetic.row(L005)))
+            self.assertEqual(raw.count(b'"mock": true'), 1)
+            synthetic.replace(L005, receipt_bytes=raw.replace(b'"mock": true', b'"mock": true, "unused": ' + payload))
+            _, refusals = synthetic.project()
+            self.assertEqual(rows_of(refusals, L005), [7], (payload[:20], refusals))
+        synthetic = Synthetic()
+        raw = encode(synthetic_receipt(synthetic.row(L005)))
+        synthetic.replace(L005, receipt_bytes=raw.replace(b'"mock": true', b'"mock": true, "unused": '
+                                                          + b"[" * 14 + b"]" * 14))
+        self.assertEqual(synthetic.project()[1], [])
+        for raw in (b"[" * 20000 + b"]" * 20000, b'{"a": "\\udfff"}', b'{"a": 1e999}', b'{"a": "[[[[", "b": 1}'):
+            try:
+                si.strict_json(raw, max_depth=3)
+            except ValueError:
+                self.assertNotEqual(raw, b'{"a": "[[[[", "b": 1}')
+            else:
+                self.assertEqual(raw, b'{"a": "[[[[", "b": 1}')     # brackets inside a string are not depth
+
+    # LOW 7: a fitting directory that cannot be reopened refuses by its census ordinal
+    def test_a_reopen_failure_carries_the_census_ordinal(self):
+        synthetic = Synthetic()
+        runner = TestCommandLine()
+        real = si._directory
+        seen = {}
+
+        def flaky(path, dir_fd=None):
+            if dir_fd is not None and path == synthetic.candidates[3].directory:
+                seen[path] = seen.get(path, 0) + 1
+                if seen[path] == 2:
+                    raise PermissionError("injected")
+            return real(path, dir_fd=dir_fd)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            root, sums = runner.layout(tmp, synthetic)
+            total = len(os.listdir(root))
+            ordinal = sorted(os.listdir(root)).index(synthetic.candidates[3].directory) + 1
+            with mock.patch.object(si, "_directory", flaky):
+                code, text = runner.project(tmp, root, sums)
+            self.assertEqual(code, 2, text)
+            self.assertTrue(text.startswith(f"REFUSED census: root entry {ordinal} of {total} cannot be opened after "
+                                            "its census (PermissionError)"), text)
+            self.assertNotIn(synthetic.candidates[3].directory, text)
+            self.assertFalse((tmp / "p.json").exists())
+
+    # LOW 8: the checkout-only parser is imported only where RUN_STATE is read
+    def test_the_module_loads_without_the_scripts_package(self):
+        tree = ast.parse(Path(si.__file__).read_text(encoding="utf-8"))
+        top = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
+        self.assertFalse(any(isinstance(node, ast.ImportFrom) and (node.module or "").startswith("scripts")
+                             for node in top))
+        with mock.patch.dict(sys.modules, {"scripts": None, "scripts.run_state_items": None}):
+            with self.assertRaises(si.Refused):
+                si.typed_state(self.run_state)
+            runner = TestCommandLine()
+            code, text = runner.run_main("verify-public", str(RECORD), "--run-state", str(RUN_STATE))
+            self.assertEqual(code, 2, text)
+            self.assertIn("runs only from a repository checkout", text)
+            code, text = runner.run_main("validate", str(RECORD))
+            self.assertEqual(code, 0, text)
+
+    # RULING (draw): a final record is validated with its public attestation
+    def test_validate_final_reads_the_public_items(self):
+        doc = final_record(Synthetic())
+        runner = TestCommandLine()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            record = tmp / "record.json"
+            record.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            code, text = runner.run_main("validate", str(record), "--final")
+            self.assertEqual(code, 2, text)
+            self.assertIn("validate --final needs --run-state", text)
+            good = tmp / "RUN_STATE.md"
+            good.write_text(final_run_state(doc), encoding="utf-8")
+            code, text = runner.run_main("validate", str(record), "--final", "--run-state", str(good))
+            self.assertEqual(code, 0, text)
+            doc["row7"]["draw"]["item"]["number"] = DRAW_ITEM + 1
+            refresh_review(doc)
+            record.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(si.record_problems(doc, final=True), [])
+            code, text = runner.run_main("validate", str(record), "--final", "--run-state", str(good))
+            self.assertEqual(code, 1, text)
+            self.assertIn(f"PROBLEM row7.draw: item {DRAW_ITEM + 1}", text)
 
 
 if __name__ == "__main__":
