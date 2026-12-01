@@ -873,7 +873,17 @@
    "check_item": 411,
    "signed_item": 473,
    "signed_issued_epoch_s": 1795146711,
-   "deviation": "Signed late (RL-190 section 3.3): f2-inst-01 queue b, f2-inst-02 and f2-inst-03 ran or were issued before the signature (RS465, RS473). An operational gate's order was missed; no blinding rule was touched."
+   "issued_before": {
+    "f2-inst-01": 449,
+    "f2-inst-02": 456
+   },
+   "eligible_before": {
+    "f2-inst-03": 465
+   },
+   "first_issued_after": {
+    "f2-inst-03": 474
+   },
+   "deviation": "Signed late (RL-190 section 3.3): every span of f2-inst-01 queue b (the first issued by RS449) and every span of f2-inst-02 (the first issued by RS456) was issued before the signature (RS473). f2-inst-03 was made eligible before it (RS465), and its first span was issued after it (RS474). An operational gate's order was missed; no blinding rule was touched."
   }
  },
  "lost_positions": [
@@ -984,22 +994,22 @@
   {
    "path": "$.row7.sample",
    "owner": "TODO_LEAD",
-   "what": "the sampled spans in index order, stratified by kit and G0 shape (at least one per kit), including both required spans"
+   "what": "the sampled spans in index order: exactly draw_sample(seed), the module's replayable procedure lm-inst-01.row7-draw.v1 (both spans with an exclusion, plus in each kit the other span with the least sha256 of '<procedure>|<seed>|<attempt ID>'). The procedure is PROPOSED: the research lead must approve it (or rule another) before any record is final (DRAW_RULING; RLD:17264)"
   },
   {
    "path": "$.row7.draw",
    "owner": "TODO_LEAD",
-   "what": "{kind: attestation, item: {number, issued_epoch_s}}: the public item that pins the draw, with one bullet '- **Row-7 sample** (seed `<seed>`, <procedure and its ruling>): `<attempt ID>`, ...' printing the seed and the sample in index order. The draw procedure (RLD:17264: own seed, stratified by kit and G0 shape; every leg's G0 shape is own) is not yet ruled in a replayable form"
+   "what": "{kind: attestation, item: {number, issued_epoch_s}}: a typed lead item, issued, with one bullet '- **Row-7 sample** (seed `<seed>`, procedure `lm-inst-01.row7-draw.v1`): `<attempt ID>`, ...' printing the seed and the whole sample in index order; verify-public reads the whole list and refuses an entry outside the index or named twice"
   },
   {
    "path": "$.row7.records",
    "owner": "TODO_LEAD",
-   "what": "per index span: its Q1 record and desk-final, each {path, sha256, selector}, and its hand table in the same form if sampled, else null (RL-179 register row 7). selector is null for a file that is this span's alone, or {field, equals: the span ID} naming the span's row of a shared file; one path is one sha256, a file serves one role, and no two references select the same row"
+   "what": "per index span: its Q1 record and desk-final, each {path, sha256, selector}, and its hand table in the same form if sampled, else null (RL-179 register row 7). selector is null for a file that is this span's alone, whose path then names the span's attempt ID and no other (as desk-<attempt>/RESULT.json and q1/<attempt>.json do), or {field, equals: the span ID} naming the span's row of a shared file, whose path names no attempt; one path is one sha256 and one sha256 one path, a file serves one role, and no two references select the same row"
   },
   {
    "path": "$.review_record",
    "owner": "TODO_REVIEW_SEAT",
-   "what": "RL-194 condition 3's record and RL-230 section 1.3's result per span, from the once-only review seat (a family other than the executor builder's): header (pin-list hash, seat, command, files opened, date); per span its pin entry, receipt directory and digest, and rows 1-7; per receipt F01-F05 shapes with writer file:line and a verdict; per span (every source of the closed roster) the sha256 of the desk-final it compared (row 7's), the desk-final's verdict and the seat's; files_opened covers every reviewed receipt and every row-7 file; seat_model is a known model ID and seat_family its family"
+   "what": "RL-194 condition 3's record and RL-230 section 1.3's result per span, from the once-only review seat, Sol 6.2 (gpt-6.2-sol, openai; RL-230 sections 5.2 and 6.3 item 1): header (pin-list hash, seat, command, files_opened, date), files_opened listing every file opened as {root: restore|sums|evidence, path, sha256}: under restore only pinned files with their pin's sha256, and for every span its receipt, its inventory (sums, <attempt>.SHA256SUMS) and each leg's legs/<leg>/leg_record.json, plus every row-7 file under evidence; per span its pin entry, receipt directory and digest, and rows 1-7; per receipt F01-F05, each {shape, writer file:line, files read}, five distinct observations, and a verdict; per span (every source of the closed roster) the sha256 of the desk-final it compared (row 7's), the desk-final's verdict and the seat's; evidence, one entry per row-7 reference in record order: {span_id, role, path, sha256, span_field: {field, value: the span ID}, role_field: {field, value}}, what the seat found in the file, one marker per role"
   }
  ]
 }
