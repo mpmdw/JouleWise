@@ -174,6 +174,18 @@
     "seam": "make_probes / probes.run; popen parameter for child launch"
   },
   {
+    "file": "joulewise/cadence_looks/description.py",
+    "locator": "_mode_rule:bb5af30d5f757e08",
+    "command": "pmset",
+    "seam": "kit mode text only: exact match in the authenticated description kit rule"
+  },
+  {
+    "file": "joulewise/cadence_looks/description_pin_check.py",
+    "locator": "run_verifier:490e136ce1f59bbf",
+    "command": "python-isolated",
+    "seam": "Hash-only description input verifier: isolated child that hashes pinned opaque bytes before any decoder (RL-194a)."
+  },
+  {
     "file": "joulewise/cadence_looks/controls_metadata.py",
     "locator": "<module>:9d2be7ac15275504",
     "command": "pmset",
