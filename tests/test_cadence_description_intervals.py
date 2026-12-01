@@ -588,8 +588,11 @@ class DescriptionIntervalTests(unittest.TestCase):
                         self.assertEqual(value, {"value": None, "reason": reason})
                         parsed.assert_not_called()
                         # Rail coverage starts with recorded identities even
-                        # when the projection alone claims a deficit.
-                        self.assertEqual(opens, [True] if channel in RAIL_FOR_CHANNEL else [])
+                        # when the projection alone claims a deficit. RL-194b:
+                        # DC stamps are reconciled with the recording too,
+                        # unless the ledger alone already fails coverage.
+                        recorded_first = channel in RAIL_FOR_CHANNEL or (channel == "dc_in" and present >= 990)
+                        self.assertEqual(opens, [True] if recorded_first else [])
                     else:
                         self.assertIsInstance(value, Fraction if channel == "sidecar" else (int, float))
                         self.assertEqual(opens, [] if channel == "sidecar" else [True])
