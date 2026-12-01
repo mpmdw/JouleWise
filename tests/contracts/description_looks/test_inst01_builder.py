@@ -210,8 +210,12 @@ def one_leg(folder):
     return leg
 
 
-def report(leg):
-    return frozen.print_one(leg.signal(), INST)
+def report(leg, *, pinned=False):
+    """The four tables of one invented leg; ``pinned`` scores it as a manifest with RL-194 input pins would."""
+    signal = leg.signal()
+    if pinned:
+        signal = prints.Signals(leg.meta, signal.paths, lambda: None, frozen.fixture_step3(), has_input_pins=True)
+    return frozen.print_one(signal, INST)
 
 
 class Stage2Ledger(Scratch):
@@ -228,31 +232,40 @@ class Stage2Ledger(Scratch):
         self.assertIsInstance(tables["hold"]["gpu_rail"]["mean_w"], float)
         self.assertIsInstance(tables["turn"]["energy_j"]["rail_sum"], float)
 
-    def test_a_recorded_stamp_the_ledger_omits_nulls_the_leg_whatever_its_flags(self):
+    def test_under_pins_a_recorded_stamp_the_ledger_omits_nulls_the_leg_whatever_its_flags(self):
         for label, flags in (("clean", {}), ("contaminated", {"meter_clean": False}),
+                             ("absent", {"meter_present": False}),
                              ("bad_count", {"meter_counts": {"decoded": 1, "bad": 3, "usb_errors": 0}})):
             with self.subTest(label), tempfile.TemporaryDirectory() as base:
                 leg = one_leg(Path(base))
                 leg.meta["meter_times"] = [t for t in leg.meta["meter_times"] if t != 300]
                 leg.meta.update(flags)
-                self.assertEqual(report(leg), dict.fromkeys(("hold", "turn", "gain", "edges"), MISMATCH))
+                self.assertEqual(report(leg, pinned=True), dict.fromkeys(("hold", "turn", "gain", "edges"), MISMATCH))
 
-    def test_an_absent_stream_is_not_opened(self):
+    def test_under_pins_a_matching_contaminated_stream_keeps_its_stream_refusal(self):
         leg = one_leg(self.base)
-        leg.meta["meter_present"] = False
-        leg.meta["meter_times"] = [t for t in leg.meta["meter_times"] if t != 300]
-        signal = leg.signal()
-        signal.paths = dict(signal.paths, **{"dc_points.csv": self.base / "never-opened.csv"})
-        tables = frozen.print_one(signal, INST)
-        self.assertEqual(tables["hold"]["dc_in"]["mean_w"], {"value": None, "reason": "meter_absent"})
+        leg.meta["meter_clean"] = False
+        tables = report(leg, pinned=True)
+        self.assertEqual(tables["hold"]["dc_in"]["mean_w"], {"value": None, "reason": "meter_contaminated"})
         self.assertIsInstance(tables["hold"]["gpu_rail"]["mean_w"], float)
+
+    def test_without_pins_an_absent_or_contaminated_stream_is_not_opened(self):
+        for flags, reason in (({"meter_present": False}, "meter_absent"), ({"meter_clean": False}, "meter_contaminated")):
+            with self.subTest(reason), tempfile.TemporaryDirectory() as base:
+                leg = one_leg(Path(base))
+                leg.meta.update(flags)
+                signal = leg.signal()
+                signal.paths = dict(signal.paths, **{"dc_points.csv": Path(base) / "never-opened.csv"})
+                tables = frozen.print_one(signal, INST)
+                self.assertEqual(tables["hold"]["dc_in"]["mean_w"], {"value": None, "reason": reason})
+                self.assertIsInstance(tables["hold"]["gpu_rail"]["mean_w"], float)
 
     def test_a_recorded_rail_interval_the_ledger_omits_nulls_the_leg(self):
         leg = one_leg(self.base)
         leg.meta["rail_intervals"] = [row for row in leg.meta["rail_intervals"] if row[0] != 300]
         self.assertEqual(report(leg), dict.fromkeys(("hold", "turn", "gain", "edges"), MISMATCH))
 
-    def test_recovery_grid_starts_at_the_recorded_first_stamp_even_when_dc_is_contaminated(self):
+    def test_under_pins_the_recovery_grid_starts_at_the_recorded_first_stamp_even_when_dc_is_contaminated(self):
         prints_by_flag = {}
         for clean in (True, False):
             with tempfile.TemporaryDirectory() as base:
@@ -262,7 +275,7 @@ class Stage2Ledger(Scratch):
                 leg.meta["meter_times"] = ledger                           # the ledger still starts at -20 s
                 leg.meta["meter_counts"]["decoded"] = len(ledger)
                 leg.meta["meter_clean"] = clean
-                prints_by_flag[clean] = report(leg)["edges"]["recovery_s"]
+                prints_by_flag[clean] = report(leg, pinned=True)["edges"]["recovery_s"]
         for channel in ("gpu_rail", "rail_sum"):
             self.assertEqual(prints_by_flag[True][channel], {"value": None, "reason": "under", "bound_s": 19.0})
             self.assertEqual(prints_by_flag[False][channel], prints_by_flag[True][channel])

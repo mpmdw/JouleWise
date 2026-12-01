@@ -367,11 +367,12 @@ class Signals:
     def reconcile(self):
         """Confined leg intake: recorded identities against the ledger before any value of the leg (RL-194b).
 
-        A present DC-in stream is reconciled whatever its cleanliness flag says, so a flag cannot hide an
-        omission; an absent stream's file is never opened (RL-191 section 1.2).
+        Under RL-194 pins the DC-in file is a pinned input and its stamps are reconciled whatever the presence
+        and cleanliness flags say, so a flag cannot hide an omission. Without pins only a stream marked present
+        and clean is opened; an absent or contaminated stream's file stays closed (RL-191 section 1.2).
         """
         self._index_rails()
-        if self.has_input_pins or self.meta["meter_present"] is True:
+        if self.has_input_pins or self._meter_marked_clean():
             self._index_meter()
 
     def recovery_start(self):
