@@ -58,6 +58,7 @@ LEG = re.compile(r"L00[1-9]|L01[0-2]")
 STABILITY_KIT = re.compile(r"f2-stab-[0-9]{2}")
 STABILITY_INDEX_SCHEMA = "joulewise.f2_stab_kit_index.v1"
 BASE_STABILITY_KITS = frozenset(f"f2-stab-{number:02}" for number in range(1, 15))
+INSTRUMENT_CAPS = {"f2-inst-01": 512, "f2-inst-02": 128, "f2-inst-03": 256}
 POSITION_KEY = re.compile(r"f2-(?:inst|stab)-[0-9]{2}/(?:L00[1-9]|L01[0-2])")
 DROP_WITNESSES = {"ended_without_member": "receipt", "queue_retired": "queue"}
 SINGLE_TYPED_ITEM = re.compile(
@@ -415,6 +416,7 @@ class Snapshot:
 
     def read(self, name):
         if name not in self.cache:
+            require(name in self.hashes, "source path is absent from the registered inventory")
             self.cache[name] = self.book.working(name, self.commit, self.hashes[name])
         return self.cache[name]
 
@@ -608,7 +610,10 @@ def _kit(snapshot, kit_id, expected, parallel=None, *, index_row=None):
         require(positions == _positions(parallel) and mode_rule == _mode_rule(parallel),
                 "stability kit changes positional work")
     else:
-        cap = {"f2-inst-01": 512, "f2-inst-02": 128, "f2-inst-03": 256}[kit_id]
+        # Only the three registered instrument kits have a cap. An HP kit
+        # (RL-196/196a) has no description route in this reader yet.
+        require(kit_id in INSTRUMENT_CAPS, "unregistered instrument kit (no lm-hp-01 route)")
+        cap = INSTRUMENT_CAPS[kit_id]
         require(all(row[2] == cap for row in positions), "wrong instrument cap")
     return kit
 
@@ -796,6 +801,24 @@ def _drop_authorizations(snapshot):
     return statements
 
 
+def _receipt_span_id(receipt_path, receipt):
+    """Return the span ID a closed receipt supplies (RL-200a §2).
+
+    A receipt that carries span_id supplies it. A pin-A receipt carries none,
+    and RL-200a §2 then takes the issuing item's attempt ID under a seven-part
+    match. Rows 6 (issue time and batch window) and 7 (the Check item's
+    printed receipt sha256) need typed dispatch fields that this reader's
+    operational projection does not carry, so it refuses by name rather than
+    falling back to the path or to order (Neon N4-6).
+    """
+    if "span_id" not in receipt:
+        raise Refusal(f"span {Path(receipt_path).parent.name}: receipt has no span_id; "
+                      "RL-200a §2 issued-item match rows 6-7 are not available to this reader")
+    span_id = receipt["span_id"]
+    require(type(span_id) is str and bool(span_id), "receipt has an invalid span_id")
+    return span_id
+
+
 def _drop_witness(snapshot, key, role, witness_path, kit_id, kit, kit_sha):
     payload = snapshot.source_bytes(witness_path, span_input=role == "receipt")
     witness = decode(payload)
@@ -806,9 +829,9 @@ def _drop_witness(snapshot, key, role, witness_path, kit_id, kit, kit_sha):
             "drop witness does not establish this position as unrun")
     if role == "receipt":
         members = witness.get("member_legs")
+        _receipt_span_id(witness_path, witness)
         require(witness["closed"] is True and witness["kit_id"] == kit_id
                 and witness["kit_sha256"] == kit_sha
-                and type(witness["span_id"]) is str and bool(witness["span_id"])
                 and type(members) is list and all(token(member, LEG) for member in members)
                 and len(set(members)) == len(members)
                 and all(key.startswith(kit_id + "/") and key.rsplit("/", 1)[1] not in members
@@ -867,9 +890,15 @@ def _token_row(snapshot, references, kit, kit_sha, plan, closes):
     op = snapshot.source(references["leg_record"], span_input=True, parse_float=Decimal)
     key = references["key"]
     kit_id, leg_id = key.split("/")
-    span_id, attempt, roster = receipt["span_id"], receipt["attempt"], receipt["legs"]
+    span_id = _receipt_span_id(references["receipt"], receipt)
+    attempt, roster = receipt["attempt"], receipt["legs"]
+    # RL-200 §2 lets a stability span carry two or three legs, read cold-only
+    # by lm-stab-01 and split cold/warm by lm-stab-02. That reading is not
+    # implemented here, so such a span refuses by name (Neon N4-3).
+    require(snapshot.instrument or type(roster) is not list or len(roster) <= 1,
+            "multi-leg stability span: RL-200 §2 cold/warm reading is not implemented")
     require(receipt["closed"] is True and receipt["kit_id"] == kit_id
-            and receipt["kit_sha256"] == kit_sha and type(span_id) is str and bool(span_id)
+            and receipt["kit_sha256"] == kit_sha
             and integer(attempt, 1) and receipt["runner_pin"] == kit["frozen"]["commit"]
             and type(roster) is list and 1 <= len(roster) <= (3 if snapshot.instrument else 1)
             and all(token(item, LEG) for item in roster) and len(set(roster)) == len(roster)
@@ -1016,6 +1045,9 @@ def _reconcile_member_bundles(snapshot, kits, issued, empty_closes):
                 if snapshot.look == IDS[2] and entry == "runner_receipt.json":
                     require(identity["kit_id"] in kits,
                             "stability receipt is absent from the committed index")
+                # A superseded attempt that closed with no leg (RL-200 §2.2
+                # rule 5) has no roster binding yet, so it refuses here too
+                # (Neon N4-8).
                 require(identity["kit_id"] not in kits, "unlisted operational bundle for admitted kit")
 
 

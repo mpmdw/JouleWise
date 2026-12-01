@@ -54,6 +54,50 @@ class TimeBudgetTests(unittest.TestCase):
                                     self.KIT)
 
 
+class SpanIdentityTests(unittest.TestCase):
+    def test_receipt_span_id_is_used_when_present(self):
+        path = "ops/cq-f2-inst-01-l001-a1/runner_receipt.json"
+        self.assertEqual(reader._receipt_span_id(path, {"span_id": "cq-f2-inst-01-l001-a1"}),
+                         "cq-f2-inst-01-l001-a1")
+        for value in ("", None, 7):
+            with self.subTest(value=value), self.assertRaisesRegex(reader.Refusal, "invalid span_id"):
+                reader._receipt_span_id(path, {"span_id": value})
+
+    def test_pin_a_receipt_without_span_id_refuses_by_name(self):
+        # Neon N4-6: a KeyError before. RL-200a §2 requires a typed refusal
+        # that names the span when the issued-item match cannot be completed.
+        path = "ops/cq-f2-inst-02-l004-a1/runner_receipt.json"
+        with self.assertRaisesRegex(reader.Refusal, r"cq-f2-inst-02-l004-a1.*RL-200a"):
+            reader._receipt_span_id(path, {"closed": True, "kit_id": "f2-inst-02"})
+
+
+class _Source:
+    instrument = False
+    look = reader.IDS[1]
+
+    def __init__(self, documents):
+        self.documents = documents
+
+    def source(self, name, **_options):
+        return self.documents[name]
+
+
+class MultiLegStabilityTests(unittest.TestCase):
+    def test_stability_span_with_three_legs_refuses_by_name(self):
+        # Neon N4-3 is deferred. A multi-leg stability span must not be read
+        # as cold-only by accident, so it refuses before any disposition.
+        prefix = "ops/cq-f2-stab-15-l001-a1"
+        references = {"key": "f2-stab-15/L001", "issue": f"{prefix}/issue.json",
+                      "receipt": f"{prefix}/runner_receipt.json",
+                      "leg_record": f"{prefix}/legs/L001/leg_record.json",
+                      **{role: f"{prefix}/{role}.json" for role in reader.DESK_RECORDS}}
+        receipt = {"span_id": "cq-f2-stab-15-l001-a1", "attempt": 1, "legs": ["L001", "L002", "L003"]}
+        snapshot = _Source({references["issue"]: {}, references["receipt"]: receipt,
+                            references["leg_record"]: {}})
+        with self.assertRaisesRegex(reader.Refusal, "multi-leg stability span"):
+            reader._token_row(snapshot, references, {}, "0" * 64, {}, {})
+
+
 def _case_insensitive(directory):
     probe = directory / "CaseProbe"
     probe.mkdir()
@@ -113,6 +157,25 @@ class PathSpellingTests(unittest.TestCase):
 
             with self.assertRaisesRegex(reader.Refusal, "overlaps"):
                 description_worker._candidate(Snapshot, base / "copy" / "candidate.json")
+
+
+class InstrumentKitTests(unittest.TestCase):
+    def test_an_hp_kit_has_no_instrument_route(self):
+        legs = [{"leg_id": f"L{i:03}", "prefill_tokens": 256, "decode_tokens": 512,
+                 "start_band": "q600", "g0_shape": "own"} for i in range(1, 13)]
+        kit = {"campaign_id": "f2-hp-01", "frozen": {"commit": "a" * 40}, "legs": legs,
+               "inclusion_rules": [{"id": "block_power_mode", "text": "Automatic (pmset powermode 0)"}]}
+
+        class Snapshot:
+            native = False
+            hashes = {"kits/f2-hp-01.json": "b" * 64}
+
+            @staticmethod
+            def source(name):
+                return kit
+
+        with self.assertRaisesRegex(reader.Refusal, "no lm-hp-01 route"):
+            reader._kit(Snapshot, "f2-hp-01", "b" * 64)
 
 
 if __name__ == "__main__":
