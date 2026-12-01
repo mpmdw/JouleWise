@@ -699,14 +699,22 @@ def _predecessor(snapshot, receipt, closes):
 
 
 def _time_budget(op, kit):
+    """Carry the planner overtime flag (RL-190 §3.2, RL-193 §4).
+
+    The kit's span_template.leg_budget_s is the kit-wide ceiling the runner
+    checks; each leg's own planner allowance (leg_summary budget_s, the
+    ceiling of that leg's expected seconds in cadence/legs.py at both pins)
+    is at most that ceiling, and over_time_budget compares the wall with the
+    leg's own allowance (Neon N4-5).
+    """
     require({"wall_s", "leg_budget_s", "over_time_budget"} <= op.keys(),
             "missing operational wall evidence")
-    budget = kit["span_template"]["leg_budget_s"]
+    ceiling = kit["span_template"]["leg_budget_s"]
+    budget = op["leg_budget_s"]
     wall = op["wall_s"]
     require(type(wall) is int or (type(wall) is Decimal and wall.is_finite()),
             "invalid operational wall time")
-    require(wall >= 0 and integer(budget, 1) and integer(op["leg_budget_s"], 1)
-            and op["leg_budget_s"] == budget,
+    require(wall >= 0 and integer(ceiling, 1) and integer(budget, 1) and budget <= ceiling,
             "invalid operational leg budget")
     over_budget = wall > budget
     require(op["over_time_budget"] is over_budget, "incorrect operational over-time flag")

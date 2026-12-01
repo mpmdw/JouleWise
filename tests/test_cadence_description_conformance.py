@@ -32,6 +32,28 @@ def _probe(stdout):
     return run
 
 
+class TimeBudgetTests(unittest.TestCase):
+    KIT = {"span_template": {"leg_budget_s": 1660}}
+
+    def test_per_leg_planner_budget_under_the_kit_ceiling(self):
+        # Neon N4-5: the planner writes 1361, 1378 or 1553 s per leg; 1660 s is
+        # the kit-wide ceiling. A 19,458-token leg at 1568 s is over its budget.
+        for budget, wall, over in ((1361, 1250, False), (1378, 1378, False), (1553, 1568, True),
+                                   (1660, 1661, True)):
+            with self.subTest(budget=budget, wall=wall):
+                record = {"wall_s": wall, "leg_budget_s": budget, "over_time_budget": over}
+                self.assertEqual(reader._time_budget(record, self.KIT), {"over_time_budget": over})
+                flipped = dict(record, over_time_budget=not over)
+                with self.assertRaisesRegex(reader.Refusal, "over-time flag"):
+                    reader._time_budget(flipped, self.KIT)
+
+    def test_leg_budget_above_the_ceiling_or_not_an_integer_refuses(self):
+        for budget in (1661, 0, True, 1361.0):
+            with self.subTest(budget=budget), self.assertRaisesRegex(reader.Refusal, "leg budget"):
+                reader._time_budget({"wall_s": 1, "leg_budget_s": budget, "over_time_budget": False},
+                                    self.KIT)
+
+
 def _case_insensitive(directory):
     probe = directory / "CaseProbe"
     probe.mkdir()
