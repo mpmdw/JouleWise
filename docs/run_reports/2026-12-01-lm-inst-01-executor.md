@@ -6,7 +6,9 @@ Mythos 5.2. A from-scratch executor for the one description look `lm-inst-01` (i
 are not built. No custody, energy, power, meter, transcript, sealed or restricted file was opened; every
 observation in every test is invented.
 
-**Status: see the last section.** Results below are marked LOCAL (this seat, Python 3.13) or HOSTED (PR #986 CI).
+**Status: ready for review.** All 13,864 kept frozen cases and the 47 builder tests pass on hosted CI on the final
+code. One hosted job is cancelled at its time limit inside an lm-ctl-01 module of main's (see Results). The
+executor has read no real input, and four questions are open for the research lead before a real run.
 
 ## What was built
 
@@ -126,33 +128,39 @@ that holds the artifact it already names by path and sha256.
 
 ## Results
 
-HOSTED is PR #986's `ci` run 46632034566 on head `ffede48d0` (ubuntu-latest, Python 3.13), where the reservation
-directory has its real name. LOCAL is this seat on the final code, Python 3.13.
+HOSTED is PR #986's `ci` run 46641720140 on head `cd7f983ac`, the final code (ubuntu-latest, Python 3.13), where
+the reservation directory has its real name. LOCAL is this seat on the same code, Python 3.13.
 
-| Module | Kept | HOSTED | LOCAL, final code |
+| Module | Kept | HOSTED | LOCAL |
 |---|---|---|---|
-| `test_desc_looks_acceptance` (4 parts) | 2,322 | 2,322 pass | 2,017 pass on the final code. 204 more passed on the code before the review fixes and were not rerun. 37 need the reservation: with a stand-in directory name on the final code 36 pass, and `once_post_mkdir` injects its fault on the literal name. 64 filler-registry cases were not run here |
+| `test_desc_looks_acceptance` (4 parts) | 2,322 | 2,322 pass | 2,285 pass. The other 37 need the reservation, which this seat cannot create: with a stand-in directory name 36 pass, and `once_post_mkdir` injects its fault on the literal name |
 | `test_desc_looks_v22` (6 parts) | 11,323 | 11,323 pass | 11,323 pass |
-| `test_desc_looks_rl190` | 174 | 165 pass, 9 errors | 174 pass, before the review fixes; not rerun |
-| `test_desc_looks_rl192b` | 9 | 9 pass | 9 pass, before the review fixes; not rerun |
-| `test_desc_looks_rl193` | 36 | 35 pass, 1 error | 36 pass, before the review fixes; not rerun |
-| `test_inst01_builder` | 34 then, 47 now | 34 pass | 47 pass |
+| `test_desc_looks_rl190` | 174 | 174 pass | 174 pass |
+| `test_desc_looks_rl192b` | 9 | 9 pass | 9 pass |
+| `test_desc_looks_rl193` | 36 | 36 pass | 36 pass |
+| `test_inst01_builder` | 47 | 47 pass | 47 pass |
 
-- **The ten hosted errors are one cause:** `ModuleNotFoundError: No module named 'jsonschema'`. Nine RL-190
-  `schema_*` cases and RL-193 `legacy_bare_drop_invalid_in_committed_schema` import it and hosted CI did not
-  install it. They pass locally with jsonschema 4.25.1. The branch now installs that pin in the two shards that
-  run those modules (`ci.yml`, `ci-reusable.yml`), as PR #868 did. The builder tests also check stage 1, the
-  public record and the four custody tables against the committed schemas without jsonschema.
-- **No other frozen case failed on hosted CI.** Every publication, post-read failure and once-only case passed
-  there on the real `RESTRICTED` name; this seat cannot create a directory of that name, so hosted CI was their
-  first real run.
-- **The commits after `ffede48d0`** (the CI change, the independent review's fixes, more builder tests) have the
-  local evidence in the right-hand column and no more: the three supplements and 204 CLI acceptance cases were
-  last run locally before the review fixes. Their hosted run is the PR's latest `ci` run; read it there.
+- **All 13,864 kept frozen cases and the 47 builder tests pass on hosted CI on the final code.** Every publication,
+  post-read failure and once-only case passed there on the real `RESTRICTED` name; this seat cannot create a
+  directory of that name, so hosted CI was their first real run.
+- **One hosted job did not finish, and not on this look's tests.** `test (3.13, 5)` was cancelled at its 60-minute
+  limit while main's `tests.contracts.cadence_looks.test_look_path_followups` (lm-ctl-01) was still running. Both
+  lm-inst-01 modules in that shard had already passed (`acceptance_p2` 589, `v22_p6` 1,874). That module is
+  weighted 334.5 s in `scripts/test_timings.json`; on this PR's previous run it took 2,342 s, and PR #868's branch
+  lost its own shard to the same module and the same limit today (run 46627140812). I did not change its weight.
+  A re-run of the job ended the same way: the module passed after 3,307 s and the job was cancelled at 60
+  minutes before its worker could report. Main's own shards were cancelled inside the same module on
+  2026-11-26 (runs 45856377643 and 45855423369), before this branch existed. So the PR's checks show one
+  cancelled job, and it will recur on any branch until that module is split, re-weighted or given more time.
+- **The previous hosted run** (46632034566 on `ffede48d0`, before the review fixes) passed every kept frozen case
+  except ten that import `jsonschema`, which hosted CI did not install: nine RL-190 `schema_*` cases and RL-193
+  `legacy_bare_drop_invalid_in_committed_schema`. The branch now installs `jsonschema==4.25.1`, the pin PR #868
+  used, in the two shards that run those modules (`ci.yml`, `ci-reusable.yml`), and they pass. The builder tests
+  also check stage 1, the public record and the four custody tables against the committed schemas without it.
 - **In process, on invented legs:** the prints equal the research lead's RL-188 edge oracle
   (`description-edge-ruling.json`) and the frozen suite's full hold, turn, gain and edge expectations.
-- Hosted run times: acceptance parts 154 to 195 s, v22 parts 128 to 250 s, RL-190 103 s, RL-193 52 s. They are
-  now the weights in `scripts/test_timings.json`.
+- Hosted module times: acceptance parts 110 to 204 s, v22 parts 131 to 273 s, RL-190 112 s, RL-193 37 s. The
+  weights in `scripts/test_timings.json` are the times of the previous run.
 
 ## Open questions for the research lead
 
