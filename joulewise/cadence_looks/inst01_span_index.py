@@ -13,30 +13,32 @@ Row   Test
 2     ``kit.campaign_id`` equals the row's kit ID.
 3     ``kit.sha256`` equals the manifest's digest for that kit, which equals the row's; every digest form the
       items printed matches it in every printed character (RLD:22454, RLD:23356).
-4     ``kit.frozen_commit`` equals the row's pin, in full.
+4     ``kit.frozen_commit`` equals the kit's own pin, ``2d347f721`` in full, which the row also carries.
 5     ``roster`` equals the row's leg IDs as a list. The receipt's leg rows are a prefix of it, same IDs and
       order (RL-200a section 1), which is where a leg's index comes from.
 6     ``started.epoch_s`` is not before the issue item's ``issued_epoch_s`` and not after the Check item's.
       ``batch_windows`` is recorded, not judged: the two spans launched under ``13:14-13:15`` are listed by
       name in the record and are not refused (RL-192b, RLD:23045).
-7     The sha256 of the receipt bytes parsed is that file's entry in the span's offload manifest, and the
-      manifest's own sha256 matches the Check item's printed digest in every printed character (RL-194
-      condition 2, RL-194a section 2).
+7     The sha256 of the receipt bytes is that file's entry (``./runner_receipt.json``) in the span's offload
+      manifest, and the manifest's own sha256 matches the Check item's printed digest in every printed
+      character (RL-194 condition 2, RL-194a section 2).
 ====  =====================================================================================================
 
 One to one: 18 index rows, 18 receipts, and each of the 36 leg IDs has a leg row in exactly one receipt.
 
-The projection refuses on any failed row, any absent field and any second candidate. A refusal names the span and
-the row and gives a shape, never a value read from a receipt, and no leg of a refused span gets an index: on any
-refusal no projection is returned at all.
+Row 7 is checked first and the receipt is parsed only after it holds, so the bytes parsed are the bytes the public
+Check binds (RL-194 condition 3). The projection refuses on any failed row, any absent field and any second
+candidate. A refusal names an indexed span (or a candidate by its ordinal) and the row and gives a shape, never a
+value read from a receipt or a directory, and on any refusal no projection is returned at all.
 
 Three readers, kept apart:
 
-* ``record_problems`` checks the committed record's own structure (typed fields only).
+* ``record_problems`` checks the committed record's own structure (typed fields only). A final record must carry
+  every pin, chain entry, row-7 record and the review seat's record.
 * ``public_problems`` checks every index field against RUN_STATE's text and typed item headers. It is for the lead
   and the review seat; stage 1 parses no prose and never calls it.
 * ``project`` applies the seven rows to receipt metadata: the receipt's bytes, its directory name and the span's
-  offload manifest. It opens no energy, power, meter or transcript data.
+  offload manifest. It opens no file itself and no energy, power, meter or transcript data.
 """
 from __future__ import annotations
 
@@ -46,8 +48,10 @@ from datetime import datetime
 import hashlib
 import json
 import math
-from pathlib import Path
+import os
+from pathlib import Path, PurePosixPath
 import re
+import stat
 import sys
 
 from joulewise.cadence_looks import custody_pins
@@ -62,14 +66,21 @@ TODO_REVIEW_SEAT = "TODO_REVIEW_SEAT"
 TODOS = (TODO_MAGISTRATE, TODO_LEAD, TODO_REVIEW_SEAT)
 MISSING, GONE, NOT_IN_MARKER = "MISSING", "GONE", "NOT IN MARKER"
 KITS = ("f2-inst-01", "f2-inst-02", "f2-inst-03")
+# RL-230 section 1.3 row 4: "the kit's own, 2d347f721 in full". All three kits name it (kit files at audit 8c7f11535).
+FROZEN_PIN = "2d347f721552fe03bdd19f113e7bad7a7c24908e"
 LEGS_PER_KIT = 12
 N_SPANS = 18
 N_LEGS = len(KITS) * LEGS_PER_KIT
 PIECE1 = "cq-f2-inst-p1-a1"
 ARG_NAMED = "13:14-13:15"
 LOADED = "not_qualified:loaded"
+# RL-193 section 6: "34 of 36 admitted; f2-inst-02 L005 and f2-inst-03 L007 are not_qualified:loaded".
+LOST = (("cq-f2-inst-02-l005-l006-a1", "f2-inst-02", "L005"), ("cq-f2-inst-03-l007-l008-a1", "f2-inst-03", "L007"))
 SPAN_ID_SOURCE = "issued_item"
 RECEIPT_ENTRY = "runner_receipt.json"
+# RL-230 section 5.2: the once-only input record's seat is of a family other than the executor's builder's
+# (the lean executor is Mythos-built).
+BUILDER_FAMILY = "anthropic"
 ROWS = (1, 2, 3, 4, 5, 6, 7)
 
 RECORD_KEYS = ("schema", "look_id", "status", "rulings", "sources", "span_index", "arg_named_spans", "chain", "pins",
@@ -82,10 +93,19 @@ PRINTED_KEYS = ("item", "text")
 CHAIN_KEYS = ("attempt_id", "sums_sha256", "sums_line_count", "marker_sha256", "marker_manifest_sha256",
               "marker_enc_sha256", "outer_sha256_lines", "original_directory")
 ROW7_KEYS = ("rule", "required_spans", "seed", "sample", "records", "piece1_hand_read")
+ROW7_RECORD_KEYS = ("span_id", "hand_table", "q1", "desk_final")
+FILE_REF_KEYS = ("path", "sha256")
 PIECE1_KEYS = ("attempt_id", "check_item", "signed_item", "signed_issued_epoch_s", "deviation")
 LOST_KEYS = ("attempt_id", "kit_id", "leg_id", "reason", "runner_flag", "check_item", "cause_items", "cause",
              "flag_before_read", "cell", "remaining_in_cell")
 CELL_KEYS = ("nominal_prefill_tokens", "legs", "layout")
+REVIEW_KEYS = ("header", "spans", "receipts", "sources")
+REVIEW_HEADER_KEYS = ("pin_list_sha256", "seat_model", "seat_family", "command", "files_opened", "date")
+REVIEW_SPAN_KEYS = ("span_id", "runner_commit", "close_item", "check_item", "offload_manifest_sha256")
+REVIEW_RECEIPT_KEYS = ("span_id", "F01", "F02", "F03", "F04", "F05", "verdict")
+SHAPE_KEYS = ("shape", "writer")
+REVIEW_SOURCE_KEYS = ("span_id", "desk_verdict", "seat_verdict")
+VERDICTS = ("admissible", "inadmissible")
 TODO_KEYS = ("path", "owner", "what")
 
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -94,13 +114,15 @@ LEG = re.compile(r"L0(?:0[1-9]|1[0-2])")
 WINDOW = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]-(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 ATTEMPT = re.compile(r"cq-(f2-inst-0[1-3])-(l0[0-9]{2}(?:-l0[0-9]{2}){0,2})-a1")
 PRINTED = re.compile(r"([0-9a-f]{4,63})(?:…|\.\.\.)([0-9a-f]{0,59})")
+FORM = re.compile(r"[0-9a-f]{4,64}(?:(?:…|\.\.\.)[0-9a-f]{1,60})?")
+WRITER = re.compile(r"[A-Za-z0-9_./-]+\.py:[1-9][0-9]*")
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 STAMP_FORMAT = "%Y%m%dT%H%M%SZ"
 ITEM_HEADER = re.compile(r"```item\n(\{[^\n]*\})\n```")
 
 
 class Refused(Exception):
-    """The record, the manifest or the candidate set cannot be read at all (the projection's own inputs)."""
+    """An input the command line cannot read at all (the record, the manifest file or the candidate list)."""
 
 
 # --------------------------------------------------------------------------------------------- small helpers
@@ -166,27 +188,34 @@ def strict_json(raw):
     return json.loads(text, object_pairs_hook=unique, parse_constant=constant)
 
 
+def canonical_sha256(value):
+    """sha256 of ``value`` as canonical JSON (sorted keys, no spaces, UTF-8): how the review header names the pins."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()
+
+
 def _int(value, minimum=0):
     return type(value) is int and value >= minimum
 
 
 def _number(value):
-    return (type(value) is int or (type(value) is float and math.isfinite(value)))
+    return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
-def _todo_paths(value, path="$"):
-    """JSON paths, with list indices as ``[*]``, of every TODO token in ``value``."""
-    if isinstance(value, str):
-        return {path} if value in TODOS else set()
-    if isinstance(value, list):
-        return set().union(*(_todo_paths(entry, path + "[*]") for entry in value)) if value else set()
-    if isinstance(value, dict):
-        return set().union(*(_todo_paths(entry, f"{path}.{key}") for key, entry in value.items())) if value else set()
-    return set()
+def _text(value):
+    return isinstance(value, str) and bool(value)
+
+
+def _hex(value):
+    return isinstance(value, str) and HEX64.fullmatch(value) is not None
+
+
+def _exact(value, keys):
+    return isinstance(value, dict) and list(value) == list(keys)
 
 
 def _todo_owner(value, path="$"):
-    """(path, token) pairs for every TODO token, so the todo list's owner can be checked against the token."""
+    """(path, token) for every TODO token in ``value``, with list indices written ``[*]``."""
     if isinstance(value, str):
         return {(path, value)} if value in TODOS else set()
     if isinstance(value, list):
@@ -199,15 +228,15 @@ def _todo_owner(value, path="$"):
 # --------------------------------------------------------------------------------------------- the record
 def _row_problems(row, at):
     problems = []
-    if not isinstance(row, dict) or list(row) != list(ROW_KEYS):
+    if not _exact(row, ROW_KEYS):
         return [f"{at}: exactly the members {', '.join(ROW_KEYS)}, in that order"]
     attempt, kit_id, legs = row["attempt_id"], row["kit_id"], row["legs"]
     if kit_id not in KITS:
         problems.append(f"{at}.kit_id: one of {', '.join(KITS)}")
-    if not isinstance(row["kit_sha256"], str) or not HEX64.fullmatch(row["kit_sha256"]):
+    if not _hex(row["kit_sha256"]):
         problems.append(f"{at}.kit_sha256: 64 lowercase hex")
-    if not isinstance(row["frozen_pin"], str) or not COMMIT.fullmatch(row["frozen_pin"]):
-        problems.append(f"{at}.frozen_pin: a full 40-hex commit")
+    if row["frozen_pin"] != FROZEN_PIN:
+        problems.append(f"{at}.frozen_pin: the kits' own pin {FROZEN_PIN} (RL-230 section 1.3 row 4)")
     if (not isinstance(legs, list) or not 1 <= len(legs) <= 3 or not all(isinstance(leg, str) and LEG.fullmatch(leg)
                                                                           for leg in legs)):
         problems.append(f"{at}.legs: one to three leg IDs L001-L012")
@@ -219,8 +248,7 @@ def _row_problems(row, at):
         problems.append(f"{at}.attempt_id: {PIECE1} or the form cq-f2-inst-0N-lXXX[-lYYY]-a1")
     for key in ("issue_item", "check_item"):
         item = row[key]
-        if not isinstance(item, dict) or list(item) != list(ITEM_KEYS) or not _int(item["number"], 1) \
-                or not _int(item["issued_epoch_s"], 1):
+        if not _exact(item, ITEM_KEYS) or not _int(item["number"], 1) or not _int(item["issued_epoch_s"], 1):
             problems.append(f"{at}.{key}: exactly number and issued_epoch_s, positive integers")
     if not problems and not (row["issue_item"]["number"] < row["check_item"]["number"]
                              and row["issue_item"]["issued_epoch_s"] < row["check_item"]["issued_epoch_s"]):
@@ -231,8 +259,7 @@ def _row_problems(row, at):
     else:
         for index, entry in enumerate(printed):
             where = f"{at}.kit_sha256_printed[{index}]"
-            if not isinstance(entry, dict) or list(entry) != list(PRINTED_KEYS) or not _int(entry["item"], 1) \
-                    or not printed_form(entry["text"]):
+            if not _exact(entry, PRINTED_KEYS) or not _int(entry["item"], 1) or not printed_form(entry["text"]):
                 problems.append(f"{where}: exactly item and text, a digest form")
             elif not printed_matches(entry["text"], row["kit_sha256"]):
                 problems.append(f"{where}: does not match kit_sha256 in every printed character (row 3)")
@@ -241,8 +268,7 @@ def _row_problems(row, at):
                 problems.append(f"{where}.item: the row's issue or Check item")
         if len({(e.get("item"), e.get("text")) for e in printed if isinstance(e, dict)}) != len(printed):
             problems.append(f"{at}.kit_sha256_printed: an entry twice")
-    if not printed_form(row["offload_manifest_sha256_printed"]) or HEX64.fullmatch(
-            row["offload_manifest_sha256_printed"] or ""):
+    if not printed_form(row["offload_manifest_sha256_printed"]) or _hex(row["offload_manifest_sha256_printed"]):
         problems.append(f"{at}.offload_manifest_sha256_printed: the abbreviated form the Check printed")
     if not _int(row["offload_manifest_files_printed"], 1):
         problems.append(f"{at}.offload_manifest_files_printed: a positive file count")
@@ -270,14 +296,12 @@ def index_problems(rows):
         problems.append("span_index: a Check item named by two rows")
     for kit_id in KITS:
         mine = [row for row in rows if row["kit_id"] == kit_id]
-        digests = {row["kit_sha256"] for row in mine}
-        if len(digests) > 1:
+        if len({row["kit_sha256"] for row in mine}) > 1:
             problems.append(f"span_index: kit {kit_id} carries two digests")
         positions = [leg for row in mine for leg in row["legs"]]
         if sorted(positions) != [f"L{n:03d}" for n in range(1, LEGS_PER_KIT + 1)]:
             problems.append(f"span_index: kit {kit_id}'s rows do not hold L001-L012 once each")
-    digests = [row["kit_sha256"] for row in rows]
-    if len({(row["kit_id"], row["kit_sha256"]) for row in rows}) != len(set(digests)):
+    if len({(row["kit_id"], row["kit_sha256"]) for row in rows}) != len({row["kit_sha256"] for row in rows}):
         problems.append("span_index: one digest named for two kits")
     return problems
 
@@ -289,14 +313,14 @@ def _chain_problems(doc, rows):
     problems = []
     for index, (entry, row) in enumerate(zip(chain, rows)):
         at = f"chain[{index}]"
-        if not isinstance(entry, dict) or list(entry) != list(CHAIN_KEYS):
+        if not _exact(entry, CHAIN_KEYS):
             problems.append(f"{at}: exactly the members {', '.join(CHAIN_KEYS)}, in that order")
             continue
         if entry["attempt_id"] != row["attempt_id"]:
             problems.append(f"{at}.attempt_id: the index row's, in the same order")
         sums = entry["sums_sha256"]
         if sums != TODO_MAGISTRATE:
-            if not isinstance(sums, str) or not HEX64.fullmatch(sums):
+            if not _hex(sums):
                 problems.append(f"{at}.sums_sha256: 64 hex or {TODO_MAGISTRATE}")
             elif not printed_matches(row["offload_manifest_sha256_printed"], sums):
                 problems.append(f"{at}.sums_sha256: differs from the Check's printed digest in a printed character; "
@@ -307,15 +331,13 @@ def _chain_problems(doc, rows):
         for key, allowed in (("marker_sha256", (MISSING,)), ("marker_manifest_sha256", (MISSING,)),
                              ("marker_enc_sha256", (MISSING, NOT_IN_MARKER))):
             value = entry[key]
-            if value != TODO_MAGISTRATE and value not in allowed and not (isinstance(value, str) and HEX64.fullmatch(value)):
+            if value != TODO_MAGISTRATE and value not in allowed and not _hex(value):
                 problems.append(f"{at}.{key}: 64 hex, {', '.join(allowed)} or {TODO_MAGISTRATE}")
-        marker = entry["marker_manifest_sha256"]
-        if isinstance(marker, str) and HEX64.fullmatch(marker) and isinstance(sums, str) and HEX64.fullmatch(sums) \
-                and marker != sums:
+        if _hex(entry["marker_manifest_sha256"]) and _hex(sums) and entry["marker_manifest_sha256"] != sums:
             problems.append(f"{at}.marker_manifest_sha256: a second record that differs from the inventory's digest")
         outer = entry["outer_sha256_lines"]
         if outer not in (TODO_MAGISTRATE, MISSING) and not (
-                isinstance(outer, list) and len(outer) == 2 and all(isinstance(line, str) and line for line in outer)):
+                isinstance(outer, list) and len(outer) == 2 and all(_text(line) for line in outer)):
             problems.append(f"{at}.outer_sha256_lines: the two lines, {MISSING} or {TODO_MAGISTRATE}")
         original = entry["original_directory"]
         if original not in (TODO_MAGISTRATE, GONE, MISSING) and not directory_fits(original, row["attempt_id"]):
@@ -341,48 +363,61 @@ def _pins_problems(doc, rows, final):
             problems.append(f"pins.spans[{number}].span_id: not an index row's attempt ID")
             continue
         index, row = hit
-        if span["runner_commit"] != row["frozen_pin"] or span["check_item"] != row["check_item"]["number"]:
-            problems.append(f"pins.spans[{number}]: runner_commit and check_item are the index row's")
-        sums = doc["chain"][index]["sums_sha256"] if isinstance(doc["chain"], list) and index < len(doc["chain"]) \
-            and isinstance(doc["chain"][index], dict) else None
-        if span["offload_manifest_sha256"] != sums:
+        # An f2-inst span's close is recorded in its Check item (receipt end and copy), so both numbers are it.
+        if span["runner_commit"] != row["frozen_pin"] or span["check_item"] != row["check_item"]["number"] \
+                or span["close_item"] != row["check_item"]["number"]:
+            problems.append(f"pins.spans[{number}]: runner_commit is the row's pin; close_item and check_item are "
+                            "the row's Check item")
+        chain = doc["chain"][index] if isinstance(doc["chain"], list) and index < len(doc["chain"]) else None
+        if not isinstance(chain, dict) or span["offload_manifest_sha256"] != chain.get("sums_sha256"):
             problems.append(f"pins.spans[{number}].offload_manifest_sha256: the chain entry's sums_sha256")
         if not printed_matches(row["offload_manifest_sha256_printed"], span["offload_manifest_sha256"]):
             problems.append(f"pins.spans[{number}]: its offload manifest does not match the Check's printed digest")
         if len(span["files"]) != row["offload_manifest_files_printed"]:
             problems.append(f"pins.spans[{number}].files: as many pins as the Check printed files")
+        if not any(entry["path"] == RECEIPT_ENTRY for entry in span["files"]):
+            problems.append(f"pins.spans[{number}].files: no pin for {RECEIPT_ENTRY}")
     return problems
 
 
-def _row7_problems(doc, rows):
+def _file_ref(value):
+    return _exact(value, FILE_REF_KEYS) and custody_pins.safe_relative(value["path"]) and _hex(value["sha256"])
+
+
+def _row7_problems(doc, rows, final):
     row7 = doc["row7"]
-    if not isinstance(row7, dict) or list(row7) != list(ROW7_KEYS):
+    if not _exact(row7, ROW7_KEYS):
         return [f"row7: exactly the members {', '.join(ROW7_KEYS)}, in that order"]
     problems = []
     attempts = [row["attempt_id"] for row in rows]
-    lost = [entry.get("attempt_id") for entry in doc["lost_positions"] if isinstance(entry, dict)] \
-        if isinstance(doc["lost_positions"], list) else []
-    if not isinstance(row7["rule"], str) or not row7["rule"]:
+    required = [attempt for attempt in attempts if attempt in {lost[0] for lost in LOST}]
+    if not _text(row7["rule"]):
         problems.append("row7.rule: the rule's text and cite")
-    if row7["required_spans"] != [attempt for attempt in attempts if attempt in set(lost)]:
+    if row7["required_spans"] != required:
         problems.append("row7.required_spans: the spans with an exclusion, in index order (RL-230 section 6.3 item 1)")
     if row7["seed"] != TODO_LEAD and not _int(row7["seed"]):
         problems.append(f"row7.seed: an integer or {TODO_LEAD}")
     sample = row7["sample"]
-    if sample != TODO_LEAD and not (isinstance(sample, list) and set(row7["required_spans"]) <= set(sample) <= set(attempts)
-                                    and len(set(sample)) == len(sample)):
-        problems.append(f"row7.sample: index attempt IDs including every required span, or {TODO_LEAD}")
-    if row7["records"] != TODO_LEAD and not isinstance(row7["records"], list):
-        problems.append(f"row7.records: a list or {TODO_LEAD}")
+    sample_ok = isinstance(sample, list) and set(required) <= set(sample) <= set(attempts) and \
+        len(set(sample)) == len(sample) and sample == [attempt for attempt in attempts if attempt in sample]
+    if sample != TODO_LEAD and not sample_ok:
+        problems.append(f"row7.sample: index attempt IDs in index order including every required span, or {TODO_LEAD}")
+    records = row7["records"]
+    if records != TODO_LEAD:
+        if not isinstance(records, list) or not all(
+                _exact(r, ROW7_RECORD_KEYS) and all(_file_ref(r[k]) for k in ROW7_RECORD_KEYS[1:]) for r in records):
+            problems.append("row7.records: per sampled span its hand table, Q1 record and desk-final, each {path, "
+                            f"sha256}}, or {TODO_LEAD}")
+        elif not sample_ok or [r["span_id"] for r in records] != sample:
+            problems.append("row7.records: exactly one record per sampled span, in sample order")
     piece = row7["piece1_hand_read"]
-    if not isinstance(piece, dict) or list(piece) != list(PIECE1_KEYS):
+    if not _exact(piece, PIECE1_KEYS):
         problems.append(f"row7.piece1_hand_read: exactly the members {', '.join(PIECE1_KEYS)}, in that order")
     else:
         first = next((row for row in rows if row["attempt_id"] == PIECE1), None)
         if piece["attempt_id"] != PIECE1 or first is None or piece["check_item"] != first["check_item"]["number"]:
             problems.append("row7.piece1_hand_read: piece 1's attempt ID and its Check item")
-        if not _int(piece["signed_item"], 1) or not _int(piece["signed_issued_epoch_s"], 1) or \
-                not isinstance(piece["deviation"], str) or not piece["deviation"]:
+        if not _int(piece["signed_item"], 1) or not _int(piece["signed_issued_epoch_s"], 1) or not _text(piece["deviation"]):
             problems.append("row7.piece1_hand_read: the signing item, its issued_epoch_s and the deviation line")
     return problems
 
@@ -392,32 +427,30 @@ def _lost_problems(doc, rows):
     if not isinstance(lost, list):
         return ["lost_positions: a list"]
     problems = []
+    keys = [(e.get("attempt_id"), e.get("kit_id"), e.get("leg_id")) if isinstance(e, dict) else None for e in lost]
+    if keys != list(LOST):
+        problems.append("lost_positions: exactly f2-inst-02 L005 and f2-inst-03 L007, in that order (RL-193 section 6)")
     by_attempt = {row["attempt_id"]: row for row in rows}
-    seen = set()
     for index, entry in enumerate(lost):
         at = f"lost_positions[{index}]"
-        if not isinstance(entry, dict) or list(entry) != list(LOST_KEYS):
+        if not _exact(entry, LOST_KEYS):
             problems.append(f"{at}: exactly the members {', '.join(LOST_KEYS)}, in that order")
             continue
         row = by_attempt.get(entry["attempt_id"])
         if row is None or entry["kit_id"] != row["kit_id"] or entry["leg_id"] not in row["legs"] \
                 or entry["check_item"] != row["check_item"]["number"]:
             problems.append(f"{at}: a leg of an index row, with that row's kit and Check item")
-        if (entry["kit_id"], entry["leg_id"]) in seen:
-            problems.append(f"{at}: a position twice")
-        seen.add((entry["kit_id"], entry["leg_id"]))
-        if entry["reason"] != LOADED or not isinstance(entry["runner_flag"], str) or not entry["runner_flag"]:
+        if entry["reason"] != LOADED or not _text(entry["runner_flag"]):
             problems.append(f"{at}: reason {LOADED} with the runner's flag (RL-193 section 6)")
         if not isinstance(entry["cause_items"], list) or not entry["cause_items"] or \
                 not all(_int(item, 1) for item in entry["cause_items"]):
             problems.append(f"{at}.cause_items: the RUN_STATE items that record the cause")
         for key in ("cause", "flag_before_read"):
-            if not isinstance(entry[key], str) or not entry[key]:
+            if not _text(entry[key]):
                 problems.append(f"{at}.{key}: one sentence")
         cell = entry["cell"]
-        if not isinstance(cell, dict) or list(cell) != list(CELL_KEYS) or not _int(cell["nominal_prefill_tokens"], 1) \
-                or not isinstance(cell["legs"], list) or entry["leg_id"] not in cell["legs"] \
-                or not isinstance(cell["layout"], str) or not cell["layout"]:
+        if not _exact(cell, CELL_KEYS) or not _int(cell["nominal_prefill_tokens"], 1) \
+                or not isinstance(cell["legs"], list) or entry["leg_id"] not in cell["legs"] or not _text(cell["layout"]):
             problems.append(f"{at}.cell: the kit's nominal-size cell, its legs and the layout source")
         elif entry["remaining_in_cell"] != len(cell["legs"]) - sum(
                 1 for other in lost if isinstance(other, dict) and other.get("kit_id") == entry["kit_id"]
@@ -428,10 +461,59 @@ def _lost_problems(doc, rows):
     return problems
 
 
+def _review_problems(doc, rows, final):
+    """RL-194's record (the 'record (3) produces'): header, per span, per receipt, per source."""
+    review = doc["review_record"]
+    if review == TODO_REVIEW_SEAT and not final:
+        return []
+    if not _exact(review, REVIEW_KEYS):
+        return [f"review_record: exactly the members {', '.join(REVIEW_KEYS)}, in that order"]
+    problems = []
+    header = review["header"]
+    if not _exact(header, REVIEW_HEADER_KEYS) or not _hex(header["pin_list_sha256"]) or not all(
+            _text(header[k]) for k in ("seat_model", "seat_family", "command", "date")) or not (
+            isinstance(header["files_opened"], list) and all(_text(f) for f in header["files_opened"])):
+        problems.append("review_record.header: pin_list_sha256, seat_model, seat_family, command, files_opened, date")
+    else:
+        if header["seat_family"].casefold() == BUILDER_FAMILY:
+            problems.append("review_record.header.seat_family: not the executor builder's family (RL-230 section 5.2)")
+        if isinstance(doc["pins"], dict) and header["pin_list_sha256"] != canonical_sha256(doc["pins"]):
+            problems.append("review_record.header.pin_list_sha256: the canonical sha256 of this record's pins")
+    attempts = [row["attempt_id"] for row in rows]
+    spans = review["spans"]
+    pins = doc["pins"]["spans"] if isinstance(doc["pins"], dict) and isinstance(doc["pins"].get("spans"), list) else []
+    expected = [{key: span.get(key) for key in REVIEW_SPAN_KEYS} for span in pins if isinstance(span, dict)]
+    if not isinstance(spans, list) or [s.get("span_id") if isinstance(s, dict) else None for s in spans] != attempts \
+            or not all(_exact(s, REVIEW_SPAN_KEYS) for s in spans) or spans != expected:
+        problems.append("review_record.spans: per index span, its pin entry's span_id, runner_commit, close_item, "
+                        "check_item and offload_manifest_sha256")
+    receipts = review["receipts"]
+    if not isinstance(receipts, list) or [r.get("span_id") if isinstance(r, dict) else None for r in receipts] \
+            != attempts or not all(
+                _exact(r, REVIEW_RECEIPT_KEYS) and r["verdict"] in VERDICTS and all(
+                    _exact(r[f], SHAPE_KEYS) and _text(r[f]["shape"]) and isinstance(r[f]["writer"], str)
+                    and WRITER.fullmatch(r[f]["writer"]) for f in ("F01", "F02", "F03", "F04", "F05"))
+                for r in receipts):
+        problems.append("review_record.receipts: per index span, F01-F05 each {shape, writer file:line} and a verdict "
+                        f"of {' or '.join(VERDICTS)}")
+    elif any(r["verdict"] != "admissible" for r in receipts):
+        problems.append("review_record.receipts: an inadmissible receipt comes to the research lead as a count and a "
+                        "shape before anything changes (RL-194 condition 6)")
+    sources = review["sources"]
+    sample = doc["row7"].get("sample") if isinstance(doc["row7"], dict) else None
+    if not isinstance(sources, list) or not all(
+            _exact(s, REVIEW_SOURCE_KEYS) and _text(s["desk_verdict"]) and _text(s["seat_verdict"]) for s in sources) \
+            or not isinstance(sample, list) or [s["span_id"] for s in sources] != sample:
+        problems.append("review_record.sources: per sampled span, the desk record's verdict and the seat's")
+    elif any(s["desk_verdict"] != s["seat_verdict"] for s in sources):
+        problems.append("review_record.sources: the desk and the seat disagree; that returns to the research lead")
+    return problems
+
+
 def record_problems(doc, *, final=False):
     """Structural problems of the input record. A draft may carry TODO tokens outside the span index; a final record
-    carries none and has every pin, chain entry and row-7 record filled."""
-    if not isinstance(doc, dict) or list(doc) != list(RECORD_KEYS):
+    carries none and has every pin, chain entry, row-7 record and the review seat's record filled."""
+    if not _exact(doc, RECORD_KEYS):
         return [f"record: exactly the members {', '.join(RECORD_KEYS)}, in that order"]
     problems = []
     if doc["schema"] != SCHEMA or doc["look_id"] != LOOK_ID:
@@ -439,7 +521,7 @@ def record_problems(doc, *, final=False):
     if doc["status"] not in ("draft", "final") or (final and doc["status"] != "final"):
         problems.append("record.status: draft, or final when read as final")
     final = final or doc["status"] == "final"
-    if not isinstance(doc["rulings"], list) or not doc["rulings"] or not all(isinstance(r, str) and r for r in doc["rulings"]):
+    if not isinstance(doc["rulings"], list) or not doc["rulings"] or not all(_text(r) for r in doc["rulings"]):
         problems.append("record.rulings: a non-empty list of cites")
     if not isinstance(doc["sources"], dict) or not doc["sources"]:
         problems.append("record.sources: an object naming each public source by commit and path")
@@ -447,33 +529,29 @@ def record_problems(doc, *, final=False):
     index = index_problems(rows)
     if index:
         return problems + index
-    if _todo_paths(rows):
+    if _todo_owner(rows):
         problems.append("span_index: a TODO token; every index field comes from public text")
     named = [row["attempt_id"] for row in rows if row["batch_window_check_printed"] == ARG_NAMED]
     if doc["arg_named_spans"] != named:
         problems.append(f"arg_named_spans: the spans whose Check printed {ARG_NAMED}, by name, in index order")
     problems += _chain_problems(doc, rows)
     problems += _lost_problems(doc, rows)
-    problems += _row7_problems(doc, rows)
+    problems += _row7_problems(doc, rows, final)
     problems += _pins_problems(doc, rows, final)
-    review = doc["review_record"]
-    if review != TODO_REVIEW_SEAT and not isinstance(review, dict):
-        problems.append(f"review_record: the once-only review seat's record, an object, or {TODO_REVIEW_SEAT}")
+    problems += _review_problems(doc, rows, final)
     tokens = _todo_owner({key: doc[key] for key in RECORD_KEYS if key != "todo"})
     todo = doc["todo"]
-    if not isinstance(todo, list) or not all(isinstance(e, dict) and list(e) == list(TODO_KEYS)
-                                             and isinstance(e["path"], str) and e["owner"] in TODOS
-                                             and isinstance(e["what"], str) and e["what"] for e in todo):
+    if not isinstance(todo, list) or not all(_exact(e, TODO_KEYS) and isinstance(e["path"], str)
+                                             and e["owner"] in TODOS and _text(e["what"]) for e in todo):
         problems.append("todo: a list of {path, owner, what}, owner a TODO token")
     else:
         listed = {(entry["path"], entry["owner"]) for entry in todo}
         if len(listed) != len(todo):
             problems.append("todo: a path twice")
-        if listed != tokens:
-            for path, owner in sorted(tokens - listed)[:4]:
-                problems.append(f"todo: {path} holds {owner} and is not listed")
-            for path, owner in sorted(listed - tokens)[:4]:
-                problems.append(f"todo: {path} is listed for {owner} and holds no such token")
+        for path, owner in sorted(tokens - listed)[:4]:
+            problems.append(f"todo: {path} holds {owner} and is not listed")
+        for path, owner in sorted(listed - tokens)[:4]:
+            problems.append(f"todo: {path} is listed for {owner} and holds no such token")
     if final and tokens:
         problems.append(f"record: a final record carries no TODO token ({len(tokens)} remain)")
     return problems
@@ -537,10 +615,22 @@ def _issue_lines(text, row):
             and any(re.search(pattern, line) for pattern in patterns)]
 
 
+def printed_kit_forms(text, kit_sha256):
+    """Every digest form in ``text`` that starts with the kit digest's first four hex: 64 hex, or abbreviated."""
+    out = []
+    for match in FORM.finditer(text or ""):
+        form = match.group(0)
+        if form[:4] == kit_sha256[:4] and (len(form) == 64 or not re.fullmatch(r"[0-9a-f]+", form)) \
+                and form not in out:
+            out.append(form)
+    return out
+
+
 def public_problems(doc, run_state):
-    """Every index field against RUN_STATE: each item exists once, its typed header carries the number and
-    ``issued_epoch_s`` the row names, exactly one item ISSUES the span and exactly one Check prints its copy, and
-    every printed digest, count and window the row holds is in that item's text, verbatim."""
+    """Every index field against RUN_STATE: each item exists once and its typed header carries the number and
+    ``issued_epoch_s`` the row names; exactly one item ISSUES the span and exactly one prints its cloud copy; that
+    copy line prints exactly the row's offload-manifest digest and file count; the Check's receipt line prints the
+    row's window; and the row lists every kit-digest form its two items print, and no other."""
     problems = []
     items = run_state_items(run_state)
     for index, row in enumerate(doc["span_index"]):
@@ -566,16 +656,25 @@ def public_problems(doc, run_state):
         if copies != [row["check_item"]["number"]]:
             problems.append(f"{at}.check_item: the items that print the span's cloud copy are {copies}")
         check = texts["check_item"]
-        if f"manifest sha256 `{row['offload_manifest_sha256_printed']}`" not in check:
-            problems.append(f"{at}: the Check item does not print this offload-manifest digest verbatim")
-        if not re.search(rf"(?<![0-9]){row['offload_manifest_files_printed']} files", check):
-            problems.append(f"{at}: the Check item does not print this file count")
-        if f"batch window `{row['batch_window_check_printed']}`" not in check:
-            problems.append(f"{at}: the Check item's receipt line does not print this batch window")
-        for number, entry in enumerate(row["kit_sha256_printed"]):
-            key = "issue_item" if entry["item"] == row["issue_item"]["number"] else "check_item"
-            if entry["text"] not in texts[key]:
-                problems.append(f"{at}.kit_sha256_printed[{number}]: not in item {entry['item']} verbatim")
+        lines = [line for line in check.split("\n") if offload in line]
+        if len(lines) != 1:
+            problems.append(f"{at}: the Check item does not carry one copy line for the span")
+        else:
+            digests = re.findall(r"manifest sha256 `([^`]*)`", lines[0])
+            counts = set(re.findall(r"(?<![0-9,])([0-9][0-9,]*) files", lines[0]))
+            if digests != [row["offload_manifest_sha256_printed"]]:
+                problems.append(f"{at}: the copy line does not print exactly this offload-manifest digest")
+            if counts != {str(row["offload_manifest_files_printed"])}:
+                problems.append(f"{at}: the copy line does not print exactly this file count")
+        windows = re.findall(r"batch window `([^`]*)`", check)
+        if windows[:1] != [row["batch_window_check_printed"]]:
+            problems.append(f"{at}: the Check item's receipt line does not print this batch window first")
+        listed = {(entry["item"], entry["text"]) for entry in row["kit_sha256_printed"]}
+        found = {(row[key]["number"], form) for key in ("issue_item", "check_item")
+                 for form in printed_kit_forms(texts[key], row["kit_sha256"])}
+        if listed != found:
+            problems.append(f"{at}.kit_sha256_printed: not every kit-digest form the two items print "
+                            f"({len(found - listed)} unlisted, {len(listed - found)} not printed)")
     for index, entry in enumerate(doc["lost_positions"]):
         for number in entry["cause_items"]:
             text = items.get(number)
@@ -590,26 +689,22 @@ def public_problems(doc, run_state):
     return problems
 
 
-def manifest_kits(manifest):
-    """{kit ID: sha256} from a look manifest's ``kits`` list, or Refused."""
+def manifest_digests(manifest):
+    """{kit ID: sha256} for each kit a look manifest's ``kits`` list names exactly once with a 64-hex digest. A kit
+    named twice, without a digest or not at all is absent here, and row 3 refuses its spans."""
     kits = manifest.get("kits") if isinstance(manifest, dict) else None
-    if not isinstance(kits, list) or not all(isinstance(k, dict) and set(k) == {"kit_id", "sha256"} for k in kits):
-        raise Refused("manifest: no kits list of {kit_id, sha256}")
-    out = {k["kit_id"]: k["sha256"] for k in kits}
-    if len(out) != len(kits) or sorted(out) != sorted(KITS) or not all(
-            isinstance(v, str) and HEX64.fullmatch(v) for v in out.values()):
-        raise Refused(f"manifest: the kits are not {', '.join(KITS)} once each with a digest")
-    return out
+    entries = [entry for entry in (kits if isinstance(kits, list) else [])
+               if isinstance(entry, dict) and set(entry) == {"kit_id", "sha256"} and isinstance(entry["kit_id"], str)]
+    named = [entry["kit_id"] for entry in entries]
+    return {entry["kit_id"]: entry["sha256"] for entry in entries
+            if named.count(entry["kit_id"]) == 1 and _hex(entry["sha256"])}
 
 
 def manifest_problems(doc, manifest):
     """Row 3's first half against a look manifest: the manifest's digest for each kit is the index's."""
-    try:
-        kits = manifest_kits(manifest)
-    except Refused as error:
-        return [str(error)]
-    return [f"span_index: kit {row['kit_id']}'s digest is not the manifest's" for row in doc["span_index"]
-            if kits.get(row["kit_id"]) != row["kit_sha256"]][:3]
+    kits = manifest_digests(manifest)
+    return [f"span_index: kit {kit_id}'s digest is not the manifest's" for kit_id in KITS
+            if kits.get(kit_id) != next(row["kit_sha256"] for row in doc["span_index"] if row["kit_id"] == kit_id)]
 
 
 def kit_file_problems(doc, kit_files):
@@ -637,20 +732,39 @@ def kit_file_problems(doc, kit_files):
 # --------------------------------------------------------------------------------------------- the match
 @dataclass(frozen=True)
 class Candidate:
-    """One receipt as found: its directory's name, the receipt's bytes and the span's offload manifest's bytes."""
+    """One receipt as found: its directory's name, the bytes of ``runner_receipt.json`` in it, and the bytes of the
+    span's offload manifest (the close-time SHA256SUMS)."""
     directory: str
     receipt_bytes: bytes
     offload_manifest_bytes: bytes
-    receipt_entry: str = RECEIPT_ENTRY
 
 
 def _refusal(span, row, shape):
     return {"span": span, "row": row, "shape": shape}
 
 
-def _receipt_fields(receipt):
-    """(fields, [(row, shape)]) for the receipt members the seven rows read; an absent or ill-typed member refuses
-    on the row it serves."""
+def _chain_failure(row, candidate, chain_entry):
+    """Row 7, first: the inventory is the one the Check printed, and the receipt bytes are its entry. Returns a
+    shape on the first failure, else None. Nothing of the receipt is parsed here."""
+    manifest_sha = hashlib.sha256(candidate.offload_manifest_bytes).hexdigest()
+    if not printed_matches(row["offload_manifest_sha256_printed"], manifest_sha):
+        return "the offload manifest's sha256 differs from the Check's printed digest"
+    sums = chain_entry.get("sums_sha256") if isinstance(chain_entry, dict) else None
+    if _hex(sums) and sums != manifest_sha:
+        return "the offload manifest's sha256 is not the record's sums_sha256"
+    try:
+        entries = dict(custody_pins.parse_offload_manifest(candidate.offload_manifest_bytes))
+    except custody_pins.PinRefusal:
+        return "the offload manifest is not '<sha256>  ./<path>' lines, each path once"
+    if RECEIPT_ENTRY not in entries:
+        return f"{RECEIPT_ENTRY} is not an entry of the span's offload manifest"
+    if entries[RECEIPT_ENTRY] != hashlib.sha256(candidate.receipt_bytes).hexdigest():
+        return "the receipt bytes are not the offload manifest's entry for them"
+    return None
+
+
+def _receipt_gaps(receipt):
+    """[(row, shape)] for each receipt member the seven rows read that is absent or of the wrong type."""
     gaps = []
     kit = receipt.get("kit")
     kit = kit if isinstance(kit, dict) else {}
@@ -673,28 +787,35 @@ def _receipt_fields(receipt):
 
 
 def _match_one(row, kits, candidate, chain_entry):
-    """[(row, shape)] for one index row and its one candidate; empty when all seven rows hold."""
+    """([(row, shape)], detail) for one index row and its one candidate. Row 7 is decided first; the receipt is
+    parsed only from bytes the public Check binds, and only those bytes are read for rows 2 to 6."""
     failed = []
+    digest = kits.get(row["kit_id"])
+    if digest is None:
+        failed.append((3, "the manifest names no single digest for this kit"))
+    elif digest != row["kit_sha256"]:
+        failed.append((3, "the manifest's digest for this kit is not the row's"))
+    chain = _chain_failure(row, candidate, chain_entry)
+    if chain is not None:
+        return failed + [(7, chain)], None
     try:
         receipt = strict_json(candidate.receipt_bytes)
     except ValueError:
-        return [(7, "the receipt bytes are not one strict JSON document")], None
+        return failed + [(7, "the receipt bytes are not one strict JSON document")], None
     if not isinstance(receipt, dict):
-        return [(7, "the receipt is not a JSON object")], None
-    gaps = _receipt_fields(receipt)
+        return failed + [(7, "the receipt is not a JSON object")], None
+    gaps = _receipt_gaps(receipt)
     if gaps:
-        return gaps, None
+        return failed + gaps, None
     kit = receipt["kit"]
     if kit["campaign_id"] != row["kit_id"]:
         failed.append((2, "kit.campaign_id is not the row's kit"))
-    if kits.get(row["kit_id"]) != row["kit_sha256"]:
-        failed.append((3, "the manifest's digest for this kit is not the row's"))
-    if kit["sha256"] != kits.get(row["kit_id"]):
+    if digest is not None and kit["sha256"] != digest:
         failed.append((3, "kit.sha256 is not the manifest's digest for this kit"))
     if not all(printed_matches(entry["text"], kit["sha256"]) for entry in row["kit_sha256_printed"]):
         failed.append((3, "kit.sha256 differs from a printed digest in a printed character"))
-    if kit["frozen_commit"] != row["frozen_pin"]:
-        failed.append((4, "kit.frozen_commit is not the row's pin in full"))
+    if kit["frozen_commit"] != FROZEN_PIN or kit["frozen_commit"] != row["frozen_pin"]:
+        failed.append((4, "kit.frozen_commit is not the kits' own pin in full"))
     roster, legs = receipt["roster"], [leg["leg_id"] for leg in receipt["legs"]]
     if roster != row["legs"]:
         same = sorted(roster) == sorted(row["legs"])
@@ -707,27 +828,9 @@ def _match_one(row, kits, candidate, chain_entry):
         failed.append((6, "started is before the issue item's issued_epoch_s"))
     if started > row["check_item"]["issued_epoch_s"]:
         failed.append((6, "started is after the Check item's issued_epoch_s"))
-    receipt_sha = hashlib.sha256(candidate.receipt_bytes).hexdigest()
-    manifest_sha = hashlib.sha256(candidate.offload_manifest_bytes).hexdigest()
-    try:
-        entries = dict(custody_pins.parse_offload_manifest(candidate.offload_manifest_bytes))
-    except custody_pins.PinRefusal:
-        failed.append((7, "the offload manifest is not '<sha256>  ./<path>' lines"))
-        entries = None
-    if entries is not None:
-        if candidate.receipt_entry not in entries:
-            failed.append((7, "the receipt is not an entry of the span's offload manifest"))
-        elif entries[candidate.receipt_entry] != receipt_sha:
-            failed.append((7, "the receipt bytes are not the offload manifest's entry for them"))
-        if len(entries) != row["offload_manifest_files_printed"]:
-            failed.append((7, "the offload manifest's line count is not the file count the Check printed"))
-    if not printed_matches(row["offload_manifest_sha256_printed"], manifest_sha):
-        failed.append((7, "the offload manifest's sha256 differs from the Check's printed digest"))
-    sums = chain_entry.get("sums_sha256") if isinstance(chain_entry, dict) else None
-    if isinstance(sums, str) and HEX64.fullmatch(sums) and sums != manifest_sha:
-        failed.append((7, "the offload manifest's sha256 is not the record's sums_sha256"))
-    detail = {"receipt_sha256": receipt_sha, "offload_manifest_sha256": manifest_sha, "started_epoch_s": started,
-              "batch_windows": list(receipt["batch_windows"]), "leg_rows": legs, "roster": roster}
+    detail = {"receipt_sha256": hashlib.sha256(candidate.receipt_bytes).hexdigest(),
+              "offload_manifest_sha256": hashlib.sha256(candidate.offload_manifest_bytes).hexdigest(),
+              "started_epoch_s": started, "batch_windows": list(receipt["batch_windows"]), "leg_rows": legs}
     return failed, detail
 
 
@@ -735,18 +838,20 @@ def project(doc, manifest, candidates):
     """(projection, []) when all 18 spans pass all seven rows and the legs are one to one; else (None, refusals).
 
     ``doc`` is a loaded input record, ``manifest`` the look manifest (its ``kits`` list) and ``candidates`` every
-    receipt directory found, as ``Candidate`` objects. A refusal is ``{span, row, shape}``."""
-    kits = manifest_kits(manifest)
+    receipt directory found, as ``Candidate`` objects. A refusal is ``{span, row, shape}``; ``span`` is an index
+    attempt ID or ``candidate[N]``."""
+    kits = manifest_digests(manifest)
     rows = doc["span_index"]
     refusals = []
     fits = {row["attempt_id"]: [] for row in rows}
     for number, candidate in enumerate(candidates):
-        if not isinstance(candidate, Candidate) or not isinstance(candidate.receipt_bytes, bytes) \
-                or not isinstance(candidate.offload_manifest_bytes, bytes):
-            raise Refused(f"candidate {number}: not a Candidate with receipt and offload-manifest bytes")
+        if not isinstance(candidate, Candidate) or not isinstance(candidate.directory, str) \
+                or not isinstance(candidate.receipt_bytes, bytes) or not isinstance(candidate.offload_manifest_bytes, bytes):
+            refusals.append(_refusal(f"candidate[{number}]", 1, "not a directory name with receipt and inventory bytes"))
+            continue
         hits = [row["attempt_id"] for row in rows if directory_fits(candidate.directory, row["attempt_id"])]
         if not hits:
-            refusals.append(_refusal(f"directory {candidate.directory!r}", 1, "a receipt directory no index row fits"))
+            refusals.append(_refusal(f"candidate[{number}]", 1, "a receipt directory no index row fits"))
         for attempt in hits:
             fits[attempt].append(candidate)
     details, leg_owners = {}, {}
@@ -765,15 +870,16 @@ def project(doc, manifest, candidates):
             details[attempt] = (found[0].directory, detail)
             for leg in detail["leg_rows"]:
                 leg_owners.setdefault((row["kit_id"], leg), []).append(attempt)
+    held = {(row["kit_id"], leg) for row in rows for leg in row["legs"]}
     for row in rows:
         for leg in row["legs"]:
             owners = leg_owners.get((row["kit_id"], leg), [])
             if row["attempt_id"] in details and len(owners) != 1:
                 refusals.append(_refusal(row["attempt_id"], "one-to-one",
                                          f"leg {leg} has a leg row in {len(owners)} receipts"))
-    for (kit_id, leg), owners in sorted(leg_owners.items()):
-        if not any(row["kit_id"] == kit_id and leg in row["legs"] for row in rows):
-            refusals += [_refusal(owner, "one-to-one", f"a leg row for {leg}, which no index row holds")
+    for key, owners in sorted(leg_owners.items()):
+        if key not in held:
+            refusals += [_refusal(owner, "one-to-one", "a leg row for a position no index row holds")
                          for owner in owners]
     if refusals:
         return None, refusals
@@ -800,25 +906,57 @@ def _read(path):
     return Path(path).read_bytes()
 
 
-def _candidates(path):
-    raw = _read(path)
+def _plain_file(base, relative):
+    """The path of ``relative`` under ``base`` when it is a plain relative path whose every component is a real
+    directory or, last, a regular file (no symlink anywhere below ``base``); else Refused."""
+    if not custody_pins.safe_relative(relative):
+        raise Refused("candidates: a path that is not relative and plain")
+    current = base
+    parts = PurePosixPath(relative).parts
+    for number, part in enumerate(parts):
+        current = current / part
+        try:
+            mode = os.lstat(current).st_mode
+        except OSError:
+            raise Refused("candidates: a listed file is missing") from None
+        last = number == len(parts) - 1
+        if stat.S_ISLNK(mode) or not (stat.S_ISREG(mode) if last else stat.S_ISDIR(mode)):
+            raise Refused("candidates: a listed path is a symlink or not a regular file under real directories")
+    return current
+
+
+def _read_plain(path):
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     try:
-        doc = strict_json(raw)
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise Refused("candidates: a listed path is not a regular file")
+        with os.fdopen(descriptor, "rb", closefd=False) as handle:
+            return handle.read()
+    finally:
+        os.close(descriptor)
+
+
+def _candidates(path):
+    """Candidates from a list file: each entry names ``<directory>/runner_receipt.json`` and the span's SHA256SUMS,
+    relative to the list's own directory. The directory name is the receipt's parent's, never a separate field.
+    Every path is checked (present, no symlink, regular) before any file is read."""
+    try:
+        doc = strict_json(_read(path))
     except ValueError as error:
         raise Refused(f"candidates: not one strict JSON document ({error})") from None
-    if not isinstance(doc, dict) or set(doc) != {"schema", "receipts"} or doc["schema"] != CANDIDATES_SCHEMA \
+    if not _exact(doc, ("schema", "receipts")) or doc["schema"] != CANDIDATES_SCHEMA \
             or not isinstance(doc["receipts"], list):
-        raise Refused(f"candidates: an object with exactly schema {CANDIDATES_SCHEMA!r} and receipts")
-    base = Path(path).parent
-    out = []
+        raise Refused(f"candidates: an object with exactly schema {CANDIDATES_SCHEMA!r} and receipts, in that order")
+    base = Path(path).resolve().parent
+    planned = []
     for number, entry in enumerate(doc["receipts"]):
-        if not isinstance(entry, dict) or not {"directory", "receipt", "offload_manifest"} <= set(entry) <= \
-                {"directory", "receipt", "offload_manifest", "receipt_entry"} or not all(
-                    isinstance(v, str) and v for v in entry.values()):
-            raise Refused(f"candidates.receipts[{number}]: directory, receipt, offload_manifest [, receipt_entry]")
-        out.append(Candidate(entry["directory"], _read(base / entry["receipt"]),
-                             _read(base / entry["offload_manifest"]), entry.get("receipt_entry", RECEIPT_ENTRY)))
-    return out
+        if not _exact(entry, ("receipt", "offload_manifest")) or not all(_text(v) for v in entry.values()):
+            raise Refused(f"candidates.receipts[{number}]: exactly receipt and offload_manifest, in that order")
+        parts = PurePosixPath(entry["receipt"]).parts
+        if len(parts) < 2 or parts[-1] != RECEIPT_ENTRY:
+            raise Refused(f"candidates.receipts[{number}].receipt: <directory>/{RECEIPT_ENTRY}")
+        planned.append((parts[-2], _plain_file(base, entry["receipt"]), _plain_file(base, entry["offload_manifest"])))
+    return [Candidate(directory, _read_plain(receipt), _read_plain(sums)) for directory, receipt, sums in planned]
 
 
 def main(argv=None):

@@ -124,7 +124,7 @@ class TestCommittedRecord(unittest.TestCase):
         self.assertTrue(any("TODO token" in p for p in problems), problems)
         owners = {entry["owner"] for entry in doc["todo"]}
         self.assertEqual(owners, {si.TODO_MAGISTRATE, si.TODO_LEAD, si.TODO_REVIEW_SEAT})
-        self.assertFalse(si._todo_paths(doc["span_index"]))
+        self.assertFalse(si._todo_owner(doc["span_index"]))
 
     def test_index_by_leg_numbers_from_one_in_roster_order(self):
         legs = si.index_by_leg(committed())
@@ -174,6 +174,23 @@ class TestPublicTamper(unittest.TestCase):
         found = self.problems(mutate)
         self.assertTrue(any("print the span's cloud copy are [450]" in p for p in found), found)
 
+    def test_an_omitted_printed_form_is_found(self):
+        def mutate(doc):
+            row = doc["span_index"][0]
+            row["kit_sha256_printed"] = [e for e in row["kit_sha256_printed"] if len(e["text"]) != 64]
+        found = self.problems(mutate)
+        self.assertTrue(any("1 unlisted" in p for p in found), found)
+
+    def test_a_copy_count_is_read_from_the_spans_copy_line(self):
+        items = si.run_state_items(self.run_state)
+        old = items[450]
+        line = next(l for l in old.split("\n") if "JouleWise-offload/cq-f2-inst-01-l004-l005-a1`" in l)
+        new = old.replace(line, line.replace("manifest 90 files", "manifest 91 files")) + "\n- 90 files elsewhere.\n"
+        tampered = self.run_state.replace(old, new)
+        found = si.public_problems(committed(), tampered)
+        self.assertTrue(any("cq-f2-inst-01-l004-l005-a1: the copy line does not print exactly this file count" in p
+                            for p in found), found)
+
     def test_a_kit_file_with_other_bytes_is_refused(self):
         self.assertTrue(si.kit_file_problems(committed(), {"f2-inst-02": b"{}"}))
 
@@ -201,6 +218,25 @@ class TestRecordStructure(unittest.TestCase):
         doc = deepcopy(committed())
         doc["span_index"][1]["attempt_id"] = "cq-f2-inst-01-l004-l005-a2"
         self.assertTrue(si.record_problems(doc))
+
+    def test_a_pin_other_than_the_kits_own_refuses_even_when_index_and_receipt_agree(self):
+        doc = deepcopy(committed())
+        for row in doc["span_index"]:
+            row["frozen_pin"] = "1" * 40
+        self.assertTrue(any("frozen_pin" in p for p in si.record_problems(doc)))
+        synthetic = Synthetic()
+        row = synthetic.row(L005)
+        row["frozen_pin"] = "1" * 40
+        kit = dict(synthetic_receipt(row)["kit"], frozen_commit="1" * 40)
+        synthetic.replace(L005, receipt=synthetic_receipt(row, kit=kit))
+        projection, refusals = synthetic.project()
+        self.assertIsNone(projection)
+        self.assertIn(4, rows_of(refusals, L005))
+
+    def test_the_lost_positions_are_the_two_ruled(self):
+        doc = deepcopy(committed())
+        doc["lost_positions"] = doc["lost_positions"][:1]
+        self.assertTrue(any("exactly f2-inst-02 L005 and f2-inst-03 L007" in p for p in si.record_problems(doc)))
 
     def test_a_printed_kit_digest_that_differs_refuses(self):
         doc = deepcopy(committed())
@@ -234,6 +270,70 @@ class TestRecordStructure(unittest.TestCase):
         doc["chain"][0]["sums_sha256"] = good
         doc["chain"][0]["sums_line_count"] = 3
         self.assertTrue(any("sums_line_count" in p for p in si.record_problems(doc)))
+
+
+def final_record(synthetic):
+    """The synthetic record with every TODO filled as a final record would carry it."""
+    doc = synthetic.doc
+    spans = []
+    for index, (row, candidate) in enumerate(zip(doc["span_index"], synthetic.candidates)):
+        sums = candidate.offload_manifest_bytes
+        digest = hashlib.sha256(sums).hexdigest()
+        lines = custody_pins.parse_offload_manifest(sums)
+        spans.append({"span_id": row["attempt_id"], "runner_commit": row["frozen_pin"],
+                      "close_item": row["check_item"]["number"], "check_item": row["check_item"]["number"],
+                      "offload_manifest_sha256": digest,
+                      "files": [{"path": path, "sha256": sha, "size": 100} for path, sha in lines]})
+        doc["chain"][index] = {"attempt_id": row["attempt_id"], "sums_sha256": digest, "sums_line_count": len(lines),
+                               "marker_sha256": si.MISSING, "marker_manifest_sha256": digest,
+                               "marker_enc_sha256": si.NOT_IN_MARKER, "outer_sha256_lines": ["a  x", "b  y"],
+                               "original_directory": candidate.directory}
+    doc["pins"] = {"schema": custody_pins.SCHEMA, "spans": spans}
+    sample = [P1, L005, "cq-f2-inst-03-l007-l008-a1"]
+    ref = {"path": "desk/x.json", "sha256": "a" * 64}
+    doc["row7"].update(seed=2026120101, sample=sample,
+                       records=[{"span_id": s, "hand_table": ref, "q1": ref, "desk_final": ref} for s in sample])
+    shape = {"shape": "as the writer spells it", "writer": "scripts/cadence_legs_runner.py:319"}
+    doc["review_record"] = {
+        "header": {"pin_list_sha256": si.canonical_sha256(doc["pins"]), "seat_model": "gpt-6.2-sol",
+                   "seat_family": "openai", "command": "python3 -m ...", "files_opened": ["x/runner_receipt.json"],
+                   "date": "2026-12-02"},
+        "spans": [{key: span[key] for key in si.REVIEW_SPAN_KEYS} for span in spans],
+        "receipts": [{"span_id": row["attempt_id"], **{f"F0{n}": dict(shape) for n in range(1, 6)},
+                      "verdict": "admissible"} for row in doc["span_index"]],
+        "sources": [{"span_id": s, "desk_verdict": "agree", "seat_verdict": "agree"} for s in sample]}
+    doc["todo"] = []
+    doc["status"] = "final"
+    return doc
+
+
+class TestFinalRecord(unittest.TestCase):
+    def test_a_filled_record_is_final_and_projects(self):
+        synthetic = Synthetic()
+        doc = final_record(synthetic)
+        self.assertEqual(si.record_problems(doc, final=True), [])
+        self.assertEqual(synthetic.project()[1], [])
+
+    def test_final_refuses_missing_or_wrong_evidence(self):
+        cases = {
+            "empty review": lambda d: d.update(review_record={}),
+            "review left to the seat": lambda d: d.update(review_record=si.TODO_REVIEW_SEAT),
+            "builder's family": lambda d: d["review_record"]["header"].update(seat_family="Anthropic"),
+            "pin list hash": lambda d: d["review_record"]["header"].update(pin_list_sha256="b" * 64),
+            "desk and seat disagree": lambda d: d["review_record"]["sources"][1].update(seat_verdict="differ"),
+            "an inadmissible receipt": lambda d: d["review_record"]["receipts"][3].update(verdict="inadmissible"),
+            "a writer that is not file:line": lambda d: d["review_record"]["receipts"][0]["F03"].update(writer="x"),
+            "no row-7 records": lambda d: d["row7"].update(records=[]),
+            "a sample without a required span": lambda d: d["row7"].update(sample=[P1]),
+            "a close item that is not the Check": lambda d: d["pins"]["spans"][2].update(close_item=999),
+            "a lost position removed": lambda d: d.update(lost_positions=d["lost_positions"][1:]),
+            "a pin list without the receipt": lambda d: d["pins"]["spans"][0]["files"].__setitem__(
+                0, {"path": "other.json", "sha256": "c" * 64, "size": 1}),
+        }
+        for name, mutate in cases.items():
+            doc = final_record(Synthetic())
+            mutate(doc)
+            self.assertTrue(si.record_problems(doc, final=True), name)
 
 
 class TestMatch(unittest.TestCase):
@@ -287,7 +387,8 @@ class TestMatch(unittest.TestCase):
             projection, refusals = synthetic.project()
             self.assertIsNone(projection, name)
             self.assertIn(1, rows_of(refusals, L005), name)
-            self.assertTrue(any(r["span"] == f"directory {name!r}" for r in refusals), name)
+            self.assertTrue(any(r["span"].startswith("candidate[") and r["row"] == 1 for r in refusals), name)
+            self.assertNotIn(name, json.dumps(refusals), name)
 
     def test_wrong_kit_identity_refuses_rows_two_three_and_four(self):
         cases = ((2, {"campaign_id": "f2-inst-03"}), (3, {"sha256": "1" * 64}),
@@ -307,6 +408,21 @@ class TestMatch(unittest.TestCase):
         self.assertIsNone(projection)
         self.assertIn(3, rows_of(refusals, L005))
         self.assertNotIn(3, rows_of(refusals, P1))
+
+    def test_a_manifest_without_a_kit_refuses_row_three_for_its_spans_only(self):
+        synthetic = Synthetic()
+        for mutate in (lambda kits: kits.pop(2), lambda kits: kits[2].update(sha256=None),
+                       lambda kits: kits.append(dict(kits[2]))):
+            other = manifest()
+            mutate(other["kits"])
+            projection, refusals = si.project(synthetic.doc, other, synthetic.candidates)
+            self.assertIsNone(projection)
+            spans = {r["span"] for r in refusals}
+            self.assertEqual(spans, {row["attempt_id"] for row in synthetic.doc["span_index"]
+                                     if row["kit_id"] == "f2-inst-03"})
+            self.assertEqual({r["row"] for r in refusals}, {3})
+        projection, refusals = si.project(synthetic.doc, {}, synthetic.candidates)
+        self.assertEqual(len({r["span"] for r in refusals}), 18)
 
     def test_a_roster_that_differs_in_a_leg_or_in_order_refuses_row_five(self):
         for roster, shape in ((["L005", "L007"], "in a leg"), (["L006", "L005"], "another order"), (["L005"], "in a leg")):
@@ -398,10 +514,20 @@ class TestMatch(unittest.TestCase):
         crlf = synthetic.candidates[index].offload_manifest_bytes.replace(b"\n", b"\r\n")
         synthetic.replace(L005, sums=crlf)
         self.refused(synthetic, L005, 7)
-        # A line count that is not the Check's printed file count.
+        # Bytes altered after the inventory and a field nulled: row 7 refuses and nothing of the receipt is read.
         synthetic = Synthetic()
+        old = synthetic.candidates[index]
+        nulled = encode(synthetic_receipt(synthetic.row(L005), started={"epoch_s": None}))
+        synthetic.candidates[index] = si.Candidate(old.directory, nulled, old.offload_manifest_bytes)
+        _, refusals = synthetic.project()
+        self.assertEqual(rows_of(refusals, L005), [7], refusals)
+
+    def test_the_file_count_binds_the_record_not_the_projection(self):
+        # RL-230 row 7 is two digest links; the count is checked where the record binds the inventory (chain, pins).
+        synthetic = Synthetic()
+        receipt = synthetic.candidates[synthetic.position(L005)].receipt_bytes
         synthetic.replace(L005, sums=sums_for(receipt, 89, seed=L005))
-        self.refused(synthetic, L005, 7)
+        self.assertEqual(synthetic.project()[1], [])
 
     def test_a_filled_sums_digest_must_be_the_inventory_hashed(self):
         synthetic = Synthetic()
@@ -434,6 +560,13 @@ class TestMatch(unittest.TestCase):
         self.assertNotIn(secret, text)
         self.assertNotIn("9" * 40, text)
         self.assertNotIn("L011", text)
+        synthetic = Synthetic()
+        row = synthetic.row(P1)
+        legs = [{"leg_id": leg} for leg in row["legs"]] + [{"leg_id": "L777"}]
+        synthetic.replace(P1, receipt=synthetic_receipt(row, legs=legs, roster=row["legs"] + ["L777"]))
+        _, refusals = synthetic.project()
+        self.assertIn("one-to-one", rows_of(refusals, P1))
+        self.assertNotIn("L777", json.dumps(refusals))
 
     def test_one_refusal_withholds_every_span(self):
         synthetic = Synthetic()
@@ -494,9 +627,10 @@ class TestCommandLine(unittest.TestCase):
             (tmp / "record.json").write_text(json.dumps(synthetic.doc, ensure_ascii=False), encoding="utf-8")
             entries = []
             for number, candidate in enumerate(synthetic.candidates):
-                (tmp / f"r{number}.json").write_bytes(candidate.receipt_bytes)
+                (tmp / candidate.directory).mkdir()
+                (tmp / candidate.directory / si.RECEIPT_ENTRY).write_bytes(candidate.receipt_bytes)
                 (tmp / f"s{number}.sums").write_bytes(candidate.offload_manifest_bytes)
-                entries.append({"directory": candidate.directory, "receipt": f"r{number}.json",
+                entries.append({"receipt": f"{candidate.directory}/{si.RECEIPT_ENTRY}",
                                 "offload_manifest": f"s{number}.sums"})
             (tmp / "c.json").write_text(json.dumps({"schema": si.CANDIDATES_SCHEMA, "receipts": entries}))
             code, text = self.run_main("project", str(tmp / "record.json"), "--manifest", str(MANIFEST),
@@ -513,6 +647,29 @@ class TestCommandLine(unittest.TestCase):
             self.assertEqual(code, 2, text)
             self.assertIn(f"{P1} row 1", text)
             self.assertFalse((tmp / "p.json").exists())
+            # The directory is the receipt's parent's name: a receipt under another name fits no row.
+            (tmp / "elsewhere").mkdir()
+            (tmp / "elsewhere" / si.RECEIPT_ENTRY).write_bytes(synthetic.candidates[0].receipt_bytes)
+            moved = [dict(entries[0], receipt=f"elsewhere/{si.RECEIPT_ENTRY}")] + entries[1:]
+            (tmp / "c.json").write_text(json.dumps({"schema": si.CANDIDATES_SCHEMA, "receipts": moved}))
+            code, text = self.run_main("project", str(tmp / "record.json"), "--manifest", str(MANIFEST),
+                                       "--candidates", str(tmp / "c.json"), "--out", str(tmp / "p.json"))
+            self.assertEqual(code, 2, text)
+            self.assertIn("candidate[0] row 1", text)
+            self.assertNotIn("elsewhere", text)
+            # A symlink anywhere below the list, a missing file, or a receipt not named runner_receipt.json.
+            (tmp / "link").symlink_to(tmp / synthetic.candidates[0].directory)
+            bad = [[dict(entries[0], receipt=f"link/{si.RECEIPT_ENTRY}")] + entries[1:],
+                   [dict(entries[0], offload_manifest="absent.sums")] + entries[1:],
+                   [dict(entries[0], receipt=f"{synthetic.candidates[0].directory}/other.json")] + entries[1:],
+                   [dict(entries[0], receipt=f"../{synthetic.candidates[0].directory}/{si.RECEIPT_ENTRY}")]]
+            for listed in bad:
+                (tmp / "c.json").write_text(json.dumps({"schema": si.CANDIDATES_SCHEMA, "receipts": listed}))
+                code, text = self.run_main("project", str(tmp / "record.json"), "--manifest", str(MANIFEST),
+                                           "--candidates", str(tmp / "c.json"), "--out", str(tmp / "p.json"))
+                self.assertEqual(code, 2, (listed[0], text))
+                self.assertTrue(text.startswith("REFUSED candidates"), text)
+                self.assertFalse((tmp / "p.json").exists())
 
 
 if __name__ == "__main__":
