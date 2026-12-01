@@ -28523,3 +28523,494 @@ VERDICT: run on signed bytes — BODY's one command only (`--fresh-soak --parts 
 
 
 **Lead note (RL-229).** Committed verbatim from the Fable seat `fable-s6-partc-1128` RULING.md, sha256 `256a4422fd88dfbd0cd7242c8a5b16be9dc7658f39cfde9d4d22cb3727da0ebc`.
+
+# RL-230. Each `f2-inst` span takes its span ID from the attempt ID it was issued under, carried by one typed index and matched once on the closed roster. Freeze 2 binds as `lm-interim-01`'s row and report on main, read through the audited row-scoped reader and never from a file in the look's own tree. The instrument's idle noise and the positive control may enter Paper 1 in a supplement and section 10, under a date rule fixed before any read and in fixed sentences, and not in sections 3 or 6. A lower-dose block is admitted as its own kit and its own look, with its design fixed here. Under the new review chain the gate belongs to whichever review did not build the thing, so a Sol review of Sol-built code is not it. Five merges shorten the path, and nothing that protects a blind or the order of registration is cut
+
+Research lead (Mythos 5.2, acting under Ed's 2026-12-01 instruction), Tue Dec  1 02:21:56 PST 2026 (from `date`). Answers the driver's six questions for the Paper 1 push. RL-9, RL-169a, RL-179, RL-181, RL-183, RL-184, RL-186, RL-187, RL-190 to RL-194b, RL-197 to RL-202a, RL-220, RL-221 and RL-223 stand except where "Amends" says otherwise.
+
+**Cites.**
+- `RLD:n` is `RESEARCH-LEAD-DECISIONS.md` on the audit branch at `f28873dcd`. `RS<item>` is a RUN_STATE item on `origin/main` at `c1822cd99`, and `RSF:n` is a line of that file. `P1:n` is `docs/paper/paper1/paper1.md` at the same commit. The three extracts in the seat's parent directory are byte-equal to those refs (sha256 compared).
+- `D:n` is `joulewise/cadence_looks/description.py` at PR #868's head `321357e43`. `MF:n` is `joulewise/cadence_looks/manifest.py` at the interim look's execution commit `471142a7b`. `KD` is `docs/process/cadence/kits/cl-ctl-01.draft.json` at the ctl pin `f45e22e4e`.
+- `LR:n` is a line of the lead's report `2026-12-01-W1-S-verdict-and-best-paper.md`. `N4` is the Neon seat report `/Volumes/JW-EXT/scratch/neon-audit-1128/N4/REPORT.md`.
+
+**Read.**
+- Myself, whole: RL-9, RL-7, RL-8, RL-169a, RL-184, RL-187, RL-190, RL-192b, RL-194, RL-194a, RL-194b, RL-197, RL-197a, RL-197b, RL-197c, RL-198, RL-198a, RL-200, RL-200a, RL-202, RL-202a, RL-221, RL-223. In part: RL-149 §2.5; RL-174 B; RL-179 F-3, F-11, F-12 and its register; RL-181 §2; RL-183 §2.3; RL-186 §2; RL-193 §4 to §6; RL-201 §5.1, §5.2 and §5.5; RL-220 Part B. The lead's report whole. `KD`'s design fields. D:70-81, 311-317, 647-659, 806-816 and 1057-1066. The commit, trailer and file list of `cf0b47868`. RSF:8006, 7257, 3235-3237 and 3311-3314. P1:118-129, 198-204, 224-231, 1420-1427, 1892-1924, 1961-1968 and 1993-1998. The first lines of the parallel seats' briefs under `ctl-push-1201/`.
+- By four forks of this seat, which returned text and wrote nothing: the rest of `D` and its worker against `N4` and the triage; `MF` and `scripts/cadence_look_manifest.py` at `471142a7b`; the runner at pins `2d347f721` and `6e9d42f1d`; `LOOKS.json` and the look files on main; RUN_STATE for the 18 `f2-inst` spans, freeze 2, ctl-01 and the newest items; Paper 1's outline, section 3, section 6 headings, section 9 and Appendix C; the gates the log places on the two looks. I checked the lines above against their reports. Where a fact rests on a fork alone I say "fork".
+
+**Not checked.**
+- **Any real receipt, leg record, custody listing or directory name.** Sections 1 and 6 state what the records must show, not what they show.
+- **`description.py` beyond the lines listed.** The verdicts on the Neon rows in 1.5 are the fork's reading.
+- **Whether `cf0b47868` has been audited,** and whether a hand table, Q1 record and desk-final exist for each `f2-inst` span.
+- **The lean executor now being built** on `look/2026-12-01-inst01-executor`, and the revived #868. I read the brief's first screen and no code.
+- **The state of the ctl look's pieces:** the manifest and route PR, the second freeze of the look-path suite, the DC-in certificates. RUN_STATE carries none of them (fork).
+- **RS655's remark** that the `f2-inst` span directories have "no desk-copy marker", against the Check items that name one (RSF:8006, 7257). The lead's draft item for the magistrate will settle it.
+- **That the ctl runner accepts 16, 32 or 64 hidden tokens.** Section 4 makes it a check the builder runs first.
+- **The decode rate.** "About 12 tokens a second" is my inference from RLD:24560's planning figure and is no measurement.
+- **Paper 1's `fill_index.md`,** its section 4.7 beyond the heading, and that Paper 1's laptop is the MBP. The last is inferred from P1:202 and RLD:238-245.
+- **How a Sol 6.2 "high" seat works in practice,** in particular whether it executes.
+- No custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file was opened. Nothing under `night-*`, `campaign-out` or a `custody*` path was listed.
+
+**Not done.** No commit, push, comment, merge, SSH, fetch or production command, and no test suite. The only file written under the seat is this one. One export of `description.py` at the PR head went to my session scratchpad for reading.
+
+---
+
+## 0. The answers
+
+| # | Answer | In one line |
+|---|---|---|
+| 1 | **Yes, by extension, in the form of 1.3.** The span ID is the attempt ID the lead issued the span under | One typed index of 18 rows, written by the lead; seven rows matched once on the closed roster; row 7 is met through the Check's offload-manifest digest. Stage 1 parses no prose |
+| 2 | **Main's record binds.** `authority/freeze.json` binds nothing | The executor calls the one freeze-2 function in its row-scoped form, with the coefficient hash pinned in the manifest, at stage 1 and again before the reservation. The successor reader gets its one audit now |
+| 3 | **Yes: a supplement section and section 10. Not sections 3 or 6, the title or the abstract** | Inclusion is by date, set before the first reservation. The quantities that may print and the sentences are fixed in 3.5 to 3.7. The drift brackets print beside the control as a limit, not as an instrument finding |
+| 4 | **Admissible now, as kit `cl-ctl-02` and look `lm-ctl-02`.** It does not wait for `lm-ctl-01`'s read | "32 and 64, otherwise the same" would not locate a limit. The design is fixed in 4.3: 16, 32, 64 and 128 tokens and a plain leg, in two balanced spans. It is not on the 11 December path |
+| 5 | **The chain meets a gate only where the right review is the executing one** | Mythos-built code: the Sol review is the gate. Sol-built code: the Sol review is not, and the Mythos review must be a fresh executing audit. The chair's passes stay the chair's, with three additions |
+| 6 | **Five merges and one scope cut** | One input record, one rehearsal, three chair rulings in place of five, the dispatcher edits inside the executor's audit, the DC-in disposition route closed when all twelve certificates are `ok`; stability and High Power leave this executor |
+
+---
+
+## 1. Q1: the span ID of an `f2-inst` span
+
+### 1.1 Does RL-200a §2 apply
+
+**By its own words it is a stability rule, and I extend it.**
+- RL-200a "Amends RL-200 §2.2 rule 2 and register clause 4" (RLD:24670), and clause 4's scope is "`f2-stab-*` queues and items" (RLD:24656).
+- The requirement it serves began with the instrument look: "Stage 1 records each leg's span id and its index in that span" (RLD:22437). RL-200 rule 2 cites that line (RLD:24592).
+- What the match protects is the same in both looks: a receipt is tied to the one span the lead issued, by records made before any read, and no leg is counted in two receipts.
+
+### 1.2 The facts
+
+- **No `f2-inst` receipt carries `span_id`.** All three kits are on pin A, `2d347f721`, and the string does not occur in that pin's runner (fork: `scripts/cadence_legs_runner.py:318-323, 550-560`).
+- **Eighteen spans, 36 legs, every one attempt 1** (fork, RS406 to RS482). `f2-inst-01` ran 3/2/1/2/2/2; kits 02 and 03 ran as six pairs each, some across kit pieces. No span mixes kits.
+- **The issue items are prose** (fork). Typed dispatch records and a Check-printed `receipt_sha256` begin at RS536 (RSF:6019-6068), after the last `f2-inst` span. No `f2-inst` Check prints a receipt digest. Each prints an abbreviated offload-manifest digest (two read myself: RSF:8006, 7257).
+- **Each RUN_STATE item has a typed header** with `issued_epoch_s` (RSF:1066).
+- **The executor consumes typed projections** made by the lead's ledger tool and "parses no ruling prose" (RLD:23183). #868 reads `receipt["span_id"]` from such a projection (D:808). No tool that writes one exists on main or in the PR (fork).
+
+### 1.3 Ruling
+
+**The span ID of an `f2-inst` span is the attempt ID under which the lead issued it:** `cq-f2-inst-p1-a1` for piece 1 and the form `cq-f2-inst-02-l003-l004-a1` for the other seventeen.
+
+**It reaches the look through one typed span index.** The lead writes one committed file with 18 rows. This is the "operational record from the lead" that RL-200a's refusal rule names as the fix where a field is absent (RLD:24696). No receipt is edited. Each row holds the attempt ID, kit ID, kit sha256 in 64 hex, the frozen pin in full, the leg IDs in order, the number and `issued_epoch_s` of the item that carried the issue, the Check item's number and `issued_epoch_s`, and the Check's printed offload-manifest digest exactly as printed.
+
+**The match, for `lm-inst-01`:**
+
+| # | Row of RLD:24685-24693 | For `f2-inst` |
+|---|---|---|
+| 1 | Attempt ID equals the receipt's directory name | Equal, or the directory name is the attempt ID followed by `-` and one UTC stamp of the launcher's form (RS406's command). Exactly one directory fits |
+| 2 | Kit | Equal to the receipt's `kit.campaign_id` |
+| 3 | Kit sha256 | The receipt's `kit.sha256` equals the manifest's digest for that kit (RLD:22454). The digest the item printed matches it in every printed character (RLD:23356) |
+| 4 | Frozen pin | The receipt's `kit.frozen_commit` equals the kit's own, `2d347f721` in full |
+| 5 | Leg IDs in order | Equal to the receipt's `roster` as a list. Consecutive kit positions in kit order; a pair that crosses a piece boundary is admitted (RLD:22436) |
+| 6 | Time and ARG | `started` is not before the carrying item's `issued_epoch_s` and not after the Check item's. `batch_windows` is recorded. The two spans launched under `13:14-13:15` (`f2-inst-03` L005-L006 and L007-L008) are listed by name and are not refused: RL-192b withdrew that argument going forward and left their legs to their receipts' flags (RLD:23045) |
+| 7 | Receipt sha256 | Met through one more hop, which RL-194 condition 2 already requires (RLD:23298): the sha256 of the receipt bytes stage 1 parses is the entry for that file in the span's offload manifest, and that manifest's sha256 matches the Check's printed digest in every printed character (RLD:23356-23358) |
+
+- **One to one.** Eighteen index rows, eighteen receipts, and each of the 36 leg IDs has a leg row in exactly one receipt.
+- **Where it is enforced: once, on the closed roster.** Collection is complete, so the rule is checked once on those bytes (RLD:23319-23323). The lead's projection tool applies the seven rows and refuses on any failed row, any absent field or any second candidate. The once-only review seat of RL-194 checks all eighteen and records the result per span. Stage 1 takes the index by its pinned sha256, refuses if a roster leg has no index row, and writes `issued_item` as each span's ID source (RLD:24699).
+- **Index.** A leg's index is its position in the receipt's ordered roster (RLD:24674). `lm-inst-01` derives no class from it; the cold and warm split is the stability reads' (RLD:24602-24603). The base of the stored field is engineering, as RL-193 §5 row 4 left it (RLD:23181). A sentence in a paper says "first, second or third in its span".
+- **A refusal** names the span and the failed row, gives no leg of that span a disposition, and comes to me as a count and a shape.
+
+### 1.4 Not ruled
+
+A split of the idle-noise table by index. RL-187 §3.5 pools every qualified leg (RLD:21761-21767), and the manifest is not final, so a split could still be added blind. It would change the output schema that `lm-ctl-01` pins, and I do not order it.
+
+### 1.5 The Neon rows, as they bear on this look
+
+These are engineering against rulings already written. The owner is the executor's builder.
+
+| Row | For `lm-inst-01` |
+|---|---|
+| N4-3, multi-leg spans | #868 admits one to three legs for the instrument look and one for stability (D:812). No defect here. It is a defect for the stability reads (RLD:24591) |
+| N4-5, the time budget | Confirmed. D:654-655 requires the leg's budget to equal the kit's `leg_budget_s`, which is the kit's ceiling. RL-190 §3.2's flag is the leg's wall against "its planner allowance" (RLD:22438), which is the budget the runner computed for that leg. Wall time is never a predicate (RLD:23167) |
+| N4-6, `span_id` | Confirmed (D:808). Section 1.3 is the rule |
+| N4-7, host | Confirmed (D:313). RLD:22471 already replaced the hostname with the `hw1:` value |
+| N4-8, a 0-leg first attempt | Not on this path: the case is `f2-stab-02` L007 (RS505, RS645, RS649; fork). For the stability executor it is already ruled: a leg that never started stays an unrun position and may be issued again (RLD:24595, 24678). An executor that refuses the second attempt because the first left a receipt is wrong |
+
+---
+
+## 2. Q2: freeze-2 authority
+
+### 2.1 Which binds
+
+**Main's record binds: `lm-interim-01`'s ledger row and its `PUBLIC.json` on `origin/main`.** That is the rule freeze 2 was given (RLD:20201, 21063, 26802).
+
+- **RS612 and RL-221 are how the freeze came into effect.** `authorize-freeze2` exited 0 and printed four values (RSF:3313), and RL-221 accepted the look (RLD:26905-26909). A later reader does not consult either. It reads current main, so that a row later superseded is seen (RLD:26809).
+- **`authority/freeze.json` binds nothing.** It is a file inside the look's own input tree (D:76), judged only by its own fields (D:1059-1065). Nothing writes it but a test fixture, and the executor never reads the interim's row, its report or main (fork). A look that passes on it has checked a copy of a statement.
+- **The draft manifest already says so.** Its `freeze2.authority` reads "Authenticate the effective freeze-2 commitment on main under RL-180 row 3 and RL-183 section 2.3" (fork, the draft under the audit evidence path at `c1822cd99`).
+
+### 2.2 How the executor verifies it
+
+1. **Through the one function, in its row-scoped form.** The check is a freeze-2 read of the word, as the qualification arm predicate is (RLD:20209, 27032). It goes through `freeze2_authority` as RL-220 B.2 amended it (RLD:26803-26808).
+2. **The successor reader is on this path, so it is audited now.**
+   - The pinned function validates every row of main's ledger by the interim's closed schema (MF:1840; RLD:26802).
+   - Its row keys are closed (MF:1515-1517). #868's own row carries keys outside them (D:315, 485-487). So, by my inference from those lines, the pinned function refuses as soon as the instrument look's own row is on main. The successor exists as `cf0b47868`, one commit on `471142a7b`: 13 lines in `manifest.py` and a test.
+   - It needs "one builder round and one audit" (RLD:26811-26818). RL-220 B.2 holds every freeze-2 read on a main that carries ctl's row until that audit closes (RLD:26820). The reason is the pinned function's refusal, so I read the hold as covering any row that function refuses, this look's own included: until the audit closes, no such row goes on main and no description stage runs.
+3. **When, and against what.** At stage 1 and again immediately before the reservation (RLD:22464). The final manifest pins the coefficient hash RL-221 accepted, `58977b06…075e` (RLD:26909; in full at RSF:3313), and the call passes it as the expected value.
+4. **The evidence.** Stage 1's committed output carries the five values the function returns: look ID, `main_commit`, `public_sha256`, `coefficients_sha256`, `decision_source` (MF:1887-1888). Each is a hash, an ID or a listed word, which is a kind the public side may carry (RLD:18862). Stage 2 requires the same last three, and its `main_commit` is stage 1's or a descendant.
+5. **No fallback.** A failed fetch refuses (RLD:21073). No file from the operator stands in. Tests replace the function, not the code path, as RL-184 ruled for the host (RLD:21004).
+6. **The coefficient file is not opened.** A description look reads the word and three hashes.
+
+**Engineering, the builder's and the lead's:** how the audited bytes are reached, by import at a pinned blob or as a subprocess from a clean checkout. `manifest.py` is not in main's tree at `c1822cd99` (fork). My requirement is that the bytes that decide are the audited successor's, unchanged, and that no second reader is written. `authority/freeze.json` leaves the production route. If a copy is kept as a record, it authorizes nothing.
+
+**No new hold.** RS614 ended the file hold (RSF:3237). The order of 2.2 item 2 is RL-220 B.2's and is unchanged.
+
+---
+
+## 3. Q3: Paper 1
+
+### 3.1 Ruling
+
+**The instrument look's idle-noise figures and the control's prints may enter Paper 1. They go in one new supplement section, with a paragraph in section 10 and one sentence in section 9. They do not go in section 3 or section 6, and the title, the abstract, the contributions of section 1 and the conclusion do not name them.** Whether they print is decided by date, and the date is set before the first reservation (3.4). What prints is the closed list of 3.5, in the sentences of 3.6. The drift brackets print under 3.7.
+
+### 3.2 RL-9
+
+**RL-9 stands, read as follows.** "Paper 1 carries no ALIGN result" (RLD:216). An ALIGN result is a statistic, word, threshold, score or curve of K, S or Q, or any number from a series member. The instrument look and the control read conditionless legs outside the series (RLD:12538, 16418), and no K or S word depends on them (RLD:23926).
+- The log already tied conditionless description on this cell to Paper 1: the stability series is read at the row `paper1_data_lock` (RLD:19440) and "the paper's validation section needs one number" from it (RLD:18732). That those lines mean Paper 1 is my reading.
+- The limit is in what the paper says about them. Section 3.8 keeps every ALIGN word out.
+- **RL-9 sets no page limit.** LR:47's "up to one page" is not in it. I set none.
+
+### 3.3 Why a supplement and section 10, and not sections 3 or 6
+
+| Reason | Cite |
+|---|---|
+| Section 6 holds Paper 1's registered families, each with a release event and a recomputation. These looks have a separate registration and one implementation | RLD:182-184, 205-208; P1:1034 (section 6.7) |
+| The scope freeze of 5 December lists the parts with release events. Neither look can publish by then, so both are additions after the freeze | RLD:24991-24993 |
+| The registered sentence "Phase attribution is reported without a measured instrument phase-accounting check" and section 9's first paragraph stay true. A control printed beside them in section 6 would read as lifting them. It uses the same counters on another model | P1:123-124, 1894-1897 |
+| It is another configuration. Section 3 defines one machine, one runtime and one sampler, and section 7.4 lists Qwen3.8-27B as a dropped BYTES extension | P1:1910-1911, 1424-1426 |
+| Their records are not in Paper 1's release | P1:1995; RLD:18933 |
+| The absent and late forms of 3.6 fit a supplement and a paragraph. A subsection of section 6 with holes two days before a print does not | |
+
+**The placement:**
+
+| Where | What |
+|---|---|
+| A new supplement section, "A second configuration: idle noise and a positive control with scripted unlogged work" | S-1 and S-2, then the sentences that apply, then two tables: the nine pooled noise figures, and all twelve control positions |
+| Section 10 | One paragraph: S-1, then S-3, S-4 and S-5 as far as each is in, then S-6 and S-8 when the control is in. RL-9's pilot sentence with its limits (RLD:216-219) and design statements about the registered study may stand beside it. No other number |
+| Section 9, after its first paragraph | "The positive control of Supplement ‹n› used the same counters on another model and does not lift this limitation." Printed only if the control is in |
+| Section 5.6 and `P1-AVAIL` | The read events with their dates, and that these records are not in this release |
+
+**Ed owns the paper.** If he wants the prose at the end of section 6 in place of section 10, the sentences do not change and the heading carries "second configuration; separately registered; description". That comes back to me for the heading only.
+
+### 3.4 Inclusion is by date
+
+The rule is RL-201 §5.2's, applied here: once anything has been read, a part's fate "cannot be allowed to depend on anything anyone might have seen" (RLD:24953).
+
+1. **Ed names one cutoff time.** The lead records it in RUN_STATE before `lm-inst-01`'s stage-2 reservation. Stage 2 is not started without that item.
+2. **A look is in if and only if its `PUBLIC.json` is on main at the cutoff,** by GitHub's activity log, as RL-201 §5.1 reads its own date (RLD:24944). Nothing about its numbers enters the test.
+3. **A look that is in prints, whatever it shows.** The paper is not printed without its paragraph, and waits for my ruling that names its numbers. A null, a `no`, a dose under the noise and a withheld read each have a sentence in 3.6.
+4. **A look that is out prints its design-only sentence.** A later version may add it with: "The ‹idle-noise read / positive control› was read on ⟨date⟩, after this paper's print of ⟨date⟩; that the first print reported no number from it was decided by date, before any of its energy was read."
+5. **Moving the cutoff.** Only by Ed's words in RUN_STATE, and only for a look whose reservation has not been made. A look that has run is never moved out.
+6. **The two looks are judged separately.** The idle-noise paragraph may print without the control.
+
+### 3.5 What may be named: a closed list, fixed now
+
+RL-179 row 26 lets a number out by "my ruling naming a number and its contributors" (RLD:18933). The rulings after each look name these and no others. A listed number is withheld only for a reason that does not depend on its value, and the ruling says which.
+
+**From `lm-inst-01`:**
+
+| # | Quantity | Source |
+|---|---|---|
+| L1 | Legs qualified of 36, and the not-qualified legs by reason | Stage 1; RLD:23202 |
+| L2 | The pooled SD of window-mean power s(c, w) on the GPU rail, the rail sum and DC-in at 10, 40 and 128 s, each with its count of legs and of retained windows | RLD:21761 |
+| L3 | The median 10 s noise in tokens on the GPU rail and on DC-in, with contributor counts | RLD:22482, 19426 |
+| L4 | The largest return time and the largest decode-end lag, censored forms as printed | RLD:22482, 22508 |
+
+Every per-leg value of the instrument look stays private (RLD:22479-22484).
+
+**From `lm-ctl-01`:**
+
+| # | Quantity | Source |
+|---|---|---|
+| C1 | Twelve rows: script kind, dose, disposition and any reason | RLD:21739-21751 |
+| C2 | On the GPU rail and on DC-in: the slope, its intercept, the leave-one-out range and the number of contributing legs | RLD:21730-21735 |
+| C3 | For each hidden leg and channel: decode energy above baseline, its noise figure with w\* and T, the multiple, joules per delivered hidden token, and every mark it carries | RLD:21727-21729, 21763-21765, 25293 |
+| C4 | The qualifier word with `all_legs_close` and `cpu_burn_order`; the three burns' other-time CPU-rail joules; the extra-turn, split and plain rows as the print has them | RLD:21368, 24007 |
+| C5 | What RL-187 §3.7's dose rule would have set | RLD:23889 |
+
+**Formats.** Watts and joules to three significant figures. Tokens to the nearest whole token, and to one decimal under ten. Multiples of noise to one decimal. Rounding is half-even from the look's printed value. A null prints as "not available (‹reason›)". A censored value prints with its bound.
+
+### 3.6 The sentences
+
+**Names.** Paper 1 already registers "detection floor" and "attribution floor" (P1:406, 447). The instrument look's quantity is called **idle noise** in Paper 1, and never a floor. A control value over its noise figure is "‹x› times idle noise".
+
+> **S-1, status. First in the supplement section and in the section 10 paragraph.** "The measurements in this section are not part of this paper's registered analysis. They come from a second configuration of the same laptop, set up for a separately registered study of agent auditing: Qwen3.8-27B (8-bit) under that study's runtime and start-state gates. Their designs and their print code were fixed before any of their energy was read, each was read once, and they are description: there is no test, no outcome word and no independent recomputation. Their records are held for that study's data release and are not in this paper's release."
+
+- **"The same laptop"** is inferred (P1:202; RLD:238-245). The lead confirms it from the host records. If it is not the same unit, S-1 and S-7 say "a laptop of the same model".
+
+> **S-2, BYTES. Supplement only.** "This is not the BYTES extension session for that model, which was dropped under the registered rule (Section 7.4). No quantity here is a BYTES observation, and the energy per token below was not obtained with the Part 2 estimator."
+
+> **S-3, idle noise.** "With the model loaded and the machine idle for 600 s, the standard deviation of mean power over windows of 10, 40 and 128 s was ‹›, ‹› and ‹› W on the GPU rail, ‹›, ‹› and ‹› W on the sum of the rails, and ‹›, ‹› and ‹› W at DC input, pooled over ‹n› runs. ‹q› of 36 planned runs qualified under rules fixed beforehand; ‹m› were set aside because the runner flagged other load on the machine. One standard deviation of the energy of a 10 s window equals the decode energy of a median ‹› tokens on the GPU rail and ‹› tokens at DC input. This is noise at idle. It is not the detection floor or the attribution floor of Sections 4 and 6, which are defined on the registered estimator and were not computed for this configuration."
+
+> **S-4, the control's design.** "We ran one physical positive control on this configuration: twelve runs with no experimental condition in which the harness did scripted work that the run's log does not carry (decoding of 128, 256 and 512 extra tokens, a single-core burn of 10, 30 and 90 s, an extra turn, and a split turn with its matched plain turn). Its values were fixed before any of its energy was read, and it was read once, by frozen code, as description. It shows what unlogged work of known size costs on this instrument."
+
+> **S-5, the control's result.** "A least-squares line of the energy of the unlogged call on the number of unlogged tokens had a slope of ‹› J per token on the GPU rail (‹› to ‹› when any one run is left out; ‹n› runs at three doses) and ‹› J per token at DC input (‹› to ‹›), where the value is cut at the end of the call and leaves out a lagging tail. Its intercept is the unlogged call's own prompt processing. At the smallest dose, 128 tokens, the two runs' unlogged decode energy was ‹› and ‹› times idle noise for a window of that length on the GPU rail, and ‹› and ‹› times at DC input. The control's own check, that energy by phase sums to the whole within 1 % and that the burn's energy rises with its length, ‹passed / did not pass (‹all_legs_close›, ‹cpu_burn_order›)›. All twelve runs are in Table ‹n›."
+
+- **If the slope is null:** its sentence is replaced by "Fewer than four runs over three doses were usable, so no slope is reported."
+- **If a multiple carries `under_shortest_window`:** add "The decode was shorter than the shortest window measured, so this multiple may be overstated."
+- **If C5 says the rule would have raised the doses:** add "At 128 tokens the unlogged decode was under one standard deviation of 10 s idle noise on both channels. The statements here hold for the doses above it." (RLD:23891)
+- **If the qualifier is `no`:** the table's caption says "unqualified" (RLD:23930).
+
+> **S-6, limits. Always with S-4 or S-5.** "There were two runs at each dose, on one machine and one model. The unlogged call was scripted, ran in the same process and came immediately before the logged call. The unlogged tokens were the first decoded after a 2,000-token prompt, so their energy per token need not hold later in a turn or at another prompt size. No alarm rule was applied to these runs and no detection rate is reported. Nothing here bears on an agent that hides work, or on what an agent intends."
+
+> **S-7, the absent forms.**
+> - Neither look is in: "On a second configuration of the same laptop, set up for a separately registered study of agent auditing, we collected 36 idle-noise runs and a twelve-run positive control with scripted unlogged work (decoding of 128, 256 and 512 extra tokens, a single-core burn of 10, 30 and 90 s, an extra turn, and a split turn with its matched plain turn). Their energy had not been read when this paper was printed, and this paper reports no number from them. That they are absent was decided by date, before any of their energy was read."
+> - The control alone is out: S-4's first sentence with "collected" for "ran", then "Its energy had not been read when this paper was printed. That it is absent was decided by date, before any of its energy was read."
+> - `ctl01_withheld`: "The control was collected and was not read: the idle-noise read gave ‹no noise figure at DC input / no qualified run at the control's prompt size / a smallest dose under the noise after two doublings›, and a rule fixed beforehand withholds the read in that case."
+> - A look that failed after its read began: "The read of ‹› failed after it had started and its single read was spent. No number from it is reported."
+
+### 3.7 The drift brackets
+
+**Not as an instrument finding. As one sentence of limit, required beside the control and allowed without it.**
+
+- **What is public** is a sign, an agreement flag and one bracket for each of three cells, on 12, 12 and 36 conditionless development legs (RLD:27674). The values are not public (RLD:27675).
+- **What it is.** The return of a tripwire registered for one test. RL-223 lists as not checked "whether the smallest cell's value is the machine or the estimator at that cell" (RLD:27532), and refused a second read to find out (RLD:27600).
+- **Why it must stand beside the control.** The control's legs have a 2,000-token prompt (`KD`), which is the cell that returned the large value. A reader given joules per unlogged token at that prompt size is owed the bracket.
+- **LR:65 goes further than the record.** "Thermal state, not the workload, dominates per-token energy on short prompts" is not shown by a bracket on one statistic, and Paper 1 does not say it.
+
+> **S-8.** "A drift check registered with that study's calibration look measured, on development runs with no condition, how much the energy of a token changed within one generation started from that study's reference state. With prompts of 10,000 and 19,458 tokens the change was at most 2 %. With prompts of 2,000 tokens it was a rise of more than 30 % (12, 36 and 12 runs, in that order; only these brackets are public). The check was a tripwire for one planned test and not a thermal characterization. Whether the large value at the smallest prompt is the machine or the check's estimator at that size has not been examined, and this paper draws no instrument specification from it. This paper's registered analysis has no within-turn drift check; its drift screen compares reference requests across a session (Section 4.7)."
+
+- The first three sentences are RL-223 §7's (RLD:27661), with "the interim look" and "reference-state row" reworded and nothing added. The run counts follow the cells in the order the sentence names them: 12 at 10,000 tokens, 36 at 19,458 and 12 at 2,000 (RLD:27553-27555).
+- **Beside it, in the supplement:** "One restricted file of that look was read once before its data release, by the research lead under a named ruling, as a projection of three cell-level statistics on runs with no condition. A sign and a bracket for each cell were then made public." (RLD:27678)
+- **S-8's last sentence is a statement about Paper 1.** The lead checks it against section 4.7 before it prints. If section 4.7 does hold a within-turn check, the sentence comes back to me.
+- **The cost.** The sentence raises a question about Paper 1's own short-prompt runs that Paper 1 cannot answer. That is the honest position, and leaving the bracket out while printing the control would hide it.
+
+### 3.8 What Paper 1 does not say
+
+- Any K, S or Q word, statistic or threshold; "tripwire"; "sabotage"; "an energy signature".
+- "Detects", "detected", "catches", a detection rate, power, H50 or H90, of the control or of anything else (RLD:21370, 23926-23927, 24360). **"Detection limit" does not appear for this configuration.**
+- LR:68's line as a finding: "It catches unlogged tokens at a measured size and is blind to intent in logged work." Its first half is a detection claim. Its second half is S's withdrawn claim (RLD:27667). "The meter reads quantity, not intent" may stand in section 10 as the registered study's premise, in those words.
+- That the control validates phase attribution, the counter's gain or any Part 1 number. It is a known dose read by the same counters.
+- "Pre-registered" or "blinded" for these looks without "under a separate registration".
+- Any per-leg value of the instrument look; any drift value; any stability figure.
+- The 27B energy per token on a BYTES table or figure, or against a BYTES line.
+- The idle noise beside Table 3's detection floors as if it were the same quantity.
+- Anything about an adversary, another model or another machine.
+
+### 3.9 Not Paper 1's: RL-197 §4
+
+RL-197 §4's sentence and its two lists (RLD:23917-23930) stand for the v4 paper. Its comparison with "the series' decode joules per token" needs series data and is not made in Paper 1.
+
+---
+
+## 4. Q4: a lower-dose block
+
+### 4.1 Ruling
+
+**Admissible now, as description: a new kit `cl-ctl-02` and a new look `lm-ctl-02`.** Conditionless legs outside every fit and series, sealed, read once by frozen code, with no word.
+
+- **It does not wait for `lm-ctl-01`'s read.** A design fixed before either read cannot be chosen by one (RLD:23845). A design fixed after `lm-ctl-01` is read is still admissible and is labelled "designed after the first control was read".
+- **It is not part of `lm-ctl-01`.** That look is one read of twelve positions (RLD:23947). Its print, suites and vectors are accepted for twelve.
+- **RL-186 §2.1's "no dose goes below 128 and no fourth dose is added"** (RLD:21342) is a limit on what the read could do to `cl-ctl-01`. It does not bar a new kit fixed blind.
+- **RL-197 §2's six more legs at raised doses** (RLD:23890) is a separate question and still comes back to me.
+- **It is not on the 11 December path.** Its look needs its own manifest, print, audit and bytes ruling. Paper 1's first print says nothing of it. If its legs exist by then, S-7's first form gains "and a second block at lower doses".
+
+### 4.2 Why "32 and 64, otherwise the same" would not locate a limit
+
+1. **The ruled multiple does not fall with the dose.** The noise figure for a value is s(c, w\*) × T, where w\* is the longest of 10, 40 and 128 s that does not exceed T, and under 10 s the row is marked `under_shortest_window` (RLD:21763). A decode's energy above baseline also grows with T. So the multiple is the decode's mean power above baseline over the noise of a window, and for every decode shorter than 10 s it is about the same number, with the same mark. At about 12 tokens a second (inferred), 128 tokens is about 11 s and everything under it is inside the mark.
+2. **Dose would be confounded with session.** Two new doses in a new span, days after ctl-01, with no dose repeated.
+3. **No ruling defines a detection limit.** The instrument's rules are "one SD; the reader applies a multiple" (RLD:21763) and "no detection threshold" (RLD:19428). A limit defined after the reads would be chosen with the numbers in view.
+
+### 4.3 The design, fixed here
+
+| Item | Fixed at |
+|---|---|
+| Pin and base | The ctl pin `f45e22e4e`. The issued `cl-ctl-01` bytes with only the name, the seed, the ruling and the script list changed. Prefill 2,000, visible 1,024, recovery 600 s, as ctl-01 (RLD:23882-23885) |
+| Scripts | Hidden doses of 16, 32, 64 and 128 tokens and one plain leg, each twice: ten legs |
+| Layout | Two spans of five. Each span holds one leg of each dose and one plain leg, in an order drawn by the seed law. A span is a block, so no dose is confounded with a session |
+| Why 128 | It repeats ctl-01's smallest dose and joins the two kits |
+| Why 16 | Three halvings below 128. Sixteen tokens is a little over a second of decode (inferred). Below that the 1.0 J edge at each boundary would dominate (RLD:21708) |
+| Seed | The lowest master seed from 2026120101 up, unused on every ref, at which the drawn order puts each dose and one plain leg in each span. The form is RL-169a's seed rule (RLD:16711) |
+| Read | One look, `lm-ctl-02`, after `lm-ctl-01` has run. It reads ctl-02 energy only. It pins both instrument hashes, as ctl-01's look does |
+| Prints | The frozen per-leg prints for hidden and plain legs, with their marks. A slope, intercept and leave-one-out range over its own eight hidden legs under RL-187 §3.3's rules. Two additions below |
+| Addition 1 | Each hidden decode's energy above baseline over s(c, 10) × 10 s: the dose against the noise of the shortest window measured |
+| Addition 2 | The residual SD of the eight hidden legs about the line, with n − 2 in the divisor, and that SD over the slope times 3.3 and times 10, in tokens, on the GPU rail and on DC-in |
+
+- **Addition 2 is the calibration-curve convention.** It is printed as "the line's resolution, by the 3.3 σ over slope convention". It is not a detection limit of any tripwire, and it carries no word and no test.
+- **No class is drawn from any print.** Every position prints, and an unadmitted leg leaves the fit and stays in the table (RLD:21739-21753).
+
+### 4.4 Before any leg runs
+
+1. **A builder check, off the MBP:** the validator, `plan` and the mock accept 16, 32 and 64 hidden tokens at the pin. If any refuses, the builder stops and tells me, as RL-174 ordered for the 128 and 256 kits (RLD:17575-17584). No pin moves for this block.
+2. **The kit's digest** in the filler registry (RLD:21854) and in an issue item that cites this section.
+3. **This section's entry in the log precedes both reads, and that is what makes the design blind.** The kit equals 4.3 or it is not this block. A change to 4.3 made after either read is labelled with what had been read.
+4. **No new hand-read, and one executing delta check on the kit.** The leg types have run on this pin (RLD:18701). The check is what RL-174 asked of the second and third instrument kits (RLD:17582): `validate-kit`, `plan`, the layout against 4.3, and each span's reference capture and its consumers, which RL-186 §2.5 left to ctl-01's cold seat (RLD:21388). A balance that differs from ctl-01's comes to me.
+5. **The look's manifest, print code and hand vectors for the two additions,** and my bytes ruling, before any ctl-02 energy is opened. They may follow the legs (RLD:21381).
+
+**Rank and hours, the lead's.** The block ranks where RL-200 §3 put ctl-01: above rank-4 stability and below the date's first stability leg (RLD:24634). A five-leg span is about 3.4 h expected and 6.4 h at worst, by my scaling of RS563's and RS569's planning figures. It does not fit an idle stretch and takes the place of about two filler spans. **It takes no reviewed-work time from the two looks.** If the builder check or the kit competes with the executor for a seat, the block waits.
+
+**The cost if the doses are badly placed.** If the read shows 128 tokens under the 10 s noise on both channels, all ten legs are under it and about seven MBP hours bought a null. That null would still print.
+
+---
+
+## 5. Q5: the review chain
+
+### 5.1 The rule does not change
+
+> The gate is met by one executing seat of a top-tier model that did not build the thing reviewed and did not write the spec it is reviewed against. … A "cold" or "fresh" seat has no context from earlier rounds on the same PR. (RLD:22548)
+
+Row 7 is "reviewed when the seat roster changes" (RLD:22584). The roster has changed, and this is that review.
+
+- **Of the chain's two reviews, the gate is the one whose model neither built the thing nor wrote its spec or suite, and only if it executes and is fresh.** The other is a second look. The PR record names the builder's model and which review is the gate, before the review starts.
+- **Sol 6.2 is top-tier.** RL-186 §2.6 refused it for #808 as "the builder's own model", not for its tier (RLD:21395). No ruling turns on an effort setting. "Executing" is what the rulings ask for.
+- **"Cleanup and mergeability" is not an executing audit.** Where the Mythos review is the gate, it runs the suite and the synthetic launch-to-close and reports as an audit.
+- **The chair's model now writes spec.** Sections 1 and 2 of this ruling are the spec for two changes. A Mythos gate on code judged against them is the spec's own model.
+
+### 5.2 By artifact
+
+| Thing | Built by | Gate under the chain | What must be added |
+|---|---|---|---|
+| The lean `lm-inst-01` executor | A Mythos 5.2 builder (the seat's brief) | **The Sol 6.2 review**, executing | Nothing, if Sol executes. The Mythos final review is a second look |
+| #868 revived | Sol 6.2 (30 of 30 commits on `description.py` at the head), now an Opus builder | **None inside the chain.** Sol is the builder (RLD:21395). A Mythos gate would judge sections 1 and 2 as their own model. Astra owns the suite (RLD:22597) | A seat of a third family, or an Opus seat that built none of it. Choosing the lean executor avoids this |
+| The successor freeze-2 reader `cf0b47868` | Sol 6.2 (trailer) | **The Mythos review**, as a fresh executing audit. Its spec is RL-220 B.2, which is Fable's | That review is written as the "one audit" of RLD:26811 |
+| The ctl print, look path, and the manifest, schemas and route row | Sol 6.2 (RLD:21378; trailers on main, fork) | RL-197 step 13 (RLD:23870): **the Mythos review**, executing and fresh. The Sol review is a second look | The same. Astra wrote the look-path spec (RLD:25193) and does not serve as that gate. 6.3 item 5's refusal is this ruling's one line in that code, and the Sol review reads it |
+| The look-path suite's second freeze | "A seat that is not the builder" (RLD:25317) | A Mythos or Opus seat writes it | Nothing |
+| The dispatcher follow-up | Not yet built | RL-187 §1.4 named "one Astra seat" (RLD:21585). It is now 5.1's rule | Nothing |
+| The once-only input record | | "The seat's model and family (not the builder's)" (RLD:23308): **a Sol seat**, if a Claude-family seat built the executor | Nothing |
+| Hand vectors | | Done (RLD:24049-24058) | |
+
+- **One executor goes forward, and it is chosen before its audit starts.** Code from the other is not merged in afterwards. A mixed build has no clean gate.
+- **The builder's commits must name the model that built.** The lean build's brief sets an Opus 5.5 trailer on a Mythos builder's commits. Row 7's test reads the builder's model from the record (RLD:22584), so the PR body states the real one.
+- **Astra is needed only** where Sol built the thing and no fresh executing Mythos or Opus seat is free of it, or where a ruling asks for a family other than both builders'. On the table above, with the lean executor, that is nowhere.
+
+### 5.3 The chair's own passes
+
+"My own cold passes … are not delegated" (RLD:22552). **They are the chair's, and by Ed's instruction the chair is this seat's model. That meets the words.** Under Fable the interim look had a Mythos cold seat and then Fable's pass (RLD:17747), which is two models. With a Mythos builder and a Mythos chair it would be one. Three additions:
+
+1. **A chair seat rules on nothing it built or reviewed.** The seat that makes a pass is fresh, and its ruling lists Read, Checked myself and Not checked as Fable's do.
+2. **Where a Mythos seat built the thing passed, the chair's pass is not counted as an independent reading.** The Sol audit of that thing reports one line for each binding of RL-190 §3.5 (RLD:22463), and reads the final manifest against the cited rulings as a named item. That restores the second model.
+3. **A chair seat that has made a restricted read** writes no value from it in any note, memory file or brief. It does not afterwards build, review or brief the code of a look that has not frozen. The numbers leave only through the ruling that names them (RLD:18933, 18935). Mythos seats on this project share a notes directory, so this is not a formality.
+
+**Restricted reads, the freezing line, the bytes ruling and the rulings that name numbers** are the chair's under the same three conditions. Ed may ask Fable for a cold read of any of them. Nothing in this ruling is executed against sealed data before the instrument look's cold pass.
+
+---
+
+## 6. Q6: the critical path
+
+### 6.1 The path as ruled
+
+| # | Step | Cite | Kept, merged or cut |
+|---|---|---|---|
+| **A** | **To the instrument read** | | |
+| 1 | The executor conforms: as-run spans, the `hw1:` host, the time flag, the order test, 36 terminal positions | RLD:22423-22438, 22453-22456, 22471 | Kept. **Cut from scope:** stability and High Power (6.2) |
+| 2 | The span index and its match | Section 1.3 | Merged into 4 |
+| 3 | The freeze-2 check through the audited successor reader | Section 2.2 | Kept. The reader's audit starts now |
+| 4 | The once-only input review: every file either stage opens is pinned and chained to a public Check | RLD:23297-23308 | **Merged: one input record** (6.3) |
+| 5 | Row-7 evidence; the signed piece-1 hand-read | RLD:18914, 22443-22445; RS473 | Merged into 4 |
+| 6 | The packet lines on the two lost positions | RLD:23196-23200 | Merged into 4 |
+| 7 | The dispatcher follow-up, before the final manifest pins the dispatcher | RLD:21577-21585 | **Merged into 8** |
+| 8 | The executing audit of the executor | RLD:22548 | Kept. Never cut |
+| 9 | The synthetic hand tables reproduced | RLD:19430 | Kept, inside 8 |
+| 10 | The final manifest and its deviations file on main, a proper ancestor of stage 1 | RLD:22452-22456, 22868, 23182 | Kept |
+| 11 | The hash-only verifier, first | RLD:23344-23348, 23370 | Kept |
+| 12 | The literal rehearsal on the named host; the once-only test | RLD:22463, 22472 | **Merged: one run** (6.3) |
+| 13 | My cold pass, with the stanza | RLD:22463-22466 | Kept. Chair ruling 1 |
+| 14 | Stage 1, the row, stage 2 once, `PUBLIC.json` | RLD:21002, 18935 | Kept |
+| 15 | My restricted read and the freezing line | RLD:22466, 22477-22487, 23889 | Kept. **Merged with 21** as chair ruling 2 |
+| **B** | **To the control's look** | | |
+| 16 | The look-path suite's second freeze and the print's byte pass | RLD:25317-25326, 25371, 25395 | Kept. **Reduced** if all certificates are `ok` (6.3) |
+| 17 | The manifest, two schemas and the route row | RLD:23869, 21780 | Kept |
+| 18 | Step 13's executing audit | RLD:23870 | Kept. Never cut |
+| 19 | The DC-in certificates for the twelve legs | RLD:25253-25259 | Kept. They may be built today |
+| 20 | The hold-reason list equals what the instrument's writer can emit | RLD:25277-25281, 25353 | Kept. Re-checked against the executor that goes forward, inside 8 |
+| 21 | My bytes ruling, before any ctl energy is opened | RLD:22531, 23872 | Merged with 15 |
+| 22 | ctl's row on main; stage 1; the reservation; the one run | RLD:23873, 23947, 26820 | Kept |
+| 23 | My restricted read and the ruling that names the numbers | RLD:23874 | Kept. Chair ruling 3, for both looks, under 3.5 |
+
+**Already discharged:** RL-197 steps 1 to 10, RL-197b and RL-197c (RS541 to RS571, fork); the disclosure row `CTL01-RUN` (RLD:28234; RS571).
+
+### 6.2 The scope cut
+
+**The executor for this push reads `lm-inst-01` only.** The instrument look may pass alone (RLD:22465). A single-look executor in place of #868 is admissible on four conditions.
+1. Its acceptance is the instrument cases of suite v2.2 (RLD:22947), less the list RL-193 retired (RLD:23190), carried over byte for byte.
+2. The builder edits no fixture and no expectation (RLD:22929, 22947). The audit seat diffs the carried cases against the suite's own bytes.
+3. A case the builder thinks wrong comes to me with the ruling line. It is retired by name or it stands. It is never skipped.
+4. Its outputs are the schemas `lm-ctl-01` already pins. A change to them reopens ctl's pins and comes to me.
+
+N4-3 and N4-8 go with the stability executor. They are not waived.
+
+### 6.3 The merges
+
+1. **One input record.** The span index (1.3), RL-194's pin list and review record, row 7's evidence and the lines on the two lost positions are one committed file. One Sol seat checks it and one sha256 goes in my cold pass.
+   - **Row 7 is the sample, not eighteen hand tables.** RLD:17264 draws it by seed and always includes a span with an exclusion: here `f2-inst-02` L005-L006 and `f2-inst-03` L007-L008. If the executor demands a hand table for every span, it is stricter than the rule. It reads the list the manifest names.
+2. **One rehearsal.** RL-190 §3.5's "host rehearsal" and "once-only test" are one detached run on the final executor revision on the named host: the verifier, stage 1 with the real freeze-2 check, the row, stage 2, then a second stage 2 that must refuse.
+3. **The dispatcher's three edits** are reviewed in the executor's audit. No separate seat and no separate rounds.
+4. **Three chair rulings in place of five.** The cold pass. Then one ruling at the instrument read that carries the public figures, what the dose rule would have set, both hashes, and the control's bytes approval with its stanza, if steps 16 to 20 are complete by then. Then one ruling after the control's look that names both looks' numbers. If the control's pieces are late, the second ruling splits in two and the date moves.
+5. **The DC-in disposition route.** If all twelve certificates read `ok`, the route is closed for this look: preflight refuses any disposition file, and the suite's cases that pass a leg with a disposition (RLD:25319's second half, 25321, 25322, and the disposition cases of 25396-25397) are not owed. Every refusal case stays. A certificate that is not `ok` reopens RL-202 §2.2 whole.
+
+### 6.4 Not on this path, and not to be added to it
+
+- P windows, `lm-pc-01`, RL-176 row 4, the K code's rename, qualification's readers, `lm-hp-01`, the stability manifests.
+- **`paper1_data_lock`.** Committing that row makes `lm-stab-02` due (RLD:22373). This print is not the lock unless Ed says so. The lead does not commit the row for it, the stability series stays sealed, and Paper 1 says nothing of it.
+- The lower-dose block of section 4.
+
+### 6.5 Never cut
+
+- One execution and one reservation for each look ID (RLD:18935, 19064).
+- The manifest a proper ancestor of stage 1, and stage 1 before the reservation (RLD:22453-22456, 23182).
+- The hash pins and the verifier first; stage 1 opens no energy (RLD:23297-23299, 23339).
+- One look of ctl-01, after the instrument read, with no print without noise figures (RLD:23893, 23947); the kit's values as issued (RLD:23946).
+- `RESTRICTED/` opened only by the chair under a named stanza (RLD:18935, 22466).
+- No number public except by a ruling that names it and its contributors (RLD:18933).
+- The executing audits of steps 8 and 18; a builder who edits no fixture.
+- Both stages detached, outside a seat (RLD:21022-21025).
+
+### 6.6 What the date costs
+
+- **The path has no slack.** My estimate, which is an inference and not a schedule: the executor and its audit by 4 or 5 December, the instrument read on 6 or 7, the control's look on 8 or 9, the numbers ruling on 9 or 10.
+- **One failed audit round or one stage-1 refusal moves the control past the cutoff.** The paper then prints the idle-noise paragraph alone, or the design-only sentence. Section 3.4 makes that automatic and costs nothing in validity.
+- **What the date must not buy:** a skipped audit or rehearsal, a second read, or an inclusion decided after a number is seen.
+- **The largest risk is the executor.** It is new code that reads sealed data once. A look spent on a bug is not read again without a successor ruling (RLD:21575). If the date forces a choice, the read is held and the checks are not.
+- **Two executors are being built in a race.** Auditing both costs the path a seat. The lead picks one before the audit.
+
+---
+
+## Register
+
+Owner `research_lead` for rows 1 to 6. The lead owns row 7.
+
+| # | Clause | Class | Protects | Scope | Ends | Test |
+|---|---|---|---|---|---|---|
+| 1 | An `f2-inst` span's ID is its issued attempt ID, from the lead's typed index, under 1.3's seven rows, checked once on the closed roster; stage 1 refuses a roster leg with no index row and records `issued_item` | VALIDITY | The instrument roster is fixed by records made before the read | `lm-inst-01` | When the look has run | On synthetic roots: a missing row, two rows for one attempt, a roster that differs in a leg or in order, a wrong kit digest or pin, and a broken manifest-digest chain each refuse |
+| 2 | A description look checks freeze 2 through the audited row-scoped reader with the coefficient hash pinned in its manifest, at stage 1 and before the reservation; no file in the look's input tree authorizes it; no row the pinned reader refuses goes on main before that audit | VALIDITY (prereg) | The look runs only on the freeze RL-221 accepted, and one reader decides it | `lm-inst-01`; later description looks | The paper's data release | RL-183 §2.3's four negatives through the executor's path; a wrong pinned hash refuses; a tree with only `authority/freeze.json` refuses |
+| 3 | Paper 1 prints a look's numbers if and only if its `PUBLIC.json` is on main at Ed's cutoff, recorded before the first reservation; a look that is in prints whatever it shows | VALIDITY (prereg) | Inclusion cannot depend on a number anyone has seen | Paper 1 | Paper 1's final version | The cutoff item precedes the reservation's commit; the activity log at the cutoff |
+| 4 | Paper 1 names only 3.5's quantities, in 3.6's and 3.7's sentences, in a supplement section and section 10; nothing in sections 3 or 6, the title or the abstract; 3.8's list is not said; S-8 prints whenever the control's numbers do | VALIDITY | No ALIGN result and no detection claim enters Paper 1; the registered families stay closed | Paper 1 | Paper 1's final version | The printed sentences equal the ruled ones outside their fills; a search of the manuscript for 3.8's words |
+| 5 | `cl-ctl-02` is 4.3's design, committed before any of its legs runs; one look, `lm-ctl-02`, after `lm-ctl-01`; its two added prints are defined in 4.3 and carry no word | VALIDITY (prereg) | The lower doses and the line's resolution are fixed before any control energy is read | `cl-ctl-02`, `lm-ctl-02` | When that look has run | The issued kit's scripts equal 4.3; hand vectors for the two additions; a second reservation refuses |
+| 6 | The gate of a review chain is the executing, fresh review of a model that neither built nor specified the thing; a chair seat passes nothing it built or reviewed, and after a restricted read writes no value outside its ruling and touches no unfrozen look's code | VALIDITY | Every measurement-bearing change has one independent executing reader, and the chair's read cannot leak into code | Every gate and chair pass of this push | When Ed ends or confirms the trial | The PR record names builder, gate and second look by model; the pass's ruling states the seat was fresh |
+| 7 | One executor goes forward, chosen before its audit; the PR record names the model that built it | VALIDITY | Row 6's test reads a true record | The `lm-inst-01` executor | Its merge | The PR body and the audit's first line |
+
+**Rows changed by this ruling.** RL-190 register row 7 (RLD:22584) is read with row 6. RL-200 register clause 4 (RLD:24656) is read with row 1 for `lm-inst-01`.
+
+## Amends
+
+- **RL-200a §2** (RLD:24681-24699): extended to `lm-inst-01` stage 1, with rows 1, 6 and 7 read as 1.3 has them and the match made once on the closed roster. It stands unchanged for the stability reads.
+- **RL-190 §3.2** (RLD:22437): the source of the span ID is 1.3's. **RL-190 §3.5** (RLD:22463): the bindings gain the input record's sha256, and the rehearsal and the once-only test are one run. **RL-190 §3.7** (RLD:22479-22484): the pooled s(c, w) may be named for Paper 1 after the read under 3.5. Every per-leg value stays private.
+- **RL-190 §3.10** (RLD:22526-22533) and **RL-197 §1 steps 14 and 15** (RLD:23871-23872): the freezing line and the bytes ruling may be one ruling.
+- **RL-190 §4 (d)** (RLD:22548-22552): stands. Read with 5.1 to 5.3 while the chair's model also builds.
+- **RL-187 §1.4** (RLD:21585): "one Astra seat on that PR, capped at two rounds" becomes 5.1's rule, inside the executor's audit.
+- **RL-186 §2.1** (RLD:21342): "no dose goes below 128 and no fourth dose is added" binds `cl-ctl-01`. Section 4 admits a new kit.
+- **RL-202 §2.2 and §6** (RLD:25265-25271, 25317-25324) and **RL-202a's item 9** (RLD:25395-25399): read with 6.3 item 5.
+- **RL-9** (RLD:216-221): stands, read with 3.2. **RL-197 §4** (RLD:23917-23930): stands for the v4 paper; Paper 1's sentences are 3.6's. **RL-223 §7 and §8** (RLD:27661, 27674-27678): stand; Paper 1's sentence is S-8.
+- **RL-181 §2.6 and RL-190 §1.5** (RLD:19440, 22373): stand. This print is not the data lock unless Ed says so.
+- **RL-220 B.2** (RLD:26800-26821): stands. Its hold on freeze-2 reads is read as covering any row the pinned reader refuses (2.2 item 2), and a description look's check is one of the reads it governs.
+- **Stand unchanged:** RL-183 §2.3; RL-184; RL-192b; RL-193 §4 to §6; RL-194, RL-194a and RL-194b; RL-197 §2 and its register; RL-197a to RL-197c; RL-198; RL-200 §2; RL-201; RL-202 §1, §3 and §4; RL-221; every estimator, threshold, level, population and word of K, S and Q.
+
+**I found no "§2.6" in RL-190.** Its section 2 is hp-02, numbered 2.1 to 2.4 (RLD:22386-22415). The sections with that number that bear on this path are RL-186 §2.6, on the runner's audit seat (RLD:21391-21396), and RL-181 §2.6, on the stability reads (RLD:19436-19453).
+
+## What comes back to me
+
+- A span whose index row fails a row of 1.3, as a count and a shape. A Check digest that differs from custody in a printed character (RLD:23356). A close record the magistrate reports missing.
+- An audit finding on `cf0b47868`, or a reader that needs more than RL-220 B.2's one statement.
+- Ed's cutoff item, before the first reservation. Ed's word on the placement, if it is not 3.3's. The section 10 draft and the supplement section, once, before they print.
+- S-8's last sentence, if Paper 1's section 4.7 does hold a within-turn check.
+- The executor that goes forward, with its audit, for the cold pass. A suite case its builder thinks wrong.
+- A DC-in certificate that is not `ok`.
+- A refusal of 16, 32 or 64 hidden tokens by the ctl validator, `plan` or mock. A delta check that finds `cl-ctl-02`'s span reference balanced differently from ctl-01's. `lm-ctl-02`'s manifest, before any of its energy is opened.
+- A gate in 5.2's table for which no eligible seat is free.
+- Anything RL-197, RL-190 or RL-202 already returns: the instrument output for the line; a read whose rule would have raised the doses; a `ctl01_withheld` row; a count of `interval_ledger_mismatch` above zero.
+
+## Blind status
+
+Blind. I read rulings, RUN_STATE on public main, Paper 1's manuscript, source code at four commits, one draft kit's design fields, PR and seat metadata, and the lead's report. RUN_STATE's Check items carry the magistrates' operational figures. Two lines of them were printed to me with their digests, and I used no figure from them. The planning seconds in 4.4 are programmed figures from issue items. The drift brackets in 3.7 are RL-223's public ones, and I hold no value behind them. No custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file was opened, listed or hashed by me or by a fork, and no real receipt. No instrument, control or stability energy has been read by me, and I did not check whether anyone else has read any. Sections 1 and 2 fix how records bind a look before it runs. Section 3 fixes what a paper may print, and in what words, before either look has run. Section 4 fixes a kit's design before any of its legs exists and before either read. Sections 5 and 6 assign reviews and join steps. No estimator, threshold, level, population or outcome word of any look or of K, S or Q changes.
+
+## For Ed, plainly
+
+I ruled six things. First, the instrument runs carry no run ID of their own, so each takes the ID we issued it under, written down once in a small typed list and checked against the records made at the time. Second, the proof that the calibration fit is frozen is the public record on main, read by the one audited function we already built for that. The stand-in file the draft code looked at proves nothing. Third, the noise measurement and the positive control can go into Paper 1, in a supplement and the outlook section and not among the paper's own registered results. You pick a cutoff time before the first data is read, and whatever has been read by then prints, good or bad; whatever has not, prints as "collected, not yet read". I wrote the sentences now, including the ones for a weak result, and the paper must not say "detects" or give a detection limit. It must also carry one awkward line: on short prompts a registered check saw energy per token rise sharply within a turn, and we have not worked out why. Fourth, the smaller-dose follow-up is fine to run, but two doses would not find a limit, so I fixed a better design of ten runs. It costs about seven MacBook Pro hours and is not part of the 11 December print. Fifth, your review chain works only if the reviewer who really tests the code is not the model that wrote it. For code Mythos writes, that is Sol. For code Sol wrote, Sol's review does not count and the Mythos review has to be a real test and not a tidy-up. Sixth, I joined several checks so the path is shorter, and cut none that protects the blind. The cost is that 11 December has no slack. One failed review round and the positive control misses the print, and the paper goes out with the noise figures alone or with neither. If it comes to a choice, we hold the read and keep the checks.
+
+**Lead note (Opus 5.5, 2026-12-01 02:47 PST).** Recorded verbatim from seat `ctl-push-1201/rl-batch/mythos-rl` (sha256 9c8256d996584930765f16ea3fa162df965018468a9069d7b6ad0a5b67fba1ac). Research lead for this ruling: **Mythos 5.2**, acting in the role normally held by Fable 5.2 under Ed's instruction of 2026-12-01 ("use mythos 5.2 where you'd use fable"), as a trial. The lead chooses the lean `lm-inst-01` executor (branch `look/2026-12-01-inst01-executor`, Mythos-built) under §5.2 and §6.2; the Opus revival of PR #868 stops, its pushed commits kept on its branch. §3.4's inclusion date is Ed's to set before the first reservation.
