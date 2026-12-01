@@ -98,6 +98,35 @@ class MultiLegStabilityTests(unittest.TestCase):
             reader._token_row(snapshot, references, {}, "0" * 64, {}, {})
 
 
+class HostTokenTests(unittest.TestCase):
+    def test_rl184_token_from_one_uuid(self):
+        expected = "hw1:" + hashlib.sha256(
+            ("joulewise.execution_host.v1:" + INVENTED_UUID.upper()).encode()).hexdigest()
+        self.assertEqual(expected, fixture.FIXTURE_BOARD)
+        for value in (INVENTED_UUID, INVENTED_UUID.upper()):
+            with self.subTest(uuid=value), patch.object(reader.subprocess, "run", _probe(_ioreg(value))):
+                self.assertEqual(reader.execution_host(), expected)
+
+    def test_zero_two_or_malformed_uuids_refuse(self):
+        for stdout in (b"", _ioreg(INVENTED_UUID, INVENTED_UUID), _ioreg("not-a-uuid"),
+                       _ioreg(INVENTED_UUID[:-1])):
+            with self.subTest(stdout=stdout), patch.object(reader.subprocess, "run", _probe(stdout)):
+                with self.assertRaisesRegex(reader.Refusal, "host-id"):
+                    reader.execution_host()
+
+    def test_probe_failure_refuses(self):
+        def broken(argv, **kwargs):
+            raise subprocess.CalledProcessError(1, argv)
+        with patch.object(reader.subprocess, "run", broken), \
+                self.assertRaisesRegex(reader.Refusal, "could not read IOPlatformUUID"):
+            reader.execution_host()
+
+    def test_the_reader_never_reads_the_hostname(self):
+        source = Path(reader.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("gethostname", source)
+        self.assertNotIn("import socket", source)
+
+
 def _case_insensitive(directory):
     probe = directory / "CaseProbe"
     probe.mkdir()
