@@ -666,7 +666,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-01-l004-l005-a1",
@@ -676,7 +677,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-01-l006-a1",
@@ -686,7 +688,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-01-l007-l008-a1",
@@ -696,7 +699,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-01-l009-l010-a1",
@@ -706,7 +710,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-01-l011-l012-a1",
@@ -716,7 +721,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-02-l001-l002-a1",
@@ -726,7 +732,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-02-l003-l004-a1",
@@ -736,7 +743,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-02-l005-l006-a1",
@@ -746,7 +754,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-02-l007-l008-a1",
@@ -756,7 +765,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-02-l009-l010-a1",
@@ -766,7 +776,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-02-l011-l012-a1",
@@ -776,7 +787,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-03-l001-l002-a1",
@@ -786,7 +798,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-03-l003-l004-a1",
@@ -796,7 +809,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-03-l005-l006-a1",
@@ -806,7 +820,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-03-l007-l008-a1",
@@ -816,7 +831,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-03-l009-l010-a1",
@@ -826,7 +842,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   },
   {
    "attempt_id": "cq-f2-inst-03-l011-l012-a1",
@@ -836,7 +853,8 @@
    "marker_manifest_sha256": "TODO_MAGISTRATE",
    "marker_enc_sha256": "TODO_MAGISTRATE",
    "outer_sha256_lines": "TODO_MAGISTRATE",
-   "original_directory": "TODO_MAGISTRATE"
+   "original_directory": "TODO_MAGISTRATE",
+   "witnesses": "TODO_MAGISTRATE"
   }
  ],
  "pins": "TODO_LEAD",
@@ -848,6 +866,7 @@
   ],
   "seed": "TODO_LEAD",
   "sample": "TODO_LEAD",
+  "draw": "TODO_LEAD",
   "records": "TODO_LEAD",
   "piece1_hand_read": {
    "attempt_id": "cq-f2-inst-p1-a1",
@@ -948,9 +967,14 @@
    "what": "the literal raw attempt directory name under /Users/edr/campaign-out/<kit>/ (attempt ID, '-', UTC stamp), or GONE or MISSING; row 1 matches the receipt's directory by this name, so a restore keeps it"
   },
   {
+   "path": "$.chain[*].witnesses",
+   "owner": "TODO_MAGISTRATE",
+   "what": "for each second record (marker, outer_sha256, original_directory) {source, disposition}: source cites where it was read or where its absence was established; disposition is agrees, contradicts or unavailable as the record's own values make it (the validator recomputes it). A contradiction is recorded, never dropped, and holds the record from final (RL-194a section 2 term 2; outer.sha256 is a citation only, RL-195 section 2.2)"
+  },
+  {
    "path": "$.pins",
    "owner": "TODO_LEAD",
-   "what": "the RL-194 pin list (joulewise.cadence_look_input_pins.v1): each span's SHA256SUMS lines in order as {path, sha256, size}; close_item is the span's Check item and check_item the lead's addendum item that prints each inventory's digest in full (the RS593 pattern)"
+   "what": "the RL-194 pin list (joulewise.cadence_look_input_pins.v1): each span's SHA256SUMS lines in order as {path, sha256, size}; close_item is the span's Check item and check_item the lead's addendum item that prints each inventory's digest in full in the RS593 form, one bullet per span: '- **<plan>** (attempt `<attempt ID>`, close RS<Check item>, <N> files): offload manifest `<64 hex>`' (RL-195 section 2.1); verify-public refuses any other corrected check_item"
   },
   {
    "path": "$.row7.seed",
@@ -963,14 +987,19 @@
    "what": "the sampled spans in index order, stratified by kit and G0 shape (at least one per kit), including both required spans"
   },
   {
+   "path": "$.row7.draw",
+   "owner": "TODO_LEAD",
+   "what": "{kind: attestation, item: {number, issued_epoch_s}}: the public item that pins the draw, with one bullet '- **Row-7 sample** (seed `<seed>`, <procedure and its ruling>): `<attempt ID>`, ...' printing the seed and the sample in index order. The draw procedure (RLD:17264: own seed, stratified by kit and G0 shape; every leg's G0 shape is own) is not yet ruled in a replayable form"
+  },
+  {
    "path": "$.row7.records",
    "owner": "TODO_LEAD",
-   "what": "per index span: its Q1 record and desk-final, each {path, sha256}, and its hand table {path, sha256} if sampled, else null (RL-179 register row 7)"
+   "what": "per index span: its Q1 record and desk-final, each {path, sha256, selector}, and its hand table in the same form if sampled, else null (RL-179 register row 7). selector is null for a file that is this span's alone, or {field, equals: the span ID} naming the span's row of a shared file; one path is one sha256, a file serves one role, and no two references select the same row"
   },
   {
    "path": "$.review_record",
    "owner": "TODO_REVIEW_SEAT",
-   "what": "RL-194 condition 3's record and RL-230 section 1.3's result per span, from the once-only review seat (a family other than the executor builder's): header (pin-list hash, seat, command, files opened, date); per span its pin entry, receipt directory and digest, and rows 1-7; per receipt F01-F05 shapes with writer file:line and a verdict; per span (every source of the closed roster) the desk-final's and the seat's verdicts; files_opened covers every reviewed receipt; seat_model is a known model ID and seat_family its family"
+   "what": "RL-194 condition 3's record and RL-230 section 1.3's result per span, from the once-only review seat (a family other than the executor builder's): header (pin-list hash, seat, command, files opened, date); per span its pin entry, receipt directory and digest, and rows 1-7; per receipt F01-F05 shapes with writer file:line and a verdict; per span (every source of the closed roster) the sha256 of the desk-final it compared (row 7's), the desk-final's verdict and the seat's; files_opened covers every reviewed receipt and every row-7 file; seat_model is a known model ID and seat_family its family"
   }
  ]
 }

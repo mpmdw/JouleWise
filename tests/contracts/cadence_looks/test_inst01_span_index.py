@@ -173,7 +173,7 @@ class TestPublicTamper(unittest.TestCase):
                 row["kit_sha256_printed"] = [e for e in row["kit_sha256_printed"]
                                              if e["item"] == row["issue_item"]["number"]]
         found = self.problems(mutate)
-        self.assertTrue(any("print the span's cloud copy are [450]" in p for p in found), found)
+        self.assertTrue(any("copy bullets naming the span's cloud copy are in items [450]" in p for p in found), found)
 
     def test_an_omitted_printed_form_is_found(self):
         def mutate(doc):
@@ -189,7 +189,8 @@ class TestPublicTamper(unittest.TestCase):
         new = old.replace(line, line.replace("manifest 90 files", "manifest 91 files")) + "\n- 90 files elsewhere.\n"
         tampered = self.run_state.replace(old, new)
         found = si.public_problems(committed(), tampered)
-        self.assertTrue(any("cq-f2-inst-01-l004-l005-a1: the copy line does not print exactly this file count" in p
+        self.assertTrue(any("cq-f2-inst-01-l004-l005-a1: the copy line's manifest clause does not print exactly this file "
+                            "count" in p
                             for p in found), found)
 
     def tampered(self, number, old, new):
@@ -208,7 +209,8 @@ class TestPublicTamper(unittest.TestCase):
 
     def test_a_wrong_leading_character_in_a_printed_kit_digest_is_found(self):
         found = self.tampered(479, "28684221\u2026cf25", "38684221\u2026cf25")
-        self.assertTrue(any("kit_sha256_printed" in p for p in found), found)
+        self.assertTrue(any("l007-l008-a1: the receipt line prints a kit-labelled digest that is not this kit's" in p
+                            for p in found), found)
 
     def test_a_window_moved_off_the_receipt_line_is_found(self):
         items = si.run_state_items(self.run_state)
@@ -322,6 +324,16 @@ class TestRecordStructure(unittest.TestCase):
 
 
 ADDENDUM = 700          # a later lead item that prints each inventory's digest in full (the RS593 pattern)
+ADDENDUM_EPOCH = 1796000000
+DRAW_ITEM = 701         # the public item that pins the row-7 draw
+DRAW_EPOCH = 1796000100
+SAMPLE = [P1, L005, "cq-f2-inst-03-l007-l008-a1"]
+AGREES = {"source": "synthetic: read at the close (test)", "disposition": "agrees"}
+
+
+def evidence(attempt, role):
+    return {"path": f"desk/{attempt}/{role}.json", "sha256": hashlib.sha256(f"{attempt}/{role}".encode()).hexdigest(),
+            "selector": None}
 
 
 def final_record(synthetic):
@@ -344,34 +356,61 @@ def final_record(synthetic):
                                "marker_enc_sha256": "e" * 64,
                                "outer_sha256_lines": [f"{digest}  {row['attempt_id']}.SHA256SUMS",
                                                       f"{'e' * 64}  {row['attempt_id']}.tgz.enc"],
-                               "original_directory": candidate.directory}
+                               "original_directory": candidate.directory,
+                               "witnesses": {name: dict(AGREES) for name in si.WITNESSES}}
         seen = by_span[row["attempt_id"]]
         reviewed.append({"span_id": row["attempt_id"], "runner_commit": row["frozen_pin"],
                          "close_item": row["check_item"]["number"], "check_item": ADDENDUM,
                          "offload_manifest_sha256": digest, "receipt_directory": seen["receipt_directory"],
                          "receipt_sha256": seen["receipt_sha256"], "rows": dict(seen["rows"])})
     doc["pins"] = {"schema": custody_pins.SCHEMA, "spans": spans}
-    sample = [P1, L005, "cq-f2-inst-03-l007-l008-a1"]
-    ref = {"path": "desk/x.json", "sha256": "a" * 64}
-    doc["row7"].update(seed=2026120101, sample=sample,
-                       records=[{"span_id": row["attempt_id"], "q1": ref, "desk_final": ref,
-                                 "hand_table": ref if row["attempt_id"] in sample else None}
-                                for row in doc["span_index"]])
+    records = [{"span_id": row["attempt_id"], "q1": evidence(row["attempt_id"], "q1"),
+                "desk_final": evidence(row["attempt_id"], "desk_final"),
+                "hand_table": evidence(row["attempt_id"], "hand_table") if row["attempt_id"] in SAMPLE else None}
+               for row in doc["span_index"]]
+    doc["row7"].update(seed=2026120101, sample=list(SAMPLE), records=records,
+                       draw={"kind": "attestation", "item": {"number": DRAW_ITEM, "issued_epoch_s": DRAW_EPOCH}})
     shape = {"shape": "as the writer spells it", "writer": "scripts/cadence_legs_runner.py:319"}
+    opened = [f"{span['receipt_directory']}/{si.RECEIPT_ENTRY}" for span in reviewed] + [
+        ref["path"] for r in records for ref in (r["q1"], r["desk_final"], r["hand_table"]) if ref is not None]
     doc["review_record"] = {
         "header": {"pin_list_sha256": si.canonical_sha256(doc["pins"]), "seat_model": "gpt-6.2-sol",
-                   "seat_family": "openai", "command": "python3 -m ...", "files_opened": ["x/runner_receipt.json"],
+                   "seat_family": "openai", "command": "python3 -m ...", "files_opened": opened,
                    "date": "2026-12-02"},
         "spans": reviewed,
         "receipts": [{"span_id": row["attempt_id"], **{f"F0{n}": dict(shape) for n in range(1, 6)},
                       "verdict": "admissible"} for row in doc["span_index"]],
-        "sources": [{"span_id": row["attempt_id"], "desk_verdict": "admissible", "seat_verdict": "admissible"}
-                    for row in doc["span_index"]]}
-    doc["review_record"]["header"]["files_opened"] = [f"{span['receipt_directory']}/{si.RECEIPT_ENTRY}"
-                                                      for span in reviewed]
+        "sources": [{"span_id": r["span_id"], "desk_final_sha256": r["desk_final"]["sha256"],
+                     "desk_verdict": "admissible", "seat_verdict": "admissible"} for r in records]}
     doc["todo"] = []
     doc["status"] = "final"
     return doc
+
+
+def item_text(number, epoch, title, lines):
+    header = json.dumps({"expires_epoch_s": None, "issued_epoch_s": epoch, "number": number, "owner": "lead",
+                         "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED",
+                         "supersedes": []}, sort_keys=True)
+    return f"\n{number}. **{title}**\n\n```item\n{header}\n```\n\n" + "".join(f"{line}\n" for line in lines)
+
+
+def final_run_state(doc, *, addendum=None, draw=None):
+    """Public RUN_STATE with the synthetic record's printed digests in place of the real ones (the synthetic spans'
+    inventories are not the real ones), plus a synthetic addendum item in the RS593 form and a draw attestation."""
+    text = RUN_STATE.read_text(encoding="utf-8")
+    for real, row in zip(committed()["span_index"], doc["span_index"]):
+        old = f"manifest sha256 `{real['offload_manifest_sha256_printed']}`"
+        assert text.count(old) == 1, old
+        text = text.replace(old, f"manifest sha256 `{row['offload_manifest_sha256_printed']}`")
+    if addendum is None:
+        addendum = [f"  - **{span['span_id'][3:-3]}** (attempt `{span['span_id']}`, close RS{span['close_item']}, "
+                    f"{len(span['files'])} files): offload manifest `{span['offload_manifest_sha256']}`. Synthetic."
+                    for span in doc["pins"]["spans"]]
+    if draw is None:
+        draw = ["- **Row-7 sample** (seed `2026120101`, synthetic procedure): "
+                + ", ".join(f"`{a}`" for a in doc["row7"]["sample"]) + "."]
+    return (text + item_text(ADDENDUM, ADDENDUM_EPOCH, "Synthetic addendum", ["- **Spans** (18):", *addendum])
+            + item_text(DRAW_ITEM, DRAW_EPOCH, "Synthetic draw", draw))
 
 
 class TestFinalRecord(unittest.TestCase):
@@ -881,6 +920,276 @@ class TestCommandLine(unittest.TestCase):
                 code, text = self.project(tmp, root, sums)
                 self.assertEqual(code, 2, (where, text))
                 self.assertIn(f"{P1} row 7", text)
+
+
+
+class TestGateFindings(unittest.TestCase):
+    """The false accepts of the RL-230 section 5 gate (Sol 6.2, seat gate-r1 on e1e34e0af), each now refused."""
+
+    def setUp(self):
+        self.run_state = RUN_STATE.read_text(encoding="utf-8")
+
+    def public(self, doc=None, text=None):
+        return si.public_problems(doc if doc is not None else committed(), text if text is not None else self.run_state)
+
+    def scoped(self, number, old, new):
+        items = si.run_state_items(self.run_state)
+        self.assertIn(old, items[number])
+        return self.run_state.replace(items[number], items[number].replace(old, new, 1))
+
+    # HIGH: an incomplete census never projects
+    def cli(self):
+        return TestCommandLine()
+
+    def test_an_uninspectable_entry_refuses_the_census(self):
+        synthetic = Synthetic()
+        runner = self.cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            root, sums = runner.layout(tmp, synthetic)
+            hidden = root / "uninspectable"
+            hidden.mkdir()
+            (hidden / si.RECEIPT_ENTRY).write_bytes(b"{}")
+            hidden.chmod(0)
+            try:
+                if os.access(hidden, os.R_OK):
+                    self.skipTest("running with privileges that read a mode-0 directory")
+                code, text = runner.project(tmp, root, sums)
+            finally:
+                hidden.chmod(0o700)
+            self.assertEqual(code, 2, text)
+            self.assertTrue(text.startswith("REFUSED census: root entry"), text)
+            self.assertNotIn("uninspectable", text)
+            self.assertFalse((tmp / "p.json").exists())
+
+    def test_a_symlink_entry_in_the_root_is_an_unindexed_candidate(self):
+        synthetic = Synthetic()
+        runner = self.cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            root, sums = runner.layout(tmp, synthetic)
+            elsewhere = tmp / "elsewhere"
+            elsewhere.mkdir()
+            (root / "pointer").symlink_to(elsewhere)
+            code, text = runner.project(tmp, root, sums)
+            self.assertEqual(code, 2, text)
+            self.assertIn("row 1: a receipt directory no index row fits", text)
+            self.assertFalse((tmp / "p.json").exists())
+
+    # MED: the path opened is the path given, spelled exactly
+    def test_dot_and_dotdot_components_refuse_before_normalizing(self):
+        synthetic = Synthetic()
+        runner = self.cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            root, sums = runner.layout(tmp, synthetic)
+            (tmp / "link").symlink_to(tmp / "sums")
+            for root_arg, sums_arg, word in (
+                    (f"{tmp}/link/../root", sums, "root"), (f"{tmp}/missing/../root", sums, "root"),
+                    (f"{tmp}/./root", sums, "root"), (root, f"{tmp}/link/../sums", "sums"),
+                    (root, f"{tmp}/missing/../sums", "sums")):
+                code, text = runner.project(tmp, root_arg, sums_arg)
+                self.assertEqual(code, 2, (root_arg, sums_arg, text))
+                self.assertTrue(text.startswith(f"REFUSED {word}"), text)
+                self.assertFalse((tmp / "p.json").exists())
+
+    def test_a_receipt_or_inventory_spelled_in_another_case_refuses_row_seven(self):
+        synthetic = Synthetic()
+        first = synthetic.candidates[0].directory
+        runner = self.cli()
+        for side in ("receipt", "inventory"):
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp).resolve()
+                root, sums = runner.layout(tmp, synthetic)
+                path = root / first / si.RECEIPT_ENTRY if side == "receipt" else sums / f"{P1}.SHA256SUMS"
+                path.rename(path.with_name("interim"))
+                path.with_name("interim").rename(path.with_name(path.name.upper()))
+                code, text = runner.project(tmp, root, sums)
+                self.assertEqual(code, 2, (side, text))
+                self.assertIn(f"{P1} row 7", text, side)
+                self.assertFalse((tmp / "p.json").exists())
+
+    # HIGH: a corrected Check is verified as the span's, in the RS593 form
+    def test_a_final_record_verifies_against_its_addendum_and_draw(self):
+        doc = final_record(Synthetic())
+        self.assertEqual(si.record_problems(doc, final=True), [])
+        self.assertEqual(self.public(doc, final_run_state(doc)), [])
+
+    def test_an_addendum_that_does_not_name_the_span_is_refused(self):
+        doc = final_record(Synthetic())
+        spans = doc["pins"]["spans"]
+        unrelated = [f"- Reference digest `{span['offload_manifest_sha256']}`." for span in spans]
+        found = self.public(doc, final_run_state(doc, addendum=unrelated))
+        self.assertEqual(len([p for p in found if "has 0 bullets naming the attempt" in p]), 18, found)
+        for name, change in (("label", lambda l: l.replace("**f2-inst-p1**", "**reference**")),
+                             ("close", lambda l: l.replace("close RS411", "close RS412")),
+                             ("files", lambda l: l.replace("124 files", "123 files")),
+                             ("digest label", lambda l: l.replace("offload manifest `", "archive `")),
+                             ("digest", lambda l: l.replace(spans[0]["offload_manifest_sha256"],
+                                                            spans[1]["offload_manifest_sha256"]))):
+            lines = [f"  - **{span['span_id'][3:-3]}** (attempt `{span['span_id']}`, close RS{span['close_item']}, "
+                     f"{len(span['files'])} files): offload manifest `{span['offload_manifest_sha256']}`."
+                     for span in spans]
+            lines[0] = change(lines[0])
+            found = self.public(doc, final_run_state(doc, addendum=lines))
+            self.assertTrue(any(p.startswith(f"pins {P1}: corrected check_item") for p in found), (name, found))
+        lines.append(lines[1])
+        found = self.public(doc, final_run_state(doc, addendum=lines))
+        self.assertTrue(any("has 2 bullets naming the attempt" in p for p in found), found)
+
+    # MED: prints are read by label and clause, and every copy assertion counts
+    def test_a_kit_digest_relabelled_queue_is_found(self):
+        found = self.public(text=self.scoped(467, "kit sha `cfd03677\u2026ed65`", "queue sha `cfd03677\u2026ed65`"))
+        self.assertTrue(any("l005-l006-a1.kit_sha256_printed: item 467: a form of this kit's digest is printed under "
+                            "a label that is not a kit label" in p for p in found), found)
+
+    def test_a_wrong_kit_labelled_digest_beside_a_true_one_is_found(self):
+        found = self.public(text=self.scoped(457, "kit sha `cfd03677\u2026ed65` and frozen",
+                                             "kit sha `00000000\u2026ffff` and frozen"))
+        self.assertTrue(any("l001-l002-a1: the receipt line prints a kit-labelled digest that is not this kit's" in p
+                            for p in found), found)
+
+    def test_a_kit_named_label_with_another_kits_digest_is_found(self):
+        found = self.public(text=self.scoped(456, "Leaf diff against f2-inst-01 (`651d1815",
+                                             "Leaf diff against f2-inst-02 (`651d1815"))
+        self.assertTrue(any("does not match the kit its label names" in p for p in found), found)
+
+    def test_a_file_count_under_another_noun_is_found(self):
+        found = self.public(text=self.scoped(467, "manifest 90 files", "archive 90 files"))
+        self.assertTrue(any("l005-l006-a1: the copy line's manifest clause does not print exactly this file count" in p
+                            for p in found), found)
+
+    def test_two_copy_bullets_in_another_item_are_both_counted(self):
+        items = si.run_state_items(self.run_state)
+        line = next(l for l in items[411].split("\n") if l.startswith("- **Copy"))
+        text = self.run_state + item_text(48399, 1799999999, "Synthetic duplicate copy", [line, line])
+        found = self.public(text=text)
+        self.assertTrue(any("p1-a1.check_item: the copy bullets naming the span's cloud copy are in items "
+                            "[411, 48399, 48399]" in p for p in found), found)
+
+    # LOW: the piece-1 deviation is the module's, tied to RS473
+    def test_the_piece1_deviation_cannot_be_reversed(self):
+        doc = deepcopy(committed())
+        doc["row7"]["piece1_hand_read"]["deviation"] = "Signed before later issues."
+        self.assertTrue(any("piece1_hand_read" in p for p in si.record_problems(doc)))
+        found = self.public(text=self.scoped(473, '"issued_epoch_s": 1795146711,', '"issued_epoch_s": 1795146712,'))
+        self.assertTrue(any("piece1_hand_read: the signing item does not carry" in p for p in found), found)
+        found = self.public(text=self.scoped(473, "the piece-1 signature is late", "the piece-1 signature is on time"))
+        self.assertTrue(any("does not record the signature as late" in p for p in found), found)
+
+    # HIGH: row-7 evidence is bound to its span and role, and the draw is pinned
+    def test_one_opaque_file_for_every_slot_is_refused(self):
+        doc = final_record(Synthetic())
+        shared = {"path": "desk/one.json", "sha256": "b" * 64, "selector": None}
+        for record in doc["row7"]["records"]:
+            for role in si.ROW7_ROLES:
+                if record[role] is not None:
+                    record[role] = dict(shared)
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(any("one file named for two roles" in p for p in found), found)
+        self.assertTrue(any("without a row selector" in p for p in found), found)
+
+    def test_a_shared_file_needs_a_selector_per_span_and_one_role(self):
+        doc = final_record(Synthetic())
+        for record in doc["row7"]["records"]:
+            record["q1"] = {"path": "desk/q1-all.json", "sha256": "b" * 64,
+                            "selector": {"field": "span_id", "equals": record["span_id"]}}
+        doc["review_record"]["header"]["files_opened"].append("desk/q1-all.json")
+        self.assertEqual(si.record_problems(doc, final=True), [])
+        doc["row7"]["records"][1]["q1"]["selector"]["equals"] = P1
+        self.assertTrue(si.record_problems(doc, final=True))
+        doc = final_record(Synthetic())
+        doc["row7"]["records"][1]["q1"]["sha256"] = doc["row7"]["records"][0]["q1"]["sha256"]
+        doc["row7"]["records"][1]["q1"]["path"] = doc["row7"]["records"][0]["q1"]["path"]
+        self.assertTrue(any("without a row selector" in p for p in si.record_problems(doc, final=True)))
+
+    def test_the_review_must_open_and_compare_the_row7_evidence(self):
+        doc = final_record(Synthetic())
+        header = doc["review_record"]["header"]
+        header["files_opened"] = [f for f in header["files_opened"] if f.endswith(si.RECEIPT_ENTRY)]
+        self.assertTrue(any("every row-7" in p for p in si.record_problems(doc, final=True)))
+        doc = final_record(Synthetic())
+        doc["review_record"]["sources"][2]["desk_final_sha256"] = "d" * 64
+        self.assertTrue(any("compared desk-final is not row 7's" in p for p in si.record_problems(doc, final=True)))
+
+    def test_the_draw_is_pinned_by_its_attestation(self):
+        doc = final_record(Synthetic())
+        doc["row7"]["draw"] = si.TODO_LEAD
+        self.assertTrue(si.record_problems(doc, final=True))
+        doc = final_record(Synthetic())
+        doc["row7"]["sample"] = [row["attempt_id"] for row in doc["span_index"]]
+        for record in doc["row7"]["records"]:
+            if record["hand_table"] is None:
+                record["hand_table"] = evidence(record["span_id"], "hand_table")
+                doc["review_record"]["header"]["files_opened"].append(record["hand_table"]["path"])
+        self.assertEqual(si.record_problems(doc, final=True), [])
+        draw = ["- **Row-7 sample** (seed `2026120101`, synthetic procedure): " + ", ".join(f"`{a}`" for a in SAMPLE)]
+        found = self.public(doc, final_run_state(doc, draw=draw))
+        self.assertTrue(any("row7.draw: item 701 prints another sample" in p for p in found), found)
+        found = self.public(doc, final_run_state(doc, draw=["- Seed noted elsewhere."]))
+        self.assertTrue(any("does not carry one '- **Row-7 sample**" in p for p in found), found)
+        doc["row7"]["draw"]["item"]["issued_epoch_s"] += 1
+        found = self.public(doc, final_run_state(doc))
+        self.assertTrue(any("row7.draw: item 701 is not a single typed" in p for p in found), found)
+
+    # MED: second records carry provenance and their disposition, and a contradiction holds
+    def test_contradicting_outer_lines_are_recorded_and_hold(self):
+        doc = final_record(Synthetic())
+        entry = doc["chain"][0]
+        entry["outer_sha256_lines"] = ["0" * 64 + line[64:] for line in entry["outer_sha256_lines"]]
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(any("witnesses.outer_sha256: recorded agrees" in p for p in found), found)
+        self.assertTrue(any("witnesses.marker: recorded agrees" in p for p in found), found)   # its enc line too
+        entry["witnesses"]["outer_sha256"]["disposition"] = "contradicts"
+        entry["witnesses"]["marker"]["disposition"] = "contradicts"
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(found and all("returns to the research lead" in p for p in found), found)
+        doc["status"] = "draft"
+        self.assertEqual(si.record_problems(doc), [])
+
+    def test_unavailable_witnesses_need_a_source_and_are_not_agreement(self):
+        doc = final_record(Synthetic())
+        for entry in doc["chain"]:
+            entry.update(marker_sha256=si.MISSING, marker_manifest_sha256=si.MISSING, marker_enc_sha256=si.MISSING,
+                         outer_sha256_lines=si.MISSING, original_directory=si.GONE)
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(any("recorded agrees, but the record's values make it unavailable" in p for p in found))
+        for entry in doc["chain"]:
+            entry["witnesses"] = {name: {"source": None, "disposition": "unavailable"} for name in si.WITNESSES}
+        self.assertTrue(any("witnesses" in p for p in si.record_problems(doc, final=True)))
+        for entry in doc["chain"]:
+            entry["witnesses"] = {name: {"source": "RS655: none for f2-inst", "disposition": "unavailable"}
+                                  for name in si.WITNESSES}
+        self.assertEqual(si.record_problems(doc, final=True), [])
+
+    def test_a_restored_directory_that_is_not_the_original_contradicts(self):
+        doc = final_record(Synthetic())
+        doc["chain"][3]["original_directory"] = doc["span_index"][3]["attempt_id"]
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(any("chain[3].witnesses.original_directory: recorded agrees" in p for p in found), found)
+
+    # LOW: malformed records return problems, never raise
+    def test_malformed_final_records_do_not_raise(self):
+        mutations = (
+            lambda d: d["pins"]["spans"][0].update(span_id=[]),
+            lambda d: d["pins"]["spans"][0].update(span_id={"a": 1}),
+            lambda d: d["review_record"]["header"]["files_opened"].append({}),
+            lambda d: d["review_record"]["header"].update(files_opened=[[]]),
+            lambda d: d["review_record"]["spans"][0].update(receipt_directory=[]),
+            lambda d: d["review_record"]["sources"][0].update(span_id={}),
+            lambda d: d["row7"]["records"][0].update(span_id=[]),
+            lambda d: d["row7"]["records"][0]["q1"].update(path=[]),
+            lambda d: d["row7"]["records"][0]["q1"].update(selector=[]),
+            lambda d: d["row7"].update(draw={"kind": "attestation", "item": []}),
+            lambda d: d["chain"][0].update(witnesses=[]),
+            lambda d: d["chain"][0]["witnesses"].update(marker=[]),
+            lambda d: d["chain"][0].update(original_directory=[]),
+            lambda d: d["chain"][0].update(outer_sha256_lines=[[], {}]),
+        )
+        for number, mutate in enumerate(mutations):
+            doc = final_record(Synthetic())
+            mutate(doc)
+            self.assertTrue(si.record_problems(doc, final=True), number)
 
 
 if __name__ == "__main__":
