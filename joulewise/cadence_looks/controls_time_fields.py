@@ -392,6 +392,10 @@ def stream_fields(payload, name):
     for number, line in enumerate(lines, 1):
         if not line.strip():
             continue
+        if number == len(lines) and scan_line(line) is None:
+            # km003c_parse.load: a last line with no newline after it that json.loads refuses is a writer killed
+            # mid-line, and is ignored. scan_line decides that without converting any value.
+            continue
         is_first, seen = not seen, True
         prefix = _METER_PREFIX.match(line)
         fields = METER_FIELDS.fields[prefix[1]] if prefix else METER_FIELDS

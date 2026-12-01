@@ -16,9 +16,10 @@ the device sample counters. It converts no reading, voltage, current, SMC value 
 CSV's reading column is lexed, never converted.
 
 Control inputs are taken by role before any value in them is decoded. The kit and the pin list must be the bytes
-named on the command line; then the kit is lexed for its ``schema`` and ``campaign_id`` alone (every other member
-is passed over unconverted) and the pin list is projected through its closed schema. A file of another role is
-refused before the JSON decoder sees it.
+named on the command line. The pin list must then match its closed shape with no value converted, name its own
+schema (every other member passed over), and only then is it projected and decoded. The kit is lexed for its
+``schema`` and ``campaign_id`` alone, and the stage-1 builder decodes it only after both Checked close receipts
+have been shown to name its sha256: a file of another role never reaches the JSON decoder.
 
 The Check items are read from ``RUN_STATE.md`` at ``--checks-commit`` in the object store of ``--book``, a clone of
 the public repository, and only when that commit is on the first-parent line of its ``origin/main``; never from a
@@ -32,7 +33,10 @@ Layout. Each operation writes only into an existing private directory held to th
 ignored refuses ``LAYOUT``). The private directory must sit on a different volume from the source root: a rename
 cannot carry it into a span copy, and a bind alias of a source directory carries the source's device. Neither
 directory may contain the other. Both paths are reopened just before anything is published and must still name
-the directories checked at the start. One publisher at a time holds the private directory's lock (``BUSY``).
+the directories checked at the start, and the private directory must still pass the private-root rule. One publisher at
+a time holds the private directory's lock (``BUSY``). Each file is written and synced under a fresh name in a
+private staging directory, then linked into place, which never replaces an entry: an interrupted write leaves no
+partial file at a published name, and the next run clears the staging directory before it compares anything.
 
 - ``pins`` writes ``input-pins.json``, the look's pin list, from each span's offload manifest (its ``SHA256SUMS``)
   and the custody copy's directory entries. No custody file is hashed or opened for it. A manifest kept inside a
@@ -65,6 +69,7 @@ import fcntl
 from hashlib import sha256
 import os
 import re
+import secrets
 import stat
 import subprocess
 import sys
@@ -73,12 +78,17 @@ from .controls_layout import (
     DIR_FLAGS, FILE_FLAGS, GateRefusal, _entry, absolute, open_directory, require_private, require_private_root,
     write_exclusive,
 )
-from .controls_time_fields import INTEGER, STRING, RequiredRecordFields, TimeFieldError, project_json
+from .controls_time_fields import (
+    INTEGER, OPAQUE_INTEGER, OPAQUE_STRING, STRING, RequiredRecordFields, TimeFieldError, project_json,
+)
 
 
 CERTIFICATES = "certificates"
 ROUTING = "dc-routing.json"
 PINS = "input-pins.json"
+# Each file is written and synced here under a fresh name, then linked into place with no replacement; a rerun
+# under the lock clears what an interrupted publication left.
+STAGING = ".dc-staging"
 ROUTING_SCHEMA = "joulewise.cadence_ctl_dc_routing.v1"
 KIT_SCHEMA = "joulewise.cadence_campaign_kit.ctl.v1"
 REFERRED = frozenset(("boot_mismatch", "ambiguous_overlap"))
@@ -87,11 +97,20 @@ _COMMIT = re.compile(r"[0-9a-f]{40}")
 _ITEM = re.compile(r"[1-9][0-9]{0,8}")
 # The kit's role, lexed with every other member passed over unconverted.
 _KIT_ROLE = {"schema": STRING, "campaign_id": STRING}
-# The pin list's closed schema (custody_pins.pin_list_problems): no member outside it reaches the decoder.
-_PINS_FIELDS = RequiredRecordFields(schema=STRING, spans=[RequiredRecordFields(
-    span_id=STRING, runner_commit=STRING, close_item=INTEGER, check_item=INTEGER, offload_manifest_sha256=STRING,
-    files=[RequiredRecordFields(path=STRING, sha256=STRING, size=INTEGER)],
-)])
+
+
+def _pin_list_fields(string, integer):
+    return RequiredRecordFields(schema=string, spans=[RequiredRecordFields(
+        span_id=string, runner_commit=string, close_item=integer, check_item=integer, offload_manifest_sha256=string,
+        files=[RequiredRecordFields(path=string, sha256=string, size=integer)],
+    )])
+
+
+# The pin list's closed schema (custody_pins.pin_list_problems), first as an opaque shape that converts nothing,
+# then its role (the schema alone, every other member passed over), and only then its values.
+_PINS_SHAPE = _pin_list_fields(OPAQUE_STRING, OPAQUE_INTEGER)
+_PINS_ROLE = {"schema": STRING}
+_PINS_FIELDS = _pin_list_fields(STRING, INTEGER)
 
 
 def _require(condition, token="INPUT_BINDING"):
@@ -151,6 +170,7 @@ def _disjoint(private, source):
 def _recheck(out, source_path, private, source):
     """Just before publishing: both paths still open, no-follow, to the directories checked at the start, and
     those directories, seen from their current ancestry, still do not overlap."""
+    _still_private(private[0])
     fresh = []
     for path, (fd, _) in ((out, private), (source_path, source)):
         try:
@@ -164,6 +184,15 @@ def _recheck(out, source_path, private, source):
         _require(same, "LAYOUT")
         fresh.append((fd, ancestry))
     _disjoint(*fresh)
+
+
+def _still_private(private_fd):
+    """The private-root rule again on the held descriptor: a mode, owner or ACL change after the first check
+    (which keeps the directory's identity) refuses before anything is published."""
+    try:
+        require_private_root(private_fd)
+    except (OSError, ValueError) as error:
+        raise GateRefusal("LAYOUT") from error
 
 
 def _lock(private_fd):
@@ -252,8 +281,9 @@ def _checked_pins(pins_raw, run_state_text):
     from .custody_pins import SCHEMA, PinRefusal, check_chain_problems, load_pin_list, run_state_item
 
     try:
+        project_json(pins_raw, _PINS_SHAPE, strict=True)
+        _require(project_json(pins_raw, _PINS_ROLE, strict=True).get("schema") == SCHEMA)
         projected = project_json(pins_raw, _PINS_FIELDS, strict=True)
-        _require(projected["schema"] == SCHEMA)
         for row in projected["spans"]:
             require_identifier(row["span_id"], BOUND_SPAN_ID_PATTERN)
         pins = load_pin_list(pins_raw)
@@ -296,14 +326,26 @@ def _span_sizes(span_fd, manifest_entry):
     return sizes
 
 
+def _span_rows(spans):
+    """Both span rows, checked together before any input is opened: two bound span identifiers that differ, and
+    Check and Close items that are distinct positive integers, as stage 1's ``make_inputs`` requires them."""
+    from .controls_manifest import BOUND_SPAN_ID_PATTERN, require_identifier
+
+    _require(len(spans) == 2)
+    for span_id, close_item, check_item, _ in spans:
+        require_identifier(span_id, BOUND_SPAN_ID_PATTERN)
+        _require(all(type(item) is int and item > 0 for item in (close_item, check_item)))
+    _require(len({row[0].casefold() for row in spans}) == 2 and len({row[1] for row in spans}) == 2
+             and len({row[2] for row in spans}) == 2)
+
+
 def build_pins(source_fd, spans, run_state_text, runner_commit):
     """The look's ``input-pins.json`` bytes for two Checked spans, pilot first, from the source root's open
     descriptor. ``spans`` is ``[(span_id, close_item, check_item, offload_manifest_path)]``."""
-    from .controls_manifest import BOUND_SPAN_ID_PATTERN, canonical, require_identifier
+    from .controls_manifest import canonical
     from .custody_pins import SCHEMA, PinRefusal, span_pins
 
-    for span_id, *_ in spans:
-        require_identifier(span_id, BOUND_SPAN_ID_PATTERN)
+    _span_rows(spans)
     rows = []
     for span_id, close_item, check_item, manifest_path in spans:
         manifest, entry = _manifest(manifest_path)
@@ -417,17 +459,77 @@ def _existing(fd, name):
         return stream.read()
 
 
-def _publish(fd, name, data):
-    """Create one private file, or accept the identical one already there."""
-    present = _existing(fd, name)
-    if present is None:
+def _staging(private_fd, *, create):
+    """The staging directory's descriptor (made on first use), or None when it does not exist."""
+    try:
         try:
-            write_exclusive(fd, name, data)
-        except OSError as error:
-            raise GateRefusal("INPUT_BINDING") from error
-    else:
+            fd = os.open(STAGING, DIR_FLAGS, dir_fd=private_fd)
+        except FileNotFoundError:
+            if not create:
+                return None
+            os.mkdir(STAGING, mode=0o700, dir_fd=private_fd)
+            os.fsync(private_fd)
+            fd = os.open(STAGING, DIR_FLAGS, dir_fd=private_fd)
+    except OSError as error:
+        raise GateRefusal("INPUT_BINDING") from error
+    try:
+        require_private(fd, directory=True)
+    except ValueError as error:
+        os.close(fd)
+        raise GateRefusal("INPUT_BINDING") from error
+    return fd
+
+
+def _clear_staging(private_fd):
+    """Under the lock, before anything is compared: drop every file an interrupted publication left staged. A
+    staged name never was a published one, so dropping it loses nothing, and a file linked into place but not yet
+    unstaged is left with its one published link."""
+    fd = _staging(private_fd, create=False)
+    if fd is None:
+        return
+    try:
+        for name in os.listdir(fd):
+            _require(not stat.S_ISDIR(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode))
+            os.unlink(name, dir_fd=fd)
+        os.fsync(fd)
+    except OSError as error:
+        raise GateRefusal("INPUT_BINDING") from error
+    finally:
+        os.close(fd)
+    _drop_staging(private_fd)
+
+
+def _drop_staging(private_fd):
+    try:
+        os.rmdir(STAGING, dir_fd=private_fd)
+        os.fsync(private_fd)
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        raise GateRefusal("INPUT_BINDING") from error
+
+
+def _publish(private_fd, fd, name, data):
+    """Accept the identical file already at ``name``, or publish it whole: written and synced under a fresh staged
+    name, then linked into place, which never replaces an entry, and unstaged. An interrupted write leaves nothing
+    at ``name``."""
+    present = _existing(fd, name)
+    if present is not None:
         _require(present == data)
-    os.fsync(fd)
+        return
+    _still_private(private_fd)
+    staging = _staging(private_fd, create=True)
+    try:
+        staged = secrets.token_hex(16)
+        write_exclusive(staging, staged, data)
+        os.link(staged, name, src_dir_fd=staging, dst_dir_fd=fd, follow_symlinks=False)
+        os.unlink(staged, dir_fd=staging)
+        os.fsync(fd)
+        os.fsync(staging)
+    except OSError as error:
+        raise GateRefusal("INPUT_BINDING") from error
+    finally:
+        os.close(staging)
 
 
 def _certificate_directory(private_fd):
@@ -469,11 +571,12 @@ def write_certificates(private_fd, certificates, routing_raw):
             fd = _certificate_directory(private_fd)
             _require(fd is not None and not os.listdir(fd))
         for name, raw in sorted(expected.items()):
-            _publish(fd, name, raw)
+            _publish(private_fd, fd, name, raw)
     finally:
         if fd is not None:
             os.close(fd)
-    _publish(private_fd, ROUTING, routing_raw)
+    _publish(private_fd, private_fd, ROUTING, routing_raw)
+    _drop_staging(private_fd)
 
 
 def summary(routing_raw):
@@ -536,14 +639,17 @@ def _parser():
 
 
 def _span_arguments(rows):
-    """Both ``--span`` rows, checked before any input is opened."""
+    """Both ``--span`` rows, checked together before any input is opened."""
     from .controls_manifest import BOUND_SPAN_ID_PATTERN, require_identifier
 
     _require(len(rows) == 2, "USAGE")
     for span_id, close_item, check_item, _ in rows:
         require_identifier(span_id, BOUND_SPAN_ID_PATTERN)
         _require(_ITEM.fullmatch(close_item) and _ITEM.fullmatch(check_item), "USAGE")
-    return [(span_id, int(close_item), int(check_item), manifest) for span_id, close_item, check_item, manifest in rows]
+    spans = [(span_id, int(close_item), int(check_item), manifest)
+             for span_id, close_item, check_item, manifest in rows]
+    _span_rows(spans)
+    return spans
 
 
 def run(argv, *, synthetic=False):
@@ -555,11 +661,13 @@ def run(argv, *, synthetic=False):
         try:
             _disjoint(private, source)
             _lock(private[0])
+            _clear_staging(private[0])
             run_state = _checks(arguments.book, arguments.checks_commit)
             if spans is not None:
                 raw = build_pins(source[0], spans, run_state, arguments.runner_commit)
                 _recheck(arguments.out, arguments.source, private, source)
-                _publish(private[0], PINS, raw)
+                _publish(private[0], private[0], PINS, raw)
+                _drop_staging(private[0])
                 return f"INPUT PINS spans=2 input_pins_sha256={_digest(raw)}\n"
             kit_raw = _pinned(arguments.kit, arguments.kit_sha256)
             pins_raw = _pinned(arguments.pins, arguments.pins_sha256)

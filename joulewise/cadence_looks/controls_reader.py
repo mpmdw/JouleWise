@@ -711,7 +711,9 @@ def _candidate(stream, timing):
         offset = meter.raw_anchor_offset_ns(stream.header, stream.trailer, allow_unclosed=False)
         if offset is None:
             failures.add("anchor_unusable")
-        if fit and offset is not None:
+        # RL-202a section 2 item 2: H is computed, and the cap checked, whenever the four anchors and the fit
+        # exist, even when the anchor spread leaves no usable offset; only the bracket below needs the offset.
+        if fit:
             rtt = meter.FIT_MAX_RTT_MS if fit["filtered"] else fit["request_rtt_ms_max"]
             if not isfinite(rtt) or rtt < 0:
                 raise TimeFieldError("invalid native meter request duration")
@@ -781,6 +783,19 @@ def _attach_dc(episode, selected, source):
                    clock_mappings=(*episode.clock_mappings, mapping))
 
 
+def agree_dc(plan_dc, timing, decoded_views, certificate):
+    """RL-202 section 1.6: inside the read, the pinned decoder's views of every receipt-listed stream give the
+    leg's selection again, and it must equal the blind plan and its certificate exactly: the code, every candidate
+    with all its failures, H, the offset and the selected sample times. A difference is an integrity failure."""
+    again = select_dc(timing, decoded_views)
+    selected = again.selected
+    if (again != plan_dc or certificate.get("dc_code") != again.code
+            or certificate.get("H_ns") != again.evidence()["H_ns"]
+            or certificate.get("dc_times_sha256") != (selected.times_sha256 if selected else None)):
+        raise ReaderBindingError("decoded meter selection")
+    return again
+
+
 def first_read(inputs, stage1):
     """Authenticate source bytes and attach values to the committed blind plans."""
     sources = inputs.sources
@@ -800,13 +815,15 @@ def first_read(inputs, stage1):
         files = {role: sources.read_entry(span_id, pin[role])
                  for role in ("episode", "config", "metadata", "rails", "script")}
         plan = sources.timing[leg_id]
-        sources.certificate(leg_id)
+        certificate = sources.certificate(leg_id)
         if span_id not in cache:
-            cache[span_id] = {entry["path"]: decoded_stream(entry["path"], sources.read_entry(span_id, entry))[1]
+            cache[span_id] = {entry["path"]: decoded_stream(entry["path"], sources.read_entry(span_id, entry))
                               for entry in sources.spans[span_id]["streams"]}
+        decoded = cache[span_id]
+        agree_dc(plan.dc, plan.episode, tuple(view for view, _ in decoded.values()), certificate)
         episode = _join_native_rails(plan.episode.projected_episode, files["rails"], plan.rail, plan.rail_evidence)
         if plan.dc.selected is not None:
-            episode = _attach_dc(episode, plan.dc.selected, cache[span_id][plan.dc.selected.path])
+            episode = _attach_dc(episode, plan.dc.selected, decoded[plan.dc.selected.path][1])
         positions.append(analysis.NativeLegInput(leg_id, leg.kind, admission.admitted, True, episode, files["script"],
                                                  pin["script"]["sha256"], admission))
     return tuple(positions)

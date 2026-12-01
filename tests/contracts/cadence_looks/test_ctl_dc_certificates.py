@@ -4,10 +4,14 @@ Every world here is the frozen look-path bundle fixture, or one of freezes 2 and
 file is read.
 """
 
+import csv
 from dataclasses import replace
+import errno
 import fcntl
+from fractions import Fraction
 from hashlib import sha256
 import json
+from math import ceil
 import os
 from pathlib import Path
 import runpy
@@ -28,6 +32,7 @@ from joulewise.cadence_looks.controls_inputs import IDS
 from joulewise.cadence_looks.controls_layout import GateRefusal
 from joulewise.cadence_looks.controls_book import ORIGIN
 from joulewise.cadence_looks.controls_manifest import canonical
+from joulewise.external import km003c_parse
 from joulewise.hazards.smc import KEYS as SMC_KEYS
 from tests.contracts.cadence_looks import look_path_driver as registrar
 from tests.git_fixture import init_git_fixture
@@ -43,6 +48,7 @@ REFERRED = {"boot_mismatch", "ambiguous_overlap"}
 HIDDEN = {"L002": 512, "L005": 128, "L008": 256, "L009": 512, "L011": 256, "L012": 128}
 CHANNELS = ("gpu_rail", "cpu_rail", "rail_sum", "dc_in")
 SENTINELS = ("91827.375", "19.8375")
+INTEGER_SENTINEL = "9182731"            # an integer-shaped value no wrong-role pin list may have converted
 H_CAP_NS = 100_000_000                  # RL-202 section 1.6: H at most 100 ms
 STRICT_CLI = ("import sys\n"
               "from joulewise.cadence_looks import controls_dc_certificates as command\n"
@@ -68,6 +74,61 @@ class Unread:
 
     __float__ = __int__ = __index__ = __str__ = __format__ = __bool__ = __hash__ = __eq__ = __lt__ = __len__ = \
         __add__ = __iter__ = __bytes__ = _interpreted
+
+
+class UnreadText(str):
+    """A rail CSV reading cell inside the lexer: its syntax may be matched, its value never converted."""
+
+    def _converted(self, *_):
+        raise AssertionError("a rail reading was converted inside the lexer")
+
+    __float__ = __int__ = __index__ = __complex__ = _converted
+
+
+class PackedSamples:
+    """A meter poll's packed samples as the lexer sees them: only each 20-byte sample's two counter bytes may be
+    read. Any other offset, a slice, iteration or the buffer protocol is a reading of a measurement field."""
+
+    def __init__(self, raw, seen):
+        self.raw, self.seen = raw, seen
+
+    def __len__(self):
+        return len(self.raw)
+
+    def __getitem__(self, index):
+        if type(index) is not int or index % blind.SAMPLE_BYTES not in (0, 1):
+            raise AssertionError("a packed measurement offset was read")
+        self.seen.append(None)
+        return self.raw[index]
+
+    def __iter__(self):
+        raise AssertionError("packed samples were iterated")
+
+
+def packed_guard(seen):
+    """The lexer's ``bytes`` name, replaced so that ``bytes.fromhex`` hands back guarded samples."""
+    return SimpleNamespace(fromhex=lambda text: PackedSamples(bytes.fromhex(text), seen))
+
+
+def reading_guard():
+    """The lexer's ``csv`` name, replaced so that each rail row's reading cell refuses any conversion."""
+    def reader(stream, **options):
+        rows = csv.reader(stream, **options)
+        header = next(rows, None)
+        if header is not None:
+            yield header
+        for row in rows:
+            yield [row[0], UnreadText(row[1]), *row[2:]] if len(row) > 1 else row
+    return SimpleNamespace(reader=reader, Error=csv.Error)
+
+
+def ruled_h(stream):
+    """RL-202 section 1.3's H from the pinned decoder's own view of a stream, computed here by hand."""
+    header, trailer, stats = stream.header, stream.trailer, stream.fit.stats
+    spread = abs((trailer["end_raw_ns"] - trailer["end_mono_ns"]) - (header["start_raw_ns"] - header["start_mono_ns"]))
+    rtt = km003c_parse.FIT_MAX_RTT_MS if stats["filtered"] else stats["request_rtt_ms_max"]
+    fit_ns = 1_000_000 * (max(0, -Fraction(stats["excess_latency_ms_min"])) + Fraction(rtt))
+    return spread + 1_000_000 + km003c_parse.STEP_MS[header["rate_idx"]] * 1_000_000 + ceil(fit_ns)
 
 
 class World:
@@ -291,12 +352,14 @@ class DcCertificateTests(TestCase):
         self.assertEqual(routing["close_receipt_sha256"],
                          [digest((world.spans / span / "runner_receipt.json").read_bytes()) for span in SPANS])
         self.assertFalse(routing["disposition_actionable"])
-        # An independent oracle for H: every ok leg's half-width is within the cap and is the certificate's.
+        # An independent oracle for H: the pinned decoder's own view of each leg's selected stream, put through
+        # RL-202 section 1.3 by hand here, gives the certificate's H, and it is freeze 3's 24 ms for this fixture.
         for row in routing["legs"]:
             certificate = json.loads(ours[row["leg_id"] + ".json"])
-            self.assertEqual(row["H_ns"], certificate["H_ns"])
-            self.assertIs(type(row["H_ns"]), int)
-            self.assertTrue(0 < row["H_ns"] <= H_CAP_NS, row["H_ns"])
+            stream = km003c_parse.parse(world.spans / row["span_id"] / certificate["stream"])
+            self.assertEqual((row["H_ns"], certificate["H_ns"]), (ruled_h(stream), ruled_h(stream)))
+            self.assertIs(type(certificate["H_ns"]), int)
+            self.assertEqual(certificate["H_ns"], 24_000_000)
         # A rerun on the same inputs is a no-op, and its summary is the same line.
         before = {path: path.stat().st_mtime_ns for path in world.private.rglob("*")}
         self.assertEqual(world.run(), line)
@@ -370,6 +433,41 @@ class DcCertificateTests(TestCase):
         self.assertEqual((status, stderr), (0, b""))
         self.assertEqual(world.certificates(), world.certificates(private))
 
+    def test_a_torn_last_stream_line_is_an_unclosed_stream(self):
+        # A writer killed mid-trailer leaves a last line with no newline that json.loads refuses. The pinned
+        # decoder ignores it, so the stream has no trailer; the lexer must read the same, and the pilot legs are
+        # stream_unclosed (eligible) rather than an INPUT_CHANNELS refusal. The torn bytes are receipt-bound.
+        def tear(root):
+            span = root / "spans" / SPANS[0]
+            stream = FROZEN["meter"](span)
+            raw = stream.read_bytes()
+            self.assertTrue(raw.endswith(b"}\n"))
+            stream.write_bytes(raw[:-40])
+            FROZEN["reanchor"](root, span)
+
+        world = self.world("torn-trailer", tear)
+        payload = FROZEN["meter"](world.spans / SPANS[0]).read_bytes()
+        decoded = km003c_parse.parse_bytes(payload)
+        self.assertEqual((decoded.trailer, decoded.errors), (None, []))
+        self.assertIsNone(blind.stream_fields(payload, "synthetic")["trailer"])
+        line = world.run()
+        self.assertIn(" code.ok=9 code.stream_unclosed=3 ", line)
+        routing = world.routing()
+        self.assertEqual([(row["leg_id"], row["code"]) for row in routing["requests"]],
+                         [(leg, "stream_unclosed") for leg in ("L001", "L002", "L003")])
+        self.assertEqual(routing["routes"], ["research_lead_disposition"])
+        status, stderr, _ = world.stage1()
+        self.assertEqual((status, stderr), (2, b"REFUSE PREFLIGHT INPUT_CHANNELS\n"))
+        status, stderr, private = world.stage1(world.disposition())
+        self.assertEqual((status, stderr), (0, b""))
+        self.assertEqual(world.certificates(), world.certificates(private))
+        # A torn line that is not the last line is still refused.
+        torn = payload.rsplit(b"\n", 1)[0] + b"\n"
+        lines = torn.split(b"\n")
+        lines.insert(2, lines[1][:-10])
+        with self.assertRaises(blind.TimeFieldError):
+            blind.stream_fields(b"\n".join(lines), "synthetic")
+
     def test_no_reading_is_decoded_and_readings_do_not_move_a_code(self):
         refuse = AssertionError("a measurement decoder was called")
         world = self.world("blind", self.plant_sentinels)
@@ -385,7 +483,7 @@ class DcCertificateTests(TestCase):
             return original_convert(kind, text)
 
         original_rows = reader.rail_rows
-        lexed = []
+        lexed, counters = [], []
 
         def guarded_rows(payload):
             # The reading column reaches the blind path only as an object that refuses every interpretation.
@@ -402,9 +500,14 @@ class DcCertificateTests(TestCase):
                 patch.object(reader, "_attach_dc", side_effect=refuse), \
                 patch.object(reader, "_join_native_rails", side_effect=refuse), \
                 patch.object(reader, "rail_rows", guarded_rows), \
+                patch.object(blind, "bytes", packed_guard(counters), create=True), \
+                patch.object(blind, "csv", reading_guard()), \
+                patch.object(blind, "float", self.refuse_sentinel(float), create=True), \
+                patch.object(blind, "int", self.refuse_sentinel(int), create=True), \
                 patch("json.loads", guarded_loads), patch.object(blind, "_convert", guarded_convert):
             world.run()
         self.assertTrue(lexed, "the rail guard saw no row")
+        self.assertTrue(counters, "the packed-sample guard saw no counter")
         before = {name: json.loads(raw) for name, raw in world.certificates().items()}
 
         changed = self.world("blind-readings", self.plant_sentinels)
@@ -418,6 +521,39 @@ class DcCertificateTests(TestCase):
             self.assertEqual({key: before[name].get(key) for key in timing},
                              {key: after[name].get(key) for key in timing}, name)
         self.assertNotEqual(before["L001.json"]["stream_sha256"], after["L001.json"]["stream_sha256"])
+
+    def refuse_sentinel(self, convert):
+        """The lexer's own ``float`` or ``int``, refusing any planted reading."""
+        def guarded(value=0, *args):
+            self.assertFalse(isinstance(value, str) and any(text in value for text in SENTINELS),
+                             "converted a planted reading")
+            return convert(value, *args)
+        return guarded
+
+    def test_the_packed_sample_and_reading_guards_catch_a_converting_lexer(self):
+        # The guards the blind test relies on fail a lexer that reads Vbus and Ibus from the packed samples, or
+        # one that converts the rail reading, and pass the pinned lexer.
+        world = self.world("guards")
+        payload = (world.spans / "ctl-01-s01/hazards/meter/stream-001.jsonl").read_bytes()
+        source = ("def _counters(text, where):\n"
+                  "    raw = bytes.fromhex(text)\n"
+                  "    watts = [int.from_bytes(raw[i + 4:i + 8], 'little') * int.from_bytes(raw[i + 8:i + 12], 'little')\n"
+                  "             for i in range(0, len(raw), SAMPLE_BYTES)]\n"
+                  "    return tuple(raw[i] | (raw[i + 1] << 8) for i in range(0, len(raw), SAMPLE_BYTES))\n")
+        mutant = {}
+        exec(source, vars(blind), mutant)
+        seen = []
+        with patch.object(blind, "bytes", packed_guard(seen), create=True):
+            self.assertTrue(blind.stream_fields(payload, "synthetic")["polls"])
+            with patch.object(blind, "_counters", mutant["_counters"]), self.assertRaises(AssertionError):
+                blind.stream_fields(payload, "synthetic")
+        _, _, bundle = FROZEN["location"](world.root, "L002")
+        rails = (bundle / "power_trace.csv").read_bytes()
+        with patch.object(blind, "csv", reading_guard()):
+            rows = list(blind.rail_rows(rails))
+            self.assertTrue(rows)
+            with self.assertRaises(AssertionError):
+                float(rows[0][1])
 
     @staticmethod
     def plant_sentinels(root):
@@ -559,17 +695,31 @@ class DcCertificateTests(TestCase):
         original_loads, original_convert = json.loads, blind._convert
         decoded = []
 
+        planted = (*SENTINELS, INTEGER_SENTINEL)
+
         def guarded_loads(raw, *args, **kwargs):
             text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw
-            decoded.extend(value for value in SENTINELS if value in text)
+            decoded.extend(value for value in planted if value in text)
             return original_loads(raw, *args, **kwargs)
 
         def guarded_convert(kind, text):
-            decoded.extend(value for value in SENTINELS if value in text)
+            decoded.extend(value for value in planted if value in text)
             return original_convert(kind, text)
 
         stray = world.base / "stray.json"
+        kit = world.kit.read_bytes().rstrip()
+        pin_list = json.loads(pins.read_bytes())
+        pin_list["spans"][0]["close_item"] = int(INTEGER_SENTINEL)
+        marked = json.dumps(pin_list, sort_keys=True, separators=(",", ":")).encode()
         documents = {
+            # The issued kit itself with a reading added: right schema and campaign, its own matching digest. Only
+            # the kit both close receipts name is decoded.
+            "kit with a reading": kit[:-1] + b',"power_w":%s}' % SENTINELS[0].encode(),
+            # A pin list of the right shape that names another schema, with its spans first.
+            "spans first, other schema": json.dumps(dict(spans=pin_list["spans"], schema="joulewise.other.v1"),
+                                                    separators=(",", ":")).encode(),
+            # The right schema with a trailing member outside the closed shape.
+            "trailing member": marked[:-1] + b',"zz":1}',
             # A reading file handed in as the kit or as the pin list, with its own matching digest.
             "reading": b'{"power_w":%s,"voltage_v":%s}' % (SENTINELS[0].encode(), SENTINELS[1].encode()),
             # A pin list with the right schema and a member outside its closed shape.
@@ -581,6 +731,7 @@ class DcCertificateTests(TestCase):
         for role in ("kit", "pins"):
             for label, document in documents.items():
                 with self.subTest(role=role, document=label):
+                    decoded.clear()
                     stray.write_bytes(document)
                     argv = world.certify_argv()
                     argv[argv.index("--" + role) + 1] = str(stray)
@@ -642,6 +793,24 @@ class DcCertificateTests(TestCase):
         self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT LAYOUT\n")
         self.assertEqual(list(destination.iterdir()), [])
 
+        # Opening the private directory to others after the first check keeps its identity; the private-root rule
+        # is applied again before publication, so nothing is published.
+        opened = self.world("opened")
+        calls.clear()
+
+        def open_after_check(private, source):
+            original(private, source)
+            calls.append(None)
+            if len(calls) == 1:
+                opened.private.chmod(0o755)
+
+        with patch.object(certify, "_disjoint", open_after_check):
+            with self.assertRaises(GateRefusal) as caught:
+                certify.run(opened.pins_argv())
+        self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT LAYOUT\n")
+        self.assertEqual(list(opened.private.iterdir()), [])
+        opened.private.chmod(0o700)
+
         held = self.world("held")
         fd = os.open(held.private, os.O_RDONLY | os.O_DIRECTORY)
         try:
@@ -669,10 +838,66 @@ class DcCertificateTests(TestCase):
         (world.private / certify.CERTIFICATES / "L012.json").unlink()
         self.assertEqual(world.run(), line)
         self.assertEqual(routing.read_bytes(), expected)
+        certificates = world.certificates()
         # A routing document beside an incomplete set refuses, and the set is not completed under it.
         (world.private / certify.CERTIFICATES / "L012.json").unlink()
         self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
         self.assertFalse((world.private / certify.CERTIFICATES / "L012.json").exists())
+
+        # A write that fails part way, at the last certificate or at the routing document, leaves nothing at the
+        # published name, and the rerun completes the same bytes.
+        original_write = certify.write_exclusive
+        for target in ("L012.json", certify.ROUTING):
+            with self.subTest(interrupted=target):
+                interrupted = self.world("interrupted-" + target)
+                certify.run(interrupted.pins_argv())
+                calls = []
+
+                def torn_write(fd, name, data, mode=0o600):
+                    calls.append(name)
+                    if len(calls) == (12 if target == "L012.json" else 13):
+                        handle = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=fd)
+                        os.write(handle, data[:1])
+                        os.close(handle)
+                        raise OSError(errno.EIO, "synthetic interrupted write")
+                    return original_write(fd, name, data, mode)
+
+                with patch.object(certify, "write_exclusive", torn_write):
+                    with self.assertRaises(GateRefusal) as caught:
+                        certify.run(interrupted.certify_argv(), synthetic=True)
+                self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT INPUT_BINDING\n")
+                published = (interrupted.private / certify.CERTIFICATES / target if target != certify.ROUTING
+                             else interrupted.private / certify.ROUTING)
+                self.assertFalse(published.exists())
+                self.assertFalse((interrupted.private / certify.ROUTING).exists())
+                self.assertComplete(interrupted, certify.run(interrupted.certify_argv(), synthetic=True),
+                                    certificates, expected)
+                self.assertFalse((interrupted.private / certify.STAGING).exists())
+
+        # Linked into place but not yet unstaged: the rerun drops the staged name and accepts the published file.
+        linked = self.world("linked-not-unstaged")
+        certify.run(linked.pins_argv())
+        real_unlink = os.unlink
+
+        def keep_staged(name, *args, **kwargs):
+            if name != certify.ROUTING and kwargs.get("dir_fd") is not None and len(name) == 32:
+                raise OSError(errno.EIO, "synthetic interruption before unstaging")
+            return real_unlink(name, *args, **kwargs)
+
+        with patch.object(certify.os, "unlink", keep_staged):
+            with self.assertRaises(GateRefusal):
+                certify.run(linked.certify_argv(), synthetic=True)
+        self.assertEqual(os.stat(linked.private / certify.CERTIFICATES / "L001.json").st_nlink, 2)
+        self.assertComplete(linked, certify.run(linked.certify_argv(), synthetic=True), certificates, expected)
+        self.assertEqual(os.stat(linked.private / certify.CERTIFICATES / "L001.json").st_nlink, 1)
+
+    def assertComplete(self, world, line, certificates, routing):
+        """The world's outputs are the complete set another world published from the same fixture: the same
+        certificates, and the same routing document but for this world's own Checks commit."""
+        published = (world.private / certify.ROUTING).read_bytes()
+        self.assertEqual(line, certify.summary(published))
+        self.assertEqual(world.certificates(), certificates)
+        self.assertEqual(json.loads(published), dict(json.loads(routing), checks_commit=world.checks_commit))
 
     def test_the_census_keeps_an_unlisted_link_and_checks_both_spans_first(self):
         world = self.world("census-link")
@@ -689,6 +914,21 @@ class DcCertificateTests(TestCase):
         argv[first + 4] = str(ordered.base / "missing.SHA256SUMS")
         argv[argv.index("--span", first + 1) + 1] = "../synthetic"
         self.assertEqual(ordered.cli(argv), (2, b"", b"REFUSE DC-CERT ROSTER_IDENTIFIER\n"))
+
+        # Both rows are checked together, in the library entry point too, before either manifest is opened: the
+        # same Check item, the same Close item or the same span twice is a record stage 1 rejects.
+        missing = str(ordered.base / "missing.SHA256SUMS")
+        for rows in ([(SPANS[0], 1, 2, missing), (SPANS[1], 3, 2, missing)],
+                     [(SPANS[0], 1, 2, missing), (SPANS[1], 1, 4, missing)],
+                     [(SPANS[0], 1, 2, missing), (SPANS[0], 3, 4, missing)]):
+            with self.subTest(rows=rows):
+                with self.assertRaises(GateRefusal) as caught:
+                    certify.build_pins(None, rows, "", registrar.RUNNER)
+                self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT INPUT_BINDING\n")
+        argv = ordered.pins_argv()
+        argv[argv.index("--span", first + 1) + 3] = "2"
+        self.assertEqual(ordered.cli(argv), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertFalse((ordered.private / "input-pins.json").exists())
 
 
 class SelectionOracleTests(TestCase):
@@ -716,6 +956,40 @@ class SelectionOracleTests(TestCase):
         filtered = replace(spread, fit=dict(self.fit, filtered=True, excess_latency_ms_min=-0.25))
         selection = reader.select_dc(self.timing, [filtered])
         self.assertEqual((selection.code, selection.evidence()["H_ns"]), ("ok", 24_250_001))
+
+    def test_h_and_the_cap_are_checked_when_the_offset_is_unusable(self):
+        # RL-202a section 2 item 2: a candidate reports every check it fails. 2 ms of anchor spread leaves no
+        # usable offset, yet H is computable: 2 + 1 + 20 + 80 ms = 103 ms, over the cap.
+        spread = self.stream(trailer=dict(end_raw_ns=107 + 2_000_000, end_mono_ns=100),
+                             fit=dict(self.fit, request_rtt_ms_max=80))
+        selection = reader.select_dc(self.timing, [spread])
+        candidate, = selection.evidence()["candidates"]
+        self.assertEqual((selection.code, candidate["failures"], candidate["H_ns"], selection.evidence()["H_ns"]),
+                         ("anchor_unusable", ["anchor_unusable", "half_width_over_cap"], 103_000_000, 103_000_000))
+        # Under the cap, the unusable anchor alone is reported, with its H.
+        small = replace(spread, fit=dict(self.fit, request_rtt_ms_max=1))
+        candidate, = reader.select_dc(self.timing, [small]).evidence()["candidates"]
+        self.assertEqual((candidate["failures"], candidate["H_ns"]), (["anchor_unusable"], 24_000_000))
+        # With no fit there is no H.
+        candidate, = reader.select_dc(self.timing, [replace(spread, fit=None)]).evidence()["candidates"]
+        self.assertEqual((candidate["failures"], candidate["H_ns"]), (["anchor_unusable"], None))
+
+    def test_the_reader_recomputes_the_selection_from_every_decoded_stream(self):
+        # RL-202 section 1.6: after the claim the pinned decoder's views of every receipt-listed stream must give
+        # the plan's selection exactly. A decoder that makes an unselected stream bracket the leg too, or moves a
+        # selected sample time, is an integrity failure, not a silent omission or attachment.
+        good, other = self.stream(), self.stream(path="other", trailer=None)
+        plan = reader.select_dc(self.timing, [good, other])
+        certificate = json.loads(canonical(plan.evidence()))
+        self.assertEqual(reader.agree_dc(plan, self.timing, [good, other], certificate), plan)
+        for decoded in ([good, replace(other, trailer=good.trailer)], [replace(good, host_ns=(7, 108)), other],
+                        [good]):
+            with self.subTest(decoded=decoded), self.assertRaises(reader.ReaderBindingError):
+                reader.agree_dc(plan, self.timing, decoded, certificate)
+        for changed in (dict(certificate, dc_code="stream_unclosed"), dict(certificate, H_ns=1),
+                        dict(certificate, dc_times_sha256="0" * 64)):
+            with self.assertRaises(reader.ReaderBindingError):
+                reader.agree_dc(plan, self.timing, [good, other], changed)
 
     def test_mixed_candidates_take_the_registered_precedence(self):
         unclosed = self.stream(path="unclosed", trailer=None)
