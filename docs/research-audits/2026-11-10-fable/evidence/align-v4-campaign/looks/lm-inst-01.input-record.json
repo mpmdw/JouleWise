@@ -970,7 +970,7 @@
   {
    "path": "$.review_record",
    "owner": "TODO_REVIEW_SEAT",
-   "what": "RL-194 condition 3's record and RL-230 section 1.3's result per span, from the once-only review seat (a family other than the executor builder's): header (pin-list hash, seat, command, files opened, date); per span its pin entry, receipt directory and digest, and rows 1-7; per receipt F01-F05 shapes with writer file:line and a verdict; per sampled source the desk and seat verdicts"
+   "what": "RL-194 condition 3's record and RL-230 section 1.3's result per span, from the once-only review seat (a family other than the executor builder's): header (pin-list hash, seat, command, files opened, date); per span its pin entry, receipt directory and digest, and rows 1-7; per receipt F01-F05 shapes with writer file:line and a verdict; per span (every source of the closed roster) the desk-final's and the seat's verdicts; files_opened covers every reviewed receipt; seat_model is a known model ID and seat_family its family"
   }
  ]
 }

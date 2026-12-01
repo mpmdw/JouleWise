@@ -9,6 +9,7 @@ from copy import deepcopy
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -224,6 +225,20 @@ class TestPublicTamper(unittest.TestCase):
         self.assertTrue(any("l004-l005-a1: the Check item does not carry one '- **Copy' line" in p for p in found),
                         found)
 
+    def test_a_float_typed_epoch_is_found(self):
+        found = self.tampered(451, '"issued_epoch_s": 1795077214,', '"issued_epoch_s": 1795077214.0,')
+        self.assertTrue(any("l006-a1.check_item: item 451's typed header" in p for p in found), found)
+
+    def test_a_reversed_piece1_roster_is_found(self):
+        found = self.tampered(406, "Roster L001,L002,L003;", "Roster L003,L002,L001;")
+        self.assertTrue(any("cq-f2-inst-p1-a1.legs" in p for p in found), found)
+
+    def test_a_later_citation_of_a_cloud_path_is_not_a_second_copy(self):
+        items = si.run_state_items(self.run_state)
+        later = items[673]
+        cited = later + "\n- Cited: `JouleWise-offload/cq-f2-inst-01-l006-a1` was copied in item 451.\n"
+        self.assertEqual(si.public_problems(committed(), self.run_state.replace(later, cited)), [])
+
     def test_a_kit_file_with_other_bytes_is_refused(self):
         self.assertTrue(si.kit_file_problems(committed(), {"f2-inst-02": b"{}"}))
 
@@ -269,7 +284,7 @@ class TestRecordStructure(unittest.TestCase):
     def test_the_lost_positions_are_the_two_ruled(self):
         doc = deepcopy(committed())
         doc["lost_positions"] = doc["lost_positions"][:1]
-        self.assertTrue(any("exactly f2-inst-02 L005 and f2-inst-03 L007" in p for p in si.record_problems(doc)))
+        self.assertTrue(any("exactly the two ruled entries" in p for p in si.record_problems(doc)))
 
     def test_a_printed_kit_digest_that_differs_refuses(self):
         doc = deepcopy(committed())
@@ -284,7 +299,8 @@ class TestRecordStructure(unittest.TestCase):
     def test_lost_position_cell_count_follows_the_layout(self):
         doc = deepcopy(committed())
         doc["lost_positions"][0]["remaining_in_cell"] = 4
-        self.assertTrue(any("remaining_in_cell" in p for p in si.record_problems(doc)))
+        self.assertTrue(any("lost_positions" in p for p in si.record_problems(doc)))
+        self.assertEqual(committed()["lost_positions"], [dict(entry) for entry in si.LOST])
 
     def test_an_unlisted_todo_refuses(self):
         doc = deepcopy(committed())
@@ -324,8 +340,8 @@ def final_record(synthetic):
                       "offload_manifest_sha256": digest,
                       "files": [{"path": path, "sha256": sha, "size": 100} for path, sha in lines]})
         doc["chain"][index] = {"attempt_id": row["attempt_id"], "sums_sha256": digest, "sums_line_count": len(lines),
-                               "marker_sha256": si.MISSING, "marker_manifest_sha256": digest,
-                               "marker_enc_sha256": si.NOT_IN_MARKER,
+                               "marker_sha256": "c" * 64, "marker_manifest_sha256": digest,
+                               "marker_enc_sha256": "e" * 64,
                                "outer_sha256_lines": [f"{digest}  {row['attempt_id']}.SHA256SUMS",
                                                       f"{'e' * 64}  {row['attempt_id']}.tgz.enc"],
                                "original_directory": candidate.directory}
@@ -349,7 +365,10 @@ def final_record(synthetic):
         "spans": reviewed,
         "receipts": [{"span_id": row["attempt_id"], **{f"F0{n}": dict(shape) for n in range(1, 6)},
                       "verdict": "admissible"} for row in doc["span_index"]],
-        "sources": [{"span_id": s, "desk_verdict": "admissible", "seat_verdict": "admissible"} for s in sample]}
+        "sources": [{"span_id": row["attempt_id"], "desk_verdict": "admissible", "seat_verdict": "admissible"}
+                    for row in doc["span_index"]]}
+    doc["review_record"]["header"]["files_opened"] = [f"{span['receipt_directory']}/{si.RECEIPT_ENTRY}"
+                                                      for span in reviewed]
     doc["todo"] = []
     doc["status"] = "final"
     return doc
@@ -403,13 +422,24 @@ class TestFinalRecord(unittest.TestCase):
                 receipt_directory="elsewhere"),
             "no files opened": lambda d: d["review_record"]["header"].update(files_opened=[]),
             "arbitrary outer lines": lambda d: d["chain"][0].update(outer_sha256_lines=["a  x", "b  y"]),
-            "outer lines without the inventory": lambda d: d["chain"][0].update(
-                outer_sha256_lines=[f"{'1' * 64}  x", f"{'2' * 64}  y"]),
             "q1 and desk-final for the sample only": lambda d: d["row7"].update(
                 records=[r for r in d["row7"]["records"] if r["hand_table"] is not None]),
             "a sample without kit 01": lambda d: (d["row7"].update(sample=d["row7"]["sample"][1:]),
-                                                  d["row7"]["records"][0].update(hand_table=None),
-                                                  d["review_record"].update(sources=d["review_record"]["sources"][1:])),
+                                                  d["row7"]["records"][0].update(hand_table=None)),
+            "comparisons for the sample only": lambda d: d["review_record"].update(
+                sources=[s for s in d["review_record"]["sources"] if s["span_id"] in d["row7"]["sample"]]),
+            "a Claude-family seat": lambda d: d["review_record"]["header"].update(seat_model="claude-opus-5-5",
+                                                                                 seat_family="anthropic"),
+            "a family that is not the model's": lambda d: d["review_record"]["header"].update(seat_family="Claude"),
+            "an unknown seat model": lambda d: d["review_record"]["header"].update(seat_model="Opus 5.5"),
+            "an open list without every receipt": lambda d: d["review_record"]["header"].update(
+                files_opened=d["review_record"]["header"]["files_opened"][:1]),
+            "a missing marker with field values": lambda d: d["chain"][0].update(marker_sha256=si.MISSING),
+            "outer lines on unrelated names": lambda d: d["chain"][0].update(
+                outer_sha256_lines=[f"{d['chain'][0]['sums_sha256']}  archive.bin", f"{'e' * 64}  other"]),
+            "a lost-position sentence changed": lambda d: d["lost_positions"][0].update(
+                flag_before_read="The leg was read first and re-run."),
+            "a lost-position cause item dropped": lambda d: d["lost_positions"][1].update(cause_items=[479]),
             "a hand table off the sample": lambda d: d["row7"]["records"][1].update(
                 hand_table={"path": "h.json", "sha256": "a" * 64}),
             "a lost position with another flag": lambda d: d["lost_positions"][0].update(runner_flag="g0_timeout"),
@@ -553,11 +583,18 @@ class TestMatch(unittest.TestCase):
             synthetic.replace(L005, receipt=synthetic_receipt(row, started={"epoch_s": epoch, "monotonic_ns": 1}))
             self.refused(synthetic, L005, 6)
 
-    def test_a_window_list_that_is_not_one_formatted_window_refuses_row_six(self):
-        for windows in ([], ["invalid"], ["02:00-02:35", "13:14-13:15"], [None]):
+    def test_a_window_list_that_is_empty_or_malformed_refuses_row_six_and_a_formed_one_is_recorded(self):
+        for windows in ([], ["invalid"], [None], ["02:00-02:35", 7]):
             synthetic = Synthetic()
             synthetic.replace(L005, receipt=synthetic_receipt(synthetic.row(L005), batch_windows=windows))
             self.refused(synthetic, L005, 6)
+        synthetic = Synthetic()
+        synthetic.replace(L005, receipt=synthetic_receipt(synthetic.row(L005), batch_windows=["02:00-02:35",
+                                                                                              "13:14-13:15"]))
+        projection, refusals = synthetic.project()
+        self.assertEqual(refusals, [])
+        self.assertEqual(next(s for s in projection["spans"] if s["span_id"] == L005)["batch_windows"],
+                         ["02:00-02:35", "13:14-13:15"])
 
     def test_missing_files_refuse_row_seven_for_their_span(self):
         for receipt, sums in ((None, b"x"), (b"{}", None)):
@@ -754,7 +791,7 @@ class TestCommandLine(unittest.TestCase):
     def test_project_reads_every_entry_of_the_root_and_writes_only_when_nothing_refuses(self):
         synthetic = Synthetic()
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
+            tmp = Path(tmp).resolve()
             root, sums = self.layout(tmp, synthetic)
             code, text = self.project(tmp, root, sums)
             self.assertEqual(code, 0, text)
@@ -789,7 +826,7 @@ class TestCommandLine(unittest.TestCase):
         }
         for name, mutate in cases.items():
             with tempfile.TemporaryDirectory() as tmp:
-                tmp = Path(tmp)
+                tmp = Path(tmp).resolve()
                 root, sums = self.layout(tmp, synthetic)
                 mutate(root, sums)
                 code, text = self.project(tmp, root, sums)
@@ -797,20 +834,53 @@ class TestCommandLine(unittest.TestCase):
                 self.assertIn(f"{P1} row 7", text, name)
                 self.assertFalse((tmp / "p.json").exists(), name)
 
-    def test_project_refuses_a_root_that_is_a_symlink_and_echoes_no_directory_name(self):
+    def test_project_refuses_symlinks_on_the_way_to_root_or_sums(self):
         synthetic = Synthetic()
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
+            tmp = Path(tmp).resolve()
             root, sums = self.layout(tmp, synthetic)
             (tmp / "via").symlink_to(root)
-            code, text = self.project(tmp, tmp / "via", sums)
-            self.assertEqual(code, 2, text)
-            self.assertTrue(text.startswith("REFUSED root"), text)
-            (root / "renamed-span").mkdir()
+            (tmp / "up").symlink_to(tmp)
+            for root_arg, sums_arg, word in ((tmp / "via", sums, "root"), (tmp / "up" / "root", sums, "root"),
+                                             (root, tmp / "up" / "sums", "sums")):
+                code, text = self.project(tmp, root_arg, sums_arg)
+                self.assertEqual(code, 2, (root_arg, text))
+                self.assertTrue(text.startswith(f"REFUSED {word}"), text)
+                self.assertFalse((tmp / "p.json").exists())
+
+    def test_project_census_reads_only_fitting_entries_and_refuses_unindexed_receipts(self):
+        synthetic = Synthetic()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            root, sums = self.layout(tmp, synthetic)
+            (root / "SHA256SUMS").write_bytes(b"not a candidate\n")         # an unrelated file is ignored
+            (root / "notes").mkdir()                                           # so is a directory with no receipt
             code, text = self.project(tmp, root, sums)
-            self.assertEqual(code, 2, text)
-            self.assertIn("row 1: a receipt directory no index row fits", text)
-            self.assertNotIn("renamed-span", text)
+            self.assertEqual(code, 0, text)
+            (tmp / "p.json").unlink()
+            for name in ("renamed-span", ".hidden-span"):
+                (root / name).mkdir()
+                (root / name / si.RECEIPT_ENTRY).write_bytes(b"{}")
+                code, text = self.project(tmp, root, sums)
+                self.assertEqual(code, 2, (name, text))
+                self.assertIn("row 1: a receipt directory no index row fits", text)
+                self.assertNotIn(name, text)
+                (root / name / si.RECEIPT_ENTRY).unlink()
+                (root / name).rmdir()
+
+    def test_project_does_not_block_on_a_fifo(self):
+        synthetic = Synthetic()
+        first = synthetic.candidates[0].directory
+        for where in ("receipt", "sums"):
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp).resolve()
+                root, sums = self.layout(tmp, synthetic)
+                target = root / first / si.RECEIPT_ENTRY if where == "receipt" else sums / f"{P1}.SHA256SUMS"
+                target.unlink()
+                os.mkfifo(target)
+                code, text = self.project(tmp, root, sums)
+                self.assertEqual(code, 2, (where, text))
+                self.assertIn(f"{P1} row 7", text)
 
 
 if __name__ == "__main__":

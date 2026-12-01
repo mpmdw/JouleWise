@@ -40,11 +40,12 @@ Three readers, kept apart:
 * ``project`` applies the seven rows to receipt metadata: the receipt's bytes, its directory name and the span's
   offload manifest. It opens no file itself and no energy, power, meter or transcript data.
 
-The command line's ``project`` reads one restore root and one inventory directory. Every entry of the root is a
-candidate (dot entries aside, which no attempt ID can fit), so a second fitting directory cannot be left out of a
-hand-made list. Each candidate's receipt is ``<root>/<directory as the launcher named it>/runner_receipt.json`` and
-its inventory ``<sums>/<attempt ID>.SHA256SUMS``. Every open is relative to a directory descriptor and refuses a
-symlink, so a path checked is the path read.
+The command line's ``project`` reads one restore root and one inventory directory, by census before any read: every
+entry of the root that fits an attempt ID is a candidate, so a second fitting directory cannot be left out of a
+hand-made list, and any other entry holding a receipt refuses as unindexed. Each candidate's receipt is
+``<root>/<directory as the launcher named it>/runner_receipt.json`` and its inventory
+``<sums>/<attempt ID>.SHA256SUMS``. Both directories are opened component by component from ``/`` and every open
+refuses a symlink and never blocks on a FIFO, so a path checked is the path read.
 """
 from __future__ import annotations
 
@@ -79,20 +80,39 @@ N_LEGS = len(KITS) * LEGS_PER_KIT
 PIECE1 = "cq-f2-inst-p1-a1"
 ARG_NAMED = "13:14-13:15"
 LOADED = "not_qualified:loaded"
-# RL-193 section 6: "34 of 36 admitted; f2-inst-02 L005 and f2-inst-03 L007 are not_qualified:loaded". The flag and
-# the Check are RS467's and RS479's; the cell is the kit's nominal prefill size (RLD:22296, RLD:22448), from the kit
-# files' leg lists (f2-inst-02 cfd03677…ed65, f2-inst-03 28684221…cf25).
+# RL-193 section 6: "34 of 36 admitted; f2-inst-02 L005 and f2-inst-03 L007 are not_qualified:loaded", with its four
+# owed lines. Every fact here is public (RS462, RS467, RS471, RS479, RS480; the kit files' leg lists; a cell is a
+# kit's nominal prefill size). The record carries these entries verbatim, so no sentence can drift.
 LOST = (
-    {"attempt_id": "cq-f2-inst-02-l005-l006-a1", "kit_id": "f2-inst-02", "leg_id": "L005", "runner_flag": "cpu_load",
-     "check_item": 467, "nominal_prefill_tokens": 19458, "cell_legs": ["L003", "L005", "L007", "L010"]},
-    {"attempt_id": "cq-f2-inst-03-l007-l008-a1", "kit_id": "f2-inst-03", "leg_id": "L007", "runner_flag": "cpu_load",
-     "check_item": 479, "nominal_prefill_tokens": 256, "cell_legs": ["L002", "L004", "L007", "L012"]},
+    {"attempt_id": "cq-f2-inst-02-l005-l006-a1", "kit_id": "f2-inst-02", "leg_id": "L005", "reason": LOADED,
+     "runner_flag": "cpu_load", "check_item": 467, "cause_items": [467, 462, 471],
+     "cause": "The runner's load rule flagged L005 (cpu_load) while the lead's return with the Air and the SSD at "
+              "about 13:56 on 19 November started iCloud sync, which the Check item records as the likely cause "
+              "(RS467, RS462).",
+     "flag_before_read": "The flag was set in the runner's receipt at the span's close, before any of the look's "
+                         "energy was read, and the leg was not and will not be re-run (RLD:16760, RS471).",
+     "cell": {"nominal_prefill_tokens": 19458, "legs": ["L003", "L005", "L007", "L010"],
+              "layout": "kit f2-inst-02.v1.1 (sha256 cfd03677…ed65) leg list; a cell is a kit's nominal "
+                        "prefill size (RLD:22296, RLD:22448)"},
+     "remaining_in_cell": 3},
+    {"attempt_id": "cq-f2-inst-03-l007-l008-a1", "kit_id": "f2-inst-03", "leg_id": "L007", "reason": LOADED,
+     "runner_flag": "cpu_load", "check_item": 479, "cause_items": [479, 480],
+     "cause": "The runner's load rule flagged L007 (cpu_load) while its span ran through the OS batch window that "
+              "opens at 02:00, whose nightly maintenance burst the span's maintenance log records (RS479, RS480).",
+     "flag_before_read": "The flag was set in the runner's receipt at the span's close, before any of the look's "
+                         "energy was read, and the leg was not and will not be re-run (RLD:16760, RS480).",
+     "cell": {"nominal_prefill_tokens": 256, "legs": ["L002", "L004", "L007", "L012"],
+              "layout": "kit f2-inst-03.v1.1 (sha256 28684221…cf25) leg list; a cell is a kit's nominal "
+                        "prefill size (RLD:22296, RLD:22448)"},
+     "remaining_in_cell": 3},
 )
 SPAN_ID_SOURCE = "issued_item"
 RECEIPT_ENTRY = "runner_receipt.json"
 # RL-230 section 5.2: the once-only input record's seat is of a family other than the executor's builder's
 # (the lean executor is Mythos-built).
 BUILDER_FAMILY = "anthropic"
+SEAT_FAMILIES = {"gpt-6.2-sol": "openai", "gpt-6.1-sol": "openai", "gemini-4-neon": "google",
+                 "claude-opus-5-5": "anthropic", "claude-mythos-5-2": "anthropic", "claude-fable-5-2": "anthropic"}
 ROWS = (1, 2, 3, 4, 5, 6, 7)
 
 RECORD_KEYS = ("schema", "look_id", "status", "rulings", "sources", "span_index", "arg_named_spans", "chain", "pins",
@@ -352,6 +372,9 @@ def _chain_problems(doc, rows):
             value = entry[key]
             if value != TODO_MAGISTRATE and value not in allowed and not _hex(value):
                 problems.append(f"{at}.{key}: 64 hex, {', '.join(allowed)} or {TODO_MAGISTRATE}")
+        if entry["marker_sha256"] == MISSING and (entry["marker_manifest_sha256"] != MISSING
+                                                  or entry["marker_enc_sha256"] != MISSING):
+            problems.append(f"{at}: a missing marker has no field values (marker digests {MISSING})")
         if _hex(entry["marker_manifest_sha256"]) and _hex(sums) and entry["marker_manifest_sha256"] != sums:
             problems.append(f"{at}.marker_manifest_sha256: a second record that differs from the inventory's digest")
         outer = entry["outer_sha256_lines"]
@@ -360,8 +383,9 @@ def _chain_problems(doc, rows):
                     isinstance(line, str) and OUTER_LINE.fullmatch(line) for line in outer)):
                 problems.append(f"{at}.outer_sha256_lines: the two '<sha256>  <name>' lines, {MISSING} or "
                                 f"{TODO_MAGISTRATE}")
-            elif _hex(sums) and sums not in {OUTER_LINE.fullmatch(line).group(1) for line in outer}:
-                problems.append(f"{at}.outer_sha256_lines: a second record that does not carry the inventory's digest")
+            elif not {OUTER_LINE.fullmatch(line).group(2) for line in outer} == {
+                    f"{row['attempt_id']}.SHA256SUMS", f"{row['attempt_id']}.tgz.enc"}:
+                problems.append(f"{at}.outer_sha256_lines: one line for <plan>.SHA256SUMS and one for <plan>.tgz.enc")
         original = entry["original_directory"]
         if original not in (TODO_MAGISTRATE, GONE, MISSING) and not directory_fits(original, row["attempt_id"]):
             problems.append(f"{at}.original_directory: a directory name row 1 admits, {GONE}, {MISSING} or "
@@ -458,41 +482,21 @@ def _row7_problems(doc, rows, final):
 
 
 def _lost_problems(doc, rows):
-    """RL-193 section 6's four owed lines for the two lost positions: id and reason, the cause with its items, the flag
-    set before any read with no re-run, and the remaining count of the cell from the layout."""
+    """RL-193 section 6's four owed lines for the two lost positions, as the module fixes them from public text."""
     lost = doc["lost_positions"]
-    if not isinstance(lost, list) or len(lost) != len(LOST):
-        return ["lost_positions: exactly f2-inst-02 L005 and f2-inst-03 L007, in that order (RL-193 section 6)"]
-    problems = []
-    for index, (entry, ruled) in enumerate(zip(lost, LOST)):
-        at = f"lost_positions[{index}]"
-        if not _exact(entry, LOST_KEYS):
-            problems.append(f"{at}: exactly the members {', '.join(LOST_KEYS)}")
-            continue
-        if any(entry[key] != ruled[key] for key in ("attempt_id", "kit_id", "leg_id", "runner_flag", "check_item")):
-            problems.append(f"{at}: f2-inst-02 L005 then f2-inst-03 L007, each with its runner flag and Check item "
-                            "(RL-193 section 6; RS467, RS479)")
-        if entry["reason"] != LOADED:
-            problems.append(f"{at}.reason: {LOADED}")
-        if not isinstance(entry["cause_items"], list) or ruled["check_item"] not in entry["cause_items"] or \
-                not all(_int(item, 1) for item in entry["cause_items"]):
-            problems.append(f"{at}.cause_items: the RUN_STATE items that record the cause, its Check among them")
-        for key in ("cause", "flag_before_read"):
-            if not _text(entry[key]):
-                problems.append(f"{at}.{key}: one sentence")
-        cell = entry["cell"]
-        if not _exact(cell, CELL_KEYS) or cell["nominal_prefill_tokens"] != ruled["nominal_prefill_tokens"] \
-                or cell["legs"] != ruled["cell_legs"] or not _text(cell["layout"]):
-            problems.append(f"{at}.cell: the kit layout's nominal-size cell and its legs")
-        if not _int(entry["remaining_in_cell"]) or entry["remaining_in_cell"] != len(ruled["cell_legs"]) - 1:
-            problems.append(f"{at}.remaining_in_cell: the cell's legs less this lost position")
-    return problems
+    if lost != [dict(entry) for entry in LOST]:
+        return ["lost_positions: exactly the two ruled entries (RL-193 section 6), verbatim: f2-inst-02 L005 and "
+                "f2-inst-03 L007 with their flag, Check, cause items, sentences, cell and remaining count"]
+    by_attempt = {row["attempt_id"]: row for row in rows}
+    return [f"lost_positions: {entry['leg_id']} is not a leg of its index row" for entry in lost
+            if entry["leg_id"] not in by_attempt.get(entry["attempt_id"], {}).get("legs", [])]
 
 
 def _review_problems(doc, rows, final):
     """RL-194's record (the 'record (3) produces') and RL-230 section 1.3's result per span: header, per span (its pin
     entry and the seven rows as the seat found them, bound to the receipt and inventory digests), per receipt (F01 to
-    F05 with the writer's file and line, and a verdict), per sampled source (desk and seat side by side). A shape
+    F05 with the writer's file and line, and a verdict), per source of the closed roster (the desk-final's verdict
+    and the seat's, side by side). A shape
     error is a problem in any record; an inadmissible receipt, a failed row or a disagreement is a hold, and holds
     keep a record from being final."""
     review = doc["review_record"]
@@ -509,7 +513,11 @@ def _review_problems(doc, rows, final):
         problems.append("review_record.header: pin_list_sha256, seat_model, seat_family, command, a non-empty "
                         "files_opened, date")
     else:
-        if header["seat_family"].casefold() == BUILDER_FAMILY:
+        family = SEAT_FAMILIES.get(header["seat_model"])
+        if family is None or header["seat_family"] != family:
+            problems.append("review_record.header: seat_model a known model ID and seat_family its family "
+                            f"({', '.join(sorted(SEAT_FAMILIES))})")
+        elif family == BUILDER_FAMILY:
             problems.append("review_record.header.seat_family: not the executor builder's family (RL-230 section 5.2)")
         if not isinstance(doc["pins"], dict) or header["pin_list_sha256"] != canonical_sha256(doc["pins"]):
             problems.append("review_record.header.pin_list_sha256: the canonical sha256 of this record's pins")
@@ -546,16 +554,19 @@ def _review_problems(doc, rows, final):
             for r in receipts) or [r["span_id"] for r in receipts] != attempts:
         problems.append("review_record.receipts: per index span, F01-F05 each {shape, writer file:line} and a verdict "
                         f"of {' or '.join(VERDICTS)}")
+    elif _exact(header, REVIEW_HEADER_KEYS) and isinstance(header["files_opened"], list) and isinstance(spans, list) \
+            and not {f"{s['receipt_directory']}/{RECEIPT_ENTRY}" for s in spans if _exact(s, REVIEW_SPAN_KEYS)
+                     and isinstance(s["receipt_directory"], str)} <= set(header["files_opened"]):
+        problems.append("review_record.header.files_opened: every reviewed <receipt_directory>/runner_receipt.json")
     elif any(r["verdict"] != "admissible" for r in receipts):
         holds.append("review_record.receipts: an inadmissible receipt comes to the research lead as a count and a "
                      "shape before anything changes (RL-194 condition 6)")
     sources = review["sources"]
-    sample = doc["row7"].get("sample") if isinstance(doc["row7"], dict) else None
     if not isinstance(sources, list) or not all(
             _exact(s, REVIEW_SOURCE_KEYS) and s["desk_verdict"] in VERDICTS and s["seat_verdict"] in VERDICTS
-            for s in sources) or not isinstance(sample, list) or [s["span_id"] for s in sources] != sample:
-        problems.append("review_record.sources: per sampled span, the desk record's verdict and the seat's, each "
-                        f"{' or '.join(VERDICTS)}")
+            for s in sources) or [s["span_id"] for s in sources] != attempts:
+        problems.append("review_record.sources: per index span (every source of the closed roster, RL-194), the "
+                        f"desk-final's verdict and the seat's, each {' or '.join(VERDICTS)}")
     elif any(s["desk_verdict"] != s["seat_verdict"] or s["seat_verdict"] != "admissible" for s in sources):
         holds.append("review_record.sources: a disagreement or an inadmissible source returns to the research lead")
     return problems + (holds if final else [])
@@ -704,18 +715,21 @@ def public_problems(doc, run_state):
             if text is None or header is None:
                 problems.append(f"{at}: RUN_STATE has no single typed item {number}")
                 continue
-            if header.get("number") != number or header.get("issued_epoch_s") != row[key]["issued_epoch_s"]:
+            if not _int(header.get("number")) or not _int(header.get("issued_epoch_s")) or \
+                    header["number"] != number or header["issued_epoch_s"] != row[key]["issued_epoch_s"]:
                 problems.append(f"{at}.{key}: item {number}'s typed header carries another number or issued_epoch_s")
             if key == "issue_item" and header.get("status") != "ISSUED":
                 problems.append(f"{at}.issue_item: item {number}'s typed status is not ISSUED")
             texts[key] = text
         if len(texts) != 2:
             continue
+        if row["attempt_id"] == PIECE1 and f"Roster {','.join(row['legs'])};" not in texts["issue_item"]:
+            problems.append(f"{at}.legs: the issue item does not print this roster in this order")
         issuers = [n for n in sorted(items) if _issue_lines(items[n], row)]
         if issuers != [row["issue_item"]["number"]]:
             problems.append(f"{at}.issue_item: the items with an ISSUED line naming the span are {issuers}")
         offload = f"JouleWise-offload/{row['attempt_id']}`"
-        copies = [n for n in sorted(items) if offload in (items[n] or "")]
+        copies = [n for n in sorted(items) if (line := _labelled_line(items[n], "**Copy")) and offload in line]
         if copies != [row["check_item"]["number"]]:
             problems.append(f"{at}.check_item: the items that print the span's cloud copy are {copies}")
         check = texts["check_item"]
@@ -857,9 +871,9 @@ def _receipt_gaps(receipt):
     if not isinstance(started, dict) or not _number(started.get("epoch_s")):
         gaps.append((6, "absent field: started.epoch_s"))
     windows = receipt.get("batch_windows")
-    if not isinstance(windows, list) or len(windows) != 1 or not isinstance(windows[0], str) \
-            or not WINDOW.fullmatch(windows[0]):
-        gaps.append((6, "absent field: batch_windows (one HH:MM-HH:MM window, as pin A writes it)"))
+    if not isinstance(windows, list) or not windows or not all(isinstance(w, str) and WINDOW.fullmatch(w)
+                                                               for w in windows):
+        gaps.append((6, "absent field: batch_windows (a non-empty list of HH:MM-HH:MM windows)"))
     return gaps
 
 
@@ -989,10 +1003,27 @@ def _directory(path, dir_fd=None):
     return os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
 
 
-def _read_at(dir_fd, name):
-    """The bytes of regular file ``name`` in ``dir_fd``, opened without following a symlink, or None."""
+def _anchored_directory(path):
+    """A descriptor for ``path`` opened one component at a time from ``/``, each with ``O_NOFOLLOW``: no symlink
+    anywhere on the path (pass a resolved path; on macOS ``/tmp`` and ``/var`` are themselves symlinks)."""
+    absolute = os.path.abspath(path)
+    descriptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
     try:
-        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+        for part in [p for p in absolute.split("/") if p]:
+            following = _directory(part, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = following
+    except OSError:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+def _read_at(dir_fd, name):
+    """The bytes of regular file ``name`` in ``dir_fd``, opened without following a symlink and without blocking on
+    a FIFO, or None for anything that is not a regular file."""
+    try:
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
     except OSError:
         return None
     try:
@@ -1004,27 +1035,51 @@ def _read_at(dir_fd, name):
         os.close(descriptor)
 
 
-def scan_root(root, sums):
-    """Every candidate under a restore root: each entry of ``root`` (dot entries aside) is a candidate, read as
-    ``<entry>/runner_receipt.json``, with ``<sums>/<attempt ID>.SHA256SUMS`` as its inventory, where the attempt ID is
-    the entry's name less a launcher stamp. Every open is descriptor-relative and refuses a symlink, and the two
-    directories themselves must not be symlinks."""
+def _holds_receipt(dir_fd, name):
+    """Whether entry ``name`` is a real directory with a ``runner_receipt.json`` entry; reads no content."""
     try:
-        root_fd, sums_fd = _directory(root), None
+        if not stat.S_ISDIR(os.stat(name, dir_fd=dir_fd, follow_symlinks=False).st_mode):
+            return False
+        inner = _directory(name, dir_fd=dir_fd)
     except OSError:
-        raise Refused("root: not a real directory") from None
+        return False
+    try:
+        os.stat(RECEIPT_ENTRY, dir_fd=inner, follow_symlinks=False)
+    except OSError:
+        return False
+    finally:
+        os.close(inner)
+    return True
+
+
+def scan_root(doc, root, sums):
+    """The candidates under a restore root, by census before any read. Each entry whose name fits an index row's
+    attempt ID (row 1) is a candidate, whatever it is: its ``runner_receipt.json`` and ``<sums>/<attempt>.SHA256SUMS``
+    are read (None when missing, a symlink or not a regular file). Any other entry that is a directory holding a
+    ``runner_receipt.json`` is an unindexed receipt, a candidate that fits no row, and nothing in it is read. Every
+    other entry (a file, a records directory) is ignored unread. Both directories are opened component by component
+    with ``O_NOFOLLOW``."""
+    attempts = [row["attempt_id"] for row in doc["span_index"]]
+    try:
+        root_fd = _anchored_directory(root)
+    except OSError:
+        raise Refused("root: not a real directory on a path without symlinks") from None
+    sums_fd = None
     try:
         try:
-            sums_fd = _directory(sums)
+            sums_fd = _anchored_directory(sums)
         except OSError:
-            raise Refused("sums: not a real directory") from None
+            raise Refused("sums: not a real directory on a path without symlinks") from None
         with os.scandir(root_fd) as entries:
-            names = sorted(entry.name for entry in entries if not entry.name.startswith("."))
+            names = sorted(entry.name for entry in entries)
         candidates = []
         for name in names:
-            stamped = STAMPED.fullmatch(name)
-            attempt = stamped.group(1) if stamped else name
-            inventory = _read_at(sums_fd, f"{attempt}.SHA256SUMS")
+            fitting = [attempt for attempt in attempts if directory_fits(name, attempt)]
+            if not fitting:
+                if _holds_receipt(root_fd, name):
+                    candidates.append(Candidate(name, None, None))
+                continue
+            inventory = _read_at(sums_fd, f"{fitting[0]}.SHA256SUMS")
             try:
                 span_fd = _directory(name, dir_fd=root_fd)
             except OSError:
@@ -1081,7 +1136,7 @@ def main(argv=None):
                   f"{' and ' + args.manifest if args.manifest else ''}; {len(kit_files)} kit file(s); "
                   f"{len(problems)} problem(s)")
             return 0 if not problems else 1
-        projection, refusals = project(doc, strict_json(_read(args.manifest)), scan_root(args.root, args.sums))
+        projection, refusals = project(doc, strict_json(_read(args.manifest)), scan_root(doc, args.root, args.sums))
     except Refused as error:
         print(f"REFUSED {error}")
         return 2
