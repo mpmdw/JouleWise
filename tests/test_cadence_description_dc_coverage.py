@@ -11,6 +11,12 @@ from tests import test_desc_looks_acceptance as fixture
 from tests.fixtures.description_worlds import DescriptionWorld
 
 
+def setUpModule():
+    # In-process snapshots stand in for RL-184's board probe. The frozen
+    # suite's children read its invented IOPlatformUUID instead.
+    unittest.enterModuleContext(patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD))
+
+
 def _select_meter_points(directory, keep, *, poison=None):
     path = directory / "dc_points.csv"
     with path.open(newline="", encoding="utf-8") as stream:

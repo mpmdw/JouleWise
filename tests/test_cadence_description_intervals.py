@@ -19,6 +19,12 @@ from tests import test_desc_looks_acceptance as fixture
 from tests.fixtures.description_worlds import DescriptionWorld
 
 
+def setUpModule():
+    # In-process snapshots stand in for RL-184's board probe. The frozen
+    # suite's children read its invented IOPlatformUUID instead.
+    unittest.enterModuleContext(patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD))
+
+
 RAIL_FOR_CHANNEL = {
     "cpu_rail": "cpu_power", "gpu_rail": "gpu_power", "ane_rail": "ane_power",
     "rail_sum": "ane_power",

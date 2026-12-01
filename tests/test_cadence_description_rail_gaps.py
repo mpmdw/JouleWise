@@ -2,7 +2,6 @@
 
 import csv
 from decimal import Decimal
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -11,6 +10,12 @@ from unittest.mock import patch
 from joulewise.cadence_looks import description as reader
 from tests import test_desc_looks_acceptance as fixture
 from tests.fixtures.description_worlds import DescriptionWorld
+
+
+def setUpModule():
+    # In-process snapshots stand in for RL-184's board probe. The frozen
+    # suite's children read its invented IOPlatformUUID instead.
+    unittest.enterModuleContext(patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD))
 
 
 def _omit_ane(directory, start, stop, *, announced, poison=False):
@@ -54,8 +59,7 @@ def _with_rail_intervals(directory, rows):
 class RailGapPeriodTests(unittest.TestCase):
     def test_stability_reconciles_recording_before_testing_sparse_support(self):
         with TemporaryDirectory() as temporary, \
-                patch.object(reader.socket, "gethostname", return_value=fixture.FIXTURE_BOARD), \
-                patch.dict(os.environ, R190_NODENAME=fixture.FIXTURE_BOARD):
+                patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD):
             world = fixture.World(Path(temporary).resolve() / "world", fixture.IDS[1])
             key = min(world.good)
             folder = world.copy / key
@@ -84,8 +88,7 @@ class RailGapPeriodTests(unittest.TestCase):
             self.assertEqual(trace.read_bytes(), original)
 
     def test_authenticated_scorers_preserve_recorded_interval_membership(self):
-        with patch.object(reader.socket, "gethostname", return_value=fixture.FIXTURE_BOARD), \
-                patch.dict(os.environ, R190_NODENAME=fixture.FIXTURE_BOARD):
+        with patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD):
             for look in fixture.IDS[:2]:
                 with self.subTest(look=look), TemporaryDirectory() as temporary:
                     world = DescriptionWorld(Path(temporary).resolve() / "world", look)
@@ -206,8 +209,7 @@ class RailGapPeriodTests(unittest.TestCase):
                 signal.average("rail_sum", 0, 100)
 
     def test_authenticated_scorers_keep_gpu_when_rail_intervals_do_not_join(self):
-        with patch.object(reader.socket, "gethostname", return_value=fixture.FIXTURE_BOARD), \
-                patch.dict(os.environ, R190_NODENAME=fixture.FIXTURE_BOARD):
+        with patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD):
             for look in fixture.IDS[:2]:
                 with self.subTest(look=look), TemporaryDirectory() as temporary:
                     world = DescriptionWorld(Path(temporary).resolve() / "world", look)

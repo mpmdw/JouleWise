@@ -5,9 +5,16 @@ from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from joulewise.cadence_looks import description as reader
 from tests import test_desc_looks_acceptance as fixture
+
+
+def setUpModule():
+    # In-process snapshots stand in for RL-184's board probe. The frozen
+    # suite's children read its invented IOPlatformUUID instead.
+    unittest.enterModuleContext(patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD))
 
 
 class RegisteredRecoveryGridTests(unittest.TestCase):

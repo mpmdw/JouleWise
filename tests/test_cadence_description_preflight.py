@@ -6,7 +6,6 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -21,10 +20,9 @@ from tests.fixtures.description_worlds import DescriptionWorld
 
 
 def setUpModule():
-    # These tests exercise admission gates beyond the pre-integration host check.
-    # Keep the frozen suite's independent hardware observations in its own tests.
-    unittest.enterModuleContext(patch.object(socket, "gethostname", return_value=fixture.FIXTURE_BOARD))
-    unittest.enterModuleContext(patch.dict(os.environ, R190_NODENAME=fixture.FIXTURE_BOARD))
+    # These tests exercise admission gates beyond RL-184's host check. In-process
+    # snapshots stand in for the board probe; children read the invented ioreg.
+    unittest.enterModuleContext(patch.object(reader, "execution_host", return_value=fixture.FIXTURE_BOARD))
 
 
 def _native_path(name):

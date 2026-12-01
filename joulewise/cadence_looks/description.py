@@ -17,7 +17,6 @@ import math
 import os
 from pathlib import Path
 import re
-import socket
 import stat
 from statistics import mean, variance
 import subprocess
@@ -83,6 +82,31 @@ AUTHORITY = {
 
 class Refusal(ValueError):
     """An absent, inconsistent or unauthorized description binding."""
+
+
+EXECUTION_HOST = re.compile(r"hw1:[0-9a-f]{64}")
+_EXECUTION_HOST_MATERIAL = "joulewise.execution_host.v1:"
+
+
+def execution_host():
+    """Return RL-184's host token (RLD:20991) without publishing the hardware UUID.
+
+    The algorithm is the one the lm-interim-01 look path executed
+    (look/2026-11-26-lm-interim-01-main, manifest.execution_host). Main does
+    not carry that module, so the description reader computes the same token.
+    """
+    try:
+        probe = subprocess.run(["/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+                               capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        raise Refusal("host-id: could not read IOPlatformUUID") from None
+    properties = re.findall(rb'(?m)^[ \t|]*"IOPlatformUUID"[ \t]*=[ \t]*([^\r\n]*)', probe.stdout)
+    uuid_pattern = rb'"([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})"[ \t]*'
+    uuid = re.fullmatch(uuid_pattern, properties[0]) if len(properties) == 1 else None
+    if uuid is None:
+        raise Refusal("host-id: expected exactly one UUID-shaped IOPlatformUUID")
+    material = (_EXECUTION_HOST_MATERIAL + uuid[1].decode("ascii").upper()).encode("utf-8")
+    return "hw1:" + sha256(material).hexdigest()
 
 
 class IntervalLedgerMismatch(Refusal):
@@ -310,7 +334,10 @@ class Snapshot:
         self.row = _select_row(self.ledger, look)
         require(self.row["status"] == ("committed" if stage == "stage1" else "stage1_committed"),
                 "wrong look ledger status")
-        require(self.row["execution_host"] == socket.gethostname(), "wrong execution host")
+        # RL-184 §1.2 and RL-190 §3.6: the committed row names the hw1: board
+        # token. The hostname is never read and cannot decide the binding.
+        require(token(self.row["execution_host"], EXECUTION_HOST)
+                and self.row["execution_host"] == execution_host(), "wrong execution host")
         self.commit = _binding_commit(self.book, self.ledger_path, self.row)
         self.registration = self.row["registration_commit"]
         require(self.registration != self.commit and self.book.ancestor(self.registration, self.commit),
