@@ -4,6 +4,8 @@ Every world here is the frozen look-path bundle fixture, or one of freezes 2 and
 file is read.
 """
 
+from dataclasses import replace
+import fcntl
 from hashlib import sha256
 import json
 import os
@@ -24,8 +26,11 @@ from joulewise.cadence_looks import controls_time_fields as blind
 from joulewise.cadence_looks.controls_analysis import ScriptKind
 from joulewise.cadence_looks.controls_inputs import IDS
 from joulewise.cadence_looks.controls_layout import GateRefusal
+from joulewise.cadence_looks.controls_book import ORIGIN
 from joulewise.cadence_looks.controls_manifest import canonical
+from joulewise.hazards.smc import KEYS as SMC_KEYS
 from tests.contracts.cadence_looks import look_path_driver as registrar
+from tests.git_fixture import init_git_fixture
 
 
 HERE = Path(__file__).resolve().parent
@@ -38,17 +43,36 @@ REFERRED = {"boot_mismatch", "ambiguous_overlap"}
 HIDDEN = {"L002": 512, "L005": 128, "L008": 256, "L009": 512, "L011": 256, "L012": 128}
 CHANNELS = ("gpu_rail", "cpu_rail", "rail_sum", "dc_in")
 SENTINELS = ("91827.375", "19.8375")
-CLI = ("import sys\n"
-       "from joulewise.cadence_looks.controls_dc_certificates import main\n"
-       "raise SystemExit(main(sys.argv[1:], synthetic=True))\n")
+H_CAP_NS = 100_000_000                  # RL-202 section 1.6: H at most 100 ms
+STRICT_CLI = ("import sys\n"
+              "from joulewise.cadence_looks import controls_dc_certificates as command\n"
+              "raise SystemExit(command.main(sys.argv[1:], synthetic=True))\n")
+# Every synthetic world sits on one volume, so the CLI used for the other properties waives the separate-volume
+# rule alone; test_the_output_must_sit_on_another_volume runs the strict command.
+CLI = STRICT_CLI.replace("raise SystemExit", "command._volumes = lambda *_: None\nraise SystemExit")
+REAL_VOLUMES = certify._volumes
 
 
 def digest(raw):
     return sha256(raw).hexdigest()
 
 
+class Unread:
+    """A rail reading the blind path must pass along without looking at it."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def _interpreted(self, *_):
+        raise AssertionError("a rail reading was interpreted")
+
+    __float__ = __int__ = __index__ = __str__ = __format__ = __bool__ = __hash__ = __eq__ = __lt__ = __len__ = \
+        __add__ = __iter__ = __bytes__ = _interpreted
+
+
 class World:
-    """One synthetic tree: both span copies, their offload manifests outside the copies, and the two Check items."""
+    """One synthetic tree: both span copies, their offload manifests outside the copies, and a clone whose main
+    commits the two Check items."""
 
     def __init__(self, base, pristine, build=None):
         self.base = base
@@ -62,7 +86,11 @@ class World:
         self.kit = self.root / "authority/kit.json"
         self.offload = base / "offload"
         self.offload.mkdir()
-        self.run_state = base / "RUN_STATE.md"
+        self.book = base / "book"
+        self.book.mkdir()
+        init_git_fixture(self.book, "--quiet")
+        registrar.git(self.book, "remote", "add", "origin", ORIGIN)
+        self.run_state = self.book / "RUN_STATE.md"
         self.write_checks()
 
     def manifest(self, span):
@@ -79,9 +107,10 @@ class World:
             lines += [f"{2 * index - 1}. **Synthetic close {span}**",
                       f"{2 * index}. **Synthetic Check {span} {named}**"]
         self.run_state.write_text("\n\n".join(lines) + "\n")
+        self.checks_commit = registrar.commit(self.book, "Synthetic Checks")
 
     def common(self, out=None):
-        return ["--source", str(self.spans), "--run-state", str(self.run_state),
+        return ["--source", str(self.spans), "--book", str(self.book), "--checks-commit", self.checks_commit,
                 "--runner-commit", registrar.RUNNER, "--out", str(out or self.private)]
 
     def pins_argv(self, out=None):
@@ -101,9 +130,9 @@ class World:
         certify.run(self.pins_argv())
         return certify.run(self.certify_argv(), synthetic=True)
 
-    def cli(self, argv):
-        result = subprocess.run([sys.executable, "-B", "-c", CLI, *argv], capture_output=True, check=False,
-                                cwd=ROOT)
+    def cli(self, argv, *, strict=False):
+        result = subprocess.run([sys.executable, "-B", "-c", STRICT_CLI if strict else CLI, *argv],
+                                capture_output=True, check=False, cwd=ROOT)
         return result.returncode, result.stdout, result.stderr
 
     def routing(self):
@@ -167,6 +196,7 @@ class DcRoutingTests(TestCase):
         self.assertEqual(document["quorum"], dict(gpu_rail=True, cpu_rail=True, rail_sum=True, dc_in=False))
         self.assertEqual(document["routes"], ["ed"])
         self.assertEqual(document["disposition_route"], "closed")
+        self.assertFalse(document["disposition_actionable"])
 
     def test_classes_rows_and_routes(self):
         document = json.loads(certify.routing(
@@ -182,6 +212,21 @@ class DcRoutingTests(TestCase):
         # L005 128, L009 512, L011 256, L012 128 still fit DC-in.
         self.assertEqual(document["routes"], ["research_lead_disposition", "research_lead_referral"])
         self.assertEqual(document["disposition_route"], "open")
+        self.assertTrue(document["disposition_actionable"])
+
+    def test_a_dc_in_quorum_hold_goes_to_ed_and_asks_no_disposition(self):
+        # L008 needs a disposition and L005, L012 sit outside the DC-in fit: DC-in keeps two hidden legs at 512
+        # and one at 256. No disposition restores that, so Ed is the route; the eligible leg stays listed for
+        # review, and the mandatory referral of L002 stays with the research lead.
+        codes = {"L008": "stream_unclosed", "L002": "boot_mismatch"}
+        document = json.loads(certify.routing(fake_inputs(codes=codes, dc_unfit=("L005", "L012")), {}))
+        self.assertFalse(document["quorum"]["dc_in"])
+        self.assertEqual([row["leg_id"] for row in document["requests"]], ["L008"])
+        self.assertFalse(document["disposition_actionable"])
+        self.assertEqual(document["routes"], ["research_lead_referral", "ed"])
+        document = json.loads(certify.routing(fake_inputs(codes={"L008": "stream_unclosed"},
+                                                          dc_unfit=("L005", "L012")), {}))
+        self.assertEqual(document["routes"], ["ed"])
 
     def test_the_route_closes_only_when_all_twelve_read_ok(self):
         self.assertEqual(json.loads(certify.routing(fake_inputs(), {}))["disposition_route"], "closed")
@@ -206,6 +251,10 @@ class DcCertificateTests(TestCase):
         cls.base = Path(temporary.name).resolve()
         cls.pristine = cls.base / "pristine"
         FROZEN["unpack"](cls.pristine)
+        # Every synthetic world sits on one volume; test_the_output_must_sit_on_another_volume restores the rule.
+        waiver = patch.object(certify, "_volumes", lambda *_: None)
+        waiver.start()
+        cls.addClassCleanup(waiver.stop)
 
     def world(self, name, build=None):
         directory = self.base / name
@@ -237,8 +286,17 @@ class DcCertificateTests(TestCase):
         self.assertEqual(routing["disposition_route"], "closed")
         self.assertEqual([row["certificate_sha256"] for row in routing["legs"]],
                          [digest(raw) for raw in ours.values()])
-        self.assertEqual((routing["kit_sha256"], routing["run_state_sha256"]),
-                         (digest(world.kit.read_bytes()), digest(world.run_state.read_bytes())))
+        self.assertEqual((routing["kit_sha256"], routing["checks_commit"], routing["run_state_sha256"]),
+                         (digest(world.kit.read_bytes()), world.checks_commit, digest(world.run_state.read_bytes())))
+        self.assertEqual(routing["close_receipt_sha256"],
+                         [digest((world.spans / span / "runner_receipt.json").read_bytes()) for span in SPANS])
+        self.assertFalse(routing["disposition_actionable"])
+        # An independent oracle for H: every ok leg's half-width is within the cap and is the certificate's.
+        for row in routing["legs"]:
+            certificate = json.loads(ours[row["leg_id"] + ".json"])
+            self.assertEqual(row["H_ns"], certificate["H_ns"])
+            self.assertIs(type(row["H_ns"]), int)
+            self.assertTrue(0 < row["H_ns"] <= H_CAP_NS, row["H_ns"])
         # A rerun on the same inputs is a no-op, and its summary is the same line.
         before = {path: path.stat().st_mtime_ns for path in world.private.rglob("*")}
         self.assertEqual(world.run(), line)
@@ -280,6 +338,7 @@ class DcCertificateTests(TestCase):
                 else:
                     self.assertEqual((routing["requests"], routing["referrals"]), (entries, []))
                     self.assertEqual(routing["routes"], ["research_lead_disposition"])
+                    self.assertTrue(routing["disposition_actionable"])
                 # Five hidden legs over three levels keep DC-in without L002.
                 self.assertEqual(routing["quorum"], dict.fromkeys(CHANNELS, True))
 
@@ -290,10 +349,12 @@ class DcCertificateTests(TestCase):
                 line = world.run()
                 routing = world.routing()
                 affected = set(VARIANTS["missing"](profile))
+                # The eligible legs stay listed for review, but the actionable route is Ed alone.
                 self.assertEqual({row["leg_id"] for row in routing["requests"]}, affected)
-                self.assertEqual(routing["routes"], ["research_lead_disposition", "ed"])
+                self.assertFalse(routing["disposition_actionable"])
+                self.assertEqual(routing["routes"], ["ed"])
                 self.assertEqual(routing["quorum"], dict(gpu_rail=True, cpu_rail=True, rail_sum=True, dc_in=False))
-                self.assertIn(" dc_in_quorum=no routes=research_lead_disposition,ed ", line)
+                self.assertIn(" dc_in_quorum=no routes=ed ", line)
                 if profile == "three_left":
                     # Disposing of every requested leg does not get past stage 1: the case is Ed's.
                     status, stderr, _ = world.stage1(world.disposition())
@@ -323,6 +384,15 @@ class DcCertificateTests(TestCase):
             self.assertFalse(any(value in text for value in SENTINELS), "converted a blind value")
             return original_convert(kind, text)
 
+        original_rows = reader.rail_rows
+        lexed = []
+
+        def guarded_rows(payload):
+            # The reading column reaches the blind path only as an object that refuses every interpretation.
+            for row in original_rows(payload):
+                lexed.append(None)
+                yield [row[0], Unread(row[1]), *row[2:]]
+
         with patch.object(reader.meter, "samples", side_effect=refuse), \
                 patch.object(reader.meter, "parse_bytes", side_effect=refuse), \
                 patch.object(reader.meter, "parse", side_effect=refuse), \
@@ -331,8 +401,10 @@ class DcCertificateTests(TestCase):
                 patch.object(reader, "decoded_stream", side_effect=refuse), \
                 patch.object(reader, "_attach_dc", side_effect=refuse), \
                 patch.object(reader, "_join_native_rails", side_effect=refuse), \
+                patch.object(reader, "rail_rows", guarded_rows), \
                 patch("json.loads", guarded_loads), patch.object(blind, "_convert", guarded_convert):
             world.run()
+        self.assertTrue(lexed, "the rail guard saw no row")
         before = {name: json.loads(raw) for name, raw in world.certificates().items()}
 
         changed = self.world("blind-readings", self.plant_sentinels)
@@ -349,8 +421,19 @@ class DcCertificateTests(TestCase):
 
     @staticmethod
     def plant_sentinels(root):
-        """Two opaque values the lexer must pass over unconverted, as the look's own blind guard plants them."""
+        """Opaque values the blind path must pass over unconverted, as the look's own blind guard plants them: in
+        the config and episode JSON, the rail CSV's reading column and the meter stream's SMC values."""
         span, _, bundle = FROZEN["location"](root, "L002")
+        rails = bundle / "power_trace.csv"
+        header, first, *rest = rails.read_text().split("\n")
+        cells = first.split(",")
+        cells[header.split(",").index("power_w")] = SENTINELS[0]
+        rails.write_text("\n".join([header, ",".join(cells), *rest]))
+        stream = span / "hazards/meter/stream-001.jsonl"
+        key = next(name for name in SMC_KEYS if name not in ("B0AC", "B0AV"))
+        raw = stream.read_bytes()
+        assert b'"smc":{}' in raw
+        stream.write_bytes(raw.replace(b'"smc":{}', b'"smc":{"%s":%s}' % (key.encode(), SENTINELS[1].encode()), 1))
         config = json.loads((bundle / "config.json").read_bytes())
         config["run_metadata"]["ambient_temp_c"] = float(SENTINELS[1])
         FROZEN["dump"](bundle / "config.json", config)
@@ -468,3 +551,175 @@ class DcCertificateTests(TestCase):
                     certify.run(linked.pins_argv())
                 self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT INPUT_BINDING\n")
                 self.assertFalse((linked.private / "input-pins.json").exists())
+
+    def test_a_control_file_of_another_role_is_refused_before_it_is_decoded(self):
+        world = self.world("wrong-role")
+        certify.run(world.pins_argv())
+        pins = world.private / "input-pins.json"
+        original_loads, original_convert = json.loads, blind._convert
+        decoded = []
+
+        def guarded_loads(raw, *args, **kwargs):
+            text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw
+            decoded.extend(value for value in SENTINELS if value in text)
+            return original_loads(raw, *args, **kwargs)
+
+        def guarded_convert(kind, text):
+            decoded.extend(value for value in SENTINELS if value in text)
+            return original_convert(kind, text)
+
+        stray = world.base / "stray.json"
+        documents = {
+            # A reading file handed in as the kit or as the pin list, with its own matching digest.
+            "reading": b'{"power_w":%s,"voltage_v":%s}' % (SENTINELS[0].encode(), SENTINELS[1].encode()),
+            # A pin list with the right schema and a member outside its closed shape.
+            "extra member": pins.read_bytes()[:-1] + b',"power_w":%s}' % SENTINELS[0].encode(),
+            # A kit-shaped role probe that names another schema.
+            "other schema": b'{"campaign_id":"cl-ctl-01","power_w":%s,"schema":"joulewise.other.v1"}'
+                            % SENTINELS[0].encode(),
+        }
+        for role in ("kit", "pins"):
+            for label, document in documents.items():
+                with self.subTest(role=role, document=label):
+                    stray.write_bytes(document)
+                    argv = world.certify_argv()
+                    argv[argv.index("--" + role) + 1] = str(stray)
+                    argv[argv.index(f"--{role}-sha256") + 1] = digest(document)
+                    with patch("json.loads", guarded_loads), patch.object(blind, "_convert", guarded_convert):
+                        with self.assertRaises(GateRefusal) as caught:
+                            certify.run(argv, synthetic=True)
+                    self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT INPUT_BINDING\n")
+                    self.assertEqual(decoded, [])
+                    self.assertFalse((world.private / certify.CERTIFICATES).exists())
+
+    def test_the_checks_come_from_a_main_commit_never_from_caller_text(self):
+        world = self.world("checks-commit")
+        certify.run(world.pins_argv())
+        good = world.checks_commit
+        # A commit beside main, with the same Check text, is not on main's first-parent line.
+        registrar.git(world.book, "checkout", "--quiet", "-b", "side")
+        (world.book / "side.txt").write_text("synthetic\n")
+        registrar.git(world.book, "add", "side.txt")
+        registrar.git(world.book, "-c", "user.email=ctl-fixture@example.invalid", "-c", "user.name=ctl fixture",
+                      "commit", "--quiet", "-m", "Synthetic side commit")
+        side = registrar.git(world.book, "rev-parse", "HEAD")
+        argv = world.certify_argv()
+        argv[argv.index("--checks-commit") + 1] = side
+        self.assertEqual(world.cli(argv), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        # The old caller-supplied text flag no longer exists.
+        argv = world.certify_argv()
+        argv[argv.index("--book"):argv.index("--book") + 2] = ["--run-state", str(world.run_state)]
+        self.assertEqual(world.cli(argv), (2, b"", b"REFUSE DC-CERT USAGE\n"))
+        self.assertFalse((world.private / certify.CERTIFICATES).exists())
+        argv = world.certify_argv()
+        self.assertEqual(argv[argv.index("--checks-commit") + 1], good)
+        self.assertEqual(world.cli(argv)[0], 0)
+
+    def test_the_output_must_sit_on_another_volume(self):
+        world = self.world("same-volume")
+        self.assertEqual(world.cli(world.pins_argv(), strict=True), (2, b"", b"REFUSE DC-CERT LAYOUT\n"))
+        self.assertEqual(list(world.private.iterdir()), [])
+        with patch.object(certify, "_volumes", REAL_VOLUMES):
+            with self.assertRaises(GateRefusal) as caught:
+                certify.run(world.pins_argv())
+        self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT LAYOUT\n")
+
+    def test_publication_rechecks_the_layout_and_one_publisher_holds_the_lock(self):
+        world = self.world("moved")
+        destination = world.spans / "ctl-01-s01" / "moved-private"
+        original = certify._disjoint
+        calls = []
+
+        def move_after_check(private, source):
+            original(private, source)
+            calls.append(None)
+            if len(calls) == 1:
+                os.rename(world.private, destination)
+
+        with patch.object(certify, "_disjoint", move_after_check):
+            with self.assertRaises(GateRefusal) as caught:
+                certify.run(world.pins_argv())
+        self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT LAYOUT\n")
+        self.assertEqual(list(destination.iterdir()), [])
+
+        held = self.world("held")
+        fd = os.open(held.private, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            self.assertEqual(held.cli(held.pins_argv()), (2, b"", b"REFUSE DC-CERT BUSY\n"))
+        finally:
+            os.close(fd)
+        self.assertEqual(list(held.private.iterdir()), [])
+
+    def test_existing_outputs_are_compared_before_anything_is_created(self):
+        world = self.world("publish")
+        certify.run(world.pins_argv())
+        routing = world.private / certify.ROUTING
+        # A routing document that does not match refuses before the certificate directory is made.
+        routing.write_bytes(b"prior routing bytes")
+        routing.chmod(0o600)
+        self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertFalse((world.private / certify.CERTIFICATES).exists())
+        self.assertEqual(routing.read_bytes(), b"prior routing bytes")
+        routing.unlink()
+        # An interrupted run (certificates, no routing document) completes on the rerun.
+        line = world.run()
+        expected = routing.read_bytes()
+        routing.unlink()
+        (world.private / certify.CERTIFICATES / "L012.json").unlink()
+        self.assertEqual(world.run(), line)
+        self.assertEqual(routing.read_bytes(), expected)
+        # A routing document beside an incomplete set refuses, and the set is not completed under it.
+        (world.private / certify.CERTIFICATES / "L012.json").unlink()
+        self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertFalse((world.private / certify.CERTIFICATES / "L012.json").exists())
+
+    def test_the_census_keeps_an_unlisted_link_and_checks_both_spans_first(self):
+        world = self.world("census-link")
+        os.link(world.manifest("ctl-01-s01"), world.spans / "ctl-01-s01" / "unlisted-copy")
+        with self.assertRaises(GateRefusal) as caught:
+            certify.run(world.pins_argv())
+        self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT INPUT_BINDING\n")
+        self.assertFalse((world.private / "input-pins.json").exists())
+
+        # A malformed second span refuses before the first span's (missing) manifest is opened.
+        ordered = self.world("census-order")
+        argv = ordered.pins_argv()
+        first = argv.index("--span")
+        argv[first + 4] = str(ordered.base / "missing.SHA256SUMS")
+        argv[argv.index("--span", first + 1) + 1] = "../synthetic"
+        self.assertEqual(ordered.cli(argv), (2, b"", b"REFUSE DC-CERT ROSTER_IDENTIFIER\n"))
+
+
+class SelectionOracleTests(TestCase):
+    """H and the code from hand-derived timing, independent of the fixture's producer (RL-202 sections 1.5-1.6)."""
+
+    timing = SimpleNamespace(start_ns=20, end_ns=80, epoch_minus_monotonic_ns=100, boot_id="same")
+    header = dict(start_raw_ns=7, start_mono_ns=0, start_real_ns=100, rate_idx=2, boot_id="same")
+    fit = dict(filtered=False, request_rtt_ms_max=79, excess_latency_ms_min=0)
+
+    def stream(self, **changes):
+        base = reader.StreamTiming("synthetic", self.header, dict(end_raw_ns=107, end_mono_ns=100), True, self.fit,
+                                   (7, 107))
+        return replace(base, **changes)
+
+    def test_half_width_cap_and_filtered_h(self):
+        self.assertEqual(reader.CAP_NS, H_CAP_NS)
+        # The bracket's 100 ms sits exactly on the cap.
+        selection = reader.select_dc(self.timing, [self.stream()])
+        self.assertEqual((selection.code, selection.evidence()["H_ns"]), ("ok", H_CAP_NS))
+        # One more nanosecond of clock spread is over it.
+        spread = self.stream(trailer=dict(end_raw_ns=108, end_mono_ns=100))
+        selection = reader.select_dc(self.timing, [spread])
+        self.assertEqual((selection.code, selection.evidence()["H_ns"]), ("half_width_over_cap", H_CAP_NS + 1))
+        # The filtered fit's latency bound replaces the request round trip.
+        filtered = replace(spread, fit=dict(self.fit, filtered=True, excess_latency_ms_min=-0.25))
+        selection = reader.select_dc(self.timing, [filtered])
+        self.assertEqual((selection.code, selection.evidence()["H_ns"]), ("ok", 24_250_001))
+
+    def test_mixed_candidates_take_the_registered_precedence(self):
+        unclosed = self.stream(path="unclosed", trailer=None)
+        wrong_boot = self.stream(path="other-boot", header=dict(self.header, boot_id="wrong"))
+        self.assertEqual(reader.select_dc(self.timing, [unclosed]).code, "stream_unclosed")
+        self.assertEqual(reader.select_dc(self.timing, [unclosed, wrong_boot]).code, "boot_mismatch")
+        self.assertEqual(reader.select_dc(self.timing, [unclosed, wrong_boot, self.stream()]).code, "ok")
