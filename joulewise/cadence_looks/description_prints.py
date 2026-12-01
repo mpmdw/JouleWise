@@ -35,6 +35,10 @@ RAIL_CSV_COLUMNS = ("interval_start_s", "interval_end_s", "timestamp_s", "source
 REASON_RANK = (INTERVAL_LEDGER_MISMATCH, "rail_manifest", "meter_absent", "meter_contaminated", "coverage",
                "meter_gap", "nonpositive_level", "nonpositive_denominator", "crossed_before_span",
                "crossing_unobserved", "over 1 s", "stream_end")
+# RL-202 section 3: the null reasons hold.json can carry are a closed list, made from this source and equal to
+# the list lm-ctl-01 pins (lm-ctl-01.hold-reasons.v1.json). The whole-member form is the ledger mismatch alone.
+HOLD_LEAF_REASONS = frozenset(("coverage", "fewer_than_two", "meter_absent", "meter_contaminated", "meter_gap",
+                               "rail_manifest"))
 
 
 class Refusal(ValueError):
@@ -612,6 +616,16 @@ def _hold(signal, start):
     return result
 
 
+def _closed_hold(hold):
+    """The writer fails closed on a hold reason outside the list (RL-202 section 3)."""
+    for channel in CHANNELS:
+        row = hold[channel]
+        used = {value["reason"] for value in row.values() if isinstance(value, dict) and "reason" in value}
+        used.update(reason for reasons in row.get("drop_reasons", {}).values() for reason in reasons)
+        require(used <= HOLD_LEAF_REASONS, "hold reason outside the closed list")
+    return hold
+
+
 def _drift(windows):
     """Least-squares slope of the 10 s window means on their midpoints, in W per 600 s."""
     if len(windows) < 2:
@@ -777,7 +791,7 @@ def leg_values(signal, detail):
     turn_start, first, last = (signal.stamps_ns[name] for name in ("turn_start_s", "first_token_s", "last_token_s"))
     require(turn_start < first < last, "invalid projected turn stamps")
     quiet = next(lo for lo, hi in op["quiet_spans_ns"] if hi - lo >= HOLD_NS)
-    hold = _hold(signal, quiet)
+    hold = _closed_hold(_hold(signal, quiet))
     baseline = {channel: hold[channel]["mean_w"] for channel in CHANNELS}
     energy = {channel: _above_hold(signal, channel, baseline[channel], turn_start, last + NS_PER_SECOND, average=False)
               for channel in CHANNELS}

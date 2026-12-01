@@ -1,0 +1,156 @@
+# lm-inst-01 executor on main, 2026-12-01
+
+Draft PR #986, branch `look/2026-12-01-inst01-executor`, base `origin/main` at `c1822cd99`. Builder: Claude
+Mythos 5.2. A from-scratch executor for the one description look `lm-inst-01` (instrument floors, 36 positions of
+`f2-inst-01..03`), written as a lean alternative to reviving PR #868. `lm-stab-01`, `lm-stab-02` and `lm-hp-01`
+are not built. No custody, energy, power, meter, transcript, sealed or restricted file was opened; every
+observation in every test is invented.
+
+**Status: see the last section.** Results below are marked LOCAL (this seat, Python 3.13) or HOSTED (PR #986 CI).
+
+## What was built
+
+| File | Lines | What it is |
+|---|---|---|
+| `joulewise/cadence_looks/description.py` | 1,011 | Ledger row and manifest admission, exact-path and root-identity checks, the energy-blind census, the gates, `score`. The manifest's `reader` pin |
+| `joulewise/cadence_looks/description_prints.py` | 821 | One leg's interval admission and the hold, turn, gain and edge prints, in exact rationals |
+| `joulewise/cadence_looks/description_worker.py` | 160 | Process boundary: `host-id`, `stage1`, `stage2`, `validate-public`; reservation, confinement, publication |
+| `joulewise/cadence_looks/description_verify.py` | 107 | RL-194a hash-only verifier, run as a separate `-I` process |
+| `scripts/cadence_description_run.py` | 14 | Launcher, same path and arguments as PR #868 |
+| `tests/contracts/description_looks/frozen_suite.py` | 100 | Collector that cuts the frozen suite to its `lm-inst-01` cases |
+| `tests/contracts/description_looks/test_inst01_builder.py` | 610 | This build's own checks |
+
+Executor code is 2,113 lines against PR #868's 2,523 for three looks (`description.py` 2,246, worker 143, inputs
+120, launcher 14). The whole PR is 2,961 added lines outside three sets of bytes carried over unchanged:
+
+- **PR #868's frozen suite v5** (`tests/contracts/description_looks/frozen/`): five test modules, the design
+  archive, the stability index and the edge oracle, all eight digests equal to `description-v5.sha256`.
+- **PR #868's `lm-inst-01` schemas** (`stage1`, `output`, `restricted`) and its v2 manifest schema with the optional
+  RL-194 `inputs` envelope (sha256 `671bfcb6…`).
+- **lm-interim-01's step-3 loader** `joulewise/cadence_looks/step3_energy_ratios.py`, sha256 `84a1a553…`, the blob
+  at `eb449af64` and at the execution checkout `471142a7b`. Main keeps the interim look's code in history, not in
+  its tree, and RL-181 section 2.4 reads the GPU rail through this loader, so the file is on disk here and the
+  executor execs only `load_gpu_trace` from it.
+
+Reused from main without change: `manifest_dispatch.py` (final validator, notices, descriptor handling),
+`transfer_release.py` (stream confinement, failure type names), `custody_pins.py` (pin list, Check chain),
+`description_inputs.py` (`PinnedInput`), `scripts/run_state_items.py` (typed lead items). `description.py` pins
+every file it executes besides the manifest's eight code pins (`EXECUTABLE_DEPENDENCIES`), and the worker refuses
+if any other module of this checkout is imported.
+
+## Contract kept from PR #868
+
+- **Command line.** `scripts/cadence_description_run.py {stage1|stage2|validate-public} --repo R --look-id
+  lm-inst-01 [--candidate P]`; the final manifest is validated by the child `python -m
+  joulewise.cadence_looks.manifest_dispatch validate MANIFEST --final`. Exit 0, exit 2 before any read, exit 1 with
+  `stage2_error` and a type name after the first read.
+- **Entry points and seams the frozen suite calls:** `Snapshot`, `census`, `verify_gates`, `score`, `Signals`,
+  `print_leg`, `step3_reader`, `_support_metadata`, `Signals.interval_values`, `_interval_refusal`, `average`,
+  `cross`, and a `validate_public` that returns the public bytes before the reservation.
+- **Schemas.** Stage 1, `PUBLIC.json` (five fields, plus `n_interval_ledger_mismatch` under RL-194 pins) and the
+  four custody tables are written to PR #868's schemas unchanged.
+- **What lm-ctl-01 consumes (RL-197).** Main's own `controls_manifest._instrument_schema`, `_instrument_members`
+  and `_hold_pool` are run in the builder tests on this executor's manifest, restricted schema, stage-1 artifact
+  and `hold.json`, with the reason vocabulary of `lm-ctl-01.hold-reasons.v1.json`. They accept it, including the
+  whole-member `interval_ledger_mismatch` form. LOCAL: pass.
+
+## PR #868 defects not reproduced
+
+| Finding | What this executor does | Check |
+|---|---|---|
+| N4-5, time budget against the kit ceiling | `over_time_budget` is wall time against the leg's own planner budget; the kit's `leg_budget_s` only bounds that budget | builder `Stage1.test_n4_5_*` |
+| N4-6, `span_id` KeyError | `SPAN_ID_SOURCES`: the receipt's `span_id`, then an issued-item hook that returns nothing. A span no source answers refuses naming the receipt and RL-200a | builder `Stage1.test_n4_6_*`, `test_rl200a_*` |
+| N4-7, hostname | RL-184's `hw1:` literal from `ioreg`, compared at the worker boundary before the reservation; the row must carry a `hw1:` value | frozen RL-190 `host_lm_inst_01_*`; builder `HostLiteral` |
+| N4-10, case-sensitive disjointness | Every directory is walked through no-follow descriptors with its on-disk spelling, and roots are compared by `(device, inode)` | builder `Stage1.test_n4_10_root_aliases_refuse` |
+| Audit 2, 593/600 abort | The ledger bounds the recording from above. A slot with no recording is `coverage` and the look goes on | builder `Stage2Ledger.test_nominal_slots_*` |
+| Audit 2, contamination flag hides an omission | A present DC-in stream is reconciled with its ledger whatever its cleanliness flag; an absent stream's file is never opened | builder `Stage2Ledger.test_a_recorded_stamp_*`, `test_an_absent_stream_*` |
+| Audit 2, recovery grid drift | The grid starts at the recorded first stamp, also when DC-in is contaminated | builder `Stage2Ledger.test_recovery_grid_*` |
+| Audit 2, decode before pin check | Under RL-194 pins, a span's operational file passes its Check-time hash before it is decoded, roster files and unlisted identities alike | builder `PinnedInputs.test_an_operational_file_*` |
+
+Not addressed, and why: **N4-8** (an attempt-2 leg refused because the attempt-1 zero-leg receipt is in `ops/`) was
+found on a stability leg. Whether any `f2-inst` span closed with no leg and was re-issued is a custody fact I did
+not look up; an unlisted bundle for one of the three kits still refuses. **N4-9** is in main's
+`custody_pins.PinnedCustody.locate`, which this executor does not use for reads (it reads through
+`PinnedInput`).
+
+## The frozen suite: what was ported, what was dropped
+
+The suite is carried byte for byte and never edited. Each `test_inst01_*.py` defines subclasses of the frozen test
+classes in which dropped cases are hidden. A builder test pins the kept and dropped counts.
+
+| Frozen module | Cases | Kept | Dropped |
+|---|---|---|---|
+| `test_desc_looks_acceptance` | 3,397 | 2,322 | 1,075 |
+| `test_desc_looks_v22` | 13,303 | 11,323 | 1,980 |
+| `test_desc_looks_rl190` | 187 | 174 | 13 |
+| `test_desc_looks_rl192b` | 31 | 9 | 22 |
+| `test_desc_looks_rl193` | 37 | 36 | 1 |
+| Total | 16,955 | 13,864 | 3,091 |
+
+**Dropped, 3,085: the case runs `lm-stab-01` or `lm-stab-02`.** Selected by name (`lm_stab_0N`, the v2 family's
+`stab` token, the supplement's `stability` label, the RL-190 kit-15 wall cases). Out of scope by the brief.
+
+**Dropped, 6: the case names `scripts/cadence_look_run.py host-id`.** RL-190 `host_cli_{lower, mixed, missing,
+malformed, two}` and RL-193 `hardware_identical_lines_one_value`. RL-184 section 1.1 names that CLI; it is the
+interim look's launcher, which main retains in history and not in its tree (RUN_STATE 612). I did not create a
+file of that name on main. The same six vectors run in `test_inst01_builder.HostLiteral` against
+`scripts/cadence_description_run.py host-id`. LOCAL: pass. **This is the one place I judged a frozen expectation
+not satisfiable on main as written; the ruling's literal is met, its path is not.**
+
+**One frozen expectation I changed my code to meet and want seen:** RL-190 `ancestry_uncommitted` commits a
+`stage1_committed` row without `stage1_commit` and then the full row. PR #868's rule "the row is immutable once
+stage 1 is committed" refuses that history. I allow exactly one change: the row may gain the pointer to the commit
+that holds the artifact it already names by path and sha256.
+
+## Results
+
+RESULTS_PLACEHOLDER
+
+## Open questions for the research lead
+
+1. **Freeze-2 authority.** `verify_freeze2` is the one function that decides it, at stage 1 and before the
+   reservation (RL-190 section 3.5). On a fixture book it takes PR #868's committed `authority/freeze.json`. On a
+   production ledger it takes the real record, each link by sha256 at the binding commit: lm-interim-01's row
+   (`run` or `frozen`), its manifest, the manifest's public schema pin, `public/lm-interim-01/PUBLIC.json` against
+   the row's `output_sha256`, the report's `coefficients_sha256`, `stage2_error = no`, `twin_agrees = yes`, and the
+   report's execution commit in main's history. It does not re-run `authorize-freeze2` and it has no branch for a
+   naming record (RL-184 section 2.3), because the twin agreed (RL-221). Is the real record the authority, and is
+   that chain the right one?
+2. **Span IDs for f2-inst receipts (RL-200a).** Receipts without `span_id` refuse today. The issued-item match is a
+   named hook, `_issued_item_span_id`. RL-200a also wants stage 1 to record per span which source gave the ID;
+   PR #868's stage-1 schema has no field for it, so the source is carried in memory and not written.
+3. **The ctl-01 ledger reader and this look's row.** `controls_book.Authority` (main) requires the `lm-inst-01` row
+   of `LOOKS.json` to be identical in every revision after it first appears, and reads stage 1 from an `events`
+   row `{kind: stage1, look_id: lm-inst-01, stage1_sha256, n_legs, manifest_sha256}`. PR #868's contract, which
+   this executor implements, rewrites the row from `committed` to `stage1_committed` and writes no event. As the
+   two stand, ctl-01's preflight refuses once the instrument row changes. Separately, `controls_book._event`
+   bounds a stage-1 event's `n_legs` to 12 for both look ids, and the instrument look has 34. Neither file is
+   touched here; both are pinned by lm-ctl-01.
+4. **`lm-ctl-01.hold-reasons.v1.json` names PR #868's writer** (`description.py` at `321357e43`, sha256
+   `11c5b555…`). This executor emits exactly that vocabulary (a builder test checks it), from different bytes. The
+   file's sha256 is hard-coded in `controls_manifest.verify_freeze`.
+5. **Stage 1 and the cold-pass lists.** RL-190 section 3.1 has the cold-pass record list dropped and not-qualified
+   positions. The executor checks the cold record's look, manifest sha256 and `passed`; it does not compare those
+   two lists with its own census. PR #868 does not either.
+6. **A leg with a ledger mismatch under a manifest that pins no inputs.** RL-194b publishes a count. A legacy
+   manifest's `PUBLIC.json` has five fields and no place for it, so such a run fails after the read (exit 1) and
+   spends the look, as in PR #868. The real manifest will pin its inputs, where the count publishes.
+
+## Unverified
+
+- **No real input has been read, and the path from a native leg bundle to the three files stage 2 scores is not
+  built.** The contract's scoring inputs are `power_trace.csv` (the bundle's own file), plus `dc_points.csv` and
+  `support.json`, a decoded DC-in series and an interval ledger that someone derives from the bundle. PR #868 left
+  that derivation, and the Check-bound inventory behind it, to the lead; so does this PR. Main's ctl-01 reader
+  (`controls_reader.py`) derives rails and DC-in natively and may be the base for it.
+- **The native ledger layout** (`docs/process/cadence/looks/LOOKS.json`, manifest under the audit evidence path,
+  stage 1 under `looks/stage1/`) is exercised only by the frozen `native_preflight` cases and the freeze-2 builder
+  test. `Book.require_public_tip` (local `origin/main` equals the remote's) has never run; it needs a remote.
+- **The pinned-input (RL-194) mode** is tested in process on an invented book: census, gates, scoring, the
+  verifier's refusals, the stage-2 pin, the Check chain. It has not been run through the CLI to a publication.
+  The Check chain uses main's `custody_pins.check_chain_problems`, which accepts the digest anywhere in the item;
+  PR #868's later rule (one field labelled as the offload manifest's sha256) is not reproduced.
+- **RL-190 section 3.6's literal host rehearsal** (real directory name, real `host-id`, outside a seat) is the
+  lead's and is owed once for this executor revision.
+- **Schema validity.** Eleven frozen cases validate stage 1 with `jsonschema`, which hosted CI does not install;
+  see Results for where they ran.

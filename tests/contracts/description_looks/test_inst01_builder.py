@@ -29,7 +29,7 @@ ROOT = frozen_suite.ROOT
 INST = "lm-inst-01"
 MISMATCH = {"value": None, "reason": "interval_ledger_mismatch"}
 # kept and dropped per frozen module: a change in either is a change of what this build is judged against.
-SELECTION = {"test_desc_looks_acceptance": (2325, 1072), "test_desc_looks_v22": (11323, 1980),
+SELECTION = {"test_desc_looks_acceptance": (2322, 1075), "test_desc_looks_v22": (11323, 1980),
              "test_desc_looks_rl190": (174, 13), "test_desc_looks_rl192b": (9, 22), "test_desc_looks_rl193": (36, 1)}
 
 
@@ -349,6 +349,17 @@ class ControlsContract(Scratch):
         controls._hold_pool(reader.canonical(tables["hold"]), members, channels, frozenset(vocabulary["leaf_reasons"]),
                             whole_reasons=frozenset(vocabulary["whole_member_reasons"]))
 
+    def test_rl202_hold_reasons_are_the_closed_list_ctl_pins_and_the_writer_fails_closed(self):
+        vocabulary = json.loads((ROOT / "docs/process/cadence/looks/lm-ctl-01.hold-reasons.v1.json").read_bytes())
+        self.assertEqual(prints.HOLD_LEAF_REASONS, set(vocabulary["leaf_reasons"]))
+        self.assertEqual({prints.INTERVAL_LEDGER_MISMATCH}, set(vocabulary["whole_member_reasons"]))
+        signal = one_leg(self.base).signal()
+        admitted = signal._interval_refusal
+        with mock.patch.object(signal, "_interval_refusal", side_effect=lambda channel, a, b, support: (
+                "an_unlisted_reason" if (channel, a, b) == ("gpu_rail", 0, 600) else admitted(channel, a, b, support))):
+            with self.assertRaisesRegex(reader.Refusal, "closed list"):
+                frozen.print_one(signal, INST)
+
     def test_every_hold_reason_is_in_the_ctl_vocabulary(self):
         vocabulary = json.loads((ROOT / "docs/process/cadence/looks/lm-ctl-01.hold-reasons.v1.json").read_bytes())
         leg = one_leg(self.base)
@@ -491,6 +502,116 @@ class PinnedInputs(Scratch):
             w = pinned(self.base / "b", printed_digest=lambda span: "f" * 64)
             with self.assertRaisesRegex(reader.Refusal, "Check items"):
                 reader.Snapshot(w.repo, INST, "stage1")
+
+
+def schema_errors(value, schema, definitions, at="$"):
+    """Problems of ``value`` under the JSON Schema keywords the three lm-inst-01 schemas use. Hosted CI has no
+    jsonschema, so the committed schemas are applied by this small reader; where jsonschema is installed the
+    tests below also require it to agree."""
+    if "$ref" in schema:
+        return schema_errors(value, definitions[schema["$ref"].removeprefix("#/$defs/")], definitions, at)
+    problems = []
+    if "oneOf" in schema:
+        passing = sum(not schema_errors(value, branch, definitions, at) for branch in schema["oneOf"])
+        if passing != 1:
+            problems.append(f"{at}: {passing} oneOf branches match")
+    if "if" in schema:
+        branch = "then" if not schema_errors(value, schema["if"], definitions, at) else "else"
+        problems += schema_errors(value, schema.get(branch, {}), definitions, at)
+    kinds = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+    kind = schema.get("type")
+    if kind in kinds and type(value) is not kinds[kind]:
+        return problems + [f"{at}: not {kind}"]
+    if kind == "integer" and type(value) is not int or kind == "number" and type(value) not in (int, float):
+        return problems + [f"{at}: not {kind}"]
+    if "const" in schema and (value != schema["const"] or type(value) is bool) and value is not schema["const"]:
+        problems.append(f"{at}: not the constant")
+    if "enum" in schema and value not in schema["enum"]:
+        problems.append(f"{at}: outside the enum")
+    if type(value) in (int, float):
+        if value < schema.get("minimum", value) or value > schema.get("maximum", value) \
+                or "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+            problems.append(f"{at}: out of range")
+    if type(value) is str:
+        import re
+        if len(value) < schema.get("minLength", 0) or "pattern" in schema and not re.search(schema["pattern"], value):
+            problems.append(f"{at}: string form")
+    if type(value) is list:
+        if not schema.get("minItems", 0) <= len(value) <= schema.get("maxItems", len(value)):
+            problems.append(f"{at}: item count")
+        if schema.get("uniqueItems") and len({json.dumps(item, sort_keys=True) for item in value}) != len(value):
+            problems.append(f"{at}: repeated item")
+        for index, item in enumerate(value):
+            problems += schema_errors(item, schema.get("items", {}), definitions, f"{at}[{index}]")
+    if type(value) is dict:
+        import re
+        problems += [f"{at}: missing {name}" for name in schema.get("required", ()) if name not in value]
+        for name, item in value.items():
+            rules = [rule for pattern, rule in schema.get("patternProperties", {}).items() if re.search(pattern, name)]
+            if name in schema.get("properties", {}):
+                rules.append(schema["properties"][name])
+            if not rules and schema.get("additionalProperties", True) is False:
+                problems.append(f"{at}: unexpected member {name}")
+            if not rules and isinstance(schema.get("additionalProperties"), dict):
+                rules.append(schema["additionalProperties"])
+            if "propertyNames" in schema:
+                problems += schema_errors(name, schema["propertyNames"], definitions, f"{at}.<{name}>")
+            for rule in rules:
+                problems += schema_errors(item, rule, definitions, f"{at}.{name}")
+    return problems
+
+
+class Schemas(Scratch):
+    """Stage 1, the public record and the four custody tables against PR #868's committed schemas."""
+
+    def check(self, role, document, *, valid=True):
+        schema = json.loads((ROOT / reader.PIN_PATHS[role]).read_bytes())
+        problems = schema_errors(document, schema, schema.get("$defs", {}))
+        self.assertEqual(not problems, valid, problems[:5])
+        try:
+            from jsonschema.validators import validator_for
+        except ImportError:
+            return
+        self.assertEqual(validator_for(schema)(schema).is_valid(document), valid, "this reader and jsonschema differ")
+
+    def tables(self, ledger_edit=None):
+        w = world(self.base)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        document, qualified = reader.census(snapshot)
+        sources = reader.verify_gates(snapshot, qualified)
+        for key in sorted(qualified)[:1] if ledger_edit else ():
+            meta = frozen.read(sources[key]["support.json"])
+            ledger_edit(meta)
+            frozen.put(sources[key]["support.json"], meta)
+        return document, reader.score(snapshot, sources, qualified, lambda: None)
+
+    def restricted(self, tables):
+        return {f"{name}.json": table for name, table in tables.items()}
+
+    def test_clean_run_fits_all_three_schemas(self):
+        document, tables = self.tables()
+        self.check("stage1_schema", document)
+        self.check("restricted_schema", self.restricted(tables))
+        public = dict(look_id=INST, commit="a" * 40, manifest_sha256="b" * 64, stage1_sha256="c" * 64,
+                      **document["counts"])
+        self.check("output_schema", public)
+        self.check("output_schema", dict(public, n_interval_ledger_mismatch=0))
+        self.check("output_schema", dict(public, n_legs=True), valid=False)
+        self.check("stage1_schema", dict(document, extra=1), valid=False)
+
+    def test_nulls_and_the_mismatch_form_fit_the_restricted_schema(self):
+        def degrade(meta):
+            meta["rail_manifest"] = list(reversed(meta["rail_manifest"]))
+            meta["meter_clean"] = False
+            meta["sidecar_times"] = [t for t in meta["sidecar_times"] if not 40 <= t < 44]
+        _, tables = self.tables(degrade)
+        self.check("restricted_schema", self.restricted(tables))
+        with tempfile.TemporaryDirectory() as base:
+            self.base = Path(base).resolve()
+            _, tables = self.tables(lambda meta: meta.update(
+                rail_intervals=[row for row in meta["rail_intervals"] if row[0] != 300]))
+        self.assertIn(MISMATCH, tables["hold"].values())
+        self.check("restricted_schema", self.restricted(tables))
 
 
 class Freeze2(Scratch):

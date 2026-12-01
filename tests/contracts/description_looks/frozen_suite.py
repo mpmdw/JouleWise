@@ -28,7 +28,7 @@ MODULES = ("test_desc_looks_acceptance", "test_desc_looks_v22", "test_desc_looks
 OUT_OF_SCOPE = "the case runs lm-stab-01 or lm-stab-02; this build is lm-inst-01 only"
 # Look-specific cases carry the look in their name: `lm_stab_0N`, the v2 family's `stab` token, the supplement's
 # `stability` label, and the RL-190 supplement's kit-15 wall cases. Registry cases name filler kits, not looks.
-STABILITY = re.compile(r"lm_stab_0[12]|stability|^test_wall_stab15_|^test_lm_stab_lock_|^test_v2_\w*?_stab_")
+STABILITY = re.compile(r"lm_stab_0[12]|stability|^test_wall_stab15_|^test_lm_stab_lock_|^test_v2_\w*?_stab(?:_|$)")
 HOST_CLI = ("RL-184 section 1.1 names `scripts/cadence_look_run.py host-id`, the interim look's launcher, which "
             "main keeps in history and not in its tree (RUN_STATE 612). The same literal is served by "
             "`scripts/cadence_description_run.py host-id`; test_inst01_builder runs the same vectors against it")
