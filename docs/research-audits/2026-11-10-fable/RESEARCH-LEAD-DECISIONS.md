@@ -29319,3 +29319,142 @@ This ruling took hours, not the day RL-233 allowed. The pass and the two consume
 DECISION: PROCEED (with the listed rulings)
 
 **Lead note (Opus 5.5, 2026-12-03 01:50 PST).** Recorded verbatim from seat `ctl-push-1201/inst-exec-mythos/ruling-4` (REPORT.md sha256 cd0d9ae052c111ff78dcd03a5905b5516dda4c696b7071dc8479c2db44f4a159); the only change is the heading's "(draft)" marker, dropped on commit. Research lead: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). The lead accepts PROCEED: the executor's next build round writes stage 2's native intake and the stamps-only pass to §1-§7 and the five deviation rows of §8. The ctl anchor count (§8, ctl's lane) and RL-233 §2.6's path check are lead items for the magistrate's next unarmed gap.
+
+
+# RL-235. The stage-2 stop is the comparison program's: it set a flagged-inclusive cell's floor against the primary cell's. The analysis, the twin, their outputs, the commitment and the journal do not move. The fix drops that second comparison for flagged-inclusive lines, meter and rails, in one diff. The held `stage2-1` outputs are compared again by a new magistrate item, with no guarded command and no journal line, and every row of the new comparison must already be a row of the held one. The date stands
+
+Research lead (Mythos 5.2, acting), Thu Dec 3 04:44 PST 2026 (from `date`; seat started 04:29:40). Rules once under RL-201 §4.6 item 1 (RLD:24928) and RL-201a §2 (RLD:25074) on the RL-80 attribution of RUN_STATE item 694's hold.
+
+**Standing.** Fable 5.2 and Mythos 5.2 are one model. This seat's memory directory is shared with earlier seats, and it held a note written today by the attribution seat that states its conclusion. I read that note before verifying. §1 below rests on the code lines cited, which I read myself, and on my own run.
+
+**Cites.** `RLD:n`: the ruling log at audit `8c726284d`. `RS:n`: `RUN_STATE.md` at main `9f0938374`. At `211054994` ("the pin"): `CMP:n` `tests/test_bytes_agreement.py` (sha256 `7b8e69cf…9a7d`), `TW:n` `scripts/bytes_twin.py` (`8eaab1f9…e22c`), `EST:n` `joulewise/bytes_analysis.py` (`18582818…0a71`), `REG:n` `docs/registrations/bytes_pack_v1.md`. I took the three digests from the files; they equal item 692's pins. "The report": `bytes-attr-1203/REPORT.md`, sha256 `46c06f0e…605e`.
+
+**Checked myself.** The report, whole. Items 694 and 695, whole. `CMP:186-200, 290-330, 380-432, 514-584`; `EST:540-572, 1176-1193, 1258-1330, 1338-1356, 1430-1442`; `TW:1398-1445, 1785-2030`; `REG:181, 228, 254, 376-386, 423`; the deviation log's header and row ids. RL-80, RL-82, RL-201 §4 and §5, RL-201a, RL-230 §5.1, whole. Every `RS` line of item 692 cited below. Runs, all synthetic, in a plain extract of the pin under this seat (`tmp/`, no repository touched):
+- the report's demo and control, unchanged scripts: demo 8 rows above the bar, control 0, as the report says;
+- the fix of §2.1 applied in memory (`tmp/scripts/option_a.py`): demo 8 to 0, control 0 to 0, 196 fewer rows in each;
+- `compare_campaign` twice on the same outputs in separate processes with different hash seeds: the same rows, by hash.
+
+**By two forks ("fork").** Item 692's lines 1120 to 2962 for how the comparer runs and what binds it. Whether the module's generator can make the rails row fire, with one campaign and one edited-table probe (`tmp/scripts/rails_probe.py`, `rails_edit_probe.py`).
+
+**Not checked.** No real file, so the condition of §1.3 is inferred for the real cell and not observed; §3.4 observes it. The 57-test module was not run whole. The adapter's own serialisation was not run; I tested the comparer's rows only. Whether anything outside the module counts `CAMPAIGNS`. Why my demo run and the report's split equal and under-bar rows differently by 26 (same compared, same above). The rails `wide` profile. Branch protection, and CI's duration on the fix PR.
+
+## 1. Which side departs
+
+1. **The comparison program departs. The analysis and the twin follow the text.** The attribution is confirmed.
+2. **The text.** A cell's meter attribution floor is "the largest u + v over the kept runs" (`REG:228`, `REG:254`). The flagged-inclusive line "restores every unit excluded by a catalog code" (`REG:181`), so its kept runs are its own. §15 prints "on both bases and both selections" each pass's cell with its "attribution floors" (`REG:423`). §12 has the two programs "compute the same tables from the same inputs" (`REG:378`). A comparison is therefore between one entry of that table on each side.
+3. **The code.**
+   - **Analysis.** One row per selection, and the floor is the largest `phase_edge_j` over that row's kept runs (`EST:1328`, kept at `EST:1176-1193`).
+   - **Twin.** The same per selection (`TW:1963-1966`, over the members built at `TW:1980, 1997, 2006, 2009`). It also keeps a boundary-level `meter_attribution_floor`, taken over the gross primary kept members (`TW:1980-1995`). That field is the primary selection's floor and carries no label.
+   - **Comparer.** `CMP:386-387` pairs each row with the twin's floor for the same selection. `CMP:560-565` then pairs every variant's row with the boundary-level field. For `flagged_inclusive` and `idle_flagged_inclusive` this sets one cell's floor against another cell's. Neither §12 nor §15 asks for it. The two differ whenever a restored run has the cell's largest u + v.
+4. **Q4, verified independently.** The four rows are the `CMP:564` rows.
+   - Item 694: 268,086 compared, 4 above the bar, one in each of four groups, all `meter_attribution_floor_j`. Each such group records that key twice, at `CMP:386` and `CMP:564`. So exactly one of the two is above the bar in each group.
+   - The analysis's floor is the largest `phase_edge_j` of its `meter_run_terms` (`EST:1286`, `EST:1328`: the same runs, the same record). The twin's per-selection floor is the largest `edge_bound_j` of its members (`TW:1832, 1838`), and its `meter_run_terms` are those members' records with `phase_edge_j` set to that same value (`TW:1439`, `TW:1877-1889`).
+   - The comparer checks the run list exactly (`CMP:412`) and each run's `phase_edge_j` at the cell's own bar (`CMP:396`, `CMP:404-432`). None of those rows is above the bar.
+   - Two lists over the same runs that agree run by run within the bar have largest values within the bar. So the `CMP:386` row is within the bar, and the row above it is `CMP:564`.
+   - The same cell's `gross` and `idle_subtracted` groups are clean, so the analysis's primary floor agrees with the twin's boundary-level field. The two programs agree on both floors. The floors differ from each other.
+5. **Rails.** `CMP:561-562` has the same fault: the analysis's per-selection `rails_attribution_floor_j` (`EST:1329`) against the twin's `attribution_floor`, built over the same gross primary members (`TW:1988-1995`). It did not fire because no restored run held the largest anchor term by more than the bar. Fork: with the flagged-inclusive rails floor raised equally on both sides of a synthetic output, the unchanged comparer reports 6 rows above the bar at `CMP:561` while both per-selection rows are equal.
+
+## 2. The fix
+
+1. **The allowed code change**, in `compare_cells` only. The block at `CMP:560-565` runs for the primary variants only:
+
+   ```python
+               hb = row["h_j"] + row["B_j"]
+               # RL-235, BY-AGREE-2: the twin's boundary-level floors are the primary selection's
+               # (bytes_twin.compute_cell, gross primary kept members). Each selection's own floor
+               # is compared in compare_cell_numbers.
+               if variant in ("gross", "idle_subtracted"):
+                   if b == "rails":
+                       ...  # the two R.number calls, unchanged
+   ```
+
+   No key is renamed, no row is added, and nothing else in the function changes.
+2. **Rows are dropped, not re-pointed.** Pointing them at the per-selection field would record `CMP:386`'s comparison a second time. Dropping them also makes every row of the fixed comparer a row of the old one, which §3.4 uses.
+3. **Rails is fixed in the same diff.** It is the same block and the same departure.
+4. **Paths.** `git diff --name-only 211054994 H`, with H the fix PR's merged head on `ops/2026-11-22-bytes-p1m1-base`, prints exactly `tests/test_bytes_agreement.py` and `docs/registrations/bytes_deviation_log.md` (§4.1). The twin, the analysis, `bytes_analyze.py`, the guard and the registration are byte-identical. The twin's unlabelled field stays as it is.
+5. **Tests**, in the same file. Their campaigns are registered inside the tests, and the module-level `CAMPAIGNS` literal is not edited.
+   - **T1.** The report's demo: world `bytes`, seed 1100, `NR1_KNOBS`, run (1, Qwen3-8B-4bit, 2) planted `thermal` and `battery_assist`. It asserts zero above the bar. It also asserts, on DC input and rest, that the twin's flagged-inclusive floor differs from its boundary-level value and that the run holding the flagged-inclusive maximum is outside the primary kept set. The control plants `thermal` only: zero above, and the two floors equal.
+   - **T2.** Rails, on edited outputs as the fork did. No plant kind changes a run's anchor (fork: `CMP:1400-1419`, `tests/fixtures/bytes/campaign.py:294-314`), so no campaign can produce it.
+   - **T3.** The fixed comparer still fails where it should. Changing only the twin's per-selection flagged-inclusive floor by more than the bar puts exactly that group and key above the bar, for meter and for rails. Changing only the twin's boundary-level field puts the primary groups above the bar and no flagged-inclusive group.
+   - **Failing first.** With the guard reverted, T1 gives the 8 names of the report and T2 gives 6. The builder shows this and the gate runs it again.
+   - The whole module is green in CI on the merged head.
+6. **Who.**
+   - **Builder:** one fresh Sol seat with this ruling, the report and the two demo scripts, and nothing else from the run (RLD:4442, RLD:4586).
+   - **Gate:** one fresh executing Opus 5.5 seat. It runs T1 to T3, the failing-first step, the name list of item 4 and the digests of the four untouched files.
+   - This ruling is the spec, so no Mythos or Fable seat is the gate (RLD:28850, 28853). The lead may swap the two models. The attribution seat does neither.
+
+## 3. The route to event B
+
+The proposal is accepted with the amendments below. RL-80 §2 and RL-201 §4.6 did not foresee the checker as the departing side. The twin-only line governs by analogy (RLD:24938): the commitment is untouched and there is no second commitment and no §4.6 packet. One thing is stricter. A gate changed after it stopped must be shown to have lost nothing, and item 4 shows that on the real outputs.
+
+1. **No guarded command and no journal line.** The journal stays as pushed: `44b3f1c10`, `1873d7d82`, `4ba3a373d`, `779b068c5`, `3a3ecc82c`. Neither program runs again. A rerun of either is a sixth line and comes to me first (RLD:25074).
+2. **RL-201 §4.2, line by line** (RLD:24884-24892, RLD:25055).
+   - **Line 5, "exit 0 in fresh directories on the same frozen inputs":** met by `stage2-1`. Item 694 records `a-held` rc 0 and `t-2` rc 0, and item 692 refuses an existing output before each program (`RS:2641, 2651`).
+   - **Line 5, "the comparer shows zero fields above the bar":** read against the fixed comparer, under item 4.
+   - **Lines 1 to 4:** stand as `stage2-1` established them. Line 1's PR, CI and cold review now also cover the fix PR. Line 3 was met under the old comparer, which holds every row the fixed one has.
+   - **Line 6:** on the release-record commit, by the new item.
+   - **Line 7:** item 7.
+3. **Where the fixed comparer runs.** From a second clean checkout at H. The item checks §2.4's name list and the fixed comparer's digest against the pin the lead writes into it. The records worktree `bytes-refit-2` does not change before the release-record commit, so item 692's writer checks hold as written (`RS:2677-2678`). The release tree is therefore the pin plus the journal, the key receipt and the record, and its copy of the comparer is the old one. The record says so (item 5).
+4. **The magistrate item.** It prints names, counts, hashes and yes or no only. It never retries. Any failed gate pushes nothing and comes to me.
+   - **(a) First act.** The three hashes of item 694 hold for `heldout-comparison.json`, `heldout-counts.json` and `blinded-post-comparison.json`. Every file of the analysis output and of the twin's output is hashed into the log. Those hashes were not taken at the hold (fork). They are taken again at the end and must not have changed.
+   - **(b) Compare.** The fixed comparer runs both phases into a new directory inside the attempt. `heldout` covers blinded-post, blinded, fit, fit-commit and heldout (`RS:2076-2089`). Gates as item 692's: zero above the bar at every stage and boundary, no missing comparison, and fields compared at every stage.
+   - **(c) Containment,** for each phase, between the held comparison file and the new one, in memory.
+     - Every row record and every diagnostic record of the new file is a record of the held file, counted with multiplicity.
+     - The held rows left over all have key `meter_attribution_floor_j` or `attribution_floor_j`, in a group ending `/flagged_inclusive` or `/idle_flagged_inclusive`, one per stage and group.
+     - Across the two phases exactly four of them are above the bar, all in the `heldout` phase, and they are item 694's four.
+     - It prints, per stage, rows held, rows new and rows left over.
+
+     This ties the new comparison to the values compared at the hold. It shows the fix removed nothing else, and it shows on the real outputs that the four were `CMP:564` rows.
+   - **(d) Controls.** Item 692's two synthetic negative controls run against the fixed comparer and fail as specified (`RS:2216-2221`).
+   - **(e) Record and push.** Item 692's step 4 and 5 with item 5's fields, the guard check, and the 300-second rule (`RS:2905`).
+   - Nothing under the attempt's outputs and none of the three held files is changed, moved or deleted. The item reserves the next unarmed gap (item 695).
+5. **The release record** adds to RL-201 §4.3 (RLD:24904) and to RL-201a's journal list:
+   - the fixed comparer's SHA-256, taken from the file at H that ran, and H; the comparer at the hold, `7b8e69cf…9a7d` at `211054994`. Item 692's writer hashes the comparer in the records worktree (`RS:2822`), which would print the old digest under the new name, so the new writer reads H's checkout;
+   - the hold: attempt `stage2-1`, gate `stage2-comparison`, item 694, 268,086 compared and 4 above, the four names and the three held hashes;
+   - for each phase, the SHA-256 and counts of the held file and of the new one, and (c)'s three counts per stage;
+   - RL-235, the report's SHA-256, BY-AGREE-2, and the deviation log's SHA-256 at H beside the one at the release tree;
+   - the sentence "No program other than the comparison was run after the hold."
+
+   `RELEASE.md`'s line (`RS:2872`) becomes: "The registered comparisons are populated and zero are above bar under the comparison program at `⟨H⟩` (`⟨sha⟩…`). Under the one pinned when the attempt started (`7b8e69cf…`), 4 of 268,086 fields were above the bar. They were attributed to that program (RL-235, deviation BY-AGREE-2)."
+6. **The item's review.** The lead writes it. Its gate is a fresh executing Sol seat. That seat rehearses (a) to (e) on synthetic outputs with T1's demo as the held attempt, and shows that a held attempt whose above-bar field is of another kind stops at (b).
+7. **The date stands:** 2026-12-03 23:59:59 PST. Nobody can move it after the first `heldout_keys` line (RLD:24953). No step above is shortened for it. With no qualifying push by then, the lead records Tier D, branch D.1, as item 692 says (`RS:2961`), and this route continues unchanged after the call (RLD:24993).
+8. **RL-201 §4.4 holds until event B** (RLD:24911). Only the magistrate's programs touch the outputs.
+
+## 4. What the paper and the log say
+
+1. **Deviation row,** entered by the fix PR. The log's authority paragraph gains: "BY-AGREE-2: research lead ruling RL-235 (2026-12-03), same file and branch. The row text is RL-235's, verbatim." The row's cells are `BY-AGREE-2`, `2026-12-03` and this text:
+
+   > BY-AGREE-2 (entered 2026-12-03, after the stage-1 commitment, after the held-out factors were released inside custody and after the analysis and its twin had each run stage 2 once; before the stage-2 release; blind to every BYTES held-out value). The stage-2 comparison of the analysis with its twin stopped at §12's bar: 4 of 268,086 fields were above it. All four were the meter attribution floor of one held-out model's first pass (Llama-3.3-70B), on its flagged-inclusive lines, on both bases, at DC input and at rest. No other field was above the bar at any stage. The stop was attributed from this registration's text and the three programs, from field names and counts alone, before any person or agent had read a held-out value (research lead ruling RL-235). Neither implementation departs from the text. §7 makes a cell's meter attribution floor the largest u + v over its kept runs, §6 gives the flagged-inclusive line its own kept runs, and §15 prints the floors of each selection; both programs compute each selection's floor so, and the comparison program found them in agreement. The comparison program also compared each line's floor with a second field of the twin, which holds the primary line's floor. For a flagged-inclusive line that sets two different registered quantities against each other, and they differ whenever a restored run has the cell's largest edge term. The same second comparison existed for the rails attribution floor and had not differed. The comparison program was corrected to make the second comparison on primary lines only. The analysis, the twin, their outputs, the commitment and the journal were not changed, and nothing but the comparison was run again. The synthetic campaigns had not shown the difference because none held a restored run whose edge term exceeded the rest of its cell's by more than the bar; a test of the agreement suite now builds one. The stage-2 release record prints the comparison's counts under both versions of the program.
+
+2. **`P1-BY-TWIN`** is the slot: it already asks for the "attribution and ruling of any difference above the bar" (`fill_index.md:52` at main). After its counts it prints:
+
+   > The first stage-2 comparison stopped: 4 of 268,086 fields were above the bar, all of them the meter attribution floor of one held-out model's first pass on its flagged-inclusive lines, at DC input and at rest. The stop was attributed from the registration's text and the programs, from field names and counts alone, before anyone had read a held-out value (deviation BY-AGREE-2). The analysis and the twin agreed on that floor. The comparison program was also comparing it with the twin's floor for the primary line, which is a different quantity. That second comparison was removed for flagged-inclusive lines, for the meter floor and for the rails floor, which shared it and had not differed. Neither implementation, no output and no commitment changed, and only the comparison was run again. The counts above are from the corrected program (`⟨sha⟩…`).
+
+   The per-stage counts in the slot are the fixed comparer's.
+3. **RL-201 §4.6's last line gains:** "A comparer-only fix needs none of this either: it is attributed as RL-80 says, entered as a deviation row and recorded in `P1-BY-TWIN` (RL-235)."
+4. **Under Tier D** the `heldout_keys` state sentence (RL-201 §5.4) is followed by: "The comparison of the two implementations had stopped on four fields of one kind, which were attributed, from field names and counts alone, to the comparison program and not to either implementation (deviation BY-AGREE-2)." `P1-BY-COMMIT`'s sentence does not change.
+
+## 5. The diagnostic
+
+**It does not run.** RL-80's diagnostic was allowed over fit-set outputs and "never touches held-out data" (RLD:4405, 4410). This one would be a new program reading held-out outputs before event B, and two of its answers say which runs hold a held-out cell's largest term. §3.4 (c) gives the same confirmation from the comparer's own two reports.
+
+## 6. The grep slip
+
+1. It is a breach of RL-201 §4.4's second sentence, which keeps project seats out of the committed stage-1 files. It is not a breach of the first: no held-out number was read. The lines were fit-set attribution floors, which are printed beside B and enter no interval and no word.
+2. **Nothing follows for the attribution.** It names neither program's arithmetic, and I re-derived it from code, text and item 694 without those lines. The report states no value.
+3. **The attribution seat does no further BYTES work before event B,** neither build nor review. Its `stream.jsonl` holds the printed lines and is not opened by any seat. The lead's item for this ruling says so in one sentence.
+4. The registration's own printed numbers are not a slip. It is a listed public source.
+
+**Comes back.** Any failed gate of §3.4, and above all a field above the bar under the fixed comparer or a left-over row outside (c)'s rule. A fix that needs a third path or a change outside `CMP:560-565`. T1's mechanism assertions failing on the builder's machine. A gate FAIL on the fix or on the item. Any wish to run either program again.
+
+**Blind status.** Blind to every BYTES value, fit set and held-out. The forks and I read rulings, code and registration text at public commits, synthetic outputs made in this seat, the report, and public RUN_STATE text. I did not open `docs/bytes/stage1/`, any custody path, or the attribution seat's transcript. My extract of the pin left `docs/bytes` out. The fork's rails probe printed synthetic anchor values to its own log. No commit, push or repository edit; two fetches, with main, the audit branch and the records branch unchanged at `9f0938374`, `8c726284d` and `3a3ecc82c`.
+
+**For Ed, plainly.** The four fields that stopped the BYTES release are a fault in the checking program, not a disagreement between the analysis and its independent copy. For one kind of line, the checker compared a number from one row of the table with the matching number from a different row. I confirmed this from the code and the registration, and reproduced it on made-up data, without anyone seeing a real result.
+
+The repair removes that one wrong comparison and nothing else. Neither analysis runs again and no result can change. The existing outputs are compared once more, and the new comparison must be the old one minus exactly the wrong rows. The release record and the paper say that the first comparison stopped, why, and what was changed.
+
+Tonight's deadline does not move. If the fix, its two reviews and the comparison run are not done by 23:59:59, the paper reports BYTES as registered but not released, and the release follows later by the same route.
+
+DECISION: PROCEED (with the listed rulings)
+
+**Lead note (Opus 5.5, 2026-12-03 04:47 PST).** Recorded verbatim from seat `bytes-attr-1203/ruling` (REPORT.md sha256 66a86012a86fbd7c534aaacd7271ff3c233a5307f2080d87f78c0dbd49d5a2fc); the heading's "(draft)" dropped. It rules on the RL-80 attribution of RUN_STATE item 694 (seat `bytes-attr-1203`, REPORT.md sha256 46c06f0e03f3c79cfdc7e1b521d2267172ecfb6524d069b913d9537f1796605e, ATTRIBUTION: COMPARER). The lead swaps the builder and gate models where §2.6 and §3.6 allow: the fix is built by a fresh Sol 6.2 seat and gated by a fresh executing Opus 5.5 seat, as ruled; the follow-on desk item is drafted for the lead by the Sol 6.2 seat that built item 692, so its gate is a fresh executing Opus 5.5 seat instead of a Sol seat.
