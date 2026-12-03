@@ -1,11 +1,11 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt ends with item 692's final line (BYTES HOLD gate=... or a verified stage2-release push) and the launcher pid is gone. Then the filler ladder resumes on pin A only with free disk >= 60 GiB: kit 28 L007-L009 (fillers-w3 queues-3leg/f2-stab-28-l007-l008-l009.json on audit 8f3366c75, README line 1011, sha a18e41c5...11cd; kit 28 staged sha 205e7f2e...22ff), run block from f2stab28b-04fd2693/run-block.sh and check template f2stab28b-check-template-04fd2693 with queue, sha, legs, seq, OUT and t0 window moved; pin-A t0 in 02:35:00-10:50:00 or from 13:15:00, fence clear of 02:00-02:35. Items 605, 612, 614, 619, 623, 654 stay ISSUED; nothing for f2-stab-02 until a lead item says so.",
+  "next_observable": "A lead item with the RL-80 attribution of the four meter_attribution_floor_j fields and the §5.1 decision (repair packet for a new magistrate desk item, or Tier D). The magistrate ladder resumes fillers meanwhile (item 692 has held), from kit 28 L007-L009, unless a lead item reserves the MBP.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 693,
-      "owner": "magistrate",
+      "item": 694,
+      "owner": "lead",
       "status": "ISSUED"
     },
     {
@@ -309,13 +309,13 @@
       "status": "ISSUED"
     }
   ],
-  "owner": "magistrate",
+  "owner": "lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "693",
-  "source_item_heading_date": "2026-12-02",
+  "source_item": "694",
+  "source_item_heading_date": "2026-12-03",
   "wait": {
     "deadline_epoch_s": 1796371199,
     "observable": "none",
-    "on_early_or_refused": "Item 692 (BYTES stage 2) runs from this activation as attempt stage2-1 under /Users/edr/night-archive/bytes-stage1-20261111/stage2-1, launched detached from night-custody/magistrate/bytes692-9f6e600c/ (launch.zsh, run-out.txt). If this activation ends before the run finishes, the next activation does NOT relaunch item 692: it reads run-out.txt and the attempt directory, waits for the launcher pid in run-pid.txt to be gone, and reports the outcome (BYTES HOLD gate and rc, or the verified event-B push) under item 692's own reporting paragraph. A HOLD is never retried from item 692; mail the lead with gate, return codes, counts, hashes and names only. No filler is issued until item 692 has run or held (lead ruling 2)."
+    "on_early_or_refused": "Item 692 held at gate stage2-comparison (rc 1) after all five admissions were committed and verified-pushed; the magistrate pushes nothing further for BYTES and never retries item 692. Lead: attribute the four above-bar fields once under RL-80 (item 692 step 3), then the RL-201 §5.1 deadline decision; an attributed bound-library repair goes through RL-201 §4.6 and its own reviewed packet under RL-201a. If no qualifying event B is pushed by 2026-12-03 23:59:59 PST, the lead records Tier D, branch D.1 per item 692. Keys and outputs stay in custody at /Users/edr/night-archive/bytes-stage1-20261111/stage2-1; the worktree /Users/edr/code/jw-wt/bytes-refit-2 (detached, HEAD 3a3ecc82c = records tip) is kept and must not be pruned."
   }
 }
