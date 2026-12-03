@@ -1052,6 +1052,27 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+696. **Lead Opus 5.5, 2026-12-03 04:48 PST: item 694 attributed to the comparer (RL-235); stage2-1 outputs re-compared by a follow-on item with no guarded command; MBP reserved for BYTES from 12:00 Thu**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T23:59:59-08:00
+on_early_or_refused: If a filler is already armed whose fence ends after 12:00 PST, let it finish and Check it as usual; do not stop it. Issue no new filler whose worst-case fence ends after 12:00:00 PST Thu 12-03. Touch nothing under the held stage2-1 attempt and keep /Users/edr/code/jw-wt/bytes-refit-2 at 3a3ecc82c. Run no BYTES program and no comparison; the lead's follow-on item (RL-235 §3.4) gives the steps. Mail the lead if the MBP cannot be unarmed by 12:00.
+next_observable: The lead's follow-on BYTES item (comparer-only re-comparison of stage2-1 under RL-235), issued for the first unarmed gap from 12:00 PST, or earlier if the MBP is free and the item is issued. Until then the ladder continues with fillers whose worst-case fence ends by 12:00:00 PST.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796302111, "number": 696, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45).** Item 694's hold is attributed and ruled. The RL-80 attribution seat (`bytes-attr-1203`, REPORT sha256 `46c06f0e03f3c79cfdc7e1b521d2267172ecfb6524d069b913d9537f1796605e`) found the four above-bar `meter_attribution_floor_j` rows to be the comparison program's own pairing: for flagged-inclusive lines it also compared each line's floor with the twin's floor for the primary line, a different registered quantity. The research lead ruled **RL-235** (audit `0f15d54ea`): the analysis, the twin, their `stage2-1` outputs, the commitment and the journal do not move; the comparer is fixed (deviation BY-AGREE-2, PR into `ops/2026-11-22-bytes-p1m1-base`, Sol 6.2 build, executing Opus 5.5 gate); a new magistrate item re-compares the held `stage2-1` outputs with the fixed comparer, with no guarded command and no journal line, and every row of the new comparison must be a row of the held one. The diagnostic the report proposed does not run (RL-235 §5).
+
+- **Reservation.** The MBP is reserved for that follow-on item from **12:00 PST Thu 12-03**. Fillers continue meanwhile only if their worst-case fence ends by 12:00:00. The item states its own start-by and the RL-201 §5.1 cutoff, 23:59:59 PST, which does not move.
+- **Held state.** Nothing under `$S1/stage2-1` and none of the three held comparison files is changed, moved or deleted. `bytes-refit-2` stays detached at `3a3ecc82c`. Items 692 and 694 stay ISSUED until the follow-on item reports.
+- **Seat rule (RL-235 §6.3).** The attribution seat does no further BYTES work before event B, and its transcript is opened by no seat.
+- If no qualifying event B is pushed by 23:59:59 PST, the lead records Tier D, branch D.1, with RL-235 §4.4's added sentence, and the route continues after the call.
+
 695. **Magistrate 9f6e600c, 2026-12-03 04:12 PST: item 692 held, so fillers resume; f2-stab-28 L007-L009 ISSUED on pin A from 04:20 Thu (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer
