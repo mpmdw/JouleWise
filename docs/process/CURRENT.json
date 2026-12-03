@@ -1,16 +1,16 @@
 {
   "armed": null,
-  "next_observable": "A verified ordinary event-B push of the two release-record paths and the magistrate's tier report, or a named HOLD.",
+  "next_observable": "run-out.txt ends with item 701's final line (BYTES HOLD gate=... or the verified event-B push) and the launcher pid is gone. Then the filler ladder resumes on pin A with free disk >= 60 GiB: kit 29 L004-L006 (fillers-w3 README, queues-3leg/f2-stab-29-l004-l005-l006.json at audit 8f3366c75; read sha and seq from README and row; kit 29 staged sha a2648825...f003), run block from f2stab29a-9b326d33/run-block.sh and check template f2stab29a-check-template-9b326d33 with queue, sha, legs, seq, OUT and t0 window moved; pin-A t0 in 02:35:00-10:50:00 or from 13:15:00, fence clear of 02:00-02:35. Items 605, 612, 614, 619, 623, 654, 692, 694, 696 stay ISSUED; nothing for f2-stab-02 until a lead item says so.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 701,
+      "item": 702,
       "owner": "magistrate",
       "status": "ISSUED"
     },
     {
       "expires_epoch_s": null,
-      "item": 700,
+      "item": 701,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -323,11 +323,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "701",
+  "source_item": "702",
   "source_item_heading_date": "2026-12-03",
   "wait": {
     "deadline_epoch_s": 1796371199,
     "observable": "none",
-    "on_early_or_refused": "Stop at the first failed gate. Leave all retained files and the five journal lines in place. Make no further send and do not retry this item. Report the gate and safe evidence to the research lead under RL-235. If the single event-B send is ambiguous, preserve its evidence for the lead to reconcile. The lead decides the tier from GitHub activity at the unchanged cutoff."
+    "on_early_or_refused": "Item 701 (BYTES 692b, comparer only under RL-235) runs from this activation as attempt compare-692b-701 under /Users/edr/night-archive/bytes-stage1-20261111/, launched from night-custody/magistrate/bytes701-929318ea/ (launch.zsh, item701.md with H filled, run-out.txt, run-pid.txt). If this activation ends before the run finishes, the next activation does NOT relaunch item 701: it reads run-out.txt and the attempt directory, waits for the launcher pid in run-pid.txt to be gone, and reports the outcome (BYTES HOLD gate and rc, or the verified event-B push) under item 701's own report paragraph. A HOLD is never retried from item 701; mail the research lead and Ed with gate, codes, counts, hashes and names only. Touch nothing under stage2-1. No filler is issued until item 701 has run or held."
   }
 }
