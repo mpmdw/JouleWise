@@ -506,20 +506,24 @@ class Inputs:
 
 def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic):
     kit_sha = digest(kit_raw)
+    _require(len(checks) == 2 and len({row["span_id"].casefold() for row in checks}) == 2
+             and len({row["check_item"] for row in checks}) == len({row["close_item"] for row in checks}) == 2)
+    closes = []
+    for ids, check in zip((PILOT, REMAINDER), checks, strict=True):
+        require_identifier(check["span_id"], FIXTURE_SPAN_ID_PATTERN if synthetic else SPAN_ID_PATTERN)
+        _require(check["runner_commit"] == runner_commit)
+        closes.append(_bind_span(kit_sha, runner_commit, check, source / check["span_id"], ids, synthetic=synthetic))
+    # Both Checked close receipts name the kit's sha256: no kit other than the one the runner ran is decoded.
     kit = _kit_inputs(kit_raw, runner_commit, synthetic=synthetic)
     inventory = dict(schema=INVENTORY_SCHEMA, kit_sha256=kit_sha, runner_commit=runner_commit,
                      spans={}, positions={})
     sources = SourceBindings(source, private, inventory)
     legs, certificate_entries = [], {}
     episode_ids = set()
-    _require(len(checks) == 2 and len({row["span_id"].casefold() for row in checks}) == 2
-             and len({row["check_item"] for row in checks}) == len({row["close_item"] for row in checks}) == 2)
-    for number, (ids, check) in enumerate(zip((PILOT, REMAINDER), checks, strict=True), 1):
+    for number, (ids, check, close) in enumerate(zip((PILOT, REMAINDER), checks, closes, strict=True), 1):
         span_id = check["span_id"]
-        require_identifier(span_id, FIXTURE_SPAN_ID_PATTERN if synthetic else SPAN_ID_PATTERN)
         root = source / span_id
-        _require(check["runner_commit"] == runner_commit)
-        close_entry, close_legs, streams = _bind_span(kit_sha, runner_commit, check, root, ids, synthetic=synthetic)
+        close_entry, close_legs, streams = close
         stream_views = tuple(blind_stream(entry["path"], _read(root / entry["path"], entry)) for entry in streams)
         span = dict(layout_index=number, close_item=check["close_item"], check_item=check["check_item"],
                     offload_manifest_sha256=check["offload_manifest_sha256"], close_receipt=close_entry,
