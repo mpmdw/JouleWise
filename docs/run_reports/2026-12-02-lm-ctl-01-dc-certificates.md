@@ -20,7 +20,8 @@ The command has never been run on custody.
 | 0 | Opus 5.5 | `272a493b7`, `153b7ae3b` | Sol 6.2 second look at `272a493b7`, then gate round 1 (fresh executing Sol 6.2) at `153b7ae3b` | FIX, five findings; then CHANGES_REQUIRED (1 HIGH, 5 MED, 2 LOW) |
 | 1 | Opus 5.5 | `cadd2c235` | Gate round 2 (fresh executing Sol 6.2) | CHANGES_REQUIRED (1 HIGH, 5 MED, 3 LOW) |
 | 2 | Opus 5.5 | `1a02e758d`, `c05e51f41` | Gate round 3 (Sol) returned no verdict; the lead records it as blocked by the provider's content classifier. Mythos 5.2 second look at `c05e51f41` | CHANGES_REQUIRED (1 HIGH, 1 MED, 3 LOW, 6 nits) |
-| 3 | Mythos 5.2 | `b87f8d060`, `e3d217827`, `73d87ff21`, and the shard 4 commit | Pending: gate on the final head | |
+| 3 | Mythos 5.2 | `b87f8d060`, `e3d217827`, `73d87ff21` | Fable 5.2 gate round 4 at `f8961dd00` (a second look for these commits: Fable and Mythos share a model); fresh executing Opus 5.5 gate on the three round-3 commits | CHANGES_REQUIRED (1 HIGH: shard 4 timing weight, outside round 3); then ACCEPT_WITH_NITS (1 LOW, nits) |
+| lead | Opus 5.5 | `f8961dd00` (shard 4 isolation), `4c3bb87ff` (weight), this record | Fable gate round 4 (both); CI on the final head | |
 
 The round-3 commits end with the lane's standing `Co-Authored-By: Claude
 Opus 5.5` trailer. Each message also says that Mythos 5.2 built it.
@@ -30,6 +31,17 @@ Mythos 5.2 have now both built this code, so a review by either model is
 not a non-builder review. The Mythos second look at `c05e51f41` predates
 the Mythos build and stays a second look. Which review is the gate is the
 lead's to name.
+
+**The lead names it (2026-12-03).** For the round-3 lines, the non-builder
+gate (RL-230 §5.1) is the fresh executing Opus 5.5 review of `b87f8d060`,
+`e3d217827` and `73d87ff21` (ACCEPT_WITH_NITS). That covers the round-3
+lines in the two look-path files rounds 0 to 2 never touched:
+`controls_run.py:75` (`print_code/worker`) and `custody_pins.py:176-187`
+(`print_code/custody_pins`). RL-230 §5.2's Mythos look-path audit (RL-197
+step 13, RL-230 §6.1 step 18) still runs on the whole look path, but it is
+not the non-builder gate for those lines, because Mythos 5.2 built them.
+For every other line of this PR (Opus 5.5 built), the Fable and Mythos
+reviews are non-builder reviews.
 
 ## Round 3: the second look's findings
 
@@ -71,11 +83,13 @@ that ignores the rule's result fails all eight; a parser that reads
 - **What else depends on the cap.** Each grandchild sleeps 30 s and each
   liveness check allows 5 s after its stage. The longest stage before a
   check is one hang member and one healthy member, at most 8 s + 8 s, so
-  the check ends by 21 s and still tells a killed grandchild from one that
+  the check ends by about 22 s (with the 1 s grace before KILL and the
+  stage overhead) and still tells a killed grandchild from one that
   ran out. `ReviewTeardownTests` and `ReviewRunnerTests` set their own 60 s
   cap and are unchanged. The SIGTERM driver never set a cap.
-- **Cost.** Six hang members wait for the cap, so the module runs about
-  39 s longer. Its weight in `scripts/test_timings.json` is still the hosted
+- **Cost.** Six hang members wait for the cap, so the module runs longer:
+  66.896 s (run 47048358620) and 68.171 s (at `f8961dd00`) on hosted
+  runners, about 20 s over its weight. Its weight in `scripts/test_timings.json` is still the hosted
   47.26 s of 2026-10-30; see follow-ups.
 - **The timing weight was not used to move the module.** The weight
   decision below was made on its own grounds.
@@ -164,8 +178,9 @@ report).
 - `ctl01-look-path` run 47048358446 passed, all 11 jobs.
 - `ci` run 47048358620 failed in one job of 20, `test (3.13, 4)`.
 - H1 held on ordinary shard 2: `tests.test_run_campaign_p2_rc` passed 35
-  tests in 66.896 s on worker 3, beside the new module, which passed 28
-  tests in 577.106 s on worker 1.
+  tests in 66.896 s on worker 3, while the new module (28 tests, 577.106 s)
+  ran on worker 1. They overlapped for only about 23 s of p2rc's 67 s, so
+  this run is weak evidence that the cap holds beside the heavy module.
 
 **What failed on shard 4.** Worker 2 could not load
 `tests.contracts.cadence_looks.test_look_path_followups`:
@@ -234,7 +249,7 @@ uses it in its own process, and that module is not in the shard discovery.
 ## Follow-ups
 
 - **p2rc weight.** `tests.test_run_campaign_p2_rc` weighs 47.26 s and now
-  runs about 39 s longer. Replace the weight at the next CI harvest. It was
+  runs about 67 s on hosted runners. Replace the weight at the next CI harvest. It was
   not edited here: a second weight change would repack the shards again,
   and the map takes observations, not estimates.
 - **Routing schema file.** `joulewise.cadence_ctl_dc_routing.v1` has no
