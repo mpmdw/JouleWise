@@ -88,23 +88,30 @@ def pin_a_leg_record(typed, op, plan):
     return {"schema": pin_a.LEG_RECORD_SCHEMA, "spec": spec, "attempts": [pin_a_attempt(op)], "result": result}
 
 
+def pin_a_step(name, offset, rc=0):
+    return {"name": name, "started": stamp(offset), "rc": rc, "result": {"rc": rc}, "ended": stamp(offset + 1)}
+
+
 def pin_a_receipt(typed, ops):
     """A span receipt in pin A's shape (PA:317-323, 396, 433, 551-559), from an invented typed receipt and its
-    legs' invented typed records, in roster order."""
-    def step(name, offset):
-        return {"name": name, "started": stamp(offset), "rc": 0, "result": {"rc": 0}, "ended": stamp(offset + 1)}
+    legs' invented typed records, in roster order. ``ops`` holds the legs that ran. Pin A appends a leg's row when
+    the leg starts (PA:396), so a span that closed between legs has a row for each leg before the close and none
+    after; its ``rc`` and ``span_result`` say so and judge nothing."""
     legs = typed["legs"]
+    ran = [leg for leg in legs if leg in ops]
     rows = [{"leg_id": leg, "attempts": [pin_a_attempt(ops[leg])], "budget_s": ops[leg]["leg_budget_s"],
              "summary": {"leg_id": leg, "admitted": runner_admits(ops[leg], typed), "wall_s": ops[leg]["wall_s"],
-                         "budget_s": ops[leg]["leg_budget_s"], "attempts": 1}} for leg in legs]
+                         "budget_s": ops[leg]["leg_budget_s"], "attempts": 1}} for leg in ran]
+    whole = len(ran) == len(legs)
     return {"schema": pin_a.RECEIPT_SCHEMA, "runner_kind": "cadence-legs-v1.1", "mock": False, "started": stamp(0),
             "deadline": ISSUED + 9000, "work_reserve_s": 600,
             "kit": {"campaign_id": typed["kit_id"], "sha256": typed["kit_sha256"], "frozen_commit": typed["runner_pin"]},
             "roster": list(legs), "batch_windows": [WINDOW],
-            "steps": [step("plan", 1), step("soak", 2), *(step(f"{leg}.a1", 10 + n) for n, leg in enumerate(legs))],
-            "legs": rows, "feeds": {}, "rc": 0, "soak_reference": "soak/invented-reference",
-            "span_result": "complete", "legs_finished": len(legs), "legs_planned": len(legs), "load_redos_used": 0,
-            "ended": stamp(5000)}
+            "steps": [pin_a_step("plan", 1), pin_a_step("soak", 2),
+                      *(pin_a_step(f"{leg}.a1", 10 + n) for n, leg in enumerate(ran))],
+            "legs": rows, "feeds": {}, "rc": 0 if whole else 2, "soak_reference": "soak/invented-reference",
+            "span_result": "complete" if whole else "partial", "legs_finished": len(ran), "legs_planned": len(legs),
+            "load_redos_used": 0, "ended": stamp(5000)}
 
 
 class IndexedWorld(frozen.World):
@@ -112,11 +119,16 @@ class IndexedWorld(frozen.World):
     leg records are in pin A's own shape and in a directory named by its issued attempt ID; no per-span issue
     projection exists; row-7 desk records exist for the named sample only; every file of a span's offload is
     pinned and an invented Check item names the offload manifest in its labelled field; and the manifest pins the
-    one input record, whose ``span_index`` member holds the index rows."""
+    one input record, whose ``span_index`` member holds the index rows.
+
+    ``unrun`` names positions whose span closed before their leg started: the receipt keeps them on its roster and
+    has no row for them, no leg record and no stream exist, and the roster carries each as a drop the lead's
+    typed item authorizes against that receipt's bytes (RL-190 section 3.1, ``ended_without_member``)."""
     PINS = "inputs/lm-inst-01.pins.json"
     RECORD = "inputs/lm-inst-01.input-record.json"
     SAMPLE = (SAMPLED,)
     stamped = ()
+    unrun = ()
     edit_receipt = staticmethod(lambda world, attempt, receipt: None)
     edit_leg_record = staticmethod(lambda world, key, record: None)
     edit_refs = staticmethod(lambda world, refs: None)
@@ -158,13 +170,14 @@ class IndexedWorld(frozen.World):
             attempt = spans.launcher_stem(typed["kit_id"], typed["legs"]) + "-a1"
             directory = attempt + (STAMP if set(keys.values()) & set(self.stamped) else "")
             self.issued[directory] = typed          # what the lead issued: the index is written from this
-            ops = {leg: self.records[key][0] for leg, key in keys.items()}
+            ran = {leg: key for leg, key in keys.items() if key not in self.unrun}
+            ops = {leg: self.records[key][0] for leg, key in ran.items()}
             receipt = pin_a_receipt(typed, ops)
             type(self).edit_receipt(self, attempt, receipt)
-            sampled = bool(set(keys.values()) & set(self.SAMPLE))
+            sampled = bool(set(ran.values()) & set(self.SAMPLE))
             desk = {role: dict(frozen.read(old / f"{role}.json"), span_id=attempt) for role in reader.DESK_RECORDS}
             records = {}
-            for leg, key in keys.items():
+            for leg, key in ran.items():
                 op, _, plan, _ = self.records[key]
                 records[leg] = pin_a_leg_record(typed, op, plan)
                 type(self).edit_leg_record(self, key, records[leg])
@@ -177,18 +190,45 @@ class IndexedWorld(frozen.World):
             for refs in members:
                 key = refs["key"]
                 kit_id, leg = key.split("/")
-                name = f"legs/{leg}/leg_record.json"
-                frozen.put(new / name, records[leg])
-                (target / "legs").mkdir(parents=True, exist_ok=True)
-                (self.copy / key).rename(target / "legs" / leg)
-                frozen.put(target / name, (new / name).read_bytes())
+                self.spans[key] = (attempt, directory)
+                if key in self.unrun:
+                    shutil.rmtree(self.copy / key)
+                    self.end_without_member(refs, f"ops/{directory}/runner_receipt.json")
+                else:
+                    name = f"legs/{leg}/leg_record.json"
+                    frozen.put(new / name, records[leg])
+                    (target / "legs").mkdir(parents=True, exist_ok=True)
+                    (self.copy / key).rename(target / "legs" / leg)
+                    frozen.put(target / name, (new / name).read_bytes())
+                    refs.clear()
+                    refs.update(key=key, receipt=f"ops/{directory}/runner_receipt.json",
+                                leg_record=f"ops/{directory}/{name}",
+                                **({role: f"ops/{directory}/{role}.json" for role in desk} if sampled else {}))
+                    type(self).edit_refs(self, refs)
                 if not any((self.copy / kit_id).iterdir()):
                     (self.copy / kit_id).rmdir()
-                refs.clear()
-                refs.update(key=key, receipt=f"ops/{directory}/runner_receipt.json", leg_record=f"ops/{directory}/{name}",
-                            **({role: f"ops/{directory}/{role}.json" for role in desk} if sampled else {}))
-                type(self).edit_refs(self, refs)
-                self.spans[key] = (attempt, directory)
+
+    def end_without_member(self, refs, receipt_path):
+        """The roster row, the declaration and the lead's typed item of a position its span closed before."""
+        key = refs["key"]
+        number = 900002 + len(self.dropped)
+        header = dict(schema="joulewise.run_state_item.v1", owner="lead", number=number, issued_epoch_s=1800000000,
+                      expires_epoch_s=None, status="ISSUED", sets=[], supersedes=[])
+        item = (f"{number}. **Invented terminal declaration for {key}.**\n\n"
+                f"```item\n{json.dumps(header, sort_keys=True)}\n```\n\n"
+                f"The lead declares {key} dropped:ended_without_member. No member exists or will exist. "
+                f"Evidence {receipt_path} sha256={frozen.sha((self.repo / receipt_path).read_bytes())}.\n")
+        state = self.repo / "RUN_STATE.md"
+        top, rest = state.read_text(encoding="utf-8").split("\n", 1)
+        frozen.put(state, f"{top}\n{item}\n{rest}".encode("utf-8"))
+        frozen.put(self.repo / "drops" / f"{key}.json",
+                   dict(key=key, status="dropped", reason="ended_without_member", authority="lead",
+                        typed_item_ref={"path": "RUN_STATE.md", "number": number}, receipt=receipt_path))
+        self.dropped[key] = "ended_without_member"
+        del self.records[key]
+        self.good.pop(key, None)
+        refs.clear()
+        refs.update(key=key, drop=f"drops/{key}.json")
 
     def register(self):
         pins = []
@@ -803,7 +843,7 @@ class PinAFrontEnd(builder.Scratch):
                 "edit_receipt": on_receipt(lambda receipt: receipt["legs"][0]["summary"].update(admitted=False))}),
             "qualified with no runner verdict": (rf"{target}: pin-A record member {leg} summary\.admitted", {
                 "edit_receipt": on_receipt(lambda receipt: receipt["legs"][0].pop("summary"))}),
-            "no fresh soak": ("no fresh soak for the issued span", {
+            "no fresh soak": (rf"^{target}: pin-A record member steps soak, soak_reference: no fresh soak", {
                 "edit_receipt": on_receipt(lambda receipt: receipt.update(soak_reference=None))}),
             "not closed": ("receipt does not close its issued roster",
                            {"edit_receipt": on_receipt(lambda receipt: receipt.pop("ended"))}),
@@ -850,6 +890,144 @@ class PinAFrontEnd(builder.Scratch):
         w = builder.world(self.base, edit=pin_a_bytes)
         with self.assertRaisesRegex(reader.Refusal, r"runner_receipt\.json: a pin-A receipt takes its attempt from the span index"):
             builder.census(w)
+
+
+class ClosesBeforeALeg(builder.Scratch):
+    """The four findings of the gate's review of fix round 2 (PR #986 at 587a05f86), each from the gate's own
+    probe: a span pin A closed before one of its legs or before all of them, and a leg it stopped after a turn.
+    The record shapes are the probe's. Here they pass through the real Snapshot: its pins, the seven-row index
+    match and the lead's typed drop item in RUN_STATE.md."""
+    SOLO = "f2-inst-03/L002"          # a one-leg span of the fixture layout
+    LAST = "f2-inst-01/L003"          # the last leg of the three-leg span the "split" layout builds
+    PIECE1 = "cq-f2-inst-p1-a1"
+    SPLIT = {"change": "split", "SAMPLE": ("f2-inst-01/L001",)}
+
+    def test_a_span_that_closed_between_legs_completes_stage_1(self):
+        # Finding 1: two legs ran, the span closed, and the lead's typed item drops the third against the receipt.
+        w = indexed(self.base, unrun=(self.LAST,), **self.SPLIT)
+        receipt = frozen.read(w.repo / "ops" / self.PIECE1 / "runner_receipt.json")
+        self.assertEqual((receipt["roster"], [row["leg_id"] for row in receipt["legs"]]),
+                         (["L001", "L002", "L003"], ["L001", "L002"]))
+        self.assertFalse((w.repo / "ops" / self.PIECE1 / "legs" / "L003").exists())
+        snapshot, document, qualified, _ = gates(w.repo)
+        positions = document["positions"]
+        self.assertEqual(positions[self.LAST], {"disposition": "dropped:ended_without_member", "loaded_flag": None,
+                                                "drop": f"drops/{self.LAST}.json"})
+        # The roster stays whole: it gives each leg that ran its index, and the evidence its three legs.
+        for index, leg in enumerate(("L001", "L002")):
+            row = positions[f"f2-inst-01/{leg}"]
+            self.assertEqual((row["span_id"], row["span_leg_index"], row["disposition"]),
+                             (self.PIECE1, index, w.records[f"f2-inst-01/{leg}"][3]))
+        self.assertEqual(snapshot.provenance[self.PIECE1]["legs"], ["L001", "L002", "L003"])
+        self.assertNotIn(self.LAST, qualified)
+        self.assertEqual(document["counts"], {"n_legs": sum(record[3] == "qualified" for record in w.records.values())})
+        self.assertEqual(document["by_kit"]["f2-inst-01"]["reasons"]["dropped"]["ended_without_member"], 1)
+        builder.Schemas.check(self, "stage1_schema", document)
+
+    def test_a_receipt_row_with_no_leg_record_establishes_no_drop(self):
+        # A stop inside a leg leaves a receipt row and no leg record. That shape is before the research lead
+        # (ruling-4); until it rules, the position is not unrun and its drop refuses, as in round 2.
+        def stopped_inside(world, attempt, receipt):
+            if attempt == self.PIECE1:
+                receipt["legs"].append({"leg_id": "L003", "attempts": [], "budget_s": receipt["legs"][0]["budget_s"]})
+                receipt["steps"].append(pin_a_step("L003.a1", 30, rc=3))
+        w = indexed(self.base, unrun=(self.LAST,), edit_receipt=stopped_inside, **self.SPLIT)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        with self.assertRaisesRegex(reader.Refusal, "drop witness does not establish this position as unrun"):
+            reader.census(snapshot)
+        self.assertEqual((snapshot.positions, snapshot.provenance), (None, None))
+
+    def test_an_issued_position_with_no_receipt_row_is_terminal_only_as_an_authorized_drop(self):
+        span, key = "cq-f2-inst-01-l001-l002-a1", "f2-inst-01/L002"
+        ran = {"f2-inst-01/L001": {"disposition": "qualified"}}
+        reader._account_unrun({**ran, key: {"disposition": "dropped:ended_without_member"}}, {span: [key]})
+        reader._account_unrun(ran, {span: ()})
+        for label, positions in (("a member", {**ran, key: {"disposition": "not_qualified:incomplete"}}),
+                                 ("absent", ran)):
+            with self.subTest(label):
+                with self.assertRaisesRegex(reader.Refusal, rf"^{span}: issued position {key} has no receipt row "
+                                                             "and no authorized drop$"):
+                    reader._account_unrun(positions, {span: [key]})
+
+    def test_a_span_that_closed_with_no_member_owes_its_fresh_soak(self):
+        # Finding 2: the soak check is on every path to a receipt, and a drop witness is this span's only one.
+        target = attempt_of(self.SOLO)
+
+        def failed_plan(receipt):             # the gate's probe: the plan failed; no soak, no leg
+            del receipt["soak_reference"]
+            receipt.update(steps=[pin_a_step("plan", 1, rc=2), pin_a_step("restore", 2)], rc=2, span_result="failed")
+        shapes = {"closed after a failed plan": failed_plan,
+                  "no soak reference": lambda receipt: receipt.update(soak_reference=None),
+                  "a soak that failed": lambda receipt: receipt["steps"][1].update(rc=1)}
+        for label, change in shapes.items():
+            with self.subTest(label):
+                def edit(world, attempt, receipt, change=change):
+                    if attempt == target:
+                        change(receipt)
+                w = indexed(self.base / label.replace(" ", "-"), unrun=(self.SOLO,), edit_receipt=edit)
+                self.assertEqual(frozen.read(w.repo / "ops" / target / "runner_receipt.json")["legs"], [])
+                snapshot = reader.Snapshot(w.repo, INST, "stage1")
+                with self.assertRaisesRegex(reader.Refusal, rf"^{target}: pin-A record member steps soak, "
+                                                             "soak_reference: no fresh soak for the issued span"):
+                    reader.census(snapshot)
+                self.assertEqual((snapshot.positions, snapshot.provenance), (None, None))
+
+    def test_the_stage1_evidence_has_a_row_for_a_span_that_closed_with_no_member(self):
+        # Finding 3: with its soak and its authorized drop the span is accepted, and the lead's span-by-span
+        # comparison (RL-233 section 1.6) finds it in the evidence like every other row of the index.
+        n = registered(self.base, unrun=(self.SOLO,))
+        target = attempt_of(self.SOLO)
+        snapshot, document = stage1_committed(n)
+        self.assertEqual(document["positions"][self.SOLO]["disposition"], "dropped:ended_without_member")
+        evidence = json.loads(n.evidence.read_bytes())
+        index = {row["attempt_id"]: row for row in n.world.index_rows}
+        self.assertIn(target, index)
+        self.assertEqual(set(evidence["spans"]), set(index))
+        receipt = n.repo / "ops" / target / "runner_receipt.json"
+        self.assertEqual(evidence["spans"][target], {
+            "span_id_source": "issued_item", "receipt": f"ops/{target}/runner_receipt.json",
+            "receipt_sha256": frozen.sha(receipt.read_bytes()), "legs": ["L002"], "row7_sample": False,
+            "issue_item": index[target]["issue_item"]["number"], "check_item": index[target]["check_item"]["number"],
+            "batch_windows": [WINDOW]})
+        schema = json.loads((ROOT / "docs/process/cadence/looks/lm-inst-01.stage1-evidence.schema.json").read_bytes())
+        self.assertEqual(builder.schema_errors(evidence, schema, schema.get("$defs", {})), [])
+
+    def test_the_row7_sample_may_not_name_a_span_with_no_member(self):
+        w = indexed(self.base, unrun=(self.SOLO,), SAMPLE=(self.SOLO,))
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        with self.assertRaisesRegex(reader.Refusal, "the row-7 sample names a span with no member on the roster"):
+            reader.census(snapshot)
+
+    def test_a_leg_stopped_after_a_turn_realises_a_decode_of_zero(self):
+        # Finding 4 (RL-233 section 1.5): pin A can write ``incomplete`` beside a token count. The predicates
+        # read the copied count; the leg's realised decode is 0.
+        target = attempt_of(SAMPLED)
+
+        def stopped(world, key, record):
+            if key == SAMPLED:
+                record["result"].update(leg_status="incomplete", decode_tokens=31, decode_cap_reached=False)
+                record["attempts"][0]["leg_status"] = "incomplete"
+
+        def not_admitted(world, attempt, receipt):
+            if attempt == target:
+                receipt["legs"][0]["attempts"][0]["leg_status"] = "incomplete"
+                receipt["legs"][0]["summary"]["admitted"] = False
+        w = indexed(self.base, edit_leg_record=stopped, edit_receipt=not_admitted)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        document, qualified = reader.census(snapshot)
+        row = document["positions"][SAMPLED]
+        self.assertEqual((row["disposition"], row["reasons"]),
+                         ("not_qualified:incomplete", ["incomplete", "short", "cap_not_reached"]))
+        self.assertNotIn(SAMPLED, qualified)
+        kit, kit_sha = reader._kits(snapshot)["f2-inst-02"]
+        refs = next(refs for refs in snapshot.roster["rows"] if refs["key"] == SAMPLED)
+        _, (op, _, _, _, detail) = reader._member(snapshot, refs, kit, kit_sha)
+        self.assertEqual((op["decode_tokens"], detail["realised_decode_tokens"]), (31, 0))
+        # A complete leg keeps its count.
+        self.assertTrue(qualified)
+        for op, _, _, _, detail in qualified.values():
+            self.assertEqual(detail["realised_decode_tokens"], op["decode_tokens"])
+            self.assertGreater(detail["realised_decode_tokens"], 0)
 
 
 class PinnedInputs(builder.Scratch):

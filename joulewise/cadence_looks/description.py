@@ -768,8 +768,13 @@ def _typed_receipt(snapshot, receipt_path, raw):
         return record
     require(snapshot.span_index is not None, f"{receipt_path}: a pin-A receipt takes its attempt from the span "
             "index, and the manifest pins no input record that holds one (RL-233 section 1.6)")
-    row = snapshot.span_index.for_directory(relative(receipt_path).parent.name)
-    return pin_a.receipt(record, span=row["attempt_id"], attempt=spans.attempt_number(row["attempt_id"]))
+    span = snapshot.span_index.for_directory(relative(receipt_path).parent.name)["attempt_id"]
+    typed = pin_a.receipt(record, span=span, attempt=spans.attempt_number(span))
+    # RL-233 section 1.3: with no fresh soak the span refuses. The check is here, where every path of the census
+    # takes its receipt: a member's, and a drop witness's, which is all a span that closed with no member has.
+    require(typed["fresh_soak"] is True, f"{span}: pin-A record member steps soak, soak_reference: no fresh soak "
+            "for the issued span (RL-233 section 1.3)")
+    return typed
 
 
 def _span_identity(snapshot, receipt_path, receipt, raw, kit, kit_sha):
@@ -796,6 +801,22 @@ def _span_identity(snapshot, receipt_path, receipt, raw, kit, kit_sha):
     require(own in (None, span_id) and receipt.get("attempt", attempt) == attempt,
             f"{span_id}: the receipt carries another span ID or attempt than the item that issued it")
     return span_id, spans.SOURCE_INDEX, attempt
+
+
+def _span_provenance(snapshot, span_id, span_source, path, raw, receipt, sampled):
+    """One span's row of the stage-1 evidence: the receipt stage 1 authenticated, by path and digest, with its
+    issued roster. With a span index it also names the two items of the index row the receipt matched and the
+    receipt's batch windows, which is what the lead compares with the input record's projection span by span
+    (RL-233 section 1.6)."""
+    provenance = {"span_id_source": span_source, "receipt": path, "receipt_sha256": digest(raw),
+                  "legs": list(receipt["legs"]), "row7_sample": sampled}
+    if snapshot.span_index is not None:
+        row = snapshot.span_index.rows[span_id]
+        require(all(type(window) is str and pin_a.WINDOW.fullmatch(window) for window in receipt["batch_windows"]),
+                f"{span_id}: a batch window is not HH:MM-HH:MM")
+        provenance.update(issue_item=row["issue_item"]["number"], check_item=row["check_item"]["number"],
+                          batch_windows=list(receipt["batch_windows"]))
+    return provenance
 
 
 def _wall(op, kit):
@@ -884,15 +905,12 @@ def _member(snapshot, references, kit, kit_sha):
     position = {"disposition": f"not_qualified:{reasons[0]}" if reasons else "qualified", "reasons": reasons,
                 "loaded_flag": op["loaded_flag"], "receipt": references["receipt"], "span_id": span_id,
                 "attempt": attempt, "span_leg_index": roster.index(leg_id), "over_time_budget": _wall(op, kit)}
-    provenance = {"span_id_source": span_source, "receipt": references["receipt"], "receipt_sha256": digest(raw),
-                  "legs": list(roster), "row7_sample": bool(desk) and snapshot.row7_sample is not None}
-    if indexed:
-        row = snapshot.span_index.rows[span_id]
-        require(all(type(window) is str and pin_a.WINDOW.fullmatch(window) for window in receipt["batch_windows"]),
-                f"{span_id}: a batch window is not HH:MM-HH:MM")
-        provenance.update(issue_item=row["issue_item"]["number"], check_item=row["check_item"]["number"],
-                          batch_windows=list(receipt["batch_windows"]))
-    row = {"nominal_prefill_tokens": plan["prefill_tokens"], "realised_decode_tokens": op["decode_tokens"],
+    provenance = _span_provenance(snapshot, span_id, span_source, references["receipt"], raw, receipt,
+                                  bool(desk) and snapshot.row7_sample is not None)
+    # RL-233 section 1.5: a leg that is not complete realised a decode of 0, whatever count its record carries.
+    # The copied count stays in ``op``, where the predicates above read it.
+    realised = op["decode_tokens"] if op["leg_status"] == "complete" else 0
+    row = {"nominal_prefill_tokens": plan["prefill_tokens"], "realised_decode_tokens": realised,
            "span_id_source": span_source, "span_directory": directory, "provenance": provenance}
     return position, (op, receipt, None, None, row)
 
@@ -942,8 +960,14 @@ def _drop_witness(snapshot, key, role, path, kit_id, kit, kit_sha):
                 and type(members) is list and all(token(leg, LEG) for leg in members) and len(set(members)) == len(members)
                 and all(item.startswith(kit_id + "/") and item.rsplit("/", 1)[1] not in members for item in unrun),
                 "drop witness is not a closed span for the committed kit")
-        span_id, _, _ = _span_identity(snapshot, path, witness, payload, kit, kit_sha)
+        span_id, span_source, _ = _span_identity(snapshot, path, witness, payload, kit, kit_sha)
         witness = dict(witness, span_id=span_id)
+        if snapshot.span_index is not None:
+            # A span that closed with no member reaches the census through this witness alone, and its receipt
+            # is authenticated here as a member's is: it owes the stage-1 evidence the same row.
+            witness["provenance"] = _span_provenance(
+                snapshot, span_id, span_source, path, payload, witness,
+                snapshot.row7_sample is not None and span_id in snapshot.row7_sample)
         if snapshot.input_spans is not None:
             require(witness.get("runner_pin") == kit["frozen"]["commit"]
                     and path == f"ops/{relative(path).parent.name}/runner_receipt.json"
@@ -985,6 +1009,18 @@ def _dropped(snapshot, row, kit_id, kit, kit_sha):
                 "typed lead item does not authorize this exact drop and witness")
         empty_close = closed or empty_close
     return {"disposition": disposition, "loaded_flag": None, "drop": row["drop"]}, empty_close
+
+
+def _account_unrun(positions, unrun):
+    """Every issued position a member span's receipt has no row for is terminal through an authorized drop.
+
+    ``unrun`` is, per member span, the position keys of the roster legs its receipt has no row for. Such a leg
+    has no record to read as a member, so its position can only have reached ``positions`` as a drop the lead's
+    typed item authorizes; this states that, by span and position, where the bundle is reconciled."""
+    for span_id, keys in unrun.items():
+        for key in keys:
+            require(key in positions and positions[key]["disposition"].startswith("dropped:"),
+                    f"{span_id}: issued position {key} has no receipt row and no authorized drop")
 
 
 def _reconcile_bundles(snapshot, kits, issued, empty_closes):
@@ -1040,7 +1076,7 @@ def census(snapshot):
             "malformed commitment roster")
     kits = _kits(snapshot)
     indexed = snapshot.span_index is not None
-    positions, details, issued, legs_of, empty_closes = {}, {}, {}, defaultdict(set), {}
+    positions, details, issued, legs_of, empty_closes, unrun = {}, {}, {}, defaultdict(set), {}, {}
     by_kit = {kit_id: {"qualified": 0, "not_qualified": 0, "dropped": 0, "reasons": {"not_qualified": {}, "dropped": {}}}
               for kit_id in kits}
     for row in sorted(rows, key=lambda entry: entry["key"]):
@@ -1057,10 +1093,17 @@ def census(snapshot):
             require(not indexed or (kit_id, leg_id) in snapshot.span_index.legs,
                     f"{key}: the roster leg has no span index row")
             position, details[key] = _member(snapshot, row, kit, kit_sha)
-            identity = (kit_id, position["span_id"])
-            binding = (position["attempt"], position["receipt"], tuple(details[key][1]["legs"]))
+            identity, receipt = (kit_id, position["span_id"]), details[key][1]
+            # Pin A can close a span between legs: its receipt then has a row for each leg that ran and none
+            # for the rest of its roster. The snapshot's members and the span's bundle are reconciled against
+            # the legs that have a row; the rest are accounted for below. The roster itself stays whole, in the
+            # receipt and in the evidence, and gives each leg its index (RL-200a section 1).
+            native = "leg_rows" in receipt
+            binding = (position["attempt"], position["receipt"],
+                       tuple(receipt["member_legs"] if native else receipt["legs"]))
             require(issued.setdefault(identity, binding) == binding, "conflicting span attempts")
             legs_of[identity].add(leg_id)
+            unrun[position["span_id"]] = receipt["unrun"] if native else ()
         positions[key] = position
         category, _, reason = position["disposition"].partition(":")
         by_kit[kit_id][category] += 1
@@ -1070,6 +1113,7 @@ def census(snapshot):
     require(len(positions) == POSITIONS, "instrument population is not terminal")
     require(all(legs_of[identity] == set(binding[2]) for identity, binding in issued.items()),
             "receipt names positions absent from the snapshot")
+    _account_unrun(positions, unrun)
     _reconcile_bundles(snapshot, kits, issued, empty_closes)
     if snapshot.input_spans is not None:
         # The Check-time pins are the spans of this roster, each on its own runner: by receipt directory.
@@ -1087,6 +1131,14 @@ def census(snapshot):
                 "one span has two receipts")
     require(snapshot.row7_sample is None or snapshot.row7_sample <= provenance.keys(),
             "the row-7 sample names a span with no member on the roster")
+    if indexed:
+        # RL-233 section 1.6: the lead compares this evidence with the input record's projection span by span,
+        # so it has a row for every receipt the census authenticated: a span that closed with no member too.
+        for witness in empty_closes.values():
+            require(provenance.setdefault(witness["span_id"], witness["provenance"]) == witness["provenance"],
+                    "one span has two receipts")
+        require(provenance.keys() == snapshot.span_index.rows.keys(),
+                "stage-1 evidence does not cover the span index, row for row")
     snapshot.provenance, snapshot.positions = dict(sorted(provenance.items())), positions
     qualified = {key: detail for key, detail in details.items() if positions[key]["disposition"] == "qualified"}
     document = {"look_id": snapshot.look,
