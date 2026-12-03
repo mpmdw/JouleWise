@@ -6,16 +6,75 @@ Mythos 5.2. A from-scratch executor for the one description look `lm-inst-01` (i
 are not built. No custody, energy, power, meter, transcript, sealed or restricted file was opened; every
 observation in every test is invented.
 
-**Status after fix round 1 (2026-12-01): partial.** The gate (a fresh executing Sol review, RL-230 section 5.2)
-returned CHANGES_REQUIRED on head `1c67a014e` with seven HIGH and five MED findings. Round 1 fixes H1 to H5, H7's
-code side, M1 to M5 and L1. H6 is stopped by instruction: no one ledger history satisfies both RL-193 and main's
-lm-ctl-01 reader, and the exact conflict is below. The frozen suite now runs every instrument case, 13,870 of
-them; none is masked. Hosted results for the head that carries this file are in PR #986's checks and body. The
-executor has read no real input. Three things decide whether it can: the research lead's answers below, the
-lead's final manifest, span index and input record, and the shape of the operational records (section "What the
-real run still needs").
+**Status after fix round 2 (2026-12-03): partial, by the ruling's own order.** RL-233 answered round 1's
+questions. Round 2 builds what it orders for stage 1 and nothing for stage 2. Stage 1 now parses the records pin
+A's runner wrote, by the table of RL-233 section 1.3. The index rows are read from the `span_index` member of the
+input record. The freeze-2 reader pin is `308000f1e`. The rail sum integrates as the GPU rail does. **Stage 2 is
+unchanged and cannot score a real leg:** the value files it opens exist in no custody (RL-233 section 2), and the
+ruling orders one table before any intake code. That table is
+`docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md`. H6 is ctl's (RL-233 section 6), and
+`controls_book.py` is untouched. The frozen suite is byte for byte and all 13,870 instrument cases stand. The
+executor has read no real input. Hosted results for the head that carries this file are in PR #986's checks and
+body.
+
+## Fix round 2 (RL-233): what changed
+
+The code is commit `cd9ebb0f3`. This file and the stage-2 table are in the commit after it.
+
+| RL-233 | State | Where | Test in `test_inst01_registered` |
+|---|---|---|---|
+| Section 1: stage 1 parses pin A's records | Built | `description_pin_a.py` (new); `description._typed_receipt`, `_member` | `PinAFrontEnd`, 14 tests: the table row by row, each refusal, the census |
+| Section 1.6: one index | Built | `description_spans.SpanIndex` reads the `span_index` member of the record `inputs.record` pins. `inputs.span_index` and its schema are removed | `SpanIndex`, 7 tests |
+| RL-232 rows 6 and 7 | Built | `description_spans.match_span` | `SpanIndex.test_the_match_row_by_row` |
+| Section 3.1: window pattern | Built | `lm-inst-01.stage1-evidence.schema.json` | `RegisteredRoute.test_stage1_gates_pass_and_the_evidence_record_carries_the_five_values` |
+| Section 4.2: reader pin | Moved | `description_freeze2.READER_COMMIT`, `READER_SHA256` | `Freeze2Reader.test_the_pinned_reader_is_the_audited_successor` |
+| Section 5: rail sum | Built | `description_prints.Signals._index_rails`; the dust refusal and its constant are gone | `RailGeometry.test_rl233_5_the_rail_sum_integrates_as_the_gpu_rail_does` |
+| Section 2: stage 2 | **No code, by order.** The table is written | `docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md` | none |
+| Section 6: H6 | Not touched, by order | ctl's lane | `ControlsLedger` still pins the two refusals |
+
+- **The front end (section 1.3).** `description_pin_a.py` opens no file. It is handed a record already decoded
+  from bytes that passed the span's Check-time pin, and returns the typed record the census reads. The typed shape
+  is unchanged: it is the frozen fixtures'. The table is the module's docstring, member by member. `attempt` is
+  the `-a<N>` of the index row's attempt ID. `closed` is "the receipt carries `ended`". `fresh_soak` is one `soak`
+  step with rc 0 before the first leg step, and `soak_reference` set. `power_mode` is `Automatic` only when
+  `result.ac_powermode.value` is the integer 0. `loaded_flag` is the attempt's `contaminated`. `leg_budget_s` is
+  `spec.budget_s`, which must equal the receipt row's, and `over_time_budget` is `wall_s > budget_s`.
+- **Refusals (sections 1.2 and 1.4).** Under a manifest with `inputs`, a receipt or leg record without pin A's
+  schema refuses. So do: `mock` not false; other than one attempt row, on either side; `redone` not false;
+  `contaminated` differing between the leg record and the receipt row; a null or mistyped member on a `complete`
+  leg; a mistyped member on any leg; and a leg the table qualifies whose receipt `summary.admitted` is not true.
+  Each refusal names the span and the member and carries no value. Each is before any read, so stage 1 writes
+  nothing.
+- **A leg that is not complete (section 1.5).** Its nulls are failed checks: a realised decode of 0, no quiet
+  span, no release, no cap. The census gives it its disposition as before.
+- **The index (section 1.6, RL-232).** There is one index: the `span_index` member of the record that
+  `inputs.record` pins, with PR #988's eleven row members. The canonical sha256 of its rows goes into the stage-1
+  evidence record. Row 6 passes only when the receipt's `batch_windows` is the one window that the row's
+  `batch_window_check_printed` prints, and the start lies between the issue and the Check. Row 7 needs both digest
+  links and a pin-list line count equal to `offload_manifest_files_printed`.
+- **A manifest without `inputs`** still reads the typed shape directly, as the frozen fixtures need. A pin-A
+  receipt under such a manifest refuses, because its attempt number comes from the index.
+- **Rail sum (section 5).** Each triple integrates by its positive overlap with the print's interval, with no
+  tolerance and no refusal, as the pinned `Trace` integrates the GPU rows. The test sets CPU and ANE to zero and
+  requires the rail sum to equal `Trace` on the GPU rows exactly, with dust overlap and with gross overlap.
+- **Manifest schema.** `look_manifest.v2.schema.json` loses the `inputs.span_index` slot (sha256 now
+  `bd82111c…`). No committed manifest pins the schema (RL-233 section 3.2). A manifest that names the slot now
+  refuses at the dispatcher. The three schemas lm-ctl-01 pins are byte for byte.
+
+Three choices in round 2 are mine and are not in the ruling's words:
+
+1. **The executor does not hard-code 18 rows or the index's hash.** It checks each row's shape, that no attempt,
+   Check item or (kit, leg) repeats, and the seven-row match. The count and the hash come with the record the
+   manifest pins; PR #988's module holds its own checks of them.
+2. **A span that ran only part of its roster.** The receipt's leg rows must be a prefix of its roster, same IDs
+   and order (RL-200a section 1). A roster position whose leg has no receipt row cannot be a member: it refuses
+   if the roster points a leg record at it. The typed receipt carries the unrun legs for the drop-witness route.
+3. **The attempt number** is read from the attempt ID's `-a<N>` suffix, because the pin-A receipt has no attempt
+   member.
 
 ## Fix round 1: what changed
+
+As written in round 1. Where round 2 changed an item, the item says so.
 
 | Finding | State | Where |
 |---|---|---|
@@ -30,13 +89,14 @@ real run still needs").
 | M2 fixture bytes | Fixed | `tests/fixtures/description_gpu_rows.py` is `e49dc65a…` again |
 | M3 one-way row history | Fixed, with one limit | `description._binding_commit`; `LedgerHistory` tests |
 | M4 labelled Check field | Fixed | `description_spans.LABELLED`; `LabelledCheck` tests |
-| M5 nested interval, rail-sum overlap | Bug fixed; overlap refuses pending a ruling | `description_prints.RailSupport`; `RailGeometry` tests |
+| M5 nested interval, rail-sum overlap | Bug fixed; the overlap refusal was removed in round 2 | `description_prints.RailSupport`; `RailGeometry` tests |
 | L1 jsonschema in CI | Fixed | `ci.yml`, `ci-reusable.yml` |
 
 - **Span ID (H1).** The span ID of an `f2-inst` span is the attempt ID in the lead's typed span index. The
   manifest pins the index by sha256 (`inputs.span_index`). Stage 1 finds the one index row whose attempt ID the
   receipt's directory carries (the ID, or the ID, a hyphen and one `YYYYMMDDTHHMMSSZ` stamp) and applies the
-  seven rows of RL-230 section 1.3. A refusal names the span and the failed row. A roster leg with no index row
+  seven rows of RL-230 section 1.3. (Round 2: the index is the `span_index` member of the record `inputs.record`
+  pins, and `inputs.span_index` is gone.) A refusal names the span and the failed row. A roster leg with no index row
   refuses, an index row with no receipt refuses, and no leg is in two rows. `issued_item` is recorded per span
   in the stage-1 evidence record. Nothing reads a receipt's `span_id` to place a scoring file any more.
 - **Freeze 2 (H2).** One function, `description.freeze2_authority`. It exports the `joulewise` tree of commit
@@ -46,17 +106,18 @@ real run still needs").
   `freeze2.coefficients_sha256`. The five returned values go into the stage-1 evidence record. Stage 2 calls the
   function at its gates and again as the last act before the reservation, requires the last three values
   unchanged, and requires stage 1's `main_commit` to be in its own main's history. No executor code reads
-  `authority/freeze.json`. Tests replace the function, not the path.
+  `authority/freeze.json`. Tests replace the function, not the path. (Round 2: the pin is
+  `308000f1e8376b90163001c2dbd0549eb48688fd`, blob sha256 `3ab9b139…620512c`, by RL-233 section 4.2.)
 - **Evidence record.** The stage-1 schema is closed and lm-ctl-01 pins it, so the five freeze-2 values and the
   span sources are not in the census. On the look's own ledger layout stage 1 writes a second file,
   `docs/process/cadence/looks/stage1/lm-inst-01.evidence.json` (schema
   `lm-inst-01.stage1-evidence.schema.json`), and the `stage1_committed` row binds it by
-  `stage1_evidence_sha256`. **This representation is mine and needs the research lead's yes** (question 2).
+  `stage1_evidence_sha256`. RL-233 section 3.1 accepts this representation.
 - **Pins (H3).** On the look's own ledger layout `verify_gates` first requires `inputs.pins`,
-  `inputs.span_index`, `inputs.record`, `inputs.row7_sample`, `freeze2.coefficients_sha256` and the public count
+  `inputs.record`, `inputs.row7_sample`, `freeze2.coefficients_sha256` and the public count
   `n_interval_ledger_mismatch`. Without them stage 1 writes nothing and stage 2 reserves nothing. It is a gate
   and not a condition of constructing the snapshot because six frozen cases (`test_v2_native_inst_*`) build a
-  snapshot and a census on that layout from a manifest with no `inputs` (question 4).
+  snapshot and a census on that layout from a manifest with no `inputs` (RL-233 section 3.4: they stand).
 - **Roles (H4).** Each operational role has one closed path form (`description_spans.ROLE_PATHS`). A position's
   whole reference set is judged from its strings before the first file is opened. No scoring file's name fits a
   role, so a pinned stream cannot be opened as a receipt, leg record, desk record, drop declaration or witness.
@@ -67,34 +128,38 @@ real run still needs").
 - **Row history (M3).** The row's first-parent history runs one way: `committed` rows, then at most the final row
   without `stage1_commit` (no earlier than the artifact's commit), then the final row unchanged to the tip. A
   lost pointer, a regression and a later change each refuse. "Exactly one gain" is not enforced: the frozen
-  RL-193 control `binding_graph` introduces the row already complete (question 5).
+  RL-193 control `binding_graph` introduces the row already complete (RL-233 section 3.5 confirms the rule).
 - **Labelled Check field (M4).** A span's pins bind only through the Check item's labelled field: the word
   `manifest`, optionally `sha256`, then the digest in full or abbreviated. Exactly one such field per item.
   `custody_pins.py` is unchanged.
 - **Rail geometry (M5).** `RailSupport.gaps` now starts from the first row whose reach passes the query's start,
   so an earlier, longer row that encloses the query covers it. On the rail sum, recorded triples that share more
-  than 1 µs stop the look before any value of that interval is read (question 6). The GPU rail keeps the pinned
-  step-3 loader's row-by-row integration.
+  than 1 µs stop the look before any value of that interval is read. (Round 2: that refusal is removed. The
+  rail sum integrates as the GPU rail does, RL-233 section 5.) The GPU rail keeps the pinned step-3 loader's
+  row-by-row integration.
 
 ## What the real run still needs
 
-1. **Final manifest fields (the lead's and the research lead's).** `status: committed`; the eight `code_pins`
-   with the sha256 of each file at the registration commit; `inputs.pins`, `inputs.span_index` and
-   `inputs.record`, each `{path, sha256}`; `inputs.row7_sample`, a list of attempt IDs;
-   `freeze2.coefficients_sha256` = `58977b062124d9ba2922e88e1bc44e515514891f4ce5d0ee5a726703fae3075e`
-   (RUN_STATE 612); `outputs.counts` = `["n_legs", "n_interval_ledger_mismatch"]`; `rulings`, `when` (line 40
-   is stale after RL-197), `stage1` and `stage2` brought up to RL-190 to RL-230. A `PENDING:CODE` pin refuses.
-2. **The span index** (the lead writes it; 18 rows): `docs/process/cadence/looks/lm-inst-01.span-index.schema.json`
-   is its schema. Each row: `attempt_id`, `kit_id`, `kit_sha256` (64 hex), `frozen_pin` (40 hex), `leg_ids` in
-   order, `issue_item` and `check_item` as `{number, issued_epoch_s}`, and `offload_manifest_digest` exactly as
-   the Check prints it.
-3. **The ledger row.** At stage 1: `status: committed`, `manifest_path`, `sha256`, `registration_commit`,
+1. **Stage 2's native intake.** Not built. RL-233 section 2 orders the table first, then one ruling, then the
+   intake with its tests and a gate. Until then stage 2 refuses every real leg at its gates, before the
+   reservation: nothing writes `support.json` or `dc_points.csv` (RL-233 section 2.1), so no pin list can hold
+   them. This is the largest open item.
+2. **Final manifest fields (the lead's and the research lead's).** `status: committed`; the eight `code_pins`
+   with the sha256 of each file at the registration commit; `inputs.pins` and `inputs.record`, each `{path,
+   sha256}`; `inputs.row7_sample`, a list of attempt IDs; `freeze2.coefficients_sha256` =
+   `58977b062124d9ba2922e88e1bc44e515514891f4ce5d0ee5a726703fae3075e` (RUN_STATE 612); `outputs.counts` =
+   `["n_legs", "n_interval_ledger_mismatch"]`; `rulings`, `when`, `stage1` and `stage2` brought up to RL-190 to
+   RL-233. A `PENDING:CODE` pin refuses. There is no `inputs.span_index`.
+3. **The input record with its `span_index` member** (PR #988). Each row: `attempt_id`, `kit_id`, `kit_sha256`,
+   `kit_sha256_printed`, `frozen_pin`, `legs`, `issue_item` and `check_item` as `{number, issued_epoch_s}`,
+   `offload_manifest_sha256_printed`, `offload_manifest_files_printed` and `batch_window_check_printed`.
+4. **The ledger row.** At stage 1: `status: committed`, `manifest_path`, `sha256`, `registration_commit`,
    `execution_host` (`hw1:`), `public_root`, `custody_root`, `input_hashes`. At stage 2 it gains `status:
    stage1_committed`, `stage1_path`, `stage1_sha256`, `stage1_commit` and `stage1_evidence_sha256`.
-4. **The cold record** `authority/cold.json`: `look_id`, `manifest_sha256`, `passed: true`, `ruling: "RL-<n>"`,
+5. **The cold record** `authority/cold.json`: `look_id`, `manifest_sha256`, `passed: true`, `ruling: "RL-<n>"`,
    `bindings: {manifest_sha256, input_record_sha256, …}`, `dropped: {key: reason}`, `not_qualified: {key: reason}`.
-5. **Operational records in the shape this executor parses.** The frozen suite fixes that shape, and it is not
-   the Pin A runner's. See question 1. This is the largest open item.
+6. **The reader commit in the executing repository's object store:**
+   `git fetch origin 308000f1e8376b90163001c2dbd0549eb48688fd`.
 
 ## H6: the conflict, exactly
 
@@ -118,36 +183,45 @@ Either ctl's reader admits exactly the RL-193 transition and an instrument count
 lane), or this look binds stage 1 by event on a row that never changes (this lane, an amendment to RL-193
 section 5 item 7 and new acceptance cases). The count bound has to move in ctl either way.
 
+**RL-233 section 6 (round 2).** Neither way as worded: ctl's reader conforms, in ctl's lane, in RL-197 step 12's
+PR under step 13's audit, and this executor's two refusal tests flip there. H6 is off the instrument read's path.
+This PR does not touch `controls_book.py`.
+
 ## What was built
 
 | File | Lines | What it is |
 |---|---|---|
-| `joulewise/cadence_looks/description.py` | 1,013 | Ledger row and manifest admission, exact-path and root-identity checks, the energy-blind census, the gates, `score`. The manifest's `reader` pin |
-| `joulewise/cadence_looks/description_prints.py` | 845 | One leg's interval admission and the hold, turn, gain and edge prints, in exact rationals |
-| `joulewise/cadence_looks/description_worker.py` | 183 | Process boundary: `host-id`, `stage1`, `stage2`, `validate-public`; reservation, confinement, publication |
+| `joulewise/cadence_looks/description.py` | 1,242 | Ledger row and manifest admission, exact-path and root-identity checks, the energy-blind census, the gates, `score`. The manifest's `reader` pin |
+| `joulewise/cadence_looks/description_prints.py` | 852 | One leg's interval admission and the hold, turn, gain and edge prints, in exact rationals |
+| `joulewise/cadence_looks/description_spans.py` | 249 | The span index, the seven-row match, the labelled Check field, the role paths (round 1; rewritten in round 2) |
+| `joulewise/cadence_looks/description_pin_a.py` | 195 | Stage 1's front end for pin A's receipt and leg record (round 2) |
+| `joulewise/cadence_looks/description_worker.py` | 198 | Process boundary: `host-id`, `stage1`, `stage2`, `validate-public`; reservation, confinement, publication |
 | `joulewise/cadence_looks/description_verify.py` | 107 | RL-194a hash-only verifier, run as a separate `-I` process |
-| `scripts/cadence_description_run.py` | 14 | Launcher, same path and arguments as PR #868 |
-| `tests/contracts/description_looks/frozen_suite.py` | 100 | Collector that cuts the frozen suite to its `lm-inst-01` cases |
-| `tests/contracts/description_looks/test_inst01_builder.py` | 940 | This build's own checks, 47 tests |
+| `joulewise/cadence_looks/description_freeze2.py` | 105 | Exports and launches the audited freeze-2 reader (round 1) |
+| `scripts/cadence_description_run.py`, `scripts/cadence_look_run.py` | 14, 25 | Launchers: the look's, with PR #868's path and arguments, and `host-id` |
+| `tests/contracts/description_looks/frozen_suite.py` | 198 | Collector that cuts the frozen suite to its `lm-inst-01` cases |
+| `tests/contracts/description_looks/test_inst01_builder.py` | 706 | The round-0 checks, 39 tests |
+| `tests/contracts/description_looks/test_inst01_registered.py` | 1,710 | The round-1 and round-2 checks, 66 tests |
 
-Executor code is 2,162 lines against PR #868's 2,523 for three looks (`description.py` 2,246, worker 143, inputs
-120, launcher 14). The whole PR is about 3,400 added lines outside three sets of bytes carried over unchanged:
+Executor code is now 2,987 lines. Round 0 was 2,162, against PR #868's 2,523 for three looks (`description.py`
+2,246, worker 143, inputs 120, launcher 14). Rounds 1 and 2 added what RL-230 and RL-233 ordered after that
+comparison: the span index, the freeze-2 launcher and the pin-A front end. The whole PR is about 6,300 added
+lines outside three sets of bytes carried over unchanged:
 
 - **PR #868's frozen suite v5** (`tests/contracts/description_looks/frozen/`): five test modules, the design
   archive, the stability index and the edge oracle, all eight digests equal to `description-v5.sha256`.
 - **PR #868's `lm-inst-01` schemas** (`stage1`, `output`, `restricted`), byte for byte. Its v2 manifest schema
-  with the optional RL-194 `inputs` envelope was carried in round 0 (sha256 `671bfcb6…`) and gains optional
-  members in round 1 by the gate's H7 (sha256 `53e027d1…`): `inputs.span_index`, `inputs.record`,
-  `inputs.row7_sample`, the description variant's `freeze2.coefficients_sha256`, and the public count pair.
+  with the optional RL-194 `inputs` envelope was carried in round 0 (sha256 `671bfcb6…`). Round 1 added optional
+  members by the gate's H7, and round 2 removed one of them (sha256 now `bd82111c…`): it has `inputs.record`,
+  `inputs.row7_sample`, the description variant's `freeze2.coefficients_sha256` and the public count pair.
 - **lm-interim-01's step-3 loader** `joulewise/cadence_looks/step3_energy_ratios.py`, sha256 `84a1a553…`, the blob
   at `eb449af64` and at the execution checkout `471142a7b`. Main keeps the interim look's code in history, not in
   its tree, and RL-181 section 2.4 reads the GPU rail through this loader, so the file is on disk here and the
   executor execs only `load_gpu_trace` from it.
 
-Round 1 adds `description_spans.py` (186 lines), `description_freeze2.py` (103), `scripts/cadence_look_run.py`
-(24), two schemas (`lm-inst-01.span-index`, `lm-inst-01.stage1-evidence`) and
-`tests/contracts/description_looks/test_inst01_registered.py` (47 tests); `description.py` is now about 1,200
-lines. `manifest_dispatch.py` gains ten lines in `_validate_description` (the RL-194b count and the new slots).
+One schema is this build's own: `lm-inst-01.stage1-evidence.schema.json`. Round 1's `lm-inst-01.span-index`
+schema is deleted in round 2, because the index is now a member of the input record. `manifest_dispatch.py` gains
+a few lines in `_validate_description` (the RL-194b count and the registered slots).
 
 Reused from main without change: `transfer_release.py` (stream confinement, failure type names), `custody_pins.py` (pin list, Check chain),
 `description_inputs.py` (`PinnedInput`), `scripts/run_state_items.py` (typed lead items). `description.py` pins
@@ -175,13 +249,13 @@ if any other module of this checkout is imported.
 | Finding | What this executor does | Check |
 |---|---|---|
 | N4-5, time budget against the kit ceiling | `over_time_budget` is wall time against the leg's own planner budget; the kit's `leg_budget_s` only bounds that budget | builder `Stage1.test_n4_5_*` |
-| N4-6, `span_id` KeyError | `SPAN_ID_SOURCES`: the receipt's `span_id`, then an issued-item hook that returns nothing. A span no source answers refuses naming the receipt and RL-200a | builder `Stage1.test_n4_6_*`, `test_rl200a_*` |
+| N4-6, `span_id` KeyError | The span ID comes from the span index (`description._span_identity`). A receipt with no `span_id` under a manifest with no index refuses, naming the receipt and RL-200a | builder `Stage1.test_n4_6_*`, `Boundary.test_n4_6_*` |
 | N4-7, hostname | RL-184's `hw1:` literal from `ioreg`, compared at the worker boundary before the reservation; the row must carry a `hw1:` value | frozen RL-190 `host_lm_inst_01_*`; builder `HostLiteral` |
 | N4-10, case-sensitive disjointness | Every directory is walked through no-follow descriptors with its on-disk spelling, and roots are compared by `(device, inode)` | builder `Stage1.test_n4_10_root_aliases_refuse` |
 | Audit 2, 593/600 abort | The ledger bounds the recording from above. A slot with no recording is `coverage` and the look goes on | builder `Stage2Ledger.test_nominal_slots_*` |
 | Audit 2, contamination flag hides an omission | Under RL-194 pins the DC-in file's stamps are reconciled with the ledger whatever the presence and cleanliness flags say; a matching contaminated stream keeps `meter_contaminated`. Without pins an absent or contaminated stream's file stays closed, as the frozen suite requires (RL-191 section 1.2) | builder `Stage2Ledger.test_under_pins_*`, `test_without_pins_*` |
 | Audit 2, recovery grid drift | Under pins the grid starts at the recorded first stamp, also when DC-in is contaminated | builder `Stage2Ledger.test_under_pins_the_recovery_grid_*` |
-| Audit 2, decode before pin check | Under RL-194 pins, a span's operational file passes its Check-time hash before it is decoded, roster files and unlisted identities alike | builder `PinnedInputs.test_an_operational_file_*` |
+| Audit 2, decode before pin check | Under RL-194 pins, a span's operational file passes its Check-time hash before it is decoded, roster files and unlisted identities alike | registered `PinnedInputs.test_a_receipt_passes_its_pin_before_it_is_decoded` |
 | RL-202 section 3, open reason list | `hold.json`'s null reasons are a closed list in the writer, equal to the list lm-ctl-01 pins; any other reason fails closed | builder `ControlsContract.test_rl202_*` |
 
 An independent seat read the four modules against the rulings (no suite run) and reported eleven findings, none a
@@ -190,7 +264,7 @@ wrong number on admitted data. Fixed in this PR, each with a builder test (`Nati
 | Finding | Fix |
 |---|---|
 | The bundle writer's `power_trace.csv` has its columns in another order than the fixture's (`joulewise/bundle.py:57-62`); an exact-order check, which PR #868 also has, would have refused the first real leg after the read and spent the look | Columns are taken by name, as the pinned step-3 loader takes them |
-| The writer derives each interval start from its end in binary64 (`adapters/powermetrics.py:2013`), so neighbours can overlap by float dust; overlap was a refusal after the read | Overlapping rows are integrated row by row, as the pinned step-3 `Trace` integrates them. Ledger membership stays exact. **This is a research question; see Open questions 7** |
+| The writer derives each interval start from its end in binary64 (`adapters/powermetrics.py:2013`), so neighbours can overlap by float dust; overlap was a refusal after the read | Overlapping rows are integrated row by row, as the pinned step-3 `Trace` integrates them. Ledger membership stays exact. RL-233 section 5 rules the same for the rail sum |
 | A malformed row of a rail no print reads refused the look | Only the three listed rails are held to the row checks |
 | A sensor record with no `fan_keys` raised after the read | It is an incomplete fan reading, `no_complete_fan_reading` |
 | `recovery_s` printed `hold_or_sd_undefined` where the hold had refused | It prints the hold's own reason (RL-191 section 1.1) |
@@ -237,115 +311,81 @@ classes that hide the stability cases. A builder test pins the counts and that n
   answers the one freeze-2 function from that record, in the test process and, appended to the suite's device
   adapter (`HARDWARE`), in every child the suite starts. The frozen files are unchanged; their runtime adapter
   text gains this function. The suite's freeze cases therefore prove that a freeze-2 refusal stops each stage
-  at the right place. They prove nothing about a `freeze.json` route, because none exists (question 3).
+  at the right place. They prove nothing about a `freeze.json` route, because none exists. RL-233 section 3.3:
+  they stand.
 
 ## Results
 
-HOSTED is head `7b0d950ad` (the round-1 code; ubuntu-latest, Python 3.13), where the reservation directory has
-its real name. The head that carries this file changes one test line and this report; its run IDs are in PR
-#986's body. LOCAL is this seat, Python 3.13, on the final code unless marked.
+The head that carries this file differs from the code commit `cd9ebb0f3` in two documents only. Its hosted run
+IDs and job results are in PR #986's body. Round 1's hosted results are in this file's revision at `f078bb3ef`.
 
-Hosted on `7b0d950ad`:
-
-- **`ci` run 46684511107:** 19 of 20 jobs green. `test (3.13, 2)` failed on one case of this build's own tests,
-  `test_inst01_registered.RegisteredRoute.test_the_cli_publishes_the_public_record_with_the_mismatch_count`: a
-  wrong path in the test's last assertion (it listed `RESTRICTED/RESTRICTED`). Stage 1, the binding, stage 2 and
-  the published record with `n_interval_ledger_mismatch: 0` had already passed in that test. The head that
-  carries this file fixes the line.
-- **`ci-selftest` run 46684511980:** 17 of 20 jobs green. Shard 2 failed on the same test line. Shard 3 failed in
-  main's `tests.test_run_campaign_p2_rc` (six cases, "member ran past the 2 s cap"), which this PR does not
-  touch and which passed in the `ci` run of the same head. Shard 5 was cancelled at its 60-minute limit after
-  main's `test_look_path_followups` had passed in 3,301 s.
-- **`ctl01-look-path` run 46684511763:** all 11 jobs green.
-- **Every frozen lm-inst-01 module passed in the logs read** (shards 2, 3 and 5 of the selftest run, shard 2 of
-  the `ci` run): `acceptance_p1` 582, `acceptance_p2` 589, `acceptance_p4` 582, `v22_p1` 1,909, `v22_p4` 1,877,
-  `v22_p5` 1,879, `v22_p6` 1,874, `rl193` 37, and `test_inst01_builder` 44. The other frozen modules ran in
-  shards whose jobs are green.
+LOCAL is this seat, Python 3.13, on the code of `cd9ebb0f3`:
 
 | Module | Cases | LOCAL |
 |---|---|---|
-| `test_inst01_acceptance_p1..p4` | 2,322 | 2,285 pass. The other 37 need the reservation directory, which this seat may not create (the gate seat saw the same 37). The six `test_v2_native_inst_*` cases and `exact_rail_rows` were re-run on the final code and pass |
-| `test_inst01_v22_p1..p6` | 11,323 | 11,323 pass (before the last two edits to `description.py`, which touch the row history and the gates) |
+| `test_inst01_registered` | 66 | 65 pass. `test_the_cli_publishes_the_public_record_with_the_mismatch_count` needs the reservation directory, which this seat may not create. With a stand-in directory name (a shim kept outside the repository) it passes |
+| `test_inst01_builder` | 39 | 39 pass |
 | `test_inst01_rl190` | 179 | 179 pass |
-| `test_inst01_rl192b` | 9 | 9 pass |
-| `test_inst01_rl193` | 37 | 37 pass |
-| `test_inst01_builder` | 44 | 44 pass |
-| `test_inst01_registered` | 47 | 46 pass. `test_the_cli_publishes_the_public_record_with_the_mismatch_count` needs the reservation directory; with a stand-in directory name (a shim kept outside the repository) it passes |
+| `test_inst01_rl193`, `test_inst01_rl192b` | 46 | 46 pass |
+| `test_inst01_acceptance_p1..p4`, the `native_inst`, `exact_rail`, `freeze` and `split_receipt` cases | 16 | 14 pass. `named_freeze` and `split_receipt` need the reservation directory |
+| The other acceptance cases and `test_inst01_v22_p1..p6` | 13,629 | Not re-run locally in round 2 (the seat's test budget). Hosted CI runs them |
+| `tests.test_host_command_sites` | | pass |
 
-- **The real audited reader bytes ran through the launcher once, in this seat**, against two invented mains with
-  no interim look. The export matched the pinned sha256, the isolated import worked, the reader fetched the
-  invented origin, and its own refusals came back ("the public look ledger must contain exactly one interim
-  row"; "expected a v1 public look ledger with a looks list of objects"). No real ledger was read.
-- **The rail-sum refusal conflicts with no frozen case.** All 11,323 v2.2 cases and the acceptance cases that
-  can run here pass with it.
-- **Main's `test_look_path_followups`** (lm-ctl-01) took 2,342 to 3,307 s on hosted runs of this PR in round 0
-  and cancelled one shard at the 60-minute limit each time, as it did on main on 2026-11-26. Not changed here.
+- **The real audited reader bytes at `308000f1e` ran through the launcher, in this seat**, against invented mains
+  with no interim look. The export matched the pinned sha256, the isolated import worked, the reader fetched the
+  invented origin, and its own refusals came back: "the public look ledger must contain exactly one interim row";
+  "expected a v1 public look ledger with a looks list of objects"; and, for a ledger with a repeated key, "writer
+  JSON has duplicate keys". No real ledger was read.
+- **Main's `test_look_path_followups`** (lm-ctl-01) took 2,342 to 3,307 s on hosted runs of this PR in rounds 0
+  and 1 and cancelled one shard at the 60-minute limit more than once, as it did on main on 2026-11-26. Not
+  changed here.
 
-## Open questions for the research lead
+## Round 1's questions, as RL-233 answered them
 
-1. **The operational records are not in the shape this executor parses, and no tool makes them.** The frozen
-   suite fixes the shape: a receipt `{closed, kit_id, kit_sha256, runner_pin, legs, attempt, fresh_soak,
-   power_mode}` and a per-leg record `{leg_id, leg_status, g0_outcome, quiet_spans_ns, loaded_flag,
-   decode_tokens, decode_cap_reached, prefill_tokens, wall_s, leg_budget_s, over_time_budget}`. The Pin A runner
-   (`scripts/cadence_legs_runner.py` at `2d347f721`, lines 317-323 and 433-437) writes a receipt `{schema, kit:
-   {campaign_id, sha256, frozen_commit}, roster, started, batch_windows, steps, legs: [rows], feeds, …}` and a
-   leg record `{schema, spec, attempts: […], result: {…}}`. RL-230 section 1.3 row 7 has stage 1 parse the
-   receipt bytes that the offload manifest lists. Under RL-194 pins this executor does require those bytes, and
-   it would refuse every one of them at "receipt does not close its issued roster", before any read. RL-193
-   section 5 item 6 says the lead's tool produces typed projections and names its row contract; RL-230 section
-   1.2 notes no such tool exists. **Ruling needed:** does stage 1 parse the Pin A bytes (then this executor needs
-   a Pin A front end, and the mapping of `power_mode`, `loaded_flag`, `closed`, `fresh_soak`, the wall and the
-   budget from Pin A fields is yours to name), or the lead's projections (then RL-194 conditions 1 to 3 and row
-   7 need a reading for a file that is not in any offload manifest)? I recommend the first: the bytes hashed are
-   the bytes parsed. For row 6 this build reads `started_epoch_s` and `batch_windows` from the receipt record.
-2. **Where stage 1's freeze-2 values and span sources live.** RL-230 section 2.2 item 4 says stage 1's committed
-   output carries the five values, and section 1.3 that stage 1 writes `issued_item`. The stage-1 schema is
-   closed and pinned by lm-ctl-01. I put both in a second committed file bound by the ledger row. Is that the
-   representation, or do they go in the census (which reopens ctl's pin, section 6.2 item 4)?
-3. **The suite's freeze-file cases.** `GATES freeze_no`, `freeze_unevaluable`, `named_freeze` and the RL-190
-   freeze-timing cases gate on `authority/freeze.json`, which RL-230 section 2.1 says binds nothing. They stand
-   and pass, with the one function replaced by a reader of that fixture record. Retire them by name, or confirm
-   that standing in for the function is the reading of section 2.2 item 5 you meant.
-4. **`test_v2_native_inst_{missing,symlink,drift}_{stage1,stage2}`** build a snapshot, a census and a stage-2
-   binding on the look's own ledger layout from a manifest with no `inputs`, no span index and no evidence
-   record. They stand, so the pins are required at the gates and not at construction (RL-194 condition 1;
-   gate H3). If you retire them by name the requirement moves to construction.
-5. **RL-193's `binding_graph` control** introduces the `stage1_committed` row with no earlier `committed` row on
-   the first-parent line, and RL-190's `ancestry_uncommitted` commits the row without its pointer in the
-   artifact's own commit. Both stand. So the history rule is "at most one gain, never a loss, and not before the
-   artifact", not "exactly one gain" (gate M3; RL-193 section 5 item 7).
-6. **Rail-sum overlap (gate M5).** Proposal: on the rail sum, an interval is one triple of rows with identical
-   start and end (RL-185 section 4). Two triples that share time are admitted only within the writer's binary64
-   dust, bounded at 1 µs, and are then integrated as written. Beyond that the summed waveform is undefined and
-   the leg's rail-sum prints should be null with a reason, not a refusal. Today the look stops instead (exit 1
-   after the first read, look spent), because a new reason word would change `lm-ctl-01.hold-reasons.v1.json`
-   and the restricted schema that ctl pins. Please rule the geometry, the bound and the reason word before the
-   read. I cannot see whether a real trace has such rows.
-7. **H6**, as set out above.
-8. **Check items' label.** The binding reads `manifest sha256 <digest>` (the form of RUN_STATE lines 7257 and
-   8006). If any of the 18 Check items labels its offload-manifest digest otherwise, stage 1 refuses that span
-   before any read, and the grammar needs that label added.
-9. **`lm-ctl-01.hold-reasons.v1.json` names PR #868's writer** (`description.py` at `321357e43`). This executor
-   emits exactly that vocabulary from different bytes; the file's sha256 is hard-coded in ctl. Unchanged from
-   round 0.
+| Question | Answer | State |
+|---|---|---|
+| 1. Pin-A bytes or the lead's projections | Stage 1 parses the pin-A bytes by the table of section 1.3 | Built in round 2 |
+| 2. The second evidence file | Yes, with the window pattern (section 3.1) | Built in round 2 |
+| 3. The suite's freeze-file cases | They stand (section 3.3) | No change |
+| 4. The six native cases | They stand; pins are required at the gates (section 3.4) | No change |
+| 5. Row history | "At most one gain, never a loss, not before the artifact" (section 3.5) | No change |
+| 6. Rail-sum overlap | It integrates as the GPU rail does (section 5) | Built in round 2 |
+| 7. H6 | ctl's reader conforms, in ctl's lane (section 6) | Not this PR |
+| 8. The Check items' label | No change (section 3.6) | No change |
+| 9. The hold-reason list names PR #868's writer | Corrected in ctl's PR at step 20's re-check (section 6.3) | Not this PR |
+
+## Open now
+
+1. **Stage 2's intake.** The table, and its eight items for a ruling, are in
+   `docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md`, section 0. In short: pin A has four
+   clocks and two rulings point this look at different ones; both ruled joins are written on the episode's extent
+   and the hold lies before it; four stamps the prints need have no ruled join; six `support` members have no
+   native source; there is no native ledger; and DC-in watts is not a recorded literal.
+2. **Desk-record coverage.** RL-232 section 1.2 reads "a Q1 record and desk-final per span, a hand table on
+   exactly the sample". This executor requires all three desk records on the spans of the row-7 sample and refuses
+   them on any other span, as round 1 built it by the gate's M1, and RL-233 section 3 accepts round 1 as built. If
+   RL-232's sentence is the rule, the census must require `q1` and `desk_final` on every span. I did not change
+   it. Please say which.
+3. **The three choices listed under "Fix round 2"** (no hard-coded row count or index hash; a span that ran part
+   of its roster; the attempt number from the attempt ID).
 
 ## Unverified
 
 - **No real input has been read.** Not a receipt, a leg record, a custody listing, a directory name or a Check
-  item beyond the label of two public RUN_STATE lines.
+  item beyond the label of two public RUN_STATE lines. The pin-A front end is written from the runner's source at
+  `2d347f721` and tested on invented records of that shape. RL-233 expects a real record that refuses under
+  section 1 to come back as a count and a shape.
+- **PR #988's draft input record was not opened.** I read its module and its synthetic tests. Whether the real
+  record's `span_index` rows pass this executor's index checks is first shown by the rehearsal.
 - **The audited reader on the real main.** Its bytes ran through the launcher on invented mains only. A passing
-  read with a real interim record is the rehearsal's (RL-230 section 6.3 item 2). The reader commit must be in
-  the executing repository's object store (`git fetch origin cf0b478686151af37ec8d0481e9f6ae151e034cb`).
-- **Whether `support.json` and `dc_points.csv` are lines of the spans' offload manifests.** The pin list is the
-  offload manifest line for line, and the verifier requires the copy to hold exactly those files. If the two are
-  derived after the Check, no pin can chain to a Check (RL-194 condition 2) and stage 2 cannot open them. The
-  closed inventory owed for each scored leg is: the three files' paths under `<span directory>/legs/<leg>/`,
-  their sha256 and size, and for a derived file the tool commit and the Check-pinned digests of the raw files it
-  was made from. The lead's restore step produces it (RL-190 section 3.6); how a derived file meets condition 2
-  is the research lead's.
+  read with a real interim record is the rehearsal's (RL-230 section 6.3 item 2).
+- **Stage 2 on a real leg.** It cannot run: the intake is not built.
 - **The full stage 2 on the look's own layout** (`test_the_cli_publishes_the_public_record_with_the_mismatch_count`)
-  has run under its real directory name only on hosted CI. No seat can create the reservation directory.
+  runs under its real directory name only on hosted CI. No seat can create the reservation directory.
+- **The acceptance and v2.2 modules were not re-run in full locally in round 2.** Hosted CI runs them.
 - **RL-190 section 3.6's literal host rehearsal** is the lead's and is owed once for this executor revision.
-- An inadvertent local run of `tests.test_shard_tests` imported the whole test tree. Several of main's test
-  modules `stat` paths under `night-archive` and `night-custody` in their skip guards; the seat denied every one
-  (EPERM). Nothing was opened or read.
+- **The stage-2 table has its own "Not checked" list** (its section 9): no real file, the `f2-inst` kits
+  themselves, and nothing run.
+- In round 1 an inadvertent local run of `tests.test_shard_tests` imported the whole test tree. Several of main's
+  test modules `stat` paths under `night-archive` and `night-custody` in their skip guards; the seat denied every
+  one (EPERM). Nothing was opened or read. It was not repeated.
