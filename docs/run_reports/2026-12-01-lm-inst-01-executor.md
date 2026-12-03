@@ -6,16 +6,50 @@ Mythos 5.2. A from-scratch executor for the one description look `lm-inst-01` (i
 are not built. No custody, energy, power, meter, transcript, sealed or restricted file was opened; every
 observation in every test is invented.
 
-**Status after fix round 2 (2026-12-03): partial, by the ruling's own order.** RL-233 answered round 1's
-questions. Round 2 builds what it orders for stage 1 and nothing for stage 2. Stage 1 now parses the records pin
-A's runner wrote, by the table of RL-233 section 1.3. The index rows are read from the `span_index` member of the
-input record. The freeze-2 reader pin is `308000f1e`. The rail sum integrates as the GPU rail does. **Stage 2 is
-unchanged and cannot score a real leg:** the value files it opens exist in no custody (RL-233 section 2), and the
-ruling orders one table before any intake code. That table is
-`docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md`. H6 is ctl's (RL-233 section 6), and
-`controls_book.py` is untouched. The frozen suite is byte for byte and all 13,870 instrument cases stand. The
-executor has read no real input. Hosted results for the head that carries this file are in PR #986's checks and
-body.
+**Status after fix round 3 (2026-12-03): stage 1 is ready for its gate again; stage 2 is still not built, by
+order.** A fresh executing Sol 6.2 gate reviewed round 2 at `587a05f86` and returned CHANGES_REQUIRED with four
+findings, all on stage 1's census. Round 3 fixes the four and changes nothing else: a span pin A closed between
+legs now completes stage 1 with its authorized drop; a span that closed with no member owes its fresh soak like
+any other; the stage-1 evidence has a row for every span of the index; and a leg that did not complete realises
+a decode of 0. Two shapes are before the research lead (ruling-4) and are unchanged here: a receipt row with no
+leg record, and desk-record coverage. **Stage 2 is unchanged and cannot score a real leg:** the value files it
+opens exist in no custody (RL-233 section 2), and the ruling on the table
+`docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md` comes before any intake code. H6 is ctl's
+(RL-233 section 6), and `controls_book.py` is untouched. The frozen suite is byte for byte and all 13,870
+instrument cases stand. The executor has read no real input. Hosted results for the head that carries this file
+are in PR #986's checks and body.
+
+## Fix round 3 (the gate's review of round 2): what changed
+
+The code is commit `731787fb2`. This file is in the commit after it. The gate passed the frozen suite, the reader
+pin, the rail sum, the index binding and the refusals of RL-233 section 1.4, and its three mutants were killed.
+Its four findings are below. Each regression test is built from the gate's own probe, runs through the real
+`Snapshot` (the pins, the seven-row match, the lead's typed drop item) and fails on `587a05f86`. The tests are in
+`test_inst01_registered.ClosesBeforeALeg`.
+
+| Finding | Fix in `description.py` | Test |
+|---|---|---|
+| 1, HIGH. A span that closed between legs refused: one leg ran, the next has no receipt row and a lead-authorized drop | `census` binds a pin-A span to the legs its receipt has a row for. The roster's members and the span's bundle are reconciled against those. `_account_unrun` requires each other issued position of the span to be an authorized drop. The receipt's roster stays whole: it gives each leg its `span_leg_index` and the evidence its `legs` | `test_a_span_that_closed_between_legs_completes_stage_1`; `test_an_issued_position_with_no_receipt_row_is_terminal_only_as_an_authorized_drop` |
+| 2, MED. A span that closed with no member passed with no soak | `_typed_receipt` refuses a pin-A receipt that has no fresh soak. The member path and the drop-witness path both take their receipt there. The refusal reads `<span>: pin-A record member steps soak, soak_reference: no fresh soak for the issued span (RL-233 section 1.3)` | `test_a_span_that_closed_with_no_member_owes_its_fresh_soak`: the probe's failed plan, a null reference, a failed soak. `PinAFrontEnd.test_section_1_4_refusals…` now requires the span and the member on the member path too |
+| 3, MED. An accepted span with no member had no row in the stage-1 evidence | `_span_provenance` builds a span's evidence row from a member's receipt and from a receipt drop witness alike. `census` adds the row of each span that closed with no member and requires the evidence's spans to be the index's rows | `test_the_stage1_evidence_has_a_row_for_a_span_that_closed_with_no_member` |
+| 4, LOW. A leg stopped after a turn kept its token count as its realised decode | `_member` gives `realised_decode_tokens` 0 unless `leg_status` is `complete`. The copied count stays in the typed leg record, where the seven predicates read it | `test_a_leg_stopped_after_a_turn_realises_a_decode_of_zero` |
+
+- **Not changed, by order.** A receipt row with no leg record (a stop inside a leg) still establishes no drop:
+  the leg has a row, so it is not unrun, and its drop refuses as in round 2
+  (`test_a_receipt_row_with_no_leg_record_establishes_no_drop`). Desk-record coverage is as round 1 built it.
+  Both are with the research lead. No stage-2 code was written.
+- **What finding 2 means for a real span.** A span that closed before its soak, or whose soak failed, now stops
+  stage 1 by name even when the lead has dropped every position of it. That is the finding as ordered. I have
+  read no real receipt, so I do not know whether any of the 18 is such a span. If one is, stage 1 refuses on it
+  until a ruling says how that span is read.
+- **Finding 4 holds on both routes,** the typed fixtures' too. It changes no published value: only a qualified
+  leg is scored, and a qualified leg is complete.
+- **The row-7 sample** still may not name a span with no member
+  (`test_the_row7_sample_may_not_name_a_span_with_no_member`).
+- **Round 2's report was wrong on one point,** as the gate found. It said a leg with no receipt row worked
+  through the drop-witness route. The witness passed and the census then refused the span.
+- **The gate's own probe file,** unchanged, against this code: 12 of 12 pass (9 of 12 on `587a05f86`; it has no
+  probe for finding 3), and its three mutants are killed.
 
 ## Fix round 2 (RL-233): what changed
 
@@ -69,6 +103,7 @@ Three choices in round 2 are mine and are not in the ruling's words:
 2. **A span that ran only part of its roster.** The receipt's leg rows must be a prefix of its roster, same IDs
    and order (RL-200a section 1). A roster position whose leg has no receipt row cannot be a member: it refuses
    if the roster points a leg record at it. The typed receipt carries the unrun legs for the drop-witness route.
+   (As round 2 left it, the census then refused such a span at reconciliation. Round 3 fixes that.)
 3. **The attempt number** is read from the attempt ID's `-a<N>` suffix, because the pin-A receipt has no attempt
    member.
 
@@ -316,20 +351,24 @@ classes that hide the stability cases. A builder test pins the counts and that n
 
 ## Results
 
-The head that carries this file differs from the code commit `cd9ebb0f3` in two documents only. Its hosted run
-IDs and job results are in PR #986's body. Round 1's hosted results are in this file's revision at `f078bb3ef`.
+The head that carries this file differs from the code commit `731787fb2` in this document only. Its hosted run
+IDs and job results are in PR #986's body. Round 2's hosted results on `587a05f86`: `ctl01-look-path` run
+47065150238 green; `ci` run 47065150042 and `ci-selftest` run 47065150131 each 18 of 20 jobs, with every
+lm-inst-01 module passing and both red jobs in main's own tests. Round 1's are in this file's revision at
+`f078bb3ef`.
 
-LOCAL is this seat, Python 3.13, on the code of `cd9ebb0f3`:
+LOCAL is this seat, Python 3.13, on the code of `731787fb2`:
 
 | Module | Cases | LOCAL |
 |---|---|---|
-| `test_inst01_registered` | 66 | 65 pass. `test_the_cli_publishes_the_public_record_with_the_mismatch_count` needs the reservation directory, which this seat may not create. With a stand-in directory name (a shim kept outside the repository) it passes |
+| `test_inst01_registered` | 73 | 72 pass. `test_the_cli_publishes_the_public_record_with_the_mismatch_count` needs the reservation directory, which this seat may not create. With a stand-in directory name (a shim kept outside the repository) it passes |
 | `test_inst01_builder` | 39 | 39 pass |
 | `test_inst01_rl190` | 179 | 179 pass |
 | `test_inst01_rl193`, `test_inst01_rl192b` | 46 | 46 pass |
-| `test_inst01_acceptance_p1..p4`, the `native_inst`, `exact_rail`, `freeze` and `split_receipt` cases | 16 | 14 pass. `named_freeze` and `split_receipt` need the reservation directory |
-| The other acceptance cases and `test_inst01_v22_p1..p6` | 13,629 | Not re-run locally in round 2 (the seat's test budget). Hosted CI runs them |
-| `tests.test_host_command_sites` | | pass |
+| `test_inst01_acceptance_p1..p4`: the drop-evidence, `native_inst`, `exact_rail`, `incomplete`, `no_soak`, `multileg`, `duplicate` and `bad_receipt` cases | 64 | 64 pass |
+| The other acceptance cases and `test_inst01_v22_p1..p6` | 13,581 | Not re-run locally in round 3 (the seat's test budget). Hosted CI runs them |
+| `tests.test_host_command_sites` | 2 | pass |
+| The gate's probe file, unchanged (`gate-r3/tmp/gate_probes.py`, outside the repository) | 12 and 3 mutants | 12 pass, 3 mutants killed. On `587a05f86`: 9 pass |
 
 - **The real audited reader bytes at `308000f1e` ran through the launcher, in this seat**, against invented mains
   with no interim look. The export matched the pinned sha256, the isolated import worked, the reader fetched the
@@ -361,13 +400,17 @@ LOCAL is this seat, Python 3.13, on the code of `cd9ebb0f3`:
    clocks and two rulings point this look at different ones; both ruled joins are written on the episode's extent
    and the hold lies before it; four stamps the prints need have no ruled join; six `support` members have no
    native source; there is no native ledger; and DC-in watts is not a recorded literal.
-2. **Desk-record coverage.** RL-232 section 1.2 reads "a Q1 record and desk-final per span, a hand table on
-   exactly the sample". This executor requires all three desk records on the spans of the row-7 sample and refuses
-   them on any other span, as round 1 built it by the gate's M1, and RL-233 section 3 accepts round 1 as built. If
-   RL-232's sentence is the rule, the census must require `q1` and `desk_final` on every span. I did not change
-   it. Please say which.
-3. **The three choices listed under "Fix round 2"** (no hard-coded row count or index hash; a span that ran part
-   of its roster; the attempt number from the attempt ID).
+2. **Desk-record coverage (with the research lead, ruling-4).** RL-232 section 1.2 reads "a Q1 record and
+   desk-final per span, a hand table on exactly the sample". This executor requires all three desk records on the
+   spans of the row-7 sample and refuses them on any other span, as round 1 built it by the gate's M1, and RL-233
+   section 3 accepts round 1 as built. The round-3 gate reads RL-232 as one Q1 and one desk-final per span, and
+   would have the input-record validator enforce it. Unchanged here.
+3. **A receipt row with no leg record (with the research lead, ruling-4).** Pin A appends a leg's receipt row
+   when the leg starts and writes the leg record when it ends. A stop between the two leaves a row and no record.
+   Stage 1 reads that leg as neither a member nor unrun, and refuses. Unchanged here.
+4. **A span that never soaked.** See "What finding 2 means for a real span" under fix round 3.
+5. **Two of the choices listed under "Fix round 2"** are still mine and unruled: no hard-coded row count or index
+   hash, and the attempt number from the attempt ID.
 
 ## Unverified
 
@@ -382,7 +425,12 @@ LOCAL is this seat, Python 3.13, on the code of `cd9ebb0f3`:
 - **Stage 2 on a real leg.** It cannot run: the intake is not built.
 - **The full stage 2 on the look's own layout** (`test_the_cli_publishes_the_public_record_with_the_mismatch_count`)
   runs under its real directory name only on hosted CI. No seat can create the reservation directory.
-- **The acceptance and v2.2 modules were not re-run in full locally in round 2.** Hosted CI runs them.
+- **The acceptance and v2.2 modules were not re-run in full locally in round 3.** Hosted CI runs them.
+- **Round 3's fixes have not been through the gate.** The gate's own probes pass on them, and I wrote the
+  regression tests from those probes; that is the builder checking the builder.
+- **No real span that closed early has been read.** The partial close, the empty close and the leg stopped after
+  a turn are invented records in the shape of the runner's source at `2d347f721` (the receipt row is appended at
+  lines 396 to 398, before the leg's first attempt; the leg record is written at line 435).
 - **RL-190 section 3.6's literal host rehearsal** is the lead's and is owed once for this executor revision.
 - **The stage-2 table has its own "Not checked" list** (its section 9): no real file, the `f2-inst` kits
   themselves, and nothing run.
