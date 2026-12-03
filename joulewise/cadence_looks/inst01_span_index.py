@@ -71,6 +71,7 @@ any normalization, and every open refuses a symlink and never blocks on a FIFO, 
 from __future__ import annotations
 
 import argparse
+import errno
 from dataclasses import dataclass
 from datetime import datetime
 import hashlib
@@ -1609,7 +1610,30 @@ def project(doc, manifest, candidates):
 
 # --------------------------------------------------------------------------------------------- command line
 def _read(path):
-    return Path(path).read_bytes()
+    """The bytes of the regular file a command-line argument names, opened without following a symlink at the last
+    component and without blocking on a FIFO. Anything else raises OSError, which the command refuses (Sol gate r5)."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(errno.EINVAL, "not a regular file")
+        with os.fdopen(descriptor, "rb", closefd=False) as handle:
+            return handle.read()
+    finally:
+        os.close(descriptor)
+
+
+def _write_out(path, text):
+    """Write the projection to ``path``: a new or existing regular file, never through a symlink at the last
+    component, a directory or a FIFO. Anything else raises OSError before a byte is written (Sol gate r5)."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o644)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(errno.EINVAL, "not a regular file")
+        os.ftruncate(descriptor, 0)
+        with os.fdopen(descriptor, "wb", closefd=False) as handle:
+            handle.write(text.encode("utf-8"))
+    finally:
+        os.close(descriptor)
 
 
 def _directory(path, dir_fd=None):
@@ -1804,7 +1828,11 @@ def main(argv=None):
         return 2
     projection["input_record_sha256"] = hashlib.sha256(raw).hexdigest()
     out = Path(args.out)
-    out.write_text(json.dumps(projection, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    try:
+        _write_out(args.out, json.dumps(projection, indent=1, sort_keys=True) + "\n")
+    except OSError as error:
+        print(f"REFUSED the output path is not a regular file that can be written: {type(error).__name__}")
+        return 2
     print(f"OK {projection['counts']['spans']} spans, {projection['counts']['legs']} legs -> {out}")
     return 0
 

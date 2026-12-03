@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -1798,6 +1799,56 @@ class TestRL232(unittest.TestCase):
             found = si.record_problems(doc, final=True)
             self.assertTrue(any(p.startswith("chain[0].outer_sha256_lines: one line for <plan>.SHA256SUMS")
                                 for p in found), (names, found))
+
+
+
+class TestGateRound5(unittest.TestCase):
+    """Sol gate round 5 (2026-12-03): the command's own input and output paths are opened without following a
+    symlink, and an output path that is not a regular file refuses with exit 2 instead of raising. Synthetic only."""
+
+    def setUp(self):
+        self.cli = TestCommandLine()
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.root, self.sums = self.cli.layout(self.tmp, Synthetic())
+
+    def project(self, manifest=None, out=None):
+        with index_closed_at(SYNTHETIC_INDEX_SHA256):
+            return self.cli.run_main("project", str(self.tmp / "record.json"), "--manifest", str(manifest or MANIFEST),
+                                     "--root", str(self.root), "--sums", str(self.sums),
+                                     "--out", str(out or self.tmp / "p.json"))
+
+    def test_a_manifest_symlink_refuses(self):
+        link = self.tmp / "manifest-link.json"
+        link.symlink_to(MANIFEST)
+        code, text = self.project(manifest=link)
+        self.assertEqual(code, 2, text)
+        self.assertIn("REFUSED an input file cannot be read", text)
+        self.assertFalse((self.tmp / "p.json").exists())
+
+    def test_an_output_symlink_refuses_and_leaves_its_target_untouched(self):
+        sentinel = self.tmp / "sentinel.txt"
+        sentinel.write_text("keep\n")
+        link = self.tmp / "out-link.json"
+        link.symlink_to(sentinel)
+        code, text = self.project(out=link)
+        self.assertEqual(code, 2, text)
+        self.assertIn("REFUSED the output path", text)
+        self.assertEqual(sentinel.read_text(), "keep\n")
+
+    def test_an_output_directory_refuses_without_raising(self):
+        directory = self.tmp / "out-dir"
+        directory.mkdir()
+        code, text = self.project(out=directory)
+        self.assertEqual(code, 2, text)
+        self.assertIn("REFUSED the output path", text)
+
+    def test_an_existing_regular_output_is_replaced(self):
+        out = self.tmp / "p.json"
+        out.write_text("x" * 100000)
+        code, text = self.project(out=out)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(json.loads(out.read_text())["counts"], {"spans": 18, "legs": 36})
 
 
 if __name__ == "__main__":
