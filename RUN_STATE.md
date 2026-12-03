@@ -1052,6 +1052,1450 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+701. **BYTES · magistrate desk · item 692b under RL-235 · comparer only · hard start-by 2026-12-03 23:14:59 PST**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T23:59:59-08:00
+on_early_or_refused: Stop at the first failed gate. Leave all retained files and the five journal lines in place. Make no further send and do not retry this item. Report the gate and safe evidence to the research lead under RL-235. If the single event-B send is ambiguous, preserve its evidence for the lead to reconcile. The lead decides the tier from GitHub activity at the unchanged cutoff.
+next_observable: A verified ordinary event-B push of the two release-record paths and the magistrate's tier report, or a named HOLD.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796314975, "number": 701, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["698"]}
+```
+
+**Lead issue note (Opus 5.5, 2026-12-03 08:22 PST). The lead's Air is paused for a move, so by Ed's direction the magistrate does the lead's last desk steps for this item.** Do them in order. At the first that fails, stop: merge nothing, run nothing, and mail the lead and Ed. BYTES then does not release tonight, and the lead records Tier D on return.
+
+1. **CI.** Wait until every check on PR #990 has concluded (`gh pr checks 990 -R mpmdw/JouleWise`, run through the GUI keychain context as usual). If a check failed by job timeout or cancellation, rerun only the failed jobs once (`gh run rerun <run id> --failed`) and wait again. Any other failure, or a second failure, stops.
+2. **Merge.** Confirm the PR head is still `4db04f2155d5510fafd8bf09e248e34fdaa829f2` and `ops/2026-11-22-bytes-p1m1-base` is still `211054994409dac39c86ae4ef7f5508ad987f706`. Then `gh pr ready 990 -R mpmdw/JouleWise` and `gh pr merge 990 --merge -R mpmdw/JouleWise` (a merge commit with GitHub's default subject; no squash, no rebase).
+3. **Verify H.** H is the merge commit (`gh pr view 990 -R mpmdw/JouleWise --json mergeCommit -q .mergeCommit.oid`). After a fresh fetch: H's first parent is `211054994409dac39c86ae4ef7f5508ad987f706` and its second `4db04f2155d5510fafd8bf09e248e34fdaa829f2`; H's tree is `976742eba11c0fecc7a63e2ffa98e781e13d8e7d` (the PR head's); `git diff --name-only 211054994409dac39c86ae4ef7f5508ad987f706 H` prints exactly `docs/registrations/bytes_deviation_log.md` and `tests/test_bytes_agreement.py`; at H, `tests/test_bytes_agreement.py` hashes to `bae226837fbf7efa7caae6f56c38d6b8ea8567a4227809319b20352003adee6e` and `docs/registrations/bytes_deviation_log.md` to `479baf05c75b964d804c7197a18b7c0a7b5df0126aae18cc696e5c6dd4cc8f4b` (the two pins already on the approval line).
+4. **Fill H.** In your private saved copy of this item, replace the one token `⟨H⟩` on the approval line with the full 40-hex H. Change nothing else. Record the sha256 of the issued body and of the filled copy.
+5. **Run.** Run the item below from that copy, at the next unarmed gap after item 697's filler and its Check. Issue no new filler before this item has run or held. This item supersedes item 698's 19:00 reservation; the start-by stays 23:14:59 PST.
+
+Already done by the lead from the Air: PR #990's build and failing-first evidence (PR body), its fresh executing Opus 5.5 gate (ACCEPT_WITH_NITS, comment on #990, gate ledger complete), and this item's two fresh executing Opus 5.5 gates (round 1 CHANGES_REQUIRED on read retries, fixed; round 2 ACCEPT_WITH_NITS, nit applied by the lead). The lead does the Air checks after event B on return.
+
+RL-235 attributes item 694's four above-bar fields to the comparison program. The five admissions and both outputs from `stage2-1` stand. This item runs the comparison only. The offline commitment check on the release-record commit makes no admission. The RL-235 §5 diagnostic is not authorized.
+
+**Lead before issue.** Verify the build, failing-first evidence, fresh executing gate and green whole-module CI on the fix PR merged into `ops/2026-11-22-bytes-p1m1-base`. Fill the full merged head H and both SHA-256 pins on the single approval line below. The fix and BY-AGREE-2 stay on that lineage. The records worktree stays at `3a3ecc82cc29b648a6e3e79171bef1c1b31a95fe` until the two release files are committed. Confirm ordinary update authority and branch protection as for 692. Confirm that the retained attempt, re-fit, sealed inputs and original generated synthetic control packet are available. [RL-201](https://github.com/mpmdw/JouleWise/commit/3321c19a2477236ccdcd6ed073a690513d3d9006) · [RL-201a](https://github.com/mpmdw/JouleWise/commit/64b266593b26209a8dc62d6e7f7b68cfa7b269b6)
+
+Approved RL-235 pins: ⟨H⟩ bae226837fbf7efa7caae6f56c38d6b8ea8567a4227809319b20352003adee6e 479baf05c75b964d804c7197a18b7c0a7b5df0126aae18cc696e5c6dd4cc8f4b
+
+Recorded Tier D main commit: none
+
+**Start after Check.** Reserve the next unarmed MBP gap after item 695's actual fence and clean Check. Start no later than **23:14:59 PST on 3 December** for the cutoff route. The 45-minute allowance reserves 10 minutes for initial hashing and checkout, 15 for both comparisons, containment and the two controls, 15 for the final hashes, guard and one push verification, and 5 for the existing send margin. These are allowances. The comparer reads retained products and needs no archive roots, iCloud download, or restored bundle. The release guard verifies the existing sealed fit inventory in place. The 48 GiB desk floor and the 60 GiB floor before the next filler apply as in 692.
+
+Check the live typed `ISSUED` item, stop card, unarmed pointer, actual fence PID, absence of runner, smoke and root powermetrics, and absence of a queued arm. Before issue the magistrate runs `probe_unarmed_processes` in the actual `zsh -f` shell with `setopt PIPE_FAIL` and reports rc 0. Keep the item 601 and 596 trees and custody files in place. Save the exact issued body to `ITEM`. Supply `ISSUED_ITEM`, `ACTIVATION` and `FENCE_PID`. Save and syntax-check the launcher, then run it once in a fresh `zsh -f`. Its five `sh` fences form one script. The attempt is `$S1/compare-692b-$ISSUED_ITEM`, a fresh directory with a different prefix from `stage2-1`. An existing attempt directory HOLDs.
+
+**If the cutoff passes.** With no qualifying push the lead records Tier D, branch D.1, on main and in a typed RUN_STATE item. The lead may reissue this same proof route after that call. Use a fresh typed issue whose authorization is current, and put the full published main commit containing the §5.3 Tier D record on the `Recorded Tier D main commit` line. The item verifies that published witness before work and retains it in the release record. This permits an ordinary post-cutoff release and preserves the Tier D paper decision. A timed issue never switches itself to the post-cutoff route.
+
+**Blinding.** Programs touch the retained files. Expose only names, counts, hashes and yes/no outcomes. The per-file inventories, comparison rows, comparison diagnostics, detailed stderr and synthetic products stay in the private attempt. The public analysis digest is the aggregate only.
+
+```zsh
+: "${ITEM:?issued item file}" "${ISSUED_ITEM:?typed item number}" "${ACTIVATION:?session ID}" "${FENCE_PID:?last span fence PID}"
+setopt ERR_EXIT PIPE_FAIL NO_CLOBBER
+umask 077
+if ! approval=$(awk '/^Approved RL-235 pins: / {n++; sub(/^Approved RL-235 pins: /,""); print}
+                    END{if (n != 1) exit 1}' "$ITEM") ||
+   ! witness=$(awk '/^Recorded Tier D main commit: / {n++; sub(/^Recorded Tier D main commit: /,""); print}
+                    END{if (n != 1) exit 1}' "$ITEM"); then
+  print -ru2 -- 'BYTES HOLD gate=launcher-pins rc=1'
+  exit 1
+fi
+IFS=' ' read -r h comparer_sha devlog_sha extra <<<"$approval"
+if [[ ! "$h" =~ '^[0-9a-f]{40}$' || ! "$comparer_sha" =~ '^[0-9a-f]{64}$' ||
+      ! "$devlog_sha" =~ '^[0-9a-f]{64}$' || -n "$extra" ||
+      ( "$witness" != none && ! "$witness" =~ '^[0-9a-f]{40}$' ) ]]; then
+  print -ru2 -- 'BYTES HOLD gate=launcher-pins rc=1'
+  exit 1
+fi
+runner_dir=$(mktemp -d /private/tmp/bytes-stage2-item.XXXXXXXX)
+if ! awk '/^```sh$/{p=1; next} /^```$/ && p{p=0; n++; next} p{print} END{if(p || n != 5) exit 1}' \
+  "$ITEM" >"$runner_dir/item.zsh"; then
+  print -ru2 -- 'BYTES HOLD gate=launcher-block-count rc=1 expected_blocks=5'
+  exit 1
+fi
+/bin/zsh -n "$runner_dir/item.zsh"
+print -r -- 'zsh_syntax rc=0'
+/bin/zsh -f "$runner_dir/item.zsh" "$ISSUED_ITEM" "$ACTIVATION" "$FENCE_PID" "$h" "$comparer_sha" "$devlog_sha" "$witness"
+```
+
+**(a) Bind the held attempt.** Verify item 694's three public hashes and take an opaque per-file SHA-256 inventory of the preserved analysis and twin outputs and the earlier comparison inputs. Save it in the attempt log. Verify the held checkout and the original commitment lineage. Use read-only locators to the retained products. Every source is rehashed at the end.
+
+```sh
+setopt ERR_EXIT PIPE_FAIL NO_CLOBBER
+umask 077
+stage=setup
+hold_reported=0
+report_hold() {
+  local step_rc=$1
+  if (( ZSH_SUBSHELL != 0 || hold_reported || step_rc == 0 )); then return 0; fi
+  hold_reported=1
+  print -ru2 -- "BYTES HOLD gate=$stage rc=$step_rc"
+}
+TRAPZERR() {
+  local step_rc=$?
+  report_hold "$step_rc" >&2
+  return 0
+}
+TRAPEXIT() {
+  local step_rc=$?
+  report_hold "$step_rc" >&2
+  return "$step_rc"
+}
+issued=$1 activation=$2 fence_pid=$3 h=$4 comparer_sha=$5 devlog_sha=$6 recorded_tier_d=$7
+[[ "$issued" =~ '^[1-9][0-9]*$' && "$fence_pid" == <-> && "$activation" =~ '^[A-Za-z0-9_-]+$' ]]
+(( 10#$fence_pid > 1 ))
+[[ "$h" =~ '^[0-9a-f]{40}$' && "$comparer_sha" =~ '^[0-9a-f]{64}$' && "$devlog_sha" =~ '^[0-9a-f]{64}$' ]]
+[[ "$recorded_tier_d" == none || "$recorded_tier_d" =~ '^[0-9a-f]{40}$' ]]
+DEADLINE=1796371199
+DEADLINE_MARGIN_S=300
+START_BY=$((DEADLINE - 2700))
+stage=late-start
+now=$(date -u +%s)
+[[ "$now" == <-> ]]
+if [[ "$recorded_tier_d" == none ]]; then
+  print -r -- "start_by=$(TZ=America/Los_Angeles date -r "$START_BY" '+%Y-%m-%dT%H:%M:%S%z')"
+  (( now <= START_BY ))
+else
+  (( now > DEADLINE ))
+fi
+PY=/opt/homebrew/bin/python3.13
+FIXED=211054994409dac39c86ae4ef7f5508ad987f706
+HOLD_HEAD=3a3ecc82cc29b648a6e3e79171bef1c1b31a95fe
+OLD_COMPARER_SHA=7b8e69cfcfaae7a983de27581aae45b2b9fbfd7c8f7ab8966fac9778ca209a7d
+H_REF=refs/heads/ops/2026-11-22-bytes-p1m1-base
+DEVLOG=docs/registrations/bytes_deviation_log.md
+COMPARER_FILE=tests/test_bytes_agreement.py
+TIER_PATH=docs/bytes/TIER-CALL.md
+REF=refs/heads/records/2026-11-bytes-stage1
+TRACK=refs/remotes/origin/records/2026-11-bytes-stage1
+API="repos/mpmdw/JouleWise/activity?ref=$REF&per_page=100"
+canonical=/Users/edr/code/JouleWise
+C=569591e53ffcd91efbab7a9ebaff1d580bbc78ba
+R=765f28644706f1033b5b12ee177e6ff7fe5f4e75
+S1=/Users/edr/night-archive/bytes-stage1-20261111
+W=/Users/edr/code/jw-wt/bytes-refit-2
+D="$S1/refit-2"
+SEAL="$S1/refit-2.seal"
+SEALC=68477af3fecafd36a8b34e2d03ed23609871a965
+SEALSHA=05cbb4f8dc9b64feaf6a86667a6e79b6092b356b7183afc9711bff881151c94d
+PSHA=a6cb172c58462b76609be5ec532f1a9bcfbe474ea64d7e004e948b3ffaeb5f19
+LIBSHA=18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71
+M="$S1/manifest.json"
+P=docs/bytes/stage1/predictions.json
+RECEIPT=docs/bytes/stage1/push-receipt.json
+J=docs/bytes/stage1/unblinding.jsonl
+K=docs/bytes/stage1/heldout-release.json
+G=(--stage1-commit "$C" --predictions "$P" --stage1-receipt "$RECEIPT"
+   --export-seal-repo "$SEAL" --export-seal-commit "$SEALC")
+
+sha() { shasum -a 256 <"$1" | cut -d ' ' -f 1; }
+free_bytes() { df -kP "$1" | awk 'NR==2 {printf "%.0f\n", $4 * 1024}'; }
+disk_floor() {
+  local location available
+  for location in "$S1" "$W" /private/tmp "${TMPDIR:-/private/tmp}"; do
+    available=$(free_bytes "$location")
+    [[ "$available" == <-> ]] || return 1
+    if (( available < 48 * 1024**3 )); then
+      print -r -- "disk_floor_hold=$location free_bytes=$available"
+      return 1
+    fi
+  done
+}
+bounded_call() {
+  "$PY" -B -c '
+import os
+import signal
+import subprocess
+import sys
+
+with subprocess.Popen(sys.argv[2:], start_new_session=True) as child:
+    try:
+        code = child.wait(timeout=int(sys.argv[1]))
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        raise SystemExit(124) from None
+    raise SystemExit(code)
+' "$@"
+}
+retry_read() {
+  local label=$1 output delay read_rc
+  shift
+  for delay in 2 4 8 0; do
+    if output=$(bounded_call "$@" 2>/dev/null); then
+      print -r -- "$output"
+      return 0
+    else
+      read_rc=$?
+    fi
+    if (( delay > 0 )); then sleep "$delay" || return 1; fi
+  done
+  print -ru2 -- "read_retry_exhausted=$label rc=$read_rc"
+  return "$read_rc"
+}
+probe_unarmed_processes() {
+  local probe
+  if ! probe=$(ps -axo user=,comm= 2>/dev/null |
+    awk '$1 == "root" && NF >= 2 {root_seen=1; if ($2 ~ /(^|\/)powermetrics$/) live=1}
+         END{if (!root_seen) exit 1; if (live) print "root_powermetrics_live"}'); then
+    print -ru2 -- 'ps_unavailable=root_powermetrics'
+    return 1
+  fi
+  if [[ -n "$probe" ]]; then
+    print -r -- "$probe"
+    return 1
+  fi
+  # Darwin command arguments identify Python and shell-launched runners.
+  # Never print the process list or its arguments.
+  if ! probe=$(ps -axww -o command= 2>/dev/null |
+    awk '
+      NF {seen=1; for (i=1; i<=NF; i++) {
+        if ($i ~ /(^|\/)(cadence_legs_runner[.]py|launch_cadence_span[.]py|run_night[.]py|run_campaign[.]py|capture_t0_step[.]py|chain[.]zsh)$/)
+          runner=1
+        if ($i ~ /(^|\/)(b6_smoke[.]py|run_align_r1_smoke[.]py|align_r1_rehearsal[.]py)$/)
+          smoke=1
+      }}
+      END {
+        if (!seen) exit 1
+        if (runner) print "runner_live"
+        if (smoke) print "smoke_live"
+      }'); then
+    print -ru2 -- 'ps_unavailable=runner_smoke'
+    return 1
+  fi
+  if [[ -n "$probe" ]]; then
+    print -r -- "$probe"
+    return 1
+  fi
+}
+require_unarmed() {
+  local fence_state
+  if fence_state=$(LC_ALL=C kill -0 "$fence_pid" 2>&1); then
+    print -r -- "fence_pid_live=$fence_pid"
+    return 1
+  fi
+  [[ "${fence_state:l}" == *"no such process"* ]]
+  probe_unarmed_processes
+  print -r -- 'checked_fence=absent root_powermetrics=absent runner=absent smoke=absent'
+}
+stage=preflight-tools
+export GIT_TERMINAL_PROMPT=0 GH_PROMPT_DISABLED=1 PYTHONDONTWRITEBYTECODE=1
+for tool in "$PY" awk cmp cut date df gh git jq nice shasum; do
+  if ! command -v "$tool" >/dev/null; then
+    print -r -- "missing_tool=$tool"
+    exit 1
+  fi
+done
+if ! command -v ps >/dev/null; then
+  print -ru2 -- 'ps_unavailable=command'
+  exit 1
+fi
+stage=authorization
+main_tip=$(retry_read main-ref 15 git -C "$canonical" ls-remote --exit-code origin refs/heads/main | cut -f1)
+[[ "$main_tip" =~ '^[0-9a-f]{40}$' ]]
+if ! git -C "$canonical" cat-file -e "${main_tip}^{commit}" 2>/dev/null; then
+  retry_read main-fetch 15 git -C "$canonical" fetch --no-tags origin refs/heads/main >/dev/null
+fi
+git -C "$canonical" show "${main_tip}:docs/process/CURRENT.json" |
+  jq -e --arg item "$issued" --argjson now "$(date -u +%s)" '
+    has("armed") and .armed == null and (.open_items | type == "array") and
+    ([.open_items[] | select((.item | tostring) == $item)] |
+     length == 1 and
+     (.[0] | .owner == "magistrate" and .status == "ISSUED" and has("expires_epoch_s") and
+      (.expires_epoch_s == null or (.expires_epoch_s | type == "number" and . > $now))))
+  ' >/dev/null
+git -C "$canonical" show "${main_tip}:RUN_STATE.md" |
+  awk '/^## ACTIVE_STOP_CARD$/ {section=1; cards++; next}
+       /^## / {section=0}
+       section && /^Status: NONE([[:space:]]|$)/ {clear++}
+       END{exit !(cards == 1 && clear == 1)}'
+stage=tier-d-witness
+if [[ "$recorded_tier_d" != none ]]; then
+  git -C "$canonical" merge-base --is-ancestor "$recorded_tier_d" "$main_tip"
+  git -C "$canonical" cat-file blob "${recorded_tier_d}:$TIER_PATH" |
+    "$PY" -B -c '
+import sys
+note = sys.stdin.read()
+required = ("at 2026-12-03 23:59:59 PST", "did not show a push",
+            "Part 2 of Paper 1 is therefore Tier D, branch D.1.",
+            "Journal state at the call: heldout_rows, heldout_rows, heldout_keys, heldout_analysis, heldout_analysis.")
+raise SystemExit(0 if all(fragment in note for fragment in required) else 1)
+'
+fi
+stage=unarmed
+require_unarmed
+stage=held-records-tip
+cd "$W"
+test "$(git rev-parse HEAD)" = "$HOLD_HEAD"
+test "$(git rev-parse "$TRACK")" = "$HOLD_HEAD"
+dirty=$(git status --porcelain=v1); test -z "$dirty"
+live=$(retry_read records-ref 15 git ls-remote --exit-code origin "$REF")
+[[ "$live" == "$HOLD_HEAD"$'\t'"$REF" ]]
+git diff --exit-code "$FIXED" HEAD -- . ":(exclude)$J" ":(exclude)$K" >/dev/null
+test "$(git rev-list --count "$FIXED"..HEAD)" = 5
+[[ -f "$J" && ! -L "$J" && -f "$K" && ! -L "$K" ]]
+cmp -s "$J" <(git cat-file blob "${HOLD_HEAD}:$J")
+cmp -s "$K" <(git cat-file blob "${HOLD_HEAD}:$K")
+stage=attempt-directory
+OLD="$S1/stage2-1"
+Q="$S1/compare-692b-$issued"
+[[ -d "$OLD" && ! -L "$OLD" && ! -e "$Q" && ! -L "$Q" ]]
+disk_floor
+mkdir -m 700 "$Q"
+o="$Q/log"
+mkdir -m 700 "$o" "$Q/tmp"
+export TMPDIR="$Q/tmp"
+run_logged() {
+  local tag=$1
+  shift
+  run_rc=0
+  if nice -n 5 "$@" >"$o/$tag.stdout" 2>"$o/$tag.stderr"; then
+    run_rc=0
+  else
+    run_rc=$?
+  fi
+  print -r -- "$run_rc" >"$o/$tag.exit"
+  print -r -- "$tag rc=$run_rc"
+}
+stage=a-held-inputs
+cat >"$Q/rl235_evidence.py" <<'PY'
+from collections import Counter
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+PHASES = ("blinded-post", "heldout")
+OLD_HASHES = {
+    "heldout-comparison.json": "d4f87af6173565b6bee1c95a4e368b2a10a7c023d385ccd244ebe8b20aaf47cd",
+    "heldout-counts.json": "5dd6ade85022d4e44082ace053d056a63d79efb7e0e0af75edb4be9dfb554906",
+    "blinded-post-comparison.json": "006463292d4cafd39032b4dd7924f1e8b673dc1232e8014badb8ec504412baa4",
+}
+HOLD_COMPARED = 268_086
+EXPECTED_ABOVE = {
+    ("heldout", "heldout", f"cell/llama-3.3-70b-instruct-4bit/pass1/{boundary}/{selection}",
+     "meter_attribution_floor_j")
+    for boundary in ("dc_input", "rest")
+    for selection in ("flagged_inclusive", "idle_flagged_inclusive")
+}
+BLINDED_INPUTS = ("a-blinded-post", "a-blinded-post.exit", "t-blinded-post.json", "t-blinded-post.exit")
+STAGE2_INPUTS = ("a-held", "a-held.exit", "t-2.json", "t-2.exit")
+FIT_INPUTS = ("a-fit", "a-fit.exit", "t-1.json", "t-1.exit", "a-blinded", "t-blinded.json",
+              "a-blinded.exit", "t-blinded.exit", "a-fit-nokeys.exit", "t-1-nokeys.exit")
+ANALYSIS_FILES = {"analysis_record.json", "h1.json", "h2.json", "heldout_pass_estimates.json",
+                  "model_estimates.json", "moe.json", "unavailable.json"}
+BOUNDARIES = {
+    "blinded-post": {"blinded-post": {"rails"}},
+    "heldout": {"blinded-post": {"rails"}, "blinded": {"rails"},
+                "fit": {"rails", "dc_input", "rest"}, "fit-commit": {"rails", "dc_input", "rest"},
+                "heldout": {"rails", "dc_input", "rest"}},
+}
+STAGES = frozenset(BOUNDARIES["heldout"]) | {"refusal"}
+STATUSES = ("equal", "under_bar", "above_bar")
+
+
+def require(ok, condition):
+    if not ok:
+        raise SystemExit("RL235_HOLD condition=" + condition)
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    require(len(obj) == len(pairs), "duplicate_json_key")
+    return obj
+
+
+def invalid_constant(_):
+    raise SystemExit("RL235_HOLD condition=invalid_json_number")
+
+
+def read(path):
+    return json.loads(path.read_bytes(), object_pairs_hook=unique, parse_constant=invalid_constant)
+
+
+def digest(path):
+    require(path.is_file() and not path.is_symlink(), "regular_file")
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def write(path, data):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(data, stream, sort_keys=True, indent=2, allow_nan=False)
+        stream.write("\n")
+
+
+def walk_error(error):
+    raise error
+
+
+def members(path):
+    require(path.resolve() == path, "noncanonical_source")
+    if path.is_file():
+        return [path]
+    require(path.is_dir(), "missing_source")
+    found = []
+    for directory, dirs, files in os.walk(path, onerror=walk_error, followlinks=False):
+        parent = Path(directory)
+        require(all(not (parent / name).is_symlink() for name in dirs + files), "source_link")
+        found.extend(parent / name for name in sorted(files))
+    require(bool(found), "empty_source_directory")
+    return found
+
+
+def inventory(old, refit):
+    for name, expected in OLD_HASHES.items():
+        require(digest(old / name) == expected, "item_694_hash_" + name)
+    require({p.name for p in (old / "out/a-held").iterdir()} == ANALYSIS_FILES, "analysis_file_census")
+    paths = [old / name for name in (*OLD_HASHES, "blinded-post-counts.json", "registered-manifest.json",
+                                      "withheld-plan.json", "withheld-inputs.sha256", "packed.sha256",
+                                      "packed-digest-source")]
+    paths += [old / "out" / name for name in (*BLINDED_INPUTS, *STAGE2_INPUTS)]
+    paths += [refit / "out" / name for name in FIT_INPUTS]
+    return {str(file): digest(file) for root in paths for file in members(root)}
+
+
+def phase_dir(q, phase):
+    return q / "comparison" / phase
+
+
+def link_inputs(q, old, refit):
+    for phase in PHASES:
+        out = phase_dir(q, phase) / "out"
+        out.mkdir(parents=True, mode=0o700)
+        for name in BLINDED_INPUTS + (STAGE2_INPUTS if phase == "heldout" else ()):
+            (out / name).symlink_to(old / "out" / name)
+        if phase == "heldout":
+            for name in FIT_INPUTS:
+                (out / name).symlink_to(refit / "out" / name)
+
+
+def row_identity(row):
+    require(isinstance(row, dict) and row.get("stage") in STAGES
+            and isinstance(row.get("group"), str) and isinstance(row.get("key"), str), "record_identity")
+    return row["stage"], row["group"], row["key"]
+
+
+def comparison_file(path):
+    require(path.is_file() and not path.is_symlink(), "comparison_file")
+    report = read(path)
+    require(isinstance(report, dict) and set(report) == {"rows", "diagnostics"}
+            and all(isinstance(report[key], list) for key in report), "comparison_schema")
+    for row in report["rows"]:
+        row_identity(row)
+        require(row.get("status") in STATUSES, "comparison_status")
+    for diagnostic in report["diagnostics"]:
+        row_identity(diagnostic)
+        require(type(diagnostic.get("different")) is bool, "diagnostic_status")
+    return report
+
+
+def total_counts(report):
+    counts = Counter(row["status"] for row in report["rows"])
+    return {"compared": len(report["rows"]), **{name: counts[name] for name in STATUSES},
+            "diagnostic_compared": len(report["diagnostics"]),
+            "diagnostic_different": sum(row["different"] for row in report["diagnostics"])}
+
+
+def safe_counts(value, *, clear):
+    require(type(value) is dict and set(value) == {"compared", *STATUSES}
+            and all(type(n) is int and n >= 0 for n in value.values())
+            and value["compared"] == sum(value[key] for key in STATUSES), "summary_counts")
+    if clear:
+        require(value["compared"] > 0 and value["above_bar"] == 0, "above_or_empty")
+    return value
+
+
+def checked_summary(path, report, phase, *, clear):
+    summary = read(path)
+    require(summary["all_counts"] == total_counts(report), "summary_report_counts")
+    above = Counter(row_identity(row) for row in report["rows"] if row["status"] == "above_bar")
+    require(Counter(row_identity(row) for row in summary["above_bar_fields"]) == above, "summary_above_names")
+    require(summary["missing_comparisons"] == [], "missing_comparison")
+    require(not clear or not above, "above_bar")
+    groups = summary["stages"]
+    require(set(groups) == set(BOUNDARIES[phase]), "stage_census")
+    for stage, boundaries in BOUNDARIES[phase].items():
+        entry = groups[stage]
+        require(set(entry) == {"boundaries", "total"} and set(entry["boundaries"]) == boundaries,
+                "boundary_census")
+        rows = [row for row in report["rows"] if row["stage"] == stage]
+        found = Counter(row["status"] for row in rows)
+        require(safe_counts(entry["total"], clear=clear) ==
+                {"compared": len(rows), **{status: found[status] for status in STATUSES}}, "stage_counts")
+        for boundary, counts in entry["boundaries"].items():
+            rows_for_boundary = [row for row in rows if boundary in row["group"].split("/")[1:]]
+            found = Counter(row["status"] for row in rows_for_boundary)
+            require(safe_counts(counts, clear=clear) ==
+                    {"compared": len(rows_for_boundary), **{status: found[status] for status in STATUSES}},
+                    "boundary_counts")
+    return summary
+
+
+def canonical(row):
+    return json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def remove_matches(held, new):
+    remaining = Counter(map(canonical, held))
+    for row in new:
+        key = canonical(row)
+        require(remaining[key] > 0, "new_record_or_multiplicity")
+        remaining[key] -= 1
+        if not remaining[key]:
+            del remaining[key]
+    return remaining
+
+
+def contain(q, old):
+    above = Counter()
+    results = {}
+    for phase in PHASES:
+        report = f"{phase}-comparison.json"
+        counts = f"{phase}-counts.json"
+        old_path, new_path = old / report, phase_dir(q, phase) / report
+        before, after = comparison_file(old_path), comparison_file(new_path)
+        old_counts, new_counts = old / counts, phase_dir(q, phase) / counts
+        held_summary = checked_summary(old_counts, before, phase, clear=False)
+        new_summary = checked_summary(new_counts, after, phase, clear=True)
+        if phase == "heldout":
+            require(held_summary["all_counts"]["compared"] == HOLD_COMPARED, "item_694_compared_count")
+        require(not remove_matches(before["diagnostics"], after["diagnostics"]), "diagnostic_removed")
+        leftovers = remove_matches(before["rows"], after["rows"])
+        removed, seen = Counter(), set()
+        for canonical_row, count in leftovers.items():
+            row = json.loads(canonical_row)
+            stage, group, key = row_identity(row)
+            require(key in {"meter_attribution_floor_j", "attribution_floor_j"}
+                    and group.endswith(("/flagged_inclusive", "/idle_flagged_inclusive")),
+                    "leftover_key_or_group")
+            require(count == 1 and (stage, group) not in seen, "leftover_multiplicity")
+            seen.add((stage, group))
+            removed[stage] += 1
+            if row["status"] == "above_bar":
+                above[phase, stage, group, key] += 1
+        old_rows = Counter(row["stage"] for row in before["rows"])
+        new_rows = Counter(row["stage"] for row in after["rows"])
+        staged = {}
+        for stage in sorted(old_rows.keys() | new_rows.keys()):
+            require(old_rows[stage] == new_rows[stage] + removed[stage], "leftover_count")
+            staged[stage] = {"rows_held": old_rows[stage], "rows_new": new_rows[stage],
+                             "rows_left_over": removed[stage]}
+        results[phase] = {
+            "held": {"sha256": digest(old_path), "summary_sha256": digest(old_counts),
+                     "counts": held_summary["stages"], "all_counts": held_summary["all_counts"]},
+            "new": {"sha256": digest(new_path), "summary_sha256": digest(new_counts),
+                    "counts": new_summary["stages"], "all_counts": new_summary["all_counts"]},
+            "containment": staged,
+        }
+    require(above == Counter(EXPECTED_ABOVE), "item_694_above_bar_identity")
+    return results
+
+
+def main():
+    action, *args = sys.argv[1:]
+    if action in {"snapshot", "recheck"}:
+        q, old, refit = map(Path, args)
+        hashes = inventory(old, refit)
+        log = q / ("input-start.sha256.json" if action == "snapshot" else "input-end.sha256.json")
+        write(log, hashes)
+        if action == "recheck":
+            require(hashes == read(q / "input-start.sha256.json"), "comparison_input_changed")
+        else:
+            link_inputs(q, old, refit)
+        print(f"retained_files={len(hashes)} inventory_sha256={digest(log)}")
+    elif action == "check":
+        q, phase = Path(args[0]), args[1]
+        output = phase_dir(q, phase)
+        report = comparison_file(output / (phase + "-comparison.json"))
+        summary = checked_summary(output / (phase + "-counts.json"), report, phase, clear=True)
+        counts = summary["all_counts"]
+        print(f"{phase} compared={counts['compared']} above_bar={counts['above_bar']} missing=0")
+    elif action == "contain":
+        q, old = map(Path, args)
+        results = contain(q, old)
+        write(q / "containment.json", results)
+        for phase, packet in results.items():
+            for stage, counts in packet["containment"].items():
+                print(f"{phase} {stage} " + " ".join(f"{key}={n}" for key, n in counts.items()))
+        print(f"removed_above_bar={len(EXPECTED_ABOVE)} containment=yes")
+    else:
+        require(False, "action")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, IndexError, RuntimeError):
+        raise SystemExit("RL235_HOLD condition=input_or_schema") from None
+PY
+run_evidence() {
+  local tag=$1
+  shift
+  run_logged "$tag" "$PY" -B "$Q/rl235_evidence.py" "$@"
+  if (( run_rc != 0 )); then
+    awk '/^RL235_HOLD condition=[A-Za-z0-9_.-]+$/ {print}' "$o/$tag.stderr"
+  else
+    cat "$o/$tag.stdout"
+  fi
+  (( run_rc == 0 ))
+}
+run_evidence inputs-start snapshot "$Q" "$OLD" "$D"
+git cat-file blob "${C}:docs/bytes/stage1/manifest.json" >"$Q/registered-manifest.json"
+cmp -s "$OLD/registered-manifest.json" "$Q/registered-manifest.json"
+cmp -s "$M" "$Q/registered-manifest.json"
+test "$(sha "$P")" = "$PSHA"
+test "$(sha joulewise/bytes_analysis.py)" = "$LIBSHA"
+test "$(sha scripts/bytes_analyze.py)" = 2b95ac2acfb73b83c313e85a3f059031f607b76dacde4bb4d70aecba410236a9
+test "$(sha scripts/bytes_twin.py)" = 8eaab1f94bc235585fbaaa28f6755ab75c89bed2d95f8cfff3226afc7bf9e22c
+test "$(sha "$COMPARER_FILE")" = "$OLD_COMPARER_SHA"
+test "$(git -C "$SEAL" rev-parse HEAD)" = "$SEALC"
+test "$(sha "$SEAL/bytes-export-integrity.json")" = "$SEALSHA"
+stage=a-records-activity
+protected="repos/mpmdw/JouleWise/branches/records%2F2026-11-bytes-stage1"
+retry_read github-protected-branch 12 gh api --method GET "$protected" >"$Q/records-branch.json"
+jq -e --arg tip "$HOLD_HEAD" '.protected == true and .commit.sha == $tip' "$Q/records-branch.json" >/dev/null
+git cat-file blob "${R}:$RECEIPT" >"$Q/event-a-receipt.json"
+retry_read github-records-activity 12 gh api --method GET --paginate --slurp "$API" >"$Q/preflight.activity.json"
+jq -e --arg ref "$REF" --arg original "$C" --slurpfile stage1 "$Q/event-a-receipt.json" '
+  $stage1[0] as $receipt |
+  ($stage1 | length == 1) and $receipt.stage1_commit == $original and
+  ($receipt.origin_tip | type == "string" and test("^[0-9a-f]{40}$")) and
+  ($receipt.pushed_utc | fromdateiso8601 | type == "number") and
+  type == "array" and all(.[]; type == "array" and all(.[]; type == "object")) and
+  ([.[][] | select(.ref == $ref and .before == $original and .after == $receipt.origin_tip and
+                   .activity_type == "push" and .timestamp == $receipt.pushed_utc and
+                   ((has("force_push") | not) or .force_push == false))] | length == 1)
+' "$Q/preflight.activity.json" >/dev/null
+stage=preflight-clock
+cat >"$Q/clock.py" <<'PY'
+from datetime import timedelta
+from email.utils import parsedate_to_datetime
+import re
+import subprocess
+import time
+
+REQUEST_TIMEOUT = 4
+MAX_SKEW = 30
+
+def offset_interval(headers, before, after, elapsed):
+    if not 0 <= after - before <= REQUEST_TIMEOUT or abs(after - before - elapsed) > 0.1:
+        raise ValueError("request_timing")
+    lines = headers.splitlines()
+    if not lines or not re.match(r"HTTP/\S+ 200(?: |$)", lines[0]):
+        raise ValueError("http_status")
+    fields = {}
+    for line in lines[1:]:
+        if not line.strip():
+            break
+        key, sep, value = line.partition(":")
+        if sep:
+            fields.setdefault(key.lower(), []).append(value.strip())
+    directives = {part.strip().lower() for value in fields.get("cache-control", [])
+                  for part in value.split(",")}
+    ages = fields.get("age", [])
+    max_ages = {item for item in directives if item.startswith(("max-age=", "s-maxage="))}
+    immediately_stale = "max-age=0" in max_ages and max_ages <= {"max-age=0", "s-maxage=0"}
+    if ages not in ([], ["0"]) or not ({"no-cache", "no-store"} & directives or immediately_stale):
+        raise ValueError("cache_control")
+    dates = fields.get("date", [])
+    if len(dates) != 1:
+        raise ValueError("date_header")
+    try:
+        stamp = parsedate_to_datetime(dates[0])
+    except ValueError:
+        raise ValueError("date_header") from None
+    if stamp.utcoffset() != timedelta(0):
+        raise ValueError("date_timezone")
+    second = stamp.timestamp()
+    return second, second - after, second + 1 - before
+
+def sample():
+    monotonic_start = time.monotonic()
+    before = time.time()
+    result = subprocess.run(
+        ["gh", "api", "--hostname", "github.com", "--method", "GET", "--include",
+         "--header", "Cache-Control: no-cache", "rate_limit"],
+        capture_output=True, check=True, timeout=REQUEST_TIMEOUT)
+    after = time.time()
+    elapsed = time.monotonic() - monotonic_start
+    return offset_interval(result.stdout.decode("utf-8", errors="replace"), before, after, elapsed)
+
+def main():
+    previous = None
+    lower, upper = float("-inf"), float("inf")
+    try:
+        for trial in range(3):
+            if trial:
+                time.sleep(1.1)
+            second, low, high = sample()
+            if previous is not None and second <= previous:
+                raise ValueError("date_not_advancing")
+            previous = second
+            lower, upper = max(lower, low), min(upper, high)
+        print(f"github_minus_mbp_seconds=[{lower:.3f},{upper:.3f}]")
+        if not -MAX_SKEW <= lower <= upper <= MAX_SKEW:
+            raise ValueError("offset_bound")
+    except ValueError as exc:
+        raise SystemExit("GITHUB_CLOCK_HOLD condition=" + str(exc)) from None
+    except (OSError, OverflowError, subprocess.SubprocessError):
+        raise SystemExit("GITHUB_CLOCK_HOLD condition=request_or_header") from None
+
+if __name__ == "__main__":
+    main()
+PY
+run_logged github-clock "$PY" -B "$Q/clock.py"
+if (( run_rc != 0 )); then
+  awk '/^GITHUB_CLOCK_HOLD condition=[a-z_]+$/ {print}' "$o/github-clock.stderr"
+fi
+(( run_rc == 0 ))
+```
+
+**(b) Compare from H.** Fetch the fix branch and create a second, clean detached checkout at H. Require the two names in RL-235 §2.4 and both pinned digests. The original item 692 adapter runs the fixed comparer from H. Give each phase a separate directory. The first phase sees only the original blinded-post products. The second sees the same input set as the held full comparison. Both phases must have every required comparison, fields at every stage and boundary, and zero above bar.
+
+```sh
+stage=b-checkout-H
+require_unarmed
+disk_floor
+retry_read comparer-fetch 30 git fetch --no-tags origin "$H_REF" >"$o/H-fetch.log"
+h_tip=$(git rev-parse FETCH_HEAD)
+git merge-base --is-ancestor "$h" "$h_tip"
+git merge-base --is-ancestor "$FIXED" "$h"
+scope=$(git diff --no-renames --name-only "$FIXED" "$h" --)
+[[ "$scope" == "$DEVLOG"$'\n'"$COMPARER_FILE" ]]
+HC="$Q/checkout-H"
+git clone --quiet --shared --no-checkout -- "$W" "$HC" >"$o/H-clone.log" 2>&1
+git -C "$HC" sparse-checkout set --cone docs/registrations joulewise scripts tests >"$o/H-sparse.log" 2>&1
+git -C "$HC" checkout --detach "$h" >"$o/H-checkout.log" 2>&1
+check_fix() {
+  local cleanliness
+  test "$(git -C "$HC" rev-parse HEAD)" = "$h"
+  test "$(git -C "$HC" rev-parse --abbrev-ref HEAD)" = HEAD
+  cleanliness=$(git -C "$HC" status --porcelain=v1)
+  test -z "$cleanliness"
+  [[ -f "$HC/$COMPARER_FILE" && ! -L "$HC/$COMPARER_FILE" && -f "$HC/$DEVLOG" && ! -L "$HC/$DEVLOG" ]]
+  test "$(sha "$HC/$COMPARER_FILE")" = "$comparer_sha"
+  test "$(sha "$HC/$DEVLOG")" = "$devlog_sha"
+}
+check_fix
+test "$(sha "$COMPARER_FILE")" = "$OLD_COMPARER_SHA"
+print -r -- "comparer_head=$h comparer_sha256=$comparer_sha deviation_log_sha256=$devlog_sha"
+
+stage=b-compare
+cat >"$Q/compare.py" <<'PY'
+from collections import Counter
+from itertools import product
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path.cwd()))
+from tests.test_bytes_agreement import BMAP, VMAP, compare_campaign
+
+root, phase, manifest, original = sys.argv[1:]
+root, manifest = Path(root), Path(manifest)
+out = root / "out"
+
+def read(path):
+    try:
+        return json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        raise SystemExit("MISSING_OR_INVALID_COMPARISON " + path.name) from None
+
+def require(ok, name):
+    if not ok:
+        raise SystemExit("MISSING_OR_INVALID_COMPARISON " + name)
+
+def write(name, payload):
+    with (root / name).open("x", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+
+def success(*tags):
+    for tag in tags:
+        require((out / (tag + ".exit")).read_text(encoding="utf-8").strip() == "0", tag)
+
+def rows(directory, name):
+    value = read(out / directory / (name + ".json"))
+    require(isinstance(value, list), directory + "/" + name)
+    return value
+
+def census(records, models, boundaries, *, mean=False):
+    names = ("model", "boundary", "basis", "selection")
+    if not mean:
+        names += ("pass_id",)
+    seen = Counter(tuple(row[name] for name in names) for row in records)
+    expected = {
+        item if mean else (*item, pass_id)
+        for model, boundary, (basis, selection) in product(models, boundaries, VMAP)
+        for item in [(model, boundary, basis, selection)]
+        for pass_id in ((None,) if mean else (1, 2))
+    }
+    require(seen == Counter(expected), "model_pass_census")
+
+def check_pair(primary, twin, pass_file, boundaries, models, *, post):
+    success(primary, twin)
+    record = read(out / primary / "analysis_record.json")
+    right = read(out / (twin + ".json"))
+    require(right["stage"] == ("blinded" if boundaries == rails else "2"), twin)
+    require(set(right["sessions"]) == sessions, twin + "/sessions")
+    if post:
+        require(
+            record["stage1_verification"]["stage1_commit"] ==
+            right["stage1_verification"]["stage1_commit"] == original
+            and right["inputs"]["withheld_rows_read"] is True
+            and not record.get("synthetic", False), "admission_binding")
+    if boundaries == rails:
+        require(record["stage"] == "blinded" and record["boundaries"] == ["rails"], "rails_only")
+        require(all(
+            boundary == "rails" or value["status"] == "no_archive_join"
+            for cell in right["cells"].values()
+            for pass_name, data in cell.items() if pass_name[4:].isdigit()
+            for boundary, value in data["boundaries"].items()
+        ), "blinded_dc_rest_absent")
+    else:
+        require(record["stage"] == "heldout", "heldout_record")
+    pass_rows = rows(primary, pass_file)
+    census(pass_rows, models, boundaries)
+    census(rows(primary, "model_estimates"), models if boundaries == rails else all_models,
+           boundaries, mean=True)
+    for product_name in ("h1", "moe", "h2", "unavailable"):
+        rows(primary, product_name)
+    return record
+
+document = read(manifest)
+all_models = {row["model"] for row in document["models"]}
+fit = {row["model"] for row in document["models"] if row["role"] == "fit"}
+held = all_models - fit
+sessions = {row["session_id"] for row in document["sessions"]}
+require((len(fit), len(held), len(sessions)) == (3, 7, 12), "manifest_census")
+rails, all_boundaries = ("rails",), tuple(BMAP)
+check_pair("a-blinded-post", "t-blinded-post", "blinded_pass_estimates", rails, all_models, post=True)
+# Missing-store placeholders can agree. The clean path must compare actual
+# blinded held-out input, as well as all registered rows.
+require(not any("bytes.withheld_missing" in row.get("flags", [])
+                for row in rows("a-blinded-post", "blinded_pass_estimates")), "withheld_store_disappeared")
+
+stages = {"blinded-post": rails}
+if phase == "heldout":
+    check_pair("a-blinded", "t-blinded", "blinded_pass_estimates", rails, fit, post=False)
+    require(all((out / (tag + ".exit")).read_text(encoding="utf-8").strip() == "1"
+                for tag in ("a-fit-nokeys", "t-1-nokeys")), "refit_nokey_probes")
+    success("a-fit", "t-1")
+    census(rows("a-fit", "fit_pass_estimates"), fit, all_boundaries)
+    frozen = read(out / "a-fit/predictions.json")
+    require(isinstance(frozen, dict) and (out / "a-fit/predictions.sha256").is_file(), "fit_predictions")
+    read(out / "t-1.json")
+    result = check_pair("a-held", "t-2", "heldout_pass_estimates", all_boundaries, held, post=True)
+    require(not any("bytes.withheld_missing" in row.get("flags", [])
+                    for row in rows("a-held", "heldout_pass_estimates")), "withheld_store_disappeared")
+    stages.update({"blinded": rails, "fit": all_boundaries,
+                   "fit-commit": all_boundaries, "heldout": all_boundaries})
+else:
+    require(phase == "blinded-post", "phase")
+
+report = compare_campaign(root)
+counts = {}
+missing = []
+for stage, boundaries in stages.items():
+    selected = [row for row in report.rows if row["stage"] == stage]
+    groups = {row["group"] for row in selected}
+    needed = {"cell", "point", "neg8"} if stage != "fit-commit" else {"commit"}
+    if stage == "fit":
+        needed = {"cell", "neg8"}
+    if stage in ("blinded-post", "heldout"):
+        needed |= {"moe", "h2"}
+        for name in ("cell", "point", "h1", "moe", "h2"):
+            if name + " census" not in groups:
+                missing.append(f"{stage}/{name} census")
+    if stage == "fit-commit" and "commit/twin_hash" not in groups:
+        missing.append("fit-commit/twin_hash")
+    counts[stage] = {"total": Counter(row["status"] for row in selected), "boundaries": {}}
+    for boundary in boundaries:
+        label = BMAP[boundary]
+        compared = [r for r in selected if label in r["group"].split("/")[1:]]
+        present = {r["group"].split("/")[0] for r in compared}
+        for name in sorted(needed - present):
+            missing.append(f"{stage}/{label}/{name}")
+        if stage in ("blinded-post", "heldout") and "h1" not in present:
+            directory = "a-held" if stage == "heldout" else "a-blinded-post"
+            if not any(r["boundary"] == boundary and r["basis"] == "gross primary"
+                       and r["selection"] == "primary" and r["reason"] == "H1 requires complete fit cells"
+                       for r in rows(directory, "unavailable")):
+                missing.append(f"{stage}/{label}/h1")
+        counts[stage]["boundaries"][label] = Counter(r["status"] for r in compared)
+
+def totals(counter):
+    return {"compared": sum(counter.values()), **{key: counter[key] for key in
+            ("equal", "under_bar", "above_bar")}}
+
+for value in counts.values():
+    value["total"] = totals(value["total"])
+    value["boundaries"] = {name: totals(c) for name, c in value["boundaries"].items()}
+above = [{key: r[key] for key in ("stage", "group", "key")} for r in report.above()]
+summary = {"stages": counts, "all_counts": report.counts(),
+           "missing_comparisons": missing, "above_bar_fields": above}
+if phase == "heldout":
+    flags = ("bytes.module_changed_after_commitment", "bytes.commitment_not_rebuilt")
+    summary["commitment_flags"] = {flag: "present" if flag in result["flags"] else "absent" for flag in flags}
+    summary["fields_not_rebuilt"] = result["fields_not_rebuilt"]
+    summary["manifest_sha256"] = result["manifest_sha256"]
+    summary["predictions_sha256"] = result["predictions_sha256"]
+    summary["estimator_sha256"] = result["bytes_analysis_sha256"]
+    summary["guard_heads"] = {
+        "primary": result["stage1_verification"]["analysis_head"],
+        "twin": read(out / "t-2.json")["stage1_verification"]["analysis_head"],
+    }
+write(phase + "-comparison.json", {"rows": report.rows, "diagnostics": report.diagnostics})
+write(phase + "-counts.json", summary)
+if missing or above:
+    raise SystemExit(1)
+PY
+run_compare() {
+  local phase=$1
+  cd "$HC"
+  run_logged "compare-$phase" "$PY" -B "$Q/compare.py" "$Q/comparison/$phase" "$phase" "$Q/registered-manifest.json" "$C"
+  cd "$W"
+  if (( run_rc != 0 )); then
+    awk '/^MISSING_OR_INVALID_COMPARISON [A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*$/ {print}' "$o/compare-$phase.stderr"
+    if [[ -s "$Q/comparison/$phase/$phase-counts.json" ]]; then
+      if jq -cr '
+        def count: type == "number" and . >= 0 and . == floor;
+        {compared: .all_counts.compared, above_bar: .all_counts.above_bar} | select(all(.[]; count))
+      ' "$Q/comparison/$phase/$phase-counts.json" 2>/dev/null; then :; fi
+      if jq -cr '
+        def name: type == "string" and test("^[A-Za-z0-9_. /:-]{1,256}$");
+        .above_bar_fields[] | select((.stage | name) and (.group | name) and (.key | name)) |
+        {stage, group, key}
+      ' "$Q/comparison/$phase/$phase-counts.json" 2>/dev/null; then :; fi
+    fi
+  fi
+  (( run_rc == 0 ))
+  run_evidence "check-$phase" check "$Q" "$phase"
+}
+run_compare blinded-post
+run_compare heldout
+```
+
+**(c) Prove containment.** Compare full row records and diagnostic records privately, including multiplicity. Diagnostic records must all remain. The only removed rows are the two floor keys in flagged-inclusive groups, at most one per stage and group in each phase. Exactly the four recorded in item 694 were above bar, all in the heldout phase. Print per-phase, per-stage numbers of held, new and leftover rows.
+
+```sh
+stage=c-containment
+disk_floor
+run_evidence containment contain "$Q" "$OLD"
+```
+
+**(d) Exercise the two negative controls.** Use copied outputs from 692's generated synthetic anchor-narrow packet. Run the unchanged adapter with the fixed comparer on the omitted-product and planted-above-bar controls. Require both to fail for the original reasons. No analysis program or diagnostic runs.
+
+```sh
+stage=d-controls
+disk_floor
+check_fix
+cat >"$Q/controls.py" <<'PY'
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+q, old, checkout = map(Path, sys.argv[1:])
+campaign = old / "synthetic/anchor_narrow"
+manifest, source = campaign / "manifest.json", campaign / "out"
+assert campaign.resolve() == campaign and source.resolve() == source
+assert manifest.is_file() and not manifest.is_symlink()
+assert json.loads(manifest.read_bytes())["synthetic"] is True
+original_file = source / "stage1-commit"
+assert original_file.is_file() and not original_file.is_symlink()
+original = original_file.read_text(encoding="utf-8").strip()
+
+def walk_error(error):
+    raise error
+
+for parent, dirs, files in os.walk(source, onerror=walk_error, followlinks=False):
+    assert all(not (Path(parent) / leaf).is_symlink() for leaf in dirs + files)
+
+for name in ("omitted-product", "planted-above-bar"):
+    packet = q / "controls" / name
+    out = packet / "out"
+    shutil.copytree(source, out)
+    for tag in ("a-blinded-post", "a-held"):
+        remap = out / tag / "analysis_record.json"
+        record = json.loads(remap.read_bytes())
+        if tag == "a-held":
+            assert record["synthetic"] is True
+        record["synthetic"] = False
+        remap.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    omitted = out / "a-held/moe.json"
+    if name == "omitted-product":
+        omitted.unlink()
+    else:
+        pass_estimates = out / "a-held/heldout_pass_estimates.json"
+        rows = json.loads(pass_estimates.read_bytes())
+        row = next(row for row in rows if row["boundary"] == "rails" and row["status"] == "computed")
+        row["mean_j"] += 100
+        pass_estimates.write_text(json.dumps(rows) + "\n", encoding="utf-8")
+    result = subprocess.run([sys.executable, "-B", str(q / "compare.py"), str(packet), "heldout",
+                             str(manifest), original], cwd=checkout, capture_output=True, text=True, encoding="utf-8")
+    (packet / "compare.stderr").write_text(result.stderr, encoding="utf-8")
+    assert result.returncode == 1
+    summary = packet / "heldout-counts.json"
+    if name == "omitted-product":
+        assert result.stderr.strip() == "MISSING_OR_INVALID_COMPARISON " + omitted.name
+        assert not summary.exists()
+        print(f"{name} rc=1 missing=1")
+    else:
+        data = json.loads(summary.read_bytes())
+        above = data["all_counts"]["above_bar"]
+        assert above > 0 and not data["missing_comparisons"]
+        assert all(row["total"]["compared"] > 0 for row in data["stages"].values())
+        assert any(row["stage"] == "heldout" and row["key"] == "mean_j" for row in data["above_bar_fields"])
+        print(f"{name} rc=1 compared={data['all_counts']['compared']} above_bar={above}")
+PY
+run_logged negative-controls "$PY" -B "$Q/controls.py" "$Q" "$OLD" "$HC"
+(( run_rc == 0 ))
+cat "$o/negative-controls.stdout"
+```
+
+**(e) Write, guard and publish.** Re-take the source hashes and require equality. Bind the five prior pushes and the two complete comparison proofs in the release record. Write and check the release commit in the records worktree. Ref reads, fetches and GitHub preflight reads retry up to four calls with 2, 4 and 8 seconds of backoff. The cutoff route requires at least 300 seconds before the single ordinary push. The magistrate verifies the live and fetched refs, then polls GitHub activity up to ten times within 299 seconds. A contradictory row HOLDs immediately. A valid push no later than 23:59:59 PST gives the full report. The post-cutoff route retains Tier D and records the later release. Any failed pre-push gate sends nothing. After the one send, an ambiguous result goes to the lead without another send.
+
+```sh
+publication_window() {
+  local current
+  current=$(date -u +%s)
+  [[ "$current" == <-> ]] || return 1
+  if [[ "$recorded_tier_d" == none ]]; then
+    if (( DEADLINE - current < DEADLINE_MARGIN_S )); then
+      print -ru2 -- "deadline_margin_hold required_seconds=$DEADLINE_MARGIN_S"
+      return 1
+    fi
+  else
+    (( current > DEADLINE ))
+  fi
+}
+stage=e-input-recheck
+require_unarmed
+disk_floor
+check_fix
+run_evidence inputs-end recheck "$Q" "$OLD" "$D"
+stage=e-release-candidate
+publication_window
+test "$(git rev-parse HEAD)" = "$HOLD_HEAD"
+dirty=$(git status --porcelain=v1); test -z "$dirty"
+git diff --exit-code "$FIXED" HEAD -- . ":(exclude)$J" ":(exclude)$K" >/dev/null
+test "$(git rev-list --count "$FIXED"..HEAD)" = 5
+test "$(git rev-parse HEAD)" = "$(git rev-parse "$TRACK")"
+RS=docs/bytes/stage2/RELEASE.md
+RJ=docs/bytes/stage2/release-record.json
+[[ ! -e "$RS" && ! -L "$RS" && ! -e "$RJ" && ! -L "$RJ" ]]
+mkdir -p docs/bytes/stage2
+STAMP=$(date -u '+%Y-%m-%dT%H:%M:%S+00:00')
+run_logged release-writer "$PY" -B - "$Q" "$C" "$R" "$FIXED" "$SEALC" "$SEALSHA" "$PSHA" "$LIBSHA" \
+  "$P" "$RECEIPT" "$J" "$K" "$RS" "$RJ" "$STAMP" "$SEAL" "$REF" \
+  "$OLD" "$HC" "$h" "$comparer_sha" "$devlog_sha" "$HOLD_HEAD" "$recorded_tier_d" <<'PY'
+from collections import Counter
+from datetime import datetime, timedelta
+import hashlib, json, re, subprocess, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.cwd()))
+from joulewise.bytes_analysis import digest as manifest_digest
+
+(q, original, receipt_commit, fixed, seal_commit, seal_sha, prediction_sha, library_sha,
+ prediction, event_a_receipt, journal, key_receipt, release_md, release_json, stamp, seal, ref,
+ old, checkout, h, comparer_pin, devlog_pin, hold_head, recorded_tier_d) = sys.argv[1:]
+q, prediction, event_a_receipt, journal, key_receipt, release_md, release_json = map(
+    Path, (q, prediction, event_a_receipt, journal, key_receipt, release_md, release_json))
+old, checkout = Path(old), Path(checkout)
+sys.path.insert(0, str(q))
+from rl235_evidence import EXPECTED_ABOVE, HOLD_COMPARED, OLD_HASHES, phase_dir
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+def hexdigest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+def new(path, text):
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write(text)
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+def require(ok, condition):
+    if not ok:
+        raise SystemExit("RELEASE_RECORD_PROVENANCE_HOLD condition=" + condition)
+
+def utc(value, condition):
+    try:
+        stamp = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        require(False, condition)
+    require(stamp.utcoffset() == timedelta(0), condition)
+    return stamp
+
+tags = ("a-blinded-post", "t-blinded-post", "heldout-keys", "a-held", "t-2")
+implementations = ("primary", "twin", "subset release", "primary", "twin")
+events = ("heldout_rows", "heldout_rows", "heldout_keys", "heldout_analysis", "heldout_analysis")
+lines = journal.read_bytes().splitlines(keepends=True)
+entries = [json.loads(line) for line in lines]
+commits = git("rev-list", "--reverse", fixed + "..HEAD").decode("utf-8").splitlines()
+require(len(entries) == len(commits) == len(events) and tuple(r["event"] for r in entries) == events,
+        "journal_event_sequence")
+require(commits[-1] == hold_head and all(c.startswith(prefix) for c, prefix in zip(
+        commits, ("44b3f1c10", "1873d7d82", "4ba3a373d", "779b068c5", "3a3ecc82c"))), "held_journal_commits")
+activity = [row for page in read(q / "preflight.activity.json") for row in page if row["ref"] == ref]
+previous_attempt = previous_push = None
+for index, (entry, tag, name, commit) in enumerate(zip(entries, tags, implementations, commits)):
+    proof = read(old / (tag + ".push.json"))
+    rows = [row for row in activity if row["after"] == commit]
+    require(len(rows) == 1 and rows[0]["activity_type"] == "push" and rows[0].get("force_push", False) is False
+            and proof == {k: rows[0][k] for k in ("before", "after", "ref", "timestamp")},
+            tag + "_live_activity")
+    parent = git("rev-parse", commit + "^").decode("utf-8").strip()
+    require(entry["stage1_commit"] == original, tag + "_commitment")
+    require(proof["after"] == commit and proof["ref"] == ref, tag + "_push_binding")
+    require((proof["before"] in {parent, receipt_commit} if index == 0 else proof["before"] == parent),
+            tag + "_push_parent")
+    require(git("show", "-s", "--format=%s", commit).decode("utf-8").strip() ==
+            f"BYTES {entry['event']} admission ({tag})", tag + "_commit_subject")
+    require(git("cat-file", "blob", f"{commit}:{journal}") == b"".join(lines[:index + 1]),
+            tag + "_journal_prefix")
+    entry.update(implementation=name, journal_commit=commit, github_push_utc=proof["timestamp"])
+    attempted = utc(entry["unblinded_utc"], tag + "_attempt_utc")
+    pushed = utc(entry["github_push_utc"], tag + "_push_utc")
+    if index:
+        require(previous_attempt < attempted, tag + "_local_attempt_order")
+        require(previous_push <= pushed, tag + "_github_push_order")
+    previous_attempt, previous_push = attempted, pushed
+    require((old / "out" / (tag + ".exit")).read_text(encoding="utf-8").strip() == "0", tag + "_exit")
+
+blinded, held = (read(phase_dir(q, name) / (name + "-counts.json")) for name in ("blinded-post", "heldout"))
+require(all(s["all_counts"]["above_bar"] == 0 and not s["missing_comparisons"] and
+            all(v["total"]["compared"] > 0 for v in s["stages"].values()) for s in (blinded, held)),
+        "comparison_counts")
+require(held["predictions_sha256"] == hexdigest(prediction) == prediction_sha, "prediction_digest")
+canonical_manifest = manifest_digest(read(q / "registered-manifest.json"))
+require(held["manifest_sha256"] == canonical_manifest == read(prediction)["manifest_sha256"], "manifest_digest")
+require(held["guard_heads"] == {"primary": commits[2], "twin": commits[3]}, "stage2_admission_heads")
+require(hexdigest(Path(seal) / "bytes-export-integrity.json") == seal_sha, "export_seal_digest")
+require(held["commitment_flags"] == {"bytes.module_changed_after_commitment": "absent",
+                                    "bytes.commitment_not_rebuilt": "absent"}
+        and held["fields_not_rebuilt"] == [], "commitment_flags")
+reg = Path("docs/registrations")
+library = "joulewise/bytes_analysis.py"
+committed_lib = hashlib.sha256(git("cat-file", "blob", f"{original}:{library}")).hexdigest()
+evaluating_lib = hexdigest(Path(library))
+require(held["estimator_sha256"] == {"committed": committed_lib, "evaluating": evaluating_lib}
+        and committed_lib == evaluating_lib == library_sha, "estimator_digest")
+first = read(event_a_receipt)
+require(first["stage1_commit"] == original and first["pushed_utc"] == "2026-11-12T20:00:59Z"
+        and event_a_receipt.read_bytes() == git("cat-file", "blob", f"{receipt_commit}:{event_a_receipt}"),
+        "event_a_receipt")
+require(utc(first["pushed_utc"], "event_a_push_utc") < utc(entries[0]["github_push_utc"], "first_push_utc"),
+        "event_a_push_order")
+keys = read(key_receipt)
+require(keys["stage1_commit"] == original and keys["stage"] == "heldout", "key_receipt_binding")
+require(utc(entries[2]["unblinded_utc"], "key_admission_utc") <=
+        utc(keys["released_utc"], "key_release_utc") <
+        utc(entries[3]["unblinded_utc"], "stage2_admission_utc"), "local_key_release_order")
+restore_plan = read(old / "withheld-plan.json")
+packed_sha = (old / "packed.sha256").read_text(encoding="utf-8").strip()
+packed_source = (old / "packed-digest-source").read_text(encoding="utf-8").strip()
+require(packed_sha == "2705214e34c200e0a6718974d286e66f9b3525001088faee8f4e874dc59caa63"
+        and packed_source == "materialized_archive", "packed_archive_digest_source")
+require(all(isinstance(restore_plan[k], str) and re.fullmatch(r"[0-9a-f]{64}", restore_plan[k])
+            for k in ("inventory_sha256", "tsv_sha256", "receipt_sha256"))
+        and restore_plan["receipt_sha256"] == "3c8741de8d8bad6719d37b692ddca1d1b9c5c4ade727e7aba2579bfeac080e94",
+        "frozen_input_digest")
+analysis = old / "out/a-held"
+names = {"analysis_record.json", "heldout_pass_estimates.json", "h1.json", "h2.json",
+         "model_estimates.json", "moe.json", "unavailable.json"}
+require({p.name for p in analysis.iterdir()} == names
+        and all((analysis / name).is_file() and not (analysis / name).is_symlink() for name in names),
+        "analysis_file_census")
+analysis_files = {name: hexdigest(analysis / name) for name in sorted(names)}
+sums = q / "analysis-output.sha256"
+new(sums, "".join(f"{digest}  {name}\n" for name, digest in analysis_files.items()))
+phase_proofs = read(q / "containment.json")
+compares = {}
+for name in ("blinded-post", "heldout"):
+    phase = phase_proofs[name]
+    for version, base in (("held", old), ("new", phase_dir(q, name))):
+        require(phase[version]["sha256"] == hexdigest(base / (name + "-comparison.json"))
+                and phase[version]["summary_sha256"] == hexdigest(base / (name + "-counts.json")),
+                name + "_proof_changed")
+    compares[name] = phase["new"]
+comparer = Path("tests/test_bytes_agreement.py")
+fixed_comparer_sha = hexdigest(checkout / comparer)
+old_comparer_sha = hexdigest(comparer)
+release_devlog_sha = hexdigest(reg / "bytes_deviation_log.md")
+h_devlog_sha = hexdigest(checkout / reg / "bytes_deviation_log.md")
+require(git("-C", str(checkout), "rev-parse", "HEAD").decode().strip() == h
+        and not git("-C", str(checkout), "status", "--porcelain=v1") and
+        fixed_comparer_sha == comparer_pin and h_devlog_sha == devlog_pin and
+        old_comparer_sha == "7b8e69cfcfaae7a983de27581aae45b2b9fbfd7c8f7ab8966fac9778ca209a7d",
+        "comparer_checkout_and_digests")
+hold_names = [{"stage": stage, "group": group, "key": key}
+              for _, stage, group, key in sorted(EXPECTED_ABOVE)]
+late_push_location = (
+    "The verified event-B commit and GitHub push time are recorded in the lead's late-release RUN_STATE item. "
+    "The Tier D call stands at `docs/bytes/TIER-CALL.md`."
+)
+data = {
+    "authority": ["RL-201", "RL-201a", "RL-201b", "RL-235"],
+    "rl235": {
+        "deviation": "BY-AGREE-2",
+        "attribution_report_sha256": "46c06f0e03f3c79cfdc7e1b521d2267172ecfb6524d069b913d9537f1796605e",
+        "statement": "No program other than the comparison was run after the hold.",
+        "comparer_fix_head": h, "comparer_sha256_at_h": fixed_comparer_sha,
+        "comparer_head_at_hold": fixed, "comparer_sha256_at_hold": old_comparer_sha,
+        "deviation_log_sha256_at_h": h_devlog_sha, "deviation_log_sha256_at_release_tree": release_devlog_sha,
+        "hold": {"item": 694, "attempt": "stage2-1", "gate": "stage2-comparison",
+                 "compared": HOLD_COMPARED, "above_bar": len(hold_names), "above_bar_fields": hold_names,
+                 "hashes": OLD_HASHES},
+        "phases": phase_proofs,
+        "start_inventory_sha256": hexdigest(q / "input-start.sha256.json"),
+        "end_inventory_sha256": hexdigest(q / "input-end.sha256.json"),
+        "recorded_tier_d_main_commit": None if recorded_tier_d == "none" else recorded_tier_d,
+    },
+    "event_a": {"commit": original, "predictions_sha256": prediction_sha,
+                "receipt_commit": receipt_commit, "receipt_sha256": hexdigest(event_a_receipt),
+                "github_push_utc": first["pushed_utc"],
+                "agreeing_twin_sha256": hashlib.sha256(
+                    git("cat-file", "blob", f"{original}:scripts/bytes_twin.py")).hexdigest()},
+    "event_b": {"ref": ref, "committer_utc": stamp,
+                "commit_and_push_time": ("GitHub push activity and docs/bytes/TIER-CALL.md on main"
+                                         if recorded_tier_d == "none" else late_push_location)},
+    "registration_sha256": {name: hexdigest(reg / (name + ".md")) for name in
+        ("bytes_pack_v1", "bytes_deviation_log", "bytes_known_bytes_reading_rule")},
+    "manifest_sha256": canonical_manifest,
+    "manifest_blob_sha256": hexdigest(q / "registered-manifest.json"),
+    "evaluating_code": {"fixed_head": fixed, "analysis_heads_at_admission": held["guard_heads"],
+                        "final_journal_commit": commits[-1],
+                        "bytes_analysis_sha256": held["estimator_sha256"],
+                        "bytes_analyze_sha256": hexdigest(Path("scripts/bytes_analyze.py")),
+                        "bytes_twin_sha256": hexdigest(Path("scripts/bytes_twin.py")),
+                        "comparer_code_sha256": fixed_comparer_sha, "comparer_code_head": h,
+                        "records_tree_comparer_sha256": old_comparer_sha,
+                        "comparison_adapter_sha256": hexdigest(q / "compare.py")},
+    "frozen_input_inventory": {"export_seal_commit": seal_commit, "sha256": seal_sha,
+                               "fit_identity_item": 596,
+                               "withheld_locator_inventory_sha256": hexdigest(old / "withheld-inputs.sha256"),
+                               "withheld_after_inventory_sha256": restore_plan["inventory_sha256"],
+                               "streamed_member_tsv_sha256": restore_plan["tsv_sha256"],
+                               "packed_receipt_sha256": restore_plan["receipt_sha256"],
+                               "packed_archive_sha256": packed_sha,
+                               "packed_archive_digest_source": packed_source},
+    "journal": {"sha256": hexdigest(journal), "event_counts": dict(Counter(events)), "entries": entries},
+    "key_release": {"path": str(key_receipt), "sha256": hexdigest(key_receipt),
+                    "released_utc": keys["released_utc"]},
+    "outputs": {"analysis_sha256": hexdigest(sums), "analysis_digest_method": "SHA-256 of analysis-output.sha256",
+                "analysis_inventory": sums.name, "twin_sha256": hexdigest(old / "out/t-2.json"),
+                "comparisons": compares},
+    "commitment_flags": held["commitment_flags"], "fields_not_rebuilt": held["fields_not_rebuilt"],
+    "second_commitment": None, "tier_call_path_on_main": "docs/bytes/TIER-CALL.md",
+}
+require(data["event_a"]["agreeing_twin_sha256"] ==
+        "4820dc2e4d6c2b717ae7d1e70c9d66bc28b3c2ad622497604d3ea487b10a03de", "event_a_twin_digest")
+new(release_json, json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n")
+first_at = datetime.fromisoformat(first["pushed_utc"])
+key_at = datetime.fromisoformat(keys["released_utc"])
+abbrev = lambda value: value[:8] + "…"
+clause = (
+    f"The BYTES predictions were committed on {first_at.day} {first_at:%B %Y} "
+    f"(commit `{abbrev(original)}` on the protected branch `{ref.removeprefix('refs/heads/')}`; "
+    f"predictions file `{abbrev(hexdigest(prediction))}`; pushed at {first_at:%H:%M:%S} UTC), "
+    "and the BYTES results were released on ⟨GitHub push date⟩ at ⟨GitHub push time⟩ PST, "
+    "when the stage-2 release record was pushed to the same branch (`⟨event B commit⟩`). "
+    f"The record ties the commitment, the registration (`{abbrev(data['registration_sha256']['bytes_pack_v1'])}`), "
+    f"the bytes manifest (`{abbrev(canonical_manifest)}`), the estimator (`{abbrev(evaluating_lib)}`), "
+    "the journal of the three held-out steps, the held-out key release of "
+    f"{key_at.day} {key_at:%B %Y}, {key_at:%H:%M:%S} UTC and the outputs that print here "
+    f"(analysis `{abbrev(data['outputs']['analysis_sha256'])}`, twin `{abbrev(data['outputs']['twin_sha256'])}`)."
+)
+new(q / "release-clause.template", clause + "\n")
+push_location = (
+    """The verified event-B commit and GitHub push time are recorded in
+`docs/bytes/TIER-CALL.md` on `main`. These two values fill the fields below
+from the verified push.""" if recorded_tier_d == "none" else late_push_location + " These two values fill the fields below from the verified push."
+)
+new(release_md, f"""# BYTES stage-2 release record
+
+RL-201 §§4.1–4.4 and RL-201a govern this record. The fixed evaluating code is
+`{fixed}`. Item 596 records the sealed re-fit and byte identity.
+The original predictions commit is `{original}`, pushed at
+`{first['pushed_utc']}`. This record's commit time is `{stamp}`.
+Event B is GitHub's normal push of this commit to `records/2026-11-bytes-stage1`.
+{push_location}
+
+The journal has two blinded admissions, one key release and two stage-2 admissions.
+The registered comparisons are populated and zero are above bar under the comparison program at
+`{h}` (`{abbrev(fixed_comparer_sha)}`). Under the one pinned when the attempt started
+(`7b8e69cf…`), {len(hold_names)} of {HOLD_COMPARED:,} fields were above the bar.
+They were attributed to that program (RL-235, deviation BY-AGREE-2).
+No program other than the comparison was run after the hold.
+The companion JSON binds the journal and the digest bundle. [release-record.json](release-record.json)
+The fill accession is this file's companion JSON at the event-B commit,
+with analysis output SHA-256 `{hexdigest(sums)}`.
+
+## P1-RELEASE-BYTES
+
+{clause}
+""")
+PY
+if (( run_rc != 0 )); then
+  awk '/^RELEASE_RECORD_PROVENANCE_HOLD condition=[A-Za-z0-9_.-]+$/ {print}' "$o/release-writer.stderr"
+fi
+(( run_rc == 0 ))
+git diff --check
+git add -- "$RS" "$RJ"
+git diff --cached --check
+test "$(git diff --cached --name-only)" = "$RS"$'\n'"$RJ"
+GIT_COMMITTER_DATE="$STAMP" git commit --only -m "Record BYTES stage-2 release" -- "$RS" "$RJ" \
+  >"$Q/event-b.git-commit.log" 2>&1
+print -r -- 'event-b commit_rc=0'
+B=$(git rev-parse HEAD)
+test "$(TZ=UTC git show -s --date=format-local:'%Y-%m-%dT%H:%M:%S+00:00' --format=%cd "$B")" = "$STAMP"
+added=$(git diff-tree --no-commit-id -r --name-status "$B")
+[[ "$added" == A$'\t'"$RS"$'\n'A$'\t'"$RJ" ]]
+print -r -- "$added"
+dirty=$(git status --porcelain=v1); test -z "$dirty"
+stage=e-release-guard
+disk_floor
+run_logged guard-release "$PY" -B scripts/bytes_commitment.py check "${G[@]}" --unblinding-record "$K"
+(( run_rc == 0 ))
+jq -e --arg head "$B" --arg hold "$HOLD_HEAD" --arg c "$C" --arg sha "$PSHA" \
+  '.analysis_head == $head and .origin_tip_checked == $hold and .stage1_commit == $c and .predictions_sha256 == $sha' \
+  "$o/guard-release.stdout" >/dev/null
+print -r -- "guard_checked_tree=$B guard_rc=0"
+stage=e-event-b-push
+publication_window
+test "$(git rev-parse HEAD)" = "$B"
+test "$(git rev-parse "$B^")" = "$HOLD_HEAD"
+test "$(git rev-parse "$TRACK")" = "$HOLD_HEAD"
+live=$(retry_read push-ref-before 15 git ls-remote --exit-code origin "$REF")
+[[ "$live" == "$HOLD_HEAD"$'	'"$REF" ]]
+publication_window
+if bounded_call 30 git push --porcelain --no-follow-tags origin "HEAD:$REF" >"$o/event-b-push.log" 2>&1; then
+  print -r -- 'event-b push_rc=0'
+else
+  push_rc=$?
+  print -ru2 -- "event-b push_rc=$push_rc"
+  exit "$push_rc"
+fi
+activity_fetch() {
+  bounded_call 12 gh api --method GET --paginate --slurp "$API"
+}
+
+verify_event_b() {
+  local head=$B before=$HOLD_HEAD tag=stage2-release trial=0 delay live_tip
+  live_tip=$(retry_read push-ref-verify 15 git ls-remote --exit-code origin "$REF")
+  test "$live_tip" = "$head"$'\t'"$REF"
+  retry_read push-fetch 15 git fetch --no-tags origin "$REF:$TRACK" >/dev/null
+  test "$(git rev-parse "$TRACK")" = "$head"
+  for delay in 2 4 8 15 30 30 30 30 30 0; do
+    trial=$((trial + 1))
+    local snapshot="$Q/$tag.activity-$trial.json"
+    if activity_fetch >"$snapshot" 2>"$Q/$tag.activity-$trial.stderr" &&
+       jq -e 'type == "array" and all(.[]; type == "array" and all(.[]; type == "object"))' "$snapshot" >/dev/null 2>&1; then
+      if jq -e --arg ref "$REF" --arg before "$before" --arg after "$head" '
+        [.[][] | select(.ref == $ref and .after == $after)] |
+        select(length == 1) | .[0] |
+        select(.before == $before and .activity_type == "push" and
+               ((has("force_push") | not) or .force_push == false) and
+               ((try (.timestamp | fromdateiso8601) catch null) != null)) |
+        {before, after, ref, timestamp}
+      ' "$snapshot" >"$Q/$tag.push-$trial.json"; then
+        mv -n "$Q/$tag.push-$trial.json" "$Q/$tag.push.json"
+        test -s "$Q/$tag.push.json"
+        jq -c '{before,after,ref}' "$Q/$tag.push.json"
+        return 0
+      fi
+      if jq -e --arg ref "$REF" --arg after "$head" '
+           any(.[][]; .ref == $ref and .after == $after)' "$snapshot" >/dev/null; then
+        print -r -- 'activity_row_conflict=1'
+        return 1
+      fi
+    fi
+    if (( delay > 0 )); then sleep "$delay"; fi
+  done
+  return 1
+}
+stage=e-event-b-verify
+verify_event_b
+stage=e-tier-call
+CALLED=$(TZ=America/Los_Angeles date '+%Y-%m-%d %H:%M:%S %Z')
+run_logged tier-writer "$PY" -B - "$Q" "$B" "$REF" "$DEADLINE" "$J" "$activation" "$CALLED" "$HOLD_HEAD" "$recorded_tier_d" <<'PY'
+from datetime import datetime
+import json
+from pathlib import Path
+import sys
+from zoneinfo import ZoneInfo
+
+q, commit, ref, cutoff, journal, caller, called, before, tier_d = sys.argv[1:]
+q = Path(q)
+proof = json.loads((q / "stage2-release.push.json").read_bytes())
+pushed = datetime.fromisoformat(proof["timestamp"])
+events = [json.loads(line)["event"] for line in Path(journal).read_bytes().splitlines()]
+if (proof["after"] != commit or proof["before"] != before or proof["ref"] != ref or pushed.utcoffset() is None
+        or events != ["heldout_rows", "heldout_rows", "heldout_keys", "heldout_analysis", "heldout_analysis"]):
+    raise SystemExit("TIER_EVIDENCE_HOLD")
+if (tier_d == "none") != (pushed.timestamp() <= int(cutoff)):
+    raise SystemExit("TIER_DEADLINE_HOLD")
+
+local = pushed.astimezone(ZoneInfo("America/Los_Angeles"))
+clause = (q / "release-clause.template").read_text(encoding="utf-8")
+fields = {"⟨GitHub push date⟩": f"{local.day} {local:%B %Y}",
+          "⟨GitHub push time⟩": local.strftime("%H:%M:%S"), "⟨event B commit⟩": commit}
+for field, value in fields.items():
+    if clause.count(field) != 1:
+        raise SystemExit("RELEASE_CLAUSE_HOLD")
+    clause = clause.replace(field, value)
+with (q / "P1-RELEASE-BYTES.md").open("x", encoding="utf-8") as stream:
+    stream.write(clause)
+if tier_d != "none":
+    with (q / "LATE-RELEASE.md").open("x", encoding="utf-8") as stream:
+        stream.write(f"BYTES event B `{commit}` was pushed at `{proof['timestamp']}` after "
+                     f"the recorded Tier D, branch D.1 call at main commit `{tier_d}`. "
+                     f"Journal at release: {', '.join(events)}. Caller: {caller}.\n")
+    raise SystemExit(0)
+with (q / "TIER-CALL.md").open("x", encoding="utf-8") as stream:
+    stream.write(
+        f"BYTES tier call, {called}. Under RL-7 (e) as made exact by RL-201 §5.1: "
+        f"at 2026-12-03 23:59:59 PST GitHub's activity log for `{ref}` showed a push of a "
+        f"stage-2 release record meeting RL-201 §4.2 (`{commit}`, pushed `{proof['timestamp']}`). "
+        "Part 2 of Paper 1 is therefore the full registered report. The call was made "
+        "from the push log and the journal's event names only. No BYTES held-out number, "
+        "blinded or unblinded, had been read by any person or agent when it was made. "
+        f"Journal state at the call: {', '.join(events)}. Caller: {caller}.\n"
+    )
+PY
+if (( run_rc != 0 )); then
+  awk '/^(TIER_EVIDENCE_HOLD|TIER_DEADLINE_HOLD|RELEASE_CLAUSE_HOLD)$/ {print}' "$o/tier-writer.stderr"
+fi
+(( run_rc == 0 ))
+print -r -- "event_b_commit=$B push_proof=$Q/stage2-release.push.json"
+if [[ "$recorded_tier_d" == none ]]; then
+  tier_file="$Q/TIER-CALL.md"
+else
+  tier_file="$Q/LATE-RELEASE.md"
+fi
+print -r -- "tier_evidence_custody=$tier_file release_clause_custody=$Q/P1-RELEASE-BYTES.md"
+shasum -a 256 "$tier_file" "$Q/P1-RELEASE-BYTES.md"
+```
+
+**Air verification and report.** Report the three held hashes, the two phases' safe counts and report digests, containment counts, both comparer digests, both deviation-log digests, the matching guard head, and the verified event-B commit and server time. On HOLD give the gate, codes and safe names, and the last verified records tip. From the Air, the lead verifies H's reviewed two-path diff and pins, the unchanged five journal lines, the two release additions directly on the held tip, and GitHub's exact push. On the cutoff route the lead records the tier text at `docs/bytes/TIER-CALL.md` on main and in RUN_STATE. After a recorded Tier D call, preserve its paper decision and record the event-B commit and GitHub push time from `LATE-RELEASE.md` in a typed late-release RUN_STATE item. Carry BY-AGREE-2 and the fixed comparison counts into `P1-BY-TWIN`. Deliver private outputs to the authorized §4.4 readers after verified event B.
+
 700. **Magistrate 9b326d33 (headless, Opus 5.5), 2026-12-03 08:22 PST: item 698 moves the BYTES reservation to 19:00, so item 699's two-leg issue is withdrawn unlaunched and f2-stab-29 L001-L003 is ISSUED on pin A from 08:35 Thu (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer
