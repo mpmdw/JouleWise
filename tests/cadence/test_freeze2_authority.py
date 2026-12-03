@@ -163,8 +163,43 @@ class ReportRoute(unittest.TestCase):
                                 "manifest_path": "docs/process/cadence/looks/lm-ctl-01.json"})
         ledger["events"] = [{"look_id": "lm-ctl-01", "kind": "stage1"}]
         self.commit_ledger(mini, ledger, "publish generated freeze on mixed ledger")
-        accepted, evidence = M.freeze2_authority(mini)
-        self.assertEqual((accepted, evidence["main_commit"]), (row, MR.git(mini, "rev-parse", "HEAD").stdout.strip()))
+        evidence = {
+            "look_id": LOOK,
+            "main_commit": MR.git(mini, "rev-parse", "HEAD").stdout.strip(),
+            "public_sha256": digest(raw),
+            "coefficients_sha256": record["coefficients_sha256"],
+            "decision_source": "yes",
+        }
+        self.assertEqual(M.freeze2_authority(mini), (row, evidence))
+
+        with self.subTest(case="instrument stage-1 row alongside ctl events"):
+            instrument_manifest = (
+                "docs/research-audits/2026-11-10-fable/evidence/align-v4-campaign/looks/lm-inst-01.manifest.json"
+            )
+            instrument_sha256 = "1" * 64
+            instrument = {
+                "look_id": "lm-inst-01",
+                "status": "stage1_committed",
+                "manifest_path": instrument_manifest,
+                "sha256": instrument_sha256,
+                "registration_commit": "2" * 40,
+                "input_hashes": {instrument_manifest: instrument_sha256},
+                "stage1_sha256": "3" * 64,
+                "stage1_commit": "4" * 40,
+                "stage1_evidence_sha256": "5" * 64,
+                "execution_host": HOST_TOKEN,
+            }
+            event = {
+                "look_id": instrument["look_id"],
+                "kind": "stage1",
+                "stage1_sha256": instrument["stage1_sha256"],
+                "manifest_sha256": instrument_sha256,
+                "n_legs": 1,
+            }
+            mixed = dict(ledger, looks=[*ledger["looks"], instrument], events=[*ledger["events"], event])
+            self.commit_ledger(mini, mixed, "add generated instrument stage-1 row and event")
+            main = MR.git(mini, "rev-parse", "HEAD").stdout.strip()
+            self.assertEqual(M.freeze2_authority(mini), (row, dict(evidence, main_commit=main)))
 
         with self.subTest(case="duplicate events key"):
             ledger_bytes = C.dump(dict(ledger, events=[{"look_id": LOOK}])).rstrip()
@@ -177,6 +212,7 @@ class ReportRoute(unittest.TestCase):
                 ({"events": [{"look_id": LOOK}]}, "another public ledger list"),
                 ({"other": [LOOK]}, "another public ledger list"),
                 ({"looks": [row, row]}, "exactly one interim row"),
+                ({"looks": [dict(row, unexpected_field=True)]}, r"looks\[0\]: unknown key 'unexpected_field'"),
                 ({"looks": [dict(row, status="superseded")]}, "public report is not committed"),
                 ({"looks": []}, "exactly one interim row"),
                 ({"looks": [row, None]}, "looks list of objects"),
