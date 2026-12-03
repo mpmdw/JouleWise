@@ -16,12 +16,14 @@ Row   Test
 4     ``kit.frozen_commit`` equals the kit's own pin, ``2d347f721`` in full, which the row also carries.
 5     ``roster`` equals the row's leg IDs as a list. The receipt's leg rows are a prefix of it, same IDs and
       order (RL-200a section 1), which is where a leg's index comes from.
-6     ``started.epoch_s`` is not before the issue item's ``issued_epoch_s`` and not after the Check item's.
-      ``batch_windows`` is recorded, not judged: the two spans launched under ``13:14-13:15`` are listed by
-      name in the record and are not refused (RL-192b, RLD:23045).
+6     ``started.epoch_s`` is not before the issue item's ``issued_epoch_s`` and not after the Check item's, and
+      ``batch_windows`` is one window, equal to the window the Check printed for the span. The two spans the
+      Checks printed as ``13:14-13:15`` pass on that window and are listed by name in the record (RL-232 section
+      2.2; RL-192b, RLD:23045).
 7     The sha256 of the receipt bytes is that file's entry (``./runner_receipt.json``) in the span's offload
-      manifest, and the manifest's own sha256 matches the Check item's printed digest in every printed
-      character (RL-194 condition 2, RL-194a section 2).
+      manifest, the manifest's own sha256 matches the Check item's printed digest in every printed character
+      (RL-194 condition 2, RL-194a section 2), and the manifest has as many lines as the Check printed files
+      (RL-232 section 2.3, RLD:25823).
 ====  =====================================================================================================
 
 One to one: 18 index rows, 18 receipts, and each of the 36 leg IDs has a leg row in exactly one receipt.
@@ -34,28 +36,25 @@ value read from a receipt or a directory, and on any refusal no projection is re
 Three readers, kept apart:
 
 * ``record_problems`` checks the committed record's own structure (typed fields only; anything nested deeper than
-  MAX_DEPTH or holding a string that is not UTF-8 is refused first). A final record must carry every pin, chain entry
-  with its second records' provenance and a disposition computed from the comparisons that actually ran (no
-  agreement before both sides exist), row-7 record whose path names its span, the draw's attestation item and the
-  sample the module's procedure draws from its seed (and no record is final until the research lead approves that
-  procedure: DRAW_RULING), and the record of the ruled Sol seat: every file it opened, by root and sha256 (under the
-  restore root only the span's operational files, its receipt and leg records, RL-194 condition 5, and each of
-  those), F01-F05 as five observations, each the classes found from that predicate's own vocabulary, a writer line
-  at the pin and the operational files it was read from, its own check of each row-7 file's span and role, and its
-  comparison of each sampled hand table with the desk-final. A contradiction, a failed row or a disagreement is a
-  hold: legal in a draft, never in a final record. ``validate --final`` also runs ``public_problems``, since the
-  draw's attestation and any corrected Check are public items.
+  MAX_DEPTH or holding a string that is not UTF-8 is refused first). The span index is closed by hash: its
+  canonical sha256 is INDEX_SHA256 (RL-232 section 1.2). The row-7 seed and sample are DRAW_SEED and DRAW_SAMPLE
+  (RL-232 section 2.1). A final record must carry every pin, chain entry with its second records' provenance and a
+  disposition computed from the comparisons that actually ran (no agreement before both sides exist), a Q1 record
+  and desk-final per span with a hand table on exactly the sample, and the typed record of the ruled Sol seat: the
+  brief, sandbox profile and output pins, files_opened as a typed list, per span its pin fields and rows 1 to 7, per
+  receipt F01-F05 each as a shape and a writer location with a verdict, and its comparison of each sampled hand
+  table with the desk-final. What the seat opened and whether its account is true are not checked here: the
+  sandbox profile enforces the one and one reader checks the other (RL-232 section 1.1). A contradiction, a failed
+  row, an inadmissible receipt or a disagreement is a hold: legal in a draft, never in a final record.
 * ``public_problems`` checks every index field against RUN_STATE's text and its typed items as the repository's own
   parser reads them (scripts/run_state_items.py): printed kit digests by their label (a closed list, a named kit
   in any versioned form binding its digest), the issue lines' pin, the receipt line's pin and kit, the copy's file
-  count by its manifest clause, every copy bullet naming the cloud copy (quoted or not) counted, the piece-1
-  signature by RS473 and the kit-03 eligibility by RS465, a corrected Check only in the RS593 bullet form of an
-  issued lead item, and the draw's attestation, read whole. Each assertion is read from the clause it describes: the
+  count by its manifest clause, every copy bullet naming the cloud copy (quoted or not) counted, and the piece-1
+  signature by RS473 and the kit-03 eligibility by RS465. Each assertion is read from the clause it describes: the
   issue clause (the ISSUED line and the lines under it) for the pin and a kit label naming no kit, the Check
-  heading's CHECK clause and the bullet the receipt line sits under for the span checked. Authority (a corrected
-  Check, the draw) is judged in force at a documented verification epoch (verification_epoch) with the parser's
-  expiry rule. It is for the lead and the review seat; stage 1 parses no prose and never calls it, and it runs only
-  from a repository checkout (the parser is not in the installed package).
+  heading's CHECK clause and the bullet the receipt line sits under for the span checked. It is the lead's aid, not
+  a gate (RL-232 section 1.2); stage 1 parses no prose and never calls it, and it runs only from a repository
+  checkout (the parser is not in the installed package).
 * ``project`` applies the seven rows to receipt metadata: the receipt's bytes, its directory name and the span's
   offload manifest. It opens no file itself and no energy, power, meter or transcript data.
 
@@ -151,10 +150,10 @@ BUILDER_FAMILY = "anthropic"
 SEAT_FAMILIES = {"gpt-6.2-sol": "openai", "gpt-6.1-sol": "openai", "gemini-4-neon": "google",
                  "claude-opus-5-5": "anthropic", "claude-mythos-5-2": "anthropic", "claude-fable-5-2": "anthropic"}
 RULED_SEAT_MODELS = ("gpt-6.2-sol",)
-# The leg record the pin-A runner writes for every leg it runs (``2d347f721:scripts/cadence_legs_runner.py:435``,
-# ``legs/<leg_id>/leg_record.json``). RL-194 condition 5: the once-only review opens receipts and leg records.
-LEG_RECORD = "legs/{leg}/leg_record.json"
 ROWS = (1, 2, 3, 4, 5, 6, 7)
+# RL-232 section 1.2: the span index is closed by hash. A record whose span_index has another canonical sha256
+# (canonical_sha256: sorted keys, no spaces, UTF-8) is refused.
+INDEX_SHA256 = "089434c2fecd9948421336e3e0a20b042f92c1085b3ca757e97feac9734bb62e"
 
 RECORD_KEYS = ("schema", "look_id", "status", "rulings", "sources", "span_index", "arg_named_spans", "chain", "pins",
                "row7", "lost_positions", "review_record", "todo")
@@ -170,7 +169,7 @@ CHAIN_KEYS = ("attempt_id", "sums_sha256", "sums_line_count", "marker_sha256", "
 WITNESSES = ("marker", "outer_sha256", "original_directory")
 WITNESS_KEYS = ("source", "disposition")
 DISPOSITIONS = ("agrees", "contradicts", "unavailable")
-ROW7_KEYS = ("rule", "required_spans", "seed", "sample", "draw", "records", "piece1_hand_read")
+ROW7_KEYS = ("rule", "required_spans", "seed", "sample", "records", "piece1_hand_read")
 ROW7_RECORD_KEYS = ("span_id", "q1", "desk_final", "hand_table")
 ROW7_ROLES = ("q1", "desk_final", "hand_table")
 FILE_REF_KEYS = ("path", "sha256", "selector")
@@ -178,15 +177,14 @@ SELECTOR_KEYS = ("field", "equals")
 # The sample's draw (RLD:17264: "drawn by its own seed, stratified by kit and G0 shape, and always taken on a span
 # with a redo, an exclusion or a schema change"). DRAW_PROCEDURE is the replayable procedure ``draw_sample``
 # implements: the spans with an exclusion, and in each kit (every leg's G0 shape is ``own``, so the strata are the
-# kits) the one other span whose sha256 of ``<procedure>|<seed>|<attempt ID>`` is least. It is PROPOSED: the
-# research lead has not approved it, so DRAW_RULING is None and no record is final until a ruling is cited here. The
-# seed itself is pinned by a public attestation item, which verify-public reads.
-DRAW_KEYS = ("kind", "item")
-DRAW_KINDS = ("attestation",)
+# kits) the one other span whose sha256 of ``<procedure>|<seed>|<attempt ID>`` is least. RL-232 section 2.1 approves
+# it unamended and fixes the seed at 230 (RL-230's number) and the sample it draws from the closed index; a record
+# carrying another seed or another sample is refused.
 DRAW_PROCEDURE = "lm-inst-01.row7-draw.v1"
-DRAW_RULING = None
-SAMPLE_LINE = re.compile(r"\s*- \*\*Row-7 sample\*\* \(seed `([0-9]+)`, procedure `([^`\n]+)`\): (.+)")
-SAMPLE_ENTRY = re.compile(r"`([^`\n]+)`")
+DRAW_RULING = "RL-232 section 2.1: draw_sample approved unamended; seed 230; the five spans it draws"
+DRAW_SEED = 230
+DRAW_SAMPLE = ("cq-f2-inst-01-l009-l010-a1", "cq-f2-inst-02-l003-l004-a1", "cq-f2-inst-02-l005-l006-a1",
+               "cq-f2-inst-03-l007-l008-a1", "cq-f2-inst-03-l011-l012-a1")
 PIECE1_KEYS = ("attempt_id", "check_item", "signed_item", "signed_issued_epoch_s", "issued_before",
                "eligible_before", "first_issued_after", "deviation")
 MAX_DEPTH = 32          # the record nests about seven deep; anything far deeper is refused, never recursed into
@@ -197,46 +195,28 @@ RECEIPT_MAX_DEPTH = 16
 LOST_KEYS = ("attempt_id", "kit_id", "leg_id", "reason", "runner_flag", "check_item", "cause_items", "cause",
              "flag_before_read", "cell", "remaining_in_cell")
 CELL_KEYS = ("nominal_prefill_tokens", "legs", "layout")
-REVIEW_KEYS = ("header", "spans", "receipts", "sources", "hand_tables", "evidence")
-REVIEW_HEADER_KEYS = ("pin_list_sha256", "seat_model", "seat_family", "command", "files_opened", "date")
+REVIEW_KEYS = ("header", "spans", "receipts", "sources", "hand_tables")
+# RL-232 section 1.1 item 1: the header pins the brief and the sandbox profile as launched, and the seat's output
+# file, which review_record copies verbatim, each by sha256 (TODO_REVIEW_SEAT in a draft).
+SEAT_PINS = ("brief_sha256", "sandbox_sha256", "output_sha256")
+REVIEW_HEADER_KEYS = ("pin_list_sha256", *SEAT_PINS, "seat_model", "seat_family", "command", "files_opened", "date")
 REVIEW_SPAN_KEYS = ("span_id", "runner_commit", "close_item", "check_item", "offload_manifest_sha256",
                     "receipt_directory", "receipt_sha256", "rows")
 PIN_KEYS = ("span_id", "runner_commit", "close_item", "check_item", "offload_manifest_sha256")
 REVIEW_RECEIPT_KEYS = ("span_id", "F01", "F02", "F03", "F04", "F05", "verdict")
-SHAPE_KEYS = ("classes", "shape", "writer", "files")
+# Each of F01-F05 (RL-184 section 3.3, RLD:21131-21135) as the seat recorded it: the shape found and the writer
+# location at the pin, ``<path>:<line>``. Whether they are true is the reader's to check (RL-232 section 1.1 item 4).
+SHAPE_KEYS = ("shape", "writer")
 F_KEYS = ("F01", "F02", "F03", "F04", "F05")
-# Each of F01-F05 is recorded as the classes of shape the seat found for that predicate, from the predicate's own
-# closed vocabulary (RL-184 section 3.3, RLD:21131-21135, as RL-194 condition 5 and its record carry it: "bundle
-# spelling class, soak_attempts state, attempt keys, history coherence, kind values"), (admissible, inadmissible).
-# A class of another predicate is refused, so five placeholder sentences cannot stand for five observations, and the
-# verdict is admissible exactly when every class found is an admissible one.
-F_CLASSES = {
-    "F01": (("relative_posix_path", "null_unrun_leg"), ("other_spelling",)),
-    "F02": (("absent", "empty_no_soak_step", "populated"), ("empty_with_soak_step", "null", "other_state")),
-    "F03": (("no_attempts", "exact_keys", "soak_rc_missing_not_accepted"),
-            ("refused_missing", "other_keys", "soak_refusals_null")),
-    "F04": (("no_history", "coherent"), ("incoherent", "over_retry_limit")),
-    "F05": (("slope", "load", "not_recorded"), ("other_kind",)),
-}
-# The writers at the f2-inst spans' pin (FROZEN_PIN, every span's runner_commit) that produce receipt and leg-record
-# members, each with its line count at that pin: a writer location is ``<path>:<line>`` in one of these files, at a
-# line the file has at the pin. The runner writes the receipt and leg records; legs.py the leg summary and span
-# result; r1_runtime.py the leg result whose members the leg record keeps (_RESULT_KEEP).
-PINNED_WRITERS = {"scripts/cadence_legs_runner.py": 871, "joulewise/cadence/legs.py": 528,
-                  "joulewise/align/apple/r1_runtime.py": 2527, "scripts/launch_cadence_span.py": 241}
 # The seat's comparison of each sampled hand table with the automatic result it checks (the desk-final), by both
 # files' sha256 (RLD:13104 "the lead's hand table and the desk agree"); a disagreement holds (RLD:17264).
 HAND_TABLE_KEYS = ("span_id", "hand_table_sha256", "desk_final_sha256", "agreement")
 AGREEMENTS = ("agrees", "disagrees")
-# files_opened: every file the seat opened, by the root it was opened under (the restore root as ``project --root``
-# reads it, the inventories as ``--sums`` does, and the row-7 evidence tree), its path there and its sha256.
+# files_opened: a typed list of the files the seat reports it opened, by the root it was opened under (the restore
+# root as ``project --root`` reads it, the inventories as ``--sums`` does, and the row-7 evidence tree), its path
+# there and its sha256. The sandbox profile, not this list, bounds what the seat can open (RL-232 section 1.1).
 OPENED_KEYS = ("root", "path", "sha256")
 ROOTS = ("restore", "sums", "evidence")
-# The seat's own check of one row-7 file: what it found inside the file, named by field. span_field is where the file
-# names its span (for a shared file, the selector's field in the selected row); role_field the marker that makes it
-# a Q1 record, a desk-final or a hand table. One role has one marker, and two roles never share one.
-EVIDENCE_KEYS = ("span_id", "role", "path", "sha256", "span_field", "role_field")
-FIELD_KEYS = ("field", "value")
 REVIEW_SOURCE_KEYS = ("span_id", "desk_final_sha256", "desk_verdict", "seat_verdict")
 VERDICTS = ("admissible", "inadmissible")
 TODO_KEYS = ("path", "owner", "what")
@@ -291,13 +271,6 @@ CHECK_CLAUSE = re.compile(r"(?<![0-9a-z-])(f2-inst-0[1-3]-l0[0-9]{2}(?:-l0[0-9]{
 # "manifest 90 files"); a count under another noun ("archive 90 files") is not the manifest's.
 COPY_COUNT = re.compile(r"\bencrypted cloud offload(?: of the span)?, (?:manifest )?([0-9][0-9,]*) files\b")
 COPY_LINE = re.compile(r"\s*- \*\*Copy\b")
-# The item states its typed status; an item owned by the lead whose replayed state is one of these is in force.
-IN_FORCE = ("ISSUED", "ARMED", "CLOSED")
-# A corrected Check (RL-195 section 2.1): the later lead item prints the span's inventory digest in full on one
-# bullet that names the span, its attempt, its close and its file count, under the label "offload manifest" (the
-# RS593 form). Nothing else is accepted as a corrected check_item.
-ADDENDUM_LINE = re.compile(r"\s*- \*\*(?P<label>[^*\n]+)\*\* \(attempt `(?P<attempt>[^`\n]+)`, close RS(?P<close>[0-9]+), "
-                           r"(?P<files>[0-9][0-9,]*) files\): offload manifest `(?P<digest>[0-9a-f]{64})`")
 
 
 class Refused(Exception):
@@ -610,12 +583,13 @@ def _chain_problems(doc, rows, holds):
                     isinstance(line, str) and OUTER_LINE.fullmatch(line) for line in outer)):
                 problems.append(f"{at}.outer_sha256_lines: the two '<sha256>  <name>' lines, {MISSING} or "
                                 f"{TODO_MAGISTRATE}")
-            elif not {OUTER_LINE.fullmatch(line).group(2) for line in outer} == {
+            elif not {_outer_name(line) for line in outer} == {
                     f"{row['attempt_id']}.SHA256SUMS", f"{row['attempt_id']}.tgz.enc"}:
-                problems.append(f"{at}.outer_sha256_lines: one line for <plan>.SHA256SUMS and one for <plan>.tgz.enc")
+                problems.append(f"{at}.outer_sha256_lines: one line for <plan>.SHA256SUMS and one for <plan>.tgz.enc, "
+                                "each named as shasum printed it (a bare name or a path ending in it)")
             else:
-                outer_digests = {OUTER_LINE.fullmatch(line).group(2)[len(row["attempt_id"]):]:
-                                 OUTER_LINE.fullmatch(line).group(1) for line in outer}
+                outer_digests = {_outer_name(line)[len(row["attempt_id"]):]: OUTER_LINE.fullmatch(line).group(1)
+                                 for line in outer}
         original = entry["original_directory"]
         if original not in (TODO_MAGISTRATE, GONE, MISSING) and not directory_fits(original, row["attempt_id"]):
             problems.append(f"{at}.original_directory: a directory name row 1 admits, {GONE}, {MISSING} or "
@@ -626,6 +600,13 @@ def _chain_problems(doc, rows, holds):
                          "research lead (RL-194a section 2)")
         problems += _witness_problems(entry, at, outer_digests, review_directories.get(row["attempt_id"]), holds)
     return problems
+
+
+def _outer_name(line):
+    """The basename of the file an ``outer.sha256`` line names. RS347's copy recipe runs ``shasum`` on absolute
+    operands (``$STAGE/<plan>.tgz.enc``), so the literal line carries a directory, which the record keeps verbatim;
+    the name is compared by its last path component, and no named file is opened."""
+    return OUTER_LINE.fullmatch(line).group(2).rsplit("/", 1)[-1]
 
 
 def _disagree(a, b):
@@ -730,55 +711,31 @@ def _file_ref(value, span_id):
                                 and selector["equals"] == span_id)
 
 
-def named_attempts(path, attempts):
-    """The index attempt IDs a path names, each as a whole token (``desk-<attempt>/RESULT.json``,
-    ``q1/<attempt>.json``): an attempt ID bounded by a character that is not a lowercase letter or digit."""
-    return {attempt for attempt in attempts
-            if re.search(rf"(?<![0-9a-z]){re.escape(attempt)}(?![0-9a-z])", path) is not None}
-
-
-def _evidence_problems(records, attempts):
-    """Each reference is bound to its span and role: one path is one file (one sha256) and one file is one path
-    (equal bytes under two paths are refused); a file serves one role only (a Q1 record is not a desk-final); a file
-    of one span names that span's attempt ID in its path, as the desk and Q1 records do
-    (``desk-<attempt>/RESULT.json``, ``q1/<attempt>.json``), and names no other; a file that serves more than one
-    span names none and selects each span's row by a selector, and no two references select the same row. The seat's
-    record of what each file holds (review_record.evidence) is checked against these references in
-    _review_problems."""
+def _evidence_problems(records):
+    """Each reference is one file: one path is one file (one sha256) and one file is one path (equal bytes under two
+    paths are refused), and a file serves one role only (a Q1 record is not a desk-final). Which span a file belongs
+    to is the reader's to check (RL-232 section 1.1 item 4)."""
     problems, by_path, by_sha = [], {}, {}
     for record in records:
         for role in ROW7_ROLES:
             ref = record[role]
             if ref is not None:
-                by_path.setdefault(ref["path"], []).append((role, record["span_id"], ref))
+                by_path.setdefault(ref["path"], []).append((role, ref))
                 by_sha.setdefault(ref["sha256"], set()).add(ref["path"])
-                named = named_attempts(ref["path"], attempts)
-                if ref["selector"] is None and named != {record["span_id"]}:
-                    problems.append("row7.records: a file of one span whose path does not name that span's attempt "
-                                    "ID, and no other")
-                elif ref["selector"] is not None and not named <= {record["span_id"]}:
-                    problems.append("row7.records: a selected file whose path names another span's attempt ID")
     if any(len(paths) > 1 for paths in by_sha.values()):
         problems.append("row7.records: one sha256 named under two paths (one file is one path)")
     for path, uses in sorted(by_path.items()):
-        if len({ref["sha256"] for _, _, ref in uses}) > 1:
+        if len({ref["sha256"] for _, ref in uses}) > 1:
             problems.append("row7.records: one path named with two sha256 values")
-        if len({role for role, _, _ in uses}) > 1:
+        if len({role for role, _ in uses}) > 1:
             problems.append("row7.records: one file named for two roles (Q1, desk-final, hand table)")
-        if len(uses) > 1 and any(ref["selector"] is None for _, _, ref in uses):
-            problems.append("row7.records: a file shared by two spans without a row selector on each reference")
-        if len(uses) > 1 and len({span for _, span, _ in uses}) > 1 and named_attempts(path, attempts):
-            problems.append("row7.records: a file shared by two spans whose path names an attempt ID")
-        keys = [(ref["selector"]["field"], ref["selector"]["equals"]) for _, _, ref in uses if ref["selector"]]
-        if len(set(keys)) != len(keys):
-            problems.append("row7.records: two references select the same row of one file")
     return sorted(set(problems))
 
 
 def draw_sample(seed, rows):
     """DRAW_PROCEDURE, replayable from the seed and the index alone: every span with an exclusion (LOST), and in each
     kit the one span without one whose sha256 of ``<DRAW_PROCEDURE>|<seed>|<attempt ID>`` (UTF-8, hex) is least;
-    returned in index order. PROPOSED until DRAW_RULING cites the research lead's approval."""
+    returned in index order. Approved by RL-232 section 2.1 (DRAW_RULING), which fixes DRAW_SEED and DRAW_SAMPLE."""
     required = {lost["attempt_id"] for lost in LOST}
     chosen = set(required)
     for kit_id in KITS:
@@ -810,45 +767,26 @@ def _piece1_record_problems(piece, rows):
     return problems
 
 
-def _row7_problems(doc, rows, final):
+def _row7_problems(doc, rows):
     """RL-179 register row 7 (RLD:18914): a Q1 record and desk-final for every span, and the hand table for the sample
     RL-230 section 6.3 item 1 draws by seed, stratified by kit and G0 shape, always with the two excluded spans.
-    Every leg of the three kits has G0 shape ``own`` (the kit files), so the strata are the kits. The draw itself is
-    pinned by a public attestation item (``draw``), which verify-public reads; a final record carries it."""
+    Every leg of the three kits has G0 shape ``own`` (the kit files), so the strata are the kits. RL-232 section 2.1
+    fixes the seed and the sample (DRAW_SEED, DRAW_SAMPLE): a record names those or, in a draft, TODO_LEAD."""
     row7 = doc["row7"]
     if not _exact(row7, ROW7_KEYS):
         return [f"row7: exactly the members {', '.join(ROW7_KEYS)}"]
     problems = []
     attempts = [row["attempt_id"] for row in rows]
-    kit_of = {row["attempt_id"]: row["kit_id"] for row in rows}
     required = [attempt for attempt in attempts if attempt in {lost["attempt_id"] for lost in LOST}]
     if not _text(row7["rule"]):
         problems.append("row7.rule: the rule's text and cite")
     if row7["required_spans"] != required:
         problems.append("row7.required_spans: the spans with an exclusion, in index order (RL-230 section 6.3 item 1)")
-    if row7["seed"] != TODO_LEAD and not _int(row7["seed"]):
-        problems.append(f"row7.seed: an integer or {TODO_LEAD}")
-    sample = row7["sample"]
-    sample_ok = (isinstance(sample, list) and all(isinstance(a, str) for a in sample)
-                 and len(set(sample)) == len(sample) and set(required) <= set(sample) <= set(attempts)
-                 and sample == [attempt for attempt in attempts if attempt in sample]
-                 and {kit_of[a] for a in sample} == set(KITS))
-    if sample != TODO_LEAD and not sample_ok:
-        problems.append("row7.sample: index attempt IDs in index order, every required span and at least one span "
-                        f"of each kit, or {TODO_LEAD}")
-    elif sample != TODO_LEAD and _int(row7["seed"]) and sample != draw_sample(row7["seed"], rows):
-        problems.append(f"row7.sample: not the sample {DRAW_PROCEDURE} draws from this seed (draw_sample)")
-    if final and DRAW_RULING is None:
-        problems.append(f"row7.draw: the draw procedure {DRAW_PROCEDURE} awaits the research lead's approval "
-                        "(RLD:17264); no record is final before DRAW_RULING cites it")
-    draw = row7["draw"]
-    if draw != TODO_LEAD and not (_exact(draw, DRAW_KEYS) and draw["kind"] in DRAW_KINDS
-                                  and _exact(draw["item"], ITEM_KEYS) and _int(draw["item"]["number"], 1)
-                                  and _int(draw["item"]["issued_epoch_s"], 1)):
-        problems.append("row7.draw: {kind: attestation, item: {number, issued_epoch_s}}, the public item that prints "
-                        f"the seed and the drawn sample, or {TODO_LEAD}")
-    elif draw != TODO_LEAD and (row7["seed"] == TODO_LEAD or sample == TODO_LEAD):
-        problems.append("row7.draw: an attestation pins a seed and a sample, so neither is left open")
+    if row7["seed"] != TODO_LEAD and not _same(row7["seed"], DRAW_SEED):
+        problems.append(f"row7.seed: the integer {DRAW_SEED} (RL-232 section 2.1) or {TODO_LEAD}")
+    if row7["sample"] != TODO_LEAD and not _same(row7["sample"], list(DRAW_SAMPLE)):
+        problems.append(f"row7.sample: RL-232 section 2.1's sample, the {len(DRAW_SAMPLE)} spans {DRAW_PROCEDURE} "
+                        f"draws at seed {DRAW_SEED} (DRAW_SAMPLE), in index order, or {TODO_LEAD}")
     records = row7["records"]
     if records != TODO_LEAD:
         shaped = isinstance(records, list) and all(
@@ -861,10 +799,10 @@ def _row7_problems(doc, rows, final):
                             f"{TODO_LEAD}")
         elif [r["span_id"] for r in records] != attempts:
             problems.append("row7.records: one record per index span, in index order")
-        elif not sample_ok or [r["span_id"] for r in records if r["hand_table"] is not None] != sample:
-            problems.append("row7.records: a hand table for exactly the sampled spans")
+        elif [r["span_id"] for r in records if r["hand_table"] is not None] != list(DRAW_SAMPLE):
+            problems.append("row7.records: a hand table for exactly the sampled spans (DRAW_SAMPLE)")
         else:
-            problems += _evidence_problems(records, attempts)
+            problems += _evidence_problems(records)
     piece = row7["piece1_hand_read"]
     if not _same(piece, PIECE1_HAND_READ):
         problems.append("row7.piece1_hand_read: exactly the module's entry, verbatim and with its types (RS473 signs "
@@ -887,118 +825,27 @@ def _lost_problems(doc, rows):
             if entry["leg_id"] not in by_attempt.get(entry["attempt_id"], {}).get("legs", [])]
 
 
-def operational_files(row):
-    """The files of a span the once-only review may open under the restore root (RL-194 condition 5: "operational
-    files only (receipts, leg records, path strings). Streams are bound by hash and are not opened by the seat"): the
-    pin-A runner's receipt and the leg record it writes for each of the span's legs. Pin membership is not enough:
-    the pin inventory also covers the streams."""
-    return {RECEIPT_ENTRY} | {LEG_RECORD.format(leg=leg) for leg in row["legs"]}
-
-
-def _opened_problems(header, review, doc, rows, spans_ok, evidence):
-    """files_opened against what the seat had to open (RL-194 conditions 1 and 5): each entry is {root, path, sha256}.
-    Under ``restore`` a path is ``<receipt_directory>/<pinned path>``, its sha256 that pin's, and the pinned path one
-    of the span's operational files (operational_files), so the seat opened no stream; under ``sums`` it is
-    ``<attempt>.SHA256SUMS`` with the span's offload digest; under ``evidence`` a row-7 reference with its sha256.
-    Every span's receipt, inventory and the leg record of each of its legs must be listed, and every row-7 file.
-    Returns (problems, {span ID: set of restore paths opened}); only operational files are in that map, so F01-F05
-    can cite nothing else."""
+def _opened_problems(header):
+    """files_opened as a typed list (RL-232 section 1.2): each entry {root, path, sha256}, root one of ROOTS, a safe
+    relative path and 64 hex, and no file twice. What the seat could open is the sandbox profile's (RL-232 section 1.1
+    item 3), and whether this list is a true account of it is the reader's (item 4); neither is checked here."""
     opened = header["files_opened"]
     if not all(_exact(f, OPENED_KEYS) and f["root"] in ROOTS and custody_pins.safe_relative(f["path"])
                and _hex(f["sha256"]) for f in opened):
-        return [f"review_record.header.files_opened: each {{root, path, sha256}}, root one of {', '.join(ROOTS)}"], {}
+        return [f"review_record.header.files_opened: each {{root, path, sha256}}, root one of {', '.join(ROOTS)}"]
     if len({(f["root"], f["path"]) for f in opened}) != len(opened):
-        return ["review_record.header.files_opened: a file twice"], {}
-    problems, by_span = [], {}
-    pins = doc["pins"]["spans"] if isinstance(doc["pins"], dict) and isinstance(doc["pins"].get("spans"), list) else []
-    pin_files = {span["span_id"]: {f["path"]: f.get("sha256") for f in span["files"]} for span in pins}
-    pin_digest = {span["span_id"]: span.get("offload_manifest_sha256") for span in pins}
-    directories = {span["receipt_directory"]: span["span_id"] for span in review["spans"]} if spans_ok else {}
-    refs = {(ref["path"], ref["sha256"]) for r in (evidence or {}).values() for ref in (r[role] for role in ROW7_ROLES)
-            if isinstance(ref, dict)}
-    row_of = {row["attempt_id"]: row for row in rows}
-    unpinned = streams = 0
-    for entry in opened:
-        root, path, sha = entry["root"], entry["path"], entry["sha256"]
-        if root == "restore":
-            directory, _, inner = path.partition("/")
-            span_id = directories.get(directory)
-            if span_id is None or pin_files.get(span_id, {}).get(inner) != sha:
-                unpinned += 1
-            elif inner not in operational_files(row_of[span_id]):
-                streams += 1
-            else:
-                by_span.setdefault(span_id, set()).add(path)
-        elif root == "sums":
-            span_id = path[:-len(".SHA256SUMS")] if path.endswith(".SHA256SUMS") else None
-            if span_id not in pin_digest or pin_digest[span_id] != sha:
-                unpinned += 1
-        elif (path, sha) not in refs:
-            unpinned += 1
-    if unpinned:
-        problems.append(f"review_record.header.files_opened: {unpinned} file(s) that are not a pinned file of a "
-                        "reviewed span, its inventory or a row-7 reference, with that sha256 (RL-194 condition 1)")
-    if streams:
-        problems.append(f"review_record.header.files_opened: {streams} pinned file(s) that are not operational (the "
-                        f"receipt or a leg's {LEG_RECORD}); streams are bound by hash and not opened by the seat "
-                        "(RL-194 condition 5)")
-    if spans_ok:
-        sums_opened = {f["path"] for f in opened if f["root"] == "sums"}
-        short = 0
-        for span, row in zip(review["spans"], rows):
-            need = {f"{span['receipt_directory']}/{RECEIPT_ENTRY}"} | {
-                f"{span['receipt_directory']}/{LEG_RECORD.format(leg=leg)}" for leg in row["legs"]}
-            if not need <= by_span.get(span["span_id"], set()) or f"{span['span_id']}.SHA256SUMS" not in sums_opened:
-                short += 1
-        if short:
-            problems.append(f"review_record.header.files_opened: {short} span(s) without the receipt, its inventory "
-                            f"and the leg record ({LEG_RECORD}) of each leg (RL-194 condition 5)")
-    if evidence is not None and not {path for path, _ in refs} <= {f["path"] for f in opened if f["root"] == "evidence"}:
-        problems.append("review_record.header.files_opened: every row-7 Q1 record, desk-final and hand table the seat "
-                        "compared, under root evidence")
-    return problems, by_span
+        return ["review_record.header.files_opened: a file twice"]
+    return []
 
 
-def _seat_evidence_problems(review, evidence):
-    """The seat's own check of each row-7 file (review_record.evidence): one entry per reference, in record order
-    (span, then q1, desk_final, hand_table), with the reference's path and sha256, the field where the file names its
-    span (value the span ID; for a selected row, the selector's field) and the field that marks its role. Each role
-    has one marker and no two roles share one, so a desk-final named as another span's or as a Q1 record is refused."""
-    entries = review["evidence"]
-    refs = [(span_id, role, record[role]) for span_id, record in evidence.items() for role in ROW7_ROLES
-            if record[role] is not None]
-    if not isinstance(entries, list) or not all(
-            _exact(e, EVIDENCE_KEYS) and e["role"] in ROW7_ROLES and all(
-                _exact(e[k], FIELD_KEYS) and _text(e[k]["field"]) and _text(e[k]["value"])
-                for k in ("span_field", "role_field")) for e in entries):
-        return ["review_record.evidence: per row-7 reference {span_id, role, path, sha256, span_field, role_field}, "
-                "each field {field, value}"]
-    if [(e["span_id"], e["role"]) for e in entries] != [(span_id, role) for span_id, role, _ in refs]:
-        return ["review_record.evidence: one entry per row-7 reference, in record order"]
-    problems = []
-    unbound = 0
-    for entry, (span_id, role, ref) in zip(entries, refs):
-        if entry["path"] != ref["path"] or entry["sha256"] != ref["sha256"] or entry["span_field"]["value"] != span_id \
-                or (ref["selector"] is not None and entry["span_field"]["field"] != ref["selector"]["field"]):
-            unbound += 1
-    if unbound:
-        problems.append(f"review_record.evidence: {unbound} reference(s) whose file the seat did not find to be that "
-                        "span's (path, sha256, the span its field names)")
-    markers = {}
-    for entry in entries:
-        markers.setdefault(entry["role"], set()).add((entry["role_field"]["field"], entry["role_field"]["value"]))
-    if any(len(found) != 1 for found in markers.values()) or len(set().union(*markers.values())) != len(markers):
-        problems.append("review_record.evidence: each role has one marker the seat read, and no two roles share one")
-    return problems
-
-
-def _hand_table_problems(review, evidence, holds):
+def _hand_table_problems(review, by_span, holds):
     """The seat's comparison of each sampled hand table with the automatic result (review_record.hand_tables): one
     entry per row-7 record that has a hand table, in record order, naming by sha256 the two files it compared, row 7's
     hand table and desk-final for that span, and whether they agree. A disagreement holds (RLD:17264); an entry that
-    compares other files, or a sampled table with no comparison, is refused."""
+    compares other files, or a sampled table with no comparison, is refused. ``by_span`` holds only row-7 records whose
+    references passed their shape (_review_problems)."""
     entries = review["hand_tables"]
-    expected = [(span_id, r["hand_table"]["sha256"], r["desk_final"]["sha256"]) for span_id, r in evidence.items()
+    expected = [(span_id, r["hand_table"]["sha256"], r["desk_final"]["sha256"]) for span_id, r in by_span.items()
                 if r["hand_table"] is not None]
     if not isinstance(entries, list) or not all(
             _exact(e, HAND_TABLE_KEYS) and isinstance(e["span_id"], str) and e["agreement"] in AGREEMENTS
@@ -1020,14 +867,14 @@ def _hand_table_problems(review, evidence, holds):
 
 
 def _review_problems(doc, rows, final, holds):
-    """RL-194's record (the 'record (3) produces') and RL-230 section 1.3's result per span: header, per span (its pin
-    entry and the seven rows as the seat found them, bound to the receipt and inventory digests), per receipt (F01 to
-    F05 each with the classes and shape found, the writer's file and line at the pin and the operational files it was
-    read from, and the verdict those classes make), the comparison of each sampled hand table with the desk-final,
-    per source of the closed roster (the desk-final the seat compared, by its sha256, with the desk-final's verdict and
-    the seat's side by side), and the seat's check of each row-7 file. The seat is the ruled Sol seat (RL-230 sections
-    5.2 and 6.3), and files_opened lists every file it opened (_opened_problems). A shape error is a problem in any
-    record; an inadmissible receipt, a failed row or a disagreement is a hold, and holds keep a record from final."""
+    """RL-194's record (the 'record (3) produces') and RL-230 section 1.3's result per span, in the typed frame RL-232
+    section 1.2 keeps: header (the ruled Sol seat, pin_list_sha256, the brief, sandbox-profile and output pins, and
+    files_opened as a typed list), per span (its pin entry and the seven rows as the seat found them, bound to the
+    receipt digest), per receipt (F01 to F05 each {shape, writer} and a verdict), the comparison of each sampled hand
+    table with the desk-final, and per source of the closed roster (the desk-final the seat compared, by its sha256,
+    with the desk-final's verdict and the seat's side by side). The seat is the ruled Sol seat (RL-230 sections 5.2
+    and 6.3 item 1). A shape error is a problem in any record; an inadmissible receipt, a failed row or a disagreement
+    is a hold, and holds keep a record from final."""
     review = doc["review_record"]
     if review == TODO_REVIEW_SEAT and not final:
         return []
@@ -1036,11 +883,13 @@ def _review_problems(doc, rows, final, holds):
     problems = []
     header = review["header"]
     header_ok = (_exact(header, REVIEW_HEADER_KEYS) and _hex(header["pin_list_sha256"])
+                 and all(_hex(header[k]) or (not final and header[k] == TODO_REVIEW_SEAT) for k in SEAT_PINS)
                  and all(_text(header[k]) for k in ("seat_model", "seat_family", "command", "date"))
                  and isinstance(header["files_opened"], list) and bool(header["files_opened"]))
     if not header_ok:
-        problems.append("review_record.header: pin_list_sha256, seat_model, seat_family, command, a non-empty "
-                        "files_opened, date")
+        problems.append(f"review_record.header: pin_list_sha256; {', '.join(SEAT_PINS)}, each 64 hex "
+                        f"({TODO_REVIEW_SEAT} in a draft; RL-232 section 1.1 item 1); seat_model, seat_family, "
+                        "command, a non-empty files_opened, date")
     else:
         family = SEAT_FAMILIES.get(header["seat_model"])
         if family is None or header["seat_family"] != family:
@@ -1053,6 +902,7 @@ def _review_problems(doc, rows, final, holds):
                             "(RL-230 sections 5.2 and 6.3 item 1)")
         if not isinstance(doc["pins"], dict) or header["pin_list_sha256"] != canonical_sha256(doc["pins"]):
             problems.append("review_record.header.pin_list_sha256: the canonical sha256 of this record's pins")
+        problems += _opened_problems(header)
     attempts = [row["attempt_id"] for row in rows]
     pins = doc["pins"]["spans"] if isinstance(doc["pins"], dict) and isinstance(doc["pins"].get("spans"), list) else []
     pin_of = {span["span_id"]: span for span in pins if isinstance(span, dict) and isinstance(span.get("span_id"), str)}
@@ -1079,68 +929,29 @@ def _review_problems(doc, rows, final, holds):
                 problems.append(f"{at}.rows: rows 1 to 7, each pass or fail")
             elif any(v != "pass" for v in span["rows"].values()):
                 holds.append(f"{at}.rows: a failed row comes to the research lead as a count and a shape")
-    pins_ok = all(isinstance(span, dict) and isinstance(span.get("span_id"), str) and isinstance(span.get("files"), list)
-                  and all(isinstance(f, dict) and isinstance(f.get("path"), str) for f in span["files"])
-                  for span in pins)
-    records = doc["row7"].get("records") if isinstance(doc["row7"], dict) else None
-    evidence = {r["span_id"]: r for r in records if _exact(r, ROW7_RECORD_KEYS) and isinstance(r["span_id"], str)
-                and all(r[role] is None or _file_ref(r[role], r["span_id"]) for role in ROW7_ROLES)} \
-        if isinstance(records, list) else None
-    by_span = {}
-    if header_ok:
-        if not pins_ok or not spans_ok or not all(isinstance(s["receipt_directory"], str) for s in spans):
-            problems.append("review_record.header.files_opened: not checked, the pins or spans are malformed")
-        else:
-            found, by_span = _opened_problems(header, review, doc, rows, spans_ok, evidence)
-            problems += found
     receipts = review["receipts"]
     receipts_ok = isinstance(receipts, list) and all(
         _exact(r, REVIEW_RECEIPT_KEYS) and r["verdict"] in VERDICTS and all(
             _exact(r[f], SHAPE_KEYS) and _text(r[f]["shape"]) and isinstance(r[f]["writer"], str)
-            and WRITER.fullmatch(r[f]["writer"]) and isinstance(r[f]["classes"], list) and r[f]["classes"]
-            and all(isinstance(c, str) for c in r[f]["classes"]) and isinstance(r[f]["files"], list) and r[f]["files"]
-            and all(_text(path) for path in r[f]["files"]) for f in F_KEYS)
+            and WRITER.fullmatch(r[f]["writer"]) for f in F_KEYS)
         for r in receipts) and [r["span_id"] for r in receipts] == attempts
     if not receipts_ok:
-        problems.append("review_record.receipts: per index span, F01-F05 each {classes, shape, writer file:line, files "
-                        f"read}} and a verdict of {' or '.join(VERDICTS)}")
-    else:
-        if any(len({r[f]["shape"] for f in F_KEYS}) != len(F_KEYS) for r in receipts):
-            problems.append("review_record.receipts: a receipt whose F01-F05 shapes are not five observations (one "
-                            "sentence for two predicates)")
-        foreign = sum(1 for r in receipts for f in F_KEYS
-                      if len(set(r[f]["classes"])) != len(r[f]["classes"])
-                      or not set(r[f]["classes"]) <= set(F_CLASSES[f][0]) | set(F_CLASSES[f][1]))
-        if foreign:
-            problems.append(f"review_record.receipts: {foreign} observation(s) whose classes are not distinct classes "
-                            "of that predicate's own vocabulary (F_CLASSES, RL-184 section 3.3)")
-        else:
-            contradicted = sum(1 for r in receipts if (r["verdict"] == "admissible") != all(
-                set(r[f]["classes"]) <= set(F_CLASSES[f][0]) for f in F_KEYS))
-            if contradicted:
-                problems.append(f"review_record.receipts: {contradicted} verdict(s) that are not what the classes "
-                                "found make them (admissible exactly when every class is an admissible one)")
-        unpinned_writers = 0
-        for r in receipts:
-            for f in F_KEYS:
-                match = WRITER.fullmatch(r[f]["writer"])
-                if not int(match.group("line")) <= PINNED_WRITERS.get(match.group("path"), 0):
-                    unpinned_writers += 1
-        if unpinned_writers:
-            problems.append(f"review_record.receipts: {unpinned_writers} writer location(s) that are not a line of a "
-                            f"writer at the spans' pin {FROZEN_PIN[:9]} ({', '.join(sorted(PINNED_WRITERS))})")
-        if header_ok and not all(set(r[f]["files"]) <= by_span.get(r["span_id"], set()) for r in receipts
-                                 for f in F_KEYS):
-            problems.append("review_record.receipts: an F01-F05 observation read from a file its span's files_opened "
-                            "does not list under root restore")
-        if any(r["verdict"] != "admissible" for r in receipts):
-            holds.append("review_record.receipts: an inadmissible receipt comes to the research lead as a count and a "
-                         "shape before anything changes (RL-194 condition 6)")
-    if evidence is not None and isinstance(records, list) and len(evidence) == len(records):
-        problems += _seat_evidence_problems(review, evidence)
-        problems += _hand_table_problems(review, evidence, holds)
+        problems.append("review_record.receipts: per index span, F01-F05 each {shape, writer file:line} and a verdict "
+                        f"of {' or '.join(VERDICTS)}")
+    elif any(r["verdict"] != "admissible" for r in receipts):
+        holds.append("review_record.receipts: an inadmissible receipt comes to the research lead as a count and a "
+                     "shape before anything changes (RL-194 condition 6)")
+    # The cross-checks below read only row-7 records whose references passed their shape (a null desk-final is not
+    # dereferenced; gate round 4).
+    records = doc["row7"].get("records") if isinstance(doc["row7"], dict) else None
+    by_span = {r["span_id"]: r for r in records if _exact(r, ROW7_RECORD_KEYS) and isinstance(r["span_id"], str)
+               and _file_ref(r["q1"], r["span_id"]) and _file_ref(r["desk_final"], r["span_id"])
+               and (r["hand_table"] is None or _file_ref(r["hand_table"], r["span_id"]))} \
+        if isinstance(records, list) else None
+    if by_span is not None and len(by_span) == len(records):
+        problems += _hand_table_problems(review, by_span, holds)
     elif final:
-        problems.append("review_record.evidence: not checked, row 7's records are not filled and well formed")
+        problems.append("review_record.hand_tables: not checked, row 7's records are not filled and well formed")
     sources = review["sources"]
     if not isinstance(sources, list) or not all(
             _exact(s, REVIEW_SOURCE_KEYS) and _hex(s["desk_final_sha256"]) and s["desk_verdict"] in VERDICTS
@@ -1149,10 +960,9 @@ def _review_problems(doc, rows, final, holds):
                         "desk-final's sha256 and the desk-final's verdict and the seat's, each "
                         f"{' or '.join(VERDICTS)}")
     else:
-        if evidence is not None or final:
-            unbound = [s["span_id"] for s in sources if not isinstance((evidence or {}).get(s["span_id"]), dict)
-                       or not isinstance(evidence[s["span_id"]]["desk_final"], dict)
-                       or evidence[s["span_id"]]["desk_final"].get("sha256") != s["desk_final_sha256"]]
+        if by_span is not None or final:
+            unbound = [s["span_id"] for s in sources if not isinstance((by_span or {}).get(s["span_id"]), dict)
+                       or by_span[s["span_id"]]["desk_final"]["sha256"] != s["desk_final_sha256"]]
             if unbound:
                 problems.append(f"review_record.sources: {len(unbound)} span(s) whose compared desk-final is not "
                                 "row 7's desk-final for that span")
@@ -1163,8 +973,9 @@ def _review_problems(doc, rows, final, holds):
 
 
 def record_problems(doc, *, final=False):
-    """Structural problems of the input record. A draft may carry TODO tokens outside the span index; a final record
-    carries none and has every pin, chain entry, row-7 record and the review seat's record filled."""
+    """Structural problems of the input record. The span index must be the one INDEX_SHA256 closes. A draft may carry
+    TODO tokens outside the span index; a final record carries none and has every pin, chain entry, row-7 record and
+    the review seat's record filled."""
     shape = _shape_problem(doc)
     if shape is not None:
         return [shape]
@@ -1184,6 +995,9 @@ def record_problems(doc, *, final=False):
     index = index_problems(rows)
     if index:
         return problems + index
+    if canonical_sha256(rows) != INDEX_SHA256:
+        problems.append("span_index: not the index RL-232 section 1.2 closes by hash (its canonical sha256 is not "
+                        f"INDEX_SHA256 {INDEX_SHA256[:12]}...)")
     if _todo_owner(rows):
         problems.append("span_index: a TODO token; every index field comes from public text")
     named = [row["attempt_id"] for row in rows if row["batch_window_check_printed"] == ARG_NAMED]
@@ -1192,7 +1006,7 @@ def record_problems(doc, *, final=False):
     holds = []
     problems += _chain_problems(doc, rows, holds)
     problems += _lost_problems(doc, rows)
-    problems += _row7_problems(doc, rows, final)
+    problems += _row7_problems(doc, rows)
     problems += _pins_problems(doc, rows, final)
     problems += _review_problems(doc, rows, final, holds)
     if final:
@@ -1250,7 +1064,7 @@ def run_state_items(run_state):
 def _typed_items():
     """The repository's typed-item parser, ``scripts/run_state_items.py``. It is not part of the installed package,
     so it is imported only when RUN_STATE is read: ``validate`` and ``project`` run from an installed copy, while
-    ``verify-public`` (and ``validate --final``, which includes it) run only from a repository checkout."""
+    ``verify-public`` runs only from a repository checkout."""
     try:
         from scripts import run_state_items
     except ImportError:
@@ -1262,19 +1076,9 @@ def _typed_items():
 @dataclass(frozen=True)
 class Typed:
     """RUN_STATE's typed items as the repository's own parser reads them (``scripts/run_state_items.py``): each
-    number's header (None for a number parsed twice), each item's replayed status, the parser's errors and its parse
-    (for ``at``)."""
+    number's header (None for a number parsed twice) and the parser's errors."""
     headers: dict
-    states: dict
     errors: tuple
-    parsed: object = None
-
-    def at(self, epoch_s):
-        """Each item's status at ``epoch_s`` as the parser derives it (``derive``: the replayed transitions, then an
-        ISSUED or DRAFT item whose ``expires_epoch_s`` is at or before ``epoch_s`` is EXPIRED); {} if it errs."""
-        if self.errors or self.parsed is None:
-            return {}
-        return _typed_items().derive(self.parsed, epoch_s)
 
 
 def typed_state(run_state):
@@ -1284,24 +1088,7 @@ def typed_state(run_state):
     headers = {}
     for item in parsed.items:
         headers[item.number] = None if item.number in headers else item.header
-    return Typed(headers, typed_items.replay(parsed) if not errors else {}, errors, parsed)
-
-
-def verification_epoch(doc, typed):
-    """The epoch public authority is judged at, when none is given: the newest ``issued_epoch_s`` among the items the
-    record cites (every row's issue and Check items, each pin's check_item, the draw's attestation). A corrected Check
-    or a draw attestation must be in force then, as the parser derives it, so an item that had expired by the time
-    the last item the record relies on was issued is not in force. ``verify-public --as-of`` judges at a later epoch
-    (for example the time the check is run)."""
-    numbers = {row[key]["number"] for row in doc["span_index"] for key in ("issue_item", "check_item")}
-    pins = doc["pins"].get("spans") if isinstance(doc["pins"], dict) else None
-    numbers |= {span.get("check_item") for span in (pins if isinstance(pins, list) else []) if isinstance(span, dict)}
-    draw = doc["row7"].get("draw") if isinstance(doc["row7"], dict) else None
-    if isinstance(draw, dict) and isinstance(draw.get("item"), dict):
-        numbers.add(draw["item"].get("number"))
-    epochs = [header["issued_epoch_s"] for number in numbers if isinstance(number, int)
-              and isinstance(header := typed.headers.get(number), dict) and _int(header.get("issued_epoch_s"))]
-    return max(epochs, default=0)
+    return Typed(headers, errors)
 
 
 def _item_header(typed, items, number):
@@ -1310,13 +1097,6 @@ def _item_header(typed, items, number):
         return None
     header = typed.headers.get(number)
     return header if isinstance(header, dict) and header.get("number") == number else None
-
-
-def _in_force(states, header, owner):
-    """An item of ``owner`` that was issued (not a DRAFT) and whose status derived at the verification epoch
-    (``states``, Typed.at) is ISSUED, ARMED or CLOSED: not expired, superseded or withdrawn."""
-    return (isinstance(header, dict) and header.get("owner") == owner and header.get("status") in IN_FORCE
-            and states.get(header.get("number")) in IN_FORCE)
 
 
 def _issue_patterns(row):
@@ -1468,96 +1248,16 @@ def cloud_copy(attempt_id):
     return re.compile(rf"JouleWise-offload/{re.escape(attempt_id)}(?![0-9A-Za-z_.-])")
 
 
-def _corrected_check_problems(span, row, items, typed, states):
-    """A pin's check_item other than the span's Check must be a later typed lead item, issued and in force, with one
-    RS593-form bullet for this span: its plan label, attempt, close item and file count, and the inventory's digest in
-    full under the label ``offload manifest``, the bullet's one digest and one such label (RL-195 section 2.1).
-    Anything else is refused, not guessed at."""
-    at = f"pins {span['span_id']}"
-    number, close = span["check_item"], span["close_item"]
-    if number == close:
-        return []
-    text = items.get(number)
-    header = _item_header(typed, items, number)
-    if header is None or not _int(header.get("issued_epoch_s")) or not _in_force(states, header, "lead"):
-        return [f"pins {span['span_id']}: corrected check_item {number} is not a single typed RUN_STATE item of the "
-                "lead's, issued and in force at the verification epoch"]
-    problems = []
-    if not header["issued_epoch_s"] > row["check_item"]["issued_epoch_s"]:
-        problems.append(f"{at}: corrected check_item {number} is not issued after the span's Check")
-    mention = f"attempt `{span['span_id']}`"
-    lines = [line for line in text.split("\n") if mention in line]
-    if len(lines) != 1:
-        return problems + [f"{at}: corrected check_item {number} has {len(lines)} bullets naming the attempt, not one"]
-    match = ADDENDUM_LINE.match(lines[0])
-    if match is None:
-        return problems + [f"{at}: corrected check_item {number}'s bullet is not '- **<plan>** (attempt `<id>`, close "
-                           "RS<n>, <N> files): offload manifest `<64 hex>`'"]
-    if len(_digest_occurrences(lines[0])) != 1 or lines[0].count("offload manifest") != 1:
-        problems.append(f"{at}: corrected check_item {number}'s bullet asserts more than one manifest digest")
-    if match.group("label") != span["span_id"][len("cq-"):-len("-a1")] or match.group("attempt") != span["span_id"]:
-        problems.append(f"{at}: corrected check_item {number}'s bullet does not name this span by plan and attempt")
-    if int(match.group("close")) != close:
-        problems.append(f"{at}: corrected check_item {number}'s bullet names another close item")
-    if int(match.group("files").replace(",", "")) != row["offload_manifest_files_printed"]:
-        problems.append(f"{at}: corrected check_item {number}'s bullet names another file count")
-    if match.group("digest") != span["offload_manifest_sha256"]:
-        problems.append(f"{at}: corrected check_item {number}'s offload manifest digest is not the pin's")
-    return problems
-
-
-def _draw_problems(row7, rows, items, typed, states):
-    """The row-7 draw's attestation: one typed lead item, issued and in force, with one
-    ``- **Row-7 sample** (seed `<n>`, procedure `<DRAW_PROCEDURE>`): `<id>`, ...`` bullet, whose whole list is read
-    (an entry that is not an index attempt, or is named twice, is refused) and must be the record's sample in index
-    order, under the record's seed."""
-    draw = row7.get("draw") if isinstance(row7, dict) else None
-    if not isinstance(draw, dict) or not isinstance(draw.get("item"), dict):
-        return []
-    number = draw["item"].get("number")
-    header = _item_header(typed, items, number)
-    if header is None or header.get("issued_epoch_s") != draw["item"].get("issued_epoch_s") or \
-            not _in_force(states, header, "lead"):
-        return [f"row7.draw: item {number} is not a single typed RUN_STATE item of the lead's, in force at the "
-                "verification epoch, with this issued_epoch_s"]
-    text = items[number]
-    lines = [SAMPLE_LINE.fullmatch(line) for line in text.split("\n") if "**Row-7 sample**" in line]
-    if len(lines) != 1 or lines[0] is None:
-        return [f"row7.draw: item {number} does not carry one '- **Row-7 sample** (seed `<n>`, procedure `<id>`): "
-                "...' bullet"]
-    seed, procedure, tail = lines[0].groups()
-    problems = []
-    if procedure != DRAW_PROCEDURE:
-        problems.append(f"row7.draw: item {number} names another procedure than {DRAW_PROCEDURE}")
-    if int(seed) != row7.get("seed"):
-        problems.append(f"row7.draw: item {number} prints another seed")
-    tail = tail.strip()
-    entries = [SAMPLE_ENTRY.fullmatch(part) for part in (tail[:-1] if tail.endswith(".") else tail).split(", ")]
-    if not all(entries):
-        return problems + [f"row7.draw: item {number}'s sample is not a list of backticked attempt IDs"]
-    printed = [entry.group(1) for entry in entries]
-    attempts = {row["attempt_id"] for row in rows}
-    if not set(printed) <= attempts:
-        problems.append(f"row7.draw: item {number} prints {len(set(printed) - attempts)} entry(s) that are not index "
-                        "attempt IDs")
-    if len(set(printed)) != len(printed):
-        problems.append(f"row7.draw: item {number} prints an attempt twice")
-    if printed != row7.get("sample"):
-        problems.append(f"row7.draw: item {number} prints another sample")
-    return problems
-
-
-def public_problems(doc, run_state, *, as_of_epoch_s=None):
-    """Every index field against RUN_STATE: its typed items validate under the repository's parser; each item exists
-    once and its typed header carries the number and ``issued_epoch_s`` the row names, the issuer with status
-    ISSUED; exactly one item ISSUES the span, and its issue lines assert only the kits' pin; exactly one
-    ``- **Copy`` bullet in all of RUN_STATE names its cloud copy (quoted or not), in its Check; that bullet prints
-    exactly the row's offload-manifest digest under ``manifest sha256`` and the file count in its manifest clause; its
-    ``- Receipt:`` line prints exactly the row's window, only the row's pin and only the row's kit; the row lists every
-    kit-labelled digest form its two items print, and no other, and no kit-like form is printed under another label;
-    the piece-1 signature is RS473's and RS465 made f2-inst-03 eligible before it; and a filled pin list chains to
-    RUN_STATE (custody_pins), with any corrected Check in the RS593 form and the row-7 draw's attestation read from
-    its item."""
+def public_problems(doc, run_state):
+    """The lead's aid, not a gate (RL-232 section 1.2). Every index field against RUN_STATE: its typed items validate
+    under the repository's parser; each item exists once and its typed header carries the number and ``issued_epoch_s``
+    the row names, the issuer with status ISSUED; exactly one item ISSUES the span, and its issue lines assert only the
+    kits' pin; exactly one ``- **Copy`` bullet in all of RUN_STATE names its cloud copy (quoted or not), in its Check;
+    that bullet prints exactly the row's offload-manifest digest under ``manifest sha256`` and the file count in its
+    manifest clause; its ``- Receipt:`` line prints exactly the row's window, only the row's pin and only the row's kit;
+    the row lists every kit-labelled digest form its two items print, and no other, and no kit-like form is printed
+    under another label; the piece-1 signature is RS473's and RS465 made f2-inst-03 eligible before it; and a filled pin
+    list chains to RUN_STATE (custody_pins)."""
     problems = []
     items = run_state_items(run_state)
     typed = typed_state(run_state)
@@ -1648,15 +1348,8 @@ def public_problems(doc, run_state, *, as_of_epoch_s=None):
             if text is None or entry["leg_id"] not in text:
                 problems.append(f"lost_positions[{index}]: item {number} does not name {entry['leg_id']}")
     problems += _piece1_problems(doc, items, typed)
-    epoch = as_of_epoch_s if as_of_epoch_s is not None else verification_epoch(doc, typed)
-    states = typed.at(epoch)
-    problems += _draw_problems(doc["row7"], doc["span_index"], items, typed, states)
     if isinstance(doc["pins"], dict) and doc["pins"].get("spans"):
         problems += [f"pins: {problem}" for problem in custody_pins.check_chain_problems(doc["pins"], run_state)]
-        by_attempt = {row["attempt_id"]: row for row in doc["span_index"]}
-        for span in doc["pins"]["spans"]:
-            if span["span_id"] in by_attempt:
-                problems += _corrected_check_problems(span, by_attempt[span["span_id"]], items, typed, states)
     return problems
 
 
@@ -1741,8 +1434,9 @@ def _refusal(span, row, shape):
 
 
 def _chain_failure(row, candidate, chain_entry):
-    """Row 7, first: the inventory is the one the Check printed, and the receipt bytes are its entry. Returns a
-    shape on the first failure, else None. Nothing of the receipt is parsed here."""
+    """Row 7, first: the inventory is the one the Check printed, with as many lines as the Check printed files (RL-232
+    section 2.3), and the receipt bytes are its entry. Returns a shape on the first failure, else None. Nothing of the
+    receipt is parsed here."""
     if candidate.offload_manifest_bytes is None:
         return "the span's SHA256SUMS is missing, a symlink or not a regular file"
     if candidate.receipt_bytes is None:
@@ -1754,9 +1448,12 @@ def _chain_failure(row, candidate, chain_entry):
     if _hex(sums) and sums != manifest_sha:
         return "the offload manifest's sha256 is not the record's sums_sha256"
     try:
-        entries = dict(custody_pins.parse_offload_manifest(candidate.offload_manifest_bytes))
+        lines = custody_pins.parse_offload_manifest(candidate.offload_manifest_bytes)
     except custody_pins.PinRefusal:
         return "the offload manifest is not '<sha256>  ./<path>' lines, each path once"
+    if len(lines) != row["offload_manifest_files_printed"]:
+        return "the offload manifest's line count is not the file count the Check printed"
+    entries = dict(lines)
     if RECEIPT_ENTRY not in entries:
         return f"{RECEIPT_ENTRY} is not an entry of the span's offload manifest"
     if entries[RECEIPT_ENTRY] != hashlib.sha256(candidate.receipt_bytes).hexdigest():
@@ -1831,6 +1528,11 @@ def _match_one(row, kits, candidate, chain_entry):
         failed.append((6, "started is before the issue item's issued_epoch_s"))
     if started > row["check_item"]["issued_epoch_s"]:
         failed.append((6, "started is after the Check item's issued_epoch_s"))
+    # RL-232 section 2.2: one window, the one the Check printed (13:14-13:15 for the two named spans).
+    if len(receipt["batch_windows"]) != 1:
+        failed.append((6, "batch_windows holds more than one window; row 6 admits only the Check's printed window"))
+    elif receipt["batch_windows"][0] != row["batch_window_check_printed"]:
+        failed.append((6, "batch_windows is not the window the Check printed"))
     detail = {"receipt_sha256": hashlib.sha256(candidate.receipt_bytes).hexdigest(),
               "offload_manifest_sha256": hashlib.sha256(candidate.offload_manifest_bytes).hexdigest(),
               "started_epoch_s": started, "batch_windows": list(receipt["batch_windows"]), "leg_rows": legs}
@@ -2050,16 +1752,12 @@ def scan_root(doc, root, sums):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    one = sub.add_parser("validate", help="the record's own structure")
+    one = sub.add_parser("validate", help="the record's own structure, its index closed by INDEX_SHA256")
     one.add_argument("record")
-    one.add_argument("--final", action="store_true", help="refuse any TODO token and any unfilled section; needs "
-                     "--run-state, since a final record's attestations are public items")
-    one.add_argument("--run-state", help="with --final: also run verify-public's checks against this RUN_STATE")
-    two = sub.add_parser("verify-public", help="every index field against RUN_STATE (lead and review seat only)")
+    one.add_argument("--final", action="store_true", help="refuse any TODO token, any hold and any unfilled section")
+    two = sub.add_parser("verify-public", help="every index field against RUN_STATE (the lead's aid, not a gate)")
     two.add_argument("record")
     two.add_argument("--run-state", required=True)
-    two.add_argument("--as-of", type=int, metavar="EPOCH_S", help="judge authority items at this epoch (default: the "
-                     "newest issued_epoch_s among the items the record cites)")
     two.add_argument("--manifest", help="a look manifest whose kits list must carry the index's digests")
     two.add_argument("--kit", action="append", default=[], metavar="KIT_ID=PATH", help="a kit file to hash")
     three = sub.add_parser("project", help="apply the seven rows to receipt metadata; write nothing on a refusal")
@@ -2073,23 +1771,11 @@ def main(argv=None):
         raw = _read(args.record)
         doc = load_record(raw, final=getattr(args, "final", False))
         if args.command == "validate":
-            if args.final:
-                # Structure alone cannot see that an attestation item exists or is in force: a final record is
-                # validated together with its public items.
-                if not args.run_state:
-                    raise Refused("validate --final needs --run-state: a final record's draw attestation and any "
-                                  "corrected Check are public items, read by verify-public")
-                problems = public_problems(doc, _read(args.run_state).decode("utf-8"))
-                for problem in problems:
-                    print(f"PROBLEM {problem}")
-                if problems:
-                    print(f"FAIL {args.record}: final structure holds; {len(problems)} public problem(s)")
-                    return 1
             print(f"OK {args.record} sha256 {hashlib.sha256(raw).hexdigest()} status {doc['status']} "
-                  f"todo entries {len(doc['todo'])}{' and its public items' if args.final else ''}")
+                  f"todo entries {len(doc['todo'])}")
             return 0
         if args.command == "verify-public":
-            problems = public_problems(doc, _read(args.run_state).decode("utf-8"), as_of_epoch_s=args.as_of)
+            problems = public_problems(doc, _read(args.run_state).decode("utf-8"))
             if args.manifest:
                 problems += manifest_problems(doc, strict_json(_read(args.manifest)))
             kit_files = {}

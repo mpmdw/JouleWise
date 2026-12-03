@@ -5,7 +5,7 @@ synthetic receipts only: each synthetic span gets a synthetic offload manifest, 
 digests are made from those, because no real receipt or inventory is opened here (register row 1's test, RL-230)."""
 
 import ast
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import hashlib
 import io
@@ -25,10 +25,23 @@ LOOKS = ROOT / "docs/research-audits/2026-11-10-fable/evidence/align-v4-campaign
 RECORD = LOOKS / "lm-inst-01.input-record.json"
 MANIFEST = LOOKS / "lm-inst-01.manifest.json"
 RUN_STATE = ROOT / "RUN_STATE.md"
+# RL-232 section 1.2 and section 2.1, verbatim: the closed index's canonical sha256, and the five spans draw_sample
+# gives at seed 230.
+RULED_INDEX_SHA256 = "089434c2fecd9948421336e3e0a20b042f92c1085b3ca757e97feac9734bb62e"
+RULED_SAMPLE = ["cq-f2-inst-01-l009-l010-a1", "cq-f2-inst-02-l003-l004-a1", "cq-f2-inst-02-l005-l006-a1",
+                "cq-f2-inst-03-l007-l008-a1", "cq-f2-inst-03-l011-l012-a1"]
+# The leg record the pin-A runner names for each leg; the synthetic inventories list one per leg.
+LEG_RECORD = "legs/{leg}/leg_record.json"
+COMMITTED = si.load_record(RECORD.read_bytes())         # read once, under the module's own INDEX_SHA256
 
 
 def committed():
-    return si.load_record(RECORD.read_bytes())
+    return deepcopy(COMMITTED)
+
+
+def index_closed_at(digest):
+    """Close the index at ``digest`` for the duration (RL-232 section 1.2's hash, or a synthetic record's)."""
+    return mock.patch.object(si, "INDEX_SHA256", digest)
 
 
 def manifest():
@@ -53,7 +66,7 @@ def encode(receipt):
 def sums_for(receipt_bytes, files, receipt_entry=si.RECEIPT_ENTRY, seed="", legs=()):
     """A synthetic inventory: the receipt, each leg's leg record (as the pin-A runner names it), then filler files."""
     lines = [f"{hashlib.sha256(receipt_bytes).hexdigest()}  ./{receipt_entry}\n"]
-    names = [si.LEG_RECORD.format(leg=leg) for leg in legs][:files - 1]
+    names = [LEG_RECORD.format(leg=leg) for leg in legs][:files - 1]
     names += [f"legs/L{number:03d}/file{number}.json" for number in range(files - 1 - len(names))]
     for number, name in enumerate(names):
         digest = hashlib.sha256(f"synthetic {seed} {number}".encode()).hexdigest()
@@ -67,17 +80,19 @@ def abbreviate(digest):
 
 class Synthetic:
     """A synthetic record equal to the committed one but for its printed offload-manifest digests, and one
-    candidate per span whose manifest those digests abbreviate."""
+    candidate per span whose manifest those digests abbreviate. Its index is therefore not RL-232's: a test reads a
+    synthetic record with the index closed at SYNTHETIC_INDEX_SHA256 (synthetic_index), never at the ruled hash."""
 
     def __init__(self):
-        self.doc = deepcopy(committed())
+        self.doc = committed()
         self.candidates = []
         for row in self.doc["span_index"]:
             receipt = encode(synthetic_receipt(row))
             sums = sums_for(receipt, row["offload_manifest_files_printed"], seed=row["attempt_id"], legs=row["legs"])
             row["offload_manifest_sha256_printed"] = abbreviate(hashlib.sha256(sums).hexdigest())
             self.candidates.append(si.Candidate(f"{row['attempt_id']}-20261119T051500Z", receipt, sums))
-        assert si.record_problems(self.doc) == []
+        with index_closed_at(si.canonical_sha256(self.doc["span_index"])):
+            assert si.record_problems(self.doc) == []
 
     def row(self, attempt):
         return next(row for row in self.doc["span_index"] if row["attempt_id"] == attempt)
@@ -107,6 +122,14 @@ def rows_of(refusals, span):
 
 L005 = "cq-f2-inst-02-l005-l006-a1"
 P1 = si.PIECE1
+SYNTHETIC_INDEX_SHA256 = si.canonical_sha256(Synthetic().doc["span_index"])     # every Synthetic() has this index
+
+
+def synthetic_index(test):
+    """Read synthetic records for the rest of ``test``: the index closed at the synthetic records' own hash."""
+    patcher = index_closed_at(SYNTHETIC_INDEX_SHA256)
+    patcher.start()
+    test.addCleanup(patcher.stop)
 
 
 class TestCommittedRecord(unittest.TestCase):
@@ -148,7 +171,9 @@ class TestPublicTamper(unittest.TestCase):
     def problems(self, mutate):
         doc = deepcopy(committed())
         mutate(doc)
-        self.assertEqual(si.record_problems(doc), [])
+        with index_closed_at(si.canonical_sha256(doc["span_index"])):
+            self.assertEqual(si.record_problems(doc), [])          # well formed but for RL-232's closing hash,
+        self.assertTrue(any("closes by hash" in p for p in si.record_problems(doc)))     # which refuses it too
         return si.public_problems(doc, self.run_state)
 
     def test_a_wrong_issued_epoch_is_found(self):
@@ -316,6 +341,7 @@ class TestRecordStructure(unittest.TestCase):
         self.assertTrue(any("$.row7.seed" in p for p in si.record_problems(doc)))
 
     def test_a_filled_chain_entry_must_match_the_printed_digest_and_count(self):
+        synthetic_index(self)
         synthetic = Synthetic()
         doc = synthetic.doc
         good = hashlib.sha256(synthetic.candidates[0].offload_manifest_bytes).hexdigest()
@@ -332,21 +358,10 @@ class TestRecordStructure(unittest.TestCase):
 TOP_ITEM = max(si.typed_state(RUN_STATE.read_text(encoding="utf-8")).headers)
 ADDENDUM = TOP_ITEM + 27     # a later lead item that prints each inventory's digest in full (the RS593 pattern)
 ADDENDUM_EPOCH = 1796000000
-DRAW_ITEM = TOP_ITEM + 28    # the public item that pins the row-7 draw
-DRAW_EPOCH = 1796000100
-SEED = 2026120101
-SAMPLE = si.draw_sample(SEED, committed()["span_index"])
+SEED = si.DRAW_SEED
+SAMPLE = list(si.DRAW_SAMPLE)
 AGREES = {"source": "synthetic: read at the close (test)", "disposition": "agrees"}
-RULED = "synthetic ruling (test only)"
-MARKERS = {"q1": ("schema", "synthetic.q1.v1"), "desk_final": ("schema", "synthetic.desk_final.v1"),
-           "hand_table": ("schema", "synthetic.hand_table.v1")}
-
-
-def ruled(test):
-    """Run ``test`` as if the research lead had approved the draw procedure (DRAW_RULING is None on the branch)."""
-    patcher = mock.patch.object(si, "DRAW_RULING", RULED)
-    patcher.start()
-    test.addCleanup(patcher.stop)
+SEAT_PINS = {name: hashlib.sha256(f"synthetic {name} (test)".encode()).hexdigest() for name in si.SEAT_PINS}
 
 
 def evidence(attempt, role):
@@ -354,27 +369,14 @@ def evidence(attempt, role):
             "selector": None}
 
 
-def seat_evidence(records):
-    """What the synthetic seat found in each row-7 file: its span and its role marker."""
-    out = []
-    for record in records:
-        for role in si.ROW7_ROLES:
-            ref = record[role]
-            if ref is not None:
-                field = ref["selector"]["field"] if ref["selector"] else "span_id"
-                out.append({"span_id": record["span_id"], "role": role, "path": ref["path"], "sha256": ref["sha256"],
-                            "span_field": {"field": field, "value": record["span_id"]},
-                            "role_field": {"field": MARKERS[role][0], "value": MARKERS[role][1]}})
-    return out
-
-
 def opened_files(doc):
-    """files_opened for the synthetic seat: per span its receipt, each leg record and its inventory, then row 7."""
+    """files_opened for the synthetic seat, a typed list: per span its receipt, each leg record and its inventory,
+    then row 7's files."""
     pins = {span["span_id"]: span for span in doc["pins"]["spans"]}
     out = []
     for row, span in zip(doc["span_index"], doc["review_record"]["spans"]):
         files = {f["path"]: f["sha256"] for f in pins[row["attempt_id"]]["files"]}
-        for name in [si.RECEIPT_ENTRY] + [si.LEG_RECORD.format(leg=leg) for leg in row["legs"]]:
+        for name in [si.RECEIPT_ENTRY] + [LEG_RECORD.format(leg=leg) for leg in row["legs"]]:
             out.append({"root": "restore", "path": f"{span['receipt_directory']}/{name}", "sha256": files[name]})
         out.append({"root": "sums", "path": f"{row['attempt_id']}.SHA256SUMS",
                     "sha256": pins[row["attempt_id"]]["offload_manifest_sha256"]})
@@ -391,15 +393,9 @@ def hand_tables(records, agreement="agrees"):
 
 
 def refresh_review(doc):
-    """Recompute the seat's files_opened, evidence and hand-table comparisons after a test changes row 7."""
+    """Recompute the seat's files_opened and hand-table comparisons after a test changes row 7."""
     doc["review_record"]["header"]["files_opened"] = opened_files(doc)
-    doc["review_record"]["evidence"] = seat_evidence(doc["row7"]["records"])
     doc["review_record"]["hand_tables"] = hand_tables(doc["row7"]["records"])
-
-
-# One admissible class per predicate, as the pin-A receipts would show them (no soak record at that pin).
-F_FOUND = {"F01": ["relative_posix_path"], "F02": ["absent"], "F03": ["no_attempts"], "F04": ["no_history"],
-           "F05": ["not_recorded"]}
 
 
 def final_record(synthetic):
@@ -434,26 +430,19 @@ def final_record(synthetic):
                 "desk_final": evidence(row["attempt_id"], "desk_final"),
                 "hand_table": evidence(row["attempt_id"], "hand_table") if row["attempt_id"] in SAMPLE else None}
                for row in doc["span_index"]]
-    doc["row7"].update(seed=SEED, sample=list(SAMPLE), records=records,
-                       draw={"kind": "attestation", "item": {"number": DRAW_ITEM, "issued_epoch_s": DRAW_EPOCH}})
-
-    def observations(row, directory):
-        receipt = f"{directory}/{si.RECEIPT_ENTRY}"
-        legs = [f"{directory}/{si.LEG_RECORD.format(leg=leg)}" for leg in row["legs"]]
-        return {f: {"classes": list(F_FOUND[f]), "shape": f"synthetic {f} shape (test)",
-                    "writer": f"scripts/cadence_legs_runner.py:{300 + n}",
-                    "files": [receipt] + (legs if f in ("F02", "F03", "F04") else [])}
-                for n, f in enumerate(si.F_KEYS)}
+    doc["row7"].update(seed=SEED, sample=list(SAMPLE), records=records)
     doc["review_record"] = {
-        "header": {"pin_list_sha256": si.canonical_sha256(doc["pins"]), "seat_model": "gpt-6.2-sol",
+        "header": {"pin_list_sha256": si.canonical_sha256(doc["pins"]), **SEAT_PINS, "seat_model": "gpt-6.2-sol",
                    "seat_family": "openai", "command": "python3 -m ...", "files_opened": [],
                    "date": "2026-12-02"},
         "spans": reviewed,
-        "receipts": [{"span_id": row["attempt_id"], **observations(row, span["receipt_directory"]),
-                      "verdict": "admissible"} for row, span in zip(doc["span_index"], reviewed)],
+        "receipts": [{"span_id": row["attempt_id"],
+                      **{f: {"shape": f"synthetic {f} shape (test)",
+                             "writer": f"scripts/cadence_legs_runner.py:{300 + n}"} for n, f in enumerate(si.F_KEYS)},
+                      "verdict": "admissible"} for row in doc["span_index"]],
         "sources": [{"span_id": r["span_id"], "desk_final_sha256": r["desk_final"]["sha256"],
                      "desk_verdict": "admissible", "seat_verdict": "admissible"} for r in records],
-        "hand_tables": [], "evidence": []}
+        "hand_tables": []}
     refresh_review(doc)
     doc["todo"] = []
     doc["status"] = "final"
@@ -476,32 +465,23 @@ def with_items(text, *blocks):
     return text[:end] + "\n" + "".join(ordered) + text[end:].lstrip("\n")
 
 
-def draw_bullet(sample, seed=SEED, procedure=si.DRAW_PROCEDURE):
-    return f"- **Row-7 sample** (seed `{seed}`, procedure `{procedure}`): " + ", ".join(f"`{a}`" for a in sample) + "."
-
-
-def final_run_state(doc, *, addendum=None, draw=None, addendum_status="ISSUED"):
+def final_run_state(doc):
     """Public RUN_STATE with the synthetic record's printed digests in place of the real ones (the synthetic spans'
-    inventories are not the real ones), plus a synthetic addendum item in the RS593 form and a draw attestation."""
+    inventories are not the real ones), plus a synthetic addendum item in the RS593 form."""
     text = RUN_STATE.read_text(encoding="utf-8")
     for real, row in zip(committed()["span_index"], doc["span_index"]):
         old = f"manifest sha256 `{real['offload_manifest_sha256_printed']}`"
         assert text.count(old) == 1, old
         text = text.replace(old, f"manifest sha256 `{row['offload_manifest_sha256_printed']}`")
-    if addendum is None:
-        addendum = [f"  - **{span['span_id'][3:-3]}** (attempt `{span['span_id']}`, close RS{span['close_item']}, "
-                    f"{len(span['files'])} files): offload manifest `{span['offload_manifest_sha256']}`. Synthetic."
-                    for span in doc["pins"]["spans"]]
-    if draw is None:
-        draw = [draw_bullet(doc["row7"]["sample"])]
-    return with_items(text, item_text(ADDENDUM, ADDENDUM_EPOCH, "Synthetic addendum", ["- **Spans** (18):", *addendum],
-                                      status=addendum_status),
-                      item_text(DRAW_ITEM, DRAW_EPOCH, "Synthetic draw", draw))
+    addendum = [f"  - **{span['span_id'][3:-3]}** (attempt `{span['span_id']}`, close RS{span['close_item']}, "
+                f"{len(span['files'])} files): offload manifest `{span['offload_manifest_sha256']}`. Synthetic."
+                for span in doc["pins"]["spans"]]
+    return with_items(text, item_text(ADDENDUM, ADDENDUM_EPOCH, "Synthetic addendum", ["- **Spans** (18):", *addendum]))
 
 
 class TestFinalRecord(unittest.TestCase):
     def setUp(self):
-        ruled(self)
+        synthetic_index(self)
 
     def test_a_filled_record_is_final_and_projects(self):
         synthetic = Synthetic()
@@ -513,25 +493,27 @@ class TestFinalRecord(unittest.TestCase):
         doc = final_record(Synthetic())
         doc["status"] = "draft"
         doc["review_record"]["receipts"][3]["verdict"] = "inadmissible"
-        doc["review_record"]["receipts"][3]["F04"]["classes"] = ["incoherent"]
         doc["review_record"]["spans"][4]["rows"]["6"] = "fail"
         doc["review_record"]["hand_tables"][0]["agreement"] = "disagrees"
         self.assertEqual(si.record_problems(doc), [])
         self.assertTrue(si.record_problems(doc, final=True))
 
     def test_member_order_is_not_significant_and_bad_shapes_do_not_crash(self):
-        doc = deepcopy(committed())
-        row = doc["span_index"][2]
-        row["issue_item"] = {"issued_epoch_s": row["issue_item"]["issued_epoch_s"], "number": row["issue_item"]["number"]}
-        self.assertEqual(si.record_problems(doc), [])
-        for mutate in (lambda d: d["span_index"][0]["kit_sha256_printed"][0].update(text=["651d1815"]),
-                       lambda d: d["row7"].update(sample=[{"span": 1}]),
-                       lambda d: d["row7"].update(records=[{"span_id": []}]),
-                       lambda d: d["lost_positions"][0].update(cell=[]),
-                       lambda d: d.update(review_record={"header": [], "spans": {}, "receipts": 1, "sources": None})):
+        with index_closed_at(RULED_INDEX_SHA256):           # the committed record, read at the ruled hash
             doc = deepcopy(committed())
-            mutate(doc)
-            self.assertTrue(si.record_problems(doc))
+            row = doc["span_index"][2]
+            row["issue_item"] = {"issued_epoch_s": row["issue_item"]["issued_epoch_s"],
+                                 "number": row["issue_item"]["number"]}
+            self.assertEqual(si.record_problems(doc), [])
+            for mutate in (lambda d: d["span_index"][0]["kit_sha256_printed"][0].update(text=["651d1815"]),
+                           lambda d: d["row7"].update(sample=[{"span": 1}]),
+                           lambda d: d["row7"].update(records=[{"span_id": []}]),
+                           lambda d: d["lost_positions"][0].update(cell=[]),
+                           lambda d: d.update(review_record={"header": [], "spans": {}, "receipts": 1,
+                                                             "sources": None})):
+                doc = deepcopy(committed())
+                mutate(doc)
+                self.assertTrue(si.record_problems(doc))
 
     def test_final_refuses_missing_or_wrong_evidence(self):
         cases = {
@@ -562,8 +544,6 @@ class TestFinalRecord(unittest.TestCase):
                                                                                  seat_family="anthropic"),
             "a family that is not the model's": lambda d: d["review_record"]["header"].update(seat_family="Claude"),
             "an unknown seat model": lambda d: d["review_record"]["header"].update(seat_model="Opus 5.5"),
-            "an open list without every receipt": lambda d: d["review_record"]["header"].update(
-                files_opened=d["review_record"]["header"]["files_opened"][:1]),
             "a missing marker with field values": lambda d: d["chain"][0].update(marker_sha256=si.MISSING),
             "outer lines on unrelated names": lambda d: d["chain"][0].update(
                 outer_sha256_lines=[f"{d['chain'][0]['sums_sha256']}  archive.bin", f"{'e' * 64}  other"]),
@@ -713,18 +693,20 @@ class TestMatch(unittest.TestCase):
             synthetic.replace(L005, receipt=synthetic_receipt(row, started={"epoch_s": epoch, "monotonic_ns": 1}))
             self.refused(synthetic, L005, 6)
 
-    def test_a_window_list_that_is_empty_or_malformed_refuses_row_six_and_a_formed_one_is_recorded(self):
+    def test_a_window_list_that_is_empty_malformed_or_not_the_printed_one_refuses_row_six(self):
         for windows in ([], ["invalid"], [None], ["02:00-02:35", 7]):
             synthetic = Synthetic()
             synthetic.replace(L005, receipt=synthetic_receipt(synthetic.row(L005), batch_windows=windows))
             self.refused(synthetic, L005, 6)
+        # RL-232 section 2.2: the printed window and a second one is not one window equal to the Check's print.
         synthetic = Synthetic()
         synthetic.replace(L005, receipt=synthetic_receipt(synthetic.row(L005), batch_windows=["02:00-02:35",
                                                                                               "13:14-13:15"]))
-        projection, refusals = synthetic.project()
+        self.refused(synthetic, L005, 6)
+        projection, refusals = Synthetic().project()
         self.assertEqual(refusals, [])
         self.assertEqual(next(s for s in projection["spans"] if s["span_id"] == L005)["batch_windows"],
-                         ["02:00-02:35", "13:14-13:15"])
+                         ["02:00-02:35"])
 
     def test_missing_files_refuse_row_seven_for_their_span(self):
         for receipt, sums in ((None, b"x"), (b"{}", None)):
@@ -803,12 +785,20 @@ class TestMatch(unittest.TestCase):
         _, refusals = synthetic.project()
         self.assertEqual(rows_of(refusals, L005), [7], refusals)
 
-    def test_the_file_count_binds_the_record_not_the_projection(self):
-        # RL-230 row 7 is two digest links; the count is checked where the record binds the inventory (chain, pins).
-        synthetic = Synthetic()
-        receipt = synthetic.candidates[synthetic.position(L005)].receipt_bytes
-        synthetic.replace(L005, sums=sums_for(receipt, 89, seed=L005))
-        self.assertEqual(synthetic.project()[1], [])
+    def test_a_wrong_line_count_refuses_row_seven_with_both_digests_right(self):
+        # RL-232 section 2.3: a pass needs both digest links and the Check's printed file count (90 for L005).
+        for files in (89, 91):
+            synthetic = Synthetic()
+            receipt = synthetic.candidates[synthetic.position(L005)].receipt_bytes
+            synthetic.replace(L005, sums=sums_for(receipt, files, seed=L005))     # the printed digest follows it
+            manifest_bytes = synthetic.candidates[synthetic.position(L005)].offload_manifest_bytes
+            self.assertTrue(si.printed_matches(synthetic.row(L005)["offload_manifest_sha256_printed"],
+                                               hashlib.sha256(manifest_bytes).hexdigest()))
+            self.assertEqual(dict(custody_pins.parse_offload_manifest(manifest_bytes))[si.RECEIPT_ENTRY],
+                             hashlib.sha256(receipt).hexdigest())
+            refusals = self.refused(synthetic, L005, 7)
+            self.assertEqual(rows_of(refusals, L005), [7], refusals)
+            self.assertIn("line count is not the file count the Check printed", refusals[0]["shape"])
 
     def test_a_filled_sums_digest_must_be_the_inventory_hashed(self):
         synthetic = Synthetic()
@@ -892,8 +882,9 @@ class TestCommandLine(unittest.TestCase):
             code = si.main(list(argv))
         return code, out.getvalue()
 
-    def test_the_branch_leaves_the_draw_procedure_unruled(self):
-        self.assertIsNone(si.DRAW_RULING)
+    def test_the_draw_is_ruled_by_rl232(self):
+        self.assertIn("RL-232 section 2.1", si.DRAW_RULING)
+        self.assertEqual((si.DRAW_SEED, list(si.DRAW_SAMPLE)), (230, RULED_SAMPLE))
 
     def test_validate_and_verify_public(self):
         code, text = self.run_main("validate", str(RECORD))
@@ -903,6 +894,11 @@ class TestCommandLine(unittest.TestCase):
         code, text = self.run_main("verify-public", str(RECORD), "--run-state", str(RUN_STATE), "--manifest",
                                    str(MANIFEST))
         self.assertEqual(code, 0, text)
+        # RL-232 section 1.2 removes validate --final --run-state and verify-public --as-of.
+        for argv in (("validate", str(RECORD), "--final", "--run-state", str(RUN_STATE)),
+                     ("verify-public", str(RECORD), "--run-state", str(RUN_STATE), "--as-of", "1")):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.run_main(*argv)
 
     def layout(self, tmp, synthetic):
         root, sums = tmp / "root", tmp / "sums"
@@ -918,8 +914,10 @@ class TestCommandLine(unittest.TestCase):
         return root, sums
 
     def project(self, tmp, root, sums):
-        return self.run_main("project", str(tmp / "record.json"), "--manifest", str(MANIFEST), "--root", str(root),
-                             "--sums", str(sums), "--out", str(tmp / "p.json"))
+        """``project`` on a layout(): its record is synthetic, so the index is closed at the synthetic hash."""
+        with index_closed_at(SYNTHETIC_INDEX_SHA256):
+            return self.run_main("project", str(tmp / "record.json"), "--manifest", str(MANIFEST), "--root",
+                                 str(root), "--sums", str(sums), "--out", str(tmp / "p.json"))
 
     def test_project_reads_every_entry_of_the_root_and_writes_only_when_nothing_refuses(self):
         synthetic = Synthetic()
@@ -1022,7 +1020,7 @@ class TestGateFindings(unittest.TestCase):
 
     def setUp(self):
         self.run_state = RUN_STATE.read_text(encoding="utf-8")
-        ruled(self)
+        synthetic_index(self)
 
     def public(self, doc=None, text=None):
         return si.public_problems(doc if doc is not None else committed(), text if text is not None else self.run_state)
@@ -1104,33 +1102,11 @@ class TestGateFindings(unittest.TestCase):
                 self.assertIn(f"{P1} row 7", text, side)
                 self.assertFalse((tmp / "p.json").exists())
 
-    # HIGH: a corrected Check is verified as the span's, in the RS593 form
-    def test_a_final_record_verifies_against_its_addendum_and_draw(self):
+    # HIGH: a final record's pins chain to their addendum (custody_pins; verify-public is the lead's aid)
+    def test_a_final_record_verifies_against_its_addendum(self):
         doc = final_record(Synthetic())
         self.assertEqual(si.record_problems(doc, final=True), [])
         self.assertEqual(self.public(doc, final_run_state(doc)), [])
-
-    def test_an_addendum_that_does_not_name_the_span_is_refused(self):
-        doc = final_record(Synthetic())
-        spans = doc["pins"]["spans"]
-        unrelated = [f"- Reference digest `{span['offload_manifest_sha256']}`." for span in spans]
-        found = self.public(doc, final_run_state(doc, addendum=unrelated))
-        self.assertEqual(len([p for p in found if "has 0 bullets naming the attempt" in p]), 18, found)
-        for name, change in (("label", lambda l: l.replace("**f2-inst-p1**", "**reference**")),
-                             ("close", lambda l: l.replace("close RS411", "close RS412")),
-                             ("files", lambda l: l.replace("124 files", "123 files")),
-                             ("digest label", lambda l: l.replace("offload manifest `", "archive `")),
-                             ("digest", lambda l: l.replace(spans[0]["offload_manifest_sha256"],
-                                                            spans[1]["offload_manifest_sha256"]))):
-            lines = [f"  - **{span['span_id'][3:-3]}** (attempt `{span['span_id']}`, close RS{span['close_item']}, "
-                     f"{len(span['files'])} files): offload manifest `{span['offload_manifest_sha256']}`."
-                     for span in spans]
-            lines[0] = change(lines[0])
-            found = self.public(doc, final_run_state(doc, addendum=lines))
-            self.assertTrue(any(p.startswith(f"pins {P1}: corrected check_item") for p in found), (name, found))
-        lines.append(lines[1])
-        found = self.public(doc, final_run_state(doc, addendum=lines))
-        self.assertTrue(any("has 2 bullets naming the attempt" in p for p in found), found)
 
     # MED: prints are read by label and clause, and every copy assertion counts
     def test_a_kit_digest_relabelled_queue_is_found(self):
@@ -1166,13 +1142,14 @@ class TestGateFindings(unittest.TestCase):
     def test_the_piece1_deviation_cannot_be_reversed(self):
         doc = deepcopy(committed())
         doc["row7"]["piece1_hand_read"]["deviation"] = "Signed before later issues."
-        self.assertTrue(any("piece1_hand_read" in p for p in si.record_problems(doc)))
+        with index_closed_at(RULED_INDEX_SHA256):
+            self.assertTrue(any("piece1_hand_read" in p for p in si.record_problems(doc)))
         found = self.public(text=self.scoped(473, '"issued_epoch_s": 1795146711,', '"issued_epoch_s": 1795146712,'))
         self.assertTrue(any("piece1_hand_read: the signing item does not carry" in p for p in found), found)
         found = self.public(text=self.scoped(473, "the piece-1 signature is late", "the piece-1 signature is on time"))
         self.assertTrue(any("does not record the signature as late" in p for p in found), found)
 
-    # HIGH: row-7 evidence is bound to its span and role, and the draw is pinned
+    # HIGH: a row-7 file serves one role, and the sample is the ruled draw
     def test_one_opaque_file_for_every_slot_is_refused(self):
         doc = final_record(Synthetic())
         shared = {"path": "desk/one.json", "sha256": "b" * 64, "selector": None}
@@ -1182,9 +1159,8 @@ class TestGateFindings(unittest.TestCase):
                     record[role] = dict(shared)
         found = si.record_problems(doc, final=True)
         self.assertTrue(any("one file named for two roles" in p for p in found), found)
-        self.assertTrue(any("without a row selector" in p for p in found), found)
 
-    def test_a_shared_file_needs_a_selector_per_span_and_one_role(self):
+    def test_a_shared_files_selector_names_its_span(self):
         doc = final_record(Synthetic())
         for record in doc["row7"]["records"]:
             record["q1"] = {"path": "desk/q1-all.json", "sha256": "b" * 64,
@@ -1193,23 +1169,15 @@ class TestGateFindings(unittest.TestCase):
         self.assertEqual(si.record_problems(doc, final=True), [])
         doc["row7"]["records"][1]["q1"]["selector"]["equals"] = P1
         self.assertTrue(si.record_problems(doc, final=True))
-        doc = final_record(Synthetic())
-        doc["row7"]["records"][1]["q1"]["sha256"] = doc["row7"]["records"][0]["q1"]["sha256"]
-        doc["row7"]["records"][1]["q1"]["path"] = doc["row7"]["records"][0]["q1"]["path"]
-        self.assertTrue(any("without a row selector" in p for p in si.record_problems(doc, final=True)))
 
-    def test_the_review_must_open_and_compare_the_row7_evidence(self):
-        doc = final_record(Synthetic())
-        header = doc["review_record"]["header"]
-        header["files_opened"] = [f for f in header["files_opened"] if f["root"] != "evidence"]
-        self.assertTrue(any("every row-7" in p for p in si.record_problems(doc, final=True)))
+    def test_the_review_must_compare_row7s_desk_final(self):
         doc = final_record(Synthetic())
         doc["review_record"]["sources"][2]["desk_final_sha256"] = "d" * 64
         self.assertTrue(any("compared desk-final is not row 7's" in p for p in si.record_problems(doc, final=True)))
 
-    def test_the_draw_is_pinned_by_its_attestation(self):
+    def test_the_sample_is_the_ruled_draw(self):
         doc = final_record(Synthetic())
-        doc["row7"]["draw"] = si.TODO_LEAD
+        doc["row7"]["sample"] = si.TODO_LEAD
         self.assertTrue(si.record_problems(doc, final=True))
         doc = final_record(Synthetic())
         doc["row7"]["sample"] = [row["attempt_id"] for row in doc["span_index"]]
@@ -1217,16 +1185,9 @@ class TestGateFindings(unittest.TestCase):
             if record["hand_table"] is None:
                 record["hand_table"] = evidence(record["span_id"], "hand_table")
         refresh_review(doc)
-        self.assertTrue(any("not the sample lm-inst-01.row7-draw.v1 draws" in p
-                            for p in si.record_problems(doc, final=True)))
-        doc = final_record(Synthetic())
-        found = self.public(doc, final_run_state(doc, draw=[draw_bullet(SAMPLE[1:])]))
-        self.assertTrue(any("row7.draw: item 701 prints another sample" in p for p in found), found)
-        found = self.public(doc, final_run_state(doc, draw=["- Seed noted elsewhere."]))
-        self.assertTrue(any("does not carry one '- **Row-7 sample**" in p for p in found), found)
-        doc["row7"]["draw"]["item"]["issued_epoch_s"] += 1
-        found = self.public(doc, final_run_state(doc))
-        self.assertTrue(any("row7.draw: item 701 is not a single typed" in p for p in found), found)
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(any("row7.sample: RL-232 section 2.1's sample" in p for p in found), found)
+        self.assertTrue(any("a hand table for exactly the sampled spans" in p for p in found), found)
 
     # MED: second records carry provenance and their disposition, and a contradiction holds
     def test_contradicting_outer_lines_are_recorded_and_hold(self):
@@ -1272,7 +1233,7 @@ class TestGateFindings(unittest.TestCase):
             lambda d: d["review_record"]["header"]["files_opened"].append({}),
             lambda d: d["review_record"]["header"].update(files_opened=[[]]),
             lambda d: d["review_record"]["header"]["files_opened"][0].update(path=[]),
-            lambda d: d["review_record"]["evidence"][0].update(span_field=[]),
+            lambda d: d["review_record"]["header"].update(brief_sha256=[]),
             lambda d: d["review_record"]["receipts"][0]["F01"].update(files=[{}]),
             lambda d: d["pins"]["spans"][0]["files"][0].update(path="\ud800"),
             lambda d: d["review_record"].update(evidence=None),
@@ -1298,7 +1259,7 @@ class TestGateRound2(unittest.TestCase):
 
     def setUp(self):
         self.run_state = RUN_STATE.read_text(encoding="utf-8")
-        ruled(self)
+        synthetic_index(self)
 
     def public(self, doc=None, text=None):
         return si.public_problems(doc if doc is not None else committed(), text if text is not None else self.run_state)
@@ -1312,67 +1273,14 @@ class TestGateRound2(unittest.TestCase):
     def final(self, doc):
         return si.record_problems(doc, final=True)
 
-    # HIGH 1: a desk-final is bound to its span and role
-    def test_swapped_desk_finals_and_their_comparisons_are_refused(self):
-        doc = final_record(Synthetic())
-        records, sources = doc["row7"]["records"], doc["review_record"]["sources"]
-        records[1]["desk_final"], records[2]["desk_final"] = records[2]["desk_final"], records[1]["desk_final"]
-        sources[1]["desk_final_sha256"], sources[2]["desk_final_sha256"] = (sources[2]["desk_final_sha256"],
-                                                                          sources[1]["desk_final_sha256"])
-        found = self.final(doc)
-        self.assertTrue(any("path does not name that span's attempt ID" in p for p in found), found)
-        self.assertTrue(any("review_record.evidence: 2 reference(s)" in p for p in found), found)
-        refresh_review(doc)                    # a seat that records the swapped files as each span's own
-        self.assertTrue(any("path does not name that span's attempt ID" in p for p in self.final(doc)))
-
-    def test_unnamed_paths_identical_bytes_and_shared_markers_are_refused(self):
-        doc = final_record(Synthetic())
-        for record in doc["row7"]["records"]:
-            record["desk_final"]["path"] = f"desk/final-{len(record['span_id'])}-{record['span_id'][-6:-3]}.json"
-        refresh_review(doc)
-        self.assertTrue(any("does not name that span's attempt ID" in p for p in self.final(doc)))
+    # HIGH 1: one file is one path
+    def test_identical_bytes_under_two_paths_are_refused(self):
         doc = final_record(Synthetic())
         doc["row7"]["records"][3]["q1"]["sha256"] = doc["row7"]["records"][4]["q1"]["sha256"]
         refresh_review(doc)
         self.assertTrue(any("one sha256 named under two paths" in p for p in self.final(doc)))
-        doc = final_record(Synthetic())
-        for entry in doc["review_record"]["evidence"]:
-            entry["role_field"] = {"field": "schema", "value": "synthetic.desk_final.v1"}
-        self.assertTrue(any("each role has one marker" in p for p in self.final(doc)))
-        doc = final_record(Synthetic())
-        doc["review_record"]["evidence"][5]["span_field"]["value"] = P1
-        self.assertTrue(any("review_record.evidence: 1 reference(s)" in p for p in self.final(doc)))
-        doc = final_record(Synthetic())
-        doc["review_record"]["evidence"] = doc["review_record"]["evidence"][:-1]
-        self.assertTrue(any("one entry per row-7 reference" in p for p in self.final(doc)))
 
-    # HIGH 2: the draw is the whole printed list, under a named procedure the research lead approved
-    def test_the_whole_sample_list_is_read_and_the_procedure_named(self):
-        doc = final_record(Synthetic())
-        self.assertEqual(self.public(doc, final_run_state(doc)), [])
-        extra = [draw_bullet(SAMPLE + ["cq-f2-inst-04-l001-l002-a1"])]
-        self.assertTrue(any("1 entry(s) that are not index attempt IDs" in p
-                            for p in self.public(doc, final_run_state(doc, draw=extra))))
-        twice = [draw_bullet(SAMPLE[:1] + SAMPLE)]
-        self.assertTrue(any("prints an attempt twice" in p for p in self.public(doc, final_run_state(doc, draw=twice))))
-        bare = ["- **Row-7 sample** (seed `2026120101`): " + ", ".join(f"`{a}`" for a in SAMPLE) + "."]
-        self.assertTrue(any("does not carry one '- **Row-7 sample**" in p
-                            for p in self.public(doc, final_run_state(doc, draw=bare))))
-        other = [draw_bullet(SAMPLE, procedure="by hand")]
-        self.assertTrue(any("names another procedure" in p
-                            for p in self.public(doc, final_run_state(doc, draw=other))))
-        prose = ["- **Row-7 sample** (seed `2026120101`, procedure `lm-inst-01.row7-draw.v1`): "
-                 + ", ".join(f"`{a}`" for a in SAMPLE) + " and one more."]
-        self.assertTrue(any("not a list of backticked attempt IDs" in p
-                            for p in self.public(doc, final_run_state(doc, draw=prose))))
-
-    def test_no_record_is_final_before_the_procedure_is_ruled(self):
-        doc = final_record(Synthetic())
-        self.assertEqual(self.final(doc), [])
-        with mock.patch.object(si, "DRAW_RULING", None):
-            self.assertTrue(any("awaits the research lead's approval" in p for p in self.final(doc)))
-        self.assertEqual(si.DRAW_RULING, RULED)           # only this test's patch; the module's own value is None
-
+    # HIGH 2: the draw replays from its seed
     def test_the_draw_replays_from_the_seed(self):
         rows = committed()["span_index"]
         sample = si.draw_sample(SEED, rows)
@@ -1384,19 +1292,7 @@ class TestGateRound2(unittest.TestCase):
                                                              "f2-inst-03"])
         self.assertNotEqual({tuple(si.draw_sample(seed, rows)) for seed in range(40)}, {tuple(sample)})
 
-    # MED 3: a corrected Check is a unique, issued lead item
-    def test_a_draft_addendum_or_a_second_digest_is_refused(self):
-        doc = final_record(Synthetic())
-        found = self.public(doc, final_run_state(doc, addendum_status="DRAFT"))
-        self.assertEqual(len([p for p in found if "issued and in force" in p]), 18, found)
-        lines = [f"  - **{span['span_id'][3:-3]}** (attempt `{span['span_id']}`, close RS{span['close_item']}, "
-                 f"{len(span['files'])} files): offload manifest `{span['offload_manifest_sha256']}`."
-                 for span in doc["pins"]["spans"]]
-        lines[0] += f" Also offload manifest `{'0' * 64}`."
-        found = self.public(doc, final_run_state(doc, addendum=lines))
-        self.assertTrue(any(p.startswith(f"pins {P1}: corrected check_item") and "more than one" in p for p in found),
-                        found)
-
+    # MED 3: RUN_STATE's typed items validate
     def test_an_item_with_two_typed_headers_is_refused(self):
         items = si.run_state_items(self.run_state)
         block = items[461][items[461].index("```item"):]
@@ -1441,26 +1337,12 @@ class TestGateRound2(unittest.TestCase):
         line = "Check the kit sha256 " + committed()["span_index"][-1]["kit_sha256"] + " and the queue hashes"
         self.assertEqual(si._kit_label(line, line.index("2868")), "")
 
-    # MED 5: the review header names the ruled seat and every file it used
-    def test_the_seat_and_its_opened_files_are_the_ruled_ones(self):
+    # MED 5: the review header names the ruled seat, and files_opened is a typed list
+    def test_the_seat_is_the_ruled_one_and_files_opened_is_typed(self):
         cases = {
             "a Gemini seat": lambda d: d["review_record"]["header"].update(seat_model="gemini-4-neon",
                                                                            seat_family="google"),
             "a Sol 6.1 seat": lambda d: d["review_record"]["header"].update(seat_model="gpt-6.1-sol"),
-            "no inventories": lambda d: d["review_record"]["header"].update(files_opened=[
-                f for f in d["review_record"]["header"]["files_opened"] if f["root"] != "sums"]),
-            "no leg records": lambda d: d["review_record"]["header"].update(files_opened=[
-                f for f in d["review_record"]["header"]["files_opened"] if "leg_record" not in f["path"]]),
-            "an opened file that is not a pin": lambda d: d["review_record"]["header"]["files_opened"].append(
-                {"root": "restore", "path": f"{d['review_record']['spans'][0]['receipt_directory']}/x.json",
-                 "sha256": "a" * 64}),
-            "an opened receipt with other bytes": lambda d: d["review_record"]["header"]["files_opened"][0].update(
-                sha256="a" * 64),
-            "one sentence for five predicates": lambda d: [d["review_record"]["receipts"][2][f].update(
-                shape="as the writer spells it") for f in si.F_KEYS],
-            "an observation from an unopened file": lambda d: d["review_record"]["receipts"][2]["F02"].update(
-                files=["elsewhere/leg.json"]),
-            "an observation with no file": lambda d: d["review_record"]["receipts"][2]["F02"].update(files=[]),
             "files opened as bare paths": lambda d: d["review_record"]["header"].update(files_opened=[
                 f["path"] for f in d["review_record"]["header"]["files_opened"]]),
         }
@@ -1542,7 +1424,7 @@ class TestGateRound3(unittest.TestCase):
 
     def setUp(self):
         self.run_state = RUN_STATE.read_text(encoding="utf-8")
-        ruled(self)
+        synthetic_index(self)
 
     def public(self, doc=None, text=None, **kwargs):
         return si.public_problems(doc if doc is not None else committed(), text if text is not None else self.run_state,
@@ -1557,22 +1439,7 @@ class TestGateRound3(unittest.TestCase):
     def final(self, doc):
         return si.record_problems(doc, final=True)
 
-    # HIGH 1: the seat opens operational files only, and F01-F05 cite only those
-    def test_a_pinned_stream_in_files_opened_is_refused(self):
-        doc = final_record(Synthetic())
-        self.assertEqual(self.final(doc), [])
-        span = doc["review_record"]["spans"][0]
-        pins = {f["path"]: f["sha256"] for f in doc["pins"]["spans"][0]["files"]}
-        stream = next(path for path in pins if path not in si.operational_files(doc["span_index"][0]))
-        doc["review_record"]["header"]["files_opened"].append(
-            {"root": "restore", "path": f"{span['receipt_directory']}/{stream}", "sha256": pins[stream]})
-        found = self.final(doc)
-        self.assertTrue(any("1 pinned file(s) that are not operational" in p for p in found), found)
-        doc["review_record"]["receipts"][0]["F01"]["files"].append(f"{span['receipt_directory']}/{stream}")
-        found = self.final(doc)
-        self.assertTrue(any("an F01-F05 observation read from a file" in p for p in found), found)
-
-    # HIGH 2: each sampled hand table is compared with the desk-final, and a disagreement holds
+    # HIGH 1: each sampled hand table is compared with the desk-final, and a disagreement holds
     def test_every_sampled_hand_table_has_a_bound_comparison(self):
         doc = final_record(Synthetic())
         doc["review_record"]["hand_tables"] = []
@@ -1592,33 +1459,6 @@ class TestGateRound3(unittest.TestCase):
         doc = final_record(Synthetic())
         del doc["review_record"]["hand_tables"]
         self.assertTrue(self.final(doc))
-
-    def test_f01_to_f05_are_predicate_classes_with_writers_at_the_pin(self):
-        def mutated(change):
-            doc = final_record(Synthetic())
-            change(doc["review_record"]["receipts"][2])
-            return self.final(doc)
-        found = mutated(lambda r: r["F01"].update(classes=["absent"]))          # an F02 class under F01
-        self.assertTrue(any("not distinct classes of that predicate's own vocabulary" in p for p in found), found)
-        found = mutated(lambda r: r["F05"].update(classes=["slope", "slope"]))
-        self.assertTrue(any("not distinct classes of that predicate's own vocabulary" in p for p in found), found)
-        found = mutated(lambda r: r.update(verdict="inadmissible"))
-        self.assertTrue(any("1 verdict(s) that are not what the classes found make them" in p for p in found), found)
-        found = mutated(lambda r: r["F04"].update(classes=["incoherent"]))
-        self.assertTrue(any("1 verdict(s) that are not what the classes found make them" in p for p in found), found)
-        for writer in ("file.py:12", "scripts/cadence_legs_runner.py:872", "joulewise/cadence/legs.py:9999"):
-            found = mutated(lambda r: r["F03"].update(writer=writer))
-            self.assertTrue(any("1 writer location(s) that are not a line of a writer at the spans' pin" in p
-                                for p in found), (writer, found))
-        found = mutated(lambda r: r["F03"].update(classes=[]))
-        self.assertTrue(any("F01-F05 each {classes, shape" in p for p in found), found)
-        doc = final_record(Synthetic())
-        receipt = doc["review_record"]["receipts"][2]
-        receipt["verdict"] = "inadmissible"
-        receipt["F05"]["classes"] = ["load", "other_kind"]
-        found = self.final(doc)
-        self.assertEqual([p for p in found if "verdict" in p and "classes" in p], [], found)
-        self.assertTrue(any("an inadmissible receipt" in p for p in found), found)
 
     # MED 3: each public assertion is read from the clause it describes
     def test_an_unquoted_wrong_pin_or_a_wrong_generic_kit_digest_on_the_issue_line_is_found(self):
@@ -1649,23 +1489,6 @@ class TestGateRound3(unittest.TestCase):
         found = self.public(text=self.scoped(411, "(item 406) CHECK", "(item 405) CHECK"))
         self.assertIn("span_index[0] cq-f2-inst-p1-a1: the Check item's heading does not check this span, and only it",
                       found)
-
-    # MED 4: authority is derived at a documented verification epoch, expiry included
-    def test_an_expired_corrected_check_is_not_in_force(self):
-        doc = final_record(Synthetic())
-        header = (f'"expires_epoch_s": null, "issued_epoch_s": {ADDENDUM_EPOCH}, "number": {ADDENDUM}')
-        text = final_run_state(doc)
-        self.assertEqual(text.count(header), 1)
-        expired = text.replace(header, header.replace("null", str(ADDENDUM_EPOCH + 50)))
-        self.assertEqual(si.verification_epoch(doc, si.typed_state(expired)), DRAW_EPOCH)
-        found = self.public(doc, expired)
-        self.assertEqual(len([p for p in found if "in force at the verification epoch" in p]), 18, found)
-        self.assertEqual(self.public(doc, expired, as_of_epoch_s=ADDENDUM_EPOCH + 10), [])
-        draw = (f'"expires_epoch_s": null, "issued_epoch_s": {DRAW_EPOCH}, "number": {DRAW_ITEM}')
-        lapsed = text.replace(draw, draw.replace("null", str(DRAW_EPOCH + 50)))
-        self.assertEqual(self.public(doc, lapsed), [])
-        found = self.public(doc, lapsed, as_of_epoch_s=DRAW_EPOCH + 60)
-        self.assertTrue(any(p.startswith(f"row7.draw: item {DRAW_ITEM}") for p in found), found)
 
     # MED 5: no agreement before both directory names exist
     def test_the_original_directory_cannot_agree_before_the_review(self):
@@ -1734,7 +1557,8 @@ class TestGateRound3(unittest.TestCase):
         top = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
         self.assertFalse(any(isinstance(node, ast.ImportFrom) and (node.module or "").startswith("scripts")
                              for node in top))
-        with mock.patch.dict(sys.modules, {"scripts": None, "scripts.run_state_items": None}):
+        with mock.patch.dict(sys.modules, {"scripts": None, "scripts.run_state_items": None}), \
+                index_closed_at(RULED_INDEX_SHA256):
             with self.assertRaises(si.Refused):
                 si.typed_state(self.run_state)
             runner = TestCommandLine()
@@ -1744,28 +1568,236 @@ class TestGateRound3(unittest.TestCase):
             code, text = runner.run_main("validate", str(RECORD))
             self.assertEqual(code, 0, text)
 
-    # RULING (draw): a final record is validated with its public attestation
-    def test_validate_final_reads_the_public_items(self):
-        doc = final_record(Synthetic())
+
+class TestRL232(unittest.TestCase):
+    """RL-232 (research lead, 2026-12-02), the narrowed spec: the index closed by hash (section 1.2), the three header
+    pins (section 1.1 item 1), the draw at seed 230 (section 2.1), row 6's one window (2.2), row 7's line count (2.3),
+    what a final record refuses (section 3 item 5), and gate round 4's crash and outer.sha256 fixes (section 3 item
+    1). No real receipt, inventory or row-7 file is opened."""
+
+    def validate_file(self, doc):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "record.json"
+            path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+            return TestCommandLine().run_main("validate", str(path))
+
+    # Section 1.2: validate refuses an index whose canonical sha256 is not RL-232's
+    def test_the_index_is_closed_by_rl232s_hash(self):
+        self.assertEqual(si.INDEX_SHA256, RULED_INDEX_SHA256)
+        self.assertEqual(si.canonical_sha256(committed()["span_index"]), RULED_INDEX_SHA256)
+        changes = {
+            "a printed form dropped": lambda rows: rows[0]["kit_sha256_printed"].pop(),
+            "another printed window": lambda rows: rows[5].update(batch_window_check_printed="02:00-02:36"),
+            "another file count": lambda rows: rows[0].update(offload_manifest_files_printed=125),
+            "another Check epoch": lambda rows: rows[0]["check_item"].update(
+                issued_epoch_s=rows[0]["check_item"]["issued_epoch_s"] + 1),
+        }
+        for name, change in changes.items():
+            doc = committed()
+            change(doc["span_index"])
+            self.assertEqual(si.index_problems(doc["span_index"]), [], name)       # still a well-formed index
+            self.assertTrue(any("closes by hash" in p for p in si.record_problems(doc)), name)
+            code, text = self.validate_file(doc)
+            self.assertEqual(code, 2, (name, text))
+            self.assertIn("closes by hash", text)
+
+    # Section 2.1: draw_sample at seed 230 gives the five RL-232 lists, and the record names exactly those
+    def test_draw_sample_at_230_gives_rl232s_five(self):
+        rows = committed()["span_index"]
+        self.assertEqual(si.draw_sample(230, rows), RULED_SAMPLE)
+        required = {lost["attempt_id"] for lost in si.LOST}       # the procedure, recomputed here
+        chosen = set(required)
+        for kit in si.KITS:
+            pool = [row["attempt_id"] for row in rows if row["kit_id"] == kit and row["attempt_id"] not in required]
+            chosen.add(min(pool, key=lambda attempt: hashlib.sha256(
+                f"lm-inst-01.row7-draw.v1|230|{attempt}".encode("utf-8")).hexdigest()))
+        self.assertEqual([row["attempt_id"] for row in rows if row["attempt_id"] in chosen], RULED_SAMPLE)
+
+    def test_another_seed_or_sample_refuses(self):
+        rows = committed()["span_index"]
+        other = next(seed for seed in range(231, 400) if si.draw_sample(seed, rows) != RULED_SAMPLE)
+        draft = committed()
+        draft["row7"].update(seed=230, sample=list(RULED_SAMPLE))
+        draft["todo"] = [entry for entry in draft["todo"] if entry["path"] not in ("$.row7.seed", "$.row7.sample")]
+        self.assertEqual(si.record_problems(draft), [])
+        cases = (("another seed", 231, RULED_SAMPLE), ("the seed as a float", 230.0, RULED_SAMPLE),
+                 ("the seed as text", "230", RULED_SAMPLE), ("the seed as a boolean", True, RULED_SAMPLE),
+                 ("another seed's sample", 230, si.draw_sample(other, rows)),
+                 ("another seed and its own sample", other, si.draw_sample(other, rows)),
+                 ("four of the five", 230, RULED_SAMPLE[:4]), ("the five out of order", 230, RULED_SAMPLE[::-1]),
+                 ("every span", 230, [row["attempt_id"] for row in rows]))
+        for name, seed, sample in cases:
+            doc = deepcopy(draft)
+            doc["row7"].update(seed=seed, sample=list(sample))
+            found = si.record_problems(doc)
+            self.assertTrue(any(p.startswith(("row7.seed:", "row7.sample:")) for p in found), (name, found))
+        with index_closed_at(SYNTHETIC_INDEX_SHA256):
+            doc = final_record(Synthetic())
+            self.assertEqual(si.record_problems(doc, final=True), [])
+            doc["row7"]["seed"] = other
+            self.assertTrue(any(p.startswith("row7.seed:") for p in si.record_problems(doc, final=True)))
+
+    # Section 2.2: row 6 refuses another window, two windows and none; the named spans pass on 13:14-13:15 only
+    def test_row_six_refuses_another_window_two_windows_and_none(self):
+        printed = Synthetic().row(L005)["batch_window_check_printed"]
+        self.assertEqual(printed, "02:00-02:35")
+        cases = (("another window", ["04:17-04:59"]), ("the named spans' window", [si.ARG_NAMED]),
+                 ("the printed window twice", [printed, printed]), ("a second window", [printed, "04:17-04:59"]),
+                 ("no window", []))
+        for name, windows in cases:
+            synthetic = Synthetic()
+            synthetic.replace(L005, receipt=synthetic_receipt(synthetic.row(L005), batch_windows=windows))
+            projection, refusals = synthetic.project()
+            self.assertIsNone(projection, name)
+            self.assertEqual(rows_of(refusals, L005), [6], (name, refusals))
+            self.assertNotIn("04:17", json.dumps(refusals), name)
+
+    def test_the_two_named_spans_pass_on_their_printed_window_only(self):
+        named = committed()["arg_named_spans"]
+        projection, refusals = Synthetic().project()
+        self.assertEqual(refusals, [])
+        self.assertEqual({s["span_id"]: s["batch_windows"] for s in projection["spans"] if s["span_id"] in named},
+                         {span: [si.ARG_NAMED] for span in named})
+        for span in named:
+            synthetic = Synthetic()
+            synthetic.replace(span, receipt=synthetic_receipt(synthetic.row(span), batch_windows=["02:00-02:35"]))
+            _, refusals = synthetic.project()
+            self.assertEqual(rows_of(refusals, span), [6], refusals)
+
+    # Section 2.3: row 7 refuses a wrong line count with both digests right, by span and row, printing no count
+    def test_a_wrong_line_count_refuses_row_seven_through_the_command_line(self):
+        synthetic = Synthetic()
+        receipt = synthetic.candidates[synthetic.position(L005)].receipt_bytes
+        synthetic.replace(L005, sums=sums_for(receipt, 89, seed=L005))
         runner = TestCommandLine()
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            record = tmp / "record.json"
-            record.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-            code, text = runner.run_main("validate", str(record), "--final")
-            self.assertEqual(code, 2, text)
-            self.assertIn("validate --final needs --run-state", text)
-            good = tmp / "RUN_STATE.md"
-            good.write_text(final_run_state(doc), encoding="utf-8")
-            code, text = runner.run_main("validate", str(record), "--final", "--run-state", str(good))
-            self.assertEqual(code, 0, text)
-            doc["row7"]["draw"]["item"]["number"] = DRAW_ITEM + 1
+            tmp = Path(tmp).resolve()
+            root, sums = runner.layout(tmp, synthetic)
+            with index_closed_at(si.canonical_sha256(synthetic.doc["span_index"])):
+                code, text = runner.run_main("project", str(tmp / "record.json"), "--manifest", str(MANIFEST),
+                                             "--root", str(root), "--sums", str(sums), "--out", str(tmp / "p.json"))
+            self.assertFalse((tmp / "p.json").exists())
+        self.assertEqual(code, 2, text)
+        self.assertIn(f"{L005} row 7: the offload manifest's line count is not the file count the Check printed",
+                      text)
+        self.assertEqual(text.count(" row "), 1, text)
+        self.assertNotIn("89", text)
+
+    # Section 1.1 item 1: the brief, sandbox-profile and output pins
+    def test_the_three_pins_may_wait_for_the_seat_in_a_draft_only(self):
+        synthetic_index(self)
+        doc = final_record(Synthetic())
+        doc["status"] = "draft"
+        for name in si.SEAT_PINS:
+            doc["review_record"]["header"][name] = si.TODO_REVIEW_SEAT
+        doc["todo"] = [{"path": f"$.review_record.header.{name}", "owner": si.TODO_REVIEW_SEAT,
+                        "what": "synthetic (test)"} for name in si.SEAT_PINS]
+        self.assertEqual(si.record_problems(doc), [])
+        doc["status"] = "final"
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(any(p.startswith("review_record.header: pin_list_sha256; brief_sha256") for p in found), found)
+        self.assertTrue(any("carries no TODO token" in p for p in found), found)
+        doc["status"] = "draft"
+        doc["review_record"]["header"]["output_sha256"] = "A" * 64
+        doc["todo"] = doc["todo"][:2]
+        self.assertTrue(any(p.startswith("review_record.header:") for p in si.record_problems(doc)))
+
+    # Section 3 item 5: a final record refuses on any TODO, any hold, a missing pin of the three, a seat other than
+    # Sol 6.2, a changed index or a hand table off the sample
+    def test_a_final_record_refuses_each_case_of_section_3_item_5(self):
+        synthetic_index(self)
+        self.assertEqual(si.record_problems(final_record(Synthetic()), final=True), [])
+
+        def todo(path, owner, change):
+            def mutate(doc):
+                change(doc)
+                doc["todo"] = [{"path": path, "owner": owner, "what": "synthetic (test)"}]
+            return mutate
+
+        def off_sample(doc):
+            record = next(r for r in doc["row7"]["records"] if r["span_id"] not in SAMPLE)
+            record["hand_table"] = evidence(record["span_id"], "hand_table")
             refresh_review(doc)
-            record.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-            self.assertEqual(si.record_problems(doc, final=True), [])
-            code, text = runner.run_main("validate", str(record), "--final", "--run-state", str(good))
-            self.assertEqual(code, 1, text)
-            self.assertIn(f"PROBLEM row7.draw: item {DRAW_ITEM + 1}", text)
+
+        def header(**changes):
+            return lambda doc: doc["review_record"]["header"].update(**changes)
+
+        cases = {
+            "a TODO pin": todo("$.review_record.header.sandbox_sha256", si.TODO_REVIEW_SEAT,
+                               header(sandbox_sha256=si.TODO_REVIEW_SEAT)),
+            "a TODO chain value": todo("$.chain[*].marker_sha256", si.TODO_MAGISTRATE,
+                                       lambda doc: doc["chain"][0].update(marker_sha256=si.TODO_MAGISTRATE)),
+            "a TODO seed": todo("$.row7.seed", si.TODO_LEAD, lambda doc: doc["row7"].update(seed=si.TODO_LEAD)),
+            "a TODO review": todo("$.review_record", si.TODO_REVIEW_SEAT,
+                                  lambda doc: doc.update(review_record=si.TODO_REVIEW_SEAT)),
+            "a failed row": lambda doc: doc["review_record"]["spans"][4]["rows"].update({"7": "fail"}),
+            "an inadmissible receipt": lambda doc: doc["review_record"]["receipts"][3].update(verdict="inadmissible"),
+            "differing verdicts": lambda doc: doc["review_record"]["sources"][1].update(seat_verdict="inadmissible"),
+            "a disagreeing hand table": lambda doc: doc["review_record"]["hand_tables"][2].update(
+                agreement="disagrees"),
+            "a contradicting second record": lambda doc: (
+                doc["chain"][1].update(marker_manifest_sha256="0" * 64),
+                doc["chain"][1]["witnesses"]["marker"].update(disposition="contradicts")),
+            "an Opus seat": header(seat_model="claude-opus-5-5", seat_family="anthropic"),
+            "a Mythos seat": header(seat_model="claude-mythos-5-2", seat_family="anthropic"),
+            "a Sol 6.1 seat": header(seat_model="gpt-6.1-sol"),
+            "a Gemini seat": header(seat_model="gemini-4-neon", seat_family="google"),
+            "a changed index": lambda doc: doc["span_index"][5].update(batch_window_check_printed="02:00-02:36"),
+            "a hand table off the sample": off_sample,
+        }
+        for name in si.SEAT_PINS:
+            cases[f"no {name}"] = lambda doc, name=name: doc["review_record"]["header"].pop(name)
+            cases[f"{name} null"] = header(**{name: None})
+            cases[f"{name} short"] = header(**{name: "a" * 63})
+            cases[f"{name} uppercase"] = header(**{name: "A" * 64})
+        for name, mutate in cases.items():
+            doc = final_record(Synthetic())
+            mutate(doc)
+            self.assertTrue(si.record_problems(doc, final=True), name)
+            code, text = self.validate_file(doc)
+            self.assertEqual(code, 2, (name, text))
+
+    # Section 3 item 1: gate round 4's crashes (a null desk-final, an unbounded writer line) and outer.sha256's form
+    def test_a_null_desk_final_or_a_long_writer_line_does_not_raise(self):
+        synthetic_index(self)
+        for role in ("desk_final", "q1"):
+            doc = final_record(Synthetic())
+            next(r for r in doc["row7"]["records"] if r["hand_table"] is not None)[role] = None
+            found = si.record_problems(doc, final=True)                 # a TypeError at round 4
+            self.assertTrue(any(p.startswith("row7.records:") for p in found), (role, found))
+            code, text = self.validate_file(doc)
+            self.assertEqual(code, 2, text)
+            self.assertTrue(text.startswith("REFUSED row7.records:"), text)
+        doc = final_record(Synthetic())
+        doc["review_record"]["receipts"][2]["F03"]["writer"] = "scripts/cadence_legs_runner.py:" + "9" * 5000
+        # A ValueError at round 4. The line is no longer read as a number: its truth is the reader's (RL-232 1.1).
+        self.assertEqual(si.record_problems(doc, final=True), [])
+        doc["review_record"]["receipts"][2]["F03"].update(classes=["absent"], files=[])    # the removed members
+        self.assertTrue(any(p.startswith("review_record.receipts:") for p in si.record_problems(doc, final=True)))
+
+    def test_outer_lines_as_rs347s_recipe_writes_them_are_compared_by_name(self):
+        synthetic_index(self)
+        stage = "/synthetic/stage"
+        doc = final_record(Synthetic())
+        for entry in doc["chain"]:
+            plan = entry["attempt_id"]
+            entry["outer_sha256_lines"] = [f"{'e' * 64}  {stage}/{plan}/{plan}.tgz.enc",
+                                           f"{entry['sums_sha256']}  {stage}/{plan}/{plan}.SHA256SUMS"]
+        self.assertEqual(si.record_problems(doc, final=True), [])
+        lines = doc["chain"][0]["outer_sha256_lines"]
+        lines[1] = "0" * 64 + lines[1][64:]                     # the named line still binds its digest
+        found = si.record_problems(doc, final=True)
+        self.assertTrue(any("chain[0].witnesses.outer_sha256: recorded agrees" in p for p in found), found)
+        for names in ((f"{stage}/{P1}.tgz.enc", f"{stage}/{P1}.SHA256SUMS.bak"),
+                      (f"{stage}/{P1}.tgz.enc/", f"{stage}/{P1}.SHA256SUMS"),
+                      (f"{stage}/{P1}.SHA256SUMS", f"{stage}/{P1}.SHA256SUMS"),
+                      (f"{P1}.tgz.enc/x", f"{P1}.SHA256SUMS")):
+            doc = final_record(Synthetic())
+            sums = doc["chain"][0]["sums_sha256"]
+            doc["chain"][0]["outer_sha256_lines"] = [f"{'e' * 64}  {names[0]}", f"{sums}  {names[1]}"]
+            found = si.record_problems(doc, final=True)
+            self.assertTrue(any(p.startswith("chain[0].outer_sha256_lines: one line for <plan>.SHA256SUMS")
+                                for p in found), (names, found))
 
 
 if __name__ == "__main__":
