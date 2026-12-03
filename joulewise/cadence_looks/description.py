@@ -778,8 +778,8 @@ def _typed_receipt(snapshot, receipt_path, raw):
             "index, and the manifest pins no input record that holds one (RL-233 section 1.6)")
     span = snapshot.span_index.for_directory(relative(receipt_path).parent.name)["attempt_id"]
     typed = pin_a.receipt(record, span=span, attempt=spans.attempt_number(span))
-    # RL-233 section 1.3: with no fresh soak the span refuses. The check is here, where every path of the census
-    # takes its receipt: a member's, and a drop witness's, which is all a span that closed with no member has.
+    # RL-233 section 1.3: with no fresh soak the span refuses, whether the census reads it as a member's
+    # receipt, a drop witness, or an empty close from the index.
     require(typed["fresh_soak"] is True, f"{span}: pin-A record member steps soak, soak_reference: no fresh soak "
             "for the issued span (RL-233 section 1.3)")
     return typed
@@ -970,14 +970,8 @@ def _drop_witness(snapshot, key, role, path, kit_id, kit, kit_sha):
                 and type(members) is list and all(token(leg, LEG) for leg in members) and len(set(members)) == len(members)
                 and all(item.startswith(kit_id + "/") and item.rsplit("/", 1)[1] not in members for item in unrun),
                 "drop witness is not a closed span for the committed kit")
-        span_id, span_source, _ = _span_identity(snapshot, path, witness, payload, kit, kit_sha)
+        span_id, _, _ = _span_identity(snapshot, path, witness, payload, kit, kit_sha)
         witness = dict(witness, span_id=span_id)
-        if snapshot.span_index is not None:
-            # A span that closed with no member reaches the census through this witness alone, and its receipt
-            # is authenticated here as a member's is: it owes the stage-1 evidence the same row.
-            witness["provenance"] = _span_provenance(
-                snapshot, span_id, span_source, path, payload, witness,
-                snapshot.row7_sample is not None and span_id in snapshot.row7_sample)
         if snapshot.input_spans is not None:
             require(witness.get("runner_pin") == kit["frozen"]["commit"]
                     and path == f"ops/{relative(path).parent.name}/runner_receipt.json"
@@ -986,7 +980,9 @@ def _drop_witness(snapshot, key, role, path, kit_id, kit, kit_sha):
     else:
         require(witness.get("final") is True and type(witness.get("queue_id")) is str and bool(witness["queue_id"]),
                 "drop witness is not a final queue record")
-    return digest(payload), ((path, witness) if role == "receipt" and not members else None)
+    # Only the frozen fixture route takes an empty close from a drop witness. The registered route has an index.
+    empty_close = (path, witness) if snapshot.span_index is None and role == "receipt" and not members else None
+    return digest(payload), empty_close
 
 
 def _dropped(snapshot, row, kit_id, kit, kit_sha):
@@ -1022,15 +1018,43 @@ def _dropped(snapshot, row, kit_id, kit, kit_sha):
 
 
 def _account_unrun(positions, unrun):
-    """Every issued position a member span's receipt has no row for is terminal through an authorized drop.
+    """Every issued position a span's receipt has no row for is terminal through an authorized drop.
 
-    ``unrun`` is, per member span, the position keys of the roster legs its receipt has no row for. Such a leg
+    ``unrun`` is, per span, the position keys of the roster legs its receipt has no row for. Such a leg
     has no record to read as a member, so its position can only have reached ``positions`` as a drop the lead's
     typed item authorizes; this states that, by span and position, where the bundle is reconciled."""
     for span_id, keys in unrun.items():
         for key in keys:
             require(key in positions and positions[key]["disposition"].startswith("dropped:"),
                     f"{span_id}: issued position {key} has no receipt row and no authorized drop")
+
+
+def _indexed_empty_closes(snapshot, kits, issued, positions):
+    """Resolve the pinned receipts of indexed spans that have no roster member.
+
+    RL-190 section 3.1 lets a final queue witness every drop in a span. Its empty receipt still owes a
+    fresh soak, the RL-230 index match and a row of RL-233 stage-1 evidence.
+    """
+    member_paths = {path for _, path, _ in issued.values()}
+    empty_closes = {}
+    for directory in snapshot.input_checks:
+        path = f"ops/{directory}/runner_receipt.json"
+        if path in member_paths:
+            continue
+        row = next((row for attempt, row in snapshot.span_index.rows.items()
+                    if spans.directory_fits(directory, attempt)), None)
+        if row is None:
+            continue  # Reconciliation still rejects unindexed bundles of an admitted kit.
+        raw = snapshot.operational_bytes("receipt", path)
+        receipt = _typed_receipt(snapshot, path, raw)
+        kit, kit_sha = kits[row["kit_id"]]
+        span, source, _ = _span_identity(snapshot, path, receipt, raw, kit, kit_sha)
+        require(receipt["closed"] and not receipt["member_legs"], f"{span}: indexed receipt is not an empty close")
+        _account_unrun(positions, {span: receipt["unrun"]})
+        sampled = snapshot.row7_sample is not None and span in snapshot.row7_sample
+        provenance = _span_provenance(snapshot, span, source, path, raw, receipt, sampled)
+        empty_closes[path] = dict(receipt, span_id=span, provenance=provenance)
+    return empty_closes
 
 
 def _reconcile_bundles(snapshot, kits, issued, empty_closes):
@@ -1119,6 +1143,8 @@ def census(snapshot):
         by_kit[kit_id][category] += 1
         if reason:
             by_kit[kit_id]["reasons"][category][reason] = by_kit[kit_id]["reasons"][category].get(reason, 0) + 1
+    if indexed:
+        empty_closes = _indexed_empty_closes(snapshot, kits, issued, positions)
     # RL-190 section 3.1 and register row 3: all 36 positions are terminal; none is pending or silently absent.
     require(len(positions) == POSITIONS, "instrument population is not terminal")
     require(all(legs_of[identity] == set(binding[2]) for identity, binding in issued.items()),

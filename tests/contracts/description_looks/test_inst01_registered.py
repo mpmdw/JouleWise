@@ -136,12 +136,14 @@ class IndexedWorld(frozen.World):
 
     ``unrun`` names positions whose span closed before their leg started: the receipt keeps them on its roster and
     has no row for them, no leg record and no stream exist, and the roster carries each as a drop the lead's
-    typed item authorizes against that receipt's bytes (RL-190 section 3.1, ``ended_without_member``)."""
+    typed item authorizes against that receipt's bytes (``ended_without_member``) or the final queue
+    (``queue_retired`` for ``queue_only`` positions), under RL-190 section 3.1."""
     PINS = "inputs/lm-inst-01.pins.json"
     RECORD = "inputs/lm-inst-01.input-record.json"
     SAMPLE = (SAMPLED,)
     stamped = ()
     unrun = ()
+    queue_only = ()
     edit_receipt = staticmethod(lambda world, attempt, receipt: None)
     edit_leg_record = staticmethod(lambda world, key, record: None)
     edit_refs = staticmethod(lambda world, refs: None)
@@ -247,20 +249,25 @@ class IndexedWorld(frozen.World):
     def end_without_member(self, refs, receipt_path):
         """The roster row, the declaration and the lead's typed item of a position its span closed before."""
         key = refs["key"]
+        reason, role, witness = "ended_without_member", "receipt", receipt_path
+        if key in self.queue_only:
+            reason, role, witness = "queue_retired", "queue", "ops/drop-evidence/final-queue.json"
+            frozen.put(self.repo / witness, {"queue_id": "invented-final", "final": True,
+                                             "unrun": sorted(self.queue_only)})
         number = 900002 + len(self.dropped)
         header = dict(schema="joulewise.run_state_item.v1", owner="lead", number=number, issued_epoch_s=1800000000,
                       expires_epoch_s=None, status="ISSUED", sets=[], supersedes=[])
         item = (f"{number}. **Invented terminal declaration for {key}.**\n\n"
                 f"```item\n{json.dumps(header, sort_keys=True)}\n```\n\n"
-                f"The lead declares {key} dropped:ended_without_member. No member exists or will exist. "
-                f"Evidence {receipt_path} sha256={frozen.sha((self.repo / receipt_path).read_bytes())}.\n")
+                f"The lead declares {key} dropped:{reason}. No member exists or will exist. "
+                f"Evidence {witness} sha256={frozen.sha((self.repo / witness).read_bytes())}.\n")
         state = self.repo / "RUN_STATE.md"
         top, rest = state.read_text(encoding="utf-8").split("\n", 1)
         frozen.put(state, f"{top}\n{item}\n{rest}".encode("utf-8"))
         frozen.put(self.repo / "drops" / f"{key}.json",
-                   dict(key=key, status="dropped", reason="ended_without_member", authority="lead",
-                        typed_item_ref={"path": "RUN_STATE.md", "number": number}, receipt=receipt_path))
-        self.dropped[key] = "ended_without_member"
+                   dict(key=key, status="dropped", reason=reason, authority="lead",
+                        typed_item_ref={"path": "RUN_STATE.md", "number": number}, **{role: witness}))
+        self.dropped[key] = reason
         del self.records[key]
         self.good.pop(key, None)
         refs.clear()
@@ -331,9 +338,9 @@ class IndexedWorld(frozen.World):
         self.reg = self.book.seal("invented final registration: pins and the input record with its span index")
 
 
-def indexed(base, *, change=None, **seams):
-    kind = type("Indexed", (IndexedWorld,), {name: staticmethod(seam) if callable(seam) else seam
-                                              for name, seam in seams.items()})
+def indexed(base, *, change=None, world_type=IndexedWorld, **seams):
+    kind = type("Indexed", (world_type,), {name: staticmethod(seam) if callable(seam) else seam
+                                          for name, seam in seams.items()})
     return kind(base / "world", INST, change)
 
 
@@ -998,7 +1005,7 @@ class ClosesBeforeALeg(builder.Scratch):
                     reader._account_unrun(positions, {span: [key]})
 
     def test_a_span_that_closed_with_no_member_owes_its_fresh_soak(self):
-        # Finding 2: the soak check is on every path to a receipt, and a drop witness is this span's only one.
+        # Finding 2: a receipt used as a drop witness also goes through the fresh-soak check.
         target = attempt_of(self.SOLO)
 
         def failed_plan(receipt):             # the gate's probe: the plan failed; no soak, no leg
@@ -1076,6 +1083,179 @@ class ClosesBeforeALeg(builder.Scratch):
         for op, _, _, _, detail in qualified.values():
             self.assertEqual(detail["realised_decode_tokens"], op["decode_tokens"])
             self.assertGreater(detail["realised_decode_tokens"], 0)
+
+
+class GroupedPinAWorld(IndexedWorld):
+    """The independent gate-r3b fixture: all 36 positions in 18 issued spans."""
+
+    TRIPLE = tuple(f"f2-inst-01/L{leg:03}" for leg in (1, 2, 3))
+    PAIR = tuple(f"f2-inst-03/L{leg:03}" for leg in (5, 6))
+    PAIR_ATTEMPT = attempt_of(*PAIR)
+    ZERO = "f2-inst-02/L004"
+    zero_leg = None
+    missing_drop = None
+    receipt_differs_from_pin = False
+
+    @staticmethod
+    def layout(look):
+        assert look == INST
+        # Keep the frozen world's deliberately non-ordered rows.
+        positions = [(1, 5)] + [(kit, leg) for kit in (1, 2, 3) for leg in range(1, 13)
+                                if (kit, leg) not in {(1, 5), (1, 11), (1, 12)}]
+        return [(kit, leg, 1, index % 10) for index, (kit, leg) in enumerate(positions)]
+
+    def to_pin_a(self):
+        by_position = {row["key"]: row for row in self.rows}
+        for kit, sizes in ((1, (3, 2, 1, 2, 2, 2)), (2, (2,) * 6), (3, (2,) * 6)):
+            first_leg = 1
+            for size in sizes:
+                legs = [f"L{leg:03}" for leg in range(first_leg, first_leg + size)]
+                rows = [by_position[f"f2-inst-{kit:02}/{leg}"] for leg in legs]
+                first = rows[0]["receipt"]
+                path = self.repo / first
+                frozen.put(path, dict(frozen.read(path), legs=legs))
+                for row in rows[1:]:
+                    shutil.rmtree((self.repo / row["receipt"]).parent)
+                    row["receipt"] = first
+                first_leg += size
+        if self.zero_leg:
+            op, receipt, plan, _ = self.records[self.zero_leg]
+            op.update(leg_status="incomplete", decode_tokens=0, decode_cap_reached=False)
+            self.records[self.zero_leg] = (op, receipt, plan, "not_qualified:incomplete")
+            self.good.pop(self.zero_leg)
+        super().to_pin_a()
+        if self.receipt_differs_from_pin:
+            path = self.repo / "ops" / self.PAIR_ATTEMPT / "runner_receipt.json"
+            path.write_bytes(path.read_bytes() + b"\n")
+
+    def end_without_member(self, refs, receipt_path):
+        key = refs["key"]
+        if key == self.missing_drop:
+            self.rows.remove(refs)
+            del self.records[key]
+            self.good.pop(key, None)
+            return
+        super().end_without_member(refs, receipt_path)
+
+
+class IndexedEmptyCloses(builder.Scratch):
+    TRIPLE, PAIR = GroupedPinAWorld.TRIPLE, GroupedPinAWorld.PAIR
+    ATTEMPT = GroupedPinAWorld.PAIR_ATTEMPT
+
+    def make_book(self, **options):
+        with mock.patch.object(frozen, "layout", GroupedPinAWorld.layout):
+            return registered(self.base, world_type=GroupedPinAWorld, **options)
+
+    def check_evidence(self, n, document):
+        evidence = frozen.read(n.evidence)
+        index = {row["attempt_id"]: row for row in n.world.index_rows}
+        self.assertEqual((len(n.world.index_rows), len(index)), (18, 18))
+        self.assertEqual(set(evidence["spans"]), set(index))
+        self.assertEqual(evidence["stage1_sha256"], frozen.sha(n.stage.read_bytes()))
+        self.assertEqual(frozen.read(n.stage), document)
+        sample = {n.world.spans[key][0] for key in n.world.SAMPLE}
+        directories = dict(n.world.spans.values())
+        for span, row in index.items():
+            receipt = f"ops/{directories[span]}/runner_receipt.json"
+            self.assertEqual(evidence["spans"][span], {
+                "span_id_source": "issued_item", "receipt": receipt,
+                "receipt_sha256": frozen.sha((n.repo / receipt).read_bytes()),
+                "legs": row["legs"], "row7_sample": span in sample,
+                "issue_item": row["issue_item"]["number"], "check_item": row["check_item"]["number"],
+                "batch_windows": [row["batch_window_check_printed"]],
+            })
+        schema = frozen.read(ROOT / reader.CONTROL / f"{INST}.stage1-evidence.schema.json")
+        self.assertEqual(builder.schema_errors(evidence, schema, schema.get("$defs", {})), [])
+
+    def check_refusal(self, n, message):
+        snapshot = reader.Snapshot(n.repo, INST, "stage1")
+        with self.assertRaisesRegex(reader.Refusal, message):
+            reader.census(snapshot)
+        self.assertEqual((snapshot.positions, snapshot.provenance), (None, None))
+        self.assertFalse(n.stage.exists() or n.evidence.exists())
+
+    def check_empty_pair(self, n, dispositions):
+        _, directory = n.world.spans[self.PAIR[0]]
+        receipt = frozen.read(n.repo / "ops" / directory / "runner_receipt.json")
+        self.assertEqual((receipt["roster"], receipt["legs"]), (["L005", "L006"], []))
+        _, document = stage1_committed(n)
+        self.assertEqual([document["positions"][key]["disposition"] for key in self.PAIR], dispositions)
+        self.check_evidence(n, document)
+
+    def test_partial_prefix_two_unrun_mixed_drop_witnesses(self):
+        first, second, third = self.TRIPLE
+        n = self.make_book(unrun=(second, third), queue_only=(second,))
+        receipt = frozen.read(n.repo / "ops" / attempt_of(*self.TRIPLE) / "runner_receipt.json")
+        self.assertEqual([row["leg_id"] for row in receipt["legs"]], ["L001"])
+        self.assertEqual(receipt["roster"], ["L001", "L002", "L003"])
+        self.assertEqual((receipt["legs_finished"], receipt["legs_planned"]), (1, 3))
+        _, document = stage1_committed(n)
+        positions = document["positions"]
+        self.assertEqual((positions[first]["span_leg_index"], positions[first]["disposition"]), (0, "qualified"))
+        self.assertEqual([positions[key]["disposition"] for key in (second, third)],
+                         ["dropped:queue_retired", "dropped:ended_without_member"])
+        self.check_evidence(n, document)
+
+    def test_empty_pair_missing_reference_gets_named_refusal(self):
+        def edit(world, attempt, receipt):
+            if attempt == self.ATTEMPT:
+                self.assertEqual(receipt["legs"], [])
+                receipt["soak_reference"] = None
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR[:1], edit_receipt=edit)
+        self.check_refusal(n, rf"^{self.ATTEMPT}: .*steps soak, soak_reference: no fresh soak")
+
+    def test_empty_pair_mixed_witnesses_has_one_evidence_row(self):
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR[:1])
+        self.check_empty_pair(n, ["dropped:queue_retired", "dropped:ended_without_member"])
+
+    def test_empty_pair_final_queue_only_has_one_evidence_row(self):
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR)
+        for key in self.PAIR:
+            drop = frozen.read(n.repo / f"drops/{key}.json")
+            self.assertIn("queue", drop)
+            self.assertNotIn("receipt", drop)
+        self.check_empty_pair(n, ["dropped:queue_retired"] * 2)
+
+    def test_incomplete_with_explicit_zero_after_release(self):
+        zero = GroupedPinAWorld.ZERO
+        n = self.make_book(zero_leg=zero)
+        snapshot, document = stage1_committed(n)
+        row = document["positions"][zero]
+        self.assertEqual(row["disposition"], "not_qualified:incomplete")
+        self.assertEqual(row["reasons"], ["incomplete", "short", "cap_not_reached"])
+        self.assertEqual(row["span_leg_index"], 1)
+        kit, digest = reader._kits(snapshot)[zero.split("/")[0]]
+        refs = next(item for item in snapshot.roster["rows"] if item["key"] == zero)
+        _, (parsed, _, _, _, detail) = reader._member(snapshot, refs, kit, digest)
+        self.assertEqual((parsed["decode_tokens"], detail["realised_decode_tokens"]), (0, 0))
+        self.check_evidence(n, document)
+
+    def test_stamped_empty_close_is_admitted_from_the_index(self):
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR, stamped=self.PAIR)
+        self.assertEqual(n.world.spans[self.PAIR[0]], (self.ATTEMPT, self.ATTEMPT + STAMP))
+        self.check_empty_pair(n, ["dropped:queue_retired"] * 2)
+
+    def test_one_position_missing_a_terminal_drop_refuses(self):
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR[:1], missing_drop=self.PAIR[1])
+        self.check_refusal(n, rf"^{self.ATTEMPT}: issued position {self.PAIR[1]} has no receipt row "
+                              "and no authorized drop$")
+
+    def test_queue_only_empty_close_without_fresh_soak_refuses(self):
+        def edit(world, attempt, receipt):
+            if attempt == self.ATTEMPT:
+                next(step for step in receipt["steps"] if step["name"] == "soak")["rc"] = 1
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR, edit_receipt=edit)
+        self.check_refusal(n, rf"^{self.ATTEMPT}: .*steps soak, soak_reference: no fresh soak")
+
+    def test_empty_close_with_receipt_bytes_differing_from_the_pin_refuses(self):
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR, receipt_differs_from_pin=True)
+        self.check_refusal(n, "operational bytes differ from their Check-time pin")
+
+    def test_empty_close_absent_from_index_refuses(self):
+        def omit(world, rows):
+            rows[:] = [row for row in rows if row["attempt_id"] != self.ATTEMPT]
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR, edit_index=omit)
+        self.check_refusal(n, "unlisted operational bundle for admitted kit")
 
 
 class PinnedInputs(builder.Scratch):
