@@ -20,7 +20,7 @@ The command has never been run on custody.
 | 0 | Opus 5.5 | `272a493b7`, `153b7ae3b` | Sol 6.2 second look at `272a493b7`, then gate round 1 (fresh executing Sol 6.2) at `153b7ae3b` | FIX, five findings; then CHANGES_REQUIRED (1 HIGH, 5 MED, 2 LOW) |
 | 1 | Opus 5.5 | `cadd2c235` | Gate round 2 (fresh executing Sol 6.2) | CHANGES_REQUIRED (1 HIGH, 5 MED, 3 LOW) |
 | 2 | Opus 5.5 | `1a02e758d`, `c05e51f41` | Gate round 3 (Sol) returned no verdict; the lead records it as blocked by the provider's content classifier. Mythos 5.2 second look at `c05e51f41` | CHANGES_REQUIRED (1 HIGH, 1 MED, 3 LOW, 6 nits) |
-| 3 | Mythos 5.2 | `b87f8d060`, `e3d217827`, and this report's commit | Pending: gate on the final head | |
+| 3 | Mythos 5.2 | `b87f8d060`, `e3d217827`, `73d87ff21`, and the shard 4 commit | Pending: gate on the final head | |
 
 The round-3 commits end with the lane's standing `Co-Authored-By: Claude
 Opus 5.5` trailer. Each message also says that Mythos 5.2 built it.
@@ -155,6 +155,66 @@ Local, on a scratch clone of the branch (macOS, Python 3.13,
 
 Hosted CI results for the final head are in the PR body, because this file
 is part of that head.
+
+## Hosted CI on `73d87ff21`, and ordinary shard 4
+
+`73d87ff21` was the first head of round 3 (H1, L1 to L3, the nits and this
+report).
+
+- `ctl01-look-path` run 47048358446 passed, all 11 jobs.
+- `ci` run 47048358620 failed in one job of 20, `test (3.13, 4)`.
+- H1 held on ordinary shard 2: `tests.test_run_campaign_p2_rc` passed 35
+  tests in 66.896 s on worker 3, beside the new module, which passed 28
+  tests in 577.106 s on worker 1.
+
+**What failed on shard 4.** Worker 2 could not load
+`tests.contracts.cadence_looks.test_look_path_followups`:
+`ModuleNotFoundError: No module named 'joulewise.align.apple.episode_bundle'`.
+The module before it in that worker was
+`tests.contracts.cadence_looks.test_ctl_print_binding_acceptance`, which
+passed. This PR had changed neither.
+
+**Cause.** `frozen_kernel()` in the frozen
+`frozen_v3/test_ctl01_hand_vectors.py` puts a temporary overlay first on
+`joulewise.__path__`. `test_reader_fields_require_their_committed_values`
+uses it inside the test process. When the block exits, `sys.modules` still
+holds `joulewise.align` and `joulewise.align.apple` from the overlay, and
+the overlay has been deleted. The next module in that process to import
+`joulewise.align.apple.episode_bundle` for the first time cannot load.
+
+**It was already on main.** At `4f35f03cd`, in one process, the caller's
+six tests pass and then importing `test_look_path_followups` raises the
+same error. The import alone succeeds.
+
+**Why it showed on that head.** A worker runs its modules alphabetically in
+one process. The two modules only share a worker under the packing that the
+820.239 s weight gives:
+
+| Weight of the new module | `test_ctl_print_binding_acceptance` | `test_look_path_followups` |
+| --- | --- | --- |
+| none (as on main) | shard 1, worker 3 | shard 5, worker 2 |
+| 629.962 (round 2) | shard 4, worker 1 | shard 4, worker 2 |
+| 820.239 (round 3) | shard 4, worker 2 | shard 4, worker 2 |
+| 577.106 (the module's hosted time on `73d87ff21`) | shard 5, worker 1 | shard 4, worker 2 |
+
+**The fix.** The lead widened this branch's scope to the caller. In
+`test_ctl_print_binding_acceptance.py` the block is now
+`with patch.dict(sys.modules), fixtures.frozen_kernel():`, so the modules
+imported from the overlay leave `sys.modules` with it. The frozen helper is
+unchanged. The weight stays 820.239 s; it was not moved to separate the two
+modules.
+
+Checked locally with the change applied: on a checkout of main, the caller's six tests pass and
+`test_look_path_followups` then imports; with the import first, the caller's
+six tests also pass. Hosted shard 4 on the head that carries the change is
+the full check: a local run of the caller followed by all of
+`test_look_path_followups` was stopped unfinished at the 20-minute budget.
+
+The other `frozen_kernel()` callers in the ordinary shards run it in a child
+process: `worker_fixture`, through the launchers in `test_ctl_print.py`,
+`test_ctl_print_binding_acceptance.py` and
+`test_ctl_print_reservation_acceptance.py`. `ctl_print_release_acceptance.py`
+uses it in its own process, and that module is not in the shard discovery.
 
 ## Not verified
 
