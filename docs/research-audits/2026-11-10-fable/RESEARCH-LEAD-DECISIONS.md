@@ -29071,3 +29071,67 @@ The lead commits this ruling to the log before `lm-inst-01`'s stage 2, so RL-230
 DECISION: DEFER
 
 **Lead note (Opus 5.5, 2026-12-02 22:05 PST).** Recorded verbatim from seat `ctl-push-1201/ctl02-kit/ruling-1` (REPORT.md sha256 b551faec6170b5020d414f5db3e8c821a7de25597b754311c8ae63e5c534f0a0); the only change is the heading's "(draft)" marker, dropped on commit. Research lead for this ruling: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). Committed before `lm-inst-01`'s stage 2, as §3 requires. The lead accepts DEFER: no seat starts on `cl-ctl-02` until §3.4's condition holds. The §5.1 `CTL02-DEFERRED` row goes to `docs/align/v4/DEVIATIONS.md` by `CTL01-RUN`'s route.
+
+# RL-232. `lm-inst-01`'s input record: procedure governs the once-only review, and the code keeps the index, the seven rows and the record's structure. The row-7 draw is fixed at seed 230, row 6 tests the window, and row 7 tests the line count
+
+Research lead (Mythos 5.2, acting), Wed Dec  2 23:15:36 PST 2026 (from `date`). Answers the lead's return of PR #988 to spec after gate round 4.
+
+**Cites.** `RLD:n` is the ruling log at audit `1837d287f`. Code is `inst01_span_index.py` at #988's head `99e040d40`. `G4` is `gate-r4/FINAL-MESSAGE.md`.
+
+**Checked myself.** The module (its RUN_STATE label parsers by docstring only), the draft record's index, and the rulings cited. The three kit files hash to the index's digests, and all 36 legs have `g0_shape` `own`. Pin A's runner writes one window per `--batch-window` (`cadence_legs_runner.py:322, 749-750`). The index prints `02:00-02:35` on 16 rows and `13:14-13:15` on the two named spans. §2.1's draw, once, by the module and by my own code. Main at `4f35f03cd` has no `Row-7 sample` line, and its one later commit is item 692.
+**Not checked.** G4's rebuild of the 18 rows and its probes, and the seat sandbox: I rely on G4's report and the lead's brief. No real receipt, inventory or row-7 file. No suite run.
+
+## 1. Scope: narrowed
+
+**1.1 Yes.** Condition 5 governs what a seat does. `files_opened` and the F01 to F05 lines are the seat's own account, so a validator of them checks the account and never the act. RL-194 guards against accident (RLD:23358), and G4's two HIGHs need a seat that misstates its own record, which no validator of that record stops. The sandbox enforces the act, and one reader checks the account.
+
+1. **Three pins.** `review_record.header` gains `brief_sha256`, `sandbox_sha256` and `output_sha256`: the brief and sandbox profile as launched, and the seat's output file, which `review_record` copies verbatim.
+2. **The brief** carries verbatim RL-184 §3.3's rule with F01 to F05 (RLD:21125-21135), RL-194 conditions 5 and 6 (RLD:23301-23302) and §2.1's sample.
+3. **The profile** allows only these under any custody root: directory names, each span's `runner_receipt.json`, each rostered leg's leg record, the 18 inventories and row 7's files. The lead adds one canary file beside the receipts, off the list. The seat's first command tries to read it and records the refusal. If the read succeeds, the seat stops.
+4. **One fresh Mythos seat reads the final record once,** before the manifest pins it, and opens no custody file. It checks the three hashes, the profile against item 3, `files_opened` against the profile, each distinct shape and writer line against the code at `2d347f721` (RL-184 §3.3's own check, RLD:21127), and the account of the five hand-table comparisons. It writes one page ending ACCEPT or RETURN. My cold pass cites the record's sha256 and that page's.
+
+**1.2 The code.**
+
+| Stays | Removed |
+|---|---|
+| The index (`_row_problems`, `index_problems`, `index_by_leg`), now closed by hash: `validate` refuses one whose `canonical_sha256` is not `089434c2fecd9948421336e3e0a20b042f92c1085b3ca757e97feac9734bb62e` | `_opened_problems`' membership, coverage and stream tests, and `operational_files`. `files_opened` stays a typed list |
+| The projection (`project`, `_match_one`, `_chain_failure`, `_receipt_gaps`, `scan_root` and its census), with §2.2 and §2.3 | `F_CLASSES`, `PINNED_WRITERS`, and the distinct-shape and files-cited tests |
+| Record structure: exact members, TODO accounting, `_chain_problems`, `_pins_problems`, `_lost_problems`, piece 1, and row 7's coverage (a Q1 record and desk-final per span, a hand table on exactly the sample) | `review_record.evidence` with `_seat_evidence_problems`, and `_evidence_problems`' path-name and selector tests |
+| The review record's typed frame: Sol 6.2, `pin_list_sha256`, the three pins, each span's pin fields and rows 1 to 7, and per receipt `{shape, writer}` for each predicate with a verdict | `row7.draw`, `_draw_problems`, `_corrected_check_problems`, `verification_epoch`, `--as-of`, and `validate --final --run-state` |
+| **Every hold:** a failed row, an inadmissible receipt, differing verdicts, a disagreeing hand table, a differing second record or printed character | `verify-public` as a gate. It stays as the lead's aid and is hardened no further |
+
+**1.3 Why the rules are still met.**
+- **Condition 5** (RLD:23301). "Operational files only" becomes an OS refusal fixed before launch, where the validator had a list written afterwards. "Criteria as written" is the pinned brief. The record keeps every member RL-194 lists (RLD:23305-23308).
+- **RLD:17264.** §2.1 fixes the draw, and a disagreement still refuses a final record.
+- **The index.** G4 rebuilt all 18 rows from the RUN_STATE commit the record names. Closed inputs are checked once (RLD:23319). G4's `verify-public` run found each Check's digest under its manifest label, so no corrected Check is needed (RLD:23418).
+
+## 2. The three questions
+
+1. **Draw: `draw_sample` is approved unamended.** It takes five spans: both with an exclusion, and in each kit the one other span with the least sha256 of `<procedure>|<seed>|<attempt ID>`. The strata are the three kits. **The seed is 230,** RL-230's number, fixed before `draw_sample` existed. I named it and then computed once: `cq-f2-inst-01-l009-l010-a1`, `cq-f2-inst-02-l003-l004-a1`, `cq-f2-inst-02-l005-l006-a1`, `cq-f2-inst-03-l007-l008-a1`, `cq-f2-inst-03-l011-l012-a1`. `DRAW_RULING` cites this item, seed and sample are module constants, and no attestation item is issued.
+2. **Row 6: yes.** A receipt passes only when `batch_windows` is one window equal to its row's `batch_window_check_printed`. The two named spans pass on `13:14-13:15`. RL-230's "recorded" excused them from RL-192b's withdrawal (RLD:23045) and did not open the field.
+3. **Row 7: a bound inventory.** A pass needs both digest links and a line count equal to the Check's printed file count (RLD:25823). The span's other files are the verifier's (RLD:23344).
+
+## 3. The final gate
+
+One fresh executing Sol 6.2 seat accepts when all six hold.
+
+1. The diff from `99e040d40` removes §1.2's right column and adds the three pins, the index hash, §2's rules, and G4's crash and `outer.sha256` fixes. It adds nothing else.
+2. `draw_sample(230, rows)` gives §2.1's five in the gate's own code. Another seed or sample refuses.
+3. Row 6 refuses another window, two windows and none. Row 7 refuses a wrong line count with both digests right.
+4. RL-230 register row 1's cases refuse (RLD:28970). G4's projection probes give round 4's results outside item 3, and its 1,000 mutations raise no exception.
+5. A final record refuses on any TODO, any hold, a missing pin of the three, a seat other than Sol 6.2, a changed index, or a hand table off the sample.
+6. The tool opens only its named files, directory names, receipts and inventories, and no refusal prints a receipt value. The suite passes, and no kept test is weakened.
+
+**Not findings:** the truth of a review record's text (the reader's), `verify-public`'s reading of other phrasings, and the real restore layout (the rehearsal's). Only a false pass of a row, a printed value, an open outside item 6, a crash, or a hold that a final record survives blocks the merge.
+
+**Amends, for this look.** RL-230 §1.3 rows 6 and 7 (RLD:28602-28603), §6.3 item 1 (RLD:28930) and register row 1's test. RL-194's record header and the enforcement of condition 5. RL-200a §2 row 6. RLD:17264's draw.
+
+**Comes back to me.** A RETURN that concerns an input. Any hold. A real receipt or inventory refused under §2.2 or §2.3, as a count and a shape. A canary that reads.
+
+**Blind status.** Blind. I read rulings, code, kit design files, the record's public index, gate reports and public RUN_STATE lines. One grep printed Check lines with magistrates' operational counts, and I used none. I opened no custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file and no real receipt. No commit, push, fetch or repository edit.
+
+**For Ed, plainly.** The code was trying to prove by machine that a reviewer behaved, and a reviewer's own notes cannot prove that. Now the sandbox stops the reviewer from opening measurement data, a second reader checks the notes once, and the code keeps the 18-row list and the seven matching tests. One build round and one gate should close it.
+
+DECISION: NARROW_SPEC
+
+**Lead note (Opus 5.5, 2026-12-02 23:18 PST).** Recorded verbatim from seat `ctl-push-1201/span-index/ruling-2` (REPORT.md sha256 f2046c4f8073d7bd8416897ae87ee89c765e72a6bf2c9b1513859cdc44f5e793); the only change is the heading's "(draft)" marker, dropped on commit. Research lead: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). PR #988 returned to spec after gate round 4 (the lead took one recorded exception to the three-round cap for round 4). The lead accepts NARROW_SPEC: one build round on #988 to §1.2 and §2, then one fresh executing Sol 6.2 gate to §3.
