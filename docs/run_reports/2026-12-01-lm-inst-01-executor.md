@@ -241,8 +241,26 @@ classes that hide the stability cases. A builder test pins the counts and that n
 
 ## Results
 
-Hosted run IDs and job results for the head that carries this file are in PR #986's body. LOCAL is this seat,
-Python 3.13, on the final code unless marked.
+HOSTED is head `7b0d950ad` (the round-1 code; ubuntu-latest, Python 3.13), where the reservation directory has
+its real name. The head that carries this file changes one test line and this report; its run IDs are in PR
+#986's body. LOCAL is this seat, Python 3.13, on the final code unless marked.
+
+Hosted on `7b0d950ad`:
+
+- **`ci` run 46684511107:** 19 of 20 jobs green. `test (3.13, 2)` failed on one case of this build's own tests,
+  `test_inst01_registered.RegisteredRoute.test_the_cli_publishes_the_public_record_with_the_mismatch_count`: a
+  wrong path in the test's last assertion (it listed `RESTRICTED/RESTRICTED`). Stage 1, the binding, stage 2 and
+  the published record with `n_interval_ledger_mismatch: 0` had already passed in that test. The head that
+  carries this file fixes the line.
+- **`ci-selftest` run 46684511980:** 17 of 20 jobs green. Shard 2 failed on the same test line. Shard 3 failed in
+  main's `tests.test_run_campaign_p2_rc` (six cases, "member ran past the 2 s cap"), which this PR does not
+  touch and which passed in the `ci` run of the same head. Shard 5 was cancelled at its 60-minute limit after
+  main's `test_look_path_followups` had passed in 3,301 s.
+- **`ctl01-look-path` run 46684511763:** all 11 jobs green.
+- **Every frozen lm-inst-01 module passed in the logs read** (shards 2, 3 and 5 of the selftest run, shard 2 of
+  the `ci` run): `acceptance_p1` 582, `acceptance_p2` 589, `acceptance_p4` 582, `v22_p1` 1,909, `v22_p4` 1,877,
+  `v22_p5` 1,879, `v22_p6` 1,874, `rl193` 37, and `test_inst01_builder` 44. The other frozen modules ran in
+  shards whose jobs are green.
 
 | Module | Cases | LOCAL |
 |---|---|---|
@@ -252,7 +270,7 @@ Python 3.13, on the final code unless marked.
 | `test_inst01_rl192b` | 9 | 9 pass |
 | `test_inst01_rl193` | 37 | 37 pass |
 | `test_inst01_builder` | 44 | 44 pass |
-| `test_inst01_registered` | 47 | 46 pass. `test_the_cli_publishes_the_public_record_with_the_mismatch_count` needs the reservation directory |
+| `test_inst01_registered` | 47 | 46 pass. `test_the_cli_publishes_the_public_record_with_the_mismatch_count` needs the reservation directory; with a stand-in directory name (a shim kept outside the repository) it passes |
 
 - **The real audited reader bytes ran through the launcher once, in this seat**, against two invented mains with
   no interim look. The export matched the pinned sha256, the isolated import worked, the reader fetched the
@@ -326,7 +344,7 @@ Python 3.13, on the final code unless marked.
   was made from. The lead's restore step produces it (RL-190 section 3.6); how a derived file meets condition 2
   is the research lead's.
 - **The full stage 2 on the look's own layout** (`test_the_cli_publishes_the_public_record_with_the_mismatch_count`)
-  has run only on hosted CI. No seat can create the reservation directory.
+  has run under its real directory name only on hosted CI. No seat can create the reservation directory.
 - **RL-190 section 3.6's literal host rehearsal** is the lead's and is owed once for this executor revision.
 - An inadvertent local run of `tests.test_shard_tests` imported the whole test tree. Several of main's test
   modules `stat` paths under `night-archive` and `night-custody` in their skip guards; the seat denied every one

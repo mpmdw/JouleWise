@@ -578,7 +578,7 @@ class RegisteredRoute(builder.Scratch):
             "look_id": INST, "manifest_sha256": n.row["sha256"], "commit": commit,
             "stage1_sha256": n.row["stage1_sha256"], "n_legs": document["counts"]["n_legs"],
             reader.INTERVAL_LEDGER_COUNT: 0})
-        self.assertEqual({path.name for path in (n.private / "RESTRICTED").iterdir()}, set(reader.CUSTODY_NAMES))
+        self.assertEqual({path.name for path in n.private.iterdir()}, set(reader.CUSTODY_NAMES))
         self.assertEqual(frozen.invoke(n, "stage2")[0], 2)          # one reservation for the look id
 
     def stage2(self, n):
