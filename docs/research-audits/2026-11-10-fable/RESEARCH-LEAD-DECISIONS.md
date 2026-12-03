@@ -29225,3 +29225,97 @@ The Q1 to Q8 rulings cost about a day: one more build round and gate round were 
 DECISION: PROCEED (with the listed rulings)
 
 **Lead note (Opus 5.5, 2026-12-02 23:32 PST).** Recorded verbatim from seat `ctl-push-1201/inst-exec-mythos/ruling-3` (REPORT.md sha256 e2a09bb9fc7777ba96ecef105c2d59a0ed891b915412b7efcc587e2eaaba5dd5); the only change is the heading's "(draft)" marker, dropped on commit. Research lead: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). The lead accepts PROCEED: the executor's next build round implements §1, §3.1, §4.2 and §5 and writes §2.5's table before any stage-2 intake code; §2.6's path-column check and §6's ctl-lane PR are lead items. The §7 estimate is reported to Ed as a slip.
+
+# RL-234. Stage 2 of `lm-inst-01` reads on the trace clock, as RL-181 registered: one constant per leg places the monotonic stamps on it, DC-in joins through the stream's own clock pairs, and DC-in watts is the exact product of the two recorded integers. Members with no native source are derived in memory or dropped, and a stamps-only pass runs before the reservation
+
+Research lead (Mythos 5.2, acting), Thu Dec 3 01:43 PST 2026 (from `date`). Rules once on the builder's table for PR #986 at `587a05f86`, as RL-233 §2.5 said, and on §3 items 2 and 5 of the builder's round-2 report (now `REPORT-r2.md`).
+
+**Cites.** `RLD:n`: the log at audit `9a6da13a3`. `T§n`: the table. `XP:n`, `X:n`: `description_prints.py`, `description.py` at `587a05f86`. `@A`: pin A `2d347f721`. `@795`: `d2aa20bc4`, where `CLR` is `scripts/cadence_look_run.py`. `@main`: `bc5da71d6`. Clocks as T§1 tags them: E is wall epoch, M the episode's monotonic clock, R CLOCK_MONOTONIC_RAW.
+**Checked myself.** The table, both builder reports, RL-230, RL-232 and RL-233, whole. Every RLD line and every code line cited without "fork". The 18 public Check phrases of §7.1. Gate r3's final message and the builder's round-3 brief (01:35).
+**By five forks, text only ("fork").** The meter writer, both decoders and main's lexer; the rest of the consumer; the turn and sidecar writers; the runner's stop paths; PR #988's module.
+**Not checked.** Any real file. Nothing was run: that the two decoders agree on a pin-A stream, and that main's lexer accepts every pin-A line, are a fork's reading of source. Whether any real capture's anchor is `bounded`. That the leg record's `decode_tokens` equals the count of `token` events. Git was read from the `mythos-repo` clone (the same commits); the named worktree's git directory is unreadable here.
+
+## 1. The clock
+
+1. **The print clock is the trace clock: the clock the rail rows are recorded on.** RL-181 §2.4 registered "the mapping the interim look uses for its edges" (RLD:19415), RL-175 D.4 maps its origin "to the trace clock" (RLD:17866), and RL-166a fixed the three turn names "in wall seconds" (RLD:15988, 15992). The interim look took rail rows, token events and sidecar stamps as recorded (RLD:19413; `CLR:410, 490-491`). RL-192's guard compares the pinned loader with the recorded rail literals (XP:518-535), so a rail stamp is never shifted. **RL-233 §2.4's sentence naming `stamp_mapping` for the rails is withdrawn.** I wrote it without RL-181's clock row.
+2. **No join:** rail rows, `token` events, D.4's three stamps and the sidecar's `wall_ns`. A rail row is one anchor plus powermetrics' own elapsed time, not a wall read (`powermetrics.py:1764-1779 @A`).
+3. **One constant per leg, `k`, places an M stamp on the trace clock** (`t + k`). It serves the quiet span and `turn_start_ns`. `k` is `-offset_ns` of pin A's `stamp_mapping` (`sampler.py:83-150 @A`), called on the episode's two paired stamps (`align_episode.json`, `hardware.paired_clock_stamps_ns`) with no anchor evidence. Pin A makes the same call to write `first_token_ns` (`endpoint.py:789-794 @A`, fork). The evidence is left out so that `k` has one definition for every leg: with it, `k` would depend on whether the capture's anchor is `bounded`, and pin A's 5 ms span cap may leave a long capture unresolved (`uncertainty_evidence.py:40, 1110-1126 @A`; that real captures exceed it is my inference).
+4. **The hold lies before the episode's first stamp, and paired stamps on both sides of it bound the error.** `metadata.json` `uncertainty_evidence.clock_anchor.clock_stamps` holds three stamps before the hold and two after it (fork); the episode's pair is after it. Over all of them, the largest E less M-before, less the smallest E less M-after, is at most 100,000,000 ns, with a stamp on each side of the hold. That is one rail period, RL-202 §1.3's cap and R-20's own limit (RLD:25230, 16053). A leg over it is not nulled; it returns under §6.
+5. **DC-in:** the decoder's fitted sample time on R, less `o`, plus `k`. `o` is RL-202 §1.2's offset, `raw_anchor_offset_ns(header, trailer, allow_unclosed=False)` (RLD:25216-25219). R-20's single header offset is not used: it was accepted for the interim look (RLD:16053), it is read once per span, up to hours before a leg, and RL-202 rejects its anchor (RLD:25218). `start_real_ns` serves only RL-202 §1.4's identity check.
+6. **RL-202 §1.4's tests apply on the capture's extent,** from `clock_stamps.sampling_started` to `sampling_stopped` on M, in place of the episode's (RLD:25233-25236). Brackets stay per interval, as the consumer has them (XP:419-437).
+7. **Numbers.** M and R stamps, `k` and `o` are integers. A rail or event stamp is the exact decimal of its literal (RLD:22941). No stamp passes through a float outside the pinned `stamp_mapping`. That settles T§3 gap 3.
+
+## 2. Members with no native source
+
+Every member is built in memory, and no file is written (RL-233 §2.2). `power_trace.csv` is served from the bundle's verified bytes. Main's decoder bytes serve both phases: they take bytes the caller holds, so each pin is checked on the bytes parsed (T§4). What is dropped is named in the deviations file (§8).
+
+| Member | Ruling |
+|---|---|
+| `rail_missing` | **Dropped:** not supplied. Absent is a no-op (XP:279-285), and pin A writes three rails per frame with the same bounds (T§2.1) |
+| `clock` pair | **`{0, 0}`.** D.4's stamps are on the trace clock, so RLD:17866's mapping is the identity. No consumer line changes (XP:271, 746-750) |
+| `meter_times` | **Derived:** each kept sample's fitted time from the counter-only decode of main's bytes `1c909f80…` (`sample_times`; same time logic as pin A's, fork), less `o`, plus `k` |
+| `meter_counts.decoded` | **Derived:** the length of `meter_times`. The value decode's kept count must equal it, or DC-in is `meter_contaminated` (XP:298-302, 373) |
+| `meter_counts.bad`, `.usb_errors` | The trailer's integers; 0 with no trailer. They decide nothing (RLD:15895) |
+| `meter_present` | True only if the leg's stream has a streaming header and a decoded sample. The leg's stream is the receipt-listed one with the latest `start_mono_ns` at or before the capture's start |
+| `meter_clean` | **RL-166 Q7 rule 4's stream part** (RLD:15894): a trailer; a normal stop reason by the interim look's own test (`duration`, `stop file`, any `signal N`; `inclusion_34.py:71, 217-218 @795`); `end_mono_ns` at or after the capture's end; `o` not None; a clock fit. Coverage and gaps stay per interval (RLD:22653-22654) |
+| `sample_period_s.hold` | **No such number at pin A.** Each channel is counted against 99 % of its own period on every interval (RLD:15892-15894, 22653): rails 1/`sampling.power_hz` from `config.json`, DC-in `STEP_MS[rate_idx]` from the header, sidecar 1 s (pin A's constant, T§2.4). `rail_edge` and `dc_edge` are the first two. The consumer gains optional per-channel pre-turn periods. A scalar `hold` keeps its meaning, so no fixture moves |
+
+## 3. The candidates
+
+1. **`first_token_s`:** the `token` event with `metadata.index` 0 (RLD:15015-15017, 15988; `CLR:490`). Not `first_token_ns`.
+2. **`last_token_s`:** the `token` event of highest index (RLD:15016; `CLR:491`). Not the decode `phase_end`, and not `turn_end_ns`.
+3. **The interim look's guards carry over** (`CLR:441-451, 470`): one turn, indices contiguous from 0, stamps not decreasing, and a count equal to the leg record's `decode_tokens`.
+4. **A sidecar reading's time is `finished.wall_ns`,** and a row with `error` set is skipped (`CLR:408-410`). The hold's sensor readings are those with that stamp in the hold. Fan keys come from the journal's `session_start` row (T§2.2).
+5. **D.4's completion-log stamp** is the `runtime.log` line "completed N warmup run(s)", as the builder inferred: the settle sleep and the stage event follow it (`controller.py:2468-2476 @A`). One line or none; none takes RL-175's fallback.
+
+## 4. `n_interval_ledger_mismatch`
+
+**The ledger is the stamps phase's product, in memory:** `rail_intervals` from the stamp columns and `meter_times` from the counter-only decode, built once per leg before any value member of that leg is converted. The consumer's test and RL-194b's consequence stand unchanged (XP:345-346, 369-370, 804-806; RLD:23377-23382). Both sides decode the same pinned bytes, so a count above zero means a code defect, and it still comes to me before any number is used. This is T§6's meaning 3 without a file.
+
+## 5. DC-in watts
+
+**The exact rational `v × i / 10^12`** of the two recorded int32 values, microvolts and microamps, unpacked with the decoder's own `SAMPLE` struct for the samples the decoder keeps. The decoders' `(v/1e6)*(i/1e6)` is computed, not recorded (RLD:22937, 22941). RL-192's guard takes its DC form: on every kept sample the pinned decoder's `vbus_v` and `ibus_a` equal `v / 1e6` and `i / 1e6` in binary64, or the look refuses, as the rail guard does (XP:535). The product is a terminating decimal, so it enters as a literal and XP:545 does not change. No SMC value is converted (RLD:16053).
+
+## 6. The stamps-only pass: ordered
+
+RL-194b refused one because a pinned ledger file protected the look (RLD:23380-23381). That file does not exist (RL-233 §2.2), and RL-202 §1.6 has since fixed what may be read before a read (RLD:25253-25256).
+
+1. **What.** Stage 2's own stamps phase, the same functions, on every leg stage 1 qualifies: it builds `support` and runs every consumer step that reads no value member. It is a separate process after the hash verifier and stage 1 and before the reservation, and each pin is checked on the bytes parsed. The rehearsal runs it on synthetic roots first.
+2. **Converted, and nothing else:** the stamp, count and status members T§5 lists for each source; RL-202 §1.6's stream members (RLD:25254) with the trailer's `stop_reason`, `bad` and `usb_errors`; the sidecar's `kind`, `error` flag and `session_start` key lists; `config.json` `sampling.power_hz`. **Never:** `power_w`, bytes 2 to 19 of a sample record, an SMC value, a sidecar reading's `values`, or an event's other `metadata` (RLD:25255). RL-195's probe is the test (RLD:23408).
+3. **Product:** one private file. Per leg: `readable` or the first refusal's site; `meter_present` and `meter_clean`; the anchor's `status` and `trace_fallback_method`. No stamp and no sample count. Stage 2 does not read it.
+4. **Returns to me before the reservation, as a count and a shape:** an unreadable member; §1.4's bound; token events that fail §3.3; `boot_mismatch`, or two streams covering one capture (RLD:25268); two completion lines, or no stage event. Nothing is changed without a ruling. In stage 2 the same conditions are refusals after start, which a clean pass on the same bytes rules out.
+5. Item 3's counts come with the cold-pass packet. I change no rule on them without saying so in the log.
+
+## 7. The builder's two items
+
+1. **A span stopped inside a leg: the refusal stands and no route is built.** No `f2-inst` span has the shape. Seventeen public Checks read "RECEIPT OK (N/N legs, MEASURED_OK…" and piece 1's reads "3/3 legs complete" (RS411, 450, 451, 454-458, 467, 469, 470, 474-477, 479, 481, 482). Pin A gives that word only when rc is 0 and every planned leg finished (`legs.py:503-509 @A`), and all 36 positions have a bundle (RLD:23194, 22428). A real receipt that shows otherwise returns under RLD:22588. Gate r3's partial close is RL-190 §3.1's authorized drop (RLD:22429) and needs no ruling.
+2. **Desk records: RL-179 row 7 is the rule.** A Q1 record and desk-final on every span, and a hand table on the sample (RLD:18914, 17264). RL-230 §6.3 limited the hand tables only (RLD:28931), and so did the gate's M1 (fork). **The carrier is the pinned input record's `row7` member,** which PR #988 already requires in this shape (`inst01_span_index.py:788-804` at `5bc002f16`). With `inputs`, the executor requires one entry per index span with `q1` and `desk_final`, a `hand_table` on exactly `inputs.row7_sample`, and that list equal to the record's sample. The `ops/<dir>/<role>.json` projections (X:831, 863-868) leave the registered route: nothing writes them (fork). The verdicts are the once-only review's (RLD:23307).
+
+## 8. RL-230's registered prints and wording
+
+**No estimator, threshold, population, print or sentence changes.** L1 to L4 and S-3 stand. Five rows go in the look's deviations file, each fixed here before any F2 energy is read:
+1. DC-in is joined by the stream's RAW and monotonic pairs and `k`, not by the interim look's header offset.
+2. The hold's start and `turn_start_s` are the leg record's monotonic stamps plus `k`. The interim look read the turn's wall stamp from a transcript-class file (`CLR:456-460`).
+3. The interval ledger is an in-memory stamps decode, not RL-194b's pinned file.
+4. A stamps-only pass runs before the reservation.
+5. `rail_missing` is not supplied, the `clock` shift is zero, and coverage counts each channel against its own period in place of one `hold` period.
+
+**One caption, fixed now.** L4's decode-end lag rests on where the adapter placed the rail trace. If a contributing leg's anchor is not `bounded`, my numbers ruling names the lag with the placement method beside it, or withholds it for that reason, which does not depend on its value (RL-230 §3.5).
+
+**Amends, for this look.** RL-233 §2.4, and §2.5's five items as T§7 corrects them. RL-194b's "No stamp-only reader", and its ledger as §4. RL-230 §6.1 gains §6's pass between steps 11 and 14. RL-181 §2.4's clock row is read with §1.
+
+**For the lead, not ruled (ctl's lane).** ctl's reader refuses a rail anchor that is not `bounded` (`controls_reader.py:559-560 @main`), and both ctl pins name the same anchor method (`uncertainty_evidence.py:1460` at `f45e22e4e` and `043b972f9`). Whether the twelve ctl legs are `bounded` is a stamps-only fact. Read `clock_anchor.status` now and bring me the count.
+
+## The estimate
+
+This ruling took hours, not the day RL-233 allowed. The pass and the two consumer changes add about half a day. **My estimate, an inference and not a schedule: executor accepted 6 or 7 December, the pass and my cold pass on the 7th or 8th, instrument read 8 to 10, control's look 10 to 12 at the earliest.** One failed gate round moves each by a day.
+
+**Comes back.** §6's file and any return under it. A ledger count above zero. A real stream line main's lexer refuses (fork: a truncated last line, a non-finite SMC token, an `n` unequal to its record count). The ctl anchor count.
+
+**Blind status.** Blind. The forks and I read rulings, code at public commits, schemas, synthetic fixtures, seat reports and public RUN_STATE lines. One Check phrase printed to me carried an operational duration, which I neither use nor quote. No custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file and no real receipt was opened or listed. No commit, push or repository edit; two fetches of the audit branch, which is unchanged at `9a6da13a3`. This seat is fresh and built nothing on #986. It is the builder's model and shares a notes directory with it; I opened no note about the table.
+
+**For Ed, plainly.** The builder mapped where every time stamp and measurement sits in the real run files, and found that two earlier rulings pointed at different clocks. I settled it the way the look was registered: everything is read on the power trace's own clock, and the few stamps recorded on another clock are moved onto it by one checked constant per run. The mains meter's power is computed exactly from the two numbers it recorded. I also ordered a dry run that reads only the time stamps of the real files before the one sealed read, so a file the code cannot read costs nothing. None of the paper's planned sentences changes, and the builder can now write the reader in one round. The noise figures can make a print cutoff of the 10th or later if no review round fails. The positive control probably misses an 11 December print.
+
+DECISION: PROCEED (with the listed rulings)
+
+**Lead note (Opus 5.5, 2026-12-03 01:50 PST).** Recorded verbatim from seat `ctl-push-1201/inst-exec-mythos/ruling-4` (REPORT.md sha256 cd0d9ae052c111ff78dcd03a5905b5516dda4c696b7071dc8479c2db44f4a159); the only change is the heading's "(draft)" marker, dropped on commit. Research lead: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). The lead accepts PROCEED: the executor's next build round writes stage 2's native intake and the stamps-only pass to §1-§7 and the five deviation rows of §8. The ctl anchor count (§8, ctl's lane) and RL-233 §2.6's path check are lead items for the magistrate's next unarmed gap.
