@@ -1,7 +1,7 @@
 # lm-inst-01 executor on main, 2026-12-01
 
-Draft PR #986, branch `look/2026-12-01-inst01-executor`, base `origin/main` at `c1822cd99`. Builder: Claude
-Mythos 5.2. A from-scratch executor for the one description look `lm-inst-01` (instrument floors, 36 positions of
+Draft PR #986, branch `look/2026-12-01-inst01-executor`, cut from `origin/main` at `c1822cd99`, with main at
+`d96edf7b9` merged in on 2026-12-03. Builder: Claude Mythos 5.2. A from-scratch executor for the one description look `lm-inst-01` (instrument floors, 36 positions of
 `f2-inst-01..03`), written as a lean alternative to reviving PR #868. `lm-stab-01`, `lm-stab-02` and `lm-hp-01`
 are not built. No custody, energy, power, meter, transcript, sealed or restricted file was opened; every
 observation in every test is invented.
@@ -21,8 +21,9 @@ are in PR #986's checks and body.
 
 ## Fix round 3 (the gate's review of round 2): what changed
 
-The code is commit `731787fb2`. This file is in the commit after it. The gate passed the frozen suite, the reader
-pin, the rail sum, the index binding and the refusals of RL-233 section 1.4, and its three mutants were killed.
+The code is commit `731787fb2`; this file's round-3 text came in the commit after it. The gate passed the frozen
+suite, the reader pin, the rail sum, the index binding and the refusals of RL-233 section 1.4, and its three
+mutants were killed.
 Its four findings are below. Each regression test is built from the gate's own probe, runs through the real
 `Snapshot` (the pins, the seven-row match, the lead's typed drop item) and fails on `587a05f86`. The tests are in
 `test_inst01_registered.ClosesBeforeALeg`.
@@ -50,6 +51,13 @@ Its four findings are below. Each regression test is built from the gate's own p
   through the drop-witness route. The witness passed and the census then refused the span.
 - **The gate's own probe file,** unchanged, against this code: 12 of 12 pass (9 of 12 on `587a05f86`; it has no
   probe for finding 3), and its three mutants are killed.
+- **Main is merged in** (commit `54a2b94a6`, main at `d96edf7b9`). Main took PR #985 while round 3 was being
+  pushed, the branch then conflicted with it in `scripts/test_timings.json`, and no hosted run starts for a head
+  that conflicts. It is an ordinary merge, no force. The conflict was two places where both sides had added
+  lines; the result is main's file plus this PR's sixteen additions, checked key by key against both parents.
+  Main's `custody_pins.py` gained one function (`checked_span_problems`) and no other change. This executor
+  pins that file by hash in its inventory, so the hash is refreshed in the commit after the merge; no line of
+  `custody_pins.py` is edited here. The local runs below were repeated on the merged tree.
 
 ## Fix round 2 (RL-233): what changed
 
@@ -351,13 +359,15 @@ classes that hide the stability cases. A builder test pins the counts and that n
 
 ## Results
 
-The head that carries this file differs from the code commit `731787fb2` in this document only. Its hosted run
-IDs and job results are in PR #986's body. Round 2's hosted results on `587a05f86`: `ctl01-look-path` run
+The head that carries this file differs from the code commit `731787fb2` by the merge of main, the refreshed
+inventory hash for main's `custody_pins.py`, and this document. Its hosted run IDs and job results are in PR
+#986's body. Round 2's hosted results on `587a05f86`: `ctl01-look-path` run
 47065150238 green; `ci` run 47065150042 and `ci-selftest` run 47065150131 each 18 of 20 jobs, with every
 lm-inst-01 module passing and both red jobs in main's own tests. Round 1's are in this file's revision at
 `f078bb3ef`.
 
-LOCAL is this seat, Python 3.13, on the code of `731787fb2`:
+LOCAL is this seat, Python 3.13, on the merged tree (the code of `731787fb2`, main at `d96edf7b9`, the
+refreshed inventory hash):
 
 | Module | Cases | LOCAL |
 |---|---|---|
