@@ -1843,6 +1843,22 @@ class TestGateRound5(unittest.TestCase):
         self.assertEqual(code, 2, text)
         self.assertIn("REFUSED the output path", text)
 
+    def test_a_symlinked_parent_refuses_for_the_manifest_and_the_output(self):
+        real = self.tmp / "real"
+        real.mkdir()
+        (real / "manifest.json").write_bytes(MANIFEST.read_bytes())
+        sentinel = real / "p.json"
+        sentinel.write_text("keep\n")
+        hop = self.tmp / "hop"
+        hop.symlink_to(real, target_is_directory=True)
+        code, text = self.project(manifest=hop / "manifest.json")
+        self.assertEqual(code, 2, text)
+        self.assertIn("REFUSED an input file cannot be read", text)
+        code, text = self.project(out=hop / "p.json")
+        self.assertEqual(code, 2, text)
+        self.assertIn("REFUSED the output path", text)
+        self.assertEqual(sentinel.read_text(), "keep\n")
+
     def test_an_existing_regular_output_is_replaced(self):
         out = self.tmp / "p.json"
         out.write_text("x" * 100000)

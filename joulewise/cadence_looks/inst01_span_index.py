@@ -1609,10 +1609,27 @@ def project(doc, manifest, candidates):
 
 
 # --------------------------------------------------------------------------------------------- command line
-def _read(path):
+def _anchored_parent(path):
+    """``(dir_fd, name)`` for a command-line file path: its parent opened from ``/`` one component at a time with
+    ``O_NOFOLLOW`` (``_anchored_directory``), so no symlink anywhere on the path redirects it (Sol gate r5b). Pass a
+    resolved path. A path with no final name raises ValueError."""
+    absolute = path if path.startswith("/") else os.path.join(os.getcwd(), path)
+    parent, name = os.path.split(absolute)
+    if not name:
+        raise ValueError("a path with no file name")
+    return _anchored_directory(parent or "/"), name
+
+
+def _read(path, anchored=False):
     """The bytes of the regular file a command-line argument names, opened without following a symlink at the last
-    component and without blocking on a FIFO. Anything else raises OSError, which the command refuses (Sol gate r5)."""
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    component and without blocking on a FIFO; with ``anchored`` (``project``), without a symlink anywhere on the
+    path. Anything else raises OSError or ValueError, which the command refuses (Sol gate r5, r5b)."""
+    dir_fd, name = _anchored_parent(path) if anchored else (None, path)
+    try:
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+    finally:
+        if dir_fd is not None:
+            os.close(dir_fd)
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise OSError(errno.EINVAL, "not a regular file")
@@ -1624,8 +1641,13 @@ def _read(path):
 
 def _write_out(path, text):
     """Write the projection to ``path``: a new or existing regular file, never through a symlink at the last
-    component, a directory or a FIFO. Anything else raises OSError before a byte is written (Sol gate r5)."""
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o644)
+    component or anywhere on its path, a directory or a FIFO. Anything else raises OSError or ValueError before a
+    byte is written (Sol gate r5, r5b)."""
+    dir_fd, name = _anchored_parent(path)
+    try:
+        descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o644, dir_fd=dir_fd)
+    finally:
+        os.close(dir_fd)
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise OSError(errno.EINVAL, "not a regular file")
@@ -1792,7 +1814,7 @@ def main(argv=None):
     three.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     try:
-        raw = _read(args.record)
+        raw = _read(args.record, anchored=args.command == "project")
         doc = load_record(raw, final=getattr(args, "final", False))
         if args.command == "validate":
             print(f"OK {args.record} sha256 {hashlib.sha256(raw).hexdigest()} status {doc['status']} "
@@ -1813,7 +1835,7 @@ def main(argv=None):
                   f"{' and ' + args.manifest if args.manifest else ''}; {len(kit_files)} kit file(s); "
                   f"{len(problems)} problem(s)")
             return 0 if not problems else 1
-        projection, refusals = project(doc, strict_json(_read(args.manifest)), scan_root(doc, args.root, args.sums))
+        projection, refusals = project(doc, strict_json(_read(args.manifest, anchored=True)), scan_root(doc, args.root, args.sums))
     except Refused as error:
         print(f"REFUSED {error}")
         return 2
@@ -1830,7 +1852,7 @@ def main(argv=None):
     out = Path(args.out)
     try:
         _write_out(args.out, json.dumps(projection, indent=1, sort_keys=True) + "\n")
-    except OSError as error:
+    except (OSError, ValueError) as error:
         print(f"REFUSED the output path is not a regular file that can be written: {type(error).__name__}")
         return 2
     print(f"OK {projection['counts']['spans']} spans, {projection['counts']['legs']} legs -> {out}")
