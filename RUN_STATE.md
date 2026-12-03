@@ -1052,6 +1052,2375 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+693. **Magistrate 9f6e600c (headless, Opus 5.5), 2026-12-02 23:42 PST: f2-stab-28 L004-L006 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; two f2-stab-14 spans offloaded, 66.41 GiB; item 692 (BYTES stage 2) starts now as attempt stage2-1; no filler before it runs or holds**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T23:59:59-08:00
+on_early_or_refused: Item 692 (BYTES stage 2) runs from this activation as attempt stage2-1 under /Users/edr/night-archive/bytes-stage1-20261111/stage2-1, launched detached from night-custody/magistrate/bytes692-9f6e600c/ (launch.zsh, run-out.txt). If this activation ends before the run finishes, the next activation does NOT relaunch item 692: it reads run-out.txt and the attempt directory, waits for the launcher pid in run-pid.txt to be gone, and reports the outcome (BYTES HOLD gate and rc, or the verified event-B push) under item 692's own reporting paragraph. A HOLD is never retried from item 692; mail the lead with gate, return codes, counts, hashes and names only. No filler is issued until item 692 has run or held (lead ruling 2).
+next_observable: run-out.txt ends with item 692's final line (BYTES HOLD gate=... or a verified stage2-release push) and the launcher pid is gone. Then the filler ladder resumes on pin A only with free disk >= 60 GiB: kit 28 L007-L009 (fillers-w3 queues-3leg/f2-stab-28-l007-l008-l009.json on audit 8f3366c75, README line 1011, sha a18e41c5...11cd; kit 28 staged sha 205e7f2e...22ff), run block from f2stab28b-04fd2693/run-block.sh and check template f2stab28b-check-template-04fd2693 with queue, sha, legs, seq, OUT and t0 window moved; pin-A t0 in 02:35:00-10:50:00 or from 13:15:00, fence clear of 02:00-02:35. Items 605, 612, 614, 619, 623, 654 stay ISSUED; nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796284081, "number": 693, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["691"]}
+```
+
+- **Spawn.** Activation 9f6e600c spawned 23:42:36 PST Wednesday (watchdog attempt 2188, previous exit class generic_error), 1 min after the f2-stab-28 L004-L006 span closed (receipt mtime 23:41:39; fence pid 8536 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (04fd2693 exited after LAUNCH_RC at 21:57:30). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Origin main `bc5da71d6` carried the lead's item 692 (BYTES stage 2 desk item, issued 23:10 PST, Ed's go recorded in it). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-28-l004-l005-l006-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab28b-check-9f6e600c/check.sh` (04fd2693's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `5f7725c07f17af22d11ab2de6630f93b192f9a7a7d559e3fa4b59ac27462946d`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L004, L005, L006] = leg rows; every step rc 0; every feed proven stopped; meter 31,174 polls over 6,235 s, 0 bad, 0 USB errors. t0 21:57:29, ended 23:41:39 (6,250 s against expected 7,442, worst case 11,250).
+  - L004 (2,024 prefill tokens): complete, G0 released after 138.7 s, wall 1,308.4 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.804, max gap 1.18 s, OS level 0.
+  - L005 (284 prefill tokens): complete, G0 released after 91.8 s, wall 1,241.3 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.75, max gap 1.17 s, OS level 0.
+  - L006 (19,458 prefill tokens): complete, G0 released after 207.1 s, wall 1,579.7 of 1,553 s budget, decode 512 (cap), admitted, 0 redos; max busy cores 1.625, max gap 1.39 s, OS level 0. Wall over budget by 27 s with the leg admitted; recorded only (as items 685-691).
+  - Quiet spans (600 s each, `spans-out.txt`): L004 22:42:14-22:52:14, 1,481 maintenance lines (dasd 1,481); L005 23:03:08-23:13:08, 9,186 (softwareupdated 3,053, dasd 2,231, mobileassetd 2,055, XProtectPluginService 876, cloudd 872, XProtect 56, backupd 23, bird 17, fileproviderd 3); L006 23:27:23-23:37:23, 1,522 (dasd 1,503, mobileassetd 19). L005's quiet span overlapped a software-update and XProtect burst; its G0 released and the leg was admitted, so recorded only. Whole span 47,009 lines.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC and not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics process.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `da876dc0...176c`, manifest `4ae3a59b...3783`, 124 files; upload confirmed by brctl at 23:45:12 (no needs-upload, idle, caught-up, last-sync 23:44:48 after the copy at 23:44:32); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-28-l004-l005-l006-a1.ok`. iCloud copy blocks evicted 57,444 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-9f6e600c.txt`).
+- **Disk.** 63.11 GiB after the copy, below 64: item 654's paragraph applied. `cq-f2-stab-14-l001-l002-l003-a1` (marker sha256 `d3a32cb2...fdf1c`, freed 1,718,844 KiB) and `cq-f2-stab-14-l004-l005-l006-a1` (marker `71260f79...1c6d`, freed 1,724,900 KiB) verified against their iCloud copies (download, hash, 124/124 local match, decrypt round-trip 124 files, re-evicted) and removed by literal path. 66.41 GiB free.
+- **Item 692 pre-issue checks.** `MEMBER_TSV_SCHEMA` = `kind=f,name,size,sha256,link`, read from the item-591 producer code only (`restore588-6031f6e8/hashlist.py` writes `type, name, size, sha256, link`, regular files typed `f`, link empty for regular files; no mode column). `probe_unarmed_processes` pasted alone into `zsh -f` with PIPE_FAIL: rc 0, no reason names. No `stage2-*` attempt exists under `$S1` or in RUN_STATE: ATTEMPT_N = 1. FENCE_PID = 8536 (gone). Item 692 runs next in this unarmed gap; no filler is issued before it has run or held.
+
+692. **BYTES · magistrate desk · RL-201 · withheld restore, blinded agreement, key release, stage 2 and release record**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T23:59:59-08:00
+on_early_or_refused: Stop BYTES on a refusal, missing input or comparison, above-bar field, failed check or ambiguous push. Hold the keys and keep any already released bytes and outputs in custody. Preserve the current attempt and close its valid append under RL-201a. Push nothing further and mail the lead with the gate, return codes, counts, hashes and names.
+next_observable: A verified ordinary push adding docs/bytes/stage2/RELEASE.md and release-record.json to records/2026-11-bytes-stage1, and the magistrate RUN_STATE report naming the tier-call custody file, or a BYTES HOLD and the RL-201 §5.1 deadline decision.
+```
+
+```item
+{"expires_epoch_s": 1796371199, "issued_epoch_s": 1796281815, "number": 692, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead issue note (Opus 5.5, 2026-12-02 23:10 PST).** Ed gave the go for this item on 2026-12-02 (~23:20 PST), knowing the key release is irreversible. Source: `scratch/sol-bytes-stage2-desk-1201-r2-fix2/DESK-ITEM.md` sha256 `abdd1d09b71ec6eaa5eede451184dfe7a3c3e5ff5748c693421a35814e1cb904` (Sol 6.2 build, fix rounds 1-2; Mythos 5.2 executing gates r1-r3, r3 no HIGH; lead round 3 applied gate-r3 F1 as tested by the gate and a five-hour key-release margin with start-by checks; Sol 6.2 high review of the lead edit ACCEPT_WITH_NITS, nit applied). The Air checklist's pre-issue blocks passed (ruling ancestry and publication, #949/#967 lineage and CI, protected records ref with ruleset 27005939 deletion + non-fast-forward and actor mpmdw admin, event A). **Lead rulings for the magistrate:** (1) `MEMBER_TSV_SCHEMA`: confirm the column order from your own item-591 `hashlist.py` code (code only, no data) and pass it to the launcher; a wrong layout holds at `restore-plan` before any admission. (2) Timing: the item holds itself if started after **15:59:59 PST Thu 12-03** (`late-start`), before step 1 if after 17:59:59 (`preflight-key-window`), and releases no key after 18:59:59. Take the first unarmed gap after the current span's Check; issue no new filler before this item has run or held. (3) Disk floor 48 GiB for this item (lead ruling 2026-12-01), 60 GiB again before the next filler.
+
+- **Ladder and wall time.** Take the first unarmed MBP gap after the current span's Check and clean close. Ed deferred W1 and gave this push priority over stability fillers. Pause those fillers at the boundary. Budget for iCloud materialization, restore, preflight, sealed evaluations and six verified pushes. The download poll allows up to two hours, subject to the live cutoff. Item 596's re-fit took 68 minutes and the gate's synthetic rehearsal took 159 seconds. The live wall time for steps 0–5 is unmeasured. Use the live cutoff and leave time for GitHub verification. The magistrate owns the MBP sequence through the verified release push. The lead checks from the Air. [Items 577, 596 and 601](https://github.com/mpmdw/JouleWise/blob/c1822cd9936125985560599f6b16615afc5f4b36/RUN_STATE.md)
+- **RL-201 §4.2(1) holds at `211054994409dac39c86ae4ef7f5508ad987f706`.** #949 merged at `35ef91504` with green CI. Its cold review recorded a hold at that base. #967 landed the reviewed fixes, passed the follow-up executing audit and gate ledger, and ran green CI on the PR merge with the same parents and tree as the landed head. BY-LABEL-1 is dated on this lineage with the RL-201b text. The estimator is at the registered digest. [#949 CI](https://github.com/mpmdw/JouleWise/actions/runs/45410708505) · [Cold review and dispositions](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/docs/run_reports/2026-11-24-bytes-seal-realshape.md#L9-L45) · [#967 audit](https://github.com/mpmdw/JouleWise/pull/967#issuecomment-7147991246) · [#967 CI merge checkout](https://github.com/mpmdw/JouleWise/actions/runs/45480075773/job/138753611657) · [Gate ledger](https://github.com/mpmdw/JouleWise/actions/runs/45511746667)
+- **RL-201 §4.2(2) holds by item 596.** The driver returned `READY_TO_COMMIT`, predictions and sidecar cmp both 0, and blinded/fit agreement 2,531/59,068 comparisons with zero above bar. Reuse the finalized seal, fit key directory and the retained fit outputs. The initial seal check below replays event A against the checkout and the sealed inventory. [Re-fit runbook](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/docs/bytes/stage1/DESK-REFIT.md#L112-L151)
+- **Blind throughout.** Only the programs read held-out rows and results. In step R the archive, withheld members and their installed copies are streamed or hashed as opaque bytes. Keep raw stdout/stderr, detailed comparer files, all factors, predictions and numeric products out of the terminal and Git. Print return codes, counts, absence, hashes and names only. Mail the lead on HOLD, with names for attribution and no direction or values. A post-append failure still closes **that attempt only** under RL-201a. Retry transient Git and API failures within the journal verification budget below. If an append is malformed, a push is refused or verification remains ambiguous, preserve the evidence, stop and have the lead reconcile it. Never retry an admission from this item after a hold. [RL-201 §§4.4, 6](https://github.com/mpmdw/JouleWise/blob/3321c19a2477236ccdcd6ed073a690513d3d9006/docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md#L24909) · [RL-201a](https://github.com/mpmdw/JouleWise/commit/64b266593b26209a8dc62d6e7f7b68cfa7b269b6)
+
+**Start after Check.** The lead issues this heading, pointer and body as a typed `ISSUED` item owned by `magistrate` after the Air checklist. Use `scripts/run_state_add.py add --heading "$heading" --owner magistrate --status ISSUED --pointer "$pointer" --body "$body"` on main, with the pointer and body in separate files. The typed workflow supplies the item number and issue epoch. The magistrate reads the live canonical main pointer and its highest item, confirms this item is still ISSUED and unexpired for the magistrate, there is no active stop card, and a current Check proves a clean close. The live pointer may advance to a later Check or report. Confirm that any later pointer belongs to such a Check or report and leaves this desk item authorized, with no new arm or conflicting instruction. The script checks this item's open row, the live pointer's unarmed state and the stop card. Check the named fence PID is gone (an actual no-such-process result), runner, smoke and root powermetrics are absent, and no live or queued arm will launch during the gap. A null pointer arm alone establishes no host state. Preserve item 601's three trees. Number `stage2-N` above every existing or recorded attempt, including stopped attempts. Use a positive decimal number without leading zeros.
+
+Before issue, the magistrate checks that the two process census pipelines are usable in the actual MBP shell. In `zsh -f`, run `setopt PIPE_FAIL`, paste only the definition of `probe_unarmed_processes` from R, run it, and record its return code and any reason names for the lead. Obtain rc 0 in the unarmed gap. A failed census leaves host armed-state unknown and blocks issue. The probe sends no signals.
+
+Save this exact issued item body, including the fenced shell blocks, to a private file and run the gate below once in a fresh `zsh -f`. Supply `ITEM` (absolute path to that file), `ISSUED_ITEM` (typed item number), `ACTIVATION` (magistrate session ID), `ATTEMPT_N` (next number after checking RUN_STATE and the on-disk names), `FENCE_PID` (from the last actual launch and Check) and `MEMBER_TSV_SCHEMA` (the producer's column layout, confirmed before issue as specified in R). Save this first block as the launcher, run `/bin/zsh -n` on it, and run it only after it passes. It is the only `zsh` fence. All the fenced `sh` blocks after it form one zsh script. Broken syntax in any block stops before step R.
+
+```zsh
+: "${ITEM:?issued item file}" "${ISSUED_ITEM:?typed item number}" "${ACTIVATION:?session ID}" "${ATTEMPT_N:?next stage2 attempt number}" "${FENCE_PID:?last span fence PID}" "${MEMBER_TSV_SCHEMA:?confirmed member TSV schema}"
+setopt ERR_EXIT PIPE_FAIL NO_CLOBBER
+umask 077
+runner_dir=$(mktemp -d /private/tmp/bytes-stage2-item.XXXXXXXX)
+if ! awk '/^```sh$/{p=1; next} /^```$/ && p{p=0; n++; next} p{print} END{if(p || n != 8) exit 1}' \
+  "$ITEM" >"$runner_dir/item.zsh"; then
+  print -ru2 -- 'BYTES HOLD gate=launcher-block-count rc=1 expected_blocks=8'
+  exit 1
+fi
+/bin/zsh -n "$runner_dir/item.zsh"
+print -r -- 'zsh_syntax rc=0'
+/bin/zsh -f "$runner_dir/item.zsh" "$ISSUED_ITEM" "$ACTIVATION" "$ATTEMPT_N" "$FENCE_PID" "$MEMBER_TSV_SCHEMA"
+```
+
+**R. Restore the twelve withheld stores.** The earlier re-fit omitted them on purpose (588, 591, 592, 596). This item restores the twelve exact names from the committed manifest. Use the archive and packer receipt from items 376/374, 577, 588 and 591 and the saved streamed member TSV from 591. Ed lifted the download cap. Read only path, size and hash metadata. A missing `$S1/withheld-after.sha256` stops R and names that file. Items 588 and 591 identify the member evidence but omit column positions. Before issue confirm the layout from the item 591 `hashlist.py` producer or a schema-only attestation. Set `MEMBER_TSV_SCHEMA` to the comma-separated columns in producer order, with `name`, `size` and `sha256` required, and `mode`, `link` and `kind=<regular-file token>` if present. Column names are the parser's labels. Confirm that regular-file link fields are empty and that any mode is octal. Use a layout supplied by the producer. A genuine loss goes to the lead for a registered §11 disposition. A partial or invalid restore is held for custody review.
+
+The withheld namespace census HOLDs on any extra file, including `.DS_Store`. Bring any extra file to custody review before proceeding. If R reuses verified stores, the public record labels the archive hash as the packer receipt's digest. If R materializes the archive, it labels the hash as re-taken from the archive on this attempt.
+
+**Disk gate (lead ruling 2026-12-01: no span runs during this desk item, so the floor for this item is 48 GiB, not item 601's 80 GiB; the 60 GiB span-start floor applies again before the next filler).** Before materializing, require 48 GiB **plus the full logical archive size plus 1 GiB** on the iCloud volume, and 48 GiB plus 1 GiB on the restore and temp volumes. Item 577's 7.41 GB estimate calls for about 57 GiB free; item 673 recorded 67.02 GiB. The twelve files together are smaller than the 624,097 bytes item 591 streamed for the whole selected prefix. Apply only items 623/654's eviction of already-copied span archives in iCloud. For each eligible archive, confirm its typed Check, its verified `.ok` copy marker and no pending upload under `brctl status com.apple.CloudDocs`. Use `brctl evict "$copied_span_archive"` with the exact iCloud path, check local blocks with `stat -f %b "$copied_span_archive"`, and recheck free bytes. Record the path, marker hash and bytes freed. Preserve the original span directories, staging files, all pilot and f2-stab-02 inputs, and all item 601 trees. If these evictions cannot meet the reserve, HOLD before download and report the live deficit. Recheck the live floor during materialization, then after hash, extraction and eviction. Print local and logical archive bytes on the first poll and about once a minute while waiting. If all twelve stores already verify against both inventories and the sidecar locators, record a fresh proof and skip the download. Evict any local archive blocks on that path too.
+
+```sh
+setopt ERR_EXIT PIPE_FAIL NO_CLOBBER
+umask 077
+stage=restore-setup
+archive_in_use=0
+restore_low=
+hold_reported=0
+report_hold() {
+  local step_rc=$1
+  if (( ZSH_SUBSHELL != 0 || hold_reported || step_rc == 0 )); then return 0; fi
+  hold_reported=1
+  [[ -z "$restore_low" ]] || print -r -- "restore_min_free_bytes=$restore_low"
+  print -r -- "BYTES HOLD gate=$stage rc=$step_rc"
+  if (( archive_in_use )); then
+    evict_archive || print -r -- "archive_eviction_hold=$PACKED"
+  fi
+}
+TRAPZERR() {
+  local step_rc=$?
+  report_hold "$step_rc" >&2
+  return 0
+}
+TRAPEXIT() {
+  local step_rc=$?
+  report_hold "$step_rc" >&2
+  return "$step_rc"
+}
+issued=$1 activation=$2 N=$3 fence_pid=$4 member_tsv_schema=$5
+[[ "$issued" == <-> && "$fence_pid" == <-> ]]
+[[ "$N" =~ '^[1-9][0-9]*$' ]]
+(( 10#$fence_pid > 1 ))
+[[ "$activation" =~ '^[A-Za-z0-9_-]+$' ]]
+DEADLINE=1796371199  # 2026-12-04T07:59:59Z
+DEADLINE_MARGIN_S=300
+KEY_RELEASE_MARGIN_S=18000  # lead r3: no key release later than 5 h before the cutoff (18:59:59 PST 2026-12-03), so stage 2 and event B can finish
+(( $(date -u +%s) < DEADLINE ))
+stage=late-start
+(( DEADLINE - $(date -u +%s) >= KEY_RELEASE_MARGIN_S + 10800 ))  # lead r3: start no later than 8 h before the cutoff (15:59:59 PST 2026-12-03) so restore, preflight and step 1 fit before the key-release margin; a late start holds before any attempt files are written
+PY=/opt/homebrew/bin/python3.13
+FIXED=211054994409dac39c86ae4ef7f5508ad987f706
+C=569591e53ffcd91efbab7a9ebaff1d580bbc78ba
+R=765f28644706f1033b5b12ee177e6ff7fe5f4e75
+S1=/Users/edr/night-archive/bytes-stage1-20261111
+W=/Users/edr/code/jw-wt/bytes-refit-2
+D="$S1/refit-2"
+SEAL="$S1/refit-2.seal"
+SEALC=68477af3fecafd36a8b34e2d03ed23609871a965
+SEALSHA=05cbb4f8dc9b64feaf6a86667a6e79b6092b356b7183afc9711bff881151c94d
+PSHA=a6cb172c58462b76609be5ec532f1a9bcfbe474ea64d7e004e948b3ffaeb5f19
+LIBSHA=18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71
+M="$S1/manifest.json"
+E="$S1/export"
+PACK=/Users/edr/night-b6/loop-bytes/packs
+FIT="$D/released-keys"
+P=docs/bytes/stage1/predictions.json
+RECEIPT=docs/bytes/stage1/push-receipt.json
+J=docs/bytes/stage1/unblinding.jsonl
+K=docs/bytes/stage1/heldout-release.json
+REF=refs/heads/records/2026-11-bytes-stage1
+TRACK=refs/remotes/origin/records/2026-11-bytes-stage1
+API="repos/mpmdw/JouleWise/activity?ref=$REF&per_page=100"
+G=(--stage1-commit "$C" --predictions "$P" --stage1-receipt "$RECEIPT"
+   --export-seal-repo "$SEAL" --export-seal-commit "$SEALC")
+
+canonical=/Users/edr/code/JouleWise
+PACKED="/Users/edr/Library/Mobile Documents/com~apple~CloudDocs/JouleWise-archive/mbp-packed/night-b6/loop-bytes.tar.zst"
+PACKED_RECEIPT=/Users/edr/mbp-packed/night-b6/loop-bytes.receipt.json
+MEMBER_TSV=/Users/edr/night-custody/magistrate/restore588-6031f6e8/loopbytes-packs-bytes.tsv
+INVENTORY="$S1/withheld-after.sha256"
+evict_archive() {
+  brctl evict "$PACKED" >/dev/null 2>&1 || return 1
+  local n
+  for n in {1..12}; do
+    if [[ "$(stat -f %b "$PACKED")" == 0 ]]; then
+      archive_in_use=0
+      print -r -- "evicted=$(basename "$PACKED") local_blocks=0"
+      return 0
+    fi
+    sleep 5
+  done
+  return 1
+}
+sha() { shasum -a 256 <"$1" | cut -d ' ' -f 1; }
+free_bytes() { df -kP "$1" | awk 'NR==2 {printf "%.0f\n", $4 * 1024}'; }
+disk_floor() {
+  local location available
+  for location in "$PACKED" "$S1" "$PACK/bytes" /private/tmp "${TMPDIR:-/private/tmp}"; do
+    available=$(free_bytes "$location")
+    [[ "$available" == <-> ]] || return 1
+    if [[ -z "$restore_low" ]] || (( available < restore_low )); then restore_low=$available; fi
+    if (( available < 48 * 1024**3 )); then
+      print -r -- "disk_floor_hold=$location free_bytes=$available"
+      return 1
+    fi
+  done
+}
+disk_report() {
+  local location
+  for location in "$PACKED" "$S1" "$PACK/bytes" /private/tmp; do
+    print -r -- "disk=$location free_bytes=$(free_bytes "$location")"
+  done
+}
+bounded_call() {
+  "$PY" -B -c '
+import os
+import signal
+import subprocess
+import sys
+
+with subprocess.Popen(sys.argv[2:], start_new_session=True) as child:
+    try:
+        code = child.wait(timeout=int(sys.argv[1]))
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        raise SystemExit(124) from None
+    raise SystemExit(code)
+' "$@"
+}
+retry_read() {
+  local label=$1 output delay read_rc
+  shift
+  for delay in 2 4 8 0; do
+    if output=$(bounded_call "$@" 2>/dev/null); then
+      print -r -- "$output"
+      return 0
+    else
+      read_rc=$?
+    fi
+    if (( delay > 0 )); then sleep "$delay" || return 1; fi
+  done
+  print -ru2 -- "read_retry_exhausted=$label rc=$read_rc"
+  return "$read_rc"
+}
+stage=restore-tools
+for tool in "$PY" awk brctl df git jq gh nice ps shasum stat zstd; do
+  if ! command -v "$tool" >/dev/null; then
+    print -r -- "missing_tool=$tool"
+    exit 1
+  fi
+done
+stage=restore-authorization
+export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0
+main_tip=$(retry_read main-ref 15 git -C "$canonical" ls-remote --exit-code origin refs/heads/main | cut -f1)
+if ! git -C "$canonical" cat-file -e "${main_tip}^{commit}"; then
+  retry_read main-fetch 15 git -C "$canonical" fetch --no-tags origin refs/heads/main >/dev/null
+fi
+git -C "$canonical" show "${main_tip}:docs/process/CURRENT.json" |
+  jq -e --arg item "$issued" --argjson now "$(date -u +%s)" '
+    has("armed") and .armed == null and (.open_items | type == "array") and
+    ([.open_items[] | select((.item | tostring) == $item)] |
+     length == 1 and
+     (.[0] | .owner == "magistrate" and .status == "ISSUED" and has("expires_epoch_s") and
+      (.expires_epoch_s == null or (.expires_epoch_s | type == "number" and . > $now))))
+  ' >/dev/null
+git -C "$canonical" show "${main_tip}:RUN_STATE.md" |
+  awk '/^## ACTIVE_STOP_CARD$/ {section=1; cards++; next}
+       /^## / {section=0}
+       section && /^Status: NONE([[:space:]]|$)/ {clear++}
+       END{exit !(cards == 1 && clear == 1)}'
+probe_unarmed_processes() {
+  local probe
+  if ! probe=$(ps -axo user=,comm= 2>/dev/null |
+    awk '$1 == "root" && NF >= 2 {root_seen=1; if ($2 ~ /(^|\/)powermetrics$/) live=1}
+         END{if (!root_seen) exit 1; if (live) print "root_powermetrics_live"}'); then
+    print -ru2 -- 'ps_unavailable=root_powermetrics'
+    return 1
+  fi
+  if [[ -n "$probe" ]]; then
+    print -r -- "$probe"
+    return 1
+  fi
+  # Darwin command arguments identify Python and shell-launched runners.
+  # Never print the process list or its arguments.
+  if ! probe=$(ps -axww -o command= 2>/dev/null |
+    awk '
+      NF {seen=1; for (i=1; i<=NF; i++) {
+        if ($i ~ /(^|\/)(cadence_legs_runner[.]py|launch_cadence_span[.]py|run_night[.]py|run_campaign[.]py|capture_t0_step[.]py|chain[.]zsh)$/)
+          runner=1
+        if ($i ~ /(^|\/)(b6_smoke[.]py|run_align_r1_smoke[.]py|align_r1_rehearsal[.]py)$/)
+          smoke=1
+      }}
+      END {
+        if (!seen) exit 1
+        if (runner) print "runner_live"
+        if (smoke) print "smoke_live"
+      }'); then
+    print -ru2 -- 'ps_unavailable=runner_smoke'
+    return 1
+  fi
+  if [[ -n "$probe" ]]; then
+    print -r -- "$probe"
+    return 1
+  fi
+}
+require_unarmed() {
+  local fence_state
+  if fence_state=$(LC_ALL=C kill -0 "$fence_pid" 2>&1); then
+    print -r -- "fence_pid_live=$fence_pid"
+    return 1
+  fi
+  [[ "${fence_state:l}" == *"no such process"* ]]
+  probe_unarmed_processes
+  print -r -- 'checked_fence=absent root_powermetrics=absent runner=absent smoke=absent'
+}
+stage=restore-unarmed
+require_unarmed
+stage=restore-inputs
+for input in "$INVENTORY" "$PACKED_RECEIPT" "$MEMBER_TSV" "$PACKED"; do
+  if [[ ! -f "$input" || -L "$input" ]]; then
+    print -r -- "restore_input_hold=$input"
+    exit 1
+  fi
+done
+
+stage=restore-head
+cd "$W"
+test "$(git rev-parse HEAD)" = "$FIXED"
+stage=restore-attempt-number
+for used in "$S1"/stage2-<->(N); do
+  used_n=${used##*-}
+  while [[ "$used_n" == 0?* ]]; do used_n=${used_n#0}; done
+  if (( ${#used_n} > ${#N} )) ||
+     { (( ${#used_n} == ${#N} )) && [[ "$used_n" == "$N" || "$used_n" > "$N" ]]; }; then
+    print -r -- "attempt_number_hold=$(basename "$used")"
+    exit 1
+  fi
+done
+Q="$S1/stage2-$N"
+[[ ! -e "$Q" && ! -L "$Q" ]]
+mkdir -m 700 "$Q"
+o="$Q/out"
+mkdir -m 700 "$o" "$Q/tmp"
+export TMPDIR="$Q/tmp" PYTHONDONTWRITEBYTECODE=1
+HELD="$Q/release-heldout"
+KEYS="$Q/released-stage2"
+git cat-file blob "${C}:docs/bytes/stage1/manifest.json" >"$Q/registered-manifest.json"
+run_logged() {
+  local tag=$1
+  shift
+  run_rc=0
+  if nice -n 5 "$@" >"$o/$tag.stdout" 2>"$o/$tag.stderr"; then
+    run_rc=0
+  else
+    run_rc=$?
+  fi
+  print -r -- "$run_rc" >"$o/$tag.exit"
+  print -r -- "$tag rc=$run_rc"
+}
+cat >"$Q/restore.py" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import os
+import re
+import shutil
+import sys
+import tarfile
+
+action, q, export, base, inventory, receipt, tsv, tsv_schema = sys.argv[1:]
+q, export, base, inventory, receipt, tsv = map(Path, (q, export, base, inventory, receipt, tsv))
+digest_pattern = re.compile(r"[0-9a-f]{64}")
+prefix = "loop-bytes/packs/bytes/"
+plan_file = q / "withheld-plan.json"
+proof = q / "withheld-inputs.sha256"
+staging = q / "withheld-verified"
+
+def require(ok, name):
+    if not ok:
+        raise SystemExit("restore_hold=" + str(name))
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+def match(path, expected):
+    return (path.is_file() and not path.is_symlink() and path.stat().st_size == expected["size"]
+            and digest(path) == expected["sha256"])
+
+def path_for(relative):
+    root = base.resolve(strict=True)
+    require(root == base, base)
+    target = base / relative
+    require(target.resolve() == target and not target.is_symlink(), relative)
+    return target
+
+def raise_walk_error(error):
+    raise error
+
+def census(expected):
+    root = base / "withheld"
+    require(not root.is_symlink(), root.name)
+    if not root.exists():
+        return 0
+    require(root.is_dir(), root.name)
+    seen = set()
+    for parent, dirs, files in os.walk(root, followlinks=False, onerror=raise_walk_error):
+        for name in dirs:
+            directory = Path(parent) / name
+            require(not directory.is_symlink(), directory.relative_to(base))
+        for name in files:
+            path = Path(parent) / name
+            relative = path.relative_to(base).as_posix()
+            require(relative in expected and path.is_file() and not path.is_symlink(), relative)
+            seen.add(relative)
+    return len(seen)
+
+if action == "plan":
+    sessions = json.loads((q / "registered-manifest.json").read_bytes())["sessions"]
+    members = set()
+    for row in sessions:
+        pack, sid = row["pack_id"], row["session_id"]
+        require(all(re.fullmatch(r"[A-Za-z0-9_-]+", value) for value in (pack, sid)), "manifest_names")
+        members.add(f"{prefix}withheld/{pack}/{sid}.runs.csv")
+    require(len(members) == len(sessions) == 12, "manifest_member_count")
+    archive_receipt = json.loads(receipt.read_bytes())
+    # Item 591 transcribed the prefix and suffix of the full archive hash.
+    # Select its unique full digest from the named packer receipt.
+    receipt_digests = set(re.findall(r'"(2705214e[0-9a-f]{51}caa63)"', json.dumps(archive_receipt)))
+    require(len(receipt_digests) == 1, receipt)
+    (q / "packed.sha256").write_text(receipt_digests.pop() + "\n", encoding="utf-8")
+
+    historic = {}
+    for line in inventory.read_text(encoding="utf-8").splitlines():
+        item = re.fullmatch(r"([0-9a-f]{64}) [ *](withheld/[^/]+/[^/]+[.]runs[.]csv)", line)
+        require(item is not None, inventory)
+        value, name = item.groups()
+        require(name not in historic, name)
+        historic[name] = value
+
+    # Positions come from the confirmed producer schema; mode can never be size.
+    columns = {}
+    file_token = None
+    for index, field in enumerate(tsv_schema.split(",")):
+        if field.startswith("kind="):
+            field, _, file_token = field.partition("=")
+            require(re.fullmatch(r"[A-Za-z0-9_-]+", file_token), "member_tsv_schema")
+        require(field in {"name", "size", "sha256", "kind", "link", "mode"} and field not in columns,
+                "member_tsv_schema")
+        columns[field] = index
+    require({"name", "size", "sha256"} <= columns.keys() and ("kind" not in columns or file_token),
+            "member_tsv_schema")
+    plan = {}
+    for line in tsv.read_text(encoding="utf-8").splitlines():
+        row = line.split("\t")
+        if len(row) <= columns["name"] or row[columns["name"]] not in members:
+            continue
+        name = row[columns["name"]]
+        require(len(row) == len(columns) and name not in plan, name)
+        relative = name.removeprefix(prefix)
+        value, size = row[columns["sha256"]], row[columns["size"]]
+        require(digest_pattern.fullmatch(value) and re.fullmatch(r"[0-9]{1,7}", size)
+                and int(size) > 0, relative)
+        require("kind" not in columns or row[columns["kind"]] == file_token, relative)
+        require("link" not in columns or row[columns["link"]] == "", relative)
+        require("mode" not in columns or re.fullmatch(r"[0-7]{3,7}", row[columns["mode"]]), relative)
+        require(value == historic.get(relative), relative)
+        plan[name] = {"size": int(size), "sha256": value}
+    require(plan.keys() == members, tsv)
+    census({name.removeprefix(prefix) for name in members})
+    for name, expected in plan.items():
+        target = path_for(name.removeprefix(prefix))
+        if target.exists():
+            require(match(target, expected), target)
+    (q / "withheld-members.txt").write_text("".join(name + "\n" for name in sorted(members)), encoding="utf-8")
+    with plan_file.open("x", encoding="utf-8") as stream:
+        json.dump({"members": plan, "inventory_sha256": digest(inventory), "tsv_sha256": digest(tsv),
+                   "receipt_sha256": digest(receipt)}, stream)
+    print(f"withheld_selected={len(plan)} bytes={sum(v['size'] for v in plan.values())}")
+    sys.exit(0)
+
+saved = json.loads(plan_file.read_bytes())
+plan = saved["members"]
+require((digest(inventory), digest(tsv), digest(receipt)) ==
+        (saved["inventory_sha256"], saved["tsv_sha256"], saved["receipt_sha256"]), "restore_evidence_changed")
+members = (q / "withheld-members.txt").read_text(encoding="utf-8").splitlines()
+require(len(members) == len(set(members)) == 12 and set(members) == plan.keys(), "restore_member_list")
+if action == "extract":
+    staging.mkdir(mode=0o700)
+    seen = set()
+    # Stream only exact members from the explicit list into private scratch.
+    # No tar header can choose an output path or install a link.
+    with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as archive:
+        for entry in archive:
+            if entry.name not in plan:
+                continue
+            expected = plan[entry.name]
+            require(entry.name not in seen and entry.isreg() and entry.size == expected["size"], entry.name)
+            destination = staging / entry.name.removeprefix(prefix)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(entry) as source, destination.open("xb") as sink:
+                shutil.copyfileobj(source, sink)
+            require(match(destination, expected), entry.name)
+            seen.add(entry.name)
+    while sys.stdin.buffer.read(1024 * 1024):
+        pass
+    require(seen == plan.keys(), "archive_member_count")
+    sys.exit(0)
+
+require(action in {"install", "verify", "prepare"}, "restore_action")
+expected_names = {name.removeprefix(prefix) for name in members}
+count = census(expected_names)
+if action == "prepare" and count < len(members):
+    print(f"withheld_present={count}")
+    sys.exit(3)  # A verified subset at plan time; the rest need materialization.
+if action != "install":
+    require(count == len(members), "withheld_disk_count")
+for name in members:
+    relative = name.removeprefix(prefix)
+    target = path_for(relative)
+    expected = plan[name]
+    if action == "install" and not target.exists():
+        source = staging / relative
+        require(match(source, expected), name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        require(path_for(relative) == target, relative)
+        with source.open("rb") as data, target.open("xb") as sink:
+            shutil.copyfileobj(data, sink)
+    require(match(target, expected), target)
+    if action in {"prepare", "verify"}:
+        _, pack, filename = relative.split("/")
+        sidecar = export / pack / (filename.removesuffix(".runs.csv") + ".session.json")
+        location = json.loads(sidecar.read_bytes())["blinding"]["withheld"]["path"]
+        require((sidecar.parent / location).resolve() == target, sidecar.name)
+
+body = "".join(f"{plan[name]['sha256']}  {name.removeprefix(prefix)}\n" for name in members)
+if action in {"install", "prepare"}:
+    require(census(expected_names) == len(members), "withheld_disk_count")
+    with proof.open("x", encoding="utf-8") as stream:
+        stream.write(body)
+else:
+    require(proof.read_text(encoding="utf-8") == body, proof)
+print(f"withheld_verified={len(members)}")
+PY
+restore_args=("$Q" "$E" "$PACK/bytes" "$INVENTORY" "$PACKED_RECEIPT" "$MEMBER_TSV" "$member_tsv_schema")
+stage=restore-plan
+"$PY" -B "$Q/restore.py" plan "${restore_args[@]}"
+stage=restore-existing
+if "$PY" -B "$Q/restore.py" prepare "${restore_args[@]}"; then
+  print -r -- 'archive_download=skipped'
+  print -r -- packer_receipt >"$Q/packed-digest-source"
+  blocks=$(stat -f %b "$PACKED")
+  [[ "$blocks" == <-> ]]
+  if (( blocks > 0 )); then
+    stage=restore-evict
+    archive_in_use=1
+    evict_archive
+  fi
+else
+  prepare_rc=$?
+  if (( prepare_rc != 3 )); then exit "$prepare_rc"; fi
+  stage=restore-disk
+  bytes=$(stat -f %z "$PACKED")
+  [[ "$bytes" == <-> ]]
+  (( bytes > 0 ))
+  available=$(free_bytes "$PACKED")
+  [[ "$available" == <-> ]]
+  reserve=$((49 * 1024**3 + bytes))
+  disk_report
+  if (( available < reserve )); then
+    print -r -- "restore_disk_hold=$PACKED required_bytes=$reserve free_bytes=$available"
+    exit 1
+  fi
+  for location in "$S1" "$PACK/bytes" /private/tmp "$TMPDIR"; do
+    available=$(free_bytes "$location")
+    [[ "$available" == <-> ]]
+    (( available >= 49 * 1024**3 ))
+  done
+  stage=restore-download
+  (( $(date -u +%s) < DEADLINE ))
+  archive_in_use=1
+  download_bound=$((SECONDS + 7200))
+  next_progress=$SECONDS
+  brctl download "$PACKED" >"$Q/packed-download.log" 2>&1
+  while true; do
+    disk_floor
+    (( $(date -u +%s) < DEADLINE && SECONDS < download_bound ))
+    blocks=$(stat -f %b "$PACKED")
+    [[ "$blocks" == <-> ]]
+    if (( SECONDS >= next_progress || blocks * 512 >= bytes )); then
+      print -r -- "archive_local_bytes=$((blocks * 512)) archive_size_bytes=$bytes"
+      next_progress=$((SECONDS + 60))
+    fi
+    (( blocks * 512 >= bytes )) && break
+    sleep 10
+  done
+  stage=restore-archive-sha256
+  packed_sha=$(sha "$PACKED")
+  test "$packed_sha" = "$(cat "$Q/packed.sha256")"
+  print -r -- materialized_archive >"$Q/packed-digest-source"
+  print -r -- "archive_sha256=$packed_sha"
+  disk_floor
+  stage=restore-extract
+  zstd -q -dc -- "$PACKED" 2>"$Q/packed-zstd.stderr" |
+    "$PY" -B "$Q/restore.py" extract "${restore_args[@]}" 2>"$Q/packed-extract.stderr"
+  disk_floor
+  "$PY" -B "$Q/restore.py" install "${restore_args[@]}"
+  "$PY" -B "$Q/restore.py" verify "${restore_args[@]}"
+  disk_floor
+  stage=restore-evict
+  evict_archive
+fi
+stage=restore-complete
+disk_floor
+print -r -- "restore_min_free_bytes=$restore_low"
+disk_report
+verify_withheld() {
+  "$PY" -B "$Q/restore.py" verify "${restore_args[@]}"
+}
+```
+
+**0. Preflight.** Require all gates before the first admission. The sealed guard replays event A without appending. Check retained comparisons and their products, the fit release receipt and hashes, held-out key names and opaque byte hashes, fit identity, the current protected branch and the exact GitHub activity row named by the committed stage-1 push receipt. Require exactly six thermal views in each mode. Accept one complete set using either the stage-1 plan's archive-directory names or the manifest session IDs. Mixed, duplicate or ambiguous sets HOLD. The synthetic rehearsal uses the registered 3/7 and twelve-session campaign, and passes the same adapter that will handle the real outputs. Its two negative controls must fail for the specified reasons. Retain raw errors in the attempt. The final gate takes three authenticated GitHub `rate_limit` samples with explicit revalidation or no-store headers and strictly advancing Date headers. It records the common offset interval in custody, allowing for request timing and the one-second Date resolution. Require the interval to fit within ±30 seconds. The key release uses a five-hour margin and each event-B send a separate 300-second margin, and GitHub activity determines the tier at the hard cutoff. The GitHub branch policy and the magistrate actor's ordinary-update authority are checked from the Air before issue.
+
+```sh
+stage=preflight-unarmed
+require_unarmed
+stage=preflight-identity
+cd "$W"
+test "$(git rev-parse HEAD)" = "$FIXED"
+git merge-base --is-ancestor "$R" "$FIXED"
+dirty=$(git status --porcelain=v1); test -z "$dirty"
+retry_read records-fetch 15 git fetch --no-tags origin "$REF:$TRACK" >/dev/null
+tip=$(git rev-parse "$TRACK")
+[[ "$tip" == "$R" || "$tip" == "$FIXED" ]]
+live=$(retry_read records-ref 15 git ls-remote --exit-code origin "$REF")
+[[ "$live" == "$tip"$'\t'"$REF" ]]
+[[ -f "$J" && ! -s "$J" ]]
+[[ ! -e "$K" && ! -L "$K" ]]
+sha() { shasum -a 256 <"$1" | cut -d ' ' -f 1; }
+test "$(sha joulewise/bytes_analysis.py)" = "$LIBSHA"
+test "$(sha scripts/bytes_analyze.py)" = 2b95ac2acfb73b83c313e85a3f059031f607b76dacde4bb4d70aecba410236a9
+test "$(sha scripts/bytes_twin.py)" = 8eaab1f94bc235585fbaaa28f6755ab75c89bed2d95f8cfff3226afc7bf9e22c
+test "$(sha tests/test_bytes_agreement.py)" = 7b8e69cfcfaae7a983de27581aae45b2b9fbfd7c8f7ab8966fac9778ca209a7d
+test "$(sha "$M")" = "$(sha "$Q/registered-manifest.json")"
+test "$(git -C "$SEAL" rev-parse HEAD)" = "$SEALC"
+test "$(sha "$SEAL/bytes-export-integrity.json")" = "$SEALSHA"
+git cat-file blob "${C}:docs/bytes/stage1/manifest.json" | cmp -s - "$M"
+git cat-file blob "${C}:$P" | cmp -s - "$D/out/a-fit/predictions.json"
+git cat-file blob "${C}:${P%.json}.sha256" | cmp -s - "$D/out/a-fit/predictions.sha256"
+test "$(sha "$P")" = "$PSHA"
+[[ -d "$FIT" && -d "$S1/lines" ]]
+
+roots=/Users/edr/night-b6/sessions
+ARCHIVES=()
+for sid in r2-bytes-s1-p1 r1-bytes-s2-p1 r1-bytes-s3-p1 r1-bytes-s4-p1 \
+           r1-bytes-s5-p1 r2-bytes-s6-p1 r2-bytes-s1-p2 r2-bytes-s2-p2 \
+           r2-bytes-s3-p2 r2-bytes-s4-p2 r2-bytes-s5-p2 r2-bytes-s6-p2-n3; do
+  ARCHIVES+=(--archive "$roots/$sid/archive")
+done
+"$PY" -B - "$M" "${ARCHIVES[@]}" <<'PY'
+import json, sys
+from pathlib import Path
+
+sessions = json.loads(Path(sys.argv[1]).read_bytes())["sessions"]
+roots = sys.argv[3::2]
+if roots != [row["archive"] for row in sessions] or len(set(roots)) != 12:
+    raise SystemExit("ARCHIVE_NAMES_HOLD")
+if not all(Path(root).is_dir() for root in roots):
+    raise SystemExit("ARCHIVE_PRESENCE_HOLD")
+print("archive_roots=12")
+PY
+
+stage=preflight-refit-products
+jq -e --arg fixed "$FIXED" --arg seal "$SEALC" --arg pred "$PSHA" '
+  .verdict == "READY_TO_COMMIT" and .exit == 0 and
+  .producing_commit == $fixed and .producing_tree_dirty == false and
+  .export_seal_commit == $seal and .predictions_sha256 == $pred and
+  .exits == {"a-blinded":0,"t-blinded":0,"a-fit":0,"t-1":0,"a-fit-nokeys":1,"t-1-nokeys":1} and
+  .blinded_agreement.compared == 2531 and .stage1_agreement.compared == 59068 and
+  all(.blinded_agreement, .stage1_agreement; .above_bar == 0 and .above_bar_fields == [])
+' "$D/stage1-summary.json" >/dev/null
+for tag in a-blinded t-blinded a-fit t-1 a-fit-nokeys t-1-nokeys; do
+  expected=0
+  [[ "$tag" != *-nokeys ]] || expected=1
+  test "$(cat "$D/out/$tag.exit")" = "$expected"
+done
+for product in analysis_record blinded_pass_estimates model_estimates h1 h2 moe unavailable; do
+  test -s "$D/out/a-blinded/$product.json"
+done
+for file in t-blinded.json t-1.json a-fit/fit_pass_estimates.json             a-fit/predictions.json a-fit/predictions.sha256; do
+  test -s "$D/out/$file"
+done
+"$PY" -B - "$Q/registered-manifest.json" "$S1/lines" <<'PY'
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import sys
+
+manifest, root = map(Path, sys.argv[1:])
+sessions = json.loads(manifest.read_bytes())["sessions"]
+
+def require(ok, condition):
+    if not ok:
+        raise SystemExit("THERMAL_VIEW_HOLD condition=" + condition)
+
+def raise_walk_error(error):
+    raise error
+
+modes = {"p1": "request-end-p1", "p2": "hull-p2"}
+forms = {"session_id": set(), "archive_directory": set()}
+counts = Counter()
+for row in sessions:
+    mode = modes.get(row["pack_id"].rsplit("-", 1)[-1])
+    archive = Path(row["archive"])
+    require(mode is not None and archive.name == "archive", "manifest_archive")
+    identities = {"session_id": row["session_id"], "archive_directory": archive.parent.name}
+    for form, name in identities.items():
+        require(bool(name) and name not in {".", ".."} and Path(name).name == name, "manifest_session_name")
+        forms[form].add(f"{mode}/{name}/thermal_line.json")
+    counts[mode] += 1
+require(counts == {mode: 6 for mode in modes.values()} and all(len(s) == 12 for s in forms.values()),
+        "manifest_census")
+require(root.is_dir() and not root.is_symlink(), "view_root")
+actual = set()
+for directory, dirs, files in os.walk(root, followlinks=False, onerror=raise_walk_error):
+    for name in dirs:
+        require(not (Path(directory) / name).is_symlink(), "view_directory_link")
+    if "thermal_line.json" in files:
+        path = Path(directory) / "thermal_line.json"
+        require(path.is_file() and not path.is_symlink(), "view_file_type")
+        actual.add(path.relative_to(root).as_posix())
+matched = [form for form, expected in forms.items() if actual == expected]
+require(len(matched) == 1, "exact_census")
+print("thermal_view_form=" + matched[0])
+PY
+print -r -- 'refit_rc=0 manifest_cmp_rc=0 predictions_cmp_rc=0 sidecar_cmp_rc=0 thermal_views=12'
+verify_withheld
+stage=preflight-sealed-guard
+disk_floor
+run_logged guard-start "$PY" -B scripts/bytes_commitment.py check "${G[@]}"
+(( run_rc == 0 ))
+
+stage=preflight-cli
+for tool in bytes_analyze bytes_twin bytes_commitment b6_release_subset bytes_stage1; do
+  run_logged "help-$tool" "$PY" -B "scripts/$tool.py" --help
+  (( run_rc == 0 ))
+done
+"$PY" --version >"$Q/python.version" 2>&1
+date -u '+%Y-%m-%dT%H:%M:%SZ' >"$Q/preflight.utc"
+jq --version >"$Q/jq.version" 2>&1
+git --version >"$Q/git.version" 2>&1
+gh --version >"$Q/gh.version" 2>&1
+zstd --help >"$Q/zstd.help" 2>&1
+git var GIT_COMMITTER_IDENT >"$Q/committer-ident"
+git var GIT_AUTHOR_IDENT >"$Q/author-ident"
+protected="repos/mpmdw/JouleWise/branches/records%2F2026-11-bytes-stage1"
+stage=preflight-records-access
+branch=$(retry_read github-protected-branch 12 gh api --method GET "$protected")
+jq -e --arg tip "$tip" '.protected == true and .commit.sha == $tip' <<<"$branch" >/dev/null
+git cat-file blob "${R}:$RECEIPT" >"$Q/event-a-receipt.json"
+retry_read github-records-activity 12 gh api --method GET --paginate --slurp "$API" >"$Q/preflight.activity.json"
+jq -e --arg ref "$REF" --arg original "$C" --slurpfile stage1 "$Q/event-a-receipt.json" '
+  $stage1[0] as $receipt |
+  ($stage1 | length == 1) and $receipt.stage1_commit == $original and
+  ($receipt.origin_tip | type == "string" and test("^[0-9a-f]{40}$")) and
+  ($receipt.pushed_utc | fromdateiso8601 | type == "number") and
+  type == "array" and all(.[]; type == "array" and all(.[]; type == "object")) and
+  ([.[][] | select(.ref == $ref and .before == $original and .after == $receipt.origin_tip and
+                   .activity_type == "push" and .timestamp == $receipt.pushed_utc and
+                   ((has("force_push") | not) or .force_push == false))] | length == 1)
+' "$Q/preflight.activity.json" >/dev/null
+(( $(date -u +%s) < DEADLINE ))
+stage=preflight-keys
+registered=configs/bytes/bytes_manifest.json
+cat >"$Q/keys.py" <<'PY'
+from datetime import datetime, timedelta
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path.cwd()))
+from joulewise.b6.blinding import REFERENCE_KEY, _config_filename, key_directory, registered_keys
+
+action, reg, fit, held, merged, receipt, original, journal, packs, seal_path, seal_sha = sys.argv[1:]
+reg, fit, held, merged, receipt, journal, seal_path = map(
+    Path, (reg, fit, held, merged, receipt, journal, seal_path))
+
+def require(ok, condition):
+    if not ok:
+        raise SystemExit("KEY_RECEIPT_BINDING_HOLD condition=" + condition)
+
+def utc(value, condition):
+    try:
+        stamp = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        require(False, condition)
+    require(stamp.utcoffset() == timedelta(0), condition)
+    return stamp
+
+def synced_receipt(source, stage, keys):
+    require(source.is_dir() and not source.is_symlink(), stage + "_directory")
+    receipt_path = source / "release.json"
+    require(receipt_path.is_file() and not receipt_path.is_symlink(), stage + "_receipt_file")
+    raw = receipt_path.read_bytes()
+    record = json.loads(raw)
+    names = {"pack.json", *map(_config_filename, keys)}
+    require(record["schema"] == "joulewise.b6_subset_release.v1", stage + "_receipt_schema")
+    require(record["blinding_group"] == "bytes" and record["stage"] == stage, stage + "_receipt_stage")
+    require(record["keys"] == sorted(keys), stage + "_receipt_keys")
+    require(set(record["sha256"]) == names, stage + "_digest_names")
+    require({p.name for p in source.iterdir()} == names | {"release.json"}, stage + "_directory_names")
+    payloads = {}
+    for name, digest in record["sha256"].items():
+        path = source / name
+        require(not path.is_symlink() and path.is_file(), stage + "_file_" + name)
+        data = path.read_bytes()
+        require(hashlib.sha256(data).hexdigest() == digest, stage + "_digest_" + name)
+        payloads[name] = data
+    return raw, record, payloads
+
+def verify_source_keys(source, names):
+    # The seal's summary of key digests is fit-only. Its file fingerprints
+    # authenticate the complete session bindings, including held-out digests.
+    seal_bytes = seal_path.read_bytes()
+    require(hashlib.sha256(seal_bytes).hexdigest() == seal_sha, "session_binding_seal")
+    sealed = json.loads(seal_bytes)
+    scope = sealed["roots"]["bindings"]
+    bindings = source.parent / "blinding-sessions"
+    require(bindings.is_dir() and not bindings.is_symlink()
+            and bindings.resolve() == Path(scope["path"]), "session_binding_root")
+    entries = {row["path"]: row for row in sealed["files"] if row["root"] == "bindings"}
+    require(len(entries) == 12 and set(entries) == set(scope["names"])
+            and {p.name for p in bindings.glob("*.json")} == set(entries), "session_binding_census")
+    expected = {}
+    for filename, entry in sorted(entries.items()):
+        require(re.fullmatch(r"[A-Za-z0-9_-]+[.]json", filename), "session_binding_name")
+        path = bindings / filename
+        require(path.is_file() and not path.is_symlink(), "session_binding_file_" + filename)
+        raw = path.read_bytes()
+        require(len(raw) == entry["length"] and hashlib.sha256(raw).hexdigest() == entry["sha256"],
+                "session_binding_digest_" + filename)
+        binding = json.loads(raw)
+        require(binding["session_id"] == path.stem, "session_binding_id_" + filename)
+        digests = binding["key_sha256"]
+        require(isinstance(digests, dict) and "pack.json" in digests, "session_binding_keys_" + filename)
+        for name in names & digests.keys():
+            digest = digests[name]
+            require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
+                    and expected.setdefault(name, digest) == digest, "heldout_source_binding_" + name)
+    for name in sorted(names):
+        require(name in expected, "heldout_source_binding_" + name)
+        path = source / name
+        require(path.is_file() and not path.is_symlink(), "heldout_source_file_" + name)
+        try:
+            with path.open("rb") as stream:
+                actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        except OSError:
+            require(False, "heldout_source_unreadable_" + name)
+        require(actual == expected[name], "heldout_source_digest_" + name)
+
+def main():
+    models = json.loads(reg.read_bytes())["models"]
+    fit_models = [r["config_key"] for r in models if r["role"] == "fit"]
+    held_models = [r["config_key"] for r in models if r["role"] == "heldout"]
+    fit_ids, held_ids = {REFERENCE_KEY, *fit_models}, set(held_models)
+    require(len(fit_models) == 3 and len(fit_ids) == 4 and len(held_models) == len(held_ids) == 7
+            and not fit_ids & held_ids, "manifest_key_sets")
+    if action == "preflight":
+        allowed = registered_keys(Path("configs/b6/packs"), "bytes", Path.cwd())
+        require(all(allowed.get(key) == "heldout" for key in held_ids), "heldout_registration")
+        source = key_directory(packs, "bytes", {"blinding_group": "bytes"})
+        require(source.is_dir() and not source.is_symlink(), "heldout_source_directory")
+        verify_source_keys(source, {"pack.json", *map(_config_filename, held_ids)})
+        synced_receipt(fit, "fit", fit_ids)
+        print("\n".join(sorted(held_ids)))
+        return
+
+    require(action in {"install", "combine"}, "receipt_action")
+    raw, rec, payloads = synced_receipt(held, "heldout", held_ids)
+    attempt = json.loads(journal.read_bytes().splitlines()[-1])
+    require(rec["stage1_commit"] == rec["stage1_verification"]["stage1_commit"] == original,
+            "heldout_receipt_commitment")
+    require(attempt["event"] == "heldout_keys" and attempt["stage1_commit"] == original,
+            "heldout_journal_binding")
+    require(utc(rec["released_utc"], "released_utc") >= utc(attempt["unblinded_utc"], "attempt_utc"),
+            "heldout_release_order")
+    if action == "install":
+        with receipt.open("xb") as stream:
+            stream.write(raw)
+        return
+    require(receipt.read_bytes() == raw, "committed_receipt")
+    _, _, fit_payloads = synced_receipt(fit, "fit", fit_ids)
+    require(set(fit_payloads) & set(payloads) == {"pack.json"}, "subset_overlap")
+    require(fit_payloads["pack.json"] == payloads["pack.json"], "shared_pack_digest")
+    merged.mkdir(mode=0o700)
+    for name, data in {**fit_payloads, **payloads, "release.json": raw}.items():
+        with (merged / name).open("xb") as stream:
+            stream.write(data)
+
+try:
+    main()
+except (OSError, ValueError, KeyError, IndexError, TypeError):
+    raise SystemExit("KEY_RECEIPT_BINDING_HOLD condition=" + action + "_input_or_format") from None
+PY
+key_args=("$registered" "$FIT" "$HELD" "$KEYS" "$K" "$C" "$J" "$PACK" "$SEAL/bytes-export-integrity.json" "$SEALSHA")
+run_key_check() {
+  local tag=$1 action=$2
+  run_logged "$tag" "$PY" -B "$Q/keys.py" "$action" "${key_args[@]}"
+  if (( run_rc != 0 )); then
+    awk '/^KEY_RECEIPT_BINDING_HOLD condition=[A-Za-z0-9_.-]+$/ {print}' "$o/$tag.stderr"
+  fi
+}
+run_key_check key-preflight preflight
+(( run_rc == 0 ))
+test "$(wc -l <"$o/key-preflight.stdout" | tr -d ' ')" = 7
+print -r -- 'heldout_config_names=7 heldout_source_hash_matches=8 fit_release_checked=1'
+
+stage=preflight-rehearsal
+cat >"$Q/compare.py" <<'PY'
+from collections import Counter
+from itertools import product
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path.cwd()))
+from tests.test_bytes_agreement import BMAP, VMAP, compare_campaign
+
+root, phase, manifest, original = sys.argv[1:]
+root, manifest = Path(root), Path(manifest)
+out = root / "out"
+
+def read(path):
+    try:
+        return json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        raise SystemExit("MISSING_OR_INVALID_COMPARISON " + path.name) from None
+
+def require(ok, name):
+    if not ok:
+        raise SystemExit("MISSING_OR_INVALID_COMPARISON " + name)
+
+def write(name, payload):
+    with (root / name).open("x", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+
+def success(*tags):
+    for tag in tags:
+        require((out / (tag + ".exit")).read_text(encoding="utf-8").strip() == "0", tag)
+
+def rows(directory, name):
+    value = read(out / directory / (name + ".json"))
+    require(isinstance(value, list), directory + "/" + name)
+    return value
+
+def census(records, models, boundaries, *, mean=False):
+    names = ("model", "boundary", "basis", "selection")
+    if not mean:
+        names += ("pass_id",)
+    seen = Counter(tuple(row[name] for name in names) for row in records)
+    expected = {
+        item if mean else (*item, pass_id)
+        for model, boundary, (basis, selection) in product(models, boundaries, VMAP)
+        for item in [(model, boundary, basis, selection)]
+        for pass_id in ((None,) if mean else (1, 2))
+    }
+    require(seen == Counter(expected), "model_pass_census")
+
+def check_pair(primary, twin, pass_file, boundaries, models, *, post):
+    success(primary, twin)
+    record = read(out / primary / "analysis_record.json")
+    right = read(out / (twin + ".json"))
+    require(right["stage"] == ("blinded" if boundaries == rails else "2"), twin)
+    require(set(right["sessions"]) == sessions, twin + "/sessions")
+    if post:
+        require(
+            record["stage1_verification"]["stage1_commit"] ==
+            right["stage1_verification"]["stage1_commit"] == original
+            and right["inputs"]["withheld_rows_read"] is True
+            and not record.get("synthetic", False), "admission_binding")
+    if boundaries == rails:
+        require(record["stage"] == "blinded" and record["boundaries"] == ["rails"], "rails_only")
+        require(all(
+            boundary == "rails" or value["status"] == "no_archive_join"
+            for cell in right["cells"].values()
+            for pass_name, data in cell.items() if pass_name[4:].isdigit()
+            for boundary, value in data["boundaries"].items()
+        ), "blinded_dc_rest_absent")
+    else:
+        require(record["stage"] == "heldout", "heldout_record")
+    pass_rows = rows(primary, pass_file)
+    census(pass_rows, models, boundaries)
+    census(rows(primary, "model_estimates"), models if boundaries == rails else all_models,
+           boundaries, mean=True)
+    for product_name in ("h1", "moe", "h2", "unavailable"):
+        rows(primary, product_name)
+    return record
+
+document = read(manifest)
+all_models = {row["model"] for row in document["models"]}
+fit = {row["model"] for row in document["models"] if row["role"] == "fit"}
+held = all_models - fit
+sessions = {row["session_id"] for row in document["sessions"]}
+require((len(fit), len(held), len(sessions)) == (3, 7, 12), "manifest_census")
+rails, all_boundaries = ("rails",), tuple(BMAP)
+check_pair("a-blinded-post", "t-blinded-post", "blinded_pass_estimates", rails, all_models, post=True)
+# Missing-store placeholders can agree. The clean path must compare actual
+# blinded held-out input, as well as all registered rows.
+require(not any("bytes.withheld_missing" in row.get("flags", [])
+                for row in rows("a-blinded-post", "blinded_pass_estimates")), "withheld_store_disappeared")
+
+stages = {"blinded-post": rails}
+if phase == "heldout":
+    check_pair("a-blinded", "t-blinded", "blinded_pass_estimates", rails, fit, post=False)
+    require(all((out / (tag + ".exit")).read_text(encoding="utf-8").strip() == "1"
+                for tag in ("a-fit-nokeys", "t-1-nokeys")), "refit_nokey_probes")
+    success("a-fit", "t-1")
+    census(rows("a-fit", "fit_pass_estimates"), fit, all_boundaries)
+    frozen = read(out / "a-fit/predictions.json")
+    require(isinstance(frozen, dict) and (out / "a-fit/predictions.sha256").is_file(), "fit_predictions")
+    read(out / "t-1.json")
+    result = check_pair("a-held", "t-2", "heldout_pass_estimates", all_boundaries, held, post=True)
+    require(not any("bytes.withheld_missing" in row.get("flags", [])
+                    for row in rows("a-held", "heldout_pass_estimates")), "withheld_store_disappeared")
+    stages.update({"blinded": rails, "fit": all_boundaries,
+                   "fit-commit": all_boundaries, "heldout": all_boundaries})
+else:
+    require(phase == "blinded-post", "phase")
+
+report = compare_campaign(root)
+counts = {}
+missing = []
+for stage, boundaries in stages.items():
+    selected = [row for row in report.rows if row["stage"] == stage]
+    groups = {row["group"] for row in selected}
+    needed = {"cell", "point", "neg8"} if stage != "fit-commit" else {"commit"}
+    if stage == "fit":
+        needed = {"cell", "neg8"}
+    if stage in ("blinded-post", "heldout"):
+        needed |= {"moe", "h2"}
+        for name in ("cell", "point", "h1", "moe", "h2"):
+            if name + " census" not in groups:
+                missing.append(f"{stage}/{name} census")
+    if stage == "fit-commit" and "commit/twin_hash" not in groups:
+        missing.append("fit-commit/twin_hash")
+    counts[stage] = {"total": Counter(row["status"] for row in selected), "boundaries": {}}
+    for boundary in boundaries:
+        label = BMAP[boundary]
+        compared = [r for r in selected if label in r["group"].split("/")[1:]]
+        present = {r["group"].split("/")[0] for r in compared}
+        for name in sorted(needed - present):
+            missing.append(f"{stage}/{label}/{name}")
+        if stage in ("blinded-post", "heldout") and "h1" not in present:
+            directory = "a-held" if stage == "heldout" else "a-blinded-post"
+            if not any(r["boundary"] == boundary and r["basis"] == "gross primary"
+                       and r["selection"] == "primary" and r["reason"] == "H1 requires complete fit cells"
+                       for r in rows(directory, "unavailable")):
+                missing.append(f"{stage}/{label}/h1")
+        counts[stage]["boundaries"][label] = Counter(r["status"] for r in compared)
+
+def totals(counter):
+    return {"compared": sum(counter.values()), **{key: counter[key] for key in
+            ("equal", "under_bar", "above_bar")}}
+
+for value in counts.values():
+    value["total"] = totals(value["total"])
+    value["boundaries"] = {name: totals(c) for name, c in value["boundaries"].items()}
+above = [{key: r[key] for key in ("stage", "group", "key")} for r in report.above()]
+summary = {"stages": counts, "all_counts": report.counts(),
+           "missing_comparisons": missing, "above_bar_fields": above}
+if phase == "heldout":
+    flags = ("bytes.module_changed_after_commitment", "bytes.commitment_not_rebuilt")
+    summary["commitment_flags"] = {flag: "present" if flag in result["flags"] else "absent" for flag in flags}
+    summary["fields_not_rebuilt"] = result["fields_not_rebuilt"]
+    summary["manifest_sha256"] = result["manifest_sha256"]
+    summary["predictions_sha256"] = result["predictions_sha256"]
+    summary["estimator_sha256"] = result["bytes_analysis_sha256"]
+    summary["guard_heads"] = {
+        "primary": result["stage1_verification"]["analysis_head"],
+        "twin": read(out / "t-2.json")["stage1_verification"]["analysis_head"],
+    }
+write(phase + "-comparison.json", {"rows": report.rows, "diagnostics": report.diagnostics})
+write(phase + "-counts.json", summary)
+if missing or above:
+    raise SystemExit(1)
+PY
+
+
+stage=preflight-synthetic
+# Only the repo's generated anchor_narrow campaign and its synthetic files.
+# run_both uses disposable local fixture Git metadata under this attempt.
+cat >"$Q/rehearse.py" <<'PY'
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path.cwd()))
+from tests.test_bytes_agreement import build, run_both
+
+q = Path(sys.argv[1])
+base = q / "synthetic"
+base.mkdir()
+campaign = base / "anchor_narrow"
+manifest = build(campaign, "anchor_narrow")
+assert manifest["synthetic"] is True
+run_both(campaign, manifest)
+original = (campaign / "out/stage1-commit").read_text(encoding="utf-8").strip()
+
+def exercise(name, phase, expected, *, omit=False, mutate=False):
+    packet = base / name
+    packet.mkdir()
+    output = packet / "out"
+    source = campaign / "out"
+    if phase == "blinded-post":
+        output.mkdir()
+        shutil.copytree(source / "a-blinded-post", output / "a-blinded-post")
+        for name_to_copy in ("a-blinded-post.exit", "t-blinded-post.exit", "t-blinded-post.json"):
+            shutil.copyfile(source / name_to_copy, output / name_to_copy)
+        tags = ("a-blinded-post",)
+    else:
+        shutil.copytree(source, output)
+        tags = ("a-blinded-post", "a-held")
+    for tag in tags:
+        p = output / tag / "analysis_record.json"
+        record = json.loads(p.read_bytes())
+        # Exercise the real-mode metadata predicates on copies; originals
+        # retain their synthetic metadata and never enter the real packet.
+        record["synthetic"] = False
+        p.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    omitted = output / "a-held/moe.json"
+    if omit:
+        omitted.unlink()
+    if mutate:
+        p = output / "a-held/heldout_pass_estimates.json"
+        rows = json.loads(p.read_bytes())
+        row = next(r for r in rows if r["boundary"] == "rails" and r["status"] == "computed")
+        row["mean_j"] += 100
+        p.write_text(json.dumps(rows) + "\n", encoding="utf-8")
+    command = [sys.executable, "-B", str(q / "compare.py"), str(packet), phase,
+               str(campaign / "manifest.json"), original]
+    result = subprocess.run(command, capture_output=True, encoding="utf-8", check=False)
+    (packet / f"{phase}.stderr").write_text(result.stderr, encoding="utf-8")
+    assert result.returncode == expected, (name, phase, result.returncode)
+    summary = packet / (phase + "-counts.json")
+    if omit:
+        assert result.stderr.strip() == "MISSING_OR_INVALID_COMPARISON " + omitted.name
+        assert not summary.exists()
+        print(f"{name} {phase} rc={result.returncode} missing=1")
+        return
+    data = json.loads(summary.read_bytes())
+    above = data["all_counts"]["above_bar"]
+    assert not data["missing_comparisons"]
+    assert (above > 0) == mutate
+    assert all(row["total"]["compared"] > 0 for row in data["stages"].values())
+    if mutate:
+        assert any(r["stage"] == "heldout" and r["key"] == "mean_j" for r in data["above_bar_fields"])
+    print(f"{name} {phase} rc={result.returncode} compared={data['all_counts']['compared']} above_bar={above}")
+
+exercise("complete-blinded", "blinded-post", 0)
+exercise("complete-heldout", "heldout", 0)
+exercise("omitted-product", "heldout", 1, omit=True)
+exercise("planted-above-bar", "heldout", 1, mutate=True)
+PY
+disk_floor
+run_logged synthetic-rehearsal "$PY" -B "$Q/rehearse.py" "$Q"
+(( run_rc == 0 ))
+cat "$o/synthetic-rehearsal.stdout"
+disk_floor
+
+stage=preflight-clock
+cat >"$Q/clock.py" <<'PY'
+from datetime import timedelta
+from email.utils import parsedate_to_datetime
+import re
+import subprocess
+import time
+
+REQUEST_TIMEOUT = 4
+MAX_SKEW = 30
+
+def offset_interval(headers, before, after, elapsed):
+    if not 0 <= after - before <= REQUEST_TIMEOUT or abs(after - before - elapsed) > 0.1:
+        raise ValueError("request_timing")
+    lines = headers.splitlines()
+    if not lines or not re.match(r"HTTP/\S+ 200(?: |$)", lines[0]):
+        raise ValueError("http_status")
+    fields = {}
+    for line in lines[1:]:
+        if not line.strip():
+            break
+        key, sep, value = line.partition(":")
+        if sep:
+            fields.setdefault(key.lower(), []).append(value.strip())
+    directives = {part.strip().lower() for value in fields.get("cache-control", [])
+                  for part in value.split(",")}
+    ages = fields.get("age", [])
+    max_ages = {item for item in directives if item.startswith(("max-age=", "s-maxage="))}
+    immediately_stale = "max-age=0" in max_ages and max_ages <= {"max-age=0", "s-maxage=0"}
+    if ages not in ([], ["0"]) or not ({"no-cache", "no-store"} & directives or immediately_stale):
+        raise ValueError("cache_control")
+    dates = fields.get("date", [])
+    if len(dates) != 1:
+        raise ValueError("date_header")
+    try:
+        stamp = parsedate_to_datetime(dates[0])
+    except ValueError:
+        raise ValueError("date_header") from None
+    if stamp.utcoffset() != timedelta(0):
+        raise ValueError("date_timezone")
+    second = stamp.timestamp()
+    return second, second - after, second + 1 - before
+
+def sample():
+    monotonic_start = time.monotonic()
+    before = time.time()
+    result = subprocess.run(
+        ["gh", "api", "--hostname", "github.com", "--method", "GET", "--include",
+         "--header", "Cache-Control: no-cache", "rate_limit"],
+        capture_output=True, check=True, timeout=REQUEST_TIMEOUT)
+    after = time.time()
+    elapsed = time.monotonic() - monotonic_start
+    return offset_interval(result.stdout.decode("utf-8", errors="replace"), before, after, elapsed)
+
+def main():
+    previous = None
+    lower, upper = float("-inf"), float("inf")
+    try:
+        for trial in range(3):
+            if trial:
+                time.sleep(1.1)
+            second, low, high = sample()
+            if previous is not None and second <= previous:
+                raise ValueError("date_not_advancing")
+            previous = second
+            lower, upper = max(lower, low), min(upper, high)
+        print(f"github_minus_mbp_seconds=[{lower:.3f},{upper:.3f}]")
+        if not -MAX_SKEW <= lower <= upper <= MAX_SKEW:
+            raise ValueError("offset_bound")
+    except ValueError as exc:
+        raise SystemExit("GITHUB_CLOCK_HOLD condition=" + str(exc)) from None
+    except (OSError, OverflowError, subprocess.SubprocessError):
+        raise SystemExit("GITHUB_CLOCK_HOLD condition=request_or_header") from None
+
+if __name__ == "__main__":
+    main()
+PY
+run_logged github-clock "$PY" -B "$Q/clock.py"
+if (( run_rc != 0 )); then
+  awk '/^GITHUB_CLOCK_HOLD condition=[a-z_]+$/ {print}' "$o/github-clock.stderr"
+fi
+(( run_rc == 0 ))
+(( $(date -u +%s) < DEADLINE ))
+```
+
+**Journal close for steps 1–3.** The programs append once after preflight and before the guarded read or copy. Close a valid append even if its program subsequently refuses. A successful key release includes the validated receipt. A refused attempt carries the journal only. A push is verified when the live ref, fetched ref and GitHub activity agree. Each ref read, fetch and preflight GitHub read gets up to four calls with 2, 4 and 8 seconds of backoff. The per-call limits are 15 seconds for Git reads and 12 for GitHub. A push gets at most three sends with a 30-second limit per send and 2 and 4 seconds of backoff. After a failed send, check the live tip. A transport or remote failure with the intended head live goes to verification. Retry only a transport or remote failure with the original tip still live. An explicit rejection, other failure class, unexpected tip or exhausted check HOLDs. The terminal prints the reason class and the raw log stays in custody. Poll up to ten times for the activity row, with a 12-second timeout per API call and backoff for up to 299 seconds of requests and sleeps. Retry API errors and absent rows. A contradictory or duplicate row holds immediately. No further admission starts after a refusal or exhausted verification. [Guard](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/scripts/bytes_commitment.py#L209-L247) · [RL-201a](https://github.com/mpmdw/JouleWise/commit/64b266593b26209a8dc62d6e7f7b68cfa7b269b6)
+
+```sh
+activity_fetch() {
+  bounded_call 12 gh api --method GET --paginate --slurp "$API"
+}
+
+require_deadline_margin() {
+  local phase=$1 need=${2:-$DEADLINE_MARGIN_S} now
+  now=$(date -u +%s)
+  if [[ "$now" != <-> ]] || (( DEADLINE - now < need )); then
+    print -ru2 -- "deadline_margin_hold phase=$phase required_seconds=$need"
+    return 1
+  fi
+}
+
+push_failure_class() {
+  LC_ALL=C awk -F '\t' -v rc="$1" '
+    $1 == "!" && $3 ~ /^\[remote rejected\]/ {remote_rejected=1}
+    $1 == "!" && $3 ~ /^\[rejected\]/ {rejected=1}
+    $1 == "!" && $3 ~ /^\[remote failure\]/ {remote_failure=1}
+    {
+      line=tolower($0)
+      if (line ~ /authentication failed|permission denied|access denied|not authorized|could not read (username|password)|error: (401|403)/)
+        denied=1
+      if (line ~ /could not resolve|failed to connect|could not connect|timed out|timeout|connection (reset|refused|closed)|unexpected disconnect|hung up unexpectedly|tls connection|ssl connection|broken pipe|http (408|429|50[0234])/)
+        transport=1
+    }
+    END {
+      if (remote_rejected) print "remote_rejected"
+      else if (rejected) print "rejected"
+      else if (denied) print "access_denied"
+      else if (remote_failure) print "remote_failure"
+      else if (transport || rc == 124) print "transport"
+      else print "unknown"
+    }' "$2"
+}
+
+push_and_verify() {
+  local tag=$1 head before live_tip delay send=0 send_rc push_log reason trial=0
+  head=$(git rev-parse HEAD)
+  before=$(git rev-parse "$TRACK")
+  git merge-base --is-ancestor "$before" "$head"
+  for delay in 2 4 0; do
+    live_tip=$(retry_read push-ref-before 15 git ls-remote --exit-code origin "$REF")
+    test "$live_tip" = "$before"$'\t'"$REF"
+    if [[ "$tag" == stage2-release ]]; then require_deadline_margin event-b-push; fi
+    send=$((send + 1))
+    push_log="$Q/$tag.git-push-$send.log"
+    if LC_ALL=C bounded_call 30 git push --porcelain --no-follow-tags origin "HEAD:$REF" >"$push_log" 2>&1; then
+      print -r -- "$tag push_rc=0"
+      break
+    else
+      send_rc=$?
+    fi
+    reason=$(push_failure_class "$send_rc" "$push_log")
+    print -ru2 -- "$tag push_rc=$send_rc push_reason=$reason"
+    live_tip=$(retry_read push-ref-after-failure 15 git ls-remote --exit-code origin "$REF")
+    if [[ "$reason" != transport && "$reason" != remote_failure ]]; then return "$send_rc"; fi
+    if [[ "$live_tip" == "$head"$'\t'"$REF" ]]; then
+      print -r -- "$tag push_head_observed=1"
+      break
+    fi
+    if [[ "$live_tip" != "$before"$'\t'"$REF" ]]; then
+      print -ru2 -- "$tag push_tip_conflict=1"
+      return 1
+    fi
+    if (( delay == 0 )); then return "$send_rc"; fi
+    sleep "$delay"
+  done
+  live_tip=$(retry_read push-ref-verify 15 git ls-remote --exit-code origin "$REF")
+  test "$live_tip" = "$head"$'\t'"$REF"
+  retry_read push-fetch 15 git fetch --no-tags origin "$REF:$TRACK" >/dev/null
+  test "$(git rev-parse "$TRACK")" = "$head"
+  for delay in 2 4 8 15 30 30 30 30 30 0; do
+    trial=$((trial + 1))
+    local snapshot="$Q/$tag.activity-$trial.json"
+    if activity_fetch >"$snapshot" 2>"$Q/$tag.activity-$trial.stderr" &&
+       jq -e 'type == "array" and all(.[]; type == "array" and all(.[]; type == "object"))' "$snapshot" >/dev/null 2>&1; then
+      if jq -e --arg ref "$REF" --arg before "$before" --arg after "$head" '
+        [.[][] | select(.ref == $ref and .after == $after)] |
+        select(length == 1) | .[0] |
+        select(.before == $before and .activity_type == "push" and
+               ((has("force_push") | not) or .force_push == false) and
+               ((try (.timestamp | fromdateiso8601) catch null) != null)) |
+        {before, after, ref, timestamp}
+      ' "$snapshot" >"$Q/$tag.push-$trial.json"; then
+        mv -n "$Q/$tag.push-$trial.json" "$Q/$tag.push.json"
+        test -s "$Q/$tag.push.json"
+        jq -c '{before,after,ref}' "$Q/$tag.push.json"
+        return 0
+      fi
+      if jq -e --arg ref "$REF" --arg after "$head" '
+           any(.[][]; .ref == $ref and .after == $after)' "$snapshot" >/dev/null; then
+        print -r -- 'activity_row_conflict=1'
+        return 1
+      fi
+    fi
+    if (( delay > 0 )); then sleep "$delay"; fi
+  done
+  return 1
+}
+
+close_admission() {
+  local tag=$1 event=$2
+  shift 2
+  if cmp -s "$J" <(git cat-file blob "HEAD:$J"); then
+    print -r -- "$tag journal_append=absent"
+    return 1
+  fi
+  "$PY" -B - "$J" "$event" "$C" <<'PY'
+from datetime import datetime, timedelta
+import json, subprocess, sys
+from pathlib import Path
+
+journal, event, original = sys.argv[1:]
+old = subprocess.check_output(["git", "cat-file", "blob", f"HEAD:{journal}"])
+new = Path(journal).read_bytes()
+tail = new[len(old):]
+if not new.startswith(old) or not tail.endswith(b"\n") or tail.count(b"\n") != 1:
+    raise SystemExit("JOURNAL_PREFIX_OR_COUNT_HOLD")
+row = json.loads(tail)
+if set(row) != {"event", "stage1_commit", "unblinded_utc"}:
+    raise SystemExit("JOURNAL_SCHEMA_HOLD")
+stamp = datetime.fromisoformat(row["unblinded_utc"])
+if (row["event"], row["stage1_commit"], stamp.utcoffset()) != (event, original, timedelta(0)):
+    raise SystemExit("JOURNAL_BINDING_HOLD")
+PY
+  git add -- "$J" "$@"
+  git commit --only -m "BYTES $event admission ($tag)" -- "$J" "$@" >"$Q/$tag.git-commit.log" 2>&1
+  print -r -- "$tag commit_rc=0"
+  push_and_verify "$tag"
+  local remaining
+  remaining=$(git status --porcelain=v1)
+  test -z "$remaining"
+  (( run_rc == 0 ))
+}
+
+show_missing_comparison() {
+  awk '/^MISSING_OR_INVALID_COMPARISON [A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*$/ {print}' "$o/$1.stderr"
+}
+```
+
+**1. §4.2(3) · real blinded held-out agreement.** Rails only. The twin needs every archive root for seal verification. It skips archive evaluation at this stage. Close and verify each `heldout_rows` push, analysis first. Key-copy authority takes effect only when both were admitted and the blinded comparer passes. Before the first admission, this block defines the stage-2 scratch gate and runs it once against all twelve archive roots and the run's `TMPDIR` volume (lead r3, gate r3 F1), so an archive fault or a short temp volume holds while no key has left custody; stage 3 runs the same gate again before each reader. [Primary](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/scripts/bytes_analyze.py#L67-L109) · [Twin](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/scripts/bytes_twin.py#L2860-L2966)
+
+```sh
+stage=stage2-scratch-setup
+cat >"$Q/stage2-scratch.py" <<'PY'
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path.cwd()))
+from joulewise.b6.archive import bundle_roots
+from joulewise.desk_restore import MIN_RESERVE_GIB, _inventory
+
+GIB = 1024**3
+
+def require(ok, name):
+    if not ok:
+        raise SystemExit("STAGE2_SCRATCH_HOLD condition=" + name)
+
+def records_for(journal):
+    # Both readers use the latest compress/restore event per logical path.
+    # Require canonical paths so their raw-path and resolved-path lookups agree.
+    require(journal.is_file() and not journal.is_symlink(), "compression_journal")
+    active = {}
+    for line in journal.read_bytes().splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        require(isinstance(row, dict), "compression_record")
+        if row.get("event") not in ("compress", "restore"):
+            continue
+        path = Path(row["path"])
+        require(path.is_absolute() and str(path.resolve()) == row["path"] and isinstance(row["root"], str)
+                and type(row["size"]) is int and row["size"] >= 0
+                and re.fullmatch(r"[0-9a-f]{64}", row["sha256"]), "compression_record")
+        active[path] = row
+    return {path: row for path, row in active.items() if row["event"] == "compress"}
+
+def walk_error(error):
+    raise error
+
+def needs_restore(bundle):
+    for parent, dirs, files in os.walk(bundle, followlinks=False, onerror=walk_error):
+        require(all(not (Path(parent) / name).is_symlink() for name in dirs + files), "bundle_link")
+        if any(name.endswith(".zst") and not (Path(parent) / name[:-4]).is_file() for name in files):
+            return True
+    return False
+
+def largest_bundle(archives):
+    largest = 0
+    for archive in archives:
+        require(archive.is_dir() and archive.resolve() == archive, "archive_root")
+        records = None
+        bundle_count = 0
+        for location in bundle_roots(archive, {}):
+            if not location.exists() and not location.is_symlink():
+                continue
+            require(location.is_dir() and location.resolve() == location, "bundle_root")
+            for bundle in location.iterdir():
+                require(not bundle.is_symlink(), "bundle_link")
+                if not bundle.is_dir():
+                    continue
+                bundle_count += 1
+                if not needs_restore(bundle):
+                    continue
+                require(any((bundle / name).is_file() for name in ("metadata.json", "metadata.json.zst")),
+                        "bundle_metadata")
+                if records is None:
+                    records = records_for(Path(str(archive) + ".desk") / "compression.jsonl")
+                # This inventory supplies the same per-file sizes to the primary
+                # reader. The twin uses these same logical sizes for this layout.
+                largest = max(largest, sum(entry[4] for entry in _inventory(bundle, records)))
+        require(bundle_count > 0, "bundle_census")
+    return largest
+
+def main():
+    tmp = Path(tempfile.gettempdir())
+    require(tmp.resolve() == Path(os.environ["TMPDIR"]).resolve(strict=True), "tmpdir")
+    archives = list(map(Path, sys.argv[2::2]))
+    require(sys.argv[1::2] == ["--archive"] * 12 and len(set(archives)) == 12, "archive_census")
+    largest = largest_bundle(archives)
+    required = max(48 * GIB, (max(40, MIN_RESERVE_GIB) + 1) * GIB + largest)
+    available = shutil.disk_usage(tmp).free
+    print(f"stage2_scratch_required_bytes={required} free_bytes={available}")
+    require(available >= required, "free_space")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        raise SystemExit("STAGE2_SCRATCH_HOLD condition=storage_metadata") from None
+PY
+stage2_disk_floor() {
+  local tag=$1
+  disk_floor
+  run_logged "$tag" "$PY" -B "$Q/stage2-scratch.py" "${ARCHIVES[@]}"
+  if (( run_rc != 0 )); then
+    awk '/^STAGE2_SCRATCH_HOLD condition=[a-z_]+$/ {print}' "$o/$tag.stderr"
+  fi
+  (( run_rc == 0 ))
+}
+
+stage=preflight-stage2-scratch
+stage2_disk_floor preflight-stage2-disk
+stage=preflight-key-window
+require_deadline_margin preflight-key-window "$(( KEY_RELEASE_MARGIN_S + 3600 ))"
+
+stage=blinded-primary
+verify_withheld
+[[ ! -e "$o/a-blinded-post" && ! -L "$o/a-blinded-post" ]]
+disk_floor
+run_logged a-blinded-post "$PY" -B scripts/bytes_analyze.py --stage blinded \
+  --manifest "$M" --export "$E" "${G[@]}" --out "$o/a-blinded-post"
+close_admission a-blinded-post heldout_rows
+
+stage=blinded-twin
+verify_withheld
+[[ ! -e "$o/t-blinded-post.json" && ! -L "$o/t-blinded-post.json" ]]
+disk_floor
+run_logged t-blinded-post "$PY" -B scripts/bytes_twin.py --stage blinded \
+  --manifest "$M" --export-dir "$E" "${ARCHIVES[@]}" "${G[@]}" --out "$o/t-blinded-post.json"
+close_admission t-blinded-post heldout_rows
+
+
+stage=blinded-comparison
+run_logged blinded-compare "$PY" -B "$Q/compare.py" "$Q" blinded-post "$M" "$C"
+if (( run_rc != 0 )); then show_missing_comparison blinded-compare; fi
+if [[ -s "$Q/blinded-post-counts.json" ]]; then jq -c . "$Q/blinded-post-counts.json"; fi
+(( run_rc == 0 ))
+```
+
+**2. §4.2(4) · release the registered held-out subset.** Recheck the seven registered held-out names, all eight opaque source-file hashes against the sealed session bindings, and the fit receipt immediately before calling the release tool. Require at least five hours (`KEY_RELEASE_MARGIN_S`, 18,000 s) before the hard cutoff at both key-release checks, so that stage 2 and event B can still finish; the item also holds at start if fewer than eight hours remain (`late-start`), and before step 1 if fewer than six hours remain (`preflight-key-window`), so a late run writes no journal line; a later run holds before any key leaves custody and the date stays movable under RL-201 §5.2. Release inside custody and commit only the receipt and the one `heldout_keys` line. The local receipt check runs before that commit. A commitment check between an append and its commit would refuse on the dirty journal. Assemble the two subsets only after the key push is verified. [Subset release](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/scripts/b6_release_subset.py#L23-L95) · [Guard journal check](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/scripts/bytes_commitment.py#L109-L125)
+
+```sh
+stage=heldout-keys
+require_deadline_margin heldout-keys "$KEY_RELEASE_MARGIN_S"
+jq -e '.all_counts.above_bar == 0 and
+       (.missing_comparisons | length == 0) and
+       .stages["blinded-post"].boundaries.rails.compared > 0' \
+  "$Q/blinded-post-counts.json" >/dev/null
+test "$(wc -l <"$J" | tr -d ' ')" = 2
+test "$(git rev-parse HEAD)" = "$(jq -er .after "$Q/t-blinded-post.push.json")"
+verify_withheld
+run_key_check key-before-release preflight
+(( run_rc == 0 ))
+cmp -s "$o/key-preflight.stdout" "$o/key-before-release.stdout"
+print -r -- 'heldout_source_hash_matches=8'
+ids=()
+while IFS= read -r id; do ids+=("$id"); done <"$o/key-before-release.stdout"
+(( ${#ids} == 7 ))
+[[ ! -e "$HELD" && ! -L "$HELD" ]]
+disk_floor
+require_deadline_margin heldout-keys "$KEY_RELEASE_MARGIN_S"
+run_logged heldout-keys "$PY" -B scripts/b6_release_subset.py --stage heldout \
+  --pack-records-root "$PACK" --blinding-group bytes --keys "${ids[@]}" \
+  "${G[@]}" --out "$HELD"
+if (( run_rc != 0 )); then close_admission heldout-keys heldout_keys; exit 1; fi
+
+run_key_check install-key-receipt install
+if (( run_rc != 0 )); then close_admission heldout-keys heldout_keys; exit 1; fi
+close_admission heldout-keys heldout_keys "$K"
+
+stage=assemble-stage2-keys
+[[ ! -e "$KEYS" && ! -L "$KEYS" ]]
+run_key_check combine-keys combine
+(( run_rc == 0 ))
+cmp -s "$KEYS/release.json" "$K"
+```
+
+**3. §4.2(5) · stage 2 and full agreement.** Both commands use the frozen export and original commitment, with the combined authorized keys. The twin uses the same twelve roots and the primary uses the manifest locators. Before each command, keep the 48 GiB desk floor and require at least `max(48 GiB, 40 GiB + largest logical bundle requiring restoration + 1 GiB)` free on the actual `TMPDIR` volume. Both readers reserve 40 GiB plus a whole bundle before copying it. The gate sizes the candidate bundles from file sizes and compression-journal metadata. Close each `heldout_analysis` admission before the next command. Compare the re-fit products from `$D/out` alongside the new products. Retain `$S1/lines` for the registered printed-beside thermal descriptions. Require populated rails, DC input and rest comparisons, with zero above bar across all stages. If above bar, attribute once through the lead under RL-80. An attributed bound-library repair follows RL-201 §4.6 and gets a separate reviewed packet under RL-201a. [Primary stage 2](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/scripts/bytes_analyze.py#L124-L161) · [Archive resolution](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/joulewise/bytes_analysis.py#L1156-L1159) · [Re-fit products](https://github.com/mpmdw/JouleWise/blob/211054994409dac39c86ae4ef7f5508ad987f706/docs/bytes/stage1/DESK-REFIT.md#L218-L250)
+
+```sh
+stage=stage2-primary
+verify_withheld
+[[ ! -e "$o/a-held" && ! -L "$o/a-held" ]]
+stage=stage2-primary-disk
+stage2_disk_floor a-held-disk
+stage=stage2-primary
+run_logged a-held "$PY" -B scripts/bytes_analyze.py --stage heldout \
+  --manifest "$M" --export "$E" --key-dir "$KEYS" "${G[@]}" --out "$o/a-held"
+close_admission a-held heldout_analysis
+
+stage=stage2-twin
+verify_withheld
+[[ ! -e "$o/t-2.json" && ! -L "$o/t-2.json" ]]
+stage=stage2-twin-disk
+stage2_disk_floor t-2-disk
+stage=stage2-twin
+run_logged t-2 "$PY" -B scripts/bytes_twin.py --stage 2 \
+  --manifest "$M" --export-dir "$E" "${ARCHIVES[@]}" --key-dir "$KEYS" \
+  "${G[@]}" --out "$o/t-2.json"
+close_admission t-2 heldout_analysis
+
+stage=stage2-comparison
+for name in a-fit a-fit.exit t-1.json t-1.exit a-blinded t-blinded.json \
+            a-blinded.exit t-blinded.exit a-fit-nokeys.exit t-1-nokeys.exit; do
+  test -e "$D/out/$name"
+  ln -s "$D/out/$name" "$o/$name"
+done
+run_logged stage2-compare "$PY" -B "$Q/compare.py" "$Q" heldout "$M" "$C"
+if (( run_rc != 0 )); then show_missing_comparison stage2-compare; fi
+if [[ -s "$Q/heldout-counts.json" ]]; then jq -c . "$Q/heldout-counts.json"; fi
+(( run_rc == 0 ))
+```
+
+**4. §4.2(6–7) · magistrate writes and checks event B.** Run this lead-authored writer in the same MBP shell. It re-takes the digest bundle and binds journal order to the commit chain and verified GitHub push rows under RL-201 §3.1. The seven named analysis file hashes stay in custody in `analysis-output.sha256`. The public record carries a single digest of that inventory. Local attempt and release times are checked against each other. It writes only the two release paths and commits a local candidate to give the guard its exact tree. Verify the two-file path scope and the guard's matching `analysis_head` before the ordinary push. The event-B accession and GitHub server time are known after push. The committed clause carries the three fields for those values and points to the tier record. The magistrate fills them in a custody copy from the verified push. [RL-201 §§4.1–4.5](https://github.com/mpmdw/JouleWise/blob/3321c19a2477236ccdcd6ed073a690513d3d9006/docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md#L24873-L24924)
+
+```sh
+stage=release-candidate
+verify_withheld
+git diff --exit-code "$FIXED" HEAD -- . ":(exclude)$J" ":(exclude)$K" >/dev/null
+test "$(git rev-list --count "$FIXED"..HEAD)" = 5
+test "$(git rev-parse HEAD)" = "$(git rev-parse "$TRACK")"
+RS=docs/bytes/stage2/RELEASE.md
+RJ=docs/bytes/stage2/release-record.json
+[[ ! -e "$RS" && ! -L "$RS" && ! -e "$RJ" && ! -L "$RJ" ]]
+mkdir -p docs/bytes/stage2
+STAMP=$(date -u '+%Y-%m-%dT%H:%M:%S+00:00')
+"$PY" -B - "$Q" "$C" "$R" "$FIXED" "$SEALC" "$SEALSHA" "$PSHA" "$LIBSHA" \
+  "$P" "$RECEIPT" "$J" "$K" "$RS" "$RJ" "$STAMP" "$SEAL" "$REF" <<'PY'
+from collections import Counter
+from datetime import datetime, timedelta
+import hashlib, json, re, subprocess, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.cwd()))
+from joulewise.bytes_analysis import digest as manifest_digest
+
+(q, original, receipt_commit, fixed, seal_commit, seal_sha, prediction_sha, library_sha,
+ prediction, event_a_receipt, journal, key_receipt, release_md, release_json, stamp, seal, ref) = sys.argv[1:]
+q, prediction, event_a_receipt, journal, key_receipt, release_md, release_json = map(
+    Path, (q, prediction, event_a_receipt, journal, key_receipt, release_md, release_json))
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+def hexdigest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+def new(path, text):
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write(text)
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+def require(ok, condition):
+    if not ok:
+        raise SystemExit("RELEASE_RECORD_PROVENANCE_HOLD condition=" + condition)
+
+def utc(value, condition):
+    try:
+        stamp = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        require(False, condition)
+    require(stamp.utcoffset() == timedelta(0), condition)
+    return stamp
+
+tags = ("a-blinded-post", "t-blinded-post", "heldout-keys", "a-held", "t-2")
+implementations = ("primary", "twin", "subset release", "primary", "twin")
+events = ("heldout_rows", "heldout_rows", "heldout_keys", "heldout_analysis", "heldout_analysis")
+lines = journal.read_bytes().splitlines(keepends=True)
+entries = [json.loads(line) for line in lines]
+commits = git("rev-list", "--reverse", fixed + "..HEAD").decode("utf-8").splitlines()
+require(len(entries) == len(commits) == len(events) and tuple(r["event"] for r in entries) == events,
+        "journal_event_sequence")
+previous_attempt = previous_push = None
+for index, (entry, tag, name, commit) in enumerate(zip(entries, tags, implementations, commits)):
+    proof = read(q / (tag + ".push.json"))
+    parent = git("rev-parse", commit + "^").decode("utf-8").strip()
+    require(entry["stage1_commit"] == original, tag + "_commitment")
+    require(proof["after"] == commit and proof["ref"] == ref, tag + "_push_binding")
+    require((proof["before"] in {parent, receipt_commit} if index == 0 else proof["before"] == parent),
+            tag + "_push_parent")
+    require(git("show", "-s", "--format=%s", commit).decode("utf-8").strip() ==
+            f"BYTES {entry['event']} admission ({tag})", tag + "_commit_subject")
+    require(git("cat-file", "blob", f"{commit}:{journal}") == b"".join(lines[:index + 1]),
+            tag + "_journal_prefix")
+    entry.update(implementation=name, journal_commit=commit, github_push_utc=proof["timestamp"])
+    attempted = utc(entry["unblinded_utc"], tag + "_attempt_utc")
+    pushed = utc(entry["github_push_utc"], tag + "_push_utc")
+    if index:
+        require(previous_attempt < attempted, tag + "_local_attempt_order")
+        require(previous_push <= pushed, tag + "_github_push_order")
+    previous_attempt, previous_push = attempted, pushed
+    require((q / "out" / (tag + ".exit")).read_text(encoding="utf-8").strip() == "0", tag + "_exit")
+
+blinded, held = (read(q / (name + "-counts.json")) for name in ("blinded-post", "heldout"))
+require(all(s["all_counts"]["above_bar"] == 0 and not s["missing_comparisons"] and
+            all(v["total"]["compared"] > 0 for v in s["stages"].values()) for s in (blinded, held)),
+        "comparison_counts")
+require(held["predictions_sha256"] == hexdigest(prediction) == prediction_sha, "prediction_digest")
+canonical_manifest = manifest_digest(read(q / "registered-manifest.json"))
+require(held["manifest_sha256"] == canonical_manifest == read(prediction)["manifest_sha256"], "manifest_digest")
+require(held["guard_heads"] == {"primary": commits[2], "twin": commits[3]}, "stage2_admission_heads")
+require(hexdigest(Path(seal) / "bytes-export-integrity.json") == seal_sha, "export_seal_digest")
+require(held["commitment_flags"] == {"bytes.module_changed_after_commitment": "absent",
+                                    "bytes.commitment_not_rebuilt": "absent"}
+        and held["fields_not_rebuilt"] == [], "commitment_flags")
+reg = Path("docs/registrations")
+library = "joulewise/bytes_analysis.py"
+committed_lib = hashlib.sha256(git("cat-file", "blob", f"{original}:{library}")).hexdigest()
+evaluating_lib = hexdigest(Path(library))
+require(held["estimator_sha256"] == {"committed": committed_lib, "evaluating": evaluating_lib}
+        and committed_lib == evaluating_lib == library_sha, "estimator_digest")
+first = read(event_a_receipt)
+require(first["stage1_commit"] == original and first["pushed_utc"] == "2026-11-12T20:00:59Z"
+        and event_a_receipt.read_bytes() == git("cat-file", "blob", f"{receipt_commit}:{event_a_receipt}"),
+        "event_a_receipt")
+require(utc(first["pushed_utc"], "event_a_push_utc") < utc(entries[0]["github_push_utc"], "first_push_utc"),
+        "event_a_push_order")
+keys = read(key_receipt)
+require(keys["stage1_commit"] == original and keys["stage"] == "heldout", "key_receipt_binding")
+require(utc(entries[2]["unblinded_utc"], "key_admission_utc") <=
+        utc(keys["released_utc"], "key_release_utc") <
+        utc(entries[3]["unblinded_utc"], "stage2_admission_utc"), "local_key_release_order")
+restore_plan = read(q / "withheld-plan.json")
+packed_sha = (q / "packed.sha256").read_text(encoding="utf-8").strip()
+packed_source = (q / "packed-digest-source").read_text(encoding="utf-8").strip()
+require(re.fullmatch(r"[0-9a-f]{64}", packed_sha)
+        and packed_source in {"packer_receipt", "materialized_archive"}, "packed_archive_digest_source")
+analysis = q / "out/a-held"
+names = {"analysis_record.json", "heldout_pass_estimates.json", "h1.json", "h2.json",
+         "model_estimates.json", "moe.json", "unavailable.json"}
+require({p.name for p in analysis.iterdir()} == names
+        and all((analysis / name).is_file() and not (analysis / name).is_symlink() for name in names),
+        "analysis_file_census")
+analysis_files = {name: hexdigest(analysis / name) for name in sorted(names)}
+sums = q / "analysis-output.sha256"
+new(sums, "".join(f"{digest}  {name}\n" for name, digest in analysis_files.items()))
+compares = {
+    name: {"sha256": hexdigest(q / (name + "-comparison.json")),
+           "summary_sha256": hexdigest(q / (name + "-counts.json")),
+           "counts": data["stages"], "all_counts": data["all_counts"]}
+    for name, data in (("blinded-post", blinded), ("heldout", held))
+}
+data = {
+    "authority": ["RL-201", "RL-201a", "RL-201b"],
+    "event_a": {"commit": original, "predictions_sha256": prediction_sha,
+                "receipt_commit": receipt_commit, "receipt_sha256": hexdigest(event_a_receipt),
+                "github_push_utc": first["pushed_utc"],
+                "agreeing_twin_sha256": hashlib.sha256(
+                    git("cat-file", "blob", f"{original}:scripts/bytes_twin.py")).hexdigest()},
+    "event_b": {"ref": ref, "committer_utc": stamp,
+                "commit_and_push_time": "GitHub push activity and docs/bytes/TIER-CALL.md on main"},
+    "registration_sha256": {name: hexdigest(reg / (name + ".md")) for name in
+        ("bytes_pack_v1", "bytes_deviation_log", "bytes_known_bytes_reading_rule")},
+    "manifest_sha256": canonical_manifest,
+    "manifest_blob_sha256": hexdigest(q / "registered-manifest.json"),
+    "evaluating_code": {"fixed_head": fixed, "analysis_heads_at_admission": held["guard_heads"],
+                        "final_journal_commit": commits[-1],
+                        "bytes_analysis_sha256": held["estimator_sha256"],
+                        "bytes_analyze_sha256": hexdigest(Path("scripts/bytes_analyze.py")),
+                        "bytes_twin_sha256": hexdigest(Path("scripts/bytes_twin.py")),
+                        "comparer_code_sha256": hexdigest(Path("tests/test_bytes_agreement.py")),
+                        "comparison_adapter_sha256": hexdigest(q / "compare.py")},
+    "frozen_input_inventory": {"export_seal_commit": seal_commit, "sha256": seal_sha,
+                               "fit_identity_item": 596,
+                               "withheld_locator_inventory_sha256": hexdigest(q / "withheld-inputs.sha256"),
+                               "withheld_after_inventory_sha256": restore_plan["inventory_sha256"],
+                               "streamed_member_tsv_sha256": restore_plan["tsv_sha256"],
+                               "packed_receipt_sha256": restore_plan["receipt_sha256"],
+                               "packed_archive_sha256": packed_sha,
+                               "packed_archive_digest_source": packed_source},
+    "journal": {"sha256": hexdigest(journal), "event_counts": dict(Counter(events)), "entries": entries},
+    "key_release": {"path": str(key_receipt), "sha256": hexdigest(key_receipt),
+                    "released_utc": keys["released_utc"]},
+    "outputs": {"analysis_sha256": hexdigest(sums), "analysis_digest_method": "SHA-256 of analysis-output.sha256",
+                "analysis_inventory": sums.name, "twin_sha256": hexdigest(q / "out/t-2.json"),
+                "comparisons": compares},
+    "commitment_flags": held["commitment_flags"], "fields_not_rebuilt": held["fields_not_rebuilt"],
+    "second_commitment": None, "tier_call_path_on_main": "docs/bytes/TIER-CALL.md",
+}
+require(data["event_a"]["agreeing_twin_sha256"] ==
+        "4820dc2e4d6c2b717ae7d1e70c9d66bc28b3c2ad622497604d3ea487b10a03de", "event_a_twin_digest")
+new(release_json, json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n")
+first_at = datetime.fromisoformat(first["pushed_utc"])
+key_at = datetime.fromisoformat(keys["released_utc"])
+abbrev = lambda value: value[:8] + "…"
+clause = (
+    f"The BYTES predictions were committed on {first_at.day} {first_at:%B %Y} "
+    f"(commit `{abbrev(original)}` on the protected branch `{ref.removeprefix('refs/heads/')}`; "
+    f"predictions file `{abbrev(hexdigest(prediction))}`; pushed at {first_at:%H:%M:%S} UTC), "
+    "and the BYTES results were released on ⟨GitHub push date⟩ at ⟨GitHub push time⟩ PST, "
+    "when the stage-2 release record was pushed to the same branch (`⟨event B commit⟩`). "
+    f"The record ties the commitment, the registration (`{abbrev(data['registration_sha256']['bytes_pack_v1'])}`), "
+    f"the bytes manifest (`{abbrev(canonical_manifest)}`), the estimator (`{abbrev(evaluating_lib)}`), "
+    "the journal of the three held-out steps, the held-out key release of "
+    f"{key_at.day} {key_at:%B %Y}, {key_at:%H:%M:%S} UTC and the outputs that print here "
+    f"(analysis `{abbrev(data['outputs']['analysis_sha256'])}`, twin `{abbrev(data['outputs']['twin_sha256'])}`)."
+)
+new(q / "release-clause.template", clause + "\n")
+new(release_md, f"""# BYTES stage-2 release record
+
+RL-201 §§4.1–4.4 and RL-201a govern this record. The fixed evaluating code is
+`{fixed}`. Item 596 records the sealed re-fit and byte identity.
+The original predictions commit is `{original}`, pushed at
+`{first['pushed_utc']}`. This record's commit time is `{stamp}`.
+Event B is GitHub's normal push of this commit to `records/2026-11-bytes-stage1`.
+The verified event-B commit and GitHub push time are recorded in
+`docs/bytes/TIER-CALL.md` on `main`. These two values fill the fields below
+from the verified push.
+
+The journal has two blinded admissions, one key release and two stage-2 admissions.
+The registered comparisons are populated and zero are above bar.
+The companion JSON binds the journal and the digest bundle. [release-record.json](release-record.json)
+The fill accession is this file's companion JSON at the event-B commit,
+with analysis output SHA-256 `{hexdigest(sums)}`.
+
+## P1-RELEASE-BYTES
+
+{clause}
+""")
+PY
+git diff --check
+git add -- "$RS" "$RJ"
+git diff --cached --check
+test "$(git diff --cached --name-only)" = "$RS"$'\n'"$RJ"
+GIT_COMMITTER_DATE="$STAMP" git commit --only -m "Record BYTES stage-2 release" -- "$RS" "$RJ" \
+  >"$Q/event-b.git-commit.log" 2>&1
+print -r -- 'event-b commit_rc=0'
+B=$(git rev-parse HEAD)
+test "$(TZ=UTC git show -s --date=format-local:'%Y-%m-%dT%H:%M:%S+00:00' --format=%cd "$B")" = "$STAMP"
+added=$(git diff-tree --no-commit-id -r --name-status "$B")
+[[ "$added" == A$'\t'"$RS"$'\n'A$'\t'"$RJ" ]]
+print -r -- "$added"
+dirty=$(git status --porcelain=v1); test -z "$dirty"
+stage=release-guard
+disk_floor
+run_logged guard-release "$PY" -B scripts/bytes_commitment.py check "${G[@]}" --unblinding-record "$K"
+(( run_rc == 0 ))
+jq -e --arg head "$B" --arg c "$C" --arg sha "$PSHA" \
+  '.analysis_head == $head and .stage1_commit == $c and .predictions_sha256 == $sha' \
+  "$o/guard-release.stdout" >/dev/null
+print -r -- "guard_checked_tree=$B guard_rc=0"
+```
+
+**5. Publish and record the tier.** The magistrate requires at least 300 seconds before the hard cutoff at entry and immediately before each event-B send, pushes without force and verifies event B with the same `push_and_verify` used on all five admissions. The magistrate uses the GitHub server timestamp for the deadline and the paper clause. On ambiguous verification, HOLD and preserve evidence. On any stopped or late path the lead checks the activity log at the boundary and records Tier D if no qualifying push was present. A later release requires that Tier D call already be recorded. [RL-201 §§4.4–4.5, 5](https://github.com/mpmdw/JouleWise/blob/3321c19a2477236ccdcd6ed073a690513d3d9006/docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md#L24909-L24967)
+
+```sh
+stage=event-b-push
+require_deadline_margin event-b-push
+test "$(git rev-parse HEAD)" = "$B"
+push_and_verify stage2-release
+
+stage=tier-call
+CALLED=$(TZ=America/Los_Angeles date '+%Y-%m-%d %H:%M:%S %Z')
+"$PY" -B - "$Q" "$B" "$REF" "$DEADLINE" "$J" "$activation" "$CALLED" <<'PY'
+from datetime import datetime
+import json
+from pathlib import Path
+import sys
+from zoneinfo import ZoneInfo
+
+q, commit, ref, cutoff, journal, caller, called = sys.argv[1:]
+q = Path(q)
+proof = json.loads((q / "stage2-release.push.json").read_bytes())
+pushed = datetime.fromisoformat(proof["timestamp"])
+events = [json.loads(line)["event"] for line in Path(journal).read_bytes().splitlines()]
+if (proof["after"] != commit or proof["ref"] != ref or pushed.utcoffset() is None
+        or events != ["heldout_rows", "heldout_rows", "heldout_keys", "heldout_analysis", "heldout_analysis"]):
+    raise SystemExit("TIER_EVIDENCE_HOLD")
+if pushed.timestamp() > int(cutoff):
+    raise SystemExit("TIER_DEADLINE_HOLD")
+
+local = pushed.astimezone(ZoneInfo("America/Los_Angeles"))
+clause = (q / "release-clause.template").read_text(encoding="utf-8")
+fields = {"⟨GitHub push date⟩": f"{local.day} {local:%B %Y}",
+          "⟨GitHub push time⟩": local.strftime("%H:%M:%S"), "⟨event B commit⟩": commit}
+for field, value in fields.items():
+    if clause.count(field) != 1:
+        raise SystemExit("RELEASE_CLAUSE_HOLD")
+    clause = clause.replace(field, value)
+with (q / "P1-RELEASE-BYTES.md").open("x", encoding="utf-8") as stream:
+    stream.write(clause)
+with (q / "TIER-CALL.md").open("x", encoding="utf-8") as stream:
+    stream.write(
+        f"BYTES tier call, {called}. Under RL-7 (e) as made exact by RL-201 §5.1: "
+        f"at 2026-12-03 23:59:59 PST GitHub's activity log for `{ref}` showed a push of a "
+        f"stage-2 release record meeting RL-201 §4.2 (`{commit}`, pushed `{proof['timestamp']}`). "
+        "Part 2 of Paper 1 is therefore the full registered report. The call was made "
+        "from the push log and the journal's event names only. No BYTES held-out number, "
+        "blinded or unblinded, had been read by any person or agent when it was made. "
+        f"Journal state at the call: {', '.join(events)}. Caller: {caller}.\n"
+    )
+PY
+print -r -- "event_b_commit=$B push_proof=$Q/stage2-release.push.json"
+print -r -- "tier_call_custody=$Q/TIER-CALL.md release_clause_custody=$Q/P1-RELEASE-BYTES.md"
+shasum -a 256 "$Q/TIER-CALL.md" "$Q/P1-RELEASE-BYTES.md"
+```
+
+**RUN_STATE report and readers.** The magistrate writes a typed report with the R archive and receipt names, selected and verified counts, archive hash and its source, disk before/low/after, download or reuse and eviction results, and preflight gate results. Report the five journal commit hashes and event names, receipt and public output digests, safe comparer counts, and the event-B commit and verified push time. In a HOLD report the last verified push and the refusal's gate, return codes and names. On success name the exact custody paths `$Q/TIER-CALL.md`, `$Q/P1-RELEASE-BYTES.md` and `$Q/stage2-release.push.json`, and include the §5.3 tier-call text from custody in the report so the lead can use it from the Air. The lead verifies from the Air, then records that same tier text at `docs/bytes/TIER-CALL.md` on `main`. The records release commit holds only the two stage-2 paths.
+
+At **2026-12-03 23:59:59 PST = 2026-12-04T07:59:59Z**, a qualifying event B at or before the cutoff gives the full registered report. If there is none, the lead records **Tier D, branch D.1** in the main file and a typed RUN_STATE item, from GitHub activity and journal event names. Use the quoted §5.3 text with “did not show,” “none” and “Tier D, branch D.1,” and fill the actual caller, time from `date` and journal event names as of the cutoff. The fill accession is `records/2026-11-bytes-stage1@<event B commit>:docs/bytes/stage2/release-record.json` plus the digest-identified analysis output. After verified B and the recorded tier call, deliver private numeric products through custody to the readers in §4.4. The fill uses printed-table keys. Notify Ed after release and cite event B or the Tier D decision at the 5 December scope freeze.
+
+691. **Magistrate 04fd2693 (headless, Opus 5.5), 2026-12-02 21:42 PST: f2-stab-28 L001-L003 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; 65.16 GiB; f2-stab-28 L004-L006 ISSUED on pin A from 21:55 Wed (three legs, ARG 02:00-02:35), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T02:35:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab28b-04fd2693/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 21:55-22:24 Wed, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 28 L004-L006 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab28b-04fd2693/, staged kit campaign-out/kits/f2-stab-28.v1.1-8f3366c75.json sha 205e7f2e...22ff and queue campaign-out/queues/f2-stab-28-l004-l005-l006.fillers-w3-8f3366c75.json sha 1d0a5975...5cac), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints (a background job lives at most 2 h: start the run block no earlier than ~1 h 55 min before its expected launch). A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-28 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 65.16 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~63.5 GiB at the next Check: item 654's paragraph is then due (below 64): next oldest qualifying f2-stab-14 L001-L003 onward, verify each with the template's disk-offload.sh as in disk-remedy-0c8c9f93.txt. Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab28b-04fd2693/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 21:55:00 Wed, expected ~21:58; t0 no later than 22:28:00 Wed; expected close t0+7,442 s (~00:02 Thu), worst case t0+11,250 s (~01:06), fence t0+12,710 s (~01:30); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-28-l004-l005-l006-a1 at /Users/edr/campaign-out/f2-stab-28/cq-f2-stab-28-l004-l005-l006-a1 with f2stab28b-check-template-04fd2693/ (three-leg pin-A template: copy to f2stab28b-check-NEWACT/, replace NEWACT in every file; LEGS L004,L005,L006; kit sha 205e7f2e...22ff, campaign f2-stab-28, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-04fd2693.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by LITERAL path only after its sha256 matches the marker; an rm on a shell-variable path is refused by the session's safety check), then item 654's disk paragraph if below 64 GiB. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 28 L007-L009 (queues-3leg/f2-stab-28-l007-l008-l009.json on audit 8f3366c75, README line 1011, sha a18e41c5...11cd; kit 28 is staged, sha 205e7f2e...22ff; queue row seq to be read from the row). A fresh run block from f2stab28b-04fd2693/run-block.sh and a check template from f2stab28b-check-template-04fd2693 with queue, queue sha, span, legs, seq, OUT and the t0 window moved (a close after ~22:28 Wed means pin-A t0 from 02:35:00 Thu; the date in the run block's assert moves to 2026-12-03). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 21:46 Wed; origin main 8b3e54a2d). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796276810, "number": 691, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["690"]}
+```
+
+- **Spawn.** Activation 04fd2693 spawned 21:42:29 PST Wednesday (watchdog attempt 2187, previous exit class generic_error), 1 min after the f2-stab-28 L001-L003 span closed (receipt mtime 21:41:23; fence pid 99577 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (0c8c9f93 exited after LAUNCH_RC at 19:57:17). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 7370 (verified by ps); MAGISTRATE_PID 7370. Canonical root at `8b3e54a2d` = origin/main (read by `git ls-remote`). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-28-l001-l002-l003-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab28a-check-04fd2693/check.sh` (0c8c9f93's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `bfadc46be05689ef62b77f16b3ee49c9c8414582599be8204b0de2000662c336`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L001, L002, L003] = leg rows; every step rc 0; every feed proven stopped; meter 31,135 polls over 6,227 s, 0 bad, 0 USB errors. t0 19:57:17, ended 21:41:23 (6,246 s against expected 7,442, worst case 11,250).
+  - L001 (19,458 prefill tokens): complete, G0 released after 200.0 s, wall 1,565.4 of 1,553 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 2.035, max gap 1.20 s, OS level 0. Wall over budget by 12 s with the leg admitted; recorded only (as items 685-690).
+  - L002 (284 prefill tokens): complete, G0 released after 93.8 s, wall 1,246.8 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.647, max gap 1.14 s, OS level 0.
+  - L003 (2,024 prefill tokens): complete, G0 released after 138.7 s, wall 1,309.4 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.239, max gap 1.14 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L001 20:44:35-20:54:35, 1,953 maintenance lines (dasd 1,603, cloudd 311, backupd 30, bird 3, fileproviderd 3, mobileassetd 3); L002 21:07:19-21:17:20, 1,812 (dasd 1,635, cloudd 149, bird 14, softwareupdated 8, backupd 6); L003 21:28:59-21:38:59, 1,645 (dasd 1,344, cloudd 294, fileproviderd 4, mds 3). Whole span 29,982 lines; mobileassetd 219 in the 20:00 bin and 178 at 20:20, before the first quiet span.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC and not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics process.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `f48ecb6c...c998`, manifest `b417481c...a8e3`, 124 files, decrypt round-trip lists 169 entries; upload confirmed by brctl at 21:44:13 (no needs-upload, idle, caught-up, last-sync 21:43:50 after the copy at 21:43:33); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-28-l001-l002-l003-a1.ok`. iCloud copy blocks evicted 56,924 -> 20 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-04fd2693.txt`). The safety check of the session refuses `rm` on a shell-variable path; the next template's eviction step uses literal paths.
+- **Disk.** 65.16 GiB free, above 64: item 654's paragraph not due. It will be due at the next Check (~63.5 GiB expected).
+- **Ladder at 21:46 (items 422, 463, 464, 583, 645, 649, 654).** origin main is `8b3e54a2d` (item 690); no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 28 L004-L006 (README line 1008). 21:46 is after 13:15, so pin-A t0 is legal now with ARG 02:00-02:35; three legs keep the fence clear of 02:00 for t0 up to 22:28.
+- **f2-stab-28 L004-L006 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-28-l004-l005-l006.json` at `8f3366c75` (clean), sha256 `1d0a5975451293753a0860b7b514726d1954ffe0fac339a38aece87d5b2c5cac` = fillers-w3 README line 1008, staged read-only at `campaign-out/queues/f2-stab-28-l004-l005-l006.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-28-l004-l005-l006`, seq 4, attempt 1, not_before 2026-11-26, halt null, row kit sha = staged kit sha. Start and check OK 21:45:10 with T0_OVERRIDE 21:58:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-28-l004-l005-l006-a1`), legs L004 (2,000 prefill tokens, budget 1,378 s), L005 (256, 1,361 s), L006 (19,458, 1,553 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, blackout clear; output dir absent. Run block `f2stab28b-04fd2693/run-block.sh` (0c8c9f93's with the span, legs, seq-4 queue and the 21:55:00 start moved; diff in `run-block.diff`): three quiet minutes from 21:55:00, gives up at 22:24, asserts t0 in 21:55:00-22:28:00 on 2026-12-02. Next Check template: `f2stab28b-check-template-04fd2693/`.
+
+690. **Magistrate 0c8c9f93 (headless, Opus 5.5), 2026-12-02 19:32 PST: f2-stab-27 L010-L012 Check RECEIPT OK (3/3 legs run, all three admitted); kit 27 complete; copied and evicted; two f2-stab-13 spans offloaded, 66.83 GiB; kit 28 staged; f2-stab-28 L001-L003 ISSUED on pin A from 19:55 Wed (three legs, ARG 02:00-02:35), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab28a-0c8c9f93/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 19:55-22:24 Wed, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 28 L001-L003 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab28a-0c8c9f93/, staged kit campaign-out/kits/f2-stab-28.v1.1-8f3366c75.json sha 205e7f2e...22ff and queue campaign-out/queues/f2-stab-28-l001-l002-l003.fillers-w3-8f3366c75.json sha 5c90ef1b...b076), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints (a background job lives at most 2 h: start the run block no earlier than ~1 h 55 min before its expected launch). A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-28 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 66.83 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~65.1 GiB at the next Check (no offload due; item 654's paragraph applies below 64: next oldest qualifying f2-stab-14 L001-L003 onward, verify each with the template's disk-offload.sh as in disk-remedy-0c8c9f93.txt). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab28a-0c8c9f93/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 19:55:00 Wed, expected ~19:58; t0 no later than 22:28:00 Wed; expected close t0+7,442 s (~22:02), worst case t0+11,250 s (~23:05), fence t0+12,710 s (~23:30); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-28-l001-l002-l003-a1 at /Users/edr/campaign-out/f2-stab-28/cq-f2-stab-28-l001-l002-l003-a1 with f2stab28a-check-template-0c8c9f93/ (three-leg pin-A template: copy to f2stab28a-check-NEWACT/, replace NEWACT in every file; LEGS L001,L002,L003; kit sha 205e7f2e...22ff, campaign f2-stab-28, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-0c8c9f93.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph if below 64 GiB. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 28 L004-L006 (queues-3leg/f2-stab-28-l004-l005-l006.json on audit 8f3366c75, README line 1008, sha 1d0a5975...5cac; kit 28 is staged, sha 205e7f2e...22ff). A fresh run block from f2stab28a-0c8c9f93/run-block.sh and a check template from f2stab28a-check-template-0c8c9f93 with queue, queue sha, span, legs, seq (read it from the queue row), OUT and the t0 window moved (pin-A t0 in 02:35:00-10:50:00 or from 13:15:00; a t0 after ~22:28 waits for 02:35). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 19:36 Wed; origin main a0c448bc3). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796269151, "number": 690, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["689"]}
+```
+
+- **Spawn.** Activation 0c8c9f93 spawned 19:32:22 PST Wednesday (watchdog attempt 2186, previous exit class generic_error), 4 min after the f2-stab-27 L010-L012 span closed (receipt mtime 19:28:21; fence pid 90543 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (1dd9293b exited after LAUNCH_RC at 17:44:08). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 97696 (verified by ps); MAGISTRATE_PID 97696. Canonical root at `a0c448bc3` = origin/main (read by `git ls-remote`, read-only). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-27-l010-l011-l012-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab27d-check-0c8c9f93/check.sh` (1dd9293b's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `222e1edffc3404e0f9eaedd92cec4659f3168cfb5c65c601ebc0ef2046e3a67b`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L010, L011, L012] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,187 polls over 6,237 s, 0 bad, 0 USB errors, 0 restarts. t0 17:44:08, ended 19:28:21 (6,253 s against expected 7,442, worst case 11,250).
+  - L010 (2,024 prefill tokens): complete, G0 released after 134.5 s, wall 1,309.7 of 1,378 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 2.018, max gap 1.23 s, OS level 0.
+  - L011 (19,458 prefill tokens): complete, G0 released after 207.1 s, wall 1,576.8 of 1,553 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.143, max gap 1.27 s, OS level 0. Wall over budget by 24 s with the leg admitted; recorded only (as items 685-689).
+  - L012 (284 prefill tokens): complete, G0 released after 94.8 s, wall 1,245.3 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.108, max gap 1.21 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L010 18:28:50-18:38:50, 1,926 maintenance lines (dasd 1,453, fileproviderd 209, cloudd 155, bird 109); L011 18:53:22-19:03:22, 1,473 (dasd 1,470, bird 3); L012 19:16:11-19:26:11, 1,460 (dasd 1,456, cloudd 2, fileproviderd 2). Whole span 33,588 lines; softwareupdated 8 lines each in the 18:10 and 19:10 bins and mobileassetd 166 at 18:20, none inside a quiet span.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC and not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics process.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `ba3e1e41...9fdd`, manifest `f5b43de4...9eef`, 124 files; upload confirmed by brctl at 19:34:05 (no needs-upload, idle, caught-up, last-sync 19:33:46 after the copy at 19:33:26); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-27-l010-l011-l012-a1.ok`. iCloud copy blocks evicted 57,204 -> 4 KiB; staging .tgz.enc removed after its sha256 matched the marker (`disk-remedy-0c8c9f93.txt`). **Kit 27 complete** (L001-L012 all run).
+- **Disk (item 654 paragraph, due).** 63.53 GiB free after the copy, below 64. `f2stab27d-check-0c8c9f93/disk-offload.sh` on the two oldest qualifying: cq-f2-stab-13-l007-l008-l009-a1 and cq-f2-stab-13-l010-l011-l012-a1, each verified (marker enc+manifest sha256 equal the downloaded iCloud copy, local 124/124 match the manifest, decrypt round-trip lists 124 files, no open file, no needs-upload) and removed; freed 1,723,480 + 1,736,748 KiB. **66.83 GiB free** (target 64 plus the next span's ~2). Next oldest qualifying: f2-stab-14 L001-L003 onward; f2-stab-15 L001-L006 directories have no marker and stay; f2-stab-15 L010-L012 and cl-ctl-01 stay as before; f2-stab-02 is never offloaded (item 649).
+- **Ladder at 19:36 (items 422, 463, 464, 583, 645, 649, 654).** origin main is `a0c448bc3` (item 689); no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 28 L001-L003 (README line 1005). 19:36 is after 13:15, so pin-A t0 is legal now with ARG 02:00-02:35; three legs keep the fence clear of 02:00 for t0 up to 22:28.
+- **Kit 28 staged.** `f2-stab/successors/f2-stab-28.v1.1.json` from the clean audit worktree at `8f3366c75`, copied read-only (444) to `campaign-out/kits/f2-stab-28.v1.1-8f3366c75.json`, sha256 `205e7f2e51378cb15c362392f3c1d5a958e376d5be7fde274f02dc437a5222ff` (equals the kit sha in the kit-28 L001-L003 queue row); validate_kit ok (campaign f2-stab-28, base kit `651d1815...6f2b`, frozen commit = pin A 2d347f721, frozen paths verified, positional cells verified, 12 legs).
+- **f2-stab-28 L001-L003 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-28-l001-l002-l003.json` at `8f3366c75` (clean), sha256 `5c90ef1b7b3980df9d08028b40f414d8d8aa804b6d7ffc85807d53ff54b7b076` = fillers-w3 README line 1005, staged read-only at `campaign-out/queues/f2-stab-28-l001-l002-l003.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-28-l001-l002-l003`, seq 1, attempt 1, not_before 2026-11-26, halt null, row kit sha = staged kit sha. Start and check OK 19:37:08 with T0_OVERRIDE 19:58:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-28-l001-l002-l003-a1`), legs L001 (19,458 prefill tokens, budget 1,553 s), L002 (256, 1,361 s), L003 (2,000, 1,378 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, fence end 23:29:50 Wed, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab28a-0c8c9f93/`: 1dd9293b's inputs and start-check with kit, kit sha, kit id, queue, queue sha, span, legs and seq moved to kit 28 L001-L003 (seq 1) and MAGISTRATE_PID 97696. Run block is 1dd9293b's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 19:55:00 Wed (time to commit this item first), giving up at 22:24:00 Wed with the attempt unspent, legs [L001, L002, L003] asserted, t0 asserted in 19:55:00-22:28:00 on 2026-12-02. Check template `f2stab28a-check-template-0c8c9f93/` is 1dd9293b's with OUT, LEGS, kit sha, campaign id and offload names moved to kit 28 L001-L003 (NEWACT kept).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+689. **Magistrate 1dd9293b (headless, Opus 5.5), 2026-12-02 17:12 PST: f2-stab-27 L007-L009 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted, 65.52 GiB (no offload); f2-stab-27 L010-L012 ISSUED on pin A from 17:40 Wed (three legs, ARG 02:00-02:35), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab27d-1dd9293b/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 17:40-22:24 Wed, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 27 L010-L012 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab27d-1dd9293b/, staged kit campaign-out/kits/f2-stab-27.v1.1-8f3366c75.json sha e017fce7...730a and queue campaign-out/queues/f2-stab-27-l010-l011-l012.fillers-w3-8f3366c75.json sha 82bb266d...cdd5e), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints (a background job lives at most 2 h: start the run block no earlier than ~1 h 55 min before its expected launch). A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-27 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 65.52 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~63.8 GiB at the next Check, below 64: item 654's disk paragraph is then due (the next oldest qualifying are f2-stab-13 L007-L009, L010-L012 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; verify each with the template's disk-offload.sh as in disk-remedy-061d9264.txt; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab27d-1dd9293b/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 17:40:00 Wed, expected ~17:43; t0 no later than 22:28:00 Wed; expected close t0+7,442 s (~19:47), worst case t0+11,250 s (~20:50), fence t0+12,710 s (~21:15); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-27-l010-l011-l012-a1 at /Users/edr/campaign-out/f2-stab-27/cq-f2-stab-27-l010-l011-l012-a1 with f2stab27d-check-template-1dd9293b/ (three-leg pin-A template: copy to f2stab27d-check-NEWACT/, replace NEWACT in every file; LEGS L010,L011,L012; kit sha e017fce7...730a, campaign f2-stab-27, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-1dd9293b.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph (expected due). Kit 27 is then complete. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 28 L001-L003 (queues-3leg/f2-stab-28-l001-l002-l003.json on audit 8f3366c75, README line 1005, sha 5c90ef1b...b076); kit 28 is NOT yet staged: stage it as item 686's "Kit 27 staged" bullet did for kit 27 (validate_kit ok, sha recorded, read-only under campaign-out/kits/) and record its sha. A fresh run block from f2stab27d-1dd9293b/run-block.sh and a check template from f2stab27d-check-template-1dd9293b with kit, kit sha, kit id, queue, queue sha, span, legs, seq (read it from the queue row), OUT and the t0 window moved (pin-A t0 in 02:35:00-10:50:00 or from 13:15:00; a t0 after ~22:28 waits for 02:35). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 17:15 Wed; origin main 580f297d9). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796260602, "number": 689, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["688"]}
+```
+
+- **Spawn.** Activation 1dd9293b spawned 17:12:14 PST Wednesday (watchdog attempt 2185, previous exit class generic_error), 46 s after the f2-stab-27 L007-L009 span closed (receipt mtime 17:11:28; fence pid 82166 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (061d9264 exited after LAUNCH_RC at 15:27:15). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 89293 (written as the shell's parent pid; verified by ps); MAGISTRATE_PID 89293. Canonical root at `580f297d9` = origin/main (read by `git ls-remote`, read-only). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-27-l007-l008-l009-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab27c-check-1dd9293b/check.sh` (061d9264's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `9d61ccd3d6c26bb4dff71f090f3f09ad1b546d46b7580b555ee1b13b0a946ee2`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L007, L008, L009] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,186 polls over 6,237 s, 0 bad, 0 USB errors, 0 restarts. t0 15:27:15, ended 17:11:28 (6,253 s against expected 7,442, worst case 11,250).
+  - L007 (284 prefill tokens): complete, G0 released after 88.6 s, wall 1,243.1 of 1,361 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 2.407, max gap 1.23 s, OS level 0.
+  - L008 (2,024 prefill tokens): complete, G0 released after 135.6 s, wall 1,311.1 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.484, max gap 1.23 s, OS level 0.
+  - L009 (19,458 prefill tokens): complete, G0 released after 210.0 s, wall 1,577.7 of 1,553 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.355, max gap 1.32 s, OS level 0. Wall over budget by 25 s with the leg admitted; recorded only (as items 685-688).
+  - Quiet spans (600 s each, `spans-out.txt`): L007 16:11:05-16:21:05, 2,244 maintenance lines (dasd 1,863, cloudd 353, bird 9, softwareupdated 8, backupd 6, mds 3, fileproviderd 2); L008 16:32:42-16:42:42, 2,446 (dasd 1,728, cloudd 673, backupd 36, fileproviderd 3, bird 3, mobileassetd 3); L009 16:57:18-17:07:18, 1,859 (dasd 1,742, cloudd 105, backupd 12). Whole span 50,117 lines. After L009's quiet span, 17:07-17:10 carried a burst (softwareupdated 2,579, mobileassetd 2,216, XProtectPluginService 584, XProtect 50 lines in the 17:00 bucket, none inside L009's span); recorded for the lead beside item 688's ~14:02 note, no rule change.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC and not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `ddd1aa80...5ca6`, manifest `0c20dd55...7980`, 124 files; decrypt round-trip of the cloud copy lists 169 entries; upload confirmed by brctl at 17:13:51 (no needs-upload, idle, caught-up, last-sync 17:13:27 after the copy at 17:13:11); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-27-l007-l008-l009-a1.ok`. iCloud copy blocks evicted 57,224 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-1dd9293b.txt`). 65.52 GiB free: not below 64, no offload.
+- **Ladder at 17:14 (items 422, 463, 464, 583, 645, 649, 654).** origin main is `580f297d9` (item 688); no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 27 L010-L012 (README line 1004). 17:14 is after 13:15, so pin-A t0 is legal now with ARG 02:00-02:35; three legs keep the fence clear of 02:00 for t0 up to 22:28.
+- **f2-stab-27 L010-L012 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-27-l010-l011-l012.json` at `8f3366c75` (clean), sha256 `82bb266d8cb4043d9d8220714fbd894aa5fe692c00541173cba69f6f5d8cdd5e` = fillers-w3 README line 1004, staged read-only at `campaign-out/queues/f2-stab-27-l010-l011-l012.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-27-l010-l011-l012`, seq 10, attempt 1, halt null, row kit sha = staged kit sha `e017fce7...730a`. Start and check OK 17:14:48 with T0_OVERRIDE 17:43:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-27-l010-l011-l012-a1`), legs L010 (2,000 prefill tokens, budget 1,378 s), L011 (19,458, 1,553 s), L012 (256, 1,361 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab27d-1dd9293b/`: 061d9264's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 27 L010-L012 (seq 10) and MAGISTRATE_PID 89293. Run block is 061d9264's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 17:40:00 Wed (time to commit this item first), giving up at 22:24:00 Wed with the attempt unspent, legs [L010, L011, L012] asserted, asserted t0 window 17:40:00-22:28:00 on 2026-12-02; the band loop asserts the fence clear of every 02:00-02:35 band. Check template for the next activation: `f2stab27d-check-template-1dd9293b/`, 061d9264's template with OUT, legs, spans list and file stems moved to kit 27 L010-L012 (no L007-L009 or f2stab27c string left, checked by grep). After kit 27 the ladder reaches kit 28 L001-L003 (README line 1005), whose kit is not yet staged; the next activation stages it. This session idles (no work, no children) until the run block launches and exits after LAUNCH_RC (item 578).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+688. **Magistrate 061d9264 (headless, Opus 5.5), 2026-12-02 15:02 PST: f2-stab-27 L004-L006 Check RECEIPT OK (3/3 legs run; L005, L006 admitted, L004 not admitted on a cpu_load redo, second day at ~14:02); copied and evicted, 62.58 GiB so item 654 offloaded f2-stab-12 L010-L012, f2-stab-13 L001-L003, L004-L006 (67.52 GiB); f2-stab-27 L007-L009 ISSUED on pin A from 15:25 Wed, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab27c-061d9264/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 15:25-22:24 Wed, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 27 L007-L009 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab27c-061d9264/, staged kit campaign-out/kits/f2-stab-27.v1.1-8f3366c75.json sha e017fce7...730a and queue campaign-out/queues/f2-stab-27-l007-l008-l009.fillers-w3-8f3366c75.json sha 2bc94a34...7836), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints (a background job lives at most 2 h: start the run block no earlier than ~1 h 55 min before its expected launch). A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-27 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 67.52 GiB free at issue after this activation's item 654 offload; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~65.8 GiB at the next Check, not below 64: no offload expected (apply item 654's disk paragraph only if it reads below 64; the next oldest qualifying are f2-stab-13 L007-L009, L010-L012 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; verify each with the template's disk-offload.sh as in disk-remedy-061d9264.txt). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab27c-061d9264/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 15:25:00 Wed, expected ~15:28; t0 no later than 22:28:00 Wed; expected close t0+7,442 s (~17:32), worst case t0+11,250 s (~18:35), fence t0+12,710 s (~19:00); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-27-l007-l008-l009-a1 at /Users/edr/campaign-out/f2-stab-27/cq-f2-stab-27-l007-l008-l009-a1 with f2stab27c-check-template-061d9264/ (three-leg pin-A template: copy to f2stab27c-check-NEWACT/, replace NEWACT in every file; LEGS L007,L008,L009; kit sha e017fce7...730a, campaign f2-stab-27, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-061d9264.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph if due. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 27 L010-L012 (queues-3leg/f2-stab-27-l010-l011-l012.json on audit 8f3366c75, README line 1004, sha 82bb266d...cdd5e; kit 27 is already staged); kit 27 is then complete. A fresh run block from f2stab27c-061d9264/run-block.sh and a check template from f2stab27c-check-template-061d9264 with queue, queue sha, span, legs, seq (read it from the queue row) and the t0 window moved (pin-A t0 in 02:35:00-10:50:00 or from 13:15:00; a t0 after ~22:28 waits for 02:35). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 15:08 Wed; origin main 8a50346dc). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796252975, "number": 688, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["687"]}
+```
+
+- **Spawn.** Activation 061d9264 spawned 15:02:07 PST Wednesday (watchdog attempt 2184, previous exit class generic_error), 51 s after the f2-stab-27 L004-L006 span closed (receipt mtime 15:01:16; fence pid 73744 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (f12121e6 exited after LAUNCH_RC at 13:17:04). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 80869 (written as the shell's parent pid); MAGISTRATE_PID 80869. Canonical root at `8a50346dc` = origin/main (read once by `git ls-remote` from the canonical root, read-only; the memory note's slip again). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-27-l004-l005-l006-a1: RECEIPT OK, 3 of 3 legs run, L005 and L006 admitted, L004 not admitted.** Script `f2stab27b-check-061d9264/check.sh` (f12121e6's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `379806bd985735e1d5e3673cec819fbe4efde89c294a137841643c4ffbbe82d3`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L004, L005, L006] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,168 polls over 6,234 s, 0 bad, 0 USB errors, 0 restarts. t0 13:17:04, ended 15:01:16 (6,252 s against expected 7,442, worst case 11,250).
+  - L004 (2,024 prefill tokens): complete, G0 released after 133.5 s, wall 1,301.4 of 1,378 s budget, decode 512 (cap), **not admitted**: contaminated_redos 1, redo reason `cpu_load` (redo quota 0, so no second attempt); max busy cores 6.771, max gap 1.29 s, OS level 0. A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520).
+  - L005 (284 prefill tokens): complete, G0 released after 93.8 s, wall 1,246.0 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.489, max gap 1.18 s, OS level 0.
+  - L006 (19,458 prefill tokens): complete, G0 released after 209.1 s, wall 1,580.7 of 1,553 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.703, max gap 1.21 s, OS level 0. Wall over budget by 28 s with the leg admitted; recorded only (as items 685-687).
+  - Quiet spans (600 s each, `spans-out.txt`): L004 14:01:45-14:11:45, 4,344 maintenance lines (dasd 3,411, cloudd 487, mobileassetd 404, backupd 18, bird 16, XprotectService 6, fileproviderd 2); L005 14:22:42-14:32:42, 2,559 (dasd 1,680, cloudd 699, mobileassetd 180); L006 14:47:00-14:57:00, 2,225 (dasd 1,677, cloudd 544, fileproviderd 4). Whole span 48,673 lines (13:20-13:30 mobileassetd 6,164 lines during the soak).
+  - **For the lead (recorded, not a rule):** this is the second day running that the leg whose quiet span starts ~14:02 was not admitted on `cpu_load` with the heaviest dasd/mobileassetd maintenance of its span (item 679: kit 25 L004, quiet 14:02:00-14:12:00, 3,911 lines, dasd 3,232, mobileassetd 404; today kit 27 L004, 14:01:45-14:11:45, 4,344 lines, dasd 3,411, mobileassetd 404). Both runs had t0 ~13:17 from the 13:15 band edge. Whether a daily ~14:00 maintenance burst should move the post-13:15 t0, or be flagged in the desk's rule 5 judgment, is the lead's question; the magistrate changes nothing.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC and not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `9dab60f6...6af9`, manifest `993c4d88...559c`, 124 files; decrypt round-trip of the cloud copy lists 169 entries; upload confirmed by brctl at 15:04:15 (no needs-upload, idle, caught-up, last-sync 15:03:57 after the copy at 15:03:35); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-27-l004-l005-l006-a1.ok`. iCloud copy blocks evicted 57,172 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-061d9264.txt`). 62.58 GiB free: below 64, so item 654's disk paragraph was due.
+- **Disk offload (item 654).** `f2stab27b-check-061d9264/disk-offload.sh` over the three oldest qualifying span directories, each verified (marker enc and manifest sha256 equal the downloaded iCloud copy's, local files all match the manifest, decrypt round-trip lists every file, no open file, no needs-upload) before removal: f2-stab-12 L010-L012 (124 files, freed 1,729,504 KiB), f2-stab-13 L001-L003 (124 files, 1,722,040 KiB), L004-L006 (124 files, 1,722,124 KiB). **67.52 GiB free** (target 64 plus the next span's ~2 GiB). Log `disk-remedy-061d9264.txt`.
+- **Ladder at 15:08 (items 422, 463, 464, 583, 645, 649, 654).** origin main is `8a50346dc` (item 687); no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 27 L007-L009 (README line 1001). 15:08 is after 13:15, so pin-A t0 is legal now with ARG 02:00-02:35; three legs keep the fence clear of 02:00 for t0 up to 22:28.
+- **f2-stab-27 L007-L009 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-27-l007-l008-l009.json` at `8f3366c75` (clean), sha256 `2bc94a342e2ac12283516f2f23d2e683bf3980816d07c1edb7eb572861cd7836` = fillers-w3 README line 1001, staged read-only at `campaign-out/queues/f2-stab-27-l007-l008-l009.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-27-l007-l008-l009`, seq 7, attempt 1, halt null, row kit sha = staged kit sha `e017fce7...730a`. Start and check OK 15:07:33 with T0_OVERRIDE 15:28:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-27-l007-l008-l009-a1`), legs L007 (256 prefill tokens, budget 1,361 s), L008 (2,000, 1,378 s), L009 (19,458, 1,553 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab27c-061d9264/`: f12121e6's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 27 L007-L009 (seq 7) and MAGISTRATE_PID 80869. Run block is f12121e6's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 15:25:00 Wed (time to commit this item first), giving up at 22:24:00 Wed with the attempt unspent, legs [L007, L008, L009] asserted, asserted t0 window 15:25:00-22:28:00 on 2026-12-02; the band loop asserts the fence clear of every 02:00-02:35 band. Check template for the next activation: `f2stab27c-check-template-061d9264/`, f12121e6's template with OUT, legs, spans list and file stems moved to kit 27 L007-L009 (no L004-L006, f2stab27b or f12121e6 string left, checked by grep). This session idles (no work, no children) until the run block launches and exits after LAUNCH_RC (item 578).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+687. **Magistrate f12121e6 (headless, Opus 5.5), 2026-12-02 10:41 PST: f2-stab-27 L001-L003 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted, 64 GiB (no offload); f2-stab-27 L004-L006 ISSUED on pin A from 13:15 Wed (three legs, ARG 02:00-02:35)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab27b-f12121e6/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 13:15-22:24 Wed, the session ended before 13:15, or a launcher precondition refusal), nothing launched: kit 27 L004-L006 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab27b-f12121e6/, staged kit campaign-out/kits/f2-stab-27.v1.1-8f3366c75.json sha e017fce7...730a and queue campaign-out/queues/f2-stab-27-l004-l005-l006.fillers-w3-8f3366c75.json sha c0f1aa6f...dd57c), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints (a background job lives at most 2 h: start the run block no earlier than ~1 h 55 min before its expected launch). A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-27 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 64 GiB free at issue (df -g); a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~62.3 GiB at the next Check, below 64: item 654's disk paragraph is then due (the next oldest qualifying are f2-stab-12 L010-L012, f2-stab-13 L001-L003, L004-L006 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; verify each with the template's disk-offload.sh as in disk-remedy-1cbf3a49.txt; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab27b-f12121e6/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 13:15:00 Wed, expected ~13:18; t0 no later than 22:28:00 Wed; expected close t0+7,442 s (~15:22), worst case t0+11,250 s (~16:25), fence t0+12,710 s (~16:50); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-27-l004-l005-l006-a1 at /Users/edr/campaign-out/f2-stab-27/cq-f2-stab-27-l004-l005-l006-a1 with f2stab27b-check-template-f12121e6/ (three-leg pin-A template: copy to f2stab27b-check-NEWACT/, replace NEWACT in every file; LEGS L004,L005,L006; kit sha e017fce7...730a, campaign f2-stab-27, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-f12121e6.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker; a variable path in rm is refused by the session's safety check), then item 654's disk paragraph (expected due). Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 27 L007-L009 (queues-3leg/f2-stab-27-l007-l008-l009.json on audit 8f3366c75; read its README line and sha256 there; kit 27 is already staged); a fresh run block from f2stab27b-f12121e6/run-block.sh and a check template from f2stab27b-check-template-f12121e6 with queue, queue sha, span, legs, seq (read it from the queue row), OUT and the t0 window moved (pin-A t0 in 02:35:00-10:50:00 or from 13:15:00; a t0 after ~22:28 waits for 02:35). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 10:45 Wed; origin main 0427e234e). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796237228, "number": 687, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+- **Spawn.** Activation f12121e6 spawned 10:41:54 PST Wednesday (watchdog attempt 2183, previous exit class generic_error), 20 s after the f2-stab-27 L001-L003 span closed (receipt mtime 10:41:34; fence pid 64175 gone; no align-r0 or night label loaded, no night plist on disk). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 71315 (first write carried the shell pid and was corrected); MAGISTRATE_PID 71315. Canonical root at `0427e234e` = origin/main (read once by `git ls-remote` from the canonical root, read-only; the memory note's slip again). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-27-l001-l002-l003-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab27a-check-f12121e6/check.sh` (1cbf3a49's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `f249a042b60fb6f5c6f69338bffc3a03030c7b67fc9e4d2ea0c26e543598862e`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L001, L002, L003] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,190 polls over 6,238 s, 0 bad, 0 USB errors, 0 restarts. t0 08:57:21, ended 10:41:34 (6,253 s against expected 7,442, worst case 11,250).
+  - L001 (19,458 prefill tokens): complete, G0 released after 206.1 s, wall 1,573.6 of 1,553 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 2.388, max gap 1.21 s, OS level 0. Wall over budget by 21 s with the leg admitted; recorded only (as items 685, 686).
+  - L002 (284 prefill tokens): complete, G0 released after 91.7 s, wall 1,242.2 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.094, max gap 1.21 s, OS level 0.
+  - L003 (2,024 prefill tokens): complete, G0 released after 140.6 s, wall 1,316.8 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.262, max gap 1.27 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L001 09:44:43-09:54:43, 2,306 maintenance lines (dasd 1,452, cloudd 819, backupd 33, fileproviderd 2); L002 10:07:26-10:17:26, 2,539 (dasd 1,978, cloudd 538, bird 9, softwareupdated 8, backupd 6); L003 10:29:07-10:39:07, 1,917 (dasd 1,347, cloudd 557, fileproviderd 7, bird 3, mobileassetd 3). Whole span 30,767 lines. Recorded only.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0, AC and not charging, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `82fd2320...121b`, manifest `2da2d4aa...3f95`, 124 files; decrypt round-trip of the cloud copy lists 169 entries; upload confirmed by brctl at 10:43:42 (no needs-upload, idle, caught-up, last-sync 10:43:18 after the copy at 10:43:01); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-27-l001-l002-l003-a1.ok`. iCloud copy blocks evicted 57,164 -> 20 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-f12121e6.txt`). 64 GiB free (df -g): not below 64, no offload.
+- **Ladder at 10:45 (items 422, 463, 464, 583, 645, 649, 654).** origin main is `0427e234e` (item 686); no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 27 L004-L006 (README line 998). 10:45 leaves no room for three quiet minutes before 10:50; 10:50:01-13:14:59 has no band, so the next legal pin-A t0 is from 13:15:00 Wed with ARG 02:00-02:35 (item 344's band table; three legs keep the fence clear of 02:00 for t0 up to 22:28).
+- **f2-stab-27 L004-L006 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-27-l004-l005-l006.json` at `8f3366c75` (clean), sha256 `c0f1aa6f56d77469d3b49bec88293b5e4f4bcd86123cc06c386ce979142dd57c` = fillers-w3 README line 998, staged read-only at `campaign-out/queues/f2-stab-27-l004-l005-l006.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-27-l004-l005-l006`, seq 4, attempt 1, halt null, row kit sha = staged kit sha `e017fce7...730a`. Start and check OK 10:44:53 with T0_OVERRIDE 13:18:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-27-l004-l005-l006-a1`), legs L004 (2,000 prefill tokens, budget 1,378 s), L005 (256, 1,361 s), L006 (19,458, 1,553 s), expected 7,442 s, worst case 11,250 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab27b-f12121e6/`: 1cbf3a49's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 27 L004-L006 (seq 4) and MAGISTRATE_PID 71315. Run block is 1cbf3a49's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 13:15:00 Wed, giving up at 22:24:00 Wed with the attempt unspent, legs [L004, L005, L006] asserted, asserted t0 window 13:15:00-22:28:00 on 2026-12-02; the band loop asserts the fence clear of every 02:00-02:35 band. The background-job limit is 2 h, so the run block is started at ~12:40 (a first start at 10:45 was stopped before its wait loop did anything; run-out.txt has its header line only). Check template for the next activation: `f2stab27b-check-template-f12121e6/`, 1cbf3a49's template with OUT, legs, spans list and file stems moved to kit 27 L004-L006 (no L001-L003, f2stab27a or 1cbf3a49 string left, checked by grep). This session idles (no work, no children) until the run block launches and exits after LAUNCH_RC (item 578). The Mac idles 10:42-13:15 by the band table; whether pin B or other work belongs in the 10:50-13:15 gap is the lead's question (no item names any).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+686. **Magistrate 1cbf3a49 (headless, Opus 5.5), 2026-12-02 08:36 PST: f2-stab-26 L010-L012 Check RECEIPT OK (3/3 legs run, all three admitted), kit 26 complete; copied and evicted, 63.29 GiB so item 654 offloaded f2-stab-12 L004, L005-L006, L007-L009 (66.59 GiB); kit 27 staged (e017fce7...730a); f2-stab-27 L001-L003 ISSUED on pin A from 08:55 Wed, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T14:30:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab27a-1cbf3a49/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 08:55-10:48 Wed, or a launcher precondition refusal), nothing launched: kit 27 L001-L003 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab27a-1cbf3a49/, staged kit campaign-out/kits/f2-stab-27.v1.1-8f3366c75.json sha e017fce7...730a and queue campaign-out/queues/f2-stab-27-l001-l002-l003.fillers-w3-8f3366c75.json sha 0f13ae1a...bc66), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-27 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 66.59 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~64.9 GiB at the next Check, not below 64: no offload expected (apply item 654's disk paragraph only if it reads below 64; the next oldest qualifying are f2-stab-12 L010-L012, f2-stab-13 L001-L003, L004-L006 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; verify each with the template's disk-offload.sh as in disk-remedy-1cbf3a49.txt). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab27a-1cbf3a49/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 08:55:00 Wed, expected ~08:58; t0 no later than 10:50:00 Wed; expected close t0+7,442 s (~11:02), worst case t0+11,250 s (~12:05), fence t0+12,710 s (~12:30), at latest ~14:22 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-27-l001-l002-l003-a1 at /Users/edr/campaign-out/f2-stab-27/cq-f2-stab-27-l001-l002-l003-a1 with f2stab27a-check-template-1cbf3a49/ (three-leg pin-A template: copy to f2stab27a-check-NEWACT/, replace NEWACT in every file; LEGS L001,L002,L003; kit sha e017fce7...730a, campaign f2-stab-27, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-1cbf3a49.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph if due. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 27 L004-L006 (queues-3leg/f2-stab-27-l004-l005-l006.json on audit 8f3366c75, README line 998, sha c0f1aa6f...dd57c; kit 27 is already staged); a fresh run block from f2stab27a-1cbf3a49/run-block.sh and a check template from f2stab27a-check-template-1cbf3a49 with queue, queue sha, span, legs, seq, OUT and the t0 window moved (pin-A t0 in 02:35:00-10:50:00 or from 13:15:00). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 08:40 Wed; origin main 3669b4e93). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796229828, "number": 686, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["685"]}
+```
+
+- **Spawn.** Activation 1cbf3a49 spawned 08:36:47 PST Wednesday (watchdog attempt 2182, previous exit class generic_error), 3 min 14 s after the f2-stab-26 L010-L012 span closed (receipt mtime 08:33:33; fence pid 55396 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (e1c4aade exited after LAUNCH_RC at 06:49:08). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 62550 (= state.json resident_session.pid; first write carried the shell pid and was corrected); MAGISTRATE_PID 62550. Canonical root at `3669b4e93` = origin/main (read once by `git ls-remote` from the canonical root, read-only, the same slip the memory note warns of). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-26-l010-l011-l012-a1: RECEIPT OK, 3 of 3 legs run, all three admitted. Kit 26 is complete.** Script `f2stab26d-check-1cbf3a49/check.sh` (e1c4aade's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `df53467a0aabd658d5665d5f2e53544186ff2afee54d8d4e6c09d4bbac289559`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L010, L011, L012] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,232 polls over 6,246 s, 0 bad, 0 USB errors. t0 06:49:08, ended 08:33:33 (6,265 s against expected 7,442, worst case 11,250).
+  - L010 (2,024 prefill tokens): complete, G0 released after 141.7 s, wall 1,310.5 of 1,378 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 1.791, max gap 1.15 s, OS level 0.
+  - L011 (19,458 prefill tokens): complete, G0 released after 210.2 s, wall 1,584.9 of 1,553 s budget, decode 512 (cap), admitted, 0 redos; max busy cores 1.990, max gap 1.34 s, OS level 0. Wall over budget by 32 s with the leg admitted; recorded only (as L009 in item 685).
+  - L012 (284 prefill tokens): complete, G0 released after 92.7 s, wall 1,245.5 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.398, max gap 1.14 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L010 07:33:59-07:43:59, 2,403 maintenance lines (dasd 1,770, cloudd 625, backupd 6, fileproviderd 2); L011 07:58:28-08:08:28, 2,097 (dasd 1,412, cloudd 651, backupd 24, mobileassetd 4, fileproviderd 3, bird 3); L012 08:21:19-08:31:19, 1,601 (dasd 1,417, mobileassetd 179, cloudd 3, fileproviderd 2). Whole span 27,187 lines. Recorded only.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0, AC and not charging, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `fa02a4a9...b696`, manifest `1e37562c...6d42`, 124 files; upload confirmed by brctl at 08:38:18 (no needs-upload, idle, caught-up, last-sync 08:37:55 after the copy at 08:37:39); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-26-l010-l011-l012-a1.ok`. iCloud copy blocks evicted 57,232 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-1cbf3a49.txt`). 63.29 GiB free: below 64, so item 654's disk paragraph was due.
+- **Disk offload (item 654).** `f2stab26d-check-1cbf3a49/disk-offload.sh` over the three oldest qualifying span directories, each verified (marker enc and manifest sha256 equal the downloaded iCloud copy's, local files all match the manifest, decrypt round-trip lists every file, no open file, no needs-upload) before removal: f2-stab-12 L004 (56 files, freed 565,240 KiB), L005-L006 (90 files, 1,174,308 KiB), L007-L009 (124 files, 1,725,048 KiB). **66.59 GiB free** (target 64 plus the next span's ~2 GiB). Log `disk-remedy-1cbf3a49.txt`.
+- **Ladder at 08:40 (items 422, 463, 464, 583, 645, 649, 654).** origin main is `3669b4e93` (item 685); no lead item newer than 654, so no resume item and no base positions. Kit 26 is complete; the next unrun pin-A fillers-w3 position in README order is kit 27 L001-L003 (README line 995). A t0 of 08:55-10:50 Wed is inside pin A's 02:35-10:50 band and its fence ends by ~14:22, clear of Thursday's 02:00-02:35 band.
+- **Kit 27 staged.** `f2-stab/successors/f2-stab-27.v1.1.json` from the clean audit worktree at `8f3366c75`, copied read-only (444) to `campaign-out/kits/f2-stab-27.v1.1-8f3366c75.json`, sha256 `e017fce7981609b8c3030984ec58d3e864a7108222d21cbe2b9e651a14e4730a` (equals the kit sha in every kit-27 queue row at that commit; there is no separate kits README line); validate_kit ok (campaign f2-stab-27, base kit `651d1815...6f2b`, frozen commit = pin A 2d347f721, frozen paths verified, positional cells verified, 12 legs).
+- **f2-stab-27 L001-L003 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-27-l001-l002-l003.json` at `8f3366c75` (clean), sha256 `0f13ae1aa2c82bc09f8d1092ed3ae1ad8cfb9ee4144f0cb88e3125514f6abc66` = fillers-w3 README line 995, staged read-only at `campaign-out/queues/f2-stab-27-l001-l002-l003.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-27-l001-l002-l003`, seq 1, attempt 1, halt null, row kit sha = staged kit sha. Start and check OK 08:41:29 with T0 now: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-27-l001-l002-l003-a1`), legs L001 (19,458 prefill tokens, budget 1,553 s), L002 (256, 1,361 s), L003 (2,000, 1,378 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab27a-1cbf3a49/`: e1c4aade's inputs and start-check with kit, kit sha, kit id, queue, queue sha, span, legs and seq moved to kit 27 L001-L003 (seq 1) and MAGISTRATE_PID 62550. Run block is e1c4aade's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 08:55:00 Wed (time to commit this item first), giving up at 10:48:00 Wed with the attempt unspent, legs [L001, L002, L003] asserted, asserted t0 window 08:55:00-10:50:00 on 2026-12-02; the band loop asserts the fence clear of every 02:00-02:35 band. Check template for the next activation: `f2stab27a-check-template-1cbf3a49/`, e1c4aade's three-leg template with campaign, kit sha, OUT, legs, spans list and file stems moved to kit 27 L001-L003 (no kit-26, L010-L012 or f2stab26 string left, checked by grep). This session idles (no work, no children) until the run block launches and exits after LAUNCH_RC (item 578).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+685. **Magistrate e1c4aade (headless, Opus 5.5), 2026-12-02 06:31 PST: f2-stab-26 L007-L009 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted, 64.97 GiB free (no offload due); fillers-w3 f2-stab-26 L010-L012 ISSUED on pin A from 06:45 Wed, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T14:30:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab26d-e1c4aade/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 06:45-10:48 Wed, or a launcher precondition refusal), nothing launched: kit 26 L010-L012 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab26d-e1c4aade/, staged kit campaign-out/kits/f2-stab-26.v1.1-8f3366c75.json sha ee44e68e...1c0b and queue campaign-out/queues/f2-stab-26-l010-l011-l012.fillers-w3-8f3366c75.json sha c034fc46...3228), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-26 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 64.97 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~63.3 GiB at the next Check, below 64: item 654's disk paragraph is then due (the next oldest qualifying are f2-stab-12 L004, L005-L006, L007-L009, L010-L012 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; verify each with the template's disk-offload.sh as in disk-remedy-b56ac223.txt). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab26d-e1c4aade/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 06:45:00 Wed, expected ~06:48; t0 no later than 10:50:00 Wed; expected close t0+7,442 s (~08:52), worst case t0+11,250 s (~09:56), fence t0+12,710 s (~10:20), at latest ~14:22 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-26-l010-l011-l012-a1 at /Users/edr/campaign-out/f2-stab-26/cq-f2-stab-26-l010-l011-l012-a1 with f2stab26d-check-template-e1c4aade/ (three-leg pin-A template: copy to f2stab26d-check-NEWACT/, replace NEWACT in every file; LEGS L010,L011,L012; kit sha ee44e68e...1c0b, campaign f2-stab-26, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-e1c4aade.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph (expected due). Then the ladder (items 422, 463, 464, 583, 645, 649): kit 26 is then complete; the next unrun pin-A fillers-w3 position in README order is kit 27 L001-L003 (queues-3leg/f2-stab-27-l001-l002-l003.json on audit 8f3366c75, README line 995, sha 0f13ae1a...bc66). Kit 27 is NOT staged yet under campaign-out/kits/: stage it read-only from audit 8f3366c75 and check its sha256 against the kits README as earlier activations did for kit 26 L001 (item 682), then a fresh run block from f2stab26d-e1c4aade/run-block.sh (kit path, KIT_SHA, KIT_ID, span, legs, seq, t0 window moved) and a check template from f2stab26d-check-template-e1c4aade (kit sha and campaign moved too). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 06:36 Wed; origin main ac6a96fd4). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796222162, "number": 685, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["684"]}
+```
+
+- **Spawn.** Activation e1c4aade spawned 06:31:40 PST Wednesday (watchdog attempt 2181, previous exit class generic_error), 3 min 13 s after the f2-stab-26 L007-L009 span closed (receipt mtime 06:28:27; fence pid 47221 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (b56ac223 exited after LAUNCH_RC at 04:44:09). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 54370 (= state.json resident_session.pid); MAGISTRATE_PID 54370. Canonical root at `ac6a96fd4` = origin/main (read once by `git ls-remote` from the canonical root, read-only; the memory note prefers /tmp for that). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-26-l007-l008-l009-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab26c-check-e1c4aade/check.sh` (b56ac223's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `944f494821c4b2b49b16671a6cbafd95f3f07f18d194574a22ecde33cc4babbf`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L007, L008, L009] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,186 polls over 6,237 s, 0 bad, 0 USB errors. t0 04:44:08 (LAUNCH_RC 04:44:09), ended 06:28:27 (6,259 s against expected 7,442, worst case 11,250).
+  - L007 (284 prefill tokens): complete, G0 released after 87.6 s, wall 1,239.7 of 1,361 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 2.256, max gap 1.25 s, OS level 0.
+  - L008 (2,024 prefill tokens): complete, G0 released after 137.7 s, wall 1,306.8 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.991, max gap 1.18 s, OS level 0.
+  - L009 (19,458 prefill tokens): complete, G0 released after 213.2 s, wall 1,585.0 of 1,553 s budget, decode 512 (cap), admitted, 0 redos; max busy cores 2.247, max gap 1.18 s, OS level 0. Wall over budget by 32 s with the leg admitted; recorded only (as L006 in item 684).
+  - Quiet spans (600 s each, `spans-out.txt`): L007 05:28:01-05:38:01, 1,709 maintenance lines (dasd 1,409, cloudd 296, fileproviderd 4); L008 05:49:39-05:59:39, 2,116 (dasd 1,502, cloudd 605, bird 3, fileproviderd 3, mobileassetd 3); L009 06:14:11-06:24:11, 1,329 (dasd 1,329). Whole span 41,169 lines, higher than item 684's 24,163: the 05:00-05:10 bin holds an XProtect scan (XProtectPluginService 1,168, XProtect 62), softwareupdated 2,582, mobileassetd 2,024 and cloudd 801. That bin lies inside the soak (t0 04:44 + ~5 min start + 1,950 s soak, ending ~05:22), before L007's G0 and quiet span; no quiet span overlaps it. Recorded only.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0, AC and not charging, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `8887e884...7d623`, manifest `80b04b7d...3482`, 124 files; upload confirmed by brctl at 06:33:27 (no needs-upload, idle, caught-up, last-sync 06:33:07 after the copy at 06:32:47); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-26-l007-l008-l009-a1.ok`. iCloud copy blocks evicted 57,344 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-e1c4aade.txt`). **64.97 GiB free**: not below 64, so item 654's disk paragraph is not due.
+- **Ladder at 06:34 (items 422, 463, 464, 583, 645, 649, 654).** origin main is `ac6a96fd4` (item 684); no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 26 L010-L012 (README line 994). A t0 of 06:45-10:50 Wed is inside pin A's 02:35-10:50 band and its fence ends by ~14:22, clear of Thursday's 02:00-02:35 band.
+- **f2-stab-26 L010-L012 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-26-l010-l011-l012.json` read by `git show` at `8f3366c75` (clean), sha256 `c034fc4683922caeabba9de78aa1f9158febc4bac36381a7945874c81d7f3228` = fillers-w3 README line 994, staged read-only at `campaign-out/queues/f2-stab-26-l010-l011-l012.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-26-l010-l011-l012`, seq 10, attempt 1, not_before 2026-11-26, halt null. Kit 26 staged copy sha256 `ee44e68e...1c0b` re-checked. Start and check OK 06:34:16 with T0_OVERRIDE 06:48:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-26-l010-l011-l012-a1`), legs L010 (2,000 prefill tokens, budget 1,378 s), L011 (19,458, 1,553 s), L012 (256, 1,361 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, fence end 10:19:50 Wed, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab26d-e1c4aade/`: b56ac223's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 26 L010-L012 and MAGISTRATE_PID 54370. Run block is b56ac223's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 06:45:00 Wed, giving up at 10:48:00 Wed with the attempt unspent, legs [L010, L011, L012] asserted, asserted t0 window 06:45:00-10:50:00 on 2026-12-02; the band loop asserts the fence clear of every 02:00-02:35 band. Check template for the next activation: `f2stab26d-check-template-e1c4aade/`, b56ac223's three-leg template with OUT, legs, spans list and file stems moved to L010-L012 (no L007-L009 or f2stab26c string left, checked by grep). Kit 27 is not yet staged; the pointer tells the next activation to stage it after this span. This session idles (no work, no children) until the run block launches and exits after LAUNCH_RC (item 578).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+684. **Magistrate b56ac223 (headless, Opus 5.5), 2026-12-02 04:26 PST: f2-stab-26 L004-L006 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted; 62.04 GiB so item 654's offload ran (three span dirs, 66.98 GiB); fillers-w3 f2-stab-26 L007-L009 ISSUED on pin A from 04:42 Wed, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T10:10:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab26c-b56ac223/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 04:42-06:30 Wed, or a launcher precondition refusal), nothing launched: kit 26 L007-L009 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab26c-b56ac223/, staged kit campaign-out/kits/f2-stab-26.v1.1-8f3366c75.json sha ee44e68e...1c0b and queue campaign-out/queues/f2-stab-26-l007-l008-l009.fillers-w3-8f3366c75.json sha f8d3d78b...9e4e), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-26 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 66.98 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~65.3 GiB at the next Check, not below 64: no offload expected (apply item 654's disk paragraph only if it reads below 64; the next oldest qualifying are f2-stab-12 L004, L005-L006, L007-L009, L010-L012 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab26c-b56ac223/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 04:42:00 Wed, expected ~04:45; t0 no later than 06:31:00 Wed; expected close t0+7,442 s (~06:49), worst case t0+11,250 s (~07:53), fence t0+12,710 s (~08:17), at latest ~10:03 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-26-l007-l008-l009-a1 at /Users/edr/campaign-out/f2-stab-26/cq-f2-stab-26-l007-l008-l009-a1 with f2stab26c-check-template-b56ac223/ (three-leg pin-A template: copy to f2stab26c-check-NEWACT/, replace NEWACT in every file; LEGS L007,L008,L009; kit sha ee44e68e...1c0b, campaign f2-stab-26, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-b56ac223.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker; a variable path in rm is refused by the session's safety check), then item 654's disk paragraph if due. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 26 L010-L012 (queues-3leg/f2-stab-26-l010-l011-l012.json on audit 8f3366c75; read its README line and sha256 there; kit 26 is already staged); a fresh run block from f2stab26c-b56ac223/run-block.sh and a check template from f2stab26c-check-template-b56ac223 with legs, seq, OUT and the t0 window moved (pin-A t0 in 02:35:00-10:50:00 or from 13:15:00). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 04:35 Wed; origin main 4215d7082). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796214836, "number": 684, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["683"]}
+```
+
+- **Spawn.** Activation b56ac223 spawned 04:26:32 PST Wednesday (watchdog attempt 2180, previous exit class generic_error), 1 min 39 s after the f2-stab-26 L004-L006 span closed (receipt mtime 04:24:53; fence pid 38088 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (9a14e5cc exited after LAUNCH_RC at 02:40:30). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 45246 (= state.json resident_session.pid); MAGISTRATE_PID 45246. Canonical root at `4215d7082` = origin/main by `git ls-remote`; fast-forwarded after this item is pushed (no night label or plist; item 683 names no hold). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-26-l004-l005-l006-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab26b-check-b56ac223/check.sh` (9a14e5cc's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `dff871f1040a5e2318cc791a2895164bddeb228e2b0539575f2108bbc3ecc5cd`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L004, L005, L006] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,240 polls over 6,248 s, 0 bad, 0 USB errors. t0 02:40:29 (LAUNCH_RC 02:40:30), ended 04:24:53 (6,264 s against expected 7,442, worst case 11,250).
+  - L004 (2,024 prefill tokens): complete, G0 released after 135.6 s, wall 1,308.2 of 1,378 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 2.152, max gap 1.24 s, OS level 0.
+  - L005 (284 prefill tokens): complete, G0 released after 95.8 s, wall 1,247.5 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.609, max gap 1.35 s, OS level 0.
+  - L006 (19,458 prefill tokens): complete, G0 released after 208.1 s, wall 1,586.6 of 1,553 s budget, decode 512 (cap), admitted, 0 redos; max busy cores 2.000, max gap 1.42 s, OS level 0. Wall over budget by 34 s with the leg admitted; recorded only (as L001 in item 683).
+  - Quiet spans (600 s each, `spans-out.txt`): L004 03:25:12-03:35:12, 1,341 maintenance lines (dasd 1,323, cloudd 9, fileproviderd 3, bird 3, mobileassetd 3); L005 03:46:13-03:56:13, 1,821 (dasd 1,439, cloudd 258, mobileassetd 122, fileproviderd 2); L006 04:10:31-04:20:31, 1,791 (dasd 1,768, bird 9, softwareupdated 8, backupd 6). Whole span 24,163 lines; no burst above dasd's usual ~1,500-1,800 per 10 min.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0, AC and not charging, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `ea58e7e9...6fc61`, manifest `63e1ed9a...3bf1`, 124 files; upload confirmed by brctl at 04:28:16 (no needs-upload, idle, caught-up, last-sync 04:27:55 after the copy at 04:27:37); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-26-l004-l005-l006-a1.ok`. iCloud copy blocks evicted 57,124 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`disk-remedy-b56ac223.txt`). 62.04 GiB free: below 64, so item 654's disk paragraph applied.
+- **Disk remedy (item 654 step 2), `disk-remedy-b56ac223.txt`.** Oldest qualifying span directories, each verified by `f2stab26b-check-b56ac223/disk-offload.sh` (iCloud enc and manifest downloaded and hashed equal to the marker, local 124/124 files match the manifest, decrypt round-trip lists 124 files, re-evicted, no open file, no needs-upload), then removed by literal path: `/Users/edr/campaign-out/f2-stab-11/cq-f2-stab-11-l007-l008-l009-a1` (marker sha256 `0538cd09...2657`, freed 1,726,196 KiB), `.../f2-stab-11/cq-f2-stab-11-l010-l011-l012-a1` (`563bb347...56d4`, 1,725,356 KiB), `.../f2-stab-12/cq-f2-stab-12-l001-l002-l003-a1` (`1608eebd...ba3e`, 1,727,696 KiB). **66.98 GiB free** (target 64 + ~2). Two directories would have left ~65.3, short of 66, so three.
+- **Ladder at 04:32 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `4215d7082` (item 683); no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 26 L007-L009 (README line 991). A t0 of 04:42-06:31 Wed is inside pin A's 02:35-10:50 band and its fence ends by ~10:03, clear of Thursday's 02:00-02:35 band.
+- **f2-stab-26 L007-L009 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-26-l007-l008-l009.json` read by `git show` at `8f3366c75` (clean), sha256 `f8d3d78b4ef3d999b277d1ea95624d17c43aef6384db058b1dd40ac468159e4e` = fillers-w3 README line 991, staged read-only at `campaign-out/queues/f2-stab-26-l007-l008-l009.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-26-l007-l008-l009`, seq 7, attempt 1, not_before 2026-11-26, halt null. Kit 26 staged copy sha256 `ee44e68e...1c0b` re-checked. Start and check OK 04:31:52 with T0_OVERRIDE 04:45:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-26-l007-l008-l009-a1`), legs L007 (256 prefill tokens, budget 1,361 s), L008 (2,000, 1,378 s), L009 (19,458, 1,553 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, fence end 08:16:50 Wed, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab26c-b56ac223/`: 9a14e5cc's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 26 L007-L009 and MAGISTRATE_PID 45246. Run block is 9a14e5cc's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 04:42:00 Wed, giving up at 06:30:00 Wed with the attempt unspent, legs [L007, L008, L009] asserted, asserted t0 window 04:42:00-06:31:00 on 2026-12-02; the band loop asserts the fence clear of every 02:00-02:35 band. Check template for the next activation: `f2stab26c-check-template-b56ac223/`, 9a14e5cc's three-leg template with OUT, legs, spans list and file stems moved to L007-L009 (no L004-L006 or f2stab26b string left, checked by grep). The session's first eviction command was refused by Claude Code's rm safety check because the staging path was built from shell variables; nothing ran; re-run with the literal path. This session idles (no work, no children) until the run block launches and exits after LAUNCH_RC (item 578).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+683. **Magistrate 9a14e5cc (headless, Opus 5.5), 2026-12-01 22:46 PST: f2-stab-26 L001-L003 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted, 64.07 GiB free (no offload due); fillers-w3 f2-stab-26 L004-L006 ISSUED on pin A from 02:35 Wed, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T08:05:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab26b-9a14e5cc/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 02:35-04:30 Wed, or a launcher precondition refusal), nothing launched: kit 26 L004-L006 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab26b-9a14e5cc/, staged kit campaign-out/kits/f2-stab-26.v1.1-8f3366c75.json sha ee44e68e...1c0b and queue campaign-out/queues/f2-stab-26-l004-l005-l006.fillers-w3-8f3366c75.json sha 0205ecff...6a44), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-26 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 64.07 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~62.4 GiB at the next Check, below 64: apply item 654's disk paragraph then (item 623 evictions, then the template's disk-offload.sh, attempt ids oldest first after listing what remains under campaign-out by age; the next oldest qualifying are f2-stab-11 L007-L009, f2-stab-11 L010-L012, f2-stab-12 L001-L003 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab26b-9a14e5cc/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 02:35:00 Wed, expected ~02:38; t0 no later than 04:31:00 Wed; expected close t0+7,442 s (~04:42), worst case t0+11,250 s (~05:46), fence t0+12,710 s (~06:10), at latest ~08:03 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-26-l004-l005-l006-a1 at /Users/edr/campaign-out/f2-stab-26/cq-f2-stab-26-l004-l005-l006-a1 with f2stab26b-check-template-9a14e5cc/ (three-leg pin-A template: copy to f2stab26b-check-NEWACT/, replace NEWACT in every file; LEGS L004,L005,L006; kit sha ee44e68e...1c0b, campaign f2-stab-26, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-9a14e5cc.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph (expected due). Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 26 L007-L009 (queues-3leg/f2-stab-26-l007-l008-l009.json on audit 8f3366c75; read its README line and sha256 there; kit 26 is already staged); a fresh run block from f2stab26b-9a14e5cc/run-block.sh and a check template from f2stab26b-check-template-9a14e5cc with legs, seq, OUT and the t0 window moved (a t0 by ~22:28 needs no 02:35 wait). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 22:50 Tue; origin main 34e850848). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796194286, "number": 683, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["682"]}
+```
+
+- **Spawn.** Activation 9a14e5cc spawned 22:46:17 PST Tuesday (watchdog attempt 2179, previous exit class generic_error), 4 min 54 s after the f2-stab-26 L001-L003 span closed (receipt mtime 22:41:23; fence pid 28000 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (b52e41b5 exited after LAUNCH_RC at 20:57:13). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 35138 (= state.json resident_session.pid); MAGISTRATE_PID 35138. Canonical root at `34e850848` = origin/main by `git ls-remote`; fast-forwarded after this item is pushed (no night label or plist; item 682 names no hold). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-26-l001-l002-l003-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab26a-check-9a14e5cc/check.sh` (b52e41b5's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `c75e3f8f6b1c3293c968ab86c06ad83aa562c8d011e1e6cd7a3152cdeb258931`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L001, L002, L003] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 31,161 polls over 6,232 s, 0 bad, 0 USB errors. t0 20:57:13 (LAUNCH_RC), ended 22:41:23 (6,250 s against expected 7,442, worst case 11,250).
+  - L001 (19,458 prefill tokens): complete, G0 released after 202.0 s, wall 1,567.0 of 1,553 s budget, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 2.498, max gap 1.38 s, OS level 0.
+  - L002 (284 prefill tokens): complete, G0 released after 93.7 s, wall 1,243.6 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.160, max gap 1.30 s, OS level 0.
+  - L003 (2,024 prefill tokens): complete, G0 released after 140.7 s, wall 1,316.1 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 1.981, max gap 1.21 s, OS level 0.
+  - L001's wall exceeded its budget by 14 s with the leg admitted; recorded only (the runner admits on its own rules; budget is the plan's estimate).
+  - Quiet spans (600 s each, `spans-out.txt`): L001 21:44:32-21:54:32, 1,621 maintenance lines (dasd 1,269, cloudd 310, backupd 33, fileproviderd 3, bird 3, mobileassetd 3); L002 22:07:16-22:17:16, 1,942 (dasd 1,744, cloudd 166, bird 12, softwareupdated 8, backupd 6, fileproviderd 3, mobileassetd 3); L003 22:28:57-22:38:57, 1,584 (dasd 1,370, cloudd 214). Whole span 23,086 lines; no burst bucket above dasd's usual ~1,500 per 10 min.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual (battery charge limit and softwareupdate schedule WARNs as in RUN_STATE 201). Network time Off, kernel frequency word 0, AC and not charging, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `a9363221...4906`, manifest `2290c2f7...15d8`, 124 files; upload confirmed by brctl at 22:48:13 (no needs-upload, idle, caught-up, last-sync 22:47:55 after the copy at 22:47:35); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-26-l001-l002-l003-a1.ok`. iCloud copy blocks evicted 56,904 -> 4 KiB; staging .tgz.enc removed after its sha256 matched the marker (`disk-remedy-9a14e5cc.txt`). **64.07 GiB free**, not below 64: no offload now; the next Check is expected below 64 and will apply item 654's disk paragraph.
+- **Ladder at 22:50 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `34e850848`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 26 L004-L006 (README line 988). A three-leg fence from any t0 after ~22:28 Tue would overlap the Wed 02:00-02:35 band, so the t0 is from 02:35:00 Wed (item 463).
+- **f2-stab-26 L004-L006 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-26-l004-l005-l006.json` read by `git show` at `8f3366c75` (clean), sha256 `0205ecff9e4dbe814193075c4e364d30523d5e40ed2ac1b14b3510d7e88b6a44` = fillers-w3 README line 988, staged read-only at `campaign-out/queues/f2-stab-26-l004-l005-l006.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-26-l004-l005-l006`, seq 4, attempt 1, not_before 2026-11-26, halt null. Kit 26 staged copy sha256 `ee44e68e...1c0b` re-checked. Start and check OK 22:49:09 with T0_OVERRIDE 02:38:00 Wed: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-26-l004-l005-l006-a1`), legs L004 (2,000 prefill tokens, budget 1,378 s), L005 (256, 1,361 s), L006 (19,458, 1,553 s), soak 1,950 s, expected 7,442 s, worst case 11,250 s, fence end 06:09:50 Wed, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab26b-9a14e5cc/`: b52e41b5's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 26 L004-L006 and MAGISTRATE_PID 35138. Run block is b52e41b5's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 02:35:00 Wed, giving up at 04:30:00 Wed with the attempt unspent, legs [L004, L005, L006] asserted, asserted t0 window 02:35:00-04:31:00 on 2026-12-02 (as 83eff81b, item 673), so the 12,710 s fence ends by ~08:03 Wed; the band loop asserts the fence clear of every 02:00-02:35 band. The first draft kept b52e41b5's run-out and inputs paths on two lines (my sed covered only inputs.sh and start-check.sh); caught by grep before issue and fixed. Check template for the next activation: `f2stab26b-check-template-9a14e5cc/`, b52e41b5's three-leg template with OUT, legs, spans list and file stems moved to L004-L006 (no L001-L003 or f2stab26a string left, checked by grep). This session idles (no work, no children) until the run block starts at ~02:30 and exits after LAUNCH_RC (item 578).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+682. **Magistrate b52e41b5 (headless, Opus 5.5), 2026-12-01 20:46 PST: f2-stab-25 L012 Check RECEIPT OK 1/1 run, admitted, so kit 25 is complete; copied and evicted, 65.79 GiB; kit 26 staged (ee44e68e...1c0b); f2-stab-26 L001-L003 ISSUED on pin A from 20:55 Tue (gives up 22:24), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab26a-b52e41b5/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 20:55-22:24 Tue, or a launcher precondition refusal), nothing launched: kit 26 L001-L003 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab26a-b52e41b5/, staged kit campaign-out/kits/f2-stab-26.v1.1-8f3366c75.json sha ee44e68e...1c0b and queue campaign-out/queues/f2-stab-26-l001-l002-l003.fillers-w3-8f3366c75.json sha c3297dfe...fc51), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (a three-leg t0 after ~22:28 waits for 02:35), issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-26 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 65.79 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~64.1 GiB at the next Check. Below 64 GiB apply item 654's disk paragraph (item 623 evictions, then the template's disk-offload.sh, attempt ids oldest first after listing what remains under campaign-out by age; the next oldest qualifying are f2-stab-11 L007-L009, f2-stab-11 L010-L012, f2-stab-12 L001-L003 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab26a-b52e41b5/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 20:55:00 Tue, expected ~20:58; t0 no later than 22:28:00 Tue; expected close t0+7,442 s (~23:02), worst case t0+11,250 s (~00:05 Wed), fence t0+12,710 s (~00:30 Wed), at latest ~01:59:50 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-26-l001-l002-l003-a1 at /Users/edr/campaign-out/f2-stab-26/cq-f2-stab-26-l001-l002-l003-a1 with f2stab26a-check-template-b52e41b5/ (three-leg pin-A template: copy to f2stab26a-check-NEWACT/, replace NEWACT in every file; LEGS L001,L002,L003; kit sha ee44e68e...1c0b, campaign f2-stab-26, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-b52e41b5.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 26 L004-L006 (queues-3leg/f2-stab-26-l004-l005-l006.json on audit 8f3366c75; read its README line and sha256 there; kit 26 is already staged); a fresh run block from f2stab26a-b52e41b5/run-block.sh and a check template from f2stab26a-check-template-b52e41b5 with legs, seq and OUT moved. Pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (item 463). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 20:50 Tue; origin main 7b5bcf8d2). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796187040, "number": 682, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["681"]}
+```
+
+- **Spawn.** Activation b52e41b5 spawned 20:46:10 PST Tuesday (watchdog attempt 2178, previous exit class generic_error), 2 min 44 s after the f2-stab-25 L012 span closed (receipt mtime 20:43:26; fence pid 23281 gone; no align-r0 or night label loaded, no night plist on disk). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 26996 (= state.json resident_session.pid); MAGISTRATE_PID 26996. Canonical root at `7b5bcf8d2` = origin/main by `git ls-remote`; fast-forwarded after this item is pushed (no night label or plist; item 681 names no hold). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-25-l012-a1: RECEIPT OK, 1/1 run, admitted. Kit 25 is complete.** Script `f2stab25e-check-b52e41b5/check.sh` (6856cdd3's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `302bba37ad9deb6d1e144403818c6ddacf08c4ef101a0e11061b330f02024935`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "1/1 legs run", batch_windows `['02:00-02:35']`; roster [L012] = leg rows; every step rc 0 (deadline through close-volumes); every feed proven stopped; meter 16,735 polls over 3,347 s, 0 bad, 0 USB errors. t0 19:47:18, ended 20:43:26.
+  - L012 (284 prefill tokens; class 256): complete, G0 released after 88.7 s, wall 1,242.6 of 1,361 s, decode 512 (cap), admitted, 0 contaminated redos; max busy cores 1.824, max gap 1.23 s, OS level 0.
+  - Quiet span (600 s, `spans-out.txt`): L012 20:31:13-20:41:13, 1,805 maintenance lines (dasd 1,401, cloudd 400, fileproviderd 4). Whole span 26,611 lines; mobileassetd logged 8,440 lines in the 20:20 bucket, before the quiet span.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual (battery charge limit and softwareupdate schedule WARNs as in RUN_STATE 201). Network time Off, kernel frequency word 0, AC and not charging, no High Power marker, no runner or root powermetrics left.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `b1e923da...f0ea`, manifest `68826266...eb10`, 56 files; upload confirmed by brctl at 20:47:39 (no needs-upload, idle, caught-up, last-sync 20:47:18 after the copy at 20:46:59); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-25-l012-a1.ok`. iCloud copy blocks evicted 18,984 -> 0 KiB; staging .tgz.enc removed after its sha256 matched the marker (`disk-remedy-b52e41b5.txt`). **65.79 GiB free**, above 64: no offload.
+- **Ladder at 20:50 (items 422, 463, 464, 583, 645, 649, 654).** No lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 26 L001-L003.
+- **Kit 26 staged.** `f2-stab/successors/f2-stab-26.v1.1.json` from the clean audit worktree at `8f3366c75`, copied read-only (444) to `campaign-out/kits/f2-stab-26.v1.1-8f3366c75.json`, sha256 `ee44e68e1a9984a15a6637caae366774f4528fc8b11790c6d1c2c81b28ef1c0b`; validate_kit ok (campaign f2-stab-26, base kit `651d1815...6f2b`, frozen commit = pin A 2d347f721, frozen paths verified, positional cells verified, 12 legs).
+- **f2-stab-26 L001-L003 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-26-l001-l002-l003.json` at `8f3366c75`, sha256 `c3297dfe3507ac84ab6febcec5364db7d5e294a34da77b9dcb869920fc74fc51` = fillers-w3 README line 985, staged read-only at `campaign-out/queues/f2-stab-26-l001-l002-l003.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-26-l001-l002-l003`, seq 1, attempt 1, halt null, row kit sha = staged kit sha. Start and check OK 20:48:37 with T0 now: validate_kit ok, validate-queue ok, plan worst case 11,250 s, expected 7,442 s, fence 12,710 s, blackout clear; legs L001 (19,458 prefill tokens, budget 1,553 s), L002 (256, 1,361 s), L003 (2,000, 1,378 s); soak 1,950 s.
+- **Decisions I made.** Inputs `f2stab26a-b52e41b5/`: 2fe8f67d's inputs and start-check with kit, kit sha, queue, queue sha, span, legs and seq moved to kit 26 L001-L003 and MAGISTRATE_PID 26996. Run block is 2fe8f67d's three-leg block (`run-block.diff` beside it) with NOT_BEFORE 20:55:00 Tue (time to commit this item first), giving up at 22:24:00 with the attempt unspent, worst case 11,250 s and legs [L001, L002, L003] asserted; asserted t0 window 20:55:00-22:28:00 Tue, so the 12,710 s fence ends by 01:59:50 Wed at latest, clear of the Wed 02:00 band (the band loop asserts it too). Check template for the next activation: `f2stab26a-check-template-b52e41b5/`, 2fe8f67d's three-leg template with campaign, kit sha, OUT, legs and file stems moved to kit 26 L001-L003 (no kit-25 string left, checked by grep).
+- **Email:** none (a quiet relaunch: no notice, no question, no fault; collection continues on the ladder).
+
+681. **Magistrate 6856cdd3 (headless, Opus 5.5), 2026-12-01 19:21 PST: f2-stab-25 L010-L012 Check REFUSED at L012 by the agent census (hand-run claude update at the keyboard), clean close; L010, L011 run and admitted, L012 unrun; copied and evicted; 62.21 GiB so item 654 offloaded f2-stab-11 L001-L003, f2-stab-16 L002, f2-stab-11 L004-L006 (66.01 GiB); f2-stab-25 L012 ISSUED alone on pin A from 19:45 Tue (gives up 23:30), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab25e-6856cdd3/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 19:45-23:30 Tue, or a launcher precondition refusal), nothing launched: kit 25 L012 stays unrun; the next activation re-issues it on pin A at the next legal t0 with this item's inputs (f2stab25e-6856cdd3/, staged kit campaign-out/kits/f2-stab-25.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-25-l012.fillers-w3-8f3366c75.json, sha 28d8ffe0...9594), ARG 02:00-02:35, one leg (worst case 5,850 s, fence 7,310 s): pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-25 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 66.01 GiB free at issue after this activation's item 654 offload; a one-leg span nets about 0.6 GiB after copy and eviction, so expect ~65.4 GiB at the next Check (no offload expected). Below 64 GiB apply item 654's disk paragraph (item 623 evictions, then the template's disk-offload.sh, attempt ids oldest first after listing what remains under campaign-out by age; the next oldest qualifying are f2-stab-11 L007-L009, f2-stab-11 L010-L012, f2-stab-12 L001-L003 and onward; the older-marked f2-stab-15 L010, L011, L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab25e-6856cdd3/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 19:45:00 Tue, expected ~19:48; t0 no later than 23:33:00 Tue; expected close t0+4,511 s (~21:03), worst case t0+5,850 s (~21:25), fence t0+7,310 s (~21:50), at latest ~01:35 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-25-l012-a1 at /Users/edr/campaign-out/f2-stab-25/cq-f2-stab-25-l012-a1 with f2stab25e-check-template-6856cdd3/ (one-leg pin-A template: copy to f2stab25e-check-NEWACT/, replace NEWACT in every file; LEGS L012; kit sha dcda0967...8d55, campaign f2-stab-25, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument (drop a leg from its list if it has no leg_record.json), copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-6856cdd3.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Kit 25 is then complete. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 26 L001-L003 (queues-3leg/f2-stab-26-l001-l002-l003.json on audit 8f3366c75, README line 985, sha256 c3297dfe...fc51); stage kit 26 first (f2-stab/successors/f2-stab-26.v1.1.json from audit 8f3366c75, read-only to campaign-out/kits/f2-stab-26.v1.1-8f3366c75.json, sha256 ee44e68e...1c0b, equal to the queue row's kit.sha256, validate_kit ok, as item 677 did for kit 25) and write a fresh three-leg check template for campaign f2-stab-26 with the new kit sha (base it on f2stab25d-check-template-2fe8f67d). Pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (item 463); a three-leg fence (12,710 s) must clear the 02:00 band, so a kit 26 L001-L003 t0 after ~22:28 waits for 02:35. Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 19:27 Tue; origin main 5f84b1fbe). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796182137, "number": 681, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["680"]}
+```
+
+- **Spawn.** Activation 6856cdd3 spawned 19:21:05 PST Tuesday (watchdog attempt 2177, previous exit class generic_error), 30 s after the f2-stab-25 L010-L012 span closed (receipt mtime 19:20:35; fence pid 14474 gone; no align-r0 or night label loaded, no night plist on disk). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 21096 (= state.json resident_session.pid); MAGISTRATE_PID 21096. Canonical root at `8c8cec829`, one commit (item 680, RUN_STATE.md and CURRENT.json only) behind origin/main `5f84b1fbe`; fast-forwarded after this item is pushed (no night label or plist; item 680 names no hold). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-25-l010-l011-l012-a1: REFUSED at L012, clean close; L010 and L011 run and admitted, L012 unrun.** Script `f2stab25d-check-6856cdd3/check.sh` (2fe8f67d's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `bb93b9ed011d40955020b9692686d59c6a4a1055c9072d326d1dc2522b120acd`; rc 2, outcome REFUSED, chain INCOMPLETE, fault false, verdict "2/3 legs run", batch_windows `['02:00-02:35']`; roster [L010, L011, L012] = leg rows; error `agent census refused: night_refused_agent_present ... forbidden process output: 20924 claude update`. Steps through L011.a1 rc 0, L012.a1 rc 2, then restore, stop-volumes, stop-meter, stop-agents, close-volumes all rc 0; every feed proven stopped; meter 28,521 polls over 5,704 s, 0 bad, 0 USB errors. t0 17:45:18, ended 19:20:35.
+  - L010 (2,024 prefill tokens; class 2,000): complete, G0 released after 135.6 s, wall 1,307.5 of 1,378 s, decode 512 (cap), admitted; max busy cores 2.141, max gap 1.24 s, OS level 0.
+  - L011 (19,458): complete, G0 211.2 s, wall 1,586.4 s against budget 1,553 s (33.4 s over the planning budget, the usual 19,458-token pattern; recorded for the lead), decode 512 (cap), admitted; max busy cores 2.165, max gap 1.15 s, OS level 0.
+  - L012 (256-class): no leg_record.json, no attempt; it stays unrun (item 536).
+  - Quiet spans (600 s each, `spans-out.txt`; spans.py's leg list cut to L010, L011 since L012 has no record): L010 18:29:58-18:39:58, 2,971 maintenance lines (dasd 1,936, cloudd 1,033, fileproviderd 2); L011 18:54:30-19:04:30, 3,476 (dasd 1,736, cloudd 1,721, backupd 15, bird 3, mobileassetd 1). Whole span 35,330 lines.
+  - **Cause: a hand-run Claude Code self-update at the keyboard.** pid 20924 was the 2.1.327 binary running `claude update` from 19:20:06; `~/.local/bin/claude` now points at 2.1.334 (written 19:20). The unified log shows a ControlCenter brightness-key event at 19:20:05.8 and WindowServer brightness commits at 19:19:53, then Terminal.app (the ttys001 login shell open since Nov 7) active at 19:20:06, so someone was at the Mac. No launchd job, crontab or JouleWise script runs `claude update`; the watchdog was FENCED for the whole span (events 8808-8809). Same cause as item 547 (11-22, kit 05 L003). The census did its job. Not remedied here (Ed's own tooling); recorded for the pruning list and the lead.
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). Free disk 62 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Disposition (magistrate): a contending process measured by the census, clean close; kit 25 not held** (items 505, 547). L010 and L011 are spent and admitted. **Decision I made: L012 stays unrun** (item 536) and is re-issued alone as a one-leg span from the fillers-w3 one-leg queue, so kit 25 finishes before kit 26 starts. Flag for the lead, as in item 547: the receipt carries an L012 row with no attempt; Stage 1 must read it as not started.
+- **Copy:** `offload-run.sh` at once: 105 manifest files, enc sha256 `2d220f0c43edf4f0efc5faa38cbd53b7ab89818a2e98331346fae1cbb1fe9637`, manifest sha256 `f5c41607ac9bdad09aeb0d47bab53545ec9aaef5664f3496bc813d1b5ae97f05`, upload confirmed by brctl 19:23:35 (no needs-upload, last-sync 19:23:11 after the copy at 19:22:55); marker `cq-f2-stab-25-l010-l011-l012-a1.ok` written. Evicted the iCloud copy's local blocks (49,504 KiB -> 0) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-6856cdd3.txt`): 62.21 GiB free, below 64 GiB.
+- **Item 654 disk paragraph applied.** Listed span directories with a desk-copy marker by age; skipped the older-marked f2-stab-15 L010, L011, L012 (they stay, per item 678) and offloaded the next three with the template's `disk-offload.sh` (`disk-offload-out.txt`; each: iCloud copy downloaded, enc and manifest sha256 equal to the marker, every local file matching the manifest, decrypt round-trip listing equal to the manifest count, re-evicted, no needs-upload, no open file):
+  - `/Users/edr/campaign-out/f2-stab-11/cq-f2-stab-11-l001-l002-l003-a1`, 124/124 files, marker sha256 `15afea59...806f`, freed 1,726,996 KiB.
+  - `/Users/edr/campaign-out/f2-stab-16/cq-f2-stab-16-l002-a1`, 56/56, marker `cec1bc9e...a66e`, freed 539,112 KiB.
+  - `/Users/edr/campaign-out/f2-stab-11/cq-f2-stab-11-l004-l005-l006-a1`, 124/124, marker `8e65a4aa...596f`, freed 1,728,208 KiB.
+  - **66.01 GiB free** after (target 64 + ~2 GiB met).
+- **Ladder at 19:27 (items 422, 463, 464, 536, 583, 645, 649, 654).** origin main by `git ls-remote` is `5f84b1fbe`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A position is kit 25 L012. 19:27 is past item 463's pin-A gap.
+- **f2-stab-25 L012 ISSUED (pin A 2d347f721, one leg, ARG 02:00-02:35).** Queue `fillers-w3/queues-1leg/f2-stab-25-l012.json` read by `git show` at `8f3366c75` (clean), sha256 `28d8ffe0e9cb2111c2a516e9364eea3dbbada7ce68ce74a015319266a3af9594` = fillers-w3 README line 132, staged read-only at `campaign-out/queues/f2-stab-25-l012.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-25-l012`, seq 12, attempt 1, not_before 2026-11-26, halt null. Kit sha256 `dcda0967...8d55`. Start and check OK 19:26:37 with T0 now: validate_kit ok (frozen commit = pin A, frozen paths verified), validate-queue ok (plan id `cq-f2-stab-25-l012-a1`), expected 4,511 s, worst case 5,850 s, soak 1,950 s, fence 7,310 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab25e-6856cdd3/`: 2fe8f67d's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 25 L012 (seq 12, from the queue file) and MAGISTRATE_PID 21096. Run block is 2fe8f67d's (`run-block.diff` beside it) with NOT_BEFORE 19:45:00 Tue (time to commit this item first), giving up at 23:30 with the attempt unspent, worst case 5,850 s and leg list [L012] asserted; asserted t0 window 19:45:00-23:33:00 Tue, so the 7,310 s fence ends by ~01:35 Wed, clear of the Wed 02:00 band (the band loop asserts it too). Check template for the next activation: `f2stab25e-check-template-6856cdd3/` (attempt id, output dir, LEGS, spans.py leg list moved to L012; no L010/L011 residue by grep). This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime.
+- **Email:** one short note to Ed (a hand-run Claude update on the Mac stopped the last leg of a run; nothing needed beyond not running Claude/Codex on the Mac while runs go), as item 547 did for the same cause.
+
+680. **Magistrate 2fe8f67d (headless, Opus 5.5), 2026-12-01 17:20 PST: f2-stab-25 L007-L009 Check RECEIPT OK (3/3 legs run, all admitted; L009 quiet span carried an XProtect and software-update burst, recorded as a flag), copied and evicted; 65 GiB free, no offload; fillers-w3 f2-stab-25 L010-L012 ISSUED on pin A from 17:40 Tue (gives up 22:00), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab25d-2fe8f67d/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 17:40-22:00 Tue, or a launcher precondition refusal), nothing launched: kit 25 L010-L012 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab25d-2fe8f67d/, staged kit campaign-out/kits/f2-stab-25.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-25-l010-l011-l012.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-25 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 65 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~63.3 GiB at the next Check: below 64 GiB apply item 654's disk paragraph (item 623 evictions, then the template's disk-offload.sh, attempt ids oldest first after listing what remains under campaign-out by age; the next oldest qualifying are f2-stab-11 L001-L003, f2-stab-16 L002 and onward; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab25d-2fe8f67d/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 17:40:00 Tue, expected ~17:43; t0 no later than 22:03:00 Tue; expected close t0+7,442 s (~19:47), worst case t0+11,250 s (~20:50), fence t0+12,710 s (~21:15), at latest ~01:35 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-25-l010-l011-l012-a1 at /Users/edr/campaign-out/f2-stab-25/cq-f2-stab-25-l010-l011-l012-a1 with f2stab25d-check-template-2fe8f67d/ (three-leg pin-A template: copy to f2stab25d-check-NEWACT/, replace NEWACT in every file; LEGS L010,L011,L012; kit sha dcda0967...8d55, campaign f2-stab-25, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-2fe8f67d.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Kit 25 is then complete. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 26 L001-L003 (queues-3leg/f2-stab-26-l001-l002-l003.json on audit 8f3366c75, README line 985, sha256 c3297dfe...fc51); stage kit 26 first (f2-stab/successors/f2-stab-26.v1.1.json from audit 8f3366c75, read-only to campaign-out/kits/f2-stab-26.v1.1-8f3366c75.json, sha256 ee44e68e...1c0b, equal to the queue row's kit.sha256, validate_kit ok, as item 677 did for kit 25) and write a fresh check template for campaign f2-stab-26 with the new kit sha. Pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (item 463); a three-leg fence must clear the 02:00 band. Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 17:24 Tue; origin main 8c8cec829). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796174734, "number": 680, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["679"]}
+```
+
+- **Spawn.** Activation 2fe8f67d spawned 17:20:58 PST Tuesday (watchdog attempt 2176, previous exit class generic_error), 4.3 min after the f2-stab-25 L007-L009 span closed (receipt mtime 17:16:39; fence pid 6188 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (d7aaad9a idled until LAUNCH_RC at 15:32:17, then exited). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 13348 (= state.json resident_session.pid; the first heartbeat write carried the shell pid 13431 and was corrected within minutes); MAGISTRATE_PID 13348. Canonical root already at origin/main `8c8cec829`; no move. This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-25-l007-l008-l009-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab25c-check-2fe8f67d/check.sh` (d7aaad9a's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `f87607e0afff71c16ac30fe2661544f4fa235f587f911caecb8a44a885855ebf`; rc 0, `MEASURED_OK`, chain `COMPLETE`, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`, every step rc 0, every feed proven stopped; meter 31,222 polls, 0 bad, 0 USB errors. t0 15:32:16, ended 17:16:39.
+  - L007 (284 prefill tokens; class 256): complete, G0 released after 89.7 s, wall 1,241.8 of 1,361 s, decode 512 (cap), admitted; max busy cores 2.559, max gap 1.12 s, OS level 0.
+  - L008 (2,024; class 2,000): complete, G0 138.7 s, wall 1,312.4 of 1,378 s, decode 512 (cap), admitted; max busy cores 2.053, max gap 1.19 s, OS level 0.
+  - L009 (19,458): complete, G0 212.2 s, wall 1,584.6 s against budget 1,553 s (31.6 s over the planning budget, the usual 19,458-token pattern; recorded for the lead), decode 512 (cap), admitted; max busy cores 2.245, max gap 1.44 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L007 16:16:08-16:26:08, 1,910 maintenance lines (dasd 1,435, cloudd 475); L008 16:37:48-16:47:48, 1,847 (dasd 1,690, cloudd 151, backupd 6); **L009 17:02:23-17:12:23, 11,103** (dasd 2,948, cloudd 2,666, softwareupdated 2,617, mobileassetd 2,064, XProtectPluginService 584, fileproviderd 67, bird 65, XProtect 50, backupd 42): an XProtect plus software-update burst inside the quiet span, the heaviest per-span count in kit 25 so far; the leg was still admitted (OS level 0). Recorded as a flag for the desk's rule 5 judgment, not a hold. Whole span 48,832 lines.
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). free disk 65 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Copy:** `offload-run.sh` at once: 124 manifest files, enc sha256 `cb509c1b...5cd9`, manifest sha256 `e109aeb0...5b75`, upload confirmed by brctl 17:22:40 (no needs-upload, last-sync 17:22:21 after the copy at 17:22:02); marker `cq-f2-stab-25-l007-l008-l009-a1.ok` written. Evicted the iCloud copy's local blocks (57,584 KiB -> 0) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-2fe8f67d.txt`): **65 GiB free**, above 64 GiB, so item 654's disk paragraph was not needed.
+- **Ladder at 17:24 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `8c8cec829`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 25 L010-L012 (README line 984). 17:24 is past item 463's pin-A gap, so t0 may be now.
+- **f2-stab-25 L010-L012 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-25-l010-l011-l012.json` copied from the audit worktree at `8f3366c75`, sha256 `e65ad53a12dfcd7e1363fc48c03bfc5cfbd0d3c32efe9172e7548769ff97dbbe` = fillers-w3 README line 984, staged read-only at `campaign-out/queues/f2-stab-25-l010-l011-l012.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-25-l010-l011-l012`, seq 10, attempt 1, not_before 2026-11-26, halt null. Kit sha256 `dcda0967...8d55`. Start and check OK 17:23:26 with T0 now: validate_kit ok (frozen commit = pin A, frozen paths verified), validate-queue ok (plan id `cq-f2-stab-25-l010-l011-l012-a1`), worst case 11,250 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab25d-2fe8f67d/`: d7aaad9a's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 25 L010-L012 (seq 10, from the queue file) and MAGISTRATE_PID 13348 (`run-block.diff` beside the block). Run block is d7aaad9a's with NOT_BEFORE moved to 17:40:00 Tue (time to commit this item first), giving up at 22:00 with the attempt unspent; asserted t0 window 17:40:00-22:03:00 Tue, so the 12,710 s fence ends by ~01:35 Wed, clear of the Wed 02:00 band (the band loop asserts it too). Check template for the next activation: `f2stab25d-check-template-2fe8f67d/` (attempt id, output dir, LEGS, spans.py leg list moved to L010-L012; no L007-L009 residue by grep). Kit 25 is complete after this span; kit 26 is next and not yet staged: `f2-stab/successors/f2-stab-26.v1.1.json` in the audit worktree at 8f3366c75 (clean) has sha256 `ee44e68e1a9984a15a6637caae366774f4528fc8b11790c6d1c2c81b28ef1c0b`, equal to the kit 26 L001-L003 queue row's kit.sha256; nothing for kit 26 is under `campaign-out/kits` yet. This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime. No email: a routine Check and issue is not a change of state for Ed.
+
+679. **Magistrate d7aaad9a (headless, Opus 5.5), 2026-12-01 15:05 PST: f2-stab-25 L004-L006 Check RECEIPT OK (3/3 legs run; L005, L006 admitted, L004 not admitted on a cpu_load redo), copied and evicted; 63.46 GiB free, so item 654 offloaded f2-stab-10 L007, L008-L010, L011-L012 (66.75 GiB); fillers-w3 f2-stab-25 L007-L009 ISSUED on pin A from 15:30 Tue (gives up 22:00), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab25c-d7aaad9a/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 15:30-22:00 Tue, or a launcher precondition refusal), nothing launched: kit 25 L007-L009 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab25c-d7aaad9a/, staged kit campaign-out/kits/f2-stab-25.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-25-l007-l008-l009.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-25 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 66.75 GiB free at issue after this activation's item 654 offload of f2-stab-10 L007, L008-L010, L011-L012; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~65.0 GiB at the next Check (no offload expected). Below 64 GiB apply item 654's disk paragraph (item 623 evictions, then the template's disk-offload.sh, attempt ids oldest first after listing what remains under campaign-out by age; the next oldest qualifying are f2-stab-11 L001-L003, f2-stab-16 L002 and onward; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab25c-d7aaad9a/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 15:30:00 Tue, expected ~15:33; t0 no later than 22:03:00 Tue; expected close t0+7,442 s (~17:37), worst case t0+11,250 s (~18:40), fence t0+12,710 s (~19:05), at latest ~01:35 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-25-l007-l008-l009-a1 at /Users/edr/campaign-out/f2-stab-25/cq-f2-stab-25-l007-l008-l009-a1 with f2stab25c-check-template-d7aaad9a/ (three-leg pin-A template: copy to f2stab25c-check-NEWACT/, replace NEWACT in every file; LEGS L007,L008,L009; kit sha dcda0967...8d55, campaign f2-stab-25, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-d7aaad9a.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 25 L010-L012 (queues-3leg/f2-stab-25-l010-l011-l012.json on audit 8f3366c75, README line 984, sha256 e65ad53a...dbbe; stage read-only under campaign-out/queues; seq from the queue file); kit 25 is then complete and kit 26 L001-L003 follows (README line 985, sha256 c3297dfe...fc51; kit 26 not yet staged). Pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (item 463); a three-leg fence must clear the 02:00 band. Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 15:12 Tue; origin main 35f1ab8ff). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796166753, "number": 679, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["678"]}
+```
+
+- **Spawn.** Activation d7aaad9a spawned 15:05:50 PST Tuesday (watchdog attempt 2175, previous exit class generic_error), 4.5 min after the f2-stab-25 L004-L006 span closed (receipt mtime 15:01:25; fence pid 96922 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (5dc2ed5f idled until LAUNCH_RC at 13:17:12, then exited). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 4729 (= state.json resident_session.pid); MAGISTRATE_PID 4729. Canonical root already at origin/main `35f1ab8ff`; no move. This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-25-l004-l005-l006-a1: RECEIPT OK, 3 of 3 legs run, L005 and L006 admitted, L004 not admitted.** Script `f2stab25b-check-d7aaad9a/check.sh` (5dc2ed5f's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `ad28568ac39fa2a7f7b61e83e94eb16055203247de57dd7280a1094126412292`; rc 0, `MEASURED_OK`, chain `COMPLETE`, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`, every step rc 0, every feed proven stopped; meter 31,156 polls, 0 bad, 0 USB errors. t0 13:17:12, ended 15:01:25.
+  - L004 (2,024 prefill tokens; class 2,000): complete, G0 released after 139.6 s, wall 1,307.6 of 1,378 s, decode 512 (cap), **not admitted**: contaminated_redos 1, redo reason `cpu_load`; max busy cores 1.771, max gap 1.13 s, OS level 0. A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). Its quiet span carried the heaviest maintenance of the three (3,911 lines, dasd 3,232, mobileassetd 404).
+  - L005 (284; class 256): complete, G0 95.8 s, wall 1,245.5 of 1,361 s, decode 512 (cap), admitted; max busy cores 1.736, max gap 1.19 s, OS level 0.
+  - L006 (19,458): complete, G0 207.1 s, wall 1,572.5 s against budget 1,553 s (19.5 s over the planning budget, the usual 19,458-token pattern; recorded for the lead), decode 512 (cap), admitted; max busy cores 1.988, max gap 1.24 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L004 14:02:00-14:12:00, 3,911 maintenance lines (dasd 3,232, mobileassetd 404, cloudd 247, backupd 21, bird 7); L005 14:23:02-14:33:02, 2,137 (dasd 1,660, cloudd 288, mobileassetd 182, fileproviderd 4, bird 3); L006 14:47:16-14:57:16, 1,832 (dasd 1,614, cloudd 218). Whole span 36,899 lines. Recorded for the desk's rule 5 judgment.
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). free disk 63 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Copy:** `offload-run.sh` at once: 124 manifest files, enc sha256 `374105c7...5891`, manifest sha256 `80a1044e...6eae`, upload confirmed by brctl 15:07:38 (no needs-upload, last-sync 15:07:19 after the copy at 15:06:58); marker `cq-f2-stab-25-l004-l005-l006-a1.ok` written. Evicted the iCloud copy's local blocks (57,144 KiB -> 0) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-d7aaad9a.txt`): 63.46 GiB free, below 64 GiB.
+- **Item 654 disk paragraph applied.** iCloud offload folder already evicted (1,044 KiB local), so item 623's eviction step freed nothing more. Listed span directories with a desk-copy marker by age; skipped the older-marked f2-stab-15 L010-L012 (they stay, per item 678) and offloaded the next three with the template's `disk-offload.sh` (each: iCloud copy downloaded, enc and manifest sha256 equal to the marker, every local file matching the manifest, decrypt round-trip listing equal to the manifest count, re-evicted, no needs-upload, no open file):
+  - `/Users/edr/campaign-out/f2-stab-10/cq-f2-stab-10-l007-a1`, 56/56 files, marker sha256 `1191e123...3a29`, freed 537,308 KiB.
+  - `/Users/edr/campaign-out/f2-stab-10/cq-f2-stab-10-l008-l009-l010-a1`, 124/124, marker `cf581bcb...a5df`, freed 1,757,512 KiB.
+  - `/Users/edr/campaign-out/f2-stab-10/cq-f2-stab-10-l011-l012-a1`, 90/90, marker `bf845615...1733`, freed 1,172,212 KiB.
+  - **66.75 GiB free** after (target 64 + ~2 GiB met).
+- **Ladder at 15:12 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `35f1ab8ff`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 25 L007-L009 (README line 981). 15:12 is past item 463's pin-A gap, so t0 may be now.
+- **f2-stab-25 L007-L009 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-25-l007-l008-l009.json` read by `git show` at `8f3366c75` (clean), sha256 `c2d8af80b30e9f267b649c6c4a67e9a994fbd85ceba93eee482e518fe0717e80` = fillers-w3 README line 981, staged read-only at `campaign-out/queues/f2-stab-25-l007-l008-l009.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-25-l007-l008-l009`, seq 7, attempt 1, not_before 2026-11-26, halt null. Kit sha256 `dcda0967...8d55`. Start and check OK 15:10:45 with T0_OVERRIDE 15:33:00 Tue: validate_kit ok (frozen commit = pin A, frozen paths verified), validate-queue ok (plan id `cq-f2-stab-25-l007-l008-l009-a1`), legs L007 (budget 1,361 s), L008 (1,378 s), L009 (1,553 s), expected 7,442 s, worst case 11,250 s, soak 1,950 s, blackout clear, fence end 19:04:50; output dir absent.
+- **Decisions I made.** Inputs `f2stab25c-d7aaad9a/`: 5dc2ed5f's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 25 L007-L009 (seq 7, from the queue file) and MAGISTRATE_PID 4729 (`run-block.diff` beside the block). Run block is 5dc2ed5f's with NOT_BEFORE moved to 15:30:00 Tue (time to commit this item first), giving up at 22:00 with the attempt unspent; asserted t0 window 15:30:00-22:03:00 Tue, so the 12,710 s fence ends by ~01:35 Wed, clear of the Wed 02:00 band (the band loop asserts it too). Check template for the next activation: `f2stab25c-check-template-d7aaad9a/` (attempt id, output dir, LEGS, spans.py leg list moved to L007-L009; no L004-L006 residue by grep). This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime. No email: a routine Check and issue is not a change of state for Ed.
+
+678. **Magistrate 5dc2ed5f (headless, Opus 5.5), 2026-12-01 12:30 PST: f2-stab-25 L001-L003 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted; 65.15 GiB free, no offload needed; fillers-w3 f2-stab-25 L004-L006 ISSUED on pin A from 13:15 Tue (gives up 22:00), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-02T02:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab25b-5dc2ed5f/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 13:15-22:00 Tue, or a launcher precondition refusal), nothing launched: kit 25 L004-L006 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab25b-5dc2ed5f/, staged kit campaign-out/kits/f2-stab-25.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-25-l004-l005-l006.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-25 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 65.15 GiB free at issue (no offload needed this activation); a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~63.4 GiB at the next Check: apply item 654's disk paragraph there (below 64 GiB: item 623 evictions, then offload the oldest qualifying span directories with the template's disk-offload.sh, attempt ids as arguments, oldest first, after listing what remains under campaign-out by age; the next oldest qualifying are f2-stab-10 L007, L008-L010, L011-L012; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab25b-5dc2ed5f/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 13:15:00 Tue, expected ~13:18; t0 no later than 22:03:00 Tue; expected close t0+7,442 s (~15:22), worst case t0+11,250 s (~16:25), fence t0+12,710 s (~16:50), at latest ~01:35 Wed; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-25-l004-l005-l006-a1 at /Users/edr/campaign-out/f2-stab-25/cq-f2-stab-25-l004-l005-l006-a1 with f2stab25b-check-template-5dc2ed5f/ (three-leg pin-A template: copy to f2stab25b-check-NEWACT/, replace NEWACT in every file; LEGS L004,L005,L006; kit sha dcda0967...8d55, campaign f2-stab-25, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-5dc2ed5f.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 25 L007-L009 (queues-3leg/f2-stab-25-l007-l008-l009.json on audit 8f3366c75, README line 981, sha256 c2d8af80...7e80; stage read-only under campaign-out/queues; seq from the queue file). Pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (item 463); a three-leg fence must clear the 02:00 band. Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 12:34 Tue; origin main e47c39cb5). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796157332, "number": 678, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["677"]}
+```
+
+- **Spawn.** Activation 5dc2ed5f spawned 12:30:42 PST Tuesday (watchdog attempt 2174, previous exit class generic_error), 3.5 min after the f2-stab-25 L001-L003 span closed (receipt mtime 12:27:12; fence pid 88450 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (3f2218fb idled until LAUNCH_RC at 10:40:14, then exited). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat carries the claude pid 95657 (= state.json resident_session.pid); MAGISTRATE_PID 95657. Canonical root already at origin/main `e47c39cb5`; no move. This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-25-l001-l002-l003-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab25-check-5dc2ed5f/check.sh` (3f2218fb's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `ebdd0b3fc92d582a1f05faddca868c78909509495232c6fa4423fd49e6de97b8`; rc 0, `MEASURED_OK`, chain `COMPLETE`, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`, every step rc 0, every feed proven stopped; meter 31,224 polls, 0 bad, 0 USB errors. t0 10:40:14, ended 12:27:12.
+  - L001 (19,458 prefill tokens): complete, G0 released after 209.1 s, wall 1,577.0 s against budget 1,553 s (24.0 s over the planning budget, the same pattern as every 19,458-token leg of kits 19-24; recorded for the lead), decode 512 (cap), admitted; max busy cores 2.484, max gap 1.18 s, OS level 0.
+  - L002 (284; class 256): complete, G0 98.9 s, wall 1,249.4 of 1,361 s, decode 512 (cap), admitted; max busy cores 1.823, max gap 1.13 s, OS level 0.
+  - L003 (2,024; class 2,000): complete, G0 141.7 s, wall 1,312.8 of 1,378 s, decode 512 (cap), admitted; max busy cores 2.150, max gap 1.13 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L001 11:30:16-11:40:16, 1,552 maintenance lines (dasd 1,551, cloudd 1); L002 11:53:07-12:03:07, 2,695 (dasd 1,466, cloudd 999, mobileassetd 224, fileproviderd 3, bird 3); L003 12:14:49-12:24:49, 2,180 (dasd 1,559, cloudd 612, bird 3, fileproviderd 3, mobileassetd 3). Recorded for the desk's rule 5 judgment. Whole span 65,177 lines; outside every quiet span: softwareupdated 2,571 and mobileassetd 2,047 in the 11:00 bucket, an XProtect burst in the 11:10 bucket (XProtect 50, XProtectPluginService 584), mobileassetd 5,476 in the 11:50 bucket (L002's quiet span began 11:53:07; its 12:00 bucket shows mobileassetd 3).
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). free disk 65 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Copy:** `offload-run.sh` at once: 124 manifest files, enc sha256 `344a2479...50f4`, manifest sha256 `3000c5c8...eff7b`, round-trip decrypt lists 169 entries, upload confirmed by brctl 12:32:23 (no needs-upload, last-sync 12:32:00 after the copy at 12:31:44); marker `cq-f2-stab-25-l001-l002-l003-a1.ok` written. Evicted the iCloud copy's local blocks (57,912 KiB -> 0) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-5dc2ed5f.txt`): **65.15 GiB free**, above 64 GiB, so item 654's offload step was not needed.
+- **Ladder at 12:34 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `e47c39cb5`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 25 L004-L006 (README line 978). Now (12:34) is in item 463's pin-A gap (10:50-13:15); the next legal t0 is from 13:15:00.
+- **f2-stab-25 L004-L006 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-25-l004-l005-l006.json` read by `git show` at `8f3366c75`, sha256 `bc45afb3b596713108aff6f7d04294b691c9bfe2bd4927314fb5a28d19cd21c4` = fillers-w3 README line 978, staged read-only at `campaign-out/queues/f2-stab-25-l004-l005-l006.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-25-l004-l005-l006`, seq 4, attempt 1, not_before 2026-11-26, halt null. Start and check OK 12:33:25 with T0_OVERRIDE 13:18:00 Tue: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-25-l004-l005-l006-a1`), legs L004 (2,000 tokens, budget 1,378 s), L005 (256, 1,361 s), L006 (19,458, 1,553 s), worst case 11,250 s, soak 1,950 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab25b-5dc2ed5f/`: 3f2218fb's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 25 L004-L006 (seq 4, from the queue file) and MAGISTRATE_PID 95657 (`diff` against 3f2218fb's files in the session; `run-block.diff` beside the block). Run block is 3f2218fb's with the morning branch dropped (already past): three quiet minutes from 13:15:00 Tue, giving up at 22:00 with the attempt unspent; asserted t0 window 13:15:00-22:03:00 Tue, so the 12,710 s fence ends by ~01:35 Wed, clear of the Wed 02:00 band (the band loop asserts it too). This keeps the Mac measuring this afternoon instead of leaving it idle to the next activation if 13:15 is busy. Check template for the next activation: `f2stab25b-check-template-5dc2ed5f/` (attempt id, output dir, LEGS, spans.py leg list moved to kit 25 L004-L006; no L001-L003 residue by grep). This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime. No email: a routine Check and issue is not a change of state for Ed.
+
+677. **Magistrate 3f2218fb (headless, Opus 5.5), 2026-12-01 10:30 PST: f2-stab-24 L010-L012 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted; kit 24 complete; item 654 disk remedy (f2-stab-10 L001-L003, L004-L006 offloaded) to 67.17 GiB; kit 25 staged; fillers-w3 f2-stab-25 L001-L003 ISSUED on pin A from 10:38 Tue (fallback 13:15), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-01T23:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab25-3f2218fb/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 10:47 and not quiet 13:15-15:00 Tue, or a launcher precondition refusal), nothing launched: kit 25 L001-L003 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab25-3f2218fb/, staged kit campaign-out/kits/f2-stab-25.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-25-l001-l002-l003.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (three-leg t0 no later than ~22:28), issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-25 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 67.17 GiB free at issue after item 654's offload of f2-stab-10 L001-L003 and L004-L006; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~65.5 GiB at the next Check: apply item 654's disk paragraph there (below 64 GiB: item 623 evictions, then offload the oldest qualifying span directories with the template's disk-offload.sh, attempt ids as arguments, oldest first, after listing what remains under campaign-out by age; the next oldest qualifying are f2-stab-10 L007, L008-L010, L011-L012; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab25-3f2218fb/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 10:38:00 Tue, expected ~10:41, t0 no later than 10:50:00; else from 13:15:00 Tue, expected ~13:18; expected close t0+7,442 s (~12:45 or ~15:22), worst case t0+11,250 s, fence t0+12,710 s (~14:13 or ~16:50), at latest ~18:35 Tue; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-25-l001-l002-l003-a1 at /Users/edr/campaign-out/f2-stab-25/cq-f2-stab-25-l001-l002-l003-a1 with f2stab25-check-template-3f2218fb/ (three-leg pin-A template: copy to f2stab25-check-NEWACT/, replace NEWACT in every file; LEGS L001,L002,L003; kit sha dcda0967...8d55, campaign f2-stab-25, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-3f2218fb.txt (brctl evict, blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 25 L004-L006 (queues-3leg/f2-stab-25-l004-l005-l006.json on audit 8f3366c75, README line 978, sha256 bc45afb3...21c4; stage read-only under campaign-out/queues; seq from the queue file). Pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (item 463); a three-leg fence must clear the Wed 02:00 band (t0 no later than ~22:28 Tue). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 10:36 Tue; origin main a331a1a45). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796150262, "number": 677, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["676"]}
+```
+
+- **Spawn.** Activation 3f2218fb spawned 10:30:35 PST Tuesday (watchdog attempt 2173, previous exit class generic_error), 3 min after the f2-stab-24 L010-L012 span closed (receipt mtime 10:27:23; fence pid 79828 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (55c4c2c2 idled until LAUNCH_RC at 08:43:00, then exited). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat and MAGISTRATE_PID carry the claude pid 86991 (= state.json resident_session.pid). Canonical root already at origin/main `a331a1a45`; no move. This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-24-l010-l011-l012-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab24-check-3f2218fb/check.sh` (55c4c2c2's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `6c1bbf3fe25743e71f336ad49f79af1563685aada83bc0865ee995db9c74f0d5`; rc 0, `MEASURED_OK`, chain `COMPLETE`, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`, every step rc 0, every feed proven stopped; meter 31,243 polls, 0 bad, 0 USB errors. t0 08:43:00, ended 10:27:23.
+  - L010 (2,024 prefill tokens; class 2,000): complete, G0 released after 139.8 s, wall 1,311.8 of 1,378 s, decode 512 (cap), admitted; max busy cores 3.535 (the highest of kit 24's twelve legs, which otherwise ran 1.6-2.3; recorded for the lead, no redo reason, OS level 0), max gap 1.29 s.
+  - L011 (19,458): complete, G0 210.2 s, wall 1,586.0 s against budget 1,553 s (33.0 s over the planning budget, the same pattern as every 19,458-token leg of kits 19-24; recorded for the lead), decode 512 (cap), admitted; max busy cores 2.053, max gap 1.29 s, OS level 0.
+  - L012 (284; class 256): complete, G0 91.7 s, wall 1,245.2 of 1,361 s, decode 512 (cap), admitted; max busy cores 2.002, max gap 1.18 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L010 09:27:45-09:37:45, 2,134 maintenance lines (dasd 1,397, cloudd 734, mds 3); L011 09:52:18-10:02:18, 1,651 (dasd 1,629, cloudd 22); L012 10:15:08-10:25:08, 2,568 (dasd 1,766, cloudd 757, backupd 36, fileproviderd 3, bird 3, mobileassetd 3). Recorded for the desk's rule 5 judgment. Whole span 36,339 lines; the 09:20 bucket, outside every quiet span, carried mobileassetd 1,394 and dasd 2,961; no XProtect burst this span.
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). free disk 63 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Copy:** `offload-run.sh` at once: 124 manifest files, enc sha256 `34f33f4c...0441`, manifest sha256 `b23c7a09...5f77`, round-trip decrypt lists 169 entries, upload confirmed by brctl 10:32:34 (no needs-upload, last-sync 10:32:10 after the copy at 10:31:55); marker `cq-f2-stab-24-l010-l011-l012-a1.ok` written. Evicted the iCloud copy's local blocks (57,124 KiB -> 20 KiB) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-3f2218fb.txt`): 63.88 GiB free, below 64 GiB.
+- **Kit 24 complete** (all twelve positions run, L001-L012, every leg admitted).
+- **Item 654 disk remedy (below 64 GiB).** Item 623 step: the only iCloud copy with local blocks was this span's, evicted above. Then offloaded the two oldest qualifying span directories with the template's `disk-offload.sh` (each: marker enc and manifest sha256 match the downloaded iCloud copy, 124/124 local files match the manifest, decrypt round-trip lists 124 files, no open file, no needs-upload; no ISSUED item names them): `/Users/edr/campaign-out/f2-stab-10/cq-f2-stab-10-l001-l002-l003-a1` (marker sha256 `8b139a0c...0bd7`, 1,727,436 KiB), `.../cq-f2-stab-10-l004-l005-l006-a1` (`ba92851e...ab0503`, 1,729,248 KiB). **67.17 GiB free**, above 64 GiB plus the next span's ~2 GiB. The older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay, as every prior activation kept them.
+- **Ladder at 10:36 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `a331a1a45`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 25 L001-L003 (README line 975). Now is inside item 463's pin-A band (up to 10:50).
+- **Kit 25 staged.** `f2-stab/successors/f2-stab-25.v1.1.json` read by `git show 8f3366c75` (audit worktree at that commit), written read-only to `campaign-out/kits/f2-stab-25.v1.1-8f3366c75.json`, sha256 `dcda0967fdfa90b1c4c4350465ba405a59b9561f6617479cf0df9bf9426c8d55` = the queue row's kit.sha256; validate_kit ok (frozen commit = pin A, frozen paths and positional cells verified, base kit sha `651d1815...6f2b`, 12 legs).
+- **f2-stab-25 L001-L003 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-25-l001-l002-l003.json` read by `git show` at `8f3366c75`, sha256 `651fb8fab600437be3c87086295388a1b06f7e2baa6a47c41c45eff8f5d567cf` = fillers-w3 README line 975, staged read-only at `campaign-out/queues/f2-stab-25-l001-l002-l003.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-25-l001-l002-l003`, seq 1, attempt 1, not_before 2026-11-26, halt null. Start and check OK 10:35:22 with T0_OVERRIDE 10:44:00 Tue: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-25-l001-l002-l003-a1`), legs L001 (19,458 tokens, budget 1,553 s), L002 (256, 1,361 s), L003 (2,000, 1,378 s), expected 7,442 s, worst case 11,250 s, soak 1,950 s, blackout clear; output dir absent.
+- **Decisions I made.** Inputs `f2stab25-3f2218fb/`: 55c4c2c2's inputs and start-check with kit, kit sha, queue, queue sha, span, legs and seq moved to kit 25 L001-L003 (seq 1, from the queue file) and MAGISTRATE_PID 86991. Run block is 55c4c2c2's (`run-block.diff`) with three quiet minutes from 10:38:00 Tue and t0 asserted no later than 10:50:00; because a t0 between 10:50 and 13:15 is not legal on pin A (item 463), the block, if the host is not quiet by 10:47, waits to 13:15:00 and tries again until 15:00 (asserted t0 window 13:15:00-15:03:00, fence ends by ~18:35, clear of the Wed band), instead of giving up and leaving the Mac idle until the next activation. Check template for the next activation: `f2stab25-check-template-3f2218fb/` (attempt id, output dir, LEGS, kit sha, campaign id and spans.py leg list moved to kit 25 L001-L003; disk-offload.sh included with NEWACT; no kit-24 residue by grep). This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime. No email: a routine Check and issue is not a change of state for Ed.
+
+676. **Magistrate 55c4c2c2 (headless, Opus 5.5), 2026-12-01 08:25 PST: f2-stab-24 L007-L009 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted, 65.57 GiB free; fillers-w3 f2-stab-24 L010-L012 (last of kit 24) ISSUED on pin A from 08:40 Tue, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-01T18:30:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab24d-55c4c2c2/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 10:30 Tue, or a launcher precondition refusal), nothing launched: kit 24 L010-L012 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab24d-55c4c2c2/, staged kit campaign-out/kits/f2-stab-24.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-24-l010-l011-l012.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band (three-leg t0 no later than ~22:28 Tue), issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-24 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 65.57 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~63.9 GiB at the next Check: apply item 654's disk paragraph there (below 64 GiB: item 623 evictions, then offload the oldest qualifying span directories with the template's disk-offload.sh, attempt ids as arguments, oldest first, after listing what remains under campaign-out by age; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay; target 64 GiB plus the next span's ~2 GiB). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab24d-55c4c2c2/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 08:40:00 Tue, expected ~08:43; expected close t0+7,442 s (~10:47), worst case t0+11,250 s (~11:51), fence t0+12,710 s (~12:15), at latest ~14:22 Tue; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-24-l010-l011-l012-a1 at /Users/edr/campaign-out/f2-stab-24/cq-f2-stab-24-l010-l011-l012-a1 with f2stab24d-check-template-55c4c2c2/ (three-leg pin-A template: copy to f2stab24-check-NEWACT/, replace NEWACT in every file; LEGS L010,L011,L012; kit sha f2a6fee1...f474, campaign f2-stab-24, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-55c4c2c2.txt (brctl evict, stat blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Kit 24 is then complete (L001-L012). Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 25's first position (fillers-w3 README line 975 on, audit 8f3366c75); kit 25 is not yet staged: stage it read-only under campaign-out/kits the way 83eff81b staged kit 24 (item 673), then its queue under campaign-out/queues (seq from the queue file). Pin-A t0 up to 10:50 Tue, or from 13:15:00 (item 463); a three-leg fence must clear the Wed 02:00 band (t0 no later than ~22:28). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 08:30 Tue; origin main a114bbaaf). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796142606, "number": 676, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["675"]}
+```
+
+- **Spawn.** Activation 55c4c2c2 spawned 08:25:28 PST Tuesday (watchdog attempt 2172, previous exit class generic_error), 52 s after the f2-stab-24 L007-L009 span closed (receipt mtime 08:24:36; fence pid 71560 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (314b596a exited at LAUNCH_RC 06:40:26; watchdog FENCED 06:45:21 until 08:25:27). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat and MAGISTRATE_PID carry the claude pid 78680 (= state.json resident_session.pid). Canonical root already at origin/main `a114bbaaf`; no move. This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-24-l007-l008-l009-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab24-check-55c4c2c2/check.sh` (314b596a's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `8e483247cec47dbe7c42a19f0cccbfded8c2b65278033eb400c65cbf38bb2983`; rc 0, `MEASURED_OK`, chain `COMPLETE`, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`, every step rc 0, every feed proven stopped; meter 31,153 polls, 0 bad, 0 USB errors, 0 restarts. t0 06:40:25, ended 08:24:36.
+  - L007 (284 prefill tokens; class 256): complete, G0 released after 86.7 s, wall 1,235.4 of 1,361 s, decode 512 (cap), admitted; max busy cores 1.82, max gap 1.37 s, OS level 0.
+  - L008 (2,024; class 2,000): complete, G0 135.5 s, wall 1,309.4 of 1,378 s, decode 512 (cap), admitted; max busy cores 1.629, max gap 1.24 s, OS level 0.
+  - L009 (19,458): complete, G0 207.1 s, wall 1,580.4 s against budget 1,553 s (27.4 s over the planning budget, the same pattern as every 19,458-token leg of kits 19-24; recorded for the lead), decode 512 (cap), admitted; max busy cores 2.266, max gap 1.27 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L007 07:24:15-07:34:15, 1,437 maintenance lines (dasd 1,437); L008 07:45:47-07:55:47, 2,054 (dasd 1,682, cloudd 250, mobileassetd 122); L009 08:10:20-08:20:20, 4,405 (cloudd 2,193, dasd 2,014, mobileassetd 169, bird 12, softwareupdated 8, backupd 6, fileproviderd 3). L009's cloudd count is the highest quiet-span cloudd count of kit 24 (L004-L006 had at most 290); recorded for the desk's rule 5 judgment, no CPU signal (max busy cores 2.266, OS level 0). Whole span 33,330 lines, no XProtect or softwareupdated burst this span.
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). free disk 65 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Copy:** `offload-run.sh` at once: 124 manifest files, enc sha256 `5b07c753...aa4a`, manifest sha256 `dce816eb...dfc8`, round-trip decrypt lists 169 entries, upload confirmed by brctl 08:27:29 (no needs-upload, last-sync 08:27:05 after the copy at 08:26:50); marker `cq-f2-stab-24-l007-l008-l009-a1.ok` written. Evicted the iCloud copy's local blocks (113,928 -> 0) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-55c4c2c2.txt`): 65.57 GiB free, above 64 GiB, so no item 654 offload this activation.
+- **Ladder at 08:30 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `a114bbaaf`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 24 L010-L012 (README line 974), the last position of kit 24. Now is inside item 463's pin-A band; a three-leg fence from a t0 up to 10:50 ends by ~14:22, clear of the Wed 02:00 band.
+- **f2-stab-24 L010-L012 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-24-l010-l011-l012.json` read by `git show` at `8f3366c75` (audit worktree at that commit, clean), sha256 `e2245cf7d789047ce9ed35d55704c4920f6cecee9295a2373e897d7d30e49a17` = fillers-w3 README line 974, staged read-only at `campaign-out/queues/f2-stab-24-l010-l011-l012.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-24-l010-l011-l012`, seq 10, attempt 1, not_before 2026-11-26, halt null. Kit 24 as staged by 83eff81b (sha `f2a6fee1...f474`). Start and check OK 08:28:20 with T0_OVERRIDE 08:43:00 Tue: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-24-l010-l011-l012-a1`), legs at 2,000 tokens (budget 1,378 s), 19,458 (1,553 s) and 256 (1,361 s), expected 7,442 s, worst case 11,250 s, soak 1,950 s; output dir absent.
+- **Decisions I made.** Inputs `f2stab24d-55c4c2c2/`: 314b596a's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 24 L010-L012 (seq 10, from the queue file) and MAGISTRATE_PID 78680; run block is 314b596a's (`run-block.diff`) with three quiet minutes from 08:40:00 Tue, gives up 10:30, asserts t0 on 2026-12-01 in 08:40:00-10:50:00 (10:50:00 + 12,710 s = 14:21:50, clear of the Wed band; the plan's band loop asserts it), legs L010-L012, worst case 11,250 s. Check template for the next activation: `f2stab24d-check-template-55c4c2c2/` (attempt id, LEGS and spans.py leg list moved to L010-L012; disk-offload.sh included with NEWACT; no L001-L009 residue by grep). This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime. No email: a routine Check and issue is not a change of state for Ed.
+
+675. **Magistrate 314b596a (headless, Opus 5.5), 2026-12-01 06:25 PST: f2-stab-24 L004-L006 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted; item 654 disk remedy (f2-stab-16 L001, f2-stab-09 L007-L009 and L010-L012 offloaded) to 67.24 GiB; fillers-w3 f2-stab-24 L007-L009 ISSUED on pin A from 06:38 Tue, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-01T16:30:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab24c-314b596a/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 10:30 Tue, or a launcher precondition refusal), nothing launched: kit 24 L007-L009 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab24c-314b596a/, staged kit campaign-out/kits/f2-stab-24.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-24-l007-l008-l009.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-24 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 67.24 GiB free at issue after item 654's offload of three span directories; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~65.5 GiB at the next Check: apply item 654's disk paragraph there (below 64 GiB: item 623 evictions, then offload the oldest qualifying span directories with the template's disk-offload.sh, attempt ids as arguments, oldest first, after listing what remains under campaign-out by age; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab24c-314b596a/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 06:38:00 Tue, expected ~06:41; expected close t0+7,442 s (~08:45), worst case t0+11,250 s (~09:49), fence t0+12,710 s (~10:13), at latest ~14:02 Tue; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-24-l007-l008-l009-a1 at /Users/edr/campaign-out/f2-stab-24/cq-f2-stab-24-l007-l008-l009-a1 with f2stab24c-check-template-314b596a/ (three-leg pin-A template: copy to f2stab24-check-NEWACT/, replace NEWACT in every file; LEGS L007,L008,L009; kit sha f2a6fee1...f474, campaign f2-stab-24, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-314b596a.txt (brctl evict, stat blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 24 L010-L012 (queues-3leg/f2-stab-24-l010-l011-l012.json on audit 8f3366c75, README line 974; stage read-only under campaign-out/queues; seq from the queue file), the last position of kit 24; kit 25 follows (README line 975 on, kit not yet staged). Pin-A t0 up to 10:50 Tue, or from 13:15:00 (item 463); a three-leg fence must clear the Wed 02:00 band (t0 no later than ~22:28). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 06:30 Tue; origin main 743221220). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796135505, "number": 675, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["674"]}
+```
+
+- **Spawn.** Activation 314b596a spawned 06:25:21 PST Tuesday (watchdog attempt 2171, previous exit class generic_error), 30 s after the f2-stab-24 L004-L006 span closed (receipt mtime 06:24:51; fence pid 62960 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (674569d7 idled until LAUNCH_RC at 04:40:39, then exited). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat and MAGISTRATE_PID carry the claude pid 70108 (= state.json resident_session.pid). Canonical root already at origin/main `743221220`; no move. This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-24-l004-l005-l006-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab24-check-314b596a/check.sh` (674569d7's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `e4642b15f91eebd68042667cf8d3e62754fcc34c8a59cda6d6d6fe23288c3a1c`; rc 0, `MEASURED_OK`, chain `COMPLETE`, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`, every step rc 0, every feed proven stopped; meter 31,163 polls, 0 bad, 0 USB errors, 0 restarts. t0 04:40:38, ended 06:24:51.
+  - L004 (2,024 prefill tokens; the plan's token class is 2,000): complete, G0 released after 133.5 s, wall 1,308.1 of 1,378 s, decode 512 (cap), admitted; max busy cores 2.236, max gap 1.28 s, OS level 0.
+  - L005 (284; class 256): complete, G0 92.7 s, wall 1,242.6 of 1,361 s, decode 512 (cap), admitted; max busy cores 2.194, max gap 1.20 s, OS level 0.
+  - L006 (19,458): complete, G0 208.1 s, wall 1,576.3 s against budget 1,553 s (23.3 s over the planning budget, the same pattern as every 19,458-token leg of kits 19-24; recorded for the lead), decode 512 (cap), admitted; max busy cores 1.894, max gap 1.25 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L004 05:25:24-05:35:24, 1,801 maintenance lines (dasd 1,511, cloudd 290); L005 05:46:24-05:56:24, 1,504 (dasd 1,494, cloudd 10); L006 06:10:40-06:20:40, 1,838 (dasd 1,796, bird 12, softwareupdated 8, backupd 6, mobileassetd 4, fileproviderd 3, cloudd 9). Recorded for the desk's rule 5 judgment. Whole span 47,046 lines; the 05:00-05:10 bucket outside every quiet span carried softwareupdated 2,596, mobileassetd 2,214, XProtectPluginService 584 and XProtect 50 (a scan and asset check during the L004 G0/warm-up, before its quiet span).
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). free disk 63 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Copy:** `offload-run.sh` at once: 124 manifest files, enc sha256 `e467fc1c...1400`, manifest sha256 `bb452db0...6d69`, round-trip decrypt lists 169 entries, upload confirmed by brctl 06:27:29 (no needs-upload, last-sync 06:27:09 after the copy at 06:26:49); marker `cq-f2-stab-24-l004-l005-l006-a1.ok` written. Evicted the iCloud copy's local blocks (114,824 -> 0) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-314b596a.txt`): 63.34 GiB free, below 64 GiB.
+- **Item 654 disk remedy (step 2), to 67.24 GiB.** Target 64 GiB plus the next span's ~2 GiB. `f2stab24-check-314b596a/disk-offload.sh` with the three ids named by item 674, oldest first; each: marker enc and manifest sha256 equal to the iCloud copy (downloaded, hashed, re-evicted), every local file equal to the manifest, decrypt round-trip file count equal, no open file, no needs-upload. Removed by literal path: `/Users/edr/campaign-out/f2-stab-16/cq-f2-stab-16-l001-a1` (marker sha256 `edb9d728...9c54`, 645,044 KiB), `/Users/edr/campaign-out/f2-stab-09/cq-f2-stab-09-l007-l008-l009-a1` (`9ef02c41...8699`, 1,727,412 KiB), `/Users/edr/campaign-out/f2-stab-09/cq-f2-stab-09-l010-l011-l012-a1` (`e7b09a40...f401`, 1,724,264 KiB). Record `disk-remedy-314b596a.txt`.
+- **Ladder at 06:30 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `743221220`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 24 L007-L009 (README line 971). Now is inside item 463's pin-A band; a three-leg fence from a t0 up to 10:50 ends by ~14:22, clear of the Wed 02:00 band.
+- **f2-stab-24 L007-L009 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-24-l007-l008-l009.json` read by `git show` at `8f3366c75` (audit worktree at that commit, clean), sha256 `19799f0551a1142d9d4dba7ef0941dcc21110b5ab8c361b31493f961c1aceea1` = fillers-w3 README line 971, staged read-only at `campaign-out/queues/f2-stab-24-l007-l008-l009.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-24-l007-l008-l009`, seq 7, attempt 1, not_before 2026-11-26, halt null. Kit 24 as staged by 83eff81b (sha `f2a6fee1...f474`). Start and check OK 06:30:00 with T0_OVERRIDE 06:41:00 Tue: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-24-l007-l008-l009-a1`), legs L007 (256 tokens, budget 1,361 s), L008 (2,000, 1,378 s), L009 (19,458, 1,553 s), expected 7,442 s, worst case 11,250 s, soak 1,950 s, blackout clear, fence end 10:12:50; output dir absent.
+- **Decisions I made.** Inputs `f2stab24c-314b596a/`: 674569d7's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 24 L007-L009 (seq 7, from the queue file) and MAGISTRATE_PID 70108; run block is 674569d7's (`run-block.diff`) with three quiet minutes from 06:38:00 Tue, gives up 10:30, asserts t0 on 2026-12-01 in 06:38:00-10:50:00 (10:50:00 + 12,710 s = 14:21:50, clear of the Wed band; the plan's band loop asserts it), legs L007-L009, worst case 11,250 s. Offloaded all three of item 674's named directories because two of them would have left 65.6 GiB, under the 66 GiB target. Check template for the next activation: `f2stab24c-check-template-314b596a/` (attempt id, LEGS and spans.py leg list moved to L007-L009; disk-offload.sh included with NEWACT; no L001-L006 residue by grep). This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime. No email: a routine Check and issue is not a change of state for Ed.
+
+674. **Magistrate 674569d7 (headless, Opus 5.5), 2026-12-01 04:25 PST: f2-stab-24 L001-L003 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted; 65.07 GiB free, no offload due; fillers-w3 f2-stab-24 L004-L006 ISSUED on pin A from 04:33 Tue, launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-01T12:30:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab24b-674569d7/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 06:30 Tue, or a launcher precondition refusal), nothing launched: kit 24 L004-L006 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab24b-674569d7/, staged kit campaign-out/kits/f2-stab-24.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-24-l004-l005-l006.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-24 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 65.07 GiB free at issue; a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~63.4 GiB at the next Check: apply item 654's disk paragraph there (below 64 GiB: item 623 evictions, then offload the oldest qualifying span directories with the template's disk-offload.sh, attempt ids as arguments, oldest first: next are cq-f2-stab-16-l001-a1, cq-f2-stab-09-l007-l008-l009-a1, cq-f2-stab-09-l010-l011-l012-a1; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649).
+next_observable: f2stab24b-674569d7/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 04:33:00 Tue, expected ~04:36; expected close t0+7,442 s (~06:40), worst case t0+11,250 s (~07:44), fence t0+12,710 s (~08:08), at latest ~10:03 Tue; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-24-l004-l005-l006-a1 at /Users/edr/campaign-out/f2-stab-24/cq-f2-stab-24-l004-l005-l006-a1 with f2stab24b-check-template-674569d7/ (three-leg pin-A template: copy to f2stab24-check-NEWACT/, replace NEWACT in every file; LEGS L004,L005,L006; kit sha f2a6fee1...f474, campaign f2-stab-24, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-674569d7.txt (brctl evict, stat blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 24 L007-L009 (queues-3leg/f2-stab-24-l007-l008-l009.json on audit 8f3366c75, the README line after 968; stage read-only under campaign-out/queues; seq from the queue file). Pin-A t0 up to 10:50 Tue (a three-leg fence from a t0 after ~22:28 would overlap the Wed 02:00 band), or from 13:15:00 (item 463). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 04:28 Tue; origin main c1822cd99). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796128206, "number": 674, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["673"]}
+```
+
+- **Spawn.** Activation 674569d7 spawned 04:25:14 PST Tuesday (watchdog attempt 2170, previous exit class generic_error), 4 min after the f2-stab-24 L001-L003 span closed (receipt mtime 04:21:13; fence pid 54770 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (83eff81b idled until LAUNCH_RC at 02:37:04, then exited). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Heartbeat and MAGISTRATE_PID carry the claude pid 61926 (= state.json resident_session.pid). Canonical root already at origin/main `c1822cd99`; no move. This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-24-l001-l002-l003-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab24-check-674569d7/check.sh` (83eff81b's template, unchanged but for NEWACT), output `check-out.txt`. Receipt sha256 `6ad80bf16b7293bb6cc00e90c70c29a9fcdbe0098ddba6066f99f0a36463e8d0`; rc 0, `MEASURED_OK`, chain `COMPLETE`, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`, every step rc 0, every feed proven stopped; meter 31,182 polls, 0 bad, 0 USB errors, 0 restarts. t0 02:37:04 (LAUNCH_RC), ended 04:21:13.
+  - L001 (19,458 prefill tokens): complete, G0 released after 202.1 s, wall 1,569.0 s against budget 1,553 s (16.0 s over the planning budget, the same pattern as every 19,458-token leg of kits 19-24; recorded for the lead), decode 512 (cap), admitted; max busy cores 1.921, max gap 1.26 s, OS level 0.
+  - L002 (284): complete, G0 91.7 s, wall 1,247.0 of 1,361 s, decode 512 (cap), admitted; max busy cores 2.190, max gap 1.26 s, OS level 0.
+  - L003 (2,024): complete, G0 142.8 s, wall 1,314.9 of 1,378 s, decode 512 (cap), admitted; max busy cores 1.707, max gap 1.12 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L001 03:24:18-03:34:18, 1,413 maintenance lines (dasd 1,395, cloudd 9, bird 3, fileproviderd 3, mobileassetd 3); L002 03:47:02-03:57:02, 2,148 (dasd 1,765, cloudd 261, mobileassetd 122); L003 04:08:48-04:18:48, 1,992 (dasd 1,947, cloudd 13, bird 12, softwareupdated 8, backupd 6, fileproviderd 3, mobileassetd 3). Recorded for the desk's rule 5 judgment. Whole span 30,951 lines.
+  - measurement_mode verify: one FAIL, `agent process present` (this activation's own MCP children, expected at Check time). free disk 65 GiB >= 60 PASS. WARNs unchanged. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC, not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics.
+- **Copy:** `offload-run.sh` at once: 124 manifest files, enc sha256 `ac4980a1...fb59`, manifest sha256 `07181156...02a6`, round-trip decrypt lists 169 entries, upload confirmed by brctl 04:27:09 (no needs-upload, last-sync 04:26:46 after the copy at 04:26:30); marker `cq-f2-stab-24-l001-l002-l003-a1.ok` written. Evicted the iCloud copy's local blocks (114,528 -> 0) and removed the staging .tgz.enc by literal path after matching its sha in the marker (`disk-remedy-674569d7.txt`): **65.07 GiB free**, above 64 GiB, so item 654's offload step did not run.
+- **Ladder at 04:28 (items 422, 463, 464, 583, 645, 649, 654).** origin main by `git ls-remote` is `c1822cd99`; no lead item newer than 654, so no resume item and no base positions. The next unrun pin-A fillers-w3 position in README order is kit 24 L004-L006 (README line 968). Now is inside item 463's pin-A band; a three-leg fence from a t0 up to 06:31 ends by ~10:03, clear of the Wed 02:00 band.
+- **f2-stab-24 L004-L006 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35).** Queue `fillers-w3/queues-3leg/f2-stab-24-l004-l005-l006.json` read by `git show` at `8f3366c75` (audit worktree at that commit, clean), sha256 `0bfccc3958793d94fc7bd208e97d0aa1de75350b718cfc1500b67d67b8cf8a4b` = fillers-w3 README line 968, staged read-only at `campaign-out/queues/f2-stab-24-l004-l005-l006.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-24-l004-l005-l006`, seq 4, attempt 1, not_before 2026-11-26, halt null. Kit 24 as staged by 83eff81b (sha `f2a6fee1...f474`). Start and check OK 04:28:07 with T0_OVERRIDE 04:36:00 Tue: validate_kit ok, validate-queue ok (plan id `cq-f2-stab-24-l004-l005-l006-a1`), legs L004 (2,000 tokens, budget 1,378 s), L005 (256, 1,361 s), L006 (19,458, 1,553 s), expected 7,442 s, worst case 11,250 s, soak 1,950 s, blackout clear, fence end 08:07:50; output dir absent.
+- **Decisions I made.** Inputs `f2stab24b-674569d7/`: 83eff81b's inputs and start-check with queue, queue sha, span, legs and seq moved to kit 24 L004-L006 (seq 4, from the queue file) and MAGISTRATE_PID 61926; run block is 83eff81b's (`run-block.diff`) with three quiet minutes from 04:33:00 Tue, gives up 06:30, asserts t0 on 2026-12-01 in 04:33:00-06:31:00 (06:31:00 + 12,710 s = 10:02:50, inside the pin-A band and clear of the Wed band; the plan's band loop asserts it), legs L004-L006, worst case 11,250 s. Check template for the next activation: `f2stab24b-check-template-674569d7/` (attempt id, LEGS and spans.py leg list moved to L004-L006; disk-offload.sh included with NEWACT; no L001-L003 residue by grep). This activation stays alive, idle, until the run block prints LAUNCH_RC; no agent work runs in the meantime. No email: a routine Check and issue is not a change of state for Ed.
+
 673. **Magistrate 83eff81b (headless, Opus 5.5), 2026-11-30 23:04 PST: f2-stab-23 L010-L012 Check RECEIPT OK (3/3 legs run, all three admitted), copied and evicted; kit 23 complete; item 654 disk remedy (f2-stab-09 L001-L003, L004-L006 offloaded) to 67.02 GiB; kit 24 staged; fillers-w3 f2-stab-24 L001-L003 ISSUED on pin A from 02:35 Tue, launches as the last act**
 
 ```pointer

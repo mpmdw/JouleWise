@@ -46,6 +46,18 @@ from tests.test_run_campaign_hazard_flags import (
     _Stage,
 )
 
+# The wall-clock cap every in-process stage of this module runs under, and the hang
+# members' own limit.  A healthy member is a cold Python start that writes a mock
+# bundle: about a second alone, and past 1.5 s on a CI runner whose four workers share
+# its cores (that cap killed healthy members on PR #985).  The cap therefore leaves a
+# healthy member several times its loaded duration, and stays well under the hang
+# members' self-limit, so a hang or stubborn member is still ended by the cap (TERM,
+# then KILL one grace later) and never by its own exit.
+MEMBER_CAP_S = 8.0
+MEMBER_TERM_GRACE_S = 1.0
+HANG_SELF_LIMIT_S = 12.0
+assert MEMBER_CAP_S + MEMBER_TERM_GRACE_S < HANG_SELF_LIMIT_S
+
 # Extra member behaviours, keyed on the run id; anything else falls through to
 # the shared fake CLI, which writes a real (mock-telemetry) bundle.
 PRELUDE = textwrap.dedent(
@@ -75,7 +87,7 @@ PRELUDE = textwrap.dedent(
         print("member " + _rid + " waiting since 12:00:05", file=_sys.stderr, flush=True)
         _Path(_mark + ".ready").write_text("ready")
         # Self-limited, so a tree without the cap (the base) fails instead of hanging.
-        _until = _time.monotonic() + 12.0
+        _until = _time.monotonic() + __HANG_SELF_LIMIT_S__
         while _time.monotonic() < _until:
             _time.sleep(0.2)
         raise SystemExit(5)
@@ -92,7 +104,7 @@ PRELUDE = textwrap.dedent(
               "no consumption record for window 42", file=_sys.stderr)
         raise SystemExit(1)
     """
-).lstrip()
+).lstrip().replace("__HANG_SELF_LIMIT_S__", repr(HANG_SELF_LIMIT_S))
 
 TEMPERATURE_OUTPUT = (
     '+-o AppleSmartBattery  <class AppleSmartBattery>\n'
@@ -140,9 +152,11 @@ class _P2Stage(_Stage):
     def setUp(self) -> None:
         super().setUp()
         self.cli.write_text(PRELUDE + FAKE_CLI.format(root=str(ROOT), preflight_env=PREFLIGHT_ENV))
-        # Short cap and grace so a hung member resolves in seconds; the
-        # thermistor command is a fixed fake so no test reads the real battery.
-        for name, value in (("HAZARD_MEMBER_CAP_S", 1.5), ("HAZARD_MEMBER_TERM_GRACE_S", 1.0),
+        # A cap and grace short enough that a hung member resolves in seconds and long
+        # enough that a healthy one is never cut off (MEMBER_CAP_S); the thermistor
+        # command is a fixed fake so no test reads the real battery.
+        for name, value in (("HAZARD_MEMBER_CAP_S", MEMBER_CAP_S),
+                            ("HAZARD_MEMBER_TERM_GRACE_S", MEMBER_TERM_GRACE_S),
                             ("BATTERY_TEMPERATURE_COMMAND",
                              (sys.executable, "-c", f"print({TEMPERATURE_OUTPUT!r}, end='')"))):
             patcher = patch.object(run_campaign, name, value, create=True)
@@ -301,7 +315,7 @@ class MemberCapTests(_P2Stage):
         record = row["member_timeout"]
         self.assertIs(record["timed_out"], True)
         self.assertIs(record["kill_escalated"], False)
-        self.assertEqual(record["cap_s"], 1.5)
+        self.assertEqual(record["cap_s"], MEMBER_CAP_S)
         self.assertIs(record["teardown"]["census_completed"], True)
         self.assertEqual(record["teardown"]["survivors"], [])
         self.assertGreaterEqual(record["teardown"]["tracked"], 2)
