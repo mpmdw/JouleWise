@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt ends with item 701's final line (BYTES HOLD gate=... or the verified event-B push) and the launcher pid is gone. Then the filler ladder resumes on pin A with free disk >= 60 GiB: kit 29 L004-L006 (fillers-w3 README, queues-3leg/f2-stab-29-l004-l005-l006.json at audit 8f3366c75; read sha and seq from README and row; kit 29 staged sha a2648825...f003), run block from f2stab29a-9b326d33/run-block.sh and check template f2stab29a-check-template-9b326d33 with queue, sha, legs, seq, OUT and t0 window moved; pin-A t0 in 02:35:00-10:50:00 or from 13:15:00, fence clear of 02:00-02:35. Items 605, 612, 614, 619, 623, 654, 692, 694, 696 stay ISSUED; nothing for f2-stab-02 until a lead item says so.",
+  "next_observable": "f2stab29b-929318ea/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 10:38:00 Thu, expected ~10:41; t0 no later than 10:50:00; expected close t0+7,442 s (~12:45), worst case t0+11,250 s (~13:49), fence t0+12,710 s (~14:13, at most 14:21:50); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-29-l004-l005-l006-a1 with f2stab29b-check-template-929318ea/ (copy to f2stab29b-check-NEWACT/, replace NEWACT in every file; LEGS L004,L005,L006; kit sha a2648825...f003, campaign f2-stab-29; asserts batch_windows == ['02:00-02:35']), runs spans.py with OUT as its one argument, copies with offload-run.sh, evicts the copy's iCloud blocks and rm's the staging .tgz.enc by LITERAL path after its sha256 matches the marker, then item 654's disk paragraph if below 64 GiB (start at f2-stab-16 or the next directory whose name equals its marker). Then the ladder: kit 29 L007-L009 (fillers-w3 README, queues-3leg/f2-stab-29-l007-l008-l009.json; read sha and seq from README and row) at the next legal pin-A t0 (from 13:15:00, or 02:35:00-10:50:00), unless a lead item reserves the MBP. Items 605, 612, 614, 619, 623, 654, 692, 694, 696, 701 stay ISSUED; nothing for f2-stab-02 until a lead item says so.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 702,
+      "item": 703,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -323,11 +323,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "702",
+  "source_item": "703",
   "source_item_heading_date": "2026-12-03",
   "wait": {
     "deadline_epoch_s": 1796371199,
     "observable": "none",
-    "on_early_or_refused": "Item 701 (BYTES 692b, comparer only under RL-235) runs from this activation as attempt compare-692b-701 under /Users/edr/night-archive/bytes-stage1-20261111/, launched from night-custody/magistrate/bytes701-929318ea/ (launch.zsh, item701.md with H filled, run-out.txt, run-pid.txt). If this activation ends before the run finishes, the next activation does NOT relaunch item 701: it reads run-out.txt and the attempt directory, waits for the launcher pid in run-pid.txt to be gone, and reports the outcome (BYTES HOLD gate and rc, or the verified event-B push) under item 701's own report paragraph. A HOLD is never retried from item 701; mail the research lead and Ed with gate, codes, counts, hashes and names only. Touch nothing under stage2-1. No filler is issued until item 701 has run or held."
+    "on_early_or_refused": "Read the verdict first. If f2stab29b-929318ea/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 10:38-10:47 Thu, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 29 L004-L006 stays unrun; re-issue it with this item's inputs (f2stab29b-929318ea/, staged kit campaign-out/kits/f2-stab-29.v1.1-8f3366c75.json sha a2648825...f003 and queue campaign-out/queues/f2-stab-29-l004-l005-l006.fillers-w3-8f3366c75.json sha a79c387c...54ef, seq 4), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s), pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-29 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). BYTES: item 701 has released (event B verified); the magistrate makes no further BYTES send; the lead's Air verification, the TIER-CALL record on main, P1-BY-TWIN and the §4.4 delivery are the lead's. Keep stage2-1 and compare-692b-701 untouched; bytes-refit-2 now sits at the records tip 8a5496581. Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649)."
   }
 }
