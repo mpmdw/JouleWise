@@ -1,0 +1,705 @@
+{
+  "authority": [
+    "RL-201",
+    "RL-201a",
+    "RL-201b",
+    "RL-235"
+  ],
+  "commitment_flags": {
+    "bytes.commitment_not_rebuilt": "absent",
+    "bytes.module_changed_after_commitment": "absent"
+  },
+  "evaluating_code": {
+    "analysis_heads_at_admission": {
+      "primary": "4ba3a373d74e4fed80586c1a822b1491e25d01c6",
+      "twin": "779b068c56a4e87828d6ab2943afebd10fde99d0"
+    },
+    "bytes_analysis_sha256": {
+      "committed": "18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71",
+      "evaluating": "18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71"
+    },
+    "bytes_analyze_sha256": "2b95ac2acfb73b83c313e85a3f059031f607b76dacde4bb4d70aecba410236a9",
+    "bytes_twin_sha256": "8eaab1f94bc235585fbaaa28f6755ab75c89bed2d95f8cfff3226afc7bf9e22c",
+    "comparer_code_head": "f6304fcbabf152c277b7e47fc025c96658219fd3",
+    "comparer_code_sha256": "bae226837fbf7efa7caae6f56c38d6b8ea8567a4227809319b20352003adee6e",
+    "comparison_adapter_sha256": "e79ab40cadf8a556fedd68d4de28e4a616c0b1d68b67e978ca4033148112bb98",
+    "final_journal_commit": "3a3ecc82cc29b648a6e3e79171bef1c1b31a95fe",
+    "fixed_head": "211054994409dac39c86ae4ef7f5508ad987f706",
+    "records_tree_comparer_sha256": "7b8e69cfcfaae7a983de27581aae45b2b9fbfd7c8f7ab8966fac9778ca209a7d"
+  },
+  "event_a": {
+    "agreeing_twin_sha256": "4820dc2e4d6c2b717ae7d1e70c9d66bc28b3c2ad622497604d3ea487b10a03de",
+    "commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+    "github_push_utc": "2026-11-12T20:00:59Z",
+    "predictions_sha256": "a6cb172c58462b76609be5ec532f1a9bcfbe474ea64d7e004e948b3ffaeb5f19",
+    "receipt_commit": "765f28644706f1033b5b12ee177e6ff7fe5f4e75",
+    "receipt_sha256": "c6c123a0c388d1c6d475cd5c991ba1dc1b38dab7e5e7cb329a183a6b168be175"
+  },
+  "event_b": {
+    "commit_and_push_time": "GitHub push activity and docs/bytes/TIER-CALL.md on main",
+    "committer_utc": "2026-12-03T18:29:29+00:00",
+    "ref": "refs/heads/records/2026-11-bytes-stage1"
+  },
+  "fields_not_rebuilt": [],
+  "frozen_input_inventory": {
+    "export_seal_commit": "68477af3fecafd36a8b34e2d03ed23609871a965",
+    "fit_identity_item": 596,
+    "packed_archive_digest_source": "materialized_archive",
+    "packed_archive_sha256": "2705214e34c200e0a6718974d286e66f9b3525001088faee8f4e874dc59caa63",
+    "packed_receipt_sha256": "3c8741de8d8bad6719d37b692ddca1d1b9c5c4ade727e7aba2579bfeac080e94",
+    "sha256": "05cbb4f8dc9b64feaf6a86667a6e79b6092b356b7183afc9711bff881151c94d",
+    "streamed_member_tsv_sha256": "98d103278ebcd8440f05b7410d056d8f3eba3f59be627dfac21274cd82781189",
+    "withheld_after_inventory_sha256": "fea1fa8aadfe1f7edf4b02e9b3b37fbe91728995831b7366341f3fa4d527db2c",
+    "withheld_locator_inventory_sha256": "13bc47153a0716176b57dca3525bc281302582953400eb0d8a9507dafe72e8f9"
+  },
+  "journal": {
+    "entries": [
+      {
+        "event": "heldout_rows",
+        "github_push_utc": "2026-12-03T08:38:34Z",
+        "implementation": "primary",
+        "journal_commit": "44b3f1c10ad0d925910787b2c3a1734dd262e2c6",
+        "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+        "unblinded_utc": "2026-12-03T08:38:33.099689+00:00"
+      },
+      {
+        "event": "heldout_rows",
+        "github_push_utc": "2026-12-03T08:38:45Z",
+        "implementation": "twin",
+        "journal_commit": "1873d7d8250ea597c1beb88ff732351589e43b56",
+        "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+        "unblinded_utc": "2026-12-03T08:38:44.485104+00:00"
+      },
+      {
+        "event": "heldout_keys",
+        "github_push_utc": "2026-12-03T08:38:55Z",
+        "implementation": "subset release",
+        "journal_commit": "4ba3a373d74e4fed80586c1a822b1491e25d01c6",
+        "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+        "unblinded_utc": "2026-12-03T08:38:54.439261+00:00"
+      },
+      {
+        "event": "heldout_analysis",
+        "github_push_utc": "2026-12-03T10:38:34Z",
+        "implementation": "primary",
+        "journal_commit": "779b068c56a4e87828d6ab2943afebd10fde99d0",
+        "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+        "unblinded_utc": "2026-12-03T08:39:07.536764+00:00"
+      },
+      {
+        "event": "heldout_analysis",
+        "github_push_utc": "2026-12-03T12:09:02Z",
+        "implementation": "twin",
+        "journal_commit": "3a3ecc82cc29b648a6e3e79171bef1c1b31a95fe",
+        "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+        "unblinded_utc": "2026-12-03T10:38:47.992069+00:00"
+      }
+    ],
+    "event_counts": {
+      "heldout_analysis": 2,
+      "heldout_keys": 1,
+      "heldout_rows": 2
+    },
+    "sha256": "f6700548514097ea52284fee7bc3ae87a356837d4c1b9ef0160517b755a3a981"
+  },
+  "key_release": {
+    "path": "docs/bytes/stage1/heldout-release.json",
+    "released_utc": "2026-12-03T08:38:54.683183+00:00",
+    "sha256": "2767c6baf784b313e854b6025651463c573d7f490c54119808fb89d6fdbae632"
+  },
+  "manifest_blob_sha256": "3dc6d157b7841bd3ffc6fb53e66580d9c4c6ada4bee152057da65cec0f243865",
+  "manifest_sha256": "3cd3956e8cada8f32e92f682bff715ac4c52e7cec66614196990069b64721725",
+  "outputs": {
+    "analysis_digest_method": "SHA-256 of analysis-output.sha256",
+    "analysis_inventory": "analysis-output.sha256",
+    "analysis_sha256": "ea3425058dc370e9e0513b75d42ef4f11d73abc6547c360b6d02ec6786568399",
+    "comparisons": {
+      "blinded-post": {
+        "all_counts": {
+          "above_bar": 0,
+          "compared": 10454,
+          "diagnostic_compared": 172,
+          "diagnostic_different": 153,
+          "equal": 9621,
+          "under_bar": 833
+        },
+        "counts": {
+          "blinded-post": {
+            "boundaries": {
+              "rails": {
+                "above_bar": 0,
+                "compared": 7381,
+                "equal": 6548,
+                "under_bar": 833
+              }
+            },
+            "total": {
+              "above_bar": 0,
+              "compared": 10448,
+              "equal": 9615,
+              "under_bar": 833
+            }
+          }
+        },
+        "sha256": "1a0da9588690b68d51c31f3b270962635089cde71f25055689bd2b2ca238a5ef",
+        "summary_sha256": "0bb749467ad9dec028c335824a7331449ca9e9458f3ebf498f35c149acb2abd6"
+      },
+      "heldout": {
+        "all_counts": {
+          "above_bar": 0,
+          "compared": 267878,
+          "diagnostic_compared": 82232,
+          "diagnostic_different": 827,
+          "equal": 258268,
+          "under_bar": 9610
+        },
+        "counts": {
+          "blinded": {
+            "boundaries": {
+              "rails": {
+                "above_bar": 0,
+                "compared": 2000,
+                "equal": 1890,
+                "under_bar": 110
+              }
+            },
+            "total": {
+              "above_bar": 0,
+              "compared": 2514,
+              "equal": 2404,
+              "under_bar": 110
+            }
+          },
+          "blinded-post": {
+            "boundaries": {
+              "rails": {
+                "above_bar": 0,
+                "compared": 7381,
+                "equal": 6548,
+                "under_bar": 833
+              }
+            },
+            "total": {
+              "above_bar": 0,
+              "compared": 10448,
+              "equal": 9615,
+              "under_bar": 833
+            }
+          },
+          "fit": {
+            "boundaries": {
+              "dc_input": {
+                "above_bar": 0,
+                "compared": 27536,
+                "equal": 27212,
+                "under_bar": 324
+              },
+              "rails": {
+                "above_bar": 0,
+                "compared": 1352,
+                "equal": 998,
+                "under_bar": 354
+              },
+              "rest": {
+                "above_bar": 0,
+                "compared": 27536,
+                "equal": 27198,
+                "under_bar": 338
+              }
+            },
+            "total": {
+              "above_bar": 0,
+              "compared": 56429,
+              "equal": 55413,
+              "under_bar": 1016
+            }
+          },
+          "fit-commit": {
+            "boundaries": {
+              "dc_input": {
+                "above_bar": 0,
+                "compared": 24,
+                "equal": 10,
+                "under_bar": 14
+              },
+              "rails": {
+                "above_bar": 0,
+                "compared": 24,
+                "equal": 10,
+                "under_bar": 14
+              },
+              "rest": {
+                "above_bar": 0,
+                "compared": 24,
+                "equal": 10,
+                "under_bar": 14
+              }
+            },
+            "total": {
+              "above_bar": 0,
+              "compared": 73,
+              "equal": 31,
+              "under_bar": 42
+            }
+          },
+          "heldout": {
+            "boundaries": {
+              "dc_input": {
+                "above_bar": 0,
+                "compared": 92330,
+                "equal": 89654,
+                "under_bar": 2676
+              },
+              "rails": {
+                "above_bar": 0,
+                "compared": 5975,
+                "equal": 3813,
+                "under_bar": 2162
+              },
+              "rest": {
+                "above_bar": 0,
+                "compared": 92462,
+                "equal": 89691,
+                "under_bar": 2771
+              }
+            },
+            "total": {
+              "above_bar": 0,
+              "compared": 198408,
+              "equal": 190799,
+              "under_bar": 7609
+            }
+          }
+        },
+        "sha256": "78b04ed2d00d2a8b285c4d05ab1e87a93e645946021435e06286cab03f40f20f",
+        "summary_sha256": "3db09359e994510c7ebae8e206824cd8fbad935c1f975c9bcf2166bfbe58fecf"
+      }
+    },
+    "twin_sha256": "ef103066a574e7f9f6b008ff0c40682ac5f3d50417175b7829a42bb1f9a72c1e"
+  },
+  "registration_sha256": {
+    "bytes_deviation_log": "bbfb03831a50deb61786778b1b4a79a21cd537bee0a1cd3f996a147e3a6419f4",
+    "bytes_known_bytes_reading_rule": "779537af764e61acba8cf568507d62c742c51f9d4924488083f43f8e4e6a4241",
+    "bytes_pack_v1": "9e51eec4002a2610dc431e03be9201612863e9ed700870c4b9699118b4763f23"
+  },
+  "rl235": {
+    "attribution_report_sha256": "46c06f0e03f3c79cfdc7e1b521d2267172ecfb6524d069b913d9537f1796605e",
+    "comparer_fix_head": "f6304fcbabf152c277b7e47fc025c96658219fd3",
+    "comparer_head_at_hold": "211054994409dac39c86ae4ef7f5508ad987f706",
+    "comparer_sha256_at_h": "bae226837fbf7efa7caae6f56c38d6b8ea8567a4227809319b20352003adee6e",
+    "comparer_sha256_at_hold": "7b8e69cfcfaae7a983de27581aae45b2b9fbfd7c8f7ab8966fac9778ca209a7d",
+    "deviation": "BY-AGREE-2",
+    "deviation_log_sha256_at_h": "479baf05c75b964d804c7197a18b7c0a7b5df0126aae18cc696e5c6dd4cc8f4b",
+    "deviation_log_sha256_at_release_tree": "bbfb03831a50deb61786778b1b4a79a21cd537bee0a1cd3f996a147e3a6419f4",
+    "end_inventory_sha256": "9b4ced46ffbde9adab93969cd76da66c9f7c190536f0e29918fd845a94d95b1a",
+    "hold": {
+      "above_bar": 4,
+      "above_bar_fields": [
+        {
+          "group": "cell/llama-3.3-70b-instruct-4bit/pass1/dc_input/flagged_inclusive",
+          "key": "meter_attribution_floor_j",
+          "stage": "heldout"
+        },
+        {
+          "group": "cell/llama-3.3-70b-instruct-4bit/pass1/dc_input/idle_flagged_inclusive",
+          "key": "meter_attribution_floor_j",
+          "stage": "heldout"
+        },
+        {
+          "group": "cell/llama-3.3-70b-instruct-4bit/pass1/rest/flagged_inclusive",
+          "key": "meter_attribution_floor_j",
+          "stage": "heldout"
+        },
+        {
+          "group": "cell/llama-3.3-70b-instruct-4bit/pass1/rest/idle_flagged_inclusive",
+          "key": "meter_attribution_floor_j",
+          "stage": "heldout"
+        }
+      ],
+      "attempt": "stage2-1",
+      "compared": 268086,
+      "gate": "stage2-comparison",
+      "hashes": {
+        "blinded-post-comparison.json": "006463292d4cafd39032b4dd7924f1e8b673dc1232e8014badb8ec504412baa4",
+        "heldout-comparison.json": "d4f87af6173565b6bee1c95a4e368b2a10a7c023d385ccd244ebe8b20aaf47cd",
+        "heldout-counts.json": "5dd6ade85022d4e44082ace053d056a63d79efb7e0e0af75edb4be9dfb554906"
+      },
+      "item": 694
+    },
+    "phases": {
+      "blinded-post": {
+        "containment": {
+          "blinded-post": {
+            "rows_held": 10488,
+            "rows_left_over": 40,
+            "rows_new": 10448
+          },
+          "refusal": {
+            "rows_held": 6,
+            "rows_left_over": 0,
+            "rows_new": 6
+          }
+        },
+        "held": {
+          "all_counts": {
+            "above_bar": 0,
+            "compared": 10494,
+            "diagnostic_compared": 172,
+            "diagnostic_different": 153,
+            "equal": 9661,
+            "under_bar": 833
+          },
+          "counts": {
+            "blinded-post": {
+              "boundaries": {
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 7421,
+                  "equal": 6588,
+                  "under_bar": 833
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 10488,
+                "equal": 9655,
+                "under_bar": 833
+              }
+            }
+          },
+          "sha256": "006463292d4cafd39032b4dd7924f1e8b673dc1232e8014badb8ec504412baa4",
+          "summary_sha256": "249436d6823e55a7bd274180f69a9345c2a1d84c311c82a8a3627680c0fa85d6"
+        },
+        "new": {
+          "all_counts": {
+            "above_bar": 0,
+            "compared": 10454,
+            "diagnostic_compared": 172,
+            "diagnostic_different": 153,
+            "equal": 9621,
+            "under_bar": 833
+          },
+          "counts": {
+            "blinded-post": {
+              "boundaries": {
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 7381,
+                  "equal": 6548,
+                  "under_bar": 833
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 10448,
+                "equal": 9615,
+                "under_bar": 833
+              }
+            }
+          },
+          "sha256": "1a0da9588690b68d51c31f3b270962635089cde71f25055689bd2b2ca238a5ef",
+          "summary_sha256": "0bb749467ad9dec028c335824a7331449ca9e9458f3ebf498f35c149acb2abd6"
+        }
+      },
+      "heldout": {
+        "containment": {
+          "blinded": {
+            "rows_held": 2526,
+            "rows_left_over": 12,
+            "rows_new": 2514
+          },
+          "blinded-post": {
+            "rows_held": 10488,
+            "rows_left_over": 40,
+            "rows_new": 10448
+          },
+          "fit": {
+            "rows_held": 56465,
+            "rows_left_over": 36,
+            "rows_new": 56429
+          },
+          "fit-commit": {
+            "rows_held": 73,
+            "rows_left_over": 0,
+            "rows_new": 73
+          },
+          "heldout": {
+            "rows_held": 198528,
+            "rows_left_over": 120,
+            "rows_new": 198408
+          },
+          "refusal": {
+            "rows_held": 6,
+            "rows_left_over": 0,
+            "rows_new": 6
+          }
+        },
+        "held": {
+          "all_counts": {
+            "above_bar": 4,
+            "compared": 268086,
+            "diagnostic_compared": 82232,
+            "diagnostic_different": 827,
+            "equal": 258472,
+            "under_bar": 9610
+          },
+          "counts": {
+            "blinded": {
+              "boundaries": {
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 2012,
+                  "equal": 1902,
+                  "under_bar": 110
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 2526,
+                "equal": 2416,
+                "under_bar": 110
+              }
+            },
+            "blinded-post": {
+              "boundaries": {
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 7421,
+                  "equal": 6588,
+                  "under_bar": 833
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 10488,
+                "equal": 9655,
+                "under_bar": 833
+              }
+            },
+            "fit": {
+              "boundaries": {
+                "dc_input": {
+                  "above_bar": 0,
+                  "compared": 27548,
+                  "equal": 27224,
+                  "under_bar": 324
+                },
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 1364,
+                  "equal": 1010,
+                  "under_bar": 354
+                },
+                "rest": {
+                  "above_bar": 0,
+                  "compared": 27548,
+                  "equal": 27210,
+                  "under_bar": 338
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 56465,
+                "equal": 55449,
+                "under_bar": 1016
+              }
+            },
+            "fit-commit": {
+              "boundaries": {
+                "dc_input": {
+                  "above_bar": 0,
+                  "compared": 24,
+                  "equal": 10,
+                  "under_bar": 14
+                },
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 24,
+                  "equal": 10,
+                  "under_bar": 14
+                },
+                "rest": {
+                  "above_bar": 0,
+                  "compared": 24,
+                  "equal": 10,
+                  "under_bar": 14
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 73,
+                "equal": 31,
+                "under_bar": 42
+              }
+            },
+            "heldout": {
+              "boundaries": {
+                "dc_input": {
+                  "above_bar": 2,
+                  "compared": 92370,
+                  "equal": 89692,
+                  "under_bar": 2676
+                },
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 6015,
+                  "equal": 3853,
+                  "under_bar": 2162
+                },
+                "rest": {
+                  "above_bar": 2,
+                  "compared": 92502,
+                  "equal": 89729,
+                  "under_bar": 2771
+                }
+              },
+              "total": {
+                "above_bar": 4,
+                "compared": 198528,
+                "equal": 190915,
+                "under_bar": 7609
+              }
+            }
+          },
+          "sha256": "d4f87af6173565b6bee1c95a4e368b2a10a7c023d385ccd244ebe8b20aaf47cd",
+          "summary_sha256": "5dd6ade85022d4e44082ace053d056a63d79efb7e0e0af75edb4be9dfb554906"
+        },
+        "new": {
+          "all_counts": {
+            "above_bar": 0,
+            "compared": 267878,
+            "diagnostic_compared": 82232,
+            "diagnostic_different": 827,
+            "equal": 258268,
+            "under_bar": 9610
+          },
+          "counts": {
+            "blinded": {
+              "boundaries": {
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 2000,
+                  "equal": 1890,
+                  "under_bar": 110
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 2514,
+                "equal": 2404,
+                "under_bar": 110
+              }
+            },
+            "blinded-post": {
+              "boundaries": {
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 7381,
+                  "equal": 6548,
+                  "under_bar": 833
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 10448,
+                "equal": 9615,
+                "under_bar": 833
+              }
+            },
+            "fit": {
+              "boundaries": {
+                "dc_input": {
+                  "above_bar": 0,
+                  "compared": 27536,
+                  "equal": 27212,
+                  "under_bar": 324
+                },
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 1352,
+                  "equal": 998,
+                  "under_bar": 354
+                },
+                "rest": {
+                  "above_bar": 0,
+                  "compared": 27536,
+                  "equal": 27198,
+                  "under_bar": 338
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 56429,
+                "equal": 55413,
+                "under_bar": 1016
+              }
+            },
+            "fit-commit": {
+              "boundaries": {
+                "dc_input": {
+                  "above_bar": 0,
+                  "compared": 24,
+                  "equal": 10,
+                  "under_bar": 14
+                },
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 24,
+                  "equal": 10,
+                  "under_bar": 14
+                },
+                "rest": {
+                  "above_bar": 0,
+                  "compared": 24,
+                  "equal": 10,
+                  "under_bar": 14
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 73,
+                "equal": 31,
+                "under_bar": 42
+              }
+            },
+            "heldout": {
+              "boundaries": {
+                "dc_input": {
+                  "above_bar": 0,
+                  "compared": 92330,
+                  "equal": 89654,
+                  "under_bar": 2676
+                },
+                "rails": {
+                  "above_bar": 0,
+                  "compared": 5975,
+                  "equal": 3813,
+                  "under_bar": 2162
+                },
+                "rest": {
+                  "above_bar": 0,
+                  "compared": 92462,
+                  "equal": 89691,
+                  "under_bar": 2771
+                }
+              },
+              "total": {
+                "above_bar": 0,
+                "compared": 198408,
+                "equal": 190799,
+                "under_bar": 7609
+              }
+            }
+          },
+          "sha256": "78b04ed2d00d2a8b285c4d05ab1e87a93e645946021435e06286cab03f40f20f",
+          "summary_sha256": "3db09359e994510c7ebae8e206824cd8fbad935c1f975c9bcf2166bfbe58fecf"
+        }
+      }
+    },
+    "recorded_tier_d_main_commit": null,
+    "start_inventory_sha256": "9b4ced46ffbde9adab93969cd76da66c9f7c190536f0e29918fd845a94d95b1a",
+    "statement": "No program other than the comparison was run after the hold."
+  },
+  "second_commitment": null,
+  "tier_call_path_on_main": "docs/bytes/TIER-CALL.md"
+}
