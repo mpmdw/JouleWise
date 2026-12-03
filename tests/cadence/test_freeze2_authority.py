@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -148,3 +149,97 @@ class ReportRoute(unittest.TestCase):
         self.commit_ledger(mini, ledger, "publish generated report naming the wrong execution commit")
         with self.assertRaisesRegex(M.ManifestError, "execution commit does not authenticate"):
             M.freeze2_authority(mini)
+
+    def test_freeze2_requires_one_unambiguous_interim_row_on_current_main(self):
+        mini, ledger, row = self.stage1()
+        execution = MR.git(mini, "rev-parse", "HEAD").stdout.strip()
+        record = dict(report(), commit=execution, manifest_sha256=row["sha256"])
+        public = mini / "public" / LOOK / "PUBLIC.json"
+        public.parent.mkdir(parents=True)
+        raw = C.dump(record)
+        public.write_bytes(raw)
+        row.update(status="frozen", output_sha256=digest(raw), coefficients_sha256=record["coefficients_sha256"])
+        ledger["looks"].append({"look_id": "lm-ctl-01", "status": "registered", "sha256": "0" * 64,
+                                "manifest_path": "docs/process/cadence/looks/lm-ctl-01.json"})
+        ledger["events"] = [{"look_id": "lm-ctl-01", "kind": "stage1"}]
+        self.commit_ledger(mini, ledger, "publish generated freeze on mixed ledger")
+        evidence = {
+            "look_id": LOOK,
+            "main_commit": MR.git(mini, "rev-parse", "HEAD").stdout.strip(),
+            "public_sha256": digest(raw),
+            "coefficients_sha256": record["coefficients_sha256"],
+            "decision_source": "yes",
+        }
+        self.assertEqual(M.freeze2_authority(mini), (row, evidence))
+
+        with self.subTest(case="instrument stage-1 row alongside ctl events"):
+            instrument_manifest = (
+                "docs/research-audits/2026-11-10-fable/evidence/align-v4-campaign/looks/lm-inst-01.manifest.json"
+            )
+            instrument_sha256 = "1" * 64
+            instrument = {
+                "look_id": "lm-inst-01",
+                "status": "stage1_committed",
+                "manifest_path": instrument_manifest,
+                "sha256": instrument_sha256,
+                "registration_commit": "2" * 40,
+                "input_hashes": {instrument_manifest: instrument_sha256},
+                "stage1_sha256": "3" * 64,
+                "stage1_commit": "4" * 40,
+                "stage1_evidence_sha256": "5" * 64,
+                "execution_host": HOST_TOKEN,
+            }
+            event = {
+                "look_id": instrument["look_id"],
+                "kind": "stage1",
+                "stage1_sha256": instrument["stage1_sha256"],
+                "manifest_sha256": instrument_sha256,
+                "n_legs": 1,
+            }
+            mixed = dict(ledger, looks=[*ledger["looks"], instrument], events=[*ledger["events"], event])
+            self.commit_ledger(mini, mixed, "add generated instrument stage-1 row and event")
+            main = MR.git(mini, "rev-parse", "HEAD").stdout.strip()
+            self.assertEqual(M.freeze2_authority(mini), (row, dict(evidence, main_commit=main)))
+
+        with self.subTest(case="duplicate events key"):
+            ledger_bytes = C.dump(dict(ledger, events=[{"look_id": LOOK}])).rstrip()
+            (mini / M.LOOK_LEDGER_PATH).write_bytes(ledger_bytes[:-1] + b',"events":[]}\n')
+            MR.git_commit(mini, "publish generated ledger with duplicate events keys")
+            with self.assertRaisesRegex(M.ManifestError, "writer JSON has duplicate keys"):
+                M.freeze2_authority(mini)
+
+        for updates, reason in (
+                ({"events": [{"look_id": LOOK}]}, "another public ledger list"),
+                ({"other": [LOOK]}, "another public ledger list"),
+                ({"looks": [row, row]}, "exactly one interim row"),
+                ({"looks": [dict(row, unexpected_field=True)]}, r"looks\[0\]: unknown key 'unexpected_field'"),
+                ({"looks": [dict(row, status="superseded")]}, "public report is not committed"),
+                ({"looks": []}, "exactly one interim row"),
+                ({"looks": [row, None]}, "looks list of objects"),
+                ({"schema": "unknown"}, "expected a v1 public look ledger")):
+            with self.subTest(updates=updates):
+                self.commit_ledger(mini, dict(ledger, **updates), "change generated ledger on main")
+                with self.assertRaisesRegex(M.ManifestError, reason):
+                    M.freeze2_authority(mini)
+
+
+class ExecutionPin(unittest.TestCase):
+    def test_execution_reader_pin_passes_at_base_and_refuses_successor(self):
+        execution = "471142a7bf4e7c4634cdb4a88653f48a75f227e3"
+        source = "joulewise/cadence_looks/manifest.py"
+        repo = Path(M.__file__).resolve().parents[2]
+        frozen_bytes = subprocess.check_output(["git", "show", f"{execution}:{source}"], cwd=repo)
+        pin = {"status": "committed", "fit": {"dependencies": [{"path": source, "sha256": digest(frozen_bytes)}]}}
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            frozen_reader = base / source
+            frozen_reader.parent.mkdir(parents=True)
+            frozen_reader.write_bytes(frozen_bytes)
+            evidence = base / "evidence.txt"
+            evidence.write_bytes(b"Generated pin-check evidence\n")
+            with mock.patch.multiple(M, EVIDENCE={}, Q11_EVIDENCE={"path": str(evidence),
+                                                                 "sha256": digest(evidence.read_bytes())}):
+                self.assertEqual(M.check_repo(pin, base), [])
+                with self.assertRaises(M.ManifestError) as refused:
+                    M.check_repo(pin, repo)
+        self.assertEqual(refused.exception.problems, [f"fit.dependencies[0]: {source} sha256 differs from the pin"])
