@@ -1262,7 +1262,7 @@ EXECUTABLE_DEPENDENCIES = {
     "joulewise/axi_decode_config.py":
         "fab53ea66a636458bb8c36f0c5f5f3f014478db8351e246746c9b6bc7c62dd93",
     "joulewise/cadence_looks/custody_pins.py":
-        "cb764b6112597f8b43c8b366ace7f889a4339f880e3717515d48f0ca9fb5b44f",
+        "7996c6dd262ca961ed46ffe36fff8ddc26fc3d4fb3d826de38bb6bda16742d82",
     "joulewise/cadence_looks/description_freeze2.py":
         "07654115e5212aef1fa96f9368feea6c2744e047b5de170147b18930f5c66446",
     "joulewise/cadence_looks/description_inputs.py":
