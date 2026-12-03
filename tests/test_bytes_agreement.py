@@ -557,12 +557,16 @@ def compare_cells(R, stage, a_rows, t):
             da = cell.get("drift_allowance") or {}
             R.number(stage, g, "drift_scale", row.get("drift_scale"), est.get("drift_scale", da.get("scale")), 0.0000005)
             hb = row["h_j"] + row["B_j"]
-            if b == "rails":
-                R.number(stage, g, "attribution_floor_j", row.get("rails_attribution_floor_j"),
-                         (cell.get("attribution_floor") or {}).get("value_j"), bar_energy(hb))
-            else:
-                R.number(stage, g, "meter_attribution_floor_j", row.get("meter_attribution_floor_j"),
-                         (cell.get("meter_attribution_floor") or {}).get("value_j"), bar_energy(hb))
+            # RL-235, BY-AGREE-2: the twin's boundary-level floors are the primary selection's
+            # (bytes_twin.compute_cell, gross primary kept members). Each selection's own floor
+            # is compared in compare_cell_numbers.
+            if variant in ("gross", "idle_subtracted"):
+                if b == "rails":
+                    R.number(stage, g, "attribution_floor_j", row.get("rails_attribution_floor_j"),
+                             (cell.get("attribution_floor") or {}).get("value_j"), bar_energy(hb))
+                else:
+                    R.number(stage, g, "meter_attribution_floor_j", row.get("meter_attribution_floor_j"),
+                             (cell.get("meter_attribution_floor") or {}).get("value_j"), bar_energy(hb))
             # Addendum 7 D10: block 5's without-assisted line wherever a cell holds an assist member.
             wa, wt = row.get("without_assisted"), est.get("without_assisted")
             if wa is not None or wt is not None:
@@ -2395,6 +2399,107 @@ class AgreementTests(unittest.TestCase):
         self.assertEqual(statuses["cell/qwen3-32b-4bit/pass1/rails/gross"]["a"], "unavailable")
         sensitivity = [r for r in R.rows if r["group"].endswith("two_pass_sensitivity") and r["key"] == "n"]
         self.assertEqual({(r["a"], r["t"]) for r in sensitivity}, {(9, 9)})
+
+
+class AttributionFloorComparerTests(unittest.TestCase):
+    maxDiff = None
+    model = "Qwen3-8B-4bit"
+
+    def assert_above_bar_fields(self, report, expected):
+        fields = [f"{row['stage']} {row['group']} {row['key']}" for row in report.above()]
+        self.assertCountEqual(fields, expected, f"{len(fields)} above-bar fields")
+
+    def thermal_only_campaign(self):
+        name = "floor_control"
+        with mock.patch.dict(CAMPAIGNS, {name: ("bytes", 1100, [(1, self.model, 2, "thermal")], NR1_KNOBS, ())}):
+            report = campaign(name)
+        return WORK["root"] / name / "out", report
+
+    def test_restored_meter_floor_compares_with_its_own_selection(self):
+        run = (1, self.model, 2)
+        demo = ("bytes", 1100, [(*run, "thermal"), (*run, "battery_assist")], NR1_KNOBS, ())
+        with mock.patch.dict(CAMPAIGNS, {"floor_demo": demo}):
+            report = campaign("floor_demo")
+        demo_out = WORK["root"] / "floor_demo" / "out"
+        control_out, control = self.thermal_only_campaign()
+        model = canon(self.model)
+        for out, comparison, restored_maximum in ((demo_out, report, True), (control_out, control, False)):
+            with self.subTest(campaign=out.parent.name):
+                boundaries = load(out / "t-2.json")["cells"][model]["pass1"]["boundaries"]
+                for boundary in ("dc_input", "rest"):
+                    cell = boundaries[boundary]
+                    primary_floor = cell["meter_attribution_floor"]["value_j"]
+                    for primary, inclusive in (("gross", "flagged_inclusive"),
+                                               ("idle_subtracted", "idle_flagged_inclusive")):
+                        with self.subTest(boundary=boundary, variant=inclusive):
+                            estimate = cell[inclusive]
+                            floor = estimate["meter_attribution_floor_j"]
+                            if restored_maximum:
+                                self.assertNotEqual(floor, primary_floor)
+                                largest = max(estimate["meter_run_terms"], key=lambda term: term["edge_bound_j"])
+                                self.assertEqual(largest["edge_bound_j"], floor)
+                                self.assertNotIn(largest["run_id"], t_kept(cell[primary]))
+                            else:
+                                self.assertEqual(floor, primary_floor)
+                self.assert_above_bar_fields(comparison, [])
+
+    def test_restored_rails_floor_compares_with_its_own_selection(self):
+        out, _ = self.thermal_only_campaign()
+        report = Recorder()
+        fit_rows = load(out / "a-fit/fit_pass_estimates.json")
+        for stage, rows, twin_file in (
+            ("blinded", load(out / "a-blinded/blinded_pass_estimates.json"), "t-blinded.json"),
+            ("fit", fit_rows, "t-1.json"),
+            ("heldout", fit_rows + load(out / "a-held/heldout_pass_estimates.json"), "t-2.json"),
+        ):
+            twin = load(out / twin_file)
+            cell = twin["cells"][canon(self.model)]["pass1"]["boundaries"]["rails"]
+            # The planter cannot vary a run's anchor. Increase the restored
+            # floor on both sides of the synthetic tables, above either bar.
+            restored = [row for row in rows if row["model"] == self.model and row["pass_id"] == 1
+                        and row["boundary"] == "rails" and row["selection"] == "flagged-inclusive"]
+            self.assertEqual(len(restored), 2, stage)
+            increase = 1 + max(bar_energy(row["h_j"] + row["B_j"]) for row in restored)
+            floor = cell["attribution_floor"]["value_j"] + increase
+            edited_rows = []
+            for row in restored:
+                variant = VMAP[row["basis"], row["selection"]]
+                for field in ("attribution_floor_j", "rails_attribution_floor_j"):
+                    cell[variant][field] = floor
+                edited_rows.append({**row, "attribution_floor_j": floor, "rails_attribution_floor_j": floor})
+            edits = {row_key(row): row for row in edited_rows}
+            compare_cells(report, stage, [edits.get(row_key(row), row) for row in rows], twin)
+        self.assert_above_bar_fields(report, [])
+
+    def test_twin_floor_disagreements_still_fail(self):
+        out, _ = self.thermal_only_campaign()
+        rows = load(out / "a-fit/fit_pass_estimates.json")
+        model = canon(self.model)
+        for boundary, per_selection_key, boundary_field in (
+            ("DC input", "meter_attribution_floor_j", "meter_attribution_floor"),
+            ("rails", "rails_attribution_floor_j", "attribution_floor"),
+        ):
+            b = BMAP[boundary]
+            group = f"fit cell/{model}/pass1/{b}"
+            increase = 1 + max(bar_energy(row["h_j"] + row["B_j"]) for row in rows
+                               if row["model"] == self.model and row["pass_id"] == 1 and row["boundary"] == boundary)
+            for variant in ("flagged_inclusive", "idle_flagged_inclusive"):
+                with self.subTest(boundary=boundary, variant=variant):
+                    twin = load(out / "t-1.json")
+                    cell = twin["cells"][model]["pass1"]["boundaries"][b]
+                    cell[variant][per_selection_key] += increase
+                    report = Recorder()
+                    compare_cells(report, "fit", rows, twin)
+                    self.assert_above_bar_fields(report, [f"{group}/{variant} {per_selection_key}"])
+            with self.subTest(boundary=boundary, field=boundary_field):
+                twin = load(out / "t-1.json")
+                cell = twin["cells"][model]["pass1"]["boundaries"][b]
+                cell[boundary_field]["value_j"] += increase
+                report = Recorder()
+                compare_cells(report, "fit", rows, twin)
+                self.assert_above_bar_fields(report, [
+                    f"{group}/{primary} {boundary_field}_j" for primary in ("gross", "idle_subtracted")
+                ])
 
 
 class ComparerRegressionTests(unittest.TestCase):
