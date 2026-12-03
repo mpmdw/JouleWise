@@ -1837,7 +1837,7 @@ def freeze2_authority(repo, *, expected_coefficients_sha256=None):
             raise ManifestError(["freeze 2: a required public artifact is missing on origin/main"])
         return raw
 
-    match json.loads(main_bytes(LOOK_LEDGER_PATH)):
+    match strict_json(main_bytes(LOOK_LEDGER_PATH)):
         case {"schema": schema, "looks": list(looks), **extra} if (
                 schema == LOOK_LEDGER_SCHEMA and all(isinstance(entry, dict) for entry in looks)):
             rows = [entry for entry in looks if entry.get("look_id") == INTERIM_LOOK_ID]

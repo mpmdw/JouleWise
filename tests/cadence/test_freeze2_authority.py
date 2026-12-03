@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -165,6 +166,13 @@ class ReportRoute(unittest.TestCase):
         accepted, evidence = M.freeze2_authority(mini)
         self.assertEqual((accepted, evidence["main_commit"]), (row, MR.git(mini, "rev-parse", "HEAD").stdout.strip()))
 
+        with self.subTest(case="duplicate events key"):
+            ledger_bytes = C.dump(dict(ledger, events=[{"look_id": LOOK}])).rstrip()
+            (mini / M.LOOK_LEDGER_PATH).write_bytes(ledger_bytes[:-1] + b',"events":[]}\n')
+            MR.git_commit(mini, "publish generated ledger with duplicate events keys")
+            with self.assertRaisesRegex(M.ManifestError, "writer JSON has duplicate keys"):
+                M.freeze2_authority(mini)
+
         for updates, reason in (
                 ({"events": [{"look_id": LOOK}]}, "another public ledger list"),
                 ({"other": [LOOK]}, "another public ledger list"),
@@ -177,3 +185,25 @@ class ReportRoute(unittest.TestCase):
                 self.commit_ledger(mini, dict(ledger, **updates), "change generated ledger on main")
                 with self.assertRaisesRegex(M.ManifestError, reason):
                     M.freeze2_authority(mini)
+
+
+class ExecutionPin(unittest.TestCase):
+    def test_execution_reader_pin_passes_at_base_and_refuses_successor(self):
+        execution = "471142a7bf4e7c4634cdb4a88653f48a75f227e3"
+        source = "joulewise/cadence_looks/manifest.py"
+        repo = Path(M.__file__).resolve().parents[2]
+        frozen_bytes = subprocess.check_output(["git", "show", f"{execution}:{source}"], cwd=repo)
+        pin = {"status": "committed", "fit": {"dependencies": [{"path": source, "sha256": digest(frozen_bytes)}]}}
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            frozen_reader = base / source
+            frozen_reader.parent.mkdir(parents=True)
+            frozen_reader.write_bytes(frozen_bytes)
+            evidence = base / "evidence.txt"
+            evidence.write_bytes(b"Generated pin-check evidence\n")
+            with mock.patch.multiple(M, EVIDENCE={}, Q11_EVIDENCE={"path": str(evidence),
+                                                                 "sha256": digest(evidence.read_bytes())}):
+                self.assertEqual(M.check_repo(pin, base), [])
+                with self.assertRaises(M.ManifestError) as refused:
+                    M.check_repo(pin, repo)
+        self.assertEqual(refused.exception.problems, [f"fit.dependencies[0]: {source} sha256 differs from the pin"])
