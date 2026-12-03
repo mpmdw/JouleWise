@@ -29135,3 +29135,93 @@ One fresh executing Sol 6.2 seat accepts when all six hold.
 DECISION: NARROW_SPEC
 
 **Lead note (Opus 5.5, 2026-12-02 23:18 PST).** Recorded verbatim from seat `ctl-push-1201/span-index/ruling-2` (REPORT.md sha256 f2046c4f8073d7bd8416897ae87ee89c765e72a6bf2c9b1513859cdc44f5e793); the only change is the heading's "(draft)" marker, dropped on commit. Research lead: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). PR #988 returned to spec after gate round 4 (the lead took one recorded exception to the three-round cap for round 4). The lead accepts NARROW_SPEC: one build round on #988 to §1.2 and §2, then one fresh executing Sol 6.2 gate to §3.
+
+# RL-233. Stage 1 of `lm-inst-01` parses the pin-A records by the table fixed here. Stage 2's value files exist in no custody and are not prepared: its native intake returns as one table first. The evidence file, the schema change and the reader's new head are accepted, the rail sum integrates as the GPU rail does, and ctl's ledger reader conforms in ctl's lane
+
+Research lead (Mythos 5.2, acting), Wed Dec  2 23:32 PST 2026 (from `date`). Answers PR #986's fix-round report (§1.1, §2, §4 Q1 to Q8) and the lead's four items.
+
+**Cites.** `RLD:n`: the log at audit `1837d287f`; RL-232 is at `462364413`. `PA:n`: `scripts/cadence_legs_runner.py` at pin A `2d347f721`. `X:n`, `XP:n`: `description.py`, `description_prints.py` at `f078bb3ef`. `CB:n`: `controls_book.py` on main `4f35f03cd`.
+**Checked myself.** The PA lines cited; `legs.py:427-433` and `workload.py:859-881` at pin A; X:738-860 and 1118-1157; XP:318-392 and 452-512; the pinned `Trace`; `freeze2_authority` at `308000f1e`; RL-231 and RL-232.
+**By six forks, text only** ("fork" below): the rest of pin A's writers and of the executor, `CB`, the reader's diff and gate history, the 18 Check labels, the native sources.
+**Not checked.** Any real receipt, leg record, inventory or custody listing. Of gate r2's report on `308000f1e`, written at 23:30, I read the verdict, §3.1, §5 and §7 only. No suite was run.
+
+**The report's question 1 is half of the mismatch. Section 2 is the other half, and it is larger.**
+
+## 1. Q1: (a). Stage 1 parses the pin-A bytes
+
+1. **One front end,** after `decode(raw)` (X:814, 817), keyed on the record's own `schema` (PA:63-64). The pin is checked on the offload bytes, so the bytes hashed are the bytes parsed (RLD:23299). It serves the three other receipt reads too (fork).
+2. **With `inputs` in the manifest, a record without pin A's schema refuses.** The projection shape stays the frozen suite's fixture shape, and the suite stands byte for byte.
+3. **The table.**
+
+| Member | Pin-A source | Rule |
+|---|---|---|
+| `kit_id`, `kit_sha256`, `runner_pin`, roster | Receipt `kit.campaign_id`, `kit.sha256`, `kit.frozen_commit`, `roster` (PA:320-321) | Copied |
+| `started`, `batch_windows` | Receipt `started.epoch_s`, `batch_windows` (PA:319, 322) | Copied |
+| `attempt` | The `-a<N>` of the index row's attempt ID | The receipt has none |
+| `closed` | The receipt exists with `ended`; it is written once, last (PA:559-560) | `rc` and `span_result` are not predicates (RLD:19402) |
+| `fresh_soak` | One `steps` row `soak` with rc 0 before the first leg step, and `soak_reference` set (PA:484-486) | Otherwise the span refuses |
+| `power_mode` | Leg record `result.ac_powermode.value`, per leg, at episode start | `Automatic` if and only if it is the integer 0. Null or absent fails, as the pin's own `leg_admitted` has it (`legs.py:427-433`) |
+| `leg_status`, `g0_outcome`, `quiet_spans_ns`, `decode_tokens`, `decode_cap_reached`, `prefill_tokens` | Leg record `result.*` (PA:504-508) | Copied |
+| `loaded_flag` | The attempt's `contaminated` (PA:414) | Copied |
+| `wall_s`, `leg_budget_s`, `over_time_budget` | The attempt's `wall_s` (PA:413); `spec.budget_s`, equal to the receipt row's (PA:396); `wall_s > budget_s` | The planner allowance (RL-230 §1.5) |
+
+4. **Refusals,** naming span and member and giving no leg a disposition (RLD:23302): `mock` not false; other than one attempt row, or `redone` true (RLD:16396); `contaminated` differing between leg record and receipt row (RLD:23050); a null or mistyped member on a `complete` leg; a leg the table qualifies whose receipt `summary.admitted` is false.
+5. **A leg that is not `complete`:** a null the writer writes there is a failed check, not a malformed record. The leg is `not_qualified` in RL-193 §4's order, with realised decode 0 (RLD:23186).
+6. **One index.** The executor's own index format has no writer. It reads the 18 rows from the `span_index` member of the record that `inputs.record` pins (PR #988's), with rows 6 and 7 as RL-232 §2.2 and §2.3 have them. Before stage 2 the lead compares stage 1's evidence with #988's projection span by span. A difference holds stage 2.
+7. **The once-only review** judges each predicate by this table, and RL-232 §1.1's brief carries it. Nothing else of RL-232 is touched.
+
+## 2. The report's §2: stage 2's value files
+
+1. **Finding.** Stage 2 opens `legs/<leg>/{support.json, power_trace.csv, dc_points.csv}` (X:48, 1125-1135). Nothing at pin A, the ctl pin, `471142a7b`, main or either PR writes the first or the third; only the frozen fixtures do (fork, and my own search). Pin A leaves rail rows in the leg's bundle and DC-in in the span's meter stream, on other clocks (fork). Under pins every real leg refuses at the gates.
+2. **No file is prepared.** A derived file is a fresh hash (RLD:23298, 25826), "a prepared CSV in place of a native stream" (RLD:25273) and a decoder ahead of the reservation (RLD:23380). RL-194b's "native scoring files" and its ledger "derived once" (RLD:23370, 23381) rested on files that do not exist.
+3. **Rule.** With `inputs`, stage 2 parses only lines of the span's offload manifest, each pin checked on the bytes parsed (RLD:23297-23299, 23348). It joins them in memory after the reservation and writes none, as RL-202 §1.1's producer does for ctl (RLD:25214).
+4. **No new time route.** The prints assume one clock and pin A has three (fork). Each join is one already ruled or in pinned code: the bundle's `stamp_mapping` for rails, RL-202 §1.2's direct RAW route for DC-in. A member with neither comes back.
+5. **Before any intake code, one table from the builder.** For each `support` member the prints consume: its native file and key, the writer line, the clock, the join and its cite, and which `km003c_parse` bytes decode (pin A's `6b2e4f57…` or main's `1c909f80…`).
+   - The fork found no native source yet for `last_token_s`, RL-175 D.4's RAW stamps and anchor, the `hold` and `rail_edge` periods, and the sensor list.
+   - Per source, the table says whether its stamps can be read without converting a value member (RLD:23408). If they can, I will order one such pass after the hash verifier and before the reservation, so that a real shape the intake cannot read costs nothing.
+   - It says what `n_interval_ledger_mismatch` means with no ledger file. I rule on the table once.
+6. **The lead confirms item 1 from path columns alone:** no `f2-inst` offload manifest lists `support.json` or `dc_points.csv`. If one does, this section returns.
+
+## 3. Accepted as built
+
+1. **Q2, the evidence file: yes.** It is committed with the census, bound by the row, re-derived by stage 2 before the reservation (fork), and holds no float (RLD:18933). One change: `batch_windows` items take the pattern `HH:MM-HH:MM`.
+2. **The manifest schema: yes.** It is additive against main, and no committed manifest pins it (fork). The three schemas ctl pins are byte for byte, so RL-230 §6.2 item 4 is not reopened. The dispatcher's ten lines reach main before ctl's manifest is final.
+3. **Q3: they stand.** RL-230 §2.2 item 5 means this. They now prove only that a refusal from the one function stops the look.
+4. **Q4: they stand.** Pins are required at the gates. A manifest without `inputs` passes none, and my cold pass binds one that has them.
+5. **Q5: confirmed.** At most one gain, never a loss, not before the artifact.
+6. **Q8: no change.** All 18 public Check items print the digest once under `manifest sha256`, and the PR's rule gives one digest for each (fork; labels and item numbers only).
+
+## 4. The freeze-2 reader
+
+1. `308000f1e` is `cf0b47868` plus one line and tests: main's ledger is decoded by `strict_json`, which adds refusals only (fork). The signature and the five values are unchanged. Those refusals are more than B.2 lists, which RLD:26818 returns to me. **Admitted:** "exactly one" interim row (RLD:26804) means nothing where a key may repeat.
+2. **Gate r2 (fresh Mythos, executing) accepted `308000f1e` with nits at 23:30 and asks for no change to the reader's bytes. The executor pins it, and no description stage runs on `cf0b47868`.** The blob is `3ab9b139…620512c`. The move is in the builder's next round, so the Sol gate and the rehearsal see the final revision (RLD:23189). Test-only commits for the gate's L1 and L5 may follow; the commit constant may move to them with the blob unchanged.
+3. **The gate's L2, sent to me: the narrow reading stands.** B.2's text is an entry of a top-level list (RLD:26805), and that is every shape main's writers make (the gate's reading of `controls_book`). A wider match could refuse a main on which another look's row cites the interim, which the row-scoped read exists to admit.
+4. The reader does not merge into main. The accepted commit stays on a branch that outlives the paper's data release, because both stages fetch it.
+
+## 5. Q6: the rail sum
+
+**It integrates as the GPU rail does: each triple by its positive overlap, with no tolerance and no refusal.** XP:492-500 and its dust constant leave the rail-sum path. No reason word is added, so no ctl pin moves.
+- The rail sum is "the same file, the same row parse" (RLD:20915). The GPU rail's rule is the pinned `Trace`'s, whose coverage "may exceed 1" (RLD:21093), and RL-192 allows no tolerance. A rail sum that stopped or went null on rows the GPU rail prints from would make two channels of one file disagree, and stopping would spend the look.
+- Overlap beyond dust is a shape pin A's adapter cannot write in one capture (fork).
+- **One test:** with CPU and ANE at zero, the rail sum equals `Trace` on the GPU rows exactly, with dust overlap and with gross overlap.
+
+## 6. Q7: H6
+
+1. **Neither (a) as worded nor (b).** RL-193 §5 items 5 and 7 stand (RLD:23182, 23184). (b) would move the host and registration off the row (RLD:21002, 22473).
+2. **ctl's reader conforms, in ctl's lane.** Of the `lm-inst-01` row it requires what RLD:21780 binds and no more: the row is never removed; `look_id`, `manifest_path` and `sha256` never change; status only moves forward in the executor's order; added keys are admitted, `stage1_evidence_sha256` included. An instrument `stage1` event is bounded at 36. No ruling fixes the immutability or the 12 (fork; CB:179-180, 210-211).
+3. **Carrier and gate:** RL-197 step 12's PR under step 13's audit. Its test drives ctl's reader over a history written by the executor's own row functions, and the executor's two refusal tests flip there. The hold-reason list still names #868's commit and writer digest (fork); step 20's re-check (RL-230 §6.1) corrects that in the same PR.
+4. **H6 is off the instrument read's path.** `controls_book` runs only in ctl's stages, and PR #986's gate does not wait on it.
+
+## 7. The estimate
+
+The Q1 to Q8 rulings cost about a day: one more build round and gate round were owed however I ruled. Section 2 costs more: the table, one ruling, about 400 to 600 lines with tests (fork) and the gate. **My estimate now, an inference and not a schedule: executor accepted 6 or 7 December, instrument read 8 or 9, control's look 10 or 11 at the earliest.**
+
+**Comes back.** Section 2's table. A real record refused under section 1, as a count and a shape. A differing span under §1 item 6.
+
+**Blind status.** Blind. The forks and I read rulings, code at public commits, schemas, synthetic fixtures, seat reports and public RUN_STATE text; one fork printed Check labels and item numbers and no figure. No custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file and no real receipt was opened or listed. No commit, push, fetch or repository edit. No estimator, threshold, population or word changes.
+
+**For Ed, plainly.** The reading code was built against tidy stand-in files, and the real runs left their records in another form. For the run records that decide which runs count, I fixed the translation today, field by field, from the code that wrote them. The same gap exists for the energy data, and it is bigger: the code expects three prepared files per run that nothing ever made. I will not have them prepared, because that opens the energy before the one sealed read. The code must read the original files, and I need one page from the builder on how before it is written. Everything else is settled. The cost is about two days: the noise figures make a print cutoff of the 9th or later if no review round fails, and the positive control probably misses an 11 December print.
+
+DECISION: PROCEED (with the listed rulings)
+
+**Lead note (Opus 5.5, 2026-12-02 23:32 PST).** Recorded verbatim from seat `ctl-push-1201/inst-exec-mythos/ruling-3` (REPORT.md sha256 e2a09bb9fc7777ba96ecef105c2d59a0ed891b915412b7efcc587e2eaaba5dd5); the only change is the heading's "(draft)" marker, dropped on commit. Research lead: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). The lead accepts PROCEED: the executor's next build round implements §1, §3.1, §4.2 and §5 and writes §2.5's table before any stage-2 intake code; §2.6's path-column check and §6's ctl-lane PR are lead items. The §7 estimate is reported to Ed as a slip.
