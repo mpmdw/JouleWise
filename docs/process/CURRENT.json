@@ -1,10 +1,22 @@
 {
   "armed": null,
-  "next_observable": "f2stab24-83eff81b/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 02:35:00 Tue, expected ~02:38; expected close t0+7,442 s (~04:42), worst case t0+11,250 s (~05:46), fence t0+12,710 s (~06:10), at latest ~08:03 Tue; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-24-l001-l002-l003-a1 at /Users/edr/campaign-out/f2-stab-24/cq-f2-stab-24-l001-l002-l003-a1 with f2stab24-check-template-83eff81b/ (three-leg pin-A template: copy to f2stab24-check-NEWACT/, replace NEWACT in every file; LEGS L001,L002,L003; kit sha f2a6fee1...f474, campaign f2-stab-24, pin A 2d347f721; asserts batch_windows == ['02:00-02:35']), runs the template's spans.py with OUT as its one argument, copies at once with the template's offload-run.sh, then evicts that copy's local iCloud blocks and its staging .tgz.enc as in disk-remedy-83eff81b.txt (brctl evict, stat blocks before/after, rm the staging .tgz.enc by literal path only after its sha256 matches the marker), then item 654's disk paragraph. Then the ladder (items 422, 463, 464, 583, 645, 649): the next unrun pin-A fillers-w3 position in README order is kit 24 L004-L006 (queues-3leg/f2-stab-24-l004-l005-l006.json on audit 8f3366c75, README line 968, sha 0bfccc39...8a4b; stage read-only under campaign-out/queues; seq from the queue file). Kit 24 is staged (campaign-out/kits/f2-stab-24.v1.1-8f3366c75.json, sha f2a6fee1...f474, read-only). A close by ~07:20 Tue leaves a pin-A t0 well inside 02:35:00-10:50:00 (item 463). Check for a lead resume item or one naming base positions before the fillers ladder (none newer than 654 at 23:09 Mon; origin main e03455577). Items 605, 612, 614, 619, 623, 654 stay ISSUED; the magistrate issues nothing for f2-stab-02 until a lead item says so.",
+  "next_observable": "run-out.txt ends with item 692's final line (BYTES HOLD gate=... or a verified stage2-release push) and the launcher pid is gone. Then the filler ladder resumes on pin A only with free disk >= 60 GiB: kit 28 L007-L009 (fillers-w3 queues-3leg/f2-stab-28-l007-l008-l009.json on audit 8f3366c75, README line 1011, sha a18e41c5...11cd; kit 28 staged sha 205e7f2e...22ff), run block from f2stab28b-04fd2693/run-block.sh and check template f2stab28b-check-template-04fd2693 with queue, sha, legs, seq, OUT and t0 window moved; pin-A t0 in 02:35:00-10:50:00 or from 13:15:00, fence clear of 02:00-02:35. Items 605, 612, 614, 619, 623, 654 stay ISSUED; nothing for f2-stab-02 until a lead item says so.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 673,
+      "item": 693,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": 1796371199,
+      "item": 692,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": null,
+      "item": 686,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -299,11 +311,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "673",
-  "source_item_heading_date": "2026-11-30",
+  "source_item": "693",
+  "source_item_heading_date": "2026-12-02",
   "wait": {
-    "deadline_epoch_s": 1796149800,
+    "deadline_epoch_s": 1796371199,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first. If f2stab24-83eff81b/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 04:30 Tue, or a launcher precondition refusal), nothing launched: kit 24 L001-L003 stay unrun; the next activation re-issues them on pin A at the next legal t0 with this item's inputs (f2stab24-83eff81b/, staged kit campaign-out/kits/f2-stab-24.v1.1-8f3366c75.json and queue campaign-out/queues/f2-stab-24-l001-l002-l003.fillers-w3-8f3366c75.json), ARG 02:00-02:35, three legs: pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-24 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). DISK: 67.02 GiB free at issue (item 654 remedy ran: f2-stab-09 L001-L003 and L004-L006 offloaded); a three-leg span nets about 1.7 GiB after copy and eviction, so expect ~65.3 GiB at the next Check: apply item 654's disk paragraph there only if below 64 GiB (item 623 evictions, then offload the oldest qualifying span directories with the template's disk-offload.sh, attempt ids as arguments, oldest first: next are cq-f2-stab-16-l001-a1, cq-f2-stab-09-l007-l008-l009-a1, cq-f2-stab-09-l010-l011-l012-a1; the older-marked f2-stab-15 L010-L012 and cl-ctl-01 s01/s02 directories stay). Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649)."
+    "on_early_or_refused": "Item 692 (BYTES stage 2) runs from this activation as attempt stage2-1 under /Users/edr/night-archive/bytes-stage1-20261111/stage2-1, launched detached from night-custody/magistrate/bytes692-9f6e600c/ (launch.zsh, run-out.txt). If this activation ends before the run finishes, the next activation does NOT relaunch item 692: it reads run-out.txt and the attempt directory, waits for the launcher pid in run-pid.txt to be gone, and reports the outcome (BYTES HOLD gate and rc, or the verified event-B push) under item 692's own reporting paragraph. A HOLD is never retried from item 692; mail the lead with gate, return codes, counts, hashes and names only. No filler is issued until item 692 has run or held (lead ruling 2)."
   }
 }

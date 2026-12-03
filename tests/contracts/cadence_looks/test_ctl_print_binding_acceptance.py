@@ -213,7 +213,10 @@ class TestControlsBindingFreeze(unittest.TestCase):
                 self.assertFalse((root / "public" / "lm-ctl-01" / "PUBLIC.json").exists())
 
     def test_reader_fields_require_their_committed_values(self):
-        with fixtures.frozen_kernel():
+        # frozen_kernel() imports joulewise.align from a temporary overlay and leaves those packages
+        # in sys.modules after the overlay is deleted. Restoring sys.modules here lets the next
+        # module in the same process import the working tree's joulewise.align.
+        with patch.dict(sys.modules), fixtures.frozen_kernel():
             v2 = import_module("tests.contracts.cadence_looks.frozen_v3.test_ctl01_print_v2")
             leg = v2.make_leg("L002")
             row = fixtures.vectors.example()[0]["legs"]["L002"]

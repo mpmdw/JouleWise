@@ -70,6 +70,12 @@ Each lane's own branch and sha are given so the text can be checked there.
 
 Held, not canonical yet: the condition-waits lane (`align/2026-11-08-condition-waits-*`).
 
+## Cadence looks
+
+| Job | Canonical | Replaced |
+|---|---|---|
+| `lm-ctl-01` DC-in before the claim: each dispatched leg's blind DC-in code and half-width, the research lead's disposition requests and referrals, and any DC-in quorum case for Ed (RL-202 §§1.5-1.6 and §2.2, RL-202a §2) | `python3 -B -m joulewise.cadence_looks.controls_dc_certificates`, operation `pins` and then `certify` (`joulewise/cadence_looks/controls_dc_certificates.py`; usage in its docstring). The lead runs it on custody once both spans are Checked. It writes only the private `input-pins.json`, `certificates/Lnnn.json` and `dc-routing.json`, and prints counts and digests. Stage 1 of the look derives every certificate again and decides for itself. Synthetic coverage in `tests/contracts/cadence_looks/test_ctl_dc_certificates.py`; handoff in the [run report](docs/run_reports/2026-12-02-lm-ctl-01-dc-certificates.md) | Nothing on `main`: the codes were first known at `controls_run stage1`, which needs the look's registration |
+
 ## Block-5 analysis
 
 | Job | Canonical | Replaced |
