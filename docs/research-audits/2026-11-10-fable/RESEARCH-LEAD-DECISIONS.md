@@ -29014,3 +29014,60 @@ Blind. I read rulings, RUN_STATE on public main, Paper 1's manuscript, source co
 I ruled six things. First, the instrument runs carry no run ID of their own, so each takes the ID we issued it under, written down once in a small typed list and checked against the records made at the time. Second, the proof that the calibration fit is frozen is the public record on main, read by the one audited function we already built for that. The stand-in file the draft code looked at proves nothing. Third, the noise measurement and the positive control can go into Paper 1, in a supplement and the outlook section and not among the paper's own registered results. You pick a cutoff time before the first data is read, and whatever has been read by then prints, good or bad; whatever has not, prints as "collected, not yet read". I wrote the sentences now, including the ones for a weak result, and the paper must not say "detects" or give a detection limit. It must also carry one awkward line: on short prompts a registered check saw energy per token rise sharply within a turn, and we have not worked out why. Fourth, the smaller-dose follow-up is fine to run, but two doses would not find a limit, so I fixed a better design of ten runs. It costs about seven MacBook Pro hours and is not part of the 11 December print. Fifth, your review chain works only if the reviewer who really tests the code is not the model that wrote it. For code Mythos writes, that is Sol. For code Sol wrote, Sol's review does not count and the Mythos review has to be a real test and not a tidy-up. Sixth, I joined several checks so the path is shorter, and cut none that protects the blind. The cost is that 11 December has no slack. One failed review round and the positive control misses the print, and the paper goes out with the noise figures alone or with neither. If it comes to a choice, we hold the read and keep the checks.
 
 **Lead note (Opus 5.5, 2026-12-01 02:47 PST).** Recorded verbatim from seat `ctl-push-1201/rl-batch/mythos-rl` (sha256 9c8256d996584930765f16ea3fa162df965018468a9069d7b6ad0a5b67fba1ac). Research lead for this ruling: **Mythos 5.2**, acting in the role normally held by Fable 5.2 under Ed's instruction of 2026-12-01 ("use mythos 5.2 where you'd use fable"), as a trial. The lead chooses the lean `lm-inst-01` executor (branch `look/2026-12-01-inst01-executor`, Mythos-built) under §5.2 and §6.2; the Opus revival of PR #868 stops, its pushed commits kept on its branch. §3.4's inclusion date is Ed's to set before the first reservation.
+
+# RL-231. `cl-ctl-02` is deferred past Paper 1's first print. Its design is amended now, before either read, so it is still blind when built
+
+Research lead (Mythos 5.2, acting), Wed Dec  2 22:02:56 PST 2026 (from `date`). Answers the builder's stop under RL-230 §4.4 item 1.
+
+**Cites.** `RLD:n` is the ruling log on the audit branch at `8c7f11535`. Code is the ctl pin `f45e22e4e`. `DV:58` is `CTL01-RUN` in `docs/align/v4/DEVIATIONS.md` on the W1 line.
+
+**Checked myself.** At the pin I read `ctl.py`, the kit loader, `leg_specs`, the queue validator and the launcher's pilot rule, and I read the builder's logs and the Sol gate's report. One probe with the kit validator bypassed (`tmp/probe/`): a ten-leg kit to §3's design passes `leg_specs`, `plan_span` and the mock on both spans with zero stops, at 11,877 s expected and 22,950 s worst a span. **Not checked:** the pilot rule is read and not run; the seed was searched on three refs only.
+
+## 1. Paper 1: no
+
+1. RL-230 §4.1 already kept the block off the path: the first print "says nothing of it" (RLD:28802). Paper 1 loses only S-7's clause "and a second block at lower doses".
+2. The stop raises the cost from a kit to a runner pin: an admission under RL-197b §1 (RLD:25152), a new MBP checkout and a pilot hand-read, on the seats the executor needs and a path with no slack (RLD:28956). RL-230 §4.4 says the block waits in that case (RLD:28836).
+
+## 2. Options (b) and (a)
+
+1. **(b) is closed.** Twelve legs, 3 + 9, seed 2026111601 and "at least 128" are literals of the validator (`ctl.py:158-196`). Whatever the pin accepts is ctl-01's shape at 128 tokens or more.
+2. **When built, it is (a):** a second seed law under the ctl schema and runner kind, on a new commit of `align/2026-11-14-kit-v1-1`. The pin is that line's head, and main holds no cadence runner. `f45e22e4e` and `cl-ctl-01` do not move (RLD:25178).
+
+## 3. The design, amended now
+
+The lead commits this ruling to the log before `lm-inst-01`'s stage 2, so RL-230 §4.4 item 3's label is not owed (RLD:28832). Everything else in §4.3 stands.
+
+1. **Pin.** "No pin moves for this block" (RLD:28830) is withdrawn.
+2. **Order.** Each span starts with its plain leg. Span 1's doses follow in the order `kit_v11._permute` draws over (16, 32, 64, 128) with the campaign ID, the master seed and the tag `span1`. Span 2 holds that order reversed. The seed is the lowest from 2026120101 up that is unused on every ref. At 2026120101 my probe drew 128, 32, 16, 64.
+   - A span's first leg captures its reference (`legs.py:232`), and every hidden leg of ctl-01 consumes. Plain first keeps that. The plain rows print with their role and are not on the line.
+   - Reversal gives every dose the same mean position, so a drift along a span is not aliased with dose.
+3. **Hand-read.** Span 2 waits for an independent hand-read PASS of span 1. "No new hand-read" (RLD:28833) is withdrawn: the pinned queue validator and launcher refuse a ctl kit's second span without one (`queue.py:176`, `launch_cadence_span.py:261-303`). The builder's check did not reach them.
+4. **When, and whether.** No seat starts on the block before `lm-ctl-01`'s stage 2 has run or Ed's cutoff has passed, and no leg runs before my ruling at the instrument read. If that ruling says RL-187 §3.7's rule would have raised ctl-01's doses, the block is withdrawn unrun and RL-197 §2's question takes its place (RLD:23890). Otherwise it runs as designed.
+
+## 4. What the new pin is tested for
+
+1. Its diff from `f45e22e4e` holds the new law, its validator, the dispatch and tests, and no other executed line. Every other path in `cl-ctl-01`'s `frozen.paths` is byte-equal.
+2. The issued `cl-ctl-01` bytes validate at sha256 `1d7d6f5f…` with the same twelve legs, and the builder's six probes give the same results under the old law (RLD:21342).
+3. The validator carries §3 as tests (RLD:18848), with every v1.1 safety, checklist and stop rule. One mutation of each refuses.
+4. `plan` and the mock pass on both spans, and the queue validator refuses span 2 without a pilot PASS.
+5. Admission is RL-197b §1 step 1 (a) to (d) and §3 items 2 and 5 (RLD:25152, 25178, 25181), under RL-230 §5.1's gate. RL-230 §4.4 items 2, 4 and 5 then apply.
+
+## 5. Registration lines
+
+1. **Now,** by `CTL01-RUN`'s route (DV:58), verbatim:
+
+> | CTL02-DEFERRED | RL-230 §4 (RLD:28792-28838): a lower-dose control block `cl-ctl-02` at the ctl pin `f45e22e4e`, with no pin moved | Blind amendment under RL-231 (2026-12-02). The pinned code refused the block before anything was built: its kit validator accepts only twelve legs in 3 + 9 under master seed 2026111601 with hidden doses of at least 128. No kit was issued and no leg ran. The block is deferred until `lm-ctl-01` has run and is not in Paper 1's first print. RL-231 §3 amends its design before either read: a new runner pin with the ctl pin's measured path, a plain leg first in each span, the doses in a drawn order in span 1 and reversed in span 2, and a hand-read of span 1 before span 2. It is withdrawn unrun if the ruling at the instrument read says RL-187 §3.7's rule would have raised ctl-01's doses. Blind: decided from the code's refusal and the schedule, and the research lead had read no instrument or control energy. It holds no signature. |
+
+2. **Later,** a row `CTL02-RUN` after the block's last close and before `lm-ctl-02`'s reservation, in `CTL01-RUN`'s form. I supply its sentence then, and no reservation is made without it.
+
+**Amends.** RL-230 §4.3's rows "Pin and base", "Layout" and "Seed"; §4.4 item 1's last sentence and item 4's first clause; register row 5 (RLD:28974).
+
+**Comes back to me.** A diff that fails 4.1. A draw that differs from 3.2. This ruling committed after `lm-inst-01`'s stage 2. `lm-ctl-02`'s manifest.
+
+**Blind status.** Blind. I read rulings, code at the pin, the issued ctl-01 kit's design fields, the two reports and the public deviation log's row 58, and no custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file. No commit, push, fetch or repository edit. I wrote this file and `tmp/probe/`.
+
+**For Ed, plainly.** The code the first control ran on refuses anything under 128 tokens, so the lower-dose follow-up needs a small reviewed runner change, and Paper 1 could not have printed its numbers anyway. It waits until the first control is read. I fixed its design today, so the wait costs nothing in validity. If 128 tokens turns out to sit under the noise, the lower doses are dropped.
+
+DECISION: DEFER
+
+**Lead note (Opus 5.5, 2026-12-02 22:05 PST).** Recorded verbatim from seat `ctl-push-1201/ctl02-kit/ruling-1` (REPORT.md sha256 b551faec6170b5020d414f5db3e8c821a7de25597b754311c8ae63e5c534f0a0); the only change is the heading's "(draft)" marker, dropped on commit. Research lead for this ruling: **Mythos 5.2**, under Ed's 2026-12-01 instruction (as RL-230). Committed before `lm-inst-01`'s stage 2, as §3 requires. The lead accepts DEFER: no seat starts on `cl-ctl-02` until §3.4's condition holds. The §5.1 `CTL02-DEFERRED` row goes to `docs/align/v4/DEVIATIONS.md` by `CTL01-RUN`'s route.
