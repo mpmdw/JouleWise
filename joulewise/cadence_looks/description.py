@@ -27,7 +27,7 @@ the committed stage-1 artifact and the custody files ``hold.json`` and ``edges.j
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 from functools import cache, cached_property
 from hashlib import sha1, sha256
@@ -77,7 +77,7 @@ AUTHORITY = {"first_native": "authority/native.json", "piece1": "authority/piece
 RULING = re.compile(r"RL-[0-9]+[a-z]?")
 STAGE1_EVIDENCE_SCHEMA = "joulewise.cadence_description_stage1_evidence.v1"
 STAMPS_PASS_SCHEMA = "joulewise.cadence_description_stamps_pass.v1"
-STAMPS_PASS_NAME = "stamps-pass.json"
+STAMPS_PASS_NAME = "stamps-pass.{manifest_sha256}.json"
 # What the registered look's manifest must carry (RL-194, RL-194b, RL-230 sections 2.2 and 6.3, RL-233 section
 # 1.6). The span index is not a file of its own: it is the ``span_index`` member of the one input record.
 PRODUCTION_INPUTS = ("pins", "record", "row7_sample")
@@ -362,9 +362,9 @@ class Snapshot:
         self.ledger_path = production if self.native else "LOOKS.json"
         self.ledger = decode(self.book.working(self.ledger_path, self.book.head))
         self.row = _select_row(self.ledger, look)
-        # The stamps-only pass (RL-234 section 6) reserves nothing and may run on either side of stage 1's commit.
-        statuses = {"stage1": ("committed",), "stamps": ("committed", "stage1_committed")}
-        require(self.row.get("status") in statuses.get(stage, ("stage1_committed",)), "wrong look ledger status")
+        # RL-236 section 1: the stamps-only pass runs before stage 1, while its inputs can still be revised.
+        expected_status = "committed" if stage in ("stage1", "stamps") else "stage1_committed"
+        require(self.row.get("status") == expected_status, "wrong look ledger status")
         require(token(self.row.get("execution_host"), HOST), "the ledger row names no RL-184 execution host")
         self.commit, self.unpointed_commit = _binding_commit(self.book, self.ledger_path, self.row)
         self.registration = self.row["registration_commit"]
@@ -1260,7 +1260,7 @@ def scoring_sources(snapshot, qualified):
         require(token(sha, SHA), "malformed copy attestation entry")
 
     def attested(name, receipt_sha=None):
-        require(name in entries, "copy verification omits a per-leg input")
+        require(name in entries, f"copy verification omits a per-leg input: {name}")
         if snapshot.input_files is not None:
             pin = snapshot.input_files.get(name)
             require(pin is not None and pin["sha256"] == entries[name],
@@ -1343,6 +1343,7 @@ def stamps_pass(snapshot, sources, qualified):
     refusal's site, ``meter_present`` and ``meter_clean``, and the anchor's ``status`` and
     ``trace_fallback_method``. It carries no stamp and no sample count, and stage 2 does not read it."""
     require(snapshot.pin_a_records, "the stamps-only pass reads pin A's files, and the manifest pins no inputs")
+    require("record" in snapshot.input_bindings, "the stamps-only pass requires a pinned input record")
     native, _ = native_intake()
     legs, sites = {}, {}
     for span in native_legs(snapshot, sources, qualified):
@@ -1357,10 +1358,15 @@ def stamps_pass(snapshot, sources, qualified):
             legs[leg.key] = {"readable": site is None, "site": site, **leg.facts}
             if site is not None:
                 sites[site] = sites.get(site, 0) + 1
+    counts = {"legs": len(legs), "readable": len(legs) - sum(sites.values()), "sites": dict(sorted(sites.items()))}
+    for fact in ("meter_present", "meter_clean", "anchor_status", "trace_fallback_method"):
+        # JSON object keys are strings. Use the JSON literals for booleans and unavailable facts.
+        values = (entry[fact] for entry in legs.values())
+        counts[fact] = dict(Counter(value if type(value) is str else json.dumps(value) for value in values))
     return {"schema": STAMPS_PASS_SCHEMA, "look_id": snapshot.look, "manifest_sha256": snapshot.row["sha256"],
-            "counts": {"legs": len(legs), "readable": len(legs) - sum(sites.values()),
-                       "sites": dict(sorted(sites.items()))},
-            "legs": {key: legs[key] for key in qualified}}
+            "input_record_sha256": snapshot.input_bindings["record"],
+            "positions_sha256": digest(canonical(snapshot.positions)),
+            "counts": counts, "legs": {key: legs[key] for key in qualified}}
 
 
 def interval_ledger_mismatches(tables):
@@ -1427,7 +1433,7 @@ EXECUTABLE_DEPENDENCIES = {
     "joulewise/cadence_looks/description_verify.py":
         "4a601d6ad12e911d638974b263d9dbb3da70b5e9f423673c08588a5bbbe33fbd",
     "joulewise/cadence_looks/description_worker.py":
-        "5cf4a4bac95aeed60955b395876c94208aa848523b680acede4152a3719902bc",
+        "bb1446e7499adea8927f818fc85c3464522db9bb04d5603ab1d449266112ae6a",
     "joulewise/cadence_looks/transfer_release.py":
         "9f826ee253b4f4039d5172c3e3535b6003e9499593bf3166907bb15d4776d953",
     "joulewise/clock.py":

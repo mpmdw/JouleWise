@@ -6,11 +6,11 @@ public record, reads freeze 2 once more, then makes the one-use ``RESTRICTED`` r
 stdout and stderr there, scores, and publishes ``PUBLIC.json`` by one exclusive link. ``validate-public`` checks a candidate public record
 against the committed sources and reserves nothing. ``host-id`` prints RL-184's literal for this machine.
 
-``stamps`` is RL-234 section 6's stamps-only pass: a process of its own, after the hash-only verifier and stage 1
-and before the reservation. It re-derives the census, runs stage 2's own stamps phase on every qualified leg from
-the pinned bytes, and writes one private record beside the reservation's place, never inside it. It converts no
-value member, reserves nothing and spends nothing. It exits 0 when every leg is readable and 2, with a count,
-when a leg returns to the research lead; the record is written either way.
+``stamps`` is RL-234 section 6's stamps-only pass, as amended by RL-236. After the hash-only verifier, it derives
+the stage-1 census and runs stage 2's own stamps phase on every qualified leg from the pinned bytes, before the
+cold pass and stage 1. It writes one private record per manifest beside the reservation's place. It converts
+no value member and reserves nothing. It exits 0 when every leg is readable and 2 when a leg returns to the
+research lead. Both outcomes write the record and print a notice with its counts and bindings.
 
 Exit 0 is success. Exit 2 is a refusal before any scoring input was read: nothing is consumed unless the
 reservation directory already exists, and the notice says why (a refusal's text names records and paths, never a
@@ -91,22 +91,27 @@ def _commit_stage1(snapshot, document):
     _sync_directory(destination.parent)
 
 
-def _stamps_pass(snapshot, document, qualified):
+def _stamps_pass(snapshot, qualified):
     """RL-234 section 6. The gates of the reservation are not this pass's: stamps may be projected with no wait
     on freeze 2 (RL-202 section 1.6). What it stands on is the hash-only verifier (the snapshot ran it), the
     census, and each file's line in the copy attestation and its Check-time pin."""
     if snapshot.native:
         snapshot.require_registered_bindings()
-    if snapshot.row["status"] == "stage1_committed":
-        snapshot.check_stage1(document)             # the legs stage 1 qualified are the committed census's
-    destination = snapshot.restricted.parent / reader.STAMPS_PASS_NAME
+    destination = snapshot.restricted.with_name(reader.STAMPS_PASS_NAME.format(manifest_sha256=snapshot.row["sha256"]))
     reader.require(not os.path.lexists(destination), "a stamps-only pass record already exists")
     record = reader.stamps_pass(snapshot, reader.scoring_sources(snapshot, qualified), qualified)
-    _write_private(destination, reader.canonical(record))
+    payload = reader.canonical(record)
+    _write_private(destination, payload)
     _sync_directory(destination.parent)
+    notice = {name: record[name] for name in (
+        "look_id", "manifest_sha256", "input_record_sha256", "positions_sha256", "counts")}
+    notice["record_sha256"] = reader.digest(payload)
+    status = finish_notice(0, stdout=reader.canonical(notice).decode("utf-8"))
     counts = record["counts"]
     reader.require(counts["readable"] == counts["legs"], f"stamps-only pass: {counts['legs'] - counts['readable']} "
                    f"of {counts['legs']} legs return before the reservation (RL-234 section 6.4)")
+    if status:
+        raise OSError("the stamps-only notice could not be written")
 
 
 def _candidate(snapshot, path):
@@ -187,7 +192,7 @@ def main(argv=None):
             reader.native_intake()                      # stage 2's intake, loaded here and held to the inventory
             reader.require_pinned_modules()             # before a gate passes or a file of a leg is opened
         if arguments.stage == "stamps":
-            _stamps_pass(snapshot, document, qualified)
+            _stamps_pass(snapshot, qualified)
             os._exit(0)
         sources = reader.verify_gates(snapshot, qualified)
         if arguments.stage == "stage1":

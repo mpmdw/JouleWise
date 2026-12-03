@@ -14,3 +14,7 @@ any F2 energy is read, and changes no estimator, threshold, population, print or
 3. The interval ledger is an in-memory stamps decode, not RL-194b's pinned file.
 4. A stamps-only pass runs before the reservation.
 5. `rail_missing` is not supplied, the `clock` shift is zero, and coverage counts each channel against its own period in place of one `hold` period.
+
+## 2026-11-19: RL-190 section 3.3
+
+Piece 1's hand-read (RS411) was signed late. Queue b and the two later kits ran before the signature (RS465). The order of an operational gate was missed; no blinding rule was touched (RLD:22443-22445).

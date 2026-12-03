@@ -12,7 +12,7 @@ file is opened. Section 7.2 (the row-7 carrier) is tested in that module's ``Col
 | ``Ledger`` | section 4: the in-memory interval ledger from the stamps phase |
 | ``Watts`` | section 5: the exact rational and the binary64 guard |
 | ``StampsPass``, ``ValueBlind`` | section 6: the pass as its own process, its one file, RL-195's probe |
-| ``Deviations`` | section 8: the five rows |
+| ``Deviations`` | section 8: the five rows and RL-236's piece-1 section |
 """
 from __future__ import annotations
 
@@ -764,7 +764,8 @@ class Ledger(builder.Scratch):
         snapshot, _, qualified, sources = registered.gates(w.repo)
         with mock.patch.object(native.Leg, "_rails", one_short):
             record = reader.stamps_pass(snapshot, sources, qualified)
-        self.assertEqual(record["counts"], {"legs": 2, "readable": 0, "sites": {"consumer.ledger_mismatch": 2}})
+        counts = record["counts"]
+        self.assertEqual((counts["legs"], counts["readable"], counts["sites"]), (2, 0, {"consumer.ledger_mismatch": 2}))
 
 
 # ------------------------------------------------------------------------------------------- section 5: watts
@@ -1247,7 +1248,11 @@ def mutant(self, quiet):
 
 
 class StampsPass(builder.Scratch):
-    """Section 6: a separate process between stage 1 and the reservation, one private file, and what returns."""
+    """RL-234 section 6 and RL-236: before stage 1, one private file per manifest and a canonical notice."""
+
+    READABLE_COUNTS = {"legs": 2, "readable": 2, "sites": {}, "meter_present": {"true": 2},
+                       "meter_clean": {"true": 2}, "anchor_status": {"bounded": 2},
+                       "trace_fallback_method": {"null": 2}}
 
     @staticmethod
     def planted(**seams):
@@ -1276,7 +1281,8 @@ class StampsPass(builder.Scratch):
                "trace_fallback_method": None}
         self.assertEqual(record, {
             "schema": "joulewise.cadence_description_stamps_pass.v1", "look_id": INST,
-            "manifest_sha256": snapshot.row["sha256"], "counts": {"legs": 2, "readable": 2, "sites": {}},
+            "manifest_sha256": snapshot.row["sha256"], "input_record_sha256": frozen.sha((w.repo / w.RECORD).read_bytes()),
+            "positions_sha256": frozen.sha(reader.canonical(snapshot.positions)), "counts": self.READABLE_COUNTS,
             "legs": {key: row for key in sorted(w.good)}})
         self.assertEqual(list(record["legs"]), sorted(w.good))
         # No stamp and no sample count: beside the leg count and the digest, words, flags and nulls.
@@ -1322,7 +1328,8 @@ class StampsPass(builder.Scratch):
             with self.subTest(label):
                 w = registered.indexed(self.base / str(number), **seams)
                 _, record = self.record(w)
-                self.assertEqual(record["counts"], {"legs": 2, "readable": 1, "sites": {site: 1}})
+                counts = record["counts"]
+                self.assertEqual((counts["legs"], counts["readable"], counts["sites"]), (2, 1, {site: 1}))
                 self.assertEqual({name: record["legs"][key][name] for name in ("readable", "site")},
                                  {"readable": False, "site": site})
                 other = next(name for name in record["legs"] if name != key)
@@ -1362,36 +1369,83 @@ class StampsPass(builder.Scratch):
 
     # ------------------------------------------------------------------------------- the worker's `stamps` stage
     def destination(self, n):
-        return n.private.with_name(reader.STAMPS_PASS_NAME)
+        return n.private.with_name(f"stamps-pass.{n.row['sha256']}.json")
+
+    def assert_notice(self, out, payload):
+        record = json.loads(payload)
+        self.assertEqual(out, reader.canonical({
+            "look_id": INST, "manifest_sha256": record["manifest_sha256"],
+            "input_record_sha256": record["input_record_sha256"], "positions_sha256": record["positions_sha256"],
+            "record_sha256": hashlib.sha256(payload).hexdigest(), "counts": record["counts"],
+        }))
+        for key in record["legs"]:
+            self.assertNotIn(key.encode(), out)
 
     def test_the_stage_runs_as_its_own_process_before_the_reservation(self):
         n = registered.registered(self.base)
         self.assertEqual(n.row["status"], "committed")
-        self.assertEqual(frozen.invoke(n, "stage1")[:3], (0, b"", b""))
-        registered.bind(n)                                                  # the row: stage 1 is committed
         with registered.rl190.device(boundary=True):
             code, out, err, events = frozen.invoke(n, "stamps")
-        self.assertEqual((code, out, err), (0, b"", b""))
+        self.assertEqual((code, err), (0, b""))
         self.assertFalse([event for event in events if event[0] == "reservation_attempt"], events)
         self.assertFalse(os.path.lexists(n.private))                        # no reservation exists
-        self.assertFalse(n.public.exists())
+        self.assertFalse(n.stage.exists() or n.evidence.exists() or n.public.exists())
         destination = self.destination(n)
-        self.assertEqual([path.name for path in destination.parent.iterdir()], [reader.STAMPS_PASS_NAME])
+        self.assertEqual(list(destination.parent.iterdir()), [destination])
         self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o600)
-        snapshot, expected = self.record(n, "stage2")
-        self.assertEqual(destination.read_bytes(), reader.canonical(expected))
-        self.assertEqual(expected["counts"], {"legs": 2, "readable": 2, "sites": {}})
+        _, expected = self.record(n)
+        payload = destination.read_bytes()
+        self.assertEqual(payload, reader.canonical(expected))
+        self.assertEqual(expected["counts"], self.READABLE_COUNTS)
+        self.assert_notice(out, payload)
         written = {event[1] for event in events if event[0] == "write"}
         self.assertEqual(written, {str(destination)})
         # One record: a second pass refuses and leaves the first as it was.
         self.assertEqual(frozen.invoke(n, "stamps")[:3],
                          (2, b"", NOTICE.format("a stamps-only pass record already exists").encode()))
-        self.assertEqual(destination.read_bytes(), reader.canonical(expected))
+        self.assertEqual(destination.read_bytes(), payload)
+        self.assertEqual(frozen.invoke(n, "stage1")[:3], (0, b"", b""))
+        self.assertEqual(frozen.sha(reader.canonical(frozen.read(n.stage)["positions"])), expected["positions_sha256"])
 
-    def test_the_stage_may_run_before_stage_1_is_bound(self):
+    def test_the_stage_refuses_a_stage1_committed_row_before_opening_a_leg(self):
         n = registered.registered(self.base)
-        self.assertEqual(frozen.invoke(n, "stamps")[:3], (0, b"", b""))
-        self.assertTrue(self.destination(n).is_file())
+        self.assertEqual(frozen.invoke(n, "stage1")[:3], (0, b"", b""))
+        registered.bind(n)
+        code, out, err, events = frozen.invoke(n, "stamps")
+        self.assertEqual((code, out, err), (2, b"", NOTICE.format("wrong look ledger status").encode()))
+        self.assertFalse([event for event in events if event[0] in ("open", "write", "reservation_attempt")], events)
+        self.assertEqual(list(self.destination(n).parent.iterdir()), [])
+
+    def test_a_revised_committed_manifest_gets_its_own_record(self):
+        n = registered.registered(self.base)
+        self.assertEqual(frozen.invoke(n, "stamps")[0], 0)
+        original = self.destination(n)
+        original_bytes = original.read_bytes()
+
+        manifest_path = n.row["manifest_path"]
+        manifest = frozen.read(n.repo / manifest_path)
+        input_ref = manifest["inputs"]["record"]
+        input_path = n.repo / input_ref["path"]
+        record = frozen.read(input_path)
+        record["row7"]["rule"] = "revised invented row-7 description"
+        frozen.put(input_path, record)
+        input_ref["sha256"] = frozen.sha(input_path.read_bytes())
+        frozen.put(n.repo / manifest_path, manifest)
+        manifest_sha = frozen.sha((n.repo / manifest_path).read_bytes())
+        registration = n.book.seal("invented revised registration")
+        hashes = dict(n.row["input_hashes"], **{manifest_path: manifest_sha, input_ref["path"]: input_ref["sha256"]})
+        n.row = dict(n.row, sha256=manifest_sha, registration_commit=registration, input_hashes=hashes)
+        frozen.put(n.ledger, {"schema": reader.LEDGER_SCHEMA, "looks": [n.row]})
+        n.book.seal("invented revised commitment")
+
+        code, out, err, _ = frozen.invoke(n, "stamps")
+        self.assertEqual((code, err), (0, b""))
+        revised = self.destination(n)
+        self.assertNotEqual(original, revised)
+        self.assertEqual(set(revised.parent.iterdir()), {original, revised})
+        self.assertEqual(original.read_bytes(), original_bytes)
+        self.assertEqual(frozen.read(revised)["input_record_sha256"], input_ref["sha256"])
+        self.assert_notice(out, revised.read_bytes())
 
     def test_a_leg_that_returns_stops_the_stage_and_is_in_the_record(self):
         def torn(world, key, files):
@@ -1399,21 +1453,47 @@ class StampsPass(builder.Scratch):
                 files["events.jsonl"] += b'{"timestamp_s": 1,\n'
         n = registered.registered(self.base, edit_files=torn)
         code, out, err, _ = frozen.invoke(n, "stamps")
-        self.assertEqual((code, out, err), (2, b"", NOTICE.format(
+        self.assertEqual((code, err), (2, NOTICE.format(
             "stamps-only pass: 1 of 2 legs return before the reservation (RL-234 section 6.4)").encode()))
-        record = json.loads(self.destination(n).read_bytes())
-        self.assertEqual(record["counts"], {"legs": 2, "readable": 1, "sites": {"events.line": 1}})
+        payload = self.destination(n).read_bytes()
+        record = json.loads(payload)
+        self.assertEqual(record["counts"], dict(self.READABLE_COUNTS, readable=1, sites={"events.line": 1},
+                                                meter_present={"true": 1, "null": 1},
+                                                meter_clean={"true": 1, "null": 1}))
+        self.assert_notice(out, payload)
         self.assertEqual(record["legs"][SAMPLED]["site"], "events.line")
         self.assertFalse(os.path.lexists(n.private))
 
+    def test_a_bundle_member_missing_from_the_copy_stops_the_worker(self):
+        def absent(world, key, files):
+            if key == SAMPLED:
+                del files["logs/runtime.log"]
+
+        n = registered.registered(self.base, edit_files=absent)
+        path = next(name for name in self.native_files(n.world, (SAMPLED,)) if name.endswith("/logs/runtime.log"))
+        code, out, err, events = frozen.invoke(n, "stamps")
+        expected = NOTICE.format(f"copy verification omits a per-leg input: {path}").encode()
+        self.assertEqual((code, out, err), (2, b"", expected))
+        self.assertFalse([event for event in events if event[0] in ("open", "reservation_attempt")], events)
+        self.assertEqual(list(self.destination(n).parent.iterdir()), [])
+
     def test_stage_2_runs_after_the_pass_and_does_not_read_its_record(self):
         n = registered.registered(self.base)
+        code, out, err, _ = frozen.invoke(n, "stamps")
+        self.assertEqual((code, err), (0, b""))
+        destination = self.destination(n)
+        self.assert_notice(out, destination.read_bytes())
         self.assertEqual(frozen.invoke(n, "stage1")[:3], (0, b"", b""))
         registered.bind(n)
-        self.assertEqual(frozen.invoke(n, "stamps")[:3], (0, b"", b""))
-        destination = self.destination(n)
         destination.write_bytes(b"not a record\n")
-        self.assertEqual(frozen.invoke(n, "stage2")[:3], (0, b"", b""))
+        audit = f'''
+def reject_pass_read(event, args):
+    if event == "open" and isinstance(args[0], (str, bytes)) and os.fsdecode(args[0]) == {str(destination)!r}:
+        raise AssertionError("stage 2 opened the stamps-only record")
+sys.addaudithook(reject_pass_read)
+'''
+        with mock.patch.dict(frozen.invoke.__globals__, PROBE=frozen.PROBE + audit):
+            self.assertEqual(frozen.invoke(n, "stage2")[:3], (0, b"", b""))
         self.assertTrue(n.public.is_file())
         self.assertEqual({path.name for path in n.private.iterdir()}, set(reader.CUSTODY_NAMES))
         self.assertEqual(destination.read_bytes(), b"not a record\n")
@@ -1427,7 +1507,7 @@ class StampsPass(builder.Scratch):
         child = VALUE_PROBE + f"_probe = ValueProbe({planted_numbers()!r}, log)\nsys.setprofile(_probe)\n"
         with mock.patch.dict(frozen.invoke.__globals__, PROBE=frozen.PROBE + child):
             code, out, err, events = frozen.invoke(n, "stamps")
-        self.assertEqual((code, out, err), (0, b"", b""))
+        self.assertEqual((code, err), (0, b""))
         self.assertEqual([event for event in events if event[0] == "leak"], [])
         called = {tuple(event[1:]) for event in events if event[0] == "called"}
         self.assertLessEqual(STAMP_FUNCTIONS | {("cadence_looks/description.py", "stamps_pass")}, called)
@@ -1437,10 +1517,13 @@ class StampsPass(builder.Scratch):
         payload = b"".join((n.copy / name).read_bytes() for name in self.native_files(n.world, ours["legs"]))
         for text in planted_texts():
             self.assertIn(text.encode(), payload)
-        self.assertEqual(frozen.invoke(plain, "stamps")[:3], (0, b"", b""))
+        self.assert_notice(out, self.destination(n).read_bytes())
+        code, out, err, _ = frozen.invoke(plain, "stamps")
+        self.assertEqual((code, err), (0, b""))
+        self.assert_notice(out, self.destination(plain).read_bytes())
         theirs = json.loads(self.destination(plain).read_bytes())
         self.assertEqual((ours["legs"], ours["counts"]), (theirs["legs"], theirs["counts"]))
-        self.assertEqual(ours["counts"], {"legs": 2, "readable": 2, "sites": {}})
+        self.assertEqual(ours["counts"], self.READABLE_COUNTS)
         for text in planted_texts():
             self.assertNotIn(text.encode(), self.destination(n).read_bytes())
 
@@ -1468,12 +1551,17 @@ class Deviations(unittest.TestCase):
         "period in place of one `hold` period.",
     )
 
-    def test_the_five_rows_are_in_the_looks_deviations_file_verbatim(self):
-        lines = (ROOT / DEVIATIONS).read_text(encoding="utf-8").split("\n")
+    def test_the_five_rows_and_piece_1_section_are_verbatim(self):
+        document = (ROOT / DEVIATIONS).read_text(encoding="utf-8")
+        lines = document.split("\n")
         numbered = [line for line in lines if line[:3] in {f"{number}. " for number in range(1, 10)}]
         self.assertEqual(numbered, [f"{number}. {row}" for number, row in enumerate(self.ROWS, start=1)])
         self.assertIn("RL-234 section 8", "\n".join(lines))
         self.assertIn("2026-12-03", "\n".join(lines))
+        piece = ("## 2026-11-19: RL-190 section 3.3\n\n"
+                 "Piece 1's hand-read (RS411) was signed late. Queue b and the two later kits ran before the signature "
+                 "(RS465). The order of an operational gate was missed; no blinding rule was touched (RLD:22443-22445).\n")
+        self.assertEqual(document[document.rfind("\n## ") + 1:], piece)
 
 
 if __name__ == "__main__":
