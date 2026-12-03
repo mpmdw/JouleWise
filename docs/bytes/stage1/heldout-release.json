@@ -1,0 +1,42 @@
+{
+  "blinding_group": "bytes",
+  "keys": [
+    "Llama-3.3-70B-Instruct-4bit|bytes_synthetic_2048_decode_512|512",
+    "Qwen3-14B-4bit|bytes_synthetic_2048_decode_512|512",
+    "Qwen3-30B-A3B-4bit|bytes_synthetic_2048_decode_512|512",
+    "Qwen3-32B-4bit|bytes_synthetic_2048_decode_512|512",
+    "Qwen3-8B-8bit|bytes_synthetic_2048_decode_512|512",
+    "Qwen3-Next-80B-A3B-Instruct-4bit|bytes_synthetic_2048_decode_512|512",
+    "Qwen3.5-122B-A10B-4bit|bytes_synthetic_2048_decode_512|512"
+  ],
+  "released_utc": "2026-12-03T08:38:54.683183+00:00",
+  "schema": "joulewise.b6_subset_release.v1",
+  "sha256": {
+    "config-105dff1c5258af44.json": "67ee93c8b836ee5813e0e4c33b2ddece2073fa73ed1c03e897c7d521ec1dccd2",
+    "config-37ef863c7a514c9f.json": "3f9b6d53bc9a9512c5dc3af80ef20717b6eaff8b88c102ad18e3ed953d13c8c4",
+    "config-3d13a75c5a7ad321.json": "8b2971e798be948284c4c2fd974840b2f7cafa9b393c97e23d835bcfdda2cffd",
+    "config-432347fb1845145e.json": "dc162df90a7f9b73d335beed40974399e9ba5e9eb43660f477800355d6557769",
+    "config-626f28857e46e60a.json": "d2cc97840349749b8889045e482dcfaec3e68f11b5a1528c0bdaf7e96c539af2",
+    "config-69e305a757ee5e44.json": "f72afa4a6768de82fe363b5bdc0d5ed25ca35b8fbf7ccb3239d779725f989e9a",
+    "config-dadcf7215f2b6bd6.json": "edc034211c9aaf90de2785a347a0aedc15208e248b88bf937b6ba503421778bc",
+    "pack.json": "7ab187d4ed2e71d55f6d277a8bdf97f13d090ec1cd570474b703d052a1d59746"
+  },
+  "stage": "heldout",
+  "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+  "stage1_verification": {
+    "analysis_head": "1873d7d8250ea597c1beb88ff732351589e43b56",
+    "checked_utc": "2026-12-03T08:38:53.886036+00:00",
+    "estimator_sha256": {
+      "joulewise/bytes_analysis.py": "18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71"
+    },
+    "historical_metadata_revisions_checked": 3,
+    "origin_ref": "refs/remotes/origin/records/2026-11-bytes-stage1",
+    "origin_tip_at_push": "f50e80d16552d579c398079f0cc4d5e3a08b7ee1",
+    "origin_tip_checked": "1873d7d8250ea597c1beb88ff732351589e43b56",
+    "predictions_sha256": "a6cb172c58462b76609be5ec532f1a9bcfbe474ea64d7e004e948b3ffaeb5f19",
+    "push_time_authority": "recorded GitHub push activity; verified offline",
+    "pushed_utc": "2026-11-12T20:00:59Z",
+    "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+    "unblinding_journal": "docs/bytes/stage1/unblinding.jsonl"
+  }
+}
