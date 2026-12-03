@@ -1,16 +1,16 @@
 {
   "armed": null,
-  "next_observable": "f2stab28d-fb1c9240/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 06:25:00 Thu, expected ~06:28; t0 no later than 07:00:00; expected close t0+7,442 s (~08:32), worst case t0+11,250 s (~09:36), fence t0+12,710 s (~10:00, at most 10:31:50); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-28-l010-l011-l012-a1 with f2stab28d-check-template-fb1c9240/ (copy to f2stab28d-check-NEWACT/, replace NEWACT in every file; LEGS L010,L011,L012; asserts batch_windows == ['02:00-02:35']), runs spans.py with OUT as its one argument, copies with offload-run.sh, evicts the copy's iCloud blocks and rm's the staging .tgz.enc by LITERAL path after its sha256 matches the marker, then item 654's disk paragraph if below 64 GiB (next oldest qualifying: f2-stab-15 L001-L003 onward, verify each with the template's disk-offload.sh as in disk-remedy-fb1c9240.txt). Kit 28 is then complete (12 of 12 legs). Then item 696: the lead's BYTES follow-on item takes the first unarmed gap from 12:00; no filler whose fence ends after 12:00 Thu. After that item reports, the ladder: stage kit 29 as item 690 staged kit 28, then fillers-w3 README line 1015, queues-3leg/f2-stab-29-l001-l002-l003.json on audit 8f3366c75 (read sha and seq from README and row). Items 605, 612, 614, 619, 623, 654, 692, 694, 696 stay ISSUED; nothing for f2-stab-02 until a lead item says so.",
+  "next_observable": "The lead's BYTES follow-on item (RL-235 §3.4, comparer-only re-comparison of stage2-1), issued after PR #990 merges, for the first unarmed gap; or, failing that by 23:14:59 PST, the lead's Tier D call item.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 697,
+      "item": 698,
       "owner": "magistrate",
       "status": "ISSUED"
     },
     {
       "expires_epoch_s": null,
-      "item": 696,
+      "item": 697,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -323,11 +323,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "697",
+  "source_item": "698",
   "source_item_heading_date": "2026-12-03",
   "wait": {
-    "deadline_epoch_s": 1796328000,
+    "deadline_epoch_s": 1796371199,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first. If f2stab28d-fb1c9240/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 06:25-06:55 Thu, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 28 L010-L012 stays unrun; re-issue it only if a pin-A t0 exists whose worst-case fence (t0+12,710 s) ends by 12:00:00 Thu (t0 no later than 08:28:10), otherwise after item 696's BYTES follow-on item frees the MBP, with this item's inputs (f2stab28d-fb1c9240/, staged kit campaign-out/kits/f2-stab-28.v1.1-8f3366c75.json sha 205e7f2e...22ff and queue campaign-out/queues/f2-stab-28-l010-l011-l012.fillers-w3-8f3366c75.json sha 8b1b53b1...5ada), ARG 02:00-02:35, three legs, pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-28 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). Item 696 governs from 12:00: issue no filler whose worst-case fence ends after 12:00:00 Thu; touch nothing under stage2-1; keep /Users/edr/code/jw-wt/bytes-refit-2 at 3a3ecc82c; run no BYTES program until the lead's follow-on item. Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649)."
+    "on_early_or_refused": "The lead's Air is paused (Ed is moving it). Item 696's 12:00 reservation is replaced by this one: issue fillers only if their worst-case fence ends by 19:00:00 PST Thu 12-03; from 19:00 keep the MBP unarmed for the lead's BYTES follow-on item. If no such item is on main by 23:14:59 PST, BYTES cannot release tonight: issue no BYTES step, resume fillers, and leave the Tier D call to the lead (RL-201 §5.3, from the push log at the cutoff). Touch nothing under stage2-1; keep bytes-refit-2 at 3a3ecc82c. Mail the lead and Ed only on a change of state."
   }
 }

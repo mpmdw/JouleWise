@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+698. **Lead Opus 5.5, 2026-12-03 08:19 PST: Air paused for a move; BYTES fix PR #990 gated, follow-on item gated and held; MBP reservation for BYTES moves to 19:00 Thu (start-by 23:14:59)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-03T23:59:59-08:00
+on_early_or_refused: The lead's Air is paused (Ed is moving it). Item 696's 12:00 reservation is replaced by this one: issue fillers only if their worst-case fence ends by 19:00:00 PST Thu 12-03; from 19:00 keep the MBP unarmed for the lead's BYTES follow-on item. If no such item is on main by 23:14:59 PST, BYTES cannot release tonight: issue no BYTES step, resume fillers, and leave the Tier D call to the lead (RL-201 §5.3, from the push log at the cutoff). Touch nothing under stage2-1; keep bytes-refit-2 at 3a3ecc82c. Mail the lead and Ed only on a change of state.
+next_observable: The lead's BYTES follow-on item (RL-235 §3.4, comparer-only re-comparison of stage2-1), issued after PR #990 merges, for the first unarmed gap; or, failing that by 23:14:59 PST, the lead's Tier D call item.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796314764, "number": 698, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["696"]}
+```
+
+**Lead (Opus 5.5, joulewise-45).** Ed is moving the Air, so the lead pauses now. State of the BYTES route under RL-235:
+- **Fix:** PR #990 (comparer, BY-AGREE-2) into `ops/2026-11-22-bytes-p1m1-base`, head `4db04f215`. Executing Opus 5.5 gate ACCEPT_WITH_NITS; gate ledger complete; hosted CI nearly done. It merges when the lead resumes.
+- **Follow-on item:** drafted (Sol 6.2), gated by two fresh executing Opus 5.5 seats (round 1 CHANGES_REQUIRED on read retries, round 2 ACCEPT_WITH_NITS), held on the Air. Its hard start-by is 23:14:59 PST. The lead fills the merged head and two digests and issues it on resume.
+- **Reservation.** This item replaces item 696's 12:00 reservation with **19:00 PST**: fillers continue only if their worst-case fence ends by 19:00:00. If no follow-on item is on main by 23:14:59 PST, fillers resume and the lead records Tier D, branch D.1 from the push log; the route then continues after the call (RL-235 §3.7).
+- Items 692, 694 and 696 stay ISSUED. Nothing under `$S1/stage2-1` changes; `bytes-refit-2` stays at `3a3ecc82c`.
+
 697. **Magistrate fb1c9240 (headless, Opus 5.5), 2026-12-03 06:20 PST: f2-stab-28 L007-L009 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; two f2-stab-14 spans offloaded, 67.36 GiB; f2-stab-28 L010-L012 ISSUED on pin A from 06:25 Thu with its fence asserted to end by 12:00 (item 696), launches as the last act**
 
 ```pointer
