@@ -26,7 +26,9 @@ from unittest.mock import patch
 
 from joulewise.cadence_looks import controls_dc_certificates as certify
 from joulewise.cadence_looks import controls_reader as reader
+from joulewise.cadence_looks import controls_run as worker
 from joulewise.cadence_looks import controls_time_fields as blind
+from joulewise.cadence_looks import custody_pins
 from joulewise.cadence_looks.controls_analysis import ScriptKind
 from joulewise.cadence_looks.controls_inputs import IDS
 from joulewise.cadence_looks.controls_layout import GateRefusal
@@ -304,6 +306,94 @@ class DcRoutingTests(TestCase):
             certify.routing(inputs, {})
 
 
+class CheckedSpanTests(TestCase):
+    """What makes a pinned span Checked is stated once, in ``custody_pins.checked_span_problems``; stage 1's worker
+    and this command both refuse on it. No fixture world: a hand-built pin list and Checks text."""
+
+    @staticmethod
+    def pin_list():
+        rows = []
+        for index, span in enumerate(SPANS, 1):
+            row = dict(span_id=span, runner_commit=registrar.RUNNER, close_item=2 * index - 1, check_item=2 * index,
+                       files=[dict(path="runner_receipt.json", sha256=digest(span.encode()), size=1)])
+            row["offload_manifest_sha256"] = custody_pins.offload_manifest_bytes_sha256(row)
+            rows.append(row)
+        return canonical(dict(schema=custody_pins.SCHEMA, spans=rows))
+
+    @staticmethod
+    def checks(document, **changes):
+        """The Checks text for a pin list: per span a Close item and a Check item naming the manifest digest.
+        ``changes`` replaces one item's line by number (None drops it)."""
+        items = {}
+        for span in document["spans"]:
+            items[span["close_item"]] = f"{span['close_item']}. **Synthetic close {span['span_id']}**"
+            items[span["check_item"]] = (f"{span['check_item']}. **Synthetic Check {span['span_id']} "
+                                         f"{span['offload_manifest_sha256']}**")
+        items.update({int(key.removeprefix("item")): line for key, line in changes.items()})
+        return "\n\n".join(line for _, line in sorted(items.items()) if line is not None) + "\n"
+
+    def stage1_check(self, pins_raw, text):
+        """Stage 1's own input check (``controls_run._check_inputs``) on a pin list and the Checks text of its
+        authorized commit. ``self.built`` is how many times it went on to build the inputs."""
+        commit = "c" * 40
+        book = SimpleNamespace(git=lambda *_: (commit + "\n").encode(), blob=lambda *_: text.encode())
+        authorization = SimpleNamespace(book=book, revision=commit, verify_authorized_prerequisites=lambda *_: None)
+        binding = dict(checks_commit=commit, input_pins_sha256=digest(pins_raw), kit_sha256="0" * 64,
+                       runner_commit=registrar.RUNNER)
+        files = {"input-pins.json": pins_raw, "issued-kit.json": b"synthetic kit"}
+        with patch.object(worker, "_private", lambda path, expected=None, **_: files[path.name]), \
+                patch("joulewise.cadence_looks.controls_inputs.make_inputs",
+                      return_value=SimpleNamespace(sources=None)) as build:
+            try:
+                worker._check_inputs(authorization, binding, Path("/synthetic-private"), Path("/synthetic-source"))
+            finally:
+                self.built = build.call_count
+
+    def test_both_callers_accept_a_checked_pair_and_refuse_every_broken_chain(self):
+        raw = self.pin_list()
+        document = json.loads(raw)
+        first, second = document["spans"]
+        full = first["offload_manifest_sha256"]
+        good = self.checks(document)
+        abbreviated = self.checks(document, item2=f"2. **Synthetic Check {SPANS[0]} {full[:8]}…{full[-3:]}**")
+        for text in (good, abbreviated):
+            self.assertEqual(custody_pins.checked_span_problems(document, text), [])
+            self.assertEqual(certify._checked_pins(raw, text), document)
+            self.stage1_check(raw, text)
+            self.assertEqual(self.built, 1)
+        broken = {
+            "the Check item names another digest": dict(item2=f"2. **Synthetic Check {SPANS[0]} {'0' * 64}**"),
+            "the Check item names the digest but not the span": dict(item2=f"2. **Synthetic Check {full}**"),
+            "the Check item is absent": dict(item2=None),
+            "the Close item is absent": dict(item1=None),
+            "the Close item names the other span": dict(item1=f"1. **Synthetic close {SPANS[1]}**"),
+            "the second span's Close item is absent": dict(item3=None),
+            "the second span's Check item names the first span's digest":
+                dict(item4=f"4. **Synthetic Check {SPANS[1]} {full}**"),
+        }
+        self.assertNotEqual(full, second["offload_manifest_sha256"])
+        cases = {label: self.checks(document, **changes) for label, changes in broken.items()}
+        # An item number that appears twice names no single item.
+        cases["the Close item appears twice"] = good + f"\n1. **Synthetic close {SPANS[0]}**\n"
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                self.assertTrue(custody_pins.checked_span_problems(document, text))
+                with self.assertRaises(GateRefusal) as caught:
+                    certify._checked_pins(raw, text)
+                self.assertEqual(caught.exception.notice, "REFUSE PREFLIGHT INPUT_BINDING\n")
+                with self.assertRaises(GateRefusal) as caught:
+                    self.stage1_check(raw, text)
+                self.assertEqual((caught.exception.notice, self.built), ("REFUSE PREFLIGHT FREEZE\n", 0))
+
+
+class CommandWithoutDocstringsTests(TestCase):
+    def test_a_usage_error_is_the_closed_token_under_python_OO(self):
+        # ``python3 -OO`` drops docstrings; the parser must not need one to refuse a usage error by its token.
+        result = subprocess.run([sys.executable, "-B", "-OO", "-m", certify.__name__, "pins"],
+                                capture_output=True, check=False, cwd=ROOT)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (2, b"", b"REFUSE DC-CERT USAGE\n"))
+
+
 class DcCertificateTests(TestCase):
     @classmethod
     def setUpClass(cls):
@@ -320,6 +410,8 @@ class DcCertificateTests(TestCase):
     def world(self, name, build=None):
         directory = self.base / name
         directory.mkdir()
+        # A world is tens of megabytes and four workers share a CI runner's disk: drop it with its test.
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
         return World(directory, self.pristine, build)
 
     @staticmethod
@@ -757,7 +849,7 @@ class DcCertificateTests(TestCase):
         argv = world.certify_argv()
         argv[argv.index("--checks-commit") + 1] = side
         self.assertEqual(world.cli(argv), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
-        # The old caller-supplied text flag no longer exists.
+        # There is no caller-supplied text flag.
         argv = world.certify_argv()
         argv[argv.index("--book"):argv.index("--book") + 2] = ["--run-state", str(world.run_state)]
         self.assertEqual(world.cli(argv), (2, b"", b"REFUSE DC-CERT USAGE\n"))

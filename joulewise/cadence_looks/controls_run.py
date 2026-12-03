@@ -16,7 +16,7 @@ from .controls_manifest import (
     require_episode_identifier, require_identifier, validate_stage1_identifiers, verify_freeze, verify_stage1,
 )
 from .controls_print import LOOK_ID, ControlsRefusal, Refusal, _hex_pin
-from .custody_pins import check_chain_problems, load_pin_list, run_state_item
+from .custody_pins import checked_span_problems, load_pin_list
 from .qualification_manifest import _decode
 
 
@@ -72,11 +72,7 @@ def _check_inputs(authorization, binding, private, source):
         require_identifier(row["span_id"], BOUND_SPAN_ID_PATTERN)
     pins = load_pin_list(pins_raw)
     checks = book.blob(check_revision, "RUN_STATE.md").decode("utf-8")
-    _require(not check_chain_problems(pins, checks))
-    for span in pins["spans"]:
-        close = run_state_item(checks, span["close_item"])
-        check = run_state_item(checks, span["check_item"])
-        _require(close is not None and check is not None and span["span_id"] in close and span["span_id"] in check)
+    _require(not checked_span_problems(pins, checks))
     kit_raw = _private(private / "issued-kit.json", binding["kit_sha256"])
     inputs = make_inputs(source, private, kit_raw, pins["spans"], binding["runner_commit"])
     authorization.verify_authorized_prerequisites(binding, inputs.sources)

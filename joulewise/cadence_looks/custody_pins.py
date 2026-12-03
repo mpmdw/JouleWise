@@ -173,6 +173,20 @@ def check_chain_problems(doc, run_state_text):
     return problems
 
 
+def checked_span_problems(doc, run_state_text):
+    """Problems binding each pinned span to its public Close and Check items: the Check item names the span's
+    offload manifest (``check_chain_problems``), and the Close item and the Check item each exist once and name the
+    span. This is the one statement of a Checked span: stage 1 of ``lm-ctl-01`` and the pre-claim certificate
+    command both refuse on any problem, so the two cannot drift apart."""
+    problems = check_chain_problems(doc, run_state_text)
+    for span in doc["spans"]:
+        for label, key in (("Close", "close_item"), ("Check", "check_item")):
+            item = run_state_item(run_state_text, span[key])
+            if item is None or span["span_id"] not in item:
+                problems.append(f"{span['span_id']}: RUN_STATE has no single {label} item {span[key]} naming the span")
+    return problems
+
+
 def chain_link(doc, run_state_text):
     """Per span, how its Check item names the offload manifest: ``full``, ``abbreviated`` or ``absent``."""
     out = {}

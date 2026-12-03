@@ -275,10 +275,11 @@ def _kit_role(kit_raw):
 
 
 def _checked_pins(pins_raw, run_state_text):
-    """The pin list, refused unless each span's pins chain to its Check item as stage 1 requires. The bytes pass
-    the closed pin-list projection before the decoder sees them."""
+    """The pin list, refused unless each span's pins chain to its Check item by the rule stage 1 applies
+    (``custody_pins.checked_span_problems``). The bytes pass the closed pin-list projection before the decoder
+    sees them."""
     from .controls_manifest import BOUND_SPAN_ID_PATTERN, RosterIdentifierError, require_identifier
-    from .custody_pins import SCHEMA, PinRefusal, check_chain_problems, load_pin_list, run_state_item
+    from .custody_pins import SCHEMA, PinRefusal, checked_span_problems, load_pin_list
 
     try:
         project_json(pins_raw, _PINS_SHAPE, strict=True)
@@ -291,11 +292,7 @@ def _checked_pins(pins_raw, run_state_text):
         raise GateRefusal("ROSTER_IDENTIFIER") from error
     except (PinRefusal, TimeFieldError, KeyError, TypeError, ValueError) as error:
         raise GateRefusal("INPUT_BINDING") from error
-    _require(len(pins["spans"]) == 2 and not check_chain_problems(pins, run_state_text))
-    for span in pins["spans"]:
-        close = run_state_item(run_state_text, span["close_item"])
-        check = run_state_item(run_state_text, span["check_item"])
-        _require(close is not None and check is not None and span["span_id"] in close and span["span_id"] in check)
+    _require(len(pins["spans"]) == 2 and not checked_span_problems(pins, run_state_text))
     return pins
 
 
@@ -614,7 +611,8 @@ def _commit_argument(value):
 
 
 def _parser():
-    parser = _Parser(prog="controls_dc_certificates", description=__doc__.split("\n", 1)[0])
+    # A literal, not the module docstring: ``python3 -OO`` drops docstrings.
+    parser = _Parser(prog="controls_dc_certificates", description="Pre-claim blind DC-in certificates for lm-ctl-01.")
     operations = parser.add_subparsers(dest="operation", required=True, parser_class=_Parser)
     for name in ("pins", "certify"):
         command = operations.add_parser(name)
