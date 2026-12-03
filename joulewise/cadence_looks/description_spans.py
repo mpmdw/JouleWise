@@ -115,6 +115,40 @@ def _problem(at, text):
     raise Refusal(f"span index {at}: {text}")
 
 
+def _record_problem(at, text):
+    raise Refusal(f"input record {at}: {text}")
+
+
+def row7(raw, attempts, sample):
+    """RL-234 section 7.2: the row-7 carrier is the input record's ``row7`` member. It holds one entry per index
+    span, in index order, each with a Q1 record and a desk-final; a hand table on exactly the spans of ``sample``
+    (the manifest's ``inputs.row7_sample``); and that list is the record's own sample. Each is a file reference the
+    once-only review read (RLD:23307): nothing here opens one, and the verdicts are that review's."""
+    record = decode(raw)
+    member = record.get("row7") if type(record) is dict else None
+    if type(member) is not dict or type(member.get("records")) is not list:
+        _record_problem("row7", "the input record holds no row7 member with a records list (RL-234 section 7.2)")
+    records = member["records"]
+    if (any(type(entry) is not dict or type(entry.get("span_id")) is not str for entry in records)
+            or [entry["span_id"] for entry in records] != list(attempts)):
+        _record_problem("row7.records", "not one entry per index span, in index order")
+    for entry in records:
+        for role in ("q1", "desk_final"):
+            if not _file_reference(entry.get(role)):
+                _record_problem("row7.records", f"{entry['span_id']} has no {role} reference of a path and a sha256")
+        if entry.get("hand_table") is not None and not _file_reference(entry["hand_table"]):
+            _record_problem("row7.records", f"{entry['span_id']}: hand_table is not a reference of a path and a sha256")
+    if {entry["span_id"] for entry in records if entry.get("hand_table") is not None} != set(sample):
+        _record_problem("row7.records", "a hand_table is not on exactly the spans of inputs.row7_sample")
+    if member.get("sample") != list(sample):
+        _record_problem("row7.sample", "inputs.row7_sample is not the record's own sample")
+
+
+def _file_reference(value):
+    return (type(value) is dict and type(value.get("path")) is str and bool(value["path"])
+            and type(value.get("sha256")) is str and _SHA.fullmatch(value["sha256"]) is not None)
+
+
 class SpanIndex:
     """The rows of the input record's ``span_index`` member: one per issued span, each attempt ID, each Check
     item and each (kit, leg) at most once. The record's own structure is its writer's to check; the manifest

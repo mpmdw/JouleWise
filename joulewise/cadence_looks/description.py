@@ -11,13 +11,15 @@ pin A's runner wrote, through one front end (``description_pin_a``). A span's ID
 it under, taken from the one span index, which is the ``span_index`` member of the input record the manifest pins,
 and matched on seven rows (``description_spans``). Freeze 2 is decided by the audited row-scoped reader behind
 the one function ``freeze2_authority`` (``description_freeze2``), at stage 1 and again before the reservation,
-and no file of the look's own tree authorizes it. Row-7 desk records are owed on the sample the manifest names.
-On the look's own ledger layout no gate passes unless the manifest pins its inputs
+and no file of the look's own tree authorizes it. The row-7 carrier is that record's ``row7`` member (RL-234
+section 7.2). On the look's own ledger layout no gate passes unless the manifest pins its inputs
 (``Snapshot.require_registered_bindings``), and stage 1 commits an evidence record beside the census.
 
-Stage 2 here still opens the three per-leg value files of the acceptance suite's fixtures. RL-233 section 2 found
-that no custody holds two of them and that none is to be prepared: its native intake is not built, and under
-pins every real leg refuses at the gates.
+Under RL-234, with ``inputs`` stage 2 reads each qualified leg from the files pin A wrote: its run bundle and its
+span's receipt-listed meter stream, each pinned, through ``description_native``. Every ``support`` member is built
+in memory and no file is written. The same module's stamps phase runs alone, as the ``stamps`` stage of the
+worker, before the reservation (section 6). A manifest with no ``inputs``, which only a synthetic book has, still
+opens the three per-leg value files of the acceptance suite's fixtures.
 
 The frozen acceptance contract of PR #868 names this path, the entry points ``Snapshot``, ``census``,
 ``verify_gates`` and ``score``, and the schemas lm-inst-01.{stage1,output,restricted}.schema.json. lm-ctl-01 reads
@@ -74,6 +76,8 @@ AUTHORITY = {"first_native": "authority/native.json", "piece1": "authority/piece
              "cold": "authority/cold.json", "copy": "authority/copy.json"}
 RULING = re.compile(r"RL-[0-9]+[a-z]?")
 STAGE1_EVIDENCE_SCHEMA = "joulewise.cadence_description_stage1_evidence.v1"
+STAMPS_PASS_SCHEMA = "joulewise.cadence_description_stamps_pass.v1"
+STAMPS_PASS_NAME = "stamps-pass.json"
 # What the registered look's manifest must carry (RL-194, RL-194b, RL-230 sections 2.2 and 6.3, RL-233 section
 # 1.6). The span index is not a file of its own: it is the ``span_index`` member of the one input record.
 PRODUCTION_INPUTS = ("pins", "record", "row7_sample")
@@ -358,8 +362,9 @@ class Snapshot:
         self.ledger_path = production if self.native else "LOOKS.json"
         self.ledger = decode(self.book.working(self.ledger_path, self.book.head))
         self.row = _select_row(self.ledger, look)
-        require(self.row.get("status") == ("committed" if stage == "stage1" else "stage1_committed"),
-                "wrong look ledger status")
+        # The stamps-only pass (RL-234 section 6) reserves nothing and may run on either side of stage 1's commit.
+        statuses = {"stage1": ("committed",), "stamps": ("committed", "stage1_committed")}
+        require(self.row.get("status") in statuses.get(stage, ("stage1_committed",)), "wrong look ledger status")
         require(token(self.row.get("execution_host"), HOST), "the ledger row names no RL-184 execution host")
         self.commit, self.unpointed_commit = _binding_commit(self.book, self.ledger_path, self.row)
         self.registration = self.row["registration_commit"]
@@ -539,6 +544,9 @@ class Snapshot:
                     and all(type(span) is str and bool(span) for span in sample), "invalid row-7 sample list")
             require(self.span_index is not None and set(sample) <= self.span_index.rows.keys(),
                     "the row-7 sample names a span the index does not hold")
+            # RL-234 section 7.2: a Q1 record and a desk-final on every span, a hand table on exactly this sample,
+            # and this list the record's own.
+            spans.row7(raw, self.span_index.rows, sample)
             self.row7_sample = frozenset(sample)
 
     # --------------------------------------------------------------------------------------------- destinations
@@ -843,12 +851,15 @@ def _member(snapshot, references, kit, kit_sha):
     require(type(references.get("receipt")) is str, "invalid position source inventory")
     prefix = relative(spans.role_path("receipt", references["receipt"])).parent.as_posix()
     directory = prefix.removeprefix("ops/")
-    sampled = True
-    if snapshot.row7_sample is not None:
-        # RL-230 section 6.3 item 1: row-7 evidence is owed on the sample the manifest names, not on every span.
-        require(indexed, "a row-7 sample needs the span index that names its spans")
+    desk, sampled = DESK_RECORDS, False
+    if snapshot.pin_a_records:
+        # RL-234 section 7.2: under ``inputs`` the row-7 carrier is the input record's ``row7`` member, checked
+        # once where the snapshot binds it. The ``ops/<dir>/<role>.json`` projections are not on this route:
+        # nothing writes them. The evidence still says which spans the sample names.
+        require(indexed and snapshot.row7_sample is not None,
+                "inputs name no row-7 sample: the input record's row7 member cannot be checked (RL-234 section 7.2)")
+        desk = ()
         sampled = snapshot.span_index.for_directory(directory)["attempt_id"] in snapshot.row7_sample
-    desk = DESK_RECORDS if sampled else ()
     expected = {"leg_record": f"{prefix}/legs/{leg_id}/leg_record.json", **{role: f"{prefix}/{role}.json" for role in desk}}
     if not indexed:
         expected["issue"] = f"{prefix}/issue.json"      # with an index, its row is the typed issue record
@@ -905,8 +916,7 @@ def _member(snapshot, references, kit, kit_sha):
     position = {"disposition": f"not_qualified:{reasons[0]}" if reasons else "qualified", "reasons": reasons,
                 "loaded_flag": op["loaded_flag"], "receipt": references["receipt"], "span_id": span_id,
                 "attempt": attempt, "span_leg_index": roster.index(leg_id), "over_time_budget": _wall(op, kit)}
-    provenance = _span_provenance(snapshot, span_id, span_source, references["receipt"], raw, receipt,
-                                  bool(desk) and snapshot.row7_sample is not None)
+    provenance = _span_provenance(snapshot, span_id, span_source, references["receipt"], raw, receipt, sampled)
     # RL-233 section 1.5: a leg that is not complete realised a decode of 0, whatever count its record carries.
     # The copied count stays in ``op``, where the predicates above read it.
     realised = op["decode_tokens"] if op["leg_status"] == "complete" else 0
@@ -1204,6 +1214,16 @@ def verify_gates(snapshot, qualified):
         gate = snapshot.doc(AUTHORITY[name])
         require(gate["gate"] == ("native" if name == "first_native" else name) and gate["passed"] is True,
                 "hand-read gate pending")
+    return scoring_sources(snapshot, qualified)
+
+
+def scoring_sources(snapshot, qualified):
+    """Each qualified leg's scoring paths, unopened: every one is a line of the copy attestation, and under
+    ``inputs`` equal to its Check-time pin.
+
+    Under ``inputs`` (RL-234 section 2) a leg's files are pin A's: the members of its run bundle, below its span's
+    directory, and the meter streams its span's receipt lists, each by the sha256 the receipt gives it. With no
+    ``inputs`` they are the three value files of the acceptance suite's fixtures."""
     attestation = snapshot.copy
     require(attestation["verified"] is True and attestation["receipt_commit"] == snapshot.receipts
             and attestation["execution_host"] == snapshot.row["execution_host"],
@@ -1212,21 +1232,56 @@ def verify_gates(snapshot, qualified):
     for name, sha in entries.items():
         relative(name)
         require(token(sha, SHA), "malformed copy attestation entry")
+
+    def attested(name, receipt_sha=None):
+        require(name in entries, "copy verification omits a per-leg input")
+        if snapshot.input_files is not None:
+            pin = snapshot.input_files.get(name)
+            require(pin is not None and pin["sha256"] == entries[name],
+                    "copy verification differs from the Check-time input pin")
+            require(receipt_sha in (None, pin["sha256"]), "a meter stream differs from the sha256 its receipt lists")
+        return exact_file(snapshot.copy_root / relative(name))
+
     sources = {}
     for key, detail in qualified.items():
-        sources[key] = {}
-        for filename in VALUE_FILES:
-            # Under pins a leg's streams lie in its span's directory, which the census took from the receipt's
-            # own path: nothing here reads a receipt field.
-            name = (f"{key}/{filename}" if snapshot.input_files is None
-                    else f"{detail[4]['span_directory']}/legs/{key.split('/')[1]}/{filename}")
-            require(name in entries, "copy verification omits a per-leg input")
-            if snapshot.input_files is not None:
-                pin = snapshot.input_files.get(name)
-                require(pin is not None and pin["sha256"] == entries[name],
-                        "copy verification differs from the Check-time input pin")
-            sources[key][filename] = exact_file(snapshot.copy_root / relative(name))
+        if not snapshot.pin_a_records:
+            sources[key] = {filename: attested(f"{key}/{filename}") for filename in VALUE_FILES}
+            continue
+        # The span's directory is the one the census took from the receipt's own path.
+        directory = detail[4]["span_directory"]
+        bundle = f"{directory}/{pin_a.bundle_directory(detail[0], key)}"
+        streams = pin_a.meter_streams(detail[1], span=directory)
+        sources[key] = {"bundle": {member: attested(f"{bundle}/{member}") for member in pin_a.BUNDLE_MEMBERS},
+                        "streams": {path: attested(f"{directory}/{path}", sha) for path, sha in streams}}
     return sources
+
+
+def native_intake():
+    """The native intake and the pinned-input reader, imported where a stage needs them: stage 1 parses no value
+    file and loads neither. The worker calls this and then checks its imports against the inventory before any
+    file of a leg is opened."""
+    from . import description_native as native
+    from .description_inputs import PinnedInput
+    return native, PinnedInput
+
+
+def native_legs(snapshot, sources, qualified):
+    """Under ``inputs``: the qualified legs as native intake objects, span by span, over inputs that serve only
+    the bytes their pins verify (RL-194a item 5). A span's streams are shared by its legs. Nothing is opened."""
+    native, PinnedInput = native_intake()
+
+    def pinned(path):
+        return PinnedInput(path, snapshot.input_files[path.relative_to(snapshot.copy_root).as_posix()])
+
+    by_span = {}
+    for key, detail in qualified.items():
+        legs, streams = by_span.setdefault(detail[4]["span_directory"], ([], {}))
+        for name, path in sources[key]["streams"].items():
+            if name not in streams:
+                streams[name] = native.Stream(name, pinned(path))
+        legs.append(native.Leg(key, detail, {member: pinned(path) for member, path in sources[key]["bundle"].items()},
+                               [streams[name] for name in sources[key]["streams"]]))
+    return [legs for legs, _ in by_span.values()]
 
 
 # ---------------------------------------------------------------------------------------------------- stage 2
@@ -1234,20 +1289,52 @@ def score(snapshot, sources, qualified, mark_read):
     """The four custody tables, keyed by position. The only function that opens a scoring file."""
     tables = {name.removesuffix(".json"): {} for name in CUSTODY_NAMES if name.endswith(".json")}
     pinned = _load_step3(snapshot.step3_code) if qualified else None
+    if snapshot.pin_a_records:
+        for legs in native_legs(snapshot, sources, qualified):
+            mark_read()
+            # RL-234 section 4: every leg of the span has its ledger, from stamps alone, before any value of the
+            # span's shared stream is converted.
+            for leg in legs:
+                leg.stamps()
+            for leg in legs:
+                for name, value in leg.values(mark_read, pinned).items():
+                    tables[name][leg.key] = value
+        return printed({name: {key: table[key] for key in qualified} for name, table in tables.items()})
     for key, detail in qualified.items():
         paths = sources[key]
-        if snapshot.input_files is not None:
-            from .description_inputs import PinnedInput     # stage 2 hashes the bytes it parses (RL-194a item 5)
-            paths = {name: PinnedInput(path, snapshot.input_files[path.relative_to(snapshot.copy_root).as_posix()])
-                     for name, path in paths.items()}
         mark_read()
         with paths["support.json"].open("rb") as stream:
             support, sensors = _support_metadata(stream)
-            signal = Signals(support, paths, mark_read, pinned, sensor_source=(stream, sensors) if sensors else None,
-                             has_input_pins=snapshot.input_files is not None)
+            signal = Signals(support, paths, mark_read, pinned, sensor_source=(stream, sensors) if sensors else None)
             for name, value in prints.leg_values(signal, detail).items():
                 tables[name][key] = value
     return printed(tables)
+
+
+def stamps_pass(snapshot, sources, qualified):
+    """RL-234 section 6: stage 2's own stamps phase, the same functions on the same pinned bytes, on every leg
+    stage 1 qualifies, before the reservation. Returns the one private record: per leg ``readable`` or the first
+    refusal's site, ``meter_present`` and ``meter_clean``, and the anchor's ``status`` and
+    ``trace_fallback_method``. It carries no stamp and no sample count, and stage 2 does not read it."""
+    require(snapshot.pin_a_records, "the stamps-only pass reads pin A's files, and the manifest pins no inputs")
+    native, _ = native_intake()
+    legs, sites = {}, {}
+    for span in native_legs(snapshot, sources, qualified):
+        for leg in span:
+            site = None
+            try:
+                leg.stamps()
+                if leg.ledger_mismatch:
+                    site = "consumer.ledger_mismatch"       # section 4: a count above zero comes back
+            except native.NativeRefusal as refusal:
+                site = refusal.site
+            legs[leg.key] = {"readable": site is None, "site": site, **leg.facts}
+            if site is not None:
+                sites[site] = sites.get(site, 0) + 1
+    return {"schema": STAMPS_PASS_SCHEMA, "look_id": snapshot.look, "manifest_sha256": snapshot.row["sha256"],
+            "counts": {"legs": len(legs), "readable": len(legs) - sum(sites.values()),
+                       "sites": dict(sorted(sites.items()))},
+            "legs": {key: legs[key] for key in qualified}}
 
 
 def interval_ledger_mismatches(tables):
@@ -1259,30 +1346,96 @@ def interval_ledger_mismatches(tables):
 EXECUTABLE_DEPENDENCIES = {
     "joulewise/__init__.py":
         "df98d6ea46fd21ec24bb8fc4c208e4e01f5167e6c7f2af36490781779d5710cc",
+    "joulewise/adapters/__init__.py":
+        "ccc3710fba6346c4e61e7610cab91de92de68c74d09d66b590ff51aa7a3a9db5",
+    "joulewise/adapters/local_transport.py":
+        "e371c9cc048eaa85b4b6d9d1f17347afe14aee66933ad506ccaab90b7f28560a",
+    "joulewise/adapters/mock_runtime.py":
+        "2180340a78dd6869521d7808c2fb57886408ee46f751ce29fe8604af0b78f3f1",
+    "joulewise/adapters/mock_spec_runtime.py":
+        "0b7dd1ffa6c0038ae4197d5ab9f62f117b0cd909fe6bab81f5fa1a460ae9dd04",
+    "joulewise/adapters/mock_telemetry.py":
+        "647e58b8397068887051244f31b5427f27f420c69950da47826bd3294590262a",
+    "joulewise/adapters/powermetrics.py":
+        "70f47086b2445e88d0cb25ed2d47751dfd99843d0cf1e149f2fe630c5116e5e4",
+    "joulewise/adapters/suite_control.py":
+        "7beb52f73346bdc1614227c7bb2e89f96846bd58c6a1f90e1831157e4157064b",
+    "joulewise/aggregate.py":
+        "16cbe1a91a4b9e6cf85dd324ff49eabbc46887d8704b23f270be44e9a3a95d7e",
+    "joulewise/align/__init__.py":
+        "f3294b63711afd38e8835adc151743e9a79e9789a316405e7bdabe7832b0f5a2",
+    "joulewise/align/apple/__init__.py":
+        "f3a57f373cf1112684248c0335b71a4eb62a5c11a751e06e7c38d297b686eb4f",
+    "joulewise/align/apple/sampler.py":
+        "988e335f81613f19de904c29a83a073ebbfdaf2a4f213f05f218fa3ff2a4a233",
+    "joulewise/align/records.py":
+        "d5b8f8583716ba5419c0c84710ffec30735128a31b056830767dca6d13cccf93",
+    "joulewise/analysis_run_cache.py":
+        "6eb99fe2f621fc4741ebd5e8063d9444499ec315b88d74c8bc716dec2ba60de7",
+    "joulewise/arm_readiness.py":
+        "235ea8d0e970deacda44a081a917e1e874007ef0e68d5ec31c1b94a228f3496a",
+    "joulewise/authentication_io.py":
+        "5a959cfe09b932bb043945b95e939cac56b23febf519cc9f08dce780f336c492",
     "joulewise/axi_decode_config.py":
         "fab53ea66a636458bb8c36f0c5f5f3f014478db8351e246746c9b6bc7c62dd93",
+    "joulewise/bundle.py":
+        "871d71c71082fc01da6534c82095ce8932a1caa31202c82fd72837be0d9ef1d8",
+    "joulewise/bundle_read.py":
+        "8eeae4f575d59447d372ac7184362365cce3b118125791465069ae1a14218403",
+    "joulewise/cadence_looks/controls_time_fields.py":
+        "c83a9f3aaff34b70b4464ff4f0b5bb395cedb9b5671eba9763fdb1a7218bbb67",
     "joulewise/cadence_looks/custody_pins.py":
         "7996c6dd262ca961ed46ffe36fff8ddc26fc3d4fb3d826de38bb6bda16742d82",
     "joulewise/cadence_looks/description_freeze2.py":
         "07654115e5212aef1fa96f9368feea6c2744e047b5de170147b18930f5c66446",
     "joulewise/cadence_looks/description_inputs.py":
         "2982fb746d8df9d391e333b57f266c1833d4832e2117da563f2423c906ca69ed",
+    "joulewise/cadence_looks/description_native.py":
+        "780a45afd1559af6eee2d636788e104e5d0fd4e82259b9f03fa3b6a5602fab01",
     "joulewise/cadence_looks/description_pin_a.py":
-        "50b55d4f94425b5b2dc0ac8fad37955243d4522ddb97ab8efa11a2efc00dc858",
+        "a56f2542677a6ec39129f6f19e0c0853b899cc018eadbb141750d96801fe7f4b",
     "joulewise/cadence_looks/description_prints.py":
-        "97b1c76d46ed832de2f9e56be7ffeb9419c4970c8a5503d60ddc0aec657cd4b2",
+        "fc6814f3ed3fa64bb00e3be67152edb1f46a12a4e3f6b75dc99621a4c9f97112",
     "joulewise/cadence_looks/description_spans.py":
-        "3f03a779b4604311b65c3a5025b63a299338d04856b8ee1103da83a367918155",
+        "dd352dd034cd93d7eb2c5939d1d92707062065eb31311179785cd49538f5212f",
     "joulewise/cadence_looks/description_verify.py":
         "4a601d6ad12e911d638974b263d9dbb3da70b5e9f423673c08588a5bbbe33fbd",
     "joulewise/cadence_looks/description_worker.py":
-        "c9b780d822259da37ccd32a54f70628537b7e637a08e040708b8b40ce0fc86d0",
+        "5cf4a4bac95aeed60955b395876c94208aa848523b680acede4152a3719902bc",
     "joulewise/cadence_looks/transfer_release.py":
         "9f826ee253b4f4039d5172c3e3535b6003e9499593bf3166907bb15d4776d953",
+    "joulewise/clock.py":
+        "410d75dbc2d9b3ef50f02dde79a1feb9645c9705faf0f17217bdb11416f85734",
+    "joulewise/clock_reference.py":
+        "d727c22ea9331f38dea38942c54c06b35b37eee111331aa3ad9069ef4bcdb3b5",
+    "joulewise/cooldown_anchor.py":
+        "fbcc30dcfd3e31b2785927fc5cbee8ed9a1e2abf817a10d5b960ed283b64783d",
+    "joulewise/external/__init__.py":
+        "368cf26e48aa87f2bf0816009947df03bfaa75276c58e30e2cdbc84e3f14835c",
+    "joulewise/external/km003c_parse.py":
+        "1c909f80a1ff14e76bd15f36251cf4302ee3198d727edb70d0a881851b5f6fc9",
+    "joulewise/hazards/__init__.py":
+        "e958d609c38580148c62901e2ad118b8091ca6c580b12aead901c63534e4581a",
+    "joulewise/hazards/smc.py":
+        "c1896f0c4fd8510ab4a2273927d4d71d8cc7a1a6940928117ba50d8441f70351",
+    "joulewise/identity_pins.py":
+        "a102a7712559d62294db46836da9f900ee5281701ae366bf08c69287cc99e109",
     "joulewise/idle_admission.py":
         "9dc6b5d45c1dc138a13195b64cd1ca23eac0427c864063f26e274775b5a5a79e",
+    "joulewise/interfaces.py":
+        "461097c71ee0ebb999d32ef063f50b5d573255b5769d1f5904f4645d9d209cdf",
+    "joulewise/kernel_clock.py":
+        "306753287372d799f96ec49936a837789acb7f1e16a87cdc1eeb3806c570c6f0",
+    "joulewise/network_time_off.py":
+        "64001994e8d0eb37c917da92c2d04b1e261c59f2d4ed7474f50400c541d201d3",
+    "joulewise/provenance.py":
+        "d9323ee6e902b8aea09db2a04276b5260c3865989b146a09f00d68fc857bc67f",
     "joulewise/schemas.py":
         "f47fbf68c2c4a931854995d1258425b476c4bc8a686dfccf011d9caef092cc3b",
+    "joulewise/suite.py":
+        "c4067f04098a3fa0dfe93a6253064c0bf5060c41d824dadb532876331cf2b34d",
+    "joulewise/uncertainty_evidence.py":
+        "b583f35affb33394532424295ac70261b895e1b6f2faa6ec87ee89c79cd94ae8",
     "joulewise/validation.py":
         "82bb03f3aed626446298d186e845b7fe75b3371ca6cbabd7160946bd8e7bfcfd",
     "scripts/cadence_description_run.py":

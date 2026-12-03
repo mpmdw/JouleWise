@@ -31,6 +31,7 @@ MIN_SAMPLE_COVERAGE_PERCENT = 99            # RL-166 Q7, applied to each descrip
 SIDECAR_GAP_NS = 2 * NS_PER_SECOND          # U1 for the sidecar and for DC-in
 RECOVERY_WINDOW_S = 10                      # RL-188 section 4.2: contiguous 10 s windows from the common anchor
 INTERVAL_LEDGER_MISMATCH = "interval_ledger_mismatch"
+PRE_TURN_CHANNELS = ("rail", "dc", "sidecar")
 RAIL_CSV_COLUMNS = ("interval_start_s", "interval_end_s", "timestamp_s", "source", "rail", "power_w")
 # RL-194b puts the ledger mismatch above RL-191 section 1.1's eight ranks; the value class follows the refusals.
 REASON_RANK = (INTERVAL_LEDGER_MISMATCH, "rail_manifest", "meter_absent", "meter_contaminated", "coverage",
@@ -254,15 +255,29 @@ class Signals:
         self.mark_read = mark_read
         self.pinned = pinned
         self.has_input_pins = has_input_pins
+        # ``sensor_source`` is the fixture's (stream, byte span) of an undecoded ``sensors`` member, or an object
+        # with ``names`` and ``readings()`` (the native intake's): either way nothing is decoded before admission.
         self._sensor_source = sensor_source
-        self.sensor_names = (sensor_source[1].names if sensor_source is not None else tuple(sorted(
-            {name for record in support.get("sensors") or () if isinstance(record, dict)
-             for name in record if name != "fan_keys"})))
+        if sensor_source is None:
+            self.sensor_names = tuple(sorted({name for record in support.get("sensors") or ()
+                                              if isinstance(record, dict) for name in record if name != "fan_keys"}))
+        else:
+            self.sensor_names = (sensor_source[1] if isinstance(sensor_source, tuple) else sensor_source).names
         self.sum_admitted = support["rail_manifest"] == list(RAILS)       # RL-185 section 4, in order
-        self.periods_ns = {}
-        for name in ("hold", "rail_edge", "dc_edge"):
-            self.periods_ns[name] = time_ns(support["sample_period_s"][name])
-            require(self.periods_ns[name] > 0, "invalid sample period")
+        periods = support["sample_period_s"]
+        self.periods_ns = {name: time_ns(periods[name]) for name in ("rail_edge", "dc_edge")}
+        if "pre_turn" in periods:
+            # RL-234 section 2: no native number is "the hold period". Each channel is counted against its own
+            # period before the turn: the rails', DC-in's and the sidecar's.
+            require("hold" not in periods and periods["pre_turn"].keys() == set(PRE_TURN_CHANNELS),
+                    "invalid pre-turn sample periods")
+            self.pre_turn_ns = {channel: time_ns(periods["pre_turn"][channel]) for channel in PRE_TURN_CHANNELS}
+        else:
+            # A scalar ``hold`` keeps its meaning: one period for all three before the turn.
+            self.periods_ns["hold"] = time_ns(periods["hold"])
+            self.pre_turn_ns = dict.fromkeys(PRE_TURN_CHANNELS, self.periods_ns["hold"])
+        require(all(period > 0 for period in (*self.periods_ns.values(), *self.pre_turn_ns.values())),
+                "invalid sample period")
         self.stamps_ns = {name: time_ns(support[name]) for name in (
             "turn_start_s", "first_token_s", "last_token_s", "warmup_stage_raw_s", "completion_log_raw_s",
             "sampling_started_raw_s") if support.get(name) is not None}
@@ -400,21 +415,22 @@ class Signals:
         return self._rail_end
 
     # ------------------------------------------------------------------------------------------ interval admission
-    def _minimum(self, a, b, fast):
-        """99 % of the samples the interval's nominal periods expect, summed across the cadence change."""
-        slow = self.periods_ns["hold"]
+    def _minimum(self, a, b, slow, fast):
+        """99 % of the samples the interval's nominal periods expect, summed across the cadence change:
+        ``slow`` is the channel's period before the turn and ``fast`` its period from the turn on."""
         split = min(b, max(a, self.turn_ns))
         return -(-MIN_SAMPLE_COVERAGE_PERCENT * ((split - a) * fast + (b - split) * slow) // (100 * slow * fast))
 
     def _coverage_passes(self, channel, a, b, rail_support):
+        before = self.pre_turn_ns
         if channel == "dc_in":
-            if _count(self.meter_ns, a, b) < self._minimum(a, b, self.periods_ns["dc_edge"]):
+            if _count(self.meter_ns, a, b) < self._minimum(a, b, before["dc"], self.periods_ns["dc_edge"]):
                 return False
         elif rail_support:
-            minimum = self._minimum(a, b, self.periods_ns["rail_edge"])
+            minimum = self._minimum(a, b, before["rail"], self.periods_ns["rail_edge"])
             if any(_count(rail.starts, a, b) < minimum for rail in rail_support):
                 return False
-        return _count(self.sidecar_ns, a, b) >= self._minimum(a, b, self.periods_ns["hold"])
+        return _count(self.sidecar_ns, a, b) >= self._minimum(a, b, before["sidecar"], before["sidecar"])
 
     def _meter_brackets(self, a, b):
         left, right = bisect_right(self.meter_ns, a) - 1, bisect_left(self.meter_ns, b)
@@ -436,7 +452,7 @@ class Signals:
                                        for i in range(*brackets)):
                 return "meter_gap"
         # RL-191 section 1.7: an uncovered rail run is cut at the cadence change, each part against its own limit.
-        slow = max(NS_PER_SECOND, 5 * self.periods_ns["hold"])
+        slow = max(NS_PER_SECOND, 5 * self.pre_turn_ns["rail"])
         fast = max(NS_PER_SECOND, 5 * self.periods_ns["rail_edge"])
         for rail in rail_support:
             for left, right in rail.gaps(a, b):
@@ -477,6 +493,8 @@ class Signals:
         if channel == "sidecar":
             if self._sensor_source is None:
                 return self.meta.get("sensors") or []
+            if not isinstance(self._sensor_source, tuple):
+                return self._sensor_source.readings()
             stream, span = self._sensor_source
             stream.seek(span.start)
             return decode(stream.read(span.end - span.start), parse_float=exact, parse_int=exact)
@@ -797,6 +815,16 @@ def _edges(signal, hold, decode, turn, first, last, quiet, prompt):
     return result
 
 
+def leg_stamps(signal, detail):
+    """What a leg's prints stand on that is no value: the recorded identities against the ledger, the turn's
+    three stamps in order, and the hold's start. Returns (turn start, first token, last token, hold start)."""
+    signal.reconcile()
+    turn_start, first, last = (signal.stamps_ns[name] for name in ("turn_start_s", "first_token_s", "last_token_s"))
+    require(turn_start < first < last, "invalid projected turn stamps")
+    quiet = next(lo for lo, hi in detail[0]["quiet_spans_ns"] if hi - lo >= HOLD_NS)
+    return turn_start, first, last, quiet
+
+
 def leg_values(signal, detail):
     """One qualified leg's four tables, exact; ``detail`` is its stage-1 (leg record, ..., token row)."""
     try:
@@ -805,9 +833,7 @@ def leg_values(signal, detail):
         # RL-194b: every print of the leg is null with this reason; the leg stays in n_legs and the look goes on.
         return {name: missing(INTERVAL_LEDGER_MISMATCH) for name in ("hold", "turn", "gain", "edges")}
     op, row = detail[0], detail[-1]
-    turn_start, first, last = (signal.stamps_ns[name] for name in ("turn_start_s", "first_token_s", "last_token_s"))
-    require(turn_start < first < last, "invalid projected turn stamps")
-    quiet = next(lo for lo, hi in op["quiet_spans_ns"] if hi - lo >= HOLD_NS)
+    turn_start, first, last, quiet = leg_stamps(signal, detail)
     hold = _closed_hold(_hold(signal, quiet))
     baseline = {channel: hold[channel]["mean_w"] for channel in CHANNELS}
     energy = {channel: _above_hold(signal, channel, baseline[channel], turn_start, last + NS_PER_SECOND, average=False)

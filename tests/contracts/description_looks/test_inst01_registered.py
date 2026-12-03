@@ -33,6 +33,7 @@ from joulewise.cadence_looks import description_worker as worker
 from joulewise.cadence_looks.custody_pins import SCHEMA as PIN_SCHEMA, offload_manifest_bytes_sha256
 
 from . import frozen_suite
+from . import native_fixture as native
 from . import test_inst01_builder as builder
 
 frozen = frozen_suite.frozen_module("test_desc_looks_acceptance")
@@ -69,11 +70,13 @@ def runner_admits(op, typed):
             and op["decode_cap_reached"] is True and typed["power_mode"] == "Automatic")
 
 
-def pin_a_leg_record(typed, op, plan):
+def pin_a_leg_record(typed, op, plan, turn_start_ns=None):
     """A leg record in pin A's shape (PA:435-437): spec, attempts, and the runtime result's kept members. A leg
     that did not complete carries the nulls pin A's runtime writes there."""
     complete = op["leg_status"] == "complete"
-    result = {"leg_id": op["leg_id"], "leg_status": op["leg_status"], "bundle": f"runs/invented-{op['leg_id']}",
+    result = {"leg_id": op["leg_id"], "leg_status": op["leg_status"],
+              "bundle": f"runs/cadence-{typed['kit_id']}-{op['leg_id']}", "turn_start_ns": turn_start_ns,
+              "turn_end_ns": None if turn_start_ns is None else turn_start_ns + 15 * native.NS,
               "member_status": "succeeded", "g0_outcome": op["g0_outcome"],
               "g0_released": op["g0_outcome"] == "released", "g0_wait_s": 300, "g0_timeout_s": 1200, "quiet_s": 600,
               "prefill_chars": 1000, "prefill_tokens": op["prefill_tokens"], "decode_cap": plan["decode_tokens"],
@@ -92,11 +95,17 @@ def pin_a_step(name, offset, rc=0):
     return {"name": name, "started": stamp(offset), "rc": rc, "result": {"rc": rc}, "ended": stamp(offset + 1)}
 
 
-def pin_a_receipt(typed, ops):
+def pin_a_receipt(typed, ops, streams=()):
     """A span receipt in pin A's shape (PA:317-323, 396, 433, 551-559), from an invented typed receipt and its
     legs' invented typed records, in roster order. ``ops`` holds the legs that ran. Pin A appends a leg's row when
     the leg starts (PA:396), so a span that closed between legs has a row for each leg before the close and none
-    after; its ``rc`` and ``span_result`` say so and judge nothing."""
+    after; its ``rc`` and ``span_result`` say so and judge nothing. ``streams`` are the meter feed's files, as
+    (path below the span, bytes): the runner lists each with its sha256 (PA:528-542)."""
+    feeds = {"hazards": {"files": []}}
+    if streams:
+        feeds["meter"] = {"stop": {"rc": 0}, "files": [
+            {"path": "hazards/meter/monitor.log", "sha256": "d" * 64},
+            *({"path": path, "sha256": frozen.sha(payload)} for path, payload in streams)]}
     legs = typed["legs"]
     ran = [leg for leg in legs if leg in ops]
     rows = [{"leg_id": leg, "attempts": [pin_a_attempt(ops[leg])], "budget_s": ops[leg]["leg_budget_s"],
@@ -109,7 +118,7 @@ def pin_a_receipt(typed, ops):
             "roster": list(legs), "batch_windows": [WINDOW],
             "steps": [pin_a_step("plan", 1), pin_a_step("soak", 2),
                       *(pin_a_step(f"{leg}.a1", 10 + n) for n, leg in enumerate(ran))],
-            "legs": rows, "feeds": {}, "rc": 0 if whole else 2, "soak_reference": "soak/invented-reference",
+            "legs": rows, "feeds": feeds, "rc": 0 if whole else 2, "soak_reference": "soak/invented-reference",
             "span_result": "complete" if whole else "partial", "legs_finished": len(ran), "legs_planned": len(legs),
             "load_redos_used": 0, "ended": stamp(5000)}
 
@@ -117,9 +126,13 @@ def pin_a_receipt(typed, ops):
 class IndexedWorld(frozen.World):
     """The frozen World as the registered look takes its inputs (RL-230, RL-232, RL-233). Each span's receipt and
     leg records are in pin A's own shape and in a directory named by its issued attempt ID; no per-span issue
-    projection exists; row-7 desk records exist for the named sample only; every file of a span's offload is
-    pinned and an invented Check item names the offload manifest in its labelled field; and the manifest pins the
-    one input record, whose ``span_index`` member holds the index rows.
+    projection and no desk projection exists; every file of a span's offload is pinned and an invented Check item
+    names the offload manifest in its labelled field; and the manifest pins the one input record, whose
+    ``span_index`` member holds the index rows and whose ``row7`` member is the row-7 carrier (RL-234 section 7.2).
+
+    Stage 2's files are pin A's too (RL-234 section 2): each leg that held its 600 s has a run bundle below its
+    span's directory, and each span one receipt-listed meter stream, from ``native_fixture``. The three value
+    files of the frozen fixtures are not in the copy. A span's legs follow one another on the monotonic clock.
 
     ``unrun`` names positions whose span closed before their leg started: the receipt keeps them on its roster and
     has no row for them, no leg record and no stream exist, and the roster carries each as a drop the lead's
@@ -137,12 +150,15 @@ class IndexedWorld(frozen.World):
     edit_record = staticmethod(lambda world, record: None)
     edit_manifest = staticmethod(lambda world, manifest: None)
     edit_cold = staticmethod(lambda world, cold: None)
+    edit_bundle = staticmethod(lambda world, key, bundle: None)
+    edit_stream = staticmethod(lambda world, attempt, stream: None)
+    edit_files = staticmethod(lambda world, key, files: None)
     printed = staticmethod(lambda digest: f"{digest[:8]}…{digest[-5:]}")
     check_text = staticmethod(lambda span, printed: f"encrypted cloud offload, manifest {len(span['files'])} files; "
                               f"enc sha256 `{'e' * 8}…{'e' * 4}`, manifest sha256 `{printed}`; done")
 
     def __init__(self, *args, **options):
-        self.spans, self.issued = {}, {}
+        self.spans, self.issued, self.bundles, self.streams = {}, {}, {}, {}
         super().__init__(*args, **options)
 
     def named(self, name, rel, doc):
@@ -171,39 +187,59 @@ class IndexedWorld(frozen.World):
             directory = attempt + (STAMP if set(keys.values()) & set(self.stamped) else "")
             self.issued[directory] = typed          # what the lead issued: the index is written from this
             ran = {leg: key for leg, key in keys.items() if key not in self.unrun}
-            ops = {leg: self.records[key][0] for leg, key in ran.items()}
-            receipt = pin_a_receipt(typed, ops)
+            # Each leg that ran keeps its typed record's quiet spans, moved to its own place on the span's clock.
+            ops, quiet = {}, {}
+            for place, leg in enumerate(typed["legs"]):
+                if leg in ran:
+                    op = self.records[ran[leg]][0]
+                    shift = native.FIRST_QUIET_NS + place * native.LEG_SPACING_NS
+                    ops[leg] = dict(op, quiet_spans_ns=[[low + shift, high + shift] for low, high in op["quiet_spans_ns"]])
+                    quiet[leg] = next((low for low, high in ops[leg]["quiet_spans_ns"] if high - low >= reader.HOLD_NS),
+                                      None)
+            tokens = {leg: op["decode_tokens"] if op["leg_status"] == "complete" else 0 for leg, op in ops.items()}
+            bundles, stream = native.span(typed["kit_id"], {leg: (quiet[leg], tokens[leg]) for leg in ops
+                                                            if quiet[leg] is not None}) if any(
+                value is not None for value in quiet.values()) else ({}, None)
+            streams = []
+            if stream is not None:
+                type(self).edit_stream(self, attempt, stream)
+                self.streams[attempt] = stream
+                streams.append(("hazards/meter/stream-001.jsonl", stream.payload()))
+            receipt = pin_a_receipt(typed, ops, streams)
             type(self).edit_receipt(self, attempt, receipt)
-            sampled = bool(set(ran.values()) & set(self.SAMPLE))
-            desk = {role: dict(frozen.read(old / f"{role}.json"), span_id=attempt) for role in reader.DESK_RECORDS}
             records = {}
             for leg, key in ran.items():
                 op, _, plan, _ = self.records[key]
-                records[leg] = pin_a_leg_record(typed, op, plan)
+                turn = bundles[leg].times.turn_start if leg in bundles else None
+                records[leg] = pin_a_leg_record(typed, ops[leg], plan, turn)
                 type(self).edit_leg_record(self, key, records[leg])
             shutil.rmtree(old)
             new, target = self.repo / "ops" / directory, self.copy / directory
             frozen.put(new / "runner_receipt.json", receipt)
             frozen.put(target / "runner_receipt.json", (new / "runner_receipt.json").read_bytes())
-            for role, record in desk.items() if sampled else ():
-                frozen.put(new / f"{role}.json", record)
+            for path, payload in streams:
+                frozen.put(target / path, payload)
             for refs in members:
                 key = refs["key"]
                 kit_id, leg = key.split("/")
                 self.spans[key] = (attempt, directory)
+                shutil.rmtree(self.copy / key)          # the frozen fixture's three value files: no custody holds them
                 if key in self.unrun:
-                    shutil.rmtree(self.copy / key)
                     self.end_without_member(refs, f"ops/{directory}/runner_receipt.json")
                 else:
                     name = f"legs/{leg}/leg_record.json"
                     frozen.put(new / name, records[leg])
-                    (target / "legs").mkdir(parents=True, exist_ok=True)
-                    (self.copy / key).rename(target / "legs" / leg)
                     frozen.put(target / name, (new / name).read_bytes())
+                    if leg in bundles:
+                        type(self).edit_bundle(self, key, bundles[leg])
+                        self.bundles[key] = bundles[leg]
+                        files = bundles[leg].files()
+                        type(self).edit_files(self, key, files)
+                        for member, payload in files.items():
+                            frozen.put(target / "legs" / leg / "runtime" / bundles[leg].name / member, payload)
                     refs.clear()
                     refs.update(key=key, receipt=f"ops/{directory}/runner_receipt.json",
-                                leg_record=f"ops/{directory}/{name}",
-                                **({role: f"ops/{directory}/{role}.json" for role in desk} if sampled else {}))
+                                leg_record=f"ops/{directory}/{name}")
                     type(self).edit_refs(self, refs)
                 if not any((self.copy / kit_id).iterdir()):
                     (self.copy / kit_id).rmdir()
@@ -260,8 +296,20 @@ class IndexedWorld(frozen.World):
                          "batch_window_check_printed": WINDOW})
         type(self).edit_index(self, rows)
         self.index_rows = rows
+        attempts = list(dict.fromkeys(row["attempt_id"] for row in rows))
+        sample = [attempt for attempt in attempts if attempt in {self.spans[key][0] for key in self.SAMPLE}]
+
+        def reference(role, attempt):       # {path, sha256, selector}, as PR #988's module writes one
+            return {"path": f"desk/{attempt}/{role}.json", "sha256": frozen.sha(f"{role} {attempt}".encode()),
+                    "selector": None}
         record = {"schema": "joulewise.lm_inst_01_input_record.v1", "look_id": INST, "status": "final",
-                  "span_index": rows, "arg_named_spans": [row["attempt_id"] for row in rows]}
+                  "span_index": rows, "arg_named_spans": [row["attempt_id"] for row in rows],
+                  "row7": {"rule": "invented: RL-179 register row 7", "required_spans": [], "seed": 230,
+                           "sample": sample, "piece1_hand_read": {},
+                           "records": [{"span_id": attempt, "q1": reference("q1", attempt),
+                                        "desk_final": reference("desk_final", attempt),
+                                        "hand_table": reference("hand_table", attempt) if attempt in sample else None}
+                                       for attempt in attempts]}}
         type(self).edit_record(self, record)
         written = {self.PINS: frozen.wire(document), self.RECORD: frozen.wire(record)}
         for name, payload in written.items():
@@ -272,7 +320,7 @@ class IndexedWorld(frozen.World):
         manifest["inputs"] = {
             "pins": {"path": self.PINS, "sha256": frozen.sha(written[self.PINS])},
             "record": {"path": self.RECORD, "sha256": frozen.sha(written[self.RECORD])},
-            "row7_sample": [self.spans[key][0] for key in self.SAMPLE]}
+            "row7_sample": sample}
         manifest["freeze2"]["coefficients_sha256"] = self.freeze["freeze2_sha256"]
         manifest["outputs"]["counts"] = ["n_legs", reader.INTERVAL_LEDGER_COUNT]
         schema = reader.PIN_PATHS["manifest_schema"]
@@ -1034,8 +1082,11 @@ class PinnedInputs(builder.Scratch):
     """RL-194 conditions 1 to 3, RL-194a section 1 and RL-194b, on a book whose manifest pins its inputs. Under
     RL-233 section 1.2 such a book holds pin A's records, so these moved here from the builder module."""
 
-    def stream(self, w, key, name):
-        return w.copy / w.spans[key][1] / "legs" / key.split("/")[1] / name
+    def native_files(self, w, key):
+        """One file of the leg's run bundle and its span's meter stream, as the verified copy holds them."""
+        directory = w.copy / w.spans[key][1]
+        return {"a bundle member": directory / "legs" / key.split("/")[1] / "runtime" / w.bundles[key].name
+                / "power_trace.csv", "the meter stream": directory / "hazards" / "meter" / "stream-001.jsonl"}
 
     def test_pinned_census_scores_and_counts_mismatches(self):
         w = indexed(self.base)
@@ -1047,23 +1098,70 @@ class PinnedInputs(builder.Scratch):
         tables = reader.score(snapshot, sources, qualified, lambda: None)
         self.assertEqual(set(tables["hold"]), set(w.good))
         self.assertTrue(all(type(row["gpu_rail"]["mean_w"]) is float for row in tables["hold"].values()))
+        self.assertTrue(all(type(row["dc_in"]["mean_w"]) is float for row in tables["hold"].values()))
         self.assertEqual(reader.interval_ledger_mismatches(tables), 0)
+        # RL-234 section 2: the sources are pin A's files and nothing else. No file of the frozen fixtures' three
+        # is in the copy, and stage 2 wrote none.
+        for key in qualified:
+            self.assertEqual(set(sources[key]), {"bundle", "streams"})
+            self.assertEqual(tuple(sources[key]["bundle"]), pin_a.BUNDLE_MEMBERS)
+        names = {path.name for path in w.copy.rglob("*") if path.is_file()}
+        self.assertFalse(names & {"support.json", "dc_points.csv"}, names)      # `power_trace.csv` is pin A's own
 
     def test_a_changed_stream_fails_the_hash_only_verifier_before_the_census(self):
-        w = indexed(self.base)
-        stream = self.stream(w, sorted(w.good)[0], "dc_points.csv")
-        stream.write_bytes(stream.read_bytes() + b"9999,1\n")
-        with mock.patch.object(reader, "census", side_effect=AssertionError("census ran")):
-            with self.assertRaises(verify.PinRefusal):
-                reader.Snapshot(w.repo, INST, "stage1")
+        for number, label in enumerate(("a bundle member", "the meter stream")):
+            with self.subTest(label):
+                w = indexed(self.base / str(number))
+                stream = self.native_files(w, sorted(w.good)[0])[label]
+                stream.write_bytes(stream.read_bytes() + b"9999,1\n")
+                with mock.patch.object(reader, "census", side_effect=AssertionError("census ran")):
+                    with self.assertRaises(verify.PinRefusal):
+                        reader.Snapshot(w.repo, INST, "stage1")
 
     def test_a_stream_changed_after_the_verifier_refuses_at_its_stage2_open(self):
-        w = indexed(self.base)
-        snapshot, _, qualified, sources = gates(w.repo)
-        stream = sources[sorted(qualified)[0]]["power_trace.csv"]
-        stream.write_bytes(stream.read_bytes().replace(b"powermetrics", b"powermetricz", 1))
-        with self.assertRaises(verify.PinRefusal):
-            reader.score(snapshot, sources, qualified, lambda: None)
+        for number, label in enumerate(("a bundle member", "the meter stream")):
+            for phase in ("stage 2", "the stamps-only pass"):
+                with self.subTest(label, phase=phase):
+                    w = indexed(self.base / f"{number}-{phase[:5].strip()}")
+                    snapshot, _, qualified, sources = gates(w.repo)
+                    stream = self.native_files(w, sorted(qualified)[0])[label]
+                    payload = stream.read_bytes()
+                    stream.write_bytes(payload[:-2] + b"9\n")           # the same size, other bytes
+                    with self.assertRaises(verify.PinRefusal):
+                        if phase == "stage 2":
+                            reader.score(snapshot, sources, qualified, lambda: None)
+                        else:                                       # a custody failure is no leg's "site"
+                            reader.stamps_pass(snapshot, sources, qualified)
+
+    def test_a_native_file_the_copy_or_the_receipt_does_not_carry_refuses_at_the_gates(self):
+        """Each bundle member and each receipt-listed stream is owed a pin and a line in the copy attestation, and
+        a stream's pin is the sha256 its receipt lists. A file the look would open and nothing vouches for stops
+        stage 1 too: no leg is scored round it."""
+        key = SAMPLED
+
+        def absent(world, key_, files):
+            if key_ == key:
+                del files["logs/runtime.log"]
+
+        def another_stream(world, attempt, receipt):
+            if attempt == attempt_of(key):
+                next(item for item in receipt["feeds"]["meter"]["files"]
+                     if item["path"].endswith("stream-001.jsonl"))["sha256"] = "5" * 64
+
+        def no_bundle(world, key_, record):
+            if key_ == key:
+                record["result"]["bundle"] = "runs/another-name"
+        cases = {"a member the copy does not hold": ({"edit_files": absent}, "copy verification omits a per-leg input"),
+                 "a stream the receipt lists under another digest": ({"edit_receipt": another_stream},
+                                                                     "differs from the sha256 its receipt lists"),
+                 "a bundle of another name": ({"edit_leg_record": no_bundle}, "bundle")}
+        for number, (label, (seams, pattern)) in enumerate(cases.items()):
+            with self.subTest(label):
+                w = indexed(self.base / str(number), **seams)
+                snapshot = reader.Snapshot(w.repo, INST, "stage1")
+                _, qualified = reader.census(snapshot)
+                with self.assertRaisesRegex(reader.Refusal, pattern):
+                    reader.verify_gates(snapshot, qualified)
 
     def test_a_receipt_passes_its_pin_before_it_is_decoded(self):
         def wrong_pin(world, document):
@@ -1536,26 +1634,81 @@ class ColdPassAndSample(builder.Scratch):
     """Gate M1: row-7 evidence is owed on the manifest's named sample (RL-230 section 6.3 item 1), and the cold
     pass is the named ruling whose separate drop and not-qualified lists are this census's (RL-190 3.1, 3.5)."""
 
-    def test_desk_records_are_required_on_the_sample_and_only_there(self):
-        def carried(world, refs):
-            if refs["key"] == "f2-inst-03/L002":            # not sampled: a desk reference there is an error
-                refs["hand_table"] = str(Path(refs["receipt"]).parent / "hand_table.json")
+    def test_row_7_is_the_input_records_member(self):
+        """RL-234 section 7.2: one row7 entry per index span with a Q1 and a desk-final, a hand table on exactly
+        the manifest's sample, and that sample the record's own. Nothing opens a referenced file."""
+        sampled, other = attempt_of(SAMPLED), attempt_of("f2-inst-03/L002")
 
-        def failed(world, refs):
-            if refs["key"] == SAMPLED:
-                path = world.repo / refs["hand_table"]
-                frozen.put(path, dict(frozen.read(path), passed=False))
+        def entry(record, attempt):
+            return next(item for item in record["row7"]["records"] if item["span_id"] == attempt)
 
-        def missing(world, refs):
-            if refs["key"] == SAMPLED:
-                del refs["q1"]
-        gates(indexed(self.base / "ok").repo)
-        for label, seam, pattern in (("unsampled span with a desk record", carried, "invalid position source inventory"),
-                                     ("sampled span whose hand table failed", failed, "desk evidence does not prove"),
-                                     ("sampled span without its Q1", missing, "invalid position source inventory")):
+        def edit(change):
+            return lambda world, record: change(record)
+        cases = {
+            "no row7 member": (lambda record: record.pop("row7"), "holds no row7 member"),
+            "no records list": (lambda record: record["row7"].update(records={}), "holds no row7 member"),
+            "a span with no entry": (lambda record: record["row7"]["records"].pop(), "not one entry per index span"),
+            "an entry twice": (lambda record: record["row7"]["records"].append(dict(record["row7"]["records"][0])),
+                               "not one entry per index span"),
+            "entries out of index order": (lambda record: record["row7"]["records"].reverse(),
+                                           "not one entry per index span, in index order"),
+            "an entry for no index span": (lambda record: record["row7"]["records"][0].update(span_id="cq-x-l001-a1"),
+                                           "not one entry per index span"),
+            "no Q1": (lambda record: entry(record, other).update(q1=None), rf"{other} has no q1 reference"),
+            "a Q1 with no digest": (lambda record: entry(record, other)["q1"].pop("sha256"),
+                                    rf"{other} has no q1 reference"),
+            "no desk-final": (lambda record: entry(record, sampled).pop("desk_final"),
+                              rf"{sampled} has no desk_final reference"),
+            "a hand table that is no reference": (lambda record: entry(record, sampled).update(hand_table="passed"),
+                                                  rf"{sampled}: hand_table is not a reference"),
+            "a sampled span with no hand table": (lambda record: entry(record, sampled).update(hand_table=None),
+                                                  "hand_table is not on exactly the spans of inputs.row7_sample"),
+            "a hand table off the sample": (
+                lambda record: entry(record, other).update(hand_table=dict(entry(record, sampled)["hand_table"])),
+                "hand_table is not on exactly the spans of inputs.row7_sample"),
+            "another sample list": (lambda record: record["row7"].update(sample=[sampled, other]),
+                                    "inputs.row7_sample is not the record's own sample"),
+            "no sample list": (lambda record: record["row7"].pop("sample"),
+                               "inputs.row7_sample is not the record's own sample"),
+        }
+        w = indexed(self.base / "ok")
+        gates(w.repo)
+        record = frozen.read(w.repo / w.RECORD)
+        self.assertEqual([item["span_id"] for item in record["row7"]["records"]],
+                         [row["attempt_id"] for row in record["span_index"]])
+        self.assertEqual(record["row7"]["sample"], [sampled])
+        for number, (label, (change, pattern)) in enumerate(cases.items()):
             with self.subTest(label):
-                with self.assertRaisesRegex(reader.Refusal, pattern):
-                    gates(indexed(self.base / label.replace(" ", "-"), edit_refs=seam).repo)
+                broken = indexed(self.base / str(number), edit_record=edit(change))
+                with mock.patch.object(reader, "census", side_effect=AssertionError("census ran")):
+                    with self.assertRaisesRegex(reader.Refusal, f"input record row7.*{pattern}"):
+                        reader.Snapshot(broken.repo, INST, "stage1")
+
+    def test_no_desk_projection_is_read_on_the_registered_route(self):
+        """RL-234 section 7.2 drops ``ops/<dir>/<role>.json``: no position may name one, sampled or not, and the
+        registered world holds none."""
+        w = indexed(self.base / "ok")
+        self.assertFalse([path for path in (w.repo / "ops").rglob("*.json") if path.stem in reader.DESK_RECORDS])
+        for refs in frozen.read(w.repo / "roster.json")["rows"]:
+            self.assertFalse(set(refs) & set(reader.DESK_RECORDS), refs)
+        for number, key in enumerate((SAMPLED, "f2-inst-03/L002")):
+            for role in reader.DESK_RECORDS:
+                def carried(world, refs, key=key, role=role):
+                    if refs["key"] == key:
+                        path = Path(refs["receipt"]).parent / f"{role}.json"
+                        frozen.put(world.repo / path, {"span_id": attempt_of(key), "passed": True, "final": True})
+                        refs[role] = str(path)
+                with self.subTest(key, role=role):
+                    with self.assertRaisesRegex(reader.Refusal, "invalid position source inventory"):
+                        gates(indexed(self.base / f"{number}-{role}", edit_refs=carried).repo)
+
+    def test_a_manifest_with_no_sample_cannot_check_the_row_7_member(self):
+        def unbound(world, manifest):
+            del manifest["inputs"]["row7_sample"]
+        w = indexed(self.base, edit_manifest=unbound)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        with self.assertRaisesRegex(reader.Refusal, r"inputs name no row-7 sample.*RL-234 section 7\.2"):
+            reader.census(snapshot)
 
     def test_the_sample_names_spans_of_the_roster(self):
         def unknown(world, manifest):

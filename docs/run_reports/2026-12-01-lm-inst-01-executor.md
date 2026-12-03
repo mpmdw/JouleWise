@@ -6,18 +6,147 @@ Draft PR #986, branch `look/2026-12-01-inst01-executor`, cut from `origin/main` 
 are not built. No custody, energy, power, meter, transcript, sealed or restricted file was opened; every
 observation in every test is invented.
 
-**Status after fix round 3 (2026-12-03): stage 1 is ready for its gate again; stage 2 is still not built, by
-order.** A fresh executing Sol 6.2 gate reviewed round 2 at `587a05f86` and returned CHANGES_REQUIRED with four
-findings, all on stage 1's census. Round 3 fixes the four and changes nothing else: a span pin A closed between
-legs now completes stage 1 with its authorized drop; a span that closed with no member owes its fresh soak like
-any other; the stage-1 evidence has a row for every span of the index; and a leg that did not complete realises
-a decode of 0. Two shapes are before the research lead (ruling-4) and are unchanged here: a receipt row with no
-leg record, and desk-record coverage. **Stage 2 is unchanged and cannot score a real leg:** the value files it
-opens exist in no custody (RL-233 section 2), and the ruling on the table
-`docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md` comes before any intake code. H6 is ctl's
-(RL-233 section 6), and `controls_book.py` is untouched. The frozen suite is byte for byte and all 13,870
-instrument cases stand. The executor has read no real input. Hosted results for the head that carries this file
-are in PR #986's checks and body.
+**Status after build round 4 (2026-12-03): stage 2 reads pin A's native files, as RL-234 rules them. It has
+not been through the gate.** The research lead ruled once on the stage-2 table (RL-234, audit branch
+`8c726284d`). Round 4 builds that ruling: the print clock is the trace clock, with one constant `k` per leg for
+the stamps recorded on the monotonic clock; every `support` member is built in memory from the leg's run bundle
+and its span's meter stream, and no file is written; DC-in watts is the exact product of the two recorded
+integers, under a binary64 guard against the pinned decoder; the worker has a `stamps` stage, the stamps-only
+pass, which runs as its own process before the reservation and writes one private file; and row 7 is checked on
+the input record's `row7` member, with no desk projection. The five deviation rows of RL-234 section 8 are in
+`docs/process/cadence/looks/lm-inst-01-DEVIATIONS.md`. The frozen suite is byte for byte and all 13,870 instrument
+cases stand. Stage 1 is as round 3 left it. The executor has read no real input: every file in every test is
+invented. H6 is ctl's (RL-233 section 6), and `controls_book.py` is untouched. Hosted results for the head that
+carries this file are in PR #986's checks and body.
+
+**Not folded in:** the gate's re-check of round 3 (gate-r3b, at `f97d558a9`) returned one HIGH finding on stage
+1: a span that closed with no leg row, whose positions all carry `queue_retired` drops, fails the bundle
+reconciliation. The lead's fold-in note schedules it for the round after this one, so it is open here.
+
+## Build round 4 (RL-234): stage 2's native intake
+
+RL-234 withdraws RL-233 section 2.4's `stamp_mapping` sentence for the rails and rules the table
+(`docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md`) once. The intake is one new module,
+`joulewise/cadence_looks/description_native.py`. Its tests are `tests/contracts/description_looks/
+test_inst01_native.py` (53 cases) on the invented files of `native_fixture.py`; the registered worlds of
+`test_inst01_registered.py` now hold pin A's native files and no `support.json` or `dc_points.csv`.
+
+### What was built, item by item
+
+| RL-234 | Built | Where | Tests |
+|---|---|---|---|
+| Section 1, the clock | `k` is `-offset_ns` of pin A's `stamp_mapping` on the episode's two paired stamps, with no evidence. Section 1.4's bound is taken over the `clock_anchor` stamps and that pair, in exact integers and rationals, with a stamp owed on each side of the hold; a leg over 100,000,000 ns refuses by site and is not nulled. DC-in is the fitted RAW time, less `o` from `raw_anchor_offset_ns(..., allow_unclosed=False)`, plus `k`. RL-202 section 1.4's tests run on the capture's extent. No stamp passes through a float outside `stamp_mapping` | `Leg._clock`, `Leg._meter` | `Clock`, 11 cases |
+| Section 2, the members | Each member as the table rules it: `rail_missing` not supplied, `clock` `{0, 0}`, `meter_times` from the counter-only decode, `meter_counts`, `meter_present`, `meter_clean`, and a period per channel before the turn. Built in memory; `power_trace.csv` is the bundle's verified bytes. The decoder is main's bytes `1c909f80…` in both phases | `Leg.stamps`, `Leg._rails`, `Stream`; `description_prints.Signals` | `Members`, 7; `PreTurnPeriods`, 3 |
+| Section 3, the candidates | Token events of index 0 and of the highest index, under the interim look's four guards. A sidecar reading's time is `finished.wall_ns`; a row with `error` set is skipped; fan keys and sensor names from the `session_start` row. D.4's completion line is one or none | `Leg._events`, `Leg._completion`, `Leg._sidecar` | `Candidates`, 7 |
+| Section 4, the ledger | `rail_intervals` and `meter_times` come from the stamps phase. `description.score` runs that phase for every leg of a span before it converts a value of the span's shared stream. A mismatch nulls the leg as before and is counted | `Leg.stamps`, `Leg._consumer_steps`, `description.score` | `Ledger`, 4 |
+| Section 5, DC-in watts | The exact `v x i / 10^12` as a terminating-decimal literal, for the samples the decoder keeps. On every kept sample the pinned decoder's `vbus_v` and `ibus_a` must equal `v / 1e6` and `i / 1e6` in binary64, or stage 2 refuses (`stream.value_guard`). A value decode that keeps another count than the ledger's leaves DC-in `meter_contaminated` | `description_native._watts`, `Leg.values` | `Watts`, 5 |
+| Section 6, the stamps-only pass | The worker's `stamps` stage: stage 2's own stamps phase, on every leg stage 1 qualifies, over inputs that serve only the bytes their pins verify. One private file of section 6.3's shape. RL-195's probe is its test | `description_worker._stamps_pass`, `description.stamps_pass` | `StampsPass`, 10; `ValueBlind`, 5 |
+| Section 7.2, row 7 | With `inputs`: one `row7` entry per index span, in index order, each with `q1` and `desk_final`; a `hand_table` on exactly `inputs.row7_sample`; that list equal to the record's `sample`. No position may name an `ops/<dir>/<role>.json` projection. Section 7.1: the refusal of a span stopped inside a leg is unchanged | `description_spans.row7`, `description._member` | `test_inst01_registered.ColdPassAndSample`, 3 new |
+| Section 8, deviations | The five rows, verbatim, dated, with the ruling's cite and no value | `docs/process/cadence/looks/lm-inst-01-DEVIATIONS.md` | `Deviations`, 1 |
+
+### How stage 2 runs on a registered book
+
+1. **The gates name the files.** For each qualified leg, `scoring_sources` takes the seven members of its run
+   bundle (`metadata.json`, `config.json`, `events.jsonl`, `power_trace.csv`, `logs/runtime.log`,
+   `outputs/align_episode.json`, `outputs/align_thermal.jsonl`) under
+   `<span>/legs/<leg>/runtime/runs/cadence-<kit>-<leg>/`, and every `hazards/meter/stream-*.jsonl` its span's
+   receipt lists. Each must be a line of the copy attestation and equal to its Check-time pin, and a stream's pin
+   must be the sha256 the receipt gives it. A file that fails any of these stops stage 1 as well.
+2. **Two phases per span.** `Leg.stamps` builds `support` and runs the consumer's steps that read no value: the
+   ledger against the recorded identities, the turn's order, each channel's admission on the hold.
+   `Leg.values` then decodes the stream's values and prints the four tables. The span's legs share one stream
+   object, so the value decode runs once per span and after every leg of the span has its ledger.
+3. **A refusal names a site and no value.** `NativeRefusal.site` is one of 25 names, such as `clock.bound`,
+   `events.token`, `stream.boot_mismatch`, `stream.ambiguous_overlap`, `runtime_log.completion`, `events.stage`
+   and `stream.value_guard`.
+
+### The stamps-only pass
+
+`scripts/cadence_description_run.py stamps --repo <main> --look-id lm-inst-01` is a separate process. It runs
+the hash-only verifier, the host and tip checks and the census, as every stage does, and then the stamps phase
+of each qualified leg. It reads no freeze-2 record and makes no reservation. It writes
+`<custody_root>/lm-inst-01/stamps-pass.json`, beside where the reservation will be, with mode 0600 and an
+exclusive create, so there is one record:
+
+```json
+{"schema": "joulewise.cadence_description_stamps_pass.v1", "look_id": "lm-inst-01", "manifest_sha256": "…",
+ "counts": {"legs": 2, "readable": 1, "sites": {"events.token": 1}},
+ "legs": {"f2-inst-02/L001": {"readable": false, "site": "events.token", "meter_present": null,
+                              "meter_clean": null, "anchor_status": "bounded", "trace_fallback_method": null}}}
+```
+
+It exits 0 when every leg is readable. Otherwise it exits 2 with the notice "stamps-only pass: N of M legs
+return before the reservation (RL-234 section 6.4)", and the file holds each leg's first site. A leg whose
+ledger disagrees has the site `consumer.ledger_mismatch`. The record holds no stamp and no sample count, and
+stage 2 does not read it.
+
+**RL-195's probe is the test.** `ValueBlind` and `StampsPass` plant a number found nowhere else in every member
+section 6.2 says is never converted: each rail row's `power_w`, Vbus and Ibus of every sample record, two SMC
+values of every poll, every sidecar reading's `values`, each event's other `metadata` (the idle baseline's mean
+among them) and unprojected members of the three JSON documents. A `sys.setprofile` hook then watches every
+Python call: it reports a planted number that any function returns, or that a function of this checkout holds
+in a local when it returns, and it lists which functions ran.
+
+- On the worker itself, as a child process with the hook installed before its first import, the `stamps` stage
+  reports no planted number and calls none of the value functions (the decoder's `samples`, `parse_bytes`,
+  `parse`, `load` and `integrate`; the intake's `_watts`, `Stream.watts`, `_Sensors.readings` and `Leg.values`;
+  the consumer's value prints). The record equals the one written for the same world with nothing planted.
+- The probe is shown to work: the same hook on stage 2 reports the planted values, and seven changed readers,
+  one per class of the "never" list, are each caught.
+- Beside it run the guards of main's lexer tests: the rail reading reaches the intake as an object that refuses
+  every interpretation, a packed payload gives up only the two counter bytes of each record, and `json.loads`,
+  the projector's conversions and the lexer's `_convert` refuse a planted literal.
+
+### Choices RL-234 left to the builder
+
+Each is mine and unruled. A ruling can move any of them.
+
+1. **The order of the pass and stage 1.** Section 6.1 says the pass runs "after the hash verifier and stage 1".
+   Section 8 puts it "between steps 11 and 14" of RL-230 section 6.1, and step 14 begins with stage 1; section
+   6.5 sends its counts "with the cold-pass packet", which is step 13. The `stamps` stage therefore accepts a
+   ledger row that is `committed` or `stage1_committed`. With a committed stage 1 it also checks that the
+   census is the committed one. It never asks for the cold pass or freeze 2.
+2. **A leg with no stream at or before its capture refuses** (`stream.none`). The ruling makes `meter_present`
+   false when "the leg's stream" has no streaming header or no sample, and defines the leg's stream as the
+   receipt-listed one with the latest start at or before the capture. With no such stream there is no header,
+   so DC-in has no period to count against. I return the leg instead of printing `meter_absent`.
+3. **The capture's extent** is `sampling_started.monotonic_before_s` to `sampling_stopped.monotonic_after_s`:
+   the outer bracket.
+4. **The boot identity test** compares the stream's `start_real_ns - start_mono_ns` with `E - M_before` at
+   `sampling_started`, within 5 s. A stream with no `start_real_ns` is a `boot_mismatch`. No boot ID is
+   compared: no file the intake projects carries the episode's.
+5. **`meter_times` is every kept sample of the leg's stream,** not only those in the capture. The consumer
+   takes what each interval needs.
+6. **"One turn"** is enforced by the index guard: a second turn's indices repeat, so they are not contiguous
+   from 0. `align_turn_index` is not read.
+7. **Sidecar stamps must increase in file order.** They are not sorted.
+8. **A file the gates cannot vouch for stops the whole pass,** and stage 1 with it: a bundle member missing
+   from the copy attestation or the pins, a `result.bundle` that is not `runs/cadence-<kit>-<leg>`, or a stream
+   whose pin differs from its receipt's sha256. These are not per-leg sites. Bytes that differ from their pin
+   at the read are a `PinRefusal` and stop the pass the same way.
+9. **The consumer gained three things:** the optional `sample_period_s.pre_turn` (three channels, closed), a
+   sensor source that is an object with `names` and `readings()`, and `leg_stamps`, the part of `leg_values`
+   that reads no value. A scalar `hold` means what it meant, and no frozen fixture or expectation changed.
+10. **The inventory grew by 33 files** (17 to 50): the intake's import closure, which is pin A's
+    `joulewise.align.apple.sampler` and what it imports, the decoder, and main's lexer. Any change on main to
+    one of them needs the hash refreshed before the executor runs.
+11. **The deviations file is at the path RLD:22868 rules.** It did not exist; this PR creates it with the five
+    rows and nothing else. The piece-1 line that ruling mentions is the lead's to add.
+
+### What this round changed in the existing tests
+
+- **`test_inst01_registered`** (73 to 76 cases). The world writes each qualified leg's run bundle and each
+  span's meter stream from `native_fixture`, lists the stream in the receipt's `feeds.meter.files`, and gives
+  each leg record its `bundle` and `turn_start_ns`. The frozen fixtures' three value files are removed from the
+  copy. The input record carries a `row7` member, and no desk record or desk reference is written. Three tests
+  on pinned inputs were rewritten for the native files and one added (a file the copy or the receipt does not
+  carry). `test_desk_records_are_required_on_the_sample_and_only_there` is replaced by three tests of the
+  `row7` member.
+- **`test_inst01_builder`**: the worker-import test also loads the native intake.
+- **The frozen suite is untouched,** byte for byte. A manifest with no `inputs`, which only a synthetic book
+  has, still opens the suite's three value files.
+- **CI:** the new module is in the two workflows' lists of modules that need `jsonschema`, and has a weight in
+  `scripts/test_timings.json`.
 
 ## Fix round 3 (the gate's review of round 2): what changed
 
@@ -183,19 +312,23 @@ As written in round 1. Where round 2 changed an item, the item says so.
 
 ## What the real run still needs
 
-1. **Stage 2's native intake.** Not built. RL-233 section 2 orders the table first, then one ruling, then the
-   intake with its tests and a gate. Until then stage 2 refuses every real leg at its gates, before the
-   reservation: nothing writes `support.json` or `dc_points.csv` (RL-233 section 2.1), so no pin list can hold
-   them. This is the largest open item.
+1. **A gate on stage 2's native intake, then the stamps-only pass on the real files.** The intake is built to
+   RL-234 (round 4) and has run on invented files only. The pass is the first time any real bundle or stream is
+   parsed: `scripts/cadence_description_run.py stamps --repo <main> --look-id lm-inst-01`, after the final
+   manifest and the pins exist. Its file and any return go to the research lead (RL-234 sections 6.4 and 6.5).
 2. **Final manifest fields (the lead's and the research lead's).** `status: committed`; the eight `code_pins`
    with the sha256 of each file at the registration commit; `inputs.pins` and `inputs.record`, each `{path,
    sha256}`; `inputs.row7_sample`, a list of attempt IDs; `freeze2.coefficients_sha256` =
    `58977b062124d9ba2922e88e1bc44e515514891f4ce5d0ee5a726703fae3075e` (RUN_STATE 612); `outputs.counts` =
    `["n_legs", "n_interval_ledger_mismatch"]`; `rulings`, `when`, `stage1` and `stage2` brought up to RL-190 to
-   RL-233. A `PENDING:CODE` pin refuses. There is no `inputs.span_index`.
+   RL-234. A `PENDING:CODE` pin refuses. There is no `inputs.span_index`. `inputs.row7_sample` must equal the
+   input record's `row7.sample`, in its order (RL-234 section 7.2). `inputs.pins` must hold every file of each
+   span's offload, the seven run-bundle members of each leg and the receipt-listed meter streams among them.
 3. **The input record with its `span_index` member** (PR #988). Each row: `attempt_id`, `kit_id`, `kit_sha256`,
    `kit_sha256_printed`, `frozen_pin`, `legs`, `issue_item` and `check_item` as `{number, issued_epoch_s}`,
-   `offload_manifest_sha256_printed`, `offload_manifest_files_printed` and `batch_window_check_printed`.
+   `offload_manifest_sha256_printed`, `offload_manifest_files_printed` and `batch_window_check_printed`. Its
+   `row7` member: `records`, one `{span_id, q1, desk_final, hand_table}` per index span in index order, with
+   `hand_table` set on exactly the sampled spans, and `sample`.
 4. **The ledger row.** At stage 1: `status: committed`, `manifest_path`, `sha256`, `registration_commit`,
    `execution_host` (`hw1:`), `public_root`, `custody_root`, `input_hashes`. At stage 2 it gains `status:
    stage1_committed`, `stage1_path`, `stage1_sha256`, `stage1_commit` and `stage1_evidence_sha256`.
@@ -359,15 +492,30 @@ classes that hide the stability cases. A builder test pins the counts and that n
 
 ## Results
 
-The head that carries this file differs from the code commit `731787fb2` by the merge of main, the refreshed
-inventory hash for main's `custody_pins.py`, and this document. Its hosted run IDs and job results are in PR
-#986's body. Round 2's hosted results on `587a05f86`: `ctl01-look-path` run
-47065150238 green; `ci` run 47065150042 and `ci-selftest` run 47065150131 each 18 of 20 jobs, with every
-lm-inst-01 module passing and both red jobs in main's own tests. Round 1's are in this file's revision at
-`f078bb3ef`.
+Hosted run IDs and job results for the head that carries this file are in PR #986's body. Round 3's hosted
+results on `f97d558a9`: `ctl01-look-path` run 47080970936, `ci` run 47080971179 and `ci-selftest` run
+47080970986, all green, with all 15 lm-inst-01 modules passing in both. Earlier rounds' are in this file's
+revisions at `f97d558a9` and `f078bb3ef`.
 
-LOCAL is this seat, Python 3.13, on the merged tree (the code of `731787fb2`, main at `d96edf7b9`, the
-refreshed inventory hash):
+**Round 4, LOCAL** (this seat, Python 3.13, `taskpolicy -c utility`, two jobs at most, on the round-4 tree):
+
+| Module | Cases | LOCAL |
+|---|---|---|
+| `test_inst01_native` (new) | 53 | 51 pass. `test_stage_2_runs_after_the_pass_and_does_not_read_its_record` and `test_the_probe_in_the_child_reports_stage_2` run a full stage 2 and need the reservation directory, which this seat may not create. With the stand-in directory name (a shim kept outside the repository) both pass |
+| `test_inst01_registered` | 76 | 75 pass; the publication test passes with the stand-in name, as in round 3 |
+| `test_inst01_builder` | 39 | 39 pass |
+| `test_inst01_rl190` | 179 | 179 pass |
+| `test_inst01_rl193`, `test_inst01_rl192b` | 46 | 46 pass |
+| `test_inst01_acceptance_p1..p4` and `test_inst01_v22_p1..p6`: the cases whose names hold `coverage`, `gap`, `period`, `sensor`, `sidecar`, `native_inst` or `exact_rail` | 2,902 | 2,896 pass. The other six run a full stage 2 (`observed_gap_*`, `print_null_rail_gap`, `print_null_sidecar_gap`); with the stand-in name all six pass |
+| The other 10,743 cases of those ten modules | | Not run locally (the seat's test budget). Hosted CI runs them |
+| `tests.test_host_command_sites` | 2 | pass |
+
+**Round 4, mutants.** 47 small changes to `description_native.py` and to the consumer's coverage rule, each
+run against the leg-level classes of `test_inst01_native`: 46 are killed. The one that passes is equivalent:
+`meter_clean` without its "a trailer" clause, because a stream with no trailer has no stop reason and no
+offset, and either already makes it not clean. The list and the runner are seat files, not in the repository.
+
+**Round 3, LOCAL** (the merged tree of round 3: the code of `731787fb2`, main at `d96edf7b9`):
 
 | Module | Cases | LOCAL |
 |---|---|---|
@@ -405,22 +553,20 @@ refreshed inventory hash):
 
 ## Open now
 
-1. **Stage 2's intake.** The table, and its eight items for a ruling, are in
-   `docs/run_reports/2026-12-03-lm-inst-01-stage2-native-intake-table.md`, section 0. In short: pin A has four
-   clocks and two rulings point this look at different ones; both ruled joins are written on the episode's extent
-   and the hold lies before it; four stamps the prints need have no ruled join; six `support` members have no
-   native source; there is no native ledger; and DC-in watts is not a recorded literal.
-2. **Desk-record coverage (with the research lead, ruling-4).** RL-232 section 1.2 reads "a Q1 record and
-   desk-final per span, a hand table on exactly the sample". This executor requires all three desk records on the
-   spans of the row-7 sample and refuses them on any other span, as round 1 built it by the gate's M1, and RL-233
-   section 3 accepts round 1 as built. The round-3 gate reads RL-232 as one Q1 and one desk-final per span, and
-   would have the input-record validator enforce it. Unchanged here.
-3. **A receipt row with no leg record (with the research lead, ruling-4).** Pin A appends a leg's receipt row
-   when the leg starts and writes the leg record when it ends. A stop between the two leaves a row and no record.
-   Stage 1 reads that leg as neither a member nor unrun, and refuses. Unchanged here.
-4. **A span that never soaked.** See "What finding 2 means for a real span" under fix round 3.
-5. **Two of the choices listed under "Fix round 2"** are still mine and unruled: no hard-coded row count or index
+1. **The gate on round 4.** Nothing in this round has been reviewed by a model that did not build it.
+2. **Gate-r3b's HIGH finding on stage 1** (a span that closed with no leg row and whose positions all carry
+   `queue_retired` drops fails the bundle reconciliation). Scheduled by the lead for the round after this one.
+3. **The eleven choices listed under "Build round 4".** The first two change what happens on a real book: the
+   order of the pass and stage 1, and a leg with no stream.
+4. **A receipt row with no leg record.** RL-234 section 7.1 rules that the refusal stands and no route is built.
+   Unchanged.
+5. **A span that never soaked.** See "What finding 2 means for a real span" under fix round 3.
+6. **Two of the choices listed under "Fix round 2"** are still mine and unruled: no hard-coded row count or index
    hash, and the attempt number from the attempt ID.
+7. **Nothing in RL-234's "Not checked" list is settled here:** that main's lexer accepts every real pin-A line,
+   that the two decoders agree on a real stream, whether any real capture's anchor is `bounded`, and that a
+   real leg record's `decode_tokens` equals its count of `token` events. The stamps-only pass is where each
+   first shows.
 
 ## Unverified
 
@@ -432,10 +578,22 @@ refreshed inventory hash):
   record's `span_index` rows pass this executor's index checks is first shown by the rehearsal.
 - **The audited reader on the real main.** Its bytes ran through the launcher on invented mains only. A passing
   read with a real interim record is the rehearsal's (RL-230 section 6.3 item 2).
-- **Stage 2 on a real leg.** It cannot run: the intake is not built.
-- **The full stage 2 on the look's own layout** (`test_the_cli_publishes_the_public_record_with_the_mismatch_count`)
-  runs under its real directory name only on hosted CI. No seat can create the reservation directory.
-- **The acceptance and v2.2 modules were not re-run in full locally in round 3.** Hosted CI runs them.
+- **Stage 2 on a real leg.** The intake has parsed invented files only. The shapes are pin A's, read from its
+  source at `2d347f721` (the cites are in `native_fixture.py`'s header), and a fixture written from a reading of
+  source can share that reading's mistakes with the code it tests.
+- **Main's lexer on a real stream or rail file.** `controls_time_fields.py` is used as it is on main and is not
+  edited. A real line it refuses is a `stream.fields` or `power_trace.rows` site in the stamps-only pass.
+- **Whether a real capture has paired stamps on each side of its hold,** and stays inside section 1.4's bound.
+  The fixture's captures do by construction.
+- **The probe sees Python calls.** A value converted inside one C call and dropped there, with nothing returned
+  to Python code, would not be seen. The guards beside it cover the conversions the intake's own code can
+  reach: the projector, `json.loads`, the lexer's `_convert`, the packed payload and the rail reading.
+- **Round 4 has not been through the gate.** The 47 mutants and the differential test against a model written
+  by hand are the builder checking the builder.
+- **The full stage 2 on the look's own layout** (`test_the_cli_publishes_the_public_record_with_the_mismatch_count`,
+  and two cases of `test_inst01_native`) runs under its real directory name only on hosted CI. No seat can create
+  the reservation directory.
+- **The acceptance and v2.2 modules were not re-run in full locally in rounds 3 and 4.** Hosted CI runs them.
 - **Round 3's fixes have not been through the gate.** The gate's own probes pass on them, and I wrote the
   regression tests from those probes; that is the builder checking the builder.
 - **No real span that closed early has been read.** The partial close, the empty close and the leg stopped after

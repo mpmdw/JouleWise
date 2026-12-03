@@ -6,6 +6,12 @@ public record, reads freeze 2 once more, then makes the one-use ``RESTRICTED`` r
 stdout and stderr there, scores, and publishes ``PUBLIC.json`` by one exclusive link. ``validate-public`` checks a candidate public record
 against the committed sources and reserves nothing. ``host-id`` prints RL-184's literal for this machine.
 
+``stamps`` is RL-234 section 6's stamps-only pass: a process of its own, after the hash-only verifier and stage 1
+and before the reservation. It re-derives the census, runs stage 2's own stamps phase on every qualified leg from
+the pinned bytes, and writes one private record beside the reservation's place, never inside it. It converts no
+value member, reserves nothing and spends nothing. It exits 0 when every leg is readable and 2, with a count,
+when a leg returns to the research lead; the record is written either way.
+
 Exit 0 is success. Exit 2 is a refusal before any scoring input was read: nothing is consumed unless the
 reservation directory already exists, and the notice says why (a refusal's text names records and paths, never a
 value, because nothing was read). Exit 1 is a failure after the first read: the look's id is spent (RL-180 row 4)
@@ -28,7 +34,7 @@ from .custody_pins import PinRefusal
 from .manifest_dispatch import PRE_READ_REFUSAL, exit_with_failure, finish_notice, save_public_stderr
 from .transfer_release import POST_READ_FAILURE, _failure_type, _redirect, _sync_directory
 
-STAGES = ("stage1", "stage2", "validate-public")
+STAGES = ("stage1", "stamps", "stage2", "validate-public")
 
 
 def _arguments(argv):
@@ -83,6 +89,24 @@ def _commit_stage1(snapshot, document):
     for path, payload in files:
         _place(path, payload)
     _sync_directory(destination.parent)
+
+
+def _stamps_pass(snapshot, document, qualified):
+    """RL-234 section 6. The gates of the reservation are not this pass's: stamps may be projected with no wait
+    on freeze 2 (RL-202 section 1.6). What it stands on is the hash-only verifier (the snapshot ran it), the
+    census, and each file's line in the copy attestation and its Check-time pin."""
+    if snapshot.native:
+        snapshot.require_registered_bindings()
+    if snapshot.row["status"] == "stage1_committed":
+        snapshot.check_stage1(document)             # the legs stage 1 qualified are the committed census's
+    destination = snapshot.restricted.parent / reader.STAMPS_PASS_NAME
+    reader.require(not os.path.lexists(destination), "a stamps-only pass record already exists")
+    record = reader.stamps_pass(snapshot, reader.scoring_sources(snapshot, qualified), qualified)
+    _write_private(destination, reader.canonical(record))
+    _sync_directory(destination.parent)
+    counts = record["counts"]
+    reader.require(counts["readable"] == counts["legs"], f"stamps-only pass: {counts['legs'] - counts['readable']} "
+                   f"of {counts['legs']} legs return before the reservation (RL-234 section 6.4)")
 
 
 def _candidate(snapshot, path):
@@ -159,6 +183,12 @@ def main(argv=None):
         snapshot.require_host()
         snapshot.require_public_tip()
         document, qualified = reader.census(snapshot)
+        if snapshot.pin_a_records and arguments.stage in ("stamps", "stage2"):
+            reader.native_intake()                      # stage 2's intake, loaded here and held to the inventory
+            reader.require_pinned_modules()             # before a gate passes or a file of a leg is opened
+        if arguments.stage == "stamps":
+            _stamps_pass(snapshot, document, qualified)
+            os._exit(0)
         sources = reader.verify_gates(snapshot, qualified)
         if arguments.stage == "stage1":
             _commit_stage1(snapshot, document)

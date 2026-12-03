@@ -18,6 +18,10 @@ shape of the acceptance suite's fixtures, and a manifest with no ``inputs`` stil
 | ``loaded_flag`` | the attempt's ``contaminated`` | copied |
 | ``wall_s``, ``leg_budget_s``, ``over_time_budget`` | the attempt's ``wall_s``; ``spec.budget_s``, equal to the receipt row's; ``wall_s > budget_s`` | the planner allowance |
 
+Stage 2's native intake (RL-234) needs three more members, none of them in RL-233 section 1.3's table: the leg
+record's ``result.bundle`` and ``result.turn_start_ns``, and the receipt's ``feeds.meter.files``. They are carried
+as written under ``native`` and typed where they are used (``description_native``), so stage 1 refuses nothing new.
+
 It opens no file. It is handed records already decoded from bytes the caller has checked against the span's
 Check-time pin, so the bytes hashed are the bytes parsed (RL-194 condition 3). Operational members only: nothing
 here is energy, power or a meter reading. A refusal names the span and the member and carries no value.
@@ -34,6 +38,11 @@ LEG_RECORD_SCHEMA = "joulewise.cadence_leg_record.v1"
 AUTOMATIC = "Automatic"
 WINDOW = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]-(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 _LEG = re.compile(r"L(?:00[1-9]|01[0-2])")
+# RL-234 section 2: what stage 2 opens of a leg's run bundle, and where a span's meter streams lie.
+BUNDLE_MEMBERS = ("metadata.json", "config.json", "events.jsonl", "power_trace.csv", "logs/runtime.log",
+                  "outputs/align_episode.json", "outputs/align_thermal.jsonl")
+_STREAM = re.compile(r"hazards/meter/stream-[0-9A-Za-z_.-]+\.jsonl")
+_SHA = re.compile(r"[0-9a-f]{64}")
 # The runner names a leg's steps ``<leg>-blackout-wait``, ``before-<leg>-<feed>`` and ``<leg>.a<n>``.
 _LEG_STEP = re.compile(r"(?:before-)?L(?:00[1-9]|01[0-2])[.-]")
 
@@ -112,11 +121,14 @@ def receipt(record, *, span, attempt):
     if ran != roster[:len(ran)]:
         _refuse(span, "legs", "the leg rows are not a prefix of the roster, same IDs and order")
     ended = record.get("ended")
+    feeds = record.get("feeds")
+    meter = feeds.get("meter") if type(feeds) is dict else None
     return {"closed": type(ended) is dict and _number(ended.get("epoch_s")), "kit_id": kit["campaign_id"],
             "kit_sha256": kit["sha256"], "runner_pin": kit["frozen_commit"], "legs": list(roster), "attempt": attempt,
             "fresh_soak": _fresh_soak(record), "started_epoch_s": epoch, "batch_windows": list(windows),
             "member_legs": ran, "unrun": [f"{kit['campaign_id']}/{leg}" for leg in roster[len(ran):]],
-            "leg_rows": dict(zip(ran, rows))}
+            "leg_rows": dict(zip(ran, rows)),
+            "native": {"meter_files": meter.get("files") if type(meter) is dict else None}}
 
 
 # A complete leg carries each of these typed. On a leg that is not complete a null the writer writes there is a
@@ -188,8 +200,37 @@ def leg(record, row, leg_id, *, span):
                  "loaded_flag": attempt["contaminated"], "wall_s": wall, "leg_budget_s": budget,
                  "over_time_budget": wall > budget,
                  "power_mode": AUTOMATIC if type(mode) is int and mode == 0 else "not Automatic",
-                 "runner_admitted": summary.get("admitted") if type(summary) is dict else None}
+                 "runner_admitted": summary.get("admitted") if type(summary) is dict else None,
+                 "native": {"bundle": result.get("bundle"), "turn_start_ns": result.get("turn_start_ns")}}
     reference = row.get("span_reference")
     if type(reference) is dict and "leg_id" in reference:
         projected["reference_source_leg_id"] = reference["leg_id"]
     return projected
+
+
+def bundle_directory(leg, key):
+    """A typed leg's run bundle below its span's directory. Pin A names the run ``cadence-<campaign>-<leg>``
+    (``cadence_leg.py:185``) and records it relative to the leg's ``runtime`` directory."""
+    kit, leg_id = key.split("/")
+    name = leg["native"]["bundle"]
+    if name != f"runs/cadence-{kit}-{leg_id}":
+        _refuse(key, "result.bundle", "not the run pin A names for this leg")
+    return f"legs/{leg_id}/runtime/{name}"
+
+
+def meter_streams(receipt, *, span):
+    """The meter streams a typed receipt lists, as (path below the span's directory, sha256), in its order. The
+    runner lists every file of the feed; a stream is one named ``stream-*`` (``cadence_legs_runner.py:536``)."""
+    member = "feeds.meter.files"
+    files = receipt["native"]["meter_files"]
+    if files is None:
+        return []
+    if type(files) is not list or any(type(entry) is not dict or type(entry.get("path")) is not str
+                                      or type(entry.get("sha256")) is not str for entry in files):
+        _refuse(span, member, "not a list of {path, sha256}")
+    streams = [(entry["path"], entry["sha256"]) for entry in files
+               if entry["path"].rsplit("/", 1)[-1].startswith("stream-")]
+    if (any(_STREAM.fullmatch(path) is None or _SHA.fullmatch(sha) is None for path, sha in streams)
+            or len({path for path, _ in streams}) != len(streams)):
+        _refuse(span, member, "a stream is not one hazards/meter/stream-*.jsonl with its sha256")
+    return streams

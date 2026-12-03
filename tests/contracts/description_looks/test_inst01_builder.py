@@ -60,6 +60,7 @@ class Inventory(Scratch):
                    "from joulewise.cadence_looks import description_worker, description as d\n"
                    "from joulewise.cadence_looks import description_verify, description_inputs, custody_pins\n"
                    "d._typed_items()\n"
+                   "d.native_intake()\n"          # stage 2's intake and the stamps-only pass (RL-234)
                    "print(json.dumps(sorted(d.loaded_code() - {*d.EXECUTABLE_DEPENDENCIES, *d.PIN_PATHS.values()})))\n")
         result = subprocess.run([sys.executable, "-B", "-c", program, str(ROOT)], capture_output=True, cwd=self.base,
                                 env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
