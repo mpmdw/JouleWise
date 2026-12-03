@@ -10,10 +10,13 @@ Every record, digest, item number and stamp here is invented. Nothing reads a cu
 """
 from __future__ import annotations
 
+from decimal import Decimal
+import hashlib
 import json
 import linecache
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,8 +25,10 @@ from unittest import mock
 
 from joulewise.cadence_looks import description as reader
 from joulewise.cadence_looks import description_freeze2 as freeze2
+from joulewise.cadence_looks import description_pin_a as pin_a
 from joulewise.cadence_looks import description_prints as prints
 from joulewise.cadence_looks import description_spans as spans
+from joulewise.cadence_looks import description_verify as verify
 from joulewise.cadence_looks import description_worker as worker
 from joulewise.cadence_looks.custody_pins import SCHEMA as PIN_SCHEMA, offload_manifest_bytes_sha256
 
@@ -36,75 +41,101 @@ ROOT, INST = frozen_suite.ROOT, "lm-inst-01"
 ISSUED = 1_800_000_000
 STAMP = "-20261117T003858Z"
 SAMPLED = "f2-inst-02/L001"
+WINDOW = "13:14-13:15"
 
 
-def attempt_of(key):
+def attempt_of(key, *more):
+    """The attempt ID the launcher builds for the span holding ``key`` (and ``more`` legs of the same kit)."""
     kit_id, leg_id = key.split("/")
-    return f"cq-{kit_id}-{leg_id.lower()}-a1"
+    return spans.launcher_stem(kit_id, [leg_id, *(item.split("/")[1] for item in more)]) + "-a1"
+
+
+def stamp(offset):
+    return {"epoch_s": ISSUED + 60.5 + offset, "monotonic_ns": int(offset * 1e9)}
+
+
+def pin_a_attempt(op):
+    """One attempt row as pin A's run_leg appends it (PA:413-416), from an invented typed leg record."""
+    return {"attempt": 1, "started_epoch_s": ISSUED + 100.25, "ended_epoch_s": ISSUED + 100.25 + op["wall_s"],
+            "wall_s": op["wall_s"], "os_batch_wait_s": 0, "contaminated": op["loaded_flag"],
+            "redo_reason": "cpu_load" if op["loaded_flag"] else None, "redone": False,
+            "os_load": {"seconds": 0, "max_busy_cores": 0.1, "max_gap_s": 1.0},
+            "leg_status": op["leg_status"], "output_dir": f"legs/{op['leg_id']}/runtime"}
+
+
+def runner_admits(op, typed):
+    """Pin A's own ``leg_admitted`` (legs.py:426-433) on the invented leg."""
+    return (not op["loaded_flag"] and op["leg_status"] == "complete" and op["g0_outcome"] == "released"
+            and op["decode_cap_reached"] is True and typed["power_mode"] == "Automatic")
+
+
+def pin_a_leg_record(typed, op, plan):
+    """A leg record in pin A's shape (PA:435-437): spec, attempts, and the runtime result's kept members. A leg
+    that did not complete carries the nulls pin A's runtime writes there."""
+    complete = op["leg_status"] == "complete"
+    result = {"leg_id": op["leg_id"], "leg_status": op["leg_status"], "bundle": f"runs/invented-{op['leg_id']}",
+              "member_status": "succeeded", "g0_outcome": op["g0_outcome"],
+              "g0_released": op["g0_outcome"] == "released", "g0_wait_s": 300, "g0_timeout_s": 1200, "quiet_s": 600,
+              "prefill_chars": 1000, "prefill_tokens": op["prefill_tokens"], "decode_cap": plan["decode_tokens"],
+              "decode_tokens": op["decode_tokens"] if complete else None,
+              "decode_cap_reached": op["decode_cap_reached"], "os_level_max": 0, "pm_nominal": True,
+              "incomplete_reasons": [], "ac_powermode": {"value": 0 if typed["power_mode"] == "Automatic" else 2},
+              "quiet_spans_ns": op["quiet_spans_ns"], "config_sha256": "c" * 64, "g0_shape": "own",
+              "g0_role": "capture", "g0_reference_source": None, "g0_reference_record_sha256": None}
+    spec = {"schema": "joulewise.cadence_leg_spec.v1", "campaign_id": typed["kit_id"], "leg_id": op["leg_id"],
+            "seed": 1, "start_band": "q600", "prefill_tokens": plan["prefill_tokens"], "prefill_chars": 1000,
+            "decode_tokens": plan["decode_tokens"], "quiet_s": 600, "budget_s": op["leg_budget_s"]}
+    return {"schema": pin_a.LEG_RECORD_SCHEMA, "spec": spec, "attempts": [pin_a_attempt(op)], "result": result}
+
+
+def pin_a_receipt(typed, ops):
+    """A span receipt in pin A's shape (PA:317-323, 396, 433, 551-559), from an invented typed receipt and its
+    legs' invented typed records, in roster order."""
+    def step(name, offset):
+        return {"name": name, "started": stamp(offset), "rc": 0, "result": {"rc": 0}, "ended": stamp(offset + 1)}
+    legs = typed["legs"]
+    rows = [{"leg_id": leg, "attempts": [pin_a_attempt(ops[leg])], "budget_s": ops[leg]["leg_budget_s"],
+             "summary": {"leg_id": leg, "admitted": runner_admits(ops[leg], typed), "wall_s": ops[leg]["wall_s"],
+                         "budget_s": ops[leg]["leg_budget_s"], "attempts": 1}} for leg in legs]
+    return {"schema": pin_a.RECEIPT_SCHEMA, "runner_kind": "cadence-legs-v1.1", "mock": False, "started": stamp(0),
+            "deadline": ISSUED + 9000, "work_reserve_s": 600,
+            "kit": {"campaign_id": typed["kit_id"], "sha256": typed["kit_sha256"], "frozen_commit": typed["runner_pin"]},
+            "roster": list(legs), "batch_windows": [WINDOW],
+            "steps": [step("plan", 1), step("soak", 2), *(step(f"{leg}.a1", 10 + n) for n, leg in enumerate(legs))],
+            "legs": rows, "feeds": {}, "rc": 0, "soak_reference": "soak/invented-reference",
+            "span_result": "complete", "legs_finished": len(legs), "legs_planned": len(legs), "load_redos_used": 0,
+            "ended": stamp(5000)}
 
 
 class IndexedWorld(frozen.World):
-    """The frozen World as the registered look takes its inputs: a span's directory is its issued attempt ID, its
-    receipt carries no span_id, no per-span issue projection exists, row-7 desk records exist for the named sample
-    only, every file of a span's offload is pinned and an invented Check item names the offload manifest in its
-    labelled field, and the manifest pins the lead's span index and the one input record."""
+    """The frozen World as the registered look takes its inputs (RL-230, RL-232, RL-233). Each span's receipt and
+    leg records are in pin A's own shape and in a directory named by its issued attempt ID; no per-span issue
+    projection exists; row-7 desk records exist for the named sample only; every file of a span's offload is
+    pinned and an invented Check item names the offload manifest in its labelled field; and the manifest pins the
+    one input record, whose ``span_index`` member holds the index rows."""
     PINS = "inputs/lm-inst-01.pins.json"
-    INDEX = "inputs/lm-inst-01.span-index.json"
     RECORD = "inputs/lm-inst-01.input-record.json"
     SAMPLE = (SAMPLED,)
     stamped = ()
-    edit_receipt = staticmethod(lambda world, key, receipt: None)
+    edit_receipt = staticmethod(lambda world, attempt, receipt: None)
+    edit_leg_record = staticmethod(lambda world, key, record: None)
     edit_refs = staticmethod(lambda world, refs: None)
     edit_pins = staticmethod(lambda world, document: None)
-    edit_index = staticmethod(lambda world, document: None)
+    edit_index = staticmethod(lambda world, rows: None)
+    edit_record = staticmethod(lambda world, record: None)
     edit_manifest = staticmethod(lambda world, manifest: None)
     edit_cold = staticmethod(lambda world, cold: None)
     printed = staticmethod(lambda digest: f"{digest[:8]}…{digest[-5:]}")
-    check_text = staticmethod(lambda span, printed: f"round-trip ok; enc sha256 `{'e' * 8}…{'e' * 4}`, "
-                              f"manifest sha256 `{printed}`; done")
+    check_text = staticmethod(lambda span, printed: f"encrypted cloud offload, manifest {len(span['files'])} files; "
+                              f"enc sha256 `{'e' * 8}…{'e' * 4}`, manifest sha256 `{printed}`; done")
 
     def __init__(self, *args, **options):
-        self.spans = {}
+        self.spans, self.issued = {}, {}
         super().__init__(*args, **options)
 
-    def leg(self, kit, pos, *rest):
-        refs = super().leg(kit, pos, *rest)
-        key = refs["key"]
-        kit_id, leg_id = key.split("/")
-        attempt = attempt_of(key)
-        directory = attempt + (STAMP if key in self.stamped else "")
-        old = (self.repo / refs["receipt"]).parent
-        new = old.with_name(directory)
-        old.rename(new)
-        receipt = frozen.read(new / "runner_receipt.json")
-        del receipt["span_id"]
-        receipt.update(started_epoch_s=ISSUED + 60, batch_windows=["13:14-13:15"])
-        type(self).edit_receipt(self, key, receipt)
-        frozen.put(new / "runner_receipt.json", receipt)
-        (new / "issue.json").unlink()
-        del refs["issue"]
-        for role in reader.DESK_RECORDS:
-            if key in self.SAMPLE:
-                frozen.put(new / f"{role}.json", dict(frozen.read(new / f"{role}.json"), span_id=attempt))
-            else:
-                (new / f"{role}.json").unlink()
-                del refs[role]
-        for role in set(refs) - {"key"}:
-            refs[role] = refs[role].replace(f"ops/{old.name}/", f"ops/{directory}/")
-        type(self).edit_refs(self, refs)
-        doc, _, plan, disposition = self.records[key]
-        self.records[key] = (doc, receipt, plan, disposition)
-        self.spans[key] = (attempt, directory)
-        target = self.copy / directory
-        (target / "legs").mkdir(parents=True)
-        (self.copy / key).rename(target / "legs" / leg_id)
-        for name in ("runner_receipt.json", f"legs/{leg_id}/leg_record.json"):
-            frozen.put(target / name, (new / name).read_bytes())
-        if not any((self.copy / kit_id).iterdir()):
-            (self.copy / kit_id).rmdir()
-        return refs
-
     def named(self, name, rel, doc):
+        if name == "host_chain":            # the last write before the close snapshot is sealed
+            self.to_pin_a()
         if name == "roster":
             self.register()
         if name == "cold":
@@ -114,36 +145,85 @@ class IndexedWorld(frozen.World):
             type(self).edit_cold(self, doc)
         return super().named(name, rel, doc)
 
+    def to_pin_a(self):
+        """Rewrite every member span, in the book and in the copy, as pin A left it."""
+        groups = {}
+        for refs in self.rows:
+            if "receipt" in refs:
+                groups.setdefault(refs["receipt"], []).append(refs)
+        for receipt_path, members in groups.items():
+            old = (self.repo / receipt_path).parent
+            typed = frozen.read(old / "runner_receipt.json")
+            keys = {refs["key"].split("/")[1]: refs["key"] for refs in members}
+            attempt = spans.launcher_stem(typed["kit_id"], typed["legs"]) + "-a1"
+            directory = attempt + (STAMP if set(keys.values()) & set(self.stamped) else "")
+            self.issued[directory] = typed          # what the lead issued: the index is written from this
+            ops = {leg: self.records[key][0] for leg, key in keys.items()}
+            receipt = pin_a_receipt(typed, ops)
+            type(self).edit_receipt(self, attempt, receipt)
+            sampled = bool(set(keys.values()) & set(self.SAMPLE))
+            desk = {role: dict(frozen.read(old / f"{role}.json"), span_id=attempt) for role in reader.DESK_RECORDS}
+            records = {}
+            for leg, key in keys.items():
+                op, _, plan, _ = self.records[key]
+                records[leg] = pin_a_leg_record(typed, op, plan)
+                type(self).edit_leg_record(self, key, records[leg])
+            shutil.rmtree(old)
+            new, target = self.repo / "ops" / directory, self.copy / directory
+            frozen.put(new / "runner_receipt.json", receipt)
+            frozen.put(target / "runner_receipt.json", (new / "runner_receipt.json").read_bytes())
+            for role, record in desk.items() if sampled else ():
+                frozen.put(new / f"{role}.json", record)
+            for refs in members:
+                key = refs["key"]
+                kit_id, leg = key.split("/")
+                name = f"legs/{leg}/leg_record.json"
+                frozen.put(new / name, records[leg])
+                (target / "legs").mkdir(parents=True, exist_ok=True)
+                (self.copy / key).rename(target / "legs" / leg)
+                frozen.put(target / name, (new / name).read_bytes())
+                if not any((self.copy / kit_id).iterdir()):
+                    (self.copy / kit_id).rmdir()
+                refs.clear()
+                refs.update(key=key, receipt=f"ops/{directory}/runner_receipt.json", leg_record=f"ops/{directory}/{name}",
+                            **({role: f"ops/{directory}/{role}.json" for role in desk} if sampled else {}))
+                type(self).edit_refs(self, refs)
+                self.spans[key] = (attempt, directory)
+
     def register(self):
         pins = []
         for number, folder in enumerate(sorted(self.copy.iterdir()), start=1):
-            receipt = frozen.read(folder / "runner_receipt.json")
             files = [{"path": path.relative_to(folder).as_posix(), "sha256": frozen.sha(path.read_bytes()),
                       "size": path.stat().st_size} for path in sorted(folder.rglob("*")) if path.is_file()]
-            span = {"span_id": folder.name, "runner_commit": receipt["runner_pin"], "close_item": 2 * number - 1,
-                    "check_item": 2 * number, "files": files}
+            span = {"span_id": folder.name, "runner_commit": self.issued[folder.name]["runner_pin"],
+                    "close_item": 100 + 2 * number - 1, "check_item": 100 + 2 * number, "files": files}
             span["offload_manifest_sha256"] = offload_manifest_bytes_sha256(span)
             pins.append(span)
         document = {"schema": PIN_SCHEMA, "spans": pins}
         type(self).edit_pins(self, document)
         rows, checks = [], []
-        for span in document["spans"]:
+        for number, span in enumerate(document["spans"], start=1):
             printed = type(self).printed(span["offload_manifest_sha256"])
             checks.append(f"{span['check_item']}. **Invented Check of {span['span_id']}.** "
                           f"{type(self).check_text(span, printed)}\n\n"
                           f"{span['close_item']}. **Invented close of {span['span_id']}.**\n")
-            receipt = frozen.read(self.copy / span["span_id"] / "runner_receipt.json")
-            rows.append({"attempt_id": span["span_id"].removesuffix(STAMP), "kit_id": receipt["kit_id"],
-                         "kit_sha256": receipt["kit_sha256"], "frozen_pin": receipt["runner_pin"],
-                         "leg_ids": receipt["legs"],
-                         "issue_item": {"number": 1000 + span["check_item"], "issued_epoch_s": ISSUED},
+            issued = self.issued[span["span_id"]]
+            digest = issued["kit_sha256"]
+            rows.append({"attempt_id": span["span_id"].removesuffix(STAMP), "kit_id": issued["kit_id"],
+                         "kit_sha256": digest,
+                         "kit_sha256_printed": [{"item": number, "text": f"{digest[:8]}…{digest[-4:]}"}],
+                         "frozen_pin": issued["runner_pin"], "legs": issued["legs"],
+                         "issue_item": {"number": number, "issued_epoch_s": ISSUED},
                          "check_item": {"number": span["check_item"], "issued_epoch_s": ISSUED + 10_000},
-                         "offload_manifest_digest": printed})
-        index = {"schema": spans.INDEX_SCHEMA, "look_id": INST, "spans": rows}
-        type(self).edit_index(self, index)
-        self.index_document = index
-        written = {self.PINS: frozen.wire(document), self.INDEX: frozen.wire(index),
-                   self.RECORD: frozen.wire({"schema": "invented.input-record", "spans": len(rows)})}
+                         "offload_manifest_sha256_printed": printed,
+                         "offload_manifest_files_printed": len(span["files"]),
+                         "batch_window_check_printed": WINDOW})
+        type(self).edit_index(self, rows)
+        self.index_rows = rows
+        record = {"schema": "joulewise.lm_inst_01_input_record.v1", "look_id": INST, "status": "final",
+                  "span_index": rows, "arg_named_spans": [row["attempt_id"] for row in rows]}
+        type(self).edit_record(self, record)
+        written = {self.PINS: frozen.wire(document), self.RECORD: frozen.wire(record)}
         for name, payload in written.items():
             frozen.put(self.repo / name, payload)
         state = self.repo / "RUN_STATE.md"
@@ -151,7 +231,6 @@ class IndexedWorld(frozen.World):
         manifest = frozen.read(self.man)
         manifest["inputs"] = {
             "pins": {"path": self.PINS, "sha256": frozen.sha(written[self.PINS])},
-            "span_index": {"path": self.INDEX, "sha256": frozen.sha(written[self.INDEX])},
             "record": {"path": self.RECORD, "sha256": frozen.sha(written[self.RECORD])},
             "row7_sample": [self.spans[key][0] for key in self.SAMPLE]}
         manifest["freeze2"]["coefficients_sha256"] = self.freeze["freeze2_sha256"]
@@ -161,13 +240,13 @@ class IndexedWorld(frozen.World):
         manifest["code_pins"]["manifest_schema"]["sha256"] = frozen.sha((ROOT / schema).read_bytes())
         type(self).edit_manifest(self, manifest)
         frozen.put(self.man, manifest)
-        self.reg = self.book.seal("invented final registration: pins, span index, input record")
+        self.reg = self.book.seal("invented final registration: pins and the input record with its span index")
 
 
-def indexed(base, **seams):
+def indexed(base, *, change=None, **seams):
     kind = type("Indexed", (IndexedWorld,), {name: staticmethod(seam) if callable(seam) else seam
                                               for name, seam in seams.items()})
-    return kind(base / "world", INST)
+    return kind(base / "world", INST, change)
 
 
 def native_path(name):
@@ -246,9 +325,29 @@ def stage1_committed(n):
     return snapshot, document
 
 
+def canonical_sha256(rows):
+    """The index's hash as its own writer (PR #988's module) computes it."""
+    return hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()
+
+
+def index_row(**changes):
+    return dict({"attempt_id": "cq-f2-inst-02-l003-l004-a1", "kit_id": "f2-inst-02", "kit_sha256": "a" * 64,
+                 "kit_sha256_printed": [{"item": 5, "text": "aaaaaaaa…aaaa"}, {"item": 9, "text": "a" * 64}],
+                 "frozen_pin": "b" * 40, "legs": ["L003", "L004"],
+                 "issue_item": {"number": 5, "issued_epoch_s": 10}, "check_item": {"number": 9, "issued_epoch_s": 90},
+                 "offload_manifest_sha256_printed": "cccccccc…cccc", "offload_manifest_files_printed": 41,
+                 "batch_window_check_printed": "02:00-02:35"}, **changes)
+
+
+def load_index(*rows, **record):
+    return spans.SpanIndex(frozen.wire({"schema": "invented.input-record", "span_index": list(rows), **record}))
+
+
 class SpanIndex(builder.Scratch):
-    """RL-230 section 1.3 and register row 1: the span ID is the issued attempt ID, from one pinned index, under
-    the seven rows, once on the closed roster; a refusal names the span and the failed row."""
+    """RL-230 section 1.3 and register row 1, RL-232 sections 2.2 and 2.3, RL-233 section 1.6: the span ID is the
+    issued attempt ID, from the one index the input record holds, under the seven rows, once on the closed
+    roster; a refusal names the span and the failed row."""
 
     def test_every_span_takes_its_id_from_the_index_and_stage1_records_issued_item(self):
         w = indexed(self.base, stamped=("f2-inst-03/L002",))
@@ -261,23 +360,29 @@ class SpanIndex(builder.Scratch):
         self.assertEqual(set(snapshot.provenance), {attempt for attempt, _ in w.spans.values()})
         for attempt, record in snapshot.provenance.items():
             self.assertEqual(record["span_id_source"], "issued_item")
-            self.assertEqual(record["batch_windows"], ["13:14-13:15"])        # recorded, never judged (row 6)
+            self.assertEqual(record["batch_windows"], [WINDOW])
             self.assertEqual(record["row7_sample"], attempt == attempt_of(SAMPLED))
         # The stamped directory is the attempt ID, a hyphen and one UTC stamp: still that attempt's span.
         self.assertTrue(snapshot.provenance[attempt_of("f2-inst-03/L002")]["receipt"].startswith(
             f"ops/{attempt_of('f2-inst-03/L002')}{STAMP}/"))
         builder.Schemas.check(self, "stage1_schema", document)
 
-    def test_the_index_file_fits_its_committed_schema(self):
+    def test_the_one_index_is_the_input_records_span_index_member(self):
         w = indexed(self.base)
-        schema = json.loads((ROOT / "docs/process/cadence/looks/lm-inst-01.span-index.schema.json").read_bytes())
-        self.assertEqual(builder.schema_errors(w.index_document, schema, schema["$defs"]), [])
-        self.assertTrue(builder.schema_errors(dict(w.index_document, extra=1), schema, schema["$defs"]))
-        try:
-            from jsonschema.validators import validator_for
-        except ImportError:
-            return
-        self.assertTrue(validator_for(schema)(schema).is_valid(w.index_document))
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        self.assertEqual(set(snapshot.span_index.rows), {row["attempt_id"] for row in w.index_rows})
+        self.assertEqual(snapshot.span_index.canonical_sha256, canonical_sha256(w.index_rows))
+        self.assertEqual(snapshot.input_bindings, {
+            "record": frozen.sha((w.repo / IndexedWorld.RECORD).read_bytes()),
+            "span_index": canonical_sha256(w.index_rows)})
+        self.assertNotIn("span_index", reader.PRODUCTION_INPUTS)
+        self.assertFalse((ROOT / "docs/process/cadence/looks/lm-inst-01.span-index.schema.json").exists())
+        for label, edit in (("no member", lambda world, record: record.pop("span_index")),
+                            ("an empty list", lambda world, record: record.update(span_index=[])),
+                            ("not a list", lambda world, record: record.update(span_index={"rows": []}))):
+            with self.subTest(label), tempfile.TemporaryDirectory() as base:
+                with self.assertRaisesRegex(reader.Refusal, "the input record holds no non-empty span_index list"):
+                    reader.Snapshot(indexed(Path(base).resolve(), edit_record=edit).repo, INST, "stage1")
 
     def refused(self, pattern, **seams):
         with tempfile.TemporaryDirectory() as base:
@@ -286,137 +391,525 @@ class SpanIndex(builder.Scratch):
                 gates(w.repo)
 
     def test_register_row_1_refusals_name_the_span_and_the_row(self):
-        target = attempt_of(SAMPLED)
+        target, other = attempt_of(SAMPLED), "f2-inst-03/L002"
 
-        def row(document):
-            return next(item for item in document["spans"] if item["attempt_id"] == target)
+        def row(rows, attempt=target):
+            return next(item for item in rows if item["attempt_id"] == attempt)
 
-        other = "f2-inst-03/L002"
+        def receipt_edit(change):
+            def edit(world, attempt, receipt):
+                if attempt == target:
+                    change(receipt)
+            return edit
 
-        def drop_row(world, document):
-            document["spans"].remove(next(item for item in document["spans"]
-                                          if item["attempt_id"] == attempt_of(other)))
+        def drop_row(world, rows):
+            rows.remove(row(rows, attempt_of(other)))
 
-        def second_row(world, document):
-            document["spans"].append(dict(row(document)))
+        def second_row(world, rows):
+            rows.append(dict(row(rows)))
 
-        def other_leg(world, document):
-            row(document)["leg_ids"] = ["L002"]
+        def other_leg(world, rows):
+            row(rows, attempt_of(other)).update(attempt_id="cq-f2-inst-03-l003-a1", legs=["L003"])
 
-        def other_kit(world, key, receipt):
-            if key == SAMPLED:
-                receipt["kit_id"] = "f2-inst-03"
+        def issued_kit(world, rows):              # the index still says what was issued
+            row(rows).update(kit_id="f2-inst-02")
 
-        def issued_kit(world, document):          # the index still says what was issued
-            row(document)["kit_id"] = "f2-inst-02"
+        def kit_digest(world, rows):
+            row(rows).update(kit_sha256="7" * 64, kit_sha256_printed=[{"item": row(rows)["issue_item"]["number"],
+                                                                       "text": "77777777…7777"}])
 
-        def kit_digest(world, document):
-            row(document)["kit_sha256"] = "7" * 64
+        def check_number(world, rows):
+            row(rows)["check_item"]["number"] += 100
 
-        def pin(world, document):
-            row(document)["frozen_pin"] = "9" * 40
+        def printed_digit(world, rows):
+            printed = row(rows)["offload_manifest_sha256_printed"]
+            row(rows)["offload_manifest_sha256_printed"] = ("0" if printed[0] != "0" else "1") + printed[1:]
 
-        def early(world, key, receipt):
-            if key == SAMPLED:
-                receipt["started_epoch_s"] = ISSUED - 1
-
-        def late(world, key, receipt):
-            if key == SAMPLED:
-                receipt["started_epoch_s"] = ISSUED + 10_001
-
-        def no_windows(world, key, receipt):
-            if key == SAMPLED:
-                del receipt["batch_windows"]
-
-        def check_number(world, document):
-            row(document)["check_item"]["number"] += 100
-
-        def printed_digit(world, document):
-            printed = row(document)["offload_manifest_digest"]
-            row(document)["offload_manifest_digest"] = ("0" if printed[0] != "0" else "1") + printed[1:]
-
-        def own_span_id(world, key, receipt):
-            if key == SAMPLED:
-                receipt["span_id"] = "another-span"
+        def file_count(world, rows):
+            row(rows)["offload_manifest_files_printed"] += 1
         cases = {
             "missing row": (rf"{other}: the roster leg has no span index row", {"edit_index": drop_row}),
             "two rows for one attempt": (rf"{target}: two span index rows", {"edit_index": second_row}),
-            "a roster that differs in a leg": (rf"{SAMPLED}: the roster leg has no span index row",
+            "a roster that differs in a leg": (rf"{other}: the roster leg has no span index row",
                                                {"edit_index": other_leg}),
-            "another kit": (rf"{target}: .*row 2 \(kit\)", {"edit_receipt": other_kit, "edit_index": issued_kit}),
+            "another kit": (rf"{target}: .*row 2 \(kit\)", {
+                "edit_receipt": receipt_edit(lambda receipt: receipt["kit"].update(campaign_id="f2-inst-03")),
+                "edit_index": issued_kit}),
             "a wrong kit digest": (rf"{target}: .*row 3 \(kit sha256\)", {"edit_index": kit_digest}),
-            "a wrong pin": (rf"{target}: .*row 4 \(frozen pin\)", {"edit_index": pin}),
-            "started before the issue": (rf"{target}: .*row 6 \(time\)", {"edit_receipt": early}),
-            "started after the Check": (rf"{target}: .*row 6 \(time\)", {"edit_receipt": late}),
-            "no batch_windows": (rf"{target}: .*row 6 \(time\): batch_windows", {"edit_receipt": no_windows}),
-            "another Check item": (rf"{target}: .*row 7", {"edit_index": check_number}),
+            "a wrong pin": (rf"{target}: .*row 4 \(frozen pin\)",
+                            {"edit_index": lambda world, rows: row(rows).update(frozen_pin="9" * 40)}),
+            "started before the issue": (rf"{target}: .*row 6 .*started", {
+                "edit_receipt": receipt_edit(lambda receipt: receipt["started"].update(epoch_s=ISSUED - 1))}),
+            "started after the Check": (rf"{target}: .*row 6 .*started", {
+                "edit_receipt": receipt_edit(lambda receipt: receipt["started"].update(epoch_s=ISSUED + 10_001))}),
+            # RL-232 section 2.2: row 6 refuses another window, two windows and none.
+            "another window": (rf"{target}: .*row 6 .*one window the Check item printed", {
+                "edit_receipt": receipt_edit(lambda receipt: receipt.update(batch_windows=["02:00-02:35"]))}),
+            "two windows": (rf"{target}: .*row 6 .*one window the Check item printed", {
+                "edit_receipt": receipt_edit(lambda receipt: receipt.update(batch_windows=[WINDOW, "02:00-02:35"]))}),
+            "no window": (rf"{target}: .*row 6 .*one window the Check item printed", {
+                "edit_receipt": receipt_edit(lambda receipt: receipt.update(batch_windows=[]))}),
+            "another Check item": (rf"{target}: .*row 7 .*different Check items", {"edit_index": check_number}),
             "a broken manifest-digest chain": (rf"{target}: .*row 7 .*printed character", {"edit_index": printed_digit}),
-            "a receipt with another span_id": (rf"{target}: the receipt carries another span ID", {"edit_receipt": own_span_id}),
+            # RL-232 section 2.3: row 7 refuses a wrong line count with both digests right.
+            "a wrong line count": (rf"{target}: .*row 7 .*line count", {"edit_index": file_count}),
         }
         for label, (pattern, seams) in cases.items():
             with self.subTest(label):
                 self.refused(pattern, **seams)
 
-    def test_a_roster_out_of_order_refuses_at_row_5(self):
-        index = spans.SpanIndex(frozen.wire({"schema": spans.INDEX_SCHEMA, "look_id": INST, "spans": [{
-            "attempt_id": "cq-f2-inst-02-l003-l004-a1", "kit_id": "f2-inst-02", "kit_sha256": "a" * 64,
-            "frozen_pin": "b" * 40, "leg_ids": ["L003", "L004"],
-            "issue_item": {"number": 5, "issued_epoch_s": 10}, "check_item": {"number": 9, "issued_epoch_s": 90},
-            "offload_manifest_digest": "c" * 64}]}))
+    def test_the_match_row_by_row(self):
+        index = load_index(index_row())
         row = index.for_directory("cq-f2-inst-02-l003-l004-a1")
         receipt = {"kit_id": "f2-inst-02", "kit_sha256": "a" * 64, "runner_pin": "b" * 40, "legs": ["L003", "L004"],
-                   "started_epoch_s": 50, "batch_windows": []}
-        proof = ("d" * 64, "c" * 64, 9, "c" * 64)
+                   "started_epoch_s": 50, "batch_windows": ["02:00-02:35"]}
+        chain = "c" * 8 + "0" * 52 + "c" * 4
         match = dict(directory="cq-f2-inst-02-l003-l004-a1", kit_sha256="a" * 64, kit_pin="b" * 40,
-                     receipt_sha256="d" * 64, pinned=proof)
+                     receipt_sha256="d" * 64, pinned=("d" * 64, chain, 9, "cccccccc…cccc", 41))
         self.assertEqual(spans.match_span(row, receipt=receipt, **match), ("cq-f2-inst-02-l003-l004-a1", 1))
-        with self.assertRaisesRegex(reader.Refusal, r"cq-f2-inst-02-l003-l004-a1: .*row 5 \(leg IDs in order\)"):
-            spans.match_span(row, receipt=dict(receipt, legs=["L004", "L003"]), **match)
-        with self.assertRaisesRegex(reader.Refusal, r"row 7 .*offload manifest lists"):
-            spans.match_span(row, receipt=receipt, **dict(match, receipt_sha256="e" * 64))
-        with self.assertRaisesRegex(reader.Refusal, r"row 7 .*pins no inputs"):
-            spans.match_span(row, receipt=receipt, **dict(match, pinned=None))
+        self.assertEqual(index.for_directory("cq-f2-inst-02-l003-l004-a1-20261119T215600Z"), row)
+        for label, change, pattern in (
+                ("out of order", {"receipt": dict(receipt, legs=["L004", "L003"])}, r"row 5 \(leg IDs in order\)"),
+                ("another receipt", {"receipt_sha256": "e" * 64}, r"row 7 .*offload manifest lists"),
+                ("no pins", {"pinned": None}, r"row 7 .*pins no inputs"),
+                ("another manifest", {"pinned": ("d" * 64, "f" * 64, 9, "cccccccc…cccc", 41)}, r"row 7 .*printed character"),
+                ("one line fewer", {"pinned": ("d" * 64, chain, 9, "cccccccc…cccc", 40)}, r"row 7 .*line count")):
+            with self.subTest(label):
+                arguments = dict(match, receipt=receipt)
+                arguments.update(change)
+                with self.assertRaisesRegex(reader.Refusal, "cq-f2-inst-02-l003-l004-a1: .*" + pattern):
+                    spans.match_span(row, **arguments)
         with self.assertRaisesRegex(reader.Refusal, r"row 1 .*0 index rows fit"):
             index.for_directory("cq-f2-inst-02-l003-l004-a1-yesterday")
 
     def test_index_rows_are_typed_and_closed(self):
-        good = {"attempt_id": "cq-f2-inst-p1-a1", "kit_id": "f2-inst-01", "kit_sha256": "a" * 64,
-                "frozen_pin": "b" * 40, "leg_ids": ["L001", "L002", "L003"],
-                "issue_item": {"number": 406, "issued_epoch_s": 10}, "check_item": {"number": 411, "issued_epoch_s": 90},
-                "offload_manifest_digest": "1068c24b…9d64"}
-
-        def load(*rows, **document):
-            return spans.SpanIndex(frozen.wire({"schema": spans.INDEX_SCHEMA, "look_id": INST, "spans": list(rows),
-                                                **document}))
-        self.assertEqual(set(load(good).rows), {"cq-f2-inst-p1-a1"})
-        for label, row in (("prose attempt", dict(good, attempt_id="f2-inst-p1")),
-                           ("short digest", dict(good, kit_sha256="a" * 12)),
-                           ("short pin", dict(good, frozen_pin="2d347f721")),
-                           ("a gap in the legs", dict(good, leg_ids=["L001", "L003"])),
-                           ("legs out of kit order", dict(good, leg_ids=["L002", "L001"])),
-                           ("Check before issue", dict(good, check_item={"number": 411, "issued_epoch_s": 5})),
-                           ("untyped item", dict(good, issue_item=406)),
-                           ("prose digest", dict(good, offload_manifest_digest="see the Check")),
-                           ("an extra member", dict(good, note="x"))):
+        self.assertEqual(set(load_index(index_row()).rows), {"cq-f2-inst-02-l003-l004-a1"})
+        piece1 = index_row(attempt_id="cq-f2-inst-p1-a1", kit_id="f2-inst-01", legs=["L001", "L002", "L003"])
+        self.assertEqual(spans.attempt_number("cq-f2-inst-p1-a1"), 1)
+        self.assertEqual(set(load_index(piece1).rows), {"cq-f2-inst-p1-a1"})
+        for label, row in (
+                ("prose attempt", index_row(attempt_id="f2-inst-02 L003-L004")),
+                ("not the launcher's name for its legs", index_row(attempt_id="cq-f2-inst-02-l003-a1")),
+                ("another kit's name", index_row(attempt_id="cq-f2-inst-03-l003-l004-a1")),
+                ("short digest", index_row(kit_sha256="a" * 12)),
+                ("short pin", index_row(frozen_pin="2d347f721")),
+                ("a gap in the legs", index_row(attempt_id="cq-f2-inst-02-l003-l005-a1", legs=["L003", "L005"])),
+                ("legs out of kit order", index_row(attempt_id="cq-f2-inst-02-l004-l003-a1", legs=["L004", "L003"])),
+                ("Check before issue", index_row(check_item={"number": 9, "issued_epoch_s": 5})),
+                ("Check numbered before issue", index_row(check_item={"number": 4, "issued_epoch_s": 90})),
+                ("untyped item", index_row(issue_item=5)),
+                ("a printed kit digest that differs", index_row(kit_sha256_printed=[{"item": 5, "text": "aaaaaaab…aaaa"}])),
+                ("a printed kit digest of another item", index_row(kit_sha256_printed=[{"item": 7, "text": "a" * 64}])),
+                ("no printed kit digest", index_row(kit_sha256_printed=[])),
+                ("prose digest", index_row(offload_manifest_sha256_printed="see the Check")),
+                ("no file count", index_row(offload_manifest_files_printed=0)),
+                ("prose window", index_row(batch_window_check_printed="2 am")),
+                ("an extra member", index_row(note="x")),
+                ("the old index format", {key: value for key, value in index_row(leg_ids=["L003", "L004"]).items()
+                                         if key != "legs"})):
             with self.subTest(label), self.assertRaises(reader.Refusal):
-                load(row)
-        with self.assertRaises(reader.Refusal):
-            load()
+                load_index(row)
         with self.assertRaisesRegex(reader.Refusal, "in two span index rows"):
-            load(good, dict(good, attempt_id="cq-f2-inst-01-l003-a1", leg_ids=["L003"]))
+            load_index(index_row(), index_row(attempt_id="cq-f2-inst-02-l004-a1", legs=["L004"],
+                                              check_item={"number": 11, "issued_epoch_s": 95}))
+        with self.assertRaisesRegex(reader.Refusal, "Check item is named by two"):
+            load_index(index_row(), index_row(attempt_id="cq-f2-inst-02-l005-a1", legs=["L005"]))
+        with self.assertRaisesRegex(reader.Refusal, "carries two digests"):
+            load_index(index_row(), index_row(attempt_id="cq-f2-inst-02-l005-a1", legs=["L005"], kit_sha256="e" * 64,
+                                              kit_sha256_printed=[{"item": 5, "text": "e" * 64}],
+                                              check_item={"number": 11, "issued_epoch_s": 95}))
 
-    def test_an_index_other_than_the_pinned_one_refuses(self):
+    def test_a_record_other_than_the_pinned_one_refuses(self):
         def other_bytes(world, manifest):
-            manifest["inputs"]["span_index"]["sha256"] = "5" * 64
+            manifest["inputs"]["record"]["sha256"] = "5" * 64
         w = indexed(self.base, edit_manifest=other_bytes)
-        with self.assertRaisesRegex(reader.Refusal, "span_index differs from the sha256 the manifest pins"):
+        with self.assertRaisesRegex(reader.Refusal, "inputs.record differs from the sha256 the manifest pins"):
             reader.Snapshot(w.repo, INST, "stage1")
 
-    def test_an_index_row_with_no_receipt_and_a_receipt_with_no_row_refuse(self):
-        def extra(world, document):
-            document["spans"].append(dict(document["spans"][0], attempt_id="cq-f2-inst-03-l009-a1",
-                                          kit_id="f2-inst-03", leg_ids=["L009"]))
+    def test_an_index_row_with_no_receipt_refuses(self):
+        def extra(world, rows):
+            like = next(item for item in rows if item["kit_id"] == "f2-inst-03")
+            rows.append(dict(like, attempt_id="cq-f2-inst-03-l009-a1", legs=["L009"],
+                             check_item={"number": 999, "issued_epoch_s": ISSUED + 10_000}))
         self.refused(r"cq-f2-inst-03-l009-a1: span index row has no receipt", edit_index=extra)
+
+
+def decoded(value):
+    """``value`` as stage 1 decodes a record's bytes."""
+    return reader.decode(frozen.wire(value), parse_float=Decimal)
+
+
+class PinAFrontEnd(builder.Scratch):
+    """RL-233 section 1: stage 1 parses pin A's own receipt and leg record by section 1.3's table, refuses by
+    sections 1.2 and 1.4, and reads a leg that did not complete by section 1.5. Every record is invented, in the
+    shape pin A's writer lines give (scripts/cadence_legs_runner.py at 2d347f721: 317-323, 396, 413-416, 433-437,
+    504-508, 551-560)."""
+    SPAN = "cq-f2-inst-02-l003-l004-a1"
+    TYPED = {"kit_id": "f2-inst-02", "kit_sha256": "a" * 64, "runner_pin": "b" * 40, "legs": ["L003", "L004"],
+             "power_mode": "Automatic"}
+    PLAN = {"prefill_tokens": 2000, "decode_tokens": 128}
+
+    def op(self, leg="L003", **changes):
+        return dict({"leg_id": leg, "leg_status": "complete", "g0_outcome": "released",
+                     "quiet_spans_ns": [[5, 600_000_000_005]], "loaded_flag": False, "decode_tokens": 128,
+                     "decode_cap_reached": True, "prefill_tokens": 2003, "wall_s": 1200, "leg_budget_s": 1500,
+                     "over_time_budget": False}, **changes)
+
+    def records(self, ops=None, **typed):
+        typed = dict(self.TYPED, **typed)
+        ops = ops or {leg: self.op(leg) for leg in typed["legs"]}
+        return pin_a_receipt(typed, ops), {leg: pin_a_leg_record(typed, op, self.PLAN) for leg, op in ops.items()}
+
+    def receipt(self, record):
+        return pin_a.receipt(decoded(record), span=self.SPAN, attempt=spans.attempt_number(self.SPAN))
+
+    def leg(self, receipt, record, leg="L003"):
+        return pin_a.leg(decoded(record), self.receipt(receipt)["leg_rows"].get(leg), leg, span=self.SPAN)
+
+    def reasons(self, receipt, record, leg="L003"):
+        op = self.leg(receipt, record, leg)
+        return reader.eligibility_reasons(op, dict(self.receipt(receipt), power_mode=op["power_mode"]),
+                                          self.PLAN["decode_tokens"])
+
+    def refuses(self, member, call):
+        with self.assertRaisesRegex(reader.Refusal, rf"^{self.SPAN}: pin-A record member {member}: "):
+            call()
+
+    def test_the_table_row_by_row(self):
+        ops = {"L003": self.op("L003"), "L004": self.op("L004", loaded_flag=True, wall_s=1600, over_time_budget=True)}
+        receipt, legs = self.records(ops)
+        typed = self.receipt(receipt)
+        # kit_id, kit_sha256, runner_pin and the roster: copied from kit.* and roster.
+        self.assertEqual({name: typed[name] for name in ("kit_id", "kit_sha256", "runner_pin", "legs")},
+                         {name: self.TYPED[name] for name in ("kit_id", "kit_sha256", "runner_pin", "legs")})
+        # started and batch_windows: copied.
+        self.assertEqual((typed["started_epoch_s"], typed["batch_windows"]), (Decimal("1800000060.5"), [WINDOW]))
+        # attempt: the -a<N> of the index row's attempt ID. The receipt has none.
+        self.assertNotIn("attempt", receipt)
+        self.assertEqual(typed["attempt"], 1)
+        self.assertEqual(pin_a.receipt(decoded(receipt), span="cq-f2-inst-02-l003-l004-a2", attempt=spans.attempt_number(
+            "cq-f2-inst-02-l003-l004-a2"))["attempt"], 2)
+        # closed and fresh_soak: derived, below. Leg members: copied from result.*, the attempt and the spec.
+        self.assertEqual((typed["closed"], typed["fresh_soak"]), (True, True))
+        for leg, op in ops.items():
+            projected = self.leg(receipt, legs[leg], leg)
+            self.assertEqual({name: projected[name] for name in op}, op)
+            self.assertEqual(projected["power_mode"], "Automatic")
+        self.assertEqual(self.leg(receipt, legs["L004"], "L004")["runner_admitted"], False)
+        self.assertEqual(self.reasons(receipt, legs["L003"]), [])
+        self.assertEqual(self.reasons(receipt, legs["L004"], "L004"), ["loaded"])
+
+    def test_closed_is_the_receipt_written_last_with_ended(self):
+        receipt, _ = self.records()
+        self.assertIs(self.receipt(dict(receipt, rc=2, span_result="partial", error="invented"))["closed"], True)
+        self.assertIs(self.receipt({key: value for key, value in receipt.items() if key != "ended"})["closed"], False)
+        self.assertIs(self.receipt(dict(receipt, ended=None))["closed"], False)
+
+    def test_fresh_soak_is_one_soak_step_with_rc_0_before_the_first_leg_step_and_a_reference(self):
+        receipt, _ = self.records()
+        steps = receipt["steps"]
+        soak = next(step for step in steps if step["name"] == "soak")
+        self.assertIs(self.receipt(receipt)["fresh_soak"], True)
+        waited = [steps[0], dict(soak, name="soak-blackout-wait"), dict(soak, name="before-soak-meter"), *steps[1:]]
+        self.assertIs(self.receipt(dict(receipt, steps=waited))["fresh_soak"], True)
+        for label, change in (
+                ("no soak step", {"steps": [step for step in steps if step is not soak]}),
+                ("two soak steps", {"steps": [steps[0], soak, soak, *steps[2:]]}),
+                ("soak rc 1", {"steps": [steps[0], dict(soak, rc=1), *steps[2:]]}),
+                ("soak rc null", {"steps": [steps[0], dict(soak, rc=None), *steps[2:]]}),
+                ("soak rc false", {"steps": [steps[0], dict(soak, rc=False), *steps[2:]]}),
+                ("soak after the first leg step", {"steps": [steps[0], *steps[2:], soak]}),
+                ("soak after a leg's wait", {"steps": [steps[0], dict(soak, name="L003-blackout-wait"), soak, *steps[2:]]}),
+                ("no soak reference", {"soak_reference": None}),
+                ("an empty soak reference", {"soak_reference": ""}),
+                ("steps not a list", {"steps": {"soak": soak}})):
+            with self.subTest(label):
+                self.assertIs(self.receipt(dict(receipt, **change))["fresh_soak"], False)
+
+    def test_power_mode_is_automatic_only_for_the_integer_zero(self):
+        receipt, legs = self.records()
+        record = legs["L003"]
+        self.assertEqual(self.leg(receipt, record)["power_mode"], "Automatic")
+        for label, mode in (("high power", {"value": 2}), ("null value", {"value": None}), ("no value", {}),
+                            ("null", None), ("text", {"value": "0"}), ("a float", {"value": 0.5}),
+                            ("a boolean", {"value": False}), ("a bare integer", 0)):
+            with self.subTest(label):
+                other = dict(record, result=dict(record["result"], ac_powermode=mode))
+                self.assertEqual(self.reasons(receipt, other), ["wrong_mode"])
+        absent = dict(record, result={key: value for key, value in record["result"].items() if key != "ac_powermode"})
+        self.assertEqual(self.reasons(receipt, absent), ["wrong_mode"])
+
+    def test_wall_budget_and_the_over_time_flag(self):
+        for wall, over in ((1499.75, False), (1500, False), (1500.25, True)):
+            with self.subTest(wall=wall):
+                receipt, legs = self.records({"L003": self.op(wall_s=wall), "L004": self.op("L004")})
+                projected = self.leg(receipt, legs["L003"])
+                self.assertEqual((projected["wall_s"], projected["leg_budget_s"], projected["over_time_budget"]),
+                                 (Decimal(str(wall)), 1500, over))
+                self.assertEqual(self.reasons(receipt, legs["L003"]), [])        # wall time judges nothing
+
+    def test_receipt_refusals_name_the_span_and_the_member(self):
+        receipt, _ = self.records()
+        cases = {
+            "schema": [{"schema": "joulewise.cadence_span_receipt.v2"}, {"schema": None}],
+            "mock": [{"mock": True}, {"mock": None}, {"mock": 0}],
+            "kit": [{"kit": None}, {"kit": dict(receipt["kit"], sha256=None)}, {"kit": dict(receipt["kit"], frozen_commit=7)}],
+            "roster": [{"roster": None}, {"roster": []}, {"roster": ["L003", "L003"]}, {"roster": ["L003", "third"]}],
+            r"started\.epoch_s": [{"started": None}, {"started": {"epoch_s": None}}, {"started": {"epoch_s": "noon"}}],
+            "batch_windows": [{"batch_windows": None}, {"batch_windows": ["2 am"]}, {"batch_windows": [1314]}],
+            "legs": [{"legs": None}, {"legs": [receipt["legs"][1], receipt["legs"][0]]}, {"legs": [receipt["legs"][1]]},
+                     {"legs": ["L003"]}],
+        }
+        for member, changes in cases.items():
+            for change in changes:
+                with self.subTest(member=member, change=sorted(change)):
+                    self.refuses(member, lambda: self.receipt(dict(receipt, **change)))
+        without = {key: value for key, value in receipt.items() if key != "schema"}
+        self.refuses("schema", lambda: self.receipt(without))
+        self.refuses("schema", lambda: pin_a.kit_id(decoded(without), span=self.SPAN))
+        self.assertEqual(pin_a.kit_id(decoded(receipt), span=self.SPAN), "f2-inst-02")
+
+    def test_leg_refusals_name_the_span_and_the_member(self):
+        receipt, legs = self.records()
+        record = legs["L003"]
+
+        def with_attempt(document, **changes):
+            return dict(document, attempts=[dict(document["attempts"][0], **changes)])
+
+        def row(**changes):
+            rows = [dict(item) for item in receipt["legs"]]
+            rows[0] = dict(rows[0], **changes) if "attempts" in changes or "budget_s" in changes or "summary" in changes \
+                else with_attempt(rows[0], **changes)
+            return dict(receipt, legs=rows)
+        second = dict(record["attempts"][0], attempt=2)
+        cases = (
+            ("L003 schema", receipt, dict(record, schema="joulewise.cadence_leg_record.v2")),
+            ("L003 spec.leg_id", receipt, dict(record, spec=dict(record["spec"], leg_id="L004"))),
+            # Other than one attempt row, on either side; redone true (RLD:16396: never re-run).
+            ("L003 leg record attempts", receipt, dict(record, attempts=[record["attempts"][0], second])),
+            ("L003 leg record attempts", receipt, dict(record, attempts=[])),
+            ("L003 receipt row attempts", row(attempts=[receipt["legs"][0]["attempts"][0], second]), record),
+            (r"L003 leg record attempts\[0\]\.redone", receipt, with_attempt(record, redone=True)),
+            (r"L003 receipt row attempts\[0\]\.redone", row(redone=True), record),
+            (r"L003 leg record attempts\[0\]\.redone", receipt, with_attempt(record, redone=None)),
+            # contaminated differing between the leg record and the receipt row (RLD:23050).
+            (r"L003 attempts\[0\]\.contaminated", receipt, with_attempt(record, contaminated=True)),
+            (r"L003 attempts\[0\]\.contaminated", row(contaminated=True), record),
+            (r"L003 leg record attempts\[0\]\.contaminated", receipt, with_attempt(record, contaminated=None)),
+            # The planner allowance: spec.budget_s, equal to the receipt row's.
+            (r"L003 spec\.budget_s", receipt, dict(record, spec=dict(record["spec"], budget_s=1400))),
+            (r"L003 spec\.budget_s", row(budget_s=1400), record),
+            (r"L003 spec\.budget_s", receipt, dict(record, spec=dict(record["spec"], budget_s=None))),
+            (r"L003 attempts\[0\]\.wall_s", receipt, with_attempt(record, wall_s=None)),
+            ("L003 result", receipt, dict(record, result=None)),
+            (r"L003 result\.leg_status", receipt, dict(record, result=dict(record["result"], leg_status=1))),
+        )
+        for member, receipt_document, leg_document in cases:
+            with self.subTest(member=member):
+                self.refuses(member, lambda: self.leg(receipt_document, leg_document))
+        # A null or mistyped member on a complete leg.
+        for member, bad in (("g0_outcome", [None, 3]), ("quiet_spans_ns", [None, "600 s", [[0]], [[9, 3]], [[0.5, 9.5]]]),
+                            ("decode_tokens", [None, "128", 127.5, -1, True]), ("decode_cap_reached", [None, 1, "yes"]),
+                            ("prefill_tokens", [None, "2003"])):
+            for value in bad:
+                with self.subTest(member=member, value=value):
+                    other = dict(record, result=dict(record["result"], **{member: value}))
+                    self.refuses(rf"L003 result\.{member}", lambda: self.leg(receipt, other))
+        # A leg with no row in its span's receipt.
+        self.refuses("L004 receipt row", lambda: pin_a.leg(decoded(legs["L004"]), None, "L004", span=self.SPAN))
+
+    def test_a_leg_that_did_not_complete_reads_its_nulls_as_failed_checks(self):
+        # RL-233 section 1.5: not a malformed record. not_qualified in RL-193 section 4's order, realised decode 0.
+        stopped = self.op(leg_status="g0_unreleased", g0_outcome="timeout", quiet_spans_ns=[], decode_tokens=0,
+                          decode_cap_reached=False, prefill_tokens=None)
+        receipt, legs = self.records({"L003": stopped, "L004": self.op("L004")})
+        record = legs["L003"]
+        self.assertEqual((record["result"]["decode_tokens"], record["result"]["prefill_tokens"]), (None, None))
+        projected = self.leg(receipt, record)
+        self.assertEqual({name: projected[name] for name in stopped}, stopped)
+        self.assertEqual(self.reasons(receipt, record), ["incomplete", "unreleased", "short_hold", "short", "cap_not_reached"])
+        nulls = dict(record, result=dict(record["result"], leg_status=None, g0_outcome=None, quiet_spans_ns=None,
+                                         decode_cap_reached=None))
+        projected = self.leg(receipt, nulls)
+        self.assertEqual((projected["leg_status"], projected["g0_outcome"], projected["quiet_spans_ns"],
+                          projected["decode_tokens"], projected["decode_cap_reached"], projected["prefill_tokens"]),
+                         ("", "", [], 0, False, None))
+        self.assertEqual(self.reasons(receipt, nulls)[0], "incomplete")
+        # A member that is there and mistyped is still a malformed record, on any leg.
+        mistyped = dict(record, result=dict(record["result"], decode_tokens="none"))
+        self.refuses(r"L003 result\.decode_tokens", lambda: self.leg(receipt, mistyped))
+
+    def test_the_census_reads_pin_a_records_and_gives_the_fixtures_dispositions(self):
+        w = indexed(self.base)
+        receipt = frozen.read(w.repo / "ops" / attempt_of(SAMPLED) / "runner_receipt.json")
+        self.assertEqual((receipt["schema"], "span_id" in receipt), (pin_a.RECEIPT_SCHEMA, False))
+        snapshot, document, qualified, _ = gates(w.repo)
+        self.assertTrue(snapshot.pin_a_records)
+        self.assertEqual({key: row["disposition"] for key, row in document["positions"].items() if key in w.records},
+                         {key: record[3] for key, record in w.records.items()})
+        self.assertEqual({row["disposition"] for row in document["positions"].values()} - {"qualified"},
+                         {"not_qualified:loaded", "not_qualified:short", "not_qualified:incomplete",
+                          "dropped:queue_retired"})
+        stopped = next(key for key, record in w.records.items() if record[3] == "not_qualified:incomplete")
+        self.assertEqual(document["positions"][stopped]["reasons"],
+                         ["incomplete", "unreleased", "short_hold", "short", "cap_not_reached"])
+        builder.Schemas.check(self, "stage1_schema", document)
+
+    def test_a_three_leg_span_takes_each_legs_index_from_the_receipts_roster(self):
+        w = indexed(self.base, change="split", SAMPLE=("f2-inst-01/L001",))
+        piece1 = "cq-f2-inst-p1-a1"
+        self.assertEqual({w.spans[f"f2-inst-01/L00{n}"] for n in (1, 2, 3)}, {(piece1, piece1)})
+        self.assertEqual(frozen.read(w.repo / "ops" / piece1 / "runner_receipt.json")["roster"], ["L001", "L002", "L003"])
+        snapshot, document, _, _ = gates(w.repo)
+        for index, leg in enumerate(("L001", "L002", "L003")):
+            row = document["positions"][f"f2-inst-01/{leg}"]
+            self.assertEqual((row["span_id"], row["attempt"], row["span_leg_index"]), (piece1, 1, index))
+        self.assertEqual(snapshot.provenance[piece1]["legs"], ["L001", "L002", "L003"])
+
+    def census_refuses(self, pattern, **seams):
+        with tempfile.TemporaryDirectory() as base:
+            w = indexed(Path(base).resolve(), **seams)
+            snapshot = reader.Snapshot(w.repo, INST, "stage1")
+            with self.assertRaisesRegex(reader.Refusal, pattern):
+                reader.census(snapshot)
+            return w
+
+    def test_section_1_4_refusals_stop_the_census_and_give_no_leg_a_disposition(self):
+        target, leg = attempt_of(SAMPLED), SAMPLED.split("/")[1]
+
+        def on_receipt(change):
+            def edit(world, attempt, receipt):
+                if attempt == target:
+                    change(receipt)
+            return edit
+
+        def on_leg(change):
+            def edit(world, key, record):
+                if key == SAMPLED:
+                    change(record)
+            return edit
+        cases = {
+            "mock not false": (rf"{target}: pin-A record member mock",
+                               {"edit_receipt": on_receipt(lambda receipt: receipt.update(mock=True))}),
+            "a second attempt row": (rf"{target}: pin-A record member {leg} leg record attempts", {
+                "edit_leg_record": on_leg(lambda record: record["attempts"].append(dict(record["attempts"][0], attempt=2)))}),
+            "redone": (rf"{target}: pin-A record member {leg} receipt row attempts\[0\]\.redone", {
+                "edit_receipt": on_receipt(lambda receipt: receipt["legs"][0]["attempts"][0].update(redone=True))}),
+            "contaminated differs": (rf"{target}: pin-A record member {leg} attempts\[0\]\.contaminated", {
+                "edit_leg_record": on_leg(lambda record: record["attempts"][0].update(contaminated=True))}),
+            "a null on a complete leg": (rf"{target}: pin-A record member {leg} result\.decode_tokens", {
+                "edit_leg_record": on_leg(lambda record: record["result"].update(decode_tokens=None))}),
+            "qualified but not admitted by the runner": (rf"{target}: pin-A record member {leg} summary\.admitted", {
+                "edit_receipt": on_receipt(lambda receipt: receipt["legs"][0]["summary"].update(admitted=False))}),
+            "qualified with no runner verdict": (rf"{target}: pin-A record member {leg} summary\.admitted", {
+                "edit_receipt": on_receipt(lambda receipt: receipt["legs"][0].pop("summary"))}),
+            "no fresh soak": ("no fresh soak for the issued span", {
+                "edit_receipt": on_receipt(lambda receipt: receipt.update(soak_reference=None))}),
+            "not closed": ("receipt does not close its issued roster",
+                           {"edit_receipt": on_receipt(lambda receipt: receipt.pop("ended"))}),
+        }
+        for label, (pattern, seams) in cases.items():
+            with self.subTest(label):
+                self.census_refuses(pattern, **seams)
+
+    def test_section_1_2_with_inputs_only_pin_a_records_are_admitted(self):
+        target = attempt_of(SAMPLED)
+
+        def typed_receipt(world, attempt, receipt):
+            if attempt == target:
+                typed = world.records[SAMPLED][1]
+                receipt.clear()
+                receipt.update(typed, started_epoch_s=ISSUED + 60, batch_windows=[WINDOW])
+                receipt.pop("span_id")
+
+        def typed_leg(world, key, record):
+            if key == SAMPLED:
+                typed = world.records[SAMPLED][0]
+                record.clear()
+                record.update(typed)
+        self.census_refuses(rf"{target}: pin-A record member schema: not a pin-A span receipt", edit_receipt=typed_receipt)
+        self.census_refuses(rf"{target}: pin-A record member L001 schema: not a pin-A leg record", edit_leg_record=typed_leg)
+
+    def test_a_refusal_writes_no_stage1_through_the_cli(self):
+        def mock_run(world, attempt, receipt):
+            if attempt == attempt_of(SAMPLED):
+                receipt["mock"] = True
+        w = indexed(self.base, edit_receipt=mock_run)
+        code, out, err, events = frozen.invoke(w, "stage1")
+        self.assertEqual((code, out), (2, b""))
+        self.assertIn(f"{attempt_of(SAMPLED)}: pin-A record member mock: not false".encode(), err)
+        self.assertFalse(w.stage.exists())
+        self.assertFalse([event for event in events if event[0] == "open"], events)
+
+    def test_without_an_index_a_pin_a_receipt_has_no_attempt_and_refuses(self):
+        def pin_a_bytes(world, refs):
+            if refs["key"] == "f2-inst-02/L001":
+                typed = frozen.read(world.repo / refs["receipt"])
+                op = frozen.read(world.repo / refs["leg_record"])
+                frozen.put(world.repo / refs["receipt"], pin_a_receipt(typed, {"L001": op}))
+        w = builder.world(self.base, edit=pin_a_bytes)
+        with self.assertRaisesRegex(reader.Refusal, r"runner_receipt\.json: a pin-A receipt takes its attempt from the span index"):
+            builder.census(w)
+
+
+class PinnedInputs(builder.Scratch):
+    """RL-194 conditions 1 to 3, RL-194a section 1 and RL-194b, on a book whose manifest pins its inputs. Under
+    RL-233 section 1.2 such a book holds pin A's records, so these moved here from the builder module."""
+
+    def stream(self, w, key, name):
+        return w.copy / w.spans[key][1] / "legs" / key.split("/")[1] / name
+
+    def test_pinned_census_scores_and_counts_mismatches(self):
+        w = indexed(self.base)
+        snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        self.assertEqual(set(snapshot.input_spans), {directory for _, directory in w.spans.values()})
+        document, qualified = reader.census(snapshot)
+        self.assertEqual(document["counts"], {"n_legs": len(w.good)})
+        sources = reader.verify_gates(snapshot, qualified)
+        tables = reader.score(snapshot, sources, qualified, lambda: None)
+        self.assertEqual(set(tables["hold"]), set(w.good))
+        self.assertTrue(all(type(row["gpu_rail"]["mean_w"]) is float for row in tables["hold"].values()))
+        self.assertEqual(reader.interval_ledger_mismatches(tables), 0)
+
+    def test_a_changed_stream_fails_the_hash_only_verifier_before_the_census(self):
+        w = indexed(self.base)
+        stream = self.stream(w, sorted(w.good)[0], "dc_points.csv")
+        stream.write_bytes(stream.read_bytes() + b"9999,1\n")
+        with mock.patch.object(reader, "census", side_effect=AssertionError("census ran")):
+            with self.assertRaises(verify.PinRefusal):
+                reader.Snapshot(w.repo, INST, "stage1")
+
+    def test_a_stream_changed_after_the_verifier_refuses_at_its_stage2_open(self):
+        w = indexed(self.base)
+        snapshot, _, qualified, sources = gates(w.repo)
+        stream = sources[sorted(qualified)[0]]["power_trace.csv"]
+        stream.write_bytes(stream.read_bytes().replace(b"powermetrics", b"powermetricz", 1))
+        with self.assertRaises(verify.PinRefusal):
+            reader.score(snapshot, sources, qualified, lambda: None)
+
+    def test_a_receipt_passes_its_pin_before_it_is_decoded(self):
+        def wrong_pin(world, document):
+            span = document["spans"][0]
+            next(item for item in span["files"] if item["path"] == "runner_receipt.json")["sha256"] = "0" * 64
+            span["offload_manifest_sha256"] = offload_manifest_bytes_sha256(span)
+            world.unpinned = f"ops/{span['span_id']}/runner_receipt.json"
+        w = indexed(self.base, edit_pins=wrong_pin)
+
+        def agree(root, raw):       # past the verifier, stage 1 still checks the bytes it is about to parse
+            return frozen.wire({"status": "pass", "digests": {
+                name: {"pinned_sha256": entry["sha256"], "observed_sha256": entry["sha256"]}
+                for name, entry in verify.inventory(json.loads(raw)).items()}})
+        with mock.patch.object(verify, "run_verifier", side_effect=agree):
+            snapshot = reader.Snapshot(w.repo, INST, "stage1")
+        seen, real = [], reader.decode
+
+        def spy(payload, **options):
+            seen.append(payload)
+            return real(payload, **options)
+        with mock.patch.object(reader, "decode", side_effect=spy):
+            with self.assertRaisesRegex(reader.Refusal, "Check-time pin"):
+                reader.census(snapshot)
+        self.assertNotIn((w.repo / w.unpinned).read_bytes(), seen)
 
 
 class LabelledCheck(builder.Scratch):
@@ -471,35 +964,33 @@ class RegisteredRoute(builder.Scratch):
         self.assertEqual(evidence["freeze2"]["coefficients_sha256"], n.world.freeze["freeze2_sha256"])
         self.assertEqual(evidence["freeze2"]["main_commit"], snapshot.book.head)
         self.assertEqual(evidence["stage1_sha256"], frozen.sha(n.stage.read_bytes()))
-        self.assertEqual(evidence["span_index_sha256"], frozen.sha((n.repo / IndexedWorld.INDEX).read_bytes()))
+        self.assertEqual(evidence["span_index_sha256"], canonical_sha256(n.world.index_rows))
         self.assertEqual(evidence["input_record_sha256"], frozen.sha((n.repo / IndexedWorld.RECORD).read_bytes()))
         self.assertEqual({record["span_id_source"] for record in evidence["spans"].values()}, {"issued_item"})
         schema = json.loads((ROOT / "docs/process/cadence/looks/lm-inst-01.stage1-evidence.schema.json").read_bytes())
         self.assertEqual(builder.schema_errors(evidence, schema, schema.get("$defs", {})), [])
+        # RL-233 section 3.1: a batch window in the evidence is HH:MM-HH:MM.
+        span = next(iter(evidence["spans"]))
+        for window in ("2 am", "13:14", "24:00-25:00", "13:14-13:15 "):
+            other = dict(evidence, spans=dict(evidence["spans"], **{span: dict(evidence["spans"][span],
+                                                                               batch_windows=[window])}))
+            self.assertTrue(builder.schema_errors(other, schema, schema.get("$defs", {})), window)
         try:
             from jsonschema.validators import validator_for
         except ImportError:
             return
         self.assertTrue(validator_for(schema)(schema).is_valid(evidence))
 
-    def test_an_unpinned_or_half_bound_registered_manifest_passes_no_gate(self):
+    def test_a_half_bound_registered_manifest_passes_no_gate(self):
         # Six frozen cases (test_v2_native_inst_*) construct a Snapshot and a census on this layout from a
         # manifest with no inputs, so the refusal is at the gates: before stage 1 is written, before the
-        # reservation, and before any scoring path is returned.
-        def without(*names):
+        # reservation, and before any scoring path is returned (RL-233 section 3.4).
+        def without(name):
             def edit(world, manifest):
-                for name in names:
-                    section, _, member = name.partition(".")
-                    if member:
-                        del manifest[section][member]
-                    else:
-                        del manifest[section]
-                if "inputs" in names:
-                    manifest["outputs"]["counts"] = ["n_legs"]
+                section, _, member = name.partition(".")
+                del manifest[section][member]
             return edit
-        cases = {"no span index": (without("inputs.span_index", "inputs.row7_sample"), "must pin its inputs"),
-                 "no input record": (without("inputs.record"), "must pin its inputs"),
-                 "no row-7 sample": (without("inputs.row7_sample"), "must pin its inputs"),
+        cases = {"no row-7 sample": (without("inputs.row7_sample"), "must pin its inputs"),
                  "no coefficient digest": (without("freeze2.coefficients_sha256"), "coefficient digest")}
         for label, (edit, pattern) in cases.items():
             with self.subTest(label), tempfile.TemporaryDirectory() as base:
@@ -511,6 +1002,14 @@ class RegisteredRoute(builder.Scratch):
                 code, out, err, events = frozen.invoke(n, "stage1")
                 self.assertEqual((code, out), (2, b""), err)
                 self.assertFalse(n.stage.exists() or n.evidence.exists() or n.private.exists())
+
+    def test_inputs_without_the_input_record_refuse_at_the_manifest(self):
+        # RL-233 section 1.6: the one index is the record's. A manifest that pins inputs and no record has none.
+        def edit(world, manifest):
+            del manifest["inputs"]["record"]
+        n = registered(self.base, edit_manifest=edit)
+        with self.assertRaisesRegex(reader.Refusal, "final manifest validator refused"):
+            reader.Snapshot(n.repo, INST, "stage1")
 
     def test_a_registered_manifest_with_no_pins_at_all_passes_no_gate(self):
         # Gate H3. The frozen World's own manifest, receipts and roster, on the look's ledger layout.
@@ -690,9 +1189,10 @@ def freeze2_authority(repo, *, expected_coefficients_sha256=None):
                      "decision_source": "yes"}, **changes)
 
     def test_the_pinned_reader_is_the_audited_successor(self):
-        self.assertEqual(freeze2.READER_COMMIT, "cf0b478686151af37ec8d0481e9f6ae151e034cb")
+        # RL-233 section 4.2: the revision the reader's gate accepted. No description stage runs on cf0b47868.
+        self.assertEqual(freeze2.READER_COMMIT, "308000f1e8376b90163001c2dbd0549eb48688fd")
         self.assertEqual(freeze2.READER_PATH, "joulewise/cadence_looks/manifest.py")
-        self.assertEqual(freeze2.READER_SHA256, "9c440a6ecfa975e3c9cb7c5db3a7c0c5a3d002b8b1b0199f0ac32e94196966be")
+        self.assertEqual(freeze2.READER_SHA256, "3ab9b139e6844e4e75f2dbc70d6595ac7199ad12eeb8508c8db961542620512c")
         self.assertEqual(freeze2.EVIDENCE, ("look_id", "main_commit", "public_sha256", "coefficients_sha256",
                                             "decision_source"))
         self.assertEqual(freeze2.STABLE, freeze2.EVIDENCE[2:])
@@ -1106,7 +1606,8 @@ class ControlsLedger(builder.Scratch):
 
 
 class RailGeometry(builder.Scratch):
-    """Gate M5: an enclosing earlier row covers a later query; overlapping rail-sum triples are not summed twice."""
+    """Gate M5 and RL-233 section 5: an enclosing earlier row covers a later query, and the rail sum integrates
+    each triple by its positive overlap, as the GPU rail does, with no tolerance and no refusal."""
 
     def test_a_longer_earlier_row_that_encloses_the_query_is_not_a_gap(self):
         support = prints.RailSupport([(0, 100), (10, 20), (30, 35)])
@@ -1122,21 +1623,39 @@ class RailGeometry(builder.Scratch):
                 row["interval_start_s"] = start
             return row
         leg.rows[frozen.RAIL_FILE] = [early(dict(row)) for row in leg.rows[frozen.RAIL_FILE]]
+        # The ledger holds the recorded literal itself: membership is exact on what was written (RL-192).
         ledger = [list(row) for row in leg.meta["rail_intervals"]]
         if set(rails) == set(prints.RAILS):
-            ledger = [[float(start), row[1]] if row[0] == 300 else row for row in ledger]
+            ledger = [[Decimal(start), row[1]] if row[0] == 300 else row for row in ledger]
         else:
-            ledger = sorted(ledger + [[float(start), 301]])
+            ledger = sorted(ledger + [[Decimal(start), 301]])
         leg.meta["rail_intervals"] = ledger
 
-    def test_rail_sum_triples_that_share_time_beyond_float_dust_stop_the_look(self):
-        leg = builder.one_leg(self.base / "dust")
-        self.overlapped(leg, "299.9999996", prints.RAILS)
-        self.assertIsInstance(builder.report(leg)["hold"]["rail_sum"]["mean_w"], float)
-        leg = builder.one_leg(self.base / "beyond")
-        self.overlapped(leg, "299.99", prints.RAILS)
-        with self.assertRaisesRegex(reader.Refusal, "rail_sum: recorded intervals share time beyond float dust"):
-            builder.report(leg)
+    def test_rl233_5_the_rail_sum_integrates_as_the_gpu_rail_does(self):
+        # With CPU and ANE at zero the rail sum equals the pinned step-3 Trace on the GPU rows exactly, with dust
+        # overlap and with gross overlap. Every number is a binary fraction, so the pinned reader's binary64
+        # sum is exact and "exactly" is equality of doubles, not a tolerance.
+        pinned = frozen.fixture_step3()
+        for label, start in (("no overlap", "300"), ("dust", "299.9999997615814208984375"), ("gross", "299.5")):
+            with self.subTest(label):
+                leg = builder.one_leg(self.base / label)
+                for number, row in enumerate(leg.rows[frozen.RAIL_FILE]):
+                    if row["source"] == "powermetrics":
+                        row["power_w"] = "0" if row["rail"] != "gpu_power" else str(8 + (number % 7) * 0.25)
+                if label != "no overlap":
+                    self.overlapped(leg, start, prints.RAILS)
+                signal = leg.signal()
+                trace = pinned.Trace(pinned.load_gpu_trace(str(leg.folder)))
+                overlap = 300 - float(start)
+                for a, b in ((0, 600), (290, 310), (299, 301), (299, 300.5), (298.5, 301.5)):
+                    expected = trace.energy(a, b)
+                    self.assertEqual(signal.energy("rail_sum", a, b), expected, (a, b))
+                    self.assertEqual(signal.energy("gpu_rail", a, b), expected, (a, b))
+                if overlap:
+                    # The shared time is counted in both rows, as the pinned Trace counts it: its coverage
+                    # "may exceed 1" (RL-185 section 4's reader, RLD:21093).
+                    self.assertEqual(trace.coverage(299, 301), (2 + overlap) / 2)
+                self.assertIsInstance(builder.report(leg)["hold"]["rail_sum"]["mean_w"], float)
 
     def test_the_gpu_rail_alone_keeps_the_pinned_readers_row_by_row_integration(self):
         leg = builder.one_leg(self.base)
@@ -1168,8 +1687,11 @@ class Dispatcher(builder.Scratch):
         def pins_without_count(world, manifest):
             manifest["outputs"]["counts"] = ["n_legs"]
 
-        def sample_without_index(world, manifest):
-            del manifest["inputs"]["span_index"]
+        def inputs_without_record(world, manifest):
+            del manifest["inputs"]["record"]
+
+        def separate_index(world, manifest):          # RL-233 section 1.6: there is no index file of its own
+            manifest["inputs"]["span_index"] = dict(manifest["inputs"]["record"])
 
         def repeated_sample(world, manifest):
             manifest["inputs"]["row7_sample"] *= 2
@@ -1182,7 +1704,7 @@ class Dispatcher(builder.Scratch):
 
         def unknown_slot(world, manifest):
             manifest["inputs"]["authority"] = "authority/freeze.json"
-        for edit in (count_without_pins, pins_without_count, sample_without_index, repeated_sample, prose_sample,
-                     short_digest, unknown_slot):
+        for edit in (count_without_pins, pins_without_count, inputs_without_record, separate_index, repeated_sample,
+                     prose_sample, short_digest, unknown_slot):
             with self.subTest(edit.__name__), self.assertRaises(dispatch.ManifestError):
                 self.validate(edit)

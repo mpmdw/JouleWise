@@ -195,7 +195,7 @@
     "file": "joulewise/cadence_looks/description_freeze2.py",
     "locator": "audited_freeze2:e9ae760ce9f8e985",
     "command": "python-isolated",
-    "seam": "RL-230 section 2.2 freeze-2 read: the audited row-scoped reader (manifest.py at cf0b47868, PR #987) is exported from the book's object store and called under -I by a fixed driver; it prints the reader's five-value evidence or its refusal. Tests replace description.freeze2_authority, the one caller"
+    "seam": "RL-230 section 2.2 freeze-2 read: the audited row-scoped reader (manifest.py at 308000f1e, PR #987; RL-233 section 4.2) is exported from the book's object store and called under -I by a fixed driver; it prints the reader's five-value evidence or its refusal. Tests replace description.freeze2_authority, the one caller"
   },
   {
     "file": "joulewise/cadence_looks/description_verify.py",

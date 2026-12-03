@@ -29,9 +29,6 @@ NS_PER_SECOND = 1_000_000_000
 HOLD_NS = 600 * NS_PER_SECOND
 MIN_SAMPLE_COVERAGE_PERCENT = 99            # RL-166 Q7, applied to each description print by RL-181
 SIDECAR_GAP_NS = 2 * NS_PER_SECOND          # U1 for the sidecar and for DC-in
-# The bundle writer derives an interval's start from its end in binary64. At an epoch below 2**31 s one ulp is
-# 2**-22 s (238 ns), so neighbours may share a few hundred nanoseconds. One microsecond bounds that dust.
-FLOAT_DUST_NS = 1_000
 RECOVERY_WINDOW_S = 10                      # RL-188 section 4.2: contiguous 10 s windows from the common anchor
 INTERVAL_LEDGER_MISMATCH = "interval_ledger_mismatch"
 RAIL_CSV_COLUMNS = ("interval_start_s", "interval_end_s", "timestamp_s", "source", "rail", "power_w")
@@ -488,17 +485,10 @@ class Signals:
 
     def _rail_values_in(self, channel, a, b):
         chosen = [bounds for bounds in self._rail_support[channel].bounds if bounds[1] > a and bounds[0] < b]
+        # RL-233 section 5: the rail sum integrates as the GPU rail does, each triple by its positive overlap
+        # with the print's interval, with no tolerance and no refusal. It is the same file and the same row
+        # parse (RL-185 section 4), and the GPU rail's rule is the pinned step-3 Trace's.
         rails = RAILS if channel == "rail_sum" else (RAIL_CHANNELS[channel],)
-        if channel == "rail_sum":
-            # The GPU rail's rows are integrated row by row, overlap and all, because the pinned step-3 Trace
-            # integrates them so (RL-181 section 2.4). No ruling says what the summed waveform is where two
-            # triples share time, and adding both would count that time twice. Beyond binary64 dust the look
-            # stops, before any value of the interval is read, rather than print a doubled energy.
-            reach = None
-            for left, right in chosen:
-                require(reach is None or min(reach, right) - left <= FLOAT_DUST_NS,
-                        "rail_sum: recorded intervals share time beyond float dust; the summed waveform there is not ruled")
-                reach = right if reach is None else max(reach, right)
         wanted = {self._rail_rows[bounds, rail][0]: (bounds, rail)
                   for bounds in chosen for rail in rails if (bounds, rail) not in self._rail_values}
         gpu = {}

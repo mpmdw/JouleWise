@@ -1,10 +1,12 @@
 """How a description look reaches the ONE freeze-2 reader (RL-230 section 2.2, RL-220 B.2). No reader lives here.
 
 The decision is made by ``freeze2_authority`` of ``joulewise/cadence_looks/manifest.py`` at ``READER_COMMIT``, the
-row-scoped successor RL-220 B.2 ordered (PR #987). Its bytes are used unchanged: that commit's ``joulewise`` tree is
-exported from the book's own object store into a scratch directory and the function is called there, by an isolated
-interpreter, with the coefficient digest the look's manifest pins. This module exports, launches, and checks the
-shape of the five values that come back. It never opens the look ledger, the interim report or a coefficient file.
+row-scoped successor RL-220 B.2 ordered (PR #987), at the revision its gate accepted (RL-233 section 4.2: main's
+ledger is decoded strictly, so a repeated key refuses). Its bytes are used unchanged: that commit's ``joulewise``
+tree is exported from the book's own object store into a scratch directory and the function is called there, by an
+isolated interpreter, with the coefficient digest the look's manifest pins. This module exports, launches, and
+checks the shape of the five values that come back. It never opens the look ledger, the interim report or a
+coefficient file.
 
 A failed fetch refuses inside the reader (RL-184 section 2.3). An absent reader commit refuses here. Nothing stands
 in for either: no file of the look's own tree is consulted.
@@ -24,10 +26,10 @@ import tempfile
 
 from .description_prints import Refusal, require
 
-READER_COMMIT = "cf0b478686151af37ec8d0481e9f6ae151e034cb"
+READER_COMMIT = "308000f1e8376b90163001c2dbd0549eb48688fd"
 READER_TREE = "joulewise"
 READER_PATH = "joulewise/cadence_looks/manifest.py"
-READER_SHA256 = "9c440a6ecfa975e3c9cb7c5db3a7c0c5a3d002b8b1b0199f0ac32e94196966be"
+READER_SHA256 = "3ab9b139e6844e4e75f2dbc70d6595ac7199ad12eeb8508c8db961542620512c"
 INTERIM = "lm-interim-01"
 EVIDENCE = ("look_id", "main_commit", "public_sha256", "coefficients_sha256", "decision_source")
 # What stage 2 requires unchanged from stage 1 (RL-230 section 2.2 item 4): "the same last three".

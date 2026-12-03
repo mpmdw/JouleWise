@@ -529,7 +529,6 @@
               "required": ["path", "sha256"],
               "properties": {"path": {"$ref": "#/$defs/path"}, "sha256": {"$ref": "#/$defs/sha256"}}
             },
-            "span_index": {"$ref": "#/$defs/artifactHash"},
             "record": {"$ref": "#/$defs/artifactHash"},
             "row7_sample": {
               "type": "array",

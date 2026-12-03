@@ -247,10 +247,11 @@ def _validate_description(document, commitments):
     if instrument and inputs:
         # RL-194b: a look that pins its inputs publishes how many legs' ledgers omit a recorded interval.
         counts = ["n_legs", "n_interval_ledger_mismatch"]
-    if not instrument and ("span_index" in inputs or "row7_sample" in inputs):
-        raise ManifestError("only lm-inst-01 takes its span IDs from a span index (RL-230 section 1.3)")
-    if "row7_sample" in inputs and "span_index" not in inputs:
-        raise ManifestError("a row-7 sample names spans of the span index, which the manifest does not pin")
+    if instrument and inputs and "record" not in inputs:
+        # RL-233 section 1.6: the one span index is the span_index member of the input record.
+        raise ManifestError("an lm-inst-01 manifest that pins inputs must pin the input record that holds its span index")
+    if not instrument and "row7_sample" in inputs:
+        raise ManifestError("only lm-inst-01 names a row-7 sample of its span index (RL-230 section 6.3)")
     if len(set(inputs.get("row7_sample", ()))) != len(inputs.get("row7_sample", ())):
         raise ManifestError("the row-7 sample names a span twice")
     if outputs["custody_names"] != [*names, "stdout", "stderr"] or outputs["counts"] != counts:
