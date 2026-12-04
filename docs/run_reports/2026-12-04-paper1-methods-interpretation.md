@@ -75,7 +75,11 @@ unchanged.
 6. §6.9 is new and sits after §6.8, outside the literal line ranges of task 4 but inside the Part 1
    interpretation. Keep it there, or fold it into Ed's conclusion?
 
-Blind: no custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file
-was opened. Sources were code, rulings, the gap survey, PR metadata and public RUN_STATE text. One attempted
-`fill_check_b6.py` run at baseline was refused by the OS before any byte was read (PermissionError on its
-custody path), and it was not run again.
+Blind: I read no custody, meter, transcript, withheld, key, restricted or registration-value file and nothing
+outside git. Sources were code, rulings, the gap survey, PR metadata, public RUN_STATE text and `paper1.md`
+itself, which prints the released values. One disclosure: the public checkers `fill_check_b5.py` and
+`Round5DeltaTests` read tracked Block 5 files in git, namely the released ledger `docs/analysis/b5/rederivation.tsv`
+(the source of the printed Block 5 values) and the tracked config `configs/campaigns/v5_claim_25g83/sealed_inventory.json`.
+`fill_check_b5.py`'s console output echoed released Block 5 ledger values. I opened neither file myself, and no
+held-out or unreleased value was read or sought. One attempted `fill_check_b6.py` run at baseline was refused by
+the OS before any byte was read (PermissionError on its custody path), and it was not run again.
