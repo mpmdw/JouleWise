@@ -12,9 +12,9 @@ outputs total 918,701 bytes. The session used code and synthetic inputs.
 - **A** shows measured energy and its interval alongside the three frozen
   predictions and their intervals on a log axis, with the registered word and
   a shaded group for MoE models.
-- **B** shows labelled model points and the ordinary two-term fit over observed
-  bandwidth. The band is the statistical fitted-mean interval formed with the
-  stored HC3 covariance and critical value.
+- **B** shows labelled model points and the ordinary two-term fit over the
+  format-derived byte rate. The descriptive pointwise fitted-mean band uses the
+  stored HC3 covariance and family critical value.
 - **C** shows the reported log ratios on a shared horizontal scale with a zero
   reference line. Undefined log ratios appear outside the axes.
 
@@ -45,3 +45,29 @@ with this entry.
 The PR gate ledger records the hosted result and head. The Opus gate owns
 independent review, cold review and disposition of findings. The next step is
 to run the focused suite and inspect the synthetic figures at the draft PR head.
+
+## Round 2 · Opus review
+
+- **F1–F3, F7, F10.** Figure A uses one shared log scale for rails and DC input.
+  Supplement S1 shows rest. Model labels give the registered word, pass status
+  and each line's interval direction. Marker fill gives overlap and dashed bars
+  identify extrapolation. The literal MoE headings report both directional
+  patterns and the precedence rule. A hollow floor marker with an arrow marks a
+  nonpositive centre. The heading and notes name the meter boundary, the time
+  line's input and the scope of the registered envelope.
+- **F4, F6.** Figure B reports the registered ε interval and both meter-offset
+  comparisons with their sign decisions. The descriptive pointwise HC3 band
+  carries its family size and degrees of freedom. The axis names the
+  format-derived byte rate.
+- **F5, F8.** Artist tests compare measured and predicted intervals, H2 points
+  and band, and signed log-ratio locations with the input fields. All four
+  previously surviving mutants fail their targeted tests. Figure C identifies
+  overlap and gives the direction of each sign.
+- **F9.** The CLI requires `analysis_record.json`. Synthetic runs require
+  `--synthetic` and receive a watermark. The deterministic
+  `figure_provenance.json` sidecar records five input digests, the commitment
+  digest and flags, and the Matplotlib version.
+- **F11.** The exact hosted suite summaries and the run link are recorded in
+  the draft PR's verification section beside the ledger. The hosted suite uses
+  bare Python and skips the eight Matplotlib artist and rendering tests. All
+  thirteen focused tests pass locally with Matplotlib 3.11.2.

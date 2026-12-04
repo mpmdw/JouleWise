@@ -13,6 +13,7 @@ from __future__ import annotations
 import itertools
 import json
 from pathlib import Path
+import tempfile
 
 from joulewise import bytes_analysis as analysis
 
@@ -60,6 +61,11 @@ def build():
                          "meter_offset_sensitivity_w": .02})
     points = analysis.combine_passes(rows)
     frozen = analysis.frozen_predictions([p for p in points if p["role"] == "fit"], {"models": specs})
+    with tempfile.TemporaryDirectory() as directory:
+        digest = analysis.write_predictions(directory, frozen)
+    record = {"stage": "all", "synthetic": True, "predictions_sha256": digest,
+              "flags": [], "fields_not_rebuilt": []}
+    (ROOT / "analysis_record.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     result = analysis.evaluate(points, frozen)
     for name, data in {"model_estimates": points, **result}.items():
         if name == "unavailable":
