@@ -323,6 +323,11 @@ pre-resolved (see the merge simulation below).
   `:1533`, and the drop rule is at `powermetrics.py:2062-2075`.
 - `git diff --check`: clean.
 - Comment-stripped paragraph diff against the round-3 head: only the dispositioned sites changed.
+- Hosted CI on `c076a36`: ci run 47433427903 **failed**; paper1-render run 47433428027 passed.
+  - The one failing test was `tests.test_shard_tests` (`test_every_discovered_module_has_timing_or_documented_exemption`), in the quick tier and in shard 4. The new `tests.test_fill_check_b6_pending` had no weight in `scripts/test_timings.json`. My plan had wrongly assumed the unknown-module default weight covers any new module; it covers only modules under the declared prefixes.
+  - Shard 4's other workers and shards 1-3, 5 and 6 passed.
+  - Fix: the module is weighed at 0.019 s, the median of five local runs (0.018 to 0.023 s), with a provenance note like the one for `tests.test_paper1_consistency`.
+  - Locally, the invariant's own helper finds that one violation before the fix and none after. `tests.test_shard_split` and `tests.test_ci_reusable` pass (63 OK). `tests.test_shard_tests` cannot set up in this clone, because unittest discovery of `tests/independent_recompute` needs a local archive.
 - Hosted CI and the paper render on the round-4 head are recorded in the PR body (rows 2 and 3).
 
 **Left, with owners.**
