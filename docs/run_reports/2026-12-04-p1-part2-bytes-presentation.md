@@ -106,6 +106,12 @@ conflicted, which marked the PR as conflicting and kept CI from running.
   `test_collector_analysis_manifest_id` while many seats' runs were queued. That shard had passed on `ccca7ff18`, and
   this PR changes no code. Rather than re-run that job on a stale merge ref, I merged so that CI, including PR #1003's
   new `paper1-render` workflow, runs against current main.
+- On `d49b4d83c`, `ci` run 47369564128 passed all 20 jobs on its first attempt, and `paper1-render` run 47369564156
+  passed: both layouts render this paper in draft mode.
+- `5c649ee35` merges `96fe90c19` (PR #992, BYTES fill sources). The index conflicted again and is regenerated with
+  main's builder, and `tests.test_paper1_fill_sources` passes on the merged tree. PR #992's builder already gives
+  P1-BY-AR-MISSES the RL-239 source (`h1.json` checks). P1-BY-FITRANGE gets the generic release-record source;
+  a narrower pointer (Table 7 for b and R, Table 8 for τ) belongs in the builder.
 - In both merges `paper1.md` merged without conflict, and each merge commit only regenerates `fill_index.md`.
 - `RUN_STATE.md` and `docs/process/CURRENT.json` arrive from main unchanged. The merged FILL id set is exactly main's ids
   plus P1-BY-AR-MISSES and P1-BY-FITRANGE.
