@@ -88,3 +88,24 @@ revised measurement and admission paths remains an independent review step.
   512-token disposition, the phase fallback and the projected endpoint.
   Ledger row 4 calls for an independent measurement-code delta pass before
   merge. The magistrate's S0 smoke follows the merge.
+
+## Round 3
+
+GPT-6.2 Sol (OpenAI Codex) addressed the harness changes from the Mythos
+5.2 final-head gate on #1008 at `d62040493`. Claude Opus 5.5, the harness
+executing reviewer, also authored the N1 specification.
+
+- H1. The real start scheduler waits at least 650 ms. The test replays 128
+  seeded production rosters with ±4 ms width jitter and checks for at least
+  16 cases with three whole quiet records per cell and arm. With the paired
+  registration present it also exercises the frozen estimator on 32 of those
+  collections. The recorder counts distinct whole support intervals per
+  run. S0 requires both smoke runs in each cell and arm to pass, so a quiet
+  shortage makes the existing `phase_wait` boolean fail in the registered
+  gate without a change to its interface.
+- M2 and the harness gate's LOW-1. The lead selected the text disposition
+  on #1008 for the inapplicable clock-step flag. The registered schema and
+  analysis pin retain their bytes.
+- M3. The operator uses the registered executable smoke gate's exit status
+  and refusal code. Request timings stay with the recorder. The runbook
+  records the #1008-before-#1007 merge order and the bracket limitation.

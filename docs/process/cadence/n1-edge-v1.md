@@ -2,8 +2,9 @@
 
 RL-238 authorizes the N1 design. The lead issues the run item and names the
 harness merge commit, inputs digest, schedule seed and reserved dates. The
-magistrate executes the quiet smoke and starts production after the Opus smoke
-gate. The harness remains PROVISIONAL until then.
+magistrate executes the quiet smoke. Production requires a passing smoke
+gate and lead authorization. Merge the registration PR #1008 before the
+harness PR #1007. The harness remains PROVISIONAL through S0.
 
 ## Kit and queue
 
@@ -53,8 +54,8 @@ schema is `docs/registrations/n1_edge_v1.schema.json`. Completed rows bind
 their bundle path relative to the span root. Each completed child also
 writes `legs/Lnnn/runtime/n1-timing.json` with the projected and final
 realized start phase evidence. The desk bundle carries operational fields.
-The canonical rows report bracket status `not_wired`, and the kit and
-receipt mark E3 as not estimable.
+The canonical rows report bracket status `not_wired`. E2 and E3 are not
+estimable for these spans.
 
 The first request after the soak carries `first_run_exempt`. Before each
 later slot, the Part 1 cooldown gate uses the preceding eligible baseline
@@ -71,7 +72,7 @@ rate-aware sampler clock map. The handoff decodes the last 16 complete
 plists and extracts only the map's scalar inputs from older frames. The
 projection uses the last complete record's endpoint and the median of up
 to eight recent record widths. It targets the first assigned phase after
-a 400 ms quiet interval. If the map cannot bound the endpoint, fallback
+a 650 ms quiet interval. If the map cannot bound the endpoint, fallback
 uses a seeded uniform fraction of the same median width from the span's
 first observed record timestamp. If the tail is unreadable, it takes the
 median from the recent idle records. The projected grid fraction checks
@@ -129,13 +130,17 @@ Use the epoch at the qualifying census for `T0`, then launch promptly.
 The launcher rechecks the actual band and bounds the deadline to the
 full permitted fence. Exit after the launcher reports the
 fence. Check only after the fence PID is gone and the receipt exists.
-Open `n1-smoke-checks.json` for the S0 operational checks. Require a
-completed soak from the N1 pin, 12 completed slots, measured `sync1000`
-gaps within ±5 ms and phase-wait overshoot at most 5 ms. Review zero early
-submissions, fence order, phase spread and clock support, greedy token hash
-parity within each cell, verified cooldown provenance, KM003C and feed
-health, restored power and a clean close. Review the per-slot, benchmark
-stage and request phase wall times and per-run bytes. Before S1 the
-launcher and runner require at least 25 GB free on its output volume.
+For S0, set `PRODUCTION_ROOT` to an existing directory on the counted-span
+output volume. Run the registered boolean gate from the approved checkout.
+
+```sh
+"$PY" -B -m joulewise.n1_edge_analysis --smoke "$OUT/n1_rows.jsonl" \
+  --smoke-kit "$KIT" --production-root "$PRODUCTION_ROOT"
+```
+
+Use its exit status and any refusal code. The `phase_wait` boolean includes
+the 0–5 ms overshoot check and three whole quiet records for both S0 runs
+in every smoke cell and arm. The recorder retains the timing sidecars.
+The `slots_and_disk` boolean includes the 25 GB S1 disk check.
 The lead may reschedule any production span with a new prospective queue
 if the smoke slips.

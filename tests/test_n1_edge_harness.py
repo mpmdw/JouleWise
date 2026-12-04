@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import random
+from statistics import median
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -16,10 +18,11 @@ from unittest.mock import patch
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
 from joulewise.adapters.n1_mlx import N1MlxAdapter
 from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter, phase_reference
-from joulewise.adapters.n1_timing import EdgeOptions, PhaseReference
+from joulewise.adapters.n1_timing import EdgeOptions, PhaseReference, start_phase, whole_quiet_records
 from joulewise.adapters.powermetrics import (
     PowermetricsTelemetryAdapter, anchor_records_from_powermetrics, parse_powermetrics_records,
 )
+from joulewise.bundle_read import TracePoint
 from joulewise.cadence import kit, legs, meter, n1_edge as n1, queue
 from joulewise.clock import FakeClock
 from joulewise.interfaces import AdapterResult
@@ -161,25 +164,107 @@ class TimingTests(unittest.TestCase):
 
     def test_row_uses_final_support_and_preserves_reference(self):
         native, _, _ = self.execute("native")
+        prefill = next(e.timestamp_s for e in native.events if e.event_type == "n1_timing" and e.phase == "prefill_start")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             events = [{"event_type": event.event_type, "phase": event.phase, "metadata": event.metadata,
                        "timestamp_s": event.timestamp_s}
                       for event in native.events]
             (root / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+            support_start = prefill - .05
             (root / "metadata.json").write_bytes(n1.encode({"uncertainty_evidence": {"clock_anchor": {
-                "status": "bounded", "first_sample_end_point_epoch_s": 1000.4,
-                "admissible_lower_epoch_s": 1000.39, "admissible_upper_epoch_s": 1000.42,
+                "status": "bounded", "first_sample_end_point_epoch_s": support_start,
+                "admissible_lower_epoch_s": support_start - .01, "admissible_upper_epoch_s": support_start + .02,
             }}}))
-            (root / "power_trace.csv").write_text("interval_start_s,interval_end_s\n1000.4,1000.6\n")
+            (root / "power_trace.csv").write_text(
+                "interval_start_s,interval_end_s\n"
+                f"999.95,1000.05\n1000.05,1000.2\n1000.05,1000.2\n1000.2,1000.35\n1000.35,{support_start}\n"
+                f"{support_start},{prefill + .15}\n"
+            )
             row = n1_leg_runtime.timing_row(root)
             self.assertEqual(row["output_tokens"], 3)
             self.assertAlmostEqual(row["projected_start_fraction"], .5)
             self.assertAlmostEqual(row["realized_start_support"]["fraction"], .25)
             self.assertAlmostEqual(row["realized_start_support"]["same_support_lower_fraction"], .15)
             self.assertAlmostEqual(row["realized_start_support"]["same_support_upper_fraction"], .3)
+            self.assertEqual(row["whole_quiet_records"], 3)
             self.assertEqual(row["stamps"]["prefill_start_s"], row["timing"]["prefill_start"]["epoch_s"])
             self.assertIsNone(row["ordering"])
+
+    def test_real_start_scheduling_preserves_e1_quiet_complete_cases(self):
+        roster = [spec for span in range(1, 5) for spec in n1.schedule(n1.MASTER_SEED, span)["legs"]]
+        rng = random.Random(238)
+        waveform_rng = random.Random(243)
+        epoch_start = 1_765_000_000.0
+        # The stand-alone harness always checks the registered quiet minima.
+        # When the paired registration is present, also run its frozen estimator.
+        paired_analysis = find_spec("joulewise.n1_edge_analysis") is not None
+        if paired_analysis:
+            from joulewise import n1_edge_analysis as analysis
+            from tests.test_n1_edge_analysis import profiles
+
+            toy_profiles = profiles(5.0)
+        for collection in range(128):
+            complete = Counter()
+            replay = []
+            for spec in roster:
+                starts, ends = [], []
+                boundary = epoch_start
+                for _ in range(20):
+                    starts.append(boundary)
+                    boundary += .130 + rng.uniform(-.004, .004)
+                    ends.append(boundary)
+                supports = list(zip(starts, ends, strict=True))
+                quiet_start = epoch_start + 1.30 + rng.uniform(0, .130)
+                preceding = [(a, b) for a, b in supports if b <= quiet_start - .20][-8:]
+                reference = PhaseReference(preceding[-1][1], median(b - a for a, b in preceding),
+                                           "projected_sampler_map", None, None)
+                options = EdgeOptions(spec["arm"], spec["phase_cmd"], spec["seed"])
+                stamp = start_phase(FakeClock(quiet_start), options, reference)
+                if whole_quiet_records(supports, stamp.metadata["quiet_start_s"], stamp.timestamp_s) >= 3:
+                    complete[spec["model"], spec["workload"], spec["arm"]] += 1
+                if paired_analysis and collection < 32 and spec["arm"] in {"native", "sync1000"}:
+                    profile = toy_profiles[spec["model"], spec["workload"]]
+                    run = self._scheduled_e1_run(analysis, spec, profile, stamp, supports, waveform_rng)
+                    analysis.compute_run_values(run)
+                    replay.append(run)
+            for model, workload in n1.CELLS:
+                for arm in n1.ARMS:
+                    self.assertGreaterEqual(complete[model, workload, arm], 16, (collection, model, workload, arm))
+                if replay:
+                    result = analysis.beta_for_pair(replay, (model, workload))
+                    self.assertTrue(result["estimable"], (collection, model, workload, result.get("reasons")))
+
+    @staticmethod
+    def _scheduled_e1_run(analysis, spec, profile, stamp, supports, rng):
+        from tests.test_n1_edge_analysis import _segments_energy, _supports
+
+        prefill_start = stamp.timestamp_s
+        prefill_duration = profile.prefill_s * (1 + rng.uniform(-.01, .01))
+        prefill_watts = (profile.prefill_w * profile.prefill_s + rng.gauss(0, profile.prefill_sd_j)) / prefill_duration
+        prefill_done = prefill_start + prefill_duration
+        if spec["arm"] == "native":
+            prefill_end = prefill_done + profile.marker_lag_s
+            decode_start = prefill_end + .00001
+            decode_on = prefill_done
+            fence_call = None
+        else:
+            prefill_end = prefill_done + .0004
+            decode_start = prefill_end + 1 + rng.uniform(-.002, .002)
+            decode_on = decode_start
+            fence_call = prefill_done - .0002
+        decode_end = decode_on + profile.decode_s
+        segments = [(prefill_start, prefill_done, prefill_watts), (decode_on, decode_end, profile.decode_w)]
+        supports = supports + _supports(rng, supports[-1][1], decode_end + 2)
+        stamps = {"quiet_start_s": stamp.metadata["quiet_start_s"], "prefill_start_s": prefill_start,
+                  "prefill_end_s": prefill_end, "decode_start_s": decode_start, "decode_end_s": decode_end,
+                  "fence_call_s": fence_call}
+        run = analysis.Run(row={"stamps": stamps}, span_id="S1", model=spec["model"], workload=spec["workload"],
+                           arm=spec["arm"], phase_cmd=spec["phase_cmd"])
+        run.records = [TracePoint(t=b, power_w=_segments_energy(segments, a, b, profile.idle_w) / (b - a),
+                                  support_start_s=a, support_end_s=b) for a, b in supports]
+        run.m_s, run.s_s = .002, .0005
+        return run
 
     def test_phase_reference_uses_last_endpoint_and_bounded_tail_parse(self):
         sampler = N1PowermetricsAdapter(FakeClock(1070), Path("unused"))
@@ -537,21 +622,26 @@ class KitTests(unittest.TestCase):
             self.assertEqual([row["status"] for row in failed[1:]], ["failed"] + ["not_started"] * 11)
 
     def test_smoke_applies_gap_and_phase_wait_thresholds(self):
-        spec = next(spec for spec in n1.schedule(n1.MASTER_SEED, 0)["legs"] if spec["arm"] == "sync1000")
-        leg_id = spec["leg_id"]
-        row = n1.run_row(spec, "completed")
+        rows = {spec["leg_id"]: n1.run_row(spec, "completed") for spec in n1.schedule(n1.MASTER_SEED, 0)["legs"]}
+        affected = next(leg_id for leg_id, row in rows.items() if row["arm"] == "sync1000")
         record = {"legs": [], "steps": [{"name": "soak", "rc": 0}], "soak_reference": "synthetic"}
-        for realized, overshoot, gap_pass, phase_pass in ((995, 5, True, True), (1005, 0, True, True),
-                                                          (1005.01, 5.01, False, False), (994.99, 3, False, True)):
-            with self.subTest(realized=realized), tempfile.TemporaryDirectory() as directory:
+        for realized, overshoot, count, gap_pass, phase_pass in (
+            (995, 5, 3, True, True), (1005, 0, 3, True, True), (1005.01, 5.01, 3, False, False),
+            (994.99, 3, 3, False, True), (1000, 0, 2, True, False), (1000, 0, None, True, False),
+        ):
+            with self.subTest(realized=realized, count=count), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory)
-                attempt = output / "legs" / leg_id / "runtime"
-                attempt.mkdir(parents=True)
-                timing = {"realized_gap_ms": realized, "phase_wait_overshoot_ms": overshoot}
-                (attempt / "n1-timing.json").write_bytes(n1.encode(timing))
-                runner.write_n1_smoke(output, record, {leg_id: row})
+                for leg_id in rows:
+                    attempt = output / "legs" / leg_id / "runtime"
+                    attempt.mkdir(parents=True)
+                    timing = {"realized_gap_ms": 1000, "phase_wait_overshoot_ms": 0, "whole_quiet_records": 3}
+                    if affected == leg_id:
+                        timing.update(realized_gap_ms=realized, phase_wait_overshoot_ms=overshoot, whole_quiet_records=count)
+                    (attempt / "n1-timing.json").write_bytes(n1.encode(timing))
+                runner.write_n1_smoke(output, record, rows)
                 smoke = json.loads((output / "n1-smoke-checks.json").read_text())
                 self.assertEqual(smoke["sync1000_gap_pass"], gap_pass)
+                self.assertEqual(smoke["quiet_records_pass"], count == 3)
                 self.assertEqual(smoke["phase_wait_pass"], phase_pass)
 
     def test_legacy_runner_argv_bytes_unchanged(self):

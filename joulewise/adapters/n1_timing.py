@@ -14,6 +14,7 @@ from joulewise.interfaces import RuntimeEvent
 
 ARMS = {"native": 0, "sync0": 0, "sync1000": 1000}
 PHASES = (0.0, 0.25, 0.5, 0.75)
+QUIET_RECORD_MIN = 3
 
 
 @dataclass(frozen=True)
@@ -52,7 +53,7 @@ def start_phase(
     now = clock.stamp()
     period = reference.period_s
     # Include the fixed quiet interval and select the first grid target after it.
-    earliest = now.epoch_s + 0.4
+    earliest = now.epoch_s + 0.65
     fraction = (random.Random(options.seed).random()
                 if reference.method == "first_observed_record" else options.phase)
     origin = reference.epoch_s + fraction * period
@@ -69,6 +70,11 @@ def start_phase(
         projected_grid_fraction=realized, reference=asdict(reference), target_epoch_s=target,
         wait_overshoot_ms=(actual.monotonic_after_s - deadline) * 1000,
     )
+
+
+def whole_quiet_records(supports, quiet_start_s: float, prefill_start_s: float) -> int:
+    """Count whole native supports once, even when the trace repeats them by rail."""
+    return len({(start, end) for start, end in supports if quiet_start_s <= start < end <= prefill_start_s})
 
 
 class SynchronizedSampler:

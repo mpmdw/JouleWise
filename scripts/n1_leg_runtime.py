@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 
 from joulewise import adapters
 from joulewise.adapters.n1_mlx import N1Registry
-from joulewise.adapters.n1_timing import EdgeOptions
+from joulewise.adapters.n1_timing import EdgeOptions, whole_quiet_records
 from joulewise.cadence import n1_edge as n1
 from joulewise.clock import SystemClock
 from joulewise.controller import (
@@ -34,32 +34,31 @@ STAMP_FIELDS = ("epoch_s", "monotonic_before_s", "monotonic_after_s", "wall_reso
                 "monotonic_resolution_s")
 
 
-def _support_fractions(bundle, stamp):
-    """Return the final nominal support fraction and conservative anchor endpoints."""
+def _start_support(bundle, stamp):
+    """Return the final start fractions and the number of whole quiet records."""
     metadata = json.loads((bundle / "metadata.json").read_text())
     anchor = (metadata.get("uncertainty_evidence") or {}).get("clock_anchor") or {}
     if anchor.get("status") != "bounded":
-        return None
+        return None, None
     timestamp = stamp["epoch_s"]
     half_width = stamp["wall_resolution_s"] + (stamp["monotonic_after_s"] - stamp["monotonic_before_s"]) / 2
     point = anchor["first_sample_end_point_epoch_s"]
     left = anchor["admissible_lower_epoch_s"] - point
     right = anchor["admissible_upper_epoch_s"] - point
     with (bundle / "power_trace.csv").open(newline="") as handle:
-        for item in csv.DictReader(handle):
-            if not item.get("interval_start_s") or not item.get("interval_end_s"):
-                continue
-            start = float(item["interval_start_s"])
-            end = float(item["interval_end_s"])
-            if start <= timestamp < end:
-                width = end - start
-                return {
-                    "fraction": (timestamp - start) / width,
-                    "same_support_lower_fraction": (timestamp - start - right - half_width) / width,
-                    "same_support_upper_fraction": (timestamp - start - left + half_width) / width,
-                    "support_start_epoch_s": start, "support_end_epoch_s": end,
-                }
-    return None
+        supports = [(float(item["interval_start_s"]), float(item["interval_end_s"]))
+                    for item in csv.DictReader(handle) if item.get("interval_start_s") and item.get("interval_end_s")]
+    quiet_records = whole_quiet_records(supports, stamp["quiet_start_s"], timestamp)
+    for start, end in supports:
+        if start <= timestamp < end:
+            width = end - start
+            return {
+                "fraction": (timestamp - start) / width,
+                "same_support_lower_fraction": (timestamp - start - right - half_width) / width,
+                "same_support_upper_fraction": (timestamp - start - left + half_width) / width,
+                "support_start_epoch_s": start, "support_end_epoch_s": end,
+            }, quiet_records
+    return None, quiet_records
 
 
 def timing_row(bundle):
@@ -67,6 +66,7 @@ def timing_row(bundle):
         events = [json.loads(line) for line in handle]
     timings = {event["phase"]: event["metadata"] for event in events if event["event_type"] == "n1_timing"}
     phase = timings.get("prefill_start")
+    support, quiet_records = _start_support(bundle, phase) if phase is not None else (None, None)
     output = timings.get("decode_end", {})
     ordering = _ordering(timings)
     stage_starts = {e["phase"]: e["timestamp_s"] for e in events if e["event_type"] == "stage_started"}
@@ -92,7 +92,8 @@ def timing_row(bundle):
         "phase_reference": phase["reference"] if phase is not None else None,
         "start_target_epoch_s": phase["target_epoch_s"] if phase is not None else None,
         "projected_start_fraction": phase["projected_grid_fraction"] if phase is not None else None,
-        "realized_start_support": _support_fractions(bundle, phase) if phase is not None else None,
+        "realized_start_support": support,
+        "whole_quiet_records": quiet_records,
         "output_tokens": output.get("output_tokens"),
         "token_ids_sha256": output.get("token_ids_sha256"),
     }

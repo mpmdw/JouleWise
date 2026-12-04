@@ -41,6 +41,7 @@ overrides it. The soak also avoids the driver's window, because the night's soak
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 import hashlib
@@ -667,15 +668,23 @@ def write_n1_rows(output, record, runs, deps, kit):
 
 
 def write_n1_smoke(output, record, runs):
+    from joulewise.adapters.n1_timing import QUIET_RECORD_MIN
     from scripts.n1_leg_runtime import read_sidecar, write_sidecar
 
     recorded = {item["leg_id"]: item for item in record["legs"]}
+    expected = Counter((spec["model"], spec["workload"], spec["arm"])
+                       for spec in n1.schedule(n1.MASTER_SEED, 0)["legs"])
+    covered = Counter()
     checks = []
     for leg_id, row in runs.items():
         path = output / "legs" / leg_id
         timing = read_sidecar(path / "runtime" / "n1-timing.json") or {}
         gap = timing.get("realized_gap_ms")
         overshoot = timing.get("phase_wait_overshoot_ms")
+        count = timing.get("whole_quiet_records")
+        quiet_pass = row["status"] == "completed" and type(count) is int and count >= QUIET_RECORD_MIN
+        if quiet_pass:
+            covered[row["model"], row["workload"], row["arm"]] += 1
         attempts = recorded.get(leg_id, {}).get("attempts", [])
         checks.append({
             "leg_id": leg_id, "arm": row["arm"], "status": row["status"],
@@ -690,13 +699,19 @@ def write_n1_smoke(output, record, runs):
             "sync1000_gap_pass": abs(gap - 1000) <= 5 if gap is not None and row["arm"] == "sync1000" else None,
             "phase_wait_overshoot_ms": overshoot,
             "phase_wait_pass": overshoot is not None and 0 <= overshoot <= 5,
+            "quiet_records_pass": quiet_pass,
             "ordering": row["ordering"],
         })
     soak = next((step for step in record["steps"] if step["name"] == "soak"), {})
+    # S0 has two smoke runs per cell/arm. At least 16/24 complete cases in
+    # production translates to two of two at this smoke resolution.
+    quiet_pass = covered == expected
     write_sidecar(output / "n1-smoke-checks.json", {
         "soak_pass": soak.get("rc") == 0 and bool(record.get("soak_reference")),
         "sync1000_gap_pass": all(item["sync1000_gap_pass"] is True for item in checks if item["arm"] == "sync1000"),
-        "phase_wait_pass": all(item["phase_wait_pass"] for item in checks),
+        "quiet_records_pass": quiet_pass,
+        # The registered smoke compiler reads this aggregate under phase_wait.
+        "phase_wait_pass": quiet_pass and all(item["phase_wait_pass"] for item in checks),
         "runs": checks,
     })
 
