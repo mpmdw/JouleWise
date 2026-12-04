@@ -179,10 +179,10 @@ SENTENCE_OS_BUILD = (
     "N1 ran on macOS build {n1}; Part 1's sessions ran on build {p1}."
 )
 SENTENCE_QUIET_CPU_UNOBSERVED = (
-    "Outside-process CPU load during the pre-start quiet and the gap was not "
-    "observed for {n} of the {kept} kept N1 runs (native {native}, sync0 "
-    "{sync0}, sync1000 {sync1000}); the contention exclusion could not be "
-    "applied to those runs."
+    "Outside-process CPU load during the request was not observed in N1, and "
+    "during the pre-start quiet and the gap it was not observed for {n} of the "
+    "{kept} kept runs (native {native}, sync0 {sync0}, sync1000 {sync1000}); "
+    "the contention exclusion could not be applied where load was not observed."
 )
 HEADLINE_E1 = {
     "all_within": (
@@ -1591,8 +1591,10 @@ def render_sentences(record: Mapping[str, Any]) -> list[str]:
         sentences.append(text)
     if any(cell["word"] != NOT_ESTIMABLE for cell in record["E1"]):
         sentences.append(SENTENCE_SCOPE)
+    # §8.1: request-window contention is never observed (lead, 2026-12-04
+    # 07:50), so the limitation sentence prints whenever any run is kept.
     unobserved = record["counts"]["quiet_cpu_unobserved_kept_by_arm"]
-    if sum(unobserved.values()):
+    if record["counts"]["kept"]:
         sentences.append(
             SENTENCE_QUIET_CPU_UNOBSERVED.format(
                 n=sum(unobserved.values()),

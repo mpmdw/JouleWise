@@ -83,13 +83,18 @@ after the fence returns; the stamp just before the fence call is also recorded.
 ### 3.2 Start-phase sweep
 
 Every arm runs the same pre-start procedure after tokenize and generation
-setup: a fixed 400 ms quiet (start stamped `quiet_start_s`), a wait for the
-next `powermetrics` record append on the run's capture, then a sleep of
-φ·P̂, with φ ∈ {0, ¼, ½, ¾} the commanded start phase and P̂ the median of the
-last 8 inter-append intervals. Prefill then starts (t_s). If the live record
-tail is unavailable the harness uses a seeded uniform delay in [0, 130 ms) and
-sets `phase_fallback` (disclosed, not excluded). The commanded phase is a design
-stratum. The analysis uses the **measured** edge fraction (§6.6) because
+setup, starting with a quiet that begins at `quiet_start_s`. At the
+measured-window handoff the harness projects a record grid once, from the
+observed record times. The grid's anchor is the end of the last complete
+record, from the reducer's anchor deriver. Its period P̂ is the median of the
+last 8 record widths. The harness then sleeps once, to the first grid point
+at fraction φ ∈ {0, ¼, ½, ¾} (the commanded start phase) that is at least
+400 ms after `quiet_start_s`. Prefill then starts (t_s). If no record width
+can be estimated, the fallback period is the median record width. The
+harness uses a seeded uniform offset within one such period and sets
+`phase_fallback` (disclosed, not excluded). The commanded phase is a design
+stratum, and the realized fraction is computed as registered (§6.6), from the
+records' own supports. The analysis uses the **measured** edge fraction (§6.6) because
 prefill-duration jitter decouples the first-token edge from the start phase.
 
 ### 3.3 Spans, roster and randomization (seeded; seed committed here)
@@ -161,7 +166,8 @@ record supports and hashes. None reads a power value or an energy.
 1. `status` is not `completed`: code `status.<status>`.
 2. Any Part 1 run-level exclusion recorded for the run (member validity,
    physics-in-span, `contention.request_overlap`, span unknown, anchor not
-   bounded): `part1.<code>`. `battery.assist` is disclosed and never excludes.
+   bounded): `part1.<code>`. `part1_exclusions` carries the bundle's own
+   `measurement_quality` exclusion codes. `battery.assist` is disclosed and never excludes.
 3. A required stamp is missing: `n1.sync_stamp_missing` (sync arms) or
    `n1.stamp_missing`.
 4. Stamps out of order (quiet start ≤ t_s < t_e ≤ t_r < t_z, and the fence-call
@@ -196,8 +202,9 @@ record supports and hashes. None reads a power value or an energy.
     exclusion is load-correlated, so a labelled line re-admits these runs
     (§7.5). `quiet_cpu_ok` null means not observed. It does not exclude a run.
     The record counts the kept runs with null per arm
-    (`quiet_cpu_unobserved_kept_by_arm`), and when any exists the analysis
-    prints the unobserved-contention sentence (§8.1) as a limitation.
+    (`quiet_cpu_unobserved_kept_by_arm`). Contention during the request is not
+    observed in N1, so the analysis prints the unobserved-contention sentence
+    (§8.1) as a limitation whenever any run is kept.
 
 `phase_fallback` and `battery_assist` are disclosed only.
 
@@ -418,7 +425,7 @@ In a separate registered experiment on the same laptop and stack (N1), a device-
 - A0 flag, inserted before the final full stop when flagged: ` (prefill identity flagged: synchronization changed prefill energy by {d} J [{lo}, {hi}])`
 - NOT ESTIMABLE: `Phase attribution for the {cell} cell is reported without a measured phase-edge check; N1 could not estimate it ({reason}).`
 - Scope (printed whenever any cell is estimable): `N1 used the same sampler; it identifies the phase split by design, not by an independent instrument at the rail boundary.`
-- Unobserved contention (a limitation; printed whenever any kept run has `quiet_cpu_ok` null; {kept} is all kept runs, the arm counts are kept runs with null): `Outside-process CPU load during the pre-start quiet and the gap was not observed for {n} of the {kept} kept N1 runs (native {native}, sync0 {sync0}, sync1000 {sync1000}); the contention exclusion could not be applied to those runs.`
+- Unobserved contention (a limitation; printed whenever any run is kept, because contention during the request is not observed in N1; {kept} is all kept runs, and {n} and the arm counts are kept runs with `quiet_cpu_ok` null): `Outside-process CPU load during the request was not observed in N1, and during the pre-start quiet and the gap it was not observed for {n} of the {kept} kept runs (native {native}, sync0 {sync0}, sync1000 {sync1000}); the contention exclusion could not be applied where load was not observed.`
 - E3 (WITHIN PULSE BOUND, OUTSIDE PULSE BOUND or INDETERMINATE): `Fitted device-synchronized inference edges fell within the session's pulse-derived timing bound in {within} of {n} cases ({word}).`
 - E3 NOT ESTIMABLE: `N1 did not test whether the pulse-derived timing bound covers inference edges ({reason}).`
 - E2 VIOLATED: `In {k} runs the identified phase energy fell outside the fixed-edge enclosure; the timing domain did not contain these edges.`
@@ -560,7 +567,7 @@ its effect is printed.
 
 | Item | Path | sha256 |
 |---|---|---|
-| Frozen analysis | `joulewise/n1_edge_analysis.py` | `9499bba2ffb664c9bc72490e5bc6453d2acc460da209532b408191929bf788c6` |
+| Frozen analysis | `joulewise/n1_edge_analysis.py` | `6aaf6ea8791e4bb7bf34f89318cfa818de6aff9386b69653a01bfc613b9fc4de` |
 | Rows schema | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 | Reused enclosure | `scripts/paper/partial_record_enclosure.py` | `0fe7e2dc3c94f03f635e30d925d0f37cf26518341aadc34f95100f3f31d13aee` |
 | Reused reducer | `joulewise/reduce.py` | `7b9c0d28869040229e113ea2d40ecc69966075fd34052fbb51cfaffbd9ff9fcc` |
@@ -607,4 +614,13 @@ Changes made at registration, before any data, with reasons:
    emits `quiet_cpu_ok` null where the Part 1 runner does not observe outside
    CPU load, so `n1.quiet_cpu` may never fire. The record counts kept runs with
    null per arm, and a registered sentence names it as a limitation (§5.1 item
-   13, §7.4, §8.1).
+   13, §7.4, §8.1). Extended after the harness gate (MED-5, lead
+   2026-12-04 07:50 PST): contention during the request is not observed either.
+   The sentence says so and prints whenever any run is kept, and
+   `part1_exclusions` carries the bundle's `measurement_quality` codes (§5.1
+   item 2).
+7. Start-phase mechanism aligned with the harness (harness gate LOW-1, lead
+   2026-12-04 07:50 PST). The offset is realized on a record grid projected once
+   at the measured-window handoff from observed record times. The fallback
+   period is the median record width, not a fixed [0, 130 ms) range (§3.2).
+   The realized edge fraction that the analysis uses is unchanged (§6.6).

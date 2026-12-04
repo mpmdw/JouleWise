@@ -19,7 +19,7 @@ Seat: Opus 5.5 builder `op-n1-reg-1204`, 2026-12-04 (PST). Spec: RL-238
 
 | Item | sha256 |
 |---|---|
-| `joulewise/n1_edge_analysis.py` | `9499bba2ffb664c9bc72490e5bc6453d2acc460da209532b408191929bf788c6` |
+| `joulewise/n1_edge_analysis.py` | `6aaf6ea8791e4bb7bf34f89318cfa818de6aff9386b69653a01bfc613b9fc4de` |
 | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 
 The analysis hash changed in round 2 (lead, 2026-12-04 06:42), which added
@@ -33,7 +33,7 @@ REPORT.md and the PR body, because a file cannot carry its own hash.
 ## Tests
 
 `taskpolicy -c utility python3 -m unittest tests.test_n1_edge_analysis`
-passed 29 tests in about 4 s on the Air, including the 200-design coverage
+passed 29 tests in about 4 s (round 3) on the Air, including the 200-design coverage
 check and the registration/code consistency tests.
 `tests.test_docs_freshness` passed 31 tests. Hosted CI runs the full shards;
 the new module is picked up by the shard discovery.
@@ -104,3 +104,15 @@ bundle must pair to exactly one prefill and one decode window whose prefill
 start and decode end equal the row's stamps within 1 µs. Sync arms need
 ordering blocks with `decode_submissions_before_fence` 0. Token hashes must
 agree across arms within a cell.
+
+## Round 3 (lead, 2026-12-04 07:50 PST; harness gate MED-5 and LOW-1)
+
+- MED-5: the limitation sentence now also says that contention during the
+  request is not observed. It prints whenever any run is kept. §5.1 item 2
+  says `part1_exclusions` carries the bundle's `measurement_quality` codes.
+  The sentence is rendered by the analysis, so the analysis hash changed:
+  round 2 was `9499bba2…`, round 3 is `6aaf6ea8…`. §13 is updated in the same
+  commit.
+- LOW-1: §3.2 now describes the harness mechanism: a grid projected once at
+  handoff, and a median-record-width fallback period. Disclosed as §14
+  change 7. The realized-fraction rule is unchanged.

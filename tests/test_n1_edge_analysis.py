@@ -486,7 +486,9 @@ class DecisionScenarioTests(unittest.TestCase):
         self.assertIn(n1.SENTENCE_SCOPE, text)
         self.assertEqual(record["counts"]["quiet_cpu_unobserved_kept_by_arm"],
                          {"native": 0, "sync0": 0, "sync1000": 0})
-        self.assertNotIn("was not observed", text)
+        # Request-window contention is never observed: the limitation prints anyway.
+        self.assertIn(n1.SENTENCE_QUIET_CPU_UNOBSERVED.format(
+            n=0, kept=288, native=0, sync0=0, sync1000=0), record["sentences"])
 
     def test_unobserved_contention_is_counted_per_arm_and_disclosed(self) -> None:
         collection = Collection(self.root / "q", 37, 5.0)
