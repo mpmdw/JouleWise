@@ -39,6 +39,7 @@ INT64 = object()
 NUMBER = object()
 OPAQUE_INTEGER = object()
 OPAQUE_NONNEGATIVE_INTEGER = object()
+OPAQUE_POSITIVE_INTEGER = object()
 OPAQUE_OBJECT = object()
 OPAQUE_FINITE_NUMBER = object()
 OPAQUE_NONNEGATIVE_NUMBER = object()
@@ -114,7 +115,11 @@ class DiscardedField:
 
 
 class DigestFields(dict):
-    """A projection paired with a digest of the object's compact JSON bytes."""
+    """A projection and compact JSON digest with optional top-level omissions."""
+
+    def __init__(self, *, omit_from_digest=(), **fields):
+        super().__init__(fields)
+        self.omit_from_digest = frozenset(omit_from_digest)
 
 
 class TaggedFields:
@@ -435,6 +440,33 @@ def _probe_record(it, token, selector, depth, *, strict):
     return _project(capture(), token, selector, depth, strict=strict), iter(captured)
 
 
+def _hash_tokens(tokens, digest):
+    for token in tokens:
+        digest.update(token[1].encode("utf-8"))
+        yield token
+
+
+def _digest_record_members(tokens, omitted, depth, *, strict):
+    """Hash a validated object, excluding only named top-level members."""
+    digest = sha256(b"{")
+    separator = b""
+    for key in tokens:
+        if key == ("punct", "}"):
+            break
+        colon, value = next(tokens), next(tokens)
+        if _unstring(key[1]) in omitted:
+            _skip_value(tokens, value, depth + 1, strict=strict)
+        else:
+            digest.update(separator)
+            digest.update((key[1] + colon[1] + value[1]).encode("utf-8"))
+            _skip_value(_hash_tokens(tokens, digest), value, depth + 1, strict=strict)
+            separator = b","
+        if next(tokens) == ("punct", "}"):
+            break
+    digest.update(b"}")
+    return digest.hexdigest()
+
+
 def _project(it, token, fields, depth, *, strict):
     if depth > MAX_DEPTH:
         raise _Bad()
@@ -479,10 +511,13 @@ def _project(it, token, fields, depth, *, strict):
         if (len(digits), digits) >= (len(limit), limit):
             raise _Bad()
         return 0
-    if fields in (INTEGER, INT64, OPAQUE_INTEGER, OPAQUE_NONNEGATIVE_INTEGER, OPAQUE_STRING_OR_INTEGER):
+    if fields in (INTEGER, INT64, OPAQUE_INTEGER, OPAQUE_NONNEGATIVE_INTEGER, OPAQUE_POSITIVE_INTEGER,
+                  OPAQUE_STRING_OR_INTEGER):
         if token[0] != "num" or any(marker in token[1] for marker in ".eE"):
             raise _Bad()
         if fields is OPAQUE_NONNEGATIVE_INTEGER and token[1].startswith("-") and token[1] != "-0":
+            raise _Bad()
+        if fields is OPAQUE_POSITIVE_INTEGER and token[1].startswith(("-", "0")):
             raise _Bad()
         if fields in (INTEGER, INT64):
             value = _convert(*token)
@@ -522,15 +557,11 @@ def _project(it, token, fields, depth, *, strict):
         projection = RequiredRecordFields(fields, **fields.specialize(selector[fields.parameter]))
         return _project(replay, token, projection, depth, strict=strict)
     if isinstance(fields, DigestFields):
-        digest = sha256()
-
-        def capture_tokens():
-            for member_token in it:
-                digest.update(member_token[1].encode("utf-8"))
-                yield member_token
-
-        digest.update(token[1].encode("utf-8"))
-        view = _project(capture_tokens(), token, dict(fields), depth, strict=strict)
+        if fields.omit_from_digest:
+            view, tokens = _probe_record(it, token, dict(fields), depth, strict=strict)
+            return view, _digest_record_members(tokens, fields.omit_from_digest, depth, strict=strict)
+        digest = sha256(token[1].encode("utf-8"))
+        view = _project(_hash_tokens(it, digest), token, dict(fields), depth, strict=strict)
         return view, digest.hexdigest()
     if (token == ("lit", "null") and isinstance(fields, RecordFields)
             and not isinstance(fields, (RequiredRecordFields, WireRecord))):
