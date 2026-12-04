@@ -261,16 +261,26 @@ class Clock(Native):
 
     def test_every_overlapping_stream_must_match_the_capture_boot(self):
         t = self.times
-        for label, start, open_end in (
-                ("starts during the capture", t.capture_start + 50 * nf.NS, False),
-                ("starts during the capture and has no trailer", t.capture_start + 50 * nf.NS, True),
-                ("covers the capture alongside the chosen stream", t.capture_start - 50 * nf.NS, False)):
+        start, end = t.capture_start, t.capture_end + 2 * nf.GRID_NS
+        during, late = start + 50 * nf.NS, end + 100 * nf.NS
+        for label, first, last, overlaps in (
+                ("starts during the capture", during, late, True),
+                ("starts during the capture and has no trailer", during, None, True),
+                ("covers the capture alongside the chosen stream", start - 50 * nf.NS, late, True),
+                ("ends exactly at the capture's start", start - 300 * nf.NS, start, True),
+                ("ends 1 ns before the capture", start - 300 * nf.NS, start - 1, False),
+                ("starts exactly at the capture's end", end, late, True),
+                ("starts 1 ns after the capture", end + 1, late, False)):
             with self.subTest(label):
-                other = nf.Stream(start, t.capture_end + 100 * nf.NS, [t])
+                other = nf.Stream(first, late if last is None else last, [t])
                 other.header["start_real_ns"] += 3600 * nf.NS
-                if open_end:
+                if last is None:
                     other.trailer = None
-                self.assertEqual(self.site(leg(self.bundle, self.stream, other)), "stream.boot_mismatch")
+                intake = leg(self.bundle, self.stream, other)
+                if overlaps:
+                    self.assertEqual(self.site(intake), "stream.boot_mismatch")
+                else:
+                    self.assertTrue(intake.stamps().facts["meter_clean"])
 
     def test_stamps_are_integers_or_the_exact_decimals_of_their_literals(self):
         """Section 1.7. Nothing in ``support`` is a float, the module converts none, and a literal keeps every
@@ -421,6 +431,36 @@ class Members(Native):
                     self.assertEqual(tables["hold"]["dc_in"]["mean_w"], {"value": None, "reason": reason})
                     self.assertEqual(tables["turn"]["energy_j"]["dc_in"], {"value": None, "reason": reason})
                 self.assertIs(type(tables["hold"]["gpu_rail"]["mean_w"]), float)            # the rails stand
+
+    def test_pin_a_recorded_absence_prints_regardless_of_extent(self):
+        t = self.times
+        start = t.capture_start
+
+        def absent_at(at):
+            # Pin A writes the absent header and immediately writes a trailer, with no polls.
+            stream = nf.Stream(at, at + 5_000_000)
+            stream.header.update(status="absent", reason="no device", init_errors=["no device"], init_attempts=1)
+            stream.trailer["stop_reason"] = "absent"
+            return stream
+
+        stopped = nf.Stream(start - 600 * nf.NS, start - 300 * nf.NS, [t])
+        stopped.trailer["stop_reason"] = "consecutive USB errors"
+        restart = start - 200 * nf.NS
+        cases = (
+            ("one absent restart before capture", [stopped, absent_at(restart)], 2),
+            ("absent restarts through capture", [stopped, *(absent_at(restart + i * 30 * nf.NS) for i in range(30))], 8),
+            ("sole absent stream before capture", [absent_at(start - 60 * nf.NS)], 1),
+        )
+        for label, streams, selected in cases:
+            with self.subTest(label):
+                intake = leg(self.bundle, *streams).stamps()
+                self.assertEqual(intake.stream.name, f"hazards/meter/stream-{selected:03d}.jsonl")
+                self.assertEqual((intake.facts["meter_present"], intake.facts["meter_clean"]), (False, False))
+                self.assertEqual(intake.support["meter_times"], [])
+                tables = scored(intake)
+                absent = prints.missing("meter_absent")
+                self.assertEqual(tables["hold"]["dc_in"]["mean_w"], absent)
+                self.assertEqual(tables["turn"]["energy_j"]["dc_in"], absent)
 
     def test_a_stream_the_lexer_or_the_trailer_reader_refuses(self):
         def other_schema(stream):

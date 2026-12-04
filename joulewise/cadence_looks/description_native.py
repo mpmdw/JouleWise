@@ -584,9 +584,11 @@ class Leg:
         covering = [view for _, _, view in before if type(view.end_mono) is int and view.end_mono >= end]
         need(len(covering) <= 1, "stream.ambiguous_overlap", "two streams cover one capture")
         need(bool(before), "stream.none", "no receipt-listed stream starts at or before the capture")
-        need(bool(overlapping), "stream.none", "no receipt-listed stream overlaps the capture")
         latest = max(first for first, _, _ in before)
         chosen = [(stream, view) for first, stream, view in before if first == latest]
+        # RL-236b: a chosen absent header records absence even when its trailer precedes the capture.
+        recorded_absence = len(chosen) == 1 and not chosen[0][1].streaming
+        need(bool(overlapping) or recorded_absence, "stream.none", "no receipt-listed stream overlaps the capture")
         need(len(chosen) == 1, "stream.ambiguous_overlap", "two streams start together")
         stream, view = chosen[0]
         mapped = view.present and view.offset is not None and view.raw_ns is not None

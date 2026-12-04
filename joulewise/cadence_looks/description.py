@@ -1422,7 +1422,7 @@ EXECUTABLE_DEPENDENCIES = {
     "joulewise/cadence_looks/description_inputs.py":
         "2982fb746d8df9d391e333b57f266c1833d4832e2117da563f2423c906ca69ed",
     "joulewise/cadence_looks/description_native.py":
-        "ef83d75bd4951a331a5d758c40d7234c1024a7dfb39173f1d438acf5431db38b",
+        "ccc0c11b0e202eb1148c6e2559321efbbc2b57301868adc5e81ede490f7ee2ee",
     "joulewise/cadence_looks/description_pin_a.py":
         "a56f2542677a6ec39129f6f19e0c0853b899cc018eadbb141750d96801fe7f4b",
     "joulewise/cadence_looks/description_prints.py":
