@@ -157,6 +157,26 @@ producers above. All eight verdicts are recorded in `docs/ops/FILE-PRUNE-G4.tsv`
 | Build | `docs/paper/build/build_paper.py pdf --layout {twocolumn,arxiv}` for Paper 1. The command without `pdf` builds the legacy HTML draft. See [build instructions](docs/paper/build/README.md). | — |
 | Reader's artifact guide | `docs/paper/artifact-guide.md` | — |
 
+The Paper 1 checker reads the ruling commit in `scripts/paper1_rulings_pin.txt`.
+Refresh it with the following commands from the repository root.
+
+```sh
+git fetch --no-tags origin refs/heads/audit/2026-11-10-fable:refs/remotes/origin/audit/2026-11-10-fable
+python3 scripts/paper1_consistency.py --refresh-rulings-pin
+```
+
+The refresh requires a descendant commit whose ruling text begins with the exact
+bytes at the current pin. Review and commit the pin change. The audit checks
+citations against that snapshot and reports any later defining commit it can
+locate on the fetched audit branch.
+
+Numerical warnings are redacted by default. When the generator differs at
+`--revision`, the checker validates marker and index IDs and reports that it
+skipped the generated-byte comparison. For a planned table in a verified open PR,
+fetch `refs/pull/N/head` into the matching local ref, fetch `origin/main`, and
+pass `--pending-table-pr N`. The checker looks for table captions added by the PR
+since its merge base.
+
 ## Kept but undecided (do not build on these without asking)
 
 - The public site and report pipeline (`scripts/build_site.py`, `scripts/pack_capsule.py`,

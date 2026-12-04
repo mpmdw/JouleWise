@@ -26,3 +26,19 @@ maintenance, and the census passes locally.
 
 The timing-map coverage check also identified the new module as unregistered.
 Its scheduling weight is the 0.671-second median of five local Python 3.13 runs.
+
+## Round 2
+
+The Opus review identified a stale ruling pin, false dangling references,
+missing numbering diagnostics, a historical-generator mismatch, and gaps in
+the synthetic cases. The checker now uses a tracked pin at `a3146cc11`
+(RL-241). The refresh verifies Git ancestry and exact byte-prefix preservation.
+For historical revisions with a different FILL generator, the checker verifies
+the marker/index IDs and warns that byte comparison was skipped.
+
+The audit returned exit 0 with zero hard errors on main `59645c059` and the
+heads of PR #992, PR #995, PR #997, PR #998, PR #999, PR #1004, and PR #1005.
+The pending Table 9 references are warnings. Repeated table and figure
+captions or section numbers are errors, while gaps and inversions are warnings.
+The 16 synthetic tests passed and killed all 12 review mutations. The latest
+module scheduling weight is 1.205 seconds, measured locally over five runs.

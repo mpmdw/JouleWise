@@ -9,7 +9,6 @@ import sys
 from tempfile import TemporaryDirectory
 import textwrap
 import unittest
-from unittest.mock import patch
 
 from docs.paper.paper1 import build_fill_index
 from scripts import paper1_consistency as checker
@@ -33,8 +32,10 @@ class ProseTests(unittest.TestCase):
             *Table 1. First estimate.*
             **Table 2.** Another display.
             ### 2.2 Second
+
             Table 3. Another display.
 
+            ## Appendix A. Terms
             ## Appendix B. Supporting information
             ### B.1 Worked example
             <!-- Table 77 is a future table. -->
@@ -62,9 +63,83 @@ class ProseTests(unittest.TestCase):
         findings = list(checker.prose_findings({"paper1.md": paper}))
         self.assertCountEqual(
             [f.message for f in findings if f.code == "unresolved-reference"],
-            ["Table 2 has no manuscript target", "Figure 8 has no manuscript target",
+            ["Figure 8 has no manuscript target",
              "Section 2.1 has no manuscript target", "Section 2.2 has no manuscript target"],
         )
+        self.assertEqual([f.message for f in findings if f.code == "pending-target"],
+                         ["Table 2 is pending (FILL marker FUTURE)"])
+        self.assertFalse([f for f in findings if f.code == "caption-order"])
+
+    def test_local_references_survive_abbreviations_wrapping_and_numeric_lists(self):
+        paper = md("""
+            ## 1. Introduction
+            See Fig. 7, §12 of the manuscript, and Table 2, 16.
+            The pending result is shown in
+            Table 15. It has not been rendered.
+            *Table 2. Existing display.*
+            See Table [P1-FUTURE].
+        """)
+        findings = list(checker.prose_findings({"paper1.md": paper}))
+        self.assertCountEqual([f.message for f in findings if f.level == "error"], [
+            "Figure 7 has no manuscript target", "Section 12 has no manuscript target",
+            "Table 16 has no manuscript target", "Table 15 has no manuscript target",
+        ])
+        self.assertEqual([f.message for f in findings if f.code == "pending-target"],
+                         ["Table [P1-FUTURE] is pending (a FILL placeholder)"])
+
+    def test_registration_provisions_and_figure_panels_are_not_dangling(self):
+        paper = md("""
+            ## 1. Introduction
+            Drawn in Fig. 1b, Figure 1A and Figures 1a–c.
+            The repair (§17-R3) and §17-R1 to R12 are on the record.
+            The replication's other §17 entries are elsewhere.
+
+            ![Figure 1. The fixture's panels.](fixture.svg)
+
+            *Figure 1. Caption for the same display.*
+        """)
+        self.assertEqual(list(checker.prose_findings({"paper1.md": paper})), [])
+
+    def test_number_sequences_distinguish_duplicates_gaps_and_order(self):
+        paper = md("""
+            ## 1. Introduction
+            *Table 4. Later number first.*
+            *Table 1. Earlier number second.*
+            *Table 1. A different display with the same number.*
+            *Table M1. Separate numbering series.*
+            *Table V1. Separate numbering series.*
+            *Table 4a. A letter-suffixed table.*
+            ## 1. Second heading with the same number
+            ![Figure 1. First display.](first.svg)
+            *Figure 1. Caption for the first display.*
+            ![Figure 1. A second display.](second.svg)
+            *Figure 1. Caption for the second display.*
+        """)
+        findings = list(checker.prose_findings({"paper1.md": paper}))
+        self.assertCountEqual([(f.code, f.level, f.line) for f in findings], [
+            ("caption-duplicate", "error", 4),
+            ("caption-duplicate", "error", 11),
+            ("section-duplicate", "error", 8),
+            ("caption-order", "warning", 2),
+            ("caption-order", "warning", 3),
+        ])
+
+    def test_non_evidence_sections_still_check_references_and_wording(self):
+        paper = md("""
+            ## Abstract
+            The value is 2.15 J.
+            ## 1. Results
+            ## References
+            See Table 15.
+            ## Appendix A. Synthetic examples
+            This always returns 2.15 J. See §9.
+        """)
+        findings = list(checker.prose_findings({"paper1.md": paper}))
+        self.assertCountEqual([(f.code, f.line) for f in findings], [
+            ("unresolved-reference", 5), ("unresolved-reference", 7),
+            ("overclaim", 7), ("summary-number", 2),
+        ])
+        self.assertNotIn("2.15", next(f.message for f in findings if f.code == "summary-number"))
 
     def test_numbers_match_table_header_units_and_exclude_other_summaries(self):
         paper = md("""
@@ -87,7 +162,8 @@ class ProseTests(unittest.TestCase):
             ## References
             Source 777 items.
         """)
-        findings = list(checker.prose_findings({"paper1.md": paper, "supplement.md": "The duration is 0.25 s."}))
+        findings = list(checker.prose_findings({"paper1.md": paper, "supplement.md": "The duration is 0.25 s."},
+                                              redact_numbers=False))
         warnings = [f for f in findings if f.code == "summary-number"]
         self.assertEqual(
             [(f.line, f.message.split(" has ")[0]) for f in warnings],
@@ -149,26 +225,28 @@ class ProseTests(unittest.TestCase):
 
     def test_provenance_checks_ruling_headings_line_spans_and_git_syntax(self):
         paper = md("""
-            Text references RL-1, RL-2a, RL-99, and RLD:2–4.
+            Text references RL-1, RL-2a, RL‑99, and RLD:2–4.
             <!-- RLD:4–6 and RL-77. -->
             [ruling](RESEARCH-LEAD-DECISIONS.md#L2-L50).
             commit \x6023456ab\x60; [pin](https://github.com/mpmdw/JouleWise/blob/34567ab/docs/test.md).
             at 45678ab; \x6056789ab:docs/test.md\x60; commit 67890ab is missing.
             SHA-256 \x60abcdef123\x60; session (activation 88c501e5); Qwen3-8B at revision 7a123b9…
             output digest (\x60c06ee7c8…\x60). [upstream](https://example.test/blob/d5a0b4a/paper.md).
+            See RLs 1 and 237, commit hash \x60deadbee1\x60 and https://github.com/mpmdw/JouleWise/pull/9/commits/badbee2
         """)
-        ruling = "# Fixture\n\n## RL-1. First\n## **RL-2a. Amend**\nRefers to RL-99.\n"
+        ruling = "# Fixture\n\n# RL-1. First\n## **RL-2a. Amend**\nRefers to RL-99.\n"
         checked_shas = []
 
         def is_commit(sha):
             checked_shas.append(sha)
-            return sha != "67890ab"
+            return sha not in {"67890ab", "deadbee1", "badbee2"}
 
         findings = list(checker.citation_findings({"paper1.md": paper}, ruling, is_commit))
-        self.assertEqual(checked_shas, ["23456ab", "34567ab", "45678ab", "56789ab", "67890ab"])
+        self.assertEqual(checked_shas, ["23456ab", "34567ab", "45678ab", "56789ab", "67890ab", "deadbee1", "badbee2"])
         self.assertCountEqual(
             [(f.code, f.line) for f in findings],
-            [("ruling-id", 1), ("ruling-id", 2), ("ruling-line", 2), ("ruling-line", 3), ("commit-sha", 5)],
+            [("ruling-id", 1), ("ruling-id", 2), ("ruling-line", 2), ("ruling-line", 3), ("commit-sha", 5),
+             ("ruling-id", 8), ("commit-sha", 8), ("commit-sha", 8)],
         )
 
 
@@ -203,65 +281,125 @@ class FillTests(unittest.TestCase):
         )
 
     def test_malformed_fill_is_a_hard_error(self):
-        documents = {"paper1.md": "{{FILL: TRUNCATED}}"}
+        documents = {"paper1.md": "{{FILL: TRUNCATED}}\n{{ FILL: A | spaced }}\n{{fill: B | lower}}"}
         generated, _ = build_fill_index.render_index(documents, "")
         findings = checker.index_findings(documents, generated, generated)
-        self.assertEqual([(f.level, f.code) for f in findings], [("error", "fill-malformed")])
+        self.assertEqual([(f.level, f.code, f.line) for f in findings],
+                         [("error", "fill-malformed", i) for i in (1, 2, 3)])
 
 
 class CliTests(unittest.TestCase):
-    def test_revision_worktree_pin_and_exit_contract(self):
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        init_git_fixture(self.root, "-q")
+        self.write(checker.RULINGS, "# RL-1. Fixture ruling\n")
+        self.pin = self.commit("Pin synthetic rulings")
+        self.write(checker.PIN_FILE, self.pin + "\n")
+        self.write(build_fill_index.REGISTRY, "")
+        self.generator = Path(build_fill_index.__file__).read_text(encoding="utf-8")
+        self.write(checker.GENERATOR, self.generator)
 
-            def write(path, text):
-                file = root / path
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_text(text, encoding="utf-8")
+    def write(self, path, text):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
 
-            def git(*args):
-                return subprocess.run(
-                    ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
-                     "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null", *args], cwd=root,
-                    capture_output=True, text=True, check=True,
-                ).stdout.strip()
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+             "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null", *args], cwd=self.root,
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
 
-            init_git_fixture(root, "-q")
-            write(checker.RULINGS, "## RL-1. Fixture ruling\n")
-            git("add", "--all")
-            git("commit", "-qm", "Pin synthetic rulings")
-            pin = git("rev-parse", "HEAD")
+    def commit(self, message):
+        self.git("add", "--all")
+        self.git("commit", "-qm", message)
+        return self.git("rev-parse", "HEAD")
 
-            paper = f"## Abstract\nA conclusion always holds.\n## 1. Body\nRL-1 at commit {pin[:9]}.\n"
-            write(checker.PAPER / checker.MANUSCRIPT, paper)
-            write(build_fill_index.REGISTRY, "")
-            generated, _ = build_fill_index.render_index({"paper1.md": paper}, "")
-            write(checker.PAPER / checker.INDEX, generated)
-            stdout = subprocess.run(
-                [sys.executable, "-B", str(checker.ROOT / checker.PAPER / "build_fill_index.py"), "--stdout"],
-                cwd=root, capture_output=True, text=True, check=True,
-            ).stdout
-            self.assertEqual(stdout, generated)
-            git("add", "--all")
-            git("commit", "-qm", "Add the fixture")
-            committed = git("rev-parse", "HEAD")
-            write(checker.RULINGS, "## RL-99. A later mutable ruling\n")
-            write(checker.PAPER / checker.MANUSCRIPT, paper + "RL-99, RLD:2 and Figure 99.\n")
+    def paper(self, text):
+        self.write(checker.PAPER / checker.MANUSCRIPT, text)
+        generated, _ = build_fill_index.render_index({"paper1.md": text}, "")
+        self.write(checker.PAPER / checker.INDEX, generated)
+        return generated
 
-            for rev_args, expected_rc, expected_errors in ((["--revision", "HEAD"], 0, 0), ([], 1, 3)):
-                with (
-                    patch.object(checker, "RULINGS_PIN", pin),
-                    redirect_stdout(StringIO()) as json_out,
-                    redirect_stderr(StringIO()) as summary,
-                ):
-                    rc = checker.main(["--root", directory, "--json", *rev_args])
-                report = json.loads(json_out.getvalue())
-                self.assertEqual(rc, expected_rc)
+    def audit(self, *args):
+        with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as summary:
+            rc = checker.main(["--root", str(self.root), "--json", *args])
+        return rc, json.loads(out.getvalue()), summary.getvalue()
+
+    def test_revision_and_worktree_stay_at_pin_after_a_later_ruling_is_committed(self):
+        paper = f"## Abstract\nA conclusion always holds.\n## 1. Body\nRL-1 at commit {self.pin[:9]}.\n"
+        generated = self.paper(paper + "RL-99, RLD:2 and RL-100.\n")
+        self.write(checker.RULINGS, "# RL-1. Fixture ruling\n## RL-99. Later ruling\n")
+        committed = self.commit("Add a later ruling and cite it in the fixture")
+        self.git("update-ref", checker.RULINGS_REF, committed)
+        stdout = subprocess.run(
+            [sys.executable, "-B", str(checker.ROOT / checker.GENERATOR), "--stdout"],
+            cwd=self.root, capture_output=True, text=True, check=True,
+        ).stdout
+        self.assertEqual(stdout, generated)
+
+        for rev_args in (["--revision", "HEAD"], []):
+            with self.subTest(mode=rev_args):
+                rc, report, summary = self.audit(*rev_args)
+                self.assertEqual((rc, report["errors"], report["warnings"]), (1, 3, 1))
                 self.assertEqual(report["revision"], committed if rev_args else None)
-                self.assertEqual(report["rulings_pin"], pin)
-                self.assertEqual(report["errors"], expected_errors)
-                self.assertEqual(report["warnings"], 1)
-                self.assertIn(f"{expected_errors} error(s), 1 warning(s)", summary.getvalue())
+                self.assertEqual(report["rulings_pin"], self.pin)
+                self.assertIn("3 error(s), 1 warning(s)", summary)
+                codes = [f["code"] for f in report["findings"] if f["level"] == "error"]
+                self.assertEqual(codes, ["ruling-after-pin", "ruling-line", "ruling-id"])
+                self.assertIn(committed, report["findings"][0]["message"])
+
+        with redirect_stdout(StringIO()):
+            self.assertEqual(checker.main(["--root", str(self.root), "--refresh-rulings-pin"]), 0)
+        rc, report, _ = self.audit()
+        self.assertEqual((rc, report["errors"], report["rulings_pin"]), (1, 1, committed))
+        self.assertEqual(report["findings"][0]["code"], "ruling-id")
+
+    def test_refresh_rejects_rewrites_and_divergent_history(self):
+        self.write(checker.RULINGS, "# RL-1. Rewritten ruling\n")
+        self.git("update-ref", checker.RULINGS_REF, self.commit("Rewrite the old ruling"))
+        with redirect_stdout(StringIO()) as output:
+            self.assertEqual(checker.main(["--root", str(self.root), "--refresh-rulings-pin"]), 1)
+        self.assertIn("rewrites text", output.getvalue())
+        self.git("checkout", "--orphan", "unrelated")
+        self.git("update-ref", checker.RULINGS_REF, self.commit("Independent audit history"))
+        with redirect_stdout(StringIO()) as output:
+            self.assertEqual(checker.main(["--root", str(self.root), "--refresh-rulings-pin"]), 1)
+        self.assertIn("does not descend", output.getvalue())
+        self.assertEqual((self.root / checker.PIN_FILE).read_text(), self.pin + "\n")
+
+    def test_revision_with_a_different_generator_still_checks_ids(self):
+        self.paper("## 1. Results\n{{FILL: ONE | Description}}.\n")
+        self.write(checker.GENERATOR, "raise RuntimeError('Do not execute arbitrary revision code')\n")
+        index = self.root / checker.PAPER / checker.INDEX
+        self.write(checker.PAPER / checker.INDEX, index.read_text().replace("Description", "Old wording"))
+        revision = self.commit("Independent generator and index wording")
+        rc, report, _ = self.audit("--revision", revision)
+        self.assertEqual((rc, report["errors"], report["warnings"]), (0, 0, 1))
+        self.assertEqual(report["findings"][0]["code"], "fill-generator-revision")
+
+        self.write(checker.PAPER / checker.INDEX, index.read_text().replace("ONE", "OTHER"))
+        missing = self.commit("Stale marker IDs")
+        rc, report, _ = self.audit("--revision", missing)
+        self.assertEqual((rc, report["errors"], report["warnings"]), (1, 2, 1))
+        self.assertEqual({f["code"] for f in report["findings"]},
+                         {"fill-generator-revision", "fill-missing", "fill-orphan"})
+
+    def test_only_tables_a_fetched_open_pr_adds_can_satisfy_pending_refs(self):
+        self.paper("## 1. Body\n*Table 1. Previously present.*\n")
+        base = self.commit("Paper on main")
+        self.git("update-ref", "refs/remotes/origin/main", base)
+        self.paper("## 1. Body\n*Table 1. Previously present.*\n*Table 2. Added by the PR.*\n")
+        self.git("update-ref", "refs/pull/77/head", self.commit("Paper PR with a new table"))
+        self.paper("## 1. Body\nSee Tables 1, 2 and 3.\n")
+        rc, report, _ = self.audit("--pending-table-pr", "77")
+        self.assertEqual((rc, report["errors"], report["warnings"]), (1, 2, 1))
+        self.assertEqual([f["message"] for f in report["findings"]], [
+            "Table 1 has no manuscript target", "Table 3 has no manuscript target", "Table 2 is pending (PR #77)",
+        ])
 
 
 if __name__ == "__main__":

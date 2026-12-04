@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Paper 1's Markdown, bibliography-independent references and FILL index.
+"""Check Paper 1's Markdown references, numbering and FILL index.
 
 The JSON report is written to stdout with --json or to a file with --json-out.
 The default human summary goes to stdout (stderr with --json). Cite findings by
@@ -11,7 +11,7 @@ text are read. Links, figure assets, registration files and result sources
 are never opened. Historical variants participate in the FILL census only.
 Supplement sources are supplement*.md beside paper1.md or Markdown under
 supplements/. Editorial notes and the references section cannot support a
-printed-number claim.
+printed-number claim. Numerical warnings omit tokens by default.
 """
 from __future__ import annotations
 
@@ -34,28 +34,34 @@ PAPER = build_fill_index.ROOT
 MANUSCRIPT = "paper1.md"
 INDEX = "fill_index.md"
 RULINGS = "docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md"
-# The editorial survey's immutable line-number source on the audit branch.
-RULINGS_PIN = "492c636b37b1effdae48ef7d8e7419be06fa3a6a"
+RULINGS_REF = "refs/remotes/origin/audit/2026-11-10-fable"
+PIN_FILE = Path("scripts/paper1_rulings_pin.txt")
+GENERATOR = PAPER / "build_fill_index.py"
 
 HEADING = re.compile(r"^[ ]{0,3}(#{1,6})\s+(.+)")
 SECTION_ID = r"(?:[A-Z]\.?\d+|\d+)(?:\.\d+)*[a-z]?"
 OBJECT_ID = r"[A-Z]?\d+[a-z]?"
-OBJECT = rf"(?:{SECTION_ID}|{OBJECT_ID})"
+TABLE_SLOT = r"\[P1-[A-Z0-9_-]+\]"
+OBJECT = rf"(?:{SECTION_ID}|{OBJECT_ID}|{TABLE_SLOT})"
 CAPTION = re.compile(
-    rf"^\s*(?:!\[|\*{{1,2}}|_{{1,2}}|#{{1,6}}\s+)?"
-    rf"(Table|Figure)\s+({OBJECT_ID})(?=[.:]|\s+[–—-]|\s*\])"
+    rf"^\s*(?P<markup>!\[|\*{{1,2}}|_{{1,2}}|#{{1,6}}\s+)?"
+    rf"(?P<kind>Table|Figure)\s+(?P<id>{OBJECT_ID})(?=[.:]|\s+[–—-]|\s*\])"
 )
 REFERENCE = re.compile(
-    rf"(?<!\w)(?P<kind>Tables?|Figures?|Sections?|§{{1,2}})\s*"
+    rf"(?<!\w)(?P<kind>Tables?|Figures?|Figs?\.|Sections?|§{{1,2}})\s*"
     rf"(?P<ids>{OBJECT}(?:(?:\s*(?:[,–—-]|,?\s+(?:and|or|to|through))\s*)"
     rf"{OBJECT})*)(?![\w.-]*\w)", re.I,
 )
 APPENDIX = re.compile(r"\bAppendix\s+([A-Z](?:\.\d+)*)\b")
 EXTERNAL_SECTION = re.compile(
-    r"(?:\bRL-\d+[a-z]?(?:\s*\([^)]+\))?|\b(?:registration|replication|analysis plan|"
-    r"printed-quantity table|paper-audit|Block \d+)(?:['’]s)?|\b(?!paper1\.md\b)[\w.-]+\.md)"
+    r"(?:\bRL[-‑]\d+[a-z]?(?:\s*\([^)]+\))?|\b(?:registration|replication|analysis plan|"
+    r"printed-quantity table|paper-audit|Block \d+)(?:['’]s(?:\s+other)?)?|\b(?!paper1\.md\b)[\w.-]+\.md)"
     rf"\s*[(,:]?\s*(?:§{{1,2}}\s*{SECTION_ID}\s*[,–—-]?\s*(?:and\s+)?)?$", re.I,
 )
+EXTERNAL_SECTION_SUFFIX = re.compile(
+    r"\s+of\s+(?:the\s+(?!(?:paper|manuscript|draft|supplement|appendix)\b)|[A-Z])"
+)
+PROVISION = re.compile(r"\d+(?:\.\d+)*[-‑–—]R\d", re.I)
 # Preserve comment citations for provenance, while omitting comments and FILL
 # instructions from visible-prose checks.
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
@@ -63,15 +69,18 @@ FENCE = re.compile(r"^[ ]{0,3}(?P<fence>\x60{3,}|~{3,}).*?\n.*?^[ ]{0,3}(?P=fenc
 LINK_DEST = re.compile(r"(?<=\])\([^()\n]*\)|https?://[^\s<>)]+")
 FILENAME = re.compile(r"(?<![\w/])[.\w/-]+\.(?:md|json|jsonl|py|svg|tsv|csv|txt|toml|yaml|yml)\b", re.I)
 BRACKET_CITATION = re.compile(r"\[\d+(?:\s*[,–-]\s*\d+)*\]")
-CITATION = re.compile(r"\bRL-(\d+[a-z]?)(?!\w)|\bRLD:(\d+)(?:\s*[-–—]\s*(?:L)?(\d+))?", re.I)
-RULING_HEADING = re.compile(r"^#{1,6}\s+(?:\*{1,2})?RL-(\d+[a-z]?)\b", re.M | re.I)
+RULING_ID = r"\d+[a-z]?"
+RL = re.compile(rf"\bRL[-‑]({RULING_ID})(?!\w)", re.I)
+RL_LIST = re.compile(rf"\bRLs\s+({RULING_ID}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+){RULING_ID})*)(?!\w)", re.I)
+RULING_HEADING = re.compile(rf"^#{{1,6}}\s+(?:\*{{1,2}})?RL[-‑]({RULING_ID})\b", re.M | re.I)
+RULING_LINE = re.compile(r"\bRLD:(\d+)(?:\s*[-–—]\s*L?(\d+))?", re.I)
 RULING_LINK = re.compile(
     r"RESEARCH-LEAD-DECISIONS\.md#L(\d+)(?:-L(\d+))?", re.I,
 )
 HEX = r"[0-9a-f]{7,40}"
 COMMIT_CITATION = re.compile(
-    rf"(?:\b(?:commit(?:\s+sha)?|revision)\s*[\s:\x60]*|"
-    rf"github\.com/mpmdw/JouleWise/(?:blob|tree|commit)/)(?P<explicit>{HEX})(?![0-9a-z])"
+    rf"(?:\b(?:commit(?:\s+(?:sha|hash))?|revision)\s*[\s:\x60]*|"
+    rf"github\.com/mpmdw/JouleWise/(?:blob|tree|commit|pull/\d+/commits)/)(?P<explicit>{HEX})(?![0-9a-z])"
     rf"|(?<![\w./-])(?P<bare>{HEX})(?=[:\x60]|\s|[),.;]|$)", re.I,
 )
 DIGEST_CONTEXT = re.compile(r"(?:sha-?256|digest|hash|checksum|fingerprint)\b[^.;()]{0,25}$", re.I)
@@ -182,7 +191,8 @@ def headings(lines):
 
 
 def section_id(title):
-    if match := re.match(rf"(?:Appendix\s+)?({SECTION_ID}|[A-Z])(?:[.:]\s*|\s+|$)", title):
+    pattern = rf"^Appendix\s+({SECTION_ID}|[A-Z])" if title.startswith("Appendix ") else rf"^({SECTION_ID})"
+    if match := re.match(pattern + r"(?:[.:]\s*|\s+|$)", title):
         return match[1].upper()
     return None
 
@@ -226,25 +236,26 @@ def table_lines(lines, caption, assigned):
 def references(line, include_external=False):
     """Yield (kind, target, column, start, end) for local manuscript citations."""
     for match in REFERENCE.finditer(line):
-        kind = "section" if match["kind"].startswith("§") else match["kind"].lower().rstrip("s")
-        if not include_external and kind == "section" and EXTERNAL_SECTION.search(line[:match.start()]):
-            continue
-        tail = line[match.end():]
-        if not include_external and kind == "section" and re.match(r"\s+of\s+(?:the (?!paper\b)|[A-Z])", tail):
-            continue
+        label = match["kind"].lower()
+        kind = "section" if label.startswith("§") else "figure" if label.startswith("fig") else label.rstrip("s")
+        if kind == "section" and not include_external:
+            if PROVISION.match(line, match.start("ids")):
+                # Consume the entire provision citation and any range continuation.
+                continue
+            if (EXTERNAL_SECTION.search(line[:match.start()])
+                    or EXTERNAL_SECTION_SUFFIX.match(line[match.end():])):
+                continue
         ids = list(re.finditer(OBJECT, match["ids"], re.I))
         for i, token in enumerate(ids):
             ident = token[0]
-            if kind != "section" and not re.fullmatch(OBJECT_ID, ident, re.I):
+            if kind != "section" and not (re.fullmatch(OBJECT_ID, ident, re.I)
+                                          or (kind == "table" and re.fullmatch(TABLE_SLOT, ident, re.I))):
                 break
             column = match.start("ids") + token.start() + 1
-            if i and not (match["kind"].lower().endswith("s") or match["kind"] == "§§"):
+            if i and not (label.rstrip(".").endswith("s") or label == "§§"):
                 separator = match["ids"][ids[i - 1].end():token.start()].strip()
-                if separator == ",":
+                if separator == "," and not ident[0].isdigit():
                     break
-            if kind == "section" and re.match(r"[-–—][A-Z]\d", line[column + len(ident) - 1:]):
-                # Registration provision identifiers such as §17-R3.
-                continue
             yield kind, object_id(ident), column, match.start(), match.end()
             if i == 0:
                 continue
@@ -325,7 +336,7 @@ def numbers(line):
         line = line[:start] + blank(line[start:end]) + line[end:]
     for _, start, end in reversed(list(commits(line))):
         line = line[:start] + blank(line[start:end]) + line[end:]
-    for pattern in (LINK_DEST, FILENAME, BRACKET_CITATION, MODEL, CITATION):
+    for pattern in (LINK_DEST, FILENAME, BRACKET_CITATION, MODEL, RL, RL_LIST, RULING_LINE):
         line = pattern.sub(lambda match: blank(match[0]), line)
     dates = list(DATE.finditer(line))
     line = DATE.sub(lambda match: blank(match[0]), line)
@@ -367,10 +378,10 @@ def index_findings(documents, checked, generated):
         for match in build_fill_index.markers(text):
             actual[match[1].strip()].append((name, text.count("\n", 0, match.start()) + 1))
         masked = build_fill_index.PAT.sub(lambda match: blank(match[0]), text)
-        for match in re.finditer(r"\{\{FILL:", masked):
+        for match in re.finditer(r"\{\{\s*FILL\s*:", masked, re.I):
             findings.append(Finding("error", "fill-malformed", name, masked.count("\n", 0, match.start()) + 1,
                                     match.start() - masked.rfind("\n", 0, match.start()),
-                                    "FILL marker requires an id, a separator, and a closing brace pair"))
+                                    "Use the canonical {{FILL: id | description}} syntax"))
     for fid, locations in actual.items():
         if fid not in rows:
             name, line = locations[0]
@@ -380,7 +391,7 @@ def index_findings(documents, checked, generated):
             findings.append(Finding("error", "fill-orphan", INDEX, lines[0], 1, f"{fid} has no manuscript marker"))
         for line in lines[1:]:
             findings.append(Finding("error", "fill-duplicate", INDEX, line, 1, f"{fid} has multiple index rows"))
-    if checked != generated and not findings:
+    if generated is not None and checked != generated and not findings:
         differing = next((i for i, (left, right) in enumerate(
             zip(checked.splitlines(), generated.splitlines()), 1) if left != right),
             min(len(checked.splitlines()), len(generated.splitlines())) + 1)
@@ -389,22 +400,34 @@ def index_findings(documents, checked, generated):
     return findings
 
 
-def citation_findings(documents, ruling_text, is_commit):
+def ruling_ids(line):
+    for match in RL.finditer(line):
+        yield match[1], match.start() + 1
+    for group in RL_LIST.finditer(line):
+        for match in re.finditer(RULING_ID, group[1], re.I):
+            yield match[0], group.start(1) + match.start() + 1
+
+
+def citation_findings(documents, ruling_text, is_commit, defining_commit=lambda _: None):
     rulings = {m[1].lower() for m in RULING_HEADING.finditer(ruling_text)}
     ruling_lines = len(ruling_text.splitlines())
     for name, text in documents.items():
         for i, line in enumerate(FENCE.sub(lambda m: blank(m[0]), text).splitlines(), 1):
-            for match in CITATION.finditer(line):
-                if match[1] and match[1].lower() not in rulings:
-                    yield Finding("error", "ruling-id", name, i, match.start() + 1, f"Unknown RL-{match[1]}")
-            for pattern, groups in ((CITATION, (2, 3)), (RULING_LINK, (1, 2))):
+            for ident, column in ruling_ids(line):
+                if ident.lower() in rulings:
+                    continue
+                if later := defining_commit(ident.lower()):
+                    yield Finding("error", "ruling-after-pin", name, i, column,
+                                  f"RL-{ident} was added at {later} after the pinned rulings snapshot")
+                else:
+                    yield Finding("error", "ruling-id", name, i, column, f"Unknown RL-{ident}")
+            for pattern in (RULING_LINE, RULING_LINK):
                 for match in pattern.finditer(line):
-                    if match[groups[0]]:
-                        lo = int(match[groups[0]])
-                        hi = int(match[groups[1]] or lo)
-                        if not 1 <= lo <= hi <= ruling_lines:
-                            yield Finding("error", "ruling-line", name, i, match.start() + 1,
-                                          f"Ruling line span {lo}–{hi} is outside the pinned text")
+                    lo = int(match[1])
+                    hi = int(match[2] or lo)
+                    if not 1 <= lo <= hi <= ruling_lines:
+                        yield Finding("error", "ruling-line", name, i, match.start() + 1,
+                                      f"Ruling line span {lo}–{hi} is outside the pinned text")
             for sha, start, _ in commits(line):
                 if not is_commit(sha.lower()):
                     yield Finding("error", "commit-sha", name, i, start + 1,
@@ -522,11 +545,86 @@ def boundary_findings(name, lines):
                               "Expected one each of rails, DC input and rest in the boundary list")
 
 
-def prose_findings(documents, redact_numbers=False):
+def captions(lines):
+    previous = None
+    for i, line in enumerate(lines):
+        match = CAPTION.match(line)
+        if not match or (not match["markup"] and i and lines[i - 1].strip()):
+            continue
+        kind, ident = match["kind"].lower(), object_id(match["id"])
+        image = match["markup"] == "!["
+        paired = (kind == "figure" and previous and previous[1:3] == (kind, ident)
+                  and previous[3] != image and not any(line.strip() for line in lines[previous[0] + 1:i]))
+        if paired:
+            previous = None
+            continue
+        yield i, kind, ident
+        previous = (i, kind, ident, image)
+
+
+def fill_tables(documents):
+    tables = {}
+    for text in documents.values():
+        text = COMMENT.sub(lambda match: blank(match[0]), text)
+        text = FENCE.sub(lambda match: blank(match[0]), text)
+        for match in build_fill_index.markers(text):
+            desc = re.match(rf"\s*[*_]*Table\s+({OBJECT_ID})\b", match[2], re.I)
+            if desc:
+                tables[object_id(desc[1])] = f"FILL marker {match[1].strip()}"
+    return tables
+
+
+def sequence(ident):
+    """Return the numbering series, ordinal and label prefix for a target."""
+    if match := re.fullmatch(r"((?:[A-Z]\.?)?(?:\d+\.)*)(\d+)([A-Z]?)", ident):
+        prefix, digits, suffix = match.groups()
+        if suffix:
+            return (prefix + digits, True), ord(suffix) - ord("A") + 1
+        return (prefix, False), int(digits)
+    return ("", True), ord(ident) - ord("A") + 1
+
+
+def numbering_findings(targets, pending):
+    series = defaultdict(list)
+    for (kind, ident), locations in targets.items():
+        code = "section" if kind == "section" else "caption"
+        first_name, first_line, _ = locations[0]
+        for name, line, _ in locations[1:]:
+            yield Finding("error", f"{code}-duplicate", name, line + 1, 1,
+                          f"{kind.capitalize()} {ident} repeats the target at {first_name}:{first_line + 1}")
+        key, ordinal = sequence(ident)
+        series[kind, key].append((ordinal, ident, first_name, first_line))
+    occupied = defaultdict(set)
+    for ident in pending:
+        key, ordinal = sequence(ident)
+        occupied[key].add(ordinal)
+    for (kind, key), entries in series.items():
+        code = "section-order" if kind == "section" else "caption-order"
+        previous = 0
+        for ordinal, ident, name, line in entries:
+            if ordinal == 0 or ordinal < previous:
+                yield Finding("warning", code, name, line + 1, 1,
+                              f"{kind.capitalize()} {ident} is out of sequence")
+            previous = ordinal
+        codes = {ordinal for ordinal, *_ in entries}
+        expected = codes | occupied[key] if kind == "table" else codes
+        high = max(codes)
+        if len({ordinal for ordinal in expected if 1 <= ordinal <= high}) < high:
+            # Find the first gap without expanding an unbounded numeric range.
+            missing = next((i for i in range(1, len(expected) + 2) if i not in expected), None)
+            prefix, letter = key
+            label = prefix + (chr(ord("A") + missing - 1) if letter else str(missing))
+            _, ident, name, line = next(entry for entry in entries if entry[0] > missing)
+            yield Finding("warning", code, name, line + 1, 1,
+                          f"{kind.capitalize()} numbering skips {label} before {ident}")
+
+
+def prose_findings(documents, redact_numbers=True, pending_pr_tables=None):
     sources = {name: visible(text).splitlines() for name, text in documents.items()}
     targets = defaultdict(list)
     summaries = set()
     excluded = set()
+    pending = {**(pending_pr_tables or {}), **fill_tables(documents)}
     for name, lines in sources.items():
         for start, stop, title in sections(lines):
             if name == MANUSCRIPT and re.match(
@@ -537,13 +635,12 @@ def prose_findings(documents, redact_numbers=False):
             if ident := section_id(title):
                 targets["section", ident].append((name, start, range(start + 1, stop)))
         assigned = set()
-        for i, line in enumerate(lines):
-            if match := CAPTION.match(line):
-                kind, ident = match[1].lower(), object_id(match[2])
-                rows = table_lines(lines, i, assigned) if kind == "table" else range(0)
-                if rows:
-                    assigned.add(rows.start)
-                targets[kind, ident].append((name, i, rows))
+        for i, kind, ident in captions(lines):
+            rows = table_lines(lines, i, assigned) if kind == "table" else range(0)
+            if rows:
+                assigned.add(rows.start)
+            targets[kind, ident].append((name, i, rows))
+    yield from numbering_findings(targets, pending)
 
     numeric = {}
     body = set()
@@ -551,21 +648,25 @@ def prose_findings(documents, redact_numbers=False):
     for name, lines in sources.items():
         for i, (line, quantities) in enumerate(zip(lines, numeric_rows(lines))):
             cleaned = LINK_DEST.sub(lambda m: blank(m[0]), line)
-            if (name, i) not in excluded:
-                for kind, ident, column, start, _ in references(cleaned):
-                    if kind == "section" and APPENDIX.match(cleaned, start) and HEADING.match(line):
-                        continue
-                    if (kind, ident) not in targets:
-                        yield Finding("error", "unresolved-reference", name, i + 1, column,
-                                      f"{kind.capitalize()} {ident} has no manuscript target")
-                for match in OVERCLAIM.finditer(cleaned):
-                    yield Finding("warning", "overclaim", name, i + 1, match.start() + 1,
-                                  f"Review the wording {match[0]!r}")
-                if not HEADING.match(line):
-                    numeric[name, i] = quantities
-                    if (name, i) not in summaries:
-                        body.update((token, unit) for token, unit, _ in quantities)
-                        body_models.update(model_key(model[0]) for model in MODEL.finditer(cleaned))
+            for kind, ident, column, _, _ in references(cleaned):
+                if (kind, ident) in targets:
+                    continue
+                if kind == "figure" and re.fullmatch(r"[A-Z]?\d+[A-Z]", ident) and (kind, ident[:-1]) in targets:
+                    continue
+                if kind == "table" and (reason := pending.get(ident) or ("a FILL placeholder" if ident.startswith("[") else "")):
+                    yield Finding("warning", "pending-target", name, i + 1, column,
+                                  f"Table {ident} is pending ({reason})")
+                else:
+                    yield Finding("error", "unresolved-reference", name, i + 1, column,
+                                  f"{kind.capitalize()} {ident} has no manuscript target")
+            for match in OVERCLAIM.finditer(cleaned):
+                yield Finding("warning", "overclaim", name, i + 1, match.start() + 1,
+                              f"Review the wording {match[0]!r}")
+            if (name, i) not in excluded and not HEADING.match(line):
+                numeric[name, i] = quantities
+                if (name, i) not in summaries:
+                    body.update((token, unit) for token, unit, _ in quantities)
+                    body_models.update(model_key(model[0]) for model in MODEL.finditer(cleaned))
         yield from unit_findings(name, lines)
         yield from boundary_findings(name, lines)
 
@@ -583,7 +684,7 @@ def prose_findings(documents, redact_numbers=False):
         for token, unit, column in numeric.get((name, i), ()):
             start, end = next((a, b) for a, b in zip(stops, stops[1:]) if a < column <= b)
             local = [location for kind, ident, *_ in references(line[start:end])
-                     if kind in {"table", "section"} for location in targets[kind, ident]]
+                     if kind in {"table", "section"} for location in targets.get((kind, ident), ())]
             scoped = any(rows for _, _, rows in local)
             evidence = ({
                 (value, units) for file, _, rows in local for row in rows if (file, row) not in summaries
@@ -596,8 +697,8 @@ def prose_findings(documents, redact_numbers=False):
                               f"{shown} has no same-precision match with the same units in {source}")
 
 
-def git(root, *args):
-    return subprocess.run(["git", "--no-replace-objects", *args], cwd=root, text=True,
+def git(root, *args, binary=False):
+    return subprocess.run(["git", "--no-replace-objects", *args], cwd=root, text=not binary,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
 
 
@@ -608,34 +709,111 @@ def resolve_commit(root, revision):
     return result.stdout.strip()
 
 
-def collect(root, revision, redact_numbers):
+def read_blob(root, revision, path, *, binary=False):
+    result = git(root, "cat-file", "blob", f"{revision}:{path}", binary=binary)
+    if result.returncode:
+        raise ValueError(f"Cannot read {path} at {revision}")
+    return result.stdout
+
+
+def worktree_input(root, path):
+    file = root / path
+    if file.resolve() != file:
+        raise ValueError(f"Refusing symbolic-link input {path}")
+    return file
+
+
+def pinned_rulings(root):
+    pin = worktree_input(root, PIN_FILE).read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", pin):
+        raise ValueError(f"{PIN_FILE} must contain one full commit SHA")
+    return pin, read_blob(root, pin, RULINGS, binary=True)
+
+
+def checked_ruling_update(root, pin, old, tip):
+    if git(root, "merge-base", "--is-ancestor", pin, tip).returncode:
+        raise ValueError(f"Ruling update {tip} does not descend from {pin}")
+    new = read_blob(root, tip, RULINGS, binary=True)
+    if not new.startswith(old):
+        raise ValueError(f"Ruling update {tip} rewrites text at the pin {pin}")
+    return new
+
+
+def later_ruling_lookup(root, pin, old):
+    """Locate later rulings without letting them satisfy citations at the pin."""
+    latest = git(root, "rev-parse", "--verify", "--quiet", RULINGS_REF + "^{commit}")
+    tip = latest.stdout.strip()
+    if latest.returncode or tip == pin:
+        return lambda _: None
+    try:
+        text = checked_ruling_update(root, pin, old, tip).decode("utf-8")
+    except ValueError:
+        return lambda _: None
+    lines = {match[1].lower(): text.count("\n", 0, match.start()) + 1
+             for match in RULING_HEADING.finditer(text)}
+
+    def find(ident):
+        if line := lines.get(ident):
+            result = git(root, "blame", "--line-porcelain", "-L", f"{line},{line}", tip, "--", RULINGS)
+            return result.stdout.split(maxsplit=1)[0] if not result.returncode else tip
+        return None
+
+    return find
+
+
+def document_names(root, revision):
     if revision:
         listing = git(root, "ls-tree", "-r", "--name-only", "-z", revision, "--", PAPER.as_posix())
         if listing.returncode:
             raise ValueError(f"Cannot enumerate Paper 1 at {revision}")
-        names = [Path(path).relative_to(PAPER).as_posix() for path in listing.stdout.split("\0") if path]
-    else:
-        names = [(path.relative_to(root / PAPER)).as_posix() for path in (root / PAPER).rglob("*.md")]
+        return [Path(path).relative_to(PAPER).as_posix() for path in listing.stdout.split("\0") if path]
+    base = worktree_input(root, PAPER)
+    candidates = list(base.glob("*.md"))
+    for folder, pattern in (("variants", "tier*.md"), ("supplements", "**/*.md")):
+        candidates.extend(worktree_input(root, PAPER / folder).glob(pattern))
+    return [path.relative_to(base).as_posix() for path in candidates]
 
+
+def table_ids_at(root, revision):
+    tables = set()
+    for name in document_names(root, revision):
+        if name == MANUSCRIPT or build_fill_index.is_supplement(name):
+            lines = visible(read_blob(root, revision, PAPER / name)).splitlines()
+            tables.update(ident for _, kind, ident in captions(lines) if kind == "table")
+    return tables
+
+
+def upcoming_tables(root, pr_numbers):
+    pending = {}
+    for number in pr_numbers:
+        ref = resolve_commit(root, f"refs/pull/{number}/head")
+        base = git(root, "merge-base", ref, "refs/remotes/origin/main")
+        if base.returncode:
+            raise ValueError(f"Cannot find PR #{number}'s merge base with fetched origin/main")
+        for ident in table_ids_at(root, ref) - table_ids_at(root, base.stdout.strip()):
+            pending.setdefault(ident, f"PR #{number}")
+    return pending
+
+
+def collect(root, revision, redact_numbers, pin, ruling_text, pr_numbers=()):
     def read(path):
         if revision:
-            result = git(root, "cat-file", "blob", f"{revision}:{path.as_posix()}")
-            if result.returncode:
-                raise ValueError(f"Cannot read {path} at {revision}")
-            return result.stdout
-        file = root / path
-        if file.resolve() != root / path:
-            raise ValueError(f"Refusing symbolic-link input {path}")
-        return file.read_text(encoding="utf-8")
+            return read_blob(root, revision, path)
+        return worktree_input(root, path).read_text(encoding="utf-8")
 
-    documents = {name: read(PAPER / name) for name in build_fill_index.input_names(names)}
+    documents = {name: read(PAPER / name)
+                 for name in build_fill_index.input_names(document_names(root, revision))}
     manuscript = {name: value for name, value in documents.items()
                   if name == MANUSCRIPT or build_fill_index.is_supplement(name)}
     checked = read(PAPER / INDEX)
-    generated, _ = build_fill_index.render_index(documents, read(build_fill_index.REGISTRY))
-    ruling = git(root, "cat-file", "blob", f"{RULINGS_PIN}:{RULINGS}")
-    if ruling.returncode:
-        raise ValueError(f"Cannot read the pinned rulings at {RULINGS_PIN}; fetch origin/audit/2026-11-10-fable")
+    findings = []
+    generated = None
+    if revision and read_blob(root, revision, GENERATOR, binary=True) != Path(build_fill_index.__file__).read_bytes():
+        findings.append(Finding("warning", "fill-generator-revision", INDEX, 1, 1,
+                                "Generator differs at the audited revision; checked marker/index IDs and skipped "
+                                "the generated-byte comparison"))
+    else:
+        generated, _ = build_fill_index.render_index(documents, read(build_fill_index.REGISTRY))
 
     cache = {}
 
@@ -645,9 +823,11 @@ def collect(root, revision, redact_numbers):
         return cache[sha]
 
     return [
+        *findings,
         *index_findings(documents, checked, generated),
-        *citation_findings({**manuscript, INDEX: checked}, ruling.stdout, is_commit),
-        *prose_findings(manuscript, redact_numbers),
+        *citation_findings({**manuscript, INDEX: checked}, ruling_text.decode("utf-8"), is_commit,
+                           later_ruling_lookup(root, pin, ruling_text)),
+        *prose_findings(manuscript, redact_numbers, upcoming_tables(root, pr_numbers)),
     ]
 
 
@@ -655,22 +835,40 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository root (default: this checkout)")
     parser.add_argument("--revision", help="Read committed manuscript files at this ref instead of the worktree")
+    parser.add_argument("--refresh-rulings-pin", action="store_true",
+                        help="Advance the tracked pin to the fetched audit tip after verifying append-only history")
+    parser.add_argument("--pending-table-pr", metavar="NUMBER", action="append", default=[], type=int,
+                        help="Recognize table captions at a verified open PR's fetched refs/pull/NUMBER/head")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="JSON to stdout and human summary to stderr")
     output.add_argument("--json-out", type=Path, help="Write JSON to this file and the summary to stdout")
-    parser.add_argument("--redact-numbers", action="store_true", help="Omit the matched token from numerical warnings")
+    numbers_mode = parser.add_mutually_exclusive_group()
+    numbers_mode.add_argument("--show-numbers", action="store_true", help="Include printed tokens in numeric warnings")
+    numbers_mode.add_argument("--redact-numbers", dest="show_numbers", action="store_false",
+                              help="Omit printed tokens from numeric warnings (default)")
+    parser.set_defaults(show_numbers=False)
     args = parser.parse_args(argv)
+    if any(number < 1 for number in args.pending_table_pr):
+        parser.error("--pending-table-pr requires positive integers")
     root = args.root.resolve()
     revision = None
+    pin = None
     try:
+        pin, ruling_text = pinned_rulings(root)
+        if args.refresh_rulings_pin:
+            tip = resolve_commit(root, RULINGS_REF)
+            checked_ruling_update(root, pin, ruling_text, tip)
+            worktree_input(root, PIN_FILE).write_text(tip + "\n", encoding="utf-8")
+            print(f"Paper 1 ruling pin: {pin} -> {tip}")
+            return 0
         if args.revision:
             revision = resolve_commit(root, args.revision)
-        findings = collect(root, revision, args.redact_numbers)
+        findings = collect(root, revision, not args.show_numbers, pin, ruling_text, args.pending_table_pr)
     except (OSError, ValueError) as exc:
         findings = [Finding("error", "input", ".", 1, 1, str(exc))]
     findings.sort(key=lambda f: (f.level != "error", f.file, f.line, f.column, f.code))
     counts = Counter(f.level for f in findings)
-    report = {"schema": "paper1-consistency/v1", "revision": revision, "rulings_pin": RULINGS_PIN,
+    report = {"schema": "paper1-consistency/v1", "revision": revision, "rulings_pin": pin,
               "errors": counts["error"], "warnings": counts["warning"],
               "findings": [asdict(finding) for finding in findings]}
     if args.json or args.json_out:
