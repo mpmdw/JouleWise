@@ -20,6 +20,9 @@ unrestricted suite includes readers outside the blinding boundary. The draft
 PR uses hosted CI and leaves independent executing review and disposition to
 an Opus reviewer. No manuscript edits or live validation were part of this run.
 
-The first hosted attempt exposed a fixture lint failure. The synthetic
+The first hosted attempt prompted a local fixture census. The synthetic
 repository now uses the shared initializer that disables detached Git
-maintenance, and the fixture census passes locally.
+maintenance, and the census passes locally.
+
+The timing-map coverage check also identified the new module as unregistered.
+Its scheduling weight is the 0.671-second median of five local Python 3.13 runs.
