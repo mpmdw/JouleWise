@@ -39,7 +39,7 @@ class TimingTests(unittest.TestCase):
         )
 
         def generate(_model, _tokenizer, _prompt, max_tokens, sampler=None):
-            if arm in ("sync0", "syncG"):
+            if arm in ("sync0", "sync1000"):
                 sampler("prefill")
                 calls.append(("prefill_async_eval", clock.now()))
                 for index in range(max_tokens):
@@ -68,7 +68,7 @@ class TimingTests(unittest.TestCase):
         return result, calls, stream
 
     def test_synchronized_pause_precedes_decode_lookahead(self):
-        for arm, intended in (("sync0", 0), ("syncG", 1)):
+        for arm, intended in (("sync0", 0), ("sync1000", 1)):
             with self.subTest(arm=arm):
                 result, calls, stream = self.execute(arm)
                 stamps = {e.phase: e for e in result.events if e.event_type == "n1_timing"}
@@ -82,6 +82,10 @@ class TimingTests(unittest.TestCase):
                 self.assertLessEqual(stamps["decode_submit"].timestamp_s, stamps["host_first_token"].timestamp_s)
                 self.assertEqual(len([c for c in calls if c[0] == "decode_async_eval"]), 3)
                 self.assertEqual(result.output_token_count, 3)
+                ordering = n1_leg_runtime._ordering({name: event.metadata for name, event in stamps.items()})
+                self.assertEqual(ordering["decode_submissions_before_fence"], 0)
+                self.assertEqual(ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"],
+                                 int(intended * 1e9))
 
     def test_native_preserves_stock_generation_and_names(self):
         legacy, calls, _ = self.execute(None)
@@ -99,7 +103,8 @@ class TimingTests(unittest.TestCase):
         native, _, _ = self.execute("native")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            events = [{"event_type": event.event_type, "phase": event.phase, "metadata": event.metadata}
+            events = [{"event_type": event.event_type, "phase": event.phase, "metadata": event.metadata,
+                       "timestamp_s": event.timestamp_s}
                       for event in native.events]
             (root / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
             (root / "metadata.json").write_bytes(n1.encode({"uncertainty_evidence": {"clock_anchor": {
@@ -113,16 +118,29 @@ class TimingTests(unittest.TestCase):
             self.assertAlmostEqual(row["realized_start_support"]["fraction"], .25)
             self.assertAlmostEqual(row["realized_start_support"]["same_support_lower_fraction"], .15)
             self.assertAlmostEqual(row["realized_start_support"]["same_support_upper_fraction"], .3)
+            self.assertEqual(row["stamps"]["prefill_start_s"], row["timing"]["prefill_start"]["epoch_s"])
+            self.assertIsNone(row["ordering"])
 
 
 class KitTests(unittest.TestCase):
     def test_schedule_balanced_and_seeded(self):
-        actual = [n1.schedule(22, i) for i in range(5)]
-        self.assertEqual(actual, [n1.schedule(22, i) for i in range(5)])
-        self.assertNotEqual(actual, [n1.schedule(23, i) for i in range(5)])
+        actual = [n1.schedule(n1.MASTER_SEED, i) for i in range(5)]
+        self.assertEqual(actual, [n1.schedule(n1.MASTER_SEED, i) for i in range(5)])
+        self.assertNotEqual(actual, [n1.schedule("different seed", i) for i in range(5)])
         self.assertEqual([len(s["legs"]) for s in actual], [12, 72, 72, 72, 72])
         self.assertEqual({r["arm"] for r in actual[0]["legs"]}, set(n1.ARMS))
         self.assertEqual({r["phase_cmd"] for r in actual[0]["legs"]}, set(n1.PHASES))
+        self.assertEqual({(r["model"], r["workload"]) for r in actual[0]["legs"]},
+                         {("qwen3-1p7b", "P2048"), ("qwen3-8b", "D42")})
+        cells = [("qwen3-1p7b", "P2048"), ("qwen3-8b", "P2048"), ("qwen3-1p7b", "D42"), ("qwen3-8b", "D42")]
+        for index, order in enumerate(("abcd", "bdac", "cadb", "dcba"), 1):
+            blocks = actual[index]["legs"][::18]
+            self.assertEqual([(r["model"], r["workload"]) for r in blocks],
+                             [cells[ord(letter) - ord("a")] for letter in order])
+            counts = Counter((r["arm"], r["phase_cmd"]) for r in actual[index]["legs"][:18])
+            for arm in n1.ARMS:
+                self.assertEqual([counts[arm, phase] for phase in n1.PHASES],
+                                 [2 if i in (index - 1, index % 4) else 1 for i in range(4)])
         counts = Counter(
             (r["model"], r["workload"], r["arm"], r["phase_cmd"])
             for s in actual[1:] for r in s["legs"]
@@ -133,7 +151,7 @@ class KitTests(unittest.TestCase):
     def test_content_addressed_queue_validates_and_refuses_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            kwargs = dict(output=root, frozen=FROZEN, inputs_sha256="c" * 64, seed=22,
+            kwargs = dict(output=root, frozen=FROZEN, inputs_sha256="c" * 64, seed=n1.MASTER_SEED,
                           dates=DATES, expires_at="2026-12-08T03:00:00-08:00")
             index = n1_edge_kit.generate(**kwargs)
             self.assertEqual(index, n1_edge_kit.generate(**kwargs))
@@ -153,7 +171,7 @@ class KitTests(unittest.TestCase):
                 kit.load_kit(path)
 
     def test_pin_a_full_fence_and_mock_close(self):
-        doc = n1.make_kit(n1.schedule(22, 1), FROZEN, "c" * 64)
+        doc = n1.make_kit(n1.schedule(n1.MASTER_SEED, 1), FROZEN, "c" * 64)
         phase = epoch("2026-12-05T13:18")
         plan = legs.plan_span(doc, t0_epoch=phase, windows=WINDOW)
         self.assertEqual(plan["leg_cap_s"], n1.LEG_CAP_S)
@@ -177,6 +195,34 @@ class KitTests(unittest.TestCase):
             self.assertFalse(receipt["brackets"])
             self.assertEqual(receipt["e3_status"], "not_estimable")
             self.assertNotIn("arm", desk["legs"][0])
+            rows = [json.loads(line) for line in (path / n1.ROWS_NAME).read_text().splitlines()]
+            schema = json.loads((Path(__file__).resolve().parents[1] /
+                                 "docs/registrations/n1_edge_v1.schema.json").read_text())["$defs"]
+            self.assertEqual(set(rows[0]), set(schema["span_row"]["required"]))
+            self.assertEqual(rows[0]["bracket"], {"status": "not_wired", "b_s": None})
+            self.assertEqual(rows[0]["span_id"], "S1")
+            self.assertEqual([row["seq"] for row in rows[1:]], list(range(1, 73)))
+            self.assertTrue(all(row["status"] == "completed" and set(row) == set(schema["run_row"]["required"])
+                                for row in rows[1:]))
+
+    def test_failed_span_writes_the_entire_registered_roster(self):
+        doc = n1.make_kit(n1.schedule(n1.MASTER_SEED, 0), FROZEN, "c" * 64)
+        t0 = epoch("2026-12-05T13:18")
+        plan = legs.plan_span(doc, t0_epoch=t0, windows=WINDOW)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "synthetic"
+            deps = runner.mock_deps(path, runner.FakeClock(t0))
+            def reaches_cap(*args, **kwargs):
+                raise runner.N1SlotCap("synthetic slot cap", 3)
+            deps.run_leg = reaches_cap
+            rc = runner.run_span(kit=doc, kit_sha256="b" * 64, output=path, windows=WINDOW,
+                                 deadline=runner.launch_deadline(plan), deps=deps)
+            rows = [json.loads(line) for line in (path / n1.ROWS_NAME).read_text().splitlines()]
+            self.assertEqual(rc, 3)
+            self.assertEqual(rows[0]["close_status"], "not_clean")
+            self.assertEqual(rows[0]["counted"], False)
+            self.assertEqual([row["status"] for row in rows[1:]], ["over_cap"] + ["not_started"] * 11)
+            self.assertTrue(all(row["bundle"] is None for row in rows[1:]))
 
     def test_legacy_runner_argv_bytes_unchanged(self):
         args = SimpleNamespace(python_bin=Path("/bin/python"), repo=Path("/repo"), kit=Path("/kit"),

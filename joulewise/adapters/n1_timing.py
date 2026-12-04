@@ -5,13 +5,14 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import math
 import os
+import random
 from typing import Any
 
 from joulewise.clock import Clock, ClockStamp
 from joulewise.interfaces import RuntimeEvent
 
 
-ARMS = {"native": 0, "sync0": 0, "syncG": 1000}
+ARMS = {"native": 0, "sync0": 0, "sync1000": 1000}
 PHASES = (0.0, 0.25, 0.5, 0.75)
 ARM_ENV = "JOULEWISE_N1_ARM"
 
@@ -29,6 +30,7 @@ class PhaseReference:
 class EdgeOptions:
     arm: str
     phase: float
+    seed: int = 0
 
     @classmethod
     def from_environment(cls) -> EdgeOptions:
@@ -36,7 +38,7 @@ class EdgeOptions:
         phase = float(os.environ["JOULEWISE_N1_START_PHASE"])
         if arm not in ARMS or phase not in PHASES:
             raise ValueError("invalid N1 arm or commanded start phase")
-        return cls(arm, phase)
+        return cls(arm, phase, int(os.environ.get("JOULEWISE_N1_SEED", "0")))
 
 
 def witness(name: str, stamp: ClockStamp, **metadata: Any) -> RuntimeEvent:
@@ -51,7 +53,9 @@ def start_phase(
     period = reference.period_s
     # Include the fixed quiet interval and select the first grid target after it.
     earliest = now.epoch_s + 0.4
-    origin = reference.epoch_s + options.phase * period
+    fraction = (random.Random(options.seed).random()
+                if reference.method == "first_observed_record" else options.phase)
+    origin = reference.epoch_s + fraction * period
     target = origin + math.ceil((earliest - origin) / period) * period
     # Convert once from epoch to monotonic so wall clock movement cannot extend
     # the requested sleep. The actual event carries a fresh paired stamp.
@@ -61,6 +65,7 @@ def start_phase(
     realized = ((actual.epoch_s - reference.epoch_s) / period) % 1.0
     return witness(
         "prefill_start", actual, arm=options.arm, commanded_fraction=options.phase,
+        quiet_start_s=now.epoch_s,
         projected_realized_fraction=realized, reference=asdict(reference), target_epoch_s=target,
     )
 
@@ -102,6 +107,6 @@ class SynchronizedSampler:
         elif self.calls == 1:
             # The second graph is built here. Pinned generate_step enqueues it
             # after this callback returns. This is a host pre-submission bound.
-            self.events.append(witness("decode_submit", self.clock.stamp()))
+            self.events.append(witness("decode_submit", self.clock.stamp(), decode_submissions_before_fence=0))
         self.calls += 1
         return token

@@ -13,17 +13,19 @@ kit per span. Each queue row binds the kit filename, SHA-256 and complete
 ordered leg IDs. The kit binds its adjacent `schedule-<sha256>.json` and a
 separate inputs manifest by digest. Validation regenerates the roster and
 requires exact schedule bytes. Each row names the model, workload, arm,
-commanded phase, gap, block, round and seed. The smoke has 12 rows across all
-model/workload cells and arms. Each production span has 72. Each of the 48
-arm/phase/cell combinations occurs six times across production spans.
+commanded phase, gap, block, replicate and seed. The 12-row smoke uses
+1.7B/P2048 at phases 0 and 0.5 and 8B/D42 at phases 0.25 and 0.75, with
+all arms in each block. Each production span has 72 requests. Each of the
+48 arm/phase/cell combinations occurs six times across production spans.
 
 The lead supplies a closed `joulewise.n1_edge_inputs.v1` JSON manifest with
-`schema`, `configs`, `policy`, and `soak_config`. The four `configs` keys are
+`schema`, `configs`, `policy`, `soak_config` and `part1_os_build`. The four `configs` keys are
 `qwen3-1p7b/D42`, `qwen3-1p7b/P2048`, `qwen3-8b/D42`, and
 `qwen3-8b/P2048`. Each config, policy and soak config entry contains a
 `path` relative to the manifest and a lowercase `sha256` of that file's bytes.
 Use the approved fixed-prompt Part 1 configs, the Part 1 admission and
 cooldown policy with a 300 s cap, and pin A's production R1 soak config.
+Set `part1_os_build` to the build identified by the registration owner.
 The manifest and its input files are passed to the magistrate separately.
 The kit generator reads the manifest shape and digest.
 
@@ -37,28 +39,31 @@ Run caps and smoke parity need live confirmation.
 
 ## Per-run rows
 
-Rows are written under `legs/Lnnn/runtime/n1-row.json` for completed child
-invocations. A span interrupted before a child writes its row has the leg
-spec, stage journal and terminal receipt. The draft schema is
-`docs/registrations/n1_edge_v1.schema.draft.json`. The registration seat
-owns the final field contract. The cadence desk bundle continues to project
-operational fields. Brackets are disabled, with `e3_status: not_estimable`
-in the kit, rows and receipt.
+The runner writes `n1_rows.jsonl` in the span root before the terminal
+receipt. It contains the span row and one run row per roster position,
+including failed, over-cap and unstarted rows. Its registration-owned
+schema is `docs/registrations/n1_edge_v1.schema.json`. Completed rows bind
+their bundle path relative to the span root. Each completed child also
+writes `legs/Lnnn/runtime/n1-timing.json` with the projected and final
+realized start phase evidence. The desk bundle carries operational fields.
+The canonical rows report bracket status `not_wired`, and the kit and
+receipt mark E3 as not estimable.
 
 N1 projects a start grid from complete records using the existing
 rate-aware sampler clock map and the median duration of the last eight
 complete records when available. It waits through the 400 ms quiet period
 and then toward the assigned phase on that grid. A span-level sidecar
 records the first observed complete record's host timestamp for the
-fallback grid. Its phase assignment comes from the same seeded schedule.
-The row distinguishes live projected phase from the realized fraction in
+fallback grid. The fallback uses a uniform fractional offset derived from
+that run's schedule seed. The supplemental timing record distinguishes
+live projected phase from the realized fraction in
 the final sampler support. The final analysis should use the full clock
 envelope and its registered matching rules.
 
 The pinned mlx-lm 0.31.3 generator invokes the sampler callback for the
 first lazy token before it enqueues decode lookahead. The synchronized
 arms evaluate the token and log probabilities, synchronize that generation
-stream and stamp the return. `syncG` sleeps for 1,000 ms from that stamp.
+stream and stamp the return. `sync1000` sleeps for 1,000 ms from that stamp.
 The next sampler callback stamps the host boundary just before mlx-lm
 enqueues decode. The fence return bounds completion, and the pre-enqueue
 timestamp bounds submission. Native uses the stock generator and its
@@ -69,13 +74,13 @@ original phase markers. All arms carry a separate host first-yield witness.
 Use the issued, quiet-state magnitudes and checks for the pin-A route. Set
 `REPO` to the clean checkout at the approved merge commit, `PY` to the
 pinned measurement interpreter, `N1_INPUTS` to the delivered manifest,
-`N1_KITS` to a staging directory, and `N1_SEED` to the lead-issued seed.
+`N1_KITS` to a staging directory. The seed is fixed by the registration.
 For the RL-238 target dates, stage the files once.
 
 ```sh
 cd "$REPO"
 "$PY" -B scripts/n1_edge_kit.py --commit "$(git rev-parse HEAD)" \
-  --inputs "$N1_INPUTS" --seed "$N1_SEED" --output "$N1_KITS" \
+  --inputs "$N1_INPUTS" --seed n1-edge-v1/2026-12-04 --output "$N1_KITS" \
   --dates 2026-12-05 2026-12-05 2026-12-06 2026-12-06 2026-12-07 \
   --expires-at 2026-12-08T03:00:00-08:00 > "$N1_KITS.index.json"
 ```

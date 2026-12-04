@@ -57,18 +57,47 @@ def _support_fractions(bundle, stamp):
 
 def timing_row(bundle):
     with (bundle / "events.jsonl").open() as handle:
-        events = [row for line in handle if (row := json.loads(line))["event_type"] == "n1_timing"]
-    timings = {event["phase"]: event["metadata"] for event in events}
+        events = [json.loads(line) for line in handle]
+    timings = {event["phase"]: event["metadata"] for event in events if event["event_type"] == "n1_timing"}
     phase = timings.get("prefill_start")
     output = timings.get("decode_end", {})
     return {
         "timing": {name: {key: stamp[key] for key in STAMP_FIELDS} for name, stamp in timings.items()},
+        "stamps": {
+            "quiet_start_s": phase.get("quiet_start_s") if phase is not None else None,
+            "prefill_start_s": _phase_stamp(events, "phase_start", "prefill"),
+            "prefill_end_s": _phase_stamp(events, "phase_end", "prefill"),
+            "decode_start_s": _phase_stamp(events, "phase_start", "decode"),
+            "decode_end_s": _phase_stamp(events, "phase_end", "decode"),
+            "fence_call_s": (timings.get("prefill_fence_enter") or {}).get("epoch_s"),
+        },
+        "ordering": _ordering(timings),
         "phase_reference": phase["reference"] if phase is not None else None,
         "start_target_epoch_s": phase["target_epoch_s"] if phase is not None else None,
         "projected_start_fraction": phase["projected_realized_fraction"] if phase is not None else None,
         "realized_start_support": _support_fractions(bundle, phase) if phase is not None else None,
         "output_tokens": output.get("output_tokens"),
         "token_ids_sha256": output.get("token_ids_sha256"),
+    }
+
+
+def _phase_stamp(events, event_type, phase):
+    stamps = [event["timestamp_s"] for event in events
+              if event["event_type"] == event_type and event["phase"] == phase]
+    return stamps[0] if len(stamps) == 1 else None
+
+
+def _ordering(timings):
+    keys = {
+        "fence_call_mono_ns": "prefill_fence_enter",
+        "fence_return_mono_ns": "prefill_complete",
+        "decode_submit_mono_ns": "decode_submit",
+    }
+    if not set(keys.values()) <= timings.keys():
+        return None
+    return {
+        **{name: round(timings[event]["monotonic_after_s"] * 1e9) for name, event in keys.items()},
+        "decode_submissions_before_fence": timings["decode_submit"]["decode_submissions_before_fence"],
     }
 
 
@@ -108,21 +137,18 @@ def run_leg(args):
     os.environ.update({
         "JOULEWISE_N1_ARM": spec["arm"],
         "JOULEWISE_N1_START_PHASE": str(spec["phase_cmd"]),
+        "JOULEWISE_N1_SEED": str(spec["seed"]),
         "JOULEWISE_N1_PROMPT_TOKENS": str(n1.WORKLOADS[spec["workload"]]),
         "JOULEWISE_N1_OBSERVED_ORIGIN": str(args.observed_origin),
         "JOULEWISE_CAMPAIGN_POLICY_PATH": str(policy_path),
         "JOULEWISE_CAMPAIGN_POLICY_SHA256": inputs["policy"]["sha256"],
     })
     clock = SystemClock()
-    config = replace(config, run_id=f"{spec['campaign_id']}-{spec['leg_id']}")
+    row = n1.run_row(spec, "failed")
+    config = replace(config, run_id=row["run_id"])
     bundle, result = run_benchmark(config, args.output, clock)
-    row = {
-        **{key: spec[key] for key in n1.SPEC_KEYS - {"schema", "start_band"}},
-        "schema": n1.ROW_SCHEMA, "config_sha256": selected["sha256"],
-        "bundle": bundle.name, "run_status": result.status.value,
-        "cooldown": "unavailable", "brackets": False, "e3_status": "not_estimable",
-        **timing_row(bundle),
-    }
+    evidence = timing_row(bundle)
+    cooldown = "unavailable"
     if result.idle_baseline is not None and result.idle_baseline.idle_window_suspect is False:
         telemetry, failure = adapters.resolve_telemetry(config, clock)
         if telemetry is None:
@@ -131,11 +157,21 @@ def run_leg(args):
             telemetry, result.idle_baseline, config, clock,
             run_id=f"{config.run_id}-cooldown", policy=policy.cooldown,
         )
-        row["cooldown"] = gate["result"]
-    row["leg_status"] = (
-        "complete" if result.status is RunStatus.SUCCEEDED and row["output_tokens"] == 512
-        and row["cooldown"] == "recovered" else "unavailable"
+        cooldown = gate["result"]
+    if result.status is RunStatus.SUCCEEDED and evidence["output_tokens"] == 512 and cooldown == "recovered":
+        row.update(status="completed", bundle=bundle.relative_to(args.output.parents[2]).as_posix())
+    elif cooldown == "cap_hit":
+        row["status"] = "over_cap"
+    if result.failure_reason is not None:
+        row["part1_exclusions"].append(result.failure_reason.value)
+    reference = evidence["phase_reference"]
+    row.update(
+        output_tokens=evidence["output_tokens"], output_token_ids_sha256=evidence["token_ids_sha256"],
+        stamps=evidence["stamps"], ordering=evidence["ordering"],
+        phase_fallback=reference is not None and reference["method"] == "first_observed_record",
     )
+    with (args.output / "n1-timing.json").open("xb") as handle:
+        handle.write(n1.encode(evidence | {"config_sha256": selected["sha256"], "cooldown": cooldown}))
     with (args.output / ROW_NAME).open("xb") as handle:
         handle.write(n1.encode(row))
     return 0

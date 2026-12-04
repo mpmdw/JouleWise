@@ -24,7 +24,7 @@ def frozen_paths(commit):
     head = git("rev-parse", "--verify", f"{commit}^{{commit}}").decode().strip()
     tree = git(
         "ls-tree", "-rz", head, "joulewise", "scripts",
-        "docs/registrations/n1_edge_v1.schema.json", "docs/registrations/n1_edge_v1.schema.draft.json",
+        "docs/registrations/n1_edge_v1.schema.json",
     )
     paths = {}
     # Python imports below the runtime package are lazy in several adapters.
@@ -97,7 +97,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--inputs", required=True, type=Path)
-    parser.add_argument("--seed", required=True, type=int)
+    parser.add_argument("--seed", default=n1.MASTER_SEED, choices=(n1.MASTER_SEED,))
     parser.add_argument("--dates", required=True, nargs=5, type=date.fromisoformat)
     parser.add_argument("--expires-at", required=True)
     parser.add_argument("--output", required=True, type=Path)

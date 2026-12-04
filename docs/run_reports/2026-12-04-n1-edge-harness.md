@@ -20,10 +20,11 @@ fraction, paired host stamps and token-sequence digest. The synchronization
 return and decode pre-submission are host witnesses. Release requires the
 Opus executing gate and structure-only smoke.
 
-The registration schema was unavailable at intake. The harness draft is
-`docs/registrations/n1_edge_v1.schema.draft.json`. Brackets are disabled
-under RL-238 decision 5 and all rows flag E3 as not estimable. The operator
-commands and kit timing are in `docs/process/cadence/n1-edge-v1.md`.
+The registration schema arrived from the Opus registration seat and was
+reconciled against `09e6e41f0`. The harness emits the registered
+`n1_rows.jsonl` shape, including failed, over-cap and unstarted rows.
+Brackets are disabled under RL-238 decision 5. The operator commands and
+kit timing are in `docs/process/cadence/n1-edge-v1.md`.
 
 Focused local verification uses fake MLX, a fake-clock full span, queue and
 kit determinism, pin-A fence refusals and legacy-path regression checks.

@@ -85,7 +85,8 @@ def runner_argv(args) -> list[str]:
     n1_inputs = getattr(args, "n1_inputs", None)
     return [str(args.python_bin), str(args.repo / RUNNER), "run", "--kit", str(args.kit), "--output", str(args.output),
             *(["--legs", legs] if legs else []), *(["--batch-window", window] if window else []),
-            *(["--inputs", str(n1_inputs), "--expected-kit-sha256", args.expected_kit_sha256] if n1_inputs else []),
+            *(["--inputs", str(n1_inputs), "--expected-kit-sha256", args.expected_kit_sha256,
+               "--n1-os-build", args.n1_os_build] if n1_inputs else []),
             "--deadline", str(args.deadline), "--pmset-bin", str(args.pmset_bin)]
 
 
@@ -137,12 +138,13 @@ def launch(args) -> None:
         verify_n1_queue(args, kit, sha, time.time())
     plan = cadence_plan(args.kit, args.legs, args.batch_window)
     if plan["runner_kind"] == "n1-edge-v1":
-        from joulewise.cadence import legs
+        from joulewise.cadence import legs, n1_edge as n1
 
         if not getattr(args, "expected_kit_sha256", None):
             raise ValueError("N1 needs --queue and --n1-inputs")
         if args.deadline > plan["deadline_epoch_s"] + legs.FENCE_TAIL_S:
             raise ValueError("N1 deadline exceeds its full pin-A fence")
+        args.n1_os_build = n1.os_build()
     if args.deadline - time.time() < cadence_minimum_seconds(plan):
         raise ValueError("cadence-legs-v1 deadline cannot fit the span's worst case, work reserve and cleanup grace")
     runner = Path(runner_argv(args)[1])

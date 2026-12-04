@@ -85,6 +85,10 @@ class LegRuntimeError(SpanRefusal):
     pass
 
 
+class N1SlotCap(SpanRefusal):
+    pass
+
+
 def _stamp(clock):
     return {"epoch_s": clock.time(), "monotonic_ns": int(clock.monotonic() * 1e9)}
 
@@ -137,9 +141,10 @@ class Deps:
     soak_windows: list = field(default_factory=list)   # extra windows the soak path itself refuses
     mock: bool = False
     max_span_s: float | None = None                     # None: the launcher's ceiling less its reserves
+    n1_builds: tuple[str, str] | None = None
 
 
-def run_child(*, name, argv, cap_s, log_dir, feeds, work_remaining):
+def run_child(*, name, argv, cap_s, log_dir, feeds, work_remaining, cap_error=SpanRefusal):
     """One child process group, bounded by ``cap_s`` and the work deadline, feeds polled meanwhile
     (``run_align_r1_smoke.part`` generalized: the same deadline enforcer and group teardown)."""
     from scripts import run_align_r1_smoke as smoke, run_night as night
@@ -162,12 +167,12 @@ def run_child(*, name, argv, cap_s, log_dir, feeds, work_remaining):
             while child.poll() is None:
                 work_remaining()
                 if time.monotonic() >= until:
-                    raise SpanRefusal(f"{name} exceeded its {cap_s:g} s cap", 3)
+                    raise cap_error(f"{name} exceeded its {cap_s:g} s cap", 3)
                 for feed in feeds:
                     feed.poll()
                 time.sleep(.1)
             if deadline.expired() or deadline.cancel() is not None:
-                raise SpanRefusal(f"{name} exceeded its {cap_s:g} s cap", 3)
+                raise cap_error(f"{name} exceeded its {cap_s:g} s cap", 3)
             code = child.wait()
     finally:
         if child is not None:
@@ -269,12 +274,14 @@ def verify_frozen_production(kit):
     return {"rc": 0, "head": head, "paths": len(kit["frozen"]["paths"])}
 
 
-def production_deps(*, inputs, pmset_bin, output, n1_kit=None):
+def production_deps(*, inputs, pmset_bin, output, n1_kit=None, n1_os_build=None):
     from scripts import align_r1_rehearsal as r1, launch_align_r0 as launcher, run_align_r1_smoke as smoke
+    builds = None
     if n1_kit is None:
         leg_argv = leg_runtime_argv(inputs)
     else:
-        n1.read_inputs(inputs, n1_kit["inputs_sha256"])
+        manifest, _ = n1.read_inputs(inputs, n1_kit["inputs_sha256"])
+        builds = (n1_os_build, manifest["part1_os_build"])
         leg_argv = [
             sys.executable, "-B", str(ROOT / "scripts/n1_leg_runtime.py"),
             "--inputs", str(inputs), "--inputs-sha256", n1_kit["inputs_sha256"],
@@ -305,16 +312,27 @@ def production_deps(*, inputs, pmset_bin, output, n1_kit=None):
         leg_dir = Path(attempt_dir).parent
         attempt = 1 + sum(1 for p in leg_dir.iterdir() if p.name.startswith(Path(attempt_dir).name + ".rejected"))
         result = run_child(name=f"{leg_dir.name}.a{attempt}", argv=argv, cap_s=cap_s, log_dir=leg_dir,
-                           feeds=feeds, work_remaining=work_remaining)
+                           feeds=feeds, work_remaining=work_remaining,
+                           **({"cap_error": N1SlotCap} if n1_kit is not None else {}))
         if result["rc"]:
             raise LegRuntimeError(f"{Path(attempt_dir).parent.name}: leg runtime exit {result['rc']}")
         if n1_kit is not None:
             from scripts.n1_leg_runtime import ROW_NAME
 
             row = json.loads((attempt_dir / ROW_NAME).read_text())
-            if row.get("schema") != n1.ROW_SCHEMA or row.get("leg_id") != leg_dir.name:
+            spec = n1.validate_spec(json.loads(spec_path.read_text()))
+            expected = n1.run_row(spec, row["status"])
+            identity = ("schema", "kind", "span_id", "seq", "run_id", "model", "workload",
+                        "arm", "phase_cmd", "gap_ms_cmd")
+            if set(row) != set(expected) or any(row[key] != expected[key] for key in identity):
                 raise LegRuntimeError(f"{leg_dir.name}: invalid N1 row identity")
-            return row
+            bundle = (attempt_dir / row["run_id"]).relative_to(output).as_posix()
+            if (
+                row["status"] not in {"completed", "failed", "over_cap"}
+                or row["bundle"] != (bundle if row["status"] == "completed" else None)
+            ):
+                raise LegRuntimeError(f"{leg_dir.name}: invalid N1 row disposition")
+            return {"leg_status": "complete" if row["status"] == "completed" else "unavailable", "n1_row": row}
         return accepted_result(attempt_dir)
 
     def load_verdict(name, result, wall_s):
@@ -330,7 +348,8 @@ def production_deps(*, inputs, pmset_bin, output, n1_kit=None):
     feeds = [smoke.AgentFeed(output), smoke.MeterFeed(output), smoke.VolumeFeed(output)]
     return Deps(clock=RealClock(), feeds=feeds, host=ProductionHost(pmset_bin, n1_kit), run_soak=run_soak,
                 run_leg=run_leg, verify_frozen=verify_frozen_production, load_verdict=load_verdict,
-                soak_cap_s=launcher.r1_soak_cap_s(), soak_windows=[r1.OS_BATCH_WINDOW_LOCAL])
+                soak_cap_s=launcher.r1_soak_cap_s(), soak_windows=[r1.OS_BATCH_WINDOW_LOCAL],
+                n1_builds=builds)
 
 
 # --------------------------------------------------------------------------
@@ -353,6 +372,7 @@ def run_span(*, kit, kit_sha256, output, deadline, windows, deps, leg_ids=None):
     is_n1 = kit["runner"]["kind"] == n1.RUNNER_KIND
     if is_n1:
         record.update(brackets=kit["brackets"], e3_status=kit["e3_status"])
+        state["n1_rows"] = {leg["leg_id"]: n1.run_row(leg, "not_started") for leg in kit["legs"]}
 
     def work_remaining():
         remaining = deadline - WORK_RESERVE_S - clock.time()
@@ -435,9 +455,16 @@ def run_span(*, kit, kit_sha256, output, deadline, windows, deps, leg_ids=None):
             n = len(attempts) + 1
             started = clock.time()
             first_start = first_start if first_start is not None else started
-            result = step(f"{leg_id}.a{n}", lambda: deps.run_leg(attempt_dir, spec_path, soak_reference, cap,
-                                                                  deps.feeds, work_remaining, **span_kw),
-                          kind="leg", cap_s=cap, keep=_RESULT_KEEP)
+            try:
+                result = step(f"{leg_id}.a{n}", lambda: deps.run_leg(attempt_dir, spec_path, soak_reference, cap,
+                                                                      deps.feeds, work_remaining, **span_kw),
+                              kind="leg", cap_s=cap, keep=_RESULT_KEEP)
+            except BaseException as error:
+                if is_n1:
+                    state["n1_rows"][leg_id]["status"] = "over_cap" if isinstance(error, N1SlotCap) else "failed"
+                raise
+            if is_n1:
+                state["n1_rows"][leg_id] = result["n1_row"]
             ended = clock.time()
             verdict = deps.load_verdict(leg_id, result, ended - started)
             attempt = {"attempt": n, "started_epoch_s": started, "ended_epoch_s": ended, "wall_s": ended - started,
@@ -590,12 +617,43 @@ def _close(record, state, deps, output, step, kit):
     except Exception as exc:  # noqa: BLE001
         record["rc"] = record["rc"] or 2
         record["desk_bundle_error"] = f"{type(exc).__name__}: {exc}"
+    if "n1_rows" in state:
+        try:
+            write_n1_rows(output, record, state["n1_rows"], deps, kit)
+        except Exception as exc:  # noqa: BLE001 - write the terminal receipt even if rows fail
+            record["rc"] = record["rc"] or 2
+            record["n1_rows_error"] = type(exc).__name__
     record["ended"] = _stamp(deps.clock)
     with (output / RECEIPT_NAME).open("x") as handle:
         json.dump(record, handle, indent=2, sort_keys=True)
         handle.write("\n")
         handle.flush()
         os.fsync(handle.fileno())
+
+
+def write_n1_rows(output, record, runs, deps, kit):
+    os_build, part1_os_build = deps.n1_builds or ("synthetic", "synthetic")
+    exclusion = None
+    if any(step["name"] in {"frozen", "condition13"} and step["rc"] for step in record["steps"]):
+        exclusion = "frozen_path_mismatch"
+    elif not deps.mock and os_build != n1.os_build():
+        exclusion = "os_build_change"
+    span = {
+        "schema": n1.ROW_SCHEMA, "kind": "span", "span_id": n1.span_id(kit),
+        "counted": kit["span"] != 0, "kit_sha256": record["kit"]["sha256"],
+        "n1_pin": kit["frozen"]["commit"], "master_seed": kit["master_seed"],
+        "os_build": os_build, "part1_os_build": part1_os_build, "span_exclusion": exclusion,
+        "close_status": "clean" if record["rc"] == 0 else "not_clean",
+        "bracket": {"status": "not_wired", "b_s": None},
+    }
+    path = output / n1.ROWS_NAME
+    temporary = path.with_suffix(".jsonl.tmp")
+    with temporary.open("x") as handle:
+        for row in (span, *runs.values()):
+            handle.write(json.dumps(row, sort_keys=True, allow_nan=False) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    temporary.rename(path)
 
 
 # --------------------------------------------------------------------------
@@ -709,7 +767,9 @@ class FakeLegRuntime:
             spec = n1.validate_spec(spec)
             Path(attempt_dir).mkdir(parents=True)
             self.clock.sleep(n1.LEG_BUDGET_S)
-            result = {"leg_id": spec["leg_id"], "leg_status": "complete", "mock": True}
+            row = n1.run_row(spec, "completed")
+            row["bundle"] = f"legs/{spec['leg_id']}/runtime/{row['run_id']}"
+            result = {"leg_id": spec["leg_id"], "leg_status": "complete", "mock": True, "n1_row": row}
             return result
         spec = legsmod.validate_leg_spec(spec)
         leg_id = spec["leg_id"]
@@ -849,6 +909,7 @@ def main(argv=None):
             p.add_argument("--inputs", type=Path,
                            default=ROOT / "configs/campaigns/align_v4/registration/inputs.json")
             p.add_argument("--expected-kit-sha256")
+            p.add_argument("--n1-os-build")
         elif name == "plan":
             p.add_argument("--t0", type=float, help="epoch seconds (default: now)")
         else:
@@ -915,9 +976,10 @@ def main(argv=None):
         parser.error("deadline must be finite")
     output = args.output.resolve()
     n1_kit = kit if kit["runner"]["kind"] == n1.RUNNER_KIND else None
-    if n1_kit is not None and args.expected_kit_sha256 != sha:
-        parser.error("N1 requires the queue-bound --expected-kit-sha256")
-    deps = production_deps(inputs=args.inputs, pmset_bin=args.pmset_bin, output=output, n1_kit=n1_kit)
+    if n1_kit is not None and (args.expected_kit_sha256 != sha or not args.n1_os_build):
+        parser.error("N1 requires the queue-bound --expected-kit-sha256 and --n1-os-build")
+    deps = production_deps(inputs=args.inputs, pmset_bin=args.pmset_bin, output=output,
+                           n1_kit=n1_kit, n1_os_build=args.n1_os_build)
     return run_span(kit=kit, kit_sha256=sha, output=output, deadline=args.deadline, windows=windows, deps=deps,
                     leg_ids=_roster(args))
 
