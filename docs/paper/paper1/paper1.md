@@ -1425,9 +1425,37 @@ propagates the edge powers and battery edge terms through the fit, and every zer
 boundaries is printed under both intervals.
 
 **Multiplicity.** The registration (§10) states: “The pack's family of inferences is the H1 consistency checks plus the H2 intervals printed as primary, protected **familywise** (the chance of any false statement in the family at most 0.05) by **Bonferroni** (each of the k statements at level 0.05 / k) within the pack, as DIFFICULTY does (R5).”
-As implemented in the frozen analysis code, error control is per boundary block: H1 uses the registered 21 checks per boundary, and H2 corrects within each selection, basis and boundary. The paper therefore claims no pack-wide familywise guarantee across H1, H2 and boundaries; Table [P1-FAMILY-TABLE] lists each family's unit, divisor and refusal behaviour.
+As implemented in the frozen analysis code, error control is per boundary block: H1 uses the registered 21 checks per boundary, and H2 corrects within each selection, basis and boundary. The paper therefore claims no pack-wide familywise guarantee across H1, H2 and boundaries; Table 15 lists each family's unit, divisor and refusal behaviour.
 The systematic term B is never widened.
 <!-- RL-237 item 2 (ddcece181); docs/bytes/DEVIATION-LOG.md; registration §10 and frozen estimator at 8a5496581, joulewise/bytes_analysis.py:300–315,398–404,1294–1298,1524–1529,1578–1587. -->
+
+**Error-control families.** Table 15 sets out, family by family, the error control that the frozen analysis
+applies. No family spans H1 and H2, two boundaries, or two selections or bases.
+
+| Family | Unit and target | Scope | Level and divisor | On refusal | Covers | Holds only if |
+|---|---|---|---|---|---|---|
+| H1 consistency checks | One held-out model and one line (b, R or τ): does the line's envelope overlap the model's measured interval for e? Null: the line is exact at the model's predictor value | One boundary; the words are read on the primary selection and gross basis | Every cell interval, fit set and held-out, each pass: m ± (h + B), with h the Student-t half-width at 1 − 0.05/(2 × 21) and B a recorded allowance that is never widened. Divisor 21 = 7 held-out models × 3 lines, fixed by the frozen roster | A held-out model without a point has no word (`missing` in Table 9), and the divisor stays 21. A missing fit-set cell leaves its boundary without lines or words | The 21 consistent-or-not results of a boundary, and so its words | Each cell interval covers its target at its nominal level, with B a bound, and the line is exact through the fit-set and held-out targets. A wrong exclusion at one boundary then needs a miss by at least one of at most 20 pass cells, each at nominal 0.05/21. No error rate attaches to a consistent result, to a word read as a mechanism, or to H1 jointly with H2 or across boundaries |
+| Active-or-resident answer | The directional misses of the bytes and resident lines on the three MoE models | One boundary; primary selection, gross basis | None of its own: it reads six of the boundary's 21 H1 checks | No answer unless all three MoE models have a point | Nothing beyond H1 | As for H1, over the six checks it reads |
+| H2 primary intervals | Each coefficient, ε (simple), ε and ρ (resident-extended), tier ε and ρ and, at the rest, ε_rest and λ, and each non-tier model's tier deviation. Target: that coefficient of the regression over this roster | One selection, basis and boundary | HC3 standard error × t at 1 − 0.05/(2k), with its fit's n − p degrees of freedom. k counts the primary intervals emitted: 9 at the rails and DC input and 11 at the rest with every model and fit, fewer when a fit refuses or a non-tier model has no point. P₀ and c are printed and not counted | A refused fit emits no interval and leaves k; a refused tier fit refuses its deviations | The primary HC3 intervals and the zero-or-sign decision read from each | Nominal only: HC3 with Student t at these sizes, conditional on the mapped meter energies (Section 7.3) |
+| Labelled alternatives | The OLS interval beside each primary interval and, at DC input and rest, the label-offset alternative | As the primary interval | The primary interval's critical value; the label-offset interval adds the coefficient's offset term | As the primary fit | Nothing new: a zero or sign statement at DC input or rest is made under both intervals, and where they differ neither is chosen | The label-offset interval holds the observed regressors fixed |
+| Sensitivity and description lines | Words, answers and fits on the flagged-inclusive selection or idle-subtracted basis; the two-pass H2 line; per-pass words; leave-one-out predictions; log ratios; the word count without Llama-3.3-70B† | As their primary line | The same rules: 21 for H1 cells, k counted per selection, basis and boundary for H2, and the primary k for the two-pass line | As their primary line | Nothing: description and sensitivity, not further confirmations | — |
+
+*Table 15. BYTES error-control families as implemented in the frozen analysis. Levels are nominal two-sided
+error rates per interval; a family's divisor is fixed as shown, and B is never widened. Registration §10
+describes one pack-wide family; the paper keeps that sentence and claims only what this table sets out, a
+recorded deviation. † Per-request decode durations of this model's pass-1 session were read and
+published before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model
+stays in the registered families.*
+<!-- Table 15 is the family table that RL-237 item 2 (ddcece181) places beside registration §10's sentence; the
+Multiplicity paragraph (PR #995) cites it, resolving its placeholder P1-FAMILY-TABLE. Reviewer-fix P3, simulated
+statistics review concern 2. New main tables of this region start at 15 (lead, 2026-12-04 03:56). Sources:
+registration §10; 8a5496581:joulewise/bytes_analysis.py (same blob as f6304fcba): H1_CHECKS and h1_checks() (lines
+31, 398-404), the H1 cell half-width in _phase_cell() (1297), freeze_lines() and h1_point() (88-120),
+active_or_resident() (123-135), ols() (159-230), h2() (250 on: k at 306, critical value at 311), evaluate()
+(1524-1587: per selection, basis and boundary; two-pass line reuses the primary k). The H1 exclusion argument: the
+envelope is the exact range of a linear prediction over the box of fit responses, attained at its corners, and a
+pass-mean interval (mean of the passes' half-widths) covers the mean target when both pass intervals cover theirs.
+-->
 
 **Blinding in two stages.** At harvest every science energy and power was multiplied by a secret pack factor drawn
 once, uniform on [0.8, 1.25], and each model configuration's by a secret factor uniform on [0.97, 1.03], adapting
@@ -1477,35 +1505,6 @@ workload (§5.1) against BYTES's 2,048-token prompt (§7.2). -->
 code with it, compute the same tables. They agree when every word, count, degree of freedom, refusal, label and
 exit code matches exactly and every number matches within 1% of its cell's half-width (energies within 1% of
 h + B; durations within 1 ms).
-
-**Error-control families.** Table 15 sets out, family by family, the error control that the frozen analysis
-applies. No family spans H1 and H2, two boundaries, or two selections or bases, and the paper makes no
-pack-wide familywise claim.
-
-| Family | Unit and target | Scope | Level and divisor | On refusal | Covers | Holds only if |
-|---|---|---|---|---|---|---|
-| H1 consistency checks | One held-out model and one line (b, R or τ): does the line's envelope overlap the model's measured interval for e? Null: the line is exact at the model's predictor value | One boundary; the words are read on the primary selection and gross basis | Every cell interval, fit set and held-out, each pass: m ± (h + B), with h the Student-t half-width at 1 − 0.05/(2 × 21) and B a recorded allowance that is never widened. Divisor 21 = 7 held-out models × 3 lines, fixed by the frozen roster | A held-out model without a point has no word (`missing` in Table 9), and the divisor stays 21. A missing fit-set cell leaves its boundary without lines or words | The 21 consistent-or-not results of a boundary, and so its words | Each cell interval covers its target at its nominal level, with B a bound, and the line is exact through the fit-set and held-out targets. A wrong exclusion at one boundary then needs a miss by at least one of at most 20 pass cells, each at nominal 0.05/21. No error rate attaches to a consistent result, to a word read as a mechanism, or to H1 jointly with H2 or across boundaries |
-| Active-or-resident answer | The directional misses of the bytes and resident lines on the three MoE models | One boundary; primary selection, gross basis | None of its own: it reads six of the boundary's 21 H1 checks | No answer unless all three MoE models have a point | Nothing beyond H1 | As for H1, over the six checks it reads |
-| H2 primary intervals | Each coefficient, ε (simple), ε and ρ (resident-extended), tier ε and ρ and, at the rest, ε_rest and λ, and each non-tier model's tier deviation. Target: that coefficient of the regression over this roster | One selection, basis and boundary | HC3 standard error × t at 1 − 0.05/(2k), with its fit's n − p degrees of freedom. k counts the primary intervals emitted: 9 at the rails and DC input and 11 at the rest with every model and fit, fewer when a fit refuses or a non-tier model has no point. P₀ and c are printed and not counted | A refused fit emits no interval and leaves k; a refused tier fit refuses its deviations | The primary HC3 intervals and the zero-or-sign decision read from each | Nominal only: HC3 with Student t at these sizes, conditional on the mapped meter energies (Section 7.3) |
-| Labelled alternatives | The OLS interval beside each primary interval and, at DC input and rest, the label-offset alternative | As the primary interval | The primary interval's critical value; the label-offset interval adds the coefficient's offset term | As the primary fit | Nothing new: a zero or sign statement at DC input or rest is made under both intervals, and where they differ neither is chosen | The label-offset interval holds the observed regressors fixed |
-| Sensitivity and description lines | Words, answers and fits on the flagged-inclusive selection or idle-subtracted basis; the two-pass H2 line; per-pass words; leave-one-out predictions; log ratios; the word count without Llama-3.3-70B† | As their primary line | The same rules: 21 for H1 cells, k counted per selection, basis and boundary for H2, and the primary k for the two-pass line | As their primary line | Nothing: description and sensitivity, not further confirmations | — |
-
-*Table 15. BYTES error-control families as implemented in the frozen analysis. Levels are nominal two-sided
-error rates per interval; a family's divisor is fixed as shown, and B is never widened. Registration §10
-describes one pack-wide family; the paper keeps that sentence and claims only what this table sets out, a
-recorded deviation. † Per-request decode durations of this model's pass-1 session were read and
-published before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model
-stays in the registered families.*
-<!-- Table 15 fills "Table [P1-FAMILY-TABLE]" in the Multiplicity paragraph as PR #995 rewrites it (RL-237
-item 2, ddcece181; reviewer-fix P3, simulated statistics review concern 2). When PR #995 and this table have
-both landed, replace "Table [P1-FAMILY-TABLE]" there with "Table 15". New main tables of this region start at
-15 (lead, 2026-12-04 03:56). Sources: registration §10; 8a5496581:joulewise/bytes_analysis.py (same blob as
-f6304fcba): H1_CHECKS and h1_checks() (lines 31, 398-404), the H1 cell half-width in _phase_cell() (1297),
-freeze_lines() and h1_point() (88-120), active_or_resident() (123-135), ols() (159-230), h2() (250 on: k at
-306, critical value at 311), evaluate() (1524-1587: per selection, basis and boundary; two-pass line reuses
-the primary k). The H1 exclusion argument: the envelope is the exact range of a linear prediction over the
-box of fit responses, attained at its corners, and a pass-mean interval (mean of the passes' half-widths)
-covers the mean target when both pass intervals cover theirs. -->
 
 ### 7.4 Extension models
 
