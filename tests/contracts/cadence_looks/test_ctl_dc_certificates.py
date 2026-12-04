@@ -552,13 +552,13 @@ class DcCertificateTests(TestCase):
         self.assertEqual({path.name for path in world.private.iterdir()}, {certify.PINS})
 
     def test_complete_tally_survives_later_binding_refusal(self):
-        def tamper_rails(root):
-            _, _, bundle = FROZEN["location"](root, "L012")
-            path = bundle / "power_trace.csv"
-            path.write_bytes(path.read_bytes() + b"\n")
-
-        world = self.world("later-binding-refusal", tamper_rails)
+        world = self.world("later-binding-refusal")
         certify.run(world.pins_argv())
+        # Change a payload after pins are bound. The terminal map still agrees with the Check, so the mismatch
+        # first appears when the reader opens the rails after collecting the complete anchor tally.
+        _, _, bundle = FROZEN["location"](world.root, "L012")
+        path = bundle / "power_trace.csv"
+        path.write_bytes(path.read_bytes() + b"\n")
         self.assertEqual(world.cli(world.certify_argv()), (2, BOUNDED_TALLY, b"REFUSE DC-CERT INPUT_BINDING\n"))
         self.assertEqual({path.name for path in world.private.iterdir()}, {certify.PINS})
 
