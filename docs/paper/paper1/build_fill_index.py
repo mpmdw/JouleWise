@@ -133,7 +133,7 @@ def source(fid):
     if fid == 'P1-RELEASE':
         return f'{SEAL} "Release event" and custody locators; record digest, released bundle SHA256SUMS and release-event bindings; replication and BYTES release records only after their gates'
     if fid == 'P1-DEV-LIST':
-        return f'{SEAL} (two seals, three prospective errata); {L9}RULING.md J1-J8 (J5 floor-drift correction, 2026-10-12), ERRATUM-RULING.md and ROSTER-RULING.md; docs/process_traces/2026-10-20-magistrate-6cff3515/L9-RULING-ADDENDUM.md; {DEV} DLE-0 through DLE-10; docs/decision_log.md D-188 through D-190; replication §17 and BYTES addenda'
+        return f'{SEAL} (two seals, three prospective errata); {L9}RULING.md J1-J8 (J5 floor-drift correction, 2026-10-12), ERRATUM-RULING.md and ROSTER-RULING.md; docs/process_traces/2026-10-20-magistrate-6cff3515/L9-RULING-ADDENDUM.md; {DEV} DLE-0 through DLE-14; docs/decision_log.md D-188 through D-190; replication §17 and BYTES addenda'
     if fid.startswith('P1-RECOMPUTE'):
         return f'per-family independent comparison and uncovered-quantity reader checks: Block 5 bars from {BARS}, fixed blind under RUN_STATE item 83 ruling 1 and {DEV} DLE-0; coverage limits in docs/analysis/b5/LEAN-COVERAGE-AUDIT.md §§2-4 and pre-print check in DLE-6; Block 6 separately uses {B6} §12.3 (S-13); no agreement/completion inferred from a source pointer'
     if fid.startswith('P1-E-'):
