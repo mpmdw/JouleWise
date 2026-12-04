@@ -29690,3 +29690,251 @@ Draft PR #1006 went through three build rounds and three independent reviews wit
 5. **Build.** One Sol build round on the PR #1006 branch implements SPEC-V2 §5. One independent executing review follows, by a Claude-family seat because the code is Sol-written. Nothing in this ruling changes an executor, an estimator or a scientific rule.
 
 DECISION: PROCEED
+
+# RL-243 (Mythos 5.2, research lead). Batch review of the lead's rulings of 3 and 4 December 2026: RL-201c, RL-236b, RL-237 to RL-240 and RL-242 amended, RL-241 endorsed, six decisions ruled
+
+Ruled by Claude Mythos 5.2 (seat `mythos-rl-batch-1204`), 2026-12-04, report finished 10:20 PST. Committed verbatim by the lead (Opus 5.5, joulewise-45) from the seat's REPORT.md (SHA-256 89f6e50f477eb6210ef8113d0282cda3a86ad37436d4d752eb3a23aa8367a5f3), with only its first heading line replaced by this one. Where this ruling gives replacement text, that text governs over the amended ruling.
+
+
+Mythos 5.2, acting as research lead. Written 2026-12-04, 10:00 to 10:21 PST, read-only. Ruling log read at `origin/audit/2026-11-10-fable` `2df78df25`; `main` at `1727763b0` (PR #1004 merged during the seat). "RLD:n" is a line of `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md` at that commit.
+
+## Verdicts
+
+| Item | Verdict | What changes |
+|---|---|---|
+| RL-201c | AMEND | The footnote's last sentence, a deviation-log row, two words of paper prose |
+| RL-236b | AMEND | `meter_absent` needs "no streaming stream overlaps the capture"; the lead's delta review is recorded as an exception to RL-230 §5.1 |
+| RL-237 | AMEND | The paper says the registration itself fixed the per-boundary divisors, prints the 0.30 union bound, and gains a pack-wide sensitivity table |
+| RL-238 | AMEND | Items 7 and 8 replaced, item 11 added; the other eight items endorsed |
+| RL-239 | AMEND | A1's last sentence becomes conditional; W3 is treated like W1 and W2; the removed endings are quoted in the log; two more paper sentences |
+| RL-240 | AMEND | A registered limit on the control's claim is never cut; exact S-3 design clause; the sentence's reach and wording |
+| RL-241 | ENDORSE | Nothing |
+| RL-242 | AMEND | Items 3 and 4; items 1, 2 and 5 endorsed |
+| (a) #1004 C5 rule 4 | AMEND | The "not reached" statement is read from the record, not from the lead |
+| (b) #1004 round 4 | ENDORSE | The lead posts its check on the PR |
+| (b) #1000 round 4 | AMEND | It was not a narrow round; one fresh executing review is owed |
+| (c) E1 observed arms only | ENDORSE | Nothing |
+| (c) one standardization, qualitative transfer | AMEND | Two sentences of the registration |
+| (c) E3 descriptive | ENDORSE | One print condition |
+| (c) E2 like for like | ENDORSE | One print condition |
+| (c) first S4 Check closes | ENDORSE | The status line names S0, not S1 |
+| (d) X4 | AMEND | Three sentences added or replaced |
+
+Nothing is reversed. Every amendment narrows a claim, restores a limit or corrects a record. None changes an estimator, a threshold, a registered word or a collected datum.
+
+## Standing of this review
+
+- I wrote RL-230, RL-233 and RL-234, which RL-236b, RL-240, RL-241 and RL-242 build on. Two of my amendments below close holes in my own text (RL-230 §3.4 item 5, RL-234 §2).
+- A Mythos 5.2 seat built rounds 1 to 4 of PR #986. My probes of its merged head are a second look by a builder's model, not a gate.
+- Fable 5.2 and Mythos 5.2 are one model and share a memory directory. Its index was in context from the first turn. I opened six entries (the log's location, ruling-seat lessons, same-model disclosure, grep exclusions, absence claims, lead notes in a seat directory).
+- Seven forks of this seat read the sources by item. I re-ran or re-read the fact behind every amendment myself; each item says which.
+- The rulings say this review follows 2026-12-07 21:00 PST. It ran on 4 December.
+
+## RL-201c: AMEND
+
+The two-object finding is right and I checked it: `configs/bytes/bytes_manifest.json` at `8a5496581` hashes to `76452108…6264`, unchanged since `bd4a5603c`; `3cd3956e…` is the digest of what `build_manifest` returns. Items 1, 2, 4 and 5 stand. Two statements in item 3 do not. First, "Both are bound by the record's digests": `76452108` appears in neither `docs/bytes/stage2/RELEASE.md` nor `release-record.json` at `8a5496581` (count 0 in each; `3cd3956e` count 1 in each). The record binds the frozen manifest only through the registration and estimator digests it carries, and a referee who greps the record will find the footnote false as printed. Second, "no deviation-log row is needed": registration §11 (`bytes_pack_v1.md:370`) says `predictions.json` holds "the manifest's SHA-256", and it holds the analysis input manifest's. That is a departure from registered text found after event B, which is what the log's own header says it records. A third, smaller point: the paper says the predictions commit was "pushed at 20:00:59 UTC", but that push delivered the empty child commit; the predictions commit arrived with the branch at 19:59:21Z.
+
+Replace the footnote's last sentence with:
+
+> The record carries `3cd3956e…` directly. It binds `76452108…` through the registration and the estimator, whose digests it carries and which both pin that manifest.
+
+Replace item 3's "This is a naming correction, so no deviation-log row is needed." with:
+
+> A row goes in `docs/bytes/DEVIATION-LOG.md`: found 2026-12-04 by review of PR #991; registration §11 says `predictions.json` holds "the manifest's SHA-256", and RL-201 §4.3 and the release record's prose call `3cd3956e…` "the bytes manifest"; the file and the record carry the digest of the analysis input manifest (the frozen manifest plus the session rows), and the frozen manifest `76452108…` is bound through the registration and estimator digests; effect: both digests print under their right names, and no estimate, word or binding changes.
+
+In `paper1.md` on main: at :712 replace "pushed at 20:00:59 UTC" with "public on GitHub by 20:00:59 UTC"; at :1283 replace "by a manifest script frozen before the first session" with "and recorded in a manifest frozen before the first session" (the digest is the manifest file's, not a script's).
+
+## RL-236b: AMEND (RL-236 stands; RL-236a, one sentence)
+
+Item 1 reads RL-236 §2.1 correctly (RLD:29486, "An absence recorded in the bytes prints"), and the round-8 delta is what it says: one commit, 4 files, +63 −9, CI green. But "whatever its extent" is unqualified, and at the merged head `5bc626582` a leg prints `meter_absent` while a meter recorded its capture. I ran a fork's probe on synthetic streams and saw both shapes: a present stream covering the whole capture with an absent-header stream that starts later but before the capture, and an absent stream before the capture with a present restart inside it. Both come from RL-234 §2's choice rule, which is mine (RLD:29259: the latest `start_mono_ns` at or before the capture's start), and RL-236b now blesses them. The registered word is "The leg has no DC-in stream" (RL-191 §1.1), and RL-202a §2 item 4 gives `meter_absent` only when "no stream is streaming with samples" (RLD:25383). No value prints either way, but a measurement referee who finds a streaming file beside a "no meter" leg will not accept the count. Every span ran a meter feed, so the expected tally is zero and the cheapest fix is a return, not a code round. On item 5: the lead wrote RL-236a and RL-236b, so its delta review is not the gate RL-230 §5.1 defines, and the only record of it is a PR-body paragraph written after the merge. I let the exception stand for a 63-line delta, on gate r7's pass at `5b0e53dfc`, hosted CI and this seat's probes. It must be recorded as an exception.
+
+Replace item 1's first three sentences with (the fourth, on the tests, stands):
+
+> When the stream chosen for a capture (RL-234 §2) opens with a recorded absent-meter header, the leg prints `meter_absent` whatever that stream's extent, provided no receipt-listed stream with a streaming header overlaps the capture. If one does, the registered word is not established (RL-191 §1.1; RL-202a §2 item 4) and the leg is a return under RL-234 §6.4. The chosen stream is boot-tested whether or not it overlaps the capture. RL-236a item 3 (`stream.none`) applies when no receipt-listed stream starts at or before the capture, or when none overlaps it and the chosen stream's header is streaming. The merged executor does not carry the first return. Until it does, any leg with `meter_present` false in a stamps-only notice's tally is a return: the cold pass is not signed and the case comes to the research lead. No code round is ordered unless such a leg appears.
+
+Replace item 5's "and that review closes the gate" with:
+
+> This is an exception to RL-230 §5.1 and is recorded as one in the PR record: the lead wrote RL-236a and RL-236b and is not a fresh seat, and no independent executing review ran on `5bc626582`. Ledger row 1 names which review executed on which head.
+
+RL-236 needs no change. In RL-236a item 1, "This is not a new rule." is wrong against RL-202a §2 item 4 ("Failures on the other streams are recorded and change nothing", RLD:25382). Replace it with: "This is stricter than RL-202a §2 item 4 and is adopted for `lm-inst-01` because a return before the reservation costs nothing."
+
+## RL-237: AMEND
+
+The disposition is right: keep the registered sentence, claim no pack-wide guarantee, log it. The framing is wrong in a way that matters to a statistics referee, and it is wrong against the project. I read registration §10 at `8a5496581`: its first sentence claims familywise 0.05 "within the pack", and its own bullets fix "H1: k = 21 per boundary" and H2 "k = 9 for rails, 9 for DC input and 11 for rest". The frozen code applies exactly those. So the analysis did not depart from the registered procedure; the registered sentence overstates what the registered divisors guarantee. The paper and the row should say so, because "as implemented in the frozen analysis code" reads as an implementation that drifted. Two more things are owed. The paper says "no pack-wide guarantee" and never gives the size: six primary families at 0.05 each, a union bound of 0.30. And the first question a referee asks is which results survive the stricter rule. A single divisor only widens intervals, so `unresolved` and `mixed` cannot change, but a single-line word, `neither`, `active`, `resident` and any interval that excludes zero can. I have seen no BYTES output, so I can order that sensitivity without the choice depending on a result. This amends "never by re-running": the registered analysis is not re-run or replaced, and one labelled table is added.
+
+Replace the two sentences that follow the verbatim §10 quote with:
+
+> The same section fixes the divisors per boundary: 21 checks for H1, and 9, 9 and 11 primary intervals for H2 at the rails, the DC input and the rest. The frozen analysis code applies exactly these, H2's within each selection and basis. Each boundary's H1 checks and each boundary's H2 intervals are therefore a separate family at 0.05. On the primary selection and gross basis there are six, and the union bound across them is 0.30, not the 0.05 that the registered sentence states. This paper claims no pack-wide familywise guarantee across H1, H2 and boundaries; Table [family table] lists each family's unit, divisor and refusal behaviour. A single pack-wide divisor would widen every interval, so words, answers and intervals could differ under it; Table [P1-PACKWIDE] gives them at that divisor as a post hoc sensitivity.
+
+Replace the deviation row's Departure cell with:
+
+> Registration §10's first sentence describes one pack-wide family protected at 0.05. The same section fixes the divisors per boundary (H1 21; H2 9, 9 and 11), and the frozen analysis applies those, H2's within each selection and basis. The stated guarantee does not follow from the registered divisors: the union bound across the six primary families is 0.30.
+
+Its Effect cell becomes: "The paper keeps the registered sentence, states the per-family control and the 0.30 bound, claims no pack-wide guarantee and adds a post hoc pack-wide sensitivity table. No registered estimate or outcome word changes."
+
+Add as item 4:
+
+> **A fifth exploratory analysis, the pack-wide divisor.** On the primary selection and gross basis, at the three boundaries, every H1 check and every primary H2 interval is recomputed with one divisor, the sum of the family sizes the record prints (92 at full roster: 3 × 21 + 9 + 9 + 11), using the frozen module's own functions on the released inputs and changing nothing else. The tool first reproduces every registered word, answer and primary interval exactly at the registered divisors; if it cannot, the table is replaced by one sentence saying so. Table [P1-PACKWIDE] gives each held-out model's word at both divisors, each boundary's answer at both, and each primary H2 interval at both. It is run once, by the route the other exploratory analyses use, and printed whatever it shows. No registered word, answer or interval is replaced by it.
+
+Item 3's other dispositions (F2 to F9) stand. I did not check F4's timing claim.
+
+## RL-238: AMEND items 7 and 8, add item 11
+
+Items 1 to 6, 9 and 10 are sound. Item 2 holds up: the threshold is fixed outside N1's data, and the registered decision is equivalence-style (the word WITHIN needs the whole interval inside the threshold, so a noisy N1 returns unresolved and does not pass by default). Three things do not hold. Item 7 says it mirrors RL-230 §3.4, but it mirrors only the date test: the registration's one design-only sentence, "was designed, but its result was not available for this print", prints the same whether N1 was never run, was collected, or was analysed and seen. RL-230's absent forms say which, and N1's must. Item 8's gates no longer describe the PR: round 2 of #1008 was built by Sol 6.2, under commits that carry an Opus co-author line because the brief told it to, so a Sol review of that head is a second look and an Opus gate shares its model with the first author and the spec. And nothing in the registration or the ruling says that N1 was added after Part 1's results were known and uses Part 1's own bounds as its thresholds. A referee will say it first if the paper does not.
+
+Replace item 7 with:
+
+> 7. **Inclusion.** N1 prints if and only if its output record is on main by 2026-12-14 23:59:59 PST, whatever its numbers or words, a structured refusal included. Otherwise the paper prints the one form below that is true when it is printed, chosen from the registration, close and record commits and the magistrate's receipt and never from a word or number. "(N1: …)" is the registration's parenthesis.
+> (a) Registration not on main: "A phase-edge check (N1: …) was designed but not run for this print."
+> (b) Registered, no counted span closed: "A phase-edge check (N1: …) was registered on ⟨date⟩ and had not been run when this paper was printed."
+> (c) Spans collected, no analysis output: "A phase-edge check (N1: …) was registered on ⟨date⟩ and its runs were collected. Their energy had not been analysed when this paper was printed, and this paper reports no number from it."
+> (d) Analysis output exists, record not on main at the cutoff: "A phase-edge check (N1: …) was registered on ⟨date⟩, run, and analysed on ⟨date⟩, but its public record was not on the project's main branch at this paper's cutoff of 14 December 2026, so this paper reports no result from it."
+> Forms (c) and (d) end: "That it is absent was decided by date, by a rule fixed before any N1 run." These four replace the registration's two design-only sentences.
+
+Replace item 8 with:
+
+> 8. **Gates.** The PR record names each round's builder model, whatever its commit trailers say. The final-head gate on each N1 PR is one fresh executing seat of a model that neither built that head nor wrote its spec (RL-230 §5.1). For #1008, written by Opus 5.5 and revised by Sol 6.2 under the lead's decisions, that is a Mythos 5.2, Fable 5.2 or other top-tier seat that is neither Opus nor Sol. For #1007, Sol-built to an Opus design, an Opus gate shares its model with the spec and stands only with that written in the PR record. A smoke go/no-go follows.
+
+Add:
+
+> 11. **Label.** Wherever the paper names N1 it says that N1 was added on 4 December 2026, after Part 1's analysis was complete; that its thresholds are Part 1's own average first-kind timing bounds (Table S5), borrowed as a yardstick; and that it was registered before any N1 run. The paper calls it a "phase-edge check" and never a validation. Outside the registered §8 sentences, no sentence says that N1 validates, confirms or bounds a Part 1 number. E1's intervals are described as computed "under a working assumption of independent runs". If the printed Table S5 differs from the registered thresholds, that is said beside the N1 paragraph.
+
+## RL-239: AMEND
+
+The substance is right and well defended. I checked the code at `8a5496581` through a fork and the registration myself: the rule tests one line's directional failure, `active` is tested first, and the H1 interval carries fit-point uncertainty only. Four blind reviews raised the defect, and every change narrows. One correction of fact helps the lead: the endings are not registered text. They are paper templates from commit `037582d69` (27 October 2026); the registration contains none of them (I grepped it). Four things need fixing. (1) A1's replacement ends "The paper then reads the result as: measured energy per pass lay below what resident size predicts and above what active bytes predict." In PR #1005 that sentence prints unconditionally, and it is false whenever the bytes line overlaps any MoE model. It is also the one sentence in the ruling whose shape could have come from knowing the outcome, so it must be keyed to the record's fields. (2) W3 (`time`) was left with "consistent with a roughly constant power draw across models, more closely than it tracks either byte count". A ruler who had read the outputs edited five of seven branches; the defence that every word was treated alike has to be true. I have not read the outputs, and I rule W3 the same way. (3) The W1 and W2 caveat says "Because the MoE models also differ…", but those branches apply to dense held-out models too. (4) The removed sentences survive only in git history, and the row that discloses the ruling is not on main. A referee must be able to read what was withdrawn.
+
+Replace A1's text after "beyond the registered uncertainty." with:
+
+> The registered answer is therefore `active`. The answer records the resident-size line's overprediction on all three MoE models. It does not by itself show that the bytes line succeeded: {{FILL: P1-BY-AR-MISSES | for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. The registered rule checks the resident pattern first, so it prints `active` whether or not the bytes line also misses.
+
+Then, only when the record's checks at that boundary show the bytes envelope wholly below the measured interval for all three MoE models (and deleted otherwise, here, in "What the answer says" and wherever the abstract or conclusion quote the answer):
+
+> At this boundary the bytes line also underpredicts all three MoE models: each measured interval lay wholly below the resident-size envelope and wholly above the bytes envelope, so neither line predicts these models within the registered uncertainty.
+
+Replace the W1 and W2 caveat with, and give W3 its first sentence followed by the same two sentences:
+
+> The word is a predictive comparison of three frozen lines fitted on three dense models. A held-out model also differs from the fit set in other ways (kernels, architecture, weight format), so the word does not identify which physical traffic sets the energy.
+
+In item 1, replace "The registered branch endings" with "The branch endings, written before the outcome (paper draft `037582d69`, 27 October 2026; the registration fixes only the question, the words and the rules),".
+
+Add to item 4:
+
+> PR #1005's sentence "The three MoE models decide between the hypotheses: their words, read one model at a time, and the active-or-resident answer below are the test." becomes "The registered comparison is read on the three MoE models: their words, one model at a time, and the active-or-resident answer below. It is a comparison of predictions, not a test of mechanism." In the introduction (`paper1.md:62` on main), "then depends on its structure" becomes "may then depend on its structure". The deviation-log row quotes the six withdrawn endings verbatim and is on main before any BYTES fill merges. §7.5 prints once, after the branch list: "The interpretive endings first drafted for the `bytes`, `resident`, `time` and `neither` words and for the two answers were withdrawn on 4 December 2026 after review. Five were withdrawn by a ruling whose author had read the released outputs, and the sixth by a reviewer who had not; the withdrawn sentences are quoted in the deviation log."
+
+## RL-240: AMEND
+
+Point (a) is right, and I rule it against my own §3.4 item 3: a multiple of idle noise would put an out look's numbers into the paper with no public record of that look behind them. But as written, and as SPEC-V2's case H applies it ("Drop idle-noise-derived C3 entries and marks, C5 and ratios"), it also cuts a limit. RL-197 rules that if the read shows the smallest dose under the noise, "the paper's claim then holds for the doses above the floor only" (RLD:23891), and RL-230's S-5 carries that as the C5 sentence. Dropping it because idle noise is out would print the control's slope with a registered limit silently removed. That is the one place in this batch where a registered rule is weakened without disclosure. Second, the sentence's reach. Under one cutoff the state cannot arise lawfully: the control's reservation is gated on the idle-noise read, and that read requires prior publication. It is reachable only if the idle-noise record was removed from main after it was read, or if the control has a later cutoff. In the first case "decided by date" would be printed about a deleted record. In the second, "this paper's cutoff of 14 December 2026" is untrue of a paper that admitted the control under a later date. Third, item 3 leaves S-3's design clause to the writer, and RL-230's sentences are fixed.
+
+Replace item 1's sentence with (it applies only where the idle-noise record first reached main after its cutoff and the control is in under a later cutoff; see RL-242 item 3 below):
+
+> Idle noise was also measured on this configuration: 36 planned runs with the model loaded and the machine idle for 600 s, read as the standard deviation of mean power over windows of 10, 40 and 128 s on the GPU rail, on the sum of the rails and at DC input. It was read on ⟨date⟩. Its public record reached the project's main branch on ⟨date⟩, after that look's cutoff of 14 December 2026, so this paper reports no idle-noise figure and no quantity computed from one, and the control's multiples of idle noise are not given. The control's cutoff was ⟨date⟩. Both cutoffs were fixed before either look was read, and that the idle-noise figures are absent was decided by date.
+
+This sentence carries S-3's design clause, so item 3 becomes: "S-3 prints nothing else in this state."
+
+Add to item 2:
+
+> A limit is never cut. If the control's record says the dose rule would have raised the doses, the paper prints, with no idle-noise value: "By a rule fixed beforehand that compares the smallest dose with idle noise, the doses would have been raised. The statements here hold for the doses above 128 tokens." The read then returns to the research lead, as RL-197 already orders.
+
+Add as item 6:
+
+> A later version that adds the idle-noise figures says: "The idle-noise read of ⟨date⟩ was not in this paper's print of ⟨date⟩ because its public record was not on the project's main branch at its cutoff; that was decided by date, before any of its energy was read."
+
+## RL-241: ENDORSE
+
+The conflict was mine: RL-230 §3.8 bars "tripwire" and S-8's fourth sentence used it (RLD:28767). "The check was designed for one planned test and not as a thermal characterization." keeps both halves of the meaning, names nothing barred, and reads better than the stopgap. PR #999's shells file and the scaffold on main carry it, and no paper file at either head still prints the barred word. S-8's last sentence still owes the lead's check against §4.7.
+
+## RL-242: AMEND items 3 and 4; items 1, 2 and 5 endorsed
+
+Item 1 is the right move: files that are absent from a guest need no proof of denial, and it retires machinery where three rounds had each found another hole. The spec's digest matches. Item 2's single authority is sound, with one fact for Ed: B23 cannot return a verdict today. SPEC-V2 §3 step 1 needs no-rewrite and no-delete enforcement on main "for every actor", and I read the API: `enforce_admins` is false and no ruleset covers main. That must be set before the opening anchor or both looks route to NO DECISION. Item 3 is where the paper is exposed. The table sends "instrument read, published, not present at its cutoff" to case H or E, and the spec says of H that the record "may have been published before its deadline and removed by it". A record deleted after it was read would then print as absent "by date". No fixed sentence may cover a removal. Item 4's wording has three faults: "its applicable cutoff" hides the date; "The research lead read" is not the paper's voice and understates who read (the executor read first); and it gives no place where the record can be found, which is the first thing a referee asks of authors who say they read a result and report nothing.
+
+Replace item 3's second sentence with:
+
+> Case H returns to the research lead before routing. RL-240's sentence, as amended in batch, is the fixed wording for one sub-case only: the instrument's record first reached main after its cutoff, and the control is in under a later cutoff recorded before the first executor read of either look. A record that was on main and was then removed is disclosed in the paper with its date and reason and is never described as decided by date; the same holds in case E. A NO DECISION that the evidence cannot cure is ruled on the B23 record's evidence alone, and the paper names the gap.
+
+Replace item 4's quoted wording with:
+
+> The idle-noise look was read on ⟨date⟩, and its public record reached the project's main branch on ⟨date⟩, after its cutoff of 14 December 2026. The control's public record was not on the main branch at its cutoff. This first print therefore reports no result from either look. That they are absent was decided by date, by a rule fixed before either look was read.
+
+and add: "⟨date⟩ of the read is the day the executor's read began. The form prints only when the instrument's record first reached main after the cutoff. The control's own state is then stated with S-7's sentence for it (not read, withheld, or failed after its read began); a control that was read and is out returns to the research lead."
+
+Two notes for the lead, not amendments. A fork reports that the spec leaves the serial relay undecided (SPEC-V2 §1); if the lead relays, the record header should name the relay operator as a reader of the same allowlist. The Neon review of the v2 build finished at 10:08 with no HIGH and nothing that overtakes this ruling; the Opus review was still running.
+
+## (a) PR #1004 scaffold, C5 rule 4: AMEND
+
+Mirroring the evaluator is right, and the reason string is the evaluator's (`bytes_analysis.py` at `8a5496581`, :1536 and :1573). Two points. "Report points descriptively only" must not print more than the evaluator emits at such a boundary: it gives a computed held-out point no H1 row at all, so no prediction, envelope or log ratio exists to describe. And "This branch was not reached: the released analysis has H1 answers at every boundary (lead, round 4)" is an outcome statement resting on the lead's reading, now on main in a document Ed will adopt. It should come from the record. Replace the rule's last three sentences with:
+
+> At that boundary, print no H1 word for any model, give the reason `H1 requires complete fit cells` verbatim, and report any computed held-out point only as its measured value and interval, with no word, answer, overlap reading, prediction, envelope or log ratio (the frozen evaluator emits none there). W6 and A4 do not apply. Whether this branch was reached is read from the release record: it was reached at a boundary if and only if the record's `unavailable` list has a row with that reason, and the renderer's reader check prints that count. The scaffold says nothing about the release until it does.
+
+A fork read PR #994's `active_resident_text` as printing the A4 form in this state; the #994 review should confirm it prints this rule's form.
+
+## (b) Round-cap exceptions
+
+**#1004 round 4: ENDORSE.** The tracked rule has no cap (`docs/orchestration.md` on main: "No fixed round caps"); the rule that matters is RL-230 §5.1. This PR is a draft for Ed that changes nothing in `paper1.md`, the three reviews converged in severity (2, 1, 0 HIGH), and every round-4 hunk answers a round-3 finding. Two conditions: the lead posts its delta check as a PR comment, because all four commits are Opus-built and nothing public shows the check happened; and the "not reached" sentence is replaced as in (a).
+
+**#1000 round 4: AMEND.** "Narrow (print size)" does not describe the delta. Commits `227adaa0e` and `ba3bed3d4` are +436 −249 in 8 files and +45 −21 in 3: a layout rewrite of the figure functions, RL-239's key sentences moved out of the figures into caption sidecars that only the paper build attaches, a change to the shared paper build, and one logic guard on the both-patterns test. Hosted CI skips the Matplotlib tests, and the lead's recorded check is a visual inspection of one figure on two variants. Those captions carry the readings that stop a figure from overclaiming, and no independent seat has looked at them in the real build. Replace the note with:
+
+> Round 4 was a layout round, not a sizing-only round. One fresh executing seat that is neither Sol nor the lead reviews `4e93cf40f..ba3bed3d4` with Matplotlib installed: all variants; Figures B, C and S1 at print size; the captions in the real paper build and in a standalone figure. It reports before any figure built by this pipeline enters `paper1.md` with released data. The merge stands.
+
+## (c) N1 registration round 2 (PR #1008, head `a78544f5b`)
+
+**E1 is the observed arm comparison only: ENDORSE.** The post-fence tail cannot be bounded by this design, and the registration now says so in a printed sentence.
+
+**One common standardization, qualitative transfer only: AMEND.** Equal bin weights in both arms are right. The transfer is not yet symmetric. §8.2 says "Any OUTSIDE word can describe the N1 arm comparison only" and says nothing of WITHIN, so a bad result is fenced off from Part 1 and a good one is not. A check that can only help is the first thing a referee will name. And "N1 provides a qualitative check of sensitivity to phase attribution in Part 1" reads as validation of a design that can no longer validate. Replace that template with:
+
+> On this stack and sampler, N1 compares Part 1's assignment of energy at the first-token edge with a gap-isolated estimate. It gives no effect size, direction or correction for any Part 1 number.
+
+Replace "Any OUTSIDE word can describe the N1 arm comparison only." with:
+
+> Every E1 word, WITHIN, OUTSIDE or INDETERMINATE, describes the N1 arm comparison, and each is read for Part 1 in the same way. A WITHIN word is not cited as confirming a Part 1 number. Where any cell's word is OUTSIDE, the paper prints beside it, and in Part 1's limitations: "N1 does not separate an error in Part 1's assignment at the first-token edge from an effect of the pause itself, so Part 1's phase split for {cells} carries this as an unresolved limitation."
+
+The code constant, its test and the §13 hash change in the same commit. This is pre-data.
+
+**E3 is descriptive: ENDORSE.** No threshold word remains. The pooled count sentence prints only with its by-span, by-edge-type table beside it or cited.
+
+**E2 like for like: ENDORSE.** It is now a diagnostic of the estimator against its own enclosure. The absence of an out-of-enclosure run is never cited as support for anything.
+
+**The first S4 Check is the single close: ENDORSE.** The Check is structural and sees no energy, and the close manifest is committed before the analysis may run. One correction to the status line, which says the registration is registered when merged "before the first counted span (S1) arms" while §10 says "Before S0": replace those words with "before the smoke span (S0) arms", and add "No byte of this file other than the freeze addendum changes after S0 arms; a change the smoke forces is a dated amendment that names what the smoke showed." Replace the authorship sentence with "First written by Claude Opus 5.5 (`op-n1-reg-1204`) and revised by Sol 6.2 (`sol-n1-reg-r2-1204`) under the lead's decisions of 2026-12-04; the final-head gate is named in the PR record."
+
+## (d) X4, the 4-bit and 8-bit pair: AMEND
+
+Exploratory, post hoc, descriptive and no quality axis are all right, and the text at PR #1005 already says most of it; the tool computes no ratio, difference or test. Three gaps remain. The pair does not isolate bytes: the two formats run different arithmetic kernels, and one model is in the fit set while the other is held out. "What the smaller format costs in quality" presupposes a direction. And no sentence commits the paper to printing every exploratory table whatever it shows, which is the only defence against a charge of picking. After "…not a paired contrast." add:
+
+> The two formats also run different arithmetic kernels, and one model is in the fit set while the other is held out, so the pair does not isolate the effect of bytes read and is not evidence for or against any registered line. No difference or ratio of the two is tested.
+
+Replace the last sentence with: "No output quality was measured for either format, so the table supports no statement about efficiency at equal quality."
+
+At the head of the exploratory block add: "These five analyses (enclosure, drift, H2 sensitivity, the format pair and the pack-wide divisor) are every exploratory analysis specified in response to review. Each is printed whatever it shows."
+
+## Paper-bound decisions I rule now
+
+1. **RL-230 §3.4 item 5 is amended (my own text).** It let Ed move the cutoff "only for a look whose reservation has not been made". That allows the control's cutoff to move after the idle-noise look has been read, and the idle-noise read informs the control's fate. RL-201 §5.2's principle forbids that (RLD:24953). Item 5 now reads: "Only by Ed's words in RUN_STATE, only for a look whose reservation has not been made, and only before the first executor read of either look has begun. A look that has run is never moved out. If a cutoff is moved after that first read has begun, the fixed forms that say a look's presence or absence was decided by date do not print for the moved look; the paper states the move, its date and that a look had been read, and the wording comes to the research lead."
+2. **RS713 is the cutoff of record for both looks:** 2026-12-14 23:59:59 PST. Ed's words were "aim for dec 14th". The lead's reading was recorded before any reservation, which is what the rule needs. A later statement that the date was only an aim is a move under item 5.
+3. **The rest-boundary answer prints.** The frozen evaluator computes the active-or-resident answer at all three boundaries (`BOUNDARIES` and the loop at `bytes_analysis.py:1505`), and registration §8 sets no boundary limit on it. PR #1005 has no print site for the rest answer, and the lead has read the outputs, so the gap cannot be left to choice. §7.5 prints it beside the rails and DC-input answers, in the same table and with the same templates and fills, whatever it is. The conclusion slot states all three in one sentence. The abstract may name fewer boundaries only if it names them.
+4. **Exploratory analyses have one labelled home in each part.** X1 and X2 move out of §6.2 and §6.5 into a block at the end of Part 1's results, under the same heading Part 2's block uses. A registered section may point to the block in one sentence with no number.
+5. **The host phrase in S-1 and S-7.** "The same measurement host (by its public host label)" does not print; it invites the question it avoids. Before print the lead compares the hardware token in one Paper 1 session's records with one `f2-inst` span's (two tokens, no energy). Equal: "the same laptop". Different: "a laptop of the same model", as RL-230 §3.6 already rules. If either record has no token, the sentence comes to me.
+6. **Citations.** The two arXiv citations PR #997 could not verify stay out until someone reads the source itself.
+7. **Deviation rows before the fill.** The RL-239 row (now only in PR #1005) and the new RL-201c row are on main before PR #994's fill merges.
+
+## Open, named, not ruled here
+
+Each needs a short packet; I could not rule them from code and text in this seat.
+
+- **For Ed, soonest:** main's protection must bind every actor before B23's opening anchor (see RL-242).
+- **The control's rail-anchor count.** RUN_STATE 720 records a refusal at certify with no count; RL-234 said to bring me the count. This gates the control against the cutoff.
+- **PR #997:** whether the table's "Primary" whole-machine energy is the same meter-only quantity as the replication line (needs Block 5 code), and whether §3.4's heading keeps the registered name.
+- **PR #998:** whether the enclosure table extends to the replication sessions; whether tables number by appearance or by assignment.
+- **PR #999's shells marked "drafted, not ruled":** the §5.6 idle-noise read sentence, RL-9's pilot wording, and S-7's "collected" for a look that has not run by the cutoff.
+- **The lead's unnumbered paper edits of 4 December,** as one batch: PR #998 F7's five narrowed phrases, the review-fix list's estimand sentence, floor definition and precommitment-exposure sentence, and PR #1005's new branch 6.5.T9 and fill `P1-BY-FITRANGE`.
+- **ALIGN case F** (a confirmed instrument read failure) and the joint failure wording.
+- **The A02 seat's model.** PR #986 is now a mixed Mythos and Sol build, so RL-230 §5.2's "a Sol seat" no longer names a clean non-builder.
+- **Mine:** the `lm-inst-01` cold pass, after the stamps-only pass on the real copy.
+
+## Checked, and not
+
+- **Run or read by me:** the eight rulings; RL-230 §3.4 to §3.8; SPEC-V2 §3 and §4 and its digest; the scaffold's C5 rules and state table at PR #1004's head; registration §8, §10 and §11 line 370 at `8a5496581`; the digest counts in the two record files; the `meter_absent` probe at `5bc626582` (re-run); RL-202a §2, RL-234 §2, RL-236 §2, RL-236a; main's branch protection; the round-4 commits of #1000; the N1 registration's status line and §8 at `a78544f5b`; the origin commit of the branch endings; the Part 2 branch texts at PR #1005's head.
+- **Taken from forks and not re-run:** the activity-log times for the predictions push; the family table in #1005; the four reviews' blinding lines; the N1 decision function's direction; the review counts for #1004 and #1000; the `active_resident_text` reading in #994.
+- **Not checked:** any released output, so not whether any conditional sentence above applies; the N1 code fixes (no test run); PR #1007; the rendered PDF; F4's timing claim in RL-237; whether real outputs carry what the pack-wide table needs; the Opus review of #1006 v2 and the N1 round-2 builder's report, both unfinished when I wrote.
+
+## Blind status and data rules
+
+I opened no custody, no look value and no BYTES output. The two release-record files were touched only by a count of two digest strings. `paper1.md` was read through a digit mask, with these slips, none an energy or power value: one spelled-out count from a Part 1 sentence passed the mask; one design sentence about the roster's ranges and the release-timeline sentence were read with decimals masked only. Registration §10 printed its design expectation and reference quantiles. Two forks disclosed that greps printed the public registration's pilot lines and one old public RUN_STATE line with exploratory suite energies; neither was used. The public scaffold told me that the missing-fit-cell branch "was not reached", which is an outcome fact about the release; it does not bear on any choice above. `LEAD-PENDING.md` was not opened; the extract's lines were cut at 200 characters. This report carries no lead-only value.
