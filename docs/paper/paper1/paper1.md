@@ -53,7 +53,12 @@ direction; we describe the controls that kept the agents from changing what was 
 those controls failed.
 <!-- RL-201 §2.2: if the record gives no active-or-resident answer at a boundary, the
 abstract says "no active-or-resident answer at ⟨boundary⟩". Do not substitute `mixed`
-or summarize the available MoE words as an answer. -->
+or summarize the available MoE words as an answer. RL-243 (3c04907f3), paper-bound decision 3: the
+abstract may name fewer boundaries than the three answers only if it names them, as it does here (rails and
+DC input; the rest answer is in Section 7.5 and the conclusion). RL-243, RL-239 amendment: where the abstract
+quotes an `active` answer at a boundary whose record shows `bytes_below` on all three MoE models, it also
+prints that boundary's conditional sentence ("At this boundary the bytes line also underpredicts all three MoE
+models: …", branch 6.5.A1b), and otherwise does not. -->
 
 ## 1. Introduction
 
@@ -1447,15 +1452,17 @@ applies. No family spans H1 and H2, two boundaries, or two selections or bases.
 | Labelled alternatives | The OLS interval beside each primary interval and, at DC input and rest, the label-offset alternative | As the primary interval | The primary interval's critical value; the label-offset interval adds the coefficient's offset term | As the primary fit; the label-offset interval is also unavailable, with the record's flag, where the meter response bounds are missing | Nothing new: a zero or sign statement at DC input or rest is made under both intervals, and where they differ neither is chosen | The label-offset interval holds the observed regressors fixed |
 | Sensitivity and description lines | Words, answers and fits on the flagged-inclusive selection or idle-subtracted basis; the two-pass H2 line; per-pass words; leave-one-out predictions; log ratios; the word count without Llama-3.3-70B† | As their primary line | The same rules: 21 for H1 cells and k counted per selection, basis and boundary for H2. The two-pass H2 line, printed whenever a model has no point or used the one-pass fallback, reuses the matching primary line's k whatever number of intervals it emits | As their primary line | Nothing: description and sensitivity, not further confirmations | — |
 
-*Table 15. BYTES error-control families as implemented in the frozen analysis. Levels are nominal two-sided
-error rates per interval; a family's divisor is fixed as shown, and B is never widened. Registration §10
-describes one pack-wide family; the paper keeps that sentence and claims only what this table sets out, a
-recorded deviation. † Per-request decode durations of this model's pass-1 session were read and
+*Table 15. BYTES error-control families, with the divisors that registration §10 fixes and the frozen analysis
+applies. Levels are nominal two-sided error rates per interval; a family's divisor is fixed as shown, and B is
+never widened. Registration §10's first sentence describes one pack-wide family; the paper keeps that sentence,
+claims only what this table sets out, and records the difference in the deviation log. † Per-request decode durations of this model's pass-1 session were read and
 published before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model
 stays in the registered families.*
 <!-- Table 15 is the family table that RL-237 item 2 (ddcece181) places beside registration §10's sentence; the
 Multiplicity paragraph (PR #995) cites it, resolving its placeholder P1-FAMILY-TABLE. Reviewer-fix P3, simulated
-statistics review concern 2. New main tables of this region start at 15 (lead, 2026-12-04 03:56). Sources:
+statistics review concern 2. New main tables of this region start at 15 (lead, 2026-12-04 03:56). The caption's
+first and third sentences follow RL-243's RL-237 amendment (3c04907f3): the registration fixed these divisors,
+and the analysis did not depart from them; the registered sentence overstates what they guarantee. Sources:
 registration §10; 8a5496581:joulewise/bytes_analysis.py (same blob as f6304fcba): H1_CHECKS and h1_checks() (lines
 31, 398-404), the H1 cell half-width in _phase_cell() (1297), freeze_lines() and h1_point() (88-120),
 active_or_resident() (123-135), ols() (159-230), h2() (250 on: k at 306, critical value at 311), evaluate()
@@ -1621,7 +1628,9 @@ the figures print the same label. No value in this draft. PR #994's renderer has
 to that pass's fit-set points, as description. Columns: the word, or for a model without a point `missing`
 and the reason; the measured interval for e; and for each hypothesis (b, R, τ) its envelope,
 whether that envelope overlaps the measured one (consistent: yes or no) and ln(e_measured/e_predicted).
-At a boundary whose record gives "H1 requires complete fit cells", no model has a word (branch 6.5.F1).
+Below the word rows, one row per boundary (rails, DC input and rest) gives the active-or-resident answer, or
+the reason there is none. At a boundary whose record gives "H1 requires complete fit cells", no model has a
+word and there is no answer (branch 6.5.F1).
 Intervals are in J per decode forward pass to 6 decimals; log ratios to 4 decimals, printed whatever the
 word and undefined when either energy is not positive. A positive log ratio means that the line predicts less
 energy than was measured; the direction of a miss is read from the interval endpoints. Consistency
@@ -1681,16 +1690,19 @@ The clause concerns pass status only. It says nothing about the frozen fit lines
 deleted per boundary from the record's H1 status and reason alone (`H1 requires complete fit cells`), whether
 or not the clause prints (review of PR #1005, finding 5; lead, round 3). -->
 
-The three MoE models decide between the hypotheses: their words, read one model at a time, and the
-active-or-resident answer below are the test. Dense held-out models test linearity over the format-derived
-bytes range; their small rival splits do not identify the hypothesis.
+The registered comparison is read on the three MoE models: their words, one model at a time, and the
+active-or-resident answer below. It is a comparison of predictions, not a test of mechanism. Dense held-out
+models test linearity over the format-derived bytes range; their small rival splits do not identify the
+hypothesis.
+<!-- RL-243, RL-239 amendment, item 4 (3c04907f3): the first two sentences replace "The three MoE models decide
+between the hypotheses: their words, read one model at a time, and the active-or-resident answer below are
+the test.", verbatim. -->
 
 **Literal readings.** Beside each registered word and answer the paper states what was observed, in the
 terms of the envelopes:
 
 - `bytes`, `resident` or `time`: of the three envelopes, only that line's overlapped the model's measured
-  interval. The time line is a straight line in τ with an intercept, so its overlap alone does not show that
-  power was constant across models;
+  interval;
 - `unresolved`: two or three envelopes overlapped it;
 - `neither`: all three envelopes were disjoint from it; whether each envelope lay above or below the measured
   interval, read from the interval endpoints in Table 9, gives the direction of each miss;
@@ -1710,18 +1722,19 @@ For each held-out model and boundary, the word is interpreted by exactly one of 
 
 **[BRANCH 6.5.W1 — word `bytes`]** Only the line in bytes read per pass predicts this model's decode energy per
 pass within the registered uncertainty; the lines in resident size and in decode time do not. The word is a
-predictive comparison of three frozen lines fitted on three dense models. Because the MoE models also differ
-from the dense fit set in kernels and architecture, it does not identify which physical traffic sets the
-energy. **[END BRANCH 6.5.W1]**
+predictive comparison of three frozen lines fitted on three dense models. A held-out model also differs from
+the fit set in other ways (kernels, architecture, weight format), so the word does not identify which
+physical traffic sets the energy. **[END BRANCH 6.5.W1]**
 
 **[BRANCH 6.5.W2 — word `resident`]** Only the line in resident size predicts this model's energy per pass; the
 bytes and time lines do not. The word is a predictive comparison of three frozen lines fitted on three dense
-models. Because the MoE models also differ from the dense fit set in kernels and architecture, it does not
-identify which physical traffic sets the energy. **[END BRANCH 6.5.W2]**
+models. A held-out model also differs from the fit set in other ways (kernels, architecture, weight format),
+so the word does not identify which physical traffic sets the energy. **[END BRANCH 6.5.W2]**
 
-**[BRANCH 6.5.W3 — word `time`]** Only the line in decode time predicts this model's energy per pass. Energy per
-pass then tracks how long each pass takes, consistent with a roughly constant power draw across models, more
-closely than it tracks either byte count. **[END BRANCH 6.5.W3]**
+**[BRANCH 6.5.W3 — word `time`]** Only the line in decode time predicts this model's energy per pass. The word
+is a predictive comparison of three frozen lines fitted on three dense models. A held-out model also differs
+from the fit set in other ways (kernels, architecture, weight format), so the word does not identify which
+physical traffic sets the energy. **[END BRANCH 6.5.W3]**
 
 **[BRANCH 6.5.W4 — word `unresolved`]** Two or more lines predict this model within the registered uncertainty,
 so the test cannot tell them apart for this model. For a dense model this is the expected result: dense held-out
@@ -1732,12 +1745,13 @@ hypothesis. **[END BRANCH 6.5.W4]**
 registered uncertainty. The log ratios ({{FILL: P1-BY-LOGR | for this model and boundary, ln(measured/predicted) under each line}}) give the size and direction of each miss. A log ratio is
 undefined, and printed as such, when either energy is not positive; the direction of that miss is then read
 from the interval endpoints in Table 9. **[END BRANCH 6.5.W5]**
-<!-- RL-239 item 2 (f331fa3a5): W1, W2 and W5 keep their first sentences and words; the mechanism endings are
-replaced by the ruling's texts, verbatim (W5's "(…)" holds the P1-BY-LOGR fill). W3 and W4 are unchanged. The
-sentence after W5's ruled text is its availability qualifier (review of PR #1005, finding 9; lead, round 3,
-2026-12-04 10:10 PST): frozen h1_point() prints a null log ratio when either energy is not positive. W3's
-constant-power gloss is limited by the adjacent literal reading for `time` above, not edited. The ruled texts and
-their placeholder substitutions are kept in docs/paper/paper1/drafts/rl239-branch-template.md. -->
+<!-- RL-239 item 2 (f331fa3a5) as amended by RL-243 (3c04907f3): W1, W2 and W5 keep their first sentences and
+words; the endings are replaced by the rulings' texts, verbatim (W5's "(…)" holds the P1-BY-LOGR fill). W1, W2
+and W3 carry RL-243's two-sentence caveat, which replaces RL-239's; W3 keeps its first sentence and loses its
+constant-power ending (RL-243). W4 is unchanged. The sentence after W5's ruled text is its availability
+qualifier (review of PR #1005, finding 9; lead, round 3, 2026-12-04 10:10 PST): frozen h1_point() prints a null
+log ratio when either energy is not positive. The ruled texts and their placeholder substitutions are kept in
+docs/paper/paper1/drafts/rl239-branch-template.md. -->
 
 **[BRANCH 6.5.W6a — no word: both passes withheld-missing]** ⟨Model⟩ has no point and no H1 word at
 ⟨boundary⟩: the withheld rows of both of its passes were missing (flag `bytes.withheld_missing`; ⟨n₁⟩ and
@@ -1763,8 +1777,11 @@ table means only that there is no H1 word (deviation BY-LABEL-1). **[END BRANCH 
 (⟨k⟩ of the three MoE models had a point)" and branch 6.5.A4 applies. For a boundary whose record gives the
 reason "H1 requires complete fit cells", the fill reads "no answer (H1 requires complete fit cells)" and branch
 6.5.F1 applies instead of A4. Keep 6.5.A3 only when all three MoE models have a point and the record's answer
-is `mixed`. The rest answer is printed here only: the abstract and the conclusion keep the rails and DC input
-scope that RL-201 rules (scaffold C7-R). Its branch, A1 to A4 or F1, is chosen like the others. -->
+is `mixed`. RL-243, paper-bound decision 3 (3c04907f3): the rest answer prints here beside the rails and DC-input
+answers whatever it is, with the same templates and fills, and in the same answer table, which the PR #994
+renderer appends to Table 9 for all three boundaries. Its branch, A1 to A4 or F1, is chosen like the others. The
+conclusion states all three answers in one sentence; the abstract may name fewer boundaries only if it names
+them. -->
 
 **What the answer says.** The answer is read at each boundary from six of its 21 H1 checks, the bytes and
 resident checks of the three MoE models, and adds nothing to the family. For each MoE model the record
@@ -1773,39 +1790,49 @@ resident-size line overpredicts) and whether the bytes envelope lies wholly belo
 underpredicts). `active` records the first on all three models, `resident` the second on all three, and
 `mixed` that neither holds on all three. `active` does not by itself show that the bytes line succeeded, nor
 `resident` that the resident line did; beside either, the paper prints for each MoE model which of the bytes
-and time envelopes overlapped the measured interval and the sign of each miss. If the record shows both
-patterns on all three models, the registered rule still prints `active`, because it checks the resident
-pattern first; only in that case does branch 6.5.A1 add a reading that names both misses. Whether a given
-line's envelope overlaps a given MoE model is in that model's consistency columns in Table 9; its H1 word
-names a line only when that line's envelope alone overlaps.
+and time envelopes overlapped the measured interval and the sign of each miss. The registered rule checks the
+resident pattern first, so it prints `active` whether or not the bytes line also misses.
+**[BRANCH 6.5.AWb — at ⟨boundary⟩ the answer is `active` and the record shows `bytes_below` on all three MoE
+models; one copy per such boundary]** At ⟨boundary⟩ the bytes line also underpredicts all three MoE models: each
+measured interval lay wholly below the resident-size envelope and wholly above the bytes envelope, so neither
+line predicts these models within the registered uncertainty. **[END BRANCH 6.5.AWb]** Whether a given line's
+envelope overlaps a given MoE model is in that model's consistency columns in Table 9; its H1 word names a line
+only when that line's envelope alone overlaps.
 <!-- Registered meaning: registration §8 (active, then resident, otherwise mixed) and
 8a5496581:joulewise/bytes_analysis.py active_or_resident() (same blob as f6304fcba; resident_above =
 resident inconsistent with prediction_lower > measured_upper; bytes_below = bytes inconsistent with
-prediction_upper < measured_lower; `active` tested first). RL-239's precedence sentence and directional
-reading (f331fa3a5, items 1-2) are printed verbatim, and only, in branch 6.5.A1b, which is kept only when both
-recorded patterns hold (lead, round 3, review of PR #1005 finding 2; scaffold C5 rule 6). The PR #994 renderer
-prints both misses per model and, under RL-239 item 4, the fill P1-BY-AR-MISSES. -->
+prediction_upper < measured_lower; `active` tested first). The precedence sentence is A1's last ruled sentence
+(RL-243, RL-239 amendment, 3c04907f3), repeated here as a statement of the rule. Branch 6.5.AWb is RL-243's
+conditional sentence, printed "here, in 'What the answer says'" only when the record shows it: keep one copy for
+each boundary whose answer is `active` and whose record's `misses` rows have `bytes_below` true for all three
+MoE models (resident_above is then true on all three, since the answer is `active`); delete it otherwise. Its
+only change from the ruled text is "At this boundary" → "At ⟨boundary⟩", the boundary's name, because this
+paragraph covers all three boundaries. The PR #994 renderer prints both misses per model and, under RL-239
+item 4, the fill P1-BY-AR-MISSES. -->
 
 **[BRANCH 6.5.A1 — `active`]** On all three MoE models, the resident-size line overpredicts the measured energy
 per pass beyond the registered uncertainty. The registered answer is therefore `active`. The answer records the
-resident-size line's failure on all three MoE models. It does not by itself show that the bytes line
-succeeded: {{FILL: P1-BY-AR-MISSES | for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. **[BRANCH 6.5.A1b — the record shows `resident_above` and
-`bytes_below` on all three MoE models]** When the bytes line also underpredicts all
-three, the registered rule still prints `active` (it checks the resident pattern first). The paper then reads
-the result as: measured energy per pass lay below what resident size predicts and above what active bytes
-predict. **[END BRANCH 6.5.A1b]** **[END BRANCH 6.5.A1]**
-<!-- Branch 6.5.A1b (lead, round 3, 2026-12-04 10:10 PST; review of PR #1005, finding 2; scaffold C5 rule 6):
-keep it only when, at this boundary, every one of the three MoE rows of the record's `misses` has both
-`resident_above` and `bytes_below` true. Otherwise delete it, and A1 ends at the P1-BY-AR-MISSES fill: A1's
-first sentence is the literal reading, and the fill prints each MoE model's misses, whose counts per line the
-sidecar of Figure 6 also gives. Kept, A1 and A1b together are RL-239's A1 text, verbatim. The
-figure pipeline gates its caption sentence the same way (scripts/bytes_figures.py, _moe_summary()). -->
+resident-size line's overprediction on all three MoE models. It does not by itself show that the bytes line
+succeeded: {{FILL: P1-BY-AR-MISSES | for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. The registered rule checks the resident pattern first, so it
+prints `active` whether or not the bytes line also misses. **[BRANCH 6.5.A1b — the record shows `bytes_below`
+on all three MoE models at this boundary]** At this boundary the bytes line also underpredicts all three MoE
+models: each measured interval lay wholly below the resident-size envelope and wholly above the bytes envelope,
+so neither line predicts these models within the registered uncertainty. **[END BRANCH 6.5.A1b]**
+**[END BRANCH 6.5.A1]**
+<!-- RL-243, RL-239 amendment (3c04907f3): A1's text after "beyond the registered uncertainty." is the ruling's
+replacement, verbatim, and A1b is its conditional sentence, verbatim. Keep A1b only when, at this boundary,
+the record's checks show the bytes envelope wholly below the measured interval for all three MoE models: each
+of the three MoE rows of the record's `misses` has `bytes_below` true (`resident_above` is then true on all
+three, since the answer is `active`). Otherwise delete it, here, in branch 6.5.AWb above, and wherever the
+abstract or conclusion quote the answer. The figure pipeline gates its caption sentence on the same condition
+(scripts/bytes_figures.py, _moe_summary()), but at 462f97b88 that sentence is still RL-239's withdrawn reading
+("Measured energy per pass lay below …"); that file is outside this PR and is flagged to the lead. -->
 
 **[BRANCH 6.5.A2 — `resident`]** On all three MoE models, the bytes line underpredicts the measured energy per pass
 beyond the registered uncertainty. The registered answer is therefore `resident`. The answer records the bytes
 line's underprediction. It does not by itself show that the resident line succeeded; {{FILL: P1-BY-AR-MISSES | for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. **[END BRANCH 6.5.A2]**
-<!-- RL-239 item 2 (f331fa3a5): A1 and A2 end after "beyond the registered uncertainty." and continue with the
-ruling's texts, verbatim. RL-239 writes A2's P1-BY-AR-MISSES marker in short form, the id without a
+<!-- RL-239 item 2 (f331fa3a5): A2 ends after "beyond the registered uncertainty." and continues with the
+ruling's text, verbatim (A1's text is RL-243's, above). RL-239 writes A2's P1-BY-AR-MISSES marker in short form, the id without a
 description; the description is repeated here because the fill tools match only the "id | description" form,
 and the printed text is the same.
 The fill is rendered by PR #994 from h1.json checks per MoE model and boundary (RL-239 item 4). -->
@@ -1823,15 +1850,25 @@ bytes is made at this boundary. **[END BRANCH 6.5.A4]**
 At ⟨boundary⟩ the committed predictions hold no frozen lines, because a fit-set cell was unavailable
 (⟨fit-set model and the record's reason⟩). No H1 word is printed for any held-out model at this boundary,
 and no active-or-resident answer: H1 requires complete fit cells. Any held-out model with a computed point
-there is reported descriptively only, in Table 8, with no word, answer or overlap reading. Branches 6.5.W6a to
-6.5.W6c and 6.5.A4 do not apply at this boundary. **[END BRANCH 6.5.F1]**
-<!-- Branch 6.5.F1 (lead, round 3, 2026-12-04 10:10 PST; review of PR #1005, finding 5) mirrors the merged
-scaffold's C5 rule 4 (lead, round 4). Keep it for a boundary whose record's H1 status is unavailable with the
-reason "H1 requires complete fit cells" (frozen evaluate(), 8a5496581:joulewise/bytes_analysis.py, the
-`unavailable` entry and the MoE row's reason, when the stage-1 rival lines for that selection, basis and
-boundary are null). The evaluator then emits no word row for a computed held-out point; it may still emit
-description-only per-pass rows where a single pass's fit set is complete, and those are not printed as words
-under this branch. Delete F1 otherwise. -->
+there is reported only as its measured value and interval, in Table 8, with no word, answer, overlap reading,
+prediction, envelope or log ratio; the analysis emits none there. Branches 6.5.W6a to 6.5.W6c and 6.5.A4 do
+not apply at this boundary. **[END BRANCH 6.5.F1]**
+<!-- Branch 6.5.F1 (lead, round 3, 2026-12-04 10:10 PST; review of PR #1005, finding 5) mirrors the scaffold's
+C5 rule 4 as amended by RL-243 (a) (3c04907f3): measured value and interval only, no prediction, envelope or
+log ratio. Keep it for a boundary if and only if the record's `unavailable` list has a row with the reason
+"H1 requires complete fit cells" for that boundary (frozen evaluate(), 8a5496581:joulewise/bytes_analysis.py,
+when the stage-1 rival lines for that selection, basis and boundary are null; the PR #994 renderer's reader
+check prints that count). The evaluator then emits no word row for a computed held-out point; it may still
+emit description-only per-pass rows where a single pass's fit set is complete, and those are not printed as
+words under this branch. Delete F1 otherwise. -->
+
+The interpretive endings first drafted for the `bytes`, `resident`, `time` and `neither` words and for the two
+answers were withdrawn on 4 December 2026 after review. Five were withdrawn by a ruling whose author had read
+the released outputs, and the sixth by a reviewer who had not; the withdrawn sentences are quoted in the
+deviation log.
+<!-- RL-243, RL-239 amendment, item 4 (3c04907f3): printed once, after the branch list, verbatim. The six
+endings (W1, W2, W3, W5, A1 and A2 at paper draft 037582d69) are quoted in docs/bytes/DEVIATION-LOG.md, the
+RL-239 row. -->
 
 **H2.** {{FILL: P1-BY-H2-TABLE | Table 10, per boundary and basis: each fit's n, p, df, status and k; ε (simple), ε and ρ (resident-extended), tier ε and ρ, with HC3 primary intervals and OLS errors; tier deviations of each non-tier model with both parts of their intervals; the rest fit with λ, ε_rest, VIF and r; leave-one-out predictions as description; at DC input and rest the label-offset alternative interval and dβ/dδ in J/GB per ms}}
 
@@ -1963,9 +2000,17 @@ models with two passes as a labelled sensitivity line ({{FILL: P1-BY-H2-TWOPASS 
 description: its critical values reuse the primary line's divisor k rather than a count of its own
 intervals, and it decides nothing. **[END BRANCH 6.5.P1]**
 
-**Exploratory analyses** (post hoc, in response to review; not registered results). The two tables below were
+**Exploratory analyses (added in response to review).** These five analyses (enclosure, drift, H2
+sensitivity, the format pair and the pack-wide divisor) are every exploratory analysis specified in response
+to review. Each is printed whatever it shows. The enclosure and drift analyses concern Part 1 and are printed
+with its results; the other three follow. They are post hoc and are not registered results: they were
 specified after the stage-2 release and are to be computed from its released outputs. They change no number
 above, and nothing in the registered analysis depends on them.
+<!-- RL-243 (3c04907f3), (d) X4: the first two sentences are the ruled head-of-block sentences, verbatim.
+RL-243, paper-bound decision 4, and the lead's round-4 brief (2026-12-04): this is Part 2's one labelled home
+for its exploratory analyses, and Part 1's block (X1 enclosure and X2 drift, moved out of Sections 6.2 and
+6.5) uses the same label, "Exploratory analyses (added in response to review)". The third sentence is the
+writer's pointer to that block. -->
 
 *Sensitivity of H2 to single models and sessions.* Table [P1-H2-SENS] shows how far ε and ρ move when one model
 or one sub-pack session is left out. It also gives the model with the largest leverage, the correlation of the
@@ -1990,8 +2035,14 @@ registered families.*
 the same architecture with about twice its bytes per token (Section 7.2). Table [P1-QUANT-PAIR] sets the two
 side by side at the rails and the DC input: energy and time per decode forward pass, by measurement pass, and
 the format-derived weight bytes each must store. The two ran in different sub-pack sessions, so the comparison
-is descriptive across sessions, not a paired contrast. No output-quality comparison of the pair was made, so
-the table says nothing about what the smaller format costs in quality.
+is descriptive across sessions, not a paired contrast. The two formats also run different arithmetic kernels,
+and one model is in the fit set while the other is held out, so the pair does not isolate the effect of bytes
+read and is not evidence for or against any registered line. No difference or ratio of the two is tested. No
+output quality was measured for either format, so the table supports no statement about efficiency at equal
+quality.
+<!-- RL-243 (3c04907f3), (d) X4: the two sentences after "…not a paired contrast." are added, and the last
+sentence replaces "No output-quality comparison of the pair was made, so the table says nothing about what the
+smaller format costs in quality.", verbatim. -->
 
 *Table [P1-QUANT-PAIR]. Placeholder; exploratory (post hoc, reviewer response), descriptive. For Qwen3-8B at 4
 and 8 bits, at the rails and the DC input, on the gross and idle-subtracted bases: the format-derived weight
@@ -2000,6 +2051,28 @@ decode time (s), and both per decode forward pass (512 decode forward passes, on
 token); and each model's combined point and interval in J per decode forward pass. To be computed by the lead
 from the released stage-2 analysis output with `scripts/p1_explore.py quant-pair` (PR #1001); no value is
 printed in this draft.*
+
+*One divisor across the pack.* Table [P1-PACKWIDE] repeats, on the primary selection and gross basis at the
+three boundaries, every H1 check and every primary H2 interval with one divisor: the sum of the family sizes
+the record prints (92 at full roster: 3 × 21 H1 checks, and 9, 9 and 11 H2 intervals). It uses the frozen
+analysis's own functions on the released inputs and changes nothing else (Section 7.3 and Table 15 give the
+registered divisors). It gives each held-out model's word, each boundary's answer and each primary H2
+interval at both divisors. No registered word, answer or interval is replaced by it.
+
+*Table [P1-PACKWIDE]. Placeholder; exploratory (post hoc, reviewer response). On the primary selection and gross
+basis, at the rails, the DC input and the rest: each held-out model's H1 word, each boundary's
+active-or-resident answer and each primary H2 interval, at the registered divisor and at the pack-wide divisor.
+The tool first reproduces every registered word, answer and primary interval exactly at the registered
+divisors; if it cannot, this table is replaced by one sentence saying so. To be computed once by the lead from
+the released stage-2 analysis output with `scripts/p1_explore.py x5-packwide` (PR #1012), the route of the
+other exploratory tables; no value is printed in this draft. Llama-3.3-70B is marked † in every row that
+names it. † Per-request decode durations of this model's pass-1 session were read and published before the
+stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
+families.*
+<!-- RL-243, RL-237 amendment, item 4 (3c04907f3): the pack-wide divisor, X5. The tool is built in PR #1012
+(explore/2026-12-04-p1-packwide, head 081d5df59 when this was written; its refusal sentence is
+PACKWIDE_REFUSAL in scripts/p1_explore.py). Table 15's caption and the multiplicity paragraph of Section 7.3
+(RL-237 amendment, PR #1011) point here. -->
 <!-- Reviewer-fix P2 (exploratory LOO-model, LOO-subpack and leverage table; X3) and P4 (8B 4-bit vs 8-bit;
 X4); simulated systems review concerns 3 and 5, measurement concern 5, statistics concern 3. Contents follow
 scripts/p1_explore.py at PR #1001 head 12ea4b11d (h2_sens: power_fits, predictor_diagnostics, energy_fit,
@@ -2430,10 +2503,14 @@ unchanged. Authority: analysis plan §6; RL-4(viii). -->
 The 8B model used more gross processor-rail energy per request than the 1.7B model in both phases: by 146.63 J in decode (decision interval [141.35, 151.91] J) and by 101.81 J in 2,048-token prefill ([95.80, 107.82] J). Each contrast was *direction supported* at claim level L2 under the registered claim gate in one session, and each *replicated* under the registered definition: every one of the three replication contrast sessions gave the same outcome word and sign. Phase attribution is reported without a measured instrument phase-accounting check.
 <!-- FACT H22: RL-5 item 5; R2P P11; paper-audit C-10. Unconditional resolution gloss removed. -->
 
-**[BRANCH 9.B — BYTES]** {{FILL: P1-BY-CONCLUSION | one sentence: the H1 words for the MoE models and the active-or-resident answer at rails and DC input, and the primary ε, in the registered wording; with the dense-model sentence}} **[END BRANCH 9.B]**
+**[BRANCH 9.B — BYTES]** {{FILL: P1-BY-CONCLUSION | the H1 words for the MoE models; one sentence stating the active-or-resident answers at the rails, the DC input and the rest; the primary ε; in the registered wording; with the dense-model sentence}} **[END BRANCH 9.B]**
 <!-- RL-201 §2.2: if the record gives no active-or-resident answer at a boundary, the
 conclusion says "no active-or-resident answer at ⟨boundary⟩". Do not substitute `mixed`
-or summarize the available MoE words as an answer. -->
+or summarize the available MoE words as an answer. RL-243 (3c04907f3), paper-bound decision 3: the
+conclusion states all three answers, the rest's included, in one sentence (the PR #994 renderer's conclusion
+slot covers all three boundaries). RL-243, RL-239 amendment: for each boundary whose quoted answer is `active`
+and whose record shows `bytes_below` on all three MoE models, the conclusion also prints that boundary's
+conditional sentence (branch 6.5.A1b), and otherwise does not. -->
 
 These methods need only interval-average power records, so they can be applied to other software power
 counters; we have applied them to one. As for the automation, agents could run this study because the rules that
@@ -2590,38 +2667,51 @@ its condition holds:
 - *Agreement stop* (RL-235 §4.2): the paragraph of Section 7.5 beginning "The first stage-2 comparison
   stopped".
 
-Part 2 (BYTES) sentences fixed by a research-lead ruling made after the ruler had read the released stage-2
-outputs (RL-239, 2026-12-04; the four reviews that prompted it had not seen them). Each narrows a claim and
-changes no word, estimator, threshold, population or decision rule:
+Part 2 (BYTES) sentences fixed by two research-lead rulings on branch texts drafted before the outcome:
+RL-239 (2026-12-04), made after the ruler had read the released stage-2 outputs, and its amendment RL-243
+(2026-12-04), by a research lead who had not read them; the reviews that prompted both had not seen them.
+Each narrows a claim and changes no word, estimator, threshold, population or decision rule:
 
 - *Envelope* (RL-239 item 3): the term is defined once, at first use, in the caption of Figure 4. Later
   explanatory text says "envelope", and registered sentences keep "prediction interval".
-- *Words `bytes` and `resident`*, branches 6.5.W1 and W2, after their first sentences (RL-239 item 2): "The word
-  is a predictive comparison of three frozen lines fitted on three dense models. Because the MoE models also
-  differ from the dense fit set in kernels and architecture, it does not identify which physical traffic sets
-  the energy."
+- *Words `bytes`, `resident` and `time`*, branches 6.5.W1, W2 and W3, after their first sentences (RL-239
+  item 2, as amended by RL-243): "The word is a predictive comparison of three frozen lines fitted on three
+  dense models. A held-out model also differs from the fit set in other ways (kernels, architecture, weight
+  format), so the word does not identify which physical traffic sets the energy."
 - *Word `neither`*, branch 6.5.W5 (RL-239 item 2): "No registered line predicts this model's energy per pass
   within the registered uncertainty. The log ratios (⟨log ratios⟩) give the size and direction of each miss."
-- *Answer `active`*, branch 6.5.A1, after its first sentence (RL-239 item 2): "The registered answer is
-  therefore `active`. The answer records the resident-size line's failure on all three MoE models. It does
-  not by itself show that the bytes line succeeded: ⟨for each MoE model, whether the bytes and time envelopes
-  overlapped the measured interval, and the sign of each miss⟩." RL-239's last two sentences for this
-  branch, the precedence rule and a reading that names both misses, are printed only where the record shows
-  both patterns on all three MoE models (branch 6.5.A1b).
+- *Answer `active`*, branch 6.5.A1, after its first sentence (RL-243, replacing RL-239's text): "The
+  registered answer is therefore `active`. The answer records the resident-size line's overprediction on all
+  three MoE models. It does not by itself show that the bytes line succeeded: ⟨for each MoE model, whether
+  the bytes and time envelopes overlapped the measured interval, and the sign of each miss⟩. The registered
+  rule checks the resident pattern first, so it prints `active` whether or not the bytes line also misses."
+  Only where the record shows the bytes envelope wholly below the measured interval for all three MoE models
+  at that boundary, there (branch 6.5.A1b), in "What the answer says" and wherever the abstract or the
+  conclusion quote the answer (RL-243): "At this boundary the bytes line also underpredicts all three MoE
+  models: each measured interval lay wholly below the resident-size envelope and wholly above the bytes
+  envelope, so neither line predicts these models within the registered uncertainty."
 - *Answer `resident`*, branch 6.5.A2, after its first sentence (RL-239 item 2): "The registered answer is
   therefore `resident`. The answer records the bytes line's underprediction. It does not by itself show that
   the resident line succeeded; ⟨the same misses⟩."
+- *The registered comparison*, Section 7.5 (RL-243): "The registered comparison is read on the three MoE
+  models: their words, one model at a time, and the active-or-resident answer below. It is a comparison of
+  predictions, not a test of mechanism."
+- *Withdrawn endings*, Section 7.5, once after the branch list (RL-243): "The interpretive endings first
+  drafted for the `bytes`, `resident`, `time` and `neither` words and for the two answers were withdrawn on 4
+  December 2026 after review. Five were withdrawn by a ruling whose author had read the released outputs, and
+  the sixth by a reviewer who had not; the withdrawn sentences are quoted in the deviation log."
 
-Later on 2026-12-04, decisions by the same lead, who had read the released outputs, on an independent review
-of Section 7 that had not seen them narrowed four more Part 2 texts, again changing no word, estimator,
-threshold, population or decision rule: branch 6.5.A1 prints RL-239's last two sentences only under the
-condition above; branch 6.5.W5 adds when a log ratio is undefined; branches 6.5.H1 and 6.5.H2 print ρ's
-signed interval and the registered criterion beside the flag and read ρ as a fitted association; and the new
-branch 6.5.F1 prints the analysis's refusal, "H1 requires complete fit cells", where the fit lines are
-incomplete. The deviation log records them.
-<!-- Review of PR #1005 (Sol, 2026-12-04), findings 2, 5, 6 and 9; lead's round-3 decisions, 2026-12-04 10:10
-PST; docs/bytes/DEVIATION-LOG.md row 3 (ruling id pending). The verbatim RL-239 texts and their placeholder
-substitutions are in docs/paper/paper1/drafts/rl239-branch-template.md. -->
+Later on 2026-12-04, decisions by the lead who wrote RL-239, and who had read the released outputs, on an
+independent review of Section 7 that had not seen them narrowed three more Part 2 texts, again changing no
+word, estimator, threshold, population or decision rule: branch 6.5.W5 adds when a log ratio is undefined;
+branches 6.5.H1 and 6.5.H2 print ρ's signed interval and the registered criterion beside the flag and read ρ
+as a fitted association; and the new branch 6.5.F1 prints the analysis's refusal, "H1 requires complete fit
+cells", where the fit lines are incomplete. The deviation log records them.
+<!-- Review of PR #1005 (Sol, 2026-12-04), findings 5, 6 and 9; lead's round-3 decisions, 2026-12-04 10:10 PST;
+docs/bytes/DEVIATION-LOG.md, the last row (ruling id pending). Round 3's 6.5.A1b gate (finding 2) is replaced
+by RL-243's conditional sentence, listed above. RL-243: origin/audit/2026-11-10-fable at 3c04907f3,
+RESEARCH-LEAD-DECISIONS.md from line 29694. The verbatim ruled texts and their placeholder substitutions are
+in docs/paper/paper1/drafts/rl239-branch-template.md. -->
 
 ## Appendix D. Estimator derivations and synthetic examples
 
