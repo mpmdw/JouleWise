@@ -28,6 +28,8 @@ BRANCH_WRAPPER = re.compile(
     r"(?:\[|\*{1,2})\s*(?:END\s+)?BRANCH\s+[A-Z0-9][A-Za-z0-9_.-]*(?=[\s\]*])",
 )
 BYTES_FIGURES = {"6": "bytes-h1.pdf", "7": "bytes-h2.pdf"}
+BYTES_COMPANION = "bytes-h1-dc.pdf"
+BYTES_CAPTION_ASSETS = {*BYTES_FIGURES.values(), BYTES_COMPANION, "fig-c-log-ratios.pdf", "fig-s1-h1-rest.pdf"}
 PENDING_TABLES = {"P1-BY-TABLE": "8", "P1-BY-H1-TABLE": "9", "P1-BY-H2-TABLE": "10"}
 NUMBERED_LABEL = r"[A-Z]?\d+[a-z]?"
 IDENTIFIERS = {
@@ -329,7 +331,8 @@ def manuscript_image(source, target, number, figure_dir, paper1):
         raise BuildError("manuscript image is outside the paper figure directories")
     if not paper1 and not path.is_relative_to(source.parent):
         raise BuildError("fixture image is outside the source directory")
-    if figure_dir is not None and BYTES_FIGURES.get(number) == path.name:
+    if figure_dir is not None and (BYTES_FIGURES.get(number) == path.name
+                                   or (paper1 and path.name in BYTES_CAPTION_ASSETS)):
         path = figure_dir / path.name
     return path
 
@@ -352,6 +355,54 @@ def image_block(block):
 def following_caption(blocks, i, number):
     match = caption(blocks[i + 1], FIGURE_CAPTION) if i + 1 < len(blocks) else None
     return match is not None and match[1] == number
+
+
+def include_bytes_captions(document, source, figure_dir, paper1):
+    """Place caption sidecars and the DC companion before the text audit."""
+    if not paper1:
+        return
+    blocks = document["blocks"]
+    assets = {Path(unquote(block["c"][0]["c"][2][0])).name for block in blocks if image_block(block)}
+
+    def add_caption(block, image):
+        sidecar = image.with_suffix(".caption.md")
+        if sidecar.is_file():
+            content = sidecar.read_text(encoding="utf-8").strip()
+            if content:
+                block["c"].extend([node("Space", None), *words(content)])
+        return block
+
+    output = []
+    i = 0
+    while i < len(blocks):
+        block = blocks[i]
+        i += 1
+        output.append(block)
+        if not image_block(block):
+            continue
+        _, alt, (target, _) = block["c"][0]["c"]
+        match = FIGURE_CAPTION.match(plain(alt))
+        path = Path(unquote(target))
+        if not match or path.name not in BYTES_CAPTION_ASSETS:
+            continue
+        number = match[1]
+        image = manuscript_image(source, target, number, figure_dir, paper1)
+        if following_caption(blocks, i - 1, number):
+            authored = blocks[i]
+            i += 1
+        else:
+            authored = node("Para", [node("Emph", alt)])
+        output.append(add_caption(authored, image))
+        if image.is_file() and number == "6" and path.name == BYTES_FIGURES["6"] and BYTES_COMPANION not in assets:
+            companion = quote(str(path.with_name(BYTES_COMPANION)))
+            dc = manuscript_image(source, companion, "6b", figure_dir, paper1)
+            if dc.is_file():
+                alt = words("Figure 6b. Held-out energy at the DC input boundary.")
+                output.extend([
+                    node("Para", [node("Image", [["", [], []], alt, [companion, ""]])]),
+                    add_caption(node("Para", [node("Emph", alt)]), dc),
+                ])
+    document["blocks"] = output
 
 
 def partition(document, source, work, figure_dir, final, env, paper1):
@@ -900,6 +951,7 @@ def build(args):
         (args.output_dir / filename).unlink(missing_ok=True)
     original = source.read_bytes()
     document, placeholders, refs, source_tables = read_source(original.decode("utf-8"), args.final)
+    include_bytes_captions(document, source, args.figure_dir, paper1)
     source_text = source_text_inventory(document["blocks"], placeholders)
     repo, revision, default_epoch, dirty = source_revision(source, original)
     epoch = os.environ.get("SOURCE_DATE_EPOCH", default_epoch)
@@ -1012,3 +1064,7 @@ def main(argv=None):
         print(f"paper PDF error: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

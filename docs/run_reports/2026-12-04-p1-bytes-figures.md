@@ -98,3 +98,34 @@ covered all nine sets of PNGs and dedicated crops of the four MoE answer
 scenarios, extrapolation labels, the one-pass marker and the S1 floor and
 notes. Fourteen focused tests run with Matplotlib 3.11.2. The hosted
 standard-library suite skips the nine Matplotlib-dependent tests.
+
+## Round 4 · print layout
+
+- Figure 6 (`bytes-h1`) shows rails and Figure 6b (`bytes-h1-dc`) shows DC
+  input. They use one log scale. Figure 7 (`bytes-h2`) retains its three
+  boundary panels. The two supplements are `fig-s1-h1-rest` and
+  `fig-c-log-ratios`. Every figure is 6.55 × 4.40 in and has a vector PDF,
+  a PNG and an adjacent `.caption.md` file. The paper build inserts the
+  caption text and adds Figure 6b after Figure 6 when the companion is
+  available and the source does not already place it.
+- The H1 captions carry the complete word and MoE answer keys, including
+  resident-first precedence. Short model IDs in the plots refer to the full
+  names in the captions. Fit-distance labels use three significant digits.
+  The prediction legends use half-filled symbols. Below the lower log-axis
+  edge, a separate strip marks signed nonpositive centres. Open arrowheads
+  show interval cuts, and the caption discloses the omission of intervals
+  entirely at or below zero. Figure 7's caption explains the descriptive
+  band and the registered intervals.
+- The direct Paper 1 PDF build placed all five figures from synthetic inputs
+  in both letter layouts with its ordinary 97% width and 48% height bounds.
+  Minimum placed figure text was 7.55 pt in arXiv and 7.82 pt for main
+  figures in the two-column layout. The respective minimum marker sizes were
+  5.03 pt and 5.21 pt. The two-column supplements used the same sizes as
+  arXiv. Text sizes came from the embedded PDF at its placed scale. The
+  144 ppi page-crop review covered both main layouts, the long-name and floor
+  variant, and the time-only overlap variant with both patterns holding.
+- All 15 focused tests passed with Matplotlib 3.11.2. Bare Python ran five
+  tests and skipped ten Matplotlib tests. The paper-build integration test
+  passed for automatic and explicit Figure 6b placement. The targeted tests
+  rejected M24, M25 and M26. The synthetic paper builds used Pandoc 3.1.3 and
+  XeTeX. The hosted suite evidence is recorded in the draft PR gate ledger.
