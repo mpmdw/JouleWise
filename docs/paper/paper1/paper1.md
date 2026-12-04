@@ -129,45 +129,75 @@ The paper attributes energy to two kinds of structure only: the phases of a requ
 
 ## 2. Background and related work
 
-### 2.1 Software power counters: gain and time
+Prior work bears on this paper through four evidentiary questions. *Boundary*: whose energy does a reading
+cover, and what checked its magnitude? *Time granularity*: how finely can a counter place energy in time?
+*Phase-edge validation*: has the division of a trace between prefill and decode been checked where the two
+phases meet? *Between-model prediction*: is evidence across models a description of measured configurations, or
+a test of a prediction fixed before the energies of the models that test it were seen? Sections 2.1 to 2.3
+compare the cited work with this paper on these questions. Section 2.4 covers the benchmark and statistical
+discipline the design borrows, and Section 2.5 the application that first motivated the phase measurement.
+
+### 2.1 Boundary: what a reading covers and what checked its gain
 
 Running Average Power Limit (RAPL) is an energy counter exposed by Intel and AMD processors. Khan et al. and Jay
 et al. study the *gain* of such counters: how accurately a software counter reports the magnitude of energy
 use against an external wall meter [4] [5]. Khan et al. align lag, model the relationship between RAPL and wall
 power, account for temporal correlation and inspect update granularity, sampler overhead, jitter, overflow and
 timestamps [4]. Jay et al. find that the disagreement between software meters and wall power changes with load,
-and they decline component-level claims that their reference meter cannot test [5]. Agreement of whole-request
-totals with a wall meter does not by itself validate how a software trace divides those totals between phases.
+and they decline component-level claims that their reference meter cannot test [5]. *The Illusion of Power
+Capping in LLM Decode* compares two readouts at one boundary, the GPU: sampled-power integrals against the GPU's
+hardware energy counter [13]. In each case the reference fixes the boundary at which a claim can be checked.
+Agreement of whole-request totals with a wall meter does not by itself validate how a software trace divides
+those totals between phases.
 
-The *time* axis is closer to our problem. Hähnel et al. show that RAPL's update interval limits how short a code
-path can receive a defensible energy attribution, and they align the start and end of the measured path to the
-counter's own update boundaries [19]. Dauner et al. show, across RAPL and the NVIDIA Management Library
-counter, that update behaviour and requested sampling frequency can materially change an energy reading [15].
-Our method fits GPU pulse edges in the power record and carries the resulting timing allowance into every phase
-energy; whether that allowance transfers from pulses to inference is untested (Section 9).
+No reference instrument sits at this paper's first boundary. The processor rails are the sampler's own, and
+their gain was not checked against an external instrument (Section 9). The wider boundary is the DC input: what
+the inline meter reads after the adapter, with the battery's contribution added. It is a plausibility cross-check
+in Part 1 and a primary boundary in Part 2, and it does not check the rails' gain (Section 3.2).
 
-### 2.2 Energy of LLM inference
+### 2.2 Time granularity and phase-edge validation
 
-TokenPowerBench reports prefill and decode energy and groups measurements by context length [6]; its
-published method does not specify the boundary events, alignment rule, repetition protocol or validation needed
-to reconstruct a phase-attribution error budget. Ruf and Detyniecki isolate prefill by generating one token and
-infer decode by subtraction [12]. *The Illusion of Power Capping in LLM Decode* is phase-aware, repeats
-configurations and cross-checks sampled-power integrals against the GPU's hardware energy counter [13]; our
-setting has no such counter, and our narrower contribution is to carry registered phase-edge perturbations into
-the calculation that decides whether a phase contrast may be reported. ML.ENERGY and Intelligence per Watt map
-energy across deployed configurations [7] [14], and Benazir and Lin characterise inference on Apple silicon
-without energy measurement [10]. These works answer system-selection questions; we ask whether one named
-software-counter boundary can support a phase claim at all, and then how decode energy scales across models on
-that boundary.
+**Time granularity.** Hähnel et al. show that RAPL's update interval limits how short a code path can receive a
+defensible energy attribution, and they align the start and end of the measured path to the counter's own
+update boundaries [19]. Dauner et al. show, across RAPL and the NVIDIA Management Library counter, that update
+behaviour and requested sampling frequency can materially change an energy reading [15]. Both treat granularity
+as a property of the counter and of how it is read. Here a power record is the sampler's own average over about a
+tenth of a second (Section 3.1), and no measurement divides it. The paper fixes an allocation rule for a record
+that straddles a phase edge and reports how far phase-edge timing alone can move what that rule assigns (the
+attribution floor, Section 4.4).
 
-### 2.3 Memory traffic and decode
+**Phase-edge validation.** TokenPowerBench reports prefill and decode energy and groups measurements by context
+length [6]; its published method does not specify the boundary events, alignment rule, repetition protocol or
+validation needed to reconstruct a phase-attribution error budget. Ruf and Detyniecki isolate prefill by
+generating one token and infer decode by subtraction [12], so their decode energy is a difference between runs of
+different output lengths, not a division of one trace at an edge. *The Illusion of Power Capping in LLM Decode*
+is phase-aware, repeats configurations and cross-checks sampled-power integrals against the GPU's hardware energy
+counter [13]; our setting has no such counter. Our method fits GPU pulse edges in the power record and carries
+the resulting timing allowance into every phase energy (Section 4.2). Whether that allowance transfers from
+pulses to inference is untested, and no independent instrument checked where energy falls at a phase edge
+(Section 9). Our narrower contribution is to carry registered phase-edge perturbations into the calculation that
+decides whether a phase contrast may be reported.
+
+### 2.3 Between-model prediction: memory traffic and decode
 
 Decode on a single request is commonly described as memory-bandwidth-bound: each forward pass must read every
-weight it uses, while the arithmetic per byte read is small [23] [24]. That picture predicts that decode energy
-per token should follow the bytes read per token. A mixture-of-experts (MoE) model, which uses only a few of its
-expert weight blocks for each token, reads far fewer bytes per token than it holds in memory, so MoE models can
-separate "bytes read" from "bytes resident". Part 2 turns this picture into three rival, pre-registered lines
-and tests them on held-out models (Section 7).
+weight it uses, while the arithmetic per byte read is small [23] [24]. The cited support concerns time, not
+energy, and is narrower than that description. Roofline is a general model of multicore performance: a kernel
+that does little arithmetic per byte of memory traffic is limited by memory bandwidth [23]. Pope et al. report,
+for dense PaLM-family models on TPU v4, that at small batch sizes the time to load weights dominates [24].
+Neither measures energy. The extension to a single request on a laptop GPU and to mixture-of-experts models is
+this paper's. That decode energy per token follows the bytes read per token is therefore the first of Part 2's
+three rival hypotheses, not a result these works report. A mixture-of-experts (MoE) model, which uses only a few
+of its expert weight blocks for each token, reads far fewer bytes per token than it holds in memory, so MoE models
+can separate "bytes read" from "bytes resident" (Table 7).
+
+ML.ENERGY and Intelligence per Watt map energy across deployed configurations [7] [14], and Benazir and Lin
+characterise inference on Apple silicon without energy measurement [10]. These works answer system-selection
+questions. Part 2 asks a predictive question of data across models. Three rival lines, in bytes read, resident
+size and decode time, are fixed on three dense models and committed before the energies of seven held-out models,
+three of them MoE, are unblinded, so each held-out model tests a prediction made without it (Section 7). That
+evidence comes from one laptop, one runtime and one request; it compares models and does not vary routing within
+a model (Section 9).
 
 ### 2.4 Benchmark discipline, metrology and pre-registration
 
@@ -213,26 +243,37 @@ only as that average.
 The **measurement boundary** of Part 1 is therefore the *processor package rails*: CPU plus GPU plus ANE as the
 sampler reports them; its label, printed with every table of rail energies and with each result, is
 M3 Max / MLX / powermetrics SoC rails. It excludes memory chips, storage, fans, power conversion and the display. We never call
-this quantity "wall power" or "system energy". A second, wider boundary, the power entering the laptop at its
-USB-C input, is measured by an independent meter and used as a cross-check in Part 1 and as a primary boundary in
-Part 2 (Section 3.2).
+this quantity "wall power" or "system energy". A second, wider boundary, the **DC input**, is the energy the whole
+machine draws: what enters at its USB-C input, measured by an independent meter, together with the battery's
+contribution. It is used as a cross-check in Part 1 and as a primary boundary in Part 2 (Section 3.2).
 
 ### 3.2 The whole-machine boundary
 
 An inline USB-C power meter (POWER-Z KM003C) sits in the cable between the 140 W adapter and the laptop and reports
-bus voltage and current 50 times a second. It measures the **DC input**: what enters the laptop after the
-adapter. The adapter's AC-to-DC conversion loss is not measured, so this is not wall energy. When the laptop
-draws more than the adapter supplies, the battery helps; the meter cannot see that energy, so in Part 2 it is
-added from the laptop's own battery current and voltage readings (Section 7.3). The meter's clock is mapped to
-the laptop's monotonic clock by a fitted envelope, and its sample timing contributes its own edge term.
+bus voltage and current 50 times a second. By itself it measures the **meter-only DC input**: what enters the
+laptop through the cable, after the adapter. The adapter's AC-to-DC conversion loss is not measured, so neither
+this quantity nor the DC input below is wall energy. When the laptop draws more than the adapter supplies, the
+battery helps, and while the battery charges, part of the metered energy goes into it; the meter alone accounts
+for neither. The **DC input** of this paper is therefore battery-adjusted: the meter-only DC input plus the
+battery's power into the machine, taken from the laptop's own battery current and voltage readings and positive
+while the battery discharges (Section 7.3). The **rest** is the DC input minus the rails; it includes memory,
+conversion losses, storage and fans. The meter's clock is mapped to the laptop's monotonic clock by a fitted
+envelope, and its sample timing contributes its own edge term.
+
+Two printed labels predate these names. The Part 1 fixed sentence reads "Whole-machine DC input plus the battery
+term, measured at the USB-C input" (Appendix C, Whole-machine boundary), and the replication's per-phase line is
+labelled "DC input at the USB-C port" (Section 6.8). In both, "DC input" at the USB-C input or port names the
+meter-only quantity, and "plus the battery term" makes it the DC input above.
 
 In Part 1 the meter is a **descriptive cross-check** that never enters a claim: for each run, the rail energy
-above the run's idle baseline (ΔE_rail), the machine energy above the same baseline (ΔE_machine) and their ratio
-ρ = ΔE_rail / ΔE_machine. A run is physically plausible when 0 < ρ ≤ 1 and ΔE_machine − ΔE_rail ≥ 0, since the
-rails are part of the machine. Implausible runs are listed, never removed. The replication block additionally
-prints whole-machine energy per phase, gross, with the rails' share per phase. In Part 2 the DC input, and the
-**rest** (DC input minus rails, which includes memory, conversion losses, storage and fans), are primary
-boundaries.
+above the run's idle baseline (ΔE_rail), the DC-input energy above the same baseline (ΔE_machine: the meter's
+energy plus the battery term where battery readings exist) and their ratio ρ = ΔE_rail / ΔE_machine. A run is
+physically plausible when 0 < ρ ≤ 1 and ΔE_machine − ΔE_rail ≥ 0, since the rails are part of the machine.
+Implausible runs are listed, never removed. The replication block additionally prints each phase's whole-machine
+energy on the meter-only DC input: gross, with no battery term added, with the rails' share per phase and each
+cell's count of battery-assisted runs beside it (Section 6.8). That share is a ratio of gross energies on the
+meter-only boundary, so it is not ρ. In Part 2 the DC input and the rest are primary boundaries. Section 9
+lists, for each boundary, what the controls and sensitivities can and cannot test.
 
 ### 3.3 The known-bytes stream test
 
@@ -1891,6 +1932,25 @@ someone read the record.
 
 ## 9. Limitations
 
+Table 11 lists six threats to validity, the boundaries each affects, and what the registered controls and
+labelled sensitivities can and cannot test about each. The boundaries are those of Section 3.2: the processor
+rails; the DC input, which is battery-adjusted (the meter-only DC input plus the battery term); and the rest, DC
+input minus rails. The replication's per-phase whole-machine line is the one reported quantity on the meter-only
+DC input. The paragraphs after the table give each limitation in full.
+
+| Threat (boundaries affected) | What the design assumes | What a control or sensitivity can test | What it cannot test |
+|---|---|---|---|
+| **Rail gain** (rails; the rest, which subtracts the rails) | Rail energies are on the sampler's own scale (Section 3.1). | The Part 1 cross-check on the DC input lists any run outside 0 < ρ ≤ 1 and describes the spread of ρ within each model (Sections 3.2 and 3.4). | The gain itself. No external instrument sits at the rail boundary, and plausibility at a wider boundary validates neither the gain nor the phase split (Counter gain, below). |
+| **Within-record phase allocation** (rails) | Power is constant within a record that straddles a phase edge (the held-average reconstruction), and a phase needs three records with positive overlap (Section 4.1). | The attribution floor states how far the assigned energy moves when the edges move within the registered timing domain (Section 4.4). The replication's single-step diagnostic prints each floor-session cell with the power inside a straddling record stepping once instead of being shared by time, from the independent recomputation (Section 6.8). | The physical energy of a phase under arbitrary variation inside a record. No independent instrument measured where energy falls within a record or at a phase edge (Appendix C, Phase attribution). The three-record minimum is a cutoff, not a proof of precision (Section 4.1). |
+| **Pulse-to-inference transfer** (rails; in Part 2 also the rest, through its rail timing term) | The edge bound fitted on commanded one-second GPU pulses before and after each session applies to the prefill-to-decode edge of inference (Section 4.2). | Calibration acceptance refuses a session whose opening capture exceeds a screen or whose two captures differ by more than an allowed drift (Section 4.2). | Whether inference edges behave like pulse edges. The inserted-gap experiment that would compare independently stamped edges with the power record was not run, and the pulse maximum's coverage was not established (Pulse-to-inference transfer and Calibration coverage, below). |
+| **Meter label offset** (DC input and rest; the meter-only per-phase line) | The meter's clock mapping labels each sample no earlier than it was digitized, so an unmeasured constant offset moves every model's DC-input decode window in the same direction (Section 7.3). | The per-run edge term u budgets the offset inside each cell. Beside every H2 coefficient at DC input and rest a labelled alternative interval adds a term that propagates the edge powers and battery edge terms through the fit, and every zero or sign statement there prints under both intervals (Section 7.3). Beside each interval of the replication's per-phase line, the edge-shift sensitivity gives the largest change when the edges move by up to the session's timing bound plus the meter's largest clock-fit residual (Section 6.8). | The size of the offset, which was not measured. H2's registered coefficient intervals do not carry it (Section 7.3; BYTES, below). |
+| **Temporal dependence** (all boundaries) | Repeats and quads are independent units. A quad's A, B, B, A order cancels a drift that is linear across its four runs, and contrast quads ran in a fixed order. Each Part 1 interval covers variation within one session (Section 4.3; Statistical model, below). | The drift screen excludes a session whose start and end references differ by more than its bound, and half the drift allowance, the larger of that bound and the references' spread, enters each run's B (Section 4.7). The scaled drift line shows the results if drift scaled with energy or duration (Appendix D.6; replication values in Section 6.8). The replication's cross-session lines show where sessions differ by more than their statistical half-widths (Section 6.8). | Whether consecutive units are independent, a curved drift within a quad, and which drift scaling holds. No drift-transfer test passed, so Part 2 scales its allowance by a registered rule (Section 7.3). The cause of the between-session differences was not tested (Section 6.8). |
+| **Portability** (all boundaries) | One Apple M3 Max laptop, one recorded operating-system build per session, one MLX runtime, one sampler configuration, one decode prompt, one prefill length and one BYTES request (Sections 1.4, 3.1 and 7.2). | The replication repeats Part 1 in nine further sessions on later days, on the same machine (Section 6.8). | Another chip, firmware, operating system, runtime or sampler; other prompts, lengths, sampling settings, batch sizes or concurrent requests. Part 2 compares models and does not vary routing within a model (One machine, Workload and BYTES, below). |
+
+*Table 11. Threats to validity by boundary: what the design assumes, what a registered control or labelled
+sensitivity can test, and what remains untested. Section references point to the definitions and printed
+values; "below" refers to the paragraphs of this section.*
+
 **Phase attribution was not checked by an independent instrument.** Every phase energy rests on the sampler's own
 records and on the held-average reconstruction. No external instrument measured where energy falls within a
 record or at a phase edge (Appendix C, Phase attribution). The attribution floor bounds how far the *assigned* energy moves under the registered
@@ -1932,8 +1992,8 @@ consuming contrast at the same block timescale"; the historical evidence for it 
 run-level boundary errors (Appendix C: Floor transfer assumption, Floor transfer limit).
 
 **Drift transfer.** The drift allowance is measured on reference requests of a few tens of joules. The scaled
-sensitivity line (Section 4.7) shows how the replication results would change if drift scaled with energy or
-duration; which is right was not measured.
+sensitivity line (defined in Appendix D.6; replication values in Section 6.8) shows how the replication results
+would change if drift scaled with energy or duration; which is right was not measured.
 
 **Gross energy.** Phase energies include the machine's baseline power over the phase. A longer phase therefore
 carries more baseline energy, and part of any model difference is duration times baseline power (Appendix C, Gross energy).
@@ -1945,8 +2005,9 @@ required.
 **BYTES.** Bytes per token are format-derived counts, not measured memory traffic. Dense held-out models
 cannot discriminate between the hypotheses. The known-bytes test shows that memory traffic costs energy
 at the rails and in the rest; it does not show which component spends it, and it does not give the split
-of decode memory energy between them (Section 3.3). The meter's label offset was not measured; DC-input
-and rest statements are printed under both the registered and the alternative interval. No drift-transfer
+of decode memory energy between them (Section 3.3). The meter's label offset was not measured; H2's zero
+and sign statements at DC input and rest are printed under both the registered and the alternative interval
+(Section 7.3). No drift-transfer
 test passed, so the drift allowance is scaled by a registered rule rather than measured transfer. Both
 extension models were dropped (Section 7.4). The KV cache size is averaged over the 512 decode passes of
 one prompt length. BYTES compares models; it does not vary routing within a model, where the bytes read
