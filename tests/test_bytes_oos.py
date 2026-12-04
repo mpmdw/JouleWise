@@ -378,6 +378,28 @@ class OrderingAndPublicRecord(unittest.TestCase):
         self.assertNotIn(b'"answer"', oos.json_bytes(result))
         self.assertEqual(result["counts"]["missing_or_refused_models"], 1)
 
+    def test_read_pack_named_export_and_refuse_cross_loop_locator(self):
+        with tempfile.TemporaryDirectory(prefix="bytes-oos-export-") as scratch:
+            root = Path(scratch)
+            loop = root / "oos"
+            sid, pack = "synthetic", "bytes-s10-p1"
+            base = root / "sessions" / sid
+            archive, export = base / "archive", base / "export"
+            sidecar = export / pack / (sid + ".session.json")
+            sidecar.parent.mkdir(parents=True)
+            withheld = loop / "packs/bytes/withheld" / pack / (sid + ".runs.csv")
+            obj = {"session_id": sid, "pack_id": pack, "blinding": {
+                "group": "bytes", "pass_id": 1, "withheld": {"path": str(withheld)}
+            }}
+            sidecar.write_bytes(oos.json_bytes(obj))
+            session = {"session_id": sid, "pack_id": pack, "pass_id": 1, "archive": str(archive),
+                       "export": str(export)}
+            self.assertEqual(analysis.export_sources([session], loop), [sidecar.parent])
+            obj["blinding"]["withheld"]["path"] = str(root / "other" / withheld.name)
+            sidecar.write_bytes(oos.json_bytes(obj))
+            with self.assertRaisesRegex(oos.Refused, "oos_export_binding"):
+                analysis.export_sources([session], loop)
+
     def test_digest_mismatches_refuse_before_reading_json(self):
         with tempfile.TemporaryDirectory(prefix="bytes-oos-digest-") as scratch:
             target = Path(scratch) / "input.json"

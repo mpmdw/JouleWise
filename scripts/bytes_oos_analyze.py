@@ -27,7 +27,7 @@ FIXED_REFUSALS = frozenset((
     "capture_margin", "measurement_commit_predictions", "kv_capture_not_clear", "kv_os_build",
     "main_activity_gap", "activity_tip_mismatch", "main_artifact_missing_or_changed",
     "main_artifact_changed", "main_introduction_not_witnessed", "ordering_commit_unavailable",
-    "invalid_activity_time", "release_binding", "release_contents", "frozen_fit_points",
+    "invalid_activity_time", "release_binding", "release_contents", "frozen_fit_points", "oos_session_path", "oos_export_binding",
 ))
 OUTPUT_NAMES = ("oos_analysis_record.json", "oos_analysis_record.sha256", "release-record.json")
 
@@ -65,6 +65,33 @@ def session_inputs(desktop, manifest):
     names = {row["model"] for row in manifest["models"]}
     oos.require(set(listed) <= names and all(code in MISSING_REASONS for code in listed.values()), "missing_reason")
     return captures, sessions, specs
+
+
+def export_sources(sessions, loop_root):
+    """Bind the pack-named exports and relative withheld locators to this loop."""
+    loop_root = loop_root.resolve()
+    sessions_root = loop_root.parent / "sessions"
+    withheld_root = loop_root / "packs/bytes/withheld"
+    sources = []
+    for session in sessions:
+        sid, pack = session["session_id"], session["pack_id"]
+        archive = Path(session["archive"]).resolve()
+        export = Path(session["export"]).resolve()
+        base = sessions_root / sid
+        oos.require(archive.parent == export.parent == base
+                    and re.fullmatch(r"archive(?:\.reharvest-\d+)?", archive.name)
+                    and re.fullmatch(r"export(?:\.reharvest-\d+)?", export.name), "oos_session_path")
+        path = export / pack / (sid + ".session.json")
+        sidecar = oos.read_json(path)
+        blinding = sidecar["blinding"]
+        withheld = (path.parent / blinding["withheld"]["path"]).resolve()
+        oos.require(sidecar["session_id"] == sid and sidecar["pack_id"] == pack
+                    and blinding["group"] == "bytes" and blinding["pass_id"] == session["pass_id"]
+                    and withheld == withheld_root / pack / (sid + ".runs.csv"), "oos_export_binding")
+        # A pack directory lets the frozen reader supply the real per-pack CSV
+        # to archive_records; its archive-only default points at export/bytes.
+        sources.append(path.parent)
+    return sources
 
 
 def validate_release(key_dir, main_commit, models, sessions, specs):
@@ -243,13 +270,16 @@ def main():
     parser.add_argument("--registered-moe", type=Path, required=True)
     parser.add_argument("--kv-gap", type=Path, required=True)
     parser.add_argument("--desk", type=Path, required=True)
+    parser.add_argument("--loop-root", type=Path, required=True)
     parser.add_argument("--key-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.out.mkdir(mode=0o700, parents=False, exist_ok=False)
     prediction_sha = manifest_sha = proof = output = refusal = None
+    storage_errors = ()
     try:
         estimator = oos.frozen_estimator(args.analysis_root)
+        storage_errors = (estimator.desk_restore.StorageStop,)
         prediction_sha = oos.named_digest(args.predictions.with_suffix(".sha256"), args.predictions.name)
         committed = oos.checked_json(args.predictions, prediction_sha)
         pins = committed["sources"]
@@ -267,7 +297,8 @@ def main():
         proof = ordering.check_order(main, captures, prediction_sha,
                                      ordering.git_lookup(args.measurement_git, oos.PREDICTIONS), kv)
         validate_release(args.key_dir, main["main_commit"], manifest["models"], sessions, specs)
-        output = evaluate(estimator, frozen, committed, manifest, registered, [s["archive"] for s in sessions],
+        sources = export_sources(sessions, args.loop_root)
+        output = evaluate(estimator, frozen, committed, manifest, registered, sources,
                           args.key_dir, main["main_commit"], sessions, specs, desk.get("missing_reasons", {}),
                           oos.read_json(args.registered_moe))
         output["ordering"] = proof
@@ -275,6 +306,8 @@ def main():
         raw = oos.json_bytes(output)
     except oos.Refused as exc:
         refusal = str(exc) if str(exc) in FIXED_REFUSALS else "input_refused"
+    except storage_errors:
+        refusal = "input_or_frozen_estimator_refused"
     except (OSError, KeyError, ValueError, TypeError, ArithmeticError, ImportError):
         refusal = "input_or_frozen_estimator_refused"
     if refusal is not None:

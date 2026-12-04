@@ -74,21 +74,22 @@ def first_on_main(activity, expected, lookup, *, through, main_head=None):
 
 def paper_cutoff(activity, lookup, *, now):
     oos.require(now > CUT_OFF_EPOCH, "inclusion_cutoff_pending")
-    rows = [row for row in activity_rows(activity) if epoch(row["timestamp"]) <= CUT_OFF_EPOCH]
-    oos.require(bool(rows), "cutoff_main_activity_missing")
-    rows_after = [row for row in activity_rows(activity) if epoch(row["timestamp"]) > CUT_OFF_EPOCH]
-    tip = rows[-1]["after"]
-    if rows_after:
-        oos.require(rows_after[0]["before"] == tip, "main_activity_gap")
-    current = lookup(tip)
-    for row in rows_after:
+    rows = activity_rows(activity)
+    eligible = [row for row in rows if epoch(row["timestamp"]) <= CUT_OFF_EPOCH]
+    oos.require(bool(eligible), "cutoff_main_activity_missing")
+    selected = eligible[-1]["after"]
+    tip = rows[0]["before"]
+    current = lookup(tip) if tip and tip != "0" * 40 else None
+    at_cutoff = None
+    for row in rows:
         oos.require(row["before"] == tip, "main_activity_gap")
-        later = lookup(row["after"])
-        oos.require(current is None or later == current, "main_artifact_missing_or_changed")
-        tip, current = row["after"], later
-    selected = rows[-1]["after"]
+        updated = lookup(row["after"])
+        oos.require(current is None or updated == current, "main_artifact_missing_or_changed")
+        tip, current = row["after"], updated
+        if tip == selected:
+            at_cutoff = current
     return {"main_at_cutoff": oos.hex_digest(selected, 40), "cutoff_epoch_s": CUT_OFF_EPOCH,
-            "release_record_sha256": lookup(selected), "include": lookup(selected) is not None}
+            "release_record_sha256": at_cutoff, "include": at_cutoff is not None}
 
 
 def check_order(main, captures, expected, lookup, kv_gap):

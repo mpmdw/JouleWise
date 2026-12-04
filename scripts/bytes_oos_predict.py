@@ -69,11 +69,17 @@ def planned_groups(estimator, stage1, manifest):
         rows = {}
         for model in manifest["models"]:
             rows[model["model"]] = {}
-            for hypothesis, x in zip(oos.HYPOTHESES[:2], oos.predictors(model)):
-                fit = lines[hypothesis]
-                predicted = estimator.predict(fit["line"], x)
-                corners = [estimator.predict(corner, x) for corner in fit["corners"]]
-                values = dict(predicted=predicted, prediction_lower=min(corners), prediction_upper=max(corners))
+            b, r = oos.predictors(model)
+            # h1_point needs a complete shape. The zero fields are dummy inputs,
+            # and no time prediction, overlap, or measured field is emitted.
+            point = {"bytes": b, "resident": r, "time": 0.0, "e": 0.0, "lower": 0.0, "upper": 0.0}
+            checks = estimator.h1_point(lines, point)["checks"]
+            for check in checks[:2]:
+                hypothesis = check["hypothesis"]
+                x = point[hypothesis]
+                predicted = estimator.predict(lines[hypothesis]["line"], x)
+                oos.require(predicted == check["predicted"], "prediction_mismatch")
+                values = {k: check[k] for k in ("predicted", "prediction_lower", "prediction_upper")}
                 rows[model["model"]][hypothesis] = {
                     "x_GB": x, "per_pass_j": values,
                     "per_request_j": {k: v * estimator.DECODE_STEPS for k, v in values.items()},
