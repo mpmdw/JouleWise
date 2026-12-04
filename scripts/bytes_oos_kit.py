@@ -5,10 +5,10 @@ from __future__ import annotations
 import argparse
 from copy import deepcopy
 from fractions import Fraction
-import math
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import bytes_oos_common as oos
@@ -20,7 +20,7 @@ SIZING = B6 / "registration/sizing_b5.json"
 IDENTITY = B6 / "registration/identity_pins.json"
 SMOKE = B6 / "smoke_keep.json"
 LOOP = B6 / "loop_bytes_oos.json"
-LOOP_ROOT = "/Users/edr/night-b6/loop-bytes-oos"
+LOOP_ROOT = str(oos.LOOP_ROOT)
 MODEL_ROOT = "/Users/edr/jw_models"
 GENERATOR = Path("configs/campaigns/bytes_v1/generate_configs.py")
 WORKLOAD = {"name": "bytes_synthetic_2048_decode_512", "prompt_tokens": 2048,
@@ -71,52 +71,50 @@ def ratio(value):
     return {"numerator": value.numerator, "denominator": value.denominator}
 
 
-def sizing_row(pack, members, registered_row, evidence, timings, sizing):
-    """Keep the registered overhead and rates, replacing the model request allowance."""
-    def frac(value):
-        return Fraction(str(value))
-
+def sizing_row(pack, members, registered_row, evidence, timings, disk_terms):
+    """Apply the registered span overhead, stream/wall rates, and fixed bytes."""
     disk = registered_row["disk_derivation"]
-    margin = 1 + frac(registered_row["measured_margin"])
-    wall_extra = frac(evidence["max_non_request_s"])
-    stream_extra = frac(evidence["max_stream_non_request_s"])
-    allowances = {}
+    margin = 1 + Fraction(str(registered_row["measured_margin"]))
+    wall_extra = Fraction(str(evidence["max_non_request_s"]))
+    stream_extra = Fraction(str(evidence["max_stream_non_request_s"]))
+    registered_allowances = disk["allowances_by_model"]
+    allowances = {"reference": registered_allowances["reference"]}
     for model in members:
-        request = frac(timings[model]) - 5
+        request = Fraction(str(timings[model])) - 5
         oos.require(request > 0, "invalid_kv_wall_time")
         allowances[model] = {"count": 50, "member_allowance_s": ratio((request + wall_extra) * margin),
                              "stream_allowance_s": ratio((request + stream_extra) * margin)}
-    allowances["neg8_reference"] = disk["allowances_by_model"]["neg8_reference"]
     seconds = {kind: sum(row["count"] * Fraction(**row[kind + "_allowance_s"]) for row in allowances.values())
                for kind in ("member", "stream")}
-    # The matching registered pack supplies identical stage count and fixed work.
-    fixed = registered_row["breakdown"]
-    span = seconds["member"] + sum(frac(fixed[k]) for k in ("settles_s", "fixed_s", "collection_overheads_s"))
-    plan = sizing.window_plan
-    window = 60 * math.ceil((math.ceil(span) + plan.T0_STAGE_CAP_S + plan.PAUSE_LIMIT_S
-                             + plan.SESSION_WAIT_BUDGET_S) / 60)
-    retained = math.ceil(disk["max_observed_fixed_session_bytes"] * max(
-        1, window / frac(disk["observed_member_wall_sum_s"])))
-    terms = sizing.disk_terms(Fraction(**disk["max_observed_bundle_bytes_per_stream_s"]),
-                             Fraction(**disk["max_observed_bundle_bytes_per_wall_s"]),
-                             seconds["stream"], seconds["member"], retained)
-    n = sum(r["count"] for r in allowances.values())
-    terms["required_free_bytes"] = terms["estimated_footprint_bytes"]
+    registered_member_seconds = sum(
+        row["count"] * Fraction(**row["member_allowance_s"]) for row in registered_allowances.values())
+    overhead = Fraction(str(registered_row["programmed_span_s"])) - registered_member_seconds
+    oos.require(overhead >= 0, "invalid_registered_sizing_overhead")
+    terms = disk_terms(Fraction(**disk["stream_rate_bytes_per_s"]), Fraction(**disk["wall_rate_bytes_per_s"]),
+                       seconds["stream"], seconds["member"], disk["fixed_retained_bytes"],
+                       wait_seconds=disk["session_wait_budget_s"])
     return {
-        **registered_row, "pack_id": pack, "programmed_span_s": float(span), "member_count": n,
-        "counts_by_model": {k: v["count"] for k, v in allowances.items()},
-        "models": {m: row for m, row in allowances.items() if m != "neg8_reference"},
-        "T_stream_max_s": float(max(Fraction(**row[k]) for row in allowances.values()
-                                    for k in ("stream_allowance_s", "member_allowance_s")
-                                    if k == "stream_allowance_s" or row is allowances["neg8_reference"])),
-        "breakdown": {**fixed, "members_s": float(seconds["member"])},
-        "bytes_per_member": math.ceil(Fraction(terms["B_bytes"], n)),
-        **{k: terms[k] for k in ("fixed_retained_bytes", "estimated_footprint_bytes", "extra_wait_peak_bytes")},
-        "disk_derivation": {**disk, **terms, "allowances_by_model": allowances, "window_max_s": window,
-                            "stream_seconds": ratio(seconds["stream"]), "wall_seconds": ratio(seconds["member"]),
-                            "session_wait_budget_s": plan.SESSION_WAIT_BUDGET_S,
-                            "authority": "RL-245 DV6; frozen C5 rates, measured KV wall minus settle"},
+        **registered_row, "pack_id": pack, "programmed_span_s": float(seconds["member"] + overhead),
+        "T_stream_max_s": float(max(Fraction(**row["stream_allowance_s"]) for row in allowances.values())),
+        "disk_derivation": {
+            **disk, "allowances_by_model": allowances,
+            "stream_seconds": ratio(seconds["stream"]), "wall_seconds": ratio(seconds["member"]),
+            **{k: terms[k] for k in ("B_bytes", "stream_basis_bytes", "wall_basis_bytes", "extra_wait_raw_bytes")},
+            "required_free_bytes": terms["estimated_footprint_bytes"],
+            "bytes_source": "RL-245 DV6; frozen C5 rates and fixed bytes, measured KV wall minus settle",
+        },
     }
+
+
+def validate_sizing(raw, pack_ids, load_sizing, valid_disk_terms):
+    with tempfile.TemporaryDirectory(prefix="bytes-oos-sizing-") as tmp:
+        path = Path(tmp) / "sizing_b5.json"
+        path.write_bytes(raw)
+        document = load_sizing(path)
+    for pack in pack_ids:
+        row = document["packs"][pack]
+        oos.require(row["pack_id"] == pack and valid_disk_terms(row["disk_derivation"]),
+                    f"invalid_sizing_disk_terms:{pack}")
 
 
 def loop_config(base, order, loop_root=LOOP_ROOT):
@@ -150,6 +148,9 @@ def baseline(root, path):
 
 
 def build_packs(root, models, substitution, inputs, *, check=False):
+    from joulewise.b6.plan_inputs import valid_disk_terms
+    from joulewise.b6.registration import load_sizing
+
     bpt = oos.load_code(root / "scripts/bytes_plan_trees.py", "_rl245_plan_trees")
     sizing_module = oos.load_code(root / "configs/campaigns/bytes_mac_check/registration/derive_sizing.py",
                                   "_rl245_sizing")
@@ -158,6 +159,7 @@ def build_packs(root, models, substitution, inputs, *, check=False):
     validate_kv_gap(gap)
     timings = {model["model_id"]: gap["models"][model["model_id"]]["wall_s"] for model in models}
     base_sizing = baseline(root, SIZING)
+    validate_sizing(oos.json_bytes(base_sizing), ("bytes-s2-p1", "bytes-s6-p1"), load_sizing, valid_disk_terms)
     sizing_document = deepcopy(base_sizing)
     order = oos.pack_order(substitution)
     # An existing two-module row and an existing one-module row provide their
@@ -168,8 +170,11 @@ def build_packs(root, models, substitution, inputs, *, check=False):
         reference = "bytes-s2-p1" if len(members) == 2 else "bytes-s6-p1"
         sizing_document["packs"][pack] = sizing_row(pack, members, base_sizing["packs"][reference],
                                                     inputs["registered_sizing_evidence"], timings,
-                                                    sizing_module)
-    oos.emit(root, {SIZING: oos.json_bytes(sizing_document)}, check=check)
+                                                    sizing_module.disk_terms)
+    pack_ids = [oos.pack_id(n, p) for n, p, _ in order]
+    sizing_raw = oos.json_bytes(sizing_document)
+    validate_sizing(sizing_raw, pack_ids, load_sizing, valid_disk_terms)
+    oos.emit(root, {SIZING: sizing_raw}, check=check)
 
     smoke = baseline(root, SMOKE)
     template = oos.read_json(root / B6 / "registration_template.json")
@@ -189,7 +194,7 @@ def build_packs(root, models, substitution, inputs, *, check=False):
                    stopping={"count": 1, "end_t0_before": oos.END_T0_BEFORE, "precision": None},
                    blinding_group="bytes", interleave="none", reference_cadence="session_half", bytes_pass=p)
         reg.pop("draft_notes", None)
-        digest = oos.sha(oos.json_bytes(sizing_document))
+        digest = oos.sha(sizing_raw)
         reg["modules"] = []
         for model in members:
             row = sizing_document["packs"][pack]["disk_derivation"]["allowances_by_model"][model]
@@ -207,7 +212,6 @@ def build_packs(root, models, substitution, inputs, *, check=False):
         errors = bpt.validate(bpt.Registration(reg), catalog, root=root)
         oos.require(not errors, f"pack_registration_invalid:{pack}:{errors}")
         files[B6 / "packs" / pack / "registration.json"] = bpt.configs.raw_json(reg)
-    pack_ids = [oos.pack_id(n, p) for n, p, _ in order]
     files[SMOKE] = bpt.configs.raw_json(smoke)
     files[LOOP] = oos.json_bytes(loop_config(baseline(root, B6 / "loop_bytes.json"), pack_ids))
     files[IDENTITY] = oos.json_bytes(identity_pins(baseline(root, IDENTITY), models, inputs["identity"]))

@@ -20,3 +20,13 @@ comparisons, independent commitment recomputation, and executing synthetic
 launch-to-close proof. Gate 2 owns the executing adapter review before the
 first key release. The lead owns the MBP and typed RUN_STATE items. Item
 724 keeps the entire `night-b6` root on disk.
+
+## Round 2
+
+Neon Gate 1 found two defects. The commitment writers now refuse an existing
+commitment on disk or in HEAD and existing OOS loop or session state. The
+production writer can promote the exact builder draft once. The kit
+derivation now consumes the frozen C5 schema and validates the result with
+the frozen loader and disk-budget check. Focused regressions cover the
+writer refusals and both registered sizing row shapes. The lead's MBP
+handoff retains the KV-gap downloads through pass 2.

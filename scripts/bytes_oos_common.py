@@ -6,6 +6,7 @@ import itertools
 import json
 import math
 import re
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -15,6 +16,11 @@ CONFIG = Path("configs/bytes_oos")
 PREDICTIONS = CONFIG / "oos_predictions.json"
 MANIFEST = CONFIG / "oos_manifest.json"
 ADDENDUM = Path("docs/registrations/bytes_oos_addendum_2026-12.md")
+COMMITMENT_FILES = (PREDICTIONS, PREDICTIONS.with_suffix(".sha256"), MANIFEST, ADDENDUM)
+LOOP_ROOT = Path("/Users/edr/night-b6/loop-bytes-oos")
+LOOP_MARKERS = frozenset(("state.json", "attempts.jsonl", "collection.active", "loop.lock",
+                          "packs", "staging", "mail", "wake"))
+OOS_SESSION = re.compile(r"(?:r[0-9]+-)?bytes-s(?:10|11|12)-p[12](?:[-_.].+)?")
 BASE = "1aca17e27"
 BUILDER_SHA = "909b3fb0f2e8578a0f95dd0421f270bd7c727e6a769c241827173dff80663eb0"
 ESTIMATOR_SHA = "18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71"
@@ -158,12 +164,100 @@ def pack_id(number, pass_id):
     return f"bytes-s{number}-p{pass_id}"
 
 
-def emit(root, files, *, check=False):
+def add_commitment_options(parser):
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--loop-root", type=Path, default=LOOP_ROOT)
+    parser.add_argument("--sessions-root", type=Path, help="default: the loop root's sibling sessions directory")
+
+
+def directory_names(path):
+    try:
+        return {entry.name for entry in path.iterdir()}
+    except FileNotFoundError:
+        require(not path.is_symlink(), "measurement_state_unavailable")
+        return set()
+    except OSError:
+        raise Refused("measurement_state_unavailable") from None
+
+
+def require_no_measurement(loop_root, sessions_root=None):
+    # Only names matter. No state, attempt, key, or session file is opened.
+    loop_root = Path(loop_root)
+    sessions_root = Path(sessions_root) if sessions_root is not None else loop_root.parent / "sessions"
+    require(not (directory_names(loop_root) & LOOP_MARKERS)
+            and not any(OOS_SESSION.fullmatch(name) for name in directory_names(sessions_root)),
+            "postmeasurement_commitment")
+
+
+def git_at(path, *args, raw=None):
+    return subprocess.run(["git", "-C", str(path), *args], input=raw, capture_output=True)
+
+
+def enclosing_repo(path):
+    path = path.resolve()
+    while not path.is_dir():
+        path = path.parent
+    result = git_at(path, "rev-parse", "--show-toplevel")
+    if result.returncode:
+        require(b"not a git repository" in result.stderr, "commitment_head_unavailable")
+        return None
+    return Path(result.stdout.decode().rstrip("\n")).resolve()
+
+
+def require_uncommitted(root, *, targets=(), draft=None):
+    root = Path(root).resolve()
+    paths = tuple(dict.fromkeys((*COMMITMENT_FILES, *targets)))
+    for relative in paths:
+        path = root / relative
+        if path.exists() or path.is_symlink():
+            require(relative == ADDENDUM and draft is not None and not path.is_symlink()
+                    and path.is_file() and path.stat().st_size == len(draft) and path.read_bytes() == draft,
+                    "commitment_already_exists")
+
+    repo = enclosing_repo(root)
+    if repo is None:
+        return
+    head = git_at(repo, "rev-parse", "--verify", "--quiet", "HEAD")
+    if head.returncode == 1:
+        # An initialized but unborn checkout has no committed files.
+        return
+    require(head.returncode == 0, "commitment_head_unavailable")
+    names = {(root / name).relative_to(repo).as_posix(): name for name in paths}
+    tree = git_at(repo, "ls-tree", "-rz", "HEAD", "--", *names)
+    require(tree.returncode == 0, "commitment_head_unavailable")
+    for entry in tree.stdout.split(b"\0"):
+        if not entry:
+            continue
+        meta, path = entry.split(b"\t", 1)
+        require(names.get(path.decode()) == ADDENDUM and draft is not None, "commitment_already_exists")
+        digest = git_at(repo, "hash-object", "--stdin", raw=draft)
+        require(digest.returncode == 0 and meta.split()[1] == b"blob" and meta.split()[2] == digest.stdout.strip(),
+                "commitment_already_exists")
+
+
+def guard_commitment(root, args, *, targets=(), draft=None):
+    if not args.check:
+        require_uncommitted(root, targets=targets, draft=draft)
+        require_no_measurement(args.loop_root, args.sessions_root)
+
+
+def emit(root, files, *, check=False, exclusive=False, draft=None):
     root = Path(root)
     for relative, raw in files.items():
         path = root / relative
         if check:
             require(path.is_file() and path.read_bytes() == raw, f"generated_drift:{relative}")
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if exclusive:
+            if relative == ADDENDUM and draft is not None and path.is_file() and not path.is_symlink():
+                require(path.stat().st_size == len(draft) and path.read_bytes() == draft, "commitment_already_exists")
+                path.write_bytes(raw)
+            else:
+                try:
+                    with path.open("xb") as stream:
+                        stream.write(raw)
+                except FileExistsError:
+                    raise Refused("commitment_already_exists") from None
         elif not path.exists() or path.read_bytes() != raw:
-            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(raw)

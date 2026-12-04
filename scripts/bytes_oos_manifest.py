@@ -275,11 +275,23 @@ def main():
     p.add_argument("--roster", type=Path, default=oos.ROOT / oos.CONFIG / "roster.json")
     p.add_argument("--evidence", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--out-root", type=Path, help="commitment tree to guard; defaults to the target's Git checkout or output root")
+    oos.add_commitment_options(p)
     args = parser.parse_args()
     if args.command == "merge-oos":
         resolved = args.out.resolve()
         oos.require(not any(parts == ("configs", "bytes") for parts in zip(resolved.parts, resolved.parts[1:])),
                     "registered_destination")
+        output = args.out.parent.resolve() / args.out.name
+        if args.out_root is not None:
+            root = args.out_root.resolve()
+        elif output.parent.parts[-len(oos.CONFIG.parts):] == oos.CONFIG.parts:
+            root = output.parents[len(oos.CONFIG.parts)]
+        else:
+            root = oos.enclosing_repo(output.parent) or output.parent
+        oos.require(output.is_relative_to(root), "manifest_destination_outside_root")
+        target = output.relative_to(root)
+        oos.guard_commitment(root, args, targets=(target,))
     builder = frozen_builder(args.measurement_root)
     if args.command == "fixture-bytes":
         result = fixture_manifest(builder, args.fixture_root)
@@ -295,8 +307,16 @@ def main():
         oos.hex_digest(args.revision, 40)
         run = headers if args.command == "headers" else lambda b, *a: b.kv(*a)
         result = run(builder, args.model_dir, args.revision)
-    oos.emit(args.out.parent, {Path(args.out.name): oos.json_bytes(result)})
+    raw = oos.json_bytes(result)
+    if args.command == "merge-oos":
+        oos.guard_commitment(root, args, targets=(target,))
+        oos.emit(root, {target: raw}, check=args.check, exclusive=True)
+    else:
+        oos.emit(args.out.parent, {Path(args.out.name): raw})
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except oos.Refused as exc:
+        raise SystemExit(str(exc)) from None

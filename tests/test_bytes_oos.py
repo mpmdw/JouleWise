@@ -279,43 +279,185 @@ class FrozenSources(unittest.TestCase):
         self.assertFalse(registered_root.exists())
 
     def test_sizing_disk_budget_matches_frozen_consumer(self):
-        from fractions import Fraction
-
-        source = object_source("1aca17e27", "configs/campaigns/bytes_mac_check/registration/derive_sizing.py")
-        # The pure registered C5 kernel is independent of the archive readers.
         import ast
+        from fractions import Fraction
         import math
 
-        tree = ast.parse(source)
-        code = ast.Module(body=[n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "disk_terms"],
-                          type_ignores=[])
-        sizing = types.SimpleNamespace(window_plan=types.SimpleNamespace(
-            T0_STAGE_CAP_S=600, PAUSE_LIMIT_S=1800, SESSION_WAIT_BUDGET_S=7200))
-        kernel = {"math": math, "window_plan": sizing.window_plan}
-        exec(compile(code, "registered_disk_terms", "exec"), kernel)
-        sizing.disk_terms = kernel["disk_terms"]
-        tuning = {"count": 25, "member_allowance_s": kit.ratio(Fraction(10)),
-                  "stream_allowance_s": kit.ratio(Fraction(8))}
-        baseline = {"measured_margin": .1, "breakdown": {"settles_s": 10, "fixed_s": 20,
-                                                        "collection_overheads_s": 30},
-                    "disk_derivation": {"allowances_by_model": {"neg8_reference": tuning},
-                                        "max_observed_fixed_session_bytes": 900,
-                                        "observed_member_wall_sum_s": 9000,
-                                        "max_observed_bundle_bytes_per_stream_s": kit.ratio(Fraction(1024, 3)),
-                                        "max_observed_bundle_bytes_per_wall_s": kit.ratio(Fraction(640, 3))}}
-        row = kit.sizing_row("fixture", ("fixture-model",), baseline,
-                            {"max_non_request_s": 10, "max_stream_non_request_s": 2},
-                            {"fixture-model": 20}, sizing)
-        disk = row["disk_derivation"]
-        self.assertEqual(row["member_count"], 75)
-        self.assertEqual(disk["required_free_bytes"], 2 * (disk["B_bytes"] + disk["extra_wait_raw_bytes"])
-                         + disk["fixed_retained_bytes"])
-        self.assertEqual(disk["session_wait_budget_s"], 7200)
+        def frozen_function(relative, name, namespace):
+            source = ast.parse(object_source("1aca17e27", relative))
+            node = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == name)
+            module = ast.Module(body=[node], type_ignores=[])
+            exec(compile(module, relative, "exec"), namespace)
+            return namespace[name]
+
+        registered = json.loads(object_source("1aca17e27", "configs/b6/registration/sizing_b5.json"))
+        source = self.builder_file.parent / "sizing_registration.py"
+        source.write_bytes(object_source("1aca17e27", "joulewise/b6/registration.py"))
+        registration = oos.load_code(source, "fixture_sizing_registration")
+        plan_path = "joulewise/b5/plan.py"
+        plan = ast.parse(object_source("1aca17e27", plan_path))
+        wait = next(ast.literal_eval(n.value) for n in plan.body if isinstance(n, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == "SESSION_WAIT_BUDGET_S" for t in n.targets))
+        disk_terms = frozen_function("configs/campaigns/bytes_mac_check/registration/derive_sizing.py",
+                                     "disk_terms", {"math": math, "window_plan": types.SimpleNamespace(
+                                         SESSION_WAIT_BUDGET_S=wait)})
+        valid_disk_terms = frozen_function("joulewise/b6/plan_inputs.py", "valid_disk_terms",
+                                           {"SESSION_WAIT_BUDGET_S": wait})
+        for label, members in (("bytes-s2-p1", ("fixture-a", "fixture-b")),
+                               ("bytes-s6-p1", ("fixture-a",))):
+            with self.subTest(label=label):
+                baseline = registered["packs"][label]
+                row = kit.sizing_row("fixture", members, baseline,
+                                    {"max_non_request_s": 25, "max_stream_non_request_s": 10},
+                                    {name: 120 + i for i, name in enumerate(members)}, disk_terms)
+                original_disk, disk = baseline["disk_derivation"], row["disk_derivation"]
+                self.assertEqual(set(disk["allowances_by_model"]), {"reference", *members})
+                for key in ("fixed_retained_bytes", "stream_rate_bytes_per_s", "wall_rate_bytes_per_s",
+                            "session_wait_budget_s"):
+                    self.assertEqual(disk[key], original_disk[key])
+                self.assertEqual(disk["allowances_by_model"]["reference"],
+                                 original_disk["allowances_by_model"]["reference"])
+                self.assertEqual(row["T_stream_max_s"], float(max(Fraction(**r["stream_allowance_s"])
+                                 for r in disk["allowances_by_model"].values())))
+                original_work = Fraction(**original_disk["wall_seconds"])
+                work = Fraction(**disk["wall_seconds"])
+                self.assertAlmostEqual(row["programmed_span_s"] - float(work),
+                                       baseline["programmed_span_s"] - float(original_work), places=9)
+                self.assertTrue(valid_disk_terms(disk))
+                document = {**registered, "packs": {**registered["packs"], "fixture": row}}
+                kit.validate_sizing(oos.json_bytes(document), ["fixture"],
+                                    registration.load_sizing, valid_disk_terms)
+                disk["required_free_bytes"] += 1
+                with self.assertRaisesRegex(oos.Refused, "invalid_sizing_disk_terms"):
+                    kit.validate_sizing(oos.json_bytes(document), ["fixture"],
+                                        registration.load_sizing, valid_disk_terms)
 
     def test_wording_exact_and_draft_regenerates(self):
         rules, part = predict.registration_text()
         self.assertEqual(oos.sha(part.removesuffix(predict.WORDING_END)), "8f250ac30eca69c92e12d48460df6b8e87fcd52fe2676cf8bcd6143b5f3581df")
         self.assertEqual((oos.ROOT / oos.ADDENDUM).read_bytes(), predict.draft_text(rules, part))
+
+
+class OnceOnlyCommitment(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="bytes-oos-once-")
+        self.addCleanup(directory.cleanup)
+        self.scratch = Path(directory.name)
+        self.root = self.scratch / "out"
+        self.root.mkdir()
+        self.loop = self.scratch / "loop"
+        self.sessions = self.loop.parent / "sessions"
+        self.missing = self.scratch / "not-opened"
+
+    def run_git(self, *args):
+        subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, check=True)
+
+    def run_mode(self, mode, *flags, sessions_root=None):
+        args = ["--loop-root", str(self.loop), *flags]
+        if sessions_root is not None:
+            args += ["--sessions-root", str(sessions_root)]
+        if mode == "merge":
+            entry = manifest.main
+            args = ["--measurement-root", str(self.missing), "merge-oos", "--out",
+                    str(self.root / "merged.json"), "--out-root", str(self.root),
+                    "--evidence", str(self.missing), *args]
+        else:
+            entry = predict.main
+            args += ["--out-root", str(self.root)]
+            if mode == "draft":
+                args += ["--draft"]
+            else:
+                args += ["--stage1-commit", COMMIT, "--analysis-root", str(self.missing)]
+                for name in ("--stage1", "--stage1-sha256", "--manifest", "--kv-gap", "--operational-record"):
+                    args += [name, str(self.missing)]
+        with patch.object(sys, "argv", ["fixture", *args]):
+            entry()
+
+    def check_refusals(self, reason, modes=("full", "draft", "merge"), **kwargs):
+        for mode in modes:
+            with self.subTest(mode=mode, reason=reason), self.assertRaisesRegex(oos.Refused, reason):
+                self.run_mode(mode, **kwargs)
+
+    def test_each_existing_commitment_file_refuses_all_modes(self):
+        for name in oos.COMMITMENT_FILES:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"synthetic prior artifact")
+            with self.subTest(name=name):
+                self.check_refusals("commitment_already_exists")
+                self.assertEqual(path.read_bytes(), b"synthetic prior artifact")
+            path.unlink()
+        target = self.root / "merged.json"
+        target.symlink_to(self.missing)
+        self.check_refusals("commitment_already_exists", ("merge",))
+        # A canonical merge output also identifies the checkout output tree.
+        self.run_git("init", "-q")
+        staged = self.root / oos.PREDICTIONS
+        staged.write_bytes(b"synthetic previous predictions")
+        with patch.object(sys, "argv", ["fixture", "merge-oos", "--out", str(self.root / oos.MANIFEST),
+                                        "--evidence", str(self.missing), "--loop-root", str(self.loop)]):
+            with self.assertRaisesRegex(oos.Refused, "commitment_already_exists"):
+                manifest.main()
+
+    def test_each_commitment_file_in_head_refuses_even_if_removed_locally(self):
+        self.run_git("init", "-q")
+        for name in oos.COMMITMENT_FILES:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"synthetic committed artifact")
+            self.run_git("add", "-A")
+            self.run_git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+                         "-c", "commit.gpgsign=false", "commit", "-qm", "synthetic commitment")
+            path.unlink()
+            with self.subTest(name=name):
+                self.check_refusals("commitment_already_exists")
+
+    def test_loop_and_session_state_refuse_all_modes(self):
+        self.loop.mkdir()
+        for marker in sorted(oos.LOOP_MARKERS):
+            path = self.loop / marker
+            path.touch()
+            with self.subTest(marker=marker):
+                self.check_refusals("postmeasurement_commitment")
+            path.unlink()
+        self.sessions.mkdir()
+        (self.sessions / "r1-bytes-s10-p2-retry-2").mkdir()
+        self.check_refusals("postmeasurement_commitment")
+        alternative = self.scratch / "custom-sessions"
+        alternative.mkdir()
+        (alternative / "r2-bytes-s12-p1").mkdir()
+        self.check_refusals("postmeasurement_commitment", sessions_root=alternative)
+
+    def test_draft_only_writes_once_and_check_bypasses_state_guard(self):
+        self.run_mode("draft")
+        self.check_refusals("commitment_already_exists", ("draft",))
+        self.loop.mkdir()
+        (self.loop / "state.json").touch()
+        with patch.object(oos, "require_uncommitted", side_effect=AssertionError("write guard reached")), \
+                patch.object(oos, "require_no_measurement", side_effect=AssertionError("state guard reached")):
+            self.run_mode("draft", "--check")
+            # The other modes reach their normal input reads with the guard bypassed.
+            for mode in ("full", "merge"):
+                with self.subTest(mode=mode), self.assertRaises(FileNotFoundError):
+                    self.run_mode(mode, "--check")
+        self.assertEqual((self.root / oos.ADDENDUM).read_bytes(), predict.draft_text(*predict.registration_text()))
+
+    def test_exact_builder_draft_is_promotable_and_other_session_names_are_ignored(self):
+        self.run_mode("draft")
+        self.run_git("init", "-q")
+        self.run_git("add", str(oos.ADDENDUM))
+        self.run_git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+                     "-c", "commit.gpgsign=false", "commit", "-qm", "checked-in builder draft")
+        self.sessions.mkdir()
+        (self.sessions / "r1-bytes-s1-p1").mkdir()
+        # Fixture inputs do not exist. Reaching their read proves the guard
+        # recognized the exact starter document and unrelated old session.
+        with self.assertRaises(FileNotFoundError):
+            self.run_mode("full")
+        draft = predict.draft_text(*predict.registration_text())
+        oos.emit(self.root, {oos.PREDICTIONS: b"synthetic commitment", oos.ADDENDUM: b"final synthetic addendum"},
+                 exclusive=True, draft=draft)
+        self.check_refusals("commitment_already_exists")
 
 
 class OrderingAndPublicRecord(unittest.TestCase):

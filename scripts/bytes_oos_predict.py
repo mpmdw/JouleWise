@@ -164,9 +164,10 @@ def main():
     if "--draft" in sys.argv[1:]:
         parser.add_argument("--draft", action="store_true")
         parser.add_argument("--out-root", required=True, type=Path)
-        parser.add_argument("--check", action="store_true")
+        oos.add_commitment_options(parser)
         args = parser.parse_args()
-        oos.emit(args.out_root, {oos.ADDENDUM: draft_text(*registration_text())}, check=args.check)
+        oos.guard_commitment(args.out_root, args)
+        oos.emit(args.out_root, {oos.ADDENDUM: draft_text(*registration_text())}, check=args.check, exclusive=True)
         return
     parser.add_argument("--analysis-root", required=True, type=Path)
     parser.add_argument("--stage1", required=True, type=Path)
@@ -177,8 +178,11 @@ def main():
     parser.add_argument("--kv-gap", required=True, type=Path)
     parser.add_argument("--operational-record", required=True, type=Path)
     parser.add_argument("--out-root", required=True, type=Path)
-    parser.add_argument("--check", action="store_true")
+    oos.add_commitment_options(parser)
     args = parser.parse_args()
+    rules, templates = registration_text()
+    draft = draft_text(rules, templates)
+    oos.guard_commitment(args.out_root, args, draft=draft)
     commit = oos.hex_digest(args.stage1_commit, 40)
     stage_sha = oos.named_digest(args.stage1_sha256, args.stage1.name)
     stage1 = oos.checked_json(args.stage1, stage_sha)
@@ -202,7 +206,6 @@ def main():
     operational = oos.read_json(args.operational_record)
     oos.require(all(isinstance(operational.get(k), str) and operational[k].strip()
                     for k in ("prior_mbp_loads", "router_findings")), "operational_record")
-    rules, templates = registration_text()
     sources = {"stage1_sha256": stage_sha, "stage1_commit": commit, "manifest_sha256": oos.sha(manifest_raw),
                "estimator_sha256": oos.ESTIMATOR_SHA, "registered_manifest_sha256": oos.REGISTERED_MANIFEST_SHA,
                "wrapper_sha256": oos.sha(Path(__file__).with_name("bytes_oos_manifest.py").read_bytes()),
@@ -211,11 +214,12 @@ def main():
                "operational_sha256": oos.sha(args.operational_record.read_bytes())}
     predictions = commitment(oos.frozen_estimator(args.analysis_root), stage1, manifest, sources=sources)
     raw = oos.json_bytes(predictions)
+    oos.guard_commitment(args.out_root, args, draft=draft)
     oos.emit(args.out_root, {
         oos.PREDICTIONS: raw, oos.MANIFEST: manifest_raw,
         oos.PREDICTIONS.with_suffix(".sha256"): f"{oos.sha(raw)}  {oos.PREDICTIONS.name}\n".encode(),
         oos.ADDENDUM: render_addendum(predictions, manifest, rules, templates, operational),
-    }, check=args.check)
+    }, check=args.check, exclusive=True, draft=draft)
 
 
 def validate_kv_gap(record):
@@ -229,4 +233,7 @@ def validate_kv_gap(record):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except oos.Refused as exc:
+        raise SystemExit(str(exc)) from None
