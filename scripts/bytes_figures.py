@@ -366,29 +366,31 @@ def _energy_axis(ax, intervals):
     ax.yaxis.set_minor_formatter(NullFormatter())
     floor = any(interval.center <= 0 for interval in intervals)
     if floor:
-        ax.yaxis.set_minor_locator(NullLocator())
         ax.plot([0, 1], [FLOOR_STRIP, FLOOR_STRIP], transform=ax.transAxes,
                 color="#777777", lw=.6, gid="floor-separator")
-        ax.annotate("≤ 0", (0, FLOOR_STRIP / 2), xycoords=ax.transAxes, xytext=(-5, 0),
-                    textcoords="offset points", ha="right", va="center", fontsize=PRINT_FONT)
     positives = [value for interval in intervals
                  for value in (interval.lower, interval.center, interval.upper) if value > 0]
-    if not positives:
-        ax.set_ylim(.01, 1)
-        ax.set_yticks([])
-        ax.set_yticks([], minor=True)
-        return floor
-    min_positive = min(positives)
-    low, high = min_positive / 1.30, max(positives) * 1.25
-    if floor:
-        low = min(low, min_positive / (high / min_positive) ** .96)
+    low, high = .01, 1
+    ticks = []
+    if positives:
+        min_positive = min(positives)
+        low, high = min_positive / 1.30, max(positives) * 1.25
+        if floor:
+            low = min(low, min_positive / (high / min_positive) ** .96)
+        cutoff = low * (high / low) ** FLOOR_STRIP if floor else low
+        ticks = [v for v in LogLocator(subs=(1, 2, 5), numticks=10).tick_values(cutoff, high)
+                 if cutoff <= v <= high]
+        if len(ticks) < 3:
+            ticks = [v for v in MaxNLocator(nbins=4).tick_values(cutoff, high) if cutoff <= v <= high]
     ax.set_ylim(low, high)
-    cutoff = low * (high / low) ** FLOOR_STRIP if floor else low
-    ticks = [v for v in LogLocator(subs=(1, 2, 5), numticks=10).tick_values(cutoff, high)
-             if cutoff <= v <= high]
-    if len(ticks) < 3:
-        ticks = [v for v in MaxNLocator(nbins=4).tick_values(cutoff, high) if cutoff <= v <= high]
     ax.set_yticks(ticks[::max(1, math.ceil(len(ticks) / (4 if floor else 5)))])
+    if floor:
+        # Let the axis reserve space between the strip label and the vertical title.
+        strip_label = low * (high / low) ** (FLOOR_STRIP / 2)
+        ax.set_yticks([strip_label], ["≤ 0"], minor=True, fontsize=PRINT_FONT)
+        ax.tick_params(axis="y", which="minor", length=0, pad=5)
+    elif not positives:
+        ax.yaxis.set_minor_locator(NullLocator())
     return floor
 
 

@@ -118,12 +118,14 @@ standard-library suite skips the nine Matplotlib-dependent tests.
   band and the registered intervals.
 - The direct Paper 1 PDF build placed all five figures from synthetic inputs
   in both letter layouts with its ordinary 97% width and 48% height bounds.
-  Minimum placed figure text was 7.55 pt in arXiv and 7.82 pt for main
+  Minimum placed figure text was 7.553 pt in arXiv and 7.822 pt for main
   figures in the two-column layout. The respective minimum marker sizes were
-  5.03 pt and 5.21 pt. The two-column supplements used the same sizes as
+  5.035 pt and 5.215 pt. The two-column supplements used the same sizes as
   arXiv. Text sizes came from the embedded PDF at its placed scale. The
   144 ppi page-crop review covered both main layouts, the long-name and floor
-  variant, and the time-only overlap variant with both patterns holding.
+  variant, the all-nonpositive panel, and the time-only overlap variant with
+  both patterns holding. The floor label and vertical title have separate
+  space even when the panel has no positive ticks.
 - All 15 focused tests passed with Matplotlib 3.11.2. Bare Python ran five
   tests and skipped ten Matplotlib tests. The paper-build integration test
   passed for automatic and explicit Figure 6b placement. The targeted tests

@@ -453,7 +453,27 @@ class BytesFigureRenderTest(unittest.TestCase):
         separator = _artists(ax.lines)["floor-separator"].get_ydata()[0]
         self.assertTrue(all(ax.transData.transform((0, tick))[1] >= ax.transAxes.transform((0, separator))[1]
                             for tick in ax.get_yticks(minor=False)))
-        self.assertEqual(len(ax.get_yticks(minor=True)), 0)
+        minor_tick, = ax.yaxis.get_minor_ticks()
+        self.assertEqual(minor_tick.label1.get_text(), "≤ 0")
+        self.assertEqual(minor_tick.tick1line.get_markersize(), 0)
+        self.assertFalse(minor_tick.gridline.get_visible())
+
+        negative = figures.Interval(-.02, -.03, -.01)
+        all_negative = replace(rest, held_out=tuple(
+            replace(item, measured=negative, predictions={name: replace(pred, interval=negative)
+                                                          for name, pred in item.predictions.items()})
+            for item in rest.held_out))
+        negative_figure = figures.figure_a(self.plt, replace(self.analysis, panels=(rail, dc, all_negative)),
+                                           supplement=True)
+        self.addCleanup(self.plt.close, negative_figure)
+        negative_figure.set_dpi(144)
+        negative_figure.canvas.draw()
+        axis = negative_figure.axes[0].yaxis
+        label, = axis.get_minorticklabels()
+        renderer = negative_figure.canvas.get_renderer()
+        self.assertEqual(label.get_text(), "≤ 0")
+        self.assertEqual(len(axis.get_majorticklabels()), 0)
+        self.assertLess(axis.label.get_window_extent(renderer).xmax, label.get_window_extent(renderer).xmin)
         fig_c = figures.figure_c(self.plt, variant)
         self.addCleanup(self.plt.close, fig_c)
         self.assertTrue(any("right axis are undefined" in label.get_text() for label in fig_c.texts))
