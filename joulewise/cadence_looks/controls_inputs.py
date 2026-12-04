@@ -24,7 +24,7 @@ from .description_inputs import PinnedInput
 from .qualification_manifest import _decode
 from .controls_time_fields import (
     BOOLEAN, EMPTY_ARRAY, INT64, INTEGER, NUMBER, OPAQUE_BOOLEAN, OPAQUE_FINITE_NUMBER, OPAQUE_INTEGER,
-    OPAQUE_NONNEGATIVE_INTEGER, OPAQUE_STRING, STRING,
+    OPAQUE_NONNEGATIVE_INTEGER, OPAQUE_POSITIVE_INTEGER, OPAQUE_STRING, STRING,
     DigestFields, DiscardedField, Nullable, RecordFields, RequiredRecordFields, TaggedFields, TimeFieldError, WireRecord,
     project_json,
 )
@@ -134,7 +134,10 @@ CLOSE_FIELDS = {
         "span_reference": Nullable(dict.fromkeys(("leg_id", "attempt", "excluded"))),
     }],
 }
-LEG_RECORD_FIELDS = RequiredRecordFields(schema=STRING, spec=DigestFields(), attempts=[ATTEMPT_FIELDS],
+# The runner records the budgeted plan in leg_record.json but passes the
+# runtime spec (without the planner's budget_s) to the leg and script writer.
+RECORDED_SPEC_FIELDS = DigestFields(omit_from_digest=("budget_s",), budget_s=DiscardedField(OPAQUE_POSITIVE_INTEGER))
+LEG_RECORD_FIELDS = RequiredRecordFields(schema=STRING, spec=RECORDED_SPEC_FIELDS, attempts=[ATTEMPT_FIELDS],
                                          result=RESULT_FIELDS)
 NATIVE_LEG_RECORD_FIELDS = RequiredRecordFields(
     LEG_RECORD_FIELDS,
