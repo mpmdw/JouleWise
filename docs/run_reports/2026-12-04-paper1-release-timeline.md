@@ -338,3 +338,12 @@ RL-9's pilot wording is still open (RL-243, RLD:29926). RL-244 closes "collected
 
   Nothing else was touched: the branch on GitHub, `main` and the worktree's own `.git` are unchanged. A soft reset
   undid the commit, the keys were removed, and the tests were rerun with `GIT_DIR` unset.
+
+**Round 4, second integration.**
+- `ci` run 47405092705 on `10983858d` passed on attempt 1: 20 of 20 jobs. Shards 1 to 6 ran 27,651 tests with 0
+  failures, 0 errors and 220 skipped. `paper1-render` passed.
+- During that run PR #1011 merged into `main` (`93c9a08a2`), and `main` is merged in again by a merge commit at
+  `dee0a297b`. `paper1.md` merges with no change, because this branch already had #1011's hunks byte for byte.
+- The only conflict was the predicted pin line. It keeps `7cb3950a8`, which descends from #1011's `3c04907f3`.
+- The index regenerates byte-identical, and the checker reports 0 errors.
+- CI on the resulting head is in the PR body.
