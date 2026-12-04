@@ -101,6 +101,11 @@ conflicted, which marked the PR as conflicting and kept CI from running.
   merge-checked.
 - `98fed50f1` merges `0743e6c9d` (PRs #995, #996 and #1001). Main's `scripts/p1_explore.py` equals PR #1001's head
   `12ea4b11d`, the one the exploratory placeholders cite.
+- `36cf0e01c` merges `81fe7bf35` (PRs #1003 and #986). It was clean, and the index regenerates unchanged. Hosted CI on
+  `49aaf4c0c` had failed in shard 4: two `subprocess.TimeoutExpired` errors in
+  `test_collector_analysis_manifest_id` while many seats' runs were queued. That shard had passed on `ccca7ff18`, and
+  this PR changes no code. Rather than re-run that job on a stale merge ref, I merged so that CI, including PR #1003's
+  new `paper1-render` workflow, runs against current main.
 - In both merges `paper1.md` merged without conflict, and each merge commit only regenerates `fill_index.md`.
 - `RUN_STATE.md` and `docs/process/CURRENT.json` arrive from main unchanged. The merged FILL id set is exactly main's ids
   plus P1-BY-AR-MISSES and P1-BY-FITRANGE.
@@ -172,6 +177,12 @@ follows the log's columns and quotes RL-239's disclosure:
   - Render `P1-BY-AR-MISSES` (RL-239 item 4) for A1 and A2.
   - `P1-BY-FITRANGE` is a descriptive fill, from Table 7 (b, R) and Table 8 (τ).
 - **PR #1001 (merged; lead run):** the two placeholders name the `h2-sens` and `quant-pair` outputs they expect.
+- **Figure numbering vs PR #1003 (lead).** The build code's `BYTES_FIGURES` expects Figure 6 = `bytes-h1.pdf` and
+  Figure 7 = `bytes-h2.pdf`, with the pipeline schematic kept as Figure 5. This PR, from round 1, numbers the BYTES
+  figures in reading order: Figure 5 = H1 (`fig_p1_bytes_h1.svg`), Figure 6 = log ratios, Figure 7 = H2. The
+  pipeline becomes Figure 8. Draft builds accept caption-only figures, so nothing fails now. A final build would
+  refuse once images are authored. Either `BYTES_FIGURES` follows this numbering, or the figures are renumbered.
+  Both are outside this brief.
 - **PR #1004 (scaffold):** its item 5 places the envelope naming at §7.3. Here it sits at first use, in the Figure 4
   caption, and §7.3 uses "envelope" after it.
 - **Research lead:** the round-1 branch-gloss question is answered by RL-239. The rest-boundary answer still has no
