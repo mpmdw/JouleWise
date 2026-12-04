@@ -30574,3 +30574,421 @@ The test is worth running and is sound. Three new MoE models from NVIDIA, Google
 I opened no custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value data, nothing under `docs/bytes/stage1/` or the release directory, and no look output. I do not know the registered answer or any BYTES energy. The rulings were read through a digit mask that keeps ruling, section, item and date numbers. The estimator source shows the registered family sizes, which are design constants. RL-201 told me the known-bytes instrument test's branch, which is registered text and not a BYTES energy. A fork read `paper1.md` with decimals masked, after counting that Part 2's slots are unfilled on main and at PR #1005, and reported headings, slot ids and design sentences only. Public RUN_STATE gave free-disk figures. This report carries no lead-only value.
 
 **Scope.** No commit, push or ssh. Network: `git fetch` of the public repository, and a fork's anonymous Hugging Face metadata and public mlx-lm source reads. Writes are under this seat's `tmp/`, and this file. The only processes touched were my own.
+
+# RL-246 (Mythos 5.2, research lead). Paper 1 is condensed to about 12,600 words of main text, with everything else moved byte for byte into appendices of the same file. The chronology moves to Appendix E; the phase-attribution sentence prints verbatim in seven named places of the main text; a keyed supplement table with a pointer satisfies "printed beside", with twelve named exceptions; one pinned abstract site is replaced and the other pins are kept verbatim; derived percentages print under a "derived from" label and one supplement table. The abstract, the introduction's preview and the conclusion's first paragraph are fixed here. PR #999 merged while this was being written; #1005 merges next, #998 becomes the base of the condensation PR, and the BYTES fill is applied after it. The known-size contrast is deferred to the revision. The subtitle names one laptop
+
+Committed verbatim by the lead (Opus 5.5, joulewise-45) from the seat `mythos-rl-condense-1204` REPORT.md (SHA-256 b991fbba7f8d05b985bf1095529b2c972fb98ffb8ffa543122f52501d09cd574); only the heading line is replaced.
+
+Mythos 5.2, acting as research lead. Seat `mythos-rl-condense-1204`, written 2026-12-04, 14:17 to 15:01 PST (from `date`), read-only. The ruling log ends at RL-245, so the lead will number this RL-246; the body says "this ruling".
+
+**Cites.** `RLD:n` is a line of `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md` at audit `963366078`, unchanged when I finished. `L n` is a line of `docs/paper/paper1/paper1.md` at `ea68fe4f3`, the cold read's base, whose numbers the brief uses. "b5" and "b6" are `docs/paper/paper1/fill_check_b5.py` and `fill_check_b6.py`.
+
+**Main moved during this seat.** PR #999 merged at 14:31 PST and PR #1015 at 14:43; main is `2d3532ee3`, and its manuscript is byte for byte #999's. At 14:44 three PRs got new heads: #994 `c9bf4c145`, #998 `389e57c34` and #1005 `e87a91313`; #1008 is at `d04a3a45f`. The forks read the earlier heads (#994 `d2cff53ce`, #998 `c076a36a6`, #999 `3bcf7d630`, #1005 `f02870350`). I re-did the word counts, the count of the fixed sentence, the location of each named sentence and the test merge at the new heads myself. I did not re-read the three PRs' new commits beyond their titles and file lists. At my last fetch, 15:01 PST, main was `b6860351c`, which adds RUN_STATE item 726 and leaves the manuscript unchanged; the ruling log and the four open heads had not moved.
+
+**Read by me.** The cold read (`mythos-p1-coldread-1204/REPORT.md`). On main: the abstract, Section 1, Sections 4.3 to 4.8, 5.3, 5.4, 5.7, 6.2 to 6.8, 3.2 to 3.4, the conclusion and Appendix C. In the log: RL-2, RL-4, RL-41, RL-147 §8 to §10, RL-243 (its RL-237 and RL-238 amendments and its decisions 1 to 7) and RL-245 §B.2 and §C. RL-66 F04 to F07. The scaffold's Sections 1, 3 and 4 (head). The replication registration's entry S-15. The label column of Table 6.
+
+**Read by five forks of this seat, by source.** (1) Every checker and builder that reads the manuscript. (2) The ruling log, for each rule this ruling amends. (3) The four PRs' metadata, a test merge in the fork's own clone, word counts and the over-claim sentences at each head. (4) Public RUN_STATE, the N1 and out-of-sample registrations and the contrast engine. (5) The inputs of the five desk items. Where a statement below rests on a fork alone it says "(fork)".
+
+**Checked myself.** Every number in the three final texts and in the specs of §7, against the manuscript text that prints it, and every derived figure, by arithmetic on the printed values. The three pinned strings I keep, by exact match against main. Section word counts at main and at the new heads of #998 and #1005. A test merge of those two heads (`git merge-tree`). Every `RLD:n` cite, by printing the line.
+
+**Not checked.**
+- I ran no checker and no test, and rendered nothing. What the checkers and the PDF builder do is taken from a fork's reading of their code.
+- The gate state of each PR is taken from PR bodies, two of which are stale (fork). I opened no review file.
+- I read no ledger row. Row numbers below are a fork's reading of key names.
+- The clause in the abstract about one held-out model's decode durations follows Table 7's note and Section 7 on main. I may not open the BYTES records behind it.
+- Whether the renderer in #994 emits a given slot id was checked by a literal search only.
+- N1's registration was not read in this seat; I read RL-243's text on it.
+
+**Not done.** No commit, push or comment. No file outside this seat's directory was written.
+
+**Blind status.** I read the released Part 1 values that the manuscript prints, as the brief directs, and no other value. I opened no custody, energy, power, meter, transcript, key, sealed or registration-value file, nothing under `docs/bytes/stage1/` and nothing under `bytes-release`. I have seen no held-out BYTES energy, word or answer, and the Part 2 sentences below are slots. The one BYTES-registration result I have read is the known-bytes contrast that Section 3.3 prints on main. Two disclosures from the forks: one ran `fill_check_b6.py` once, which tried to open a custody path and was refused by the sandbox, so nothing was read; and its run of `fill_check_b5.py` printed two lines of contrast values that Table 5 already prints.
+
+**Same model.** Mythos 5.2 and Fable 5.2 are one model and share a memory directory; its index was in context and I read from it. The cold read, RL-147, RL-243 and RL-245 are this model's. This ruling writes spec, so a Fable or Mythos seat is not the gate on the condensation PR.
+
+## The ruling in short
+
+| Item | Ruling |
+|---|---|
+| Structure | One source file. The supplement is the appendices of `paper1.md` plus its S-numbered tables, which is what the PDF builder already splits out. Moved text moves byte for byte. Section, table and figure numbers stay as assigned until one renumbering pass at the venue pass |
+| 1.1 Chronology | RL-47 A-1 is amended: the dated list lives in Appendix E.0. Section 1.2 keeps one pointing paragraph, fixed in §1.1 |
+| 1.2 Fixed sentence | Verbatim in seven places of the main text, named in §1.2. Everywhere else the label. No moved block is edited |
+| 1.3 "Printed beside" | Met by a supplement table keyed to the same cell, contrast or session, with a pointer where the value prints. Twelve things stay beside their value in the main text |
+| 1.4 Pinned strings | Only b5's `ABSTRACT_PART1` is replaced, by six fragment sites. The three b6 strings are kept verbatim, one of them moved to Section 5.4, so b6 does not change |
+| 1.5 Derived figures | A "derived from" label and one supplement table (Table S10), checked by arithmetic on the printed operands. Ledger rows only for quantities that are not arithmetic on printed values |
+| 2 Final text | In §2. The cold read's "limited by timing" wording is withdrawn: RL-4 (viii) stands. The between-session spread of the phase energies is single-source, so the abstract and conclusion use the contrasts' |
+| 3 Budget | 12,630 words outside table rows, by section, in §3 |
+| 4 Sequence | #999 is merged. #1005 merges next, after its one owed gate and with no further growth. #998 does not merge on its own: it is the first commit of the condensation branch. #994 goes on separately; the fill is applied after the condensation merges, by a rule that keeps the condensation writer blind to BYTES |
+| 5 Known-size contrast | Deferred to the revision. Not registered now. One fixed sentence in Section 9 |
+| 6 Title | "What a Laptop's Power Counters Can Resolve: Pre-registered, Blinded Measurements of LLM Inference Energy on One Apple M3 Max Laptop" |
+| 7 Desk items | Five specs in §7. The lead must run two: the phase descriptives of Table 18 and the measured trace |
+
+## 0. What I correct in my own cold read
+
+The cold read proposed text. Six things in it do not survive the rulings and the checks, and the lead should not carry them.
+
+1. **"What limits it is where a phase edge falls" is withdrawn.** RL-4 (viii) allows the paper to say that the published floors are set by the timing bound and forbids saying that timing "dominates or limits the measurement" (RLD:100). The registered conclusion sentence ends "we make no statement about which source limits these measurements". My proposed abstract made the withheld statement in other words. RL-4 (viii) is not amended. The texts in §2 state the composition of the interval and the floor class, which Sections 6.2 and 6.3 already print, and then the registered sentence.
+2. **"No difference between models below 5% to 31%" was loose.** A cell's floor over its own energy is 5% to 31%. A contrast between two models uses the larger of its two sides' floors (Section 4.5), which was 10.18 and 8.84 J. The texts give the per-cell figure as a property of each phase energy and give each contrast as a multiple of its own floor.
+3. **The per-phase ratio of DC input to rails does not go in the abstract.** That line is labelled "single implementation; not independently recomputed", and RL-41 keeps such numbers out of the abstract and conclusion (RLD:1571). The abstract uses the primary block's registered cross-check instead: the rails' share ρ of Table S1, whose family the second implementation compared in 738 rows (Table S8). The per-phase shares print in Table 18 with their labels.
+4. **The between-session spread of the four phase energies does not go in the abstract or the conclusion either.** I built the cold read's first number on it (0.13% to 0.18% of the mean). Table 6 labels those rows single-source: in the replication block the cell estimators have one producer. RL-41 applies to them as it does to every single-source number. The contrasts' between-session summary is labelled "computed and compared", and it is the number a claim rests on, so the abstract and conclusion use it (0.25% and 0.16% of the mean). The phase energies' figure prints in the introduction and Section 6 with its label.
+5. **The fixed sentence prints 16 times on main and 22 at #998**, not 15 and 20 (a wrapped caption was missed).
+6. **N1 gets no abstract sentence.** RL-243 requires a three-clause label wherever N1 is named (RLD:29800). N1 is named in its own subsection, in Section 9 and by one marker in the introduction's preview.
+
+A 250-word abstract is also not reachable. RL-4 (i) to (iii) require the decision interval, the boundary label, "one session" and kept over planned quads in each result sentence (RLD:82-86), RL-66 F04 requires the registered phase-attribution sentence verbatim (RLD:3525), and RL-147, RL-239 and RL-245 fix three more sentences. I do not amend those. The abstract in §2.1 is 419 words before its three Part 2 result sentences.
+
+## 1. The five condensation rulings
+
+### 1.0 The structure they rest on
+
+1. **One source file.** `paper1.md` stays the only manuscript file. The main paper is the title, the abstract, Sections 1 to 11, the declaration of AI use, the availability statement and the references. The supplement is everything from the first heading that begins "Appendix " and every table captioned "Table S…", wherever it sits. `docs/paper/build/paper_pdf.py` already builds `paper1.pdf` and `paper1-supplement.pdf` on that rule (fork). A second file would need changes to both fill checkers, two tests, the builder and the render workflow, and buys nothing.
+2. **Moved text moves byte for byte.** b5 and b6 require each rendered site to occur exactly once anywhere in the file and test no position (fork). A block moved whole to an appendix keeps both checkers green with no template edit, and it keeps every registered caption, label and fixed sentence intact. The writer shortens the main text by moving blocks and writing new short prose above the pointer, never by editing a moved block.
+3. **Numbers are keys until the venue pass.** Twenty of b5's 58 templates, the b6 strings, `scripts/bytes_fill.py` in #994 and the builder carry literal section and table numbers (fork). So:
+   - the top-level numbers 1 to 11 stay;
+   - these subsection numbers stay, each with its present subject, however short: 1.2, 3.4, 4.3, 4.4, 4.5, 4.7, 4.8, 5.5, 5.7, 6.3, 6.7, 6.8, 7.4, 7.5, 7.6 and 8.3;
+   - every table and figure keeps its assigned number, in the main text or in an appendix;
+   - new numbers are Tables 18, 19 and 20, Table S10, Figure 8 and Appendices F to M;
+   - Section 6.9 is N1's subsection when N1 is in, which settles the site PR #999 left provisional. #998's use of that number, "What Part 1 establishes", is folded into Section 6's opening paragraph and Appendix H.
+   Tables are renumbered by appearance once, at the venue pass, by one mechanical commit that rewrites the manuscript, both checkers' templates, `bytes_fill.py` and the builder together and prints a concordance in the supplement. This settles the question RL-243 left open on #998 (RLD:29925): by assignment until then, by appearance in print.
+4. **The appendix map.**
+
+| Appendix | Holds | From |
+|---|---|---|
+| A to D | As now | |
+| E | Release timeline, ledgers and arming chronology; E.0, the manuscript's own history | Appendix E as on main; Section 5.8; Section 1.2 |
+| F | Instrument and method in full | Sections 3 and 4 |
+| G | Design, changes after registration, blinding, release and the second implementation in full | Section 5 |
+| H | Part 1: what was collected, the registered disclosure tables, the labelled lines, the agreement tables and the replication in full; the exploratory tables of Part 1; Table S10 | Section 6 |
+| I | BYTES in full, with #1005's supplementary figures and the exploratory tables of Part 2 | Section 7 |
+| J | The automation record | Section 8 |
+| K | Validity and instrumentation tables | Section 9 |
+| L | The registered rules on simulated sessions | New (§7.4 of this ruling) |
+| M | The looks, when in (RL-230 §3.1's "one new supplement section", RLD:28660) | New |
+
+### 1.1 The chronology (RL-47 A-1)
+
+RL-47 A-1's standing rule (RLD:2067), as RL-50 narrowed it (RLD:2320), is amended to read:
+
+> **Standing rule.** The dated list of changes made to this manuscript after the primary release lives in Appendix E, under the heading "E.0 Changes to this manuscript after the primary release". Every later seat that changes the manuscript adds its own clause to that list in the same commit, when RL-50's test says a clause is owed. Each clause says what its writer had read. Section 1.2 carries the pointing paragraph below and no dated clause.
+
+Section 1.2's paragraphs from "The registrations fixed" to "No result, estimator, threshold, population or fill slot changed." (L98-114 on main today), and the clause #998 adds to them, move to E.0 byte for byte, in date order. The bulleted list above them is replaced by the sentence §3 gives. Section 1.2's last paragraph then reads:
+
+> The registrations fixed the counting and exclusion rules, the estimators and the fixed sentences before the data they govern, and dated errata and changes to them are disclosed in Section 5.5. This manuscript's branch prose was first written before any result was released, after primary collection (tag `paper1/blind-draft-2026-10-27`). Everything changed since the primary release of 8 November 2026 was changed by writers who could know the primary block's result. Appendix E.0 lists each change with its date and says what its writer had read.
+
+The condensation's own clause in E.0:
+
+> On ⟨date⟩ December 2026, under the research lead's ruling of 4 December 2026, a writer seat that had read no BYTES result condensed the main text to about 12,600 words. It moved the registered disclosure tables, the labelled lines and the detail of the method, design and automation to Appendices E to K byte for byte; installed the abstract's Part 1 summary, the introduction's preview and the conclusion's first paragraph from that ruling; and added Tables 18 to 20, Table S10, Figure 8 and Appendix L. No registered estimate, interval, outcome word or fixed sentence changed. The ruling's author had read the released Part 1 values this manuscript prints and no BYTES result.
+
+RL-47's reason survives: a reader can still tell what was written blind. The introduction stops growing with every PR.
+
+### 1.2 The phase-attribution sentence
+
+The sentence is "Phase attribution is reported without a measured instrument phase-accounting check." Registration §1 asks that every phase-energy sentence carry the limitation. RL-4 (x) and RL-66 F05 read that as the sentence in every caption and paragraph that prints a phase energy (RLD:104, RLD:3529), and RL-66 F04 already lets a paraphrase carry it by citing the label once per paragraph or caption (RLD:3525). I amend F05 to F04's reading: the limitation is carried in every such caption and paragraph, verbatim or by label.
+
+**Verbatim in the main text, in exactly these seven places:**
+
+1. the abstract, as the last sentence of its Part 1 paragraph;
+2. the caption of Table 2;
+3. the caption of Table 3;
+4. the caption of Table 5;
+5. the decode result paragraph of Section 6.5;
+6. the prefill result paragraph of Section 6.5;
+7. the contrast paragraph of Section 11 (b5's site 9.C).
+
+**By label, "(Appendix C, Phase attribution)", once per caption or paragraph:** every other caption or paragraph of the main text or the supplement that prints a phase energy or a quantity computed from one and is not a moved block. That includes the introduction's preview, Section 1.4, the opening paragraph of Section 6, the captions of Tables 18, 19, 20 and S10 and of Figure 8, Section 9's first paragraph and Section 11's first paragraph.
+
+**In the supplement:** it stays wherever a moved block already carries it (the captions of Tables 4 and S5, the two labelled lines of Section 6.2, the leave-one-quad-out, decision-interval and descriptive-estimate paragraphs of Section 6.5, and the consistency paragraph of Section 6.6), and in Appendix C's inventory. Those are b5 sites or registered captions and move as bytes.
+
+**Nowhere else.** The six printings #998 adds do not enter the condensed text in verbatim form; its new tables and paragraphs take the label.
+
+The main paper goes from fifteen printings to seven, and the file from 22 at #998 to 16. `licence_check_b5.py` is a manual lint keyed to section prefixes, is in no test or workflow and is red on main (fork). Nothing here depends on it; the lead retires it or re-keys it.
+
+### 1.3 "Printed beside"
+
+> Where a registration, an analysis plan or a ruling says that a disclosure, a labelled line, a sensitivity or a summary is printed "beside" a value, that is met when (a) it stands in a table or labelled line of the supplement that is keyed to the same cell, contrast or session, and (b) the main-text caption or sentence that prints the value names that table or appendix. RL-147 §10 already did this for the replication's per-session disclosures (RLD:10925).
+
+These stay in the main text, in the same row, caption or sentence as the value, and are not moved by that rule:
+
+1. each cell's attribution floor (the column of Table 2) and its kept units (Tables 3 and 5 carry them);
+2. the boundary label, "one session" and kept over planned quads with each result (RL-4 (iii), RLD:86);
+3. the decision interval in each result sentence (RL-4 (i), RLD:82);
+4. the loss of 9 of 20 quads, its skew and prefill at the minimum, "in the main results text" (RL-4 (v), RLD:89);
+5. the repeatability-only floor beside each published floor (RL-4 (viii));
+6. any "differs" between sessions, in the results text (RL-147 §10);
+7. the family-structure text immediately after the registered §10 sentence of BYTES. Both stay in Section 7.3: it corrects a registered sentence that overstates, and a correction does not go to a supplement;
+8. the literal reading and precedence template after every registered BYTES word or answer, wherever one prints (RL-239);
+9. the rest answer in the same table as the rails and DC-input answers (RLD:29912);
+10. the sentences RL-245 places (OOS-C with OOS-C-READ, OOS-ABS, OOS-LIM, OOS-PTR);
+11. N1's label wherever N1 is named, and its fixed sentence beside an OUTSIDE word (RL-243);
+12. the edge-shift sensitivity and the single-implementation label with any whole-machine phase energy, in the same table (RL-41; RL-147 §3).
+
+Everything else that a rule puts "beside" may move under the rule: Tables 1, 4, 6, 6a and S1 to S9, the two labelled lines of the primary block, the eight of the replication, the flagged-inclusive line, the Block-6-only summaries (which travel with the summaries they sit beside) and the bars of the agreement tables.
+
+### 1.4 The pinned abstract and conclusion strings
+
+Four strings are pinned in the abstract and the conclusion's first paragraph (fork: b5 `:991-999`; b6 `:1192-1223`). One is replaced. Three are kept verbatim, by design, because b6 reads custody paths and only the lead can run it.
+
+| Pin | Disposition |
+|---|---|
+| b5 `ABSTRACT_PART1` (L41, "On M3 Max … planned quads kept in one session.") | **Replaced** by the six fragment sites below |
+| b6: "A registered replication, nine further sessions on later days, was collected and analysed blind and released after the primary block." | **Kept verbatim, moved** to open Section 5.4. b6 asks only for one occurrence |
+| b6: "Both contrasts replicated under the registered definition: each of the three replication contrast sessions gave the primary session's outcome word and sign." | **Kept verbatim** in the new abstract |
+| b6: "in the registered replication, nine further sessions, both contrasts gave … (timing bounds not included)." | **Kept verbatim** in the new conclusion paragraph |
+| b5 `CONCLUSION_9D` and `CONCLUSION_9C` | Untouched; they are later paragraphs |
+
+**What b5 pins instead.** Six sites, each a fragment of the new abstract, each rendered from ledger rows the old site already used or that a table site uses, and none carrying a digit of its own:
+
+- A1: "On M3 Max / MLX / powermetrics SoC rails, from one session per model, the four reported gross phase energies were 26.25 to 198.36 J per request" (the smallest and largest of the four cell means).
+- A2: "The registered detection floors, below which a contrast is not reported as a direction, were 5.77 to 10.18 J" (the smallest and largest of the four floor gates).
+- A3: "Timing movement did not at least double every detection floor, so the registered statement that timing attribution dominates the detection floor is not made." (literal; selected by the branch row, B).
+- A4: "the rails held a median 0.36 to 0.38 of the energy a request added at the laptop's DC input plus the battery term" (the smallest and largest of Table S1's four medians for the two science models, at two decimals).
+- A5: "The decode and 2,048-token prefill contrasts, 8B minus 1.7B, were both *direction supported* in one session, at 146.63 J (decision interval [141.35, 151.91] J; 6 of 10 planned quads kept) and 101.81 J ([95.80, 107.82] J; 5 of 10)" (the old site's rows).
+- A6: "(repeatability-only floors: 0.591 to 0.945 J)" (the smallest and largest of the four absolute point floors that the paragraph under Table 3 prints).
+
+The derived figures in the abstract (±1.6% to ±11%, 5% to 31%, 14.4 and 11.5, 0.25% and 0.16%) stand outside every site and are checked under §1.5. The two between-session standard deviations (0.364 J and 0.165 J) are Table 6's, which b6 renders; b6 gains no site for the abstract's copy, and the gate compares the two values with Table 6 by eye. The coverage test's site count moves with the six sites, in the same PR. The introduction's preview and the conclusion's first paragraph repeat no site verbatim, as the scaffold's item P requires.
+
+**RL-147 §8 is amended** (RLD:10896; the wording was mine). "No number from §6.8 enters the abstract" becomes: "The abstract may carry the registered between-session summary of the two contrasts (the standard deviation over the four sessions, in J and as a percentage of the mean), as description, with no claim word attached. No other number from Section 6.8 and no p-value enters it." RL-147 gave no reason beside the bar. I read it as keeping the registered word from being dressed with numbers that no claim rests on. The registration says no claim rests on the between-session summary, and none does here: the only replication word in the paper is the registered one, and the sentence that follows it says how far the contrasts moved, which a reader of "replicated" will otherwise have to guess. Both programs computed that summary. RL-41 is not amended, so the phase energies' between-session figures, which have one producer, stay out of the abstract and the conclusion.
+
+### 1.5 Derived percentages: a label, not ledger rows
+
+RL-52 held that every printed value is a ledger row and dropped a derived share for having none (RLD:2395, RLD:2446). I amend it:
+
+> A figure that is arithmetic on values this manuscript prints may print if (a) it is a row of Table S10, which gives its formula, its operands with the table and row of each, and the result; (b) its first use in the body carries "(derived from Tables …; Table S10)"; and (c) no claim word rests on it. It is computed from the operands as printed. The table gives a percentage to two significant figures and a ratio to three; running text may round a ratio to two. A quantity that is not arithmetic on printed values still needs a ledger row and a site.
+
+Why the label and not rows. A ledger row is appended through a custody reader, moves two digest pins and the row count, and makes the lead compute at the desk what any reader can compute from the tables. A site may carry no digit of its own, so a derived figure cannot sit in one anyway. A label says what the figure is: a reader's arithmetic, not a registered output. One function in `scripts/paper1_consistency.py` recomputes Table S10 from the cells it names and fails on a mismatch; the gate runs it. The ledger already holds some percentage rows that no site cites (fork). If the lead finds a row that is the same quantity, the row may print through a site after the hand check `RESULTS.md` asks for, and the label drops for that figure. That is not required.
+
+Table S10, from the values on main (per cell in the order 1.7B decode, 1.7B prefill, 8B decode, 8B prefill):
+
+| Quantity | Formula and operands | Values | Quoted as |
+|---|---|---|---|
+| Interval half-width over the mean | (upper − lower) ÷ 2 ÷ m, Table 2 | 4.5%, 11%, 1.6%, 2.4% | ±1.6% to ±11% |
+| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |
+| Detection floor over the mean | floor gate ÷ m, Tables 3 and 2 | 11%, 31%, 5.1%, 6.9% | 5% to 31% |
+| Between-session standard deviation of a contrast over its mean | Table 6, four sessions: 0.364 ÷ 147.17, 0.165 ÷ 101.83 (computed and compared) | 0.25% (decode), 0.16% (prefill) | 0.25% and 0.16% |
+| Between-session standard deviation of a phase energy over its mean | Table 6, four sessions (single-source) | 0.13%, 0.13%, 0.18%, 0.14% | "under 0.2%", with the label; never in the abstract or conclusion |
+| Contrast over its floor gate | d̄ ÷ the larger floor gate of its two sides, Tables 5 and 3 | 14.4 (decode), 11.5 (prefill) | 14.4 and 11.5 times |
+| Rails over DC input, gross, per phase, primary block | m ÷ whole-machine energy, Tables 2 and 6 | 0.34, 0.45, 0.34, 0.45 | Table 18 only |
+
+Its caption says: "Arithmetic on printed values, which are themselves rounded (interval ends outward, floors and standard deviations up), so a figure can differ in its last digit from one computed at full precision. None is a registered quantity or a ledger row, and no claim word rests on any. (Appendix C, Phase attribution.)" Ranges quoted from a table without arithmetic (26.25 to 198.36 J, 5.77 to 10.18 J, 0.591 to 0.945 J, 0.36 to 0.38, 146.63 to 147.38 J, 101.67 to 102.05 J, 1.69 to 3.23 J) are listed under the table with their source, so the consistency check's summary-number rule finds each.
+
+RL-4 (iv) stands: no figure differences the two separately collected floor-session cells.
+
+## 2. The final text
+
+### 2.0 What these texts are
+
+The title and the abstract are Ed's (RL-8, RLD:208; RL-245 §C.4, RLD:30431). The three texts below are the texts the condensation writer installs. Ed may change any of them. A change stays inside RL-4 (i) to (x), keeps the three strings b6 pins and the registered phase-attribution sentence, and attaches no claim word ("replicated" outside its registered clause, "reproducible", "stable", "validated", "confirmed") to a between-session figure. If a venue's limit forces the abstract down, whole sentences go, in this order, and no result sentence is reworded: the last sentence (the agents), the cross-check sentence, the opening sentence.
+
+The three numbers the texts are built on are these, all for the primary block unless said:
+
+| | What | Value | Source |
+|---|---|---|---|
+| 1 | How wide the reported interval of a phase energy is | ±1.6% to ±11% of the energy | Table 2 (Table S10) |
+| 2 | How large a difference must be before a direction is reported | 5% to 31% of the phase energy (5.77 to 10.18 J) | Tables 3 and 2 (Table S10) |
+| 3 | How much the result moved between sessions | The two contrasts: standard deviation 0.25% and 0.16% of the mean over four sessions. The four phase energies: under 0.2%, single-source | Table 6 (Table S10) |
+
+Number 3 is why the paper is worth reading and numbers 1 and 2 are why it is honest: the result repeats to a quarter of a per cent, and the paper still reports intervals of several per cent, because what it cannot rule out is a shared timing error that every session would repeat.
+
+### 2.1 The abstract
+
+> A laptop's built-in power sensors report an average about every tenth of a second, so the boundary between two phases of a language-model request falls inside a record. We ask what such sensors can attribute to a request, in two pre-registered, blinded studies on one Apple M3 Max laptop.
+>
+> The first assigns processor-rail energy, as the `powermetrics` sampler reports it, to the *prefill* and *decode* phases of a request by each record's time overlap with the phase, for Qwen3-1.7B and Qwen3-8B at 4 bits. On M3 Max / MLX / powermetrics SoC rails, from one session per model, the four reported gross phase energies were 26.25 to 198.36 J per request, with intervals of ±1.6% to ±11%. The registered detection floors, below which a contrast is not reported as a direction, were 5.77 to 10.18 J (5% to 31% of the phase energy), each set by the clock-anchor timing bound and not by run-to-run repeatability (repeatability-only floors: 0.591 to 0.945 J). Timing movement did not at least double every detection floor, so the registered statement that timing attribution dominates the detection floor is not made. In a registered descriptive cross-check, the rails held a median 0.36 to 0.38 of the energy a request added at the laptop's DC input plus the battery term; the adapter's AC-to-DC loss is not included. The decode and 2,048-token prefill contrasts, 8B minus 1.7B, were both *direction supported* in one session, at 146.63 J (decision interval [141.35, 151.91] J; 6 of 10 planned quads kept) and 101.81 J ([95.80, 107.82] J; 5 of 10), 14.4 and 11.5 times their floors. Both contrasts replicated under the registered definition: each of the three replication contrast sessions gave the primary session's outcome word and sign. Over the four sessions the between-session standard deviations of the two contrasts were 0.364 J and 0.165 J, 0.25% and 0.16% of their means. Phase attribution is reported without a measured instrument phase-accounting check.
+>
+> The second study, BYTES, compares three predictors of decode energy per forward pass across models: a byte count per pass calculated from the model files, the model's resident size in memory, and its decode time. One line per predictor was fitted on three dense models and committed before the energy of any of seven held-out models, three of them mixture-of-experts, was unblinded; one held-out model's decode durations, and no energy, had been read before the commitment. {{FILL: P1-ABS-PART2 | *the instruction PR #1005 gives this slot, unchanged*}} ⟨X5-ABS⟩ ⟨OOS-ABS, when the test is in⟩
+>
+> The work was done by AI agents under human direction; we report the controls that constrained them and where those controls failed.
+
+It is 419 words before the three Part 2 result sentences. Each number is in a table of the manuscript: Table 2 (energies and intervals), Table 3 and the paragraph under it (floors and repeatability-only floors), Table S1 (the four medians of the two measured models), Table 5 (contrasts) and Table 6 (the contrasts' between-session summary, labelled "computed and compared"). The four derived figures are rows of Table S10 (§1.5).
+
+**The Part 2 slots.**
+
+1. `P1-ABS-PART2` stays as PR #1005 defines it and is filled by the fill, in the registered wording, with RL-239's reading where it applies.
+2. **X5-ABS**, every outcome, directly after it: "At a single pack-wide divisor, a post hoc sensitivity, the answers were {{FILL: P1-BY-X5-AR-rails}} at the rails and {{FILL: P1-BY-X5-AR-dc}} at the DC input (Section 7.5)." Each fill is `active`, `resident`, `mixed` or "no answer", read from Table [P1-PACKWIDE]'s pack-wide column. The abstract names the boundaries its registered sentence names (RLD:29912). These are new slot ids, filled by the lead from the tool's output and not by `scripts/bytes_fill.py`. If the tool refuses, as its own first step allows, X5-ABS does not print in the abstract and the conclusion prints the refusal form of §2.3.
+3. **OOS-ABS** as RL-245 fixes it (RLD:30410), after X5-ABS, when the test is in.
+
+X5 is a recomputation of released outputs, so RL-8's bar on naming later parts in the abstract needs the same one-sentence exception RL-245 made, and I make it, for the same reason: the sentence is fixed before I know what it will say, and it prints in every outcome. If the registered answer does not survive the divisor that the registration's own first sentence describes, an abstract that says nothing misleads. Ed's choice is the one RL-245 gave him: he may strike X5-ABS from the abstract in every outcome, by his words in RUN_STATE, only while Table [P1-PACKWIDE] is still unfilled on main. The conclusion's sentence is not optional.
+
+### 2.2 The introduction's results preview
+
+It is the second paragraph of Section 1, after the question. It is 352 words, and the conclusion's paragraph in §2.3 is 222.
+
+> For the two phases of a request, the answer on this laptop has three parts and one caution. First, between sessions the result moved little. Over the primary session and three replication sessions the two model contrasts came to 146.63 to 147.38 J in decode and 101.67 to 102.05 J in prefill, a standard deviation of 0.25% and 0.16% of the mean, and each of the four phase energies had a between-session standard deviation under 0.2% of its mean (single-source in the replication block; Table 6). Second, the interval we report is much wider than that: ±1.6% to ±11% of a phase energy, because it carries recorded bounds on where a phase edge may lie within a power record and on drift, and those bounds are 19 to 29 times the statistical half-width (Tables 2 and S5). A difference between two models is reported as a direction only above a registered detection floor, which was 5% to 31% of the phase energy in the primary sessions. Each published floor was set by the clock-anchor timing bound and not by run-to-run repeatability; the repeatability-only floors were 0.591 to 0.945 J (Section 6.3). The 8B model's floors were 1.69 to 3.23 J lower in the replication sessions, a difference the registered rule does not explain (single-source; Section 6.8). The registered condition for the stronger statement, that timing attribution dominates the detection floor, needed twelve ratios of at least 2; three were below 2, and we make neither that statement nor its opposite (Section 6.4). Third, the rails are the smaller part of what the laptop draws: in a registered descriptive cross-check they held 0.36 to 0.38 of the energy a request added at the DC input plus the battery term (Section 3.4). The caution is that the one comparison registered for the phases was an easy one. The 8B model's phase energy exceeded the 1.7B model's by 14.4 times the floor in decode and 11.5 times in prefill, so the registered rule was never exercised near its threshold, and no independent instrument checked the phase split (Section 9; Appendix C, Phase attribution).
+>
+> ⟨R-N1⟩ ⟨R-P2⟩
+
+The two markers are instructions, not fill sites.
+
+- **⟨R-N1⟩.** Only if N1's record is on main by the cutoff: one sentence taken from the registration's §8 wording, with the label RL-243 item 11 requires (RLD:29800), ending "(Section 6.9)". Otherwise nothing prints here; the absent form prints once, in Section 9.
+- **⟨R-P2⟩.** Written after the fill by the seat that applies it, from the filled Section 7.5 and `P1-BY-CONCLUSION`: one sentence that gives the registered answer at all three boundaries in the registered words, then the X5-CON sentence of §2.3 and, when the test is in, OOS-ABS, both verbatim. It comes to me with the fill. RL-245 §C.2 counted OOS-ABS "twice" (RLD:30429); with the preview it is three places.
+
+### 2.3 The conclusion's first paragraph
+
+> On one Apple M3 Max laptop, what the power counters can resolve about the two phases of a request has a numerical answer. The sampler's records assign gross processor-rail energy to prefill and decode by time overlap. The interval we report is ±1.6% to ±11% of a phase energy, because its recorded timing and drift bounds are 19 to 29 times its statistical half-width, and a difference between two models is reported as a direction only above a registered detection floor, which was 5% to 31% of the phase energy in the primary sessions. Between sessions the two registered contrasts moved far less than that: over four sessions their standard deviations were 0.25% and 0.16% of their means. The rails held 0.36 to 0.38 of the energy a request added at the laptop's DC input plus the battery term. We measured these quantities for two models under pre-registration, blinding and a second implementation of the core arithmetic; in the registered replication, nine further sessions, both contrasts gave the primary session's outcome word and sign, and the sessions differed from one another by more than their statistical half-widths cover (timing bounds not included). The assignment is an allocation under a held-average reconstruction, not a measured split of the phases' physical energy, and no independent instrument checked it (Section 4.1; Appendix C, Phase attribution).
+
+What follows it in Section 11, in order:
+
+1. the dominance paragraph (b5's 9.D), verbatim, with the interpretive paragraph that follows it on main, unchanged;
+2. the contrast paragraph (9.C), verbatim. The sentence that follows it on main ("Here, phase energy means energy assigned to each phase under the held-average reconstruction, an allocation rather than a measured split (Section 4.1).") is deleted, because the first paragraph now ends on it. If a b5 site pins that sentence, it stays and the first paragraph's last sentence loses its first clause;
+3. the BYTES paragraph: `P1-BY-CONCLUSION`, then **X5-CON**, every outcome: "At a single pack-wide divisor, a post hoc sensitivity, the answers were {{FILL: P1-BY-X5-AR-rails}} at the rails, {{FILL: P1-BY-X5-AR-dc}} at the DC input and {{FILL: P1-BY-X5-AR-rest}} for the rest (Section 7.5)." If the tool refuses: "A post hoc pack-wide sensitivity was specified and could not be computed (Section 7.5)." Then OOS-ABS, when in;
+4. the paragraph that begins "Another software power counter", cut to two sentences: "Another software power counter could be treated the same way only if it supplies known record support, phase timestamps on a clock mapped to its records, a timing calibration and enough repeats in each cell to form the registered floors (Sections 4.1, 4.2, 4.4 and 4.5). Here the method was applied to one sampler, and its calibration's transfer from GPU pulses to inference edges was not tested (Section 9).";
+5. the automation sentence of §4.3 (l), and nothing after it.
+
+The first paragraph on main says what was done. This one says what was found, in the three numbers, and ends on what was not checked. It carries no single-source number (RL-41, RLD:1571) and no number from the replication's floor sessions.
+
+### 2.4 The head sentence of the exploratory block (RL-243)
+
+RL-243 fixed a sentence that counts five exploratory analyses and says they are all there are (RLD:29906). Two of the desk items of §7 would make it false. I amend it, in two forms; the one that is true at print is used.
+
+- If Table 18's phase descriptives are computed (§7.2): "These six analyses (enclosure, drift, phase descriptives, H2 sensitivity, the format pair and the pack-wide divisor) are every analysis of measured data specified in response to review. Each is printed whatever it shows. Three other additions made in response to review analyse no further measured data: Table 19 arranges registered and labelled values that this paper already prints, Figure 8 displays one run chosen by a rule fixed before any trace was drawn, and Appendix L applies the registered rules to simulated sessions."
+- If they are not: the sentence keeps "five" and its list, and the second and third sentences above follow it, naming only the additions that are in.
+
+Part 1's block begins: "We specified the enclosure, drift and phase-descriptive analyses after review. We report each whatever it shows, including refusals." Table 18 sits in that block (RLD:29913), and Section 6.2 points to it in one sentence with no number.
+
+## 3. The word budget (binding on the condensation writer)
+
+**How words are counted.** HTML comments are stripped. Rows of tables are not counted; headings, captions, table notes and every other line are. A fill slot counts at its filled length, and a BRANCH set counts once. The count is by top-level section (`scripts/census2.py` in this seat's scratch does it in 25 lines; the gate re-runs the same rule). Each section may run 5% over its line. Three things govern over a cap, and the writer lists each case with its overage: a pinned site, a registered sentence or caption, and a registered BYTES branch after the fill.
+
+**Where the text stands.** Counted that way, the abstract and Sections 1 to 11 are 30,991 words on main today (40,014 with table rows), and about 40,100 with PRs #998 and #1005 (about 51,100 with table rows). The budget is 12,630.
+
+| Section | Main today | With #998 and #1005 | Budget | Stays in the main text | Moves to the supplement, byte for byte | Cut or merged |
+|---|---|---|---|---|---|---|
+| Abstract | 584 | 585 | 540 | The text of §2.1: 419 words and up to 120 for the three Part 2 result sentences | Nothing | The old Part 1 summary and Part 2 description are replaced |
+| 1 Introduction | 1,398 | 1,502 | 1,000 | The question (one paragraph); the preview of §2.2; 1.2 Approach, as one sentence on what each phase energy is printed with and the pointing paragraph of §1.1; three contributions (the method with its limits, the registered measurement with its replication, BYTES as worded in §4.3 (c)); scope, with the sentence of §4.3 (b); a roadmap sentence | The chronology, to E.0 | The two sentences of §4.3 (a). The four-bullet list under 1.2, replaced by: "Each phase energy is printed with an interval, a bound on what edge timing alone could move, and the threshold a difference must exceed to be reported (Section 4)." Contributions 4 and 5, which become one roadmap clause. Section 2.5 merges into the scope paragraph as one sentence |
+| 2 Background | 1,599 | 1,599 | 700 | Four paragraphs, one per question: where the boundary of a measurement sits; what interval-average counters can and cannot time; phase and component attribution in earlier work; registration and blinding in measurement studies. Every citation stays | Nothing | Summaries of single papers beyond one clause each |
+| 3 Instrument | 1,704 | 1,636 | 750 | 3.1 the sampler and its records; 3.2 the two boundaries and the rest, in one paragraph; 3.3 the known-bytes test, as the two sentences of §4.3 (e) and its registered contrast; 3.4 the cross-check, in one paragraph that names Table S1 | Table 16; the admitted known-bytes slot text with its source lines; the admission history of the stream test; the meter's parser and voltage detail (Appendix F) | Nothing |
+| 4 Method | 2,972 | 4,408 | 1,500 | 4.1 to 4.8 under their numbers, about 180 words each: the overlap rule and what "allocation" means; timing bounds, with #998's definitions of m, s and g; the interval; the attribution floor; the detection floor, the floor gate and the floor class; the dominance ratio; drift; the claim gate. #998's Tables 12 and 13, each at most ten rows and 25 words a cell; Figure 1 (#998's) and Figure 4 | Derivations, corner constructions, the small-sample guard, the calibration fits and #998's narrative beyond the definitions (Appendices D and F) | Restatements of a definition after its first use |
+| 5 Design | 4,427 | 4,437 | 900 | 5.1 workloads and packs; 5.2 what was registered and when; 5.3 blinding, with the three early reads named in one sentence; 5.4, opening with b6's replication sentence (§1.4); 5.5 as one paragraph that counts the changes and names the two that could bear on a number, pointing to the list; 5.6 release; 5.7 the second implementation, with what it shares (§4.3 (f)) | The registered list of changes (`P1-DEV-LIST`), the blinding mechanics, the release ledgers, Figures 2 and 3 (Appendix G). Section 5.8 (Appendix E) | Process history that Appendix E already carries |
+| 6 Results I | 7,558 | 10,001 | 2,700 | An opening paragraph with the three numbers and the derived label; the conditionality sentence; 6.1 in 150 words, with RL-4 (v)'s sentence; Table 2 and its caption; 6.3 with Table 3 and its two paragraphs; 6.4's text; 6.5 with Table 5, its two result paragraphs and Table 19; 6.6 in two sentences; 6.7 in three; 6.8 with Table 20, the two replication words and "What the replication shows" as §4.3 (j) corrects it; 6.9, N1, when in, at most 250 words; the exploratory block with Table 18 | Tables 1, 4, 6, 6a and S2 to S9 with their paragraphs; every labelled line; the leave-one-quad-out, decision-interval and descriptive paragraphs of 6.5; the per-session dominance text; Tables [P1-ENCLOSURE] and [P1-DRIFT]; #998's "What Part 1 establishes" beyond the opening paragraph (Appendix H) | #998's "six separate statements" sentence (§4.3 (i)). Any restatement of a Section 4 definition |
+| 7 Results II | 4,996 | 10,130 | 2,200 | 7.1 the question and the three predictors; 7.2 models, Table 7 and Figure 6; 7.3 the fit, the registered §10 sentence with the family text immediately after it, and the bound; 7.4 the registered words (Table 9, Figure 7) with RL-239's reading after each; 7.5 the answer at three boundaries in one table, the primary coefficient, and one sentence each for X3, X4 and X5; 7.6 when in | Tables 8, 10 and 15, Tables [P1-H2-SENS], [P1-QUANT-PAIR] and [P1-PACKWIDE], Figures S1 and S2, the session and thermal narrative, the two-pass detail (Appendix I) | Branches the fill does not select (already the rule) |
+| 8 Automation | 3,604 | 3,604 | 600 | One paragraph on how the work was organised; Table 11 if it fits twelve rows, otherwise its six most consequential rows with the rest in J; 8.3, keeping its number, as the three failures that could have reached a number, each in two sentences, with a pointer | Everything else (Appendix J) | Nothing is cut: this section is the record of where the controls failed, and it moves whole |
+| 9 Limitations | 1,302 | 1,291 | 700 | Nine paragraphs of about 75 words: no instrument checked the phase split; pulse-to-inference transfer, with N1's pointer or absent form (§4.3 (k)); the rule was not exercised near its threshold (§5); one machine, one runtime, two models; the floors moved between sessions; what the second implementation shares; the BYTES limits with §4.3 (e)'s sentence; OOS-LIM and the look sentence, when in; what the automation record does not show | Tables 14 and 17 (Appendix K) | Nothing |
+| 10 Outlook | 339 | 339 | 340 | As on main, with §4.3 (h) | Nothing | Nothing |
+| 11 Conclusion | 508 | 511 | 700 | As §2.3 lays out | Nothing | The sentence after 9.C; four sentences of the "Another software power counter" paragraph |
+| **Total** | **30,991** | **about 40,100** | **12,630** | | | |
+
+The declaration of AI use, the availability statement and the references are outside the cap and stay in the main paper. So do the rows of the main-text tables: Tables 2, 3, 5, 7, 9, 11, 12, 13, 18, 19 and 20. The main text has five figures: 1, 4, 6, 7 and 8.
+
+**Rules that apply to every section.**
+
+1. Nothing that is moved is edited, shortened or re-wrapped. The writer cuts by moving whole blocks and writing new prose above the pointer. The gate checks this mechanically: every paragraph of the base file is in the new file byte for byte, or is on this section's cut list, or is replaced by text this ruling gives.
+2. No number enters the main text that is not in a table, an appendix or Table S10 of the same file.
+3. Internal names leave the main-text prose: GAMMA, ALPHA, BETA, NEG8, L9, D-numbers, DLE-numbers, J1 to J8, S-13, RL-numbers and "seat". They stay where a registered label or a pinned site carries them, and Appendix A glosses each. Hex digests leave the main text for the availability statement and the appendices.
+4. Each claim keeps the rule that governs it. The condensation changes where things are, not what is claimed: RL-4 (i) to (ix), RL-41, RL-239 and RL-245 apply to every new sentence, and §1.2 and §1.3 of this ruling replace RL-4 (x) and the reading of "beside".
+5. The writer regenerates `fill_index.md` and runs `scripts/paper1_consistency.py`, `fill_check_b5.py` and the PDF build, and reports each result with its output.
+
+## 4. The sequence
+
+### 4.1 Where the four PRs stand
+
+Main moved while this seat ran. PR #999 merged at 14:31 PST (`c48502ded`) and PR #1015 at 14:43; main is `2d3532ee3`. Twenty seconds later #994, #998 and #1005 each got a new head.
+
+| PR | Head | State (from `gh`, 14:50 PST) | What it carries that must not be lost |
+|---|---|---|---|
+| #999 | merged | On main | Appendix E, Section 5.8, the declaration, the outlook, the N1 absent forms |
+| #1005 | `e87a91313` | Not a draft; merges cleanly on main; merge blocked on its gate | The Part 2 slot structure, the rest-boundary answer, Table [P1-PACKWIDE], the heading "what predicts", and the two deviation-log rows RL-243 decision 7 wants on main before the fill (RLD:29916) |
+| #998 | `389e57c34` | Draft; merges cleanly on main; has merged #999 | The definitions of m, s and g; the marker semantics; "not a calibrated coverage statement"; necessary-not-sufficient for the floor; the three-part Figure 1; the b6 PENDING fix and its test |
+| #994 | `c9bf4c145` | Draft; its base is `ops/2026-11-22-bytes-p1m1-base`, not main; two files | The fill renderer. It never reads `paper1.md`; it writes fills keyed by slot id |
+
+#998 and #1005 still conflict with each other in one hunk of `paper1.md`, where #998's Section 6.9 and both PRs' exploratory blocks meet the start of Section 7, and in the generated `fill_index.md` (my test merge of the two heads).
+
+### 4.2 The order
+
+1. **#1005 merges next**, after the one gate it owes, with no further round that adds words. The fill cannot be built against a slot structure that is not on main, and the deviation rows must precede the fill. Its 5,100 added words of Section 7 are not a reason to hold it: the condensation moves them to Appendix I as bytes.
+2. **#998 stops as a separate PR.** It is not merged on its own and gets no further round. Its head is the first commit of the condensation branch, merged with main after #1005 lands, so that its corrections are carried and its 4,000 added words of Sections 4 and 6 are budgeted once, by one writer, under one gate. Gating that text now would spend a gate on prose the next PR moves or cuts. The #998 PR is closed with a pointer when the condensation PR opens.
+3. **The condensation PR comes after #1005 and before the fill.** One PR, one writer, this ruling as its spec.
+4. **#994 goes on separately** and may merge on its own gate at any time, since it does not touch the manuscript. **The fill is applied to `paper1.md` after the condensation merges.** Slot ids do not change in the move, so the fill is the same mechanical act on the condensed file. Before it runs, #994's pinned index (`64f1bfe57` in its test) moves to the condensed main's `fill_index.md`, and the PR says of each id in that index whether the renderer emits it or the lead fills it by hand. A literal search of the renderer at its new head finds `P1-BY-FITRANGE` and `P1-BY-H2-RHO-ALT` and does not find `P1-BY-FIG-S1`, `P1-BY-FIG-S2` or the three X5 ids of §2.
+
+**Why the fill comes after.** The condensation writer chooses, within this budget, which sentences of Section 7 a reader meets first. A writer who has seen the BYTES answers makes that choice knowing which presentation flatters them. So the writer is a fresh seat that has read no BYTES output, and is not the lead, who has. For the same reason Section 7's cap is checked after the fill, and a registered branch that runs over it stays whole.
+
+**If the calendar slips.** If the condensation PR has not passed its gate by the end of Wednesday 9 December, the fill is applied to main as it then stands, and the condensation continues on the filled text with one added rule: in Section 7 the writer moves and does not choose. What stays in the main text there is exactly the list in §3's row for Section 7, in registered wording, and the gate checks that list.
+
+**The gate.** One executing seat on the final head, of a model that is neither the writer's nor Fable or Mythos, since this ruling is the spec (RL-230 §5.1, RLD:28844, as RL-243 item 8 applies it, RLD:29796). It checks six things: (1) the budget, by the counting rule of §3; (2) the move check of §3 rule 1, by script; (3) `fill_check_b5.py` green with the `ABSTRACT_PART1` change of §1.4 and no other template change, apart from those §4.3 (f) lists; (4) Appendix C's inventory unchanged; (5) each fix of §4.3 present, by its words; (6) no number in the main text that is absent from a table, an appendix or Table S10.
+
+**Target dates** (targets, not rules): #1005's gate and merge by Saturday 5 December; the condensation PR open by Monday 7 December, gated on the 8th, merged on the 9th; the fill on the 9th or 10th; N1's text, if its record is in, between the 9th and the 12th; the renumbering and the venue pass on the 13th and 14th.
+
+### 4.3 The over-claim fixes the condensation carries
+
+Lines are those of the cold read's base, `ea68fe4f3`, which are the brief's; each sentence is found by its words.
+
+**(a) L62.** "Most open models that run on a laptop today are sparse" and "The laptop's own sensors are the cheapest way to see that energy" do not return. The paper tests neither. If the writer keeps the motivation, it is: "In a mixture-of-experts model, a byte count per decode pass calculated from the model files is far below the model's resident size (Table 7), so the two make different predictions about energy." And: "The laptop's own sensors are already there and need no added hardware, and they are coarse."
+
+**(b) L141.** "It reports no energy per token, per layer or per expert within a model" is false as written: Table 2 prints J per token. Replace the sentence with: "It attributes no energy to an individual token, layer or expert within a model; the per-token values of Table 2 are a phase energy divided by a token count. It does not test whether energy depends on which experts a token is routed to."
+
+**(c) L126.** Contribution 3 becomes: "**BYTES, a pre-registered comparison of three predictors of decode energy per forward pass** (a byte count per pass calculated from the model files, resident size, decode time), fitted on three dense models and compared with seven held-out models, three of them mixture-of-experts, with the lines committed before any held-out energy was unblinded (Section 7)." "What drives" goes everywhere it stands; Section 7's heading is #1005's, "what predicts". "It is the sparse-model question in its simplest form" is cut.
+
+**(d) L42-44.** "The second case is structure that no record can split … follows the bytes the model reads per token" is replaced by the third paragraph of the abstract in §2.1. BYTES does not measure bytes read. It compares a calculated byte count with two other predictors.
+
+**(e) L2168 and L377-378.** "The known-bytes test shows that memory traffic costs energy at the rails and in the rest" becomes: "In the known-bytes test, the registered contrast between rotating and repeated reads was positive at the rails and for the rest (Section 3.3). The test did not observe where the reads were served, it does not show which component spends the energy, and it does not give the split of decode memory energy between the rails and the rest." In Section 3.3, "Whether memory traffic costs energy on the GPU rail, on the rails and on the rest was …" becomes "Whether reading more distinct bytes is accompanied by more energy at the GPU rail, at the rails and for the rest was tested by a registered known-bytes stream test; where the reads were served was not observed." The admitted slot text and the registered sentence of Appendix C stay as bytes.
+
+**(f) "Independent recomputation".** The words occur 16 times at that base (19 on main today); the brief's 13 leaves out two headings and the glossary row. The second program is independent in its code and in nothing else, and a reader takes "independent" to mean more.
+- Heading 5.7 becomes "A second implementation of the core arithmetic (registered name: independent recomputation)" and heading 6.7 becomes "Agreement of the two implementations".
+- Section 5.7's first paragraph says: "The second implementation is independent in its code only. It shares with the registered analysis the run selection, the clock anchors, the calibration fits, the flags, the membership of the clean reference set and the drift decision, so agreement between the two is a check of arithmetic and not of those inputs."
+- The abstract, Section 1 and Section 11 say "a second implementation of the core arithmetic". Running text in Sections 6, 8 and 9 says "the second implementation".
+- The registered name stays inside registered labels ("from the independent recomputation only", "not independently recomputed") and inside pinned sites, and Appendix A glosses it. Where the words stand in the prose of a pinned template, the writer either changes that template in the same PR, with the b5 test, or leaves the words and lists the site. b6 templates are the lead's to change.
+
+**(g) "On Apple Silicon".** The title; §6 below. The reference whose own title has the words keeps them.
+
+**(h) #999's sentence**, now on main in Section 10: "A laptop's counters read how much the machine computed." They read power, not computation. It becomes: "A laptop's power counters report how much energy part of the machine drew, record by record."
+
+**(i) #998's sentence**, "Part 1 makes six separate statements. Each rests on its own evidence, and none implies another (Table 12).", is cut. The six rest on the same sessions and one timing bound. If the list is kept in Appendix H it is introduced by: "Part 1 makes six statements. They come from the same sessions and share one timing bound, so they are not independent pieces of evidence; Table 12 says what each is built from."
+
+**(j) L1344** (my own text, from RL-147 §10). "so this is a systematic difference between a model measured alone and the same model measured in alternation, not scatter; we did not test a cause" asserts a cause in the act of disclaiming one. It becomes: "The sign is the same in every 8B comparison of both blocks. Pack, position in the round and session are confounded in these comparisons, so we report the consistent sign and do not attribute it; we did not test a cause." The lead changes the b6 template in the same commit.
+
+**(k) L2119-2121.** "An inserted-gap experiment … was not run. It is a proposed design, not yet a runnable protocol" stops being true when N1 is registered. The three sentences are deleted. In their place stands N1's pointer with RL-243 item 11's label when N1 is in, and otherwise the one absent form that is true (RLD:29787).
+
+**(l) L2229-2230**, and Table 11's cell "Partly mechanical, partly a rule". "Agents could run this study because the rules that protected it were mechanical" is contradicted by Section 8.3. It becomes: "As for the automation, agents could run this study where the rules that protected it were mechanical; where a rule depended on an agent following it, Section 8.3 reports what got past."
+
+## 5. The known-size contrast
+
+**Deferred to the revision. It is not registered now.** It is designed after N1's record and Appendix L exist, and it is registered before its first session.
+
+The experiment is the right one. Both registered contrasts were more than eleven times their floors, so the rule that decides "direction supported" was never asked a hard question, and a contrast of one model against itself at 512 and 512 + k output tokens, with k chosen around the floor, asks it. I rank it first among revision experiments. Four things keep it out of this print.
+
+1. **The machine.** N1's spans run from the smoke on Saturday through Monday, with its analysis on Tuesday and its collection closing by Thursday 10 December at the latest. The out-of-sample sessions run from Tuesday 13:00 to Thursday night, with Friday 11 December in reserve and no start at or after Friday 16:00; N1 has priority, and one slip of N1 uses that reserve (fork, from the two registrations and RUN_STATE). The two looks are reads of data already collected and take no machine time. The laptop is free for a new six-hour session only from Friday afternoon, and only if nothing before it slipped.
+2. **The desk, which binds harder.** A session is the cheap part. The contrast engine fixes which pack and which model sit on each side at four code sites (fork: `b5/harvest.py:236`, `scripts/independent_recompute_b5.py:44`, `b5_analysis/disclosures.py:643`, `b6_analysis_hazards.py:62`), so a same-model contrast needs code changes in both programs, a plan tree, sizing, a seal and pins, a registration, and a gate from another model. The same seats owe N1's analysis, two out-of-sample gates, two looks, the fill and the condensation in the same seven days, and RUN_STATE item 726 started ALIGN's own path on them today. RL-238 said machine time is not the binding constraint (RLD:29600), and RL-231 deferred a block past the first print because its cost fell on the seats the executor needs (RLD:29029).
+3. **The design is not ready, and two results it depends on are not in.** The claim gate needs a floor. The 8B model's floors moved by 1.69 to 3.23 J between the primary and replication sessions, so a floor borrowed from an earlier session is a design decision, a third floor window is another six hours, and a fixed registered threshold is a third option. Appendix L's simulated sessions are the cheap way to choose k and the number of quads, and N1 says whether the edge bound that sets the floor is sound. Registering before both is registering a guess.
+4. **Registering now and running later buys nothing.** A registration dated before the print with no data is a promise, and the paper can make the promise in a sentence.
+
+A truncation variant computed at the desk from the per-token timestamps in the released records is not done for this print either. It would be one more post hoc analysis by a lead who is not blind, on data whose answer is close to arithmetic on printed values.
+
+Section 9 prints, fixed:
+
+> The registered rule was not exercised near its threshold: both contrasts were more than eleven times their floor gates, so this paper shows that the rule reports a large difference and does not show how it behaves for a difference near the floor. Appendix L gives its behaviour on simulated sessions. A contrast of known size on one model, with output lengths chosen around the floor, is the first experiment planned for a revision; it was not registered or run for this print.
+
+If Appendix L is not in, its sentence drops and the other two stand.
+
+## 6. The title
+
+> **What a Laptop's Power Counters Can Resolve: Pre-registered, Blinded Measurements of LLM Inference Energy on One Apple M3 Max Laptop**
+
+The title on main ends "A Pre-registered, Blinded Measurement of LLM Inference Energy on Apple Silicon". One laptop is not Apple Silicon, and a reviewer who reads Section 9 after that title has been told two things. The plural is right because there are two studies. The main title stays: it is the question, and it claims nothing. The subtitle names no result, no later addition and no test that is not in (the scaffold's title constraints; RL-245 §C.4). The final wording is Ed's (RLD:208). Any change keeps the single machine named and promises no more than one machine.
+
+## 7. The five desk items
+
+Each paragraph is a spec. The builder needs the repository and the paragraph, and nothing in this report.
+
+**7.1 Exclusion-regime table (Table 19, Section 6.5). Builder only; printed values only.** Add one table with a row for each contrast (decode; 2,048-token prefill) under each of four regimes, with columns: regime, estimate (J), interval where one is printed, units kept, registered word, label. (a) Registered primary analysis: copy from Table 5. (b) Primary session with the load-correlated exclusions not applied: 146.80 J [146.43, 147.17], 8 quads, 2 restored, and 101.66 J [101.22, 102.09], 8 quads, 3 restored, each labelled "refused by the registered pipeline; second implementation only; not compared", with no word. (c) The three replication contrast sessions under the replication's rules: copy from Tables 6 and 6a. (d) The registered outside-processor rule applied to the replication sessions: the five estimates and quad counts that Section 6.8 already prints (147.46 J on 2 quads, 147.39 on 3, 146.95 on 2; 101.68 on 4, 102.09 on 2; none for the third prefill session), with no word. Every number is already printed in `paper1.md`: find it, copy it, and cite its source line in an HTML comment beside the row. Under the table print: "Under the registered outside-processor rule the replication contrasts keep 0 to 4 of the 5 quads required, so no registered word exists under it. The five estimates it leaves, over 2 to 4 quads, are 146.95 to 147.46 J for decode and 101.68 and 102.09 J for prefill, each inside, or within 0.1 J of, the range of the four registered estimates (146.63 to 147.38 J and 101.67 to 102.05 J). They are descriptions, not registered results." The caption carries the label "(Appendix C, Phase attribution)" and says that regime (b) may stand only beside the refusal statement of rows (a) (RL-4 (vi)). Rows (a) and (b) need new b5 sites rendered from the ledger rows that already render those numbers elsewhere; rows (c) and (d) are checked by the gate against the b6-rendered text they are copied from. Do not compute anything.
+
+**7.2 Phase descriptives (Table 18, in Part 1's exploratory block). Builder writes the tool; the lead runs it once on released records.** The reader of Table 2 cannot get from an energy to a power or a speed. Add a subcommand `phase-descriptives` to `scripts/p1_explore.py`, on the pattern of its existing subcommands, that prints for each of the four primary cells, over the same kept runs the registered cell uses: mean phase duration (s), mean rail power over the phase (the cell's reported energy divided by that duration, W), decode throughput (output tokens per second; decode cells only), and idle-subtracted rail energy for the phase (J), which is the gross phase energy less the session's idle rail power, as the request-level code already estimates it (`scripts/independent_recompute_b5.py`, the idle subtraction near line 2110), times the phase duration. Durations come from the second implementation's per-cell values; nothing new is fitted. Build and test it only on the synthetic Block 5 fixtures under `tests/`; do not open released records. The tool writes one JSON and one Markdown table and refuses, with a sentence, if any cell's kept-run set differs from the registered one. The table's caption says: "Post hoc, descriptive, specified after review; second implementation only; not registered; durations and the quantities computed from them are single-source and support no claim word. (Appendix C, Phase attribution.)" The four columns print whatever they show, never enter the abstract or the conclusion (RL-41), and need new ledger rows and b5 sites, which the lead adds after the run.
+
+**7.3 The DC input beside the rails (two more columns of Table 18). Builder only; printed values only.** Add to Table 18 the whole-machine energy of each phase at the DC input, which Table 6's Primary column already prints (149.65, 57.85, 589.25 and 285.62 J for 1.7B decode, 1.7B prefill, 8B decode and 8B prefill), and the rails' share of it, which is Table 2's energy divided by that value (0.34, 0.45, 0.34, 0.45; these are rows of Table S10). The caption carries, word for word: the boundary sentence "DC input at the USB-C port; the adapter's AC-to-DC loss is not included"; the label "single implementation; not independently recomputed"; that these are gross energies from the meter alone, with no battery term and no idle subtraction; that the edge-shift sensitivity of the whole-machine values was 6.79 to 12.18 J per cell (Table 6's caption); and that this share is not the ρ of Table S1, which is idle-subtracted, over the whole request and includes the battery term. If Table 18's computed columns of §7.2 are not in by the cutoff, the table prints with these two columns and the Table 2 energies alone.
+
+**7.4 The registered rules on simulated sessions (Appendix L). Builder only; no measured data.** The paper never shows how often its rules are wrong. Write `scripts/p1_operating_characteristics.py` and its test. It simulates sessions with the registered shape (per half, ten repeats then ten null quads; a contrast pack of ten quads per half) and passes them, in memory, through the frozen functions without changing them: `paper_reported_energy.estimate_reported_cell`, `detection_floor.absolute_false_effect_floor`, `comparative_false_effect_floor` and `small_sample_guard_factor`, `analysis_engine/estimators.py:estimate_paired_blocks`, `multiplicity.holm_adjust`, `claims.evaluate_claim` and `dominance_closeout.dominance_ratio`. The common-mode replay needs an authenticated calibration bracket; for it use the second implementation's plain functions (`floor_estimate`, `corner_max`, `contrast_stats`, `evaluate_outcome` in `scripts/independent_recompute_b5.py`) and say so in the appendix. Worlds, crossed: run-to-run noise independent or AR(1) with coefficient 0.5; drift none, linear or curved; a timing offset common to every edge of a session of 0, g/2 or g; 5 to 10 kept units; a true difference of 0, 0.5, 1, 1.5, 2 and 4 times the floor gate. Noise, drift and g are set from the values `paper1.md` prints in Tables 2, 3 and S5, in J, and the appendix states each as an assumption. Fixed seed; 2,000 sessions per world. Report four things: how often m ± h and m ± (h + B) cover the true value; the probability of each registered outcome word at each true difference; the spread of the floor estimate by number of kept units; and how often the dominance branch differs between two sessions drawn from the same world. Print every world, whatever it shows. The appendix's first sentence says that simulated sessions test the rule's arithmetic under stated assumptions and say nothing about whether the timing bound is right. The BYTES coverage fixture (`tests/fixtures/bytes/coverage.py` on the BYTES base branch) is the template for the harness.
+
+**7.5 A measured trace (Figure 8, Section 4). Builder writes the tool; the lead runs it on one released run.** No figure in the paper shows data from the instrument. Write `docs/paper/paper1/figures/build_trace_figure.py`, tested on a synthetic run directory with the released layout (`metadata.json`, `events.jsonl`, `power_trace.csv`, the session's meter stream). It draws, on one time axis and with no smoothing: the rail power records as steps over each record's own span; the 50-per-second meter trace on the same clock, on a second axis; the runtime's phase edges as vertical lines; a band of ±g around each edge and the ±m bracket, from that run's own records. Two panels. The runs are fixed by this rule, before any trace is drawn: for each model, the kept repeat with the lowest position index in the 2,048-token prefill half of that model's analysed primary floor session. If a chosen run has no meter stream, the next kept repeat by position is used and the caption says so. The caption says: "One run per model, chosen by position before any trace was drawn. The figure shows how the records and the phase edges lie; it is not evidence that the assignment is right. (Appendix C, Phase attribution.)" The builder does not open a released record. The lead runs the tool, and first decides under `P1-AVAIL` whether those two runs' raw records are released with the paper; a figure whose data are not released is not printed.
+
+**Who runs what.** §7.2 and §7.5 read released Part 1 records, so the lead runs them, once each. §7.1, §7.3 and §7.4 read only the manuscript's printed values or no measured data, and a builder completes them. §7.1 and §7.3 are part of the condensation PR. §7.4 is its own PR and may land after it. None of the five changes a registered number, and none is needed for the condensation to merge.
+
+## 8. What comes back to me, and what stays open
+
+1. The assembled Part 2 sentences: `P1-ABS-PART2`, `P1-BY-CONCLUSION`, ⟨R-P2⟩, X5-ABS and X5-CON, with the fill.
+2. Any pinned template whose prose carries "independent recomputation" or a heading the condensation renames, as a list from the writer.
+3. Section 7's length after the fill, if a registered branch takes it past 2,300 words.
+4. Whether Table 11 fits twelve rows; the writer decides and says which rows moved.
+5. The hand check of the whole-machine ledger rows, which `RESULTS.md` asks for before they print (fork), if the lead wants Table 18's DC column to come from the ledger and not from Table 6.
+6. Ed's changes to the title, the abstract or the preview, for a check against §2.0.
+7. **The N1 form (a) marker on main.** PR #999 left "⟨N1-FORM-A: wording pending the research lead⟩" in Section 9. If form (a) is ever the true one, it prints as: "A check of where the first-token edge falls within a power record was designed but not registered or run for this print." It names no N1, so item 11's label does not apply. The marker is removed when the registration merges.
+8. RL-243's open question on whether the enclosure table extends to the replication sessions is not touched here (RLD:29925). Its other open question, whether Table 6's Primary whole-machine energy is the same meter-only quantity as the replication line (RLD:29924), bears on §7.3. The replication registration's entry S-15 says it is the primary block's released value under the same pinned call chain; the builder of §7.3 confirms that in the code before the caption says "from the meter alone", and if it is not so, the column keeps Table 6's own label and the caption says what the quantity is.
+
+**Rulings amended here:** RL-47 A-1 and RL-50 (where the chronology lives); RL-4 (x) and RL-66 F05 (verbatim or label, and the seven places); the reading of "printed beside" in every rule that uses it, with twelve exceptions; RL-147 §8 (one between-session figure may enter the abstract) and one sentence of RL-147 §10; RL-52's verdict and its item (5) (derived figures); RL-243's head sentence for the exploratory block; RL-245 §C.2's count of OOS-ABS; RL-8, for one sentence about X5. **Not amended:** RL-4 (i) to (ix), RL-41, RL-66 F04, RL-239, and everything else in RL-243 and RL-245.
+
+This report carries no lead-only value and no BYTES result. `LEAD-PENDING.md` was not opened.
