@@ -4,13 +4,13 @@
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 717,
+      "item": 719,
       "owner": "magistrate",
       "status": "ISSUED"
     },
     {
       "expires_epoch_s": null,
-      "item": 716,
+      "item": 718,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -341,11 +341,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "717",
+  "source_item": "719",
   "source_item_heading_date": null,
   "wait": {
     "deadline_epoch_s": 1796508000,
     "observable": "none",
-    "on_early_or_refused": "Run only in the first unarmed gap of at least 50 minutes before the next arm, after the f2-stab-31 L001-L003 Check. A packet refusal ends the attempt with no retry. Post the printed lines exactly as the packet's last paragraph says, and keep the private image detached and untouched. The lead decides on any re-run."
+    "on_early_or_refused": "Run only in the first unarmed gap of at least 50 minutes before the next arm, after the f2-stab-31 L004-L006 Check. A refusal ends the attempt, with no retry. Relay exactly what the packet's last paragraph lists. Keep the private image detached and untouched. The lead decides on any re-run."
   }
 }
