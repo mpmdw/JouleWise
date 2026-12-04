@@ -11,7 +11,71 @@ in 50 rows differ.
 Round 2 (same day, same PR) adds the reviewer fixes V1 to V4 of the lead's list. Round 3 fixes the Sol review of
 the round-2 head and applies the lead's table numbers. Round 1's Table 11 became Table V2 in round 2 and is now
 **Table 14**; round 2's Table V1 is now **Table 16** and Table V3 is **Table 17**. The round sections below keep
-the labels each round used.
+the labels each round used. Round 4 is a narrow round on the MED and LOW findings of the second Sol review.
+
+## Round 4: second Sol review, MED and LOW findings
+
+The review is at `/Volumes/JW-EXT/scratch/sol-review-pr997r2-1204/REPORT.md`, CHANGES_REQUIRED on `f999fda8d`. The
+lead's round-4 instruction (2026-12-04 10:20 PST) sets the scope: the MED and LOW findings only. Following it, I
+merged main into the branch (`b5f30acb`, main `1727763b`: PRs #1004, #1000 and #993) and did not rebase. Line
+references are to `paper1.md` at the round-4 commit. No estimator, threshold, population, print or FILL slot
+changed. The prescribed §3.3 sentence, the §7.3 label-offset sentence, the §9 known-bytes sentence and the pinned
+conclusion sentences (`CONCLUSION_9C`, `CONCLUSION_9D` and the replication clause) are byte-identical.
+
+| Finding | Where (lines) | Change |
+| --- | --- | --- |
+| MED-1, sign of the label error | 302–305, 340, 345, 1471–1474, 1530–1541, 2089, 2101, 2170–2174 | A coherent constant displacement is now named the registered sensitivity model and an assumption. The sign and size of the physical label error are stated as not identified. The clock fit is described as it is coded (`km003c_parse.py` `clock_fit`): a least-squares line through the least-delayed delivery in each time bin, whose statistics are signed receipt residuals, with deliveries that can lie below the line. In §7.3 a new sentence before the registered sentence marks it as the registered model (registration Addendum 9: δ ≥ 0); the sentence itself is verbatim, and the next sentence gives the qualification. The u bullet glosses "excess latency" as a signed receipt residual. Table 17's clock row and §9 BYTES use the same wording. |
+| MED-2, corner shifts | 2089, 344 | Table 14 now uses §6.8's fixed definition: each edge moved by ±(timing bound + the stream's largest clock-fit residual) in the four sign combinations, with the largest change of the cell's mean printed. The cannot-test column says the sensitivity is the maximum over the four tested corners and that an interior shift can change the mean by more. Table 16's uncertainty row says "over four corner shifts". |
+| MED-3, §7.2 | 1390–1396 | The chip-versus-memory sentence is kept and qualified in the next sentence as "an allocation by boundary, not a measured split". The rest is a difference of two measurements that carries both instruments' errors and does not separate the memory chips from its other components, and no measurement divides the energy of reading memory between chip and memory. Neither #998 nor #1005 edits this paragraph (checked by merge-tree). |
+| MED-3, conclusion | 2211, 2219–2228 | Two pieces of the merged scaffold's wording are applied. C4's clarifier ("Here, phase energy means energy assigned to each phase under the held-average reconstruction, an allocation rather than a measured split (Section 4.1).") follows the pinned 9.C paragraph. C9 replaces "These methods need only interval-average power records …"; its section brackets are rewritten as "Section" pointers, and the automation sentence is kept. The opening sentence is #998's region: #998 already changes "divide … between" to "assign … to", so it is not edited here and the merged text takes #998's wording. |
+| LOW-1, r_max premise | 345, 1536–1540, 2090 | The example now states r_max = 0, and "although every sample the edge rule selects has zero power". Table 16 says u is zero when every sample the edge rule selects (adjacent, or within r_max) has zero power. The general limit now reads "does not guarantee coverage" in Tables 14 and 16, §7.3 and §9. |
+| LOW-2, vendor source and PDTR | 342, 343, 2266 | The manual is reference [28] (ChargerLAB's KM003C/KM002C technical-support page with the user manual), cited in Table 16's vendor row. "Both sensors are uncalibrated" becomes "Neither input to that comparison is used as a calibrated reference in this study"; the flag can expose "a gross gain disagreement". |
+| LOW-3, §1.2 clause | 105–113 | PR #997's dated RL-47 A-1 clause is its own paragraph after the chronology, so it merges beside the clauses that #998 and #999 append to that line. It names Tables 14, 16 and 17, the §7.2 and §7.3 changes and the conclusion wording, and what the writer could know: no BYTES result and no measured value beyond those printed in the manuscript. |
+
+### Sources for the round-4 statements
+
+- **Clock fit.** `joulewise/external/km003c_parse.py` `clock_fit` (252–299 at `8a5496581`). It computes a
+  first least-squares fit, takes the lowest-residual point per bin, and fits a least-squares line through those
+  minima. `above` holds the signed residuals of the used points, and `excess_latency_ms_min` can be negative. The
+  review's synthetic deliveries are labelled from 0.8 ms early to 7.3 ms late. The registration's model is
+  `8a5496581:docs/registrations/bytes_pack_v1.md`, "Meter label-offset alternative (Addendum 9)", "δ ≥ 0".
+- **Corner shifts.** §6.8's fixed definition (`fill_check_b6.py` `WM_DEF`): "each edge is moved by ±(b_op + the
+  stream's largest clock-fit residual), in the four sign combinations, and the largest change of the cell's mean
+  is printed as the edge-shift sensitivity". The interior counterexample (0.200 J at the corners against 0.2425 J
+  inside) is the review's.
+- **Scaffold.** `docs/paper/paper1/drafts/intro-conclusion-scaffold.md` on main: C4 (lines 310–315) and C9
+  (415–422), and checklist item 7, which lists "these methods need only interval-average power records".
+- **RL-66 J03.** The replaced conclusion sentence is RL-66 J03's "prospective" wording (RLD:3503–3504). It is
+  replaced here only at the lead's explicit round-4 instruction to apply the scaffold's wording. A source comment
+  beside C9 records this, and **the lead confirms the supersession**.
+- **Reference [28].** Located and checked by the Sol reviews (round 1 MED-2; round 2 LOW-2, which gives the
+  ChargerLAB page). This seat has no web access and did not open it. The entry names only the page and what the
+  review found there; no specification value is reproduced.
+
+### Left for others after round 4
+
+- **#998.** The conclusion's opening sentence and its "only within limits that the measurement must report"; the
+  abstract, the §1.2 detection-floor bullet ("the largest energy difference the instrument produces") and the §6
+  title. The review records #998 fixing the abstract and approach gloss, §4.1 and the §6 title.
+- **Introduction P:62.** "Most open models that run on a laptop today are sparse": Ed's and the scaffold's
+  (candidate A), outside the lead's round-4 scope for this PR.
+- **The scaffold's C2, C7 and C8.** Not applied. They are Ed's adoption choices, and C2 overlaps #998's opening
+  sentence.
+- **Assembly.** Merging this PR still conflicts with #998, #999 and #1005 only in the generated `fill_index.md`.
+
+### Round 4 checks
+
+- The merge `b5f30acb` was clean, and `fill_index.md` regenerated byte-identically. After the edits,
+  `build_fill_index.py` prints `67 48 60 52`, a rerun is byte-identical, and the diff from main is locations only
+  (46 rows). The FILL tokens are identical to main's.
+- `build_paper.py` exits 0. `check_markdown.py` reports 0 hard defects. `git diff --check` is clean.
+- Under the PDF renderer's own `REFERENCE` pattern, every table reference resolves. References [1]–[28] are each
+  cited and listed. Tables 14, 16 and 17 keep 8, 9 and 8 rows, so they stay page-breaking.
+- Neither fill checker pins any removed phrase. `fill_check_b6.py` pins only §6.8's own edge-shift definition,
+  which is untouched.
+- `git merge-tree` from the round-4 tree: clean with `origin/main`. With #998 `f303c58a0`, #999 `08735a9b8` and
+  #1005 `250b354c7`, the only conflict is `fill_index.md`, and `paper1.md` auto-merges, including the §1.2
+  paragraph, §7.2 and the conclusion. #1002 is clean. #994 conflicts only in its own non-paper files.
 
 ## Round 3: Sol review of PR #997
 
