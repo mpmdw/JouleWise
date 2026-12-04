@@ -621,10 +621,8 @@ def printed(command, result):
     if command == 'reduce':
         return {k: v for k, v in result.items() if k not in ('raw_bytes', 'reduced_bytes')} | {'sizes': SIZE_WITHHELD}
     if command in ('pack', 'unpack'):
-        # Keep byte-derived transport details in the manifest. The elapsed
-        # time and file count also depend on the payload.
-        keep = ('packed', 'restored', 'external', 'identity')
-        return {k: result[k] for k in keep if k in result} | {'sizes': SIZE_WITHHELD}
+        # Neon N6-6 (RL-247 section 1.1): the byte totals carry the sealed members' raw sizes.
+        return {k: v for k, v in result.items() if k not in ('bytes', 'payload_bytes')} | {'sizes': SIZE_WITHHELD}
     return result
 
 
