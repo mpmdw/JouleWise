@@ -51,6 +51,9 @@ active-or-resident answer (P1-BY-AR-*), and the primary energy-per-bandwidth coe
 phase-accounting check. The study was run by a pipeline of AI agents under human
 direction; we describe the controls that kept the agents from changing what was measured or how, and where
 those controls failed.
+<!-- RL-201 §2.2: if the record gives no active-or-resident answer at a boundary, the
+abstract says "no active-or-resident answer at ⟨boundary⟩". Do not substitute `mixed`
+or summarize the available MoE words as an answer. -->
 
 ## 1. Introduction
 
@@ -706,7 +709,13 @@ exploratory. The replication stayed blinded until its own release, which require
 with hidden multiplicative offsets (Section 7.3).
 <!-- FACT H11: R2P P2; DEVIATION-LOG.md:71-128 (DLE-1); paper-audit C-5/C-11; RL-147 §8; RUN_STATE item 312. -->
 
-The primary block was released on 8 November 2026 at 11:17 PST, after its release check agreed; its record ties the sealed documents' digests to the three analysed sessions' harvest records and to the released output (`c06ee7c8…`). The record of that event was written into the seal record on 13 November 2026. The replication block was released on 13 November 2026 at 18:54:56 PST, when its release record was merged into `main` (`66469ccf4`). The record ties the registration (`7243a2bc…`), the flag catalog (`b5bce6c6…`), the custody manifest (`b2901d51…`), the nine sessions' harvest digests and the outputs of the blind dry run that print here (restricted `92e67c38…`, public `c2b5c409…`). {{FILL: P1-RELEASE-BYTES | dates of the BYTES stage-1 commitment and stage-2 release, with the digests each record ties; no sentence about BYTES is printed until its events exist (RL-147 §4 item 4)}}
+The primary block was released on 8 November 2026 at 11:17 PST, after its release check agreed; its record ties the sealed documents' digests to the three analysed sessions' harvest records and to the released output (`c06ee7c8…`). The record of that event was written into the seal record on 13 November 2026. The replication block was released on 13 November 2026 at 18:54:56 PST, when its release record was merged into `main` (`66469ccf4`). The record ties the registration (`7243a2bc…`), the flag catalog (`b5bce6c6…`), the custody manifest (`b2901d51…`), the nine sessions' harvest digests and the outputs of the blind dry run that print here (restricted `92e67c38…`, public `c2b5c409…`). The BYTES predictions were committed on 12 November 2026 (commit `569591e5…` on the protected branch `records/2026-11-bytes-stage1`; predictions file `a6cb172c…`; pushed at 20:00:59 UTC), and the BYTES results were released on 3 December 2026 at 10:29:38 PST, when the stage-2 release record was pushed to the same branch (`8a5496581`). The record ties the commitment, the registration (`9e51eec4…`), the bytes manifest (`76452108…`) and the analysis input manifest built from it (`3cd3956e…`), the estimator (`18582818…`), the journal of the three held-out steps, the held-out key release of 3 December 2026, 00:38:54 PST and the outputs that print here (analysis `ea342505…`, twin `ef103066…`).<sup>[1](#bytes-manifest-note)</sup>
+
+<a id="bytes-manifest-note"></a><sup>1</sup> The release record's prose names the analysis input manifest `3cd3956e…` as 'the bytes manifest'. The frozen bytes manifest is `76452108…` (registration §4). Both are bound by the record's digests.
+
+<!-- P1-RELEASE-BYTES: clause from `records/2026-11-bytes-stage1@8a5496581:docs/bytes/stage2/RELEASE.md`
+and `release-record.json` at the same commit. Event B push time from `docs/bytes/TIER-CALL.md`.
+Manifest names and footnote follow RL-201c §3 (`ae8fb2660`). -->
 
 ### 5.7 Independent recomputation
 
@@ -1272,11 +1281,12 @@ bytes per token.
 one embedding row, the whole output layer, k/E of the routed expert weights and any shared experts, plus the KV
 cache averaged over the positions after prefill and after the last decode pass); R = all loaded weight storage.
 Both are counted, not estimated, from the model files by a manifest script frozen before the first session
-({{FILL: P1-BY-MANIFEST | SHA-256 of the frozen bytes manifest, from the registration}}); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type
+(SHA-256 `76452108c1a10b1f63b48fc95b306b6c4aa936a0d2e94244be65dc067c356264`); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type
 have a constant-size state. The roster spans a 32-fold range of b and a 71-fold range of R.
 † Per-request decode durations of this model's pass-1 session were read and published before the stage-1
 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
 families.*
+<!-- P1-BY-MANIFEST: `8a5496581:docs/registrations/bytes_pack_v1.md:91`, §4. -->
 
 **Workload.** Every run is the same request: a prompt of exactly 2,048 token ids, then exactly 512 output tokens
 chosen greedily with the end-of-sequence token suppressed, after a 4-token warm-up. The runtime dispatches 512
@@ -1290,7 +1300,8 @@ quads (50 runs). The ten models are grouped into six **sub-packs**, one session 
 Qwen3.5-122B. Each session also runs the shared reference workload of Section 4.7. A **pass** is one session of
 every sub-pack. The target is two passes, the minimum one; pass 2 reverses the module order within each sub-pack
 and the order of sub-packs. BYTES sessions were interleaved with the replication rounds (Figure 3), never
-displacing them. No session could start after {{FILL: P1-BY-END | the registered BYTES collection end (no session start after this time), from the BYTES registration as last amended}}.
+displacing them. No session could start after the registered cutoff of 5 November 2026 at 00:00 PST.
+<!-- P1-BY-END: `8a5496581:docs/registrations/bytes_end_date_amendment_2026-10-27.md`. -->
 
 **What counts.** BYTES uses the replication block's flag catalog with a few disclose-only additions; any thermal
 pressure above zero excludes the run. A run that is excluded, or has no usable record, removes its whole unit, and
@@ -1436,12 +1447,30 @@ reveal a withheld module's duration. The registered stages are:
 4. **Stage 2 (held-out):** every held-out factor is released, the predictions file's hash is checked, and the H1
    words, the active-or-resident answer and every H2 fit are computed.
 
-The required ordering is a recorded prediction commitment before held-out energies are *unblinded*, rather than
-before they are measured. The commitment record remains unfilled here; this description of the requirement
-does not assert that it has been satisfied.
-<!-- FACT H30: paper-audit §4.2 (commitment), F-08; RL-7(a); RL-24 seat 3.
-RL-201 §3.1: RL-7(d), RL-33 item 2 and RL-44 refer to §7.3 in the current manuscript.
-Replace the ordering paragraph and this comment at stage-2 release or the Tier D call. -->
+**What the ordering rests on.** The predictions were committed before the held-out energies were *unblinded*,
+not before they were measured. The commitment is commit `569591e5…` on the branch
+`records/2026-11-bytes-stage1` of the project repository, a protected branch that cannot be force-pushed or
+deleted. GitHub recorded its push at 20:00:59 UTC on 12 November 2026; the branch had been created by a push
+of the same commit 98 s earlier, and the later time is the one used. Each guarded held-out step (admitting
+the held-out rows, releasing their keys, running the held-out analysis) first appended a line naming that
+commitment to a journal on the same branch, and each line was committed and pushed before the next step.
+The evidence for the order is therefore the order of commits on that branch and GitHub's push log, not the
+project's own clocks. It has two limits. The journal records admissions made through the guarded commands;
+it cannot show that a held-out file was never opened some other way, which is what custody (Section 8.2) is
+for. And the offline check replays saved evidence, so the third party is GitHub's branch history and push log.
+
+The primary block of Part 1 was released on 8 November 2026, four days before this commitment, and the
+replication block on 13 November, after it and before the held-out release. Two of the three fit-set models,
+Qwen3-1.7B and Qwen3-8B (4-bit), are the models of Part 1, measured there with a different prompt length.
+Whoever made the commitment could therefore have known Part 1's released energies for those two models.
+The committed lines cannot depend on that knowledge: they are computed from the fit set by an estimator
+whose digest was registered on 24 October 2026, from a manifest frozen on 22 October 2026, and no analysis
+choice was left open. Held-out timing of one model was also read before the commitment (Section 8.3).
+<!-- RL-201 §3.1 and RL-201c item 4. GitHub recorded branch creation with `569591e53` at
+19:59:21Z and the push of empty commit `f50e80d16` at 20:00:59Z on 12 November 2026. Ordering
+checked against ruleset 27005939 and the journal entries in the public
+`8a5496581:docs/bytes/stage2/release-record.json`. The comparison is Part 1's 42-token decode
+workload (§5.1) against BYTES's 2,048-token prompt (§7.2). -->
 
 **Two implementations.** The analysis and an independent twin, written from the registration alone and sharing no
 code with it, compute the same tables. They agree when every word, count, degree of freedom, refusal, label and
@@ -1481,8 +1510,8 @@ covers the mean target when both pass intervals cover theirs. -->
 
 Both extension models, Qwen3.8-27B (8-bit) and NVIDIA Nemotron 3.5 Super 120B-A12B, were dropped.
 Nemotron had no loadable compatible build; Qwen3.8-27B was dropped under the registered rule that extension
-sessions are dropped first ({{FILL: P1-BYX-STATUS | source identifiers for the two structural drop decisions only; no model quantities or results}}).
-<!-- FACT H16: RL-5 item 5; paper-audit §4.2/F-18; RUN_STATE.md:902 (Qwen drop). -->
+sessions are dropped first (extension registration at `386e1bbc7:docs/registrations/bytes_extension_models_2026-10-27.md`; RUN_STATE item 151 (Qwen3.8-27B); BY-EXT-1 status at `05cf212fe:RUN_STATE.md` (Nemotron)).
+<!-- FACT H16: RL-5 item 5; paper-audit §4.2/F-18; RUN_STATE item 151 (Qwen drop). -->
 
 ### 7.5 Results
 
@@ -1902,6 +1931,8 @@ leave_one_model_out, leave_one_subpack_out and their ranges; quant_pair: PAIR, P
 sessions: Section 7.2 (8B with 30B-A3B; 32B with 8B-8-bit). The lead labels these tables at the venue pass. -->
 
 **Commitment record.** {{FILL: P1-BY-COMMIT | the stage-2 record's commitment SHA-256, committed and evaluating module digests, any module-changed or not-rebuilt flags with field names; and, if a post-agreement fix produced a second commitment, both results with every differing word reported}}
+The analysis script and the twin, but not the estimator, were changed after the commitment and before any
+held-out row was read (deviation BY-LABEL-1); the estimator's digest is the committed one.
 
 **Agreement of the two implementations.** {{FILL: P1-BY-TWIN | per stage: counts of printed fields compared and of differences under and above the bar; attribution and ruling of any difference above the bar}}
 The first stage-2 comparison stopped: 4 of 268,086 fields were above the bar, all of them the meter
@@ -2324,6 +2355,9 @@ The 8B model used more gross processor-rail energy per request than the 1.7B mod
 <!-- FACT H22: RL-5 item 5; R2P P11; paper-audit C-10. Unconditional resolution gloss removed. -->
 
 **[BRANCH 9.B — BYTES]** {{FILL: P1-BY-CONCLUSION | one sentence: the H1 words for the MoE models and the active-or-resident answer at rails and DC input, and the primary ε, in the registered wording; with the dense-model sentence}} **[END BRANCH 9.B]**
+<!-- RL-201 §2.2: if the record gives no active-or-resident answer at a boundary, the
+conclusion says "no active-or-resident answer at ⟨boundary⟩". Do not substitute `mixed`
+or summarize the available MoE words as an answer. -->
 
 These methods need only interval-average power records, so they can be applied to other software power
 counters; we have applied them to one. As for the automation, agents could run this study because the rules that
