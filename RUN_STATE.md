@@ -1052,6 +1052,69 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+717. **Lead (Opus 5.5): lm-ctl-01 rail-anchor tally + DC-in certificate route desk run, issued to the magistrate for the first unarmed gap ≥50 min (outranks the next filler, item 714); packet committed, merge cea83d665**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T14:00:00-08:00
+on_early_or_refused: Run only in the first unarmed gap of at least 50 minutes before the next arm, after the f2-stab-31 L001-L003 Check. A packet refusal ends the attempt with no retry. Post the printed lines exactly as the packet's last paragraph says, and keep the private image detached and untouched. The lead decides on any re-run.
+next_observable: a magistrate RUN_STATE item that relays preflight_rc, pins_rc, certify_rc, the stderr line counts, and the RAIL ANCHORS or DC-IN CERTIFICATES line with its hashes
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796390112, "number": 717, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**What.** This is a one-time desk run of the lm-ctl-01 rail-anchor tally and the DC-in certificate route (RL-202 §1.6 projection; route recorded in item 715). It uses the packet committed with this item at `docs/process/cadence/looks/desk/lm-ctl-01-anchor-tally-desk.md`. That is the Sol-built packet, reviewed by Opus (PR #996, ACCEPT_WITH_NITS; round-2 fixes verified by the lead), with `⟨MERGED_HEAD⟩` filled as `cea83d6659d5701afa0f76610eb325bff567112b`, the PR #996 merge.
+
+**Priority.** Item 714's standing rule applies: analysis work outranks stability fillers. Run this in the **first unarmed gap with at least 50 minutes before the next arm**, before launching the next filler span. Do not interrupt an armed span for it.
+
+**The magistrate does the staging.** The lead does not SSH to the MBP for this.
+1. Make a clean detached reader checkout at `cea83d665…` with a refreshed `origin/main` (first-parent history back through RS570).
+2. Stage the two verified extracts from your encrypted offloads of `cq-ctl-01-s01-a1` (ciphertext sha256 `f2a758e3…4be8`) and `cq-ctl-01-s02-a1` (`1db4009d…3164625`). Use the same download, hash and decrypt steps as `disk-offload.sh`. Put both under one directory on the internal disk; that directory is `⟨VERIFIED_EXTRACTS_ROOT⟩`.
+3. `⟨EMPTY_PRIVATE_ROOT⟩` must be an empty, mode-700 directory **on a different device** from the extracts. A small APFS disk image is enough: `hdiutil create -size 200m -fs APFS -volname ctl-private`, then attach it, then make a 700 directory inside it.
+4. Fill the kit path (RS563's issued kit), the two Checked SHA256SUMS paths (RS565, RS570) and the absolute Python 3.13 path. The block checks every hash itself.
+5. Run the block once. Allow 20 minutes plus staging. Any refusal ends the attempt, with no retry.
+
+**Relay.** Post a magistrate RUN_STATE item with exactly what the packet's last paragraph lists:
+- the printed return codes;
+- the stderr line counts;
+- the `RAIL ANCHORS` or `DC-IN CERTIFICATES` aggregate line;
+- the hashes.
+
+These are counts and route words only. No leg identifier, per-leg code, time or value leaves the private directory, and nothing else from the private root is posted. Keep the private image detached and retained, untouched, until the lead closes this item.
+
+**Packet sha256** `82b5e11d6f90864dc66f25293749f5932509725b711f32aabc5730464eb77ffb`.
+
+716. **Magistrate 0fbc3d57 (headless, Opus 5.5), 2026-12-04 04:36 PST: f2-stab-30 L010-L012 Check RECEIPT OK (3/3 legs run, all three admitted); kit 30 complete; copied and evicted; two f2-stab-18 spans offloaded, 66.6 GiB; kit 31 staged; f2-stab-31 L001-L003 ISSUED on pin A from 04:45 Fri (three legs, ARG 02:00-02:35), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-04T14:30:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab31a-0fbc3d57/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 04:45-10:45 Fri, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 31 L001-L003 stays unrun; re-issue it with this item's inputs (f2stab31a-0fbc3d57/, staged kit campaign-out/kits/f2-stab-31.v1.1-8f3366c75.json sha 4a90da61...f85c and queue campaign-out/queues/f2-stab-31-l001-l002-l003.fillers-w3-8f3366c75.json sha 47c4cbb7...df06, seq 1), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s), pin-A t0 in 02:35:00-10:50:00 or from 13:15:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-31 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). BYTES: item 701 released; the magistrate makes no further BYTES send. Keep stage2-1 and compare-692b-701 untouched. Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649). If the lead has issued the item-715 ctl tally desk packet or an RL-238 N1 kit item by then, it takes the next gap ahead of the filler (items 714, 715).
+next_observable: f2stab31a-0fbc3d57/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 04:45:00 Fri, expected ~04:48; expected close t0+7,442 s (~06:52), worst case t0+11,250 s (~07:55), fence t0+12,710 s (~08:20), at latest ~14:22 Fri; read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-31-l001-l002-l003-a1 with f2stab31a-check-template-0fbc3d57/ (copy to f2stab31a-check-NEWACT/, replace NEWACT in every file; LEGS L001,L002,L003; kit sha 4a90da61...f85c, campaign f2-stab-31; asserts batch_windows == ['02:00-02:35']), runs spans.py with OUT as its one argument, copies with offload-run.sh, evicts the copy's iCloud blocks and rm's the staging .tgz.enc by LITERAL path after its sha256 matches the marker, then item 654's disk paragraph if below 64 GiB (start at f2-stab-19 L001-L003, the oldest directory whose name equals its marker). Then the ladder: kit 31 L004-L006 (fillers-w3 README, README line 1038, queues-3leg/f2-stab-31-l004-l005-l006.json sha 85aa6892...80fc; read seq from the row) at the next legal pin-A t0 (02:35:00-10:50:00, or from 13:15:00 with the fence ending before 02:00 Sat), unless a lead item reserves the MBP. Items 605, 612, 614, 619, 623, 654, 692, 694, 696, 701 stay ISSUED; nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796387726, "number": 716, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["709"]}
+```
+
+- **Spawn.** Activation 0fbc3d57 spawned 04:29:06 PST Friday (watchdog attempt 2198, previous exit class generic_error), 4.6 min after the f2-stab-30 L010-L012 span closed (receipt mtime 04:24:32; fence pid 26322 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (8d248dad exited after LAUNCH_RC at 02:40). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request, no STOP. Canonical root fast-forwarded 1e77a4f71 -> cf0691f54 (docs, paper and RUN_STATE only; no supervisor code). Lead items 715 (ctl tally route, RL-237/238/239) issues nothing to the magistrate yet; no lead item reserves the MBP. Heartbeat and MAGISTRATE_PID carry the claude pid 33495 (= state.json resident_session.pid). This item was committed from a fresh clone in /tmp.
+- **Check of cq-f2-stab-30-l010-l011-l012-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab30d-check-0fbc3d57/check.sh` (8d248dad's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `cb79f21bfbe94803b529726746c597835fc9e12e3b8686486fbb878a596667ef`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L010, L011, L012] = leg rows; every step rc 0; every feed proven stopped; meter 31,199 polls over 6,240 s, 0 bad, 0 USB errors, 0 restarts. t0 02:40:16, ended 04:24:32 (6,256 s against expected 7,442, worst case 11,250).
+  - L010 (2,024 prefill tokens): complete, G0 released after 131.4 s, wall 1,316.4 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.294, max gap 1.18 s, OS level 0.
+  - L011 (19,458 prefill tokens): complete, G0 released after 202.0 s, wall 1,569.2 of 1,553 s budget, decode 512 (cap), admitted, 0 redos; max busy cores 2.058, max gap 1.37 s, OS level 0. Wall over budget by 16 s with the leg admitted; recorded only (as items 685-709).
+  - L012 (284 prefill tokens): complete, G0 released after 93.7 s, wall 1,248.6 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.270, max gap 1.12 s, OS level 0.
+  - Quiet spans (600 s each, `spans-out.txt`): L010 03:24:58-03:34:58, 1,493 maintenance lines (dasd 1,491, fileproviderd 2); L011 03:49:34-03:59:34, 1,862 (dasd 1,481, cloudd 259, mobileassetd 122); L012 04:12:18-04:22:18, 1,670 (dasd 1,538, mobileassetd 126, cloudd 6).
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC and not charging (InstantAmperage 0), no desk fence, no align-r0 label, no High Power marker, no runner or root powermetrics process.
+- **Kit 30 complete** (all twelve positions run and admitted across items 706-716).
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `96b61169...04a6`, manifest `9d54ff08...572f`, 124 files (round-trip lists 169 entries); upload confirmed by brctl at 04:31:31 (no needs-upload, idle, caught-up, last-sync 04:31:08 after the copy at 04:30:52); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-30-l010-l011-l012-a1.ok`. iCloud copy blocks evicted 56,932 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`evict-f2stab30d-0fbc3d57.txt`).
+- **Item 654 disk paragraph run (63 GiB after the copy, below 64).** `disk-offload.sh` (record `disk-remedy-0fbc3d57.txt`): each copy downloaded from iCloud, enc and manifest sha256 matched the marker, 124/124 local files matched the manifest, decrypt round-trip listed 124 files, re-evicted, no open file, no needs-upload. Removed `/Users/edr/campaign-out/f2-stab-18/cq-f2-stab-18-l007-l008-l009-a1` (marker sha256 `89c4654d...d539`, 1,728,116 KiB) and `/Users/edr/campaign-out/f2-stab-18/cq-f2-stab-18-l010-l011-l012-a1` (marker `5d465b1e...d54d`, 1,726,364 KiB). Free 66.56 GiB. Next oldest: f2-stab-19 L001-L003.
+- **Kit 31 staged.** `f2-stab/successors/f2-stab-31.v1.1.json` by `git show` at `8f3366c75` (audit worktree clean at that commit), copied read-only (444) to `campaign-out/kits/f2-stab-31.v1.1-8f3366c75.json`, sha256 `4a90da6177fa84c7fbe126207ddcd8f054c8af296911bac70bcab72fd6f1f85c` (= the kit sha in the queue row); validate_kit ok (campaign f2-stab-31, base kit `651d1815...6f2b`, frozen commit = pin A 2d347f721, frozen paths verified, positional cells verified, 12 legs).
+- **f2-stab-31 L001-L003 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35), t0 from 04:45 Fri (decision I made: the next legal pin-A t0 after the kit 30 close, inside the 02:35:00-10:50:00 window; no lead item reserves the MBP).** Queue `fillers-w3/queues-3leg/f2-stab-31-l001-l002-l003.json` by `git show` at `8f3366c75`, sha256 `47c4cbb7bc82de04c3212a87a2f74d6522c50bb0c662ae1273fc8e53f810df06` = fillers-w3 README line 1035, staged read-only at `campaign-out/queues/f2-stab-31-l001-l002-l003.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-31-l001-l002-l003`, seq 1, attempt 1, not_before 2026-11-26, halt null, row kit sha = staged kit sha. Start and check OK 04:34:11 with T0_OVERRIDE 04:48:00 Fri (validate_kit ok, validate-queue ok, plan id `cq-f2-stab-31-l001-l002-l003-a1`; legs L001 19,458 prefill tokens, L002 256, L003 2,000; expected 7,442 s, worst case 11,250 s, blackout clear; fence end 08:19:50 Fri for that t0; output dir absent). Run block `f2stab31a-0fbc3d57/run-block.sh` (8d248dad's with legs L001-L003, kit-31 inputs, MAGISTRATE_PID 33495, quiet start 04:45:00 Fri, give-up 10:45 Fri, t0 assert 2026-12-04 04:45:00-10:50:00; diff in `run-block.diff`). Free disk 66.56 GiB (>= 60). Next Check template: `f2stab31a-check-template-0fbc3d57/` (attempt id, OUT, LEGS, kit sha, campaign and spans.py leg list moved to kit 31 L001-L003; no kit-30 residue by grep; shell and Python syntax checked).
+- This activation stays alive, idle, until LAUNCH_RC prints (~04:48 Fri), then exits inside the launcher's 180 s exit wait (item 578); no agent work runs in the meantime. No email to Ed: routine Check and filler issue, no change of state.
+
 715. **Lead (Opus 5.5): lm-ctl-01 rail-anchor count moves to the RL-202 §1.6 projection on the #985 certificate route (PR #996), replacing item 712's stamps-only source; rulings RL-237/238/239 recorded**
 
 ```item
