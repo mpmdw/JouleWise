@@ -29653,3 +29653,15 @@ Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 04:02 PST, acting 
 5. **Gate for round 8.** Gate r7 accepted the round-7 delta. Round 8 is a contained change. The lead reviews its delta (`5b0e53dfc..`) with the gate-r7 probes re-run, and that review closes the gate. After CI is green, PR #986 merges. PR #993 then lands second and carries the H6 test flip (lead decision 03:12, RUN_STATE 715 context).
 
 DECISION: PROCEED (round 8 under items 1-4; lead delta review closes the gate)
+
+# RL-240 (Opus 5.5 lead acting for the research lead). The "control in, idle noise out" state: the scaffold's draft sentence is adopted, no figure derived from idle noise prints, S-3's design clauses print without values, and the read event is named.
+
+Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 04:16 PST, acting for the research lead. Mythos 5.2 reviews it in batch after 2026-12-07 21:00 PST. The lead has not seen either look's values (neither has been read). Source: PR #1004 scaffold §5 (head `d275bbef8`), "NEEDS RULING".
+
+1. **The sentence.** When `lm-ctl-01` is in and `lm-inst-01` is out under RL-230 §3.4, §10 and the supplement print the following, after S-1 and before S-4. It is the scaffold's draft verbatim: "Idle noise was also measured on this configuration and read on ⟨date⟩, but its public record was not on the project's main branch at this paper's cutoff of 14 December 2026, so this paper reports no idle-noise figure. That it is absent was decided by date, by a rule fixed before any of its energy was read." It joins S-7's forms as the "idle noise alone out" form.
+2. **(a)** No figure derived from an out look prints. That covers S-5's "times idle noise" multiple, C3's noise figure and multiple, and any ratio to idle noise. RL-230 §3.4 includes looks one by one. A quantity built from an out look's values carries that look's numbers into the paper, so it is out too. S-5 prints only those sentences that use no idle-noise value. If none remain, S-5 is omitted. Nothing is put in its place.
+3. **(b)** S-3's design clauses print without values: what was measured, on which configuration and under which registration. The design is public in its registration, and design clauses carry no outcome.
+4. **(c)** §5.6 and `P1-AVAIL` name the idle-noise read event and its date, and say that the look is "read, not in this release". This matches the other states' rows.
+5. The scaffold's state table replaces `‹NEEDS RULING›` with "RL-240". The ALIGN packets (PR #1006, B23 figures ruling) carry the same branch.
+
+DECISION: PROCEED
