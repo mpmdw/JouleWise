@@ -362,6 +362,10 @@ def primary_table10(analysis):
                 "VIF status": Cell(fit.get("vif_status")),
                 "r": Cell(fit.get("correlation"), 9, 5e-10),  # compare_h2_fit, §14
             }
+            if fit_name == "resident_extended" and fit["status"] == "computed":
+                rows[(*fit_key, "fit")]["registered ρ decision"] = Cell(fit_words(record["resident_adds_nothing"]))
+                if "resident_adds_nothing_offset" in record:
+                    rows[(*fit_key, "fit")]["offset ρ decision"] = Cell(fit_words(record["resident_adds_nothing_offset"]))
             if fit["status"] != "computed":
                 continue
             for (index, term), interval_key in zip(terms.items(), INTERVAL_TERMS[fit_name]):
@@ -377,6 +381,8 @@ def primary_table10(analysis):
                 if "offset_intervals" in interval:
                     lo, hi = interval["offset_intervals"]
                     cells.update({"offset lower": h2_number(lo, half), "offset upper": h2_number(hi, half)})
+                    cells["coefficient decision"] = Cell(interval["coefficient_decision"])
+                    cells["offset decision"] = Cell(interval["offset_decision"])
                 for field in ("systematics_flag", "sensitivity_flag"):
                     if field in interval:
                         cells[field] = Cell(True)
@@ -547,6 +553,10 @@ def twin_h2_rows(rows, output, key, fits, points, rail_points, k):
         rows[(*fit_key, "fit")] = {
             "n": details["n"], "p": details["p"], "df": details["df"], "status": "computed", "k": k,
         }
+        if fit_name == "resident_extended":
+            rows[(*fit_key, "fit")]["registered ρ decision"] = fit_words(fit["resident_adds_nothing"])
+            if "resident_adds_nothing_offset" in fit:
+                rows[(*fit_key, "fit")]["offset ρ decision"] = fit_words(fit["resident_adds_nothing_offset"])
         if fit_name == "rest":
             vif = fit["vif_BW_and_P_rails"]
             rows[(*fit_key, "fit")].update({"VIF": vif, "VIF status": "infinite" if vif is None else "computed",
@@ -561,6 +571,8 @@ def twin_h2_rows(rows, output, key, fits, points, rail_points, k):
             if offset is not None:
                 if offset["coefficient_C"] is not None:
                     cells["offset lower"], cells["offset upper"] = offset["offset_lower"], offset["offset_upper"]
+                    cells["coefficient decision"] = offset["coefficient_decision"]
+                    cells["offset decision"] = offset["offset_decision"]
                 for flag in ("systematics_flag", "sensitivity_flag"):
                     if offset[flag]:
                         cells[flag] = True
@@ -669,8 +681,9 @@ TABLE_COLUMNS = (
     ("word", "reason", "measured lower", "measured upper",
      *(f"{term} {field}" for term in HYPOTHESES.values()
        for field in ("lower", "upper", "consistent", "ln ratio"))),
-    ("status", "reason", "n", "p", "df", "k", "estimate", "HC3 lower", "HC3 upper", "HC3 SE",
-     "OLS SE", "offset lower", "offset upper", "systematics_flag", "sensitivity_flag", "dβ/dδ",
+    ("status", "reason", "n", "p", "df", "k", "registered ρ decision", "offset ρ decision", "estimate",
+     "HC3 lower", "HC3 upper", "HC3 SE", "OLS SE", "offset lower", "offset upper",
+     "coefficient decision", "offset decision", "systematics_flag", "sensitivity_flag", "dβ/dδ",
      "dβ/dδ units", "VIF", "VIF status", "r", "deviation", "predicted", "observed", "lower",
      "upper", "prediction half-width", "measured half-width"),
 )

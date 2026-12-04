@@ -28,7 +28,7 @@ def inventory(directory):
 
 def build(root):
     manifest = archive_campaign(root, non_claim=False, release="none", pass_duration_scales=(.18, .24),
-                                subpack_sessions=True, battery_assist=True)
+                                subpack_sessions=True, uncollected_sessions=("bytes-s4-p2",), battery_assist=True)
     write(root / "manifest.json", manifest)
     run_both(root, manifest)
     if sum(path.stat().st_size for path in root.rglob("*") if path.is_file()) >= 200_000_000:
@@ -134,6 +134,8 @@ class FillTests(unittest.TestCase):
         self.assertIn("Llama-3.3-70B†", slots["P1-BY-H1-WORDS-rails"])
         self.assertIn("HC3", slots["P1-BY-H2-TABLE"])
         self.assertIn("without assisted members", slots["P1-BY-TABLE"])
+        self.assertTrue(slots["P1-BY-ONEPASS"]["rails"])
+        self.assertTrue(slots["P1-BY-H2-TWOPASS"])
         markdown = (destination / "tables.md").read_text()
         for slot in fill.TABLE_IDS:
             self.assertIn(slots[slot], markdown)
