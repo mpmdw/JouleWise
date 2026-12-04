@@ -1,0 +1,10 @@
+{
+  "models": [
+    {"model_id": "glm-4p7-flash", "model": "GLM-4.7-Flash-4bit", "vendor": "Zhipu", "repo": "mlx-community/GLM-4.7-Flash-4bit", "revision": "1454cffb1a21737e162f508e5bc70be9def89276", "release_month": "2026-01", "family": "glm4_moe_lite", "bits": 4, "group_size": 64, "moe": true, "fixture": "glm.json.gz"},
+    {"model_id": "gemma4-26b-a4b", "model": "gemma-4-26b-a4b-it-4bit", "vendor": "Google", "repo": "mlx-community/gemma-4-26b-a4b-it-4bit", "revision": "0d77464eeb233a2da68ebf9d7dc4edaac7db956d", "release_month": "2026-03", "family": "gemma4_text", "bits": 4, "group_size": 64, "moe": true, "fixture": "gemma.json.gz"},
+    {"model_id": "nemotron35-lightning", "model": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit", "vendor": "NVIDIA", "repo": "mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit", "revision": "55ac8c89261109b36c04371cd3f479a4594208c8", "release_month": "2026-08", "family": "nemotron_h", "bits": 4, "group_size": 64, "moe": true, "fixture": "nemotron.json.gz"},
+    {"model_id": "minicpm5-2b-4bit", "model": "MiniCPM5-2B-mlx-4Bit", "vendor": "OpenBMB", "repo": "mlx-community/MiniCPM5-2B-mlx-4Bit", "revision": "86ad5182c5a8532a4681ab972011d34c3b89477a", "release_month": "2026-09", "family": "llama", "bits": 4, "group_size": 64, "moe": false, "fixture": "minicpm4.json.gz"},
+    {"model_id": "minicpm5-2b-8bit", "model": "MiniCPM5-2B-8bit", "vendor": "OpenBMB", "repo": "mlx-community/MiniCPM5-2B-8bit", "revision": "2d20e8e672ce892d50f7265bfd3fc9b59b718f2a", "release_month": "2026-09", "family": "llama", "bits": 8, "group_size": 64, "moe": false, "fixture": "minicpm8.json.gz"},
+    {"model_id": "qwen36-35b-a3b", "model": "Qwen3.6-35B-A3B-4bit", "vendor": "Qwen", "repo": "mlx-community/Qwen3.6-35B-A3B-4bit", "revision": "38740b847e4cb78f352aba30aa41c76e08e6eb46", "release_month": "2026-04", "family": "qwen3_5_moe_text", "bits": 4, "group_size": 64, "moe": true, "fixture": null}
+  ]
+}
