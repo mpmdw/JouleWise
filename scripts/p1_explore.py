@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""Paper 1 reviewer-response diagnostics over explicitly supplied released inputs."""
+from __future__ import annotations
+
+import argparse
+import importlib
+import itertools
+import json
+import math
+from pathlib import Path
+import re
+import statistics
+import sys
+from xml.parsers.expat import ExpatError
+
+ROOT = Path(__file__).resolve().parents[1]
+LABEL = "exploratory (post hoc, reviewer response)"
+B6_SCHEMA = "joulewise.independent_recompute_b6.v1"
+GROUP_KEYS = ("selection", "basis", "boundary")
+PAIR = ("Qwen3-8B-4bit", "Qwen3-8B-8bit")
+PAIR_BOUNDARIES = ("rails", "DC input")
+BASES = ("gross primary", "idle-subtracted secondary")
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def number(value, name, *, nonnegative=False, positive=False):
+    if (type(value) not in (float, int) or not math.isfinite(value)
+            or (nonnegative and value < 0) or (positive and value <= 0)):
+        raise ValueError(f"invalid {name}")
+    return value
+
+
+def basename(name):
+    if not isinstance(name, str) or name in ("", ".", "..") or Path(name).name != name:
+        raise ValueError("run ID must be a bundle basename")
+    return name
+
+
+def block5():
+    sys.path.insert(0, str(ROOT))
+    return importlib.import_module("scripts.independent_recompute_b5")
+
+
+def part1_inputs(args, b5):
+    """Resolve an explicit released window and index its registered science roster."""
+    output = read_json(args.recompute)
+    if args.session and output["schema"] == B6_SCHEMA:
+        session = output["sessions"][args.session]
+        pack = session["pack"]
+        calibration = session["calibration"]
+        contrasts = session.get("contrasts", {})
+        kept = session["kept_units"]
+    elif args.pack and output["schema"] == b5.SCHEMA and output["mode"] == "REGISTERED":
+        pack = args.pack
+        calibration = output["windows"][pack]
+        contrasts = output["contrasts"] if pack == "GAMMA" else {}
+        exclusions = read_json(args.archive / "derived/exclusions.json")
+        if exclusions["claim_usable"] is not True:
+            raise ValueError("Block 5 exclusions do not mark the window claim-usable")
+        kept = {cell["cell_id"]: cell["kept_units"] for cell in exclusions["cells"]}
+    else:
+        raise ValueError("supply --pack with registered Block 5 JSON or --session with Block 6 recompute JSON")
+    if pack not in ("ALPHA", "BETA", "GAMMA"):
+        raise ValueError("unknown Part 1 pack")
+
+    roster = read_json(args.archive / "derived/roster.json")
+    units = {}
+    for member in roster["members"]:
+        if member.get("kind", "science") == "science":
+            for unit in member["units"]:
+                key = (unit["cell_id"], unit["stratum"], unit["unit_id"])
+                units.setdefault(key, []).append(basename(member["run_id"]))
+    runs = args.runs or args.archive / "sources/claim-runs"
+    return pack, calibration, contrasts, kept, units, runs
+
+
+def unit_members(b5, units, cell, stratum, uid):
+    members = units.get((cell, stratum, uid), [])
+    if stratum == "repeat" and len(members) == 1:
+        return members
+    if stratum == "quad" and len(members) == 4:
+        by_position = {rid.rsplit("-", 1)[-1]: rid for rid in members}
+        if set(by_position) == set(b5.POSITIONS):
+            return [by_position[position] for position in b5.POSITIONS]
+    raise ValueError(f"invalid roster membership for {cell}/{stratum}/{uid}")
+
+
+def phase_of(cell):
+    return "decode" if "decode" in cell else "prefill"
+
+
+def phase_edges(run, phase):
+    with (run / "events.jsonl").open(encoding="utf-8") as stream:
+        events = [json.loads(line) for line in stream if line.strip()]
+    edges = []
+    for event_type in ("phase_start", "phase_end"):
+        matches = [event["timestamp_s"] for event in events
+                   if (event.get("event_type"), event.get("phase")) == (event_type, phase)]
+        if len(matches) != 1:
+            raise ValueError(f"need one {phase} {event_type}")
+        edges.append(number(matches[0], f"{phase} timestamp"))
+    if edges[0] >= edges[1]:
+        raise ValueError(f"unordered {phase} markers")
+    return edges
+
+
+def record_enclosure(records, intersection, union):
+    """A complete record can contribute at most once to either endpoint."""
+    left, right = union
+    if left >= right or not records:
+        raise ValueError("missing record coverage")
+    previous = None
+    for start, end, power in records:
+        for value in (start, end, power):
+            number(value, "record field")
+        if end <= start or power < 0 or (previous is not None and start < previous):
+            raise ValueError("records must have disjoint positive-width supports and nonnegative power")
+        if previous is not None and max(previous, left) < min(start, right):
+            raise ValueError("gap in record coverage")
+        previous = end
+    if left < records[0][0] or right > records[-1][1]:
+        raise ValueError("window exceeds record coverage")
+
+    inner_start, inner_end = intersection
+    return [
+        math.fsum((end - start) * power for start, end, power in records
+                  if inner_start <= start and end <= inner_end),
+        math.fsum((end - start) * power for start, end, power in records
+                  if max(left, start) < min(right, end)),
+    ]
+
+
+def width_ratio(bounds, nominal):
+    return (bounds[1] - bounds[0]) / nominal if nominal > 0 else None
+
+
+def enclosure_run(b5, run, phase, bop):
+    from joulewise.desk_compress import read_bytes
+
+    anchor = read_json(run / "metadata.json")["uncertainty_evidence"]["clock_anchor"]
+    if anchor["status"] != "bounded":
+        raise ValueError("clock anchor is unbounded")
+    endpoint = number(anchor["first_sample_end_point_epoch_s"], "first sample endpoint")
+    start, end = (stamp - endpoint for stamp in phase_edges(run, phase))
+
+    # The native stream has one elapsed duration per frame, with the first
+    # frame ending at the anchor. Chain adjacent supports in local time to
+    # avoid artificial gaps/overlaps from subtracting epoch-sized floats.
+    native = b5.plist_records(read_bytes(run / "raw/powermetrics.plist"), 0.0)
+    records = [(native[i - 1][1] if i else left, right, power)
+               for i, (left, right, power) in enumerate(native)]
+    fixed = record_enclosure(records, (start, end), (start, end))
+    nominal = b5.overlap(records, start, end)[0]
+    result = {"nominal_overlap_j": nominal, "fixed_enclosure_j": fixed,
+              "fixed_width_ratio": width_ratio(fixed, nominal)}
+    try:
+        span = number(anchor["wall_minus_monotonic_span_s"], "clock span", nonnegative=True)
+        clock = number(anchor["effective_clock_anchor_bound_s"], "clock shift", nonnegative=True)
+        edge = number(bop, "operative bound", nonnegative=True) + span
+        # Extreme common shifts and simultaneous same-sign edge shifts
+        # attain both union endpoints. The common intersection may be empty.
+        inner = (start + edge + clock, end - edge - clock)
+        outer = (start - edge - clock, end + edge + clock)
+        moving = record_enclosure(records, inner, outer)
+        result.update(moving_status="computed", moving_enclosure_j=moving,
+                      moving_width_ratio=width_ratio(moving, nominal))
+    except (KeyError, ValueError) as exc:
+        result.update(moving_status="refused", moving_reason=str(exc))
+    return result
+
+
+def enclosure(args):
+    b5 = block5()
+    pack, calibration, _, kept, units, runs = part1_inputs(args, b5)
+    cohorts = {}
+    for cell, strata in sorted(kept.items()):
+        for stratum, ids in strata.items():
+            for uid in ids:
+                for run_id in unit_members(b5, units, cell, stratum, uid):
+                    cohorts.setdefault((run_id, phase_of(cell)), set()).add(cell)
+    if not cohorts:
+        raise ValueError("no kept science runs in this pack")
+
+    rows = []
+    for (run_id, phase), cells in sorted(cohorts.items()):
+        row = {"run_id": run_id, "phase": phase, "cells": sorted(cells)}
+        try:
+            row.update(status="computed", **enclosure_run(b5, runs / run_id, phase, calibration.get("b_op_s")))
+        except (OSError, KeyError, TypeError, ValueError, ExpatError, AttributeError) as exc:
+            row.update(status="refused", reason=str(exc))
+        rows.append(row)
+
+    pack_means = []
+    for phase in sorted({row["phase"] for row in rows}):
+        group = [row for row in rows if row["phase"] == phase]
+        computed = [row for row in group if row["status"] == "computed"]
+        summary = {"phase": phase, "n_runs": len(group), "n_fixed": len(computed),
+                   "n_moving": sum(row["moving_status"] == "computed" for row in computed)}
+        nominal = None
+        if len(computed) == len(group):
+            nominal = statistics.fmean(row["nominal_overlap_j"] for row in group)
+            summary["nominal_overlap_j"] = nominal
+        for kind in ("fixed", "moving"):
+            field = f"{kind}_enclosure_j"
+            if all(field in row for row in group):
+                bounds = [statistics.fmean(row[field][i] for row in group) for i in (0, 1)]
+                summary.update({f"{kind}_status": "computed", field: bounds,
+                                f"{kind}_width_ratio": width_ratio(bounds, nominal)})
+            else:
+                summary.update({f"{kind}_status": "refused",
+                                f"{kind}_reason": "incomplete run coverage"})
+        pack_means.append(summary)
+    return {"pack": pack, "session": args.session, "runs": rows, "pack_phase_run_means": pack_means}
+
+
+def real_roots(a, b, c):
+    """Solve the quadratic, including a linear or identically zero equation."""
+    if a == 0:
+        return [-c / b] if b else []
+    discriminant = b * b - 4 * a * c
+    if discriminant < 0:
+        return []
+    q = -0.5 * (b + math.copysign(math.sqrt(discriminant), b))
+    return [q / a, c / q] if q else [0.0]
+
+
+def decision_tipping(b5, contrast, partner_p, deltas):
+    differences = contrast["d_k"]
+    if len(differences) != len(deltas) or contrast["n"] != len(deltas):
+        raise ValueError("registered differences and ABBA time centroids do not align")
+    differences = [number(value, "registered quad difference") for value in differences]
+    if contrast["outcome"] == "not_estimable":
+        return {"status": "refused", "reason": "registered contrast not estimable"}
+    if len(deltas) < 5:
+        raise ValueError("below the registered contrast minimum")
+    partner_p = number(partner_p, "partner p", nonnegative=True)
+    if partner_p > 1:
+        raise ValueError("invalid partner p")
+    floor = number(contrast["floor_gate_j"], "registered floor", positive=True)
+    allowance = number(contrast["D_j"], "registered D", nonnegative=True)
+
+    def decisions(slope):
+        row = b5.contrast_stats([d - slope * delta for d, delta in zip(differences, deltas)], allowance)
+        reject = b5.holm([row["p"], partner_p])[0] <= 0.05
+        mean = row["dbar_j"]
+        return {"outcome": b5.evaluate_outcome(row, floor, reject),
+                "sign": (mean > 0) - (mean < 0),
+                "decision_interval_beyond_floor": b5.decision_beyond_floor(row, floor)}
+
+    baseline = decisions(0.0)
+    if baseline["outcome"] != contrast["outcome"]:
+        raise ValueError("baseline outcome does not reproduce from registered contrast row")
+
+    # The adjusted mean is linear in slope, and its squared standard error
+    # is quadratic. Enumerate every possible threshold, then use registered
+    # decisions inside the intervals to discard squared-equation artifacts.
+    n = len(deltas)
+    mean = statistics.fmean(differences)
+    tilt = -statistics.fmean(deltas)
+    norm = n * (n - 1)
+    y = [d - mean for d in differences]
+    z = [-delta - tilt for delta in deltas]
+    a = math.fsum(v * v for v in z) / norm
+    b = 2 * math.fsum(u * v for u, v in zip(y, z)) / norm
+    c = math.fsum(u * u for u in y) / norm
+    t = b5.contrast_stats(differences)["t_star"]
+    p_limit = 0.05 if partner_p <= 0.025 else 0.025
+    t_holm = b5.student_quantile(n - 1, 1 - p_limit / 2)
+    candidates = {0.0}
+    if tilt:
+        candidates.update((offset - mean) / tilt for offset in (0, floor, -floor))
+    for multiplier, offsets in ((t, (0, allowance, -allowance, floor + allowance, -floor - allowance)),
+                                 (t_holm, (0,))):
+        scale = multiplier * multiplier
+        for offset in offsets:
+            m = mean - offset
+            candidates.update(real_roots(tilt * tilt - scale * a, 2 * m * tilt - scale * b,
+                                         m * m - scale * c))
+
+    thresholds = {}
+    for direction, sign in (("negative", -1), ("positive", 1)):
+        changed = {}
+        roots = sorted({r * sign for r in candidates if math.isfinite(r) and r * sign >= 0})
+        neighbors = roots[1:] + [roots[-1] + max(1.0, roots[-1])]
+        for left, right in zip(roots, neighbors):
+            # Use the side of each threshold with nonzero width. This omits
+            # outcomes attained only at an isolated equality.
+            state = decisions(sign * (left + (right - left) / 2))
+            for key, value in state.items():
+                if value != baseline[key] and key not in changed:
+                    changed[key] = {"slope_j_per_s": sign * left, "value_past_threshold": value}
+            if len(changed) == len(baseline):
+                break
+        thresholds[direction] = {key: changed.get(key) for key in baseline}
+    return {"status": "computed", "baseline": baseline, "thresholds": thresholds}
+
+
+def drift(args):
+    b5 = block5()
+    pack, _, contrasts, kept, units, runs = part1_inputs(args, b5)
+    if pack != "GAMMA" or not contrasts:
+        raise ValueError("drift requires a GAMMA pack with registered contrasts")
+    cells = []
+    for cell, contrast in sorted(contrasts.items()):
+        phase = phase_of(cell)
+        try:
+            ids = contrast["kept_quads"]
+            declared = kept[cell]["quad"]
+            if len(set(ids)) != len(ids) or not set(ids) <= set(declared):
+                raise ValueError("registered contrast and kept roster quad IDs disagree")
+            if contrast["outcome"] != "not_estimable" and set(ids) != set(declared):
+                raise ValueError("registered contrast is missing declared kept quads")
+            spans = [[phase_edges(runs / rid, phase)
+                      for rid in unit_members(b5, units, cell, "quad", uid)] for uid in ids]
+            if any(first[1] > second[0] for quad in spans for first, second in zip(quad, quad[1:])):
+                raise ValueError("phase windows are not ordered ABBA")
+            origin = min((quad[0][0] for quad in spans), default=None)
+            rows = []
+            for uid, quad, difference in zip(ids, spans, contrast["d_k"], strict=True):
+                times = [statistics.fmean((start - origin, end - origin)) for start, end in quad]
+                a, b = statistics.fmean((times[0], times[3])), statistics.fmean(times[1:3])
+                rows.append({"unit_id": uid, "phase_midpoints_s_in_abba_order": times,
+                             "a_centroid_s": a, "b_centroid_s": b, "b_minus_a_centroid_s": b - a,
+                             "registered_b_minus_a_j": difference})
+            partner_p = next((row["p"] for key, row in contrasts.items() if key != cell), 1.0)
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            cells.append({"cell_id": cell, "phase": phase, "status": "refused", "reason": str(exc)})
+            continue
+
+        try:
+            tipping = decision_tipping(b5, contrast, partner_p, [row["b_minus_a_centroid_s"] for row in rows])
+        except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+            tipping = {"status": "refused", "reason": str(exc)}
+        cells.append({"cell_id": cell, "phase": phase, "status": "computed",
+                      "time_origin_epoch_s": origin, "quads": rows, "phase_decision_sensitivity": tipping})
+    return {"pack": pack, "session": args.session, "contrasts": cells,
+            "linear_model": "observed B−A minus slope × (B centroid − A centroid); "
+                            "hold partner p, D, floor and kept quads fixed",
+            "quadratic_position_contribution": {"positions": [0, 1, 2, 3], "multiplier_of_c": -2,
+                                                "basis": "observed B−A for additive c × position²"}}
+
+
+def bytes_backend(source):
+    sys.path.insert(0, str(source.resolve()))
+    module = importlib.import_module("joulewise.bytes_analysis")
+    if Path(module.__file__).resolve() != source.resolve() / "joulewise/bytes_analysis.py":
+        raise ValueError("--bytes-source did not supply the imported BYTES analysis module")
+    return module
+
+
+def point_key(row):
+    return tuple(row[key] for key in GROUP_KEYS)
+
+
+def fit_hc3(ba, columns, predictors, response, family_size):
+    n, p = len(response), len(columns)
+    base = {"terms": columns, "n": n, "df": n - p}
+    if n - p < 2:
+        return {**base, "status": "refused", "reason": "n - p < 2"}
+    try:
+        fit = ba.ols(predictors, response, family_size=max(1, family_size))
+    except ba.AnalysisError as exc:
+        return {**base, "status": "refused", "reason": str(exc)}
+    return {**base, "status": "computed", "coefficients": fit["coefficients"],
+            "HC3_standard_errors": fit["standard_errors"], "HC3_intervals": fit["intervals"],
+            "interval_family_size": fit["family_size"]}
+
+
+def predictor_rows(points):
+    return [[p["BW"], p["resident"] / number(p["time"], "time", positive=True)] for p in points]
+
+
+def power_fits(ba, points, family_size):
+    design = predictor_rows(points)
+    response = [point["power"] for point in points]
+    return {
+        "simple_intercept_only": fit_hc3(ba, ["P0_W"], [[] for _ in points], response, family_size),
+        "two_term": fit_hc3(ba, ["P0_W", "epsilon_J_per_GB"], [[bw] for bw, _ in design],
+                           response, family_size),
+        "resident_extended": fit_hc3(ba, ["P0_W", "epsilon_J_per_GB", "rho_J_per_GB"],
+                                     design, response, family_size),
+    }
+
+
+def dot(left, right):
+    return math.fsum(a * b for a, b in zip(left, right, strict=True))
+
+
+def normalized_columns(columns):
+    norms = [math.sqrt(dot(col, col)) for col in columns]
+    if not all(norms):
+        raise ValueError("singular design")
+    return [[value / norm for value in col] for col, norm in zip(columns, norms)], norms
+
+
+def gram_inverse(ba, columns):
+    return ba._inverse([[dot(a, b) for b in columns] for a in columns])
+
+
+def predictor_diagnostics(ba, points):
+    design = predictor_rows(points)
+    result = {"predictors": ["BW_GB_per_s", "resident_GB_per_s"],
+              "status": "refused", "pearson_r": None, "max_leverage": None}
+    if len(points) < 2:
+        return {**result, "reason": "fewer than two points"}
+    x, y = zip(*design)
+    try:
+        result["pearson_r"] = statistics.correlation(x, y)
+        centered = [[v - statistics.fmean(column) for v in column] for column in (x, y)]
+        cols, _ = normalized_columns([[1.0] * len(points), *centered])
+        inverse = gram_inverse(ba, cols)
+        leverage = [dot(row, [dot(line, row) for line in inverse]) for row in zip(*cols)]
+        index = max(range(len(leverage)), key=leverage.__getitem__)
+    except (ValueError, statistics.StatisticsError) as exc:
+        return {**result, "reason": str(exc)}
+    return {**result, "status": "computed",
+            "max_leverage": {"model": points[index]["model"], "hat_diagonal": leverage[index]}}
+
+
+def energy_fit(ba, points):
+    result = {"method": "descriptive unweighted OLS through the origin in J per decode forward pass",
+              "terms": ["P0_W", "epsilon_J_per_GB", "rho_J_per_GB"], "n": len(points),
+              "df": len(points) - 3}
+    if result["df"] < 2:
+        return {**result, "status": "refused", "reason": "n - p < 2"}
+    try:
+        columns, norms = normalized_columns([[p[key] for p in points] for key in ("time", "bytes", "resident")])
+        inverse = gram_inverse(ba, columns)
+        rhs = [dot(col, [p["e"] for p in points]) for col in columns]
+        beta = [dot(row, rhs) / norm for row, norm in zip(inverse, norms)]
+    except ValueError as exc:
+        return {**result, "status": "refused", "reason": str(exc)}
+    return {**result, "status": "computed", "coefficients": beta}
+
+
+def unique_index(rows, key):
+    indexed = {}
+    for row in rows:
+        identity = key(row)
+        if identity in indexed:
+            raise ValueError(f"duplicate input identity {identity}")
+        indexed[identity] = row
+    return indexed
+
+
+def subpack_groups(manifest, points):
+    sessions = unique_index(manifest["sessions"], lambda row: row["session_id"])
+    groups = {}
+    for point in points:
+        for planned in point["passes"]:
+            session = sessions[planned["session_id"]]
+            pack = session["pack_id"]
+            match = re.fullmatch(r"bytes-s[1-9][0-9]*-p([1-9][0-9]*)", pack)
+            if not match or not int(match[1]) == session["pass_id"] == planned["pass_id"]:
+                raise ValueError("BYTES pass/session/sub-pack identity mismatch")
+            groups.setdefault(pack, set()).add(planned["session_id"])
+    if any(len(ids) != 1 for ids in groups.values()):
+        raise ValueError("BYTES sub-pack must identify one session")
+    return {pack: next(iter(ids)) for pack, ids in sorted(groups.items())}
+
+
+def refit(ba, points, family_size, **omission):
+    return {**omission, "models": [p["model"] for p in points], "fits": power_fits(ba, points, family_size)}
+
+
+def coefficient_ranges(refits):
+    result = {}
+    for fit_name in ("two_term", "resident_extended"):
+        fits = [row["fits"][fit_name] for row in refits]
+        computed = [fit for fit in fits if fit["status"] == "computed"]
+        result[fit_name] = {"n_computed": len(computed), "n_refused": len(fits) - len(computed),
+                            "ranges": {term: [min(values), max(values)]
+                                       for term, values in zip(computed[0]["terms"], zip(
+                                           *(fit["coefficients"] for fit in computed)))}
+                            if computed else {}}
+    return result
+
+
+def h2_sens(args):
+    ba = bytes_backend(args.bytes_source)
+    points = read_json(args.analysis_dir / "model_estimates.json")
+    h2 = read_json(args.analysis_dir / "h2.json")
+    manifest = read_json(args.manifest)
+    groups = [row for row in h2 if row["analysis"] == "primary" and
+              (row["selection"], row["basis"]) == (args.selection, args.basis)]
+    unique_index(groups, point_key)
+    if not groups:
+        raise ValueError("no primary h2.json rows for the requested selection and basis")
+
+    output = []
+    for row in groups:
+        source = unique_index([point for point in points if point_key(point) == point_key(row)],
+                              lambda point: point["model"])
+        computed = {name for name, point in source.items() if point["status"] == "computed"}
+        labels = [point["model"] for point in row["point_labels"]]
+        if set(labels) != computed or len(labels) != row["n"] or len(labels) != len(computed):
+            raise ValueError("h2.json point labels disagree with model_estimates.json")
+        available = [source[name] for name in labels]
+        family = row["k"]
+        by_model = [refit(ba, [p for p in available if p["model"] != name], family, omitted_model=name)
+                    for name in labels]
+        by_pack = []
+        # Rebuild ratio-of-means model points from their surviving computed
+        # pass cells, preserving the other pass for a model when it exists.
+        for subpack, session in subpack_groups(manifest, list(source.values())).items():
+            affected = [p for p in available if any(r["session_id"] == session and r["status"] == "computed"
+                                                    for r in p["passes"])]
+            affected_names = {p["model"] for p in affected}
+            retained = [r for p in affected for r in p["passes"] if r["session_id"] != session]
+            recombined = {p["model"]: p for p in ba.combine_passes(retained) if p["status"] == "computed"}
+            subset = [recombined.get(p["model"], p) for p in available
+                      if p["model"] not in affected_names or p["model"] in recombined]
+            by_pack.append(refit(ba, subset, family, omitted_subpack=subpack,
+                                 omitted_session=session, affected_models=sorted(affected_names)))
+
+        output.append({**dict(zip(GROUP_KEYS, point_key(row))), "models": labels,
+                       "power_scale_fits": power_fits(ba, available, family),
+                       "predictor_diagnostics": predictor_diagnostics(ba, available),
+                       "per_forward_pass_energy_fit": energy_fit(ba, available),
+                       "leave_one_model_out": by_model, "leave_one_subpack_out": by_pack,
+                       "leave_one_model_out_ranges": coefficient_ranges(by_model),
+                       "leave_one_subpack_out_ranges": coefficient_ranges(by_pack)})
+    return {"groups": output, "power_intervals": "HC3 at the original H2 family size, per refit"}
+
+
+def quant_pair(args):
+    rows = read_json(args.analysis_dir / "model_estimates.json")
+    specs = unique_index(read_json(args.manifest)["models"], lambda model: model["model"])
+    points = unique_index([p for p in rows if p["model"] in PAIR and p["selection"] == "primary"
+                           and p["boundary"] in PAIR_BOUNDARIES and p["basis"] in BASES],
+                          lambda p: (p["model"], p["basis"], p["boundary"]))
+    if not points:
+        raise ValueError("no Qwen3-8B primary rows in model_estimates.json")
+    output = []
+    for model, basis, boundary in itertools.product(PAIR, BASES, PAIR_BOUNDARIES):
+        spec = specs.get(model)
+        weight = number(spec["W_bytes"], "weight bytes", nonnegative=True) if spec else None
+        point = points.get((model, basis, boundary))
+        base = {"model": model, "basis": basis, "boundary": boundary, "weight_storage_bytes": weight}
+        if point is None:
+            output.append({**base, "status": "unavailable", "reason": "model/basis/boundary absent",
+                           "pass_id": None, "pass_status": None})
+            continue
+        if spec is None or not math.isclose(point["bytes"], (weight + spec["KV_bytes"]) / 1e9,
+                                           rel_tol=1e-12, abs_tol=0):
+            raise ValueError(f"{model} byte predictor disagrees with manifest")
+        for planned in point["passes"]:
+            status = planned["status"]
+            row = {**base, "pass_id": planned["pass_id"], "session_id": planned["session_id"],
+                   "status": status, "pass_status": point["pass_status"]}
+            if status == "computed":
+                duration = number(planned["duration_s"], "decode time", positive=True)
+                energy = number(planned["mean_j"], "decode energy")
+                row.update(decode_energy_j=energy, decode_time_s=duration,
+                           energy_j_per_decode_forward_pass=energy / 512,
+                           time_s_per_decode_forward_pass=duration / 512)
+            else:
+                row.update(reason=planned.get("reason", "pass unavailable"),
+                           decode_energy_j=None, decode_time_s=None,
+                           energy_j_per_decode_forward_pass=None, time_s_per_decode_forward_pass=None)
+            output.append(row)
+    return {"table": output}
+
+
+def parser():
+    cli = argparse.ArgumentParser(description=__doc__ + " " + LABEL)
+    subcommands = cli.add_subparsers(dest="command", required=True)
+    for handler in (enclosure, drift):
+        sub = subcommands.add_parser(handler.__name__)
+        sub.add_argument("--archive", type=Path, required=True, help="released Part 1 archive with derived roster")
+        sub.add_argument("--runs", type=Path, help="run bundle root (default ARCHIVE/sources/claim-runs)")
+        sub.add_argument("--recompute", type=Path, required=True, help="released numeric recompute JSON")
+        window = sub.add_mutually_exclusive_group(required=True)
+        window.add_argument("--pack", choices=("ALPHA", "BETA", "GAMMA"), help="Block 5 pack")
+        window.add_argument("--session", help="Block 6 session ID")
+        sub.set_defaults(handler=handler)
+    for name, handler in (("h2-sens", h2_sens), ("quant-pair", quant_pair)):
+        sub = subcommands.add_parser(name)
+        sub.add_argument("analysis_dir", type=Path, help="released BYTES analysis output directory")
+        sub.add_argument("--manifest", type=Path, required=True, help="matching released analysis manifest")
+        sub.set_defaults(handler=handler)
+        if handler is h2_sens:
+            sub.add_argument("--bytes-source", type=Path, required=True, help="pinned BYTES analysis source checkout")
+            sub.add_argument("--selection", default="primary", choices=("primary", "flagged-inclusive"))
+            sub.add_argument("--basis", default=BASES[0], choices=BASES)
+    return cli
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    header = {"label": LABEL, "analysis": args.command}
+    try:
+        payload = json.dumps({**header, **args.handler(args)}, indent=2, allow_nan=False)
+    except (OSError, ImportError, KeyError, TypeError, ValueError, ArithmeticError) as exc:
+        print(json.dumps({**header, "status": "refused", "reason": str(exc)}, allow_nan=False))
+        return 2
+    print(payload)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
