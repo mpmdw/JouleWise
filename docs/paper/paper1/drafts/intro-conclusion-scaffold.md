@@ -338,7 +338,7 @@ These rules govern this slot and any Part 2 sentence that the abstract or introd
    value and interval, with no word, answer, overlap reading, prediction, envelope or log ratio (the frozen evaluator
    emits none there). W6 and A4 do not apply. Whether this branch was reached is read from the release record: it was
    reached at a boundary if and only if the record's `unavailable` list has a row with that reason, and the renderer's
-   reader check prints that count. The scaffold says nothing about the release until it does [RL-243 (a)].
+   reader check prints that count. The scaffold says nothing about the release until it does. [RL-243 (a)]
 5. **The BY-LABEL-1 no-real-case clause stays in §7.5.** It prints once, at the end of §7.5's H1 words paragraph, only
    if no held-out model has pass status `no_pass` at any of the three boundaries in the stage-2 record on the first
    commitment [RL-201 §2.3]. It does not enter the abstract, the introduction or this slot.
