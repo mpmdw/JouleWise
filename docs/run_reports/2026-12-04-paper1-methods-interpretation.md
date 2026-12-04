@@ -83,3 +83,59 @@ itself, which prints the released values. One disclosure: the public checkers `f
 `fill_check_b5.py`'s console output echoed released Block 5 ledger values. I opened neither file myself, and no
 held-out or unreleased value was read or sought. One attempted `fill_check_b6.py` run at baseline was refused by
 the OS before any byte was read (PermissionError on its custody path), and it was not run again.
+
+## Round 2 (same day): the lead's answers and reviewer fixes M1-M4
+
+Same PR, same branch. The lead's answers to the six questions above (02:40 PST) and items M1-M4 of the lead's
+reviewer-fix list ("Region: methods + Part 1 interpretation"), drawn from three simulated reviews (systems,
+measurement, statistics). Line numbers are this branch's `paper1.md` after round 2.
+
+| Item | Where (now) | Change |
+| --- | --- | --- |
+| Answer 1, §1.2 clause | 98 | One RL-47 A-1 clause, dated 4 December, appended to the dated list. |
+| Answer 4, numbering | 295-368 and every reference | Table M1 becomes Table 12, the next free main number (PR #999 claims Table 11). The M3 timing table is Table 13. Tables 1-11 keep their numbers, because their captions are ruled or pinned by the fill checks. |
+| Answer 5, notation | 354; markers at 332 and 443 | A note (a) under Table 12 says which m is which. It is linked from Table 12's timing-bound row and §4.2's definition. No estimator text changes. |
+| M1, estimand | 392-394, 889, 904-911; Table 2 and 5 captions | §4.1 and the §6 opening state the estimand: gross processor-rail energy assigned to the runtime-stamped interval under the registered reconstruction, on the counter's reported scale. §6 is retitled "Results I: phase allocation, operational floors and model contrasts". |
+| M2, enclosure | 396-410, 1062-1074; D.1; Figure 1a | Fixed-edge enclosure (records wholly inside, then any overlap) and its moving-edge version, beside the held-average estimate. Placeholder Table [P1-ENCLOSURE] in §6.2. A synthetic example in D.1 uses D.1's own records: [3.90, 10.40] J around 7.20 J. |
+| M3, timing | 455-484; Figure 1c | Table 13 (timing elements, rules and code pointers, no measured value) and "What the pulse bracket checks, and what it does not". Panel (c) draws the session bracket, one run's records and the program's edges on one timeline. |
+| M4, floors and drift | 513-520, 534-542, 662-674, 1192-1217, 1445, 1505 | §4.3 labels h a conditional statistical uncertainty and B/D recorded allowances. §4.5's definition becomes "a registered, session-specific decision threshold". §4.8 states what the fixed ABBA order removes (linear drift only with equal time centroids; curvature adds −2c; position and carryover effects are undetectable). §6.5 puts the verdicts beside the sign and size, the paired-session shifts, the scaled line and the contention rule's loss of estimability, with placeholder Table [P1-DRIFT]. §6.8 and §6.9 add the literal reading "same-stack decision agreement". |
+
+The §4.5 sentence was not ruled text. Its second clause came from consistency-pass item A29
+(`docs/run_reports/2026-11-13-paper1-consistency.md:430-436`), applied in PR #761, and no RL entry fixes it. It
+is therefore reworded rather than kept with a qualifier beside it.
+
+**Left, with owners.**
+- The abstract (P:30-36), §1.2's bullets and §1.3 (P:89) carry "every source of timing uncertainty" and
+  "smallest difference". The conclusion's opening sentence is the one the reviews quote. All of these are Ed's
+  text; the lead's list routes them to the scaffold seat (A1), and the conclusion's margin note says so.
+- Captions of Tables 1, 3, 4 and S1-S8 are pinned by `fill_check_b5.py`, and Tables 6 and 6a are rendered by
+  `fill_check_b6.py`; none is changed. The estimand is stated in §6's opening and in the captions of Tables 2
+  and 5.
+- Realized record widths stay in §3.1's `P1-M-RECORD-WIDTH` slot, in the validity writer's region; Table 13
+  points to it.
+- Not verified against the pinned runtime: exactly which program events the reducers consume. The measurement
+  review says the first-token event is one of two at the first iterator yield, and that decode ends after
+  iterator exit and EOS cleanup. Table 13 restates §4.1.
+- Not built: the measurement review's replay of one shared time displacement across the actual traces. The
+  exploratory drift tool covers additive drift, not a time displacement.
+
+**Open questions for the research lead (round 2).**
+1. Tables 12 and 13 sit in §4, ahead of Table 1. A renumbering pass in order of appearance would touch ruled
+   and checker-pinned captions. Should it happen at the venue-format pass, or should numbering stay by
+   assignment?
+2. §1.2: PR #999 rewrites the same line with its own 4 December clause. Whichever PR merges second keeps both
+   clauses (one line).
+3. Table [P1-ENCLOSURE] is specified per cell of Table 2 (the primary block). Should the replication sessions
+   get it too? The tool supports them.
+
+**Checks (round 2, local).** `licence_check_b5.py`: the same two findings as at base, at new lines (L885 RL4-ii,
+L1176 C9/RL4-vi); self-test OK. `fill_check_b5.py`: PASS. `check_markdown.py`: 0 hard defects, 24 tables.
+`build_paper.py`: exit 0; Table 12 has 16 rows and Table 13 has 10; note (a) has 1 anchor and 2 links. Figure 1
+is 900×1080; the metric check finds 0 overflows and 0 overlapping text pairs; the other four SVGs regenerate
+byte-identically. `build_fill_index.py`: idempotent; identical to main modulo `paper1.md:N`; the 53 FILL markers
+are unchanged. `tests.test_d165_rationale_census` 10 OK; `tests.test_ci_docs_only` 36 OK. Move audit against
+base: the only base units not verbatim beyond round 1 are §4.2's clock-bound sentence (marker added), the §4.5
+definition and the §6 heading. The licence check also reads the released ledger (it verifies its hash and two
+branch rows), which completes the disclosure above.
+
+Tier: full, at the lead's direction (a `.py` file changed). Rows 1 and 5 wait for the Sol 6.2 (high) gate.

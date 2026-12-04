@@ -95,7 +95,7 @@ We treat the instrument's limits as results. Every reported phase energy carries
 The registrations fixed the counting and exclusion rules, estimators and specified fixed sentences before the
 data they govern. Dated errata, interpretations and analysis-code changes are disclosed in Section 5.5.
 The draft's additional branch prose was written before release, at commit `a1a5029fb`, after primary collection;
-the blind draft is tagged `paper1/blind-draft-2026-10-27`. Everything changed after the primary release was changed by seats that could know the primary block's result. On 10 and 11 November 2026, statements of fact about the method and several branch glosses were corrected (`CORRECTIONS-2026-11-10.md`). On 11 November 2026, the sections were reordered with their text unchanged and the contingent subtitle was removed (`OUTLINE-MAP-2026-11-11.md`), Section 8 was rewritten from the project record, and the primary-block placeholders that the re-derivation table covers were filled from it, with the result sentences the fill required (`REDERIVATION.md`). Energies stayed hidden until a recorded release;
+the blind draft is tagged `paper1/blind-draft-2026-10-27`. Everything changed after the primary release was changed by seats that could know the primary block's result. On 10 and 11 November 2026, statements of fact about the method and several branch glosses were corrected (`CORRECTIONS-2026-11-10.md`). On 11 November 2026, the sections were reordered with their text unchanged and the contingent subtitle was removed (`OUTLINE-MAP-2026-11-11.md`), Section 8 was rewritten from the project record, and the primary-block placeholders that the re-derivation table covers were filled from it, with the result sentences the fill required (`REDERIVATION.md`). On 4 December 2026, by a seat that had read no BYTES result, Section 4 was condensed around Figure 1 and a decision table (Table 12), with worked examples, derivations and design rationale moved to Appendix D; in response to internal review, Section 4 gained the fixed-edge enclosure, a table of the timing elements (Table 13) and the limits of the fixed quad order, Section 6 was retitled with its estimand stated, and reader-facing interpretation was added to Sections 6.3 to 6.8 and a new Section 6.9. The registered sentences are unchanged, and the two exploratory tables those changes introduce are placeholders until they are run on released data. Energies stayed hidden until a recorded release;
 the independent recomputation uses recorded collection-time judgments as inputs (Section 5).
 <!-- FACT H03: R2P P3/P5/P7; RL-1/RL-5; LEAN-COVERAGE-AUDIT.md §4. -->
 
@@ -305,46 +305,66 @@ interval that combines unit-to-unit scatter with the recorded bounds, and the la
 printed beside it as the attribution floor (Sections 4.3 and 4.4). Runs that do the same thing give a detection
 floor, widened by timing and by the session's drift allowance, and two models are compared only against that
 floor (Sections 4.5 to 4.7). A fixed precedence turns each model contrast into one outcome word and caps the
-sentence it may support (Section 4.8). Table M1 lists each printed quantity with what it is built from, where it
-is printed and what, if anything, it decides.
+sentence it may support (Section 4.8). Table 12 lists each printed quantity with what it is built from, where it
+is printed and what, if anything, it decides. Figure 1c and Table 13 (Section 4.2) show what places a phase edge
+in time and what each timing term covers.
 
-![Figure 1. (a) Phase split by overlap, and the energy moved when an edge moves; (b) the method chain from power records to the claim gate (schematic).](figures/fig_p1_phase_split.svg)
+![Figure 1. (a) Phase split by overlap, and the energy moved when an edge moves; (b) the method chain from power records to the claim gate; (c) the clocks and timing terms that place a phase edge (schematic).](figures/fig_p1_phase_split.svg)
 
 *Figure 1. Schematic, no measured data. (a) Five power records (grey); record 3 straddles the prefill-to-decode
 edge. Each record's energy is shared between the phases in proportion to its time overlap with each. Moving the
 edge by a timing bound g reassigns a slice of one record's energy (hatched) from one phase to the other; the
-request total does not change. Values and widths are illustrative and not to scale. (b) The six steps of
-Sections 4.1 to 4.8, from power records to the claim gate, each with the section that defines it and the table
-that prints its result. Steps 1 to 4 estimate and steps 5 and 6 decide; the attribution floor and the dominance
-ratios are printed beside the results and decide no contrast.*
+request total does not change. The fixed-edge enclosure of the decode energy (Section 4.1) runs from the records
+wholly inside it (4 and 5) to every record that overlaps it (3 to 5). Values and widths are illustrative and not
+to scale. (b) The six steps of Sections 4.1 to 4.8, from power records to the claim gate, each with the section
+that defines it and the table that prints its result. Steps 1 to 4 estimate and steps 5 and 6 decide; the
+attribution floor and the dominance ratios are printed beside the results and decide no contrast. (c) One
+session, one run and its phase edges on three time bases: the pulse captures that bracket the session give b;
+the fit between the wall and monotonic clocks gives m, a shift of the whole trace; the change of wall minus
+monotonic time over the run's sampler stream gives s; each edge is then placed to within ±g = b + s (Section
+4.2, Table 13). The bracket observes commanded GPU pulses at the session's two ends, not the measured requests
+between them.*
 
 | Quantity (section) | Built from | Printed in | What it decides |
 | --- | --- | --- | --- |
-| Assigned phase energy of a run (4.1) | Power records shared by time overlap; gross; refused below three records | Not printed per run | Input to every row below |
-| First-kind timing bound of a run (4.2) | Largest change of the run's assigned energy over edge moves within ±g and trace shifts within ±m | Table S5, as cell averages | Enters B; its largest value in a cell is the attribution floor |
-| Reported cell: mean m and interval (4.3) | Kept repeats and quads of one session, at least five per stratum; m ± (h + B) | Table 2; components in Table S5 | An instrument result (L1); nothing else |
+| Assigned phase energy of a run (4.1) | Power records shared by time overlap under the held-average reconstruction, on the counter's reported scale; gross; refused below three records | Not printed per run | Input to every row below |
+| Fixed-edge enclosure of a phase (4.1) | Records wholly inside the phase (lower end) and every record that overlaps it (upper end); also with the edges moved over the registered timing range | Table [P1-ENCLOSURE], exploratory | Nothing; a post hoc diagnostic of what the held-average reconstruction adds |
+| First-kind timing bound of a run (4.2) | Largest change of the run's assigned energy over edge moves within ±g and trace shifts within ±m<sup><a href="#note-m">a</a></sup> | Table S5, as cell averages | Enters B; its largest value in a cell is the attribution floor |
+| Reported cell: mean m and interval (4.3) | Kept repeats and quads of one session, at least five per stratum; m ± (h + B), with h a conditional statistical uncertainty and B a recorded allowance | Table 2; components in Table S5 | An instrument result (L1); nothing else |
 | Attribution floor X (4.4) | Largest first-kind timing bound over the cell's kept runs | Table 2 | Nothing; printed beside the cell and not added to its interval |
-| Detection floor and floor gate (4.5) | Point floor of runs that do the same thing, widened over the timing corners, small-sample guard, then the floor session's drift allowance | Table 3 | A contrast whose estimate does not exceed its floor gate in absolute value is not resolvable |
+| Detection floor and floor gate (4.5) | A registered, session-specific decision threshold: the point floor of runs that do the same thing, widened over the timing corners, small-sample guard, then the floor session's drift allowance | Table 3 | A contrast whose estimate does not exceed its floor gate in absolute value is not resolvable |
 | Floor class `attribution_limited` (4.5) | Which term sets a published floor | Section 6.3 | Nothing; a label that does not select the dominance branch |
 | Dominance ratios R and R_cm, and the branch (4.6) | Corner-widened over point floor, both unguarded; twelve values | Table 4 | The dominance branch only: branch A, which alone licenses the dominance sentence, needs all twelve at least 2; no contrast |
 | Drift screen and allowance (4.7) | Start, midpoint and end reference requests, against the reference corpus | Tables S6 and S7 | A failed screen excludes the session; an undefined screen leaves no allowance, so no contrast in that session can be resolved; the allowance enters B, D and the floor gate |
 | Contrast d̄, metrology and decision intervals, Holm-adjusted p (4.8) | Kept contrast quads of one session, at least five | Table 5 | The outcome word, by the precedence of Section 4.8 |
+| Drift diagnostics of a contrast (4.8) | Time centroids of the two sides of each kept quad, and the additive linear drift that would change the registered decision | Table [P1-DRIFT], exploratory | Nothing; a post hoc diagnostic of the fixed quad order |
 | Leave-one-quad-out (4.8) | The contrast recomputed without each kept quad in turn | Section 6.5 | Whether the contrast is verdict-influential, which bars L2 |
 | Claim level L1 or L2 (4.8) | Outcome word, direction, leave-one-quad-out and confirmatory status | Table 5 | How strong a sentence the contrast may support |
 | Registered descriptive estimates (4.8) | Ratio of phase energies and per-token difference (Appendix D.7) | Section 6.5 | Nothing |
-| Replication word (5.4) | The same outcome word and sign of d̄ in every counting replication session | Section 6.8 | Nothing new: a description of agreement, not a test |
+| Replication word (5.4) | The same outcome word and sign of d̄ in every counting replication session | Section 6.8 | Nothing new: a description of agreement (same-stack decision agreement), not a test |
 | Rails' share ρ and whole-machine lines (3.2) | The inline meter at the DC input | Table S1; Section 6.8 | Nothing; a descriptive cross-check |
 
-*Table M1. Decision table for Part 1: each printed quantity, what it is built from, where it is printed and what
+*Table 12. Decision table for Part 1: each printed quantity, what it is built from, where it is printed and what
 it decides. The rows that decide act on a contrast through its outcome word or claim level, or on a whole
 session through the drift screen; the attribution floor, the floor class, the descriptive estimates, the
-replication word and the whole-machine lines decide nothing. Symbols follow Appendix A; R here is the dominance ratio, not the resident size R of
-Section 7.*
-<!-- Methods narrative (Opus writer, 2026-12-04; gap survey task 2): Figure 1b and Table M1 restate Section 4's
+replication word, the whole-machine lines and the two exploratory diagnostics decide nothing. The exploratory
+rows are post hoc, in response to review; their tables are placeholders in this draft. Symbols follow Appendix A;
+R here is the dominance ratio, not the resident size R of Section 7.*
+
+<a id="note-m"></a><sup>a</sup> *Notation.* The letter m names two quantities in this paper. In Section 4.2 and in
+the timing-bound row above, m is a run's effective clock bound, a time from the fit between the wall and monotonic
+clocks. In Section 4.3, in the reported-cell row and in Tables 2 and S5 (interval = m ± (h + B)), m is a cell's
+reported mean energy, in joules. The section and the unit tell them apart; no definition changes.
+<!-- Methods narrative (Opus writer, 2026-12-04; gap survey task 2): Figure 1b and Table 12 restate Section 4's
 definitions and decide nothing new. Authority for the split between Section 4 and Appendix D: RL-47 F-4, "the
 method section keeps every definition the results use; examples, rationale and descriptive additions go to the
-appendix" (RESEARCH-LEAD-DECISIONS.md at 492c636b3, lines 2021-2049). Table M1's last column paraphrases
-Sections 3.2, 4.4-4.8 and 5.4; its separations follow FACT H06 (RL-4(viii)). -->
+appendix" (RESEARCH-LEAD-DECISIONS.md at 492c636b3, lines 2021-2049). Table 12's last column paraphrases
+Sections 3.2, 4.4-4.8 and 5.4; its separations follow FACT H06 (RL-4(viii)). Round 2 (same day; the lead's
+reviewer-fix list of 2026-12-04, items M1-M4, from three simulated reviews): Table M1 is
+numbered 12 in the main sequence (lead's answer 4; the next free number, so Tables 1-11 and their ruled and
+checker-pinned captions keep their numbers); the two exploratory rows and the notation note (lead's answer 5;
+no estimator text changed) are added; Figure 1c is the timing diagram of M3. The exploratory tables are built by
+scripts/p1_explore.py (PR #1001) and are run by the lead on released data. -->
 
 ### 4.1 A run and its phases (examples in Appendix D.1)
 
@@ -368,6 +388,26 @@ This rule, which we call the **held-average reconstruction**, assumes power is c
 yields an *assigned* phase energy. It does not bound the physical energy of the phase under arbitrary power
 variation inside a record; a record that straddles an edge could, physically, have spent all or none of its
 energy on either side.
+
+**What is estimated.** The registered phase energy is therefore the gross processor-rail energy *assigned* to
+the runtime-stamped interval under the held-average reconstruction, on the scale that `powermetrics` reports. It
+is an allocation of measured record energy, not a measurement of how the hardware's energy divided at the edge.
+
+**Fixed-edge enclosure** (exploratory, post hoc, in response to review). Because record energies are
+nonnegative and their supports do not overlap, the same records also enclose the phase's gross energy with no
+assumption about power inside a record. The lower end sums the records wholly inside the phase; the upper end
+adds every record that overlaps it at all, each counted once. The held-average value always lies between them
+(Figure 1a; synthetic example in Appendix D.1). With the edges allowed to move over the registered timing range
+(±g for each edge, ±m for the whole trace; Section 4.2), the lower end keeps only records wholly inside every
+allowed placement and the upper end includes every record that overlaps any. The enclosure is conditional on the
+counter's scale, on the edge stamps and their timing range, and on complete record support. It is not a
+registered quantity, changes no registered number and decides nothing; Table [P1-ENCLOSURE] (Section 6.2)
+reports it per cell beside the held-average value.
+<!-- M2 (lead's reviewer-fix list, 2026-12-04; simulated measurement review concern 1, systems review concern 1).
+The fixed-edge definition is that of scripts/paper/partial_record_enclosure.py (enclose_phase: records fully
+inside a window give lower_j; records with positive overlap are added for upper_j). The moving-edge version and
+the per-cell table come from scripts/p1_explore.py enclosure (PR #1001); no value is printed until the lead runs
+it on released data. -->
 
 **Minimum record support.** A phase needs at least three records with positive overlap or the reduction refuses
 it. Three allows a phase to cross two boundary records and contain one whole middle record. This is a fixed
@@ -400,7 +440,7 @@ where s_bracket is a fixed minimum allowance for movement between the two captur
 **The clock bounds m and s.** Each run's sampler records carry whole-second wall-clock labels; the run's own
 events are stamped on both the wall clock and the machine's monotonic clock (a counter that is never corrected to
 civil time). A rate-aware fit retains every straight-line mapping between the clocks consistent with the
-bracketed readings and the record labels. Its spread gives the run's **effective clock bound** m. The change in
+bracketed readings and the record labels. Its spread gives the run's **effective clock bound** m<sup><a href="#note-m">a</a></sup>. The change in
 wall-minus-monotonic time over the run's sampler stream is s.
 
 **The edge bound g and the first-kind timing bound.** Each phase edge is uncertain by up to g = b + s, and the
@@ -411,6 +451,37 @@ within ±m.
 The pulse calibration measures how the sampler places the edges of long, square GPU work. Inference has a
 different sequence of work at the prefill-to-decode transition. Applying the pulse-derived bound to inference
 edges is an assumption that this study did not test (Section 9).
+
+| Element | What it is in this study | Where it enters | Defined or printed |
+| --- | --- | --- | --- |
+| Record cadence | `powermetrics` is asked for one record every 100 ms; records arrive somewhat more slowly | Sets the record supports | Section 3.1, with the realized widths |
+| Record support | Each record's support ends at its placed time and starts its own elapsed time earlier; consecutive supports join end to start, so a stream has no gaps between records, and a delayed record covers a longer support | Phase energy by overlap | Section 4.1; support construction in `joulewise/adapters/powermetrics.py` |
+| Record time stamps | Whole-second wall-clock labels; a run's records are placed by anchoring the first record's end to the middle of the interval the clock fit allows, then adding each record's elapsed time | Through m | Section 4.2; timestamp derivation in `joulewise/adapters/powermetrics.py` |
+| Phase edges | Events of the program that runs the model, stamped on the wall and the monotonic clock: prefill ends at the first streamed output token and decode with the last; they are not GPU completion times | Each edge within ±g | Section 4.1 |
+| Clock map, wall to monotonic | Every straight-line map consistent with the bracketed readings and the record labels; its spread is m | The whole trace shifts within ±m | Section 4.2 |
+| Movement within a stream | s, the change in wall-minus-monotonic time over the run's sampler stream | g = b + s | Section 4.2 |
+| Commanded-pulse fit | b, from the 59 one-second GPU pulses of the captures that open and close the session | g = b + s; the acceptance can refuse the session | Section 4.2; Appendix D.2 |
+| Minimum record support | At least three records with positive overlap | Refuses the phase | Section 4.1 |
+| Exclusions | A run that fails a registered check removes its whole unit, a repeat or a quad | The kept units of each cell | Section 4.3; Table 1 |
+| Record support and edge range per workload | Not printed in this draft; per-cell timing bounds are in Table S5 | — | — |
+
+*Table 13. Timing elements of a run: what each is, where it enters the analysis and where it is defined or
+printed. Design constants and rules only; no measured value. Figure 1c draws them on one timeline.*
+
+**What the pulse bracket checks, and what it does not.** The bracket checks how the sampler places the edges of
+long, square GPU pulses at the session's two ends, under that session's clock fit, and the acceptance refuses a
+session whose captures fail its screens. It does not observe the measured requests. It says nothing direct about
+where the sampler places a first-token edge, about work in which CPU and GPU activity overlap or the GPU runs
+ahead of the program, about a change of power state at an edge, or about the delay between the device's work and
+the program's token events; and a timing excursion between the two captures that has passed by the closing one
+leaves no trace in it. The clock fit and the movement within a stream are separate checks of separate things: m
+bounds where the whole trace sits, and s how far the two clocks part during one stream. Neither tests the
+transfer from pulses to inference, which remains the untested assumption above.
+<!-- M3 (lead's reviewer-fix list, 2026-12-04; simulated measurement review concern 2). Table 13 restates
+Sections 3.1, 4.1-4.3 and the code's support and timestamp rules (joulewise/adapters/powermetrics.py,
+TIMESTAMP_DERIVATION and samples_from_records at 1e77a4f71). It adds no measured value; the realized record
+widths stay in Section 3.1's placeholder. The "does not" list follows the measurement review's concern 2 and
+this section's own transfer paragraph. -->
 
 ### 4.3 Reported phase energy and its interval (weights and example in Appendix D.3)
 
@@ -439,6 +510,15 @@ recorded bounds. It does not cover variation between sessions or days, nor any b
 removed. Treating consecutive units as independent is a modelling assumption, since they share slow drifts
 (Appendix C, Single window).
 
+The two parts of the width are of different kinds. h is a conditional statistical uncertainty: it holds given
+the kept units, their treatment as independent draws and the Student-t model. B, like D for a contrast (Section
+4.8), is a recorded allowance for the modelled timing and drift displacements, added in full rather than
+estimated. The interval is therefore conditional on the stated timing, drift and selection assumptions; it is
+not a calibrated coverage statement for power shape within a record, for the transfer from pulses to inference
+(Section 4.2), for the counter's gain or for floors carried between sessions.
+<!-- M4 (lead's reviewer-fix list, 2026-12-04; simulated statistics review concern 4, measurement review concern
+4): labels beside the registered definitions above, which are unchanged. -->
+
 ### 4.4 The attribution floor
 
 The first-kind timing bound enters each interval only through its average over the cell's runs. But every run of
@@ -451,8 +531,16 @@ constant within each sampler record, and it is not a bound on the physical energ
 
 ### 4.5 The detection floor (enumeration, guard and example in Appendix D.4)
 
-The **detection floor** of a model and phase is the largest difference the registered estimator allows between
-runs that do the same thing; hence the smallest difference that this analysis will call resolved in that session. It has two forms.
+The **detection floor** of a model and phase is a registered, session-specific decision threshold, computed from
+runs that do the same thing: in that session, a model contrast is called resolved only if its estimate exceeds
+the floor gate built from it (below). It is not the largest difference the instrument can produce, and it states
+no probability of detecting a real difference. It has two forms.
+<!-- M4 (lead's reviewer-fix list, 2026-12-04; simulated measurement review concern 4, statistics review concern
+4). The replaced sentence ("the largest difference the registered estimator allows between runs that do the same
+thing; hence the smallest difference that this analysis will call resolved in that session") was not ruled text:
+its second clause came from consistency-pass item A29 (docs/run_reports/2026-11-13-paper1-consistency.md),
+applied in PR #761, and no RL entry fixes it. The estimator below is unchanged. -->
+
 
 - **Absolute form**, from the kept repeats v₁ … v_n: deviations are vᵢ − mean(v); the prediction term is
   t × s × √(1 + 1/n), with s the sample standard deviation of the deviations and t the two-sided 95% Student-t
@@ -570,6 +658,20 @@ confirmatory (no replacement or extra run was added after the fact). Otherwise i
 Higher levels (a model checked on held-out cells, replication on other machines) are out of reach in Part 1.
 The two floor packs' reported cells, collected in separate sessions in a fixed order, are printed side by side
 at L1 and are never differenced into a comparison.
+
+**What the fixed quad order removes, and what it does not.** A quad's d_k removes an additive drift that is
+linear in time only when the two sides' mean observation times coincide, as they do for four equally spaced runs.
+Runs of unequal duration or cooldown move the two sides' time centroids apart, and part of a linear drift then
+stays in d_k. The order does not remove curvature: an additive drift c·j² at run positions j = 0 to 3 adds −2c to
+every quad's d_k. Because the order is fixed (1.7B, 8B, 8B, 1.7B in every quad of every session), an effect tied
+to a run's position in the quad, or carried over from the run before it, would repeat in every quad, in every
+session and in every leave-one-quad-out recomputation. The registered tests assume such effects are absent; the
+design cannot detect them. Table [P1-DRIFT] (Section 6.5) gives exploratory diagnostics: the two sides' time
+centroids and the linear drift that would change each registered decision.
+<!-- M4 (lead's reviewer-fix list, 2026-12-04; simulated statistics review concern 4, measurement review concern
+4, systems review concern 4). Design statement beside the registered definitions, which are unchanged; the -2c
+term is the statistics review's, checked by hand: (1 + 4)c/2 - (0 + 9)c/2 = -2c. Table [P1-DRIFT] comes from
+scripts/p1_explore.py drift (PR #1001), run by the lead on released data. -->
 
 ## 5. Registered design, blinding, release and recomputation
 
@@ -784,7 +886,7 @@ The second side has limits that are fixed by design. The cell and floor estimato
 
 The bars, the counts and the agreement are given per family for the primary block in Table S8 and per class for the replication block in Table S9 (Section 6.7), with the quantities not covered and their separate reader checks.
 
-## 6. Results I, instrument validation: phase energy, floors and contrasts
+## 6. Results I: phase allocation, operational floors and model contrasts
 
 <!-- Primary-block values below were filled on 2026-11-11 (RL-24 seat 12) from
 docs/analysis/b5/rederivation.tsv at 0b8763f0a, the RL-43 print authority, and in a second fill the same day
@@ -798,6 +900,15 @@ Every phase energy in this section rests on sampler timing; phase attribution wa
 measuring instrument (Section 9). Every number is conditional on sessions that passed the registered
 physical-hazard checks at arm and kept at least five of ten units per stratum after the registered exclusions;
 the kept units of each cell are printed beside it (Appendix C: Phase attribution, Conditionality).
+
+**Estimand.** Each phase energy below is the gross processor-rail energy assigned to a runtime-stamped interval
+under the registered (held-average) reconstruction, on the counter's reported scale (Section 4.1). Each contrast
+is a difference of two such energies, and each detection floor is a registered, session-specific decision
+threshold (Section 4.5). None is a measured physical split of the hardware's energy at a phase edge.
+<!-- M1 (lead's reviewer-fix list, 2026-12-04; all three simulated reviews): section retitled from "instrument
+validation: phase energy, floors and contrasts"; the estimand is stated once here and in the captions of Tables 2
+and 5. Captions pinned by docs/paper/paper1/fill_check_b5.py (Tables 1, 3, 4, S1-S8) and rendered by
+fill_check_b6.py (Tables 6, 6a) are unchanged. -->
 
 ### 6.1 What was collected
 
@@ -924,7 +1035,7 @@ more often. This reading is not established.
 | Qwen3-8B | prefill (2,048) | 128.28 | [125.19, 131.38] | 0.06264 | 2.85 |
 
 *Table 2. Reported gross phase energy per request, M3 Max / MLX / powermetrics SoC rails (CPU + GPU + ANE as reported by
-`powermetrics`), primary block, one session per model; the kept units of each cell are in Table 1. Interval = m ± (h + B) (Section 4.3). Means are rounded to nearest, interval ends outward and floors up, so a printed interval can be one last digit wider at each end than the printed terms give. The attribution-floor column is the X of the attribution-floor sentence (Appendix C,
+`powermetrics`), primary block, one session per model; the kept units of each cell are in Table 1. Each value is the gross energy assigned to the runtime-stamped phase under the registered reconstruction, on the counter's reported scale (Section 4.1). Interval = m ± (h + B) (Section 4.3). Means are rounded to nearest, interval ends outward and floors up, so a printed interval can be one last digit wider at each end than the printed terms give. The attribution-floor column is the X of the attribution-floor sentence (Appendix C,
 Attribution floor), which applies to each row; the floor is printed beside the cell and is not added to the
 interval. Decode per-token values divide by the 512 runtime-observed output tokens, 511 of them generated in the
 decode phase. The two models were measured in separate sessions in a fixed order, and the 42-token prefill of the
@@ -947,6 +1058,20 @@ Labelled lines printed beside each cell, none of which replaces it:
 
 - *Without battery-assisted units:* no kept run of any cell was battery-assisted (0 and 0 assisted runs among the repeats and the quads of 1.7B decode, 0 and 0 of 1.7B prefill, 0 and 0 of 8B decode, 0 and 0 of 8B prefill, from the collection record's battery-assist flags; not re-derived), so no unit was removed (0, 0, 0 and 0) and each line equals its cell: 51.21 J [48.92, 53.49] (n_r = 10, n_b = 8) for 1.7B decode, 26.25 J [23.32, 29.19] (n_r = 9, n_b = 8) for 1.7B prefill, 198.36 J [195.23, 201.49] (n_r = 7, n_b = 7) for 8B decode and 128.28 J [125.19, 131.38] (n_r = 9, n_b = 6) for 8B prefill. Phase attribution is reported without a measured instrument phase-accounting check.
 - *Load-correlated exclusions not applied:* 1.7B decode: no such removal (0 lines). 1.7B prefill, with 1 repeat and 2 quads restored: 26.30 J [23.41, 29.19] (n_r = 10, n_b = 10). 8B decode: the registered pipeline refused this line (refused, `whole_window_verdict_provenance_invalid`); the independent recomputation's value, recompute only; not compared, with 3 repeats and 1 quad restored, is 198.70 J [195.25, 202.14] (n_r = 10, n_b = 8). 8B prefill, with 0 repeats and 4 quads restored: 128.28 J [125.18, 131.38] (n_r = 9, n_b = 10). Phase attribution is reported without a measured instrument phase-accounting check.
+
+**Enclosure of the assigned energies** (exploratory, post hoc, in response to review; not a registered result).
+Table [P1-ENCLOSURE] gives, for each cell of Table 2, the held-average value beside its fixed-edge enclosure and
+its enclosure with the edges moved over the registered timing range (Section 4.1), and the width of each as a
+share of the held-average value, as means over the cell's kept runs. It changes no number above. It shows how
+much of each cell's precision comes from the held-average reconstruction rather than from the records alone.
+
+*Table [P1-ENCLOSURE]. Placeholder; exploratory (post hoc, reviewer response). Per cell of Table 2: the
+held-average value (J); the fixed-edge enclosure [lower, upper] (J); the moving-edge enclosure [lower, upper] (J);
+each enclosure's width divided by the held-average value; the kept runs. To be computed by the lead from the
+released archives with `scripts/p1_explore.py enclosure` (PR #1001); no value is printed in this draft. Phase
+attribution is reported without a measured instrument phase-accounting check.*
+<!-- M2 placeholder (lead's reviewer-fix list, 2026-12-04). Not a FILL marker: like Table [P1-FAMILY-TABLE]
+(RL-237), it is replaced by the table itself once the lead has run the tool on released data. -->
 
 <!-- BRANCH 5.2.a not selected (seat 12, 2026-11-11): all four target cells were computed (ledger rows
 133, 142, 151 and 160). The branch is deleted. -->
@@ -975,9 +1100,9 @@ energies could be called *direction supported* only if its estimate exceeded, in
 gate of its two sides in Table 3, both of its intervals excluded zero and Holm's correction rejected (Section
 4.8). The gates belong to the sessions that measured them; Section 6.8 shows how the floors moved in the
 replication's sessions. The attribution floor of Table 2 concerns one request's assigned energy and gates nothing
-(Table M1). Phase attribution is reported without a measured instrument phase-accounting check.
+(Table 12). Phase attribution is reported without a measured instrument phase-accounting check.
 <!-- Interpretive text (Opus writer, 2026-12-04; gap survey task 4), not a registered sentence; no number added.
-Sources: Section 4.8's precedence (analysis plan §7.2, as printed); Table M1; RL-4(viii) for keeping the
+Sources: Section 4.8's precedence (analysis plan §7.2, as printed); Table 12; RL-4(viii) for keeping the
 attribution floor distinct from the floor gate. -->
 
 ### 6.4 Does timing movement at least double every floor?
@@ -1020,7 +1145,8 @@ to Section 6.8's dominance paragraph (RL-147 §10 (c), RESEARCH-LEAD-DECISIONS.m
 | prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |
 
 *Table 5. Primary contrasts, Qwen3-8B minus Qwen3-1.7B gross phase energy per request, M3 Max / MLX / powermetrics SoC rails,
-one Holm family of two at α = 0.05. Quads ran in the fixed, unrandomized order 1.7B, 8B, 8B, 1.7B; the p-values
+one Holm family of two at α = 0.05. Each is a difference of gross energies assigned to runtime-stamped phases under
+the registered reconstruction, on the counter's reported scale (Section 4.1). Quads ran in the fixed, unrandomized order 1.7B, 8B, 8B, 1.7B; the p-values
 assume the quad differences are independent once linear drift has cancelled. The floor gate comes from the
 floor packs' sessions, collected separately; its transfer to the contrast session rests on the registered
 assumption, quoted in Section 9, that the shared-edge treatment calibrated on floor quads applies unchanged at the
@@ -1062,6 +1188,33 @@ Phase attribution is reported without a measured instrument phase-accounting che
 <!-- Interpretive text (Opus writer, 2026-12-04; gap survey task 4), not a registered sentence; no number added.
 Sources: Section 4.8 (claims ladder); Appendix C Gross energy; Section 5.4 and RL-147 §9 ("replicated" is a
 description of agreement and carries no new interval or claim level). -->
+
+**Beside the verdicts.** The words above are decisions of the registered gate, each in one session. The sign and
+size of each estimate are reported apart from them: in Table 5 for the primary block, with the quads kept of
+those planned, and in Tables 6 and 6a for each replication session. Three things stand beside them. The shifts
+between each contrast session and its paired floor sessions are in Section 6.8. Each replication contrast's
+scaled-allowance line (Section 4.7) shows the decision interval with the drift allowance scaled to the
+contrast's size. And the registered outside-processor exclusion, applied as registered, leaves no replication
+contrast with the registered minimum of quads (Section 6.8), so under that rule the contrasts are not estimable.
+That describes the data the rule leaves, not the effect: it neither confirms nor contradicts the registered
+result, and the result has not been shown to be robust to that rule.
+
+**Drift sensitivity of the decisions** (exploratory, post hoc, in response to review; not a registered result).
+Table [P1-DRIFT] gives, for each contrast session and phase, the estimate, the kept quads, the outcome word, the
+time centroids of the two sides of the kept quads, and the additive linear drift that would change the
+registered outcome, the sign or the decision interval's position beyond the floor gate, in each direction
+(Section 4.8). It estimates no drift and changes no registered word.
+
+*Table [P1-DRIFT]. Placeholder; exploratory (post hoc, reviewer response). Per contrast session (primary and
+replication) and phase: d̄ (J) and the quads kept of those planned; the outcome word; the mean times of the 1.7B
+and 8B sides of the kept quads, from the session's first included phase; the linear drift (J per s) at which the
+registered outcome, the sign or the decision-interval-beyond-floor flag first changes, in each direction, or
+none. To be computed by the lead with `scripts/p1_explore.py drift` (PR #1001); no value is printed in this
+draft. Phase attribution is reported without a measured instrument phase-accounting check.*
+<!-- M4 (lead's reviewer-fix list, 2026-12-04; simulated statistics review concern 4, measurement review concern
+4). Interpretive text (Opus writer), not a registered sentence; no number added. "Beside the verdicts" restates
+Tables 5, 6 and 6a, the scaled-allowance definition (Section 4.7) and the replication's contention-rule line
+(Section 6.8, labelled lines). Table [P1-DRIFT] is a placeholder, replaced once the lead runs the tool. -->
 
 ### 6.6 Consistency checks beside the claims
 
@@ -1257,7 +1410,7 @@ have triggered are listed. Of the primary block's 32 session-removing codes, one
 **Which comparisons the two block-level changes reach.** Both changes act only between the blocks, and on
 different quantities. The change of rules can move any quantity, because it changes which runs and sessions
 enter. Apart from deciding which sessions may count, the change of calibration acceptance enters only the
-quantities built from the timing bound (Sections 4.2 to 4.8 and Table M1): the interval ends through B, the
+quantities built from the timing bound (Sections 4.2 to 4.8 and Table 12): the interval ends through B, the
 attribution floors, the detection floors and floor gates, the decision intervals through D, the numerators of R
 and R_cm, and the whole-machine edge-shift sensitivity. It enters no mean energy, per-token value, point floor,
 d̄ or metrology interval. Neither change enters a comparison inside one block, such as the cross-session
@@ -1288,7 +1441,8 @@ The replication words were "replicated" for decode and
 
 **How far the word reaches.** In every contrast session, primary and replication, each d̄ lies far beyond its
 floor gate and each decision interval far from zero (Tables 5 and 6), so the direction was not in doubt in any
-of them. The word therefore records that the same direction recurred where it was never in doubt. It is not
+of them. The word therefore records that the same direction recurred where it was never in doubt: in plain
+terms, same-stack decision agreement. It is not
 evidence that the cells, the floors or the dominance components replicate; the next paragraph states what they
 did. The claim level of each contrast is still the one reached in its own session.
 <!-- Interpretive text (Opus writer, 2026-12-04; gap survey task 4), not a registered sentence; no number added.
@@ -1325,10 +1479,11 @@ The per-session disclosures of the replication registration's §9.5 (kept units 
 
 ### 6.9 What Part 1 establishes
 
-Part 1 makes six separate statements. Each rests on its own evidence, and none implies another (Table M1).
+Part 1 makes six separate statements. Each rests on its own evidence, and none implies another (Table 12).
 
-- **Phase energies (L1).** Table 2 gives, for each model and phase, the gross processor-rail energy of one
-  request with an interval that covers within-session scatter and the recorded bounds; Table 6 gives the same
+- **Phase energies (L1).** Table 2 gives, for each model and phase, the gross processor-rail energy assigned to
+  one request's phase under the registered reconstruction, on the counter's reported scale, with an interval that
+  covers within-session scatter and the recorded allowances; Table 6 gives the same
   cells in three later sessions each. They are instrument results for this machine, stack, boundary, prompt and
   prompt length. The interval is a within-session interval: between sessions, several cells moved by more than
   their statistical half-widths (Section 6.8).
@@ -1344,9 +1499,10 @@ Part 1 makes six separate statements. Each rests on its own evidence, and none i
 - **Model contrasts (L2).** In each phase the 8B model used more gross processor-rail energy per request than
   the 1.7B model: each contrast was *direction supported* at L2 under the registered claim gate in its own
   session (Section 6.5). Part of each difference is baseline power over the longer 8B phase (Appendix C, Gross
-  energy).
+  energy). Under the registered outside-processor exclusion the replication contrasts are not estimable
+  (Section 6.5).
 - **Replication word.** Each contrast *replicated*: every later contrast session gave the same outcome word and
-  sign (Section 6.8). This is agreement of words and signs. It adds no test, interval or claim level, and it is
+  sign (Section 6.8). This is agreement of words and signs, same-stack decision agreement. It adds no test, interval or claim level, and it is
   not evidence that the cells, the floors or the dominance components replicate.
 
 What did not hold still is stated with the replication (Section 6.8): the 8B model's cells read lower in the
@@ -1363,7 +1519,9 @@ added. Each statement restates printed text: phase energies Table 2, Section 4.3
 floor Section 4.4 and Appendix C; floor class Section 6.3 (RL-70 edit 2, RL-4(viii)); dominance Sections 6.4 and
 6.8 (RL-70 edit 1, RL-147 §10 (c)); contrasts Section 6.5 (branch 5.5.1) and Appendix C Gross energy; replication
 Section 6.8 (branch 5.7.1, RL-147 §9). The distinctness of the six follows FACT H06 and RL-147 §9. The closing framing follows
-Section 1.1 and the workload-structure reframe merged in PR #948. -->
+Section 1.1 and the workload-structure reframe merged in PR #948. Round 2 (2026-12-04, lead's reviewer-fix list
+M1 and M4): the estimand wording of Section 4.1, the replication's contention-rule line (Section 6.8) and the
+literal reading "same-stack decision agreement" (simulated measurement review concern 4). -->
 
 ## 7. Results II, BYTES: what drives decode energy per token?
 
@@ -2139,7 +2297,12 @@ was never in doubt and is not evidence that the cells, floors or dominance compo
 paragraph above uses the word without that caution, so you may want it, or a pointer to Section 6.9, when you
 write the final conclusion. Section 6.9 closes on the workload-structure framing (Part 1 the coarse case, records
 of about a tenth of a second; Part 2 the finer one). The branch-B sentence and the contrast paragraph above are
-pinned verbatim by fill_check_b5.py (CONCLUSION_9D, CONCLUSION_9C). -->
+pinned verbatim by fill_check_b5.py (CONCLUSION_9D, CONCLUSION_9C). Round 2 (same day): the three simulated
+reviews quote this section's opening sentence ("A laptop's own power sampler can divide inference energy between
+prefill and decode ...") as a claim of physical capability. Section 6 now states the estimand as the gross energy
+*assigned* to a runtime-stamped interval under the registered reconstruction, on the counter's reported scale,
+and calls the floors registered, session-specific decision thresholds (Sections 4.1, 4.5, 6); the lead's list
+routes the matching conclusion wording to the scaffold seat (item A1) for you. -->
 
 **[BRANCH 9.B — BYTES]** {{FILL: P1-BY-CONCLUSION | one sentence: the H1 words for the MoE models and the active-or-resident answer at rails and DC input, and the primary ε, in the registered wording; with the dense-model sentence}} **[END BRANCH 9.B]**
 
@@ -2281,6 +2444,10 @@ synthetic and is not a result; the definitions they illustrate are in Section 4.
 9.90–10.03 s at 20 W (overlap 0.03 s, 0.60 J); record 2 covers 10.03–10.16 s at 30 W (0.13 s, 3.90 J); record 3
 covers 10.16–10.29 s at 30 W (0.09 s, 2.70 J); the phase energy is 7.20 J. Figure 1a illustrates the rule and the
 effect of moving an edge.
+
+The fixed-edge enclosure of Section 4.1 for the same records is [3.90, 10.40] J. Only record 2 lies wholly inside
+the phase (3.90 J); records 1 and 3 straddle its edges and add their whole energies, 2.60 J and 3.90 J, to the
+upper end. The held-average value, 7.20 J, lies between the two ends.
 
 Historical captures on the same laptop showed the cutoff biting on short phases
 ({{FILL: DG-067 | historical count of short prefill phases that crossed only two records}} of
