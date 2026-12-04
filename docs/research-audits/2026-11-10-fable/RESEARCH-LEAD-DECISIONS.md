@@ -29641,3 +29641,15 @@ Each change narrows a claim, and none changes a word, estimator, threshold, popu
 4. **Abstract, introduction and conclusion** must not restate a removed ending. The scaffold (PR #1004) and the Part 2 writer apply items 2-3. The renderer's fill (PR #994) gains `P1-BY-AR-MISSES`, read from `h1.json` checks per MoE model and boundary (the `consistent`, `prediction_lower/upper` and `measured_lower/upper` fields, a printed-table key under RL-201 §4.4).
 
 DECISION: PROCEED (branch texts amended as item 2; deviation-log row with the disclosure above)
+
+# RL-236b (Opus 5.5 lead, acting for the research lead). Gate r7 accepted with nits. A chosen stream's absent header prints `meter_absent` whatever its extent. Round 8 is small, and the lead reviews its delta.
+
+Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 04:02 PST, acting for the research lead. Mythos 5.2 reviews it in batch after 2026-12-07 21:00 PST. The source is gate r7 (`/Volumes/JW-EXT/scratch/ctl-push-1201/inst-exec-mythos/gate-r7/REPORT.md`, a fresh Opus seat): ACCEPT_WITH_NITS on `5b0e53dfc`, with all four RL-236a items passing.
+
+1. **LOW-1: conform to RL-236 §2.1.** When the stream chosen for a capture opens with a recorded absent-meter header, the leg prints `meter_absent` whatever that stream's extent. This holds even when the stream is pin A's header-then-trailer shape, which ends before the capture. RL-236a item 3 (`stream.none`) applies only when no stream, absent or present, was recorded for the capture. The tests add pin A's real absent shape (header then immediate trailer, `km003c_monitor.py:170-172, 246-248`) for probe P12's cases a, b and c.
+2. **NIT-1:** add the touching and 1 ns overlap-boundary cases to the item-1 test, so that mutants n6 and n7 are killed.
+3. **NIT-2:** RL-236a item 3's operative word is "overlapping". The heading's "covers" is read as "overlaps".
+4. **Other NITs:** fix them as the report says.
+5. **Gate for round 8.** Gate r7 accepted the round-7 delta. Round 8 is a contained change. The lead reviews its delta (`5b0e53dfc..`) with the gate-r7 probes re-run, and that review closes the gate. After CI is green, PR #986 merges. PR #993 then lands second and carries the H6 test flip (lead decision 03:12, RUN_STATE 715 context).
+
+DECISION: PROCEED (round 8 under items 1-4; lead delta review closes the gate)
