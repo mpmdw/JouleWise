@@ -1,4 +1,76 @@
-# Paper HTML build
+# Paper builds
+
+## Paper 1 PDFs
+
+Run from the repository root with Python 3, Pandoc 3.1.3 or newer, XeLaTeX
+(with TeX Gyre Termes text and math fonts), `rsvg-convert`, and Python
+`pypdf`. The GitHub job uses Ubuntu 24.04 with `pandoc`, `texlive-xetex`,
+`texlive-latex-extra`, `texlive-fonts-recommended`, `lmodern`, the TeX Gyre
+font packages, `librsvg2-bin`, and `python3-pypdf`. The CI summary records
+the installed package versions. The renderer uses XeLaTeX. The
+`paper1-render` check is advisory.
+
+```sh
+python3 -B docs/paper/build/build_paper.py pdf --layout twocolumn
+python3 -B docs/paper/build/build_paper.py pdf --layout arxiv
+```
+
+- `twocolumn` writes `paper1.pdf` and `paper1-supplement.pdf` under
+  `out/twocolumn/`. Keep the two files together so their named PDF links
+  can resolve. Figures span both columns. Tables with eight or more rows,
+  including the header, use full-width pages that can break.
+- `arxiv` writes a single `paper1.pdf` under `out/arxiv/`. The supplement
+  follows the bibliography. Tables S1–S9 and the manuscript's appendices
+  go in the supplement in both layouts.
+- Both write `render-report.json` alongside the PDFs. The build checks
+  citations and cross-reference destinations, validates the source table
+  shapes, checks manuscript text during conversion, and checks which
+  paragraphs, table rows and links reached PDF pages. It reports counts,
+  tool versions, source and PDF hashes, and whether the source differs
+  from its committed revision. `--output-dir` chooses a dedicated directory.
+  Each invocation removes the previous generated PDFs and report there
+  before validating the input.
+
+PDF metadata uses `SOURCE_DATE_EPOCH`. When unset, the build uses the
+manuscript's Git commit timestamp, or zero for an untracked fixture.
+Repeat builds are byte-identical with the same inputs, epoch and toolchain.
+
+The profiles are generic venue layouts. Supply the approved author line with
+`--author` and the approved subtitle of the standalone supplement with
+`--supplement-title` when available. The default draft makes every manuscript FILL slot
+visible. `--final` refuses while any FILL slot, visible editorial branch wrapper
+or missing authored BYTES figure block or asset remains. Final figure
+captions come from the manuscript. The renderer preserves the authored
+reference numbers and labels. It links forms such as
+`Table S1`, `Table V2`, `Section 4.2`, `Appendix D.3`, and `[27]`. A panel
+reference such as `Figure 1b` links to its parent figure when there is
+no separate panel destination. External section
+locators written as `§` retain their source wording. Repository-relative
+links use the manuscript's committed Git revision. Use `--no-repo-links`
+to print those link labels without repository URLs.
+
+Raw HTML supports empty anchors such as `<a id="note-id"></a>`,
+fragment-only links, superscripts, subscripts, and line breaks. A note can
+use `<sup>[1](#note-id)</sup>` or an HTML link to the same anchor. The
+renderer rejects other raw HTML.
+
+Use the existing trailing standalone caption syntax
+`*Table 8. Approved caption.*` for numbered pipe tables. The draft anchors
+Tables 8–10 at their FILL slots until the tables and captions appear.
+Use `![Figure N. Caption.](figures/name.svg)` for standalone figures.
+Add authored Figure 6 and Figure 7 blocks referring to `figures/bytes-h1.pdf`
+and `figures/bytes-h2.pdf` at the approved locations. A following standalone
+caption paragraph takes precedence over the image's alt text. Pass
+`--figure-dir` to resolve the two assets in a different directory. Until
+those blocks are authored, drafts show numbered boxes with any authored
+captions. Caption-only figures require image blocks for final output.
+The Paper 1 checks apply to `paper1.md` by default. Pass `--paper1` for a
+renamed manuscript copy.
+
+Run the synthetic regression checks with
+`python3 -B docs/paper/build/test_paper_pdf.py`.
+
+## Legacy HTML build
 
 From the repository root, use the project virtual environment:
 

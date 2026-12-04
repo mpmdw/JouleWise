@@ -243,6 +243,17 @@ def _validate_description(document, commitments):
     names = ["hold.json", "turn.json"]
     names += ["gain.json", "edges.json"] if instrument else ["date_spreads.json", "context.json"]
     counts = ["n_legs"] if instrument else ["n_legs", "n_local_dates"]
+    inputs = document.get("inputs", {})
+    if instrument and inputs:
+        # RL-194b: a look that pins its inputs publishes how many legs' ledgers omit a recorded interval.
+        counts = ["n_legs", "n_interval_ledger_mismatch"]
+    if instrument and inputs and "record" not in inputs:
+        # RL-233 section 1.6: the one span index is the span_index member of the input record.
+        raise ManifestError("an lm-inst-01 manifest that pins inputs must pin the input record that holds its span index")
+    if not instrument and "row7_sample" in inputs:
+        raise ManifestError("only lm-inst-01 names a row-7 sample of its span index (RL-230 section 6.3)")
+    if len(set(inputs.get("row7_sample", ()))) != len(inputs.get("row7_sample", ())):
+        raise ManifestError("the row-7 sample names a span twice")
     if outputs["custody_names"] != [*names, "stdout", "stderr"] or outputs["counts"] != counts:
         raise ManifestError("description output inventory differs from the selected look")
     if {row["destination"] for row in document["prints"]} != set(names):
