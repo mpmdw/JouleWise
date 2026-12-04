@@ -652,11 +652,13 @@ class RegistrationConsistencyTests(unittest.TestCase):
     def test_sentence_templates_are_registered_verbatim(self) -> None:
         templates = [
             n1.SENTENCE_E1_LEAD, *n1.SENTENCE_E1_TAIL.values(), n1.SENTENCE_E1_NOT_ESTIMABLE,
-            n1.SENTENCE_SCOPE, n1.SENTENCE_A0, n1.SENTENCE_A0_D42, n1.SENTENCE_A0_UNAVAILABLE,
+            n1.SENTENCE_SCOPE, n1.SENTENCE_A0, n1.SENTENCE_A0_UNFLAGGED,
+            n1.SENTENCE_A0_D42, n1.SENTENCE_A0_UNAVAILABLE,
             n1.SENTENCE_E3, n1.SENTENCE_E3_NOT_ESTIMABLE, *n1.HEADLINE_E1.values(), n1.SENTENCE_TRANSFER,
             n1.SENTENCE_E1_INDEPENDENCE, n1.SENTENCE_OUTSIDE_LIMITATION, n1.SENTENCE_LABEL,
             n1.SENTENCE_PREREGISTERED, n1.SENTENCE_TABLE_S5_MISMATCH, n1.SENTENCE_ABSENT_DATE_RULE,
             n1.SENTENCE_E2_VIOLATED, n1.SENTENCE_OS_BUILD, n1.SENTENCE_QUIET_CPU_UNOBSERVED,
+            n1.SENTENCE_RECORD_REFUSAL,
         ]
         flat = re.sub(r"\s+", " ", self.text)
         for template in templates:
@@ -937,6 +939,10 @@ class AdversarialReviewTests(unittest.TestCase):
         # P18/P20/P24 and the surviving headline mutation's replacement.
         result = Collection(self.root / "texts", 31, 5.0).analyse()
         self.assertIn(n1.SENTENCE_TRANSFER, result["sentences"])
+        self.assertEqual(" ".join(result["sentences"]).count(n1.SENTENCE_PART1_LIMIT), 1)
+        result["E1"][1]["a0"] = {"computed": True, "flagged": False, "d_j": 0, "interval_j": [-3, 4]}
+        self.assertIn(n1.SENTENCE_A0_UNFLAGGED.format(d="0.00", lo="-3.00", hi="4.00"),
+                      n1.render_sentences(result)[2])
         result["E1"][1]["a0"] = {"computed": True, "flagged": True, "d_j": 3, "interval_j": [2, 4]}
         result["E2"]["violated_runs"] = 1
         sentences = n1.render_sentences(result)
@@ -945,6 +951,7 @@ class AdversarialReviewTests(unittest.TestCase):
         self.assertIn(n1.SENTENCE_A0_D42, sentences[1])
         self.assertIn(n1.SENTENCE_A0.format(d="3.00", lo="2.00", hi="4.00"), sentences[2])
         self.assertNotIn(n1.SENTENCE_TRANSFER, sentences)
+        self.assertEqual(sentences.count(n1.SENTENCE_PART1_LIMIT), 1)
         pair = result["descriptives"]["qwen3-1p7b/P2048"]
         self.assertTrue(any(value is not None for value in pair["step_by_realized_quadrant_j"]))
         self.assertEqual(len(pair["beta_by_realized_quadrant_j"]), 4)
@@ -954,6 +961,17 @@ class AdversarialReviewTests(unittest.TestCase):
                 cell["word"] = mode
             headlines.add(n1.render_headline(result))
         self.assertEqual(len(headlines), 4)
+
+    def test_printed_e1_precision_preserves_decision_near_the_threshold(self):
+        for word, interval, expected in (
+            (n1.WITHIN, (-2.3051, 2.3051), "[-2.305, 2.305]"),
+            (n1.OUTSIDE, (2.3101, 2.331), "[2.3101, 2.3310]"),
+            (n1.INDETERMINATE, (-2.31, 2.31), "[-2.31, 2.31]"),
+        ):
+            with self.subTest(word=word):
+                cell = {"model": "qwen3-1p7b", "phase": "prefill", "tau_j": 2.31,
+                        "beta_j": statistics.mean(interval), "interval_j": interval, "word": word}
+                self.assertIn(expected, n1._format_e1(cell))
 
 
 class EstimandReviewTests(unittest.TestCase):
@@ -1267,7 +1285,9 @@ class CommitmentReviewTests(unittest.TestCase):
         return freeze
 
     def test_production_analysis_refuses_an_in_file_freeze_addendum(self):
-        git = lambda *args, **kwargs: PublicationTests.git(self, *args, **kwargs)
+        def git(*args, **kwargs):
+            return PublicationTests.git(self, *args, **kwargs)
+
         init_git_fixture(self.root, "-q")
         path = self.root / n1.REGISTRATION_PATH
         path.parent.mkdir(parents=True)
@@ -1295,12 +1315,14 @@ class CommitmentReviewTests(unittest.TestCase):
         git("commit", "-q", "-m", "Synthetic close", when="2026-12-11T05:00:00-08:00")
         close_commit = git("rev-parse", "HEAD").decode().strip()
 
-        with (patch.object(n1, "REPO_ROOT", self.root), redirect_stdout(io.StringIO()),
+        with (patch.object(n1, "REPO_ROOT", self.root), redirect_stdout(io.StringIO()) as stdout,
               patch.object(n1, "load_bundle_records", side_effect=AssertionError("bundle read"))):
             self.assertEqual(n1.main(["--collection", str(self.root), "--freeze", freeze_commit,
                                       "--close", close_commit]), 1)
         result = json.loads((self.root / "n1-analysis-record.json").read_text())
         self.assertEqual(result["refusal"], {"code": "freeze_code_mismatch", "detail": n1.REGISTRATION_PATH})
+        self.assertEqual(result["sentences"], [n1.SENTENCE_RECORD_REFUSAL.format(code="freeze_code_mismatch")])
+        self.assertEqual(stdout.getvalue(), "N1 analysis record ready for publication.\n")
 
     def test_committed_cli_fails_closed_on_pin_config_kit_roster_and_bytes(self):
         freeze = self._freeze()
@@ -1331,8 +1353,9 @@ class CommitmentReviewTests(unittest.TestCase):
         def run():
             with (patch.object(n1, "_commit_timestamp", side_effect=lambda sha: cutoff if sha == close_id else cutoff - 200),
                   patch.object(n1, "_git", return_value=b""), patch.object(n1, "_committed", side_effect=committed),
-                  patch.object(n1, "load_bundle_records", side_effect=load), redirect_stdout(io.StringIO())):
+                  patch.object(n1, "load_bundle_records", side_effect=load), redirect_stdout(io.StringIO()) as stdout):
                 status = n1.main(["--collection", str(self.root), "--freeze", freeze_id, "--close", close_id])
+            self.assertEqual(stdout.getvalue(), "N1 analysis record ready for publication.\n")
             return status, json.loads(target.read_text())
 
         def write(rows_to_write, *, rebind=True):
@@ -1348,6 +1371,9 @@ class CommitmentReviewTests(unittest.TestCase):
         self.assertTrue(all(pin == freeze["n1_pin"] for _, pin in called))
         self.assertEqual(baseline[1]["inputs"]["commitments"]["selection"],
                          {"S1": "S1", "S2": None, "S3": None, "S4": None})
+        self.assertEqual(baseline[1]["inputs"]["commitments"]["n1_pin"], freeze["n1_pin"])
+        self.assertEqual(baseline[1]["inputs"]["commitments"]["kit_sha256_by_span"],
+                         {span: kit["sha256"] for span, kit in freeze["kits"].items()})
         first_output = target.read_bytes()
         with redirect_stdout(io.StringIO()), patch("sys.stderr", new=io.StringIO()):
             self.assertEqual(n1.main(["--collection", str(self.root), "--freeze", freeze_id, "--close", close_id]), 2)
@@ -1407,15 +1433,18 @@ class PublicationTests(unittest.TestCase):
         self.git("checkout", "-q", "-b", "registration")
         self.commit_file(n1.REGISTRATION_PATH, "Synthetic registration", "2026-12-03T12:00:00-08:00")
         self.git("checkout", "-q", "main")
-        self.git("merge", "-q", "--no-ff", "registration", "-m", "Register N1", when="2026-12-04T05:00:00-08:00")
+        self.git("merge", "-q", "--no-ff", "registration", "-m", "Register N1", when="2026-12-04T05:00:00-08:00",
+                 author_when="2026-12-03T12:00:00-08:00")
         self.registration = self.sha()
+        self.registered_at = self.epoch("2026-12-04T05:00:05-08:00")
+        self.printed_at = self.epoch("2026-12-16T00:00:00-08:00")
         self.receipt = self.root / "receipt.json"
         self.write_receipt(False)
 
-    def git(self, *args, when=None):
+    def git(self, *args, when=None, author_when=None):
         env = os.environ.copy()
         if when is not None:
-            env.update(GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
+            env.update(GIT_AUTHOR_DATE=author_when or when, GIT_COMMITTER_DATE=when)
         return subprocess.check_output(
             ["git", "-C", str(self.root), "-c", "user.name=N1 Test", "-c", "user.email=n1@example.invalid", *args],
             env=env,
@@ -1432,23 +1461,38 @@ class PublicationTests(unittest.TestCase):
         self.git("commit", "-q", "-m", f"Add {path}", when=when)
         return self.sha()
 
-    def write_receipt(self, closed, analysed=None):
+    @staticmethod
+    def epoch(when):
+        return int(datetime.fromisoformat(when).timestamp())
+
+    def write_receipt(self, closed, analysed=None, **fields):
         self.receipt.write_text(json.dumps({
-            "schema": "n1-edge-v1/publication-receipt/1",
+            "schema": "n1-edge-v1/publication-receipt/2",
             "counted_span_closed": closed,
-            "analysis_output_at": None if analysed is None else int(datetime.fromisoformat(analysed).timestamp()),
-        }))
+            "counted_run_collected": closed,
+            "analysis_output_at": None if analysed is None else self.epoch(analysed),
+            "close_commit": None,
+            "record_commit": None,
+        } | fields))
+
+    def commit_close(self, completed=1, **fields):
+        deadline = n1.COLLECTION_DEADLINE
+        attempt = {"id": "test-s1", "armed_at": deadline - 100, "receipt_at": deadline - 20,
+                   "checked_at": deadline - 10, "close_status": "not_clean", "completed": completed,
+                   "span_exclusion": None, "rows": None}
+        close = {"schema": "n1-edge-v1/close/1", "closed_at": deadline, "freeze_commit": self.registration,
+                 "slots": {span: [attempt] if span == "S1" else [] for span in n1.COUNTED_SPANS}}
+        return self.commit_file(n1.CLOSE_PATH, json.dumps(close | fields), "2026-12-11T05:00:00-08:00")
 
     def select(self, *, printed=None, cutoff=None, **kwargs):
-        return n1.publication_disposition(
-            cutoff_main=cutoff or self.registration,
-            print_main=printed or self.registration,
-            magistrate_receipt=self.receipt,
-            **kwargs,
-        )
+        defaults = {"cutoff_main": cutoff or self.registration, "print_main": printed or self.registration,
+                    "magistrate_receipt": self.receipt, "registered_at": self.registered_at,
+                    "printed_at": self.printed_at}
+        return n1.publication_disposition(**(defaults | kwargs))
 
     def test_a_registration_absent(self):
-        result = self.select(printed=self.before_registration, cutoff=self.before_registration)
+        result = self.select(printed=self.before_registration, cutoff=self.before_registration,
+                             magistrate_receipt=None, registered_at=None)
         self.assertEqual(result["form"], "a")
         self.assertEqual(result["sentence"],
                          "A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on "
@@ -1474,10 +1518,11 @@ class PublicationTests(unittest.TestCase):
                          "Their energy had not been analysed when this paper was printed, and this paper reports no "
                          "number from it. That it is absent was decided by date, by a rule fixed before any N1 run.")
         self.write_receipt(False)
-        close = {"schema": "n1-edge-v1/close/1", "slots": {span: [] for span in n1.COUNTED_SPANS}}
-        close["slots"]["S1"] = [{"receipt_at": 1796975700, "completed": 0}]
-        commit = self.commit_file(n1.CLOSE_PATH, json.dumps(close), "2026-12-10T23:59:59-08:00")
+        commit = self.commit_close()
+        self.assertEqual(self.select(printed=commit), result)
         self.assertEqual(self.select(printed=commit, close_commit=commit), result)
+        self.write_receipt(False, close_commit=commit)
+        self.assertEqual(self.select(), result)
 
     def test_d_analysis_output_absent_at_cutoff(self):
         self.write_receipt(True, "2026-12-11T18:00:00-08:00")
@@ -1490,8 +1535,11 @@ class PublicationTests(unittest.TestCase):
                          "paper's cutoff of 14 December 2026, so this paper reports no result from it. "
                          "That it is absent was decided by date, by a rule fixed before any N1 run.")
         late = self.commit_file(n1.PUBLICATION_RECORD_PATH, "synthetic output", "2026-12-15T08:00:00-08:00")
-        self.assertEqual(self.select(printed=late), result)
-        self.assertEqual(self.select(record_commit=late), result)
+        with patch.object(n1, "_committed", side_effect=AssertionError("late record read")):
+            self.assertEqual(self.select(printed=late), result)
+            self.assertEqual(self.select(record_commit=late), result)
+            self.write_receipt(True, "2026-12-11T18:00:00-08:00", record_commit=late)
+            self.assertEqual(self.select(), result)
 
     def test_cutoff_tree_includes_structured_refusal_without_reading_it(self):
         cutoff = self.commit_file(n1.PUBLICATION_RECORD_PATH, '{"refusal":{"code":"synthetic"}}',
@@ -1504,6 +1552,95 @@ class PublicationTests(unittest.TestCase):
                 [n1.SENTENCE_LABEL, n1.SENTENCE_PREREGISTERED, n1.SENTENCE_TABLE_S5_MISMATCH]
             ),
         })
+
+    def test_post_cutoff_commit_and_non_main_print_history_refuse(self):
+        late = self.commit_file(n1.PUBLICATION_RECORD_PATH, "synthetic", "2026-12-15T00:00:00-08:00")
+        with self.assertRaisesRegex(n1.N1Refusal, "later than the cutoff"):
+            self.select(cutoff=late, printed=late)
+        with self.assertRaisesRegex(n1.N1Refusal, "merge-base"):
+            self.select(printed=self.before_registration)
+
+    def test_empty_or_missing_committed_record(self):
+        empty = self.commit_file(n1.PUBLICATION_RECORD_PATH, "", "2026-12-14T23:59:59-08:00")
+        self.assertEqual(self.select(cutoff=empty, printed=empty)["form"], "b")
+        self.write_receipt(True, "2026-12-11T18:00:00-08:00", record_commit=empty)
+        with self.assertRaisesRegex(n1.N1Refusal, "lacks or disagrees"):
+            self.select(printed=empty)
+
+    def test_registration_absence_conflicting_evidence_refuses(self):
+        with self.assertRaisesRegex(n1.N1Refusal, "registration absent"):
+            self.select(printed=self.before_registration, cutoff=self.before_registration, registered_at=None)
+        with self.assertRaisesRegex(n1.N1Refusal, "magistrate receipt required"):
+            self.select(magistrate_receipt=None)
+
+    def test_receipt_is_closed_and_analysis_time_is_bounded(self):
+        for edit in (
+            {"schema": "n1-edge-v1/publication-receipt/1"}, {"extra_outcome": "synthetic"},
+            {"counted_span_closed": 1}, {"counted_run_collected": 1}, {"analysis_output_at": True},
+            {"analysis_output_at": self.epoch("2026-12-03T08:00:00-08:00")},
+            {"analysis_output_at": self.epoch("2026-12-17T08:00:00-08:00")},
+        ):
+            with self.subTest(edit=edit):
+                self.write_receipt(True, **edit)
+                with self.assertRaisesRegex(n1.N1Refusal, "publication_evidence_invalid"):
+                    self.select()
+        self.write_receipt(True, "2026-12-11T04:00:00-08:00")
+        close = self.commit_close()
+        with self.assertRaisesRegex(n1.N1Refusal, "predates the committed close"):
+            self.select(printed=close)
+
+    def test_late_record_discovered_on_main_requires_analysis_date(self):
+        close = self.commit_close()
+        late = self.commit_file(n1.PUBLICATION_RECORD_PATH, "synthetic output", "2026-12-15T08:00:00-08:00")
+        with self.assertRaisesRegex(n1.N1Refusal, "prior analysis date"):
+            self.select(printed=late)
+        self.write_receipt(True, "2026-12-11T06:00:00-08:00", close_commit=close, record_commit=late)
+        result = self.select(printed=late, table_s5_differs=True)
+        self.assertEqual(result["form"], "d")
+        self.assertIn(n1.SENTENCE_TABLE_S5_MISMATCH, result["label"])
+        with self.assertRaisesRegex(n1.N1Refusal, "disagrees with the receipt"):
+            self.select(printed=late, record_commit=close)
+
+    def test_close_manifest_is_validated_and_zero_completions_do_not_print_c(self):
+        malformed = self.commit_close(schema="wrong")
+        with self.assertRaisesRegex(n1.N1Refusal, "close_manifest_invalid"):
+            self.select(printed=malformed)
+        zero = self.commit_close(completed=0)
+        with self.assertRaisesRegex(n1.N1Refusal, "no collected runs"):
+            self.select(printed=zero)
+        self.write_receipt(True)
+        with self.assertRaisesRegex(n1.N1Refusal, "checked counts are zero"):
+            self.select(printed=zero)
+
+    def test_unchecked_terminal_receipt_does_not_disappear(self):
+        deadline = n1.COLLECTION_DEADLINE
+        unchecked = {"id": "unchecked", "armed_at": deadline - 60, "receipt_at": deadline - 5,
+                     "checked_at": None, "close_status": None, "completed": None,
+                     "span_exclusion": None, "rows": None}
+        slots = {span: [unchecked] if span == "S1" else [] for span in n1.COUNTED_SPANS}
+        commit = self.commit_close(slots=slots)
+        # A span closed without evidence of completed runs. Neither (b) nor
+        # (c) can truthfully describe it.
+        with self.assertRaisesRegex(n1.N1Refusal, "no collected runs"):
+            self.select(printed=commit)
+
+    def test_registration_date_uses_first_main_activity_even_after_fast_forward(self):
+        # The registration was authored and committed a day before main moved.
+        self.git("checkout", "-qb", "ff-main", self.before_registration)
+        fast_forward = self.commit_file(n1.REGISTRATION_PATH, "Synthetic fast-forward registration",
+                                        "2026-12-03T12:00:00-08:00")
+        actual_entry = self.epoch("2026-12-05T00:10:00-08:00")
+        self.assertIn("registered on 5 December 2026",
+                      self.select(cutoff=fast_forward, printed=fast_forward, registered_at=actual_entry)["sentence"])
+
+    def test_registration_evidence_precedes_print_and_uses_original_addition(self):
+        early = self.epoch("2026-12-04T04:30:00-08:00")
+        with self.assertRaisesRegex(n1.N1Refusal, "chronological order"):
+            self.select(registered_at=early)
+        self.git("rm", n1.REGISTRATION_PATH)
+        self.git("commit", "-qm", "Synthetic deletion", when="2026-12-06T05:00:00-08:00")
+        restored = self.commit_file(n1.REGISTRATION_PATH, "Synthetic restoration", "2026-12-07T05:00:00-08:00")
+        self.assertIn("registered on 4 December 2026", self.select(printed=restored)["sentence"])
 
 
 if __name__ == "__main__":

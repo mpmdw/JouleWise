@@ -20,10 +20,10 @@ amendment or deviation.
 Part 1 allocates a record that straddles the first-token edge by holding its
 average power constant. N1 compares that allocation in native runs with the
 quiet-adjusted estimate from runs with a device-synchronized 1 s gap (E1).
-It also describes agreement between fitted rail transitions and timing
-witnesses (E3) when a span has an accepted pulse bracket.
+E3 describes fitted residual coverage relative to timing witnesses
+when a span has an accepted pulse bracket.
 
-The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's average first-kind timing bounds from Table S5, borrowed as a yardstick.
+The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's own average first-kind timing bounds from Table S5, borrowed as a yardstick.
 N1 was registered before any N1 run.
 
 N1 measures the combined CPU, GPU and ANE rails on the Part 1 M3 Max MacBook
@@ -370,7 +370,7 @@ beyond ±1% of the absolute pooled mean prefix energy. Unavailable and flagged
 checks are disclosed beside their respective cells. D42 has no prefix
 check. The prefix check does not change the observed-arm decision words.
 
-### 7.2 E3, descriptive pulse-bound agreement
+### 7.2 E3, descriptive fitted residual coverage
 
 For each kept sync1000 run with an accepted span bracket, fit the decode
 rise and, for P2048, the prefill fall. Use Part 1's rectangle fitter with
@@ -433,19 +433,25 @@ The absence of an out-of-enclosure run is never cited as support for anything.
 Recompute E1 with the load-only exclusions re-admitted, excluding observed
 battery assist (keeps unknowns), and restricting both E1 arms to
 endpoint-matched runs. These lines decide nothing.
+If the paper shows any labelled sensitivity line, it shows all three for
+all four cells beside the primary results. It includes each NOT ESTIMABLE
+entry and its reason.
 
 ## 8. Registered sentences
 
 The record prints an E1 headline, four cell paragraphs in the order of §7.1,
-then the scope and qualitative transfer when eligible, the contention
+then the scope, the Part 1 comparison or its limitation, the contention
 limitation whenever there are kept runs, and E3. An E2 VIOLATED disclosure
 appears beside the E1 headline without changing it. Joules print to two
-decimals. D42 cells with estimates carry the D42 limitation. P2048 cells
-with estimates disclose a flagged or unavailable prefix comparison. Any
+decimals by default. Increase E1 contrast and interval precision together
+until their display preserves the registered decision against the stated
+threshold, which stays at two decimals. D42 cells with estimates carry the
+D42 limitation. P2048 cells with estimates report the prefix check and its
+interval when computed, and disclose its unavailability otherwise. Any
 published use of N1 E1 also carries the scope, contention and its applicable
 cell limitations. The paper consumer preserves the exact paragraph, OS
 pairing, the limits on transfer and the cutoff rule.
-The paper calls N1 a phase-edge check and uses the label beside every N1
+The paper uses phase-edge check as the sole name and places the label beside every N1
 mention. It uses the Table S5 mismatch sentence beside the N1 paragraph
 when the printed table differs from the registered thresholds. Outside the
 registered §8 sentences, no sentence says that N1 validates, confirms or
@@ -460,6 +466,7 @@ bounds a Part 1 number.
 - `N1 could not estimate the observed-arm contrast for the {cell} cell ({reason}).`
 - `N1 used the same sampler and the contrast describes the observed N1 arms under the registered sensitivities. A post-fence tail inside one record can change true prefill energy with no change in the contrast.`
 - `The P2048 prefix comparison was flagged at {d} J [{lo}, {hi}].`
+- `The P2048 prefix comparison was unflagged at {d} J [{lo}, {hi}].`
 - `The P2048 prefix comparison was unavailable.`
 - `D42 had no prefill-identity check.`
 - `For the attempted combined-rail fits, {within} of {attempted} residual intervals lay wholly inside the pulse-derived bound, {outside} were disjoint and {unresolved} were unresolved, including {undetected} undetected fits. Fits share runs and spans.`
@@ -473,15 +480,17 @@ bounds a Part 1 number.
 - `N1 could not estimate the observed-arm contrasts.`
 - `On this stack and sampler, N1 compares Part 1's assignment of energy at the first-token edge with a gap-isolated estimate. It gives no effect size, direction or correction for any Part 1 number.`
 - `The E1 intervals were computed under a working assumption of independent runs.`
-- `The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's average first-kind timing bounds from Table S5, borrowed as a yardstick.`
+- `The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's own average first-kind timing bounds from Table S5, borrowed as a yardstick.`
 - `N1 was registered before any N1 run.`
 - `The timing bounds in the printed Table S5 differ from the thresholds registered for N1.`
+- `The frozen N1 analysis refused ({code}), and this paper reports no number from it.`
 
-### 8.2 Qualitative Part 1 transfer
+### 8.2 Part 1 interpretation
 
-Use the registered qualitative sentence only when all four E1 cells are
-estimable, the roster agrees and both P2048 prefix checks are available and
-unflagged.
+Use both Part 1 comparison sentences when all four E1 cells are estimable,
+the roster matches and both P2048 prefix checks are available and unflagged.
+Whenever at least one cell is estimable, print the second sentence
+regardless of those conditions.
 
 Every E1 word, WITHIN, OUTSIDE or INDETERMINATE, describes the N1 arm comparison, and each is read for Part 1 in the same way. A WITHIN word is not cited as confirming a Part 1 number. Where any cell's word is OUTSIDE, the paper prints beside it, and in Part 1's limitations: "N1 does not separate an error in Part 1's assignment at the first-token edge from an effect of the pause itself, so Part 1's phase split for {cells} carries this as an unresolved limitation."
 
@@ -603,7 +612,8 @@ command. Rehearse this path on synthetic inputs before the first production
 run. The CLI verifies the committed blobs and
 chronology, checks §13 pins, derives attempt selection and verifies rows.
 It reserves `ROOT/n1-analysis-record.json` exclusively. The record includes
-the commitment digests, selected attempts and reasons. The lead commits the
+the commitment digests, verified N1 pin and kit hashes, selected attempts
+and reasons. The lead commits the
 close manifest before the magistrate receives authority to execute that
 command. Git ancestry and timestamps corroborate the event order. The lead
 attests actual publication, blind decision making and physical custody.
@@ -611,35 +621,52 @@ attests actual publication, blind decision making and physical custody.
 ## 11. Inclusion rule
 
 N1 prints if and only if its output record is on main by 2026-12-14 23:59:59
-PST, whatever its numbers or words, a structured refusal included. The
-magistrate hands the first frozen record to the lead for publication at
-`docs/registrations/n1_edge_v1.record.json`. The lead forwards it before
-reviewing the words. A refusal is described as unavailable with its
-structural code. The paper consumer applies the same cutoff to every use.
-Late or alternate calculations are exploratory.
+PST, whatever its numbers or words, a structured refusal included.
+Before S0, the lead names the publisher in RUN_STATE and records that the
+first complete output will be committed to main at
+`docs/registrations/n1_edge_v1.record.json` on receipt, including a refusal.
+The production CLI gives a receipt notice and exit status. It writes words,
+sentences and values to the record for the publisher to transfer unopened.
+The magistrate records output and handoff times. The publisher verifies the
+push in GitHub activity before anyone opens the record. If the record
+misses the deadline, the lead publishes it when available and logs the
+handoff and the reason for the delay. The paper consumer applies the
+cutoff to every use. An included structured refusal uses §8.1's fixed
+sentence with its structural code. Late or alternate calculations are
+exploratory.
 
-The lead takes the two main SHAs at cutoff and at print from GitHub activity.
+The lead takes the two main SHAs at cutoff and print from GitHub activity.
 Run `python3 -m joulewise.n1_edge_analysis --publication --cutoff-main SHA --print-main SHA`.
-The cutoff test uses only the presence of the record blob. After cutoff,
-the registration on the print-time main selects (a) or establishes the
-registration date from its entry into main. For a registered absent case,
-pass `--magistrate-receipt PATH` with the structure-only keys `schema`
-(`n1-edge-v1/publication-receipt/1`), `counted_span_closed` (boolean), and
-`analysis_output_at` (UTC epoch second or null). The date is when the
-first complete output existed, including structured refusals. An empty
-reserved output is not a complete record. A nonnull output time selects
-(d), including an output kept off main. Otherwise a terminal receipt for
-any counted span selects (c), and the absence of such a receipt selects (b).
+Publication checks for the record blob at the cutoff. A commit dated after
+the cutoff is invalid as the cutoff snapshot. Contradictory registration
+and publication evidence refuses.
 
-Pass `--close SHA` when the close commit exists and `--record-commit SHA`
-when the record has a commit off main. A counted terminal receipt in the
-close manifest can also establish (c). A late record on main or in a
-supplied record commit requires its analysis date in the magistrate's
-receipt. Dates print in Pacific time. The command returns the form, exact
-sentence and companion label. `--table-s5-differs` adds the mismatch
-sentence to the label when the paper consumer finds a discrepancy. This flag
-has no effect on inclusion or form selection. The selector never reads
-record contents or result words or numbers.
+For a registered absent case, pass `--registered-at EPOCH` for the first
+entry on main from GitHub activity, even for a fast-forward, and
+`--printed-at EPOCH` for actual print time. Both use integral UTC seconds.
+Pass `--magistrate-receipt PATH`, whose exact structural keys are:
+
+- `schema` = `n1-edge-v1/publication-receipt/2`.
+- `counted_span_closed` and `counted_run_collected` are booleans. The latter
+  requires at least one completed counted run.
+- `analysis_output_at` is the UTC epoch second when the first complete
+  output existed, including a structured refusal, or null. A reserved
+  empty file is incomplete.
+- `close_commit` and `record_commit` are the full SHAs when committed,
+  including commits off main, or null.
+
+The selector also finds close and record commitments on print-time main.
+Optional `--close SHA` and `--record-commit SHA` corroborate the receipt.
+The selector checks the close manifest and chronology. An output after a
+counted close selects (d). Otherwise evidence of a completed counted run
+selects (c), and no counted close selects (b). A counted close with zero
+completed runs and no analysis output provides no truthful absent form.
+The selector refuses in that state.
+
+Dates print in Pacific time. The command returns the form, exact sentence
+and companion label. `--table-s5-differs` adds the mismatch sentence when
+the paper consumer finds a discrepancy. Inclusion and form selection use
+only Git metadata and structural evidence. The record blob stays unopened.
 
 ## 12. Deviations policy
 
@@ -655,7 +682,7 @@ publication cutoff is independent of the result.
 
 | Item | Path | sha256 |
 |---|---|---|
-| Frozen analysis | `joulewise/n1_edge_analysis.py` | `dd8b26f94c15bfb9445fb677304847136a80ac6e4543b28b4490ba0ef035ff37` |
+| Frozen analysis | `joulewise/n1_edge_analysis.py` | `dd37a80e7998d3e22592f5f4d1dcb21cec45cdf40cf56b910c95b828f282547c` |
 | Rows schema | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 | Reused enclosure | `scripts/paper/partial_record_enclosure.py` | `0fe7e2dc3c94f03f635e30d925d0f37cf26518341aadc34f95100f3f31d13aee` |
 | Reused reducer | `joulewise/reduce.py` | `7b9c0d28869040229e113ea2d40ecc69966075fd34052fbb51cfaffbd9ff9fcc` |
@@ -679,7 +706,8 @@ part of the kit.
 ## 14. Provenance and choices made at registration
 
 Base: Opus design (`n1-design-opus-1204`). Sol contributed synchronization
-ordering, explicit clock-envelope matching and agreement/departure wording.
+ordering, explicit clock-envelope matching and wording for the observed-arm
+comparison.
 RL-238 keeps the native arm, Table S5 targets and four-cell Bonferroni,
 cadence-legs runner, 300 s cooldown, 4×72 roster, optional brackets, OS-build
 disclosure, December 14 publication cutoff and magistrate analysis. The
@@ -726,3 +754,12 @@ acting research lead narrowed the claims before any N1 hardware data.
     wording travels with its table, and E2's absence of failure supplies
     no support. The PR record names each builder and the fresh final-head
     review seat.
+11. The Mythos gate and lead's pre-S0 revision set a 0.65 s quiet wait and
+    put the identity commitments outside this file. The unreachable
+    `part1.clock_step_suspect` claims were removed and the current harness
+    bracket status was disclosed. Whenever any E1 cell is estimable the
+    record prints the Part 1 limitation. It reports all computed prefix
+    checks and preserves the E1 decision in displayed precision. Any
+    published sensitivity display includes all three checks. The publisher
+    receives the unopened record, and the selector checks the cutoff
+    snapshot and structural evidence before assigning an absent form.

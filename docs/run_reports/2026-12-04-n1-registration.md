@@ -15,15 +15,17 @@ Seat: Opus 5.5 builder `op-n1-reg-1204`, 2026-12-04 (PST). Spec: RL-238
 - `tests/test_n1_edge_analysis.py`: synthetic simulator, power-model check,
   decision scenarios, registration and code consistency.
 
-## Freeze record (registration §13)
+## Current freeze record (registration §13)
 
 | Item | sha256 |
 |---|---|
-| `joulewise/n1_edge_analysis.py` | `6aaf6ea8791e4bb7bf34f89318cfa818de6aff9386b69653a01bfc613b9fc4de` |
+| `joulewise/n1_edge_analysis.py` | `dd37a80e7998d3e22592f5f4d1dcb21cec45cdf40cf56b910c95b828f282547c` |
 | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 
-The analysis hash changed in round 2 (lead, 2026-12-04 06:42), which added
-the unobserved-contention count and sentence. The round-1 analysis hash was
+The historical round-2 change (lead, 2026-12-04 06:42) added the
+unobserved-contention count and sentence and yielded
+`6aaf6ea8791e4bb7bf34f89318cfa818de6aff9386b69653a01bfc613b9fc4de`.
+The round-1 analysis hash was
 `9a87d9557db32f33e707de56df1cf9e068d16e4ae62e3d75a0cd95603c3d60df`.
 Every hash in §13 matched its file at this handoff: the two above plus the
 reused enclosure, reducer, bundle reader, pulse fit, distributions, identity
@@ -171,3 +173,31 @@ control passed the finalizer module with a different worker grouping.
 
 The local run was limited to N1 under `taskpolicy -c utility`.
 The PR record lists the builder models and the pending Mythos 5.2 gate.
+
+## Round 4 (Sol 6.2, 2026-12-04)
+
+The Mythos 5.2 executing gate at `d62040493` returned `CHANGES_REQUIRED`.
+The same seat wrote RL-243. Its report is
+`mythos-gate-pr1008-1204/REPORT.md`. The earlier Sol 6.2 registration and
+executing code reviews are `sol-review-pr1008-reg-1204/REPORT.md` and
+`sol-review-pr1008-code-1204/REPORT.md`. The lead owns the round-4 delta check.
+
+| Gate finding | Disposition |
+|---|---|
+| H1 | Registered a 0.65 s quiet wait and exercised the projected grid at all four phases across synthetic alignments and width jitter. Marked the 0.40 s V1 shortage fixture as deliberately shorter. The #1007 builder owns the matching harness change. |
+| M1 | The registration freezes at S0. RUN_STATE and the run record carry the pin and kit commitments, bound by the separate freeze manifest. Named the frozen checkout and rehearsed it synthetically. A production-path test refuses an in-file addendum. |
+| M2 | Removed the unreachable clock-step claims in §5.1 and the S0 table. Verified the first round-4 commit kept the analysis digest `dd8b26f94c15bfb9445fb677304847136a80ac6e4543b28b4490ba0ef035ff37`. |
+| M3 | The #1007 harness seat owns the operator instructions for the executable smoke gate. |
+| L1 | Whenever any E1 cell is estimable, render the Part 1 limitation. The full comparison still requires all four cells, both unflagged prefix checks and an exact roster. |
+| L2 | The production CLI emits a receipt notice and exit status. Before S0, the lead assigns a publisher to commit the unopened record on receipt. The magistrate preserves handoff time and the lead records the reason for delay. |
+| L3 | Registered that the current harness emits `not_wired`. E2 and E3 will be NOT ESTIMABLE on that path. |
+| L4 | Reject a cutoff-main commit with a committer timestamp after the inclusive deadline. Main's actual state at cutoff comes from GitHub activity. |
+| L5 and selector nits | Reject incompatible structural evidence, reconcile commits found on main with supplied references, require evidence of a completed counted run for form (c), and use the actual first entry to main for the registration date. Tests exercise the selector against synthetic Git history. |
+| Publication and display nits | Added the fixed included-refusal sentence, the sensitivity display rule, the unflagged prefix interval and decision-preserving display precision. Cleaned up the label and stale prose. |
+| Schema title and trailers | Preserved the shared, pinned rows schema as allowed by the gate. Identified Sol 6.2 in the new commit bodies and the PR builder record. Kept the required Opus co-author and session trailers. |
+| Stale hash | Updated the current freeze table above and kept the historical digests in the handoff chronology. |
+
+The analysis digest in §13 changed for the output, receipt and selector
+work, including the verified run-record identity fields. The estimator,
+interval rules, admission, smoke predicates and shared schema are unchanged.
+This round used synthetic inputs and the hosted checks. No hardware ran.
