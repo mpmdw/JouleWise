@@ -5,6 +5,7 @@ from fractions import Fraction
 import hashlib
 import io
 import json
+import math
 from pathlib import Path
 import statistics
 import subprocess
@@ -26,6 +27,95 @@ def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value), encoding="utf-8")
     return path
+
+
+def frozen_source(root, case):
+    # Extract only Python source from the frozen branch. CI fetches all refs.
+    exists = subprocess.run(["git", "cat-file", "-e", f"{BYTES_SOURCE}:joulewise/bytes_analysis.py"],
+                            cwd=ROOT, capture_output=True)
+    if exists.returncode:
+        case.skipTest("pinned BYTES source ref is absent from this checkout")
+    source = root / "bytes-source"
+    archive = subprocess.check_output(["git", "archive", BYTES_SOURCE, "joulewise"], cwd=ROOT)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+        for member in files:
+            if member.isfile() and member.name.endswith(".py"):
+                path = source / member.name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(files.extractfile(member).read())
+    return source
+
+
+def packwide_fixture(root, shortfall=False):
+    """Run in a subprocess with the frozen branch on the import path."""
+    from joulewise import bytes_analysis as ba
+
+    model_specs = [
+        {"model": f"synthetic-{i}", "role": "fit" if i < 3 else "heldout",
+         "tier": i < 6, "moe": i in (6, 7, 8)} for i in range(9 if shortfall else 10)
+    ]
+    manifest = {"models": model_specs, "synthetic": True}
+    drift = {"test7_passed": True, "boundaries": {
+        boundary: {"families": {"gross": {"allowance_j": 0.1}}} for boundary in ba.BOUNDARIES}}
+
+    def pass_cells(divisor):
+        rows = []
+        for i, model in enumerate(model_specs):
+            duration = 512 * (1, 2, 4, 8, 6, 5, 7, 11, 9, 3)[i]
+            resident = (1, 3, 4, 12, 7, 11, 15, 17, 14.1, 17)[i]
+            scatter = 0 if i < 3 else 3 if i in (3, 8) else 0.8
+            for pass_id in (1, 2):
+                center = 100 + 40 * (i + 1) + (11.5 if i == 3 else i % 3 if i > 3 else 0) + pass_id
+                records = []
+                for stratum, width in (("repeat", 1), ("quad", 4)):
+                    for unit in range(10):
+                        for member in range(width):
+                            rails = center + (unit - 4.5) * scatter
+                            rest = 60 + 17 * i + i % 4 + (unit - 4.5) * scatter
+                            records.append({
+                                "run_id": f"{stratum}-{unit}-{member}", "stratum": stratum, "unit_id": unit,
+                                "duration_s": duration, "rails_j": rails, "rails_anchor_j": 0.05,
+                                "rails_interpolation_j": 0.07, "flags": [], "operative": {},
+                                "neg8_inputs": drift,
+                                "meter": {"gross_j": rails + rest, "phase_edge_j": 0.06,
+                                          "battery_gross_j": 0.0, "battery_phase_edge_j": 0.0,
+                                          "offset_bound_j": 0.01, "offset_sensitivity_w": 0.03},
+                            })
+                for boundary in ba.BOUNDARIES:
+                    base = {**model, "pass_id": pass_id, "session_id": f"synthetic-pass-{pass_id}",
+                            "boundary": boundary, "basis": "gross primary", "selection": "primary",
+                            "bytes": i + 1, "resident": resident}
+                    if shortfall and i == 8 and boundary == "rest" and pass_id == 2:
+                        rows.append({**base, "status": "unavailable", "reason": "synthetic pass refusal"})
+                    else:
+                        rows.append({**base, **ba._phase_cell(records, [], records, boundary, False,
+                                                               h1_family=divisor)})
+        return rows
+
+    def evaluate(divisor):
+        points = ba.combine_passes(pass_cells(divisor))
+        frozen = ba.frozen_predictions([p for p in points if p["role"] == "fit"], manifest)
+        return points, ba.evaluate(points, frozen)
+
+    h1_size = ba.h1_checks(manifest)
+    points, registered = evaluate(h1_size)
+    families = [{k: row[k] for k in ("selection", "basis", "boundary", "n", "k")}
+                for row in registered["h2"] if row["analysis"] == "primary"]
+    divisor = sum(h1_size + row["k"] for row in families)
+    widened_points, widened = evaluate(divisor)
+    rails = {p["model"]: p["power"] for p in widened_points if p["boundary"] == "rails"}
+    widened["h2"] = {boundary: ba.h2([p for p in widened_points if p["boundary"] == boundary],
+                                      rails, boundary=boundary, family_size=divisor)["primary_intervals"]
+                     for boundary in ba.BOUNDARIES}
+    write_json(root / "manifest.json", manifest)
+    write_json(root / "model_estimates.json", points)
+    write_json(root / "analysis_record.json", {
+        "stage": "all", "synthetic": True, "manifest_sha256": ba.digest(manifest),
+        "bytes_analysis_sha256": {"evaluating": hashlib.sha256(Path(ba.__file__).read_bytes()).hexdigest()},
+        "H1_checks": h1_size, "H2_intervals": families})
+    for name, rows in registered.items():
+        write_json(root / f"{name}.json", rows)
+    write_json(root / "expected_packwide.json", widened)
 
 
 def exact_gram_inverse(design):
@@ -272,20 +362,7 @@ class ExploreTests(unittest.TestCase):
         self.assertEqual(out[2]["reason"], "model/basis/boundary absent")
 
     def test_h2_imports_registered_code_and_rebuilds_subpack_points(self):
-        # Use Git only to access the separate source package. No data files
-        # from that tree are extracted, and the test never fetches over the network.
-        exists = subprocess.run(["git", "cat-file", "-e", f"{BYTES_SOURCE}:joulewise/bytes_analysis.py"],
-                                cwd=ROOT, capture_output=True)
-        if exists.returncode:
-            self.skipTest("pinned BYTES source ref is absent from this checkout")
-        source = self.root / "bytes-source"
-        archive = subprocess.check_output(["git", "archive", BYTES_SOURCE, "joulewise"], cwd=ROOT)
-        with tarfile.open(fileobj=io.BytesIO(archive)) as files:
-            for member in files:
-                if member.isfile() and member.name.endswith(".py"):
-                    path = source / member.name
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(files.extractfile(member).read())
+        source = frozen_source(self.root, self)
 
         sessions = [{"session_id": f"synthetic-{pack}", "pack_id": pack, "pass_id": int(pack[-1])}
                     for pack in ("bytes-s1-p1", "bytes-s2-p1", "bytes-s1-p2")]
@@ -371,6 +448,113 @@ h2 = dict(ba.h2(points, {}, boundary="rails"), **{
         self.assertIn("singular", row["power_scale_fits"]["resident_extended"]["reason"])
         backend.write_text("raise AssertionError('mismatched source must not execute')\n")
         self.assertIn("SHA-256 disagrees", self.cli(*args, expected=2)["reason"])
+
+
+class PackwideTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.source = frozen_source(self.root, self)
+        self.markdown = self.root / "table.md"
+
+    def fixture(self, shortfall=False):
+        subprocess.run([sys.executable, "-B", "-c", """
+from pathlib import Path
+import sys
+sys.path[:0] = sys.argv[1:3]
+from tests.test_p1_explore import packwide_fixture
+packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True')
+""", str(self.source), str(ROOT), str(self.root), str(shortfall)], cwd=self.root, check=True)
+
+    def cli(self):
+        return subprocess.run([sys.executable, "-B", str(SCRIPT), "x5-packwide", str(self.root),
+                               "--manifest", str(self.root / "manifest.json"), "--bytes-source", str(self.source),
+                               "--markdown", str(self.markdown)], cwd=self.root, capture_output=True, text=True)
+
+    def assert_frozen_table(self, divisor):
+        result = self.cli()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output["packwide_divisor"], divisor)
+        self.assertEqual(output["selection"], "primary")
+        self.assertEqual(output["basis"], "gross primary")
+        self.assertEqual(output["label"], "exploratory (post hoc, reviewer response)")
+        self.assertEqual(output["table"], "Table [P1-PACKWIDE]")
+        registered = {name: json.loads((self.root / f"{name}.json").read_text())
+                      for name in ("h1", "moe", "h2")}
+        widened = json.loads((self.root / "expected_packwide.json").read_text())
+        markdown = self.markdown.read_text()
+        self.assertIn("Table [P1-PACKWIDE]", markdown)
+        self.assertIn(f"Pack-wide divisor = {divisor}", markdown)
+        self.assertEqual([row["boundary"] for row in output["boundaries"]], ["rails", "DC input", "rest"])
+        for row in output["boundaries"]:
+            boundary = row["boundary"]
+            h1_size, h2_size = row["registered_h1_divisor"], row["registered_h2_divisor"]
+            for name, rows in (("registered", registered), ("packwide", widened)):
+                words = [{"model": w["model"], name: w.get("word", "missing")} for w in rows["h1"]
+                         if w["role"] == "heldout" and w["pass_id"] == "mean" and w["boundary"] == boundary]
+                self.assertEqual([{"model": w["model"], name: w[name]} for w in row["heldout_words"]], words)
+                answer, = [item for item in rows["moe"] if item["boundary"] == boundary]
+                self.assertEqual(row["answer"][name], answer["answer"])
+                if name == "registered":
+                    h2, = [item for item in rows["h2"]
+                           if item["boundary"] == boundary and item["analysis"] == "primary"]
+                    self.assertEqual(h2_size, h2["k"])
+                    intervals = h2["primary_intervals"]
+                else:
+                    intervals = rows["h2"][boundary]
+                self.assertEqual([{"term": i["term"], name: i[name]} for i in row["primary_h2_intervals"]],
+                                 [{"term": i["term"], name: [i["lower"], i["upper"]]} for i in intervals])
+            for word in row["heldout_words"]:
+                self.assertIn(f"| {boundary} | {word['model']} | {h1_size} | {word['registered']} | "
+                              f"{word['packwide']} |", markdown)
+            answer = row["answer"]
+            self.assertIn(f"| {boundary} | Active or resident | {h1_size} | {answer['registered']} | "
+                          f"{answer['packwide']} |", markdown)
+            for interval in row["primary_h2_intervals"]:
+                self.assertIn(f"| {boundary} | {interval['term']} | {h2_size} | {interval['registered']} | "
+                              f"{interval['packwide']} |", markdown)
+        return output
+
+    def test_registered_replay_and_packwide_word_flip(self):
+        self.fixture()
+        output = self.assert_frozen_table(92)
+        word, = [word for word in output["boundaries"][0]["heldout_words"] if word["model"] == "synthetic-3"]
+        self.assertEqual(word, {"model": "synthetic-3", "registered": "neither", "packwide": "bytes"})
+        self.assertEqual(output["boundaries"][0]["answer"], {"registered": "active", "packwide": "mixed"})
+
+    def test_shortfall_recomputes_the_divisor(self):
+        self.fixture(shortfall=True)
+        self.assert_frozen_table(80)
+
+    def test_mismatches_refuse_with_only_the_sentence(self):
+        self.fixture()
+        for filename in ("h1", "moe", "h2", "analysis_record", "model_estimates"):
+            with self.subTest(filename=filename):
+                path = self.root / f"{filename}.json"
+                before = path.read_text()
+                rows = json.loads(before)
+                if filename == "h1":
+                    next(row for row in rows if row["role"] == "heldout")["word"] = "wrong"
+                elif filename == "moe":
+                    rows[-1]["answer"] = "wrong"
+                elif filename == "h2":
+                    interval = rows[-1]["primary_intervals"][-1]
+                    interval["upper"] = math.nextafter(interval["upper"], math.inf)
+                elif filename == "analysis_record":
+                    rows["H2_intervals"][1]["k"] += 1
+                else:
+                    point = next(row for row in rows if row["boundary"] == "rails" and row["model"] == "synthetic-3")
+                    point["passes"][1]["variance"] *= 2
+                write_json(path, rows)
+                result = self.cli()
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual(result.stdout, "Exact reproduction of the registered words, answers and primary "
+                                 "intervals failed, so Table [P1-PACKWIDE] is unavailable.\n")
+                self.assertEqual(result.stderr, "")
+                self.assertFalse(self.markdown.exists())
+                path.write_text(before)
 
 
 if __name__ == "__main__":
