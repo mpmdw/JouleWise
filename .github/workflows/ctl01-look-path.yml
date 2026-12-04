@@ -19,6 +19,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  instrument-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Read a synthetic ledger written by the pinned instrument executor
+        run: |
+          executor_ref=$(jq -er '.instrument_commit | select(test("^[0-9a-f]{40}$"))' \
+            docs/process/cadence/looks/lm-ctl-01.hold-reasons.v1.json)
+          git fetch --no-tags --depth=1 origin "$executor_ref"
+          executor_dir=$(mktemp -d "$RUNNER_TEMP/ctl-executor.XXXXXX")
+          git archive "$executor_ref" -- joulewise \
+            scripts/cadence_description_run.py scripts/gen_current.py scripts/run_state_items.py \
+            tests/__init__.py tests/host_command_guard.py tests/contracts/__init__.py tests/contracts/description_looks \
+            docs/process/cadence/looks/{filler-kit-registry,look-kit-commitments.v2,look_manifest.v2.schema}.json \
+            docs/process/cadence/looks/lm-inst-01.{stage1,stage1-evidence,output,restricted}.schema.json \
+            | tar -x -C "$executor_dir"
+          cd "$executor_dir"
+          python3 -B "$GITHUB_WORKSPACE/tests/contracts/cadence_looks/ctl_instrument_ledger.py" -v
+
   frozen-print:
     runs-on: ubuntu-latest
     timeout-minutes: 20
