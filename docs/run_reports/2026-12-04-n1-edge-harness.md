@@ -13,6 +13,11 @@ teardown, fresh soak, feed polling, fence admission and operational desk
 projection. The N1 child uses Part 1 idle admission and cooldown. It does
 not use the legacy R1 workload's CPU-load redo rule.
 
+The pin-A readiness implementation for KM003C is in
+`joulewise/cadence/meter.py`. Main already provides the meter launcher and
+process supervisor. A synthetic readiness test requires a fresh complete
+batch and checks that a truncated batch does not satisfy readiness.
+
 The sampler callback hooks pinned mlx-lm 0.31.3 before decode lookahead.
 The native stream uses its stock model and sampler path. The N1 timestamp
 row records the live clock-grid forecast, the final realized support

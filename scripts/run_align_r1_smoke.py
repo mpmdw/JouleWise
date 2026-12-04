@@ -35,6 +35,7 @@ if str(ROOT) not in sys.path:
 
 from joulewise.align.apple import powermode, v4_registration as reg
 from joulewise.b5 import driver
+from joulewise.cadence import meter
 from scripts import align_r1_rehearsal as r1, launch_align_r0 as launcher, run_night as night
 
 # The parent reserves another 190 s for emergency teardown before the fence
@@ -239,7 +240,7 @@ class MeterFeed:
             if not started:
                 raise ValueError("KM003C supervisor could not start")
             with register_child_before_interrupt():
-                readiness = driver.await_meter_ready(self.supervisor, driver.MeterLiveness(
+                readiness = meter.await_meter_ready(self.supervisor, meter.MeterLiveness(
                     self.output.joinpath(*driver.METER_STREAM_DIR)))
             if not readiness["ready"]:
                 raise ValueError(f"KM003C has no fresh DC-in sample batch: {readiness}")

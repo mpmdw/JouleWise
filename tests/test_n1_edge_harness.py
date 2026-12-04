@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
 from joulewise.adapters.n1_timing import ARM_ENV, PhaseReference
-from joulewise.cadence import kit, legs, n1_edge as n1, queue
+from joulewise.cadence import kit, legs, meter, n1_edge as n1, queue
 from joulewise.clock import FakeClock
 from scripts import cadence_legs_runner as runner, launch_cadence_span as launcher, n1_edge_kit, n1_leg_runtime
 from tests.test_mlx_runtime import FakeTokenizer, make_config
@@ -262,3 +262,24 @@ class KitTests(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 rows = [(out_dir / file).read_bytes().replace(str(out_dir).encode(), b"$OUT") for file in files]
                 self.assertEqual(n1.digest(b"\0".join(rows)), "".join(digest_parts))
+
+
+class MeterTests(unittest.TestCase):
+    def test_meter_readiness_requires_a_fresh_complete_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stream = root / "stream-001.jsonl"
+            header = {"k": "h", "status": "streaming", "start_raw_ns": 99_000_000_000,
+                      "start_mono_ns": 99_000_000_000}
+            stale = {"k": "b", "n": 1, "p": "0" * 40, "rx": 70_000_000_000}
+            fresh = stale | {"rx": 99_500_000_000}
+            stream.write_text(json.dumps(header) + "\n" + json.dumps(stale) + "\n" + json.dumps(fresh))
+            liveness = meter.MeterLiveness(root, clock=lambda: 100, raw_clock=lambda: 100_000_000_000)
+            liveness.check()
+            self.assertEqual(liveness.last_sample, 70)
+            with stream.open("a") as handle:
+                handle.write("\n")
+            supervisor = SimpleNamespace(poll=lambda: None, process=SimpleNamespace(poll=lambda: None))
+            with patch.object(meter.time, "monotonic", return_value=100):
+                self.assertEqual(meter.await_meter_ready(supervisor, liveness),
+                                 {"ready": True, "last_sample_monotonic_s": 99.5})
