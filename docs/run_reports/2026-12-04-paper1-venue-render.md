@@ -6,7 +6,7 @@ Build Paper 1 from its existing Markdown with the `pdf` command of
 `docs/paper/build/build_paper.py`. The two-column profile produces a main PDF
 and a one-column supplement. The single-column profile includes the supplement
 after the references. The division moves Tables S1–S9 and Appendices A onward
-into the supplement. Tables 1, 6 and 6a use full-width pages in the two-column edition. The draft displays the existing FILL slots and two
+into the supplement. Tables 1, 6 and 6a use full-width pages in the two-column edition. Figures span both columns to keep diagram labels readable. The draft displays the existing FILL slots and two
 placeholders for the separately produced BYTES plots.
 
 The render check validates Markdown table structure, records every table row
@@ -31,7 +31,7 @@ The focused checks passed with seat-local Pandoc 3.1.3, Tectonic 0.17.0,
 pypdf and a PyMuPDF SVG conversion shim. No system-wide packages were
 installed. The checker counted 22 source tables, and both layouts verified
 279 table rows, 27 bibliography entries and 189 PDF destinations. The local
-page counts were 39 main plus 14 supplement, and 64 for the combined
+page counts were 40 main plus 14 supplement, and 64 for the combined
 single-column PDF. Three synthetic regression cases passed. The local TeX
 logs retained some horizontal overflow advisories, with no missing glyphs or
 oversize floats. The venue class and final page budget are lead choices.

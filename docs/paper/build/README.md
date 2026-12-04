@@ -16,7 +16,8 @@ python3 -B docs/paper/build/build_paper.py pdf --layout arxiv
 
 - `twocolumn` writes `paper1.pdf` and `paper1-supplement.pdf` under
   `out/twocolumn/`. Keep the two files together so their named PDF links
-  can resolve. Tables 1, 6 and 6a use full-width pages for their longer ledgers.
+  can resolve. Figures span both columns. Tables 1, 6 and 6a use full-width pages
+  for their longer ledgers.
 - `arxiv` writes a single `paper1.pdf` under `out/arxiv/`. The supplement
   follows the bibliography. Tables S1–S9 and the manuscript's appendices
   go in the supplement in both layouts.

@@ -251,12 +251,15 @@ def manuscript_image(source, target):
     return path
 
 
-def figure(name, image, alt, width="\\linewidth"):
+def figure(name, image, caption_block, *, pending=None):
     if image:
-        content = [raw(rf"\includegraphics[width={width},height=.47\textheight,keepaspectratio]{{{image}}}")]
+        contents = raw(rf"\includegraphics[width=.97\linewidth,height=.48\textheight,keepaspectratio]{{{image}}}")
     else:
-        content = [raw(rf"\PaperMissingFigure{{{alt}}}")]
-    return [anchor(name), raw(r"\begin{center}"), *content, raw(r"\end{center}")]
+        contents = raw(rf"\PaperMissingFigure{{{pending}}}")
+    return [
+        raw(r"\PaperBeginFigure"), anchor(name), contents,
+        raw(r"\par\smallskip\small\RaggedRight"), caption_block, raw(r"\PaperEndFigure"),
+    ]
 
 
 def partition(document, source, work, figure_dir, final):
@@ -349,10 +352,13 @@ def partition(document, source, work, figure_dir, final):
             stage_image(image, work / filename, work)
             register(name, part)
             figures += 1
-            rendered = figure(name, filename, "", ".95\\linewidth")
-            if i + 1 >= len(blocks) or not caption(blocks[i + 1], FIGURE_CAPTION):
-                rendered.append(node("Para", [node("Emph", alt)]))
-            parts[part].extend(rendered)
+            next_caption = caption(blocks[i + 1], FIGURE_CAPTION) if i + 1 < len(blocks) else None
+            if next_caption and next_caption[1] == match[1]:
+                i += 1
+                caption_block = blocks[i]
+            else:
+                caption_block = node("Para", [node("Emph", alt)])
+            parts[part].extend(figure(name, filename, caption_block))
         else:
             parts[part].append(block)
         if (kind == "Header" and plain(content[2]).startswith("7.5 ") and source == PAPER):
@@ -367,8 +373,8 @@ def partition(document, source, work, figure_dir, final):
                     raise BuildError(f"final build refused: Figure {number} asset {filename} is missing")
                 else:
                     image = None
-                parts[part].extend(figure(name, image, f"Figure {number} pending"))
-                parts[part].append(node("Para", [node("Emph", words(f"Figure {number}. {description}."))]))
+                caption_block = node("Para", [node("Emph", words(f"Figure {number}. {description}."))])
+                parts[part].extend(figure(name, image, caption_block, pending=f"Figure {number} pending"))
                 figures += 1
         i += 1
     return title, parts, targets, table_rows, figures
@@ -506,7 +512,7 @@ def rewrite(tree, targets, owner, layout, placeholders, source):
 TABLE_BLOCK = re.compile(r"\\PaperBeginTable\{(\d+)\}\s*(.*?)\\PaperEndTable", re.S)
 
 
-def lay_out_tables(tex, two_columns, expected):
+def lay_out_tex(tex, two_columns, expected):
     seen = Counter()
 
     def replace(match):
@@ -533,8 +539,13 @@ def lay_out_tables(tex, two_columns, expected):
     if seen != Counter(expected):
         raise BuildError("LaTeX table inventory differs from the manuscript")
     result = re.sub(r"\\PaperWideEnd\s*\\PaperWideStart", "", result)
-    return result.replace(r"\PaperWideStart", r"\onecolumn" if two_columns else "").replace(
+    result = result.replace(r"\PaperWideStart", r"\onecolumn" if two_columns else "").replace(
         r"\PaperWideEnd", r"\twocolumn" if two_columns else "",
+    )
+    opening = r"\begin{figure*}[!tp]" if two_columns else r"\begin{figure}[!htbp]"
+    closing = r"\end{figure*}" if two_columns else r"\end{figure}"
+    return result.replace(r"\PaperBeginFigure", opening + r"\centering").replace(
+        r"\PaperEndFigure", closing,
     )
 
 
@@ -641,7 +652,7 @@ def build(args):
             printed_fills += tex.count(r"\PaperFillSlot{")
             table_indices = {int(match[1]) for block in blocks if block["t"] == "RawBlock"
                              if (match := re.fullmatch(r"\\PaperBeginTable\{(\d+)\}", block["c"][1]))}
-            tex = lay_out_tables(tex, meta["twocolumn"]["c"], table_indices)
+            tex = lay_out_tex(tex, meta["twocolumn"]["c"], table_indices)
             expected_rows = {(index, row) for index in table_indices for row in range(1, rows[index] + 1)}
             compile_pdf(name, tex, work, args.engine, expected_rows)
 
