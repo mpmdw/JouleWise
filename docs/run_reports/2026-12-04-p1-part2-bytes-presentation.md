@@ -91,21 +91,35 @@ RUN_STATE.md and TASK_QUEUE.md are untouched.
 
 ## Round 2 (lead's brief, 2026-12-04 03:56 PST)
 
-Commit `1f07ae113` on the same branch. Line numbers below are at that commit.
+Commit `1f07ae113` on the same branch. The line numbers in the table below are at that commit.
 
-**Update from main.** Main gained PR #991 (`cf0691f54`), which changes `paper1.md` and the generated `fill_index.md`;
-GitHub then marked this PR as conflicting, so CI could not run. A rebase of a pushed branch needs a force push, which the
-standing rules forbid. Instead, main is merged into the branch (merge commit `c5e051b69`), following
-`docs/process/TRIM_REPORT.md` §9 ("merge main into the branch first and re-run CI"). I read the standing rule's "no
-merge" as "do not merge a PR into main".
-- `paper1.md` merged without conflict; main's paper blob is byte-identical to PR #991's head `e1cd50f5c`, already
-  merge-checked below.
-- `fill_index.md` was regenerated from the merged paper. The merged FILL id set is exactly main's ids plus
-  P1-BY-AR-MISSES and P1-BY-FITRANGE.
-- `RUN_STATE.md` and `docs/process/CURRENT.json` arrive from main unchanged. The PR's net diff against main is this
-  paper, its index and this report.
-- At the merge head, add 11 to the Figure 4 caption lines, 29 to the §7.3-§7.5 lines (1362-1903) and 34 to the
-  Appendix C lines.
+**Updates from main.** A rebase of a pushed branch needs a force push, which the standing rules forbid. So main was
+merged into the branch twice, following `docs/process/TRIM_REPORT.md` §9 ("merge main into the branch first and re-run
+CI"). I read the standing rule's "no merge" as "do not merge a PR into main". Each time, the generated `fill_index.md`
+conflicted, which marked the PR as conflicting and kept CI from running.
+- `c5e051b69` merges `cf0691f54` (PR #991). Main's paper blob equals PR #991's head `e1cd50f5c`, which was already
+  merge-checked.
+- `98fed50f1` merges `0743e6c9d` (PRs #995, #996 and #1001). Main's `scripts/p1_explore.py` equals PR #1001's head
+  `12ea4b11d`, the one the exploratory placeholders cite.
+- In both merges `paper1.md` merged without conflict, and each merge commit only regenerates `fill_index.md`.
+- `RUN_STATE.md` and `docs/process/CURRENT.json` arrive from main unchanged. The merged FILL id set is exactly main's ids
+  plus P1-BY-AR-MISSES and P1-BY-FITRANGE.
+
+**After PR #995 landed** (commit `65380f435`):
+- The Multiplicity paragraph's `Table [P1-FAMILY-TABLE]` now reads "Table 15".
+- Table 15 moves directly below that paragraph, beside registration §10's sentence, as RL-237 item 2 asks. Its lead-in
+  drops the "no pack-wide claim" clause, which PR #995's paragraph already states.
+- The RL-239 row is entered in `docs/bytes/DEVIATION-LOG.md`.
+- The removed-endings check was re-run over the whole merged paper: none of the five removed endings appears anywhere,
+  including main's new text.
+
+At head `65380f435`, add these offsets to the table's line numbers:
+- 11 for the Figure 4 caption and §7.3 H1-H2 (to 1407);
+- 29 for 1497-1825;
+- 31 for the exploratory placeholders;
+- 36 for Appendix C.
+
+Table 15 itself is now at 1432-1458.
 
 **Blind status.** Unchanged: no BYTES value was read.
 - Sources: RL-237 (`ddcece181`) and RL-239 (`f331fa3a5`); the lead's fix list; the three simulated reviews; the stale-text
@@ -141,12 +155,11 @@ Verification:
 - **Merges:** `git merge-file` merges this paper cleanly with the heads of PRs #991, #995, #997, #998 and #999 one at a time. Applied in sequence, the only conflicts are among those PRs themselves (#991/#995, #995/#999, #998/#999); they appear without this PR too and none touches its lines.
 - **Not run:** the HTML build, because `markdown_it` is not installed here.
 
-### Deviation-log row for RL-239: drafted, not entered
+### Deviation-log row for RL-239: entered after PR #995 landed
 
-The public post-release log `docs/bytes/DEVIATION-LOG.md` exists only in open PR #995. Adding it here would
-create an add/add conflict (checked with `git merge-file`). I cannot resolve that conflict without a merge or
-a force push, and the file is outside this region. Append this row to that log after PR #995 lands; it follows
-the log's columns and quotes RL-239's disclosure:
+While `docs/bytes/DEVIATION-LOG.md` existed only in open PR #995, adding it here would have been an add/add conflict.
+The row was therefore drafted here first. Once PR #995 landed, the row below was appended to that log (`65380f435`). It
+follows the log's columns and quotes RL-239's disclosure:
 
 ```
 | 2026-12-04, simulated systems, measurement and statistics reviews and the PR #1004 review, none of which had seen the stage-2 outputs | Branch texts 6.5.W1, W2, W5, A1 and A2, written before the outcome, ended with mechanism readings that the registered word and answer rules do not test: each rule tests one line's directional miss, and `active` is printed when both the resident and the bytes pattern hold. | The branches keep their first sentences and words; RL-239's literal directional readings and precedence note replace the endings, and the new fill P1-BY-AR-MISSES prints the bytes and time misses. No word, estimator, threshold, population or decision rule changes. The lead had read the released BYTES stage-2 outputs (RL-201 §4.4) before writing this ruling. The ruling is triggered by four reviews that did not see those outputs, all made between 01:27 and 02:56 PST on 2026-12-04. | [RL-239](https://github.com/mpmdw/JouleWise/blob/f331fa3a5/docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md#L29612-L29643) |
@@ -154,13 +167,11 @@ the log's columns and quotes RL-239's disclosure:
 
 ### Round-2 handoffs
 
-- **After PR #995 lands:**
-  - In its Multiplicity paragraph, replace `Table [P1-FAMILY-TABLE]` with `Table 15` (comment at 1469 here, 1498 at the merge head).
-  - Append the row above to its deviation log.
+- **After PR #995: done here.** The placeholder is resolved to Table 15, and the RL-239 log row is entered.
 - **PR #994 (renderer):**
   - Render `P1-BY-AR-MISSES` (RL-239 item 4) for A1 and A2.
   - `P1-BY-FITRANGE` is a descriptive fill, from Table 7 (b, R) and Table 8 (τ).
-- **PR #1001 (lead run):** the two placeholders name the `h2-sens` and `quant-pair` outputs they expect.
+- **PR #1001 (merged; lead run):** the two placeholders name the `h2-sens` and `quant-pair` outputs they expect.
 - **PR #1004 (scaffold):** its item 5 places the envelope naming at §7.3. Here it sits at first use, in the Figure 4
   caption, and §7.3 uses "envelope" after it.
 - **Research lead:** the round-1 branch-gloss question is answered by RL-239. The rest-boundary answer still has no
