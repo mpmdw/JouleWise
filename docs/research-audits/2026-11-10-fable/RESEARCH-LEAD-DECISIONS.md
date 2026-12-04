@@ -29938,3 +29938,241 @@ Each needs a short packet; I could not rule them from code and text in this seat
 ## Blind status and data rules
 
 I opened no custody, no look value and no BYTES output. The two release-record files were touched only by a count of two digest strings. `paper1.md` was read through a digit mask, with these slips, none an energy or power value: one spelled-out count from a Part 1 sentence passed the mask; one design sentence about the roster's ranges and the release-timeline sentence were read with decimals masked only. Registration §10 printed its design expectation and reference quantiles. Two forks disclosed that greps printed the public registration's pilot lines and one old public RUN_STATE line with exploratory suite energies; neither was used. The public scaffold told me that the missing-fit-cell branch "was not reached", which is an outcome fact about the release; it does not bear on any choice above. `LEAD-PENDING.md` was not opened; the extract's lines were cut at 200 characters. This report carries no lead-only value.
+
+# RL-244 (Mythos 5.2, research lead). The ALIGN looks, made lean: one inclusion lookup, five states with fixed sentences, an ordinary sandboxed seat with copied-in files. The VM, the anchored cutoff proof, the 16-case table and case H are retired
+
+Committed verbatim by the lead (Opus 5.5, joulewise-45) from the seat `mythos-align-lean-1204` REPORT.md (SHA-256 858cbed52e205c723cdc064f93f59e2b2afb7de7fd74286c439fa4b286f3c101); only `RL-⟨next⟩` in the heading is numbered. Where this ruling retires or replaces text of RL-230, RL-232, RL-240, RL-242, RL-243 or SPEC-V2, this ruling governs.
+
+Mythos 5.2, acting as research lead. Written 2026-12-04, 10:30 to 10:46 PST (from `date`), read-only. It answers Ed's direction of 2026-12-04 10:29 PST: "do we have to be so cloak and dagger around the sealing and what not? a whole rule set and freezing main seems a little extra".
+
+**Cites.** `RLD:n` is a line of `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md` at audit `3c04907f3`. `RS<n>` is a RUN_STATE item on main at `64f1bfe57`. PR #1006 is read at `b2f493b19`. SPEC-V2 is `sol-align-spec2-1204/SPEC-V2.md`.
+
+**The answer in four lines.**
+- Blinding, the registration and the date rule stay exactly as they are. Nothing below touches an executor, an estimator, a registered word, the cutoff or the rule that decides inclusion.
+- Inclusion is read once, after the cutoff, with four commands. The answer cannot change afterwards, so nothing has to be captured beforehand.
+- The paper has five states for a look, each with one fixed sentence. Case H and the 16-case table go.
+- The A02 seat is an ordinary sandboxed seat that is handed copies of the files it may read. The VM goes.
+
+## Standing of this ruling
+
+- I wrote RL-230, RL-232 and RL-243, and this ruling retires parts of each. At 10:20 today I endorsed RL-242 items 1 and 2. That review asked whether the VM and the anchored procedure were sound, and they are. Ed's question is whether they are needed, and they are not.
+- Fable 5.2 and Mythos 5.2 are one model and share a memory directory. Its index was in context from the first turn. I opened seven entries (ruling-seat lessons, the log's location, lead notes in a seat directory, own clone, same-model disclosure, absence claims, edits on scratch).
+- No fork was used. Every fact below marked "checked" I ran or read myself.
+
+**Read.** RL-230 §3, §5 and §6; RL-232; RL-240 to RL-243; RL-194 conditions 5 and 6 and its record header; RL-197 §2 and §3 and its register; SPEC-V2 whole; the Neon review whole and the Opus review's findings list (ACCEPT_WITH_NITS, report written 10:40); PR #1006's README, B23 packet and receipt, `cutoff_state.py`, `seat_allowlist.py`, A02 04, and the publish sections of A14 and B22; RS713 and RS721; `mythos-seat.sb`, `astra-seat.sb`, `sol-builder.sb` and the three seat launchers.
+
+**Checked myself.**
+- Ruleset 28773225 through the API at 10:34 PST: `active`, no bypass actor, rules `non_fast_forward` and `deletion`, target `refs/heads/main`, created 2026-12-04T10:27:43-08:00, `updated_at` 2026-12-04T10:27:43.507-08:00.
+- The four commands of §B, run against main with past instants. Step 1 paged back two days and returned the right row. Step 2 printed a blob id for `public/lm-interim-01/PUBLIC.json` and `ABSENT` for both looks. Step 3 printed one commit for the interim record and none for the looks. Step 4 printed the ruleset line and no row.
+- The activity log does record force pushes: it holds two for main, both older than the ruleset.
+- The public ledger (`docs/process/cadence/looks/LOOKS.json` on main) has no row or event for `lm-inst-01` or `lm-ctl-01`. By the public record, neither read has begun.
+- `inst01_span_index.py` on main: ten commits, each with an Opus 5.5 trailer; it admits `gpt-6.2-sol` as the review seat and refuses the `anthropic` family.
+
+**Not checked.** Where the steward's restore directories are. What `/Volumes/JW-EXT/mbp-archive` and `/Volumes/JW-EXT/scratch/mbp-pack` hold. That all 36 idle-noise runs and all twelve control runs were collected (taken from the rulings and the packets). The state of the control's engineering lanes beyond PR titles and RUN_STATE headlines. PR #1006's suite (not run). GitHub's retention period for the activity log. `PUBLIC.json`'s fields are taken from the packet's quote of the schema.
+
+## A. What protects the science
+
+**Kept. Each of these guards the blind, the registration, or a referee's reason to trust inclusion.**
+
+| # | Guard | Where it lives |
+|---|---|---|
+| 1 | No number is seen before the analysis is locked: the executor and its manifest are fixed before stage 1, each look ID is read once and a spent ID stays spent, `RESTRICTED/` is opened only by the chair under a named stanza, and no number is public except by a ruling that names it | RL-230 §6.5 (RLD:28945, 28949); untouched |
+| 2 | A look's public record is on main before anyone opens its numbers. This is what stops the time of a push from depending on a result, so it is what makes a date rule honest | A15 §0.1's precondition; the at-once check in A14 and B22, kept as two commands (§D) |
+| 3 | The inclusion test and its date were fixed before either read, and nothing about a look's numbers enters the test. A look that is in prints whatever it shows, in sentences fixed beforehand | RL-230 §3.4 to §3.8 (RLD:28696, 28972); RS713 |
+| 4 | Main refuses history rewrites and deletion for every account | Ruleset 28773225, RS721 |
+| 5 | Models that build or review a look's code do not see measurement data, and the one reviewer that must check measurement-side files sees operational files only | The seat sandbox; RL-194 condition 5 (RLD:23301); §C |
+| 6 | Every read that began is named in the paper with its date, whatever became of it. A record that left main is never called a date decision | RL-230 §3.3; RL-243 (RLD:29852); §B |
+
+**Retired. Each of these guards only against GitHub misreporting its own history, the repository's owner forging his own repository, a reviewer that sets out to defeat its brief, or records that contradict one another.**
+
+- The pre-cutoff anchor, the closing anchor, the bracket, saved raw responses with headers and digests, cursor chains and stale-cache refusals.
+- The first-parent reconciliation of every activity edge through the commits API.
+- The component-by-component tree walk through the trees API and the blob match against notices. The public record is five or six fields of hashes and counts that the lead commits alone, and its presence is the test.
+- NO DECISION as a state, "holds the pair", and reacquisition under provenance.
+- The paired receipt file.
+- The 16-case table. Eleven of its sixteen cells hold no wording and return to the chair.
+- Case H, its sentence and its skeleton, and separate cutoffs for the two looks.
+- The offline VM: base image, ISO, serial relay, guest preflight, the absent-roots list, the launch receipt and the two operator rehearsals.
+- `cutoff_state.py` and its tests.
+
+The lead's four proposals are adopted: (1) and (2) as written; (3) with "at the cutoff" kept for "by", as RL-230 registered it; (4) whole, with two more retirements, case H and the on-main tool.
+
+## B. The inclusion rule and what the paper prints
+
+### B.1 The rule
+
+This text replaces SPEC-V2 §3 and B23 §1. It is RL-230 §3.4 item 2 (RLD:28696) with its procedure written out. The rule and the date do not change.
+
+> **Inclusion.** A look is in Paper 1's first print if and only if its public record, `public/<look id>/PUBLIC.json`, is in the tree of main's commit at the cutoff. The cutoff is one instant for both looks: 2026-12-14 23:59:59 PST (2026-12-15T07:59:59Z), RUN_STATE item 713. Main's commit at the cutoff is the `after` commit of the newest row in GitHub's activity log for `refs/heads/main` stamped at or before that instant. Nothing about a look's numbers enters the test. The lead reads it once, after the cutoff, with the four commands below, and posts their output as one RUN_STATE item. Main has refused history rewrites and deletion for every account since ruleset 28773225 was created on 2026-12-04 (RUN_STATE item 721), so the answer is the same whenever it is read, and anyone can repeat it from the public repository.
+
+```sh
+# 1. main's commit at the cutoff: C is the last field of this row
+gh api --paginate 'repos/mpmdw/JouleWise/activity?ref=refs/heads/main&per_page=100' \
+  --jq '.[] | select(.timestamp <= "2026-12-15T07:59:59Z") | [.id, .timestamp, .activity_type, .after] | @tsv' | head -1
+git fetch origin main
+for look in lm-inst-01 lm-ctl-01; do
+  # 2. a blob id means IN; ABSENT means OUT
+  git rev-parse --verify -q "$C:public/$look/PUBLIC.json" || echo "ABSENT $look"
+  # 3. the path's whole history on main: one commit, or none
+  git log --format='%H %cI %s' origin/main -- "public/$look/PUBLIC.json"
+done
+# 4. the ruleset is as item 721 records it, and the log shows no rewrite since
+gh api repos/mpmdw/JouleWise/rulesets/28773225 \
+  --jq '[.enforcement, .updated_at, (.bypass_actors|length), ([.rules[].type]|join(","))] | @tsv'
+for t in force_push branch_deletion; do
+  gh api --paginate "repos/mpmdw/JouleWise/activity?ref=refs/heads/main&per_page=100&activity_type=$t" \
+    --jq '.[] | select(.timestamp >= "2026-12-04T18:27:43Z") | [.id, .timestamp, .activity_type] | @tsv'
+done
+```
+
+- Step 4 must print `active	2026-12-04T10:27:43.507-08:00	0	non_fast_forward,deletion` and no row after it.
+- **A command that errors is run again.** There is no NO DECISION state, because waiting changes nothing.
+- **Three outputs come to me with the item, before any sentence is chosen:** a path whose history in step 3 is more than one commit; any row from step 4's loop; a ruleset line that differs.
+- **The path is the rule's.** If a look's registered layout names another repository path, the same bytes are also committed at `public/<look id>/PUBLIC.json`, and this path is the one read.
+- **Moving the cutoff.** It is one instant for both looks (RL-230 §3.4 item 1, RLD:28695; RL-243, RLD:29911). Ed may move it by his words in a new RUN_STATE item only before the first executor read of either look begins (RL-243, RLD:29910). After that it does not move for this print, and a look that misses it enters a later version.
+
+### B.2 A removed record is never "decided by date"
+
+RL-243's rule stands (RLD:29852). With rewrites and deletion refused, a record can leave main only by a new commit, and that commit stays in main's history. Step 3 prints it. So the state cannot arise unseen. A record that was removed or changed comes to me with step 3's output. A removal does not hold the control's run; it changes only what the paper says. The paper then states what happened, with its date and reason, and no sentence containing "decided by date" prints for that look.
+
+### B.3 The states
+
+Each look has exactly one state at print. The two looks are judged separately (RLD:28700). The state is read from the public record.
+
+| State | How it is known | What prints for that look |
+|---|---|---|
+| **in** | Step 2 prints a blob id | Its ruled sentences and table (RL-230 §3.6), after the ruling that names its numbers |
+| **not read** | It has no PUBLISHED, SPENT or HALF-MADE notice when the paper is printed | N |
+| **late** | It has a PUBLISHED notice and step 2 prints `ABSENT` | L |
+| **failed** | It has a SPENT notice that is not `uncertain` | F |
+| **withheld** (the control only) | A `ctl01_withheld` row, or the idle-noise read failed | W |
+
+**To me, with no form:** SPENT-UNCERTAIN or HALF-MADE; a removed or changed record; the control in with idle noise not in; a chair read with no public record on main. The chain's order forbids the last two, so either is a breach and not a state.
+
+**The paper is not printed while a read has begun and its PUBLISHED or SPENT notice is not posted.**
+
+### B.4 The sentences
+
+Dates print in Pacific Standard Time. The date of a read is the day the executor's stage 2 began. The date a record reached main is the timestamp of the activity row whose push first carried its commit.
+
+**Openings.**
+- At least one look in: S-1 as ruled (RLD:28733), with the host phrase as RL-243 decided it.
+- Neither look in: the first sentence of S-7's first form, unchanged (RLD:28753), from "On a second configuration" to "its matched plain turn)."
+- The control out while idle noise is in: S-4's first sentence with "collected" for "ran", as S-7's second form already has it (RLD:28754).
+
+**N, not read.** As ruled.
+- The control alone: "Its energy had not been read when this paper was printed. That it is absent was decided by date, before any of its energy was read." Idle noise is never unread alone. After L for idle noise, where "Its" would point at the wrong look, the sentence opens "The positive control's energy had not been read".
+- Both looks: "Their energy had not been read when this paper was printed, and this paper reports no number from them. That they are absent was decided by date, before any of their energy was read."
+
+**L, late.** New. It prints once for each late look.
+
+> ‹The idle-noise runs were / The positive control was› read on ⟨date⟩, and ‹their / its› public record first reached the project's main branch on ⟨date⟩, after the cutoff of 14 December 2026, so this paper reports no number from ‹them / it›. That ‹they are / it is› absent was decided by date, by a rule fixed before either look was read.
+
+**W, withheld.** S-7's third form as ruled (RLD:28755), with one fill added for a failed idle-noise read:
+
+> The control was collected and was not read: the idle-noise read gave ‹no noise figure at DC input / no qualified run at the control's prompt size / a smallest dose under the noise after two doublings / no figure, because it failed after it had started›, and a rule fixed beforehand withholds the read in that case.
+
+The fourth fill is true by RL-197's register row 2 (RLD:23947): no read of the control's energy without the idle-noise figures.
+
+**F, failed.** S-7's fourth form as ruled (RLD:28756): "The read of ‹the idle-noise runs / the positive control› failed after it had started and its single read was spent. No number from it is reported." A failed read still comes to me, as RL-197 §3 item 4 orders (RLD:23906). A successor is a new look with its own ruling.
+
+**Placement.** An out look's sentence stands where its in sentences would have stood: in section 10's paragraph, and in the supplement section when the other look is in. With neither look in there is no supplement section and no section 9 sentence. Section 5.6 and `P1-AVAIL` list every read that began, with its date and one of "in this paper", "read, not in this release" or "read failed".
+
+**Lawful reach, checked for every form.** The chain's order is fixed: idle-noise read, its record on main, the chair's read, the control's read, its record on main.
+- The control in forces idle noise in. So S-5's multiples of idle noise and its dose-limit sentence (RLD:28747) always have their source, and no limit is ever cut.
+- Idle noise not read forces the control not read: N for both.
+- Idle noise late forces the control out, as N, L, W or F.
+- Idle noise failed forces W with the fourth fill.
+- Idle noise in leaves the control free: in, N, L, W or F.
+- L's last clause is true whenever L prints, because the cutoff cannot move once a read has begun.
+
+**Collection.** "Collected" stands in every form: the runs were made and their energy is unread. Before print the lead confirms from public RUN_STATE that 36 and twelve runs were made. A different count comes to me.
+
+## C. Isolation for the A02 seat and the record reader
+
+**Yes: the ordinary sandboxed seat with a copy-in allowlist is enough.** `mythos_seat.sh` and `sol_seat.sh` run every seat they launch under `mythos-seat.sb`, a profile dated 14 November. The A02 seat differs only in that it must open some measurement-side files. Handing it copies of exactly those files removes the difference. What is left is an ordinary blind seat reading a scratch directory.
+
+**What remains, exactly.**
+
+1. **The allowlist.** `seat_allowlist.py build --role executing` derives it from the launch record: 18 receipts, 36 rostered leg records, 18 inventories, row 7's Q1 and desk-final evidence, the five sampled hand tables, and the named support files. One sorted file of `sha256  path` lines.
+2. **The copy-in.** The steward copies exactly those files into `<seat dir>/inputs/` under their logical paths. Two checks: `shasum -a 256 -c` against the allowlist, and `find inputs -type f | sort` equal to the allowlist's path column.
+3. **The source stays out of reach.** The directories the copies come from sit under a root that `mythos-seat.sb` denies. The lead names that root in the launch note.
+4. **The launch.** Whatever route launches the seat, its whole process tree runs under `sandbox-exec -f mythos-seat.sb`. `sol_seat.sh` does this today. It also passes Codex `--sandbox danger-full-access`, so the profile is the only fence, and CLAUDE.md bars that flag on the bridge route; which route to use is the lead's. The brief names `inputs/` and no other data path. Its ruled content is unchanged (RL-232 §1.1 item 2).
+5. **Three pins** (RLD:29088). `brief_sha256` and `output_sha256` as before. `sandbox_sha256` is the sha256 of the allowlist as launched.
+6. **The typed account.** The seat lists `files_opened` with digests, as now.
+7. **The reader.** One fresh Mythos seat under `mythos_seat.sh`, with no copy-in and no custody file (RLD:29091). It checks the three pins, runs `seat_allowlist.py check` (which derives the allowlist again and checks every `files_opened` path and digest against it), checks each shape and writer line against the code at `2d347f721`, and checks the account of the five hand-table comparisons. One page ending ACCEPT or RETURN.
+8. **Afterwards.** When the seat exits and before the reader starts, the lead moves `inputs/` under the denied root or deletes it. The allowlist file stays. No later seat should find real receipts in scratch.
+
+**Two lines for the lead, before the launch.** `astra-seat.sb` denies `/Volumes/JW-EXT/mbp-archive` and `/Volumes/JW-EXT/scratch/mbp-pack`, and `mythos-seat.sb` does not. I did not look at what they hold. Add both to `mythos-seat.sb`, or say in the launch note why a blind seat may read them. This is the one place where I am asking for more, and it is a blinding matter.
+
+**The seat's model is settled: Sol 6.2.** This closes the item I left open in RL-243 (RLD:29929). The thing reviewed is the input record. The lead assembled it, an Opus 5.5 seat built its validator, and Fable and I wrote its criteria. Sol built rounds 5 to 7 of the executor (RLD:29558), which is not the thing reviewed. Sol meets RL-230 §5.1 for this record, and the code on main already names it. The reader's page cites this paragraph. No code changes.
+
+**Retired:** the VM and everything under SPEC-V2 §2; the canary (already gone); any test that the profile denies a path; the reader's separate manifest and image; the rehearsals.
+
+**What this does not do.** The profile is a deny list over an allow-all default, and the seat has network for its own model. A seat that set out to find measurement data at a path nobody listed could look for one. RL-194 guards against accident (RLD:23358), and RL-232 already said that no check of a seat's own account stops a seat that misstates it. §E has the sentence.
+
+## D. Retired and kept, the build list, and the date
+
+### D.1 By ruling
+
+| Ruling | Kept | Retired or changed |
+|---|---|---|
+| **RL-230** | §3.4 items 1 to 4 and 6; item 5 as RL-243 amended it; §3.5 to §3.8, with S-7's four forms; §5; §6.5; register row 3 | "By GitHub's activity log" is read by §B.1's commands. S-7 gains sentence L and W's fourth fill |
+| **RL-232** | §1.1 items 1, 2 and 4; §1.2; §2; §3 | §1.1 item 3 (the profile's allow list and the canary) becomes §C items 1 to 4. Item 4's "the profile against item 3" becomes the allowlist check. `sandbox_sha256` pins the allowlist |
+| **RL-240** | Item 2's principle (no figure derived from an out look) and item 4 ("read, not in this release"), for any late look | Items 1, 3 and 5 and the state itself. Under one cutoff it has no lawful reach |
+| **RL-242** | Item 1's principle and the retirement of `deny_canary.py` and the Seatbelt matrix. Item 2's single authority, the at-once publication check, and "the decision never holds B22". Item 5 | Item 1's VM receipt and absence check. Item 2's SPEC-V2 §3 procedure. Item 3, the 16-case table. Item 4's wording, which sentence L now carries for each look |
+| **RL-243** | The removed-record rule (§B.2). Decisions 1, 2 and 5. The later-version sentence (RLD:29840), for either look. "A limit is never cut" | The replacement sentences for RL-240 item 1 and RL-242 item 4. The NO DECISION sentence. Closed here: case F and the joint failure wording, the A02 seat's model, and "collected" |
+| **SPEC-V2** | §1's order: A14, A15, B22, with B23 downstream and never holding a run | §2, §3, §4 and §5 |
+
+### D.2 The build list for #1006, one round
+
+Almost all of it is deletion. Sol builds; one fresh executing Claude-family seat reviews (RL-242 item 5).
+
+1. **Delete** `cutoff_state.py`, `B23-cutoff-receipt.md` and the cutoff tests in `test_align_packet_seat_tools.py`.
+2. **`seat_allowlist.py`:** drop the `reader` role and the `meta/absent-roots.txt` requirement, and fix the help and comment text that names a guest or a VM receipt. Add the one test Neon's mutant M3 lacks: a swapped valid `receipt_directory` refuses. Nothing else changes.
+3. **A02 `04-sandbox.md`:** replace the whole file with §C items 1 to 8, about thirty lines.
+4. **A02 `03`, `05`, `07`, `README`, `02`:** `inputs/` paths for `/mnt/align/files`; the allowlist pin for the VM receipt; no preflight lines; the reader as §C item 7; the eligibility line cites §C. Fix Neon's findings 5 and 8.
+5. **A14 §3.2 and B22 §5.2:** the at-once check becomes two commands, and the notice keeps the sha256, the blob id and main's tip. Drop the exit-4 branch. Fix A14:56 (Neon finding 1).
+   ```sh
+   git fetch origin main
+   test "$(git rev-parse origin/main:public/$look/PUBLIC.json)" = "$(git hash-object "$APPROVED_PUBLIC_ARTIFACT")" && git rev-parse origin/main
+   ```
+6. **B23:** §1 becomes §B.1 verbatim. §1.1 and §2 become §B.2 to §B.4 verbatim. Three skeletons remain: both in; idle noise in and the control out; neither in. Delete §7.4 and every line about H, E read-but-out, NO DECISION, the paired receipt or a later deadline. Fill §2.1's points that this ruling settles with their cites.
+7. **Packets README and the two run reports:** one cutoff, one tool, cites to this ruling.
+8. **Acceptance for the one review.** (a) The suite passes. (b) A search of the packets finds no `VM`, `guest`, `qemu`, `absent-roots`, `relay`, `NO DECISION`, `cutoff_state`, `paired` or `case H` outside a note that says retired. (c) §B.1's commands run against main with a past instant and print a blob id, `ABSENT` and a one-commit history; on a scratch repository, add, remove and add again prints three commits at step 3. (d) Every quoted sentence equals this ruling's bytes. (e) `seat_allowlist.py` on the synthetic record: `build` then `check` pass; an off-list path, a wrong digest and a swapped `receipt_directory` each refuse.
+
+The Opus review's finding 1, the gate ledger, is the lead's and still owed. Its finding 8 is Neon's finding 1. Its findings 2 to 7, and Neon's findings 2, 3, 4 (M4 and M5) and 7, concern pieces this ruling deletes.
+
+### D.3 Can the control publish well before 14 December?
+
+**Yes, as far as these packets go.** Nothing in §B holds a run or a publication, and nothing is owed before the cutoff except the looks themselves. The A02 launch now needs no admitted base image, no rehearsal on the Air and no serial relay, and the relay's route to a model seat was never settled (SPEC-V2 §1). My estimate, which is an inference and not a schedule: the rebuild and its review today or tomorrow, A02 on 5 December, the idle-noise read on 7 or 8 December, the control on 9 to 11 December. That leaves three days or more.
+
+**The packets are no longer the longest pole.** From PR titles and RUN_STATE headlines, not checked further, three things pace the control: the rail-anchor count (RS720 records a refusal at certify, and RL-243 says the count gates the control), PR #1010 and PR #987, both drafts. One failed read or one refused stage 1 still moves the control past the date. The rule then prints the idle-noise paragraph with the control's sentence N or L, and that costs nothing in validity.
+
+## E. What a hostile referee could attack, and the sentence that covers each
+
+| # | The attack | The sentence |
+|---|---|---|
+| 1 | "The clock and the log are GitHub's. You kept no independent anchor and looked once." | "Whether each look entered this paper was decided by one test, fixed before either was read: its public record had to be on the project's main branch at 23:59:59 PST on 14 December 2026, as GitHub's log of pushes to that branch records." |
+| 2 | "The no-rewrite rule was created by the repository's owner on the same day, and he can lift it." | "That branch has refused history rewrites and deletion for every account since 4 December 2026, and the rule's own record shows no change since." Step 4 is the check behind the second half. If it fails, the sentence does not print and the output comes to me |
+| 3 | "The authors chose when to push, so they could hold a bad result past the date." | "Each look's public record was committed to that branch before anyone opened its numbers." True by guard 2 of §A; a referee can compare the record's push time with the date of the ruling that reports the chair's read |
+| 4 | "You changed the procedure three days after registering it." | "The steps for reading that test were simplified on 4 December 2026, before either look was read. The test and its date did not change." The public ledger shows no read begun at this ruling |
+| 5 | "Your reviewers were sandboxed by a list of forbidden directories, not by proof, and had network access." | "Models that built or reviewed this code ran in an operating-system sandbox that denied the directories holding measurement data, and the one reviewer that had to check measurement-side files was given copies of the operational files alone. The sandbox was a list of denied paths and its completeness was not audited." |
+
+Sentences 1 to 3 print together in section 5.6, in every state; sentence 3 only if a read began. Sentence 4 goes in `P1-AVAIL` beside the looks' rows. Sentence 5 goes with the AI-use declaration in section 8. Nothing else in this simplification needs a word in the paper. One cutoff where SPEC-V2 allowed two, and the loss of case H, only narrow what the authors could do.
+
+## Comes back to me
+
+- Any of §B.1's three outputs. Any state §B.3 sends to me.
+- The launch note's answer on the two unlisted roots, and the root the copies came from.
+- A count of collected runs that is not 36 and twelve.
+- The rebuilt B23, once, with the section 10 draft.
+- The control's rail-anchor count, still owed from RL-234.
+
+## Blind status
+
+Blind. I read rulings, SPEC-V2, two review reports, packet and tool code at PR #1006's head, three sandbox profiles and three launchers, public RUN_STATE items 713 and 721 in full, and RUN_STATE headlines from 692 to 721. One headline (item 694) carries a public count from the BYTES stage-2 hold; I used nothing from it. PR #999's shells file was read through a digit mask. The public look ledger was touched only by counts of five strings. I listed the sandbox launcher directory, which holds a directory named for a ctl runner; I did not open it. I did not list or open the two roots named in §C. No custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file was opened, listed or hashed, and no real receipt. This ruling carries no value.
+
+## For Ed, plainly
+
+You were right that it had grown. Three things matter for the science, and all three stay: nobody sees a number before the analysis is locked, the date rule was fixed before any read, and each look's record goes public before its numbers are opened. The protection you approved on main this morning costs nothing and does real work: because history can no longer be rewritten, "was it on main by the 14th" is one lookup that gives the same answer forever. So the before-and-after snapshots, the saved server headers and the "no decision" branch all go. The paper needs five plain cases for a look: in; not read yet; read but too late; failed; and, for the control only, withheld by its own rule. Each has one sentence, written now. The offline virtual machine for the reviewer goes too. We hand the reviewer copies of the files it should check, inside the same sandbox every other reviewer here already runs in. What we give up is protection against GitHub lying about its own history, against you forging your own repository, and against a reviewer hunting for data it was told not to open. Five sentences in the paper say so honestly. The rebuild is mostly deletion and should take one round. The control can then publish with days to spare, if its own engineering lanes clear; those, not these packets, now set the pace.
