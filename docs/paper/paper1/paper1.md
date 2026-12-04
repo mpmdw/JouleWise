@@ -2511,10 +2511,11 @@ is 10:29:29 PST; the push time prints, as RL-201 §4.1 directs. The digests each
 | 3 Dec 2026 (ruled 04:44 PST) | A search printed committed stage-1 lines into one seat's log | RL-201 §4.4: no project seat opens the committed stage-1 files before the release | Fit-set attribution floors | Those lines; no held-out number | RL-235 §6; RUN_STATE item 696 (04:48 PST) | None: the lines enter no interval and no word. The seat did no further BYTES work before the release |
 | 3 Dec 2026, 04:44 to 10:27 PST | BY-AGREE-2 | Registration §12 agreement bar | The comparison program only | The comparison's stop; no held-out number read | RL-235 §4 (04:44 PST); fix `4db04f215` (06:22 PST), merged at 10:27 PST (`f6304fcba`), before the release | Comparison corrected: 4 of 268,086 fields above the bar under the old program, none under the corrected one. Analysis, twin and outputs unchanged |
 | 3 Dec 2026, 10:29:38 PST | Stage-2 release (event B) | RL-201 §4.1 | Every BYTES result | — | `8a5496581`, pushed 10:29:38 PST | Held-out energies released (Table E1) |
-| *Every other entry, by group: the primary block's seals and prospective errata (`SEAL_RECORD.md`), L9 rulings J1–J8 with their erratum, roster ruling and addendum (`l9-rulings/`, `L9-RULING-ADDENDUM.md`), D-188 to D-190 (`docs/decision_log.md`), DLE-0 to DLE-14 (`docs/analysis/b5/DEVIATION-LOG.md`), the replication's other §17 entries and the BYTES deviation log at the release tree* | — | — | — | — | — | — |
+| 4 Dec 2026, 02:12 PST | BYTES multiplicity as implemented (RL-237) | Registration §10: one pack-wide family of H1 checks and primary H2 intervals | The error-control statement for H1 and H2 | The frozen analysis code at the release, found by a review after it | RL-237 items 1 and 2; a row in the post-release deviation log, `docs/bytes/DEVIATION-LOG.md`, on `main` from 4 Dec (PR #995) | Claim only: the registered sentence stays, and the paper claims error control only for the implemented families. No estimate or outcome word changes (Section 7.3) |
+| *Every other entry, by group: the primary block's seals and prospective errata (`SEAL_RECORD.md`), L9 rulings J1–J8 with their erratum, roster ruling and addendum (`l9-rulings/`, `L9-RULING-ADDENDUM.md`), D-188 to D-190 (`docs/decision_log.md`), DLE-0 to DLE-14 (`docs/analysis/b5/DEVIATION-LOG.md`), the replication's other §17 entries, the BYTES deviation log at the release tree and its post-release log (`docs/bytes/DEVIATION-LOG.md`)* | — | — | — | — | — | — |
 
-*Table E2. Event ledger: the decisions, reads and entries that changed what could be known, or what was counted, in
-date order, Pacific time. Where a decision and its entry in a record fall on different dates, each has its own row.
+*Table E2. Event ledger: the decisions, reads and entries that changed what could be known, what was counted, or
+what is claimed, in date order, Pacific time. Where a decision and its entry in a record fall on different dates, each has its own row.
 For each: the rule in force when it happened; the sessions, stages or code it affects; what was seen when it was
 decided; its approval or record; and whether it moved sample membership, an estimate, an interval, or only a label.
 BYTES held-out energies were masked and released in stages, with a disclosed precommitment timing exposure (the
@@ -2566,12 +2567,15 @@ the hold at `stage2-comparison`); commit metadata of `44b3f1c10` (00:38:33), `18
 2026-12-03 04:44 PST); RUN_STATE item 696 ("The attribution seat does no further BYTES work before event B"). The
 public anchors do not give the search's own time. (26) RL-235 §4.1 (RLD:29425-29427); `4db04f215` (06:22:09 PST),
 `f6304fcba` (10:27:14 PST, PR #990). (27) RUN_STATE items 703 and 710; committed 10:29:29 PST, pushed 10:29:38 PST.
-(28) The group row. The deviation log runs to DLE-14 (Section 5.5), and the slot's description says so from round 3
+(28) RL-237 (RLD:29577-29582; ruled 2026-12-04 02:12 PST: "The frozen estimator at event B (`8a5496581`) spends 0.05
+per boundary block"; the registered §10 sentence stays verbatim, with the implemented family structure beside it);
+`docs/bytes/DEVIATION-LOG.md` on `main` (entered by `ec4f7dcd5`, 2026-12-04 04:14 PST; PR #995 merged at
+05:25 PST, `2d5093213`): "No estimate or outcome word changes". (29) The group row. The deviation log runs to DLE-14 (Section 5.5), and the slot's description says so from round 3
 (PR #999 review, finding 7; the ID is unchanged). -->
 <!-- RL-239 (ruled 2026-12-04 03:08 PST, after the release; the ruler had read the released stage-2 outputs, and the
 ruling was triggered by four reviews that had not) narrows the endings of branches 6.5.W1, W2, W5, A1 and A2 and
 changes no word, estimator, threshold, population or decision rule (RLD:29612-29620). Its branch texts reach this
-manuscript with PR #1005. When they land, add a row after event B: "4 Dec 2026, 03:08 PST | RL-239: branch endings
+manuscript with PR #1005. When they land, add a row after the RL-237 row: "4 Dec 2026, 03:08 PST | RL-239: branch endings
 narrowed after the release | The registered branch texts | The wording of the BYTES H1 and answer sentences | The
 released stage-2 outputs | RL-239; its deviation-log row | Wording only: each change narrows a claim (Section 7.5)".
 Until then the row is not printed, because the branch texts it describes are not yet in this manuscript. -->

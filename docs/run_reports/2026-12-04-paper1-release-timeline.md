@@ -256,3 +256,13 @@ The Figure 3 title follows the other figures' titles, with no final period.
   `main`'s.
 - The §8.3 figure "27.1 h" and "1 h 46 min" is unchanged.
 - `git diff --check`: clean.
+
+**Round 3, second integration.** While CI ran on `8d20f6a04`, three PRs merged into `main`: #995, #996 and #1001
+(`559a40bc7`). GitHub then reported this PR as conflicting, again only in the generated `fill_index.md`.
+- `main` is merged in again by a merge commit, and the index is regenerated (`67 48 60 52`). `paper1.md` merges
+  cleanly, and none of `main`'s hunks touches this PR's sections.
+- PR #995 brought RL-237 (2026-12-04 02:12 PST, after the release) and its row in the new post-release log
+  `docs/bytes/DEVIATION-LOG.md`. Table E2 gains a row for it after event B (claim only: no estimate or outcome word
+  changes), and the group row names that log. Table E2 now has 28 dated rows. The drafted RL-239 row follows the
+  RL-237 row.
+- CI ran again on the new head; its run and result are in the PR body.
