@@ -29665,3 +29665,11 @@ Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 04:16 PST, acting 
 5. The scaffold's state table replaces `‹NEEDS RULING›` with "RL-240". The ALIGN packets (PR #1006, B23 figures ruling) carry the same branch.
 
 DECISION: PROCEED
+
+# RL-241 (Opus 5.5 lead acting for the research lead). The fourth sentence of S-8, wording only
+
+Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 04:38 PST, acting for the research lead. Mythos 5.2 reviews it in batch after 2026-12-07 21:00 PST.
+
+RL-230 §3.8 bars "tripwire" from Paper 1, but S-8's fourth sentence (RLD:28767) uses it. The PR #999 writer's stopgap, "The check was a check for one planned test…", reads badly (PR #999 Sol review, LOW). The sentence becomes: **"The check was designed for one planned test and not as a thermal characterization."** No other word of S-8 changes. The sentence keeps its meaning: the check had a single planned purpose and was not built to characterize thermal behaviour.
+
+DECISION: PROCEED
