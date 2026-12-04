@@ -29608,3 +29608,36 @@ Decisions on the Opus design's open questions:
 **Schedule target:** harness and registration built and gated on Fri Dec 4. Smoke Sat Dec 5. Spans Sat Dec 5 to Mon Dec 7. Frozen analysis by Tue Dec 8. Paper text Dec 9-12. A slip moves these dates, never the inclusion rule.
 
 DECISION: PROCEED (registration writer = Opus; harness builder = Sol; reviewers as item 8)
+
+# RL-239 (Opus 5.5 lead acting for the research lead). BYTES branch texts 6.5.W1, W2, W5, A1 and A2 lose their mechanism endings. Literal directional readings and the precedence rule print beside every registered word.
+
+Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 03:08 PST, acting for the research lead under the common-sense exception rule. Mythos 5.2 reviews it in batch after 2026-12-07 21:00 PST.
+
+**Disclosure of what the ruler had seen.** The lead had read the released BYTES stage-2 outputs (RL-201 §4.4) before writing this ruling. The ruling is triggered by four reviews that did not see those outputs, all made between 01:27 and 02:56 PST on 2026-12-04:
+- the simulated systems, measurement and statistics reviews (`/Volumes/JW-EXT/scratch/sol-p1-reviewer-{systems,measure,stats}-1204/REPORT.md`; systems #2, measurement #5, statistics #1);
+- the PR #1004 review (`sol-review-pr1004-1204/REPORT.md`, HIGH-1).
+
+Each change narrows a claim, and none changes a word, estimator, threshold, population or decision rule. A public deviation-log row records this ruling with that disclosure.
+
+1. **The defect, found by the reviewers without the outputs.** Each answer rule tests one line's directional failure:
+   - `active` fires when the resident line overpredicts all three MoEs. It can fire while the bytes line misses all three, and while time predicts them equally well.
+   - `resident` fires on the bytes line's underprediction alone.
+   - The implemented precedence gives `active` when both patterns hold (`bytes_analysis.py`: the `resident_above` test comes first).
+
+   The registered branch endings assert mechanisms the rules do not test:
+   - 6.5.A1: "decode energy … follows the experts a token activates, not the experts held".
+   - 6.5.A2: "holding … raises decode energy".
+   - 6.5.W1: "direct evidence … that energy follows the weights a token uses".
+   - 6.5.W2: "indicates that holding unused experts … costs decode energy".
+   - 6.5.W5: "says that something other than the three registered quantities … moves energy".
+   
+   Predictive agreement across architectures cannot bear these claims, because the MoEs also change kernels, attention and state.
+2. **Replacement texts.** Each branch keeps its first sentence and its word.
+   - **6.5.A1** ends after "beyond the registered uncertainty." Then: "The registered answer is therefore `active`. The answer records the resident-size line's failure on all three MoE models. It does not by itself show that the bytes line succeeded: {{FILL: P1-BY-AR-MISSES | for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. When the bytes line also underpredicts all three, the registered rule still prints `active` (it checks the resident pattern first). The paper then reads the result as: measured energy per pass lay below what resident size predicts and above what active bytes predict."
+   - **6.5.A2** ends after "beyond the registered uncertainty." Then: "The registered answer is therefore `resident`. The answer records the bytes line's underprediction. It does not by itself show that the resident line succeeded; {{FILL: P1-BY-AR-MISSES}}."
+   - **6.5.W1, W2 and W5:** delete every sentence after the first. W5's log-ratio fill stays. Add for W1 and W2: "The word is a predictive comparison of three frozen lines fitted on three dense models. Because the MoE models also differ from the dense fit set in kernels and architecture, it does not identify which physical traffic sets the energy." W5 becomes: "No registered line predicts this model's energy per pass within the registered uncertainty. The log ratios (…) give the size and direction of each miss."
+   - **6.5.W3 and W4** are unchanged.
+3. **Envelope naming.** In explanatory prose, the H1 "prediction interval" is called "fit-cell endpoint envelope (registered term: prediction interval)" once, at first use. It propagates fit-point uncertainty only, with no term for model-to-model prediction error.
+4. **Abstract, introduction and conclusion** must not restate a removed ending. The scaffold (PR #1004) and the Part 2 writer apply items 2-3. The renderer's fill (PR #994) gains `P1-BY-AR-MISSES`, read from `h1.json` checks per MoE model and boundary (the `consistent`, `prediction_lower/upper` and `measured_lower/upper` fields, a printed-table key under RL-201 §4.4).
+
+DECISION: PROCEED (branch texts amended as item 2; deviation-log row with the disclosure above)
