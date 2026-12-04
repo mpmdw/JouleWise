@@ -29583,3 +29583,28 @@ Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 02:12 PST, acting 
 3. **The PR #995 fix round:** apply item 2 (the sentence plus a placeholder pointer to the family table). Restore the registered Conditionality sentence at `:753-756` with "conditional on" and "registered", narrowing only "every number" to "every registered estimate (phase energies, floors, ratios and contrasts)" (F2). Drop the `:637` edit, which #999 owns. Rebase after #991 for `:1292`. Align the Appendix A label with #997's boundary names (F3). Keep the F4 refusal-branch edit; a source comment records that it was made before the outputs reached any project machine (RUN_STATE 714), and the printed text carries both refusal reasons. Restore the header's "Never choose a branch by reading a number" (F5) and the §7.5 "only … of the registered analysis" (F6). Fix nits F7-F9, citing `8a5496581` for code pointers.
 
 DECISION: PROCEED (fix round on PR #995; deviation-log row for §10 multiplicity wording)
+
+# RL-238 (Opus 5.5 lead, prereg owner). N1 phase-edge validation: the design basis and the ten design decisions
+
+Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 02:58 PST. Ed approved the new MBP experiment on 2026-12-04 at about 01:33 PST ("N1 phase-edge validation"; the N2, N3 and N4 alternatives were not chosen). Mythos 5.2 reviews this ruling in batch after 2026-12-07 21:00 PST.
+
+**Design basis.** The Opus design (`/Volumes/JW-EXT/scratch/n1-design-opus-1204/REPORT.md` and `DRAFT-REGISTRATION.md`) is the base. Three pieces come in from the Sol design (`/Volumes/JW-EXT/scratch/n1-design-sol-1204/`):
+- device completion and submission ordering are verified before any gap is treated as idle;
+- runs are matched on the measured edge fraction under an explicit clock envelope;
+- prespecified wording for agreement, departure and unresolved.
+
+Decisions on the Opus design's open questions:
+1. **Native arm:** keep the unmodified Part 1 path as the third arm.
+2. **Thresholds:** τ_c is Part 1's published first-kind averages (Table S5). Bonferroni across the 4 cells.
+3. **Runner:** a new runner kind `n1-edge-v1` on the cadence-legs envelope.
+4. **Cooldown:** stays at Part 1's 300 s, for comparability with Part 1. The cost is 4 spans of 72 runs instead of 3. Cooldown is a validity matter, and MBP time is not the binding constraint (fillers yield, item 714).
+5. **Brackets:** if the bracket legs are not wired by the smoke, N1 runs without them. E3 is then NOT ESTIMABLE (registered), and E1 is unaffected.
+6. **OS build:** if the MBP's build differs from Part 1's sessions, N1 runs on the current build and the difference is disclosed beside every N1 sentence.
+7. **Inclusion:** N1 prints if and only if its output record is on main by 2026-12-14 23:59:59 PST, whatever its numbers. Otherwise the registered design-only sentence prints. This mirrors RL-230 §3.4.
+8. **Gates:** one Opus gate per Sol-built PR, one cold Sol 6.2 high review of the Opus-written registration, and a smoke go/no-go.
+9. **Analysis:** the magistrate runs it on the MBP. Outputs come over iCloud. Raw data stay on the MBP and in the encrypted offload.
+10. **Pin and bands:** N1 has its own pin (the merge of its harness PR) and plans with ARG 02:00-02:35, the full fence test and the midday rule, like pin A. A lead RUN_STATE item reserves the N1 spans ahead of the filler ladder.
+
+**Schedule target:** harness and registration built and gated on Fri Dec 4. Smoke Sat Dec 5. Spans Sat Dec 5 to Mon Dec 7. Frozen analysis by Tue Dec 8. Paper text Dec 9-12. A slip moves these dates, never the inclusion rule.
+
+DECISION: PROCEED (registration writer = Opus; harness builder = Sol; reviewers as item 8)
