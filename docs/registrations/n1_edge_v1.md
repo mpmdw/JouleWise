@@ -7,7 +7,7 @@ It is registered when it is merged on `main` with the analysis and schema hashes
 in §13, before the first counted span (S1) arms. The N1 pin and the kit hash are
 added by the lead's freeze addendum (§13) before S1 arms. Written by Claude
 Opus 5.5 (registration seat `op-n1-reg-1204`); reviewed cold by Sol 6.2 high
-(RL-238 §8). Nothing in this file was chosen after any N1 measurement: no N1
+(RL-238 decision 8). Nothing in this file was chosen after any N1 measurement: no N1
 span, smoke or analysis output existed when it was written.
 
 The frozen analysis is `joulewise/n1_edge_analysis.py`; its input contract is
@@ -57,7 +57,7 @@ instrument at the rail boundary (§8.1 scope sentence).
 - **Run shape:** Part 1's B5 run configs for the two workloads, unchanged:
   `idle_seconds` 57.6 at `power_hz` 10 with idle admission, one 4-token warm-up
   and a 5 s settle, 1.0 s post-window dwell, cooldown-v2 with `cap_s` 300
-  (RL-238 §4). One request per process.
+  (RL-238 decision 4). One request per process.
 - **Sampler:** `powermetrics -b 0 -i 100 --format plist`; realized record width
   about 130 ms.
 - **OS build:** recorded at every span arm (`os_build` in the span row; §8.3).
@@ -70,7 +70,7 @@ Model (2) x workload (2) x arm (3) x commanded start phase (4) = 48 cells.
 
 | Arm (row `arm`) | Generation path | Internal edge stamp t_e | Gap |
 |---|---|---|---|
-| `native` | Part 1's `stream_generate` path, unchanged (RL-238 §1) | Part 1 first-yield `phase_end prefill` marker t_f | none |
+| `native` | Part 1's `stream_generate` path, unchanged (RL-238 decision 1) | Part 1 first-yield `phase_end prefill` marker t_f | none |
 | `sync0` | mlx-lm 0.31.3 generation with a barrier after the first token: `mx.eval` on the live arrays, then `mx.synchronize()` | t_d, host stamp just after `mx.synchronize()` returns | 0 ms |
 | `sync1000` | as `sync0`, then a 1,000 ms monotonic sleep with no GPU work, then the first decode-step submission at t_r | t_d | 1,000 ms commanded |
 
@@ -122,12 +122,12 @@ prefill-duration jitter decouples the first-token edge from the start phase.
   The analysis then reads the re-armed attempt's rows file; the failed
   attempt's rows are retained and listed as a deviation (§12).
 - **Runner and bands:** runner kind `n1-edge-v1` on the cadence-legs envelope
-  (RL-238 §3), N1 pin = the merge of the harness PR, planned with ARG
+  (RL-238 decision 3), N1 pin = the merge of the harness PR, planned with ARG
   02:00-02:35, the full fence test and the midday rule like pin A, reserved by a
-  lead RUN_STATE item ahead of the filler ladder (RL-238 §10). Bracket legs: the
+  lead RUN_STATE item ahead of the filler ladder (RL-238 decision 10). Bracket legs: the
   first and last leg of each span are the Part 1 59-pulse calibration capture.
   If they are not wired by the smoke, N1 runs without them and E3 and E2 are
-  NOT ESTIMABLE; E1 is unaffected (RL-238 §5).
+  NOT ESTIMABLE; E1 is unaffected (RL-238 decision 5).
 - **Schedule target (RL-238):** build and gate Fri Dec 4; smoke Sat Dec 5;
   spans Sat Dec 5 to Mon Dec 7; frozen analysis Tue Dec 8. A slip moves these
   dates, never the inclusion rule (§11). Collection closes at S4's Check or at
@@ -312,7 +312,7 @@ request the internal edge only moves energy between the two phases.
 h = t(1 − 0.05/8, ν)·√V (two-sided, Bonferroni over the 4 cells: familywise
 0.05 under the run-independence model). I_c = β̂_c ± (h + A_id). Threshold τ_c =
 Part 1's published average first-kind timing bound (paper1.md Table S5;
-RL-238 §2):
+RL-238 decision 2):
 
 | Cell | Source | τ_c |
 |---|---|---|
@@ -451,7 +451,7 @@ every outcome the reviewers' wording edits stand ("assigns", not "divides").
 ### 8.3 OS-build disclosure rule
 
 If the N1 build (§5.2) differs from Part 1's sessions' build, N1 still stands on
-the current build (RL-238 §6) and the OS-build sentence is printed in the same
+the current build (RL-238 decision 6) and the OS-build sentence is printed in the same
 paragraph as every N1 sentence, wherever an N1 sentence appears.
 
 ### 8.4 Design-only sentences
@@ -515,7 +515,7 @@ or refusal rates.
   counts, realized-gap check outcomes, ordering-check outcomes, roster
   deviations). Smoke bundles are never analysed for energy; a dry run of the
   frozen analysis on S0 rows may expose only its refusal code or exit status.
-- The magistrate runs the analysis once on the MBP (RL-238 §9):
+- The magistrate runs the analysis once on the MBP (RL-238 decision 9):
   `python3 -m joulewise.n1_edge_analysis <S1..S4 n1_rows.jsonl> --out <record>`.
   The output is one JSON record (`n1-edge-v1/analysis-record/1`) plus the printed
   words and sentences; it comes to the lead over iCloud; raw data stay on the
@@ -523,7 +523,7 @@ or refusal rates.
 - Disclosed: τ_c and the planning σ are released Part 1 values. The design was
   written knowing Part 1's results and before any N1 data existed.
 
-## 11. Inclusion rule (RL-238 §7)
+## 11. Inclusion rule (RL-238 decision 7)
 
 N1 prints in Paper 1 if and only if its output record is on `main` by
 2026-12-14 23:59:59 PST, whatever its numbers, judged by GitHub activity.
