@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the JouleWise paper draft as one self-contained HTML file."""
+"""Render the legacy HTML draft or build the Paper 1 venue PDFs."""
 
 from __future__ import annotations
 
@@ -286,6 +286,11 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["pdf"]:
+        from paper_pdf import main as pdf_main
+
+        return pdf_main(argv[1:])
     args = _parser().parse_args(argv)
     try:
         output = render_paper(

@@ -14,8 +14,15 @@ registry_rows = set(re.findall(r'^\| ((?:DG|DX|SYN|S)-?\d+)\b', REGISTRY, re.M))
 
 PA = 'configs/campaigns/v5_claim_25g83/analysis_plan_block5.md'
 B6 = 'docs/registrations/block6_replication_DRAFT.md'
-BY = 'docs/registrations/bytes_pack_v1.md (branch work/2026-10-23-by-slots-draft)'
-BYX = 'docs/registrations/bytes_extension_models_2026-10-27.md'
+BY = '8a5496581:docs/registrations/bytes_pack_v1.md'
+BY_RELEASE_RECORD = 'records/2026-11-bytes-stage1@8a5496581:docs/bytes/stage2/release-record.json'
+BY_ACCESSION = (
+    f'`{BY_RELEASE_RECORD}` and stage-2 analysis output identified by the record’s '
+    '`outputs.analysis_sha256` '
+    '(`ea3425058dc370e9e0513b75d42ef4f11d73abc6547c360b6d02ec6786568399`, '
+    'the SHA-256 of the inventory file `analysis-output.sha256`)'
+)
+BYX = '386e1bbc7:docs/registrations/bytes_extension_models_2026-10-27.md'
 DEV = 'docs/analysis/b5/DEVIATION-LOG.md'
 BARS = 'configs/analysis/b5/recompute_bars.json'
 L9 = 'docs/process_traces/2026-10-block5/l9-rulings/'
@@ -51,11 +58,41 @@ def source(fid):
     if fid.startswith('P1-B6-'):
         return f'replication-block analysis per counting session, between-session summary and labelled lines ({B6} §6, §9-§11)'
     if fid.startswith('P1-BYX-'):
-        return 'structural drop-decision identifiers only: RUN_STATE.md:902 (Qwen3.8-27B), paper-audit.md §4.2/F-18 at origin/audit/2026-11-10-fable (Nemotron: no loadable build); RL-5 item 5; no extension results'
+        return (
+            f'structural drop decisions under extension registration `{BYX}`. '
+            'RUN_STATE item 151 (Qwen3.8-27B) and `05cf212fe:RUN_STATE.md` paragraph (0c-bis) '
+            '(Nemotron), under RL-5 item 5'
+        )
+    if fid == 'P1-BYD-SYNTHETIC-COUNT':
+        return 'synthetic agreement suite at `8a5496581:tests/test_bytes_agreement.py` (RL-201 §5.4)'
     if fid.startswith(('P1-BYB-', 'P1-BYD-')):
         return f'BYTES harvest structure and stage records ({BY} §5, §11, §15)'
-    if fid.startswith('P1-BY-'):
-        return f'BYTES stage-2 records of `scripts/bytes_analyze.py` and the twin comparer ({BY} §7-§15)'
+    if fid == 'P1-BY-KB':
+        return (
+            'RL-201 §1.2. Registration §1 slot and §18 row at '
+            '`d7098081d:docs/registrations/bytes_pack_v1.md`. Slot text '
+            '`docs/process_traces/2026-10-31-magistrate-5cbfbcfc/KB-SLOT-FILL.md` '
+            '(SHA-256 `5729d8c7dad4400b533d9939f885037e100fa6fd27e75d812bbe31035c970312`). '
+            'Reading rule Parts A and B at `d7098081d:docs/registrations/bytes_known_bytes_reading_rule.md` '
+            '(Part A as run at `53bcceeac`, SHA-256 '
+            '`569601b3cce8b88dda20d8cbe7e4804c37d04fedfe5945f60c6492328ea79132`)'
+        )
+    if fid == 'P1-BY-END':
+        return 'registered end-date amendment `8a5496581:docs/registrations/bytes_end_date_amendment_2026-10-27.md` (RL-201 §6)'
+    if fid == 'P1-BY-MANIFEST':
+        return f'frozen bytes manifest SHA-256 from registration §4 (`{BY}:91`, RL-201 §6 and RL-201c item 2)'
+    if fid == 'P1-RELEASE-BYTES':
+        return f'the release record itself at `{BY_RELEASE_RECORD}` (RL-201 §4.5)'
+    if fid == 'P1-BY-AR-MISSES':
+        return (
+            f'{BY_ACCESSION}. `h1.json` checks per MoE model and boundary '
+            '(`consistent`, `prediction_lower`/`prediction_upper`, '
+            '`measured_lower`/`measured_upper`; RL-239 item 4)'
+        )
+    if fid == 'P1-BY-TWIN':
+        return f'{BY_ACCESSION}. Fixed comparer counts from `outputs.comparisons` and slot text from RL-235 §4.2'
+    if fid.startswith('P1-BY-') or fid == 'P1-ABS-PART2':
+        return BY_ACCESSION
     # FACT S9-12 (RL-24 seat 9): per-id sources for the Section 7 automation fills, through 10 November 2026.
     if fid == 'P1-AUTO-MODELS':
         return 'session headers in RUN_STATE.md (each item names its session, model and role: lead, magistrate activation, loop wake); the October gate policy at b5a3b1154:docs/process/gate_policy.md rule 3 (historical review seats); docs/process/model_allocation_ledger.md; RUN_STATE items 252 and 257 (research lead from 2026-11-10); E3 of item 256b (the AI-use statement names the families)'
