@@ -59,6 +59,8 @@ def part1_inputs(args, b5):
         calibration = session["calibration"]
         contrasts = session.get("contrasts", {})
         kept = session["kept_units"]
+        reported = session.get("reported_cells", {})
+        cross_window = session.get("cross_session", {})
     elif args.pack and output["schema"] == b5.SCHEMA and output["mode"] == "REGISTERED":
         pack = args.pack
         calibration = output["windows"][pack]
@@ -71,6 +73,9 @@ def part1_inputs(args, b5):
         if exclusions["claim_usable"] is not True:
             raise ValueError("Block 5 exclusions do not mark the window claim-usable")
         kept = {cell["cell_id"]: cell["kept_units"] for cell in exclusions["cells"]}
+        reported = {cid: row for cid, row in output.get("reported_cells", {}).items()
+                    if row["model"] == b5.MODELS.get(pack)}
+        cross_window = output.get("disclosures", {}).get("cross_window", {})
     else:
         raise ValueError("supply --pack with registered Block 5 JSON or --session with Block 6 recompute JSON")
     if pack not in ("ALPHA", "BETA", "GAMMA"):
@@ -79,12 +84,12 @@ def part1_inputs(args, b5):
     roster = read_json(args.archive / "derived/roster.json")
     units = {}
     for member in roster["members"]:
-        if member.get("kind", "science") == "science":
+        if member.get("kind") == "science":
             for unit in member["units"]:
                 key = (unit["cell_id"], unit["stratum"], unit["unit_id"])
                 units.setdefault(key, []).append(basename(member["run_id"]))
     runs = args.runs or args.archive / "sources/claim-runs"
-    return pack, calibration, contrasts, kept, units, runs
+    return pack, calibration, contrasts, kept, units, runs, reported, cross_window
 
 
 def unit_members(b5, units, cell, stratum, uid):
@@ -147,10 +152,15 @@ def width_ratio(bounds, nominal):
     return (bounds[1] - bounds[0]) / nominal if nominal > 0 else None
 
 
-def enclosure_run(b5, run, phase, bop):
+def enclosure_run(b5, run, phase, bop, model):
     from joulewise.desk_compress import read_bytes
 
-    anchor = read_json(run / "metadata.json")["uncertainty_evidence"]["clock_anchor"]
+    if read_json(run / "summary_metrics.json")["status"] != "succeeded":
+        raise ValueError("run summary status is not succeeded")
+    metadata = read_json(run / "metadata.json")
+    if metadata["model"]["name"] != model:
+        raise ValueError("run model disagrees with the registered cell side")
+    anchor = metadata["uncertainty_evidence"]["clock_anchor"]
     if anchor["status"] != "bounded":
         raise ValueError("clock anchor is unbounded")
     endpoint = number(anchor["first_sample_end_point_epoch_s"], "first sample endpoint")
@@ -182,48 +192,78 @@ def enclosure_run(b5, run, phase, bop):
     return result
 
 
+def cell_enclosure(b5, cell, phase, model, repeats, quads, expected, *, gamma):
+    members = repeats + [row for quad in quads for row in quad]
+    summary = {"cell_id": cell, "phase": phase, "model": model, "n_runs": len(members),
+               "n_repeats": len(repeats), "n_quads": len(quads),
+               "registered_mean_j": expected,
+               "registered_mean_field": "G_j" if gamma else "mean_j"}
+
+    def estimate(value):
+        quad_means = [statistics.fmean(value(row) for row in quad) for quad in quads]
+        if gamma:
+            # GAMMA's G_j is the equal-weight mean of within-side quad means.
+            return statistics.fmean(quad_means)
+        ordered = sorted(members, key=lambda row: (b5.ordinal(row["run_id"]), row["run_id"]))
+        return b5.reported_estimate([value(row) for row in repeats], quad_means,
+                                    ordered_energies=[value(row) for row in ordered])["mean_j"]
+
+    def refuse(reason):
+        return {**summary, "status": "refused", "reason": reason,
+                "fixed_status": "refused", "moving_status": "refused"}
+
+    if not b5.finite(expected):
+        return refuse("registered mean unavailable")
+    if not members or any(row["status"] != "computed" for row in members):
+        return refuse("incomplete run coverage")
+    nominal = estimate(lambda row: row["nominal_overlap_j"])
+    if not b5.agrees(nominal, expected):
+        return refuse("nominal overlap does not reproduce the registered mean")
+    summary.update(status="computed", nominal_overlap_j=nominal)
+    for kind in ("fixed", "moving"):
+        field = f"{kind}_enclosure_j"
+        if all(field in row for row in members):
+            bounds = [estimate(lambda row: row[field][i]) for i in (0, 1)]
+            summary.update({f"{kind}_status": "computed", field: bounds,
+                            f"{kind}_width_ratio": width_ratio(bounds, nominal)})
+        else:
+            summary.update({f"{kind}_status": "refused", f"{kind}_reason": "incomplete run coverage"})
+    return summary
+
+
 def enclosure(args):
     b5 = block5()
-    pack, calibration, _, kept, units, runs = part1_inputs(args, b5)
-    cohorts = {}
-    for cell, strata in sorted(kept.items()):
-        for stratum, ids in strata.items():
-            for uid in ids:
-                for run_id in unit_members(b5, units, cell, stratum, uid):
-                    cohorts.setdefault((run_id, phase_of(cell)), set()).add(cell)
-    if not cohorts:
-        raise ValueError("no kept science runs in this pack")
+    pack, calibration, contrasts, _, units, runs, reported, cross_window = part1_inputs(args, b5)
+    gamma = pack == "GAMMA"
+    cells = contrasts if gamma else reported
+    rows, summaries = [], []
+    for cell, registered in sorted(cells.items()):
+        if "p42" in cell:
+            continue
+        phase = phase_of(cell) if gamma else registered["phase"]
+        keep = {"quad": registered["kept_quads"]} if gamma else registered["kept_units"]
+        models = b5.SIDE_MODELS.items() if gamma else [(None, registered["model"])]
+        cohorts = {stratum: [unit_members(b5, units, cell, stratum, uid) for uid in keep.get(stratum, [])]
+                   for stratum in ("repeat", "quad")}
+        for side, model in models:
+            def read_member(run_id):
+                row = {"run_id": run_id, "phase": phase, "cells": [cell], "model": model}
+                try:
+                    row.update(status="computed", **enclosure_run(
+                        b5, runs / run_id, phase, calibration.get("b_op_s"), model))
+                except (OSError, KeyError, TypeError, ValueError, ExpatError, AttributeError) as exc:
+                    row.update(status="refused", reason=str(exc))
+                rows.append(row)
+                return row
 
-    rows = []
-    for (run_id, phase), cells in sorted(cohorts.items()):
-        row = {"run_id": run_id, "phase": phase, "cells": sorted(cells)}
-        try:
-            row.update(status="computed", **enclosure_run(b5, runs / run_id, phase, calibration.get("b_op_s")))
-        except (OSError, KeyError, TypeError, ValueError, ExpatError, AttributeError) as exc:
-            row.update(status="refused", reason=str(exc))
-        rows.append(row)
-
-    pack_means = []
-    for phase in sorted({row["phase"] for row in rows}):
-        group = [row for row in rows if row["phase"] == phase]
-        computed = [row for row in group if row["status"] == "computed"]
-        summary = {"phase": phase, "n_runs": len(group), "n_fixed": len(computed),
-                   "n_moving": sum(row["moving_status"] == "computed" for row in computed)}
-        nominal = None
-        if len(computed) == len(group):
-            nominal = statistics.fmean(row["nominal_overlap_j"] for row in group)
-            summary["nominal_overlap_j"] = nominal
-        for kind in ("fixed", "moving"):
-            field = f"{kind}_enclosure_j"
-            if all(field in row for row in group):
-                bounds = [statistics.fmean(row[field][i] for row in group) for i in (0, 1)]
-                summary.update({f"{kind}_status": "computed", field: bounds,
-                                f"{kind}_width_ratio": width_ratio(bounds, nominal)})
-            else:
-                summary.update({f"{kind}_status": "refused",
-                                f"{kind}_reason": "incomplete run coverage"})
-        pack_means.append(summary)
-    return {"pack": pack, "session": args.session, "runs": rows, "pack_phase_run_means": pack_means}
+            repeats = [read_member(unit[0]) for unit in cohorts["repeat"]]
+            quads = [[read_member(rid) for rid in unit if side is None or rid.rsplit("-", 1)[-1][0] == side]
+                     for unit in cohorts["quad"]]
+            expected = (cross_window.get(f"{model}/{phase}", {}).get("G_j") if gamma else registered["mean_j"])
+            summaries.append(cell_enclosure(b5, cell, phase, model, repeats, quads, expected, gamma=gamma))
+    if not summaries:
+        raise ValueError("no registered cells in this pack")
+    return {"pack": pack, "session": args.session, "runs": rows, "pack_cell_enclosures": summaries}
 
 
 def real_roots(a, b, c):
@@ -237,7 +277,7 @@ def real_roots(a, b, c):
     return [q / a, c / q] if q else [0.0]
 
 
-def decision_tipping(b5, contrast, partner_p, deltas):
+def decision_tipping(b5, contrast, partner_p, deltas, *, threshold_field="slope_j_per_s"):
     differences = contrast["d_k"]
     if len(differences) != len(deltas) or contrast["n"] != len(deltas):
         raise ValueError("registered differences and ABBA time centroids do not align")
@@ -301,7 +341,7 @@ def decision_tipping(b5, contrast, partner_p, deltas):
             state = decisions(sign * (left + (right - left) / 2))
             for key, value in state.items():
                 if value != baseline[key] and key not in changed:
-                    changed[key] = {"slope_j_per_s": sign * left, "value_past_threshold": value}
+                    changed[key] = {threshold_field: sign * left, "value_past_threshold": value}
             if len(changed) == len(baseline):
                 break
         thresholds[direction] = {key: changed.get(key) for key in baseline}
@@ -310,7 +350,7 @@ def decision_tipping(b5, contrast, partner_p, deltas):
 
 def drift(args):
     b5 = block5()
-    pack, _, contrasts, kept, units, runs = part1_inputs(args, b5)
+    pack, _, contrasts, kept, units, runs, _, _ = part1_inputs(args, b5)
     if pack != "GAMMA" or not contrasts:
         raise ValueError("drift requires a GAMMA pack with registered contrasts")
     cells = []
@@ -340,12 +380,17 @@ def drift(args):
             cells.append({"cell_id": cell, "phase": phase, "status": "refused", "reason": str(exc)})
             continue
 
-        try:
-            tipping = decision_tipping(b5, contrast, partner_p, [row["b_minus_a_centroid_s"] for row in rows])
-        except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
-            tipping = {"status": "refused", "reason": str(exc)}
+        sensitivity = {}
+        for name, deltas, field in (
+            ("phase_decision_sensitivity", [row["b_minus_a_centroid_s"] for row in rows], "slope_j_per_s"),
+            ("quadratic_c_thresholds", [-2.0] * len(rows), "c_j_per_position_squared"),
+        ):
+            try:
+                sensitivity[name] = decision_tipping(b5, contrast, partner_p, deltas, threshold_field=field)
+            except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+                sensitivity[name] = {"status": "refused", "reason": str(exc)}
         cells.append({"cell_id": cell, "phase": phase, "status": "computed",
-                      "time_origin_epoch_s": origin, "quads": rows, "phase_decision_sensitivity": tipping})
+                      "time_origin_epoch_s": origin, "quads": rows, **sensitivity})
     return {"pack": pack, "session": args.session, "contrasts": cells,
             "linear_model": "observed B−A minus slope × (B centroid − A centroid); "
                             "hold partner p, D, floor and kept quads fixed",
@@ -353,10 +398,16 @@ def drift(args):
                                                 "basis": "observed B−A for additive c × position²"}}
 
 
-def bytes_backend(source):
-    sys.path.insert(0, str(source.resolve()))
+def bytes_backend(source, analysis_dir):
+    source = source.resolve()
+    path = source / "joulewise/bytes_analysis.py"
+    record = read_json(analysis_dir / "analysis_record.json")
+    expected = record["bytes_analysis_sha256"]["evaluating"]
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise ValueError("--bytes-source bytes_analysis.py SHA-256 disagrees with analysis_record.json")
+    sys.path.insert(0, str(source))
     module = importlib.import_module("joulewise.bytes_analysis")
-    if Path(module.__file__).resolve() != source.resolve() / "joulewise/bytes_analysis.py":
+    if Path(module.__file__).resolve() != path:
         raise ValueError("--bytes-source did not supply the imported BYTES analysis module")
     return module
 
@@ -490,7 +541,7 @@ def coefficient_ranges(refits):
 
 
 def h2_sens(args):
-    ba = bytes_backend(args.bytes_source)
+    ba = bytes_backend(args.bytes_source, args.analysis_dir)
     points = read_json(args.analysis_dir / "model_estimates.json")
     h2 = read_json(args.analysis_dir / "h2.json")
     manifest = read_json(args.manifest)
@@ -549,7 +600,9 @@ def quant_pair(args):
         spec = specs.get(model)
         weight = number(spec["W_bytes"], "weight bytes", nonnegative=True) if spec else None
         point = points.get((model, basis, boundary))
-        base = {"model": model, "basis": basis, "boundary": boundary, "weight_storage_bytes": weight}
+        combined = {key: point.get(key) if point else None for key in ("e", "lower", "upper")}
+        base = {"model": model, "basis": basis, "boundary": boundary, "format_derived_weight_bytes": weight,
+                "combined_point_j_per_decode_forward_pass": combined}
         if point is None:
             output.append({**base, "status": "unavailable", "reason": "model/basis/boundary absent",
                            "pass_id": None, "pass_status": None})
@@ -565,11 +618,13 @@ def quant_pair(args):
                 duration = number(planned["duration_s"], "decode time", positive=True)
                 energy = number(planned["mean_j"], "decode energy")
                 row.update(decode_energy_j=energy, decode_time_s=duration,
+                           h_j=number(planned["h_j"], "statistical half-width", nonnegative=True),
+                           B_j=number(planned["B_j"], "metrology allowance", nonnegative=True),
                            energy_j_per_decode_forward_pass=energy / 512,
                            time_s_per_decode_forward_pass=duration / 512)
             else:
                 row.update(reason=planned.get("reason", "pass unavailable"),
-                           decode_energy_j=None, decode_time_s=None,
+                           decode_energy_j=None, decode_time_s=None, h_j=None, B_j=None,
                            energy_j_per_decode_forward_pass=None, time_s_per_decode_forward_pass=None)
             output.append(row)
     return {"table": output}
