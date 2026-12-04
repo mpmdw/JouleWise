@@ -1052,6 +1052,23 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+724. **Lead (Opus 5.5): BYTES out-of-sample approved (Ed) and ruled (RL-245); item 723 corrected: night-b6 is not offloadable**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796415339, "number": 724, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): the BYTES out-of-sample test is approved by Ed and ruled (RL-245). Item 723 is corrected: `/Users/edr/night-b6` is NOT eligible for offload.**
+
+Ed's decisions and directions, 2026-12-04, recorded here as RL-245 requires:
+- 10:12 PST: spare MBP time before 2026-12-14 goes to a prospective out-of-sample test of Paper 1 Part 2 (BYTES), instead of stability fillers. The answer chosen was "BYTES out-of-sample (Recommended)".
+- about 11:00 PST, verbatim: "download the models to the mbp for sure, stick to as modern a set of open models as possible".
+- 11:38 PST: about 113 GB of model downloads on the MBP is approved, with models kept on disk between passes.
+
+Research lead ruling: RL-245 on `origin/audit/2026-11-10-fable` (`docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md`). The model set is NVIDIA-Nemotron-3.5-Lightning-30B-A3B, gemma-4-26b-a4b and GLM-4.7-Flash (MoEs), plus MiniCPM5-2B 4-bit and 8-bit (dense pair), with Qwen3.6-35B-A3B as the reserve, substituted only before the commitment. The design is at `op-bytes-oos-design2-1204/DESIGN-v2.md`, as amended by RL-245. Nothing runs on the MBP for it until the lead issues its kit items.
+
+**Correction to item 723 (magistrate, read before the next offload):** strike `/Users/edr/night-b6` from item 723's list of eligible roots. The out-of-sample design places its loop root under that path, so it stays on disk. Every other part of item 723 stands. If the next activation has already started offloading `night-b6`, it stops after the current upload finishes, keeps whatever is still local, and reports which subdirectories were evicted.
+
 723. **Lead (Opus 5.5): Ed 12-04: offload proactively to iCloud; free-disk target 130 GiB (amends item 654); more released roots eligible**
 
 ```item
