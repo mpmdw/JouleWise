@@ -8,8 +8,89 @@ sentence, estimator, threshold, population, print, branch or fill slot changed. 
 ID is intact; `fill_index.md` was regenerated because its locations moved, and only the `paper1.md:N` locations
 in 50 rows differ.
 
-Round 2 (same day, same PR) adds the reviewer fixes V1 to V4 of the lead's list; see the next section. Table 11 of
-round 1 is now Table V2.
+Round 2 (same day, same PR) adds the reviewer fixes V1 to V4 of the lead's list. Round 3 fixes the Sol review of
+the round-2 head and applies the lead's table numbers. Round 1's Table 11 became Table V2 in round 2 and is now
+**Table 14**; round 2's Table V1 is now **Table 16** and Table V3 is **Table 17**. The round sections below keep
+the labels each round used.
+
+## Round 3: Sol review of PR #997
+
+The review (`/Volumes/JW-EXT/scratch/sol-review-pr997-1204/REPORT.md`, CHANGES_REQUIRED at `f44ed5f1d`) has one
+HIGH, five MED, three LOW and one NIT finding. The lead's round-3 decisions (2026-12-04 07:02 PST) set the
+treatment of each. Line references are to `paper1.md` at the round-3 commit `2b224d52f`. No estimator,
+threshold, population, print, FILL slot or registered or ruling-fixed sentence changed. The prescribed §3.3
+sentence (RL-201 §1.3), the §7.3 label-offset sentence and the §9 known-bytes sentence (RL-201 rule 5) are
+byte-identical; each is qualified in an adjacent sentence.
+
+| Finding | Where (head lines) | Change |
+| --- | --- | --- |
+| HIGH-1, u coverage | 328 (Table 16, meter row), 330, 1450–1452, 1508–1515, 2063 (Table 14), 2139–2150 | u is described as the registered edge allowance: at each decode edge, the largest power among the adjacent samples and any within r_max, times (r_max + 20 ms), summed over both edges. r_max is the largest **absolute** excess latency, matching `bytes_analysis.py` and registration line 228. u + v is the total across both decode edges, and the largest u + v over a cell's kept runs is the meter attribution floor. The coverage limit is new in Table 16, in Table 14 and in the sentence after the §7.3 one: a shift also changes which samples fall in the window, and u does not cover that. Table 14 gives the review's synthetic case ([1, 91) ms gives 0.45 J and [11, 101) ms gives 0.36 J, with u = 0). The H2 alternative propagates the registered edge terms, so it does not establish coverage either. The edge-shift sensitivity is described as recomputing the line with the edges moved. |
+| MED-1, Table 17 | 2073, 2075, 2076; 2062 | Interval semantics: a documented or independently characterized averaging window is required. A cumulative counter can be differenced at documented update times, as Hähnel et al. align their reads to counter updates [19]. Update times alone give an opaque filter no averaging support. Interpolation zero is a property of the registered reduction. Marker semantics: prefill end and decode start are two host events recorded when the streaming iterator first yields; decode end is recorded after the iterator exits and the adapter restores its end-of-sequence setting; the relation to device work is an untested transfer assumption. Calibration: the pulses characterize the sampler's response to those commanded edges, and coverage for other edges is unmeasured. Table 14's transfer row points to Table 17's marker row. |
+| MED-2, Table 16 | 325–352 | Five kinds of statement are kept apart: configured cadence (50 samples/s reporting, 200 ms default host poll, 100 ms rail requests); the assumed timing models (held-average records; the gauge response, labelled as the registered latency model, not validated by the code, and a delayed or missing refresh can fall outside it); firmware (meter version fields recorded in the stream header when readable, not printed; gauge firmware not recorded); vendor specification (the manufacturer's manual states V/I specifications, not reproduced, applicability not verified; "none located" for the rails and the gauge); and verified accuracy (none for every row). The clock fit estimates rate and latency above the fitted line, and a constant delay cannot be separated from its intercept, so the label offset is not identified. The PDTR flag also fires when the slope cannot be determined. |
+| MED-3, screen and ABBA | 305–313, 2060, 2064, 2105–2109, 2116–2121 | The registered label **hard plausibility band** (analysis plan §8.2) is kept and called a descriptive screen, not a fault test. "Implausible" is gone. ABBA cancels an additive drift linear in elapsed time only when the A and B time centroids coincide; unequal run lengths or cooldowns can separate them. The fixed sequences are unchanged. |
+| MED-4, §2 predictors | 202–230, 2139–2150 | The §2.3 heading names format-derived bytes, size and time. The predictors are named **format-derived bytes per decode pass** (b), **resident weight storage** (R) and **decode time per pass** (τ). None measures memory traffic, and the paper's addition is scoped to its registered test rather than to "the laptop or the MoE setting as such". §9 BYTES uses the same term twice. The review confirmed that Alfarizy et al. and Vellaisamy et al. resolve to the named papers. The §2 lead's HTML comment records that; adding them to the References is the lead's step. |
+| MED-5, §3.3 | 357–359 | The prescribed sentence is unchanged. The new adjacent sentence reads: "That sentence says where such energy can appear, not that it was divided: the rest is the difference of two measurements (Table 16), and no boundary in this study is a memory rail." This seat's sections now make no physical-traffic, physical-split or instrument-limit claim. The abstract (P:35), introduction (P:62), §6 title (P:869) and conclusion (P:2188) belong to Ed and PRs #998 and #1004 and are not edited here. |
+| LOW-1, boundary names | 305–317, 2047–2056, 2105–2109 | The Part 1 cross-check is the meter's energy plus the battery term when both the request and its baseline have battery readings, and the meter's alone otherwise. The replication per-phase line is meter-only by design. A BYTES run without the needed battery readings has no DC-input or rest energy, and its rails still count (`bytes_analysis.py:535–539` at `8a5496581`). The Appendix C sentence, the §3.4 heading and the fill templates are unchanged. |
+| LOW-2, holdout | 221–230 | "No held-out model contributes a row to the fitted lines". The exposure is limited to decode durations, with no held-out energy or power field read. §8.3 is cited for the pass-2 thermal eligibility rule, which also applies to the fit set, and for the public stage timestamps. |
+| LOW-3, numbering | all | V2 → Table 14, V1 → Table 16, V3 → Table 17, in captions and every cross-reference (§§2.1, 3.2, 3.3, 7.3, 9). No "Table V" label remains. #999's Table 11, #998's Tables 12–13 and #1005's Table 15 are untouched. |
+| NIT-1, Ma and Hähnel | 166–168, 180–182, 193–196 | Ma et al.: decode runs only, sampled-power integrals against the H200 **board's** NVML energy counter, separate prefill and decode run designs, and single runs at some long decode settings. Hähnel et al.: the path starts just after a counter update, and the closing reading is taken at the next update after the path returns, with the energy of that calibrated wait accounted for. |
+
+### Sources for the round-3 statements
+
+- **u, v and availability.** Frozen estimator `8a5496581:joulewise/bytes_analysis.py`: `meter_decode` 508–584
+  (u = sum of the two edge powers × (r_max + interval); r_max = max(|excess_latency_ms_min|,
+  |excess_latency_ms_max|)/1000; v summed over both edges), τ_b 491–495, and the missing-battery path 535–539.
+  Registration `8a5496581:docs/registrations/bytes_pack_v1.md` lines 228 and 311.
+- **Window energy.** `joulewise/external/km003c_parse.py:423-437` (mean of the samples in [t0, t1) × duration).
+  The synthetic case is the review's. It needs no measured data: on a 20 ms grid, [1, 91) ms holds the samples at
+  20, 40, 60 and 80 ms (mean 5 W × 0.09 s = 0.45 J) and [11, 101) ms holds the samples at 20 to 100 ms (mean 4 W ×
+  0.09 s = 0.36 J).
+- **Clock fit and flags.** `km003c_parse.py:272-315` (lower envelope; rate and excess latency above it) and
+  635–640 (the PDTR flag fires when the slope is out of band, absent or undetermined).
+- **Firmware and cadence.** `joulewise/external/km003c_usb.py:54` (rate index 2 → 50 samples/s) and 317–337
+  (version fields "null when unreadable"; "the versions are recorded, never required");
+  `scripts/km003c_monitor.py:15-30` and 124 (header fields; 200 ms default poll).
+- **Host markers.** `joulewise/adapters/mlx_runtime.py:845-890` (prefill `phase_end` and decode `phase_start` on
+  the first yield), 891 (token timestamp), 919–920 (`_restore_eos` in `finally`) and 950–960 (decode `phase_end`
+  after the loop). BYTES phase spans: `bytes_analysis.py:461` at `8a5496581`.
+- **Vendor manual.** Located by the Sol review (MED-2):
+  <https://device.report/m/b91f3f45c575884a304e959911bde81b2b27c1f79d316d466fa069e06d059fd2.pdf#page=10>. This seat
+  did not open it (no web access), so it is named in Table 16 without values and kept in a source comment, not
+  added to the References.
+- **Ma et al. and Hähnel et al.** The review's primary-source reading (NIT-1 and MED-1) and the existing
+  characterisations; no new claim beyond those.
+
+### Left for others after round 3
+
+- **§4.1 marker sentence (P:430–431, methods writer, PR #998).** "Decode ends with the last output token" does not
+  match the adapter, which records decode end after the iterator exits and the end-of-sequence setting is
+  restored. Table 17 states the recorded events.
+- **MED-5 outside this seat.** The abstract's instrument-limit wording (P:35), the introduction's laptop-model
+  generalisation (P:62), the §6 title "instrument validation" (P:869, #998 retitles it) and the conclusion's
+  "need only interval-average power records" (P:2188). The #1004 scaffold is a separate file, so merging it does
+  not change the manuscript. These belong to Ed and the scaffold.
+- **§7.1–7.2 wording in the BYTES writer's range.** P:1352 ("format-derived bytes read per pass"), P:1360 ("reads
+  far fewer bytes per token") and P:1374 ("the energy of reading memory is split") carry the physical-traffic
+  reading that MED-4 and MED-5 describe. They are outside this seat's sections.
+- **Table [P1-FAMILY-TABLE] (P:1518).** It is #1005's placeholder for its Table 15. Retiring it at assembly is
+  #1005's step.
+- **References.** Alfarizy et al. and Vellaisamy et al. (resolved by the review), and the KM003C manual if the
+  lead wants its stated specifications cited.
+- **RL-47 A-1 clause, updated:** "On 4 December 2026, Section 2 was reorganised by evidentiary question,
+  Section 3.2 gained a boundary and uncertainty table (Table 16), and Section 9 gained a validity table (Table 14)
+  and an instrumentation-contract table (Table 17); no result, registered sentence or fill slot changed."
+
+### Round 3 checks
+
+- `build_fill_index.py` prints `67 48 60 52`, main's census at `d41a2fcd`. A rerun is byte-identical. The index
+  differs from main's only in `paper1.md:N` locations (46 rows). The FILL tokens are identical to main's.
+- `build_paper.py` exits 0 with 25 tables. Table 16 renders as 6 × 5, Table 14 as 7 × 4 and Table 17 as 7 × 5,
+  header rows included. No comment text is visible. `check_markdown.py`: 0 hard defects. `git diff --check` is
+  clean.
+- `git merge-tree`: clean with `origin/main` (`d41a2fcd`) and with #1004 (`afedce024`). With #998 (`2f7b0713d`),
+  #999 (`42cae4656`) and #1005 (`49aaf4c0c`), the only conflict is the generated `fill_index.md`. `paper1.md`
+  auto-merges in each, including §7.3 with #1005. Rerunning the generator after any merge resolves the index.
+- `RUN_STATE.md` and `TASK_QUEUE.md` are unchanged from the merge base.
 
 ## Round 2: reviewer fixes V1 to V4
 
