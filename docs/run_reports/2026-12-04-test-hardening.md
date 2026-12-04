@@ -13,6 +13,8 @@ half-width inside each tier-deviation interval.
 
 The ctl regression removes the optional planner budget from one synthetic
 recorded row, re-anchors its span, and exercises both reader routes. The
+fixture-generator docstring changes four chained test manifest digests.
+The synthetic archive and its digest are preserved. The
 P2-VPF regression advances a test clock beyond the session check's budget
 and verifies that the preparation budget is still available when the capture
 begins.
