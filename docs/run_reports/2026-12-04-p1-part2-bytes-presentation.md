@@ -122,7 +122,9 @@ Verification:
 - **Structure:** `check_markdown.py` reports 0 hard defects.
 - **Wording lint:** `licence_check_b5.py` shows the same two Part 1 findings as base.
 - **Diff:** `git diff --check` is clean.
-- **Fill index:** regenerated; 67 ids, 59 new. P1-BY-AR-MISSES (two occurrences) and P1-BY-FITRANGE are added; every other id is unchanged.
+- **Fill index:** regenerated. It lists 67 distinct ids over `paper1.md` and the variants; its "new" count (59) means
+  ids outside the old placement registry, not ids added here. This PR adds only P1-BY-AR-MISSES (two occurrences) and
+  P1-BY-FITRANGE; no id is removed or renamed.
 - **RL-239 texts:** each quoted replacement is present, ignoring whitespace, and none of the five removed endings remains.
 - **Merges:** `git merge-file` merges this paper cleanly with the heads of PRs #991, #995, #997, #998 and #999 one at a time. Applied in sequence, the only conflicts are among those PRs themselves (#991/#995, #995/#999, #998/#999); they appear without this PR too and none touches its lines.
 - **Not run:** the HTML build, because `markdown_it` is not installed here.
