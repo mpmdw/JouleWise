@@ -66,7 +66,7 @@ class TimingTests(unittest.TestCase):
             clock.sleep(.007)
 
         mx = SimpleNamespace(
-            eval=lambda *arrays: calls.append(("eval", clock.now())),
+            eval=lambda *arrays: calls.append(("eval_cache" if isinstance(arrays[0], list) else "eval", clock.now())),
             async_eval=lambda *arrays: calls.append(("async_eval", clock.now())),
             synchronize=sync,
         )
@@ -74,6 +74,7 @@ class TimingTests(unittest.TestCase):
 
         def generate(_model, _tokenizer, _prompt, max_tokens, sampler=None):
             if arm in ("sync0", "sync1000"):
+                generation.mx.eval(["prompt cache"])
                 if early_submissions:
                     generation.mx.eval("unexpected graph")
                     generation.mx.async_eval("unexpected lookahead")
@@ -89,6 +90,7 @@ class TimingTests(unittest.TestCase):
                 for index in range(max_tokens):
                     yield SimpleNamespace(token=index, text=str(index), finish_reason=None)
 
+        generation.generate_step = generate
         original_sampler = lambda logits: f"lazy:{logits}"
         reference = PhaseReference(1000, .1, "projected_sampler_map", 999.99, 1000.01)
         adapter = (
@@ -113,10 +115,10 @@ class TimingTests(unittest.TestCase):
                 result, calls, stream = self.execute(arm)
                 stamps = {e.phase: e for e in result.events if e.event_type == "n1_timing"}
                 self.assertAlmostEqual(stamps["prefill_start"].metadata["projected_grid_fraction"], .5)
-                self.assertEqual([c[0] for c in calls[:4]],
-                                 ["eval", "synchronize", "prefill_async_eval", "decode_async_eval"])
-                self.assertIs(calls[1][2], stream)
-                self.assertAlmostEqual(calls[3][1] - calls[1][1], intended + .007)
+                self.assertEqual([c[0] for c in calls[:5]],
+                                 ["eval_cache", "eval", "synchronize", "prefill_async_eval", "decode_async_eval"])
+                self.assertIs(calls[2][2], stream)
+                self.assertAlmostEqual(calls[4][1] - calls[2][1], intended + .007)
                 self.assertLessEqual(stamps["prefill_submit"].timestamp_s, stamps["prefill_complete"].timestamp_s)
                 self.assertLessEqual(stamps["prefill_complete"].timestamp_s, stamps["decode_submit"].timestamp_s)
                 self.assertLessEqual(stamps["decode_submit"].timestamp_s, stamps["host_first_token"].timestamp_s)
@@ -136,7 +138,7 @@ class TimingTests(unittest.TestCase):
         result, calls, _ = self.execute("sync0", early_submissions=True)
         ordering = next(e for e in result.events if e.event_type == "n1_timing" and e.phase == "decode_submit")
         self.assertEqual(ordering.metadata["decode_submissions_before_fence"], 2)
-        self.assertEqual([call[0] for call in calls[:4]], ["eval", "async_eval", "eval", "synchronize"])
+        self.assertEqual([call[0] for call in calls[:5]], ["eval_cache", "eval", "async_eval", "eval", "synchronize"])
         with self.assertRaisesRegex(ValueError, "mlx-lm 0.31.3"):
             self.execute("sync0", version="0.31.2")
 
@@ -187,8 +189,10 @@ class TimingTests(unittest.TestCase):
             frames.append(plistlib.dumps({
                 "elapsed_ns": width, "is_delta": True,
                 "timestamp": datetime(1970, 1, 1) + timedelta(seconds=endpoint_ns // 10**9),
+                "unrelated": {"timestamp": datetime(1970, 1, 1), "elapsed_ns": 1},
                 "processor": {"cpu_power": 1000, "cpu_energy": width // 1_000_000,
-                              "gpu_power": 0, "gpu_energy": 0, "ane_power": 0, "ane_energy": 0},
+                              "gpu_power": 0, "gpu_energy": 0, "ane_power": 0, "ane_energy": 0,
+                              "nested": {"cpu_power": 999, "cpu_energy": 999}},
             }))
         captures = b"\0".join(frames)
         native = anchor_records_from_powermetrics(parse_powermetrics_records(captures))

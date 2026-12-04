@@ -23,15 +23,46 @@ from joulewise.uncertainty_evidence import (
 from joulewise.validation import finite_float
 
 
-_ANCHOR_KEYS = (
-    b"elapsed_ns", b"timestamp", b"is_delta", b"cpu_power", b"gpu_power", b"ane_power",
-    b"cpu_energy", b"gpu_energy", b"ane_energy",
-)
+_TIMING_KEYS = (b"elapsed_ns", b"timestamp", b"is_delta")
+_POWER_KEYS = (b"cpu_power", b"gpu_power", b"ane_power")
+_ENERGY_KEYS = (b"cpu_energy", b"gpu_energy", b"ane_energy")
+_ANCHOR_KEYS = _TIMING_KEYS + _POWER_KEYS + _ENERGY_KEYS
 _ANCHOR_FIELDS = re.compile(
-    rb"<key>(" + b"|".join(_ANCHOR_KEYS) + rb")</key>\s*"
-    rb"(?:<(integer|real|date)>([^<]+)</\2>|<(true|false)\s*/>)"
+    rb"(?m)^([ \t]*)<key>(" + b"|".join(_ANCHOR_KEYS) + rb")</key>\s*"
+    rb"(?:<(integer|real|date)>([^<]+)</\3>|<(true|false)\s*/>)"
 )
+_PROCESSOR = re.compile(rb"(?m)^([ \t]*)<key>processor</key>\s*<dict>")
 _EPOCH = datetime.fromisoformat("1970-01-01T00:00:00+00:00")
+
+
+def _anchor_fields(stream, start, end):
+    processor = min(_PROCESSOR.finditer(stream, start, end), key=lambda match: len(match[1]), default=None)
+    if processor is None:
+        raise ValueError("missing powermetrics processor dictionary")
+    root_pad = processor[1]
+    stop = stream.find(b"\n" + root_pad + b"</dict>", processor.end(), end)
+    if stop == -1:
+        raise ValueError("unclosed powermetrics processor dictionary")
+
+    fields = {}
+    rails = {}
+    for match in _ANCHOR_FIELDS.finditer(stream, start, end):
+        pad, key, _, value, flag = match.groups()
+        if key in _TIMING_KEYS and pad == root_pad:
+            if key in fields:
+                raise ValueError("duplicate powermetrics timing field")
+            fields[key] = value or flag
+        elif key not in _TIMING_KEYS and processor.end() < match.start() < stop:
+            rails.setdefault(pad, {}).setdefault(key, []).append(value)
+    if not rails:
+        raise ValueError("invalid powermetrics rail field depth")
+    for key, values in rails[min(rails, key=len)].items():
+        if len(values) != 1:
+            raise ValueError("duplicate powermetrics rail field")
+        fields[key] = values[0]
+    if fields.keys() != set(_ANCHOR_KEYS):
+        raise ValueError("missing powermetrics anchor field")
+    return fields
 
 
 def _anchor_prefix(path, boundaries):
@@ -42,21 +73,14 @@ def _anchor_prefix(path, boundaries):
     with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as stream:
         start = 0
         for end in boundaries:
-            fields = {}
-            for match in _ANCHOR_FIELDS.finditer(stream, start, end):
-                key, _, value, flag = match.groups()
-                if key in fields:
-                    raise ValueError("duplicate powermetrics anchor field")
-                fields[key] = value or flag
-            if fields.keys() != set(_ANCHOR_KEYS):
-                raise ValueError("missing powermetrics anchor field")
+            fields = _anchor_fields(stream, start, end)
             elapsed = int(fields[b"elapsed_ns"])
             date = datetime.fromisoformat(fields[b"timestamp"].decode("ascii").replace("Z", "+00:00"))
             timestamp_ns = (date - _EPOCH) // timedelta(microseconds=1) * 1000
             records.append(NativeAnchorRecord(
                 elapsed_s=elapsed / 1e9, native_timestamp_s=timestamp_ns / 1e9,
-                power_w=math.fsum(float(fields[key]) for key in _ANCHOR_KEYS[3:6]) / 1000,
-                energy_j=math.fsum(int(fields[key]) for key in _ANCHOR_KEYS[6:9]) / 1000,
+                power_w=math.fsum(float(fields[key]) for key in _POWER_KEYS) / 1000,
+                energy_j=math.fsum(int(fields[key]) for key in _ENERGY_KEYS) / 1000,
                 is_delta=fields[b"is_delta"] == b"true", elapsed_ns=elapsed,
                 native_timestamp_ns=timestamp_ns,
             ))
