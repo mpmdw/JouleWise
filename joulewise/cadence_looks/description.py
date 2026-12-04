@@ -1051,8 +1051,7 @@ def _indexed_empty_closes(snapshot, kits, issued, positions):
         span, source, _ = _span_identity(snapshot, path, receipt, raw, kit, kit_sha)
         require(receipt["closed"] and not receipt["member_legs"], f"{span}: indexed receipt is not an empty close")
         _account_unrun(positions, {span: receipt["unrun"]})
-        sampled = snapshot.row7_sample is not None and span in snapshot.row7_sample
-        provenance = _span_provenance(snapshot, span, source, path, raw, receipt, sampled)
+        provenance = _span_provenance(snapshot, span, source, path, raw, receipt, sampled=False)
         empty_closes[path] = dict(receipt, span_id=span, provenance=provenance)
     return empty_closes
 
@@ -1423,7 +1422,7 @@ EXECUTABLE_DEPENDENCIES = {
     "joulewise/cadence_looks/description_inputs.py":
         "2982fb746d8df9d391e333b57f266c1833d4832e2117da563f2423c906ca69ed",
     "joulewise/cadence_looks/description_native.py":
-        "780a45afd1559af6eee2d636788e104e5d0fd4e82259b9f03fa3b6a5602fab01",
+        "ef83d75bd4951a331a5d758c40d7234c1024a7dfb39173f1d438acf5431db38b",
     "joulewise/cadence_looks/description_pin_a.py":
         "a56f2542677a6ec39129f6f19e0c0853b899cc018eadbb141750d96801fe7f4b",
     "joulewise/cadence_looks/description_prints.py":

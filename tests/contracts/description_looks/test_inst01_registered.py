@@ -1235,6 +1235,15 @@ class IndexedEmptyCloses(builder.Scratch):
         self.assertEqual(n.world.spans[self.PAIR[0]], (self.ATTEMPT, self.ATTEMPT + STAMP))
         self.check_empty_pair(n, ["dropped:queue_retired"] * 2)
 
+    def test_indexed_receipt_without_ended_is_not_an_empty_close(self):
+        def remove_ended(world, attempt, receipt):
+            if attempt == self.ATTEMPT:
+                self.assertEqual(receipt["legs"], [])
+                del receipt["ended"]
+
+        n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR, stamped=self.PAIR, edit_receipt=remove_ended)
+        self.check_refusal(n, rf"^{self.ATTEMPT}: indexed receipt is not an empty close$")
+
     def test_one_position_missing_a_terminal_drop_refuses(self):
         n = self.make_book(unrun=self.PAIR, queue_only=self.PAIR[:1], missing_drop=self.PAIR[1])
         self.check_refusal(n, rf"^{self.ATTEMPT}: issued position {self.PAIR[1]} has no receipt row "

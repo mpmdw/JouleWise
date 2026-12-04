@@ -237,6 +237,7 @@ class Clock(Native):
                          "stream.ambiguous_overlap")
         # An earlier stream that stopped before the capture is not the leg's: the latest start at or before it is.
         earlier, later = exact(start - 500 * nf.NS, start - 400 * nf.NS), exact(start - 50 * nf.NS, end)
+        earlier.header["start_real_ns"] += 3600 * nf.NS
         intake = leg(self.bundle, earlier, later).stamps()
         self.assertEqual(intake.stream.name, "hazards/meter/stream-002.jsonl")
         self.assertEqual(intake.support["meter_counts"]["decoded"], len(later.samples))
@@ -257,6 +258,19 @@ class Clock(Native):
                     self.assertEqual(intake.stamps().support["meter_times"], reference)     # it places nothing
                 else:
                     self.assertEqual(self.site(intake), site)
+
+    def test_every_overlapping_stream_must_match_the_capture_boot(self):
+        t = self.times
+        for label, start, open_end in (
+                ("starts during the capture", t.capture_start + 50 * nf.NS, False),
+                ("starts during the capture and has no trailer", t.capture_start + 50 * nf.NS, True),
+                ("covers the capture alongside the chosen stream", t.capture_start - 50 * nf.NS, False)):
+            with self.subTest(label):
+                other = nf.Stream(start, t.capture_end + 100 * nf.NS, [t])
+                other.header["start_real_ns"] += 3600 * nf.NS
+                if open_end:
+                    other.trailer = None
+                self.assertEqual(self.site(leg(self.bundle, self.stream, other)), "stream.boot_mismatch")
 
     def test_stamps_are_integers_or_the_exact_decimals_of_their_literals(self):
         """Section 1.7. Nothing in ``support`` is a float, the module converts none, and a literal keeps every
@@ -1476,6 +1490,35 @@ class StampsPass(builder.Scratch):
         self.assertEqual((code, out, err), (2, b"", expected))
         self.assertFalse([event for event in events if event[0] in ("open", "reservation_attempt")], events)
         self.assertEqual(list(self.destination(n).parent.iterdir()), [])
+
+    def test_stream_stopped_before_capture_returns_from_the_stamps_worker(self):
+        def stop_before_capture(world, attempt, stream):
+            if attempt == registered.attempt_of(SAMPLED):
+                # The registered fixture's stream normally starts 60 s before this capture.
+                start = stream.header["start_mono_ns"] + 60 * nf.NS
+                stopped = nf.Stream(start - 400 * nf.NS, start - 100 * nf.NS)
+                stream.header, stream.polls, stream.trailer = stopped.header, stopped.polls, stopped.trailer
+
+        n = registered.registered(self.base, edit_stream=stop_before_capture)
+        code, out, err, events = frozen.invoke(n, "stamps")
+        self.assertEqual((code, err), (2, NOTICE.format(
+            "stamps-only pass: 1 of 2 legs return before the reservation (RL-234 section 6.4)").encode()))
+        payload = self.destination(n).read_bytes()
+        record = json.loads(payload)
+        self.assert_notice(out, payload)
+        self.assertEqual(record["counts"], dict(self.READABLE_COUNTS, readable=1, sites={"stream.none": 1},
+                                                meter_present={"true": 1, "null": 1},
+                                                meter_clean={"true": 1, "null": 1}))
+        self.assertEqual(record["legs"][SAMPLED], {"readable": False, "site": "stream.none", "meter_present": None,
+                                                  "meter_clean": None, "anchor_status": "bounded",
+                                                  "trace_fallback_method": None})
+        self.assertFalse([event for event in events if event[0] == "reservation_attempt"], events)
+        self.assertFalse(n.stage.exists() or n.public.exists() or n.private.exists())
+
+        bundles, covering = model()
+        covering.header.pop("start_raw_ns")
+        intake = leg(bundles["L001"], covering).stamps()
+        self.assertEqual(scored(intake)["hold"]["dc_in"]["mean_w"], prints.missing("meter_contaminated"))
 
     def test_stage_2_runs_after_the_pass_and_does_not_read_its_record(self):
         n = registered.registered(self.base)

@@ -569,23 +569,26 @@ class Leg:
 
     def _meter(self, capture, wall_minus_mono, k):
         """The leg's stream (section 2): the receipt-listed one with the latest ``start_mono_ns`` at or before the
-        capture's start. RL-202 section 1.4's tests are on the capture's extent (section 1.6)."""
+        capture's start. RL-236a applies RL-202's boot test to every stream overlapping the capture."""
         start, end = capture
         views = [(stream, stream.times()) for stream in self.streams]
+        overlapping = [view for _, view in views if type(view.start_mono) is int and view.start_mono <= end
+                       and (view.end_mono is None or view.end_mono >= start)]
+        for view in overlapping:
+            # A boot mismatch takes precedence over stream selection and ambiguity (RL-236a item 1).
+            need(type(view.start_real) is int
+                 and abs((view.start_real - view.start_mono) - wall_minus_mono) <= BOOT_TOLERANCE_NS,
+                 "stream.boot_mismatch", "the stream and the capture are not of one boot")
         before = [(view.start_mono, stream, view) for stream, view in views
                   if type(view.start_mono) is int and view.start_mono <= start]
         covering = [view for _, _, view in before if type(view.end_mono) is int and view.end_mono >= end]
         need(len(covering) <= 1, "stream.ambiguous_overlap", "two streams cover one capture")
         need(bool(before), "stream.none", "no receipt-listed stream starts at or before the capture")
+        need(bool(overlapping), "stream.none", "no receipt-listed stream overlaps the capture")
         latest = max(first for first, _, _ in before)
         chosen = [(stream, view) for first, stream, view in before if first == latest]
         need(len(chosen) == 1, "stream.ambiguous_overlap", "two streams start together")
         stream, view = chosen[0]
-        if view.end_mono is None or view.end_mono >= start:
-            # The stream overlaps the capture: the wall clock is an identity check only (RL-202 section 1.4).
-            need(type(view.start_real) is int
-                 and abs((view.start_real - view.start_mono) - wall_minus_mono) <= BOOT_TOLERANCE_NS,
-                 "stream.boot_mismatch", "the stream and the capture are not of one boot")
         mapped = view.present and view.offset is not None and view.raw_ns is not None
         clean = (view.trailer is not None and normal_stop(view.stop_reason) and type(view.end_mono) is int
                  and view.end_mono >= end and view.offset is not None and view.raw_ns is not None)
