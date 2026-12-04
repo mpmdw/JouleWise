@@ -59,9 +59,13 @@ Use the existing trailing standalone caption syntax
 Tables 8–10 at their FILL slots until the tables and captions appear.
 Use `![Figure N. Caption.](figures/name.svg)` for standalone figures.
 Add authored Figure 6 and Figure 7 blocks referring to `figures/bytes-h1.pdf`
-and `figures/bytes-h2.pdf` at the approved locations. A following standalone
-caption paragraph takes precedence over the image's alt text. Pass
-`--figure-dir` to resolve the two assets in a different directory. Until
+and `figures/bytes-h2.pdf` at the approved locations. Figure 6 shows rails.
+If `bytes-h1-dc.pdf` is present, the build adds a separate Figure 6b for DC
+input after Figure 6, unless a DC block is already authored. A following
+standalone caption paragraph takes precedence over the image's alt text.
+The build appends any adjacent `.caption.md` file for these BYTES assets and
+for the BYTES rest or log-ratio figure when it is authored. Pass `--figure-dir`
+to use the reviewed PDFs and caption sidecars in a different directory. Until
 those blocks are authored, drafts show numbered boxes with any authored
 captions. Caption-only figures require image blocks for final output.
 The Paper 1 checks apply to `paper1.md` by default. Pass `--paper1` for a

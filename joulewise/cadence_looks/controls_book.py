@@ -20,6 +20,12 @@ MANIFEST = LOOK_DIR + "lm-ctl-01.json"
 SOURCES = LOOK_DIR + "lm-ctl-01.sources.json"
 BYTE_RECEIPT = LOOK_DIR + "lm-ctl-01.byte-pass.json"
 INSTRUMENT_STAGE1 = LOOK_DIR + "stage1/lm-inst-01.json"
+# PR #986's executor distinguishes the two executable states from its spent states.
+INSTRUMENT_STATUS_ORDER = {
+    "committed": 0,
+    "stage1_committed": 1,
+    **dict.fromkeys(("completed", "coalesced", "failed", "interrupted", "run", "frozen"), 2),
+}
 SUITE = "tests/contracts/cadence_looks/look_path/"
 SUITE_NAMES = ("SUITE.sha256", "SUITE-v2.sha256", "SUITE-v3.sha256")
 INSTALLED_BUNDLE_RESULT = ("75 raw + 4 superseded "
@@ -64,7 +70,7 @@ def _path(name):
 
 
 class Book:
-    """The #868 tree, history and working checks scoped to authoritative main."""
+    """Tree, history and working checks scoped to authoritative main."""
 
     def __init__(self, root):
         self.root = root
@@ -177,7 +183,8 @@ def _event(row):
         if name.endswith("sha256"):
             _require(_hex_pin(row[name], 64))
     if kind == "stage1":
-        _require(type(row["n_legs"]) is int and 0 <= row["n_legs"] <= 12)
+        limit = 36 if row["look_id"] == INSTRUMENT_ID else 12
+        _require(type(row["n_legs"]) is int and 0 <= row["n_legs"] <= limit)
     if kind == "ctl01_withheld":
         _require(row["reason"] in ("no_dc_in_floor", "no_prefill_size", "dose_under_floor_at_k2"))
     if kind == "dc_disposition":
@@ -194,7 +201,7 @@ class Authority:
         ctl = instrument = None
         for revision in book.history(LOOKS):
             if LOOKS not in book.tree(revision):
-                _require(self.revision is None and not prefix)
+                _require(ctl is None and instrument is None and not prefix)
                 continue
             ledger = _ledger(_decode(book.blob(revision, LOOKS)))
             current = ledger.get("events", [])
@@ -207,11 +214,21 @@ class Authority:
                 _valid_look(ctl_row)
                 _require(ctl_row["manifest_path"] == MANIFEST)
                 self.revision, ctl = revision, ctl_row
-            if self.instrument_revision is not None:
-                _require(instrument == instrument_row)
-            elif instrument_row is not None:
-                _require(_hex_pin(instrument_row["sha256"], 64))
-                self.instrument_revision, instrument = revision, instrument_row
+            if instrument_row is None:
+                _require(instrument is None)
+            else:
+                _require({"manifest_path", "sha256", "status"} <= instrument_row.keys())
+                status = instrument_row["status"]
+                _require(type(status) is str and status in INSTRUMENT_STATUS_ORDER)
+                if instrument is None:
+                    _require(_hex_pin(instrument_row["sha256"], 64))
+                    self.instrument_revision = revision
+                else:
+                    _require(all(instrument_row[key] == instrument[key]
+                                 for key in ("look_id", "manifest_path", "sha256")))
+                    previous = instrument["status"]
+                    _require(status == previous or INSTRUMENT_STATUS_ORDER[status] > INSTRUMENT_STATUS_ORDER[previous])
+                instrument = instrument_row
             for row in current[len(prefix):]:
                 if row["look_id"] not in (LOOK_ID, INSTRUMENT_ID):
                     continue

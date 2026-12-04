@@ -2022,9 +2022,11 @@ class LedgerHistory(builder.Scratch):
 
 
 class ControlsLedger(builder.Scratch):
-    """Gate H6: main's own lm-ctl-01 reader (controls_book, controls_manifest, unchanged) over the ledger this
-    executor requires. The file contract holds. The ledger contract does not, in two places, and neither can be
-    met from this side: see the run report."""
+    """Gate H6 coverage of the stage-1 artifact read by ctl.
+
+    The row transition and count acceptance cases required by RL-233 section 6
+    live in tests/contracts/cadence_looks/ctl_instrument_ledger.py.
+    """
 
     def setUp(self):
         super().setUp()
@@ -2083,14 +2085,6 @@ class ControlsLedger(builder.Scratch):
     def ledger(self, row, *events):
         return {"schema": reader.LEDGER_SCHEMA, "looks": [row], "events": list(events)}
 
-    def test_conflict_1_ctl_refuses_the_row_transition_this_executor_requires(self):
-        w, document, committed, bound, event = self.executor_history()
-        book, _ = self.main_ledger("rl193", [self.ledger(committed), None, self.ledger(bound, event)],
-                                   reader.canonical(document))
-        site, events = self.read_by_ctl(book)
-        self.assertEqual(site, "_require(instrument == instrument_row)")
-        self.assertEqual(events, [])                                  # refused before the event was read
-
     def test_an_unchanged_row_and_its_stage1_event_are_what_ctl_consumes(self):
         # The same bound row, introduced once and never changed (the form RL-193's own frozen control uses), with
         # the event. ctl's reader passes the instrument row and the event, and stops only for want of a ctl row,
@@ -2109,20 +2103,6 @@ class ControlsLedger(builder.Scratch):
             json.loads(manifest), frozen.sha(manifest))
         self.assertEqual(set(members), {key for key, row in document["positions"].items()
                                         if row["disposition"] == "qualified"})
-
-    def test_conflict_2_ctl_refuses_an_instrument_event_of_more_than_twelve_legs(self):
-        # RL-193 section 6 records 34 of 36 admitted. The synthetic as-run census has 35.
-        w = rl190.AsRun(self.base / "as-run", INST)
-        document, _ = builder.census(w)
-        self.assertGreater(document["counts"]["n_legs"], 12)
-        event = {"kind": "stage1", "look_id": INST, "stage1_sha256": frozen.sha(reader.canonical(document)),
-                 "n_legs": document["counts"]["n_legs"], "manifest_sha256": w.row["sha256"]}
-        row = dict(w.row, status="stage1_committed")
-        book, _ = self.main_ledger("count", [None, self.ledger(row, event)], reader.canonical(document))
-        site, events = self.read_by_ctl(book)
-        self.assertEqual(site, '_require(type(row["n_legs"]) is int and 0 <= row["n_legs"] <= 12)')
-        self.assertEqual(events, [])
-        self.controls_book._event(dict(event, n_legs=12))            # within ctl's bound the same event passes
 
 
 class RailGeometry(builder.Scratch):
