@@ -116,3 +116,27 @@ agree across arms within a cell.
 - LOW-1: §3.2 now describes the harness mechanism: a grid projected once at
   handoff, and a median-record-width fallback period. Disclosed as §14
   change 7. The realized-fraction rule is unchanged.
+
+## Executing and cold review revision (Sol, 2026-12-04)
+
+Built from PR #1008 head `1aa36c882`, before any N1 hardware data. The
+cold and executing reviews both required changes. The lead ruled that E1
+describes observed native and gapped arms, with common realized-bin weights
+and qualitative Part 1 transfer only. E2 evaluates the native total against
+its own enclosure and reports same-phase gapped totals alongside it. E3
+reports descriptive interval coverage, including unresolved fits.
+
+The analysis now requires a pre-arm freeze commit and an outcome-blind close
+commit. This binds the roster, selected attempts, rows bytes, kit and config
+identities. Bundles must link their internal epoch and monotonic witnesses
+to the row. The eligible native token population is formed after span and
+run checks. V1 uses three whole quiet records and E1 uses common complete
+cases. The registration records the deterministic S4 close, single non-S4
+retry, and smoke and publication branches. The rows schema is byte-identical
+to #1007 at `4fc0fc8bee`.
+
+The 49 targeted N1 tests passed locally under `taskpolicy -c utility`.
+They exercise synthetic data only, including close/refusal cases, revised
+estimands, admission probes and dependency-pin drift. Hosted CI owns the
+merged-tree suite. The lead owns the exact-head independent reviews,
+physical freeze and hardware gates. The pre-arm freeze and S0 are still due.

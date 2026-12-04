@@ -16,8 +16,7 @@ Part 1 code is reused by import and never re-implemented:
   ``scripts/paper/partial_record_enclosure.py:98`` (``enclose_phase``);
 * the edge fit is ``joulewise/powermetrics_fiducial.py:912``
   (``detect_pulses``) with its unmodified loss and tolerance;
-* Student-t quantiles and the regularized incomplete beta are
-  ``joulewise/analysis_engine/distributions.py:131`` and ``:89``.
+* Student-t quantiles are from ``joulewise/analysis_engine/distributions.py``.
 
 New code is limited to the quiet-level edge rule, the stratified Welch
 estimator, the admission checks and the registered words and sentences.
@@ -32,20 +31,21 @@ import json
 import math
 import random
 import re
+import shutil
 import statistics
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from joulewise.analysis_engine.distributions import (
-    _regularized_incomplete_beta,
-    student_t_quantile,
-)
+from joulewise.analysis_engine.distributions import student_t_quantile
 from joulewise.bundle_read import BundleReader, BundleReadError, TracePoint, Window
 from joulewise.powermetrics_fiducial import CommandedPulse, TraceInterval, detect_pulses
 from joulewise.reduce import REDUCER_VERSION, _derive_anchor_context, _integrate
+from joulewise.schemas import BenchmarkConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = REPO_ROOT / "docs" / "registrations" / "n1_edge_v1.schema.json"
@@ -80,6 +80,8 @@ SMOKE_BLOCKS = (
 # ------------------------------------------------------------ §5 admission
 GAP_TOLERANCE_MS = 20.0
 STAMP_BUNDLE_TOLERANCE_S = 1e-6
+CLOCK_DELTA_TOLERANCE_S = 0.001
+SUPPORT_TOLERANCE_S = 1e-6
 RECORD_GAP_FACTOR = 1.8
 EDGE_NEIGHBOURHOOD_RECORDS = 2
 GAP_GUARD_RECORDS_MIN = 2
@@ -98,10 +100,6 @@ E1_QUANTILE = 1.0 - FAMILY_ALPHA / (2 * BONFERRONI_CELLS)
 DESCRIPTIVE_QUANTILE = 0.975
 A0_PREFIX_TRIM_S = 3 * NOMINAL_RECORD_W_S
 A0_RELATIVE = 0.01
-E3_N_MIN = 60
-E3_UNDETECTED_MAX_FRACTION = 0.10
-E3_P0 = 0.05
-E3_CONFIDENCE = 0.95
 E3_FIT_PRE_S = 2.0
 E3_FIT_POST_S = 1.0
 
@@ -126,99 +124,60 @@ WITHIN = "WITHIN"
 OUTSIDE = "OUTSIDE"
 INDETERMINATE = "INDETERMINATE"
 NOT_ESTIMABLE = "NOT ESTIMABLE"
-E3_WITHIN = "WITHIN PULSE BOUND"
-E3_OUTSIDE = "OUTSIDE PULSE BOUND"
+DESCRIPTIVE = "DESCRIPTIVE"
 ENCLOSED = "ENCLOSED"
 VIOLATED = "VIOLATED"
-PARTIAL = "PARTIAL"
 
 # ------------------------------------------------------ §8 fixed sentences
 SENTENCE_E1_LEAD = (
-    "In a separate registered experiment on the same laptop and stack (N1), "
-    "a device-synchronized 1 s pause placed prefill and decode in separate "
-    "sampler records. Against the prefill energy identified that way, up to a "
-    "measured idle-level allowance, the overlap allocation at the first-token "
-    "edge differed by {beta} J [{lo}, {hi}] for the {cell} cell"
+    "N1's phase-standardized native-minus-gapped contrast, with the registered "
+    "sign for the {cell} cell, was {beta} J [{lo}, {hi}]"
 )
 SENTENCE_E1_TAIL = {
-    WITHIN: ", inside the timing allowance of {tau} J carried in its interval.",
-    OUTSIDE: (
-        ", more than the timing allowance of {tau} J carried in its interval; "
-        "the reported value is an allocation with a measured edge error of this size."
-    ),
-    INDETERMINATE: (
-        "; this does not settle whether the timing allowance of {tau} J covers "
-        "the edge error."
-    ),
+    WITHIN: ", inside the Part 1 comparison threshold of {tau} J.",
+    OUTSIDE: ", outside the Part 1 comparison threshold of {tau} J.",
+    INDETERMINATE: ", unresolved against the Part 1 comparison threshold of {tau} J.",
 }
 SENTENCE_E1_NOT_ESTIMABLE = (
-    "Phase attribution for the {cell} cell is reported without a measured "
-    "phase-edge check; N1 could not estimate it ({reason})."
+    "N1 could not estimate the observed-arm contrast for the {cell} cell ({reason})."
 )
 SENTENCE_SCOPE = (
-    "N1 used the same sampler; it identifies the phase split by design, not by "
-    "an independent instrument at the rail boundary."
+    "N1 used the same sampler and the contrast describes the observed N1 arms "
+    "under the registered sensitivities. A post-fence tail inside one record "
+    "can change true prefill energy with no change in the contrast."
 )
 SENTENCE_A0 = (
-    " (prefill identity flagged: synchronization changed prefill energy by "
-    "{d} J [{lo}, {hi}])"
+    "The P2048 prefix comparison was flagged at {d} J [{lo}, {hi}]."
 )
+SENTENCE_A0_UNAVAILABLE = "The P2048 prefix comparison was unavailable."
+SENTENCE_A0_D42 = "D42 had no prefill-identity check."
 SENTENCE_E3 = (
-    "Fitted device-synchronized inference edges fell within the session's "
-    "pulse-derived timing bound in {within} of {n} cases ({word})."
+    "For the attempted combined-rail fits, {within} of {attempted} residual "
+    "intervals lay wholly inside the pulse-derived bound, {outside} were "
+    "disjoint and {unresolved} were unresolved, including {undetected} "
+    "undetected fits. Fits share runs and spans."
 )
-SENTENCE_E3_NOT_ESTIMABLE = (
-    "N1 did not test whether the pulse-derived timing bound covers inference "
-    "edges ({reason})."
-)
+SENTENCE_E3_NOT_ESTIMABLE = "N1 had no fitted-edge description ({reason})."
 SENTENCE_E2_VIOLATED = (
-    "In {k} runs the identified phase energy fell outside the fixed-edge "
-    "enclosure; the timing domain did not contain these edges."
+    "The native total estimate was outside its own record enclosure in {k} "
+    "runs. This is a diagnostic of the estimator and enclosure."
 )
-SENTENCE_OS_BUILD = (
-    "N1 ran on macOS build {n1}; Part 1's sessions ran on build {p1}."
-)
+SENTENCE_OS_BUILD = "N1 ran on macOS build {n1}. Part 1's sessions ran on build {p1}."
 SENTENCE_QUIET_CPU_UNOBSERVED = (
-    "Outside-process CPU load during the request was not observed in N1, and "
-    "during the pre-start quiet and the gap it was not observed for {n} of the "
-    "{kept} kept runs (native {native}, sync0 {sync0}, sync1000 {sync1000}); "
-    "the contention exclusion could not be applied where load was not observed."
+    "Outside-process CPU load during the request was unobserved in N1. "
+    "During pre-start quiet and the gap it was unobserved for {n} of the "
+    "{kept} kept runs (native {native}, sync0 {sync0}, sync1000 {sync1000})."
 )
 HEADLINE_E1 = {
-    "all_within": (
-        "N1 found the first-token allocation error inside the timing allowance "
-        "carried by each of the four Part 1 target cells."
-    ),
-    "any_outside": (
-        "N1 found a first-token allocation error larger than the carried timing "
-        "allowance for {cells}; those values are allocations with a measured "
-        "edge error of that size."
-    ),
-    "unsettled": (
-        "N1 did not settle whether the carried timing allowance covers the "
-        "first-token allocation error for {cells}."
-    ),
-    "none": (
-        "N1 ran but could not estimate the first-token allocation error; phase "
-        "attribution is reported without a measured phase-edge check."
-    ),
+    "all_within": "All four observed-arm contrasts lay within their Part 1 comparison thresholds.",
+    "any_outside": "The observed-arm contrast lay outside the Part 1 comparison threshold for {cells}.",
+    "unsettled": "The observed-arm comparison was unresolved or unavailable for {cells}.",
+    "none": "N1 could not estimate the observed-arm contrasts.",
 }
-HEADLINE_E3 = {
-    "WITHIN PULSE BOUND": (
-        "Device-synchronized inference edges fell within the pulse-derived timing "
-        "bound ({within} of {n})."
-    ),
-    "OUTSIDE PULSE BOUND": (
-        "The pulse-derived timing bound did not cover {k} of {n} "
-        "device-synchronized inference edges; the pulse-to-inference transfer "
-        "assumption failed for these edges."
-    ),
-    "INDETERMINATE": (
-        "Whether the pulse-derived timing bound covers inference edges was not "
-        "settled ({within} of {n} within)."
-    ),
-    "NOT ESTIMABLE": "Pulse-to-inference transfer remains untested.",
-}
+SENTENCE_TRANSFER = (
+    "On this stack and sampler, N1 provides a qualitative check of sensitivity "
+    "to phase attribution in Part 1."
+)
 
 
 class N1Refusal(ValueError):
@@ -316,13 +275,16 @@ def _is_json_type(value: Any, name: str) -> bool:
     if name == "boolean":
         return isinstance(value, bool)
     if name == "integer":
-        return isinstance(value, int) and not isinstance(value, bool)
+        if not _is_json_type(value, "number"):
+            return False
+        return value == int(value)
     if name == "number":
-        return (
-            isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and math.isfinite(float(value))
-        )
+        if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+            return False
+        try:
+            return math.isfinite(float(value))
+        except OverflowError:
+            return False
     if name == "string":
         return isinstance(value, str)
     if name == "array":
@@ -353,6 +315,31 @@ def _row_semantic_problems(row: Mapping[str, Any]) -> list[str]:
     return problems
 
 
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key {key}")
+        result[key] = value
+    return result
+
+
+def _beneath(base: Path, value: Any, code: str) -> Path:
+    if not isinstance(value, str) or not value or "\0" in value:
+        raise N1Refusal(code, "expected a relative path")
+    relative = Path(value)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise N1Refusal(code, "expected a relative path below its root")
+    try:
+        root = base.resolve()
+        resolved = (root / relative).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise N1Refusal(code, "path cannot be resolved") from exc
+    if resolved == root or not resolved.is_relative_to(root):
+        raise N1Refusal(code, "path resolves outside its root")
+    return resolved
+
+
 @dataclass
 class RowsInput:
     spans: dict[str, dict[str, Any]]
@@ -360,25 +347,35 @@ class RowsInput:
     files: list[dict[str, str]]
 
 
-def read_rows(paths: Sequence[Path]) -> RowsInput:
+def read_rows(paths: Sequence[Path], expected: Mapping[Path, str] | None = None) -> RowsInput:
     """Read and validate rows files; any invalid row refuses the analysis."""
 
     schema = _load_schema()
     spans: dict[str, dict[str, Any]] = {}
     runs: list[tuple[dict[str, Any], Path]] = []
     files: list[dict[str, str]] = []
+    run_ids: set[str] = set()
+    position_keys: set[tuple[str, int]] = set()
+    bundle_paths: set[Path] = set()
     for path in paths:
         path = Path(path)
-        raw = path.read_bytes()
-        files.append({"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()})
+        try:
+            raw = path.read_bytes()
+            lines = raw.decode("utf-8").splitlines()
+        except (OSError, UnicodeError) as exc:
+            raise N1Refusal("rows_unreadable", path.name) from exc
+        digest = hashlib.sha256(raw).hexdigest()
+        if expected is not None and digest != expected[path]:
+            raise N1Refusal("close_rows_digest_mismatch", path.name)
+        files.append({"path": str(path), "sha256": digest})
         file_spans: set[str] = set()
         file_runs: list[dict[str, Any]] = []
-        for number, line in enumerate(raw.decode("utf-8").splitlines(), start=1):
+        for number, line in enumerate(lines, start=1):
             if not line.strip():
                 continue
             try:
-                row = json.loads(line)
-            except json.JSONDecodeError as exc:
+                row = json.loads(line, object_pairs_hook=_unique_keys, parse_float=Decimal)
+            except ValueError as exc:
                 raise N1Refusal("rows_malformed", f"{path}:{number}: {exc}") from exc
             problems = _schema_problems(row, schema, schema, f"{path.name}:{number}")
             if not problems:
@@ -388,9 +385,22 @@ def read_rows(paths: Sequence[Path]) -> RowsInput:
             if row["kind"] == "span":
                 if row["span_id"] in spans:
                     raise N1Refusal("rows_duplicate_span", row["span_id"])
+                if row["bracket"]["b_s"] is not None:
+                    row["bracket"]["b_s"] = float(row["bracket"]["b_s"])
                 spans[row["span_id"]] = row
                 file_spans.add(row["span_id"])
             else:
+                row["seq"] = int(row["seq"])
+                row["phase_cmd"] = float(row["phase_cmd"])
+                row["gap_ms_cmd"] = int(row["gap_ms_cmd"])
+                row["stamps"] = {
+                    key: float(value) if value is not None else None
+                    for key, value in row["stamps"].items()
+                }
+                if row["output_tokens"] is not None:
+                    row["output_tokens"] = int(row["output_tokens"])
+                if row["ordering"] is not None:
+                    row["ordering"] = {key: int(value) for key, value in row["ordering"].items()}
                 file_runs.append(row)
         if len(file_spans) != 1:
             raise N1Refusal("rows_file_span_count", f"{path} has {len(file_spans)} span rows")
@@ -398,11 +408,19 @@ def read_rows(paths: Sequence[Path]) -> RowsInput:
         for row in file_runs:
             if row["span_id"] != file_span:
                 raise N1Refusal("rows_run_span_mismatch", row["run_id"])
+            key = (file_span, row["seq"])
+            if key in position_keys:
+                raise N1Refusal("rows_duplicate_seq", str(key))
+            position_keys.add(key)
+            if row["run_id"] in run_ids:
+                raise N1Refusal("rows_duplicate_run_id", row["run_id"])
+            run_ids.add(row["run_id"])
+            if row["bundle"] is not None:
+                bundle = _beneath(path.parent, row["bundle"], "rows_schema_invalid")
+                if bundle in bundle_paths:
+                    raise N1Refusal("rows_duplicate_bundle", row["run_id"])
+                bundle_paths.add(bundle)
             runs.append((row, path.parent))
-    keys = Counter((row["span_id"], row["seq"]) for row, _ in runs)
-    duplicated = [key for key, count in keys.items() if count > 1]
-    if duplicated:
-        raise N1Refusal("rows_duplicate_seq", str(duplicated[:3]))
     return RowsInput(spans=spans, runs=runs, files=files)
 
 
@@ -440,11 +458,7 @@ def registered_roster(span_id: str, master_seed: str = MASTER_SEED) -> list[tupl
 
 
 def roster_deviations(rows: RowsInput) -> list[str]:
-    """§3.3/§10: rows that depart from the registered roster.
-
-    A departure is disclosed in the record and never refuses the analysis; the
-    kept minima decide estimability.
-    """
+    """Describe deviations for diagnostics. Committed analysis requires the roster."""
 
     deviations: list[str] = []
     by_span: dict[str, list[dict[str, Any]]] = {}
@@ -506,6 +520,18 @@ class QuietSide:
     end_s: float
 
 
+def _quiet_neighbour(
+    records: Sequence[TracePoint], straddler: int, side: str, quiet: QuietSide
+) -> int:
+    step = -1 if side == "before" else 1
+    neighbour = straddler + step
+    if not 0 <= neighbour < len(records) or not _whole_inside(
+        records[neighbour], quiet.start_s, quiet.end_s
+    ):
+        raise N1Refusal("n1.quiet_side_unresolved", f"{side} neighbour not wholly quiet")
+    return neighbour
+
+
 def _level(
     records: Sequence[TracePoint],
     straddler: int,
@@ -515,12 +541,7 @@ def _level(
 ) -> float:
     """q-hat for one straddling record (§6.2, V1 in §6.5)."""
 
-    step = -1 if side == "before" else 1
-    neighbour = straddler + step
-    if not 0 <= neighbour < len(records) or not _whole_inside(
-        records[neighbour], quiet.start_s, quiet.end_s
-    ):
-        raise N1Refusal("n1.quiet_side_unresolved", f"{side} neighbour not wholly quiet")
+    neighbour = _quiet_neighbour(records, straddler, side, quiet)
     if variant != "late":
         return records[neighbour].power_w
     whole = [
@@ -529,7 +550,9 @@ def _level(
     ]
     # "late": the last three whole records of the quiet interval (pre-start
     # quiet: those nearest t_s; gap: those nearest the decode submit).
-    late = sorted(whole, key=lambda point: point.support_start_s)[-LATE_LEVEL_RECORDS:]
+    late = whole[-LATE_LEVEL_RECORDS:]
+    if len(late) != LATE_LEVEL_RECORDS:
+        raise N1Refusal("n1.v1_unavailable", f"{side} has fewer than three whole quiet records")
     return statistics.median(point.power_w for point in late)
 
 
@@ -600,7 +623,7 @@ REALIZED_STRATA = ("edge", "center")
 
 def realized_stratum(fraction: float) -> str:
     """§6.6: the held-average step error depends on f through f(1-f), so the
-    native strata are the record centre, f in [1/4, 3/4), and its two ends."""
+    strata are the record centre, f in [1/4, 3/4), and its two ends."""
 
     return "center" if 0.25 <= fraction < 0.75 else "edge"
 
@@ -643,21 +666,45 @@ class BundleRecords:
     s_s: float
     prefill_windows: list[Window]
     decode_windows: list[Window]
+    run_id: str
+    timing: dict[str, dict[str, Any]]
 
 
-def load_bundle_records(bundle: Path) -> BundleRecords:
+def load_bundle_records(
+    bundle: Path, expected_config: Mapping[str, Any], expected_pin: str
+) -> BundleRecords:
     """Part 1's own read of one run bundle (§6.1); refusals are structural."""
 
     try:
         reader = BundleReader(bundle)
         metadata = reader.metadata()
+        config_bytes = (bundle / "config.json").read_bytes()
+        if (
+            config_bytes != _config_bytes(expected_config)
+            or metadata.get("config_sha256") != hashlib.sha256(config_bytes).hexdigest()
+            or metadata.get("run_id") != expected_config["run_id"]
+            or metadata.get("git_commit") != expected_pin
+        ):
+            raise N1Refusal("n1.run_identity_mismatch")
+        if metadata.get("clock_step_suspect") is True:
+            raise N1Refusal("part1.clock_step_suspect")
+        timing: dict[str, dict[str, Any]] = {}
+        for event in reader.events():
+            if event["event_type"] != "n1_timing":
+                continue
+            phase = event["phase"]
+            if phase in timing or not isinstance(event.get("metadata"), dict):
+                raise N1Refusal("n1.stamp_bundle_mismatch")
+            timing[phase] = event["metadata"]
+        windows = reader.phase_windows()
         context = _derive_anchor_context(
             reader,
             metadata,
             strict_calibration=True,
             reducer_version=REDUCER_VERSION,
         )
-        windows = reader.phase_windows()
+    except N1Refusal:
+        raise
     except (BundleReadError, OSError, ValueError) as exc:
         raise N1Refusal("n1.bundle_unreadable", str(exc)) from exc
     if (
@@ -673,6 +720,8 @@ def load_bundle_records(bundle: Path) -> BundleRecords:
         s_s=float(context.edge_span_s),
         prefill_windows=list(windows.get("prefill", [])),
         decode_windows=list(windows.get("decode", [])),
+        run_id=metadata["run_id"],
+        timing=timing,
     )
 
 
@@ -685,13 +734,11 @@ def _stamp(run: Run, name: str) -> float:
 
 def structural_admission(
     run: Run,
-    token_reference: str | None,
     loader: Callable[[Path], BundleRecords],
 ) -> None:
     """§5.1, in registered order; appends exclusion codes to ``run.reasons``.
 
-    Every check reads design fields, stamps, ordering counts, record supports
-    and hashes. None reads a power value or an energy.
+    Part 1 anchor reconstruction also checks native-counter integrity.
     """
 
     row = run.row
@@ -716,7 +763,7 @@ def structural_admission(
     t_z = _stamp(run, "decode_end_s")
     ordered = t_q <= t_s < t_e <= t_r < t_z
     if run.arm in SYNC_ARMS:
-        ordered = ordered and _stamp(run, "fence_call_s") <= t_e
+        ordered = ordered and t_s <= _stamp(run, "fence_call_s") <= t_e
     if not ordered:
         run.reasons.append("n1.stamp_order")
         return
@@ -736,31 +783,34 @@ def structural_admission(
             run.reasons.append("n1.ordering_violated")
             return
         if run.arm == "sync1000":
-            gap_ms = (ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"]) / 1e6
-            if abs(gap_ms - GAP_MS) > GAP_TOLERANCE_MS:
+            gap_ns = ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"]
+            if abs(gap_ns - GAP_MS * 10**6) > GAP_TOLERANCE_MS * 10**6:
                 run.reasons.append("n1.gap_realized_off")
                 return
     if (
         row["output_tokens"] != OUTPUT_TOKENS
-        or token_reference is None
-        or row["output_token_ids_sha256"] != token_reference
+        or row["output_token_ids_sha256"] is None
     ):
         run.reasons.append("n1.token_mismatch")
         return
     try:
-        loaded = loader(run.base / row["bundle"])
+        loaded = loader(_beneath(run.base, row["bundle"], "rows_schema_invalid"))
     except N1Refusal as refusal:
         run.reasons.append(refusal.code)
         return
-    if not _bundle_windows_agree(loaded, t_s, t_z):
-        run.reasons.append("n1.stamp_bundle_mismatch")
+    if loaded.run_id != row["run_id"]:
+        run.reasons.append("n1.run_identity_mismatch")
+        return
+    try:
+        _check_witnesses(run, loaded)
+    except N1Refusal as refusal:
+        run.reasons.append(refusal.code)
         return
     run.records = sorted(loaded.records, key=lambda point: point.support_start_s)
     run.m_s = loaded.m_s
     run.s_s = loaded.s_s
     try:
         _geometry_checks(run, t_q, t_s, t_e, t_r, t_z)
-        compute_run_values(run)
     except N1Refusal as refusal:
         run.reasons.append(refusal.code)
         return
@@ -768,13 +818,56 @@ def structural_admission(
         run.reasons.append(LOAD_CORRELATED_CODE)
 
 
-def _bundle_windows_agree(loaded: BundleRecords, t_s: float, t_z: float) -> bool:
+def _matches(value: Any, expected: float) -> bool:
+    return _is_json_type(value, "number") and abs(value - expected) <= STAMP_BUNDLE_TOLERANCE_S
+
+
+def _check_witnesses(run: Run, loaded: BundleRecords) -> None:
+    stamps = run.row["stamps"]
+    timing = loaded.timing
     if len(loaded.prefill_windows) != 1 or len(loaded.decode_windows) != 1:
-        return False
-    return (
-        abs(loaded.prefill_windows[0].start_s - t_s) <= STAMP_BUNDLE_TOLERANCE_S
-        and abs(loaded.decode_windows[0].end_s - t_z) <= STAMP_BUNDLE_TOLERANCE_S
+        raise N1Refusal("n1.stamp_bundle_mismatch")
+    prefill, decode = loaded.prefill_windows[0], loaded.decode_windows[0]
+    start = timing.get("prefill_start", {})
+    pairs = (
+        (prefill.start_s, stamps["prefill_start_s"]),
+        (prefill.end_s, stamps["prefill_end_s"]),
+        (decode.start_s, stamps["decode_start_s"]),
+        (decode.end_s, stamps["decode_end_s"]),
+        (start.get("epoch_s"), stamps["prefill_start_s"]),
+        (start.get("quiet_start_s"), stamps["quiet_start_s"]),
     )
+    if not all(_matches(value, expected) for value, expected in pairs):
+        raise N1Refusal("n1.stamp_bundle_mismatch")
+    output = timing.get("decode_end", {})
+    if (
+        output.get("output_tokens") != OUTPUT_TOKENS
+        or output.get("token_ids_sha256") != run.row["output_token_ids_sha256"]
+    ):
+        raise N1Refusal("n1.token_witness_mismatch")
+    if run.arm not in SYNC_ARMS:
+        return
+    names = ("prefill_fence_enter", "prefill_complete", "decode_submit")
+    epoch_names = ("fence_call_s", "prefill_end_s", "decode_start_s")
+    mono_names = ("fence_call_mono_ns", "fence_return_mono_ns", "decode_submit_mono_ns")
+    ordering = run.row["ordering"]
+    for name, epoch_name, mono_name in zip(names, epoch_names, mono_names, strict=True):
+        witness = timing.get(name, {})
+        mono = witness.get("monotonic_after_s")
+        if (
+            not _matches(witness.get("epoch_s"), stamps[epoch_name])
+            or not _is_json_type(mono, "number")
+            or not math.isfinite(mono * 1e9)
+            or round(mono * 1e9) != ordering[mono_name]
+        ):
+            raise N1Refusal("n1.stamp_bundle_mismatch")
+    if timing["decode_submit"].get("decode_submissions_before_fence") != ordering["decode_submissions_before_fence"]:
+        raise N1Refusal("n1.stamp_bundle_mismatch")
+    for start_index, end_index in ((0, 1), (1, 2)):
+        elapsed = stamps[epoch_names[end_index]] - stamps[epoch_names[start_index]]
+        mono_elapsed = (ordering[mono_names[end_index]] - ordering[mono_names[start_index]]) / 1e9
+        if abs(elapsed - mono_elapsed) > CLOCK_DELTA_TOLERANCE_S:
+            raise N1Refusal("n1.clock_delta_mismatch")
 
 
 def _geometry_checks(run: Run, t_q: float, t_s: float, t_e: float, t_r: float, t_z: float) -> None:
@@ -782,11 +875,14 @@ def _geometry_checks(run: Run, t_q: float, t_s: float, t_e: float, t_r: float, t
     assert records is not None and run.m_s is not None
     m = run.m_s
     widths = [point.support_end_s - point.support_start_s for point in records]
+    if not widths or not all(math.isfinite(width) and width > 0 for width in widths):
+        raise N1Refusal("n1.record_coverage")
     median_w = statistics.median(widths)
-    if records[0].support_start_s > t_q - m or records[-1].support_end_s < t_z + m:
+    if records[0].support_start_s > t_q - m or records[-1].support_end_s <= t_z + m:
         raise N1Refusal("n1.record_coverage", "records do not cover the request")
     for edge in (t_s, t_e, t_r, t_z):
-        index = _containing(records, edge)
+        # When an edge itself falls in a hole, inspect its first right record.
+        index = next(i for i, point in enumerate(records) if edge < point.support_end_s)
         low = max(0, index - EDGE_NEIGHBOURHOOD_RECORDS)
         high = min(len(records), index + EDGE_NEIGHBOURHOOD_RECORDS + 1)
         for position in range(low, high):
@@ -794,8 +890,17 @@ def _geometry_checks(run: Run, t_q: float, t_s: float, t_e: float, t_r: float, t
                 raise N1Refusal("n1.record_gap", "wide record near an edge")
             if position + 1 < len(records) and abs(
                 records[position + 1].support_start_s - records[position].support_end_s
-            ) > 1e-6:
+            ) > SUPPORT_TOLERANCE_S:
                 raise N1Refusal("n1.record_gap", "discontinuous supports near an edge")
+    covered_to = t_q - m
+    for point in records:
+        if point.support_end_s <= covered_to:
+            continue
+        if point.support_start_s > covered_to + SUPPORT_TOLERANCE_S:
+            raise N1Refusal("n1.record_coverage", "interior support hole")
+        covered_to = point.support_end_s
+        if covered_to >= t_z + m:
+            break
     if run.arm == "sync1000":
         guards = [
             point for point in records
@@ -803,6 +908,22 @@ def _geometry_checks(run: Run, t_q: float, t_s: float, t_e: float, t_r: float, t
         ]
         if len(guards) < GAP_GUARD_RECORDS_MIN:
             raise N1Refusal("n1.gap_not_isolated", "fewer than two guard records")
+
+    for delta in (0.0, -m, m):
+        shifted = _shift(records, delta)
+        _check_quiet_geometry(shifted, t_s, "before", _quiet_before(run))
+        if run.arm == "sync1000":
+            _check_quiet_geometry(shifted, t_e, "after", _gap_side(run))
+
+
+def _check_quiet_geometry(
+    records: Sequence[TracePoint], edge: float, side: str, quiet: QuietSide
+) -> None:
+    target = edge if side == "before" else math.nextafter(edge, -math.inf)
+    index = _containing(records, target)
+    point = records[index]
+    if point.support_start_s < edge < point.support_end_s:
+        _quiet_neighbour(records, index, side, quiet)
 
 
 def _quiet_before(run: Run) -> QuietSide:
@@ -840,45 +961,47 @@ def compute_run_values(run: Run) -> None:
     values: dict[str, Any] = {}
     for variant in VARIANTS:
         records, level = _variant_args(run, variant)
-        if run.arm == "sync1000":
-            values[f"T.{variant}"] = q_window_energy(
-                records, t_s, t_e,
-                before=_quiet_before(run), after=_gap_side(run), variant=level,
+        try:
+            key = "T" if run.arm == "sync1000" else "A"
+            values[f"{key}.{variant}"] = q_window_energy(
+                records, t_s, t_e, before=_quiet_before(run),
+                after=_gap_side(run) if run.arm == "sync1000" else None,
+                variant=level,
             )
-        else:
-            values[f"A.{variant}"] = q_window_energy(
-                records, t_s, t_e, before=_quiet_before(run), after=None, variant=level,
-            )
-            variant_fraction = edge_fraction(records, t_e)[1]
-            values[f"q.{variant}"] = quadrant(variant_fraction)
-            values[f"r.{variant}"] = realized_stratum(variant_fraction)
+        except N1Refusal as refusal:
+            if refusal.code != "n1.v1_unavailable":
+                raise
+        index, fraction = edge_fraction(records, t_e)
+        values[f"q.{variant}"] = quadrant(fraction)
+        values[f"r.{variant}"] = realized_stratum(fraction)
+        if variant == "base":
+            values["f"] = fraction
+            values["edge_width_s"] = records[index].support_end_s - records[index].support_start_s
     assert run.records is not None and run.m_s is not None
+    values["envelope_matched"] = values["r.V3-"] == values["r.V3+"]
     if run.arm != "sync1000":
-        index, fraction = edge_fraction(run.records, t_e)
-        values["f"] = fraction
-        placements = [edge_fraction(_shift(run.records, d), t_e) for d in (-run.m_s, run.m_s)]
-        values["envelope_matched"] = all(
-            realized_stratum(item_fraction) == realized_stratum(fraction)
-            for _item_index, item_fraction in placements
-        )
-        values["O"] = _integrate(list(run.records), t_s, t_e)
+        values["O"] = _integrate(run.records, t_s, t_e)
     if run.workload == "P2048" and run.arm in ("native", "sync1000"):
         prefix_end = t_e - A0_PREFIX_TRIM_S
         values["O_prefix"] = (
             _integrate(list(run.records), t_s, prefix_end) if prefix_end > t_s else None
         )
-    # E6 (descriptive): Q-rule totals; a missing dwell record leaves it null.
-    try:
-        if run.arm == "native":
-            values["Tot"] = q_window_energy(
-                run.records, t_s, t_z, before=_quiet_before(run), after=_dwell_side(run)
+    # Tot and D have extra quiet-side requirements for E2/E6 only.
+    if run.arm in ("native", "sync1000"):
+        key, start, before = (
+            ("Tot", t_s, _quiet_before(run)) if run.arm == "native"
+            else ("D", t_r, _gap_side(run))
+        )
+        try:
+            for delta in (0.0, -run.m_s, run.m_s):
+                shifted = _shift(run.records, delta)
+                _check_quiet_geometry(shifted, start, "before", before)
+                _check_quiet_geometry(shifted, t_z, "after", _dwell_side(run))
+            values[key] = q_window_energy(
+                run.records, start, t_z, before=before, after=_dwell_side(run)
             )
-        elif run.arm == "sync1000":
-            values["D"] = q_window_energy(
-                run.records, t_r, t_z, before=_gap_side(run), after=_dwell_side(run)
-            )
-    except N1Refusal:
-        values["Tot" if run.arm == "native" else "D"] = None
+        except N1Refusal:
+            values[key] = None
     run.values = values
 
 
@@ -887,6 +1010,10 @@ def compute_run_values(run: Run) -> None:
 
 def _mean_var(values: Sequence[float]) -> tuple[float, float, int]:
     n = len(values)
+    # Require even the largest possible squared pairwise difference to fit.
+    max_sample = math.sqrt(sys.float_info.max) / 2.0
+    if any(not math.isfinite(value) or abs(value) > max_sample for value in values):
+        raise ValueError("energy magnitude outside finite Welch domain")
     mean = math.fsum(values) / n
     var = statistics.variance(values) if n > 1 else 0.0
     return mean, var, n
@@ -899,10 +1026,14 @@ def welch_df(components: Sequence[tuple[float, int]]) -> int:
     least 1), which only enlarges the t multiplier (§6.6).
     """
 
-    total = math.fsum(c for c, _ in components)
-    denominator = math.fsum(c * c / (n - 1) for c, n in components if n > 1)
-    if total <= 0.0 or denominator <= 0.0:
+    scale = max(c for c, _ in components)
+    if not math.isfinite(scale):
+        raise ValueError("non-finite Welch variance")
+    if scale == 0:
         return max(1, sum(n - 1 for _, n in components))
+    scaled = [(c / scale, n) for c, n in components]
+    total = math.fsum(c for c, _ in scaled)
+    denominator = math.fsum(c * c / (n - 1) for c, n in scaled)
     return max(1, int(math.floor(total * total / denominator)))
 
 
@@ -918,54 +1049,29 @@ def stratified_difference(
     Returns ``None`` if any stratum holds fewer than ``STRATUM_MIN`` values.
     """
 
-    components: list[tuple[float, int]] = []
-    means: dict[str, list[float]] = {"left": [], "right": []}
-    for side, strata, keys in (("left", left, left_keys), ("right", right, right_keys)):
-        weight = 1.0 / len(keys)
-        for key in keys:
-            values = list(strata.get(key, ()))
-            if len(values) < STRATUM_MIN:
-                return None
-            mean, var, n = _mean_var(values)
-            means[side].append(mean)
-            components.append((weight * weight * var / n, n))
-    estimate = math.fsum(means["left"]) / len(left_keys) - math.fsum(means["right"]) / len(right_keys)
-    variance = math.fsum(c for c, _ in components)
-    return {"estimate": estimate, "variance": variance, "df": welch_df(components)}
+    try:
+        components: list[tuple[float, int]] = []
+        means: dict[str, list[float]] = {"left": [], "right": []}
+        for side, strata, keys in (("left", left, left_keys), ("right", right, right_keys)):
+            weight = 1.0 / len(keys)
+            for key in keys:
+                values = list(strata.get(key, ()))
+                if len(values) < STRATUM_MIN:
+                    return None
+                mean, var, n = _mean_var(values)
+                means[side].append(mean)
+                components.append((weight * weight * var / n, n))
+        estimate = math.fsum(means["left"]) / len(left_keys) - math.fsum(means["right"]) / len(right_keys)
+        variance = math.fsum(c for c, _ in components)
+        if not math.isfinite(estimate) or not math.isfinite(variance):
+            return None
+        return {"estimate": estimate, "variance": variance, "df": welch_df(components)}
+    except (ValueError, OverflowError):
+        return None
 
 
 def t_multiplier(quantile: float, df: int) -> float:
     return student_t_quantile(quantile, df)
-
-
-def binomial_cdf(k: int, n: int, p: float) -> float:
-    """P(X <= k) for X ~ Bin(n, p), via the regularized incomplete beta."""
-
-    if k < 0:
-        return 0.0
-    if k >= n:
-        return 1.0
-    return 1.0 - _regularized_incomplete_beta(p, k + 1, n - k)
-
-
-def clopper_pearson_one_sided(k: int, n: int, confidence: float) -> tuple[float, float]:
-    """One-sided Clopper-Pearson (lower, upper) bounds at ``confidence``."""
-
-    alpha = 1.0 - confidence
-
-    def solve(predicate: Callable[[float], bool]) -> float:
-        low, high = 0.0, 1.0
-        for _ in range(200):
-            mid = (low + high) / 2.0
-            if predicate(mid):
-                high = mid
-            else:
-                low = mid
-        return (low + high) / 2.0
-
-    upper = 1.0 if k >= n else solve(lambda p: binomial_cdf(k, n, p) <= alpha)
-    lower = 0.0 if k <= 0 else solve(lambda p: 1.0 - binomial_cdf(k - 1, n, p) >= alpha)
-    return lower, upper
 
 
 # ============================================================ decisions
@@ -980,36 +1086,14 @@ def e1_word(interval: tuple[float, float], tau: float) -> str:
     return INDETERMINATE
 
 
-def e3_word(k: int, n: int, undetected: int, attempted: int, any_bracket: bool) -> tuple[str, str | None]:
-    if not any_bracket:
-        return NOT_ESTIMABLE, "no span has an accepted pulse bracket"
-    if n < E3_N_MIN:
-        return NOT_ESTIMABLE, f"fewer than {E3_N_MIN} fitted edges"
-    if attempted and undetected > E3_UNDETECTED_MAX_FRACTION * attempted:
-        return NOT_ESTIMABLE, "more than 10% of edge fits were not detected"
-    lower, upper = clopper_pearson_one_sided(k, n, E3_CONFIDENCE)
-    if upper <= E3_P0:
-        return E3_WITHIN, None
-    if lower > E3_P0:
-        return E3_OUTSIDE, None
-    return INDETERMINATE, None
-
-
 def _pair_runs(runs: Iterable[Run], pair: tuple[str, str], arm: str) -> list[Run]:
     return [run for run in runs if run.pair == pair and run.arm == arm]
 
 
-def _strata_native(runs: Sequence[Run], value_key: str, stratum_key: str) -> dict[str, list[float]]:
+def _realized_values(runs: Sequence[Run], value_key: str, stratum_key: str) -> dict[str, list[float]]:
     strata: dict[str, list[float]] = {key: [] for key in REALIZED_STRATA}
     for run in runs:
         strata[run.values[stratum_key]].append(run.values[value_key])
-    return strata
-
-
-def _strata_sync(runs: Sequence[Run], value_key: str) -> dict[float, list[float]]:
-    strata: dict[float, list[float]] = {phase: [] for phase in PHASES}
-    for run in runs:
-        strata[float(run.phase_cmd)].append(run.values[value_key])
     return strata
 
 
@@ -1018,44 +1102,40 @@ def beta_for_pair(runs: Sequence[Run], pair: tuple[str, str]) -> dict[str, Any]:
 
     native = _pair_runs(runs, pair, "native")
     gapped = _pair_runs(runs, pair, "sync1000")
-    counts = {
-        "native_kept": len(native),
-        "sync1000_kept": len(gapped),
-        "native_by_stratum": {
-            key: sum(1 for run in native if run.values["r.base"] == key) for key in REALIZED_STRATA
-        },
-        "native_matched_by_stratum": {
-            key: sum(
-                1 for run in native if run.values["r.base"] == key and run.values["envelope_matched"]
-            )
-            for key in REALIZED_STRATA
-        },
-        "sync1000_by_phase": [sum(1 for run in gapped if float(run.phase_cmd) == phase) for phase in PHASES],
+    arms = {"native": native, "sync1000": gapped}
+    complete = {
+        arm: [run for run in group if ("A.V1" if arm == "native" else "T.V1") in run.values]
+        for arm, group in arms.items()
     }
-    result: dict[str, Any] = {"counts": counts}
+    counts = {}
     reasons: list[str] = []
-    if len(native) < KEPT_MIN_PER_ARM:
-        reasons.append(f"native kept {len(native)} < {KEPT_MIN_PER_ARM}")
-    if len(gapped) < KEPT_MIN_PER_ARM:
-        reasons.append(f"sync1000 kept {len(gapped)} < {KEPT_MIN_PER_ARM}")
-    if min(counts["native_by_stratum"].values()) < STRATUM_MIN:
-        reasons.append("a realized edge stratum has fewer than 2 native runs")
-    if min(counts["native_matched_by_stratum"].values()) < STRATUM_MIN:
-        reasons.append("a realized edge stratum has fewer than 2 envelope-matched native runs")
-    if min(counts["sync1000_by_phase"]) < STRATUM_MIN:
-        reasons.append("a commanded phase has fewer than 2 sync1000 runs")
+    for arm, group in complete.items():
+        point = Counter(run.values["r.base"] for run in group)
+        matched = Counter(run.values["r.base"] for run in group if run.values["envelope_matched"])
+        counts[f"{arm}_kept"] = len(arms[arm])
+        counts[f"{arm}_v1_unavailable"] = len(arms[arm]) - len(group)
+        counts[f"{arm}_complete"] = len(group)
+        counts[f"{arm}_by_stratum"] = {key: point[key] for key in REALIZED_STRATA}
+        counts[f"{arm}_matched_by_stratum"] = {key: matched[key] for key in REALIZED_STRATA}
+        if len(group) < KEPT_MIN_PER_ARM:
+            reasons.append(f"{arm} complete cases {len(group)} < {KEPT_MIN_PER_ARM}")
+        if any(point[key] < STRATUM_MIN for key in REALIZED_STRATA):
+            reasons.append(f"a realized bin has fewer than 2 complete {arm} runs")
+        if any(matched[key] < STRATUM_MIN for key in REALIZED_STRATA):
+            reasons.append(f"a realized bin has fewer than 2 envelope-matched {arm} runs")
+    result: dict[str, Any] = {"counts": counts}
     estimates: dict[str, dict[str, Any] | None] = {}
     if not reasons:
         for variant in VARIANTS:
-            stratum_key = "r.base" if variant in ("base", "V1") else f"r.{variant}"
+            stratum_key = f"r.{variant}"
             estimates[variant] = stratified_difference(
-                _strata_native(native, f"A.{variant}", stratum_key),
-                _strata_sync(gapped, f"T.{variant}"),
+                _realized_values(complete["native"], f"A.{variant}", stratum_key),
+                _realized_values(complete["sync1000"], f"T.{variant}", stratum_key),
                 left_keys=REALIZED_STRATA,
-                right_keys=PHASES,
+                right_keys=REALIZED_STRATA,
             )
         if any(value is None for value in estimates.values()):
-            reasons.append("a registered variant left a stratum below 2 runs")
+            reasons.append("a registered variant lacks bin support or finite statistics")
     if reasons:
         result.update({"estimable": False, "reasons": reasons})
         return result
@@ -1064,6 +1144,9 @@ def beta_for_pair(runs: Sequence[Run], pair: tuple[str, str]) -> dict[str, Any]:
     a_id = max(abs(estimates[v]["estimate"] - base["estimate"]) for v in VARIANTS[1:])  # type: ignore[index]
     t_mult = t_multiplier(E1_QUANTILE, base["df"])
     h = t_mult * math.sqrt(base["variance"])
+    if not all(math.isfinite(value) for value in (a_id, h, abs(base["estimate"]) + h + a_id)):
+        result.update({"estimable": False, "reasons": ["a registered interval was non-finite"]})
+        return result
     result.update(
         {
             "estimable": True,
@@ -1089,16 +1172,14 @@ def a0_guard(runs: Sequence[Run], pair: tuple[str, str]) -> dict[str, Any] | Non
     right = [run.values.get("O_prefix") for run in _pair_runs(runs, pair, "sync1000")]
     left = [value for value in left if value is not None]
     right = [value for value in right if value is not None]
-    if len(left) < STRATUM_MIN or len(right) < STRATUM_MIN:
+    line = _welch_line(left, right)
+    if line is None:
         return {"computed": False, "flagged": False}
-    difference = stratified_difference({0: left}, {0: right}, left_keys=[0], right_keys=[0])
-    assert difference is not None
-    half = t_multiplier(DESCRIPTIVE_QUANTILE, difference["df"]) * math.sqrt(difference["variance"])
-    low, high = difference["estimate"] - half, difference["estimate"] + half
-    margin = A0_RELATIVE * (math.fsum(left + right) / len(left + right))
+    low, high = line["interval95_j"]
+    margin = A0_RELATIVE * abs(statistics.fmean(left + right))
     return {
         "computed": True,
-        "d_j": difference["estimate"],
+        "d_j": line["estimate_j"],
         "interval_j": [low, high],
         "flagged": low > margin or high < -margin,
     }
@@ -1158,90 +1239,95 @@ def _enclose_phase() -> Callable[..., dict[str, Any]]:
     return module.enclose_phase
 
 
-def e2_enclosure(runs: Sequence[Run], spans: Mapping[str, Mapping[str, Any]], e1: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """§7.3: fixed-edge enclosure of each native/sync0 run against I_T."""
+def _gapped_totals(runs: Sequence[Run]) -> list[float]:
+    return [
+        run.values["D"] + run.values["T.base"]
+        for run in runs if run.values.get("D") is not None
+    ]
+
+
+def _against_enclosure(total: float, lower: float, upper: float) -> str:
+    return ENCLOSED if lower <= total <= upper else VIOLATED
+
+
+def e2_enclosure(runs: Sequence[Run], spans: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """Compare like-for-like totals. Only a native total can fail its enclosure."""
 
     enclose_phase = _enclose_phase()
-    a_id = {
-        (cell["model"], cell["source_workload"]): cell.get("a_id_j")
-        for cell in e1
-    }
     pairs: dict[str, Any] = {}
     violated_runs = 0
-    evaluated_any = False
     for model in MODELS:
         for workload in WORKLOADS:
             pair = (model, workload)
             gapped = _pair_runs(runs, pair, "sync1000")
-            by_phase = _strata_sync(gapped, "T.base")
-            identified_a_id = a_id.get(pair)
+            by_phase = {
+                phase: _gapped_totals([run for run in gapped if run.phase_cmd == phase])
+                for phase in PHASES
+            }
             rows: list[dict[str, Any]] = []
-            for run in runs:
-                if run.pair != pair or run.arm == "sync1000":
-                    continue
+            native = _pair_runs(runs, pair, "native")
+            for run in native:
                 bracket = spans[run.span_id]["bracket"]
-                values = by_phase[float(run.phase_cmd)]
-                if bracket["status"] != "accepted" or identified_a_id is None or len(values) < STRATUM_MIN:
+                total = run.values.get("Tot")
+                if bracket["status"] != "accepted" or total is None:
                     continue
                 assert run.records is not None and run.m_s is not None and run.s_s is not None
                 t_s = _stamp(run, "prefill_start_s")
-                t_e = _stamp(run, "prefill_end_s")
+                t_z = _stamp(run, "decode_end_s")
                 reach = float(bracket["b_s"]) + run.s_s + run.m_s
-                inner = Window(t_s + reach, t_e - reach)
-                outer = Window(t_s - reach, t_e + reach)
+                inner = Window(t_s + reach, t_z - reach)
+                outer = Window(t_s - reach, t_z + reach)
+                if (
+                    run.records[0].support_start_s > outer.start_s
+                    or run.records[-1].support_end_s < outer.end_s
+                    or any(
+                        right.support_start_s - left.support_end_s > SUPPORT_TOLERANCE_S
+                        and left.support_end_s < outer.end_s and right.support_start_s > outer.start_s
+                        for left, right in zip(run.records, run.records[1:])
+                    )
+                    or any(point.power_w < 0 for point in run.records)
+                ):
+                    continue
                 lower = (
-                    enclose_phase("prefill", [(run.records, [inner])])["lower_j"]
-                    if inner.end_s > inner.start_s
-                    else 0.0
+                    enclose_phase("total", [(run.records, [inner])])["lower_j"]
+                    if inner.end_s > inner.start_s else 0.0
                 )
-                upper = enclose_phase("prefill", [(run.records, [outer])])["upper_j"]
-                mean, var, n = _mean_var(values)
-                half = t_multiplier(E1_QUANTILE, n - 1) * math.sqrt(var / n) + identified_a_id
-                lo, hi = mean - half, mean + half
-                if hi < lower or lo > upper:
-                    status = VIOLATED
-                elif lower <= lo and hi <= upper:
-                    status = ENCLOSED
-                else:
-                    status = PARTIAL
-                rows.append(
-                    {
-                        "L": lower, "U": upper, "O": run.values["O"], "arm": run.arm,
-                        "T_interval": [lo, hi], "status": status,
-                    }
-                )
-            if not rows:
-                pairs[f"{model}/{workload}"] = {"word": NOT_ESTIMABLE}
-                continue
-            evaluated_any = True
-            statuses = [row["status"] for row in rows]
-            violated = statuses.count(VIOLATED)
+                upper = enclose_phase("total", [(run.records, [outer])])["upper_j"]
+                values = by_phase[run.phase_cmd]
+                means = statistics.fmean(values) if values else None
+                rows.append({
+                    "run_id": run.row["run_id"], "span_id": run.span_id,
+                    "phase_cmd": run.phase_cmd, "L": lower, "U": upper, "native_total_j": total,
+                    "gapped_n": len(values), "gapped_mean_total_j": means,
+                    "gapped_mean_minus_native_total_j": means - total if means is not None else None,
+                    "status": _against_enclosure(total, lower, upper),
+                })
+            violated = sum(row["status"] == VIOLATED for row in rows)
             violated_runs += violated
-            word = VIOLATED if violated else (ENCLOSED if all(s == ENCLOSED for s in statuses) else PARTIAL)
-            mean_l = statistics.fmean(row["L"] for row in rows)
-            mean_u = statistics.fmean(row["U"] for row in rows)
-            mean_o = statistics.fmean(row["O"] for row in rows)
-            mean_t = statistics.fmean(v for values in by_phase.values() for v in values)
-            spread = mean_u - mean_l
+            ratios = [row for row in rows if row["native_total_j"] > 0]
+            word = NOT_ESTIMABLE
+            if rows:
+                word = VIOLATED if violated else ENCLOSED
             pairs[f"{model}/{workload}"] = {
-                "word": word,
-                "runs": len(rows),
-                "violated_runs": violated,
-                "identified_share_L_over_O": mean_l / mean_o if mean_o else None,
-                "assumed_share_U_minus_L_over_O": spread / mean_o if mean_o else None,
-                "lambda_T": (mean_t - mean_l) / spread if spread else None,
-                "lambda_O": (mean_o - mean_l) / spread if spread else None,
+                "word": word, "runs": rows, "unavailable_native": len(native) - len(rows),
+                "violated_runs": violated, "share_n": len(ratios),
+                "identified_share": statistics.fmean(
+                    row["L"] / row["native_total_j"] for row in ratios
+                ) if ratios else None,
+                "assumed_share": statistics.fmean(
+                    (row["U"] - row["L"]) / row["native_total_j"] for row in ratios
+                ) if ratios else None,
             }
-    return {"pairs": pairs, "violated_runs": violated_runs, "evaluated": evaluated_any}
+    return {"pairs": pairs, "violated_runs": violated_runs}
 
 
 # ---------------------------------------------------------------- E3
 
 
-def edge_residuals(run: Run, b_s: float) -> list[dict[str, Any]]:
+def edge_residuals(run: Run, _b_s: float) -> list[dict[str, Any]]:
     """§7.2: Part 1's rectangle fit on one kept sync1000 run's own records."""
 
-    assert run.records is not None
+    assert run.records is not None and run.m_s is not None
     t_s = _stamp(run, "prefill_start_s")
     t_d = _stamp(run, "prefill_end_s")
     t_r = _stamp(run, "decode_start_s")
@@ -1268,51 +1354,72 @@ def edge_residuals(run: Run, b_s: float) -> list[dict[str, Any]]:
             continue
         low = getattr(fit, f"{side}_residual_lower_s")
         high = getattr(fit, f"{side}_residual_upper_s")
-        worst = max(abs(low), abs(high))
-        out.append(
-            {
-                "edge": name,
-                "detected": True,
-                "residual_s": getattr(fit, "delta_on_s" if side == "onset" else "delta_off_s"),
-                "worst_s": worst,
-                "exceeds": worst > b_s,
-            }
-        )
+        if not all(math.isfinite(value) for value in (low, high)) or low > high:
+            out.append({"edge": name, "detected": False})
+            continue
+        # Part 1 adds m to the maximum excursion, not to each stored fit.
+        out.append({"edge": name, "detected": True, "interval_s": [low - run.m_s, high + run.m_s]})
     return out
 
 
-def e3_transfer(runs: Sequence[Run], spans: Mapping[str, Mapping[str, Any]], fitter: Callable[[Run, float], list[dict[str, Any]]] = edge_residuals) -> dict[str, Any]:
+def e3_transfer(
+    runs: Sequence[Run],
+    spans: Mapping[str, Mapping[str, Any]],
+    fitter: Callable[[Run, float], list[dict[str, Any]]] = edge_residuals,
+) -> dict[str, Any]:
     accepted = {
-        span_id for span_id, span in spans.items()
+        span_id: span["bracket"]["b_s"] for span_id, span in spans.items()
         if span["counted"] and span["bracket"]["status"] == "accepted"
     }
-    attempted = 0
-    undetected = 0
-    k = 0
-    n = 0
+    totals: Counter = Counter()
+    groups: dict[str, Counter] = {
+        f"{span}/{model}/{workload}/{edge}": Counter()
+        for span in accepted for model in MODELS for workload in WORKLOADS
+        for edge in (("decode_rise", "prefill_fall") if workload == "P2048" else ("decode_rise",))
+    }
     for run in runs:
         if run.arm != "sync1000" or run.span_id not in accepted:
             continue
-        for edge in fitter(run, float(spans[run.span_id]["bracket"]["b_s"])):
-            attempted += 1
-            if not edge["detected"]:
-                undetected += 1
-                continue
-            n += 1
-            k += int(edge["exceeds"])
-    word, reason = e3_word(k, n, undetected, attempted, bool(accepted))
-    out: dict[str, Any] = {
-        "word": word,
-        "reason": reason,
-        "k": k,
-        "n": n,
-        "attempted": attempted,
-        "undetected": undetected,
+        bound = accepted[run.span_id]
+        fits = {fit["edge"]: fit for fit in fitter(run, bound)}
+        edges = ["decode_rise"]
+        if run.workload == "P2048":
+            edges.append("prefill_fall")
+        for edge in edges:
+            group = groups[f"{run.span_id}/{run.model}/{run.workload}/{edge}"]
+            fit = fits.get(edge)
+            if fit is None or not fit["detected"]:
+                status = "undetected"
+            else:
+                low, high = fit["interval_s"]
+                if -bound <= low <= high <= bound:
+                    status = "within"
+                elif high < -bound or low > bound:
+                    status = "outside"
+                else:
+                    status = "overlap"
+            group[status] += 1
+            totals[status] += 1
+
+    def describe(counts: Counter) -> dict[str, int]:
+        return {
+            "attempted": sum(counts.values()), "within": counts["within"],
+            "outside": counts["outside"], "overlap": counts["overlap"],
+            "unresolved": counts["overlap"] + counts["undetected"],
+            "undetected": counts["undetected"],
+        }
+
+    reason = None
+    if not accepted:
+        reason = "no span has an accepted pulse bracket"
+    elif not totals:
+        reason = "no kept gapped run in an accepted span"
+    return {
+        "word": NOT_ESTIMABLE if reason else DESCRIPTIVE,
+        "reason": reason, **describe(totals),
         "spans_with_accepted_bracket": sorted(accepted),
+        "by_span_model_workload_edge": {key: describe(counts) for key, counts in sorted(groups.items())},
     }
-    if n:
-        out["clopper_pearson_one_sided_95"] = list(clopper_pearson_one_sided(k, n, E3_CONFIDENCE))
-    return out
 
 
 # --------------------------------------------------------- descriptives
@@ -1322,9 +1429,13 @@ def _welch_line(left: Sequence[float], right: Sequence[float]) -> dict[str, Any]
     if len(left) < STRATUM_MIN or len(right) < STRATUM_MIN:
         return None
     difference = stratified_difference({0: list(left)}, {0: list(right)}, left_keys=[0], right_keys=[0])
-    assert difference is not None
+    if difference is None:
+        return None
     half = t_multiplier(DESCRIPTIVE_QUANTILE, difference["df"]) * math.sqrt(difference["variance"])
-    return {"estimate_j": difference["estimate"], "interval95_j": [difference["estimate"] - half, difference["estimate"] + half]}
+    low, high = difference["estimate"] - half, difference["estimate"] + half
+    if not all(math.isfinite(value) for value in (low, high)):
+        return None
+    return {"estimate_j": difference["estimate"], "interval95_j": [low, high]}
 
 
 def descriptives(runs: Sequence[Run]) -> dict[str, Any]:
@@ -1341,41 +1452,54 @@ def descriptives(runs: Sequence[Run]) -> dict[str, Any]:
             entry: dict[str, Any] = {}
             if len(sync0) >= SYNC0_MIN and native and gapped:
                 marker = stratified_difference(
-                    _strata_native(native, "A.base", "r.base"),
-                    _strata_native(sync0, "A.base", "r.base"),
+                    _realized_values(native, "A.base", "r.base"),
+                    _realized_values(sync0, "A.base", "r.base"),
                     left_keys=REALIZED_STRATA, right_keys=REALIZED_STRATA,
                 )
                 held = stratified_difference(
-                    _strata_native(sync0, "A.base", "r.base"),
-                    _strata_sync(gapped, "T.base"),
-                    left_keys=REALIZED_STRATA, right_keys=PHASES,
+                    _realized_values(sync0, "A.base", "r.base"),
+                    _realized_values(gapped, "T.base", "r.base"),
+                    left_keys=REALIZED_STRATA, right_keys=REALIZED_STRATA,
                 )
                 entry["E4_beta_marker_j"] = marker and marker["estimate"]
                 entry["E4_beta_held_j"] = held and held["estimate"]
             tot = [run.values["Tot"] for run in native if run.values.get("Tot") is not None]
-            dec = [run.values["D"] for run in gapped if run.values.get("D") is not None]
+            gap_totals = _gapped_totals(gapped)
             t_values = [run.values["T.base"] for run in gapped]
-            if tot and dec and t_values:
-                t_mean = statistics.fmean(t_values)
-                entry["E6_decode_perturbation"] = _welch_line(dec, [value - t_mean for value in tot])
-            if workload == "D42" and len(t_values) >= STRATUM_MIN:
-                mean, var, n = _mean_var(t_values)
-                half = t_multiplier(DESCRIPTIVE_QUANTILE, n - 1) * math.sqrt(var / n)
-                entry["E7_T_D42_prefill_j"] = {"mean": mean, "interval95": [mean - half, mean + half]}
+            entry["E6_decode_perturbation"] = _welch_line(gap_totals, tot)
+            entry["E6_missing_by_arm"] = {
+                "native": len(native) - len(tot), "sync1000": len(gapped) - len(gap_totals)
+            }
+            if workload == "D42":
+                line = _welch_line(t_values, [0.0, 0.0])
+                entry["E7_T_D42_prefill_j"] = line
                 entry["E7_part1_held_average_native_j"] = (
                     statistics.fmean(run.values["O"] for run in native) if native else None
                 )
             outer = [run.values["O"] - run.values["A.base"] for run in native]
             if outer:
                 entry["outer_edge_O_minus_A_j"] = {"mean": statistics.fmean(outer), "min": min(outer), "max": max(outer)}
-            quadrant_means = []
-            t_mean_all = statistics.fmean(t_values) if t_values else None
+            step = [
+                run.values["T.base"] / (_stamp(run, "prefill_end_s") - _stamp(run, "prefill_start_s"))
+                - run.values["D"] / (_stamp(run, "decode_end_s") - _stamp(run, "decode_start_s"))
+                for run in gapped if run.values.get("D") is not None
+            ]
+            delta_power = statistics.fmean(step) if step else None
+            observed = []
+            comparator = []
             for q in range(4):
-                values = [run.values["A.base"] for run in native if run.values["q.base"] == q]
-                quadrant_means.append(
-                    statistics.fmean(values) - t_mean_all if values and t_mean_all is not None else None
+                left = [run for run in native if run.values["q.base"] == q]
+                right = [run.values["T.base"] for run in gapped if run.values["q.base"] == q]
+                observed.append(
+                    statistics.fmean(run.values["A.base"] for run in left) - statistics.fmean(right)
+                    if left and right else None
                 )
-            entry["beta_by_realized_quadrant_j"] = quadrant_means
+                comparator.append(statistics.fmean(
+                    -run.values["f"] * (1 - run.values["f"]) * run.values["edge_width_s"] * delta_power
+                    for run in left
+                ) if left and delta_power is not None else None)
+            entry["beta_by_realized_quadrant_j"] = observed
+            entry["step_by_realized_quadrant_j"] = comparator
             per_span = {}
             for span_id in COUNTED_SPANS:
                 span_runs = [run for run in runs if run.span_id == span_id]
@@ -1393,23 +1517,23 @@ def descriptives(runs: Sequence[Run]) -> dict[str, Any]:
 # ================================================================ driver
 
 
-def _token_references(runs: Sequence[Run]) -> dict[tuple[str, str], str | None]:
-    references: dict[tuple[str, str], str | None] = {}
+def _token_references(runs: Sequence[Run]) -> dict[tuple[str, str], dict[str, Any]]:
+    references = {}
     for model in MODELS:
         for workload in WORKLOADS:
-            hashes = Counter(
-                run.row["output_token_ids_sha256"]
-                for run in runs
-                if run.pair == (model, workload)
-                and run.arm == "native"
-                and run.row["status"] == "completed"
-                and run.row["output_token_ids_sha256"] is not None
-            )
+            pair = (model, workload)
+            voters = [
+                run for run in runs if run.pair == pair and run.arm == "native" and run.kept
+            ]
+            hashes = Counter(run.row["output_token_ids_sha256"] for run in voters)
             ranked = hashes.most_common(2)
-            if not ranked or (len(ranked) == 2 and ranked[0][1] == ranked[1][1]):
-                references[(model, workload)] = None
-            else:
-                references[(model, workload)] = ranked[0][0]
+            reference = None
+            if ranked and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
+                reference = ranked[0][0]
+            references[pair] = {
+                "sha256": reference, "status": "selected" if reference else ("tie" if ranked else "missing"),
+                "votes": dict(sorted(hashes.items())), "voters": [run.row["run_id"] for run in voters],
+            }
     return references
 
 
@@ -1436,7 +1560,8 @@ def _span_decisions(spans: Mapping[str, Mapping[str, Any]]) -> tuple[dict[str, s
 def analyse(
     rows: RowsInput,
     *,
-    loader: Callable[[Path], BundleRecords] = load_bundle_records,
+    loader: Callable[[Path], BundleRecords],
+    provenance: Mapping[str, Any] | None = None,
     fitter: Callable[[Run, float], list[dict[str, Any]]] = edge_residuals,
 ) -> dict[str, Any]:
     deviations = roster_deviations(rows)
@@ -1454,28 +1579,43 @@ def analyse(
         for row, base in rows.runs
         if rows.spans[row["span_id"]]["counted"]
     ]
-    references = _token_references(all_runs)
+    all_runs.sort(key=lambda run: (run.span_id, run.row["seq"]))
     for run in all_runs:
         exclusion = span_exclusions.get(run.span_id)
         if exclusion is not None:
             run.reasons.append(f"span.{exclusion}")
             continue
-        structural_admission(run, references[run.pair], loader)
+        structural_admission(run, loader)
+    references = _token_references(all_runs)
+    for run in all_runs:
+        if not (run.kept or run.load_only):
+            continue
+        if run.row["output_token_ids_sha256"] != references[run.pair]["sha256"]:
+            run.reasons.append("n1.token_mismatch")  # Never re-admit a hash mismatch.
+            continue
+        try:
+            compute_run_values(run)
+        except N1Refusal as refusal:
+            run.reasons.append(refusal.code)
+        except (ArithmeticError, ValueError):
+            run.reasons.append("n1.estimator_numeric")
+        if any(isinstance(value, float) and not math.isfinite(value) for value in run.values.values()):
+            run.reasons.append("n1.estimator_numeric")
     kept = [run for run in all_runs if run.kept]
     e1 = e1_cells(kept)
     e3 = e3_transfer(
         kept, {k: v for k, v in rows.spans.items() if span_exclusions.get(k) is None}, fitter
     )
-    e2 = e2_enclosure(kept, rows.spans, e1)
+    e2 = e2_enclosure(kept, rows.spans)
     labelled = {
         "with_load_correlated_exclusions_readmitted": e1_cells(
             [run for run in all_runs if run.kept or run.load_only]
         ),
-        "without_battery_assisted_runs": e1_cells(
+        "excluding_observed_battery_assist": e1_cells(
             [run for run in kept if run.row["battery_assist"] is not True]
         ),
-        "envelope_matched_native_only": e1_cells(
-            [run for run in kept if run.arm != "native" or run.values.get("envelope_matched")]
+        "envelope_matched_both_arms": e1_cells(
+            [run for run in kept if run.arm == "sync0" or run.values["envelope_matched"]]
         ),
     }
     exclusion_counts = Counter(reason for run in all_runs for reason in run.reasons)
@@ -1488,6 +1628,7 @@ def analyse(
         "schema": RECORD_SCHEMA_ID,
         "inputs": {
             "rows_files": rows.files,
+            "commitments": provenance,
             "schema_sha256": hashlib.sha256(SCHEMA_PATH.read_bytes()).hexdigest(),
             "analysis_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         },
@@ -1502,6 +1643,14 @@ def analyse(
         },
         "os_build": {"n1": n1_build, "part1": part1_build, "disclosure": os_disclosure},
         "roster_deviations": deviations,
+        "run_admission": [
+            {
+                "span_id": run.span_id, "seq": run.row["seq"], "run_id": run.row["run_id"],
+                "bundle": run.row["bundle"], "codes": run.reasons,
+            }
+            for run in all_runs
+        ],
+        "token_references": {"/".join(pair): ref for pair, ref in references.items()},
         "counts": {
             "rostered": len(all_runs),
             "kept": len(kept),
@@ -1511,7 +1660,13 @@ def analyse(
             },
             "exclusions": dict(sorted(exclusion_counts.items())),
             "phase_fallback": sum(1 for run in all_runs if run.row["phase_fallback"]),
-            "battery_assist_kept": sum(1 for run in kept if run.row["battery_assist"] is True),
+            "battery_assist_kept_by_arm": {
+                arm: {
+                    label: sum(run.arm == arm and run.row["battery_assist"] is flag for run in kept)
+                    for label, flag in (("yes", True), ("no", False), ("unknown", None))
+                }
+                for arm in ARMS
+            },
             # §5.1 item 13: quiet_cpu_ok null (not observed) cannot exclude;
             # the kept runs it covers are counted per arm and disclosed (§8.1).
             "kept_by_arm": {arm: sum(1 for run in kept if run.arm == arm) for arm in ARMS},
@@ -1542,16 +1697,8 @@ def _join(names: Sequence[str]) -> str:
 
 
 def render_headline(record: Mapping[str, Any]) -> str:
-    """§8.2: one E1-family fragment plus one E3 fragment.
-
-    An E2 VIOLATED word anywhere withholds the all-WITHIN fragment: the WITHIN
-    cells are then headlined as unsettled (§7.3).
-    """
-
-    violated = record["E2"]["violated_runs"] > 0
+    """E1 family wording, with any separate E2 diagnostic appended."""
     words = {_cell_name(cell): cell["word"] for cell in record["E1"]}
-    if violated:
-        words = {name: (INDETERMINATE if word == WITHIN else word) for name, word in words.items()}
     outside = [name for name, word in words.items() if word == OUTSIDE]
     if outside:
         first = HEADLINE_E1["any_outside"].format(cells=_join(outside))
@@ -1562,9 +1709,8 @@ def render_headline(record: Mapping[str, Any]) -> str:
     else:
         unsettled = [name for name, word in words.items() if word != WITHIN]
         first = HEADLINE_E1["unsettled"].format(cells=_join(unsettled))
-    e3 = record["E3"]
-    second = HEADLINE_E3[e3["word"]].format(within=e3["n"] - e3["k"], n=e3["n"], k=e3["k"])
-    return f"{first} {second}"
+    violated = record["E2"]["violated_runs"]
+    return f"{first} {SENTENCE_E2_VIOLATED.format(k=violated)}" if violated else first
 
 
 def render_sentences(record: Mapping[str, Any]) -> list[str]:
@@ -1584,13 +1730,24 @@ def render_sentences(record: Mapping[str, Any]) -> list[str]:
             beta=f"{cell['beta_j']:.2f}", lo=f"{low:.2f}", hi=f"{high:.2f}", cell=_cell_name(cell)
         ) + SENTENCE_E1_TAIL[cell["word"]].format(tau=f"{cell['tau_j']:.2f}")
         a0 = cell.get("a0")
-        if a0 and a0.get("flagged"):
-            text = text[:-1] + SENTENCE_A0.format(
+        if cell["phase"] == "decode":
+            text += " " + SENTENCE_A0_D42
+        elif not a0 or not a0["computed"]:
+            text += " " + SENTENCE_A0_UNAVAILABLE
+        elif a0["flagged"]:
+            text += " " + SENTENCE_A0.format(
                 d=f"{a0['d_j']:.2f}", lo=f"{a0['interval_j'][0]:.2f}", hi=f"{a0['interval_j'][1]:.2f}"
-            ) + "."
+            )
         sentences.append(text)
-    if any(cell["word"] != NOT_ESTIMABLE for cell in record["E1"]):
+    estimable = any(cell["word"] != NOT_ESTIMABLE for cell in record["E1"])
+    if estimable:
         sentences.append(SENTENCE_SCOPE)
+    if all(
+        cell["word"] != NOT_ESTIMABLE
+        and (cell["a0"] is None or (cell["a0"]["computed"] and not cell["a0"]["flagged"]))
+        for cell in record["E1"]
+    ) and not record["roster_deviations"]:
+        sentences.append(SENTENCE_TRANSFER)
     # §8.1: request-window contention is never observed (lead, 2026-12-04
     # 07:50), so the limitation sentence prints whenever any run is kept.
     unobserved = record["counts"]["quiet_cpu_unobserved_kept_by_arm"]
@@ -1608,11 +1765,9 @@ def render_sentences(record: Mapping[str, Any]) -> list[str]:
     if e3["word"] == NOT_ESTIMABLE:
         sentences.append(SENTENCE_E3_NOT_ESTIMABLE.format(reason=e3["reason"]))
     else:
-        sentences.append(SENTENCE_E3.format(within=e3["n"] - e3["k"], n=e3["n"], word=e3["word"]))
-    if record["E2"]["violated_runs"]:
-        sentences.append(SENTENCE_E2_VIOLATED.format(k=record["E2"]["violated_runs"]))
+        sentences.append(SENTENCE_E3.format(**e3))
     if record["os_build"]["disclosure"]:
-        sentences.append(record["os_build"]["disclosure"])
+        sentences = [f"{sentence} {record['os_build']['disclosure']}" for sentence in sentences]
     return sentences
 
 
@@ -1626,22 +1781,475 @@ def printed_words(record: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+# ======================================================= frozen input binding
+
+REGISTRATION_PATH = "docs/registrations/n1_edge_v1.md"
+FREEZE_PATH = "docs/registrations/n1_edge_v1.freeze.json"
+CLOSE_PATH = "docs/registrations/n1_edge_v1.close.json"
+COLLECTION_DEADLINE = 1796975999  # 2026-12-10 23:59:59 PST, inclusive
+SPAN_EXCLUSIONS = {None, "frozen_path_mismatch", "identity_mismatch", "clock_step", "os_build_change"}
+SMOKE_CHECKS = (
+    "soak", "phase_wait", "realized_start_spread", "clock_support", "token_parity",
+    "cooldown", "feed_health", "power_restored", "slots_and_disk",
+)
+
+
+def _config_bytes(config: Mapping[str, Any]) -> bytes:
+    return (json.dumps(config, indent=2, sort_keys=True) + "\n").encode()
+
+
+def _hex(value: Any, size: int = 64) -> bool:
+    return isinstance(value, str) and re.fullmatch(f"[0-9a-f]{{{size}}}", value) is not None
+
+
+def _object(value: Any, keys: Iterable[str], code: str) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) != set(keys):
+        raise N1Refusal(code, "unexpected object fields")
+    return value
+
+
+def _json_object(raw: bytes, code: str) -> dict[str, Any]:
+    try:
+        value = json.loads(raw, object_pairs_hook=_unique_keys)
+    except (ValueError, UnicodeError) as exc:
+        raise N1Refusal(code, "invalid JSON") from exc
+    if not isinstance(value, dict):
+        raise N1Refusal(code, "expected an object")
+    return value
+
+
+def _git(*args: str) -> bytes:
+    result = subprocess.run(["git", "-C", str(REPO_ROOT), *args], capture_output=True, check=False)
+    if result.returncode:
+        raise N1Refusal("commitment_git_refused", args[0])
+    return result.stdout
+
+
+def _commit_timestamp(commit: str) -> int:
+    if not _hex(commit, 40):
+        raise N1Refusal("commitment_git_refused", "expected full commit SHA")
+    return int(_git("show", "-s", "--format=%ct", commit + "^{commit}"))
+
+
+def _committed(commit: str, path: str) -> bytes:
+    return _git("show", f"{commit}:{path}")
+
+
+def check_registered_pins(registration: bytes, root: Path = REPO_ROOT) -> None:
+    section = registration.decode().split("## 13. Freeze record\n", 1)[1].split("\n## 14.", 1)[0]
+    expected = dict(re.findall(r"^\| [^|]+ \| `([^`]+)` \| `([0-9a-f]{64})` \|$", section, re.M))
+    if not {str(Path(__file__).relative_to(REPO_ROOT)), str(SCHEMA_PATH.relative_to(REPO_ROOT))} <= expected.keys():
+        raise N1Refusal("freeze_code_mismatch", "missing primary pins")
+    for path, digest in expected.items():
+        if hashlib.sha256((root / path).read_bytes()).hexdigest() != digest:
+            raise N1Refusal("freeze_code_mismatch", path)
+
+
+def _pin_bytes(entry: Any, root: Path, code: str) -> bytes:
+    _object(entry, ("path", "sha256"), code)
+    path = _beneath(root, entry["path"], code)
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise N1Refusal(code, path.name) from exc
+    if not _hex(entry["sha256"]) or hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+        raise N1Refusal(code, path.name)
+    return raw
+
+
+def _freeze_identities(freeze: dict[str, Any], root: Path) -> dict[str, dict[str, Any]]:
+    code = "freeze_identity_invalid"
+    _object(freeze, ("schema", "analysis_commit", "n1_pin", "part1_os_build", "kits", "configs"), code)
+    if (
+        freeze["schema"] != "n1-edge-v1/freeze/1"
+        or not _hex(freeze["n1_pin"], 40)
+        or not _hex(freeze["analysis_commit"], 40)
+        or not isinstance(freeze["part1_os_build"], str) or not freeze["part1_os_build"].strip()
+    ):
+        raise N1Refusal(code)
+    _object(freeze["kits"], ("S0", *COUNTED_SPANS), code)
+    for span, entry in freeze["kits"].items():
+        kit = _json_object(_pin_bytes(entry, root, code), code)
+        frozen = kit.get("frozen")
+        legs = kit.get("legs")
+        if (
+            not isinstance(frozen, dict) or frozen.get("commit") != freeze["n1_pin"]
+            or kit.get("span") != int(span[1:]) or kit.get("master_seed") != MASTER_SEED
+            or not isinstance(legs, list) or len(legs) != len(registered_roster(span))
+        ):
+            raise N1Refusal(code, span)
+        for seq, (leg, assignment) in enumerate(zip(legs, registered_roster(span), strict=True), 1):
+            if (
+                not isinstance(leg, dict) or leg.get("leg_id") != f"L{seq:03d}"
+                or leg.get("campaign_id") != _campaign_id(span)
+                or tuple(leg.get(key) for key in ("model", "workload", "arm", "phase_cmd")) != assignment
+            ):
+                raise N1Refusal(code, f"{span} roster")
+    config_keys = [f"{model}/{workload}" for model in MODELS for workload in WORKLOADS]
+    _object(freeze["configs"], config_keys, code)
+    configs = {}
+    for key, entry in freeze["configs"].items():
+        raw_config = _json_object(_pin_bytes(entry, root, code), code)
+        try:
+            configs[key] = BenchmarkConfig.from_mapping(raw_config).to_dict()
+        except ValueError as exc:
+            raise N1Refusal(code, key) from exc
+    return configs
+
+
+def _campaign_id(span: str) -> str:
+    return "n1-edge-smoke" if span == "S0" else f"n1-edge-{span.lower()}"
+
+
+def _close_selection(
+    close: dict[str, Any], freeze_commit: str, freeze_at: int, close_commit_at: int
+) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    code = "close_manifest_invalid"
+    _object(close, ("schema", "freeze_commit", "closed_at", "slots"), code)
+    if close["schema"] != "n1-edge-v1/close/1" or close["freeze_commit"] != freeze_commit:
+        raise N1Refusal(code, "freeze binding")
+    slots = _object(close["slots"], COUNTED_SPANS, code)
+    attempt_ids = set()
+    rows_paths = set()
+    for attempts in slots.values():
+        if not isinstance(attempts, list):
+            raise N1Refusal(code, "attempts must be in arm order")
+        previous = freeze_at
+        for attempt in attempts:
+            _object(attempt, (
+                "id", "armed_at", "receipt_at", "checked_at", "close_status", "completed",
+                "span_exclusion", "rows",
+            ), code)
+            identity = attempt["id"]
+            armed, received, checked = (attempt[key] for key in ("armed_at", "receipt_at", "checked_at"))
+            if (
+                not isinstance(identity, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", identity)
+                or identity in attempt_ids or type(armed) is not int or not previous < armed <= close_commit_at
+                or (received is not None and (type(received) is not int or not armed <= received <= close_commit_at))
+                or (checked is not None and (
+                    type(checked) is not int or received is None or not received <= checked <= close_commit_at
+                ))
+            ):
+                raise N1Refusal(code, "attempt identity or timing")
+            previous = armed
+            attempt_ids.add(identity)
+            if checked is None:
+                if any(attempt[key] is not None for key in ("close_status", "completed", "span_exclusion", "rows")):
+                    raise N1Refusal(code, "unchecked attempt has adjudication fields")
+                continue
+            completed = attempt["completed"]
+            status = attempt["close_status"]
+            exclusion = attempt["span_exclusion"]
+            if (
+                type(completed) is not int or not 0 <= completed <= RUNS_PER_SPAN
+                or status not in ("clean", "not_clean")
+                or not (exclusion is None or isinstance(exclusion, str) and exclusion in SPAN_EXCLUSIONS)
+            ):
+                raise N1Refusal(code, "Check counts or status")
+            entry = attempt["rows"]
+            if entry is not None:
+                _object(entry, ("path", "sha256"), code)
+                if (
+                    not isinstance(entry["path"], str)
+                    or Path(entry["path"]).parts[-2:] != (identity, "n1_rows.jsonl")
+                    or entry["path"] in rows_paths or not _hex(entry["sha256"])
+                ):
+                    raise N1Refusal(code, "attempt rows binding")
+                rows_paths.add(entry["path"])
+
+    s4_checks = [a["checked_at"] for a in slots["S4"] if a["checked_at"] is not None]
+    closed_at = min([COLLECTION_DEADLINE, *s4_checks])
+    if type(close["closed_at"]) is not int or close["closed_at"] != closed_at or not freeze_at < closed_at <= close_commit_at:
+        raise N1Refusal(code, "collection close event")
+
+    eligible = sorted(
+        (attempts[0]["checked_at"], span)
+        for span, attempts in slots.items()
+        if span != "S4" and attempts and attempts[0]["checked_at"] is not None
+        and attempts[0]["checked_at"] < closed_at and attempts[0]["close_status"] == "not_clean"
+        and attempts[0]["completed"] < RUNS_PER_SPAN // 2
+    )
+    retry_span = eligible[0][1] if eligible else None
+    selected = {}
+    decisions = {}
+    for span in COUNTED_SPANS:
+        attempts = slots[span]
+        candidates = attempts[:1]
+        if span == retry_span and len(attempts) > 1 and attempts[1]["armed_at"] > attempts[0]["checked_at"]:
+            candidates = attempts[:2]
+        selection = None
+        for attempt in candidates:
+            if attempt["checked_at"] is not None and attempt["checked_at"] <= closed_at and attempt["rows"] is not None:
+                selection = attempt
+        if selection:
+            selected[span] = selection
+        for attempt in attempts:
+            if attempt == selection:
+                reason = "selected"
+            elif attempt not in candidates:
+                reason = "competing_attempt"
+            elif attempt["checked_at"] is None or attempt["checked_at"] > closed_at:
+                reason = "unchecked_or_late"
+            elif attempt["rows"] is None:
+                reason = "rows_missing"
+            else:
+                reason = "superseded"
+            decisions[attempt["id"]] = reason
+    return selected, decisions
+
+
+def _verified_rows(
+    root: Path, selected: Mapping[str, dict[str, Any]], freeze: Mapping[str, Any]
+) -> RowsInput:
+    code = "close_rows_mismatch"
+    paths = {
+        span: _beneath(root, attempt["rows"]["path"], code)
+        for span, attempt in selected.items()
+    }
+    if len(set(paths.values())) != len(paths):
+        raise N1Refusal(code, "aliased rows files")
+    rows = read_rows(
+        list(paths.values()), {path: selected[span]["rows"]["sha256"] for span, path in paths.items()}
+    )
+    if rows.spans.keys() != selected.keys():
+        raise N1Refusal(code, "selected slots")
+    for span, attempt in selected.items():
+        header = rows.spans[span]
+        if (
+            header["n1_pin"] != freeze["n1_pin"]
+            or header["kit_sha256"] != freeze["kits"][span]["sha256"]
+            or header["part1_os_build"] != freeze["part1_os_build"]
+        ):
+            raise N1Refusal("freeze_span_identity_mismatch", span)
+        roster = registered_roster(span)
+        actual = sorted(
+            (row for row, base in rows.runs if base == paths[span].parent),
+            key=lambda row: row["seq"],
+        )
+        if (
+            header["master_seed"] != MASTER_SEED
+            or header["close_status"] != attempt["close_status"]
+            or (header["span_exclusion"] is not None and header["span_exclusion"] != attempt["span_exclusion"])
+            or len(actual) != len(roster)
+            or attempt["completed"] != sum(row["status"] == "completed" for row in actual)
+        ):
+            raise N1Refusal(code, span)
+        for seq, (row, assignment) in enumerate(zip(actual, roster, strict=True), 1):
+            observed = tuple(row[key] for key in ("model", "workload", "arm", "phase_cmd"))
+            if (
+                row["span_id"] != span or row["seq"] != seq or observed != assignment
+                or row["run_id"] != f"{_campaign_id(span)}-l{seq:03d}"
+            ):
+                raise N1Refusal(code, f"{span} roster")
+        header["span_exclusion"] = attempt["span_exclusion"]
+    return rows
+
+
+def _analyse_committed(root: Path, freeze_commit: str, close_commit: str) -> dict[str, Any]:
+    freeze_at = _commit_timestamp(freeze_commit)
+    close_at = _commit_timestamp(close_commit)
+    _git("merge-base", "--is-ancestor", freeze_commit, close_commit)
+    freeze_raw = _committed(freeze_commit, FREEZE_PATH)
+    close_raw = _committed(close_commit, CLOSE_PATH)
+    freeze = _json_object(freeze_raw, "freeze_identity_invalid")
+    configs = _freeze_identities(freeze, root)
+    analysis_commit = freeze["analysis_commit"]
+    _commit_timestamp(freeze["n1_pin"])
+    _git("merge-base", "--is-ancestor", analysis_commit, freeze_commit)
+    registration = _committed(analysis_commit, REGISTRATION_PATH)
+    if (REPO_ROOT / REGISTRATION_PATH).read_bytes() != registration:
+        raise N1Refusal("freeze_code_mismatch", REGISTRATION_PATH)
+    check_registered_pins(registration)
+    _git("diff", "--quiet", analysis_commit, "--", "joulewise", str(ENCLOSURE_PATH.relative_to(REPO_ROOT)))
+    close = _json_object(close_raw, "close_manifest_invalid")
+    selected, decisions = _close_selection(close, freeze_commit, freeze_at, close_at)
+    rows = _verified_rows(root, selected, freeze)
+    expected = {
+        (base / row["bundle"]).resolve(): configs[f"{row['model']}/{row['workload']}"] | {"run_id": row["run_id"]}
+        for row, base in rows.runs if row["bundle"] is not None
+    }
+    provenance = {
+        "freeze_commit": freeze_commit, "freeze_sha256": hashlib.sha256(freeze_raw).hexdigest(),
+        "analysis_commit": analysis_commit, "close_commit": close_commit,
+        "close_sha256": hashlib.sha256(close_raw).hexdigest(), "closed_at": close["closed_at"],
+        "selection": {span: selected[span]["id"] if span in selected else None for span in COUNTED_SPANS},
+        "attempts": decisions,
+    }
+    return analyse(rows, loader=lambda path: load_bundle_records(path, expected[path], freeze["n1_pin"]), provenance=provenance)
+
+
+def _smoke_evidence(rows_path: Path, kit_path: Path, production_root: Path) -> dict[str, bool]:
+    """Project the harness's smoke witnesses to booleans without exposing timings."""
+    code = "smoke_no_go"
+    span = rows_path.parent
+    rows = read_rows([rows_path])
+    if set(rows.spans) != {"S0"}:
+        raise N1Refusal(code)
+    kit_raw = kit_path.read_bytes()
+    kit = _json_object(kit_raw, code)
+    receipt = _json_object((span / "runner_receipt.json").read_bytes(), code)
+    if (
+        hashlib.sha256(kit_raw).hexdigest() != rows.spans["S0"]["kit_sha256"]
+        or receipt["kit"]["sha256"] != rows.spans["S0"]["kit_sha256"]
+        or receipt["kit"]["frozen_commit"] != rows.spans["S0"]["n1_pin"]
+        or kit["frozen"]["commit"] != rows.spans["S0"]["n1_pin"]
+        or kit["span"] != 0
+        or receipt["mock"] is not False
+        or not receipt["ended"]
+    ):
+        raise N1Refusal(code)
+    checks = _json_object((span / "n1-smoke-checks.json").read_bytes(), code)
+    steps = {step["name"]: step["rc"] for step in receipt["steps"]}
+    legs = {item["leg_id"]: item for item in checks["runs"]}
+    cap = kit["span_template"]["leg_worst_case_s"]
+    timings = []
+    for row, _ in rows.runs:
+        leg_id = f"L{row['seq']:03d}"
+        bundle = _beneath(span, row["bundle"], code)
+        timing = _json_object((bundle.parent / "n1-timing.json").read_bytes(), code)
+        metadata = _json_object((bundle / "metadata.json").read_bytes(), code)
+        timings.append((row, legs[leg_id], timing, metadata))
+    return _smoke_predicates(
+        timings, receipt, steps, checks, cap, shutil.disk_usage(production_root).free
+    )
+
+
+def _smoke_predicates(timings, receipt, steps, checks, cap, free_bytes) -> dict[str, bool]:
+    spread: dict[tuple[str, str, str], list[float]] = {}
+    clock_ok = True
+    for row, _, timing, metadata in timings:
+        support = timing["realized_start_support"]
+        anchor = metadata["uncertainty_evidence"]["clock_anchor"]
+        if (
+            anchor["status"] != "bounded"
+            or not timing["phase_reference"]
+            or metadata.get("clock_step_suspect") is True
+            or not support
+            or not _is_json_type(support.get("fraction"), "number")
+            or not 0 <= support["fraction"] < 1
+        ):
+            clock_ok = False
+            continue
+        key = (row["model"], row["workload"], row["arm"])
+        spread.setdefault(key, []).append(support["fraction"])
+    phase_spread_ok = len(spread) == 6
+    for values in spread.values():
+        if len(values) != 2:
+            phase_spread_ok = False
+            continue
+        delta = abs(values[0] - values[1])
+        phase_spread_ok = phase_spread_ok and min(delta, 1 - delta) >= 0.25
+    meter = receipt["meter"]
+    return {
+        "soak": checks["soak_pass"] is True and steps.get("soak") == 0,
+        "phase_wait": checks["phase_wait_pass"] is True and all(
+            leg["phase_wait_pass"] is True for _, leg, _, _ in timings
+        ),
+        "realized_start_spread": phase_spread_ok,
+        "clock_support": clock_ok,
+        # The independent row preflight checks the exact per-pair hashes.
+        "token_parity": all(row["output_token_ids_sha256"] is not None for row, _, _, _ in timings),
+        "cooldown": all(
+            timing["cooldown"] == ("first_run_exempt" if row["seq"] == 1 else "recovered")
+            for row, _, timing, _ in timings
+        ),
+        "feed_health": (
+            all(steps.get(f"{action}-{feed}") == 0 for action in ("start", "stop")
+                for feed in ("agents", "volumes", "meter"))
+            and receipt["span_result"]["fault"] is False
+            and meter["present"] is True and meter["proven_stopped"] is True
+            and meter["polls"] > 0 and meter["bad_polls"] == meter["usb_errors"] == 0
+        ),
+        "power_restored": steps.get("restore") == 0 and receipt["rc"] == 0,
+        "slots_and_disk": free_bytes >= 25_000_000_000 and all(
+            0 < leg["slot_wall_s"] <= cap for _, leg, _, _ in timings
+        ),
+    }
+
+
+def smoke_preflight(path: Path, checks: dict[str, Any] | None = None) -> None:
+    rows = read_rows([path])
+    if set(rows.spans) != {"S0"} or checks is None:
+        raise N1Refusal("smoke_only")
+    _object(checks, SMOKE_CHECKS, "smoke_no_go")
+    if (
+        any(checks[name] is not True for name in SMOKE_CHECKS)
+        or roster_deviations(rows)
+        or rows.spans["S0"]["close_status"] != "clean"
+        or rows.spans["S0"]["span_exclusion"] is not None
+    ):
+        raise N1Refusal("smoke_no_go")
+    hashes: dict[tuple[str, str], set[str]] = {}
+    for row, _ in rows.runs:
+        if row["output_token_ids_sha256"] is None:
+            raise N1Refusal("smoke_no_go")
+        hashes.setdefault((row["model"], row["workload"]), set()).add(row["output_token_ids_sha256"])
+        if row["status"] != "completed" or row["output_tokens"] != OUTPUT_TOKENS or row["part1_exclusions"]:
+            raise N1Refusal("smoke_no_go")
+        if row["arm"] in SYNC_ARMS:
+            order = row["ordering"]
+            if (
+                order is None or order["decode_submissions_before_fence"] != 0
+                or not order["fence_call_mono_ns"] <= order["fence_return_mono_ns"] <= order["decode_submit_mono_ns"]
+            ):
+                raise N1Refusal("smoke_no_go")
+            gap_ns = order["decode_submit_mono_ns"] - order["fence_return_mono_ns"]
+            if row["arm"] == "sync1000" and abs(gap_ns - 10**9) > 5 * 10**6:
+                raise N1Refusal("smoke_no_go")
+    if any(len(values) != 1 for values in hashes.values()):
+        raise N1Refusal("smoke_no_go")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("rows", nargs="+", type=Path, help="one n1_rows.jsonl per span")
-    parser.add_argument("--out", type=Path, required=True, help="output record path (must not exist)")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--collection", type=Path, help="root of the frozen input paths and selected attempts")
+    mode.add_argument("--smoke", type=Path, help="S0 rows, structural checks only")
+    parser.add_argument("--freeze", help="full commit containing the pre-arm freeze manifest")
+    parser.add_argument("--close", help="full commit containing the outcome-blind close manifest")
+    parser.add_argument("--smoke-checks", type=Path, help="boolean-only S0 attestation (synthetic preflight)")
+    parser.add_argument("--smoke-kit", type=Path, help="frozen S0 kit for a production smoke Check")
+    parser.add_argument("--production-root", type=Path, help="output volume for the counted spans")
     args = parser.parse_args(argv)
-    if args.out.exists():
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
-        return 2
+
+    if args.smoke is not None:
+        if args.freeze or args.close:
+            parser.error("--smoke cannot use collection commitments")
+        if (args.smoke_kit is None) != (args.production_root is None) or (args.smoke_kit and args.smoke_checks):
+            parser.error("use both --smoke-kit and --production-root, or --smoke-checks")
+        try:
+            checks = None
+            if args.smoke_kit:
+                checks = _smoke_evidence(args.smoke, args.smoke_kit, args.production_root)
+            elif args.smoke_checks:
+                checks = _json_object(args.smoke_checks.read_bytes(), "smoke_no_go")
+            smoke_preflight(args.smoke, checks)
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            print(exc.code if isinstance(exc, N1Refusal) else "smoke_no_go")
+            return 1
+        return 0
+
+    if not args.freeze or not args.close or args.smoke_checks or args.smoke_kit or args.production_root:
+        parser.error("--collection requires --freeze and --close")
+    target = args.collection / "n1-analysis-record.json"
     try:
-        record = analyse(read_rows(args.rows))
-    except N1Refusal as refusal:
-        record = {"schema": RECORD_SCHEMA_ID, "refusal": {"code": refusal.code, "detail": refusal.detail}}
-        args.out.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        print(f"N1 analysis refused: {refusal.code}")
-        return 1
-    args.out.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        handle = target.open("x", encoding="utf-8")
+    except OSError:
+        print("N1 analysis refused: output_unavailable", file=sys.stderr)
+        return 2
+    with handle:
+        try:
+            record = _analyse_committed(args.collection, args.freeze, args.close)
+            payload = json.dumps(record, indent=2, sort_keys=True, allow_nan=False)
+        except N1Refusal as refusal:
+            record = {"schema": RECORD_SCHEMA_ID, "refusal": {"code": refusal.code, "detail": refusal.detail}}
+        except (OSError, ValueError, ArithmeticError):
+            record = {"schema": RECORD_SCHEMA_ID, "refusal": {"code": "analysis_input_or_numeric_refusal"}}
+        if "refusal" in record:
+            handle.write(json.dumps(record, indent=2, sort_keys=True) + "\n")
+            print(f"N1 analysis refused: {record['refusal']['code']}")
+            return 1
+        handle.write(payload + "\n")
     for line in printed_words(record):
         print(line)
     for sentence in record["sentences"]:

@@ -9,7 +9,10 @@ docs/registrations/n1_edge_v1.md; section numbers below point there.
 
 from __future__ import annotations
 
+from contextlib import redirect_stdout
+from copy import deepcopy
 import hashlib
+import io
 import json
 import math
 import random
@@ -17,8 +20,9 @@ import re
 import statistics
 import tempfile
 import unittest
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from unittest.mock import patch
 
 from joulewise import n1_edge_analysis as n1
 from joulewise.bundle_read import TracePoint, Window
@@ -94,8 +98,7 @@ def simulate_run(rng: random.Random, profile: Profile, arm: str, phase: float, o
     supports = _supports(rng, first, first + 1.6 + profile.prefill_s * 1.02 + 1.01 + profile.decode_s + 2.5)
     quiet_start = first + 1.0
     after_quiet = quiet_start + 0.4
-    # The live phase wait: the next record append after the quiet, then
-    # phase times the recent median record width.
+    # Convenient synthetic grid; the projected-grid shortage has its own probe.
     boundary = next(b for _a, b in supports if b >= after_quiet)
     t_s = boundary + phase * RECORD_W + rng.uniform(0.0, 0.002)
     prefill_j = profile.prefill_w * profile.prefill_s + rng.gauss(0.0, profile.prefill_sd_j)
@@ -187,10 +190,26 @@ class Collection:
         sim = simulate_run(self.rng, self.profiles[(model, workload)], arm, phase,
                            EPOCH + 1000.0 * len(self.runs))
         bundle = f"bundles/{run_id}"
+        token_hash = hashlib.sha256(f"{model}/{workload}".encode()).hexdigest()
+        timing = {
+            "prefill_start": {"epoch_s": sim.stamps["prefill_start_s"], "quiet_start_s": sim.stamps["quiet_start_s"]},
+            "decode_end": {"output_tokens": 512, "token_ids_sha256": token_hash},
+        }
+        if sim.ordering is not None:
+            for phase_name, epoch_name, mono_name in (
+                ("prefill_fence_enter", "fence_call_s", "fence_call_mono_ns"),
+                ("prefill_complete", "prefill_end_s", "fence_return_mono_ns"),
+                ("decode_submit", "decode_start_s", "decode_submit_mono_ns"),
+            ):
+                timing[phase_name] = {
+                    "epoch_s": sim.stamps[epoch_name], "monotonic_after_s": sim.ordering[mono_name] / 1e9,
+                    "decode_submissions_before_fence": 0,
+                }
         self.bundles[span_dir / bundle] = n1.BundleRecords(
             records=sim.records, m_s=0.002, s_s=0.0005,
             prefill_windows=[Window(sim.stamps["prefill_start_s"], sim.stamps["prefill_end_s"])],
             decode_windows=[Window(sim.stamps["decode_start_s"], sim.stamps["decode_end_s"])],
+            run_id=run_id, timing=timing,
         )
         self.truth[run_id] = sim.true_prefill_j
         row = {
@@ -235,24 +254,19 @@ def make_run(sim: SimRun, model: str, workload: str, arm: str, phase: float) -> 
 
 
 def target_beta(rng: random.Random, profile: Profile, workload: str, runs: int = 2000) -> float:
-    """Monte-Carlo value of the registered estimand (§6.6).
-
-    beta = (stratified E[A_native]) - E[T_sync1000]. Prefill work has the same
-    distribution in both arms, so this equals the stratified mean of
-    (A - prefill) minus the mean of (true [t_s, t_d] energy - prefill).
-    """
-
-    strata: dict[str, list[float]] = {key: [] for key in n1.REALIZED_STRATA}
-    gapped: list[float] = []
+    """Monte Carlo expectation of the observed-arm estimand for this fixture."""
+    strata = {
+        arm: {key: [] for key in n1.REALIZED_STRATA}
+        for arm in ("native", "sync1000")
+    }
     for index in range(runs):
         phase = n1.PHASES[index % 4]
-        sim = simulate_run(rng, profile, "native", phase, EPOCH)
-        run = make_run(sim, "qwen3-1p7b", workload, "native", phase)
-        strata[run.values["r.base"]].append(run.values["A.base"] - sim.true_prefill_j)
-        other = simulate_run(rng, profile, "sync1000", phase, EPOCH)
-        gapped.append(other.window_j - other.true_prefill_j)
-    native = statistics.fmean(statistics.fmean(values) for values in strata.values())
-    return native - statistics.fmean(gapped)
+        for arm, key in (("native", "A.base"), ("sync1000", "T.base")):
+            sim = simulate_run(rng, profile, arm, phase, EPOCH)
+            run = make_run(sim, "qwen3-1p7b", workload, arm, phase)
+            strata[arm][run.values["r.base"]].append(run.values[key])
+    means = [statistics.fmean(statistics.fmean(values) for values in bins.values()) for bins in strata.values()]
+    return means[0] - means[1]
 
 
 class QuietLevelRuleTests(unittest.TestCase):
@@ -321,21 +335,8 @@ class StatisticsTests(unittest.TestCase):
         # Two components (c, n): (1.0, 5) and (2.0, 9): (3^2)/(1/4 + 4/8) = 12.
         self.assertEqual(n1.welch_df([(1.0, 5), (2.0, 9)]), 12)
 
-    def test_clopper_pearson_closed_forms(self) -> None:
-        low, high = n1.clopper_pearson_one_sided(0, 60, 0.95)
-        self.assertEqual(low, 0.0)
-        self.assertAlmostEqual(high, 1 - 0.05 ** (1 / 60), places=9)
-        low, high = n1.clopper_pearson_one_sided(60, 60, 0.95)
-        self.assertAlmostEqual(low, 0.05 ** (1 / 60), places=9)
-        self.assertEqual(high, 1.0)
-
-    def test_e3_words(self) -> None:
-        self.assertEqual(n1.e3_word(0, 140, 0, 140, True)[0], n1.E3_WITHIN)
-        self.assertEqual(n1.e3_word(30, 140, 0, 140, True)[0], n1.E3_OUTSIDE)
-        self.assertEqual(n1.e3_word(7, 140, 0, 140, True)[0], n1.INDETERMINATE)
-        self.assertEqual(n1.e3_word(0, 59, 0, 59, True)[0], n1.NOT_ESTIMABLE)
-        self.assertEqual(n1.e3_word(0, 140, 0, 140, False)[0], n1.NOT_ESTIMABLE)
-        self.assertEqual(n1.e3_word(0, 100, 20, 120, True)[0], n1.NOT_ESTIMABLE)
+    def test_welch_does_not_square_the_original_scale(self) -> None:
+        self.assertEqual(n1.welch_df([(1e240, 5), (2e240, 9)]), 12)
 
     def test_e1_words(self) -> None:
         self.assertEqual(n1.e1_word((-1.0, 1.0), 1.69), n1.WITHIN)
@@ -482,7 +483,7 @@ class DecisionScenarioTests(unittest.TestCase):
         self.assertEqual(record["counts"]["kept"], 288)
         self.assertEqual(record["E3"]["word"], n1.NOT_ESTIMABLE)
         text = " ".join(record["sentences"])
-        self.assertIn("inside the timing allowance of 2.31 J", text)
+        self.assertIn("inside the Part 1 comparison threshold of 2.31 J", text)
         self.assertIn(n1.SENTENCE_SCOPE, text)
         self.assertEqual(record["counts"]["quiet_cpu_unobserved_kept_by_arm"],
                          {"native": 0, "sync0": 0, "sync1000": 0})
@@ -522,7 +523,7 @@ class DecisionScenarioTests(unittest.TestCase):
         for cell in prefill:
             self.assertEqual(cell["word"], n1.OUTSIDE, cell)
             self.assertLess(cell["beta_j"], -cell["tau_j"])
-        self.assertIn("more than the timing allowance", " ".join(record["sentences"]))
+        self.assertIn("outside the Part 1 comparison threshold", " ".join(record["sentences"]))
 
     def test_indeterminate_case(self) -> None:
         # Monte-Carlo beta* is about -2.31 J (the 1.7B prefill tau) at dP = 122 W.
@@ -544,8 +545,8 @@ class DecisionScenarioTests(unittest.TestCase):
         record = collection.analyse()
         cell = next(c for c in record["E1"] if (c["model"], c["phase"]) == ("qwen3-8b", "prefill"))
         self.assertEqual(cell["word"], n1.NOT_ESTIMABLE)
-        self.assertIn("native kept 15 < 16", cell["reasons"])
-        self.assertIn("could not estimate it", " ".join(record["sentences"]))
+        self.assertIn("native complete cases 15 < 16", cell["reasons"])
+        self.assertIn("could not estimate the observed-arm contrast", " ".join(record["sentences"]))
 
     def test_structural_exclusions(self) -> None:
         collection = Collection(self.root / "x", 35, 5.0)
@@ -561,7 +562,7 @@ class DecisionScenarioTests(unittest.TestCase):
         collection.rewrite(lambda row: edits.get(row["run_id"], lambda r: r)(row))
         record = collection.analyse()
         exclusions = record["counts"]["exclusions"]
-        for code in ("n1.token_mismatch", "n1.quiet_cpu", "n1.submission_before_fence",
+        for code in ("n1.token_witness_mismatch", "n1.quiet_cpu", "n1.submission_before_fence",
                      "n1.gap_realized_off", "n1.ordering_unverified"):
             self.assertEqual(exclusions.get(code), 1, (code, exclusions))
         readmitted = record["labelled_lines"]["with_load_correlated_exclusions_readmitted"]
@@ -577,8 +578,8 @@ class DecisionScenarioTests(unittest.TestCase):
             path.write_text("".join(json.dumps(row) + "\n" for row in rows))
         record = collection.analyse()
         self.assertEqual(record["spans"]["S4"]["exclusion"], "os_build_change")
-        self.assertIn("N1 ran on macOS build 25A100; Part 1's sessions ran on build 24G90.",
-                      record["sentences"])
+        disclosure = "N1 ran on macOS build 25A100. Part 1's sessions ran on build 24G90."
+        self.assertTrue(all(sentence.endswith(disclosure) for sentence in record["sentences"]))
 
     def test_enclosure_and_transfer_with_brackets(self) -> None:
         calls = {"n": 0}
@@ -586,14 +587,14 @@ class DecisionScenarioTests(unittest.TestCase):
         def fitter(run: n1.Run, b_s: float) -> list[dict]:
             calls["n"] += 1
             edges = ["decode_rise"] + (["prefill_fall"] if run.workload == "P2048" else [])
-            return [{"edge": e, "detected": True, "worst_s": 0.001, "exceeds": False} for e in edges]
+            return [{"edge": e, "detected": True, "interval_s": [-0.001, 0.001]} for e in edges]
 
         record = Collection(self.root / "e", 37, 5.0, bracket="accepted", b_s=0.01).analyse(fitter=fitter)
         self.assertEqual(calls["n"], 96)
-        self.assertEqual(record["E3"]["n"], 144)
-        self.assertEqual(record["E3"]["word"], n1.E3_WITHIN)
+        self.assertEqual(record["E3"]["attempted"], 144)
+        self.assertEqual(record["E3"]["word"], n1.DESCRIPTIVE)
         for key, value in record["E2"]["pairs"].items():
-            self.assertIn(value["word"], (n1.ENCLOSED, n1.PARTIAL), key)
+            self.assertEqual(value["word"], n1.ENCLOSED, key)
             self.assertNotEqual(value["word"], n1.VIOLATED)
 
 
@@ -610,9 +611,13 @@ class EdgeFitTests(unittest.TestCase):
             self.assertEqual([e["edge"] for e in edges], ["prefill_fall", "decode_rise"])
             for edge in edges:
                 self.assertTrue(edge["detected"], edge)
-                self.assertLess(abs(edge["residual_s"]), 0.01, edge)
-                self.assertFalse(edge["exceeds"], edge)
-            self.assertTrue(all(e["exceeds"] for e in n1.edge_residuals(run, 1e-6)))
+                low, high = edge["interval_s"]
+                self.assertLess(max(abs(low), abs(high)), 0.05, edge)
+                self.assertGreaterEqual(high - low + 1e-12, 2 * run.m_s)
+            spans = {"S1": {"counted": True, "bracket": {"status": "accepted", "b_s": 1e-6}}}
+            result = n1.e3_transfer([run], spans)
+            self.assertEqual(result["attempted"], 2)
+            self.assertEqual(result["within"], 0)
 
 
 class RegistrationConsistencyTests(unittest.TestCase):
@@ -624,7 +629,8 @@ class RegistrationConsistencyTests(unittest.TestCase):
     def test_sentence_templates_are_registered_verbatim(self) -> None:
         templates = [
             n1.SENTENCE_E1_LEAD, *n1.SENTENCE_E1_TAIL.values(), n1.SENTENCE_E1_NOT_ESTIMABLE,
-            n1.SENTENCE_SCOPE, n1.SENTENCE_A0, n1.SENTENCE_E3, n1.SENTENCE_E3_NOT_ESTIMABLE,
+            n1.SENTENCE_SCOPE, n1.SENTENCE_A0, n1.SENTENCE_A0_D42, n1.SENTENCE_A0_UNAVAILABLE,
+            n1.SENTENCE_E3, n1.SENTENCE_E3_NOT_ESTIMABLE, *n1.HEADLINE_E1.values(), n1.SENTENCE_TRANSFER,
             n1.SENTENCE_E2_VIOLATED, n1.SENTENCE_OS_BUILD, n1.SENTENCE_QUIET_CPU_UNOBSERVED,
         ]
         flat = re.sub(r"\s+", " ", self.text)
@@ -632,9 +638,24 @@ class RegistrationConsistencyTests(unittest.TestCase):
             self.assertIn(re.sub(r"\s+", " ", template.strip()), flat, template)
 
     def test_cited_hashes_match_the_files(self) -> None:
-        for path in ("joulewise/n1_edge_analysis.py", "docs/registrations/n1_edge_v1.schema.json"):
-            digest = hashlib.sha256((REPO / path).read_bytes()).hexdigest()
-            self.assertRegex(self.text, rf"`{re.escape(path)}`[^\n]*`{digest}`")
+        n1.check_registered_pins(self.text.encode())
+        section = self.text.split("## 13. Freeze record", 1)[1].split("## 14.", 1)[0]
+        paths = re.findall(r"^\| [^|]+ \| `([^`]+)` \| `[0-9a-f]{64}` \|$", section, re.M)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in paths:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((REPO / path).read_bytes())
+            for path in ("joulewise/n1_edge_analysis.py", "docs/registrations/n1_edge_v1.schema.json",
+                         "scripts/paper/partial_record_enclosure.py"):
+                target = root / path
+                original = target.read_bytes()
+                with self.subTest(path=path), target.open("ab") as handle:
+                    handle.write(b"\n")
+                with self.assertRaisesRegex(n1.N1Refusal, re.escape(path)):
+                    n1.check_registered_pins(self.text.encode(), root)
+                target.write_bytes(original)
 
     def test_registered_constants(self) -> None:
         self.assertEqual(n1.TAU_J[("qwen3-1p7b", "decode")], 1.69)
@@ -643,6 +664,642 @@ class RegistrationConsistencyTests(unittest.TestCase):
         self.assertEqual(n1.TAU_J[("qwen3-8b", "prefill")], 2.41)
         for value in n1.TAU_J.values():
             self.assertIn(f"{value:.2f} J", self.text)
+
+
+class AdversarialReviewTests(unittest.TestCase):
+    """Executing review probes under the revised registered estimands."""
+
+    setUp = DecisionScenarioTests.setUp
+
+    def code(self, code, operation):
+        with self.assertRaises(n1.N1Refusal) as caught:
+            operation()
+        self.assertEqual(caught.exception.code, code)
+
+    def test_missing_arm_all_excluded_and_deterministic_replay(self):
+        # P01, P02, P16
+        c = Collection(self.root / "missing", 31, 5.0)
+        c.rewrite(lambda r: dict(r, status="not_started", bundle=None) if r["arm"] == "sync1000" else r)
+        first = c.analyse()
+        self.assertTrue(all(cell["word"] == n1.NOT_ESTIMABLE for cell in first["E1"]))
+        self.assertEqual(json.dumps(first, sort_keys=True), json.dumps(c.analyse(), sort_keys=True))
+        with patch.object(c, "loader", side_effect=AssertionError("excluded span read")):
+            for path in c.paths:
+                rows = path.read_text().splitlines()
+                rows[0] = json.dumps(dict(json.loads(rows[0]), span_exclusion="identity_mismatch"))
+                path.write_text("\n".join(rows) + "\n")
+            excluded = c.analyse()
+        self.assertEqual(excluded["counts"]["kept"], 0)
+        c.paths.reverse()
+        reordered = n1.analyse(n1.read_rows(c.paths), loader=c.loader)
+        excluded["inputs"]["rows_files"].reverse()
+        self.assertEqual(reordered, excluded)
+
+    def test_duplicate_sequence_run_and_bundle_replay(self):
+        # P03/P04. Fifteen genuine native runs remain before the replay.
+        c = Collection(self.root / "replay", 34, 5.0)
+        candidates = [r for r in c.runs.values()
+                      if (r["model"], r["workload"], r["arm"]) == ("qwen3-8b", "P2048", "native")]
+        lost = {r["run_id"] for r in candidates[:9]}
+        c.rewrite(lambda r: dict(r, status="failed", bundle=None) if r["run_id"] in lost else r)
+        result = c.analyse()["E1"][3]
+        self.assertEqual(result["counts"]["native_kept"], 15)
+        self.assertEqual(result["word"], n1.NOT_ESTIMABLE)
+
+        row = candidates[9]
+        path = next(path for path in c.paths if path.parent.name == row["span_id"])
+        original = path.read_text()
+        for replay, code in (
+            (row, "rows_duplicate_seq"),
+            (dict(row, seq=73), "rows_duplicate_run_id"),
+            (dict(row, seq=73, run_id="new-id", bundle="./" + row["bundle"]), "rows_duplicate_bundle"),
+        ):
+            path.write_text(original + json.dumps(replay) + "\n")
+            self.code(code, lambda: n1.read_rows(c.paths))
+        path.write_text(original)
+
+        bundle = path.parent / row["bundle"]
+        bundle.mkdir(parents=True)
+        alias = path.parent / "alias"
+        alias.symlink_to(bundle, target_is_directory=True)
+        path.write_text(original + json.dumps(dict(row, seq=73, run_id="new-id", bundle="alias")) + "\n")
+        self.code("rows_duplicate_bundle", lambda: n1.read_rows(c.paths))
+
+    def test_excluded_span_bad_majority_and_native_tie(self):
+        # P06/P19/P21. Voter changes are also made to the synthetic bundle witness.
+        c = Collection(self.root / "voters", 31, 5.0, spans=("S1", "S2"))
+        pair = ("qwen3-1p7b", "P2048")
+        bad = "3" * 64
+        key = "/".join(pair)
+        s1 = [r for r in c.runs.values()
+              if (r["span_id"], r["arm"], r["model"], r["workload"]) == ("S1", "native", *pair)]
+        good = s1[0]["output_token_ids_sha256"]
+        s2 = c.paths[1]
+        lines = s2.read_text().splitlines()
+        lines[0] = json.dumps(dict(json.loads(lines[0]), span_exclusion="identity_mismatch"))
+        s2.write_text("\n".join(lines) + "\n")
+
+        def retag(row, block=None):
+            bundle = c.root / row["span_id"] / row["bundle"]
+            evidence = c.bundles[bundle].timing["decode_end"]
+            evidence["token_ids_sha256"] = bad
+            return dict(row, output_token_ids_sha256=bad, **(block or {}))
+
+        c.rewrite(lambda r: retag(r) if r["span_id"] == "S2" and r["arm"] == "native" else r)
+        result = c.analyse()
+        self.assertEqual(result["counts"]["kept"], 72)
+        self.assertEqual(result["token_references"][key]["sha256"], good)
+        bad_ids = {r["run_id"] for r in s1[:4]}
+        c.rewrite(lambda r: retag(r, {"part1_exclusions": ["cooldown_cap_hit"]})
+                  if r["run_id"] in bad_ids and r["seq"] != s1[0]["seq"] else
+                  retag(r, {"output_tokens": 511}) if r["run_id"] == s1[0]["run_id"] else r)
+        result = c.analyse()
+        self.assertEqual(result["token_references"][key]["votes"], {good: 2})
+        self.assertEqual(result["counts"]["exclusions"]["part1.cooldown_cap_hit"], 3)
+        c.rewrite(lambda r: retag(r) if r["run_id"] == s1[4]["run_id"] else r)
+        result = c.analyse()
+        self.assertEqual(result["token_references"][key]["status"], "tie")
+        self.assertEqual(result["token_references"][key]["votes"], {good: 1, bad: 1})
+
+    def test_stamp_bundle_binding_and_admission_precedence(self):
+        # P26/P30, plus the cold review's 50 ms replay.
+        c = Collection(self.root / "stamps", 31, 5.0, spans=("S1",))
+        row = next(r for r in c.runs.values() if r["arm"] == "sync1000" and r["workload"] == "P2048")
+        base = c.paths[0].parent
+        bundle = c.loader(base / row["bundle"])
+
+        def admit(candidate, loaded=bundle):
+            run = n1.Run(candidate, "S1", row["model"], row["workload"], row["arm"], row["phase_cmd"], base)
+            n1.structural_admission(run, lambda _: loaded)
+            return run.reasons
+
+        def stamp(name, value):
+            return dict(row, stamps=dict(row["stamps"]) | {name: value})
+
+        def order(**values):
+            return dict(row, ordering=row["ordering"] | values)
+
+        self.assertEqual(admit(row), [])
+        for name in ("prefill_end_s", "decode_start_s", "fence_call_s", "quiet_start_s"):
+            self.assertEqual(admit(stamp(name, row["stamps"][name] + (0.05 if name == "prefill_end_s" else -0.05))), ["n1.stamp_bundle_mismatch"])
+        self.assertEqual(admit(dict(row, status="over_cap", part1_exclusions=["clock"])), ["status.over_cap"])
+        self.assertEqual(admit(dict(stamp("fence_call_s", None), part1_exclusions=["clock"])), ["part1.clock"])
+        self.assertEqual(admit(stamp("fence_call_s", None)), ["n1.sync_stamp_missing"])
+        self.assertEqual(admit(stamp("decode_start_s", row["stamps"]["prefill_start_s"])), ["n1.stamp_order"])
+        self.assertEqual(admit(dict(row, ordering=None)), ["n1.ordering_unverified"])
+        self.assertEqual(admit(order(decode_submissions_before_fence=1, fence_call_mono_ns=10**18)),
+                         ["n1.submission_before_fence"])
+        self.assertEqual(admit(order(fence_call_mono_ns=10**18)), ["n1.ordering_violated"])
+        self.assertEqual(admit(dict(row, output_tokens=511)), ["n1.token_mismatch"])
+        self.assertEqual(admit(row, replace(bundle, decode_windows=[])), ["n1.stamp_bundle_mismatch"])
+        self.assertEqual(admit(row, replace(bundle, run_id="different")), ["n1.run_identity_mismatch"])
+        self.assertEqual(admit(dict(row, quiet_cpu_ok=False)), ["n1.quiet_cpu"])
+        for delta in (-20_000_001, -20_000_000, 20_000_000, 20_000_001):
+            endpoint = row["ordering"]["fence_return_mono_ns"] + 10**9 + delta
+            # Update only the monotonic witness. The registered equality gate
+            # distinguishes a coherent stamp from a boundary-passing mismatch.
+            timing = deepcopy(bundle.timing)
+            timing["decode_submit"]["monotonic_after_s"] = endpoint / 1e9
+            expected = "n1.gap_realized_off" if abs(delta) > 20_000_000 else "n1.clock_delta_mismatch"
+            self.assertEqual(admit(order(decode_submit_mono_ns=endpoint), replace(bundle, timing=timing)),
+                             [expected])
+        run = n1.Run(row, "S1", row["model"], row["workload"], "sync1000", row["phase_cmd"], base)
+
+        def unreadable(_):
+            raise n1.N1Refusal("part1.anchor_not_bounded")
+
+        n1.structural_admission(run, unreadable)
+        self.assertEqual(run.reasons, ["part1.anchor_not_bounded"])
+
+    def test_collection_discloses_one_short_v1_and_keeps_base_row(self):
+        # P22/P32: unlike the earlier toy replay, one row has only two whole records.
+        c = Collection(self.root / "v1-collection", 31, 5.0)
+        for row in c.runs.values():
+            if row["arm"] != "native" or row["phase_cmd"] != 0.75:
+                continue
+            path = c.root / row["span_id"] / row["bundle"]
+            bundle = c.bundles[path]
+            start = row["stamps"]["prefill_start_s"]
+            quiet = start - 0.4
+            if sum(n1._whole_inside(point, quiet, start) for point in bundle.records) == 2:
+                break
+        else:
+            self.fail("fixture has no short projected-grid run")
+        bundle.timing["prefill_start"]["quiet_start_s"] = quiet
+        c.rewrite(lambda r: dict(r, stamps=r["stamps"] | {"quiet_start_s": quiet})
+                  if r["run_id"] == row["run_id"] else r)
+        result = c.analyse()
+        self.assertEqual(result["counts"]["kept"], 288)
+        cell = next(cell for cell in result["E1"]
+                    if (cell["model"], cell["source_workload"]) == (row["model"], row["workload"]))
+        self.assertEqual(cell["counts"]["native_v1_unavailable"], 1)
+        self.assertEqual(cell["counts"]["native_complete"], 23)
+        self.assertTrue(all(cell["word"] == n1.WITHIN for cell in result["E1"]))
+
+    def test_missing_dwell_and_interior_support(self):
+        # P08/P09. Dwell loss is explicit descriptive missingness only.
+        c = Collection(self.root / "geometry", 31, 5.0, spans=("S1",))
+        rows = [r for r in c.runs.values() if r["arm"] == "native" and r["workload"] == "P2048"
+                and r["model"] == "qwen3-8b"]
+        dwell, hole, near, short = rows[:4]
+        for row, mode in ((dwell, "dwell"), (hole, "hole"), (near, "near"), (short, "short")):
+            path = c.root / row["span_id"] / row["bundle"]
+            bundle = c.bundles[path]
+            stamps = row["stamps"]
+            start = n1._containing(bundle.records, stamps["prefill_start_s"])
+            if mode == "dwell":
+                end = n1._containing(bundle.records, stamps["decode_end_s"])
+                records = bundle.records[:end + 1]
+                self.assertGreater(records[-1].support_end_s, stamps["decode_end_s"] + bundle.m_s)
+            elif mode == "short":
+                records = [p for p in bundle.records if p.support_start_s > stamps["quiet_start_s"]]
+            else:
+                remove = start + (7 if mode == "hole" else 1)
+                records = [p for i, p in enumerate(bundle.records) if i != remove]
+            c.bundles[path] = replace(bundle, records=records)
+        result = c.analyse()
+        reasons = {entry["run_id"]: entry["codes"] for entry in result["run_admission"]}
+        self.assertEqual(reasons[dwell["run_id"]], [])
+        self.assertEqual(reasons[hole["run_id"]], ["n1.record_coverage"])
+        self.assertEqual(reasons[near["run_id"]], ["n1.record_gap"])
+        self.assertEqual(reasons[short["run_id"]], ["n1.record_coverage"])
+        self.assertEqual(result["descriptives"]["qwen3-8b/P2048"]["E6_missing_by_arm"]["native"], 1)
+
+    def test_extreme_finite_values_refuse_estimator(self):
+        # P15
+        c = Collection(self.root / "extreme", 31, 5.0)
+        for index, (path, bundle) in enumerate(c.bundles.items()):
+            if index % 2:
+                c.bundles[path] = replace(bundle, records=[
+                    replace(record, power_w=record.power_w * 1e154) for record in bundle.records
+                ])
+        out = c.analyse()
+        json.dumps(out, allow_nan=False)
+        self.assertTrue(all(cell["word"] == n1.NOT_ESTIMABLE for cell in out["E1"]))
+
+    def test_flags_cover_unknown_battery_and_matched_sensitivity(self):
+        # P23
+        c = Collection(self.root / "flags", 31, 5.0)
+        row = next(r for r in c.runs.values() if r["arm"] == "native")
+        c.rewrite(lambda r: dict(r, battery_assist=True, quiet_cpu_ok=False, phase_fallback=True)
+                  if r["run_id"] == row["run_id"] else dict(r, battery_assist=None))
+        result = c.analyse()
+        self.assertEqual(result["counts"]["phase_fallback"], 1)
+        self.assertEqual(result["counts"]["exclusions"], {"n1.quiet_cpu": 1})
+        index = next(i for i, (model, _, workload, _) in enumerate(n1.CELLS)
+                     if (model, workload) == (row["model"], row["workload"]))
+        lines = result["labelled_lines"]
+        self.assertEqual(lines["with_load_correlated_exclusions_readmitted"][index]["counts"]["native_kept"], 24)
+        self.assertIn("envelope_matched_both_arms", lines)
+        c.rewrite(lambda r: dict(r, battery_assist=True, quiet_cpu_ok=True)
+                  if r["run_id"] == row["run_id"] else r)
+        result = c.analyse()
+        self.assertEqual(result["counts"]["battery_assist_kept_by_arm"]["native"], {"yes": 1, "no": 0, "unknown": 95})
+        self.assertEqual(result["labelled_lines"]["excluding_observed_battery_assist"][index]["counts"]["native_kept"], 23)
+
+    def test_headline_and_limitations_do_not_claim_transport(self):
+        # P18/P20/P24 and the surviving headline mutation's replacement.
+        result = Collection(self.root / "texts", 31, 5.0).analyse()
+        self.assertIn(n1.SENTENCE_TRANSFER, result["sentences"])
+        result["E1"][1]["a0"] = {"computed": True, "flagged": True, "d_j": 3, "interval_j": [2, 4]}
+        result["E2"]["violated_runs"] = 1
+        sentences = n1.render_sentences(result)
+        self.assertIn(n1.HEADLINE_E1["all_within"], sentences[0])
+        self.assertIn(n1.SENTENCE_E2_VIOLATED.format(k=1), sentences[0])
+        self.assertIn(n1.SENTENCE_A0_D42, sentences[1])
+        self.assertIn(n1.SENTENCE_A0.format(d="3.00", lo="2.00", hi="4.00"), sentences[2])
+        self.assertNotIn(n1.SENTENCE_TRANSFER, sentences)
+        pair = result["descriptives"]["qwen3-1p7b/P2048"]
+        self.assertTrue(any(value is not None for value in pair["step_by_realized_quadrant_j"]))
+        self.assertEqual(len(pair["beta_by_realized_quadrant_j"]), 4)
+        headlines = set()
+        for mode in (n1.WITHIN, n1.OUTSIDE, n1.INDETERMINATE, n1.NOT_ESTIMABLE):
+            for cell in result["E1"]:
+                cell["word"] = mode
+            headlines.add(n1.render_headline(result))
+        self.assertEqual(len(headlines), 4)
+
+
+class EstimandReviewTests(unittest.TestCase):
+    PAIR = ("qwen3-1p7b", "P2048")
+
+    def test_common_weights_shift_sign_and_envelope_minimum(self):
+        # P05 and M02, M07, M09, M10. Both arms have differential retention.
+        runs = []
+        for arm, counts, powers in (("native", (12, 4), (0, 8)), ("sync1000", (4, 12), (1, 5))):
+            key = "A" if arm == "native" else "T"
+            for bin_, count, value in zip(n1.REALIZED_STRATA, counts, powers):
+                for index in range(count):
+                    run = n1.Run({}, "S1", self.PAIR[0], "D42", arm, 0)
+                    run.values = {f"{key}.{v}": value for v in n1.VARIANTS}
+                    run.values.update({f"r.{v}": bin_ for v in n1.VARIANTS})
+                    run.values["envelope_matched"] = True
+                    if arm == "native" and bin_ == "edge" and index < 2:
+                        run.values["r.V3+"] = "center"
+                    runs.append(run)
+        result = n1.beta_for_pair(runs, (self.PAIR[0], "D42"))
+        self.assertEqual(result["beta_j"], 1)
+        self.assertAlmostEqual(result["variants_beta_j"]["V3+"], -1 / 3)
+        self.assertEqual(n1.e1_cells(runs)[0]["beta_j"], -1)
+        for run in runs[1:12]:
+            run.values["envelope_matched"] = False
+        self.assertFalse(n1.beta_for_pair(runs, (self.PAIR[0], "D42"))["estimable"])
+
+    def test_paired_gapped_total_variance_and_step_curve(self):
+        # P10/M15. A gapped T shared as a constant across native runs drops variance.
+        runs = []
+        for arm in ("native", "sync1000"):
+            for index in range(4):
+                run = n1.Run({"stamps": {"prefill_start_s": 0, "prefill_end_s": 1,
+                                        "decode_start_s": 2, "decode_end_s": 3}},
+                             "S1", *self.PAIR, arm, index / 4)
+                run.values = {"q.base": index, "r.base": "edge" if index in (0, 3) else "center"}
+                if arm == "native":
+                    run.values.update({"Tot": 15, "A.base": 3, "O": 3, "f": 0.125 + index / 4,
+                                       "edge_width_s": 0.2})
+                else:
+                    run.values.update({"D": 2, "T.base": 4 + index})
+                runs.append(run)
+        entry = n1.descriptives(runs)["/".join(self.PAIR)]
+        line = entry["E6_decode_perturbation"]
+        self.assertEqual(line["estimate_j"], -7.5)
+        self.assertAlmostEqual(line["interval95_j"][0], -7.5 - 3.182446305 * math.sqrt(5 / 12), places=7)
+        self.assertEqual(entry["beta_by_realized_quadrant_j"], [-1, -2, -3, -4])
+        self.assertAlmostEqual(entry["step_by_realized_quadrant_j"][0], -0.125 * 0.875 * 0.2 * 3.5)
+        runs[-1].values["D"] = None
+        entry = n1.descriptives(runs)["/".join(self.PAIR)]
+        self.assertEqual(entry["E6_missing_by_arm"]["sync1000"], 1)
+        self.assertEqual(entry["E6_decode_perturbation"]["estimate_j"], -8)
+
+    def test_totals_compare_by_phase_without_false_native_failure(self):
+        # P13/P28 and cold H3. The gapped mean can exceed an exact enclosure.
+        records = [TracePoint(i + 1, 1, i, i + 1) for i in range(5)]
+        runs = []
+        for phase, total, identity in ((0, 1, "n1"), (0.25, 3, "n2")):
+            run = n1.Run({"run_id": identity, "stamps": {"prefill_start_s": 1, "decode_end_s": 2}},
+                         "S1", *self.PAIR, "native", phase, records=records, m_s=0, s_s=0)
+            run.values = {"Tot": total}
+            runs.append(run)
+        for phase, total in ((0, 3), (0.25, 7)):
+            run = n1.Run({}, "S1", *self.PAIR, "sync1000", phase)
+            run.values = {"D": 2, "T.base": total - 2}
+            runs.append(run)
+        spans = {"S1": {"bracket": {"status": "accepted", "b_s": 0}}}
+        pair = n1.e2_enclosure(runs, spans)["pairs"]["/".join(self.PAIR)]
+        self.assertEqual(pair["word"], n1.VIOLATED)
+        first, second = pair["runs"]
+        self.assertEqual((first["L"], first["U"], first["status"]), (1, 1, n1.ENCLOSED))
+        self.assertEqual(first["gapped_mean_total_j"], 3)
+        self.assertEqual(second["gapped_mean_total_j"], 7)
+        self.assertAlmostEqual(pair["identified_share"], (1 + 1 / 3) / 2)
+        runs[1].values["Tot"] = None
+        pair = n1.e2_enclosure(runs, spans)["pairs"]["/".join(self.PAIR)]
+        self.assertEqual((pair["word"], pair["unavailable_native"]), (n1.ENCLOSED, 1))
+
+    def test_clusters_overlaps_and_missing_fits_are_descriptive(self):
+        # P12. Hundreds of apparent successes cannot certify a rate.
+        runs = [n1.Run({}, f"S{i}", *self.PAIR, "sync1000", 0)
+                for i in range(1, 5) for _ in range(24)]
+        spans = {span: {"counted": True, "bracket": {"status": "accepted", "b_s": 0.01}} for span in n1.COUNTED_SPANS}
+
+        def fit(run, _bound):
+            fixture = {
+                "S1": [{"edge": "decode_rise", "detected": True, "interval_s": [-0.01, 0.01]}],
+                "S2": [{"edge": "decode_rise", "detected": True, "interval_s": [0, 0.02]}],
+                "S3": [{"edge": "decode_rise", "detected": True, "interval_s": [0.02, 0.03]}],
+                "S4": [],
+            }
+            return fixture[run.span_id]
+
+        result = n1.e3_transfer(runs, spans, fit)
+        self.assertEqual(result["word"], n1.DESCRIPTIVE)
+        self.assertTrue({"within": 24, "outside": 24, "undetected": 120,
+                         "unresolved": 144, "attempted": 192}.items() <= result.items())
+        self.assertEqual(result["by_span_model_workload_edge"]["S2/qwen3-1p7b/P2048/decode_rise"]["overlap"], 24)
+        self.assertNotIn("clopper_pearson_one_sided_95", result)
+        self.assertEqual(n1.e3_transfer([], spans, fit)["word"], n1.NOT_ESTIMABLE)
+
+    def test_short_projected_grid_and_common_complete_case_minimum(self):
+        # P07/P22/P27/P32. 400 ms and the 3/4 target leave two records.
+        width = 0.13
+        t_s = (math.ceil(0.4 / width - 0.75) + 0.75) * width
+        t_e = t_s + 0.1
+        supports = [(i * width, (i + 1) * width) for i in range(-6, 35)]
+        records = [TracePoint(b, 3 + (i % 5), a, b) for i, (a, b) in enumerate(supports)]
+        self.assertAlmostEqual(t_s, 0.4875)
+        self.assertEqual(sum(0.00001 <= a and b <= t_s for a, b in supports), 2)
+        stamps = {"quiet_start_s": 0.00001, "prefill_start_s": t_s, "prefill_end_s": t_e,
+                  "decode_start_s": t_e + 0.001, "decode_end_s": 2.0}
+        run = n1.Run({"stamps": stamps}, "S1", *self.PAIR, "native", 0.75,
+                     records=records, m_s=0.002, s_s=0)
+        n1.compute_run_values(run)
+        self.assertIn("A.base", run.values)
+        self.assertNotIn("A.V1", run.values)
+        self.assertEqual(
+            n1.beta_for_pair([run] * 16, self.PAIR)["counts"]["native_v1_unavailable"], 16
+        )
+        # At exactly three whole records the varying-level median is used.
+        quiet = n1.QuietSide(0, t_s)
+        straddler = n1._containing(records, t_s)
+        self.assertEqual(n1._level(records, straddler, "before", quiet, "late"), 5)
+
+    def test_endpoint_matching_and_negative_rule_are_literal(self):
+        # P25/P29. Point bin may differ from the two endpoints.
+        records = [TracePoint(i + 1, 6, i, i + 1) for i in range(-8, 9)]
+        run = n1.Run({"stamps": {"quiet_start_s": -7, "prefill_start_s": -3.9, "prefill_end_s": 0.5,
+                                 "decode_start_s": 0.51, "decode_end_s": 3.9}},
+                     "S1", *self.PAIR, "native", 0, records=records, m_s=0.4, s_s=0)
+        n1.compute_run_values(run)
+        self.assertEqual([run.values[f"r.{v}"] for v in ("V3-", "base", "V3+")],
+                         ["edge", "center", "edge"])
+        self.assertTrue(run.values["envelope_matched"])
+        q_records = [TracePoint(1, 50, 0, 1), TracePoint(2, 1, 1, 2), TracePoint(3, 20, 2, 3)]
+        energy = n1.q_window_energy(q_records, 1.5, 1.6, before=n1.QuietSide(0, 1.5),
+                                    after=n1.QuietSide(1.6, 3))
+        self.assertAlmostEqual(energy, 1 - 50 * 0.5 - 20 * 0.4)
+
+    def test_one_record_tail_is_unidentified(self):
+        # Cold H1. Identical observed supports and energy, different physical splits.
+        points = [TracePoint((i + 1) / 8, 38 if i == 0 else 6, i / 8, (i + 1) / 8)
+                  for i in range(-5, 6)]
+        for variant in ("adjacent", "late"):
+            self.assertAlmostEqual(n1.q_window_energy(
+                points, 0, 0.0625, before=n1.QuietSide(-0.5, 0), after=n1.QuietSide(0.0625, 0.75),
+                variant=variant), 4.375)
+        self.assertAlmostEqual((70 - 38) * 0.0625, 2)
+
+
+class CommitmentReviewTests(unittest.TestCase):
+    """Trusted bytes, exact dates and production entry-point refusals."""
+
+    setUp = DecisionScenarioTests.setUp
+    code = AdversarialReviewTests.code
+
+    def attempt(self, identity, check, *, armed=None, completed=72, rows=True):
+        return {
+            "id": identity, "armed_at": check - 10 if armed is None else armed,
+            "receipt_at": check - 1, "checked_at": check,
+            "close_status": "clean" if completed == 72 else "not_clean",
+            "completed": completed, "span_exclusion": None,
+            "rows": {"path": f"{identity}/n1_rows.jsonl", "sha256": "0" * 64} if rows else None,
+        }
+
+    def test_first_s4_check_controls_retry_and_late_runs(self):
+        cutoff = n1.COLLECTION_DEADLINE
+        commit = "0" * 40
+        close = {"schema": "n1-edge-v1/close/1", "freeze_commit": commit, "closed_at": cutoff - 5,
+                 "slots": {
+                     "S1": [self.attempt("first", cutoff - 50, completed=35),
+                            self.attempt("retry", cutoff - 10)],
+                     "S2": [self.attempt("competing-first", cutoff - 50, completed=35),
+                            self.attempt("competing-retry", cutoff - 6)],
+                     "S3": [self.attempt("late", cutoff - 4)],
+                     "S4": [self.attempt("close", cutoff - 5, completed=35, rows=False),
+                            self.attempt("s4-retry", cutoff + 20)],
+                 }}
+        selected, decisions = n1._close_selection(close, commit, cutoff - 100, cutoff + 30)
+        self.assertEqual({span: a["id"] for span, a in selected.items()},
+                         {"S1": "retry", "S2": "competing-first"})
+        self.assertEqual(decisions, {"first": "superseded", "retry": "selected",
+                                     "competing-first": "selected", "competing-retry": "competing_attempt",
+                                     "late": "unchecked_or_late", "close": "rows_missing",
+                                     "s4-retry": "competing_attempt"})
+        close["slots"]["S1"][1]["checked_at"] = cutoff
+        close["slots"]["S3"][0]["checked_at"] = cutoff - 5
+        selected, _ = n1._close_selection(close, commit, cutoff - 100, cutoff + 30)
+        self.assertEqual(selected["S1"]["id"], "first")
+        self.assertIn("S3", selected)
+        close["closed_at"] = cutoff
+        self.code("close_manifest_invalid", lambda: n1._close_selection(close, commit, cutoff - 100, cutoff + 30))
+        close["slots"]["S4"] = []
+        self.assertIn("S3", n1._close_selection(close, commit, cutoff - 100, cutoff + 30)[0])
+
+    def test_row_validate_path_exact_integers_and_cli_refusals(self):
+        # P11/P14/P17/P31. Invalid data must refuse before any loader.
+        c = Collection(self.root / "cli", 31, 5.0, spans=("S0",))
+        path = c.paths[0]
+        original = path.read_text()
+        rows = [json.loads(line) for line in original.splitlines()]
+        row = rows[1]
+        row["seq"] = float(row["seq"])
+        path.write_text("".join(json.dumps(item) + "\n" for item in rows))
+        self.assertIs(type(n1.read_rows([path]).runs[0][0]["seq"]), int)
+        path.write_text(path.read_text().replace('"seq": 1.0', '"seq": 1.00000000000000001'))
+        self.code("rows_schema_invalid", lambda: n1.read_rows([path]))
+        outside = self.root / "outside"
+        outside.mkdir()
+        link = path.parent / "escape"
+        link.symlink_to(outside, target_is_directory=True)
+        for edits in (
+            {"bundle": str(outside)}, {"bundle": "../escape"}, {"bundle": "escape"},
+            {"bundle": ""}, {"extra": False}, {"arm": "bad"}, {"phase_cmd": True},
+            {"part1_exclusions": ["duplicate", "duplicate"]}, {"gap_ms_cmd": 17},
+            {"status": "failed"}, {"stamps": row["stamps"] | {"prefill_start_s": 10**400}},
+            {"stamps": row["stamps"] | {"prefill_start_s": float("inf")}},
+        ):
+            with self.subTest(edits=edits.keys()):
+                path.write_text("".join(json.dumps(item) + "\n" for item in [rows[0], row | edits, *rows[2:]]))
+                with redirect_stdout(io.StringIO()) as out, patch.object(n1, "analyse", side_effect=AssertionError):
+                    self.assertEqual(n1.main(["--smoke", str(path)]), 1)
+                self.assertEqual(out.getvalue(), "rows_schema_invalid\n")
+        path.write_text(original)
+        with redirect_stdout(io.StringIO()) as out, patch.object(n1, "analyse", side_effect=AssertionError):
+            self.assertEqual(n1.main(["--smoke", str(path)]), 1)
+        self.assertEqual(out.getvalue(), "smoke_only\n")
+        self.assertFalse((path.parent / "n1-analysis-record.json").exists())
+        checks = self.root / "checks.json"
+        checks.write_text(json.dumps(dict.fromkeys(n1.SMOKE_CHECKS, True)))
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(n1.main(["--smoke", str(path), "--smoke-checks", str(checks)]), 0)
+        self.assertEqual(out.getvalue(), "")
+        checks.write_text(json.dumps(dict.fromkeys(n1.SMOKE_CHECKS, False)))
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(n1.main(["--smoke", str(path), "--smoke-checks", str(checks)]), 1)
+        self.assertEqual(out.getvalue(), "smoke_no_go\n")
+
+    def test_smoke_projection_enforces_circular_spread_and_operational_checks(self):
+        c = Collection(self.root / "op-smoke", 31, 5.0, spans=("S0",))
+        timing = []
+        for row in c.runs.values():
+            timing.append((row, {"phase_wait_pass": True, "slot_wall_s": 200}, {
+                "realized_start_support": {"fraction": row["phase_cmd"]},
+                "phase_reference": {"method": "projected_sampler_map"},
+                "cooldown": "first_run_exempt" if row["seq"] == 1 else "recovered",
+            }, {"uncertainty_evidence": {"clock_anchor": {"status": "bounded"}}}))
+        checks = {"phase_wait_pass": True, "soak_pass": True}
+        steps = {f"{action}-{feed}": 0 for action in ("start", "stop") for feed in ("agents", "volumes", "meter")}
+        steps.update(soak=0, restore=0)
+        receipt = {"meter": {"present": True, "proven_stopped": True,
+                             "polls": 1, "bad_polls": 0, "usb_errors": 0},
+                   "span_result": {"fault": False}, "rc": 0}
+        def project():
+            return n1._smoke_predicates(timing, receipt, steps, checks, 530, 25_000_000_000)
+
+        self.assertEqual(project(), dict.fromkeys(n1.SMOKE_CHECKS, True))
+        row, _, entry, _ = timing[0]
+        peer = next(other for other, *_ in timing if
+                    (other["arm"], other["model"], other["workload"]) ==
+                    (row["arm"], row["model"], row["workload"]) and other is not row)
+        entry["realized_start_support"]["fraction"] = (peer["phase_cmd"] + 0.8) % 1
+        self.assertFalse(project()["realized_start_spread"])
+        receipt["meter"]["usb_errors"] = 1
+        self.assertFalse(project()["feed_health"])
+
+    def _pin(self, relative, payload):
+        raw = json.dumps(payload).encode()
+        (self.root / relative).write_bytes(raw)
+        return {"path": relative, "sha256": hashlib.sha256(raw).hexdigest()}
+
+    def _freeze(self):
+        pin = "b" * 40
+        config = json.loads((REPO / "configs/examples/mock_local.json").read_text())
+        freeze = {
+            "schema": "n1-edge-v1/freeze/1", "analysis_commit": "a" * 40, "n1_pin": pin,
+            "part1_os_build": "25A100", "configs": {}, "kits": {},
+        }
+        for span in ("S0", *n1.COUNTED_SPANS):
+            design = n1.registered_roster(span)
+            kit = {
+                "span": int(span[1:]), "master_seed": n1.MASTER_SEED, "frozen": {"commit": pin},
+                "legs": [
+                    {"leg_id": f"L{seq:03d}", "campaign_id": n1._campaign_id(span),
+                     **dict(zip(("model", "workload", "arm", "phase_cmd"), item, strict=True))}
+                    for seq, item in enumerate(design, 1)
+                ],
+            }
+            freeze["kits"][span] = self._pin(f"kit-{span}.json", kit)
+        for model in n1.MODELS:
+            for workload in n1.WORKLOADS:
+                freeze["configs"][f"{model}/{workload}"] = self._pin(f"{model}-{workload}.json", config)
+        return freeze
+
+    def test_committed_cli_fails_closed_on_pin_config_kit_roster_and_bytes(self):
+        freeze = self._freeze()
+        collection = Collection(self.root, 31, 5.0, spans=("S1",))
+        path = collection.paths[0]
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        rows[0]["kit_sha256"] = freeze["kits"]["S1"]["sha256"]
+        for row in rows[1:]:
+            row["run_id"] = f"n1-edge-s1-l{row['seq']:03d}"
+        cutoff = n1.COLLECTION_DEADLINE
+        freeze_id, close_id = "c" * 40, "d" * 40
+        first = self.attempt("S1", cutoff - 50)
+        close = {"schema": "n1-edge-v1/close/1", "freeze_commit": freeze_id, "closed_at": cutoff,
+                 "slots": {"S1": [first], "S2": [], "S3": [], "S4": []}}
+        target = self.root / "n1-analysis-record.json"
+        called = []
+
+        def load(bundle, config, pin):
+            loaded = collection.loader(bundle)
+            called.append((config["run_id"], pin))
+            return replace(loaded, run_id=config["run_id"])
+
+        def committed(_sha, name):
+            if name == n1.REGISTRATION_PATH:
+                return REGISTRATION.read_bytes()
+            return json.dumps(freeze if name == n1.FREEZE_PATH else close).encode()
+
+        def run():
+            with (patch.object(n1, "_commit_timestamp", side_effect=lambda sha: cutoff if sha == close_id else cutoff - 200),
+                  patch.object(n1, "_git", return_value=b""), patch.object(n1, "_committed", side_effect=committed),
+                  patch.object(n1, "load_bundle_records", side_effect=load), redirect_stdout(io.StringIO())):
+                status = n1.main(["--collection", str(self.root), "--freeze", freeze_id, "--close", close_id])
+            return status, json.loads(target.read_text())
+
+        def write(rows_to_write, *, rebind=True):
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows_to_write))
+            if rebind:
+                first["rows"]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+
+        write(rows)
+        baseline = run()
+        self.assertEqual(baseline[0], 0, baseline)
+        self.assertEqual(baseline[1]["counts"]["kept"], 72)
+        self.assertEqual(len(called), 72)
+        self.assertTrue(all(pin == freeze["n1_pin"] for _, pin in called))
+        self.assertEqual(baseline[1]["inputs"]["commitments"]["selection"],
+                         {"S1": "S1", "S2": None, "S3": None, "S4": None})
+        first_output = target.read_bytes()
+        with redirect_stdout(io.StringIO()), patch("sys.stderr", new=io.StringIO()):
+            self.assertEqual(n1.main(["--collection", str(self.root), "--freeze", freeze_id, "--close", close_id]), 2)
+        self.assertEqual(target.read_bytes(), first_output)
+        target.unlink()
+        called.clear()
+        for key, replacement, expected in (
+            ("n1_pin", "1" * 40, "freeze_span_identity_mismatch"),
+            ("kit_sha256", "1" * 64, "freeze_span_identity_mismatch"),
+            ("master_seed", "wrong", "close_rows_mismatch"),
+        ):
+            write([dict(rows[0]) | {key: replacement}, *rows[1:]])
+            status, result = run()
+            self.assertEqual((status, result["refusal"]["code"]), (1, expected))
+            target.unlink()
+        write(rows)
+        write([rows[0], rows[1] | {"output_tokens": 511}, *rows[2:]], rebind=False)
+        self.assertEqual(run()[1]["refusal"]["code"], "close_rows_digest_mismatch")
+        target.unlink()
+        write(rows)
+        cfg = self.root / freeze["configs"]["qwen3-1p7b/P2048"]["path"]
+        cfg.write_bytes(cfg.read_bytes() + b" ")
+        self.assertEqual(run()[1]["refusal"]["code"], "freeze_identity_invalid")
+        self.assertEqual(called, [])
+
+    def test_bundle_wrong_run_config_or_pin_refuses_before_anchor(self):
+        bundle = self.root / "bundle"
+        bundle.mkdir()
+        config = {"run_id": "synthetic", "test": True}
+        raw = n1._config_bytes(config)
+        (bundle / "config.json").write_bytes(raw)
+        meta = {"run_id": config["run_id"], "config_sha256": hashlib.sha256(raw).hexdigest(),
+                "git_commit": "b" * 40}
+        path = bundle / "metadata.json"
+        path.write_text(json.dumps(meta))
+        with patch.object(n1, "_derive_anchor_context", side_effect=AssertionError("read anchor")):
+            self.code("n1.run_identity_mismatch",
+                      lambda: n1.load_bundle_records(bundle, config | {"test": False}, "b" * 40))
+            self.code("n1.run_identity_mismatch", lambda: n1.load_bundle_records(bundle, config, "a" * 40))
+            path.write_text(json.dumps(meta | {"config_sha256": "0" * 64}))
+            self.code("n1.run_identity_mismatch", lambda: n1.load_bundle_records(bundle, config, "b" * 40))
 
 
 if __name__ == "__main__":

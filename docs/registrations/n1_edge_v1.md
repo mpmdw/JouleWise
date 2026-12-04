@@ -17,27 +17,17 @@ is a deviation under §12 and the code as frozen is what ran.
 
 ## 1. Question and scope
 
-Part 1's assigned phase energy has three parts. Records wholly inside a phase
-are measured. The records that straddle the request start and decode end split
-active work from quiet. The record that straddles the first-token edge splits
-prefill power from decode power, and that split is assumed by the held-average
-(overlap) allocation. N1 asks:
+Part 1 allocates a record that straddles the first-token edge by holding its
+average power constant. N1 compares that allocation in native runs with the
+quiet-adjusted estimate from runs with a device-synchronized 1 s gap (E1).
+It also describes agreement between fitted rail transitions and timing
+witnesses (E3) when a span has an accepted pulse bracket.
 
-1. How large is the error of Part 1's held-average allocation at the
-   first-token (prefill-to-decode) edge, on this machine, stack and sampler,
-   for the four Part 1 target cells? Is it inside the timing allowance that
-   Part 1's intervals already carry? (E1, primary.)
-2. Does the pulse-derived timing bound cover real, independently stamped
-   inference edges? (E3, primary.)
-
-Scope: the Part 1 MacBook Pro (M3 Max, Mac15,9), MLX, `powermetrics` SoC rails
-(CPU + GPU + ANE, gross), Part 1's two models and two workloads. N1 is a
-diagnostic of Part 1's allocation. It changes no Part 1 number, word or claim
-level. It answers the systems reviewer's concern 1 (phase validation validates
-an allocation) and the measurement reviewer's concerns 1-2 (the phase split has
-no identification interval; the pulse bracket does not validate the inference
-edge) with new data on the same sampler. It does not provide an independent
-instrument at the rail boundary (§8.1 scope sentence).
+N1 measures the combined CPU, GPU and ANE rails on the Part 1 M3 Max MacBook
+Pro, using its models, workloads and sampler. The observed-arm contrast tests
+sensitivity to phase attribution on this setup. Part 1 keeps its registered
+numbers and claims. Part 1's quantitative timing allowances are comparison
+thresholds here.
 
 ## 2. Identity
 
@@ -82,20 +72,22 @@ after the fence returns; the stamp just before the fence call is also recorded.
 
 ### 3.2 Start-phase sweep
 
-Every arm runs the same pre-start procedure after tokenize and generation
-setup, starting with a quiet that begins at `quiet_start_s`. At the
-measured-window handoff the harness projects a record grid once, from the
-observed record times. The grid's anchor is the end of the last complete
-record, from the reducer's anchor deriver. Its period P̂ is the median of the
-last 8 record widths. The harness then sleeps once, to the first grid point
-at fraction φ ∈ {0, ¼, ½, ¾} (the commanded start phase) that is at least
-400 ms after `quiet_start_s`. Prefill then starts (t_s). If no record width
-can be estimated, the fallback period is the median record width. The
-harness uses a seeded uniform offset within one such period and sets
-`phase_fallback` (disclosed, not excluded). The commanded phase is a design
-stratum, and the realized fraction is computed as registered (§6.6), from the
-records' own supports. The analysis uses the **measured** edge fraction (§6.6) because
-prefill-duration jitter decouples the first-token edge from the start phase.
+Every arm takes a paired clock stamp after generation setup to start quiet.
+At measured-sampler handoff the harness projects a grid once from the end of
+the last complete record on the anchored map. The period is the median of
+up to eight recent complete widths. If reading the tail raises, the harness
+uses the available recent pre-idle widths. Unavailable tail or anchor with
+usable widths takes the fallback. The fallback origin is the first successful
+span sampler-readiness observation, and a seeded uniform fraction replaces
+the commanded φ. Missing or nonpositive widths, or absent initial sampler
+readiness, fail the run. The fallback flag is disclosed.
+
+The target is the first projected grid point at the selected fraction at
+least 400 ms after quiet starts. The harness converts that target to a
+monotonic deadline and waits in a short sleep loop. The paired clock stamp
+at prefill start gives achieved start. Its projected fraction is a self-check.
+The smoke uses achieved start within the final anchored support. E1 instead
+computes realized phase at the distinct first-token edge (§6.6).
 
 ### 3.3 Spans, roster and randomization (seeded; seed committed here)
 
@@ -116,17 +108,26 @@ prefill-duration jitter decouples the first-token edge from the start phase.
   runs 1..72 through the blocks in order.
 - **Smoke S0:** block 0 = 1.7B-P2048 x 3 arms x phases {0, ½}; block 1 = 8B-D42 x
   3 arms x phases {¼, ¾}; same shuffle rule with span id `S0`.
-- The rule is implemented once, in `registered_roster` of the frozen analysis;
-  the harness kit generator must produce the same roster. The analysis compares
-  every span's rows with it and prints any departure in `roster_deviations`
-  (§12); a departure never refuses the analysis.
-- **No replacement:** `redo_quota` 0; a lost run is not rerun. At most one span
-  in the collection may be re-armed, with its identical roster, and only if its
-  close was not clean and fewer than 36 of its 72 runs completed. The decision
-  is made from structure (status counts) by a lead item before any N1 analysis.
-  The analysis then reads the re-armed attempt's rows file; the failed
-  attempt's rows are retained and listed as a deviation (§12). (Rule confirmed
-  by the lead, 2026-12-04.)
+- The harness and analysis implement the same roster independently. Before
+  arming, verify the ordered assignments for S0–S4. The freeze reader enforces
+  this directly against the kit files and the analysis checks selected rows.
+- **Collection close.** The first S4 Check closes collection, including a
+  not-clean Check or a Check without usable rows. If no Check occurs by
+  2026-12-10 23:59:59 PST (epoch 1796975999), collection closes at that inclusive
+  deadline. A Check is a timestamped lead structural adjudication after the
+  terminal receipt and fence exit. The lead records its terminal receipt
+  time, clean/not-clean status, counted `completed` rows and exclusions.
+  If usable rows were never produced, use the receipt's finished-leg count
+  for re-arm eligibility only. Unchecked and late attempts contribute no
+  rows. Every issued attempt, including a competing attempt, goes into §10.
+- **Re-arm.** No individual run is rerun. The first non-S4 initial Check
+  strictly before close with not-clean status and fewer than 36 completions
+  earns the single re-arm slot (tie by span number). Re-arm that slot if a
+  permitted band is available, with the identical kit and roster and a new
+  attempt directory. The second attempt must arm after the qualifying Check.
+  The last eligible checked attempt with usable rows wins for that slot.
+  An unchecked, absent, late or rows-missing retry leaves the first attempt
+  selected if it qualifies. S4 only contributes its first attempt.
 - **Runner and bands:** runner kind `n1-edge-v1` on the cadence-legs envelope
   (RL-238 decision 3), N1 pin = the merge of the harness PR, planned with ARG
   02:00-02:35, the full fence test and the midday rule like pin A, reserved by a
@@ -136,97 +137,118 @@ prefill-duration jitter decouples the first-token edge from the start phase.
   NOT ESTIMABLE; E1 is unaffected (RL-238 decision 5).
 - **Schedule target (RL-238):** build and gate Fri Dec 4; smoke Sat Dec 5;
   spans Sat Dec 5 to Mon Dec 7; frozen analysis Tue Dec 8. A slip moves these
-  dates, never the inclusion rule (§11). Collection closes at S4's Check or at
-  2026-12-10 23:59:59 PST, whichever is first; spans not run by then are
-  absent and the kept minima decide. (Close rule confirmed by the lead,
-  2026-12-04.)
+  dates within the registered close and publication deadlines.
 - **Quiet host:** N1 spans follow `[QUIET-MAC]`: the magistrate arms as its
   last act and no agent session is alive during a span.
 
 ## 4. Rows contract
 
-Each span writes `n1_rows.jsonl`: one span row and one run row per rostered run
-in roster order, including runs that failed, hit the cap or never started. The
-schema file is authoritative; the analysis validates every row against it
-(closed keys, enums, patterns) plus these cross-field rules: a span's bracket
-bound is set iff its status is `accepted`; S0 is uncounted and S1-S4 counted; a
-run's bundle is set iff its status is `completed`; `gap_ms_cmd` is 1000 for
-`sync1000` and 0 otherwise; native rows carry no ordering block. One invalid
-row refuses the whole analysis with `rows_schema_invalid`, before any energy is
-read. Rows carry no energy, power or meter value. Stamps are epoch seconds on
-the bundle's event clock; ordering stamps are one monotonic clock in ns.
+Each attempt writes `n1_rows.jsonl` per the shared #1007 schema. Rows carry
+design fields, hashes and timing witnesses. A usable file has one matching
+span header and all roster slots, with failed, over-cap and unstarted statuses
+retained. The reader checks the closed schema, one span per file, and
+cross-field contract: bracket bound iff accepted, S0 uncounted and S1–S4
+counted, bundle iff completed, gap matching the arm, ordering null for native.
+Integral JSON numbers are normalized. Unrepresentable stamps and absolute,
+traversing or escaping paths are `rows_schema_invalid`. Duplicate sequence,
+run IDs and resolved bundle directories refuse collection before any bundle
+access. The committed manifest and observed identities bind resolved paths
+and bundle run IDs to individual physical runs. A selected roster mismatch
+refuses analysis and is recorded as a deviation. The row schema is unchanged.
 
 ## 5. Admission and exclusion
 
-Every admission decision is made from design fields, stamps, ordering counts,
-record supports and hashes. None reads a power value or an energy.
+### 5.1 Run level
 
-### 5.1 Run level, in this order (the first failing check is the run's code)
+Admission uses structural predicates, with Part 1's anchor reconstruction
+checking native power against interval energy for instrument integrity.
+Estimated N1 energies never select the rows.
 
-1. `status` is not `completed`: code `status.<status>`.
-2. Any Part 1 run-level exclusion recorded for the run (member validity,
-   physics-in-span, `contention.request_overlap`, span unknown, anchor not
-   bounded): `part1.<code>`. `part1_exclusions` carries the bundle's own
-   `measurement_quality` exclusion codes. `battery.assist` is disclosed and never excludes.
-3. A required stamp is missing: `n1.sync_stamp_missing` (sync arms) or
-   `n1.stamp_missing`.
-4. Stamps out of order (quiet start ≤ t_s < t_e ≤ t_r < t_z, and the fence-call
-   stamp ≤ t_e on sync arms): `n1.stamp_order`.
-5. **Completion and submission ordering (sync arms; Sol's check).** No
-   ordering block: `n1.ordering_unverified`. Any decode-step submission
-   (including the pipelined lookahead) before the fence returned:
-   `n1.submission_before_fence`. Monotonic stamps not ordered fence call ≤
-   fence return ≤ decode submit: `n1.ordering_violated`. A gap is treated as idle
-   only after these pass.
-6. `sync1000` realized gap (decode submit minus fence return, monotonic) off
-   1,000 ms by more than 20 ms: `n1.gap_realized_off`.
-7. Output not exactly 512 tokens, or its token-id hash not the reference (the
-   modal native hash for that model and workload; a tie leaves no reference):
-   `n1.token_mismatch`.
-8. The bundle cannot be read, or Part 1's own anchor derivation
-   (`_derive_anchor_context`) does not resolve: `n1.bundle_unreadable` or
-   `part1.anchor_not_bounded`.
-9. The bundle does not pair to exactly one prefill and one decode window whose
-   prefill start and decode end equal the row's t_s and t_z within 1 µs:
-   `n1.stamp_bundle_mismatch`.
-10. Records do not cover [quiet start − m, t_z + m]: `n1.record_coverage`. A
-    record wider than 1.8 times the run's median width, or a support
-    discontinuity, within 2 records of t_s, t_e, t_r or t_z: `n1.record_gap`.
-11. `sync1000`: fewer than 2 records wholly inside [t_d + m, t_r − m]:
-    `n1.gap_not_isolated`.
-12. A quiet-side neighbour required by the quiet-level rule (§6.2) is not
-    wholly inside its quiet interval at point placement or at either ±m shift:
-    `n1.quiet_side_unresolved`.
-13. `quiet_cpu_ok` is false (an outside process above 0.05 CPU-s/s in any 10 s
-    interval overlapping the pre-start quiet or the gap): `n1.quiet_cpu`. This
-    exclusion is load-correlated, so a labelled line re-admits these runs
-    (§7.5). `quiet_cpu_ok` null means not observed. It does not exclude a run.
-    The record counts the kept runs with null per arm
-    (`quiet_cpu_unobserved_kept_by_arm`). Contention during the request is not
-    observed in N1, so the analysis prints the unobserved-contention sentence
-    (§8.1) as a limitation whenever any run is kept.
-
-`phase_fallback` and `battery_assist` are disclosed only.
+1. Non-completed status gives `status.<status>`.
+2. The writer supplies its controller predicates, including cooldown cap or
+   missing cooldown evidence, suspect or unknown idle window, cleanup
+   failures, environment admission failure and the controller's failure reason.
+   The record prefixes these codes with `part1.`. Request-window contention,
+   whole-span physics membership and battery assist require separate evidence.
+   Null battery or CPU fields are unavailable observations.
+3. Missing required epoch stamps give `n1.stamp_missing` for native or
+   `n1.sync_stamp_missing` for sync. Epoch order must be quiet ≤ start <
+   prefill end ≤ decode start < decode end, with fence call between prefill
+   start and fence return. A failure gives `n1.stamp_order`.
+4. Sync runs require an ordering block, zero pre-fence decode submissions and
+   nondecreasing monotonic call/return/submit stamps, in that order
+   (`n1.ordering_unverified`, `n1.submission_before_fence`,
+   `n1.ordering_violated`). A sync1000 gap outside 1000 ± 20 ms, inclusive,
+   gives `n1.gap_realized_off`.
+5. A token count other than 512 or absent token hash gives `n1.token_mismatch`.
+6. Read bundle identity before anchoring. Its normalized bytes must match
+   its pinned input config with only the expected run ID substituted, its
+   metadata digest must match those bytes, its metadata run ID must
+   match the row, and its source Git commit must match the frozen N1 pin. A mismatch gives `n1.run_identity_mismatch`. Bundle read
+   and Part 1 anchor failures give `n1.bundle_unreadable` and
+   `part1.anchor_not_bounded`. A bundle clock-step flag gives
+   `part1.clock_step_suspect`.
+7. The single prefill and decode windows must bind all four endpoints within
+   1 µs. Also bind pre-start quiet and start to the prefill witness, and output
+   count and hash to the decode-end witness (`n1.token_witness_mismatch`).
+   For sync, bind call, return and submit to their unique timing events
+   within 1 µs, bind rounded monotonic ns and submission count exactly, and
+   require epoch/monotonic elapsed differences to agree within 1 ms on both
+   call-to-return and return-to-submit. Refusals are `n1.stamp_bundle_mismatch`
+   and `n1.clock_delta_mismatch`.
+8. Check support of [quiet start − m, decode end + m], with support extending
+   beyond its right endpoint. Check positive finite widths and continuity of
+   the union to 1 µs. An interior hole gives `n1.record_coverage`. A width
+   exceeding 1.8 times the run median or an adjacent discontinuity within two
+   records of the edges gives `n1.record_gap`, which takes precedence over an
+   interior hole there. The width gate is local. A long interior record and
+   native capture's cumulative-width reconstruction limit what can be said
+   about missed records.
+9. Require two guarded records in the gap [fence return + m, decode submit − m]
+   for sync1000 (`n1.gap_not_isolated`). Require a whole adjacent quiet
+   neighbor at every straddling E1 quiet edge at point and ±m
+   (`n1.quiet_side_unresolved`). Dwell and trailing-gap neighbor requirements
+   at these placements apply to the respective E2/E6 inputs only (§7.4).
+10. A false `quiet_cpu_ok` (outside CPU >0.05 CPU-s/s in a 10 s interval
+    overlapping the pre-start quiet or the gap) stages `n1.quiet_cpu`. A
+    null is counted and disclosed by arm. Request contention is unobserved.
+11. After span exclusions and steps 1–10, eligible native 512-token rows vote
+    by model/workload. A unique mode sets the token reference. No eligible
+    votes or a tie leaves it unavailable. The ledger reports voters and
+    counts. A missing reference or nonmatching hash gives
+    `n1.token_mismatch`; a quiet-CPU exclusion can be re-admitted only with
+    a matching reference and successful estimation. The reference uses
+    measurement admission before V1 availability.
+12. Compute per-run values. Numeric failures refuse affected runs or
+    estimators. V1 unavailability follows §5.3. Battery assist and fallback
+    are disclosed and do not exclude.
 
 ### 5.2 Span level
 
-Only: frozen-path mismatch, identity mismatch, clock step (Part 1 physical
-hazard), or OS build change, recorded as `span_exclusion` from structure before
-analysis. In addition the analysis takes the OS build of the first non-excluded
-counted span (in S1-S4 order) as the N1 build and excludes any later span whose
-build differs (`os_build_change`). Close status is recorded and disclosed, not
-an exclusion.
+Check commitments, the roster and the frozen N1 pin, kit digest and Part 1
+OS-build identity before reading bundles. The lead's blind Check sets
+`span_exclusion` from frozen-path/Condition-13 failure, identity verification
+failure, a captured physical clock-step hazard, or OS build change. The
+registered harness row directly observes failed frozen/Condition-13 steps
+and a changed build. The lead records other predicates from blind provenance
+and clock witnesses. Missing required identity or structural evidence fails
+the Check's admission, with no measurements substituted. The manifest
+may add an exclusion beyond the row header and may never clear a header
+exclusion. The analysis also excludes later builds differing from the first
+non-excluded span in S1–S4 order. Close status alone does not exclude an
+otherwise selected span.
 
-### 5.3 Kept minima (per model and workload, for E1)
+### 5.3 Kept minima per model and workload
 
-`native` and `sync1000` each at least 16 of 24 kept; at least 2 kept `native`
-runs in each measured-edge stratum (§6.6) and at least 2 of them
-envelope-matched; at least 2 kept `sync1000` runs at each commanded phase; every
-registered variant (§6.5) computable with at least 2 runs per stratum.
-Otherwise the target cell that pair feeds (§6.7) is NOT ESTIMABLE, with the
-reason printed. `sync0` (descriptive) needs at least 12.
+E1 uses the same complete cases for base, V1 and both V3 shifts. A kept run
+with V1 unavailable stays in counts and base-only descriptives and enters
+none of the four E1 variants. Both native and sync1000 require 16 complete
+cases each, at least two in each point bin, and at least two endpoint-matched
+cases in each point bin, per arm. Each variant needs two complete cases per
+bin per arm. Otherwise the cell is NOT ESTIMABLE, with a reason. E4 requires
+at least 12 kept sync0 runs and two per bin for its constituent contrasts.
 
-## 6. Truth construction and estimators
+## 6. Phase allocation and estimators
 
 ### 6.1 Records
 
@@ -253,76 +275,75 @@ record at a quiet edge,
 At an edge with no quiet side the Part 1 held-average split is unchanged. No
 value is clipped.
 
-### 6.3 T: gap-identified prefill energy (`sync1000`)
+### 6.3 T, the gapped prefill estimate
 
-T = the energy over [t_s, t_d] with the Q-rule at both edges. A record holding
-both edges gets E_k − q̂_pre(t_s − a_k) − q̂_gap(b_k − t_d).
+T applies Q at both edges of [t_s, t_d]. If one record holds both edges Q
+subtracts the two quiet-side contributions from that record. A1 approximates
+quiet-side power inside a straddling record using whole quiet records.
+A2 uses Part 1's native supports and A3 uses the specified common-shift
+placements. A0 (prefill identity) would additionally be needed for a
+physical transport argument. Token parity checks output identity. The
+P2048 prefix check can flag an arm change, and D42 has no such check.
 
-**What T identifies, and the A_id assumption.** T is the gross rail energy of
-the gapped run over [t_s, t_d], up to the quiet-level assumption A1: the power
-outside the phase inside a straddling record equals the adjacent whole quiet
-record's power. A1's error scales with quiet-power variation within one record
-(a few W), not with the prefill-to-decode step (tens of W), and an edge-time
-error δ moves T by about q̂·δ. Also assumed: A2, records and supports are as
-Part 1 assumes; A3, the clock map is within Part 1's domain (±m). The
-identification allowance A_id (§6.5) is the registered measure of A1 and A3:
-the analysis assumes that the error of T as a measure of the prefill energy is
-no larger than A_id. A0 (prefill identity): the work before t_d is the same in
-every arm (same prompt, cache, kernels, pre-start history, randomized position),
-so E[T] is the native prefill energy; A0 is checked in data for P2048 (§7.1).
+**One-record post-fence tail.** Adjacent and late whole quiet records can
+agree while a tail is entirely inside the straddling record. For a synthetic
+125 ms record with the edge at its midpoint, 70 W before and 6 W after and
+38 W on both halves produce the same 38 W average. At 6 W in all other
+quiet records, both Q level rules give 4.375 J in each case. The true pre-edge
+energies are 4.375 J and 2.375 J, a 2 J difference hidden by the record.
+Common endpoint shifts do not resolve within-record tails, intermediate
+clock placements or arm-specific alignment. The prefix guard can miss
+effects localized to the final 390 ms.
 
-### 6.4 A and O: Part 1's allocation (`native`, `sync0`)
+### 6.4 A and O for native and sync0
 
-A = the energy over [t_s, t_e] with the Q-rule at t_s and Part 1's held-average
-at the internal edge t_e (t_f for native, t_d for sync0), so β = A − T isolates
-the first-token edge. O = Part 1's held-average over [t_s, t_e], unchanged; O − A
-(the outer-edge treatment) is printed separately (§7.4). Planning model only:
-for a step from P_1 to P_2 at fraction f of a record of width w, the held-average
-error of the earlier phase is −f(1−f)·w·(P_1 − P_2).
+A applies Q at start and the Part 1 held-average allocation at t_e. O uses
+Part 1 held-average allocation at both edges. The contrast A − T is between
+observed arms. O − A isolates the change in handling the outer edge. For
+a single step from P_1 to P_2 at fraction f in a record of width w, the model
+gives an earlier-phase allocation error of −f(1−f)·w·(P_1 − P_2).
 
 ### 6.5 Registered variants and A_id
 
-- **V1 (late level):** q̂ = the median power of the last three whole records of
-  the quiet side (the pre-start quiet: those nearest t_s; the gap: those nearest
-  t_r). A post-completion tail raises the adjacent gap record above the late
-  level, so V1 carries it.
-- **V3+ and V3− (common trace shift):** every record support moved by +m and by
-  −m relative to the stamps, in both arms, with each native run's measured-edge
-  stratum recomputed under the shift.
+- V1 uses the median of exactly the last three whole records of each required
+  quiet side (nearest prefill start or decode submit). Fewer than three
+  makes V1 unavailable. A boundary aligned exactly with record support
+  requires no level at that edge.
+- V3+ and V3− move every support by +m or −m and recompute the realized bin in
+  both arms. V1 and base have the same placements.
+- A_id is max |β_V − β_base| over V1, V3+ and V3−. It is the observed
+  sensitivity to these variants, added to the statistical half-width by
+  convention. It supplies no bound on true prefill energy. KM003C is
+  exploratory and outside the registered calculation.
 
-A_id(model, workload) = max over V1, V3+, V3− of |β̂_V − β̂|. It enters every
-decision as a deterministic term. The KM003C meter is not used in A_id or in any
-registered output (§14).
+### 6.6 Common realized-phase standardization
 
-### 6.6 Measured-edge strata and the clock envelope
+In every arm, f is the fraction through the record holding the final prefill
+stamp at that placement. The two preregistered bins are `center` for
+¼ ≤ f < ¾ and `edge` otherwise. Each arm's bin carries weight ½, independent of
+observed counts, and each bin uses its observed empirical mix. A run is
+endpoint-matched when the −m and +m bins agree. Its point bin can differ.
+The minima and restricted line group matched runs by their point bin.
 
-For each kept native (and sync0) run, f = (t_e − a_k)/(b_k − a_k) for the record
-holding t_e at point placement. Its **stratum** is `center` if ¼ ≤ f < ¾ and
-`edge` otherwise. The step error depends on f through f(1−f), so these two
-strata carry its first-order dependence, and equal weights reproduce Part 1's
-uniform edge phase. A run is **envelope-matched** if its stratum is the same at
-trace shifts −m and +m (Sol's matching on the measured edge fraction under an
-explicit clock envelope). The envelope enters the interval through V3± (which
-re-stratifies), the kept minimum (§5.3), and a labelled line restricted to
-envelope-matched native runs (§7.5).
-
-β(model, workload) = ½ Σ_{r ∈ {edge, center}} Ā_native,r − ¼ Σ_φ T̄_sync1000,φ.
-
-V = ¼ Σ_r s²_r/n_r + (1/16) Σ_φ s²_φ/n_φ (sample variances), with
-Welch-Satterthwaite ν floored to an integer (at least 1); the floor only enlarges
-the t multiplier.
+β = ½ Σ_r (Ā_native,r − T̄_sync1000,r).
+V = ¼ Σ_r (s²_native,r/n_native,r + s²_sync1000,r/n_sync1000,r).
+Welch-Satterthwaite degrees of freedom are floored to an integer, minimum 1.
+Realized phase is post-assignment. Differential retention, arm-dependent
+durations and concentrations within a bin can shift the comparison. The
+standardization describes this N1 phase mixture and supplies no uniform-phase
+or causal transport. For example, equally weighted phases 0.24 and 0.49
+give mean f(1−f) = 0.21615, versus 1/6 at uniform phase.
 
 ### 6.7 Target cells
 
-Prefill cells (1.7B, 8B) use β(·, P2048). Decode cells use −β(·, D42): over a
-request the internal edge only moves energy between the two phases.
+Prefill cells (1.7B, 8B) use β(·, P2048). Decode cells use the registered orientation −β(·, D42).
 
 ## 7. Estimands, decision rules and words
 
-### 7.1 E1 (primary): first-token allocation error, per target cell
+### 7.1 E1 (primary), observed-arm contrast per target cell
 
 h = t(1 − 0.05/8, ν)·√V (two-sided, Bonferroni over the 4 cells: familywise
-0.05 under the run-independence model). I_c = β̂_c ± (h + A_id). Threshold τ_c =
+0.05 under the working run-independence model). I_c = β̂_c ± (h + A_id). Threshold τ_c =
 Part 1's published average first-kind timing bound (paper1.md Table S5,
 "First-kind timing bound" column, main @ 2d5093213; RL-238 decision 2). The
 lead checked the four values against that table on 2026-12-04:
@@ -341,138 +362,122 @@ Words, in order of precedence:
 3. **OUTSIDE**: I_c ∩ [−τ_c, τ_c] = ∅.
 4. **INDETERMINATE**: otherwise.
 
-**A0 guard (P2048 cells).** d = Ō_native − Ō_sync1000 over the prefix
-[t_s, t_e − 0.39 s] (Part 1 held-average), with a two-sided 95% Welch interval.
-If the interval lies entirely beyond ±1% of the mean prefix energy, the cell's
-sentence carries the A0 flag (§8.1). The word is unchanged. D42 has no prefix;
-A0 rests on the design argument there, which is disclosed.
+**P2048 prefix check.** d = Ō_native − Ō_sync1000 on [t_s, t_e − 0.39 s],
+with a two-sided 95% Welch interval and a flag if the interval lies wholly
+beyond ±1% of the absolute pooled mean prefix energy. Unavailable and flagged
+checks are disclosed beside their respective cells. D42 has no prefix
+check. The prefix check does not change the observed-arm decision words.
 
-### 7.2 E3 (primary): transfer of the pulse bound to inference edges
+### 7.2 E3, descriptive pulse-bound agreement
 
-- **Edges:** from each kept `sync1000` run in a span whose bracket was
-  accepted: the decode rising edge at t_r (both workloads) and the prefill
-  falling edge at t_d (P2048 only).
-- **Fit:** Part 1's pulse rectangle fit, `detect_pulses`
-  (`joulewise/powermetrics_fiducial.py:912`) with its unmodified loss,
-  tolerance and limits, on the run's own records within [t_s − 2 s, t_z + 1 s],
-  with commanded intervals [t_s, t_d] (P2048) and [t_r, t_z], on the combined
-  CPU + GPU + ANE power (the N1 boundary; Part 1's capture fitted the GPU rail).
-- **Exceedance:** an edge exceeds the bound iff max(|lower|, |upper|) of its
-  fitted residual interval is greater than b_span, the span's accepted bound.
-  An edge whose fit is not detected is excluded from N and counted.
-- **Words:** NOT ESTIMABLE if no counted span has an accepted bracket, or
-  N < 60, or more than 10% of attempted edge fits were not detected. Otherwise,
-  with k exceedances among N: **WITHIN PULSE BOUND** if the one-sided 95%
-  Clopper-Pearson upper bound on k/N is ≤ 0.05; **OUTSIDE PULSE BOUND** if the
-  one-sided 95% lower bound is > 0.05; **INDETERMINATE** otherwise. Edges within a
-  run or span are not independent; this is disclosed and not modelled.
+For each kept sync1000 run with an accepted span bracket, fit the decode
+rise and, for P2048, the prefill fall. Use Part 1's rectangle fitter with
+registered limits on combined rails, on supports overlapping
+[t_s − 2 s, t_z + 1 s], with commanded windows [t_r, t_z] and (P2048)
+[t_s, t_d]. Expand each residual interval by the run's m on both sides, following the
+additive anchor rule used by pulse calibration. Compare each expanded interval with [−b_span, b_span]. Entirely inside (inclusive)
+counts as within. Disjoint counts as outside. Intersecting but not contained
+and undetected intervals are unresolved, with both counts shown separately.
+The record gives counts for all attempted edges and by span, model, workload
+and edge type. No attempts gives NOT ESTIMABLE. Shared runs and spans and
+selective fit detection prevent a population rate claim. A fitted combined-rail
+transition and a host stamp witness different events.
 
-### 7.3 E2 (secondary): fixed-edge enclosure
+### 7.3 E2, native total enclosure with gapped total context
 
-For each kept native and sync0 run in a span with an accepted bracket, with
-reach g = b_span + s + m: L = the energy of records wholly inside
-[t_s + g, t_e − g] (0 if empty) and U = the energy of records meeting
-[t_s − g, t_e + g], both from Part 1's `enclose_phase`
-(`scripts/paper/partial_record_enclosure.py:98`). I_T = T̄ at the run's
-commanded phase ± (t(1 − 0.05/8, n − 1)·s/√n + A_id), which needs that pair's
-E1 A_id and at least 2 kept sync1000 runs at the phase. A run is VIOLATED if I_T
-lies entirely outside [L, U], ENCLOSED if inside, PARTIAL otherwise. Per model
-and workload: **VIOLATED** if any run is, **ENCLOSED** if all are, else
-**PARTIAL**; NOT ESTIMABLE if no run could be evaluated. Printed with the mean
-identified share L/O, the assumed share (U − L)/O, λ_T = (T̄ − L̄)/(Ū − L̄) and
-λ_O = (Ō − L̄)/(Ū − L̄). A VIOLATED word anywhere withholds the all-WITHIN
-headline (§8.2).
+For each kept native run with a native Q total and an accepted bracket, set
+reach g = b_span + s + m and build the whole-request enclosure [L,U] from records
+wholly inside [t_s + g, t_z − g] (L=0 if empty) and records meeting
+[t_s − g, t_z + g]. Use Part 1's nonnegative-record enclosure helper.
+Missing outer support or nonadmissible supports leave E2 unavailable.
+Native Tot inside the inclusive enclosure is ENCLOSED, otherwise VIOLATED.
+The pair word is VIOLATED if any evaluated native run violates, ENCLOSED if at
+least one is evaluated and all are enclosed, and NOT ESTIMABLE otherwise.
+For each evaluated run list the same-pair, same-commanded-phase gapped mean of
+complete within-run D+T, its sample size and its difference from that native
+Tot. This contextual comparison does not decide enclosure. A group mean
+cannot be used as a prediction for one run. The record also reports the mean
+of the run-level ratios L/Tot and (U−L)/Tot across positive native Tot, giving
+their denominator. E2 neither adjudicates the timing domain nor vetoes E1.
 
-### 7.4 Descriptives (registered; they decide nothing)
+### 7.4 Descriptives
 
-- E4: β_marker = Ā_native − Ā_sync0 and β_held = Ā_sync0 − T̄, stratified as in
-  §6.6.
-- E6: decode perturbation: D_sync1000 (Q-rule over [t_r, t_z], gap and dwell
-  sides) against Tot_native − T̄ (Tot: Q-rule over [t_s, t_z]), with a 95% Welch
-  interval.
-- E7: T(D42), the identified 42-token prefill energy, with its 95% interval,
-  beside Part 1's held-average Ō_native that Part 1's three-record rule refused.
-- Outer-edge sensitivity O − A over native runs (mean, minimum, maximum).
-- β by measured-edge quadrant (four quarter-record bins), against the
-  step model in §6.4.
-- Unstratified β per span.
-- Counts: rostered, kept by pair and arm, kept by arm, every exclusion code,
-  fallback count, kept battery-assisted runs, kept runs with unobserved
-  contention (`quiet_cpu_ok` null) by arm, per-stratum and envelope-matched
-  counts.
+- E4 uses base-only native−sync0 and sync0−gapped contrasts with the common
+  weights in §6.6 and the E4 minima in §5.3.
+- E6 is the unstratified complete native-versus-gapped total comparison in
+  the sign (D+T)_gapped − Tot_native, with a two-sided 95% Welch interval from
+  within-run sums. Tot applies Q at prefill start and decode end. D applies
+  Q at decode start and decode end. E2/E6 require whole quiet neighbors for
+  those inputs at point and ±m where an edge straddles. Missing support
+  drops only the applicable E2/E6 input. E6 lists missing counts by arm, and
+  needs two complete inputs per arm.
+- E7 is unstratified mean T in D42 with a two-sided 95% Student-t interval
+  (two complete T values minimum), alongside the unstratified native mean O.
+- Report mean, min and max of native O−A, and unstratified A−T by span.
+- For each quarter-record bin report base mean A minus base mean T in that
+  bin, null without both arms. The step comparator averages
+  −f(1−f)·w·ΔP over that bin's native runs. ΔP is the mean of
+  T/(prefill duration) − D/(decode duration) over complete gapped runs in
+  that pair. This rectangular approximation is descriptive. The comparator
+  is unavailable without native bin runs or a complete gapped observation.
+- Report fallback, exclusions, the immutable input/run ledger, and battery
+  yes/no/unknown and unobserved quiet CPU by arm.
 
-### 7.5 Labelled lines (E1 recomputed; they decide nothing)
+### 7.5 Labelled sensitivity lines
 
-(a) with the load-correlated `n1.quiet_cpu` exclusions re-admitted; (b) without
-battery-assisted runs; (c) native runs restricted to envelope-matched ones.
+Recompute E1 with the load-only exclusions re-admitted, excluding observed
+battery assist (keeps unknowns), and restricting both E1 arms to
+endpoint-matched runs. These lines decide nothing.
 
 ## 8. Registered sentences
 
-The analysis renders these templates verbatim; the paper uses the rendered
-text. Numbers print with two decimals in joules.
+The record prints an E1 headline, four cell paragraphs in the order of §7.1,
+then the scope and qualitative transfer when eligible, the contention
+limitation whenever there are kept runs, and E3. An E2 VIOLATED disclosure
+appears beside the E1 headline without changing it. Joules print to two
+decimals. D42 cells with estimates carry the D42 limitation. P2048 cells
+with estimates disclose a flagged or unavailable prefix comparison. Any
+published use of N1 E1 also carries the scope, contention and its applicable
+cell limitations. The paper consumer preserves the exact paragraph, OS
+pairing, the limits on transfer and the cutoff rule.
 
-### 8.1 Per-cell and component sentences
+### 8.1 Fixed templates
 
-E1 lead (every estimable cell), followed by the tail for its word:
+- `N1's phase-standardized native-minus-gapped contrast, with the registered sign for the {cell} cell, was {beta} J [{lo}, {hi}]`
+- `, inside the Part 1 comparison threshold of {tau} J.`
+- `, outside the Part 1 comparison threshold of {tau} J.`
+- `, unresolved against the Part 1 comparison threshold of {tau} J.`
+- `N1 could not estimate the observed-arm contrast for the {cell} cell ({reason}).`
+- `N1 used the same sampler and the contrast describes the observed N1 arms under the registered sensitivities. A post-fence tail inside one record can change true prefill energy with no change in the contrast.`
+- `The P2048 prefix comparison was flagged at {d} J [{lo}, {hi}].`
+- `The P2048 prefix comparison was unavailable.`
+- `D42 had no prefill-identity check.`
+- `For the attempted combined-rail fits, {within} of {attempted} residual intervals lay wholly inside the pulse-derived bound, {outside} were disjoint and {unresolved} were unresolved, including {undetected} undetected fits. Fits share runs and spans.`
+- `N1 had no fitted-edge description ({reason}).`
+- `The native total estimate was outside its own record enclosure in {k} runs. This is a diagnostic of the estimator and enclosure.`
+- `N1 ran on macOS build {n1}. Part 1's sessions ran on build {p1}.`
+- `Outside-process CPU load during the request was unobserved in N1. During pre-start quiet and the gap it was unobserved for {n} of the {kept} kept runs (native {native}, sync0 {sync0}, sync1000 {sync1000}).`
+- `All four observed-arm contrasts lay within their Part 1 comparison thresholds.`
+- `The observed-arm contrast lay outside the Part 1 comparison threshold for {cells}.`
+- `The observed-arm comparison was unresolved or unavailable for {cells}.`
+- `N1 could not estimate the observed-arm contrasts.`
+- `On this stack and sampler, N1 provides a qualitative check of sensitivity to phase attribution in Part 1.`
 
-```
-In a separate registered experiment on the same laptop and stack (N1), a device-synchronized 1 s pause placed prefill and decode in separate sampler records. Against the prefill energy identified that way, up to a measured idle-level allowance, the overlap allocation at the first-token edge differed by {beta} J [{lo}, {hi}] for the {cell} cell
-```
+### 8.2 Qualitative Part 1 transfer
 
-- WITHIN tail: `, inside the timing allowance of {tau} J carried in its interval.`
-- OUTSIDE tail: `, more than the timing allowance of {tau} J carried in its interval; the reported value is an allocation with a measured edge error of this size.`
-- INDETERMINATE tail: `; this does not settle whether the timing allowance of {tau} J covers the edge error.`
-- A0 flag, inserted before the final full stop when flagged: ` (prefill identity flagged: synchronization changed prefill energy by {d} J [{lo}, {hi}])`
-- NOT ESTIMABLE: `Phase attribution for the {cell} cell is reported without a measured phase-edge check; N1 could not estimate it ({reason}).`
-- Scope (printed whenever any cell is estimable): `N1 used the same sampler; it identifies the phase split by design, not by an independent instrument at the rail boundary.`
-- Unobserved contention (a limitation; printed whenever any run is kept, because contention during the request is not observed in N1; {kept} is all kept runs, and {n} and the arm counts are kept runs with `quiet_cpu_ok` null): `Outside-process CPU load during the request was not observed in N1, and during the pre-start quiet and the gap it was not observed for {n} of the {kept} kept runs (native {native}, sync0 {sync0}, sync1000 {sync1000}); the contention exclusion could not be applied where load was not observed.`
-- E3 (WITHIN PULSE BOUND, OUTSIDE PULSE BOUND or INDETERMINATE): `Fitted device-synchronized inference edges fell within the session's pulse-derived timing bound in {within} of {n} cases ({word}).`
-- E3 NOT ESTIMABLE: `N1 did not test whether the pulse-derived timing bound covers inference edges ({reason}).`
-- E2 VIOLATED: `In {k} runs the identified phase energy fell outside the fixed-edge enclosure; the timing domain did not contain these edges.`
-- OS build (§8.3): `N1 ran on macOS build {n1}; Part 1's sessions ran on build {p1}.`
+Use the registered qualitative sentence only when all four E1 cells are
+estimable, the roster agrees and both P2048 prefix checks are available and
+unflagged. It refers to sensitivity to phase attribution on the tested stack
+and sampler. It gives neither an effect size for Part 1 nor a direction or
+numeric correction to any Part 1 phase or model contrast. Any OUTSIDE word
+can describe the N1 arm comparison only. Part 1 keeps “assigns” for its
+overlap allocation.
 
-### 8.2 Headline: every E1 outcome x every E3 branch
+### 8.3 OS-build disclosure
 
-The headline is one E1-family fragment followed by one E3 fragment. Cells are
-named "the Qwen3-1.7B decode cell" or, for several, "the Qwen3-1.7B decode and
-Qwen3-8B prefill cells". If E2 is VIOLATED anywhere, WITHIN cells are treated as
-unsettled for the headline.
-
-E1-family fragment:
-- All four WITHIN: `N1 found the first-token allocation error inside the timing allowance carried by each of the four Part 1 target cells.`
-- Any OUTSIDE (names the OUTSIDE cells): `N1 found a first-token allocation error larger than the carried timing allowance for {cells}; those values are allocations with a measured edge error of that size.`
-- No OUTSIDE, not all WITHIN, not all NOT ESTIMABLE (names the cells that are not WITHIN): `N1 did not settle whether the carried timing allowance covers the first-token allocation error for {cells}.`
-- All four NOT ESTIMABLE: `N1 ran but could not estimate the first-token allocation error; phase attribution is reported without a measured phase-edge check.`
-
-E3 fragment:
-- WITHIN PULSE BOUND: `Device-synchronized inference edges fell within the pulse-derived timing bound ({within} of {n}).`
-- OUTSIDE PULSE BOUND: `The pulse-derived timing bound did not cover {k} of {n} device-synchronized inference edges; the pulse-to-inference transfer assumption failed for these edges.`
-- INDETERMINATE: `Whether the pulse-derived timing bound covers inference edges was not settled ({within} of {n} within).`
-- NOT ESTIMABLE: `Pulse-to-inference transfer remains untested.`
-
-So the sixteen registered headlines are the products of the four E1-family
-fragments (WITHIN, OUTSIDE, INDETERMINATE/mixed, NOT ESTIMABLE) and the four E3
-fragments. The per-cell sentences (§8.1) follow the headline in cell order:
-1.7B decode, 1.7B prefill, 8B decode, 8B prefill. Then come the scope
-sentence, the unobserved-contention sentence, the E3 sentence, the E2
-VIOLATED sentence and the OS-build sentence, each only when its condition
-holds. The unobserved-contention sentence prints wherever N1 E1 sentences
-print.
-
-What each outcome may not be read as (any outcome): a general physical split of
-phase energy; that the held-average is right inside a record; that the timing
-bound was designed to cover this term; anything about other prompts, lengths,
-models, stacks or machines; a correction of Part 1's registered numbers; a
-change to Part 1's outcome words or claim levels. An OUTSIDE word does not
-re-word Part 1 outcomes; the paper prints the contrast consequence (each
-contrast interval shifted by β_8B − β_1.7B) as a computed sensitivity. Under
-every outcome the reviewers' wording edits stand ("assigns", not "divides").
-
-### 8.3 OS-build disclosure rule
-
-If the N1 build (§5.2) differs from Part 1's sessions' build, N1 still stands on
-the current build (RL-238 decision 6) and the OS-build sentence is printed in the same
-paragraph as every N1 sentence, wherever an N1 sentence appears.
+When builds differ, append the OS-build sentence in the same paragraph as
+every N1 use. The output does this for each printable paragraph. The paper
+consumer repeats the pairing for excerpts, captions and tables.
 
 ### 8.4 Design-only sentences
 
@@ -485,142 +490,183 @@ If this registration itself is not on `main` by the cutoff, the paper prints:
 
 `A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack) was designed but not run for this print.`
 
-## 9. Sizing and the synthetic power-model check
+## 9. Planning arithmetic and synthetic checks
 
-Planning variability comes from public Part 1 disclosures only: the repeat SD is
-at most floor/(t·√(1 + 1/n)), about 0.25-0.39 J; planning σ = 0.40 J per run for
-P2048. With 24 kept per arm (12 per native stratum, 6 per sync1000 phase),
-√V ≈ 0.115 J, ν = 41 and h ≈ 0.30 J before A_id; at the kept minimum of 16 per
-arm, √V ≈ 0.141 J and h ≈ 0.38 J.
+Under an illustrative independent-run SD of 0.40 J and balanced common bins,
+24 per arm gives √V ≈ 0.115 J, ν = 44 and h ≈ 0.30 J before A_id. At a
+balanced 16 per arm these give √V ≈ 0.141 J, ν = 28 and h ≈ 0.38 J. At
+counts [2,14] in each arm, ν = 2 and the interval can be much wider. These
+are arithmetic examples. The working independence model does not supply
+a guarantee against day effects or coherent arm differences.
 
-The synthetic check (`tests/test_n1_edge_analysis.py`, simulator in the same
-file) averages a piecewise-constant rail waveform (quiet 6 W, prefill, decode)
-over jittered 130 ± 4 ms records with known truth, runs 24 native and 24
-sync1000 runs per design through the frozen per-run code and `beta_for_pair`,
-and compares I with the Monte-Carlo value of the estimand. Run at registration
-with 1,000 designs per point (P2048: per-run prefill SD 0.40 J; D42: 0.05 J;
-native marker 4 ms after device completion):
-
-| Cell | ΔP (W) | β* (J) | Coverage of I | Median half-width (J) | WITHIN | INDETERMINATE | OUTSIDE |
-|---|---|---|---|---|---|---|---|
-| 1.7B prefill (τ 2.31) | 15 | −0.20 | 0.997 | 0.37 | 1.000 | 0 | 0 |
-| 1.7B prefill | 80 | −1.47 | 1.000 | 0.53 | 0.981 | 0.019 | 0 |
-| 1.7B prefill | 122 | −2.30 | 1.000 | 0.69 | 0 | 1.000 | 0 |
-| 1.7B prefill | 200 | −3.82 | 1.000 | 1.01 | 0 | 0.051 | 0.949 |
-| 1.7B prefill | 300 | −5.79 | 1.000 | 1.46 | 0 | 0.001 | 0.999 |
-| 8B prefill (τ 2.41) | 15 | −0.18 | 0.999 | 0.37 | 1.000 | 0 | 0 |
-| 8B prefill | 122 | −2.29 | 1.000 | 0.67 | 0.006 | 0.994 | 0 |
-| 8B prefill | 200 | −3.83 | 1.000 | 0.96 | 0 | 0.078 | 0.922 |
-| 1.7B decode (τ 1.69) | 40 | 0.52 | 1.000 | 0.14 | 1.000 | 0 | 0 |
-| 1.7B decode | 122 | 1.80 | 1.000 | 0.37 | 0 | 1.000 | 0 |
-| 1.7B decode | 200 | 3.01 | 1.000 | 0.59 | 0 | 0 | 1.000 |
-| 8B decode (τ 2.39) | 80 | 1.43 | 1.000 | 0.31 | 1.000 | 0 | 0 |
-| 8B decode | 200 | 3.76 | 1.000 | 0.70 | 0 | 0 | 1.000 |
-
-Coverage was at least 0.995 at every one of the 28 points run (four cells x ΔP
-5, 15, 40, 80, 122, 200, 300 W), above the 0.9875 per-cell Bonferroni level;
-the words follow the true β as registered. CI runs the same check at 200
-designs (coverage ≥ 0.95 asserted) plus full-pipeline WITHIN, OUTSIDE,
-INDETERMINATE and NOT ESTIMABLE collections. These are planning scales: the
-simulation gives no variance for gap transport, coherent map error, day effects
-or refusal rates.
+The earlier draft's 28-point power and four-quadrant percentages are
+withdrawn because the original drivers were unavailable and the estimand
+has changed. The named N1 tests provide the reproducible seeds, waveform
+and scenarios. They check numerical behavior under simplified flat and
+varying quiet, projected-grid boundaries, a tail hidden inside one record,
+phase-dependent retention, span exclusions and all four E1 words. The
+jittered fixture's start scheduling is a convenient design fixture.
+The separate projected-grid example exercises the 400 ms minimum and V1
+shortage. These checks establish neither operating power on hardware nor
+real coverage, precision or attrition rates.
 
 ## 10. Blinding and the single run
 
-- Before S1 arms, this registration with the hashes of §13 is on `main`, and the
-  lead's freeze addendum records the N1 pin and kit hash.
-- No person or agent reads an N1 energy, power, phase duration, residual,
-  meter sample or word until the frozen analysis runs once on the closed
-  collection. Smoke and span Checks are structure-only (receipt, statuses,
-  counts, realized-gap check outcomes, ordering-check outcomes, roster
-  deviations). Smoke bundles are never analysed for energy; a dry run of the
-  frozen analysis on S0 rows may expose only its refusal code or exit status.
-- The magistrate runs the analysis once on the MBP (RL-238 decision 9):
-  `python3 -m joulewise.n1_edge_analysis <S1..S4 n1_rows.jsonl> --out <record>`.
-  The output is one JSON record (`n1-edge-v1/analysis-record/1`) plus the printed
-  words and sentences; it comes to the lead over iCloud; raw data stay on the
-  MBP and in the encrypted offload. Any later analysis is labelled exploratory.
-- Disclosed: τ_c and the planning σ are released Part 1 values. The design was
-  written knowing Part 1's results and before any N1 data existed.
+Before S0, fix the registration, harness pin and structural smoke criteria.
+Before S1, require a passing smoke and commit the lead freeze to the trusted
+registration history. Only structural summaries may be exposed before
+analysis. No inspection of energy, power, phase duration, residual, meter
+samples or result words is allowed. The smoke compiler produces the exact
+boolean fields below for S0. Raw sidecars with request-phase durations stay
+with the recorder. The magistrate uses structure-only receipt and status
+facts and the booleans.
 
-## 11. Inclusion rule (RL-238 decision 7)
+| S0 boolean | Required predicate |
+|---|---|
+| `soak` | N1 soak on the frozen pin succeeded with a reference. |
+| `phase_wait` | All waits overshot their targets by 0–5 ms inclusive. |
+| `realized_start_spread` | Both anchored start fractions exist for each of six pair/arm groups. Their circular distance is at least ¼ record. |
+| `clock_support` | Each anchor is bounded, handoff and realized support are available and no clock-step predicate fired. |
+| `token_parity` | The two smoke pairs each have one common 512-token hash across their six rows. |
+| `cooldown` | Each slot is first-run exempt or recovered under the pinned cooldown policy with verified predecessor or frozen reference. |
+| `feed_health` | Required feeds started and stopped, and the receipt reports a stopped KM003C feed with polls, zero bad polls or USB errors, and no feed fault. |
+| `power_restored` | Restore step succeeded and the terminal receipt is clean. |
+| `slots_and_disk` | Every slot completed within its kit cap and the S1 volume satisfies the launcher’s 25 GB floor. |
 
-N1 prints in Paper 1 if and only if its output record is on `main` by
-2026-12-14 23:59:59 PST, whatever its numbers, judged by GitHub activity.
-Otherwise the design-only sentence (§8.4) prints. This mirrors RL-230 §3.4. A
-slip moves the schedule, never this rule.
+The executable gate is
+`--smoke S0/n1_rows.jsonl --smoke-kit S0-KIT --production-root OUTPUT-VOLUME`.
+It computes the predicates from the harness witnesses without exposing their
+values. The boolean JSON option is for synthetic preflight only.
+It also requires 12 completed rostered runs, no exclusion, valid sync order
+and gap within 1000 ± 5 ms. A smoke-only invocation emits at most a refusal
+code and writes no record. Any failure is NO-GO. One fresh S0 retry is allowed
+after a dated lead disposition of an operational fault, using the same pin,
+kit and gates. A second failure or a needed change goes back to the lead for
+a prospective amendment before counted data. Staged artifacts must be
+available for an independent blind review of the smoke decision.
+
+### Committed inputs
+
+The lead commits `docs/registrations/n1_edge_v1.freeze.json` after the
+registered analysis commit and before counted arms. Exact fields:
+
+- `schema` = `n1-edge-v1/freeze/1`, `analysis_commit` and `n1_pin` are full
+  commit SHAs, `part1_os_build` is the Part 1 build.
+- `kits` maps S0–S4 to each actual kit's `{path, sha256}`.
+  `configs` maps the four `model/workload` keys to each run config's
+  `{path, sha256}`. These paths are relative to the collection root.
+
+After close and before unblinding, the lead commits
+`docs/registrations/n1_edge_v1.close.json` descended from the freeze.
+Exact fields:
+
+- `schema` = `n1-edge-v1/close/1`, `freeze_commit` is the full freeze SHA,
+  `closed_at` is the controlling epoch second, and `slots` maps S1–S4
+  to lists of attempts in arm order. An empty list binds an absent slot.
+- Each attempt has `id` (unique attempt directory basename), `armed_at`,
+  `receipt_at`, `checked_at` (integral epoch UTC seconds),
+  `close_status` (`clean` or `not_clean`), `completed` (0–72),
+  `span_exclusion` (row code or null) and `rows` (`{path, sha256}`, path ending
+  in `<id>/n1_rows.jsonl`, or null). Missing receipt and Check times are null.
+  Without Check, adjudication fields are null. Exclusions and missing rows
+  require an outcome-blind lead Check note with reasons. A nonmissing rows
+  descriptor attests structurally usable rows. A failed digest or invariance
+  check refuses collection rather than switching attempts.
+
+Use the lead's designated single collection root, with read-only staged input
+bytes. Run `python3 -m joulewise.n1_edge_analysis --collection ROOT --freeze SHA --close SHA`
+from the registered checkout. The CLI verifies the committed blobs and
+chronology, checks §13 pins, derives attempt selection and verifies rows.
+It reserves `ROOT/n1-analysis-record.json` exclusively. The record includes
+the commitment digests, selected attempts and reasons. The lead commits the
+close manifest before the magistrate receives authority to execute that
+command. Git ancestry and timestamps corroborate the event order. The lead
+attests actual publication, blind decision making and physical custody.
+
+## 11. Inclusion rule
+
+The magistrate hands the first frozen record to the lead for GitHub activity
+on main by 2026-12-14 23:59:59 PST regardless of the words, including a
+structured refusal. A refusal is described as unavailable with its
+structural code. An absent record yields the design-only sentence (§8.4).
+The lead forwards the result or refusal before reviewing the words, using
+the registered handoff. The paper consumer applies the cutoff to every
+use. Late or alternate calculations are exploratory.
 
 ## 12. Deviations policy
 
-Any departure from §§3-8 after this registration is recorded in a dated
-deviation row (date, reason, whether any N1 data existed, who decided) beside
-this file before the analysis runs, or in the paper's deviation log if found
-after. The registered output stays primary; an alternative computation is
-printed as a labelled sensitivity. Roster departures are printed by the
-analysis (`roster_deviations`) and listed. No admission rule, threshold,
-variant, word or sentence is changed after any N1 span has run, except to fix
-a defect that makes the frozen code fail to compute what this text registers;
-such a fix is a deviation row, ruled by the lead before the analysis runs, and
-its effect is printed.
+Log any departure with date, reason, who ruled and whether data existed.
+Preserve failed attempts, rows and the first analysis record. A frozen
+refusal stays primary. If the reserved output is empty after interruption,
+report a frozen execution failure, and preserve the empty path and receipt.
+Only a prospective pre-data correction changes this registration. A later
+bug fix or rerun can produce a labelled exploratory record under a separate
+ruling. The publication cutoff is independent of the result.
 
 ## 13. Freeze record
 
 | Item | Path | sha256 |
 |---|---|---|
-| Frozen analysis | `joulewise/n1_edge_analysis.py` | `6aaf6ea8791e4bb7bf34f89318cfa818de6aff9386b69653a01bfc613b9fc4de` |
+| Frozen analysis | `joulewise/n1_edge_analysis.py` | `9c64c5cca735f94eca0f735264d4027044bc7f90b68974503a34d14af65fd590` |
 | Rows schema | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 | Reused enclosure | `scripts/paper/partial_record_enclosure.py` | `0fe7e2dc3c94f03f635e30d925d0f37cf26518341aadc34f95100f3f31d13aee` |
 | Reused reducer | `joulewise/reduce.py` | `7b9c0d28869040229e113ea2d40ecc69966075fd34052fbb51cfaffbd9ff9fcc` |
 | Reused bundle reader | `joulewise/bundle_read.py` | `8eeae4f575d59447d372ac7184362365cce3b118125791465069ae1a14218403` |
 | Reused pulse fit | `joulewise/powermetrics_fiducial.py` | `bcdfeec06a03525cc6f6c700f2e2e6d10341af1323e4f9355b68ee47eb5bd30c` |
 | Reused distributions | `joulewise/analysis_engine/distributions.py` | `0a33e588722fc26e5c63e2afc120c99983f8be58e8560ce52d418302f8f4d35d` |
+| Reused anchor reconstruction | `joulewise/uncertainty_evidence.py` | `b583f35affb33394532424295ac70261b895e1b6f2faa6ec87ee89c79cd94ae8` |
+| Reused raw sampler parser | `joulewise/adapters/powermetrics.py` | `70f47086b2445e88d0cb25ed2d47751dfd99843d0cf1e149f2fe630c5116e5e4` |
+| Reused config schema | `joulewise/schemas.py` | `f47fbf68c2c4a931854995d1258425b476c4bc8a686dfccf011d9caef092cc3b` |
+| Reused authentication reader | `joulewise/authentication_io.py` | `5a959cfe09b932bb043945b95e939cac56b23febf519cc9f08dce780f336c492` |
 | Model and stack pins | `configs/campaigns/v5_claim_25g83/identity_pins.json` | `513d7d4a98f464c7236b34c53f51cd523a9f45b4d9f05f2282a4a22424b4841d` |
 | Stack lock | `env/mac-measurement-lock.txt` | `ced3df78d1a87231636b8e83ab5cc42c8cf4755385baed3e3e81ea4378e51062` |
 
-To be added by the lead's freeze addendum before S1 arms: the N1 pin (merge of
-the harness PR), the kit sha256 for S0-S4 and the run-config paths with their
-sha256. The analysis prints its own sha256 and the schema's in its record.
+The lead's freeze commit binds the final analysis checkout and physical-run
+identity artifacts in §10. The analysis verifies every listed pin and compares tracked JouleWise code
+and the enclosure helper with the frozen Git revision. This covers the
+executed code closure including anchor reconstruction, parser, configuration
+and bundle authentication. The lead freezes environment and installed revisions as
+part of the kit.
 
-## 14. Provenance and changes from the design drafts
+## 14. Provenance and choices made at registration
 
-Base: the Opus design (`n1-design-opus-1204`). From the Sol design
-(`n1-design-sol-1204`), per RL-238: device completion and submission ordering
-verified before any gap is treated as idle (§5.1 items 5-6, the `ordering`
-block); matching on the measured edge fraction under an explicit clock
-envelope (§6.6); prespecified wording for agreement, departure and unresolved
-(WITHIN, OUTSIDE, INDETERMINATE in §8). RL-238 rulings applied: native arm kept;
-τ_c from Table S5 with Bonferroni over 4 cells; runner kind `n1-edge-v1`;
-cooldown 300 s with 4 spans of 72; brackets optional (E3 NOT ESTIMABLE without);
-OS build disclosed; inclusion by 2026-12-14; magistrate runs the analysis.
+Base: Opus design (`n1-design-opus-1204`). Sol contributed synchronization
+ordering, explicit clock-envelope matching and agreement/departure wording.
+RL-238 keeps the native arm, Table S5 targets and four-cell Bonferroni,
+cadence-legs runner, 300 s cooldown, 4×72 roster, optional brackets, OS-build
+disclosure, December 14 publication cutoff and magistrate analysis. The
+acting research lead narrowed the claims before any N1 hardware data.
 
-Changes made at registration, before any data, with reasons:
-1. Native strata are two measured-edge strata (record centre and ends), not four
-   quadrants: in simulation four quadrants left a quadrant under 2 runs in up to
-   2.7% of designs (6% for envelope-matched), which would refuse E1 for a reason
-   unrelated to the question; the step error depends on f only through f(1−f),
-   which the two strata carry. Quadrant means are printed (§7.4).
-2. The KM003C meter is not part of the registered analysis (the draft's meter
-   variant of A_id and descriptive E5): aligning the meter stream is new
-   estimator code that could not be reviewed in time. The meter feed still runs
-   and is retained; any meter analysis is exploratory and labelled. V1 carries a
-   post-completion tail into A_id (shown in the synthetic check).
-3. E3 fits the combined rails (the N1 boundary), and an undetected fit is
-   excluded from N and counted, with NOT ESTIMABLE above 10% undetected.
-4. Roster, block Latin square, phase rotation and seed are fixed here (§3.3) and
-   checked by the analysis.
-5. A roster or span departure is disclosed, never a refusal; only invalid rows
-   refuse.
-6. Unobserved contention (lead ruling, 2026-12-04 06:42 PST). The harness
-   emits `quiet_cpu_ok` null where the Part 1 runner does not observe outside
-   CPU load, so `n1.quiet_cpu` may never fire. The record counts kept runs with
-   null per arm, and a registered sentence names it as a limitation (§5.1 item
-   13, §7.4, §8.1). Extended after the harness gate (MED-5, lead
-   2026-12-04 07:50 PST): contention during the request is not observed either.
-   The sentence says so and prints whenever any run is kept, and
-   `part1_exclusions` carries the bundle's `measurement_quality` codes (§5.1
-   item 2).
-7. Start-phase mechanism aligned with the harness (harness gate LOW-1, lead
-   2026-12-04 07:50 PST). The offset is realized on a record grid projected once
-   at the measured-window handoff from observed record times. The fallback
-   period is the median record width, not a fixed [0, 130 ms) range (§3.2).
-   The realized edge fraction that the analysis uses is unchanged (§6.6).
+1. Seeded Latin block order, rotated commanded phases and ordered smoke
+   roster. Roster implementations are independently checked. Projected-grid
+   target, bounded fallback and realized start evidence follow the harness.
+2. First S4 Check or inclusive deadline closes collection. Single priority
+   re-arm for qualifying non-S4 slots. Commit the pre-arm identities and
+   outcome-blind close manifest. Keep all attempts and bind one input roster.
+3. Enforce distinct run IDs, canonical paths, exact config bytes, stamp
+   witnesses and epoch/monotonic agreement. Form the modal token reference
+   only from eligible native 512-token witnesses after blind span exclusions.
+   Unknown contention and assistance stay observed as unknown.
+4. A and T compare observed arms under common equal weights on two realized
+   bins, with ±m reassignment and endpoint matching. No uniform-phase,
+   true-energy or causal transport. V1 uses exactly three whole records
+   where a level is needed. Use complete-case E1 and keep base-only
+   descriptives. A_id is observed sensitivity, including neither a hidden
+   one-record tail bound nor meter information.
+5. Keep the registered signed cells, thresholds and strict interval
+   words. P2048 prefix flag and D42 design limitation are disclosed. Only
+   the qualitative, gated Part 1 sentence transfers. Numeric model-contrast
+   corrections were dropped because the comparison cannot identify them.
+6. E3 describes fitted intervals by span/model/workload/edge with missing
+   and overlapping fits counted. Use the run's trace-anchor bound. Drop the
+   iid rate, 5% certificate and sixteen-product headline.
+7. E2 compares totals and evaluates native Tot in its own enclosure. Gapped
+   totals provide same-command context. Aggregate positive-total ratios at
+   run level. E2 no longer vetoes E1. E6 uses the within-run gapped total,
+   complete inputs and their missingness. Dwell and trailing gap gate
+   E2/E6 inputs only. Specify E4/E7 weighting and the step comparator.
+8. Retain only model-conditional synthetic checks. Use balanced Welch
+   arithmetic for sizing, register smoke booleans, and give refusal,
+   publication and amendment handling. Pair OS builds with each output use.
+9. KM003C and alternate analysis, including any meter-alignment variant, are
+   exploratory. The harness retains the feed separately.
