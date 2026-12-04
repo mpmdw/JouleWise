@@ -29,6 +29,7 @@ from unittest.mock import patch
 
 from joulewise import n1_edge_analysis as n1
 from joulewise.bundle_read import TracePoint, Window
+from tests.git_fixture import init_git_fixture
 
 REPO = Path(__file__).resolve().parents[1]
 REGISTRATION = REPO / "docs" / "registrations" / "n1_edge_v1.md"
@@ -1345,7 +1346,7 @@ class PublicationTests(unittest.TestCase):
         repo_patch = patch.object(n1, "REPO_ROOT", self.root)
         repo_patch.start()
         self.addCleanup(repo_patch.stop)
-        self.git("init", "-q", "--initial-branch=main")
+        init_git_fixture(self.root, "-q", "--initial-branch=main")
         self.git("commit", "-q", "--allow-empty", "-m", "Before registration", when="2026-12-03T09:00:00-08:00")
         self.before_registration = self.sha()
         self.git("checkout", "-q", "-b", "registration")
