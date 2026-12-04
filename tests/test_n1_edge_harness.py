@@ -43,19 +43,24 @@ class TimingTests(unittest.TestCase):
     def test_grid_is_captured_at_handoff_instead_of_idle_sampler_start(self):
         clock = FakeClock(1000)
         reference = PhaseReference(1000, .1, "projected_sampler_map", 999.99, 1000.01)
-        sampler = N1PowermetricsAdapter(clock, Path("synthetic-origin"))
         config = make_config()
-        with patch.object(PowermetricsTelemetryAdapter, "start_sampling", return_value=AdapterResult(ok=True)), patch(
-            "joulewise.adapters.n1_powermetrics.phase_reference", return_value=reference,
-        ) as observe:
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(PowermetricsTelemetryAdapter, "start_sampling", return_value=AdapterResult(ok=True)),
+            patch("joulewise.adapters.n1_powermetrics.phase_reference", return_value=reference) as observe,
+        ):
+            origin = Path(directory) / "synthetic-origin"
+            sampler = N1PowermetricsAdapter(clock, origin)
+            sampler._first_parse_stamp = clock.stamp()
             sampler._admission_sampling_start_requested = True
             self.assertTrue(sampler.start_sampling(config).ok)
             self.assertIsNone(sampler.reference)
+            self.assertEqual(float(origin.read_text()), 1000.0)
             observe.assert_not_called()
             sampler._admission_sampling_start_requested = False
             self.assertTrue(sampler.start_sampling(config).ok)
             self.assertIs(sampler.reference, reference)
-            observe.assert_called_once_with(sampler, Path("synthetic-origin"))
+            observe.assert_called_once_with(sampler, origin)
 
     def execute(self, arm, *, version="0.31.3", early_submissions=False):
         clock = FakeClock(1000)

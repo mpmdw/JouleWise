@@ -88,20 +88,23 @@ def _anchor_prefix(path, boundaries):
     return records
 
 
+def _span_observed_origin(observed_origin: Path, observed: float) -> float:
+    # All runs in the span share the earliest successful sampler readiness.
+    try:
+        with observed_origin.open("x") as handle:
+            handle.write(f"{observed:.9f}\n")
+    except FileExistsError:
+        return finite_float(float(observed_origin.read_text()), "N1 observed origin")
+    return observed
+
+
 def phase_reference(sampler, observed_origin: Path) -> PhaseReference:
     """Project a sampler grid from complete live timing records before the request."""
     first = sampler._first_parse_stamp
     path = sampler._capture_path
     if first is None or path is None or sampler._pre_spawn_stamp is None:
         raise ValueError("N1 sampler has no completed first record")
-    observed = first.epoch_s
-    # A span runs one sampler per member. The dispatcher supplies a single
-    # sidecar path so all fallback rows use the same first observation.
-    try:
-        with observed_origin.open("x") as handle:
-            handle.write(f"{observed:.9f}\n")
-    except FileExistsError:
-        observed = finite_float(float(observed_origin.read_text()), "N1 observed origin")
+    observed = _span_observed_origin(observed_origin, first.epoch_s)
 
     records = sampler._pre_idle_records[-8:]
     prefix_count = 0
@@ -154,6 +157,10 @@ class N1PowermetricsAdapter(PowermetricsTelemetryAdapter):
 
     def start_sampling(self, config, context=None):
         result = super().start_sampling(config, context)
-        if result.ok and not self._admission_sampling_start_requested:
-            self.reference = phase_reference(self, self.observed_origin)
+        if result.ok:
+            if self._admission_sampling_start_requested:
+                if self._first_parse_stamp is not None:
+                    _span_observed_origin(self.observed_origin, self._first_parse_stamp.epoch_s)
+            else:
+                self.reference = phase_reference(self, self.observed_origin)
         return result
