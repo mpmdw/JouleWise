@@ -140,3 +140,10 @@ They exercise synthetic data only, including close/refusal cases, revised
 estimands, admission probes and dependency-pin drift. Hosted CI owns the
 merged-tree suite. The lead owns the exact-head independent reviews,
 physical freeze and hardware gates. The pre-arm freeze and S0 are still due.
+
+The test-only follow-up strengthens the token-reference tie assertion and
+verifies the two inclusive gap endpoints against coherent witnesses. The
+adapted mutation replay caught all 18 cases. M17 tests loss of the separate
+E2 diagnostic because the revised registration removes the former veto.
+The unchanged analysis also passed the 288-run synthetic replay from
+#1007's writer through committed manifests and the real bundle reader.

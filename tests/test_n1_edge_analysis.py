@@ -760,6 +760,9 @@ class AdversarialReviewTests(unittest.TestCase):
         result = c.analyse()
         self.assertEqual(result["token_references"][key]["status"], "tie")
         self.assertEqual(result["token_references"][key]["votes"], {good: 1, bad: 1})
+        # Fourteen otherwise eligible rows hit the tie, plus the wrong-count row.
+        self.assertEqual(result["counts"]["exclusions"]["n1.token_mismatch"], 15)
+        self.assertEqual(result["counts"]["kept"], 54)
 
     def test_stamp_bundle_binding_and_admission_precedence(self):
         # P26/P30, plus the cold review's 50 ms replay.
@@ -803,6 +806,14 @@ class AdversarialReviewTests(unittest.TestCase):
             expected = "n1.gap_realized_off" if abs(delta) > 20_000_000 else "n1.clock_delta_mismatch"
             self.assertEqual(admit(order(decode_submit_mono_ns=endpoint), replace(bundle, timing=timing)),
                              [expected])
+            if abs(delta) == 20_000_000:
+                candidate = order(decode_submit_mono_ns=endpoint)
+                submit = row["stamps"]["prefill_end_s"] + 1 + delta / 1e9
+                candidate["stamps"] = dict(row["stamps"], decode_start_s=submit)
+                timing["decode_submit"]["epoch_s"] = submit
+                decode = Window(submit, bundle.decode_windows[0].end_s)
+                loaded = replace(bundle, timing=timing, decode_windows=[decode])
+                self.assertEqual(admit(candidate, loaded), [])
         run = n1.Run(row, "S1", row["model"], row["workload"], "sync1000", row["phase_cmd"], base)
 
         def unreadable(_):
