@@ -169,6 +169,41 @@ class PaperPdfTest(unittest.TestCase):
         self.assertEqual(repeat.returncode, 0, repeat.stderr)
         self.assertTrue(out.read_bytes() == first_pdf, "identical inputs produced different PDF bytes")
 
+    def test_bytes_sidecars_and_split_h1_work_in_the_final_build(self):
+        from pypdf import PdfReader, PdfWriter
+        from pypdf.generic import DecodedStreamObject, NameObject
+
+        figures = self.root / "approved-assets"
+        figures.mkdir()
+        for stem in ("bytes-h1", "bytes-h1-dc", "bytes-h2"):
+            writer = PdfWriter()
+            page = writer.add_blank_page(width=470, height=310)
+            contents = DecodedStreamObject()
+            contents.set_data(b"5 5 460 300 re S\n")
+            page[NameObject("/Contents")] = writer._add_object(contents)
+            with (figures / f"{stem}.pdf").open("wb") as output:
+                writer.write(output)
+            (figures / f"{stem}.caption.md").write_text(f"Caption supplement for {stem}.", encoding="utf-8")
+        dc_block = "![Figure 6b. Explicit DC figure.](figures/bytes-h1-dc.pdf)\n\n"
+        for explicit in (False, True):
+            with self.subTest(explicit_dc=explicit):
+                source = RESOLVED.replace(
+                    "## References",
+                    "See Figure 6b for the DC panel.\n\n"
+                    "![Figure 6. Authored rails caption.](figures/bytes-h1.pdf)\n\n"
+                    + (dc_block if explicit else "")
+                    + "![Figure 7. Authored fit caption.](figures/bytes-h2.pdf)\n\n"
+                    "## References",
+                )
+                result = self.render(source, "--final", "--figure-dir", figures, as_paper=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                pdf = PdfReader(self.root / "arxiv" / "paper1.pdf")
+                self.assertIn("paper-figure-6b", pdf.named_destinations)
+                body = " ".join(" ".join(page.extract_text().split()) for page in pdf.pages)
+                self.assertIn("Authored rails caption. Caption supplement for bytes-h1.", body)
+                self.assertEqual(body.count("Caption supplement for bytes-h1-dc."), 1)
+                self.assertEqual(body.count("Caption supplement for bytes-h2."), 1)
+
     def test_html_note_preserves_anchor_links_and_script_nodes(self):
         from paper_pdf import elements, read_source
         from pypdf import PdfReader

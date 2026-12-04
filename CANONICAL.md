@@ -150,11 +150,32 @@ producers above. All eight verdicts are recorded in `docs/ops/FILE-PRUNE-G4.tsv`
 |---|---|---|
 | Paper 1 text (the mid-December capstone submission: E1, `RUN_STATE.md` item 256) | `docs/paper/paper1/paper1.md` with `docs/paper/paper1/fill_index.md` and `docs/paper/paper1/variants/` (research lead RL-1). Blind draft tagged `paper1/blind-draft-2026-10-27` (`a1a5029fb`); every later edit is a commit on top of that tag | `docs/paper/draft-v1.md` and `docs/paper/draft-v2-skeleton.md`: the frozen September methods drafts (`draft-v2-skeleton.md` is the D-174 methods fallback of 2026-09-05). Kept unchanged as the source of Paper 1's §3, Appendix B and Tier E; not to be edited as the paper |
 | Paper 1 FILL index | `docs/paper/paper1/build_fill_index.py` (run from the repo root) regenerates `docs/paper/paper1/fill_index.md` | — |
+| Paper 1 consistency | `python3 scripts/paper1_consistency.py --json` checks the manuscript, supplements and FILL index. Add `--revision origin/main` for the committed draft. Synthetic coverage runs in CI through `tests/test_paper1_consistency.py`. | — |
 | Block 5 released results (working record) | `docs/analysis/b5/RESULTS.md`, kept byte-identical. See [Errata to RESULTS.md](docs/analysis/b5/REDERIVATION.md#errata-to-resultsmd) (research lead RL-39). No number from it enters Paper 1, a slide, the site or a status page until research lead RL-3's gate passes; working records (`RUN_STATE.md`, audits, the deviation and decision logs, review records) may quote it, naming it (RL-27 (1)). Its §6 and §8 are historical as to gates (RL-27 (3)): gate 1 is closed by RL-2 (DLE-7), gate 2 by `RUN_STATE.md` item 256, gate 3 by RL-3 (DLE-6), gate 4 by RL-6 (e) (DLE-10); the DLE entries are in `docs/analysis/b5/DEVIATION-LOG.md` | — |
 | Source register and evidence ledger for Paper 1's outlook and the talk (not a manuscript plan) | `docs/capstone/PAPER-PLAN-v2.md` and `docs/capstone/PAPER-OUTLINE.md`. Under `RUN_STATE.md` item 256 no tripwire manuscript is in production; both are superseded as manuscript plans and their Block 5 exclusion is historical, neither in force nor reversed (research lead RL-27 (4), which amends RL-1 item 3). Block 5 numbers are placed in Paper 1 only (RL-2), and on slides under RL-10; a later tripwire or v4 manuscript needs its own placement ruling. One header note on each file says this | Their use as the tripwire manuscript plan |
 | Results fill | `docs/paper/results-fill-registry.md` | — |
 | Build | `docs/paper/build/build_paper.py pdf --layout {twocolumn,arxiv}` for Paper 1. The command without `pdf` builds the legacy HTML draft. See [build instructions](docs/paper/build/README.md). | — |
 | Reader's artifact guide | `docs/paper/artifact-guide.md` | — |
+
+The Paper 1 checker reads the ruling commit in `scripts/paper1_rulings_pin.txt`.
+Refresh it with the following commands from the repository root.
+
+```sh
+git fetch --no-tags origin refs/heads/audit/2026-11-10-fable:refs/remotes/origin/audit/2026-11-10-fable
+python3 scripts/paper1_consistency.py --refresh-rulings-pin
+```
+
+The refresh requires a descendant commit whose ruling text begins with the exact
+bytes at the current pin. Review and commit the pin change. The audit checks
+citations against that snapshot and reports any later defining commit it can
+locate on the fetched audit branch.
+
+Numerical warnings are redacted by default. When the generator differs at
+`--revision`, the checker validates marker and index IDs and reports that it
+skipped the generated-byte comparison. For a planned table in a verified open PR,
+fetch `refs/pull/N/head` into the matching local ref, fetch `origin/main`, and
+pass `--pending-table-pr N`. The checker looks for table captions added by the PR
+since its merge base.
 
 ## Kept but undecided (do not build on these without asking)
 
