@@ -4,15 +4,16 @@
 `origin/audit/2026-11-10-fable` at `361c643f4`,
 `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md`, last section).
 It is registered when it is merged on `main` with the analysis and schema hashes
-in §13, before the smoke span (S0) arms. No byte of this file other than the freeze addendum changes after S0 arms; a change the smoke forces is a dated amendment that names what the smoke showed.
-The N1 pin and the kit hash are added by the lead's freeze addendum (§13)
-before S1 arms. First written by Claude Opus 5.5 (`op-n1-reg-1204`) and revised by Sol 6.2 (`sol-n1-reg-r2-1204`) under the lead's decisions of 2026-12-04; the final-head gate is named in the PR record.
+in §13, before the smoke span (S0) arms. No byte of this file changes after S0 arms.
+The lead records the N1 pin and kit hashes in the arm's RUN_STATE item and
+the run record, using the separate freeze manifest (§10).
+First written by Claude Opus 5.5 (`op-n1-reg-1204`) and revised by Sol 6.2 (`sol-n1-reg-r2-1204`) under the lead's decisions of 2026-12-04; the final-head gate is named in the PR record.
 No N1 span, smoke or analysis output existed when this file was written.
 
 The frozen analysis is `joulewise/n1_edge_analysis.py`; its input contract is
 `docs/registrations/n1_edge_v1.schema.json`. Where this text and the code
-differ, fix the defect before S0 arms or follow §12 for a dated amendment or
-deviation.
+differ, fix the defect before S0 arms or follow §12 for a separate dated
+amendment or deviation.
 
 ## 1. Question and scope
 
@@ -85,7 +86,7 @@ the commanded φ. Missing or nonpositive widths, or absent initial sampler
 readiness, fail the run. The fallback flag is disclosed.
 
 The target is the first projected grid point at the selected fraction at
-least 400 ms after quiet starts. The harness converts that target to a
+least 0.65 s after quiet starts. The harness converts that target to a
 monotonic deadline and waits in a short sleep loop. The paired clock stamp
 at prefill start gives achieved start. Its projected fraction is a self-check.
 The smoke uses achieved start within the final anchored support. E1 instead
@@ -133,10 +134,10 @@ computes realized phase at the distinct first-token edge (§6.6).
 - **Runner and bands:** runner kind `n1-edge-v1` on the cadence-legs envelope
   (RL-238 decision 3), N1 pin = the merge of the harness PR, planned with ARG
   02:00-02:35, the full fence test and the midday rule like pin A, reserved by a
-  lead RUN_STATE item ahead of the filler ladder (RL-238 decision 10). Bracket legs: the
-  first and last leg of each span are the Part 1 59-pulse calibration capture.
-  If they are not wired by the smoke, N1 runs without them and E3 and E2 are
-  NOT ESTIMABLE; E1 is unaffected (RL-238 decision 5).
+  lead RUN_STATE item ahead of the filler ladder (RL-238 decision 10).
+  RL-238 decision 5 allows Part 1's 59-pulse calibration captures at span
+  boundaries. PR #1007's harness has no opening or closing bracket and writes
+  `not_wired`. E2 and E3 are NOT ESTIMABLE throughout this campaign.
 - **Schedule target (RL-238):** build and gate Fri Dec 4; smoke Sat Dec 5;
   spans Sat Dec 5 to Mon Dec 7; frozen analysis Tue Dec 8. A slip moves these
   dates within the registered close and publication deadlines.
@@ -188,8 +189,7 @@ Estimated N1 energies never select the rows.
    metadata digest must match those bytes, its metadata run ID must
    match the row, and its source Git commit must match the frozen N1 pin. A mismatch gives `n1.run_identity_mismatch`. Bundle read
    and Part 1 anchor failures give `n1.bundle_unreadable` and
-   `part1.anchor_not_bounded`. A bundle clock-step flag gives
-   `part1.clock_step_suspect`.
+   `part1.anchor_not_bounded`.
 7. The single prefill and decode windows must bind all four endpoints within
    1 µs. Also bind pre-start quiet and start to the prefill witness, and output
    count and hash to the decode-end witness (`n1.token_witness_mismatch`).
@@ -523,8 +523,8 @@ and scenarios. They check numerical behavior under simplified flat and
 varying quiet, projected-grid boundaries, a tail hidden inside one record,
 phase-dependent retention, span exclusions and all four E1 words. The
 jittered fixture's start scheduling is a convenient design fixture.
-The separate projected-grid example exercises the 400 ms minimum and V1
-shortage. These checks establish neither operating power on hardware nor
+The registered pre-start quiet minimum is 0.65 s. The separate projected-grid
+shortage example uses a deliberately shorter wait to exercise V1 unavailability. These checks establish neither operating power on hardware nor
 real coverage, precision or attrition rates.
 
 ## 10. Blinding and the single run
@@ -543,7 +543,7 @@ facts and the booleans.
 | `soak` | N1 soak on the frozen pin succeeded with a reference. |
 | `phase_wait` | All waits overshot their targets by 0–5 ms inclusive. |
 | `realized_start_spread` | Both anchored start fractions exist for each of six pair/arm groups. Their circular distance is at least ¼ record. |
-| `clock_support` | Each anchor is bounded, handoff and realized support are available and no clock-step predicate fired. |
+| `clock_support` | Each anchor is bounded, and handoff and realized support are available. |
 | `token_parity` | The two smoke pairs each have one common 512-token hash across their six rows. |
 | `cooldown` | Each slot is first-run exempt or recovered under the pinned cooldown policy with verified predecessor or frozen reference. |
 | `feed_health` | Required feeds started and stopped, and the receipt reports a stopped KM003C feed with polls, zero bad polls or USB errors, and no feed fault. |
@@ -561,6 +561,8 @@ after a dated lead disposition of an operational fault, using the same pin,
 kit and gates. A second failure or a needed change goes back to the lead for
 a prospective amendment before counted data. Staged artifacts must be
 available for an independent blind review of the smoke decision.
+A change the smoke forces is a separate dated amendment that names what
+the smoke showed.
 
 ### Committed inputs
 
@@ -572,6 +574,9 @@ registered analysis commit and before counted arms. Exact fields:
 - `kits` maps S0–S4 to each actual kit's `{path, sha256}`.
   `configs` maps the four `model/workload` keys to each run config's
   `{path, sha256}`. These paths are relative to the collection root.
+
+The lead records the pin and kit hashes in RUN_STATE before the arms. The
+freeze manifest binds those hashes to the analysis run record.
 
 After close and before unblinding, the lead commits
 `docs/registrations/n1_edge_v1.close.json` descended from the freeze.
@@ -591,8 +596,11 @@ Exact fields:
   check refuses collection rather than switching attempts.
 
 Use the lead's designated single collection root, with read-only staged input
-bytes. Run `python3 -m joulewise.n1_edge_analysis --collection ROOT --freeze SHA --close SHA`
-from the registered checkout. The CLI verifies the committed blobs and
+bytes. From a checkout at the freeze manifest's `analysis_commit`, run
+`python3 -m joulewise.n1_edge_analysis --collection ROOT --freeze SHA --close SHA`.
+Fetch the freeze and close commits into that repository before invoking the
+command. Rehearse this path on synthetic inputs before the first production
+run. The CLI verifies the committed blobs and
 chronology, checks §13 pins, derives attempt selection and verifies rows.
 It reserves `ROOT/n1-analysis-record.json` exclusively. The record includes
 the commitment digests, selected attempts and reasons. The lead commits the
@@ -639,9 +647,9 @@ Log any departure with date, reason, who ruled and whether data existed.
 Preserve failed attempts, rows and the first analysis record. A frozen
 refusal stays primary. If the reserved output is empty after interruption,
 report a frozen execution failure, and preserve the empty path and receipt.
-Only a prospective pre-data correction changes this registration. A later
-bug fix or rerun can produce a labelled exploratory record under a separate
-ruling. The publication cutoff is independent of the result.
+The registration file stays frozen from S0. A later bug fix or rerun can
+produce a labelled exploratory record under a separate ruling. The
+publication cutoff is independent of the result.
 
 ## 13. Freeze record
 

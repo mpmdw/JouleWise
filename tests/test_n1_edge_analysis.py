@@ -36,6 +36,8 @@ REGISTRATION = REPO / "docs" / "registrations" / "n1_edge_v1.md"
 EPOCH = 1_765_000_000.0
 RECORD_W = 0.130
 RECORD_JITTER = 0.004
+REGISTERED_QUIET_S = 0.65
+SHORT_QUIET_PROBE_S = 0.40
 
 
 @dataclass(frozen=True)
@@ -101,7 +103,7 @@ def simulate_run(rng: random.Random, profile: Profile, arm: str, phase: float, o
     first = origin
     supports = _supports(rng, first, first + 1.6 + profile.prefill_s * 1.02 + 1.01 + profile.decode_s + 2.5)
     quiet_start = first + 1.0
-    after_quiet = quiet_start + 0.4
+    after_quiet = quiet_start + REGISTERED_QUIET_S
     # Convenient synthetic grid; the projected-grid shortage has its own probe.
     boundary = next(b for _a, b in supports if b >= after_quiet)
     t_s = boundary + phase * RECORD_W + rng.uniform(0.0, 0.002)
@@ -854,7 +856,7 @@ class AdversarialReviewTests(unittest.TestCase):
             path = c.root / row["span_id"] / row["bundle"]
             bundle = c.bundles[path]
             start = row["stamps"]["prefill_start_s"]
-            quiet = start - 0.4
+            quiet = start - SHORT_QUIET_PROBE_S
             if sum(n1._whole_inside(point, quiet, start) for point in bundle.records) == 2:
                 break
         else:
@@ -1054,9 +1056,9 @@ class EstimandReviewTests(unittest.TestCase):
         self.assertEqual(n1.e3_transfer([], spans, fit)["word"], n1.NOT_ESTIMABLE)
 
     def test_short_projected_grid_and_common_complete_case_minimum(self):
-        # P07/P22/P27/P32. 400 ms and the 3/4 target leave two records.
+        # P07/P22/P27/P32. The deliberately short wait leaves two records.
         width = 0.13
-        t_s = (math.ceil(0.4 / width - 0.75) + 0.75) * width
+        t_s = (math.ceil(SHORT_QUIET_PROBE_S / width - 0.75) + 0.75) * width
         t_e = t_s + 0.1
         supports = [(i * width, (i + 1) * width) for i in range(-6, 35)]
         records = [TracePoint(b, 3 + (i % 5), a, b) for i, (a, b) in enumerate(supports)]
@@ -1076,6 +1078,23 @@ class EstimandReviewTests(unittest.TestCase):
         quiet = n1.QuietSide(0, t_s)
         straddler = n1._containing(records, t_s)
         self.assertEqual(n1._level(records, straddler, "before", quiet, "late"), 5)
+
+    def test_registered_wait_leaves_three_whole_records_on_the_projected_grid(self):
+        # Project once from observed widths, then vary actual support widths.
+        rng = random.Random(48)
+        for trial in range(128):
+            anchor = 1.0
+            quiet = anchor + (trial / 128) * 0.122
+            period = statistics.median(rng.uniform(0.122, 0.138) for _ in range(8))
+            bounds = [anchor]
+            for _ in range(8):
+                bounds.append(bounds[-1] + rng.uniform(0.122, 0.138))
+            for phase in n1.PHASES:
+                origin = anchor + phase * period
+                cycles = math.ceil((quiet + REGISTERED_QUIET_S - origin) / period)
+                start = origin + cycles * period
+                whole = sum(quiet <= a and b <= start for a, b in zip(bounds, bounds[1:]))
+                self.assertGreaterEqual(whole, 3, (trial, phase))
 
     def test_endpoint_matching_and_negative_rule_are_literal(self):
         # P25/P29. Point bin may differ from the two endpoints.
@@ -1246,6 +1265,42 @@ class CommitmentReviewTests(unittest.TestCase):
             for workload in n1.WORKLOADS:
                 freeze["configs"][f"{model}/{workload}"] = self._pin(f"{model}-{workload}.json", config)
         return freeze
+
+    def test_production_analysis_refuses_an_in_file_freeze_addendum(self):
+        git = lambda *args, **kwargs: PublicationTests.git(self, *args, **kwargs)
+        init_git_fixture(self.root, "-q")
+        path = self.root / n1.REGISTRATION_PATH
+        path.parent.mkdir(parents=True)
+        path.write_bytes(REGISTRATION.read_bytes())
+        git("add", n1.REGISTRATION_PATH)
+        git("commit", "-q", "-m", "Synthetic registration", when="2026-12-04T05:00:00-08:00")
+        analysis_commit = git("rev-parse", "HEAD").decode().strip()
+
+        freeze = self._freeze()
+        freeze.update(analysis_commit=analysis_commit, n1_pin=analysis_commit)
+        for span, pin in freeze["kits"].items():
+            kit = json.loads((self.root / pin["path"]).read_text())
+            kit["frozen"]["commit"] = analysis_commit
+            freeze["kits"][span] = self._pin(pin["path"], kit)
+        (self.root / n1.FREEZE_PATH).write_text(json.dumps(freeze))
+        path.write_bytes(path.read_bytes() + b"\n## Synthetic in-file freeze addendum\n")
+        git("add", n1.REGISTRATION_PATH, n1.FREEZE_PATH)
+        git("commit", "-q", "-m", "Synthetic freeze and addendum", when="2026-12-05T05:00:00-08:00")
+        freeze_commit = git("rev-parse", "HEAD").decode().strip()
+        close = {"schema": "n1-edge-v1/close/1", "freeze_commit": freeze_commit,
+                 "closed_at": n1.COLLECTION_DEADLINE,
+                 "slots": {span: [] for span in n1.COUNTED_SPANS}}
+        (self.root / n1.CLOSE_PATH).write_text(json.dumps(close))
+        git("add", n1.CLOSE_PATH)
+        git("commit", "-q", "-m", "Synthetic close", when="2026-12-11T05:00:00-08:00")
+        close_commit = git("rev-parse", "HEAD").decode().strip()
+
+        with (patch.object(n1, "REPO_ROOT", self.root), redirect_stdout(io.StringIO()),
+              patch.object(n1, "load_bundle_records", side_effect=AssertionError("bundle read"))):
+            self.assertEqual(n1.main(["--collection", str(self.root), "--freeze", freeze_commit,
+                                      "--close", close_commit]), 1)
+        result = json.loads((self.root / "n1-analysis-record.json").read_text())
+        self.assertEqual(result["refusal"], {"code": "freeze_code_mismatch", "detail": n1.REGISTRATION_PATH})
 
     def test_committed_cli_fails_closed_on_pin_config_kit_roster_and_bytes(self):
         freeze = self._freeze()
