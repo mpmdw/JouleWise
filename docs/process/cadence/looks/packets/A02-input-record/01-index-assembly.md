@@ -108,5 +108,9 @@ python3 -B -m joulewise.cadence_looks.inst01_span_index project "$REC" --manifes
   meter or transcript data (module docstring).
 - A refusal prints the span, the row and a shape. It writes no projection. It goes to the chair as a count and a
   shape (RLD:28608).
-- **Keep the projection.** A14a compares stage 1's evidence with it, span by span, before stage 2 (RLD:29170).
-- Its sha256: ⟨projection sha256⟩.
+- **Keep the projection.** Its `receipt_directory` per span gives 04 §1 the exact span directories the allowlist
+  names. Its sha256: ⟨projection sha256⟩. Record the record file it ran on, and that file's sha256: ⟨path⟩,
+  ⟨64 hex⟩.
+- **This is not the projection A14a compares with.** It ran on a draft, before row 7 and the review, so the record
+  it names is not the one the final manifest pins. A14 §1.4(b) runs `project` again on the manifest-pinned final
+  record and records that invocation.

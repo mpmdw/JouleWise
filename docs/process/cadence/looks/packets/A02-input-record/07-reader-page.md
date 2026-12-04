@@ -14,11 +14,20 @@ and the cold pass cites the record's sha256 and the page's. RL-232 §3, the "not
 - **Seat:** Mythos 5.2, fresh. It has not built or reviewed PR #988, PR #986 or this record, and it carries no
   context from them. It is **not** the seat that will make the chair's cold pass: a chair seat rules on nothing
   it reviewed (RLD:28876).
-- **Reads once.** It may open the final record, the brief's launch copy, the allowlist and the enforcement
-  profile file, the seat's output file, the rulings, and the code at `2d347f721`. It opens nothing under the
-  restore, inventory or row-7 evidence roots, and no other custody root.
-- **Inputs to hand it:** ⟨record path⟩ at ⟨commit⟩ (sha256 ⟨record sha256⟩); ⟨brief launch copy path⟩; ⟨allowlist
-  path⟩ and the exact `build` command that made it; ⟨profile path⟩; ⟨seat output path⟩; this page's template.
+- **Reads once.** It may open the final record, the launch-time record, the span-directory file, the brief's
+  launch copy, the allowlist, the enforcement profile file, the lead's launch note with the probe matrix's lines,
+  the seat's output file, the rulings, and the code at `2d347f721`. It opens nothing under the restore, inventory
+  or row-7 evidence roots, and no other custody root.
+- **Inputs to hand it:**
+  - ⟨record path⟩ at ⟨commit⟩, sha256 ⟨record sha256⟩;
+  - the launch-time record ⟨path⟩, sha256 ⟨⟩, which is the allowlist's `input_record_sha256`;
+  - ⟨span-dirs path⟩, sha256 ⟨⟩;
+  - ⟨brief launch copy path⟩;
+  - ⟨allowlist path⟩, and the exact `build` command that made it;
+  - ⟨profile path⟩;
+  - ⟨launch note path⟩, holding the matrix lines (04 §4);
+  - ⟨seat output path⟩;
+  - this page's template.
 - **Output:** one page, below, written to ⟨page path⟩. The lead records its sha256 and commits it beside the record
   at ⟨page commit path⟩.
 
@@ -43,12 +52,19 @@ R1  Three hashes (RLD:29088)
 R2  The brief carries RL-184 section 3.3 with F01-F05, RL-194 conditions 5 and 6, RL-232 section 2.1's sample
     and RL-233 section 1's table verbatim (diff of each marked block against the cited RLD lines): PASS/FAIL
 R3  The profile against item 3 (RLD:29090)
-    the allowlist rebuilt from this record with the recorded build arguments gives the same roots, deny roots,
-    canary and files: PASS/FAIL
+    sha256(launch-time record) = the allowlist's input_record_sha256 ⟨⟩: PASS/FAIL
+    the allowlist rebuilt with the recorded build command, from the launch-time record and the span-dirs file,
+    is byte-identical (sha256 ⟨⟩ = ⟨⟩), and its "draft" is false: PASS/FAIL
     the profile ⟨mechanism⟩ realises those rules and no wider rule: PASS/FAIL ⟨how read⟩
+    the launch note's matrix: canary and each sentinel REFUSED EPERM with witness=seatbelt:confined,denies;
+    each deny root POLICY DENIES; one path per allowed rule POLICY ALLOWS; every line exit 0 and naming
+    profile=⟨sandbox_sha256⟩: PASS/FAIL
 R4  files_opened against the profile
-    seat_allowlist.py check --files-opened: ⟨OK n path(s), 0 not allowed⟩: PASS/FAIL
-    header.command opens with "CANARY REFUSED": PASS/FAIL
+    seat_allowlist.py check --allowlist ⟨⟩ --launch-record ⟨⟩ --files-opened ⟨final record⟩:
+    ⟨OK n path(s), 0 not allowed⟩ (it refuses a draft allowlist, another launch record, a record that is not
+    final, a changed member, another span directory, or an empty account): PASS/FAIL
+    header.command opens with the canary line "CANARY REFUSED EPERM ⟨canary⟩ baseline=⟨⟩ control=ok
+    profile=⟨sandbox_sha256⟩ witness=seatbelt:confined,denies", and its profile pin equals R1's: PASS/FAIL
 R5  Each distinct shape and writer line against the code at 2d347f721 (RLD:21127)
     ⟨n⟩ distinct (F, shape, writer) triples; each writer line can write that shape: PASS/FAIL
     ⟨triples that fail, as F, shape, writer⟩

@@ -40,13 +40,13 @@ A seat that uses this list re-reads what it relies on. The list is where to look
 | Item | Subject (from its header) | Used in |
 |---|---|---|
 | RS406 | Piece 1 issued; the launcher's directory-name form | 01 (row 1) |
-| RS411 | Piece 1 Check PASS (the hand-read record RL-190 §3.3 discharges) | 05 |
+| RS411 | Piece 1's Check, which carries the hand-read record RL-190 §3.3 names: ⟨outcome as its header reads⟩ | 05 |
 | RS449, RS456 | The first issues of queue b and of `f2-inst-02` (cited by the record's piece-1 entry) | 05 |
-| RS462, RS467, RS471 | `f2-inst-02` L005: the Air return, the loaded-leg Check, no redo | 05 (`lost_positions`) |
-| RS465 | `f2-inst-03` made eligible; piece-1 hand-read still open | 05 |
-| RS473 | Piece-1 hand-read signed late, deviation recorded | 05 |
-| RS474 | `f2-inst-03`'s first span issued after the signature | 05 |
-| RS479, RS480 | `f2-inst-03` L007 loaded in the 02:00 window; instrument legs avoid 02:00-02:35 | 05 (`lost_positions`) |
+| RS462, RS467, RS471 | Items on `f2-inst-02` L005: ⟨subjects as their headers read⟩ | 05 (`lost_positions`) |
+| RS465 | `f2-inst-03`'s eligibility: ⟨subject as its header reads⟩ | 05 |
+| RS473 | Piece 1's hand-read signature: ⟨subject as its header reads⟩ | 05 |
+| RS474 | `f2-inst-03`'s first span issue | 05 |
+| RS479, RS480 | Items on `f2-inst-03` L007 and the instrument legs' window: ⟨subjects as their headers read⟩ | 05 (`lost_positions`) |
 | RS593 | The form of an addendum item that prints inventories in full | 01 §5 |
 | RS712 (body read) | RL-233 §2.6 confirmed from path columns; the ctl anchor count still owed | A10-A12 |
 | RS713 (body read) | Ed's cutoff, 2026-12-14 23:59:59 PST | A14, B22, B23 |

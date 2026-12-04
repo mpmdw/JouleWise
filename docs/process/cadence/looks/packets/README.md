@@ -33,7 +33,10 @@ A11–12, A13, A14a/b, A15+B21, B22, B23). That snapshot numbers steps by RL-230
   `audit/2026-11-10-fable` at `64a14f5de`. Lines 1-29548 are byte-identical at `492c636b37`, which the planning
   snapshot cites. RL-236a is appended at RLD:29550-29563.
 - `RS<n>` is RUN_STATE item n on `main` at `1e77a4f71`. RS713 is Ed's Paper 1 cutoff, **2026-12-14 23:59:59 PST**
-  (2026-12-15T07:59:59Z).
+  (2026-12-15T07:59:59Z). It is each look's cutoff unless Ed's words in RUN_STATE move it for that look before that
+  look's reservation (RLD:28699). Each look's controlling item is recorded before its own reservation: A10 row 9
+  for the instrument, B22 §1 row 14 for ctl. A look is in if its `PUBLIC.json` is on `main` **at** its deadline,
+  which [`cutoff_state.py`](cutoff_state.py) reads from GitHub's activity log (A14 §3.2).
 - Code on `main` at `1e77a4f71`: `joulewise/cadence_looks/inst01_span_index.py` (PR #988),
   `controls_dc_certificates.py` (PR #985), `controls_run.py` and `scripts/cadence_controls_run.py`. Executor code:
   PR #986 at `5b0e53dfc` (`scripts/cadence_description_run.py`, `joulewise/cadence_looks/description*.py`).
@@ -51,16 +54,24 @@ and before the cold pass.
 | A10–A12½: manifest, verifier, rehearsal, stamps-only pass | Lead (detached, named host) | [`A10-A12-prerequisites.md`](A10-A12-prerequisites.md) | RLD:22452-22473, 23337-23348, 29279-29287, 29473-29518 | The pass's notice line, captured verbatim |
 | A13: the cold pass | Chair (fresh seat) | [`A13-cold-pass.md`](A13-cold-pass.md) | RLD:22426-22432, 22463-22466, 28872-28880, 28983, 29479-29482, 29514-29518 | The ruling with its stanza on the audit branch, and `authority/cold.json` |
 | A14a: stage 1 | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §1 | RLD:22452-22456, 23182-23189, 28943-28952, 29168-29171, 29476-29481 | The stage-1 artifact commit, then the `stage1_committed` row commit |
-| A14b: stage 2, once | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §2–§4 | RLD:18933-18935, 19063-19076, 23370-23382, 29271-29273, 29479 | `PUBLIC.json` on `main`, its push time from GitHub's activity log |
+| A14b: stage 2, once | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §2–§4 | RLD:18933-18935, 19063-19076, 23370-23382, 29271-29273, 29479 | `PUBLIC.json` on `main`, and `main`'s tree at the look's own deadline from GitHub's activity log |
 | A15 + B21: freezing line and ctl bytes | Chair | [`A15-B21-ruling-packet.md`](A15-B21-ruling-packet.md) | RLD:22475-22487, 22513-22533, 23887-23908, 28934, 29303 | One ruling with two separable sections, or a typed `ctl01_withheld` |
-| B22: the ctl look, once | Lead / registered analyst (detached) | [`B22-ctl-run-sheet.md`](B22-ctl-run-sheet.md) | RLD:23869-23874, 23893-23907, 23944-23955, 28909-28914, 28943-28952 | ctl `PUBLIC.json` on `main`, its push time from GitHub's activity log |
-| B23: the figures ruling | Chair, then lead and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29000-29006 | The ruling naming L1–L4 and C1–C5, or the variant the date rule selects |
+| B22: the ctl look, once | Lead / registered analyst (detached) | [`B22-ctl-run-sheet.md`](B22-ctl-run-sheet.md) | RLD:23869-23874, 23893-23907, 23944-23955, 28909-28914, 28943-28952 | ctl `PUBLIC.json` and its `published` event on `main`, and `main`'s tree at ctl's own deadline |
+| B23: the figures ruling | Chair, then lead and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29000-29006 | The ruling the case selects: both looks named, the instrument only (no ctl read), or no number. A case with no prescribed wording goes to the chair |
 
 The chain's observables, in order: ACCEPT/RETURN page → exact-tree admission → verifier, rehearsal and stamps
 notice → cold ruling → committed stage-1 artifact and evidence → `PUBLIC.json` on main → freezing line and ctl bytes
 ruling (or a typed withhold) → ctl `PUBLIC.json` on main → numbers ruling. When an observable is missing at its
 deadline, or a step refuses, the lead takes the red branch its packet names. Silence proves nothing, and it gives
 no authority to start again.
+
+## Tools beside the packets
+
+| Tool | Used in | Tested in |
+|---|---|---|
+| [`A02-input-record/seat_allowlist.py`](A02-input-record/seat_allowlist.py) | A02/04 §1, §6 | `tests/contracts/cadence_looks/test_align_packet_seat_tools.py` |
+| [`A02-input-record/deny_canary.py`](A02-input-record/deny_canary.py) | A02/04 §3–§5, A02/03 | the same |
+| [`cutoff_state.py`](cutoff_state.py) | A14 §3.2, B22 §5.2, B23 §1 | the same, on synthetic histories |
 
 ## Not in these packets
 

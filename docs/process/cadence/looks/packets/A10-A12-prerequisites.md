@@ -21,12 +21,12 @@ report at the admitted head.
 | 6 | `docs/process/cadence/looks/lm-inst-01-DEVIATIONS.md` | RL-234 §8's five rows, plus the piece-1 section, verbatim (RLD:29294-29301, 29508-29512) | ⟨deviations sha256⟩ |
 | 7 | The `committed` ledger row in `LOOKS.json` | `execution_host` is the named host's own `host-id` output, never typed from a note (RLD:21002). The executor requires it from `committed` on | ⟨`hw1:` + 64 hex⟩ |
 | 8 | Copy attestation, `authority/copy.json` | `verified` true; binds `receipt_commit` and `execution_host` (`scoring_sources`) | ⟨attestation sha256⟩ |
-| 9 | Ed's cutoff item, before any stage-2 reservation | **Done: RS713, 2026-12-14 23:59:59 PST** (RLD:28695) | — |
+| 9 | Ed's cutoff item, before `lm-inst-01`'s stage-2 reservation (RLD:28695) | RS713 names 2026-12-14 23:59:59 PST. Ed's own words in RUN_STATE may move it for this look only before this look's reservation (RLD:28699). The controlling item is the last such one before the reservation. Record it here before reserving; A14 §3.2 reads it | ⟨controlling item, its time, and the reservation's time⟩ |
 
-The cold packet also carries two lists, kept separate (RLD:22432): **dropped** ⟨ids and reasons, or none⟩ and
-**not qualified** ⟨ids and reasons⟩. On the record today the not-qualified list holds `f2-inst-02` L005 and
-`f2-inst-03` L007, both `not_qualified:loaded`, with RL-193 §6's four lines (RLD:23194-23200). Stage 1's census
-gives the final lists. The chair's ruling must equal them (`_verify_cold_pass`).
+The cold packet also carries two lists, kept separate (RLD:22432): **dropped** ⟨ids and reasons from stage 1's
+census, or the census's own line that the list is empty⟩ and **not qualified** ⟨ids and reasons from the ruled
+record, with RL-193 §6's lines (RLD:23194-23200), as stage 1's census confirms them⟩. Stage 1's census gives the
+final lists. The chair's ruling must equal them (`_verify_cold_pass`).
 
 ## A11. The hash-only verifier, first
 

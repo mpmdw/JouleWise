@@ -16,11 +16,15 @@ deviations file's sha256 sits beside the manifest's (RLD:29514). RL-236a §5, th
 - **The chair** is the research lead's model under Ed's instruction: Mythos 5.2 now (RLD:28874), or Fable on Ed's
   ask (RLD:28880). The seat is **fresh**. It has built or reviewed nothing it passes, including the input record's
   reader page, and it does the cold work itself (RLD:28876).
-- **Open point 1: the second model (RL-230 §5.3 item 2, RLD:28877).** "Where a Mythos seat built the thing passed,
-  the chair's pass is not counted as an independent reading. The Sol audit of that thing reports one line for each
-  binding of RL-190 §3.5." Mythos built #986's rounds 1-4, and Sol 6.2 built rounds 5-7, so Sol is now also a
-  builder (RLD:29558). The lead names the eligible second-model binding reader, or obtains a ruling, before the
-  chair signs: ⟨seat and model, or ruling cite⟩.
+- **Open point 1: the second model (RL-230 §5.3 item 2).** Verbatim:
+
+<!-- verbatim RLD:28877 begin -->
+2. **Where a Mythos seat built the thing passed, the chair's pass is not counted as an independent reading.** The Sol audit of that thing reports one line for each binding of RL-190 §3.5 (RLD:22463), and reads the final manifest against the cited rulings as a named item. That restores the second model.
+<!-- verbatim end -->
+
+  Mythos built #986's rounds 1-4, and Sol 6.2 built rounds 5-7, so Sol is now also a builder (RLD:29558). The lead
+  names the eligible second-model binding reader, or obtains a ruling, before the chair signs: ⟨seat and model, or
+  ruling cite⟩.
 - **Open point 2: RL-236 and RL-236a are drafts** that Mythos reviews in batch after the reset (RLD:29465, 29558).
   The cold pass runs on the rules as they stand after that review: ⟨review outcome and cite⟩.
 
@@ -38,14 +42,14 @@ Checked myself / Not checked lists are this column (RLD:28876).
 | 4 | Schema revisions: manifest v2, stage 1, stage-1 evidence, output, restricted | ⟨five sha256⟩ | A10 #5 | RLD:22463 | ⟨⟩ |
 | 5 | Both inventories: the code inventory and the input pin list (the planning snapshot's reading of RL-190 §3.5's "both inventories"; confirm) | ⟨two sha256⟩ | A10 #2, #5 | RLD:22463 | ⟨⟩ |
 | 6 | Synthetic hand tables reproduced inside the executor's audit | ⟨report line and sha256⟩ | A9 | RLD:22463, 28899 | ⟨⟩ |
-| 7 | The input record (span index, RL-194 pin list and review record, row-7 evidence, the two lost positions) | ⟨record sha256⟩ | A02 | RLD:28930, 28983 | ⟨⟩ |
+| 7 | The input record (span index, RL-194 pin list and review record, row-7 evidence, its `lost_positions`) | ⟨record sha256⟩ | A02 | RLD:28930, 28983 | ⟨⟩ |
 | 8 | The fresh Mythos reader's page, ending ACCEPT | ⟨page sha256⟩ | A02/07 | RLD:29091 | ⟨⟩ |
 | 9 | Row-7 evidence: a Q1 record and desk-final per span, hand tables on the sample at seed 230 | inside #7 (`row7`) | A02/06 | RLD:18914, 29110, 29292 | ⟨⟩ |
 | 10 | The named host's rehearsal and once-only test, one run: verifier `pass`, stamps on synthetic roots, stage 1, row, stage 2, then a second stage 2 that refused | ⟨rehearsal log sha256⟩; ⟨refusal line⟩; ⟨executor revision rehearsed⟩ | A12 | RLD:22463, 22472, 28932, 28983 | ⟨⟩ |
 | 11 | The stamps-only pass's notice on the real copy | record ⟨sha256⟩; manifest ⟨⟩, input record ⟨⟩, positions ⟨⟩; legs ⟨n⟩, readable ⟨n⟩, sites ⟨…⟩ | A12½ | RLD:29481, 29518 | ⟨⟩ |
 | 12 | No return outstanding from #11, or the chair's ruling on each | ⟨none / ruling cites⟩ | A12½ | RLD:29481 | ⟨⟩ |
 | 13 | The named host: the row's `execution_host` | ⟨`hw1:` + 64 hex⟩ | A10 #7 | RLD:21002, 22471 | ⟨⟩ |
-| 14 | Hand-read gates: first native run, and piece 1 signed late (RS411 at RS473) | ⟨`authority/native.json` sha256⟩; ⟨`authority/piece1.json` sha256⟩ | A10 | RLD:18915, 22443-22445 | ⟨⟩ |
+| 14 | Hand-read gates: first native run, and piece 1's hand read as RL-190 §3.3 discharges it | ⟨`authority/native.json` sha256⟩; ⟨`authority/piece1.json` sha256⟩ | A10 | RLD:18915, 22443-22445 | ⟨⟩ |
 | 15 | Freeze 2 in effect. Not a precondition of signing: stage 1 and the reservation each check it | RS614; coefficient hash ⟨from manifest⟩ | A10 #3 | RLD:22464, 28645 | ⟨⟩ |
 | 16 | Second-model binding lines (open point 1) | ⟨report sha256⟩ | §0 | RLD:28877 | ⟨⟩ |
 
@@ -55,23 +59,22 @@ Checked myself / Not checked lists are this column (RLD:28876).
 ## 2. The population: two separate lists
 
 Stage 1's census decides the lists, and the ruling's lists must equal it (`_verify_cold_pass`). Keys have the
-form `<kit>/<leg>`, with the reason after the category. On the record today, the not-qualified list holds
-`f2-inst-02/L005` and `f2-inst-03/L007`, both `loaded` (RLD:23194), and the dropped list is empty. Confirm both
-from the census.
+form `<kit>/<leg>`, with the reason after the category. Fill both tables from the census, and check each lost
+position against the input record's `lost_positions` and RL-193 §6 (RLD:23194-23200). If a list is empty, write
+the census's own line that says so.
 
 **Dropped** (no member bundle exists and none will; the lead's typed item names it, RLD:22429):
 
 | Position | Reason | Lead's item | Witness (receipt of the span that ended without it, or the queue record) |
 |---|---|---|---|
-| ⟨none, or `f2-inst-0k/L0nn`⟩ | ⟨reason⟩ | RS⟨n⟩ | ⟨⟩ |
+| ⟨position, from the census⟩ | ⟨reason⟩ | RS⟨n⟩ | ⟨⟩ |
 
 **Not qualified** (a member bundle exists; receipt and leg record; never dropped, never re-run, RLD:22428):
 
-| Position | Reason | RL-193 §6's four lines (RLD:23197-23200) |
+| Position | Reason | RL-193 §6's four lines (RLD:23197-23200), for a position the record's `lost_positions` names |
 |---|---|---|
-| ⟨`f2-inst-02/L005`⟩ | ⟨`loaded`⟩ | (1) the row by id and reason; (2) the recorded cause with its RUN_STATE item; (3) the flag was set by the runner's receipt before any energy was read, and the leg was not and will not be re-run (RLD:16760); (4) the remaining count of its cell: ⟨from the record's `lost_positions`⟩ |
-| ⟨`f2-inst-03/L007`⟩ | ⟨`loaded`⟩ | the same four lines |
-| ⟨any other census entry⟩ | ⟨reason⟩ | — |
+| ⟨position, from the census⟩ | ⟨reason⟩ | (1) the row by id and reason; (2) the recorded cause with its RUN_STATE item; (3) the flag was set by the runner's receipt before any energy was read, and the leg was not and will not be re-run (RLD:16760); (4) the remaining count of its cell: ⟨from the record's `lost_positions`⟩ |
+| ⟨each further census entry⟩ | ⟨reason⟩ | ⟨the four lines, or "—" if `lost_positions` does not name it⟩ |
 
 A cell left empty comes back to the chair (RLD:23200).
 

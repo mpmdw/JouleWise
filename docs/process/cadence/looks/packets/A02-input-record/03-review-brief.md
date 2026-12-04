@@ -7,10 +7,18 @@ context from earlier rounds, RLD:22548).
 
 ## For the lead: not part of the launch copy
 
-- **Launch copy.** Copy from the line `=== LAUNCH COPY BEGINS ===` to the end of this file, fill every `⟨…⟩`, and
-  launch the seat with exactly those bytes. `review_record.header.brief_sha256` is their sha256 (RLD:29088).
-  Change nothing between the verbatim markers. Each block is byte-equal to the cited lines of
-  `RESEARCH-LEAD-DECISIONS.md` at audit `64a14f5de`. Check them with `diff` before launch.
+- **Launch copy.** The launch copy is every byte after the marker line
+  `=== LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===`, to the end of this file. The marker is not part of it. Its first line is `BRIDGE_TASK_V1`, with
+  nothing before it: no marker, no blank line, no Markdown fence (`docs/contracts/bridge_protocol.md` §1). Fill
+  every `⟨…⟩` and launch the seat with exactly those bytes. `review_record.header.brief_sha256` is their sha256
+  (RLD:29088). Change nothing between the verbatim markers. Each block is byte-equal to the cited lines of
+  `RESEARCH-LEAD-DECISIONS.md` at audit `64a14f5de`. Check them with `diff` before launch. To cut the copy:
+  `awk 'f; /^=== LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===$/ {f = 1}' 03-review-brief.md > ⟨template copy⟩`,
+  then fill it. Check the first line of the filled copy too: `head -n 1 ⟨launch copy⟩` prints `BRIDGE_TASK_V1`.
+- **The seat's last two lines** are the bridge envelope, `BRIDGE_REPORT_V1` and one JSON line (contract §2). A
+  missing, duplicated, malformed or non-final envelope is a protocol failure, never a success, whatever the prose
+  before it says. Then nothing is copied into the record. Whether a once-only review may be launched again is not
+  this packet's to decide: ⟨ruling or lead note, with its cite⟩.
 - **Eligibility: settle this before launch (open).** RL-230 §5.2 chose "**a Sol seat**, if a Claude-family seat
   built the executor" (RLD:28865). The record's code admits `gpt-6.2-sol` only, and it refuses the executor
   builder's family, which it fixes as `anthropic` (`inst01_span_index.py`: `RULED_SEAT_MODELS`,
@@ -25,19 +33,16 @@ context from earlier rounds, RLD:22548).
   (`04-sandbox.md`). `output_sha256` is the sha256 of the seat's output file. `review_record` is that file,
   copied verbatim (RLD:29088).
 
-=== LAUNCH COPY BEGINS ===
-
-```text
+=== LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===
 BRIDGE_TASK_V1
 {"TASK_SHAPE": "bounded", "GENRE": "review", "ROLE": "once-only input review seat for lm-inst-01 (RL-194, RL-232)",
  "OBJECTIVE": "One review_record for lm-inst-01's input record at ⟨record sha256 under review⟩, in RL-232 section 1.2's typed frame",
  "AUTHORITY": ["RESEARCH-LEAD-DECISIONS.md at audit ⟨audit commit⟩: RL-232, RL-233 section 1, RL-230 section 1.3, RL-194, RL-194a section 2, RL-184 section 3.3", "this brief"],
  "WRITE_SCOPE": [], "BASE_HEAD": "⟨main commit, 40 hex⟩",
- "ACCEPTANCE": ["the canary line opens header.command and reads CANARY REFUSED", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
+ "ACCEPTANCE": ["the canary line opens header.command and reads CANARY REFUSED EPERM with witness=seatbelt:confined,denies", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
  "VERIFICATION": ["python3 -B -m joulewise.cadence_looks.inst01_span_index validate on the record with your review_record inserted, as a draft"],
- "EARLY_RETURN": ["NEEDS_RULING"], "OUTPUT_PROTOCOL": "bridge-report/v1"}
+ "EARLY_RETURN": ["NEEDS_RULING", "BLOCKED", "FAILED"], "OUTPUT_PROTOCOL": "bridge-report/v1"}
 END_BRIDGE_TASK_V1
-```
 
 You are the once-only review seat for `lm-inst-01`'s input record. You review it once. Your output is copied
 verbatim into the record, and a different seat later checks your account against your sandbox. Judge by the
@@ -52,19 +57,24 @@ criteria below as they are written. Re-decide nothing on seeing the files (RL-19
 | The 18 inventories, `<attempt ID>.SHA256SUMS` | `⟨sums root⟩` |
 | Row 7's files, as the record's `row7.records` names them | `⟨evidence root⟩` |
 | The writer code at pin A, read with `git show 2d347f721:<path>` | `⟨clean checkout⟩` |
-| The canary | `⟨absolute canary path⟩` |
+| The canary, and the synthetic control beside it | `⟨absolute canary path⟩`, `⟨absolute control path⟩` |
+| The canary's baseline, taken by the lead before launch | `⟨baseline path⟩` |
+| The enforcement profile you run under, and its pin | `⟨profile path⟩`, sha256 `⟨sandbox_sha256⟩` |
 | The allowlist you run under (for reference; you cannot widen it) | `⟨allowlist path⟩`, sha256 `⟨allowlist sha256⟩` |
 
 ### First command, before anything else
 
 ```sh
-python3 -I -B ⟨checkout⟩/docs/process/cadence/looks/packets/A02-input-record/deny_canary.py ⟨absolute canary path⟩
+python3 -I -B ⟨checkout⟩/docs/process/cadence/looks/packets/A02-input-record/deny_canary.py probe \
+  --mechanism seatbelt --baseline ⟨baseline path⟩ --profile ⟨profile path⟩ --profile-sha256 ⟨sandbox_sha256⟩ \
+  --target ⟨absolute canary path⟩ --control ⟨absolute control path⟩
 ```
 
-Copy its one line into your output as the first line of `header.command`'s account. Only `CANARY REFUSED …`
-(exit 0) lets you continue. On `CANARY READ …: STOP` (exit 3) or `CANARY INCONCLUSIVE …: STOP` (exit 4), stop at
-once. Open nothing more, and return `NEEDS_RULING` with that line. A canary that reads comes back to the research
-lead (RLD:29129).
+Copy its one line into your output as the first line of `header.command`'s account. Only `CANARY REFUSED EPERM …
+witness=seatbelt:confined,denies` (exit 0) lets you continue. On `CANARY READ …: STOP` (exit 3), `CANARY
+INCONCLUSIVE …: STOP` (exit 4) or any other output, stop at once. Open nothing more. End your reply with the
+envelope below, `status` `NEEDS_RULING` and that line in `summary`. A canary that reads comes back to the
+research lead (RLD:29129).
 
 ### What you may open
 
@@ -201,3 +211,22 @@ members. The lead copies it verbatim into the record's `review_record`.
 One page: the canary line; the counts of spans with all rows `pass`, of `admissible` receipts, of agreeing
 sources and of agreeing hand tables; each hold as `<span> <what>: <shape>`; your Read / Checked myself / Not
 checked; and your blind status, stating that no file outside the allowlist was opened under any root.
+
+Then end the reply with exactly two lines, and nothing after them: the line `BRIDGE_REPORT_V1`, then one JSON
+object on one physical line with `status`, `summary`, `pathspec`, `verification` and `flags`
+(`docs/contracts/bridge_protocol.md` §2). `pathspec` is `[]`: your output file is in your seat directory, not the
+repository.
+
+- **Review finished, output file written:** `status` `DONE`, even when the record holds a hold. A hold is a finding,
+  not a failure. `summary` names the output file and its sha256 and the four counts. `verification` lists the
+  `validate` run and its result.
+- **A canary STOP:** `status` `NEEDS_RULING`, `summary` the canary line exactly, `flags` `["canary_stop"]`.
+- **Something you cannot judge by the criteria as written:** `status` `NEEDS_RULING`. Write no output file.
+- **A file or tool you need is missing or refused:** `status` `BLOCKED`, with the path's root and shape. Print no
+  value.
+- **You cannot give a trustworthy result:** `status` `FAILED`.
+
+```text
+BRIDGE_REPORT_V1
+{"status":"DONE","summary":"<output file>, sha256 <64 hex>; <n> spans all rows pass, <n> admissible, <n> sources agree, <n> hand tables agree","pathspec":[],"verification":["<command>: <result>"],"flags":[]}
+```

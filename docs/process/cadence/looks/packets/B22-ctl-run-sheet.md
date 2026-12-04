@@ -5,7 +5,7 @@
 rule (RLD:23893-23907). RL-197's register rows 1-2 and amendments (RLD:23944-23955). RL-230 §6.2 rows 16-23
 (RLD:28907-28914), §6.3 item 5, which closes the DC route if all twelve certificates read `ok` (RLD:28935), and
 §6.5, never cut (RLD:28943-28952). RL-202 §1.6 and §2 (RLD:25253-25273). RL-220 B.2's hold (RLD:26820). RL-190
-§3.10's bytes part (RLD:22531-22533). RL-230 §3.4 (RLD:28695-28696).
+§3.10's bytes part (RLD:22531-22533). RL-230 §3.4 items 1, 2, 5 and 6 (RLD:28695-28700).
 
 Commands are `main`'s at `1e77a4f71` (`scripts/cadence_controls_run.py`, `joulewise/cadence_looks/controls_*.py`).
 Re-read them at the registered head (packet rule 5). The launcher runs only under `python3 -I -B`, from the
@@ -23,12 +23,13 @@ detached, outside any seat, on the bound host (RLD:28952).
 | 5 | The hold-reason list (`lm-ctl-01.hold-reasons.v1.json`, or the instrument's closed enum) has the sha256 cited in Section II | Section II | RLD:25277-25281, 28911 | ⟨⟩ |
 | 6 | **No `ctl01_withheld` event** for ctl in `LOOKS.json`. The instrument observations' `withheld_reason` must be none, and preflight checks it again | ledger; Section I | RLD:22522, 23895, 23907 | ⟨⟩ |
 | 7 | ctl's row is on `main` (`status` `registered`; keys `look_id`, `manifest_path` `docs/process/cadence/looks/lm-ctl-01.json`, `sha256`), in the same PR as the two schemas and the `controls` route row | ledger | RLD:23869, 28908 | ⟨commit⟩ |
-| 8 | Step 18's executing audit by a top-tier seat that built none of it is merged. The `byte_pass` event's receipt equals the audited kernel | ledger `byte_pass`; audit report | RLD:23870, 28909 | ⟨⟩ |
+| 8 | Step 18's executing audit by a top-tier seat that built none of it is merged. Then two separate comparisons, since the receipt's hash is not a kernel hash. **(a) The receipt:** exactly one `byte_pass` event for this look and manifest, and its `receipt_sha256` equals the sha256 of `lm-ctl-01.byte-pass.json` as committed at that event's revision. **(b) The kernel:** the manifest's `pins` for each of `KERNEL_ROLES` equal `controls_book.AUDITED_KERNEL`, the kernel the audit names, and the receipt's `kernel_sha256` map equals the same tuple. `validate-final` runs both (`controls_book._verify_byte_pass`); tick each from its own source | ledger `byte_pass`; the committed receipt; manifest `pins`; audit report | RLD:23870, 28909 | ⟨(a) ⟨receipt sha256⟩; (b) ⟨kernel tuple as the audit names it⟩⟩ |
 | 9 | The seven gate events are on `main` in order, one revision each: `pilot_close`, `pilot_hand_read`, `remainder_close`, `disclosure`, `split_hand_read`, `instrument_read`, `freezing_line`. Their sha256 equal the private bindings' `gates` | ledger | `controls_book.GATE_KINDS` | ⟨⟩ |
 | 10 | **Freeze 2 is current**, and RL-220 B.2's hold is met: no freeze-2 read runs on a `main` that holds ctl's row until the successor reader is audited | RS⟨audit item⟩ | RLD:26820, 28645 | ⟨⟩ |
 | 11 | **Bound host:** the manifest's `execution.host` equals this machine's `hostname` and `execution.uid` equals the run user's. The private bindings file has the manifest's `bindings_sha256` | the run's own check | `controls_run._binding` | ⟨⟩ |
 | 12 | The kit's four values are as issued: doses 128, 256, 512 (two legs each), recovery 600 s, gap 60 s, prefill 2,000 | issued kit | RLD:23882-23885, 23946 | ⟨⟩ |
 | 13 | The RS712 count of ctl's `clock_anchor.status` is posted (Section II carries it) | RS⟨n⟩ | RLD:29307 | ⟨⟩ |
+| 14 | **ctl's own controlling cutoff** is on `main` before ctl's reservation (RLD:28695). RS713 names 2026-12-14 23:59:59 PST. Ed's words in RUN_STATE may move it for `lm-ctl-01` only while ctl's reservation is not made, even after the instrument's is (RLD:28699, 28700). The controlling item is the last such one before ctl's reservation | RUN_STATE | RLD:28695, 28699 | ⟨item, deadline UTC⟩ |
 
 ## 2. Run order
 
@@ -53,10 +54,10 @@ python3 -I -B scripts/cadence_controls_run.py stage2;     echo "exit $?"
 |---|---|---|---|
 | 0 | none | `status` or `validate-final` or `preflight`: passed. `stage1`: written. `stage2`: `PUBLIC.json` published | stage2 → publish (§5.1) |
 | 2 | `REFUSE PREFLIGHT <TOKEN>`, where the token is one of `FREEZE`, `LAYOUT`, `INPUT_BINDING`, `INPUT_CHANNELS`, `INSTRUMENT_HOLD_BINDING`, `PUBLIC_LINK`, `ROSTER_IDENTIFIER` or `CLAIM_SETUP`; or `REFUSE BUSY`; or `REFUSE controls look before read` | Refused before the claim or before the first read. Nothing spent | Refused (§6.2) |
-| 3 | `REFUSE SPENT` | A `first_ctl_read` or `published` event exists, or a valid read-started marker exists | Spent, already (§6.1) |
+| 3 | `REFUSE SPENT` | A `first_ctl_read` or `published` event exists, or a valid read-started marker exists. **Every operation prints this after a successful run too.** Exit 3 says the id is used, not how | Classify it first (§6.1): published, failed or uncertain |
 | 4 | `REFUSE HALF_MADE` | A reservation directory, marker, `PUBLIC.json` or `reserved` event exists without a matching marker | Half-made (§6.3). It goes to the chair, and nothing is cleaned |
-| 1 | `stage2_error` then a type name | Failed after the first read. **Spent**, and no `PUBLIC.json` (RLD:23906) | Spent (§6.1) |
-| none | — | A crash or power loss after the claim | Spent until the chair rules (RLD:19066) | Spent (§6.1) |
+| 1 | `stage2_error` then a type name | Failed after the first read. **Spent**, and no `PUBLIC.json` (RLD:23906) | Failed (§6.1 b) |
+| none | — | A crash or power loss after the claim | Spent until the chair rules (RLD:19066) | Uncertain (§6.1 c) |
 
 ## 3. RL-202's DC route, checked in this order before the GO line
 
@@ -70,7 +71,7 @@ python3 -I -B scripts/cadence_controls_run.py stage2;     echo "exit $?"
 ## 4. The typed go/no-go line (the lead posts it as the item that starts ctl's stage 2)
 
 ```text
-GO lm-ctl-01 stage2 · manifest ⟨sha256⟩ registered at ⟨commit⟩ · instrument PUBLIC.json ⟨sha256⟩ on main, VERIFIED ⟨item⟩ · hold.json ⟨sha256⟩ and edges.json ⟨sha256⟩ = freezing line RL-⟨id⟩ = manifest pins · bytes ruling RL-⟨id⟩ with stanza · certificates 12, ⟨12 ok: DC route closed / codes ⟨…⟩ with disposition ⟨sha256⟩⟩ · hold-reason list ⟨sha256⟩ · no ctl01_withheld · byte_pass ⟨receipt sha256⟩; step-18 audit ⟨PR⟩ · gate events 7/7 · freeze 2 current, RL-220 B.2 met ⟨item⟩ · stage1 event ⟨stage1 sha256⟩ n_legs ⟨⟩ at ⟨commit⟩ · preflight exit 0 at ⟨PST⟩ · host = execution.host, uid = execution.uid · cutoff RS713 (2026-12-14 23:59:59 PST) · main ⟨sha⟩ = ls-remote
+GO lm-ctl-01 stage2 · manifest ⟨sha256⟩ registered at ⟨commit⟩ · instrument PUBLIC.json ⟨sha256⟩ on main, VERIFIED ⟨item⟩ · hold.json ⟨sha256⟩ and edges.json ⟨sha256⟩ = freezing line RL-⟨id⟩ = manifest pins · bytes ruling RL-⟨id⟩ with stanza · certificates 12, ⟨12 ok: DC route closed / codes ⟨…⟩ with disposition ⟨sha256⟩⟩ · hold-reason list ⟨sha256⟩ · no ctl01_withheld · byte_pass ⟨receipt sha256⟩; step-18 audit ⟨PR⟩ · gate events 7/7 · freeze 2 current, RL-220 B.2 met ⟨item⟩ · stage1 event ⟨stage1 sha256⟩ n_legs ⟨⟩ at ⟨commit⟩ · preflight exit 0 at ⟨PST⟩ · host = execution.host, uid = execution.uid · cutoff for lm-ctl-01: ⟨controlling item, §1 row 14⟩ ⟨deadline PST⟩ = ⟨deadline UTC⟩ · main ⟨sha⟩ = ls-remote
 ```
 
 ```text
@@ -88,24 +89,51 @@ PUBLISHED lm-ctl-01 · stage2 exit 0 at ⟨PST⟩ on the bound host · PUBLIC.js
 `PUBLIC.json` is exactly the five fields of RL-197 §3 item 2 (RLD:23904; `lm-ctl-01.output.schema.json`). The
 qualifier word and every number stay private until chair ruling 3 (B23).
 
-### 5.2 Verify (GitHub activity log; the same procedure as A14 §3.2)
+### 5.2 Verify (GitHub activity log; the same tool as A14 §3.2, with ctl's own deadline)
+
+Two things must be on `main` before this notice: the `published` event for this manifest and stage 1, and the
+exact `PUBLIC.json` at its path with the published sha256. Check both on the fetched tip:
+`git show origin/main:⟨ctl PUBLIC.json path⟩ | shasum -a 256` equals ⟨published sha256⟩, and the ledger at
+`origin/main` holds the `published` event. Then, after ctl's deadline has passed:
 
 ```sh
+git fetch origin main
 gh api -X GET repos/mpmdw/JouleWise/activity -f ref=refs/heads/main -f per_page=100 --paginate \
-  --jq '.[] | [.timestamp, .activity_type, .before, .after, .id] | @tsv'
-# earliest entry whose `after` holds ⟨ctl PUBLIC.json path⟩ with sha256 ⟨⟩
+  --jq '.[] | tojson' > ⟨activity jsonl⟩
+python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py --look lm-ctl-01 --activity ⟨activity jsonl⟩ \
+  --deadline ⟨ctl's controlling deadline, UTC (§1 row 14)⟩ --path ⟨ctl PUBLIC.json path⟩ \
+  --sha256 ⟨published sha256⟩ --repo "$PWD"; echo "exit $?"
+# 0 IN, 1 OUT, 4 NO DECISION (to the chair; nothing is decided)
 ```
 
 ```text
-VERIFIED lm-ctl-01 on main · PUBLIC.json ⟨path⟩ sha256 ⟨⟩ first in ⟨after commit⟩ · GitHub activity ⟨id⟩ ⟨activity_type⟩ at ⟨timestamp Z⟩ = ⟨PST⟩ · cutoff RS713 2026-12-15T07:59:59Z · ⟨IN / OUT⟩ · decided by date only (RLD:28696)
+VERIFIED lm-ctl-01 · ⟨IN / OUT⟩ · controlling cutoff ⟨item⟩ ⟨deadline UTC⟩ = ⟨PST⟩ · main at the deadline: GitHub activity ⟨id⟩ ⟨activity_type⟩ at ⟨timestamp Z⟩, after ⟨commit⟩ · PUBLIC.json ⟨path⟩ sha256 ⟨⟩ ⟨present / absent⟩ in that tree · published event at ⟨commit⟩ · activity log sha256 ⟨⟩ · decided by date only (RLD:28696)
 ```
 
 ## 6. Spent, refused and half-made notices
 
-### 6.1 Spent (exit 1, exit 3, or an uncertain start)
+### 6.1 A used id: published, failed or uncertain (exit 1, exit 3, or no exit)
+
+The id is never reused and nothing is retried, whichever branch applies (RLD:23906, 19066). Exit 3 alone does not
+pick the branch. The lead classifies it from the ledger on `origin/main`, the public path, and what stage 2
+printed, and posts exactly one of these:
+
+**(a) Already published.** There is a `published` event for this manifest and stage 1, and `PUBLIC.json` with the
+published sha256 is on `main`. This is the normal state after §5.1. Exit 3 here is expected, and no new notice is
+posted. The PUBLISHED and VERIFIED notices stand.
+
+**(b) Failed read.** Stage 2 exited 1 with `stage2_error`. Or the ledger holds `first_ctl_read` with no `published`
+event, and no `PUBLIC.json` exists for ctl, on `main` or at the public path:
 
 ```text
-SPENT lm-ctl-01 · ⟨exit 1 "stage2_error" ⟨TypeName⟩ / exit 3 "REFUSE SPENT" / uncertain: ⟨observed⟩⟩ at ⟨PST⟩ · no PUBLIC.json · the reservation stays in place and the id is not reused (RLD:23906, 19066) · to the research lead · Paper 1: S-7 form 4 for ctl (B23)
+SPENT lm-ctl-01 · failed read: ⟨exit 1 "stage2_error" ⟨TypeName⟩ / exit 3 with first_ctl_read and no published event⟩ at ⟨PST⟩ · no PUBLIC.json on main or at the public path · the reservation stays in place and the id is not reused (RLD:23906, 19066) · to the research lead · Paper 1: B23's failed-read branch for ctl
+```
+
+**(c) Uncertain.** Any other combination: no exit code, a crash or power loss after the claim, a read-started marker
+with no event, a `published` event without the file on `main`, or a file without the event:
+
+```text
+SPENT-UNCERTAIN lm-ctl-01 · observed: ⟨exit code or none; events present; marker present; PUBLIC.json present where⟩ at ⟨PST⟩ · nothing removed or renamed, no retry · to the chair, who rules what happened before Paper 1 takes a branch (RLD:19066)
 ```
 
 ### 6.2 Refused (exit 2)

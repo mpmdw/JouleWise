@@ -21,7 +21,7 @@ record file, never into this page.
 | `marker_enc_sha256` | The marker's encrypted-archive digest field | ⟨64 hex⟩, `MISSING` or `NOT IN MARKER` | Cited |
 | `outer_sha256_lines` | The two lines of `<plan>.outer.sha256`, verbatim | ⟨two lines⟩ or `MISSING` | One line carries `sums_sha256`. Cited only (RL-195 §2.2) |
 | `original_directory` | The raw attempt directory's literal name: attempt ID, `-`, UTC stamp | ⟨name⟩, `GONE` or `MISSING` | Row 1 matches the receipt's directory by this name, so the restore keeps it |
-| `witnesses` | For `marker`, `outer_sha256` and `original_directory`: `{source, disposition}` | ⟨source⟩; `agrees`, `contradicts` or `unavailable` | The validator recomputes the disposition. A contradiction is recorded, never dropped, and holds the record |
+| `witnesses` | For `marker`, `outer_sha256` and `original_directory`: `{source, disposition}` | ⟨source⟩; `agrees`, `contradicts` or `unavailable` | The validator recomputes the disposition. A contradiction is recorded, never dropped, and holds the record. The `original_directory` witness compares this name with the directory the review seat records. Before the review it can only be `unavailable` (or the whole `witnesses` left `TODO_MAGISTRATE`), and it settles after the review (README step 8). Every other `chain` field stays as launched (04 §6) |
 
 Magistrate item text (posted by the lead as a typed item, then filled in the Check): "Fill `chain[*]` of the
 `lm-inst-01` input record at ⟨record commit⟩ for the 18 spans, from inventories, markers and `outer.sha256` files
@@ -49,13 +49,16 @@ hand_tables`. The seat leaves the three pins `TODO_REVIEW_SEAT`, and the lead re
 
 ## D. Already filled in the draft: do not retype
 
-| Member | Content | Cite |
-|---|---|---|
-| `span_index` | 18 rows, closed by `INDEX_SHA256` | RLD:29097 |
-| `arg_named_spans` | The two spans launched under `13:14-13:15` | RLD:28602, 29111 |
-| `lost_positions` | `f2-inst-02` L005 and `f2-inst-03` L007, `not_qualified:loaded`. Each with its cause, the flag set before any read, and the remaining count of its cell | RLD:23194-23200; RS462, RS467, RS471, RS479, RS480 |
-| `row7.required_spans` | The two spans with an exclusion | RLD:28931 |
-| `row7.piece1_hand_read` | RS411's record, signed at RS473, the late-signature deviation line | RLD:22443-22445 |
+The draft carries these, and the validator checks them against their rulings. This page restates none of their
+content. Read each from the committed record and its cite.
+
+| Member | What it holds | Content | Cite |
+|---|---|---|---|
+| `span_index` | The closed index | ⟨as committed; closed by `INDEX_SHA256`⟩ | RLD:29097 |
+| `arg_named_spans` | The spans whose Check printed the ARG window, by name, in index order | ⟨as committed⟩ | RLD:28602, 29111 |
+| `lost_positions` | Each lost position: kit, leg, disposition, flag, cause items, sentences, cell and remaining count | ⟨as committed; each entry as the ruling words it⟩ | RLD:23194-23200; ⟨the RS items the ruling cites⟩ |
+| `row7.required_spans` | The spans with an exclusion | ⟨as committed⟩ | RLD:28931 |
+| `row7.piece1_hand_read` | Piece 1's hand-read record and its signature line | ⟨as committed⟩ | RLD:22443-22445 |
 
 ## E. Final
 

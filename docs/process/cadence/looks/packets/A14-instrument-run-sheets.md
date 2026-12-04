@@ -49,11 +49,30 @@ python3 -B scripts/cadence_description_run.py stage1 --repo "$PWD" --look-id lm-
 reason sits under its category, and `n_legs` equals `qualified` (RLD:23185). The dropped and not-qualified lists
 equal the cold ruling's (A13 §2).
 
-**(b) Span by span, against #988's projection** (A02/01 §6, ⟨projection sha256⟩) (RLD:29170):
+**(b) Span by span, against #988's projection of the manifest-pinned record** (RLD:29170)
 
-| Stage-1 evidence `spans[<span>]` | Projection `spans[*]` with that `span_id` | Equal |
+**The projection to compare with.** A02's step-4 projection ran on an earlier draft of the record, before row 7
+and the review. So this comparison uses a projection of the **exact record the final manifest pins**
+(`inputs.record`), made with `project` after the review's fixtures are gone from the copy (A02/04 §3). Record
+its invocation, because the projection's spans do not carry the record's digest:
+
+| Provenance | Value |
+|---|---|
+| Command, verbatim | `python3 -B -m joulewise.cadence_looks.inst01_span_index project ⟨record path⟩ --manifest ⟨path⟩ --root ⟨restore root⟩ --sums ⟨sums root⟩ --out ⟨path⟩` ⟨as run, with its `OK …` line⟩ |
+| Record passed to it | ⟨path⟩, sha256 ⟨64 hex⟩. This must equal the final manifest's `inputs.record.sha256` |
+| Manifest passed to it | ⟨path⟩, sha256 ⟨64 hex⟩. This must equal the row's `manifest_sha256` |
+| Projection file | ⟨private path⟩, sha256 ⟨64 hex⟩ |
+| Code | `inst01_span_index.py` at ⟨commit⟩ |
+
+The `project` command writes `input_record_sha256` into the file, as the sha256 of the record it was given
+(`inst01_span_index.py:1851`). The `project()` function's own result has no such member (`:1607`). So that field
+counts only together with the invocation above.
+
+| Stage-1 evidence | Compared with | Equal |
 |---|---|---|
-| the key | `span_id`; the 18 keys equal the 18 span IDs, none missing and none extra | ⟨✓⟩ |
+| top level `input_record_sha256` | The final manifest's `inputs.record.sha256`, and the sha256 of the record passed to `project` above (the file's `input_record_sha256` field) | ⟨✓⟩ |
+| top level `span_index_sha256` | `INDEX_SHA256` in `inst01_span_index.py`, the canonical pin RL-232 §1.2 closes (RLD:29097). Also check that the final record's index hashes to it: `python3 -B -c 'import sys; from joulewise.cadence_looks import inst01_span_index as si; d = si.load_record(open(sys.argv[1], "rb").read(), final=True); print(si.canonical_sha256(d["span_index"]) == si.INDEX_SHA256)' ⟨final record⟩` prints `True` | ⟨✓⟩ |
+| `spans[<span>]`, the key | Projection `spans[*].span_id`. The 18 keys equal the 18 span IDs, none missing and none extra | ⟨✓⟩ |
 | `span_id_source` | `span_id_source` (both `issued_item`) | ⟨✓⟩ |
 | `receipt` = `ops/<dir>/runner_receipt.json` | `<dir>` = `receipt_directory` | ⟨✓⟩ |
 | `receipt_sha256` | `receipt_sha256` | ⟨✓⟩ |
@@ -62,7 +81,6 @@ equal the cold ruling's (A13 §2).
 | `check_item` | `check_item.number` | ⟨✓⟩ |
 | `batch_windows` | `batch_windows` | ⟨✓⟩ |
 | `row7_sample` | `span_id` is one of the record's five | ⟨✓⟩ |
-| top level `input_record_sha256`, `span_index_sha256` | the projection's `input_record_sha256`; `INDEX_SHA256` | ⟨✓⟩ |
 
 Synthetic cases to try on the comparison before the day: one span missing, one span extra, one leg reordered, one
 receipt digest changed, one batch window changed. Each must print a difference.
@@ -90,7 +108,7 @@ once more, immediately before the reservation.
 ### 1.5 The typed go/no-go line (the lead posts it as the item that starts stage 2)
 
 ```text
-GO lm-inst-01 stage2 · manifest ⟨sha256⟩ · cold RL-⟨id⟩ · stage1 artifact ⟨commit⟩ sha256 ⟨⟩, evidence sha256 ⟨⟩ · row stage1_committed ⟨commit⟩ · terminal positions 36 (q ⟨⟩, nq ⟨⟩, dropped ⟨⟩) = cold lists · spans 18/18 equal to #988 projection ⟨sha256⟩ (RL-233 §1.6) · positions_sha256 ⟨⟩ = stamps notice ⟨record sha256⟩ (RL-236 §1.5) · freeze 2 at stage 1: main ⟨commit⟩, coefficients ⟨sha256⟩ (rechecked by stage 2 at the reservation) · host ⟨hw1:…⟩ = row · cutoff RS713 (2026-12-14 23:59:59 PST) · main ⟨sha⟩ = ls-remote
+GO lm-inst-01 stage2 · manifest ⟨sha256⟩ · cold RL-⟨id⟩ · stage1 artifact ⟨commit⟩ sha256 ⟨⟩, evidence sha256 ⟨⟩ · row stage1_committed ⟨commit⟩ · terminal positions 36 (q ⟨⟩, nq ⟨⟩, dropped ⟨⟩) = cold lists · spans 18/18 equal to #988 projection ⟨sha256⟩ (RL-233 §1.6) · positions_sha256 ⟨⟩ = stamps notice ⟨record sha256⟩ (RL-236 §1.5) · freeze 2 at stage 1: main ⟨commit⟩, coefficients ⟨sha256⟩ (rechecked by stage 2 at the reservation) · host ⟨hw1:…⟩ = row · cutoff for lm-inst-01: ⟨controlling item, from A10 row 9⟩ ⟨deadline PST⟩ = ⟨deadline UTC⟩ · main ⟨sha⟩ = ls-remote
 ```
 
 ```text
@@ -102,8 +120,10 @@ NO-GO lm-inst-01 stage2 · ⟨the failed check: 1.4(a)/(b)/(c)/(d) or a precondi
 ### 2.1 Preconditions
 
 - [ ] The GO line of §1.5 is on `main`.
-- [ ] RS713, the cutoff item, is on `main` before this reservation (RLD:28695). It is: Ed's cutoff 2026-12-14
-      23:59:59 PST.
+- [ ] The controlling cutoff item for `lm-inst-01` is on `main` before this reservation (RLD:28695), and recorded
+      in A10 row 9: ⟨item⟩, ⟨deadline⟩. RS713 names 2026-12-14 23:59:59 PST. Only Ed's words in RUN_STATE move a
+      cutoff, and only for a look whose reservation has not been made (RLD:28699). So once this reservation is
+      made, this look's cutoff is fixed.
 - [ ] Host state as in §1.1. Nothing else loads the machine for the run (RLD:21024). An interruption spends the id.
 - [ ] No `RESTRICTED/` and no `PUBLIC.json` exists for `lm-inst-01` on this host (RLD:19066).
 
@@ -144,26 +164,36 @@ PUBLISHED lm-inst-01 · stage2 exit 0 at ⟨local time PST⟩ on host ⟨hw1:…
 `stage1_sha256` and `n_legs` (RLD:22487), plus RL-194b's `n_interval_ledger_mismatch` (RLD:23382), as in
 `lm-inst-01.output.schema.json` at `5b0e53dfc`. They are words, hashes and integers, and no float (RLD:18933).
 
-### 3.2 Verify notice: the push time comes from GitHub's activity log
+### 3.2 Verify notice: `main` at this look's controlling cutoff, by GitHub's activity log
 
-Inclusion in Paper 1 is decided by **GitHub's activity log**, not by a commit date (RLD:28696; RS713).
+A look is in if and only if its `PUBLIC.json` is on `main` **at the cutoff**, by GitHub's activity log
+(RLD:28696). That is presence at the deadline, not first presence: a file pushed before the deadline and removed
+by it is out. The deadline is this look's own controlling cutoff (A10 row 9), not a shared one: Ed may move a
+cutoff only for a look whose reservation has not been made (RLD:28699), and the two looks are judged separately
+(RLD:28700).
+
+Run it after the deadline has passed:
 
 ```sh
-P=⟨repo path of PUBLIC.json⟩; SHA=⟨PUBLIC.json sha256⟩
+git fetch origin main
 gh api -X GET repos/mpmdw/JouleWise/activity -f ref=refs/heads/main -f per_page=100 --paginate \
-  --jq '.[] | [.timestamp, .activity_type, .before, .after, .id] | @tsv' > ⟨activity tsv⟩
-# The earliest entry whose `after` tree holds P with the published bytes:
-while IFS=$'\t' read -r ts kind before after id; do
-  git cat-file -e "$after:$P" 2>/dev/null && \
-  [ "$(git show "$after:$P" | shasum -a 256 | cut -c1-64)" = "$SHA" ] && echo "$ts $kind $after $id"
-done < ⟨activity tsv⟩ | sort | head -1
+  --jq '.[] | tojson' > ⟨activity jsonl⟩
+python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py --look lm-inst-01 --activity ⟨activity jsonl⟩ \
+  --deadline ⟨controlling deadline, UTC: RS713's is 2026-12-15T07:59:59Z⟩ --path ⟨repo path of PUBLIC.json⟩ \
+  --sha256 ⟨PUBLIC.json sha256⟩ --repo "$PWD"; echo "exit $?"
 ```
 
-Checked on 2026-12-04: the endpoint returns `timestamp` (UTC, `Z`), `activity_type` (`push`, `pr_merge`, …),
-`before`, `after`, `ref` and `id` for `refs/heads/main`. Fetch `main` first, so every `after` is local.
+The tool takes the state of `main` at the deadline as the `after` commit of the last activity at or before it (an
+activity stamped exactly at the deadline counts as before it), and checks that tree for the path with the
+published bytes. Exit 0 is `IN`, exit 1 is `OUT`. Exit 4 is `NO DECISION`. It gives that when the log does not
+reach the deadline, has a gap across it, or is behind `main`'s tip, when the tree is not available locally, or when
+the path holds other bytes. Nothing is decided then, and the line goes to the chair with the activity file's
+sha256. Checked on 2026-12-04: the endpoint returns `id`, `timestamp` (UTC, `Z`), `activity_type`, `before`,
+`after` and `ref` for `refs/heads/main`. Synthetic histories, including the first-presence case, are in
+`tests/contracts/cadence_looks/test_align_packet_seat_tools.py`.
 
 ```text
-VERIFIED lm-inst-01 on main · PUBLIC.json ⟨path⟩ sha256 ⟨⟩ first in ⟨after commit⟩ · GitHub activity ⟨id⟩ ⟨activity_type⟩ at ⟨timestamp Z⟩ = ⟨PST⟩ · cutoff RS713 2026-12-15T07:59:59Z · ⟨IN: at or before the cutoff / OUT: after the cutoff⟩ · decided by date only (RL-230 §3.4 item 2)
+VERIFIED lm-inst-01 · ⟨IN / OUT⟩ · controlling cutoff ⟨item⟩ ⟨deadline UTC⟩ = ⟨PST⟩ · main at the deadline: GitHub activity ⟨id⟩ ⟨activity_type⟩ at ⟨timestamp Z⟩, after ⟨commit⟩ · PUBLIC.json ⟨path⟩ sha256 ⟨⟩ ⟨present / absent⟩ in that tree · activity log sha256 ⟨⟩ · decided by date only (RL-230 §3.4 item 2)
 ```
 
 ## 4. Spent and refused notices

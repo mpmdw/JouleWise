@@ -40,12 +40,25 @@ The skeleton below is the public line. Each ⟨⟩ is filled by the chair from t
 
 ### I.1 Kit values, fixed before the read (RLD:23882-23885, 23946)
 
-| Value | As issued | What RL-187 §3.7's rule, applied to this read, would have set |
+The kit was issued with fixed values, and they stay fixed (RLD:23946, 23951-23954). The third column below is the
+counterfactual: what RL-187 §3.7's rule would have set from this read. Fill it by the operative table itself, not
+by a summary of it. It is RL-187 §3.7, verbatim:
+
+<!-- verbatim RLD:21797-21802 begin -->
+| Value | Rule, fixed now |
+|---|---|
+| The three hidden doses | 128, 256, 512 unless 128 is under the floor on both the GPU rail and DC-in (RLD:21342). **"Under the floor" on a channel** means 128 is less than the median, over qualified legs with a value, of the 10 s floor in tokens (`gain.json`, IN:53; RLD:19426). **If raised,** the doses are 2ᵏ × (128, 256, 512) for the smallest k in {1, 2} at which the lowest dose is not under on at least one of the two channels. If k = 2 fails, no kit is issued and it returns to me |
+| Recovery seconds | Five times the return time, within [120, 600] (RLD:21343). **The return time** is the largest over qualified legs and the three channels. A value censored as "under" a bound counts as the bound. A leg that never returns in its stream sets 600 |
+| Split gap | 10 s if at least five times the decode-end lag, else five times the lag rounded up (RLD:21357). **The lag** is the largest over qualified legs. **If any is "over 1 s",** the gap is the larger of 10 s and the return time above rounded up, and at most 60 s |
+| Prefill size | 2,000 if the stage-1 roster holds qualified legs at 2,000; else the nearest size it does hold. The candidate's roster has 256, 2,000 and 19,458 (IN:57) |
+<!-- verbatim end -->
+
+| Value | As issued | What the rule above, applied to this read, would have set: fill each with its deciding condition |
 |---|---|---|
-| Hidden doses | 128, 256, 512, two legs each | ⟨128, 256, 512 / 2ᵏ × (128, 256, 512) with k = ⟨1 or 2⟩ / k = 2 fails: withheld (I.6)⟩ |
-| Recovery | 600 s | ⟨5 × return time within [120, 600] s⟩ |
-| Split gap | 60 s | ⟨10 s, or 5 × lag rounded up; or, if any lag is "over 1 s", the larger of 10 s and the return time, at most 60 s⟩ |
-| Prefill | 2,000 | ⟨2,000 / the nearest size the roster holds; caption `prefill_unmatched`⟩ |
+| Hidden doses | 128, 256, 512, two legs each | ⟨Under the floor on the GPU rail: yes/no. On DC-in: yes/no. A channel with no floor is not under (RLD:22515). Raised only if under on **both**. If raised: the smallest k in {1, 2} at which 2ᵏ × 128 is not under on at least one channel, giving 2ᵏ × (128, 256, 512). If k = 2 fails: `dose_under_floor_at_k2` (I.6)⟩ |
+| Recovery | 600 s | ⟨The return time: the largest over qualified legs and the three channels, an "under" bound counting as the bound, 600 for a leg that never returns. Then 5 × that, held within [120, 600] s⟩ |
+| Split gap | 60 s | ⟨The lag: the largest over qualified legs. If no lag is "over 1 s": 10 s when 10 ≥ 5 × lag, else 5 × lag rounded up. If any is "over 1 s": the larger of 10 s and the return time rounded up, at most 60 s⟩ |
+| Prefill | 2,000 | ⟨2,000 if the stage-1 roster holds qualified legs at 2,000. Else the nearest size it does hold, and the print carries `prefill_unmatched` (RLD:23884). None held: `no_prefill_size` (I.6)⟩ |
 
 The kit is not changed by the third column. No leg is re-run or replaced (RLD:23888). If the dose rule would have
 raised the doses, B23 adds S-5's under-floor sentence, and whether six more hidden legs run comes back to the
@@ -65,18 +78,19 @@ chair (RLD:23889-23891).
 - [ ] Every contributing leg's anchor is `bounded`. The lag prints plainly.
 - [ ] Some contributing leg's anchor is not `bounded`. **Either** the lag prints with its placement method beside
       it: "⟨lag⟩ (rail trace placed by ⟨method⟩)". **Or** it is withheld: "withheld: the rail trace's placement is not
-      bounded for ⟨n⟩ contributing legs". The choice does not depend on the lag's value.
+      bounded for ⟨n⟩ contributing legs". The choice does not depend on the lag's value. Both quoted forms are this
+      packet's template wording: RLD:29303 fixes the choice and its reason, not these words.
 
 ### I.3 Null cases (RL-190 §3.9, RLD:22513-22522)
 
 | What the read lacks | The line says |
 |---|---|
 | A floor on one of the GPU rail and DC-in | ⟨channel⟩ floor: not available (⟨reason⟩). Doses stay 128, 256, 512 |
-| A floor on DC-in from every qualified leg | `ctl01_withheld` `no_dc_in_floor` (I.6) |
+| Any usable DC-in floor: no qualified leg has one | `ctl01_withheld` `no_dc_in_floor` (I.6) |
 | Any return time | Recovery is 600 s |
 | Any decode-end lag | The "over 1 s" branch of the gap rule |
 | A qualified prefill size | `ctl01_withheld` `no_prefill_size` (I.6) |
-| The rail sum, by a `rail_manifest` mismatch | "The rail sum was absent." The rail-sum prints are null and go to the chair. The line is not held |
+| The rail sum, by a `rail_manifest` mismatch | That the rail sum was absent (RLD:22520 fixes the content; the words are the chair's). The rail-sum prints are null and go to the chair. The line is not held |
 
 Null reasons are the enum of the instrument's pinned restricted schema, plus `no_matched_floor` (RLD:23908, 25277).
 
@@ -84,8 +98,10 @@ Null reasons are the enum of the instrument's pinned restricted schema, plus `no
 
 - `hold.json` sha256 ⟨64 hex⟩ and `edges.json` sha256 ⟨64 hex⟩ (RLD:22484). These two are the values ctl's manifest
   pins as `hold` and `edges` (Section II, II.3).
-- **RL-169's rehearsal-energy line** (RLD:22486): "Rehearsal energy for `lm-inst-01`: ⟨date⟩, executor ⟨commit⟩,
-  final manifest ⟨sha256⟩, `PUBLIC.json` ⟨sha256⟩." It carries no value.
+- **RL-169's rehearsal-energy line** (RLD:22486). That ruling line fixes its content, which is the date, the
+  executor's commit, the final manifest's sha256 and `PUBLIC.json`'s sha256. The packet's template wording is
+  "Rehearsal energy for `lm-inst-01`: ⟨date⟩, executor ⟨commit⟩, final manifest ⟨sha256⟩, `PUBLIC.json` ⟨sha256⟩."
+  It carries no value.
 - **The deviation log** (`lm-inst-01-DEVIATIONS.md`, ⟨sha256⟩) carries RL-234 §8's five rows (RLD:29296-29301) and
   the piece-1 section unchanged. The read adds no row.
 
