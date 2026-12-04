@@ -48,6 +48,7 @@ RUNNER_KIND = "cadence-legs-v1"
 LEG_IDS_PATTERN = re.compile(r"L\d{3,4}(?:,L\d{3,4})*")
 BATCH_WINDOW_PATTERN = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d")
 RUNNER = "scripts/cadence_legs_runner.py"
+R1_CLEANUP_GRACE_S = 180
 
 
 def cadence_plan(kit: Path, legs: str | None = None, batch_window: str | None = None,
@@ -174,7 +175,7 @@ def launch(args) -> None:
         "StandardOutPath": str(job / "stdout.log"), "StandardErrorPath": str(job / "stderr.log"),
         # As r1-smoke: cover the runner's teardown plus the outer helper's TERM grace, and run
         # Interactive like the night templates (RUN_STATE 274).
-        "ExitTimeOut": 2 * base.R1_CLEANUP_GRACE_S + 40, "ProcessType": "Interactive",
+        "ExitTimeOut": 2 * R1_CLEANUP_GRACE_S + 40, "ProcessType": "Interactive",
     }
     plist.write_bytes(plistlib.dumps(job_spec))
     with base.fence_lock(root):
@@ -222,7 +223,7 @@ def run_until_deadline(args) -> int:
     for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(signum, interrupted)
     try:
-        remaining = args.deadline - time.time() - base.R1_CLEANUP_GRACE_S - 10
+        remaining = args.deadline - time.time() - R1_CLEANUP_GRACE_S - 10
         child = subprocess.Popen(runner["argv"], env=os.environ.copy())
         return child.wait(timeout=max(0, remaining))
     finally:
@@ -231,7 +232,7 @@ def run_until_deadline(args) -> int:
         if child is not None and child.poll() is None:
             child.terminate()
             try:
-                child.wait(timeout=base.R1_CLEANUP_GRACE_S)
+                child.wait(timeout=R1_CLEANUP_GRACE_S)
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()

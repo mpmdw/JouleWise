@@ -33,15 +33,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from joulewise.align.apple import powermode, v4_registration as reg
+from joulewise.align.apple import cadence_r1_registration as reg, powermode
 from joulewise.b5 import driver
 from joulewise.cadence import meter
-from scripts import align_r1_rehearsal as r1, launch_align_r0 as launcher, run_night as night
+from scripts import cadence_r1_rehearsal as r1, launch_align_r0 as launcher, run_night as night
 
 # The parent reserves another 190 s for emergency teardown before the fence
 # expires. Work stops 180 s earlier still: part-group proof (70 s), meter
 # proof (up to 90 s), and bounded Automatic setter/readback (20 s).
-WORK_RESERVE_S = 2 * launcher.R1_CLEANUP_GRACE_S + 10
+R1_CLEANUP_GRACE_S = 180
+WORK_RESERVE_S = 2 * R1_CLEANUP_GRACE_S + 10
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 
@@ -306,18 +307,22 @@ def soak_seconds():
     return float(next(d for name, _kind, d, _c in r1.phase_plan() if name == "idle_soak"))
 
 
+def r1_soak_cap_s():
+    return soak_seconds() + 150
+
+
 def soak_child(output, inputs, *, bound_config=None):
     """RL-94: the night's idle-soak path, verbatim, for this config's gate pair.
 
     Same invocation, contract check, settled-slope refusal and reference
-    writer as align_r1_rehearsal's idle_soak; one attempt, no redo.
+    writer as cadence_r1_rehearsal's idle_soak; one attempt, no redo.
     """
     if bound_config is None:
         reg.verify_r1_executed_sources(ROOT, {"executed_commit": r1.executed_commit(ROOT)})
         argv = r1.runtime_argv_from_inputs(inputs)
     else:
         # N1 has already checked its own checkout and the kit-bound config.
-        argv = [sys.executable, "-B", str(ROOT / "scripts/align_r1_runtime.py"), "--config", str(bound_config)]
+        argv = [sys.executable, "-B", str(ROOT / "scripts/cadence_r1_runtime.py"), "--config", str(bound_config)]
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     def overlaps_batch(_delay):
@@ -367,7 +372,7 @@ class PartDeadline(night._WindowDeadline):
 def part(args, which, feeds, *, on_start=lambda: None):
     argv = part_argv(args, which)
     if which == "soak":
-        cap = launcher.r1_soak_cap_s()
+        cap = r1_soak_cap_s()
     elif which == "C":
         cap = launcher.r1_part_c_cap_s()
     else:

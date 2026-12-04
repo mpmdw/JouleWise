@@ -1,6 +1,6 @@
 """WP15 R1 runtime: one ALIGN v4 R1 segment per invocation.
 
-The R1 driver (``scripts/align_r1_rehearsal.py``) runs, once per segment,
+The R1 driver (``scripts/cadence_r1_rehearsal.py``) runs, once per segment,
 
     <runtime argv> --r1-kind KIND --output DIR [--duration-s N] [--soak-reference FILE]
 

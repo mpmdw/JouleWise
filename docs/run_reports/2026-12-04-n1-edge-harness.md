@@ -36,7 +36,10 @@ kit determinism, pin-A fence refusals and legacy-path regression checks.
 Both existing cadence kinds reproduced their pin-A synthetic plan, receipt,
 stage journal, leg spec, leg record and leg summary bytes. The first hosted
 fence check identified the powermetrics source pin. N1 now gets the live
-reference through its own module and the existing powermetrics source
-matches main byte for byte.
+reference through its own module. The N1 registry keeps the existing
+controller, adapter and launcher bytes at main and the pin-A R1 helpers use
+cadence-specific module names. The existing HAZARD refusal and battery
+guards retain their original allowlists. The Part C fixture keeps its
+existing import boundary.
 The full suite runs in hosted CI. Gate evidence belongs on the full-tier
 PR body and the final head/CI record is in the seat report.

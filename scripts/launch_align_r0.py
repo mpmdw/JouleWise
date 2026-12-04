@@ -37,13 +37,6 @@ DISPLAY_SLEEP_DWELL_S = 300
 # a real run; the record carries both the dwell used and the constant.
 DISPLAY_DWELL_TEST_ENV = "JOULEWISE_R0_TEST_DISPLAY_DWELL_S"
 DISPLAY_PREP_ENV = "JOULEWISE_R0_DISPLAY_PREP"
-R1_CLEANUP_GRACE_S = 180
-
-
-def r1_soak_cap_s() -> float:
-    from joulewise.align.apple.r1_phase_table import phase_plan
-
-    return float(next(duration for name, _kind, duration, _cap in phase_plan() if name == "idle_soak")) + 150
 
 
 def positive_seconds(value: str) -> float:

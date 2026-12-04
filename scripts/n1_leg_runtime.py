@@ -16,6 +16,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from joulewise import adapters
+from joulewise.adapters.n1_mlx import N1Registry
+from joulewise.adapters.n1_timing import EdgeOptions
 from joulewise.cadence import n1_edge as n1
 from joulewise.clock import SystemClock
 from joulewise.controller import run_benchmark, cooldown_gate
@@ -135,18 +137,17 @@ def run_leg(args):
         raise ValueError("N1 requires Part 1 idle admission, cooldown and post-window dwell")
     args.output.mkdir()
     os.environ.update({
-        "JOULEWISE_N1_ARM": spec["arm"],
-        "JOULEWISE_N1_START_PHASE": str(spec["phase_cmd"]),
-        "JOULEWISE_N1_SEED": str(spec["seed"]),
-        "JOULEWISE_N1_PROMPT_TOKENS": str(n1.WORKLOADS[spec["workload"]]),
-        "JOULEWISE_N1_OBSERVED_ORIGIN": str(args.observed_origin),
         "JOULEWISE_CAMPAIGN_POLICY_PATH": str(policy_path),
         "JOULEWISE_CAMPAIGN_POLICY_SHA256": inputs["policy"]["sha256"],
     })
     clock = SystemClock()
     row = n1.run_row(spec, "failed")
     config = replace(config, run_id=row["run_id"])
-    bundle, result = run_benchmark(config, args.output, clock)
+    registry = N1Registry(
+        clock, EdgeOptions(spec["arm"], spec["phase_cmd"], spec["seed"]),
+        n1.WORKLOADS[spec["workload"]], args.observed_origin,
+    )
+    bundle, result = run_benchmark(config, args.output, clock, registry=registry)
     evidence = timing_row(bundle)
     cooldown = "unavailable"
     if result.idle_baseline is not None and result.idle_baseline.idle_window_suspect is False:

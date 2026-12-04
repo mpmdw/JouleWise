@@ -5,7 +5,7 @@
         --leg-spec SPEC.json --r1-kind cadence-leg --output DIR --soak-reference FILE
 
 Prints one JSON object on stdout and writes DIR/runtime_result.json and the
-terminal DIR/runtime_custody.json, exactly as ``scripts/align_r1_runtime.py``
+terminal DIR/runtime_custody.json, exactly as ``scripts/cadence_r1_runtime.py``
 does. The implementation is ``joulewise.align.apple.cadence_leg``. Started only
 by ``scripts/cadence_legs_runner.py``.
 """

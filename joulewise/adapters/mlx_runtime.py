@@ -24,9 +24,6 @@ from pathlib import Path
 from typing import Any
 
 from joulewise.adapters.suite_control import SuiteItemResult, execute_suite
-from joulewise.adapters.n1_timing import (
-    ARM_ENV, ARMS, EdgeOptions, PhaseReference, SynchronizedSampler, start_phase, witness,
-)
 from joulewise.clock import Clock
 from joulewise.interfaces import (
     AdapterFailure,
@@ -453,12 +450,6 @@ class MlxRuntimeAdapter:
             raise RuntimeError("runtime backend 'mlx' run_workload called before prepare")
 
         max_tokens = config.workload_profile.output_tokens or DEFAULT_OUTPUT_TOKENS
-        edge = EdgeOptions.from_environment() if ARM_ENV in os.environ else None
-        reference = context.n1_phase_reference if edge is not None and context is not None else None
-        if edge is not None and (
-            reference is None or _module_or_distribution_version(self._mlx_lm, "mlx-lm") != "0.31.3"
-        ):
-            raise ValueError("N1 requires a sampler phase reference and mlx-lm 0.31.3")
         # The encode runs INSIDE the tokenize phase window (prepare_prompt is
         # called between the tokenize markers) so per-phase attribution covers
         # the real tokenization work on a live clock.
@@ -469,8 +460,6 @@ class MlxRuntimeAdapter:
             max_tokens,
             suppress_eos=True,
             prepare_prompt=lambda: self._prompt_for_workload(config),
-            edge=edge,
-            phase_reference=reference,
         )
         prompt_token_ids = record.prompt_token_ids
         prompt_text = record.prompt_text
@@ -781,8 +770,6 @@ class MlxRuntimeAdapter:
         position: int | None = None,
         token_message_prefix: str = "mlx token",
         prepare_prompt: Any | None = None,
-        edge: EdgeOptions | None = None,
-        phase_reference: PhaseReference | None = None,
     ) -> _GenerationRecord:
         events: list[RuntimeEvent] = [
             self._event("phase_start", "tokenize", "mlx tokenization started")
@@ -793,9 +780,6 @@ class MlxRuntimeAdapter:
             # carries the prompt hash), so their tokenize window is residual.
             prompt, prompt_token_ids, prompt_text = prepare_prompt()
         prompt_tokens = len(prompt_token_ids)
-        if edge is not None and "JOULEWISE_N1_PROMPT_TOKENS" in os.environ:
-            if prompt_tokens != int(os.environ["JOULEWISE_N1_PROMPT_TOKENS"]):
-                raise ValueError("N1 rendered prompt token count differs from its workload")
         events.append(
             self._event(
                 "phase_end",
@@ -834,30 +818,21 @@ class MlxRuntimeAdapter:
             prefill_metadata.update(
                 {"item_id": item_id, "item_index": item_index, "position": position}
             )
+        events.append(
+            self._event(
+                "phase_start",
+                "prefill",
+                "mlx prefill started",
+                prefill_metadata,
+            )
+        )
         token_records: list[dict[str, float | int]] = []
         output_token_ids: list[int] = []
         text_parts: list[str] = []
         last_finish_reason: str | None = None
-        if edge is None:
-            events.append(self._event("phase_start", "prefill", "mlx prefill started", prefill_metadata))
-            sampler, sampler_provenance = self._sampler_for_generation()
+        sampler, sampler_provenance = self._sampler_for_generation()
 
         try:
-            if edge is not None:
-                assert phase_reference is not None
-                sampler, sampler_provenance = self._sampler_for_generation()
-                if edge.arm != "native":
-                    generation = importlib.import_module("mlx_lm.generate")
-                    sampler = SynchronizedSampler(
-                        sampler, generation.mx, generation.generation_stream, self._clock,
-                        ARMS[edge.arm], events,
-                    )
-                phase_start = start_phase(self._clock, edge, phase_reference)
-                events.append(phase_start)
-                events.append(RuntimeEvent(
-                    phase_start.timestamp_s, "phase_start", "prefill", "mlx prefill started",
-                    prefill_metadata,
-                ))
             stream_kwargs: dict[str, Any] = {"max_tokens": max_tokens}
             if sampler is not None:
                 stream_kwargs["sampler"] = sampler
@@ -897,30 +872,22 @@ class MlxRuntimeAdapter:
                                 "position": position,
                             }
                         )
-                    if edge is not None and edge.arm != "native":
-                        events.append(witness("host_first_token", self._clock.stamp()))
-                        boundaries = {event.phase: event for event in events if event.event_type == "n1_timing"}
-                        complete = boundaries["prefill_complete"]
-                        submit = boundaries["decode_submit"]
-                        events.extend((
-                            RuntimeEvent(
-                                complete.timestamp_s, "phase_end", "prefill", "mlx prefill fence returned",
-                                prefill_end_metadata | {"phase_boundary_method": "device_sync"},
-                            ),
-                            RuntimeEvent(
-                                submit.timestamp_s, "phase_start", "decode", "mlx decode submission",
-                                decode_start_metadata | {"phase_boundary_method": "device_submit"},
-                            ),
-                        ))
-                    else:
-                        events.append(self._event(
-                            "phase_end", "prefill", "mlx prefill completed", prefill_end_metadata,
-                        ))
-                        events.append(self._event(
-                            "phase_start", "decode", "mlx decode started", decode_start_metadata,
-                        ))
-                        if edge is not None:
-                            events.append(witness("host_first_token", self._clock.stamp()))
+                    events.append(
+                        self._event(
+                            "phase_end",
+                            "prefill",
+                            "mlx prefill completed",
+                            prefill_end_metadata,
+                        )
+                    )
+                    events.append(
+                        self._event(
+                            "phase_start",
+                            "decode",
+                            "mlx decode started",
+                            decode_start_metadata,
+                        )
+                    )
                 timestamp_s = self._clock.now()
                 text_parts.append(str(getattr(response, "text", "")))
                 finish_reason = getattr(response, "finish_reason", None)
@@ -952,14 +919,6 @@ class MlxRuntimeAdapter:
         finally:
             self._restore_eos(original_eos_ids)
 
-        if edge is not None:
-            ended = self._clock.stamp()
-            events.append(witness(
-                "decode_end", ended, output_tokens=len(output_token_ids),
-                token_ids_sha256=hashlib.sha256(
-                    json.dumps(output_token_ids, separators=(",", ":")).encode()
-                ).hexdigest(),
-            ))
         if not token_records:
             boundary_metadata: dict[str, Any] = {"phase_boundary_method": "first_token"}
             decode_metadata: dict[str, Any] = {

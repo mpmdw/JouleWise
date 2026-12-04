@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import os
 from pathlib import Path
 import statistics
 
@@ -21,7 +20,7 @@ from joulewise.uncertainty_evidence import (
 from joulewise.validation import finite_float
 
 
-def phase_reference(sampler: PowermetricsTelemetryAdapter, config: BenchmarkConfig) -> PhaseReference:
+def phase_reference(sampler, config: BenchmarkConfig, observed_origin: Path) -> PhaseReference:
     """Project a sampler grid from complete live timing records before the request."""
     first = sampler._first_parse_stamp
     path = sampler._capture_path
@@ -30,12 +29,11 @@ def phase_reference(sampler: PowermetricsTelemetryAdapter, config: BenchmarkConf
     observed = first.epoch_s
     # A span runs one sampler per member. The dispatcher supplies a single
     # sidecar path so all fallback rows use the same first observation.
-    if origin := os.environ.get("JOULEWISE_N1_OBSERVED_ORIGIN"):
-        try:
-            with Path(origin).open("x") as handle:
-                handle.write(f"{observed:.9f}\n")
-        except FileExistsError:
-            observed = finite_float(float(Path(origin).read_text()), "N1 observed origin")
+    try:
+        with observed_origin.open("x") as handle:
+            handle.write(f"{observed:.9f}\n")
+    except FileExistsError:
+        observed = finite_float(float(observed_origin.read_text()), "N1 observed origin")
 
     period = sampler._interval_ms(config) / 1000
     try:
@@ -65,3 +63,18 @@ def phase_reference(sampler: PowermetricsTelemetryAdapter, config: BenchmarkConf
         clock["admissible_lower_epoch_s"] + relative_end,
         clock["admissible_upper_epoch_s"] + relative_end,
     )
+
+
+class N1PowermetricsAdapter(PowermetricsTelemetryAdapter):
+    """Capture the N1 grid at measured-session handoff, before the start marker."""
+
+    def __init__(self, clock, observed_origin: Path):
+        super().__init__(clock)
+        self.observed_origin = observed_origin
+        self.reference: PhaseReference | None = None
+
+    def start_sampling(self, config, context=None):
+        result = super().start_sampling(config, context)
+        if result.ok and not self._admission_sampling_start_requested:
+            self.reference = phase_reference(self, config, self.observed_origin)
+        return result

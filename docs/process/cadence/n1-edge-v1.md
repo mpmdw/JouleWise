@@ -68,6 +68,7 @@ The next sampler callback stamps the host boundary just before mlx-lm
 enqueues decode. The fence return bounds completion, and the pre-enqueue
 timestamp bounds submission. Native uses the stock generator and its
 original phase markers. All arms carry a separate host first-yield witness.
+Only the N1 child selects these adapters through the controller registry.
 
 ## Magistrate commands
 

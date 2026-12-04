@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 import math
-import os
 import random
 from typing import Any
 
@@ -14,7 +14,6 @@ from joulewise.interfaces import RuntimeEvent
 
 ARMS = {"native": 0, "sync0": 0, "sync1000": 1000}
 PHASES = (0.0, 0.25, 0.5, 0.75)
-ARM_ENV = "JOULEWISE_N1_ARM"
 
 
 @dataclass(frozen=True)
@@ -31,15 +30,6 @@ class EdgeOptions:
     arm: str
     phase: float
     seed: int = 0
-
-    @classmethod
-    def from_environment(cls) -> EdgeOptions:
-        arm = os.environ[ARM_ENV]
-        phase = float(os.environ["JOULEWISE_N1_START_PHASE"])
-        if arm not in ARMS or phase not in PHASES:
-            raise ValueError("invalid N1 arm or commanded start phase")
-        return cls(arm, phase, int(os.environ.get("JOULEWISE_N1_SEED", "0")))
-
 
 def witness(name: str, stamp: ClockStamp, **metadata: Any) -> RuntimeEvent:
     return RuntimeEvent(stamp.epoch_s, "n1_timing", name, name, asdict(stamp) | metadata)
@@ -81,32 +71,32 @@ class SynchronizedSampler:
 
     def __init__(
         self, sampler: Any, mx: Any, stream: Any, clock: Clock,
-        gap_ms: int, events: list[RuntimeEvent],
+        gap_ms: int, emit: Callable[[RuntimeEvent], None],
     ) -> None:
         self.sampler = sampler
         self.mx = mx
         self.stream = stream
         self.clock = clock
         self.gap_ms = gap_ms
-        self.events = events
+        self.emit = emit
         self.calls = 0
 
     def __call__(self, logprobs: Any) -> Any:
         token = self.sampler(logprobs) if self.sampler is not None else self.mx.argmax(logprobs, axis=-1)
         if self.calls == 0:
-            self.events.append(witness("prefill_submit", self.clock.stamp()))
+            self.emit(witness("prefill_submit", self.clock.stamp()))
             self.mx.eval(token, logprobs)
-            self.events.append(witness("prefill_fence_enter", self.clock.stamp()))
+            self.emit(witness("prefill_fence_enter", self.clock.stamp()))
             self.mx.synchronize(self.stream)
             completed = self.clock.stamp()
-            self.events.append(witness("prefill_complete", completed, method="synchronize_return"))
+            self.emit(witness("prefill_complete", completed, method="synchronize_return"))
             if self.gap_ms:
                 deadline = completed.monotonic_after_s + self.gap_ms / 1000
                 self.clock.sleep(max(0.0, deadline - self.clock.stamp().monotonic_after_s))
-            self.events.append(witness("gap_end", self.clock.stamp(), gap_ms=self.gap_ms))
+            self.emit(witness("gap_end", self.clock.stamp(), gap_ms=self.gap_ms))
         elif self.calls == 1:
             # The second graph is built here. Pinned generate_step enqueues it
             # after this callback returns. This is a host pre-submission bound.
-            self.events.append(witness("decode_submit", self.clock.stamp(), decode_submissions_before_fence=0))
+            self.emit(witness("decode_submit", self.clock.stamp(), decode_submissions_before_fence=0))
         self.calls += 1
         return token

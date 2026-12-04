@@ -22,7 +22,7 @@ LaunchAgent, the desk fence, Spotlight paused). One span, agent-free:
    invocation (``scripts/cadence_leg_runtime.py``) that runs its own G0 and is admitted by it.
    Batch admission: no soak overlaps a blackout and no leg starts in one (RL-149 section 2.9
    item 4); a leg in flight finishes. Per-leg redo: RL-72 E2's load rule (above 0.5 core for 60 s,
-   ``align_r1_rehearsal.os_load_verdict``) redoes the leg, up to the kit's ``redo_quota`` per span;
+   ``cadence_r1_rehearsal.os_load_verdict``) redoes the leg, up to the kit's ``redo_quota`` per span;
    a rejected attempt is kept as ``runtime.rejected<N>``. A G0 timeout or a cut turn is recorded
    and the span goes on (the leg is not admitted). A leg runtime that refuses or fails stops the span;
 5. close: Automatic restore, feeds stopped and hashed, ``runner_receipt.json``, and the
@@ -95,7 +95,7 @@ def _stamp(clock):
 
 def default_windows():
     """The R1 driver's blackout constant, read at run time (the W1-line PR moves it)."""
-    from scripts import align_r1_rehearsal as r1
+    from scripts import cadence_r1_rehearsal as r1
     return [r1.OS_BATCH_WINDOW_LOCAL]
 
 
@@ -195,16 +195,16 @@ def run_child(*, name, argv, cap_s, log_dir, feeds, work_remaining, cap_error=Sp
 def leg_runtime_argv(inputs):
     """The bound runtime argv from the registration inputs, with the leg entry in place of the
     R1 runtime entry: the same interpreter, ``-B`` and the same bound runtime config."""
-    from scripts import align_r1_rehearsal as r1
+    from scripts import cadence_r1_rehearsal as r1
     argv = r1.runtime_argv_from_inputs(inputs)
-    if Path(argv[2]).name != "align_r1_runtime.py":
+    if Path(argv[2]).name != "cadence_r1_runtime.py":
         raise SpanRefusal(f"inputs.WP15.runtime_entrypoint is not the R1 runtime: {argv[2]}")
     return [argv[0], argv[1], str(ROOT / LEG_RUNTIME), *argv[3:]]
 
 
 def accepted_result(attempt_dir):
     """The leg runtime's result, bound by its complete terminal custody (as ``Segment.accepted_result``)."""
-    from joulewise.align.apple import r1_runtime as rt
+    from joulewise.align.apple import cadence_r1_runtime as rt
     path = Path(attempt_dir) / rt.RESULT_NAME
     try:
         raw = path.read_bytes()
@@ -275,7 +275,7 @@ def verify_frozen_production(kit):
 
 
 def production_deps(*, inputs, pmset_bin, output, n1_kit=None, n1_os_build=None):
-    from scripts import align_r1_rehearsal as r1, launch_align_r0 as launcher, run_align_r1_smoke as smoke
+    from scripts import cadence_r1_rehearsal as r1, run_align_r1_smoke as smoke
     builds = None
     if n1_kit is None:
         leg_argv = leg_runtime_argv(inputs)
@@ -348,7 +348,7 @@ def production_deps(*, inputs, pmset_bin, output, n1_kit=None, n1_os_build=None)
     feeds = [smoke.AgentFeed(output), smoke.MeterFeed(output), smoke.VolumeFeed(output)]
     return Deps(clock=RealClock(), feeds=feeds, host=ProductionHost(pmset_bin, n1_kit), run_soak=run_soak,
                 run_leg=run_leg, verify_frozen=verify_frozen_production, load_verdict=load_verdict,
-                soak_cap_s=launcher.r1_soak_cap_s(), soak_windows=[r1.OS_BATCH_WINDOW_LOCAL],
+                soak_cap_s=smoke.r1_soak_cap_s(), soak_windows=[r1.OS_BATCH_WINDOW_LOCAL],
                 n1_builds=builds)
 
 
@@ -761,7 +761,7 @@ class FakeLegRuntime:
         return path
 
     def leg(self, attempt_dir, spec_path, soak_reference, cap_s, feeds, work_remaining, span_reference=None):
-        from joulewise.align.apple import r1_runtime as rt
+        from joulewise.align.apple import cadence_r1_runtime as rt
         spec = json.loads(Path(spec_path).read_text())
         if spec.get("schema") == n1.LEG_SCHEMA:
             spec = n1.validate_spec(spec)
@@ -814,7 +814,7 @@ class FakeLegRuntime:
 def mock_load_verdict(name, result, wall_s):
     if result.get("mock") is True:
         return {"redo": False}
-    from scripts import align_r1_rehearsal as r1
+    from scripts import cadence_r1_rehearsal as r1
     return r1.os_load_verdict(name, result, wall_s=wall_s)
 
 

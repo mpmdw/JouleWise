@@ -482,8 +482,8 @@ def _committed_bytes(root, commit, paths):
 
 
 R1_EXECUTED_SOURCES = (
-    "scripts/align_r1_rehearsal.py", "scripts/align_r1_runtime.py",
-    "joulewise/align/apple/r1_runtime.py", "joulewise/align/apple/r1_runtime_contract.py",
+    "scripts/cadence_r1_rehearsal.py", "scripts/cadence_r1_runtime.py",
+    "joulewise/align/apple/cadence_r1_runtime.py", "joulewise/align/apple/r1_runtime_contract.py",
     "joulewise/align/apple/smc_enumeration.py",
     "joulewise/align/apple/thermal_gates.py", "configs/align/v4/r1_runtime.json",
     "joulewise/align/apple/r1_phase_table.py", "joulewise/align/apple/workload.py",

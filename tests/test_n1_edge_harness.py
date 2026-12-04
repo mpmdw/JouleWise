@@ -3,7 +3,6 @@
 from collections import Counter
 from datetime import date, datetime
 import json
-import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -11,9 +10,13 @@ import unittest
 from unittest.mock import patch
 
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
-from joulewise.adapters.n1_timing import ARM_ENV, PhaseReference
+from joulewise.adapters.n1_mlx import N1MlxAdapter
+from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter
+from joulewise.adapters.n1_timing import EdgeOptions, PhaseReference
+from joulewise.adapters.powermetrics import PowermetricsTelemetryAdapter
 from joulewise.cadence import kit, legs, meter, n1_edge as n1, queue
 from joulewise.clock import FakeClock
+from joulewise.interfaces import AdapterResult
 from scripts import cadence_legs_runner as runner, launch_cadence_span as launcher, n1_edge_kit, n1_leg_runtime
 from tests.test_mlx_runtime import FakeTokenizer, make_config
 
@@ -29,6 +32,23 @@ def epoch(local):
 
 
 class TimingTests(unittest.TestCase):
+    def test_grid_is_captured_at_handoff_instead_of_idle_sampler_start(self):
+        clock = FakeClock(1000)
+        reference = PhaseReference(1000, .1, "projected_sampler_map", 999.99, 1000.01)
+        sampler = N1PowermetricsAdapter(clock, Path("synthetic-origin"))
+        config = make_config()
+        with patch.object(PowermetricsTelemetryAdapter, "start_sampling", return_value=AdapterResult(ok=True)), patch(
+            "joulewise.adapters.n1_powermetrics.phase_reference", return_value=reference,
+        ) as observe:
+            sampler._admission_sampling_start_requested = True
+            self.assertTrue(sampler.start_sampling(config).ok)
+            self.assertIsNone(sampler.reference)
+            observe.assert_not_called()
+            sampler._admission_sampling_start_requested = False
+            self.assertTrue(sampler.start_sampling(config).ok)
+            self.assertIs(sampler.reference, reference)
+            observe.assert_called_once_with(sampler, config, Path("synthetic-origin"))
+
     def execute(self, arm):
         clock = FakeClock(1000)
         calls = []
@@ -52,18 +72,19 @@ class TimingTests(unittest.TestCase):
                     yield SimpleNamespace(token=index, text=str(index), finish_reason=None)
 
         original_sampler = lambda logits: f"lazy:{logits}"
-        adapter = MlxRuntimeAdapter(clock)
+        reference = PhaseReference(1000, .1, "projected_sampler_map", 999.99, 1000.01)
+        adapter = (
+            MlxRuntimeAdapter(clock) if arm is None else
+            N1MlxAdapter(clock, EdgeOptions(arm, .5), SimpleNamespace(reference=reference), 4)
+        )
         adapter._mlx_lm = SimpleNamespace(__version__="0.31.3", stream_generate=generate)
         adapter._model = object()
         adapter._tokenizer = FakeTokenizer()
-        adapter._sampler_for_generation = lambda: (original_sampler, {})
-        reference = PhaseReference(1000, .1, "projected_sampler_map", 999.99, 1000.01)
-        values = {ARM_ENV: arm, "JOULEWISE_N1_START_PHASE": "0.5"} if arm is not None else {}
-        with patch.dict(os.environ, values, clear=True), patch(
-            "joulewise.adapters.mlx_runtime.importlib.import_module",
+        with patch.object(MlxRuntimeAdapter, "_sampler_for_generation", return_value=(original_sampler, {})), patch(
+            "joulewise.adapters.n1_mlx.importlib.import_module",
             return_value=SimpleNamespace(mx=mx, generation_stream=stream),
         ):
-            result = adapter.run_workload(make_config(), SimpleNamespace(n1_phase_reference=reference))
+            result = adapter.run_workload(make_config())
         self.assertEqual(adapter._tokenizer.eos_token_ids, {99})
         return result, calls, stream
 

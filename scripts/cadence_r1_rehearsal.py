@@ -1502,7 +1502,7 @@ def require_prepare_packet(path, root=ROOT):
         check = packet.get(name)
         if not isinstance(check, dict) or check.get("ok") is not True:
             raise Refusal(f"{cause}.{name}: missing or not ok")
-    from joulewise.align.apple import v4_registration
+    from joulewise.align.apple import cadence_r1_registration as v4_registration
     bound = packet.get("bound_files")
     if not isinstance(bound, dict):
         raise Refusal(f"{cause}.bound_files: missing source hashes")
@@ -1660,7 +1660,7 @@ def run(args):
         _R1_WORK_DEADLINE = chain_started + span_cap - 900
         if not args.synthetic:
             record["prepare_packet"] = require_prepare_packet(getattr(args, "prepare_packet", None))
-            from joulewise.align.apple import v4_registration
+            from joulewise.align.apple import cadence_r1_registration as v4_registration
             v4_registration.verify_r1_executed_sources(ROOT, {"executed_commit": executed_commit(ROOT)})
             if runtime_config_path(args.runtime).read_bytes() != (ROOT / DEFAULT_RUNTIME_CONFIG).read_bytes():
                 raise Refusal("condition 13: runtime config differs from the bound config")
@@ -1829,7 +1829,7 @@ def run(args):
             u5 = (u5_verdict(temperature_summary, gated, inconclusive_runs=uncooled) if not planning_inconclusive else
                   {"criterion": "U5", "c": U5_C, "authority": "LEAD-RULINGS-1 L2", "verdict": "inconclusive",
                    "reason": "designed start state(s) INCONCLUSIVE (R6-2): " + ", ".join(planning_inconclusive)})
-            from joulewise.align.apple.r1_runtime import registered_s6
+            from joulewise.align.apple.cadence_r1_runtime import registered_s6
             s6 = {**registered_s6()["s6_tuning"], "S6_c": slots["S6"], **gate_wait_medians(gated)}
             if not args.synthetic and results[STEP_D_NAME].get("slot_detail", {}).get("S6_tuning", {}).get(
                     "status") == "new_sensor_default":
@@ -1847,7 +1847,7 @@ def run(args):
             # R6-2: recorded, not refused mid-night. With no step-d slots the
             # kit refuses W1 (no slots, no thermometry bar, no duty bar).
             l1 = max_tail = mde = fit_inputs = thermometry_d = None
-            from joulewise.align.apple.r1_runtime import registered_s6
+            from joulewise.align.apple.cadence_r1_runtime import registered_s6
             s6 = registered_s6()["s6_tuning"]
             slots = {"S6": registered_s6()["slots"]["S6"]}
             arm_config = json.loads(runtime_config_path(args.runtime).read_text())
@@ -2032,13 +2032,13 @@ def main(argv=None):
         try:
             args.runtime = runtime_argv_from_inputs(args.runtime_entrypoint)
         except (OSError, ValueError, Refusal) as error:
-            print(f"align_r1_rehearsal: refused: {error}", file=sys.stderr)
+            print(f"cadence_r1_rehearsal: refused: {error}", file=sys.stderr)
             return 3
     from joulewise.align.apple import powermode
     try:
         powermode.host_state_dir()   # lead ruling R7-10: refuses an override in production
     except powermode.HostStateOverrideRefused as error:
-        print(f"align_r1_rehearsal: refused: {error}", file=sys.stderr)
+        print(f"cadence_r1_rehearsal: refused: {error}", file=sys.stderr)
         return 3
     return run(args)
 
@@ -2055,6 +2055,8 @@ def runtime_argv_from_inputs(path):
     if not isinstance(argv, list) or not argv or not all(isinstance(a, str) and a for a in argv):
         raise Refusal("inputs.WP15.runtime_entrypoint must be a non-empty argv list of strings")
     script = Path(argv[0])
+    if script == Path("scripts/align_r1_runtime.py"):
+        script = Path("scripts/cadence_r1_runtime.py")
     if script.is_absolute() or ".." in script.parts or script.suffix != ".py" or not (ROOT / script).is_file():
         raise Refusal("inputs.WP15.runtime_entrypoint[0] must be a repo-relative Python script")
     return [sys.executable, "-B", str(ROOT / script), *argv[1:]]
@@ -2062,5 +2064,5 @@ def runtime_argv_from_inputs(path):
 
 if __name__ == "__main__":
     from joulewise.align.apple import powermode as _powermode
-    _powermode.mark_production_entry("align_r1_rehearsal")   # lead ruling R7-10
+    _powermode.mark_production_entry("cadence_r1_rehearsal")   # lead ruling R7-10
     raise SystemExit(main())

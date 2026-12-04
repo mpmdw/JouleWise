@@ -51,7 +51,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 
-from joulewise.align.apple import r1_runtime as rt
+from joulewise.align.apple import cadence_r1_runtime as rt
 from joulewise.cadence import legs as legsmod
 
 LEG_KIND = legsmod.LEG_KIND

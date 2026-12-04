@@ -2333,16 +2333,6 @@ class _Execution:
         self._check(start_result, "measured_run", "telemetry start_sampling failed")
         self._capture_adapter_alignments()
         self._capture_adapter_metadata()
-        context = self._context
-        if "JOULEWISE_N1_ARM" in os.environ:
-            from joulewise.adapters.n1_powermetrics import PowermetricsTelemetryAdapter, phase_reference
-
-            if self._suite_manifest is not None or context is None or not isinstance(self._telemetry, PowermetricsTelemetryAdapter):
-                raise ValueError("N1 requires a single request and a live powermetrics phase reference")
-            context = replace(
-                context,
-                n1_phase_reference=phase_reference(self._telemetry, self._config),
-            )
         # D-026: the measured window the reducer integrates is bounded by the
         # sampling_started/sampling_stopped marker events, not the stage
         # boundaries, so sampler spawn latency (sudo probe, process start,
@@ -2374,7 +2364,7 @@ class _Execution:
                 order_row=self._suite_order_row,
             )
         else:
-            runtime_result = self._runtime.run_workload(self._config, context)
+            runtime_result = self._runtime.run_workload(self._config, self._context)
         # The stop marker's timestamp is captured as soon as the runtime
         # returns - before alignment capture and stop_sampling - so adapter
         # clock_alignments() getters (D-013 quiescent window) and the
