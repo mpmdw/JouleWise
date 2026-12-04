@@ -20,11 +20,12 @@ REQUIRED_FILES = ("h1.json", "moe.json", "h2.json", "model_estimates.json", "ana
 STEMS = ("bytes-h1", "bytes-h1-dc", "bytes-h2", "fig-c-log-ratios", "fig-s1-h1-rest")
 PROVENANCE = "figure_provenance.json"
 CAPTION_DIR = Path(__file__).resolve().parents[1] / "figures" / "templates"
+CAPTION_TEMPLATES = ("bytes-h1.caption.md", "bytes-h2.caption.md")
 # Fits the narrower arXiv profile at the builder's .97 width and .48 height.
 PRINT_SIZE = (6.55, 4.40)
 PRINT_FONT = 7.5
 MARKER_SIZE = 5
-FLOOR_STRIP = .35
+FLOOR_STRIP = .365
 # Shape and position distinguish the series even in grayscale.
 STYLES = {
     "measured": ("Measured", "#222222", "o"),
@@ -149,6 +150,8 @@ def _held_out(point, row, fit_ranges):
     if row is None or row.get("status") == "missing":
         word = "missing" if row is not None else "unavailable"
         return HeldOut(model, moe, word, pass_status, None, {})
+    if point["status"] != "computed":
+        raise ValueError(f"H1 checks require a computed point for {model}")
     checks = _index(row["checks"], "hypothesis")
     if set(checks) != set(HYPOTHESES):
         raise ValueError(f"expected three H1 hypothesis checks for {model}")
@@ -162,14 +165,14 @@ def _held_out(point, row, fit_ranges):
         measured = observed
         interval = _interval(
             check["predicted"], check["prediction_lower"], check["prediction_upper"])
-        if check["consistent"]:
-            direction = "overlapping"
-        elif interval.lower > observed.upper:
+        if interval.lower > observed.upper:
             direction = "above"
         elif interval.upper < observed.lower:
             direction = "below"
         else:
-            raise ValueError(f"H1 miss has no direction for {model} ({hypothesis})")
+            direction = "overlapping"
+        if check["consistent"] is not (direction == "overlapping"):
+            raise ValueError(f"H1 consistency flag disagrees with the intervals for {model} ({hypothesis})")
         low, high = fit_ranges[hypothesis]
         predictor = _number(point[hypothesis])
         endpoint = min(max(predictor, low), high)
@@ -181,22 +184,27 @@ def _held_out(point, row, fit_ranges):
 
 
 def _moe_summary(row, held_out):
+    moe_models = {model.model for model in held_out if model.moe}
     available = {model.model: model.predictions for model in held_out if model.moe and model.predictions}
     counts = []
     for name in HYPOTHESES:
         directions = Counter(predictions[name].direction for predictions in available.values())
         counts.append(tuple(directions[status] for status in ("overlapping", "above", "below")))
-    both_patterns = False
-    if row["answer"] != "missing":
-        misses = _index(row["misses"], "model")
-        if misses.keys() != available.keys() or any(
-            miss["resident_above"] != (available[model]["resident"].direction == "above")
-            or miss["bytes_below"] != (available[model]["bytes"].direction == "below")
-            for model, miss in misses.items()
-        ):
+    if row["answer"] == "missing":
+        return tuple(counts), False
+    misses = _index(row["misses"], "model")
+    if len(moe_models) != 3 or misses.keys() != moe_models or available.keys() != moe_models:
+        raise ValueError("MoE answer requires checks and misses for all three MoE models")
+    for model, miss in misses.items():
+        if (miss["resident_above"] is not (available[model]["resident"].direction == "above")
+                or miss["bytes_below"] is not (available[model]["bytes"].direction == "below")):
             raise ValueError("MoE misses disagree with the H1 line directions")
-        both_patterns = bool(misses) and all(miss["resident_above"] and miss["bytes_below"] for miss in misses.values())
-    return tuple(counts), both_patterns
+    resident_above = all(miss["resident_above"] for miss in misses.values())
+    bytes_below = all(miss["bytes_below"] for miss in misses.values())
+    expected_answer = "active" if resident_above else "resident" if bytes_below else "mixed"
+    if row["answer"] != expected_answer:
+        raise ValueError("MoE answer disagrees with the registered resident-first rule")
+    return tuple(counts), resident_above and bytes_below
 
 
 def _power_band(row, points):
@@ -243,8 +251,7 @@ def _panel(boundary, h1, moe, h2, estimates):
            if complete_fit or point["status"] != "computed"):
         raise ValueError(f"missing H1 model rows for {boundary}")
     # Keep the MoE models together, and use the same model order across panels.
-    held.sort(key=lambda point: (point["moe"], [int(part) if part.isdigit() else part
-                                               for part in re.split(r"(\d+)", point["model"])]))
+    held.sort(key=lambda point: (point["moe"], _natural_key(point["model"])))
     power = tuple(PowerPoint(p["model"], p["moe"], _number(p["BW"]), _number(p["power"]))
                   for p in sorted(points, key=lambda p: p["model"]) if p["status"] == "computed")
     held_out = tuple(_held_out(p, h1.get(p["model"]), fit_ranges) for p in held)
@@ -310,9 +317,16 @@ def _print_heading(fig, title, record):
                  fontweight="bold", va="top", ha="right")
 
 
+def _natural_key(name):
+    return ([int(part) if part.isdigit() else part for part in re.split(r"(\d+)", name)], name)
+
+
 def _model_ids(analysis):
-    names = {row.model for panel in analysis.panels for row in (*panel.held_out, *panel.power_points)}
-    return {name: f"M{index}" for index, name in enumerate(sorted(names), 1)}
+    held_out = {row.model: row.moe for panel in analysis.panels for row in panel.held_out}
+    roles = {row.model: (False, row.moe) for panel in analysis.panels for row in panel.power_points}
+    roles.update({name: (True, moe) for name, moe in held_out.items()})
+    names = sorted(roles, key=lambda name: (*roles[name], _natural_key(name)))
+    return {name: f"M{index}" for index, name in enumerate(names, 1)}
 
 
 def _draw_interval(ax, x, interval, series, gid, *, filled, floor_strip):
@@ -340,7 +354,7 @@ def _draw_interval(ax, x, interval, series, gid, *, filled, floor_strip):
         ax.plot(x, .028, marker=CARETDOWN, color=color, ms=6, zorder=5,
                 transform=transform, gid=f"{gid}:nonpositive")
         value = f"{interval.center:.6f}".replace("-", "−")
-        ax.annotate(value, (x, .028), xycoords=transform, xytext=(0, 3), textcoords="offset points",
+        ax.annotate(value, (x, .028), xycoords=transform, xytext=(0, 5), textcoords="offset points",
                     rotation=90, ha="center", va="bottom", fontsize=PRINT_FONT, color=color, zorder=6,
                     gid=f"{gid}:nonpositive-value")
         return
@@ -395,7 +409,7 @@ def _energy_axis(ax, intervals):
 
 
 def _held_out_label(row, model_id):
-    lines = [model_id, row.word, PASS_LABEL[row.pass_status]]
+    lines = [model_id, PASS_LABEL[row.pass_status]]
     for initial, name in zip("BRT", HYPOTHESES):
         if name in row.predictions:
             prediction = row.predictions[name]
@@ -415,19 +429,19 @@ def figure_a(plt, analysis, *, boundary="rails", supplement=False):
     (panel,) = [p for p in analysis.panels if p.boundary == boundary]
     labels = _model_ids(analysis)
     fig, ax = plt.subplots(figsize=PRINT_SIZE)
-    fig.subplots_adjust(left=.132, right=.985, bottom=.232, top=.777)
+    fig.subplots_adjust(left=.132, right=.985, bottom=.263, top=.795)
     title = {"rails": "Rails", "DC input": "DC input", "rest": "Rest"}[boundary]
-    _print_heading(fig, f"{title} · registered MoE answer {panel.moe_answer}", analysis.record)
-    counts = "   ".join(f"{label} {'/'.join(map(str, tally))}" for label, tally in zip("BRT", panel.moe_counts))
-    fig.text(.055, .907, f"MoE counts (overlap / above / below)   {counts}", fontsize=PRINT_FONT,
-             gid="moe-reading", va="top")
-    if panel.both_patterns:
-        fig.text(.97, .907, "Both patterns hold", fontsize=PRINT_FONT, va="top", ha="right")
-    _series_legend(fig, STYLES)
+    _print_heading(fig, f"{title} · held-out energy and frozen predictions", analysis.record)
+    _series_legend(fig, STYLES, top=.907)
+    fig.text(.055, .025, "Prediction envelopes propagate dense fit-point uncertainty only.\n"
+             "↑ Above, ↓ below, ↔ overlaps the measured interval. See the caption for readings and model IDs.",
+             fontsize=PRINT_FONT, va="bottom")
     ax.set_ylabel("Energy (J per decode forward pass)", fontsize=8)
     # The two principal figures have the same scale even when printed on
     # separate pages. Rest keeps its own scale because it is a difference.
     floor = _energy_axis(ax, _intervals(analysis.panels[:2] if boundary != "rest" else (panel,)))
+    if any(interval.upper <= 0 for interval in _intervals((panel,))):
+        fig.text(.055, .083, "Intervals entirely at or below zero are omitted.", fontsize=PRINT_FONT, va="bottom")
     _style_axis(ax)
     ax.grid(axis="y", color="#DDDDDD", lw=.55)
     if not any(row.measured is not None for row in panel.held_out):
@@ -470,9 +484,7 @@ def _fit_reading(band, boundary):
     if band.offset is None:
         return statistical + "\nOffset unavailable"
     _, lower, upper = _coefficient_text(_interval(band.epsilon.center, *band.offset))
-    change = "\nSign decision changes" if band.statistical_decision != band.offset_decision else ""
-    return (f"{statistical}\nOffset [{lower}, {upper}]\n"
-            f"HC3: {band.statistical_decision}\nOffset: {band.offset_decision}{change}")
+    return f"{statistical}\nOffset [{lower}, {upper}]"
 
 
 def figure_b(plt, analysis):
@@ -491,7 +503,10 @@ def figure_b(plt, analysis):
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, .915),
                ncols=len(handles), fontsize=PRINT_FONT, frameon=False)
     fig.supylabel("Decode power (W)", x=.018, fontsize=8)
-    fig.supxlabel("Format-derived bytes per second (GB/s)", y=.025, fontsize=8)
+    fig.supxlabel("Format-derived bytes per second (GB/s)", y=.098, fontsize=8)
+    fig.text(.055, .025, "Fitted association ε (J per format-derived GB). See the caption for model IDs.\n"
+             "DC input and rest statistical intervals are conditional on the mapped meter energies.",
+             fontsize=PRINT_FONT, va="bottom")
     for ax, panel in zip(axes, analysis.panels):
         _style_axis(ax)
         title = {"rails": "Rails", "DC input": "DC input", "rest": "Rest"}[panel.boundary]
@@ -514,8 +529,8 @@ def figure_b(plt, analysis):
             ax.text(0, 1.025, f"Band k = {band.family_size}, df = {band.df}",
                     transform=ax.transAxes, va="bottom", fontsize=PRINT_FONT, gid="band-critical")
         else:
-            ax.text(.99, .99, "Fit refused", transform=ax.transAxes,
-                    va="top", ha="right", fontsize=PRINT_FONT, color="#444444")
+            ax.text(0, 1.025, "Fit refused", transform=ax.transAxes,
+                    va="bottom", fontsize=PRINT_FONT, color="#444444", gid="fit-refused")
         for index, point in enumerate(points):
             y = (index + .5) / len(points)
             ax.annotate(labels[point.model], xy=(point.bw, point.power), xytext=(1.055, y),
@@ -573,29 +588,48 @@ def figure_c(plt, analysis):
     axes[0].set_yticks(range(len(roster)), [model_ids[name] for name in roster], fontsize=PRINT_FONT)
     for row, label in zip(panels[0].held_out, axes[0].get_yticklabels()):
         label.set_fontweight("bold" if row.moe else "normal")
-    if undefined:
-        fig.text(.5, .025, "Symbols beyond the right axis are undefined.", ha="center",
-                 fontsize=PRINT_FONT, color="#444444")
+    note = "Symbols beyond the right axis are undefined. " if undefined else ""
+    fig.text(.5, .025, note + "The caption gives the model IDs.", ha="center",
+             fontsize=PRINT_FONT, color="#444444")
     return fig
 
 
-def figure_captions(analysis):
-    h1 = (CAPTION_DIR / "bytes-h1.caption.md").read_text(encoding="utf-8").strip()
-    h2 = (CAPTION_DIR / "bytes-h2.caption.md").read_text(encoding="utf-8").strip()
-    models = ", ".join(f"{identifier} {name}" for name, identifier in _model_ids(analysis).items())
+def _caption_templates():
+    return {name: (CAPTION_DIR / name).read_bytes() for name in CAPTION_TEMPLATES}
+
+
+def figure_captions(analysis, *, templates=None):
+    if templates is None:
+        templates = _caption_templates()
+    h1, h2 = (templates[name].decode("utf-8").strip() for name in CAPTION_TEMPLATES)
+    model_ids = _model_ids(analysis)
+    models = ", ".join(f"{identifier} {name}" for name, identifier in model_ids.items())
     roster = f"Model IDs are {models}."
     rails, dc, rest = analysis.panels
-    both = ("Measured energy per pass lay below what resident size predicts "
-            "and above what active bytes predict.")
+    both = ("At this boundary the bytes line also underpredicts all three MoE models: "
+            "each measured interval lay wholly below the resident-size envelope and wholly above the bytes envelope, "
+            "so neither line predicts these models within the registered uncertainty.")
     captions = {}
     for stem, panel in zip(("bytes-h1", "bytes-h1-dc", "fig-s1-h1-rest"), (rails, dc, rest)):
         context = ("The rails and DC input panels share the same scale. "
                    if panel.boundary != "rest" else "This panel shows the rest boundary. ")
-        explanation = f"{context}{h1} "
+        counts = ", ".join(f"{label} {'/'.join(map(str, tally))}" for label, tally in zip("BRT", panel.moe_counts))
+        model_words = ", ".join(f"{model_ids[row.model]} {row.word}" for row in panel.held_out)
+        explanation = (f"{context}{h1} MoE counts are {counts}. "
+                       f"The registered MoE answer is {panel.moe_answer}. Held-out readings are {model_words}. ")
         if panel.both_patterns:
             explanation += both + " "
         captions[stem] = explanation + roster
-    captions["bytes-h2"] = f"{h2} {roster}"
+    decisions = []
+    for panel in (dc, rest):
+        band = panel.band
+        if band is not None and band.offset is not None:
+            change = (" The sign decision changes under meter offset."
+                      if band.statistical_decision != band.offset_decision else "")
+            boundary = BOUNDARIES[panel.boundary].split(" (")[0]
+            decisions.append(f"{boundary} sign decisions are HC3 {band.statistical_decision} "
+                             f"and offset {band.offset_decision}.{change} ")
+    captions["bytes-h2"] = f"{h2} {''.join(decisions)}{roster}"
     captions["fig-c-log-ratios"] = (
         "The log ratio is negative when the line predicts a value above the measured value. "
         "Hollow symbols mark interval overlap and filled symbols mark misses. Shading marks MoEs. "
@@ -612,7 +646,8 @@ def render(analysis, output):
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
 
-    captions = figure_captions(analysis)
+    templates = _caption_templates()
+    captions = figure_captions(analysis, templates=templates)
     output.mkdir(parents=True, exist_ok=True)
     with matplotlib.rc_context({**matplotlib.rcParamsDefault, "font.family": "DejaVu Sans",
                                 "font.size": PRINT_FONT, "pdf.fonttype": 42, "text.parse_math": False}):
@@ -626,7 +661,8 @@ def render(analysis, output):
             (output / f"{stem}.caption.md").write_text(captions[stem] + "\n", encoding="utf-8")
     provenance = {key: analysis.record[key] for key in ("stage", "synthetic", "predictions_sha256", "flags")}
     provenance.update(input_sha256=analysis.input_sha256, matplotlib_version=matplotlib.__version__,
-                      bytes_figures_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+                      bytes_figures_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                      caption_template_sha256={name: hashlib.sha256(raw).hexdigest() for name, raw in templates.items()})
     for key in ("fields_not_rebuilt", "manifest_sha256", "bytes_analysis_sha256"):
         if key in analysis.record:
             provenance[key] = analysis.record[key]
