@@ -781,9 +781,8 @@ def _seal_extra_w1(extra, plan_members, withhold):
                 def member(m):
                     if m.get('id') in nonbenign:
                         return withheld(m)
-                    spans = m.get('spans')
-                    origin = _span_origin(spans.get('member')) if isinstance(spans, dict) else None
-                    return rebased(m, origin) if withhold else m
+                    # Neon N6-2 (RL-247 section 1.3 hunk 4): a benign row's spans are on the night's clock.
+                    return {k: v for k, v in m.items() if k != 'spans'} if withhold else m
 
                 row = {**row, 'members': [member(m) for m in row.get('members') or ()]}
                 sensitivity = row.get('no_assist_sensitivity')
@@ -992,17 +991,19 @@ ABS_STAMP_KEYS = frozenset({
     'episode_start_ns', 'episode_end_ns', 'turn_starts_ns', 'turn_start_ns', 'start_ns', 'end_ns',
     'meter_start_ns', 'meter_end_ns', 'monotonic_ns', 'monotonic_before_ns', 'monotonic_after_ns',
     'sample_ns', 'exit_sample_ns',
-    'first_nonzero_ns', 'first_in_episode_nonzero_ns', 'paired_clock_stamps_ns',
+    'epoch_ns', 'first_nonzero_ns', 'first_in_episode_nonzero_ns', 'paired_clock_stamps_ns',
     'interval_monotonic_ns', 'holes_monotonic_ns', 'registered_span_ns', 'window_ns', 'member_span_ns',
-    'baseline_span_ns', 'unmeasured_gaps'})
+    'baseline_span_ns', 'unmeasured_gaps',
+    # thermal coverage: [start, end] of each temperature-sample gap (thermal.Coverage.report)
+    'gaps_ns'})
 # [stamp, value] pairs (or lists of them): only the stamp is rebased (diagnostics.thermal_onset's bracketing samples).
 PAIR_STAMP_KEYS = frozenset({'at_or_before', 'at_or_after', 'previous_sample', 'first_nonzero_sample',
                              'readings_monotonic_ns_level'})
-WALL_KEYS = frozenset({'wall_s', 'epoch_s', 'epoch_ns', 'entry_epoch_s', 'exit_epoch_s',
+WALL_KEYS = frozenset({'wall_s', 'epoch_s', 'entry_epoch_s', 'exit_epoch_s',
                        'utc', 'wall_time', 'wall_ns', 'emitted', 'interval'})
-# A window reference is shared by several members. Rebasing its span separately
-# in each row would expose the differences between their episode starts.
-SHARED_STAMP_KEYS = frozenset({'span_ns', 'span_epoch_ns'})
+# Neon N6-2 (RL-247 section 1.3 hunk 3): a window reference is shared by several members, and each hold
+# interval carries a copy. Rebasing its span in each row would expose the differences between their starts.
+SHARED_STAMP_KEYS = frozenset({'span_ns'})
 
 
 def _span_origin(span):
@@ -1014,7 +1015,7 @@ def _shift(value, origin):
         return value
     if isinstance(value, int):
         return value - origin
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list):
         return [_shift(v, origin) for v in value]
     return value
 
@@ -1037,10 +1038,10 @@ def rebased(value, origin):
                 continue
             if k == 'spans' and isinstance(v, dict):
                 # Battery evidence contains two intervals on the controller clock.
-                if type(origin) is int:
+                if isinstance(origin, int):
                     out[k] = {name: _shift(span, origin) for name, span in v.items()}
             elif k in ABS_STAMP_KEYS or k in PAIR_STAMP_KEYS:
-                if type(origin) is not int:
+                if origin is None or not isinstance(origin, int):
                     continue
                 out[k] = _shift(v, origin) if k in ABS_STAMP_KEYS else _shift_pairs(v, origin)
             else:
