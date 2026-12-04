@@ -601,9 +601,10 @@ def check_pdfs(work, names, targets):
         if not len(reader.pages):
             raise BuildError(f"{name} has no pages")
         for page in reader.pages:
-            for entry in page.get("/Annots", []):
+            annotations = page["/Annots"] if "/Annots" in page else ()
+            for entry in annotations:
                 annotation = entry.get_object()
-                action = annotation.get("/A", {})
+                action = annotation["/A"] if "/A" in annotation else {}
                 kind = action.get("/S")
                 if kind == "/GoTo":
                     dest, target_pdf = action.get("/D"), name
