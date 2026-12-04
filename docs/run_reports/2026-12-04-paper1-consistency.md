@@ -42,3 +42,8 @@ The pending Table 9 references are warnings. Repeated table and figure
 captions or section numbers are errors, while gaps and inversions are warnings.
 The 16 synthetic tests passed and killed all 12 review mutations. The latest
 module scheduling weight is 1.205 seconds, measured locally over five runs.
+
+During the hosted run, PR #999 added a chronology table with three additional
+shorthand references to registration sections. A follow-up covers those forms
+and preserves a hard error for the same section syntax in ordinary manuscript
+prose. The late PR head audited with zero hard errors after the correction.

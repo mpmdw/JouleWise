@@ -78,11 +78,13 @@ class ProseTests(unittest.TestCase):
             Table 15. It has not been rendered.
             *Table 2. Existing display.*
             See Table [P1-FUTURE].
+            See the §9 entries for this manuscript's notes.
         """)
         findings = list(checker.prose_findings({"paper1.md": paper}))
         self.assertCountEqual([f.message for f in findings if f.level == "error"], [
             "Figure 7 has no manuscript target", "Section 12 has no manuscript target",
             "Table 16 has no manuscript target", "Table 15 has no manuscript target",
+            "Section 9 has no manuscript target",
         ])
         self.assertEqual([f.message for f in findings if f.code == "pending-target"],
                          ["Table [P1-FUTURE] is pending (a FILL placeholder)"])
@@ -93,6 +95,9 @@ class ProseTests(unittest.TestCase):
             Drawn in Fig. 1b, Figure 1A and Figures 1a–c.
             The repair (§17-R3) and §17-R1 to R12 are on the record.
             The replication's other §17 entries are elsewhere.
+            | See Registration §17 item 5 and §15 | Registered scope |
+            | The defaults of the §17 entries (RL-6) | Ruling |
+            | The replication registration's release procedure, as its §17 entries amend it |
 
             ![Figure 1. The fixture's panels.](fixture.svg)
 

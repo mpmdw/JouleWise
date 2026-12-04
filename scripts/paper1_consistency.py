@@ -56,12 +56,15 @@ APPENDIX = re.compile(r"\bAppendix\s+([A-Z](?:\.\d+)*)\b")
 EXTERNAL_SECTION = re.compile(
     r"(?:\bRL[-‑]\d+[a-z]?(?:\s*\([^)]+\))?|\b(?:registration|replication|analysis plan|"
     r"printed-quantity table|paper-audit|Block \d+)(?:['’]s(?:\s+other)?)?|\b(?!paper1\.md\b)[\w.-]+\.md)"
-    rf"\s*[(,:]?\s*(?:§{{1,2}}\s*{SECTION_ID}\s*[,–—-]?\s*(?:and\s+)?)?$", re.I,
+    rf"\s*[(,:]?\s*(?:§{{1,2}}\s*{SECTION_ID}(?:\s+(?:item|clause)\s+{SECTION_ID})?"
+    r"\s*[,–—-]?\s*(?:and\s+)?)?$", re.I,
 )
 EXTERNAL_SECTION_SUFFIX = re.compile(
     r"\s+of\s+(?:the\s+(?!(?:paper|manuscript|draft|supplement|appendix)\b)|[A-Z])"
 )
 PROVISION = re.compile(r"\d+(?:\.\d+)*[-‑–—]R\d", re.I)
+PROVISION_ENTRIES = re.compile(r"\s+entries\b", re.I)
+RULED_ENTRIES = re.compile(r"\s+entries\s*\(RL[-‑]\d", re.I)
 # Preserve comment citations for provenance, while omitting comments and FILL
 # instructions from visible-prose checks.
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
@@ -242,8 +245,12 @@ def references(line, include_external=False):
             if PROVISION.match(line, match.start("ids")):
                 # Consume the entire provision citation and any range continuation.
                 continue
-            if (EXTERNAL_SECTION.search(line[:match.start()])
-                    or EXTERNAL_SECTION_SUFFIX.match(line[match.end():])):
+            prefix, suffix = line[:match.start()], line[match.end():]
+            if EXTERNAL_SECTION.search(prefix) or EXTERNAL_SECTION_SUFFIX.match(suffix):
+                continue
+            if label.startswith("§") and PROVISION_ENTRIES.match(suffix) and (
+                    re.search(r"\bregistration\b", prefix, re.I) or RULED_ENTRIES.match(suffix)):
+                # The chronology names registration entries using section shorthand.
                 continue
         ids = list(re.finditer(OBJECT, match["ids"], re.I))
         for i, token in enumerate(ids):
