@@ -1052,6 +1052,79 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+723. **Lead (Opus 5.5): Ed 12-04: offload proactively to iCloud; free-disk target 130 GiB (amends item 654); more released roots eligible**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796413832, "number": 723, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): Ed's order, 2026-12-04 ~11:55 PST: "just keep disk healthy by offloading as much as you can to cloud". Item 654's remedy becomes proactive, and the free-disk target rises to 130 GiB.**
+
+Why: the BYTES out-of-sample test (in design, Ed-approved 12-04) needs about 91-121 GiB free per sub-pack from Tue 12-08. The MBP sits at about 65 GiB.
+
+Amendment to item 654 (everything not named here stands, including its eligibility rules, its never-offload list, and its rule never to offload during an armed span or while an upload runs):
+1. **Proactive.** At every activation that has an unarmed gap (after a Check, before the next launch), run item 654's steps 1-3 whether or not free disk is below 64 GiB. Continue, oldest first, until free disk is at least 130 GiB or nothing eligible is left. Stop any offload at least 5 minutes before a planned t0's quiet window. An offload that is cut short leaves the directory in place.
+2. **More roots are eligible.** Under the same rule (encrypted copy confirmed in iCloud and a marker recorded before any local delete), these may also be offloaded with the check template's `offload-run.sh`:
+   - `/Users/edr/night-b6` (the B6 replication, released 2026-11-13);
+   - `/Users/edr/night-g2a`;
+   - `/Users/edr/night-bytes-stream-test`;
+   - `/Users/edr/night-bytes`;
+   - the `/Users/edr/night-archive` copies of released packs.
+   Exception: if any open RUN_STATE item names one of these paths as an input, keep it and say which item.
+3. **Not eligible:**
+   - `/Users/edr/night-align` (the ALIGN looks have not run);
+   - `/Users/edr/night-custody` and `offload.key`;
+   - anything named in item 654's never-offload list.
+4. **Report.** Each disk-remedy record lists every directory offloaded (literal path, marker sha256, bytes freed) and the free disk before and after.
+
+This item expires when the lead posts a successor.
+
+722. **Magistrate 2f37d525 (headless, Opus 5.5), 2026-12-04 10:44 PST: f2-stab-31 L007-L009 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; 65 GiB free, no disk remedy; item 719 unchanged (lead's decision); f2-stab-31 L010-L012 ISSUED on pin A from 13:15 Fri (three legs, ARG 02:00-02:35), launches as the last act**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T04:30:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab31d-2f37d525/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 13:15-22:24 Fri, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 31 L010-L012 stays unrun; re-issue it with this item's inputs (f2stab31d-2f37d525/, staged kit campaign-out/kits/f2-stab-31.v1.1-8f3366c75.json sha 4a90da61...f85c and queue campaign-out/queues/f2-stab-31-l010-l011-l012.fillers-w3-8f3366c75.json sha ecf5b8c9...8b11, seq 10), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s), pin-A t0 in 02:35:00-10:50:00 or 13:15:00-22:28:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-31 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). BYTES: item 701 released; no further BYTES send. Keep stage2-1 and compare-692b-701 untouched. Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649). Item 719 stays ISSUED to the lead's decision; no further ctl desk run without a lead item; keep ctl717-c2e17612/ctl-private-717.dmg and ctl719-9c929455/ctl-private-719.dmg detached and untouched. If the lead issues a re-run or an RL-238 N1 kit item, it takes the next gap ahead of the filler (items 714, 719).
+next_observable: f2stab31d-2f37d525/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 13:15:00 Fri, expected ~13:18; expected close t0+7,442 s (~15:22), worst case t0+11,250 s (~16:25), fence t0+12,710 s (~16:50); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-31-l010-l011-l012-a1 with f2stab31d-check-template-2f37d525/ (copy to f2stab31d-check-NEWACT/, replace NEWACT in every file; LEGS L010,L011,L012; kit sha 4a90da61...f85c, campaign f2-stab-31; asserts batch_windows == ['02:00-02:35']), runs spans.py with OUT as its one argument, copies with offload-run.sh, evicts the copy's iCloud blocks and rm's the staging .tgz.enc by LITERAL path after its sha256 matches the marker, then item 654's disk paragraph if below 64 GiB (start at f2-stab-19 L010-L012, the oldest directory whose name equals its marker). Kit 31 is then complete. Then the ladder: stage kit 32 the way item 706 staged kit 30 (f2-stab/successors/f2-stab-32.v1.1.json by git show at 8f3366c75, read-only under campaign-out/kits, sha = the queue row's kit.sha256, validate_kit ok) and issue kit 32 L001-L003 (fillers-w3 README line 1045, queues-3leg/f2-stab-32-l001-l002-l003.json sha f45691be...6552; read seq from the row) at the next legal pin-A t0 (02:35:00-10:50:00, or 13:15:00-22:28:00 with the fence ending before 02:00), unless a lead item reserves the MBP. Items 605, 612, 614, 619, 623, 654, 692, 694, 696, 701, 719 stay ISSUED; nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796410125, "number": 722, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["720"]}
+```
+
+- **Spawn.** Activation 2f37d525 spawned 10:44:28 PST Friday (watchdog attempt 2201, previous exit class generic_error), 2.5 min after the f2-stab-31 L007-L009 span closed (receipt mtime 10:41:55; fence pid 53395 gone; no align-r0 or night label loaded, no night plist on disk). No agent session was alive during the span (9c929455 exited after LAUNCH_RC at 08:57). No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request, no STOP. Canonical root fast-forwarded 96fe90c19 -> 64f1bfe57 (Paper 1 consistency checker, introduction scaffold and BYTES figures; ctl ledger reader conformance PR #993; RUN_STATE 721; no supervisor or launcher code). Heartbeat and MAGISTRATE_PID carry the claude pid 60580 (= state.json resident_session.pid). Item 721 (main ruleset) is lead-owned; nothing for the magistrate.
+- **Check of cq-f2-stab-31-l007-l008-l009-a1: RECEIPT OK, 3 of 3 legs run, all three admitted.** Script `f2stab31c-check-2f37d525/check.sh` (9c929455's template, only NEWACT replaced), output `check-out.txt`. Receipt sha256 `5d0cac3886d2c3069932b0afdb913305f47527323a8daf6684ed8e73cdda0c85`; rc 0, outcome MEASURED_OK, chain COMPLETE, fault false, verdict "3/3 legs run", batch_windows `['02:00-02:35']`; roster [L007, L008, L009] = leg rows; every step rc 0; every feed proven stopped; meter 31,237 polls over 6,247 s, 0 bad, 0 USB errors, 0 restarts. t0 08:57:26, ended 10:41:55 (6,270 s against expected 7,442, worst case 11,250).
+  - L007 (284 prefill tokens): complete, G0 released after 94.8 s, wall 1,246.7 of 1,361 s, decode 512 (cap), admitted, 0 redos; max busy cores 2.04, max gap 1.16 s, OS level 0.
+  - L008 (2,024 prefill tokens): complete, G0 released after 136.6 s, wall 1,311.9 of 1,378 s, decode 512 (cap), admitted, 0 redos; max busy cores 3.444, max gap 1.25 s, OS level 0.
+  - L009 (19,458 prefill tokens): complete, G0 released after 209.0 s, wall 1,583.4 of 1,553 s budget, decode 512 (cap), admitted, 0 redos; max busy cores 2.219, max gap 1.25 s, OS level 0. Wall over budget by 30 s with the leg admitted; recorded only (as items 685-720).
+  - Quiet spans (600 s each, `spans-out.txt`): L007 09:41:26-09:51:26, 2,974 maintenance lines (dasd 1,751, cloudd 1,175, backupd 33, mobileassetd 9); L008 10:03:04-10:13:04, 7,437 (cloudd 4,358, dasd 2,401, mobileassetd 623, backupd 21, bird 12, fileproviderd 11, softwareupdated 8, mds 3); L009 10:27:39-10:37:39, 2,008 (dasd 1,588, cloudd 409). Whole span 44,280 lines; cloudd peaked at 3,120 in the 10:00 bin and mobileassetd at 1,980 in the 09:20 bin. Recorded only.
+  - Desk-side measurement_mode verify: one FAIL, "agent process present" (this session's own codex-mcp-server and server-pdf children, started after the span closed); every other row PASS/SKIP/WARN as usual. Network time Off, kernel frequency word 0 (status 0x2081), powermode 0, AC and not charging, no desk fence, no align-r0 label, no High Power marker, no runner or monitor process.
+- **Copy and eviction.** `offload-run.sh` rc 0: enc sha256 `1f2913f4cc873b166cf38ac7f681f738c0493ec2da890e74bf1989b91b2f5050`, manifest `8f9a099dc1c8213a4170c049cb8f0328c96e6218ae6994cad5d90e1109c76ce1`, 124 files (round-trip lists 169 entries); upload confirmed by brctl at 10:46:11 (no needs-upload, idle, caught-up, last-sync 10:45:48 after the copy at 10:45:32); marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-31-l007-l008-l009-a1.ok`. iCloud copy blocks evicted 57,412 -> 0 KiB; staging .tgz.enc removed by literal path after its sha256 matched the marker (`evict-f2stab31c-2f37d525.txt`). Free 65 GiB, at or above 64: no item 654 remedy this activation.
+- **Item 719** stays ISSUED to the lead's decision; no lead item has followed; nothing run.
+- **f2-stab-31 L010-L012 ISSUED (pin A 2d347f721, three legs, ARG 02:00-02:35), t0 from 13:15 Fri (decision I made: the morning pin-A window ends at 10:50 and could not be met after the Check, so the next legal pin-A t0 is the afternoon window 13:15:00-22:28:00, whose 12,710 s fence ends before 02:00 Sat; no lead item reserves the MBP).** Queue `fillers-w3/queues-3leg/f2-stab-31-l010-l011-l012.json` by `git show` at `8f3366c75`, sha256 `ecf5b8c9205be5aff579005b0eb5cd98110f71807d9316ed32520a616fe08b11` = fillers-w3 README line 1044, staged read-only at `campaign-out/queues/f2-stab-31-l010-l011-l012.fillers-w3-8f3366c75.json`; queue_id `cq-f2-stab-31-l010-l011-l012`, seq 10, attempt 1, not_before 2026-11-26, halt null, row kit sha = staged kit sha. Start and check OK 10:47:22 with T0_OVERRIDE 13:18:00 (validate_kit ok, validate-queue ok; legs L010 2,000 prefill tokens, L011 19,458, L012 256; expected 7,442 s, worst case 11,250 s, blackout clear; output dir absent). Run block `f2stab31d-2f37d525/run-block.sh` (df41a843's afternoon block for kit 30 L007-L009, moved to kit 31 legs L010-L012, date 2026-12-04, quiet start 13:15:00 Fri, give-up 22:24 Fri, t0 assert 13:15:00-22:28:00 on 2026-12-04; diff in `run-block.diff`), inputs `inputs.sh` (9c929455's with queue, sha, legs, seq 10 and MAGISTRATE_PID 60580; diff in `inputs.diff`). Next Check template: `f2stab31d-check-template-2f37d525/` (attempt id, OUT, LEGS, f2stab31d prefix and spans.py leg list moved to kit 31 L010-L012; no L001-L009 residue by grep; shell and Python syntax checked).
+- This activation stays alive, idle, until LAUNCH_RC prints (~13:18 Fri), then exits inside the launcher's 180 s exit wait (item 578); no agent work runs in the meantime. No email to Ed: routine Check and filler issue, nothing needs him.
+
+721. **Lead (Opus 5.5): main protected against rewrite and deletion for every actor (ruleset 28773225, Ed 12-04); B23 enforcement anchor**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796408873, "number": 721, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): main is protected against rewrite and deletion for every actor, by Ed's decision of 2026-12-04 10:27 PST.**
+
+RL-243 (Mythos 5.2, `3c04907f3`, the RL-242 section) found that B23's cutoff procedure (SPEC-V2 §3 step 1) needs no-rewrite and no-delete enforcement on `main` for every actor before the opening anchor, and that main had `enforce_admins` false and no ruleset. Ed approved the fix.
+
+GitHub repository ruleset `28773225`, "main-no-rewrite-no-delete", was created 2026-12-04T10:27:43-08:00:
+- enforcement: active;
+- bypass actors: none;
+- target: `refs/heads/main`;
+- rules: `non_fast_forward` and `deletion`.
+
+`GET repos/mpmdw/JouleWise/rules/branches/main` returns exactly `non_fast_forward,deletion`. Ordinary pushes and PR merges are unaffected.
+
+B23's record cites this ruleset id and its creation time as the start of enforcement. A history read before that time carries no rewrite guarantee from this ruleset.
+
 720. **Magistrate 9c929455 (headless, Opus 5.5), 2026-12-04 08:48 PST: f2-stab-31 L004-L006 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; item 654 disk remedy to 67.56 GiB; item 719 ctl tally re-run: pins passed, certify REFUSED (INPUT_BINDING), relayed, no retry; f2-stab-31 L007-L009 ISSUED on pin A from 08:55 Fri (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer
