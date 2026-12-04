@@ -1,6 +1,6 @@
 # 03. Once-only review brief: `lm-inst-01`'s input record (one fresh executing Sol 6.2 seat)
 
-**Binds:** RL-232 §1.1 items 1-3 (RLD:29088-29090) and §2 (RLD:29108-29112). RL-194 conditions 5 and 6
+**Binds:** RL-242 item 1 (RLD:29683). RL-232 §1.1 items 1-3 (RLD:29088-29090) and §2 (RLD:29108-29112). RL-194 conditions 5 and 6
 (RLD:23301-23302) and its record (RLD:23304-23308). RL-233 §1.7, which says the brief carries RL-233's table
 (RLD:29171). RL-230 §5.2 (the seat, RLD:28865) and §6.3 item 1 (RLD:28930). RL-190 §4 (d) (a fresh seat has no
 context from earlier rounds, RLD:22548).
@@ -30,24 +30,24 @@ context from earlier rounds, RLD:22548).
 - **Fresh, executing, once.** No context from PR #988's rounds, from #986's rounds or from an earlier draft of
   this record (RLD:22548). Effort per `.claude/skills/codex/SKILL.md` §Effort selection. Repository
   `WRITE_SCOPE: []`. The seat writes one output file in its own seat directory.
-- **Before launch (`04-sandbox.md`).** The rehearsal on the synthetic tree ends `MATRIX PASS rehearsal`. On the
-  reviewed copy: the allowlist is built in launch mode (the ruled list and the canary, no control or sentinel),
-  the canary is made read-only, and the baselines file is taken with no profile applied. Fill its path and the
-  three pins below.
-- **Pins the lead records afterwards.** `sandbox_sha256` is the sha256 of the enforcement profile as launched
-  (`04-sandbox.md`). `output_sha256` is the sha256 of the seat's output file. `review_record` is that file,
-  copied verbatim (RLD:29088).
+- **Before launch (04).** Admit the exact copy-in and offline VM receipt. The synthetic rehearsal must
+  have passed its positive and refusal cases. Confirm the Sol seat's eligibility and guest-only execution
+  route, including lead acceptance if using the serial relay. Fill the brief with the verified preflight
+  lines and the guest-relative paths. Use the task frame and terminal envelope for a bridge turn.
+- **Pins the lead records afterwards.** `sandbox_sha256` is the sha256 of the executing VM receipt's exact
+  bytes. `output_sha256` is the sha256 of the seat's output file. Copy it into `review_record` and fill the
+  three pins (RLD:29088, 29683).
 - **Row 6 in this copy.** Row 6 of RL-230 §1.3 (RLD:28602) and RL-232 §2 item 2 (RLD:29111) each name two spans
   and the window they passed on. The copy gives the seat row 6's rule only, so it is not told a result before it
   checks (review finding 7, round 2). The two spans are in the index like any other.
 
 === LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===
 BRIDGE_TASK_V1
-{"TASK_SHAPE": "bounded", "GENRE": "review", "ROLE": "once-only input review seat for lm-inst-01 (RL-194, RL-232)",
+{"TASK_SHAPE": "bounded", "GENRE": "review", "ROLE": "once-only input review seat for lm-inst-01 (RL-194, RL-232, RL-242)",
  "OBJECTIVE": "One review_record for lm-inst-01's input record at ⟨record sha256 under review⟩, in RL-232 section 1.2's typed frame",
- "AUTHORITY": ["RESEARCH-LEAD-DECISIONS.md at audit ⟨audit commit⟩: RL-232, RL-233 section 1, RL-230 section 1.3, RL-194, RL-194a section 2, RL-184 section 3.3", "this brief"],
+ "AUTHORITY": ["RESEARCH-LEAD-DECISIONS.md at audit ⟨audit commit⟩: RL-242, RL-232, RL-233 section 1, RL-230 section 1.3, RL-194, RL-194a section 2, RL-184 section 3.3", "this brief"],
  "WRITE_SCOPE": [], "BASE_HEAD": "⟨main commit, 40 hex⟩",
- "ACCEPTANCE": ["the matrix lines open header.command: the first reads CANARY REFUSED EPERM with identity=same peer=allowed and witness=seatbelt:confined,denies-data,allows-metadata, the last MATRIX PASS launch", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
+ "ACCEPTANCE": ["the VM receipt's two verbatim preflight lines open header.command: COPY-IN OK with the admitted manifest digest, then RESTRICTED ROOTS ABSENT", "every files_opened path and SHA-256 matches the executing manifest", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
  "VERIFICATION": ["python3 -B -m joulewise.cadence_looks.inst01_span_index validate on the record with your review_record inserted, as a draft"],
  "EARLY_RETURN": ["NEEDS_RULING", "BLOCKED", "FAILED"], "OUTPUT_PROTOCOL": "bridge-report/v1"}
 END_BRIDGE_TASK_V1
@@ -60,46 +60,36 @@ criteria below as they are written. Re-decide nothing on seeing the files (RL-19
 
 | What | Where |
 |---|---|
-| The input record, under review | `⟨record path⟩`, sha256 `⟨record sha256 under review⟩` |
-| Restore root: one directory per receipt, as the launcher named it | `⟨restore root⟩` |
-| The 18 inventories, `<attempt ID>.SHA256SUMS` | `⟨sums root⟩` |
-| Row 7's files, as the record's `row7.records` names them | `⟨evidence root⟩` |
-| The writer code at pin A, read with `git show 2d347f721:<path>` | `⟨clean checkout⟩` |
-| The canary, beside one span's receipt and off the list | `⟨absolute canary path⟩` |
-| The canary's baselines, taken by the lead before launch | `⟨baselines path⟩`, sha256 `⟨baselines sha256⟩` |
-| The enforcement profile you run under, and its pin | `⟨profile path⟩`, sha256 `⟨sandbox_sha256⟩` |
-| The allowlist you run under (you cannot widen it) | `⟨allowlist path⟩`, sha256 `⟨allowlist sha256⟩` |
+| The launch-time record | `/mnt/align/files/meta/launch-record.json`, sha256 `⟨record sha256 under review⟩` |
+| Restore, inventory and row-7 roots | `/mnt/align/files/restore`, `/mnt/align/files/sums`, `/mnt/align/files/evidence` |
+| Exact span-directory map | `/mnt/align/files/meta/span-dirs.json` |
+| Individually staged writer sources and excerpts | `⟨guest paths and source pins⟩`. Cite the original file and line at the pin |
+| Copy-in manifest | `/mnt/align/SHA256SUMS`, sha256 `⟨manifest sha256⟩` |
+| Operator receipt and guest command account | `⟨sandbox_sha256⟩`, `⟨account and command route⟩` |
 
-### First command, before anything else
+### Before your first command
 
-```sh
-python3 -I -B ⟨checkout⟩/docs/process/cadence/looks/packets/A02-input-record/deny_canary.py matrix \
-  --mechanism seatbelt --allowlist ⟨allowlist path⟩ --allowlist-sha256 ⟨allowlist sha256⟩ \
-  --baselines ⟨baselines path⟩ --baselines-sha256 ⟨baselines sha256⟩ \
-  --profile ⟨profile path⟩ --profile-sha256 ⟨sandbox_sha256⟩
+The operator verifies copy-in and root absence before dispatch (04 §3), then supplies these two
+lines from the executing receipt:
+
+```text
+COPY-IN OK ⟨manifest sha256⟩
+RESTRICTED ROOTS ABSENT
 ```
 
-It runs in your own process, under the profile applied to you. It tries the canary once, then asks the sandbox
-about every deny root and synthetic name under the roots, and about every file the allowlist lists. It opens no
-listed file. Copy every line it prints, in order, as the start of `header.command`'s account. You continue only
-if it exits 0 and its lines are, first, `CANARY REFUSED EPERM … identity=same peer=allowed …
-witness=seatbelt:confined,denies-data,allows-metadata` and, last, `MATRIX PASS launch …`. On `MATRIX STOP …`, on
-any other exit or on any other output, stop at once and open nothing more. End your reply with the envelope
-below, `status` `NEEDS_RULING`, the STOP line in `summary`, `flags` `["matrix_stop"]`, and the body of a ruling
-request (below). A canary that reads comes back to the research lead (RLD:29129).
+Match the digest to the launch pin and copy the two lines verbatim at the start of
+`header.command`. Follow with each command you ran, in order. If either line or its binding
+fails, stop before opening any evidence. Return `NEEDS_RULING` using the four fields and terminal
+envelope below. The command account runs only as guest `align`.
 
 ### What you may open
 
-Under the three roots, only what the allowlist lists. RL-232 §1.1 item 3:
-
-<!-- verbatim RLD:29090 begin -->
-3. **The profile** allows only these under any custody root: directory names, each span's `runner_receipt.json`, each rostered leg's leg record, the 18 inventories and row 7's files. The lead adds one canary file beside the receipts, off the list. The seat's first command tries to read it and records the refusal. If the read succeeds, the seat stops.
-<!-- verbatim end -->
-
-Outside the roots: the rulings, the code at pin A, and the record. Never: a stream, a bundle member other than a
-leg's `leg_record.json`, `power_trace.csv`, `events.jsonl`, anything under `hazards/`, any `RESTRICTED/`,
-`stream.jsonl`, or any custody root not listed. Every file you open under a root goes in `files_opened` as
-`{root, path, sha256}`, with `root` one of `restore`, `sums` or `evidence` and `path` relative to that root.
+RL-242 item 1 (RLD:29683) supplies the amended boundary. Open only the named inputs from the verified
+read-only image. Under its three evidence roots take only the receipts, rostered leg records,
+inventories and the row-7 files individually listed in the manifest. Never open a stream, other
+bundle member, `power_trace.csv`, `events.jsonl`, `hazards/` or `RESTRICTED/`. Record every evidence
+file opened as `{root, path, sha256}`, with root one of `restore`, `sums` or `evidence`, path
+relative to that root and SHA-256 of the bytes actually opened.
 
 ### The rule you apply: RL-184 §3.3, verbatim
 
@@ -203,7 +193,7 @@ members. The lead copies it verbatim into the record's `review_record`.
    "pin_list_sha256": "<canonical sha256 of the record's pins: sorted keys, no spaces, UTF-8>",
    "brief_sha256": "TODO_REVIEW_SEAT", "sandbox_sha256": "TODO_REVIEW_SEAT", "output_sha256": "TODO_REVIEW_SEAT",
    "seat_model": "gpt-6.2-sol", "seat_family": "openai",
-   "command": "<the matrix command and every line it printed, then each command you ran, in order>",
+   "command": "<the two receipt preflight lines, then each guest command you ran in order>",
    "files_opened": [{"root": "restore|sums|evidence", "path": "<relative>", "sha256": "<64 hex>"}, ...],
    "date": "<date output at the end of your work>"},
  "spans": [ per index span, in index order:
@@ -231,7 +221,7 @@ members. The lead copies it verbatim into the record's `review_record`.
 
 ### Your final report (bridge-report/v1)
 
-One page: the canary line and the `MATRIX PASS` line; the counts of spans with all rows `pass`, of `admissible`
+One page with the two VM receipt preflight lines; the counts of spans with all rows `pass`, of `admissible`
 receipts, of agreeing sources and of agreeing hand tables; each hold as `<span> <what>: <shape>`; your Read /
 Checked myself / Not checked; and your blind status, stating that no file outside the allowlist was opened under
 any root.
@@ -239,10 +229,10 @@ any root.
 When you return `NEEDS_RULING`, the page is instead a ruling request with exactly these four fields
 (`docs/contracts/bridge_protocol.md` §3), each short:
 
-- `Question`: the one decision the lead must make. For a STOP: whether the profile holds, with the STOP line.
+- `Question`: the one decision the lead must make. For a VM hold, name the missing or contradictory receipt evidence.
 - `Options considered`: the material alternatives and what each leads to.
 - `Recommendation`: the option you prefer and why.
-- `Blocked work`: what you did not do. For a STOP: the whole review; no file under a root was opened.
+- `Blocked work`: what you did not do. For a VM hold, record that the review stopped before opening evidence.
 
 Print no value from any file in these fields either.
 
@@ -254,8 +244,8 @@ repository.
 - **Review finished, output file written:** `status` `DONE`, even when the record holds a hold. A hold is a finding,
   not a failure. `summary` names the output file and its sha256 and the four counts. `verification` lists the
   `validate` run and its result.
-- **A matrix STOP:** `status` `NEEDS_RULING`, `summary` the `MATRIX STOP` line exactly, `flags`
-  `["matrix_stop"]`, and the four-field ruling request above.
+- **VM preflight or receipt hold:** `status` `NEEDS_RULING`, `summary` the failed check,
+  `flags` `["vm_preflight_hold"]`, and the four-field ruling request above.
 - **Something you cannot judge by the criteria as written:** `status` `NEEDS_RULING`, with the four-field ruling
   request above. Write no output file.
 - **A file or tool you need is missing or refused:** `status` `BLOCKED`, with the path's root and shape. Print no

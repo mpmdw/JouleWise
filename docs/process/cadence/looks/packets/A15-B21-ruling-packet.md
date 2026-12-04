@@ -7,7 +7,7 @@ line, what is public and what is private (RLD:22477-22487). RL-190 §3.9's null 
 (RLD:22513-22522). RL-190 §3.10, design and bytes (RLD:22526-22533). RL-197 §2-§3 (RLD:23887-23908) and register row 1
 (RLD:23946). RL-187 §3.7's rules (RLD:21797-21802). RL-234 §8's lag caption (RLD:29303) and the ctl anchor count
 (RLD:29307). RL-202 §1.6, §2 and §3 (RLD:25253-25281). RL-230 §6.3 item 5 (RLD:28935). RL-179 rows 26 and 28
-(RLD:18933, 18935). RL-194b (RLD:23382).
+(RLD:18933, 18935). RL-194b (RLD:23382). RL-242 item 2 (RLD:29684).
 
 **One ruling, two sections.** Each section stands alone, so that the split variant (§0.2) needs no rewriting. Section I
 is filled from the chair's one restricted read of `lm-inst-01`. Section II is filled from committed bytes only: it
@@ -18,8 +18,8 @@ needs no energy, and it stays **UNSIGNED** text until ctl's final manifest is co
 ### 0.1 Preconditions for the chair's read
 
 - [ ] `lm-inst-01`'s `PUBLIC.json` is on `main`, with A14 §3.2's ON-MAIN notice: ⟨item⟩. That notice is checked
-      right after publication and is not a cutoff decision. Nothing here waits for the cutoff: in or out is
-      decided once after it, for B23 and the paper only (A14 §3.3).
+      right after publication and binds the public SHA-256, Git blob and publication commit.
+      B23 §1 handles first-print inclusion after the later cutoff.
 - [ ] Freeze 2 is in effect (RS614), so the cold pass's stanza is now effective (RLD:22466).
 - [ ] `n_interval_ledger_mismatch` = ⟨⟩. If it is above zero, the chair rules on it first: no number from the look
       is used until then (RLD:23382).
@@ -182,8 +182,8 @@ git fetch origin && git show ⟨registration commit⟩:docs/process/cadence/look
 
 ### II.5 The anchor tally and the hold-reason list
 
-- **RS712's count of ctl's `clock_anchor.status` over the twelve legs**: `bounded` ⟨n⟩, ⟨other: n⟩ (RLD:29307).
-  This is a count only, from the other seats' producer, with its item ⟨RS n⟩. ctl's reader refuses a rail anchor
+- **RS715's count of ctl's `clock_anchor.status` over the twelve legs**: `bounded` ⟨n⟩, ⟨other: n⟩ (RLD:29307).
+  Use the RL-202 §1.6 projection on the #985 certificate route (PR #996), with its item ⟨RS n⟩. ctl's reader refuses a rail anchor
   that is not `bounded`, so a count below 12 goes to the chair before Section II is signed.
 - **The hold-reason list:** ⟨the instrument's closed enum in its restricted schema, sha256 ⟨⟩ / the ctl-side list
   `lm-ctl-01.hold-reasons.v1.json`, sha256 ⟨⟩⟩. It was made from the writer's source at the instrument's pinned

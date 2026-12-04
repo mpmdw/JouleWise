@@ -1,6 +1,6 @@
 # B23. Chair ruling 3: the numbers both looks may print, and Paper 1's in/out-by-date forms
 
-**Binds:** RL-230 §3.1-§3.3, placement (RLD:28660, 28680-28689). §3.4, inclusion by date (RLD:28691-28700). §3.5, the
+**Binds:** RL-242 items 2–4 (RLD:29684-29689). RL-230 §3.1-§3.3, placement (RLD:28660, 28680-28689). §3.4, inclusion by date (RLD:28691-28700). §3.5, the
 closed list L1-L4 and C1-C5 and the formats (RLD:28702-28727). §3.6, sentences S-1 to S-7 (RLD:28729-28756). §3.7,
 S-8 (RLD:28758-28772). §3.8, what Paper 1 does not say (RLD:28774-28784). §6.2 row 23 (RLD:28914). RL-230's
 "Comes back to me" (RLD:29000-29001, 29006). RL-179 row 26 (RLD:18933). RL-197 §2, the cost on doses
@@ -13,69 +13,114 @@ before that look's reservation.
 activity log, and nothing about its numbers enters the test (RLD:28696). A look that is in prints whatever it shows,
 and waits for this ruling (RLD:28697). The two looks are judged separately (RLD:28700).
 
-## 1. Inclusion, decided before any number is filled
+## 1. Lead's paired cutoff procedure (RL-242 item 2, RLD:29684)
 
-Each look has its own **controlling cutoff**. RS713 names 2026-12-14 23:59:59 PST for both. Ed's words in RUN_STATE
-may move it for one look, but only while that look's reservation has not been made (RLD:28699). The controlling
-item is the last such one before that look's reservation, and it is recorded then: A10 row 9 for the instrument,
-B22 §1 row 14 for ctl. One look's reservation does not fix the other's cutoff.
+Use the [paired receipt](B23-cutoff-receipt.md). RS713 sets both cutoffs to
+2026-12-15T07:59:59Z (14 December 2026, 23:59:59 PST). Only Ed's words in a new
+RUN_STATE item can move a look's deadline before its reservation. Record each
+look's controlling item and reservation provenance (instrument A10 row 9, ctl
+B22 §1 row 14). A14 and B22 verify publication immediately. The procedure below
+holds only B23's paper routing and its restricted ctl read.
 
-This is the only place in the chain where in or out is decided. Publication was checked at once, by each look's
-ON-MAIN notice (A14 §3.2, B22 §5.2), and A15 and B22 waited for that only. Here the decision is made once, after
-the later of the two deadlines, from **one capture**, and it feeds only this ruling and the paper:
+1. **Anchor before the earlier cutoff.** Save a direct GitHub HTTPS response from
+   `GET /repos/mpmdw/JouleWise/git/ref/heads/main` with its SHA and original
+   server `Date` strictly before the earlier cutoff. Establish GitHub enforcement
+   against non-fast-forward updates and deletion/recreation for all actors from
+   this anchor through the closing anchor. Preserve effective settings, the full
+   bypass list and change history or equivalent GitHub administrative evidence of
+   continuous enforcement. Current settings alone are insufficient. Ordinary merges can proceed.
+2. **Acquire after the later cutoff.** Make a fresh direct ref request. Once its
+   GitHub `Date` is strictly after the later cutoff, make another fresh ref
+   request to open the acquisition. Save this second response as the closing
+   anchor, also strictly after both cutoffs. Then request
+   `GET /repos/mpmdw/JouleWise/activity?ref=refs%2Fheads%2Fmain&direction=desc&per_page=100`.
+   Follow each GitHub next cursor through the opening anchor without filtering
+   by actor, activity type or period. Use the same anchors for both looks.
+   Preserve successful raw response status, headers (including `Date` and pagination)
+   and the needed bodies. Revalidate mutable resources and refuse stale or
+   untraceable replies. Use server `Date` to bracket observations only.
 
-```sh
-git fetch origin main
-P=docs/process/cadence/looks/packets
-python3 -I -B $P/cutoff_state.py capture --out ⟨capture path⟩; echo "exit $?"   # after the later deadline
-python3 -I -B $P/cutoff_state.py decide --look lm-inst-01 --deadline ⟨instrument's, UTC⟩ --capture ⟨capture path⟩ \
-  --repo "$PWD" ⟨--sha256 ⟨⟩ --published-in ⟨⟩ / --absent⟩; echo "exit $?"
-python3 -I -B $P/cutoff_state.py decide --look lm-ctl-01 --deadline ⟨ctl's, UTC⟩ --capture ⟨capture path⟩ \
-  --repo "$PWD" ⟨--sha256 ⟨⟩ --published-in ⟨⟩ / --absent⟩; echo "exit $?"
-```
+   ```sh
+   gh api --hostname github.com --include -H 'Accept: application/vnd.github+json' \
+     -H 'Cache-Control: no-cache' 'repos/mpmdw/JouleWise/git/ref/heads/main'
+   ```
 
-`--sha256` and `--published-in` come from the look's PUBLISHED and ON-MAIN notices. A look that never published
-(withheld, spent or not run) takes `--absent`. Both lines must name the same `capture ⟨sha256⟩`: the pair is
-applied together, never one line from one capture and one from another. A14 §3.3 and B22 §5.3 give the notices.
+3. **Reconcile the ref history.** Follow each `before → after` from the opening
+   SHA to the closing SHA. Verify successive forward advances on the
+   first-parent graph with `GET /repos/mpmdw/JouleWise/git/commits/{sha}`. One
+   push that carries several commits is one edge. Require unique connected
+   order and server activity `timestamp` values consistent with that order
+   and the observations. Skip only demonstrably later entries connected
+   beyond the closing anchor. For tied timestamps use the unique connected
+   SHA order and include the whole tied group when stamped at the cutoff.
+   Hold if precision cannot place a material transition. An unchanged tip
+   suffices only with continuous enforcement as in step 1. A rewind,
+   deletion, disconnected history or missing tail holds the decision.
+   For each cutoff, select the `after` of the last proved edge whose activity
+   timestamp is at or before that deadline, or the opening SHA if none.
+4. **Walk the selected trees.** Starting with the selected commit's tree SHA,
+   use `GET /repos/mpmdw/JouleWise/git/trees/{tree_sha}` without recursion.
+   Require complete successful responses (`truncated: false`), matching
+   tree IDs and a unique exact entry at each component of
+   `public/lm-inst-01/PUBLIC.json` or `public/lm-ctl-01/PUBLIC.json`.
+   Intermediate entries must be trees. A regular final blob matching the
+   immediate ON-MAIN notice's Git blob, bound there to the publication
+   commit and SHA-256, is **IN**. For ctl also require B22's matching
+   published event. A complete successful tree with the first missing
+   component proves **OUT**, including for a never-published look. Wrong
+   type, unexpected blob, uncertain publication identity and errors
+   (including 404) give **NO DECISION**. Record the IDs and lookup replies
+   without opening either blob.
 
-| Look | Controlling cutoff: item, deadline UTC | State (run sheet) | `main` at the deadline: activity id, timestamp, `after` | `cutoff_state.py` | Notice |
-|---|---|---|---|---|---|
-| `lm-inst-01` | ⟨item⟩, ⟨Z⟩ | ⟨published / published after its cutoff / spent / not run⟩ | ⟨id⟩, ⟨Z⟩, ⟨commit⟩ | ⟨IN / OUT / NO DECISION⟩ | A14 §3.3 AS OF CUTOFF ⟨item⟩ |
-| `lm-ctl-01` | ⟨item⟩, ⟨Z⟩ | ⟨published / withheld / spent (failed read) / uncertain / not run⟩ | ⟨id⟩, ⟨Z⟩, ⟨commit⟩ | ⟨IN / OUT / NO DECISION⟩ | B22 §5.3 AS OF CUTOFF ⟨item⟩ |
+Missing or contradictory authority, protection, ref, activity, graph, time,
+tree or publication evidence gives **NO DECISION** and holds routing for the
+pair. Send the chair the exact gap and receipt. A recoverable GitHub feed or
+API failure permits a documented reacquisition under the same cutoffs.
+Preserve the execution notices and one-use rules. Host timestamps, commit
+dates, CI, repo `pushed_at`, current-tip presence and PR merge time alone do not
+decide inclusion.
 
-Capture: ⟨path⟩, sha256 ⟨⟩, captured ⟨GitHub Date, Z⟩, after both deadlines.
+GitHub references: [ref](https://docs.github.com/en/rest/git/refs#get-a-reference),
+[repository activity](https://docs.github.com/en/rest/repos/repos#list-repository-activities),
+[commit](https://docs.github.com/en/rest/git/commits#get-a-commit),
+[tree](https://docs.github.com/en/rest/git/trees#get-a-tree),
+[branch rules](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch)
+and [ruleset details and history](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset).
 
-- **Presence at the deadline decides, not first presence.** The tool reads `main`'s tree at each look's own
-  deadline from the capture.
-- **NO DECISION** means nothing is decided for that look. It goes to the chair with the capture's sha256.
-- A withheld, spent or never-run look has no `PUBLIC.json`, so it is not in. Its state picks its S-7 form (§2).
-- A look that has run is never moved out (RLD:28699).
+### 1.1. Route the 16 cases (RL-242 item 3, RLD:29685)
 
-**Routing: the pair picks the case (§2).**
+**Read** means a documented completed, authorized A15 instrument chair read by
+first print, with its date. **Published** means the exact digest-bound instrument
+artifact reached main by the paper ruling, even if later removed. **Present**
+means the instrument is IN at its own cutoff. Record executor read started,
+spent, withheld and uncertain independently. A started, failed or uncertain
+read cannot establish the literal S-7 unread claim. Require affirmative read
+or unread evidence as applicable.
 
-| `lm-inst-01` | `lm-ctl-01` | Case |
-|---|---|---|
-| IN | IN, published | A |
-| IN | OUT, published after its cutoff | B |
-| IN | OUT, withheld | C |
-| IN | OUT, failed after its read began (B22 §6.1 b) | D |
-| OUT, published after its cutoff or not run | OUT, or not run | E |
-| OUT, spent (failed after its read began) | OUT, or not run | F |
-| OUT, published after its cutoff | IN, published | H, after the RL-240 check below |
-| Any NO DECISION, ctl uncertain (B22 §6.1 c), or any other pair | — | To the chair |
+Ctl IN needs the bound publication and event and effective A15 II.6 stanza
+before the authorized B23 read. For ctl OUT use the independent record of
+collection, publication and read state. A **NO DECISION**, unresolved uncertain
+start, missing authority or contradictory read returns to the chair before
+routing. G is the later-version form for an actual read after the first print
+(RLD:28698); recheck the dates before publication.
 
-**The RL-240 check, before case H is taken.** RL-240 rules the "control in, idle noise out" state (RLD:29661). Its
-sentence prints a read date and the cutoff "of 14 December 2026", so every line must hold:
+| Instrument read | Published | Present | ctl OUT | ctl IN |
+|---|---|---|---|---|
+| No | No | No | **E-unread**, S-7 form 1 if both were collected and neither read began by print. Confirmed instrument failure is **F**, return to chair for the complete wording. Otherwise return to chair. | Return to chair. H requires a read and publication. |
+| No | No | Yes | Return to chair. Presence implies publication. | Return to chair. Presence implies publication. |
+| No | Yes | No | Return to chair. A14 publication records a real executor read, even without A15's chair read. S-7 form 1 requires a truthful unread statement. | Return to chair. H lacks its dated A15 read. |
+| No | Yes | Yes | Return to chair for the lawful instrument source before L figures or an instrument-in form. | Return to chair for the lawful instrument source before the both-in ruling. |
+| Yes | No | No | Return to chair. An authorized A15 read requires prior on-main publication. | Return to chair for the same authority conflict. |
+| Yes | No | Yes | Return to chair. Publication and read evidence disagree. | Return to chair. Publication and read evidence disagree. |
+| Yes | Yes | No | **E read-but-out**, RL-242 item 4 (§2). | **H**, RL-240's idle-noise-alone-out sentence if the instrument cutoff remains RS713 and ctl's publication and effective stanza are proved. Otherwise return to chair. |
+| Yes | Yes | Yes | **B** S-7 form 2 if ctl truly was collected and unread at print. **C** S-7 form 3 for a ruled hold with its reason. **D** S-7 form 4 for a documented failed ctl read, with the spent event and no retry. Published-out ctl or any other case in which form 2's unread claim fails or is ambiguous returns to chair. | **A**, both-in sentences S-1 through S-6 and S-8 at the ruled placements, after the chair's one ctl read and naming ruling. |
 
-- [ ] the two lines come from one capture, as above;
-- [ ] the instrument was read: its read event and date are A15's (Section I's read), and its state is published;
-      it is OUT only because its `PUBLIC.json` was not on `main` at its deadline;
-- [ ] the instrument's controlling cutoff is RS713's, 2026-12-15T07:59:59Z (14 December 2026, 23:59:59 PST). If Ed
-      moved it, the sentence's date is not this look's, and the case goes to the chair;
-- [ ] ctl is IN at its own controlling cutoff, its state is published (B22 §6.1 a), and its bytes stanza is
-      effective (A15 II.6).
-
-Any unticked line: to the chair, and nothing is filled.
+H requires RS713 as the instrument cutoff, its dated A15 read and publication,
+verified absence at RS713, ctl IN at its own cutoff, and the bound ctl published
+event and effective stanza. Verified absence includes removal at or before its
+deadline as well as publication later. A lawful ctl cutoff move before its
+reservation does not change the instrument cutoff. Any unmet condition returns
+to the chair.
 
 ## 2. Which form Paper 1 takes, and which ruling skeleton (§7)
 
@@ -85,7 +130,8 @@ Any unticked line: to the chair, and nothing is filled.
 | **B. Instrument in, ctl out by date** | S-1, S-2, S-3; S-7 form 2 ("The control alone is out"); the nine-figure table. S-8 is allowed, not required (RLD:28760) | S-1, S-3 ⟨and S-7 form 2: see §2.1⟩ | Not printed | The instrument's read event and date | §7.2 |
 | **C. Instrument in, ctl withheld** | As B, with S-7 form 3 (`ctl01_withheld`) in place of form 2 | As B | Not printed | As B | §7.2 |
 | **D. Instrument in, ctl failed after its read began** (B22 §6.1 b) | As B, with S-7 form 4 for the control | As B | Not printed | As B, plus ctl's spent event | §7.2 |
-| **E. Neither in** (both out by date, or the instrument not run) | S-7 form 1 | S-7 form 1 ⟨§2.1⟩ | Not printed | None, or the read events if any happened before print | §7.3 |
+| **E-unread. Both OUT with truthful unread evidence** | S-7 form 1 (RLD:28753) | ⟨chair placement, §2.1⟩ | Omitted | Confirm collection and both unread by print | §7.3 |
+| **E read-but-out. Instrument read and both OUT** | RL-242 item 4, with the applicable S-7 design opening | RL-242 item 4 | Omitted | Dated read and spent events with release status | §7.3 |
 | **F. Instrument failed after its read began** | S-1; S-7 form 4 for the idle-noise read; for ctl, S-7 form 1's design wording ⟨chair: §2.1⟩ | ⟨§2.1⟩ | Not printed | The spent event | §7.3 |
 | **G. Late: read after the print** | (later version only) RLD:28698's sentence with ⟨idle-noise read / positive control⟩ and the two dates | — | — | — | — |
 | **H. Instrument out by date, ctl in** (§1, after the RL-240 check) | S-1; S-2; S-3's design clauses without values (RL-240 item 3); RL-240's sentence after S-1 and before S-4 (item 1); S-4; S-5's sentences that use no idle-noise value, or none (item 2); S-6; S-8 with RLD:28770's sentence beside it; the twelve control positions without any idle-noise column. No nine-figure table | S-1, S-3's design clauses, RL-240's sentence, S-4, S-5 as far as a sentence remains, S-6, S-8 | Printed | ctl's read event and date, the record not in this release; the instrument's idle-noise read event and its date, "read, not in this release" (item 4) | §7.4 |
@@ -105,12 +151,30 @@ use idle noise, so they do not print either (RLD:28746-28747). S-3's design clau
 §5.6 and `P1-AVAIL` name the idle-noise read event and its date (RLD:29664). RL-240 is pending Mythos 5.2's batch
 review; the ruling states that status, and a change from the review brings case H back to the chair before print.
 
+**E read-but-out (RL-242 item 4, RLD:29686-29689).** Use the observed A15 date.
+Confirm collection and the same-laptop/design predicates before using S-7's
+design opening. Print the ruled wording in the supplement and §10.
+
+> The research lead read the idle-noise record on ⟨date⟩. Neither look's public record was on the project's main branch at its applicable cutoff, so this first print reports no result from either look. The inclusion rule was fixed before either look was read.
+
+Disclose dated read and spent events with release status in §5.6 and P1-AVAIL.
+If withheld or failure wording also applies, the chair settles that wording.
+The E sentence makes no assertion that ctl is unread.
+
+**H (RL-240 item 1, RLD:29661).** After S-1 and before S-4, use the actual A15 date.
+
+> Idle noise was also measured on this configuration and read on ⟨date⟩, but its public record was not on the project's main branch at this paper's cutoff of 14 December 2026, so this paper reports no idle-noise figure. That it is absent was decided by date, by a rule fixed before any of its energy was read.
+
 ### 2.1 Points the ruling settles, not the lead
 
 - **§10 and the absent forms.** RLD:28685 lists S-1, then S-3, S-4 and S-5 "as far as each is in". It does not
   say whether S-7's forms go in §10. RLD:28678 says:
   "The absent and late forms of 3.6 fit a supplement and a paragraph."
-  The ruling states the §10 text for cases B to F: ⟨⟩. Case H's §10 text is RL-240's (item 1).
+  The ruling states the §10 text for B, C, D, E-unread and F: ⟨⟩. RL-242 item 4 sets E read-but-out,
+  and RL-240 item 1 sets H.
+- **Published-out ctl or instrument.** Use §1.1. If the case returns, the chair supplies wording
+  that carries the verified date outcome and truthful read status. The unread forms of S-7
+  require both the relevant collection and positive evidence that no read began by print.
 - **Case F.** S-7 has no form for the case where the instrument's read failed and ctl never ran. The ruling writes
   it: ⟨⟩.
 - **Case H: S-3's design clauses and the order.** RL-240 item 3 has S-3's design clauses print without values:
@@ -193,7 +257,8 @@ Change no other word.
 | S-3 in case H | RLD:28739, RLD:29663 | Its design clauses without values, as the ruling writes them (§2.1). No ‹› slot is filled |
 | RL-240's sentence, case H | RLD:29661 | ⟨date⟩ → the date of the instrument's idle-noise read (A15 Section I). Placed after S-1 and before S-4 |
 | S-6 | RLD:28750 | none. Always with S-4 or S-5 |
-| S-7 form 1, neither | RLD:28753 | none |
+| RL-242 item 4, E read-but-out | RLD:29687 | ⟨date⟩ → the dated A15 read; supplement and §10 |
+| S-7 form 1, E-unread | RLD:28753 | none |
 | S-7 form 2, control out | RLD:28754 | S-4's first sentence with "collected" for "ran", then the two sentences given |
 | S-7 form 3, withheld | RLD:28755 | `no_dc_in_floor` → "no noise figure at DC input"; `no_prefill_size` → "no qualified run at the control's prompt size"; `dose_under_floor_at_k2` → "a smallest dose under the noise after two doublings" |
 | S-7 form 4, spent | RLD:28756 | ‹the idle-noise read / the positive control› |
@@ -248,10 +313,10 @@ pilot sentence (RLD:28685). In case H, a quantity derived from idle noise has no
 Every skeleton opens with the same inclusion lines:
 
 ```text
-Inclusion (by date only, RL-230 section 3.4; each look at its own controlling cutoff; one capture ⟨sha256⟩, captured ⟨Z⟩ by GitHub's Date):
-lm-inst-01 ⟨IN / OUT⟩: cutoff ⟨item⟩ ⟨Z⟩; main at the deadline: activity ⟨id⟩ at ⟨Z⟩, after ⟨commit⟩; state ⟨published / published after its cutoff / spent / not run⟩.
-lm-ctl-01 ⟨IN / OUT⟩: cutoff ⟨item⟩ ⟨Z⟩; main at the deadline: activity ⟨id⟩ at ⟨Z⟩, after ⟨commit⟩; state ⟨published / withheld / spent / not run⟩.
-Form: case ⟨A-H⟩ of the packet's table.
+Inclusion by date only (RL-230 section 3.4 and RL-242). Paired cutoff receipt ⟨location, SHA-256⟩ and linked GitHub responses.
+lm-inst-01 ⟨IN / OUT⟩ at cutoff ⟨item and UTC⟩: selected SHA ⟨⟩ and ⟨activity ID and UTC / opening anchor⟩; publication and chair read evidence ⟨⟩.
+lm-ctl-01 ⟨IN / OUT⟩ at cutoff ⟨item and UTC⟩: selected SHA ⟨⟩ and ⟨activity ID and UTC / opening anchor⟩; independent execution/read state and evidence ⟨⟩.
+Form: case ⟨case from section 1.1⟩.
 ```
 
 ### 7.1 Case A: both in, and ctl read
@@ -312,7 +377,8 @@ Research lead (⟨model⟩), ⟨date output⟩. No restricted file of either loo
 ⟨inclusion lines⟩
 
 Named: none.
-Paper 1 prints: ⟨E: S-7 form 1, verbatim (RLD:28753) / F: S-1, S-7 form 4 for the idle-noise read (RLD:28756) with B22/A14's SPENT notice ⟨item⟩, and for the control ⟨the wording §2.1 settles⟩⟩.
+Paper 1 prints: ⟨E-unread: S-7 form 1, verbatim (RLD:28753) / E read-but-out: RL-242 item 4 with the A15 date in the supplement and section 10 / F: the chair's complete wording, with S-7 form 4 for the idle-noise read (RLD:28756) and A14's SPENT notice⟩.
+Section 5.6 and P1-AVAIL: ⟨documented read and spent events, dates and release status⟩.
 
 Settled here: section 10 text ⟨⟩; the same-laptop wording ⟨⟩.
 
@@ -329,7 +395,7 @@ DECISION: ⟨FORM SET / HELD (with the list)⟩
 Research lead (⟨model⟩), ⟨date output⟩. Restricted read of lm-ctl-01 once, under RL-⟨bytes id⟩'s stanza, after its PUBLIC.json reached main (⟨commit⟩) and with ctl in by date. No figure of lm-inst-01 is named: it is out by date (RL-230 section 3.4).
 
 ⟨inclusion lines⟩
-RL-240 check (packet section 1): one capture; lm-inst-01 read on ⟨date⟩ (A15 Section I) and published after its cutoff; its cutoff RS713's 2026-12-15T07:59:59Z; lm-ctl-01 in and published, stanza effective.
+RL-240 check (packet section 1.1): paired receipt; lm-inst-01 published ⟨notice⟩ and read on ⟨A15 date⟩, absent at RS713's 2026-12-15T07:59:59Z ⟨proof⟩; lm-ctl-01 IN at ⟨item and UTC⟩, with published event ⟨binding⟩ and effective stanza ⟨cite⟩.
 
 Named, with contributors (and nothing else):
 C1 ⟨⟩. C2 ⟨⟩. C3 without the noise figure, w* and T, the multiple and any mark on a multiple ⟨⟩. C4 ⟨⟩.

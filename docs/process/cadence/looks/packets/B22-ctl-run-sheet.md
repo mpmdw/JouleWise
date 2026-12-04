@@ -1,6 +1,6 @@
 # B22. `lm-ctl-01`: ctl's row on main, stage 1, the reservation and the one run
 
-**Binds:** RL-197 §1 steps 12-17 (RLD:23869-23874). RL-197 §2-§3: the look waits for the read and runs once, the
+**Binds:** RL-242 item 2 (RLD:29684). RL-197 §1 steps 12-17 (RLD:23869-23874). RL-197 §2-§3: the look waits for the read and runs once, the
 `ctl01_withheld` gate on the reservation, the five-field `PUBLIC.json`, the closed private files, and the failure
 rule (RLD:23893-23907). RL-197's register rows 1-2 and amendments (RLD:23944-23955). RL-230 §6.2 rows 16-23
 (RLD:28907-28914), §6.3 item 5, which closes the DC route if all twelve certificates read `ok` (RLD:28935), and
@@ -16,7 +16,7 @@ detached, outside any seat, on the bound host (RLD:28952).
 
 | # | Check | Source | Cite | ✓ |
 |---|---|---|---|---|
-| 1 | `lm-inst-01`'s `PUBLIC.json` is on `main` with its ON-MAIN notice (A14 §3.2). That is publication, checked right after it; ctl does not wait for the instrument's cutoff, which is decided once after it, for B23 only (A14 §3.3) | A14 | RLD:23893, 23947, 22466 | ⟨⟩ |
+| 1 | `lm-inst-01`'s `PUBLIC.json` is on `main` with its ON-MAIN notice (A14 §3.2). That is publication, checked right after it; ctl does not wait for the instrument's cutoff, which B23 §1 decides after the later cutoff | A14 | RLD:23893, 23947, 22466 | ⟨⟩ |
 | 2 | Chair ruling 2 (A15+B21) is on the audit branch. Section I is the freezing line, and Section II is the bytes ruling with its stanza. If ctl was late, Section II is its own ruling (A15-B21 §0) | A15-B21 | RLD:22531, 28934 | ⟨RL-id(s)⟩ |
 | 3 | **Both instrument hashes:** the ctl manifest pins `hold` and `edges`, and those sha256 equal the freezing line's two hashes | manifest `pins.hold`, `pins.edges`; Section I | RLD:22484, 23947 | ⟨⟩ |
 | 4 | **Certificate agreement:** twelve private DC-in certificates built from the receipt-hashed bytes. Their codes: ⟨12 `ok`⟩ or ⟨list⟩. All `ok` means the route is closed: no `dc_disposition` event and no `disposition.json` (preflight refuses either). Otherwise RL-202 §2.2 reopens whole | Section II counts | RLD:25256-25258, 25265-25270, 28935 | ⟨⟩ |
@@ -28,7 +28,7 @@ detached, outside any seat, on the bound host (RLD:28952).
 | 10 | **Freeze 2 is current**, and RL-220 B.2's hold is met: no freeze-2 read runs on a `main` that holds ctl's row until the successor reader is audited | RS⟨audit item⟩ | RLD:26820, 28645 | ⟨⟩ |
 | 11 | **Bound host:** the manifest's `execution.host` equals this machine's `hostname` and `execution.uid` equals the run user's. The private bindings file has the manifest's `bindings_sha256` | the run's own check | `controls_run._binding` | ⟨⟩ |
 | 12 | The kit's four values are as issued: doses 128, 256, 512 (two legs each), recovery 600 s, gap 60 s, prefill 2,000 | issued kit | RLD:23882-23885, 23946 | ⟨⟩ |
-| 13 | The RS712 count of ctl's `clock_anchor.status` is posted (Section II carries it) | RS⟨n⟩ | RLD:29307 | ⟨⟩ |
+| 13 | The RS715 tally of ctl's `clock_anchor.status` from the certificate route is posted (A15 II.5) | RS⟨n⟩ | RLD:29307 | ⟨⟩ |
 | 14 | **ctl's own controlling cutoff** is on `main` before ctl's reservation (RLD:28695). RS713 names 2026-12-14 23:59:59 PST. Ed's words in RUN_STATE may move it for `lm-ctl-01` only while ctl's reservation is not made, even after the instrument's is (RLD:28699, 28700). The controlling item is the last such one before ctl's reservation | RUN_STATE | RLD:28695, 28699 | ⟨item, deadline UTC⟩ |
 
 ## 2. Run order
@@ -78,10 +78,11 @@ GO lm-ctl-01 stage2 · manifest ⟨sha256⟩ registered at ⟨commit⟩ · instr
 NO-GO lm-ctl-01 stage2 · ⟨failed row of §1, or the preflight token⟩ · held · to ⟨owner⟩ by ⟨deadline⟩ · ⟨if a ctl01_withheld reason applies: the event with the first reason in the order no_dc_in_floor, no_prefill_size, dose_under_floor_at_k2 (RLD:23907), and the row returns to the chair⟩
 ```
 
-## 5. Publish, on-main and as-of-cutoff notices (ctl)
+## 5. Publish and verify on main
 
-As for the instrument (A14 §3): publication is checked at once, and in or out at ctl's own controlling cutoff is
-decided once, after it, for B23 and the paper only (RLD:28695-28700). So ctl can run and publish before the cutoff.
+The lead verifies publication immediately. B23 §1 decides the paired first-print inclusion
+after the later controlling cutoff (RLD:28695-28700, 29684). The ON-MAIN notices support the
+execution chain before that deadline.
 
 ### 5.1 Publish
 
@@ -100,33 +101,27 @@ qualifier word and every number stay private until chair ruling 3 (B23).
 
 The ledger at `origin/main` holds the `published` event for this manifest and stage 1. Then:
 
+Set `PUBLIC_SHA256`, `PUBLIC_COMMIT` and `APPROVED_PUBLIC_ARTIFACT` from the
+PUBLISHED notice and its exact approved local artifact. The check hashes that artifact and
+compares regular Git blob IDs at the publication commit and the freshly observed main tip.
+It also verifies the publication commit is on main's history. For ctl verify the bound `published` event at the same `TIP` before posting.
+
 ```sh
+set -euo pipefail
+test "$(git remote get-url origin)" = https://github.com/mpmdw/JouleWise.git
 git fetch origin main
-TIP=$(git ls-remote origin refs/heads/main | cut -f1)
-python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py on-main --look lm-ctl-01 \
-  --sha256 ⟨published sha256⟩ --tip "$TIP" --repo "$PWD"; echo "exit $?"
-# 0 ON MAIN; 1 NOT ON MAIN (absent: commit it, then check again); 4 NO DECISION (fetch again, or to the lead)
+TIP=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+taskpolicy -c utility python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py on-main --look lm-ctl-01 \
+  --sha256 "$PUBLIC_SHA256" --tip "$TIP" --repo "$PWD" \
+  --published-in "$PUBLIC_COMMIT" --artifact "$APPROVED_PUBLIC_ARTIFACT"
 ```
+
+Exit 0 verifies the artifact. Exit 1 means the exact path was absent at the observed tip. Confirm
+the publish commit. Exit 4 means publication could not be verified. Refresh the fetched ref
+if it raced, or send the refusal to the chair. Post only after both the event and artifact pass.
 
 ```text
 ON-MAIN NOTICE lm-ctl-01 · "⟨the tool's ON MAIN line verbatim⟩" · published event at ⟨commit⟩ · publish commit ⟨commit⟩ · not a cutoff decision
-```
-
-### 5.3 As of ctl's cutoff: B23 §1
-
-After ctl's controlling deadline (§1 row 14), the lead runs B23 §1: one capture taken after the later of the two
-looks' deadlines, and `cutoff_state.py decide` for each look from it. For ctl:
-
-```sh
-python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py decide --look lm-ctl-01 \
-  --deadline ⟨ctl's controlling deadline, UTC (§1 row 14)⟩ --capture ⟨B23 §1's capture⟩ --repo "$PWD" \
-  --sha256 ⟨published sha256⟩ --published-in ⟨publish commit of §5.2⟩; echo "exit $?"
-# 0 IN, 1 OUT, 4 NO DECISION (to the chair; nothing is decided). --absent in place of the last two for a ctl
-# that never published (withheld, spent or not run).
-```
-
-```text
-AS OF CUTOFF lm-ctl-01 · "⟨the tool's IN / OUT line verbatim⟩" · controlling cutoff ⟨item⟩ ⟨deadline UTC⟩ = ⟨PST⟩ · capture ⟨path⟩ · decided by date only (RLD:28696) · feeds B23 and the paper only
 ```
 
 ## 6. Spent, refused and half-made notices
@@ -137,9 +132,9 @@ The id is never reused and nothing is retried, whichever branch applies (RLD:239
 pick the branch. The lead classifies it from the ledger on `origin/main`, the public path, and what stage 2
 printed, and posts exactly one of these:
 
-**(a) Already published.** There is a `published` event for this manifest and stage 1, and `PUBLIC.json` with the
-published sha256 is on `main`. This is the normal state after §5.1. Exit 3 here is expected, and no new notice is
-posted. The PUBLISHED and ON-MAIN notices stand. In or out at the cutoff is B23 §1's, after the deadline.
+**(a) Already published.** The `published` event for this manifest and stage 1 and the exact public bytes are verified by §5.2.
+A valid earlier ON-MAIN notice still records publication if a later commit removed the file. Exit 3 here is expected, and no new notice is
+posted. The PUBLISHED and ON-MAIN notices stand. B23 §1 determines inclusion at the deadline.
 
 **(b) Failed read.** Stage 2 exited 1 with `stage2_error`. Or the ledger holds `first_ctl_read` with no `published`
 event, and no `PUBLIC.json` exists for ctl, on `main` or at the public path:
@@ -149,7 +144,7 @@ SPENT lm-ctl-01 · failed read: ⟨exit 1 "stage2_error" ⟨TypeName⟩ / exit 3
 ```
 
 **(c) Uncertain.** Any other combination: no exit code, a crash or power loss after the claim, a read-started marker
-with no event, a `published` event without the file on `main`, or a file without the event:
+with no event, an event with publication identity unverified, or a file without the event:
 
 ```text
 SPENT-UNCERTAIN lm-ctl-01 · observed: ⟨exit code or none; events present; marker present; PUBLIC.json present where⟩ at ⟨PST⟩ · nothing removed or renamed, no retry · to the chair, who rules what happened before Paper 1 takes a branch (RLD:19066)

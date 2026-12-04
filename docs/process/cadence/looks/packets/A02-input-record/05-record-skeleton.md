@@ -39,7 +39,7 @@ Fill `chain[*]` of the `lm-inst-01` input record at ⟨record commit⟩ for the 
 | `row7.sample` | `DRAW_SAMPLE`, in index order: the five spans of RLD:29110 | the five attempt IDs |
 | `row7.records` | `06-row7-seed230-checklist.md`: per index span `{span_id, q1, desk_final, hand_table}`, each a `{path, sha256, selector}` | ⟨18 entries⟩ |
 | `review_record.header.brief_sha256` | sha256 of the brief's launch copy (`03`) | ⟨64 hex⟩ |
-| `review_record.header.sandbox_sha256` | sha256 of the enforcement profile as launched (`04` §2) | ⟨64 hex⟩ |
+| `review_record.header.sandbox_sha256` | sha256 of the executing offline VM receipt (`04` §4, RLD:29683) | ⟨64 hex⟩ |
 | `review_record.header.output_sha256` | sha256 of the seat's output file | ⟨64 hex⟩ |
 | `status` | `final`, last, after every other fill | `final` |
 | `todo` | `[]` | `[]` |

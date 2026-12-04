@@ -1,6 +1,6 @@
 # A14a and A14b: `lm-inst-01` stage 1, then stage 2 once. Run sheets, go/no-go lines and notices
 
-**Binds:** RL-190 §3.4's order tests (RLD:22452-22456) and §3.6 (RLD:22468-22473). RL-193 §5 items 5, 7, 8 and 9
+**Binds:** RL-242 item 2 (RLD:29684). RL-190 §3.4's order tests (RLD:22452-22456) and §3.6 (RLD:22468-22473). RL-193 §5 items 5, 7, 8 and 9
 (RLD:23182-23186). RL-230 §6.5, never cut (RLD:28943-28952), and §3.4 (RLD:28691-28700). RL-233 §1.6: the lead
 compares stage 1's evidence with #988's projection span by span, and a difference holds stage 2 (RLD:29170).
 RL-236 §1.5: the positions digest is checked against the stamps notice and stated in the line that starts stage 2
@@ -140,7 +140,7 @@ and it publishes `PUBLIC.json` by one exclusive link (worker docstring; RLD:1906
 
 | Outcome | Meaning | Notice | Next |
 |---|---|---|---|
-| exit 0 | `PUBLIC.json` exists at ⟨public path⟩ | Publish notice (§3.1) | Commit `PUBLIC.json` on `main`, then the on-main notice (§3.2) at once. The as-of-cutoff notice (§3.3) waits for the deadline |
+| exit 0 | `PUBLIC.json` exists at ⟨public path⟩ | Publish notice (§3.1) | Commit `PUBLIC.json` on `main`, then the on-main notice (§3.2) at once |
 | exit 2, `REFUSE description look before read: <reason>` | Refused before any scoring input was read. Nothing consumed, **unless** `RESTRICTED/` already existed | Refused notice (§4.2) | Fresh. The cause goes to its owner. A reservation is made only by a new GO line |
 | exit 1, `stage2_error` and a type name | Failed after the first read. **Spent** (RLD:19066). No `PUBLIC.json` | Spent notice (§4.1) | RL-180 amendment 5: reproduce without custody; no retry (RLD:19074) |
 | Uncertain: no exit code, a crash, a power loss, or a `RESTRICTED/` with no `PUBLIC.json` | Counts as a read: **spent** (RLD:19066) | Spent notice (§4.1) | As exit 1 |
@@ -152,14 +152,11 @@ and it publishes `PUBLIC.json` by one exclusive link (worker docstring; RLD:1906
 - `RESTRICTED/` is opened only by the chair under the stanza, once `PUBLIC.json` is on main and freeze 2 is in
   effect (RLD:18935, 22466). No seat lists it.
 
-## 3. Publish, on-main and as-of-cutoff notices (instrument)
+## 3. Publish and verify on main
 
-Two questions, asked at two times, feed different steps. **Is it published?** That is checked at once, right after
-the publish commit, and A15 and B22 wait for it only. RL-190 §3.5 makes the stanza effective once the public file
-reaches `main` and freeze 2 is in effect (RLD:22466), and RL-230 puts the freezing line and ctl's launch next
-(RLD:28904-28914). **Was it on `main` at the cutoff?** That is decided once, after this look's controlling
-deadline, and feeds only B23 and the paper (RLD:28695-28700). So with RS713 unchanged, ctl can run and publish
-before 14 December.
+The lead verifies publication immediately. B23 §1 decides the paired first-print inclusion
+after the later controlling cutoff (RLD:28695-28700, 29684). The ON-MAIN notices support the
+execution chain before that deadline.
 
 ### 3.1 Publish notice (the lead posts it when stage 2 exits 0)
 
@@ -176,70 +173,29 @@ PUBLISHED lm-inst-01 · stage2 exit 0 at ⟨local time PST⟩ on host ⟨hw1:…
 
 ### 3.2 On-main notice: published, checked right after the publish commit
 
+Set `PUBLIC_SHA256`, `PUBLIC_COMMIT` and `APPROVED_PUBLIC_ARTIFACT` from the
+PUBLISHED notice and its exact approved local artifact. The check hashes that artifact and
+compares regular Git blob IDs at the publication commit and the freshly observed main tip.
+It also verifies the publication commit is on main's history.
+
 ```sh
+set -euo pipefail
+test "$(git remote get-url origin)" = https://github.com/mpmdw/JouleWise.git
 git fetch origin main
-TIP=$(git ls-remote origin refs/heads/main | cut -f1)
-python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py on-main --look lm-inst-01 \
-  --sha256 ⟨PUBLIC.json sha256 from §3.1⟩ --tip "$TIP" --repo "$PWD"; echo "exit $?"
+TIP=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+taskpolicy -c utility python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py on-main --look lm-inst-01 \
+  --sha256 "$PUBLIC_SHA256" --tip "$TIP" --repo "$PWD" \
+  --published-in "$PUBLIC_COMMIT" --artifact "$APPROVED_PUBLIC_ARTIFACT"
 ```
 
 | Exit | Line | Next |
 |---|---|---|
-| 0 | `ON MAIN lm-inst-01 · public/lm-inst-01/PUBLIC.json sha256 ⟨⟩ at main ⟨tip⟩ (= ls-remote) · publication only; not a cutoff decision` | Post the notice below. A15 §0.1 and B22 may start |
-| 1 | `NOT ON MAIN … absent at main ⟨tip⟩` | Commit it (§3.1), then check again |
-| 4 | `NO DECISION … · to the chair` | `main` moved between fetch and `ls-remote` (fetch again), or the path holds other bytes, is not a regular file, or git failed. An error is never read as absence |
+| 0 | `ON MAIN lm-inst-01 · public/lm-inst-01/PUBLIC.json sha256 ⟨⟩ at main ⟨tip⟩ (= ls-remote) · blob ⟨⟩ · publication commit ⟨⟩ · publication only; not a cutoff decision` | Post the notice below. A15 §0.1 and B22 may start |
+| 1 | `NOT ON MAIN … absent at main ⟨tip⟩` | Confirm the publication commit (§3.1), then check again |
+| 4 | `NO DECISION … · to the chair` | `main` moved between fetch and `ls-remote` (fetch again), or the path holds other bytes, is not a regular file, or a digest, publication commit or Git check failed. Send the exact refusal to the chair |
 
 ```text
 ON-MAIN NOTICE lm-inst-01 · "⟨the tool's ON MAIN line verbatim⟩" · publish commit ⟨commit of §3.1⟩ · feeds A15 §0.1 and B22 · not a cutoff decision
-```
-
-### 3.3 As-of-cutoff notice: in or out at this look's controlling cutoff, decided once after it
-
-A look is in if and only if its `PUBLIC.json` is on `main` **at the cutoff**, by GitHub's activity log
-(RLD:28696). That is presence at the deadline, not first presence: a file pushed before the deadline and removed
-by it is out. The deadline is this look's own controlling cutoff (A10 row 9), not a shared one: Ed may move a
-cutoff only for a look whose reservation has not been made (RLD:28699), and the two looks are judged separately
-(RLD:28700). Nothing in A15 or B22 waits for this notice.
-
-Run it once, after the deadline has passed. When ctl's controlling deadline is later, B23 §1 decides both looks
-from one capture taken after the later deadline; this section's commands are then run as B23 §1 gives them.
-
-```sh
-git fetch origin main
-python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py capture --out ⟨capture path⟩; echo "exit $?"
-python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py decide --look lm-inst-01 \
-  --deadline ⟨controlling deadline, UTC: RS713's is 2026-12-15T07:59:59Z⟩ --capture ⟨capture path⟩ --repo "$PWD" \
-  --sha256 ⟨PUBLIC.json sha256⟩ --published-in ⟨publish commit of §3.2⟩; echo "exit $?"
-```
-
-For a look that never published (spent, refused or never run), give `--absent` in place of `--sha256` and
-`--published-in`: absent at the deadline is `OUT`, and anything at the path is `NO DECISION`.
-
-`capture` reads GitHub's activity log for `refs/heads/main` (fields `id`, `ref`, `timestamp`, `activity_type`,
-`before`, `after`), then `main`'s ref with its HTTP headers. GitHub's `Date` on that second read closes the
-capture. It writes a new file only, and exits 4 `CAPTURE FAILED` on any `gh` failure, a status other than 200, a
-`Date` header missing or repeated, or a repeated key. `decide` takes `main` at the deadline as the `after` commit
-of the last activity at or before it (an activity stamped exactly at the deadline counts as before it), and checks
-that tree for the look's path with the published bytes. Exit 0 is `IN`, exit 1 is `OUT`. Exit 4 is `NO DECISION`,
-and the line goes to the chair with the capture's sha256, when any of these holds:
-
-- the capture is not from after the deadline (GitHub's `Date`, and this host's clock);
-- the log is behind the ref (capture again);
-- the log does not connect: a gap, a force push, a deletion, an unknown type, a repeated id or `after`, or no
-  activity at or before the deadline;
-- the last two activities at or before the deadline share a timestamp;
-- the deadline commit and every later activity's `after` are not, in order, on the tip's first-parent chain;
-- git fails on any lookup (an error is never absence), or a commit is not available locally;
-- the publish commit does not hold the given sha256 at the look's path;
-- the path at the deadline holds other bytes or is not a regular file.
-
-Checked on 2026-12-04: the endpoint returns `id`, `timestamp` (UTC, `Z`), `activity_type`, `before`, `after` and
-`ref` for `refs/heads/main`. Synthetic captures and disposable git histories, including first presence, an early
-snapshot, a disconnected entry, a git error and the RL-240 pair, are in
-`tests/contracts/cadence_looks/test_align_packet_seat_tools.py`.
-
-```text
-AS OF CUTOFF lm-inst-01 · "⟨the tool's IN / OUT line verbatim⟩" · controlling cutoff ⟨item⟩ ⟨deadline UTC⟩ = ⟨PST⟩ · capture ⟨path⟩ · decided by date only (RL-230 §3.4 item 2) · feeds B23 and the paper only
 ```
 
 ## 4. Spent and refused notices

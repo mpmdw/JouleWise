@@ -1,0 +1,42 @@
+# 2026-12-04 ALIGN look packets v2 build
+
+4 December 2026 · Sol 6.2 builder · draft PR #1006.
+
+The starting head was `cf97edc50d5b5d2c05e003b9848428b04fd6d68d`. RL-242 at audit
+`2df78df253657adf944e5851e363ea581a7716bd` adopts SPEC-V2, SHA-256
+`1dfc941c8c4cd232b4304884b203407377f19de2407d8f6bfefb4f6737b71892`.
+The [rounds 1–3 report](2026-12-04-align-chain-packets.md) is historical evidence for
+the superseded procedure.
+
+- A02 gives each seat an offline VM, exact role copy manifest and preflight receipt.
+  The executing manifest derives receipt, leg and inventory digests from the launch
+  record's pins, and evidence digests from row 7. The reader checks the original
+  exact manifest against the nonempty typed account, path and digest.
+- A14 and B22 still verify exact publication immediately. Their notices bind the
+  public SHA-256, observed Git blob and publication commit for the lead's later tree
+  walk. The A15 and B22 anchor tally cites the public RS715 source.
+- B23 supplies the lead's paired GitHub cutoff receipt and 16 routes. Cases E and H
+  carry the exact RL-242 and RL-240 wording. Paper routing and the B23 ctl read
+  depend on the pair. The A14 → A15 → B22 publication sequence can run before either
+  controlling cutoff.
+
+## Verification and handoff
+
+The changed unittest module passed all 11 tests using fabricated records and Git
+histories. The packet check verified nine marked ruling blocks, the exact E, H and
+RL-241 wording, the 16 routes and the bridge frame and envelope. No local full
+suite was run under the build's changed-tests-only limit.
+
+The Air booted a synthetic Debian 13 ARM64 base under QEMU 11.0.3 with HVF and
+utility priority. The scratch report at
+`/Volumes/JW-EXT/scratch/sol-align-v2-build-1204/REPORT.md` records copy-in
+rehearsals, hosted CI, and the build disposition of each of the 33 historical
+findings. The lead owns admission of the live base and role inputs, the mixed-family
+seat eligibility ruling and approval of the command route. The current GitHub
+settings response shows admin enforcement off. The lead needs evidence of
+continuous no-rewrite/no-delete protection for all actors before starting the
+cutoff bracket. This affects B23.
+
+Next, the lead dispatches the independent Claude-family executing review under
+RL-242 item 5 on the pushed head and records the review and findings in the
+full-tier gate ledger.

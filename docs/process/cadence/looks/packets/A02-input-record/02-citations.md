@@ -27,10 +27,11 @@ A seat that uses this list re-reads what it relies on. The list is where to look
 | RLD:28865 | RL-230 §5.2: the once-only input record's seat is a Sol seat when a Claude-family seat built the executor | 03, 05 |
 | RLD:29558-29559 | RL-236a §5-§6: Mythos 5.2 built #986's rounds 1-4, Sol 6.2 rounds 5-7 (the eligibility question in 03) | 03, 07 |
 | RLD:28930-28931 | RL-230 §6.3 item 1: one record, one Sol check, one sha256 in the cold pass; row 7 is the sample | All |
-| RLD:29084-29107 | RL-232 §1: three pins, the brief's verbatim contents, the profile and canary, the fresh Mythos reader, the code split | 03, 04, 07 |
+| RLD:29084-29107 | RL-232 §1: three pins, the brief's verbatim contents, the fresh Mythos reader and the code split; item 1's isolation fields are amended by RL-242 | 03, 04, 07 |
 | RLD:29108-29112 | RL-232 §2: seed 230 and its five spans; row 6 one window; row 7 bound inventory with line count | 01, 03, 06 |
 | RLD:29114-29125 | RL-232 §3: the final gate (merged as PR #988); what is not a finding | 07 |
-| RLD:29129 | RL-232 "Comes back to me": a RETURN about an input, any hold, a refused receipt or inventory, a canary that reads | README, 04, 07 |
+| RLD:29129 | RL-232 "Comes back to me": a RETURN about an input, a hold, or a refused receipt or inventory | README, 07 |
+| RLD:29681-29683 at `2df78df25` | RL-242 item 1: the offline VM receipt and guest root-absence check for both seats | 03, 04, 05, 07 |
 | RLD:29150-29171 | RL-233 §1: the pin-A table, the refusals, one index, the review judges each predicate by the table | 03 (verbatim), 07 |
 | RLD:29291-29292 | RL-234 §7: no route for a span stopped inside a leg; desk records carried by the record's `row7` member | 06 |
 | RLD:29494 | RL-236 §3.2: a changed input record goes through the one Sol check again | README |
