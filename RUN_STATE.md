@@ -1052,6 +1052,27 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+715. **Lead (Opus 5.5): lm-ctl-01 rail-anchor count moves to the RL-202 §1.6 projection on the #985 certificate route (PR #996), replacing item 712's stamps-only source; rulings RL-237/238/239 recorded**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796384985, "number": 715, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Why.** Item 712 records that the lm-ctl-01 rail-anchor count would come from PR #986's stamps-only pass. The lead, acting for the research lead, decided at 00:52 PST 12-04 to take it instead as an RL-202 §1.6 projection on the PR #985 certificate route. That decision was recorded only in the lead's working notes, and the PR #996 review (F3) asked for a public record. This item is that record.
+
+**The decision.** The ctl rail-anchor count is a counts-only tally of the recorded `clock_anchor.status` over the twelve ctl positions on the certificate route (draft PR #996).
+- An `unknown` anchor returns the aggregate tally plus a certification refusal.
+- A missing or invalid status on a dispatched leg refuses with no tally.
+- It reads status fields only and prints no value-bearing field.
+- The magistrate runs it as a desk packet in one idle gap, estimated at 20 minutes, after #996 merges and the packet's merge commit and paths are filled in. The lead will issue that desk item separately with the packet's sha256. This item issues nothing to the magistrate.
+
+**Status.** PR #996 review: ACCEPT_WITH_NITS (fresh executing Opus seat). The fix round is in progress: the tally is kept on a later refusal, two tests are added, and stderr is kept out of the parsed output.
+
+**Also recorded here (lead).** Three new rulings on `audit/2026-11-10-fable`, all reviewed in batch by Mythos 5.2 after the 12-07 21:00 PST reset:
+- **RL-237** (`ddcece181`): the BYTES §10 multiplicity wording stays verbatim. The paper states the implemented per-boundary families and claims no pack-wide guarantee. A deviation-log row records this.
+- **RL-239** (`f331fa3a5`): the mechanism endings of the BYTES branch texts W1/W2/W5/A1/A2 are replaced by literal directional readings and a precedence note. The ruling discloses that the lead had read the released outputs; the triggers were four reviews that had not.
+- **RL-238** (`361c643f4`): N1 phase-edge validation, the new MBP experiment Ed approved 12-04 ~01:33. Its spans are reserved ahead of the filler ladder once its pin merges. The lead issues the kit item separately.
+
 714. **Lead (Opus 5.5): item 711 done by the lead — BYTES stage-2 outputs streamed read-only MBP→Air in the pre-02:35 idle gap and verified against release record 8a5496581; standing rule: analysis/paper desk work outranks stability fillers (Ed)**
 
 ```pointer
