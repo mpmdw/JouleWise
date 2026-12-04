@@ -144,14 +144,16 @@ The nearest baselines are TokenPowerBench [6] and *The Illusion of Power Capping
 measurement, Hähnel et al. [19] for attributing a counter's energy to short code paths, and ML.ENERGY and
 Intelligence per Watt [7] [14] for choosing a deployment. Against them this paper adds two things. The first is a
 registered gate under which a difference between two models' phase energies is reported as a direction only when
-it exceeds a detection floor measured from same-workload repeats and null quads (Sections 4.5 and 4.8). The second
-is a prediction test in which lines fixed on three dense models meet seven held-out models, three of them MoE, at
-two measured boundaries, the rails and the DC input, and at their difference, the rest (Section 7).
-<!-- CITATIONS FOR THE LEAD TO VERIFY AND ADD (not in the References; unverified, so not cited): Alfarizy et al.,
-arXiv:2606.21428, MoE versus dense inference on consumer and edge hardware (a deployment baseline beside [7] [14]);
-Vellaisamy et al., arXiv:2608.28044, request versus token energy accounting (bears on the per-token denominators of
-Sections 4.3 and 7.2). Named in the 4 December 2026 systems review, concern 5; titles, full author lists and years
-were not checked. -->
+it exceeds a registered, session-specific detection floor computed from same-workload repeats and null quads
+(Sections 4.5 and 4.8). The second is a prediction test in which lines fitted on three dense models meet seven
+held-out models, three of them MoE, at two measured boundaries, the rails and the DC input, and at their
+difference, the rest (Section 7).
+<!-- CITATIONS FOR THE LEAD TO ADD (not in the References, so not cited): Alfarizy et al., arXiv:2606.21428, MoE
+versus dense inference on consumer and edge hardware (a deployment baseline beside [7] [14], and prior work on MoE
+inference on laptop-class hardware); Vellaisamy et al., arXiv:2608.28044, request versus token energy accounting
+(bears on the per-token and per-pass denominators of Sections 4.3 and 7.2). Named in the 4 December 2026 systems
+review, concern 5. The Sol review of PR #997 (2026-12-04, MED-4) confirmed that both identifiers resolve to the named
+papers; titles, full author lists and years are for the lead to enter. -->
 
 ### 2.1 Boundary: what a reading covers and what checked its gain
 
@@ -161,22 +163,23 @@ use against an external wall meter [4] [5]. Khan et al. align lag, model the rel
 power, account for temporal correlation and inspect update granularity, sampler overhead, jitter, overflow and
 timestamps [4]. Jay et al. find that the disagreement between software meters and wall power changes with load,
 and they decline component-level claims that their reference meter cannot test [5]. *The Illusion of Power
-Capping in LLM Decode* compares two readouts at one boundary, the GPU: sampled-power integrals against the GPU's
-hardware energy counter [13]. In each case the reference fixes the boundary at which a claim can be checked.
+Capping in LLM Decode* compares two readouts at one boundary, an H200 GPU board: for decode runs, sampled-power
+integrals against the board's NVML energy counter [13]. In each case the reference fixes the boundary at which a
+claim can be checked.
 Agreement of whole-request totals with a wall meter does not by itself validate how a software trace divides
 those totals between phases.
 
 No reference instrument sits at this paper's first boundary. The processor rails are the sampler's own, and
 their gain was not checked against an external instrument (Section 9). The wider boundary is the DC input: the
-USB-C input that the inline meter reads at the adapter's output, plus net battery discharge. It is a plausibility
-cross-check in Part 1 and a primary boundary in Part 2, and it does not check the rails' gain; nor was the meter's
-own gain compared with a calibrated reference (Section 3.2, Table V1).
+USB-C input that the inline meter reads at the adapter's output, plus net battery discharge. It carries a
+descriptive screen in Part 1 and is a primary boundary in Part 2. It does not check the rails' gain, and no
+study-specific comparison of the meter with a calibrated reference is reported (Section 3.2, Table 16).
 
 ### 2.2 Time granularity and phase-edge validation
 
 **Time granularity.** Hähnel et al. show that RAPL's update interval limits how short a code path can receive a
-defensible energy attribution, and they align the start and end of the measured path to the counter's own
-update boundaries [19]. Dauner et al. show, across RAPL and the NVIDIA Management Library counter, that update
+defensible energy attribution. They start the measured path just after a counter update and take the closing
+reading at the next update after the path returns, accounting for the energy of that calibrated wait [19]. Dauner et al. show, across RAPL and the NVIDIA Management Library counter, that update
 behaviour and requested sampling frequency can materially change an energy reading [15]. Both treat granularity
 as a property of the counter and of how it is read. Here a power record is the sampler's own average over about a
 tenth of a second (Section 3.1), and no measurement divides it. The paper fixes an allocation rule for a record
@@ -188,35 +191,42 @@ length [6]; its published method does not specify the boundary events, alignment
 validation needed to reconstruct a phase-attribution error budget. Ruf and Detyniecki isolate prefill by
 generating one token and infer decode by subtraction [12], so their decode energy is a difference between runs of
 different output lengths, not a division of one trace at an edge. *The Illusion of Power Capping in LLM Decode*
-is phase-aware, repeats configurations and cross-checks sampled-power integrals against the GPU's hardware energy
-counter [13]; our setting has no such counter. Our method fits GPU pulse edges in the power record and carries
+measures prefill and decode in separate run designs, repeats configurations except some long decode settings that
+ran once, and for decode runs cross-checks sampled-power integrals against the H200 board's NVML energy counter
+[13]; our setting has no such counter. Our method fits GPU pulse edges in the power record and carries
 the resulting timing allowance into every phase energy (Section 4.2). Whether that allowance transfers from
 pulses to inference is untested, and no independent instrument checked where energy falls at a phase edge
 (Section 9). Our narrower contribution is to carry registered phase-edge perturbations into the calculation that
 decides whether a phase contrast may be reported.
 
-### 2.3 Between-model prediction: memory traffic and decode
+### 2.3 Between-model prediction: format-derived bytes, size and time
 
 Decode on a single request is commonly described as memory-bandwidth-bound: each forward pass must read every
 weight it uses, while the arithmetic per byte read is small [23] [24]. The cited support concerns time, not
 energy, and is narrower than that description. Roofline is a general model of multicore performance: a kernel
 that does little arithmetic per byte of memory traffic is limited by memory bandwidth [23]. Pope et al. report,
 for dense PaLM-family models on TPU v4, that at small batch sizes the time to load weights dominates [24].
-Neither measures energy. The extension to a single request on a laptop GPU and to mixture-of-experts models is
-this paper's. That decode energy per token follows the bytes read per token is therefore the first of Part 2's
-three rival hypotheses, not a result these works report. A mixture-of-experts (MoE) model, which uses only a few
-of its expert weight blocks for each token, reads far fewer bytes per token than it holds in memory, so MoE models
-can separate "bytes read" from "bytes resident" (Table 7).
+Neither measures energy. Part 2 does not test that description. It tests one registered prediction on this
+laptop: whether decode energy per pass follows the **format-derived bytes per decode pass**, b, a count from the
+model files of the stored weights each pass uses plus its KV cache; the rivals are the **resident weight
+storage**, R, and the **decode time per pass**, τ (Section 7.1). None of the three is a measurement of memory
+traffic, and whether the memory system moves the counted bytes is not measured (Section 7.1). A
+mixture-of-experts (MoE) model uses only a few of its expert weight blocks for each token, so its format-derived
+bytes per decode pass are far smaller than its resident weight storage, and the MoE models separate the two
+counts (Table 7). The test, and not the laptop or the MoE setting as such, is what this paper adds to these
+works.
 
 ML.ENERGY and Intelligence per Watt map energy across deployed configurations [7] [14], and Benazir and Lin
 characterise inference on Apple silicon without energy measurement [10]. These works answer system-selection
-questions. Part 2 asks a predictive question of data across models. Three rival lines, in bytes read, resident
-size and decode time, are fixed on three dense models and committed before the energies of seven held-out models,
-three of them MoE, are unblinded, so each held-out model tests a prediction made without it (Section 7). The
-blinding covered energies, not all timing: before the commitment, one held-out model's per-request decode
-durations were read and published. No energy was read, and the estimator and frozen manifest behind the
-committed lines predate those reads (Section 8.3). That evidence comes from one laptop, one runtime and one request; it compares models and does not vary routing within
-a model (Section 9).
+questions. Part 2 asks a predictive question of data across models. Three rival lines, in format-derived bytes
+per decode pass, resident weight storage and decode time per pass, are fitted on three dense models and committed
+before the energies of seven held-out models, three of them MoE, are unblinded (Section 7). No held-out model
+contributes a row to the fitted lines. The blinding covered energies, not all timing: before the commitment, one held-out
+model's per-request decode durations were read and published, and no held-out energy or power field was read
+during that exposure. The estimator and frozen manifest behind the committed lines predate those reads. Section 8.3
+gives the rest: the same read motivated the registered pass-2 thermal window, which applies to the fit set too,
+and every session's public stage timestamps allow a coarse stage time to be derived. That evidence comes from one
+laptop, one runtime and one request; it compares models and does not vary routing within a model (Section 9).
 
 ### 2.4 Benchmark discipline, metrology and pre-registration
 
@@ -279,8 +289,9 @@ for neither. The **DC input** of this paper is therefore battery-adjusted, the U
 discharge: the meter-only DC input plus the battery's power into the machine, taken from the laptop's own battery
 current and voltage readings and positive while the battery discharges (Section 7.3). The **rest** is the DC
 input minus the rails; it includes memory, conversion losses, storage and fans, and it is a difference of two
-measurements, not a reading of memory energy. The meter's clock is mapped to the laptop's monotonic clock by a
-fitted envelope, and its sample timing contributes its own edge term.
+measurements, not a reading of memory energy. The meter's sample clock is mapped to the laptop's monotonic clock
+by a line fitted under its earliest-arriving deliveries, and BYTES carries a registered edge allowance for the
+meter's sample timing (Section 7.3); Table 16 states what that allowance does not cover.
 <!-- Meter position: RUN_STATE item 210 (2026-11-07; Ed, verbatim: "the usb c power meter is between the magsafe
 cord and the wallbrick"), also cited at FACT S9-03 in Section 8.3. Battery term and its sign:
 joulewise/external/km003c_parse.py:6-18; Part 1 increment: km003c_parse.py:452-480 and joulewise/b5/harvest.py:6881-6884. -->
@@ -293,44 +304,60 @@ the meter-only quantity; and "plus the battery term" makes it the DC input above
 
 In Part 1 the meter is a **descriptive cross-check** that never enters a claim: for each run, the rail energy
 above the run's idle baseline (ΔE_rail), the DC-input energy above the same baseline (ΔE_machine: the meter's
-energy plus the battery term where battery readings exist) and their ratio ρ = ΔE_rail / ΔE_machine. A run is
-physically plausible when 0 < ρ ≤ 1 and ΔE_machine − ΔE_rail ≥ 0, since the rails are part of the machine.
-Implausible runs are listed, never removed. Plausibility bounds neither instrument's gain, and the converse does
-not hold either: with exact instruments, the baseline-subtracted rest of a run can be negative if the components
-outside the rails draw less during the request than during its baseline. The replication block additionally prints each phase's energy on the
+energy plus the battery term when both the request and its baseline have battery readings, and the meter's alone
+otherwise) and their ratio ρ = ΔE_rail / ΔE_machine. A registered descriptive screen, the **hard plausibility
+band**, calls a run plausible when 0 < ρ ≤ 1 and ΔE_machine − ΔE_rail ≥ 0, since the rails are part of the
+machine; runs outside it are listed with their meter flags, never removed. The screen is not a fault test. It
+bounds neither instrument's gain, and a run can fall outside it with exact instruments: the baseline-subtracted
+rest is negative whenever the components outside the rails draw less during the request than during its
+baseline. The replication block additionally prints each phase's energy on the
 meter-only DC input: gross, with no battery term added, with the rails' share per phase and each cell's count of
 battery-assisted runs beside it (Section 6.8). That share is a ratio of gross energies on the meter-only boundary,
-so it is not ρ. In Part 2 the DC input and the rest are primary boundaries.
+so it is not ρ. In Part 2 the DC input and the rest are primary boundaries. A BYTES run without the battery
+readings it needs has no DC-input or rest energy, and its rails still count (Table 16).
 
-Table V1 lists each quantity measured or derived at these boundaries, with its cadence and timing, its stated and
-verified accuracy, and the uncertainty terms the analysis carries or leaves uncharacterized. Section 9 lists what
-the controls and sensitivities can and cannot test (Table V2) and what another counter would have to
-re-establish (Table V3).
+Table 16 lists each quantity measured or derived at these boundaries. For each it keeps apart the configured
+cadence, the timing model the analysis assumes, the firmware the recorder reads, any vendor specification, the
+accuracy verified in this study (none), and the uncertainty terms the analysis carries, with their limits.
+Section 9 lists what the controls and sensitivities can and cannot test (Table 14) and what another counter
+would have to re-establish (Table 17).
 
-| Quantity (label) | What it is and where it is sensed | Cadence and timing | Accuracy: stated and verified | Uncertainty carried, and not characterized |
+| Quantity (label) | What it is and where it is sensed | Configured cadence, and the timing model assumed | Firmware; vendor specification; verified accuracy | Uncertainty carried, its limits, and what is not characterized |
 |---|---|---|---|---|
-| **Processor rails** (M3 Max / MLX / powermetrics SoC rails) | CPU + GPU + ANE power as `powermetrics` reports it, averaged over each record's support; no memory rail (Section 3.1). Where and how the chip senses these rails is not documented in this paper's sources. | Records are requested every 100 ms and arrive somewhat more slowly, each with its own support (Section 3.1). | Stated: none cited. Verified: not checked against an external instrument at this boundary (Section 9, Counter gain). | Carried: phase-edge timing bound, attribution floor and drift allowance (Sections 4.2 to 4.4 and 4.7). Not characterized: gain, and the power shape within a record (Section 4.1). |
-| **Meter-only DC input**, the USB-C input (labelled "DC input at the USB-C port") | Bus voltage times current at a POWER-Z KM003C between the 140 W adapter's USB-C output and the laptop's MagSafe cable, so the cable's own loss is inside the reading and the adapter's AC-to-DC loss is outside it. The meter code expects a USB Power Delivery 28 V extended-power-range contract and flags samples outside 26.6 to 29.4 V (disclose only). | 50 samples per second, one per 20 ms. That is the reporting cadence; the meter's analog bandwidth and averaging aperture are unknown. The recorder drains the meter's queue every 200 ms by default, and each stream header records the poll period used. A line fitted under the earliest-arriving polls maps the meter's sample counter to the laptop's monotonic clock. It estimates the clock rate and minimum delivery latency, not the constant delay from digitization to label (the label offset, Section 7.3). Dropped samples above 0.5% and duplicated samples are flagged. | Stated: none cited. Verified: no comparison with a calibrated reference is reported. A disclose-only flag fits the laptop's own power reading (SMC key PDTR) against the meter's mean power in 20 s bins and fires when the slope leaves a fixed band. Both sensors are uncalibrated, so this can expose a gross gain fault, not establish accuracy. The meter's firmware version is recorded in each stream header and not printed here. | Carried: in Part 2, the edge term u and the label-offset alternative for H2 (Section 7.3); in the replication line, the edge-shift sensitivity (Section 6.8). Energy over a window is the mean of the samples whose mapped time falls in it, times the window's length. Not characterized: gain, aperture and the constant label offset. |
-| **Battery term** (signed) | Battery power into the machine from the laptop's battery current (SMC key B0AC, mA, negative while discharging) and voltage (B0AV, mV): positive while the battery discharges, negative while it charges. | The laptop publishes a reading about once a second, each averaging the second before. Polls five times a second can repeat one update. Battery energy is reported up to τ_b = 2 s plus the largest poll interval late, never early (Section 7.3). | Stated and verified: none. Gauge accuracy and firmware are unknown. | Carried: in Part 2, the edge term v (Section 7.3); a battery-assist flag, with a labelled line without assisted units (Sections 6.8 and 7.2). Not characterized: gauge bias and filtering. Where no battery reading exists, a Part 1 increment is the meter's alone. |
-| **DC input** (battery-adjusted: USB-C input plus net battery discharge) | Meter-only DC input plus the battery term; excludes the adapter's AC-to-DC loss. Boundary of the Part 1 cross-check ρ (Section 3.4) and a primary boundary of Part 2. | As its two parts. | As its two parts. | Both parts' terms; in Part 2, u + v at each decode edge (Section 7.3). |
-| **Rest** (DC input minus rails) | A difference of two estimators from different instruments. It includes the memory chips, conversion losses inside the laptop, storage and fans; it is not a measurement of memory (DRAM) energy (Section 3.3). | As its two parts. | Not separately calibrated. | Both parts' errors, with any rail-gain error entering with the opposite sign; in Part 2, the rail bound plus u + v (Section 7.3). |
+| **Processor rails** (M3 Max / MLX / powermetrics SoC rails) | CPU + GPU + ANE power as `powermetrics` reports it, averaged over each record's support; no memory rail (Section 3.1). Where and how the chip senses these rails is not documented in this paper's sources. | **Configured:** one record every 100 ms requested; records arrive somewhat more slowly, each with its own support (Section 3.1). **Assumed:** power is constant within a record (the held-average reconstruction, Section 4.1). | **Firmware:** the operating-system build is recorded per session (Section 3.1); the sensing firmware is not documented here. **Vendor specification:** none located. **Verified accuracy:** none; the gain was not checked against an external instrument (Section 9, Counter gain). | **Carried:** the first-kind timing bound, the attribution floor and the drift allowance (Sections 4.2 to 4.4 and 4.7). **Not characterized:** gain, and the power shape within a record (Section 4.1). |
+| **Meter-only DC input**, the USB-C input (labelled "DC input at the USB-C port") | Bus voltage times current at a POWER-Z KM003C between the 140 W adapter's USB-C output and the laptop's MagSafe cable, so the cable's own loss is inside the reading and the adapter's AC-to-DC loss is outside it. The parser expects a USB Power Delivery 28 V extended-power-range contract and flags samples outside 26.6 to 29.4 V (disclose only). | **Configured:** the device reports 50 samples per second (one per 20 ms); the host polls every 200 ms by default, and each stream header records the poll period used. A reporting cadence is not a bandwidth: the meter's analog bandwidth and averaging aperture are unknown. **Clock mapping:** a line fitted under the earliest-arriving deliveries maps the device's sample clock to the laptop's monotonic clock. It estimates the clock rate and each delivery's latency above the fitted line. A constant delay from digitization to label cannot be separated from the line's intercept, so the label offset is not identified (Section 7.3). Dropped samples above 0.5% and duplicated samples are flagged. | **Firmware:** version fields are read from the meter and recorded in the stream header when readable; they are not printed here. **Vendor specification:** the manufacturer's manual states voltage and current specifications; they are not reproduced here, and their applicability to this unit, this sense point and energy over a window is not verified. **Verified accuracy:** none; no study-specific comparison with a calibrated reference is reported. A disclose-only flag fits the laptop's own input-power reading (SMC key PDTR) against the meter in 20 s bins and fires when the slope leaves a fixed band or cannot be determined. Both sensors are uncalibrated, so the flag can expose a gross gain fault, not establish accuracy. | Energy over a window is the mean of the samples whose mapped times fall in it, times the window's length. **Carried:** in Part 2, the registered edge allowance u: at each decode edge, the largest power among the samples adjacent to the edge and any within the clock fit's largest absolute excess latency r_max, times (r_max + 20 ms), summed over both edges; and the label-offset alternative interval for H2 (Section 7.3). In the replication line, the edge-shift sensitivity, which recomputes the line with the edges moved (Section 6.8). **Limit:** u does not cover a shift's effect on which samples fall in the window. Moving both edges by less than one sample interval can change the window's mean when the power next to both edges is zero, and u is then zero (Table 14). **Not characterized:** gain, aperture and the constant label offset. |
+| **Battery term** (signed) | Battery power into the machine from the laptop's battery current (SMC key B0AC, mA, negative while discharging) and voltage (B0AV, mV): positive while the battery discharges, negative while it charges. | **Configured:** both keys are read at each meter poll, every 200 ms by default, so polls can repeat one gauge update. **Assumed gauge response** (the registered latency model): the laptop publishes a reading about once a second, each averaging the second before, so battery energy is taken to arrive up to τ_b = 2 s plus the largest poll interval late, never early (Section 7.3). The code does not validate the gauge's filter or this one-sided bound; a delayed or missing refresh can fall outside it. | **Firmware:** the gauge's firmware is not recorded. **Vendor specification:** none located. **Verified accuracy:** none. | **Carried:** in Part 2, the registered edge allowance v, summed over both decode edges (Section 7.3); a battery-assist flag, with labelled lines without assisted units (Sections 6.2, 6.5, 6.8 and 7.2). **Not characterized:** gauge bias, filtering and latency. **Availability:** where the request or its baseline has no battery reading, a Part 1 increment is the meter's alone; in BYTES that run has no DC-input or rest energy, and its rails still count. |
+| **DC input** (battery-adjusted: USB-C input plus net battery discharge) | Meter-only DC input plus the battery term; excludes the adapter's AC-to-DC loss. Boundary of the Part 1 cross-check ρ (Section 3.4), with the meter-only fallback above, and a primary boundary of Part 2. | As its two parts. | As its two parts. | Both parts' terms; in Part 2, u + v, each term already summed over both decode edges (Section 7.3), with u's limit above. |
+| **Rest** (DC input minus rails) | A difference of two estimators from different instruments. It includes the memory chips, conversion losses inside the laptop, storage and fans; it is not a measurement of memory (DRAM) energy (Section 3.3). | As its two parts. | **Verified accuracy:** none; not separately calibrated. | Both parts' errors, with any rail-gain error entering with the opposite sign; in Part 2, the rail bound plus u + v (Section 7.3). |
 
-*Table V1. Quantities at the three named boundaries and what is known about each. "Not documented", "unknown"
-and "not characterized" mark terms this paper does not quantify. Sources: Sections 3.1, 3.3, 6.8 and 7.3, and the
-meter's parser and stream recorder (`joulewise/external/km003c_parse.py`, `scripts/km003c_monitor.py`).*
-<!-- Table V1 code sources (km003c_parse.py at this revision): STEP_MS 20 ms at the default rate index (line 70);
-drop limit 0.005 (78); PDTR gain band, disclose only (92, 504-516); VBUS band 26.6-29.4 V, "28 V EPR contract
-+/- 5 %" (95); flag codes (99-100); clock fit under earliest-arrival polls, rate and minimum latency (29-38);
-window energy = mean of samples in [t0, t1) x duration (423-437); battery W = -B0AC[mA] x B0AV[mV] / 1e6, SMC
-about once a second (6-18). Firmware and poll period in the stream header, SMC keys read after each poll:
-scripts/km003c_monitor.py:15-30 ("hardware and firmware versions read from the meter"); default poll 200 ms (line
-124). Battery timing and tau_b: Section 7.3. Not opened: any meter stream or custody data. -->
+*Table 16. Quantities at the three named boundaries and what is known about each. Configured settings, assumed
+timing models, recorded firmware, vendor specifications and verified accuracy are kept apart; "none located",
+"not documented", "unknown" and "not characterized" mark what this paper does not have. Sources: Sections 3.1,
+3.3, 6.8 and 7.3, and the meter's parser, USB reader and stream recorder (`joulewise/external/km003c_parse.py`,
+`joulewise/external/km003c_usb.py`, `scripts/km003c_monitor.py`).*
+<!-- Table 16 sources. km003c_parse.py: STEP_MS 20 ms at rate index 2 (line 70; km003c_usb.py:54 RATES_SPS 2 -> 50);
+drop limit 0.005 (78); PDTR gain band (92) and slope fit (504-597), flag fires when out of band, absent or
+"slope_undetermined" (635-640); VBUS band 26.6-29.4 V, "28 V EPR contract +/- 5 %" (95); clock fit on
+earliest-arrival points, lower envelope, rate and "excess_latency" above the envelope (29-38, 272-315); window
+energy = mean of samples in [t0, t1) x duration (423-437); battery W = -B0AC[mA] x B0AV[mV] / 1e6, SMC about once a
+second (6-18); Part 1 increment with the meter-only fallback when the window or baseline has no battery read
+(452-480). km003c_usb.py:317-337 device_info: firmware fields "null when unreadable"; "the versions are recorded,
+never required". scripts/km003c_monitor.py:15-30 (header fields, SMC keys read after each poll), default poll
+200 ms (124). Frozen BYTES estimator 8a5496581:joulewise/bytes_analysis.py: meter_decode 508-584 (u = sum of edge
+powers x (r_max + interval), r_max = max |excess latency|; v summed over both edges; tau = 2 x T_SMC + largest poll
+interval, 491-495); battery missing -> AnalysisError, "boundary-only unavailable flag; rails survive" (535-539).
+Registration 8a5496581:docs/registrations/bytes_pack_v1.md lines 228 (u, "largest absolute recorded excess
+latency") and 311 (label-offset alternative). Vendor manual: located by the Sol review of PR #997 (2026-12-04,
+MED-2), https://device.report/m/b91f3f45c575884a304e959911bde81b2b27c1f79d316d466fa069e06d059fd2.pdf#page=10; not
+opened by this seat, values not reproduced. Not opened: any meter stream or custody data. -->
 
 
 ### 3.3 The known-bytes stream test
 
 The sampler reports no memory rail, so the energy of reading memory is split between the rails and the
-rest (Section 7.2). Whether memory traffic costs energy on the GPU rail, on the rails and on the rest was
+rest (Section 7.2). That sentence says where such energy can appear, not that it was divided: the rest is the
+difference of two measurements (Table 16), and no boundary in this study is a memory rail.
+Whether memory traffic costs energy on the GPU rail, on the rails and on the rest was
 measured by a registered **known-bytes stream test**: a GPU workload that streams a known number of bytes
 twice, once over rotating addresses intended to read memory and once over repeated addresses intended to
 read on-chip cache. The test is non-claim: it changes no registered number, exclusion or estimator. It
@@ -1421,8 +1448,8 @@ for the registered H1 checks (Section 7.3, "Multiplicity"). The systematic bound
 | Drift | ½ A_rails × scale | ½ A_DC × scale | ½ A_rest × scale |
 
 - **u, the meter edge term:** u = (P_start + P_end) × (r_max + Δt), where P_edge is the largest meter power among
-  the samples adjacent to that decode edge (and any within ±r_max of it), r_max is the largest recorded excess
-  latency of the meter's clock fit, and Δt is the meter's 20 ms sample interval.
+  the samples adjacent to that decode edge (and any within ±r_max of it), r_max is the largest absolute recorded
+  excess latency of the meter's clock fit, and Δt is the meter's 20 ms sample interval.
 - **The battery term and v.** At each meter poll (five a second) the laptop's latest published battery current
   and voltage give the battery's power into the machine, positive while discharging. Battery energy over a span is
   the mean of the polls in it times the span's length. BYTES's battery-adjusted DC-input energy is the meter's energy plus this term.
@@ -1481,7 +1508,9 @@ world, the HC3 intervals' plain 95% coverage was at least 0.9475 in every world 
 **Meter label-offset alternative.** The meter's clock mapping labels each sample no earlier than it was
 digitized, so an unmeasured constant label offset would move every model's DC-input decode window in the same
 direction, a coherent error that the per-run term u budgets inside each cell but that H2's coefficient intervals do
-not carry. Beside every H2 coefficient at DC input and rest a labelled alternative interval adds a term that
+not carry. The term u is the registered edge allowance, not a demonstrated bound on that error: a shift also
+changes which samples fall in the decode window, which can move the window's mean even when the power next to both
+edges is zero, and u does not cover that (Tables 14 and 16). Beside every H2 coefficient at DC input and rest a labelled alternative interval adds a term that
 propagates the edge powers and battery edge terms through the fit, and every zero or sign statement at those
 boundaries is printed under both intervals.
 
@@ -2015,38 +2044,40 @@ someone read the record.
 
 ## 9. Limitations
 
-Table V2 lists six threats to validity, the boundaries each affects, and what the registered controls and
-labelled sensitivities can and cannot test about each. The boundaries are those of Section 3.2 and Table V1: the
+Table 14 lists six threats to validity, the boundaries each affects, and what the registered controls and
+labelled sensitivities can and cannot test about each. The boundaries are those of Section 3.2 and Table 16: the
 processor rails; the DC input, which is battery-adjusted (the meter-only DC input, or USB-C input, plus net
 battery discharge); and the rest, DC input minus rails. The replication's per-phase energy line, printed as
-"Whole-machine energy per phase", is the one reported quantity on the meter-only DC input. Table V3 lists what
-the method needs from a power counter and its software stack, which of those properties this study measured on
-the Apple stack and which it assumed, and what another counter or stack would have to re-establish. The
-paragraphs after the tables give each limitation in full.
+"Whole-machine energy per phase", is on the meter-only DC input by design. A Part 1 cross-check increment falls
+back to the meter-only DC input when the request or its baseline has no battery reading, and a BYTES run without
+the battery readings it needs has no DC-input or rest energy while its rails still count (Table 16). Table 17
+lists what the method needs from a power counter and its software stack, which of those properties this study
+measured on the Apple stack and which it assumed, and what another counter or stack would have to re-establish.
+The paragraphs after the tables give each limitation in full.
 
 | Threat (boundaries affected) | What the design assumes | What a control or sensitivity can test | What it cannot test |
 |---|---|---|---|
-| **Rail gain** (rails; the rest, which subtracts the rails) | Rail energies are on the sampler's own scale (Section 3.1). | The Part 1 cross-check on the DC input lists any run outside 0 < ρ ≤ 1 and describes the spread of ρ within each model (Sections 3.2 and 3.4). | The gain itself. No external instrument sits at the rail boundary, and plausibility at a wider boundary validates neither the gain nor the phase split (Counter gain, below). The meter's own gain was not compared with a calibrated reference either (Table V1). |
+| **Rail gain** (rails; the rest, which subtracts the rails) | Rail energies are on the sampler's own scale (Section 3.1). | The Part 1 descriptive screen at the DC input (meter-only where battery readings are missing) lists any run outside the hard plausibility band and describes the spread of ρ within each model (Sections 3.2 and 3.4). | The gain itself. No external instrument sits at the rail boundary, and a descriptive screen at a wider boundary validates neither the gain nor the phase split (Counter gain, below). No study-specific comparison of the meter with a calibrated reference is reported either (Table 16). |
 | **Within-record phase allocation** (rails) | Power is constant within a record that straddles a phase edge (the held-average reconstruction), and a phase needs three records with positive overlap (Section 4.1). | The attribution floor states how far the assigned energy moves when the edges move within the registered timing domain (Section 4.4). The replication's single-step diagnostic prints each floor-session cell with the power inside a straddling record stepping once instead of being shared by time, from the independent recomputation (Section 6.8). | The physical energy of a phase under arbitrary variation inside a record. No independent instrument measured where energy falls within a record or at a phase edge (Appendix C, Phase attribution). The three-record minimum is a cutoff, not a proof of precision (Section 4.1). |
-| **Pulse-to-inference transfer** (rails; in Part 2 also the rest, through its rail timing term) | The edge bound fitted on commanded one-second GPU pulses before and after each session applies to the prefill-to-decode edge of inference (Section 4.2). | Calibration acceptance refuses a session whose opening capture exceeds a screen or whose two captures differ by more than an allowed drift (Section 4.2). | Whether inference edges behave like pulse edges. The inserted-gap experiment that would compare independently stamped edges with the power record was not run, and the pulse maximum's coverage was not established (Pulse-to-inference transfer and Calibration coverage, below). |
-| **Meter label offset** (DC input and rest; the meter-only per-phase line) | The meter's clock mapping labels each sample no earlier than it was digitized, so an unmeasured constant offset moves every model's DC-input decode window in the same direction (Section 7.3). | The per-run edge term u budgets the offset inside each cell. Beside every H2 coefficient at DC input and rest a labelled alternative interval adds a term that propagates the edge powers and battery edge terms through the fit, and every zero or sign statement there prints under both intervals (Section 7.3). Beside each interval of the replication's per-phase line, the edge-shift sensitivity gives the largest change when the edges move by up to the session's timing bound plus the meter's largest clock-fit residual (Section 6.8). | The size of the offset, which was not measured; the meter's clock fit estimates its rate and minimum delivery latency, not this offset (Table V1). H2's registered coefficient intervals do not carry it (Section 7.3; BYTES, below). |
-| **Temporal dependence** (all boundaries) | Repeats and quads are independent units. A quad's A, B, B, A order cancels a drift that is linear across its four runs, and contrast quads ran in a fixed order. Each Part 1 interval covers variation within one session (Section 4.3; Statistical model, below). | The drift screen excludes a session whose start and end references differ by more than its bound, and half the drift allowance, the larger of that bound and the references' spread, enters each run's B (Section 4.7). The scaled drift line shows the results if drift scaled with energy or duration (Appendix D.6; replication values in Section 6.8). The replication's cross-session lines show where sessions differ by more than their statistical half-widths (Section 6.8). | Whether consecutive units are independent, a curved drift within a quad, and which drift scaling holds. No drift-transfer test passed, so Part 2 scales its allowance by a registered rule (Section 7.3). The cause of the between-session differences was not tested (Section 6.8). |
-| **Portability** (all boundaries) | One Apple M3 Max laptop, one recorded operating-system build per session, one MLX runtime, one sampler configuration, one decode prompt, one prefill length and one BYTES request (Sections 1.4, 3.1 and 7.2). | The replication repeats Part 1 in nine further sessions on later days, on the same machine (Section 6.8). | Another chip, firmware, operating system, runtime or sampler; other prompts, lengths, sampling settings, batch sizes or concurrent requests. Part 2 compares models and does not vary routing within a model (One machine, Workload and BYTES, below). Table V3 lists what another counter or stack would have to re-establish. |
+| **Pulse-to-inference transfer** (rails; in Part 2 also the rest, through its rail timing term) | The edge bound fitted on commanded one-second GPU pulses before and after each session applies to the prefill-to-decode edge of inference, which the runtime marks with host events (Section 4.2; Table 17, Marker semantics). | Calibration acceptance refuses a session whose opening capture exceeds a screen or whose two captures differ by more than an allowed drift (Section 4.2). | Whether inference edges behave like pulse edges. The inserted-gap experiment that would compare independently stamped edges with the power record was not run, and the pulse maximum's coverage was not established (Pulse-to-inference transfer and Calibration coverage, below). |
+| **Meter label offset and sample membership** (DC input and rest; the meter-only per-phase line) | The meter's clock mapping labels each sample no earlier than it was digitized, so an unmeasured constant offset moves every model's DC-input decode window in the same direction (Section 7.3). A window's energy is the mean of the samples whose mapped times fall in it, times its length (Table 16). | The registered edge allowance u, summed over both decode edges, enters each run's bound B, and the largest u + v over a cell's kept runs prints as its meter attribution floor (Section 7.3). Beside every H2 coefficient at DC input and rest a labelled alternative interval adds a term that propagates the edge powers and battery edge terms through the fit, and every zero or sign statement there prints under both intervals (Section 7.3). Beside each interval of the replication's per-phase line, the edge-shift sensitivity recomputes the line with the edges moved by up to the session's timing bound plus the meter's largest clock-fit residual and prints the largest change (Section 6.8). | The size of the offset, which was not measured: the clock fit does not separate it from the fitted line's intercept (Table 16). Nor does u cover a shift's effect on which samples fall in the window. On a 20 ms grid with 10 W samples at 40 and 60 ms and zero elsewhere, the window [1, 91) ms gives 0.45 J and [11, 101) ms gives 0.36 J, although the power next to every edge is zero, so u is zero. The H2 alternative propagates the registered edge terms through the fit, so it does not establish coverage of this effect either, and H2's registered coefficient intervals do not carry the offset (Section 7.3; BYTES, below). |
+| **Temporal dependence** (all boundaries) | Repeats and quads are independent units. A quad's A, B, B, A order cancels an additive drift that is linear in elapsed time only when the A runs' and the B runs' time centroids coincide; unequal run lengths or cooldowns can separate them. Contrast quads ran in a fixed order. Each Part 1 interval covers variation within one session (Section 4.3; Statistical model, below). | The drift screen excludes a session whose start and end references differ by more than its bound, and half the drift allowance, the larger of that bound and the references' spread, enters each run's B (Section 4.7). The scaled drift line shows the results if drift scaled with energy or duration (Appendix D.6; replication values in Section 6.8). The replication's cross-session lines show where sessions differ by more than their statistical half-widths (Section 6.8). | Whether consecutive units are independent, whether each quad's time centroids coincide, a curved drift within a quad, and which drift scaling holds. No drift-transfer test passed, so Part 2 scales its allowance by a registered rule (Section 7.3). The cause of the between-session differences was not tested (Section 6.8). |
+| **Portability** (all boundaries) | One Apple M3 Max laptop, one recorded operating-system build per session, one MLX runtime, one sampler configuration, one decode prompt, one prefill length and one BYTES request (Sections 1.4, 3.1 and 7.2). | The replication repeats Part 1 in nine further sessions on later days, on the same machine (Section 6.8). | Another chip, firmware, operating system, runtime or sampler; other prompts, lengths, sampling settings, batch sizes or concurrent requests. Part 2 compares models and does not vary routing within a model (One machine, Workload and BYTES, below). Table 17 lists what another counter or stack would have to re-establish. |
 
-*Table V2. Threats to validity by boundary: what the design assumes, what a registered control or labelled
+*Table 14. Threats to validity by boundary: what the design assumes, what a registered control or labelled
 sensitivity can test, and what remains untested. Section references point to the definitions and printed
 values; "below" refers to the paragraphs of this section.*
 
 | Contract item | What the method needs | This study (M3 Max, MLX, `powermetrics`) | Measured or assumed here | To re-establish on another counter or stack |
 |---|---|---|---|---|
-| **Interval semantics** | Each record states the average power over a known support, so that overlap with a phase can be computed (Section 4.1). | Each record gives the average power of the CPU, GPU and ANE rails over its own span; records are requested every 100 ms and arrive somewhat more slowly (Section 3.1). The interpolation bound is identically zero for these interval-support records (Section 4.3). | Record widths are measured (Section 3.1). That a record's value is the average over exactly its support is assumed; the sampler's averaging is not documented in this paper's sources (Table V1). | A counter that reports cumulative energy, or filtered power whose window is not stated, needs supports derived from documented update times before overlap applies. |
-| **Clock mapping** | A bounded mapping from the counter's timestamps to the clock that stamps the phase edges (Section 4.2). | Records carry whole-second wall-clock labels; each run's events are stamped on the wall clock and the monotonic clock, and a rate-aware fit gives the clock bound m; s is the change in wall-minus-monotonic time over the stream. Network time correction is disabled and a clock step refuses the affected data (Section 4.2). The meter's samples are mapped by a separate fit (Table V1). | m and s are measured per run (Section 4.2). The meter's constant label offset is not identified (Table V1). | The counter's timestamp source and resolution, and a fit and bound for the new pair of clocks. |
-| **Marker semantics** | Phase edges stamped at the event that separates the phases' work (Section 4.1). | The runtime stamps the edges: prefill ends, and decode begins, at the first streamed output token; decode ends with the last output token (Section 4.1). | Assumed: that the streamed-token stamp places the transition of the work itself was not tested (Section 4.2; Pulse-to-inference transfer, below). | What event each stamp records on the new runtime, and whether it precedes or follows the work it marks. |
-| **Calibration stimulus** | A commanded stimulus with known edges, captured before and after each session, that bounds where the counter places an edge (Section 4.2). | 59 commanded one-second GPU matrix-multiplication pulses on a fixed schedule of varied gaps, captured before the first run and after the last; a registered acceptance, derived from earlier captures, refuses a session (Section 4.2). | The fiducial bound b is measured per session. Its transfer to inference edges and its coverage are assumed (Pulse-to-inference transfer and Calibration coverage, below). | A stimulus on the rails being reduced, and acceptance constants derived from the new counter's own captures. |
+| **Interval semantics** | Each record states the average power over a known support, so that overlap with a phase can be computed (Section 4.1). | Each record gives the average power of the CPU, GPU and ANE rails over its own span; records are requested every 100 ms and arrive somewhat more slowly (Section 3.1). The interpolation bound is identically zero for these interval-support records; that zero is a property of the registered reduction, not a measured property of the sampler (Section 4.3). | Record widths are measured (Section 3.1). That a record's value is the average over exactly its support is assumed; the sampler's averaging is not documented in this paper's sources and was not characterized (Table 16). | A documented or independently characterized averaging window for each record before overlap applies. A cumulative energy counter can instead be differenced between documented update times, as Hähnel et al. align their reads to counter updates [19]; update times alone give an opaque filtered power output no averaging support. |
+| **Clock mapping** | A bounded mapping from the counter's timestamps to the clock that stamps the phase edges (Section 4.2). | Records carry whole-second wall-clock labels; each run's events are stamped on the wall clock and the monotonic clock, and a rate-aware fit gives the clock bound m; s is the change in wall-minus-monotonic time over the stream. Network time correction is disabled and a clock step refuses the affected data (Section 4.2). The meter's samples are mapped by a separate fit (Table 16). | m and s are measured per run (Section 4.2). The meter's constant label offset is not identified (Table 16). | The counter's timestamp source and resolution, and a fit and bound for the new pair of clocks. |
+| **Marker semantics** | Phase edges stamped at the event that separates the phases' work (Section 4.1). | The edges are host events written by the runtime adapter. Prefill end and decode start are two events recorded when the streaming iterator first yields an output token. Decode end is recorded after the iterator exits and the adapter restores its end-of-sequence setting, so cleanup after the last token can fall inside the decode window. The phase windows run between these events (Section 4.1). | Assumed: the relation of each host event to the device work it marks was not tested; it is a transfer assumption (Section 4.2; Pulse-to-inference transfer, below). | What host event each edge records on the new runtime, what runs between the last device work and that event, and whether the event precedes or follows the work it marks. |
+| **Calibration stimulus** | A commanded stimulus with known edges, captured before and after each session, that bounds where the counter places an edge (Section 4.2). | 59 commanded one-second GPU matrix-multiplication pulses on a fixed schedule of varied gaps, captured before the first run and after the last; a registered acceptance, derived from earlier captures, refuses a session (Section 4.2). | The fiducial bound b is measured per session: it characterizes the sampler's response to those commanded pulse edges. Its coverage for other edges, including inference edges, is unmeasured (Pulse-to-inference transfer and Calibration coverage, below). | A stimulus on the rails being reduced, and acceptance constants derived from the new counter's own captures. |
 | **Rail scope and gain** | Known coverage of what the counter reports, and a known scale for any absolute claim (Sections 3.1 and 9). | CPU, GPU and ANE rails, with no memory rail; memory chips, storage, fans, power conversion and the display are outside (Section 3.1). | Scope is taken from the sampler's reported fields. Gain is assumed; it was not checked at the rail boundary (Counter gain, below). | The rails covered and, for absolute energies, a reference at the same boundary. |
 | **Refusal conditions** | Rules that refuse data the reduction cannot support. | A phase needs three records with positive overlap; the 42-token decode-workload prefill is registered as not resolvable (Section 4.1). Calibration acceptance (Section 4.2), the drift screen (Section 4.7), at least five kept units per stratum (Section 4.3) and physical-hazard refusals, such as a clock step (Section 4.2). | The constants are registered for this machine and sampler; the acceptance constants come from its earlier captures (Section 4.2). | Each constant that depends on the record width, the timing bound or the instrument's drift, set again from the new stack's own non-claim captures before any claim session. |
 
-*Table V3. The instrumentation contract the method relies on: what it needs from a power counter and its software
+*Table 17. The instrumentation contract the method relies on: what it needs from a power counter and its software
 stack, how this study met each need on the Apple stack, whether that property was measured or assumed here, and
 what another counter or stack would have to re-establish. "Below" refers to the paragraphs of this section.*
 
@@ -2072,9 +2103,10 @@ runtime or sampler could change the edge response, the power scale or both, by a
 replication is across sessions and days on the same machine, not across machines.
 
 **Counter gain.** The rail energies are on the sampler's own scale, whose gain was not checked against an external
-instrument at the rail boundary. The USB-C meter checks plausibility at a wider boundary, the DC input; it
-neither validates the rail gain nor the phase split, and it excludes the adapter's conversion loss. The meter's
-own gain was not compared with a calibrated reference either (Table V1).
+instrument at the rail boundary. The Part 1 cross-check, the meter's energy plus the battery term (the meter's
+alone when a request or its baseline has no battery reading), is a descriptive screen at a wider boundary; it
+validates neither the rail gain nor the phase split, and it excludes the adapter's conversion loss. No
+study-specific comparison of the meter with a calibrated reference is reported (Table 16).
 
 **Replication comparison.** In the replication block the cell and floor estimators of the two floor packs have no second producer; they were compared on the primary block only. The second side covers counting, calibration, run phase energies, harvest bounds, the drift screen, the contrast engine, floor pairing and the between-session arithmetic. Its agreement counts cover compared rows only, and some compared rows agree that a value is absent, not on a number (Section 5.7).
 
@@ -2084,7 +2116,9 @@ tokens. No claim is made about other prompts, lengths, sampling settings, batch 
 **Statistical model.** Repeats and quads are modelled as independent units; consecutive units share slow drifts,
 so independence is an assumption. Each Part 1 interval covers variation within one session (Appendix C, Single window); the
 replication reports between-session variation descriptively and pools nothing. Contrast quads ran in a fixed, unrandomized
-order; a curved drift does not cancel within a quad.
+order. A quad's A, B, B, A order cancels an additive drift that is linear in elapsed time only when the A runs'
+and the B runs' time centroids coincide, which unequal run lengths or cooldowns can prevent; a curved drift does
+not cancel within a quad.
 
 **Floor transfer.** Contrasts are judged against floors measured in separate sessions, under the registered
 assumption that "the shared onset and offset edge treatment calibrated on floor blocks [quads] transfers unchanged to the
@@ -2102,16 +2136,17 @@ carries more baseline energy, and part of any model difference is duration times
 of the load-correlated and battery-assist rules; no line can show the effect of physical-hazard removals, which are
 required.
 
-**BYTES.** Bytes per token are format-derived counts, not measured memory traffic. Dense held-out models
+**BYTES.** Format-derived bytes per decode pass are counts from the model files, not measured memory traffic. Dense held-out models
 cannot discriminate between the hypotheses. The known-bytes test shows that memory traffic costs energy
 at the rails and in the rest; it does not show which component spends it, and it does not give the split
 of decode memory energy between them (Section 3.3). The meter's label offset was not measured; H2's zero
 and sign statements at DC input and rest are printed under both the registered and the alternative interval
-(Section 7.3). No drift-transfer
+(Section 7.3). Neither interval covers the offset's effect on which meter samples fall in a window (Table 14).
+No drift-transfer
 test passed, so the drift allowance is scaled by a registered rule rather than measured transfer. Both
 extension models were dropped (Section 7.4). The KV cache size is averaged over the 512 decode passes of
-one prompt length. BYTES compares models; it does not vary routing within a model, where the bytes read
-per token are fixed by k. Before the commitment, per-request decode durations of one held-out model,
+one prompt length. BYTES compares models; it does not vary routing within a model, where the format-derived
+bytes per decode pass are fixed by k. Before the commitment, per-request decode durations of one held-out model,
 Llama-3.3-70B, were read and published, and per-stage timestamps of every session were public; no energy
 was read and the committed lines were frozen earlier (Section 8.3).
 
