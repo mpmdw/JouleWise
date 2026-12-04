@@ -1,0 +1,68 @@
+name: paper1-render
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/paper1-render.yml'
+      - 'docs/paper/build/**'
+      - 'docs/paper/paper1/paper1.md'
+      - 'docs/paper/paper1/figures/**'
+      - 'docs/paper/figures/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/paper1-render.yml'
+      - 'docs/paper/build/**'
+      - 'docs/paper/paper1/paper1.md'
+      - 'docs/paper/paper1/figures/**'
+      - 'docs/paper/figures/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper1-render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/paper/build/
+            /docs/paper/paper1/paper1.md
+            /docs/paper/paper1/figures/
+            /docs/paper/figures/
+      - name: Install PDF tools on the runner
+        run: |
+          packages=(
+            pandoc texlive-xetex texlive-latex-extra fonts-texgyre fonts-texgyre-math
+            librsvg2-bin python3-pypdf lmodern texlive-fonts-recommended
+          )
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          {
+            printf '### Installed PDF packages\n\n'
+            dpkg-query -W -f='- ${Package} ${Version}\n' "${packages[@]}"
+            printf '\n'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Exercise the renderer on a synthetic manuscript
+        run: /usr/bin/python3 -B docs/paper/build/test_paper_pdf.py
+      - name: Build and check both Paper 1 layouts
+        run: |
+          for layout in twocolumn arxiv; do
+            output="$RUNNER_TEMP/paper1-$layout"
+            repeat="$RUNNER_TEMP/paper1-$layout-repeat"
+            /usr/bin/python3 -B docs/paper/build/build_paper.py pdf \
+              --layout "$layout" --output-dir "$output"
+            /usr/bin/python3 -B docs/paper/build/build_paper.py pdf \
+              --layout "$layout" --output-dir "$repeat" > /dev/null
+            cmp "$output/render-report.json" "$repeat/render-report.json"
+            cat "$output/render-report.json" >> "$GITHUB_STEP_SUMMARY"
+          done
