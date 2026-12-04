@@ -95,7 +95,7 @@ for i,r in enumerate(rows):
 b.append(R(20,310,860,48,'box'))
 b.append(T(30,328,'Each replication contrast session takes floors from the same round\'s counting floor sessions, else the next, else the previous,','xs'))
 b.append(T(30,344,'else the primary block\'s. The replication block closes at 3 counting sessions per pack or at the end of 1 November 2026 (Pacific).','xs'))
-svg('fig_p1_session_ledger.svg',900,380,'\n'.join(b),'Session ledger, schematic')
+svg('fig_p1_session_ledger.svg',900,380,'\n'.join(b),'Registered rotation, schematic')
 
 # Fig 4 BYTES design
 b=[T(20,26,'BYTES: three rival lines fixed on the fit set, then tested on held-out models','t')]
