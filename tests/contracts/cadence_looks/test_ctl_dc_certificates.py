@@ -426,7 +426,9 @@ class DcCertificateTests(TestCase):
         world = self.world("same-bytes")
         line = world.run()
         self.assertTrue(line.startswith("DC-IN CERTIFICATES ok=12 disposition=0 referral=0 not_dispatched=0 "
-                                        "code.ok=12 disposition_route=closed dc_in_quorum=yes routes=none routing_sha256="), line)
+                                        "code.ok=12 disposition_route=closed dc_in_quorum=yes routes=none "
+                                        "rail_anchor.bounded=12 rail_anchor.unknown=0 rail_anchor_not_bounded=0 "
+                                        "rail_anchor_missing=0 routing_sha256="), line)
         status, stderr, private = world.stage1()
         self.assertEqual((status, stderr), (0, b""))
         self.assertEqual((world.private / "input-pins.json").read_bytes(), (private / "input-pins.json").read_bytes())
@@ -437,6 +439,8 @@ class DcCertificateTests(TestCase):
         self.assertEqual((routing["routes"], routing["requests"], routing["referrals"]), ([], [], []))
         self.assertEqual({row["class"] for row in routing["legs"]}, {"ok"})
         self.assertEqual(routing["disposition_route"], "closed")
+        self.assertEqual(routing["rail_anchor_tally"],
+                         {"bounded": 12, "unknown": 0, "not_bounded": 0, "missing": 0})
         self.assertEqual([row["certificate_sha256"] for row in routing["legs"]],
                          [digest(raw) for raw in ours.values()])
         self.assertEqual((routing["kit_sha256"], routing["checks_commit"], routing["run_state_sha256"]),
@@ -464,6 +468,44 @@ class DcCertificateTests(TestCase):
                                  sort_keys=True, separators=(",", ":")).encode()
         status, stderr, _ = world.stage1(disposition)
         self.assertEqual((status, stderr), (2, b"REFUSE PREFLIGHT INPUT_CHANNELS\n"))
+
+    @staticmethod
+    def replace_rail_anchor(root, leg, anchor):
+        span, _, bundle = FROZEN["location"](root, leg)
+        path = bundle / "metadata.json"
+        metadata = json.loads(path.read_bytes())
+        evidence = metadata["uncertainty_evidence"]
+        if anchor is None:
+            del evidence["clock_anchor"]
+        else:
+            evidence["clock_anchor"] = anchor
+        FROZEN["dump"](path, metadata)
+        FROZEN["reanchor"](root, span)
+
+    def test_certify_counts_unresolved_anchors_across_both_spans_and_refuses(self):
+        def unresolved(root):
+            for leg in ("L001", "L012"):
+                self.replace_rail_anchor(root, leg, {
+                    "status": "unknown", "method": "powermetrics_native_second_rate_aware_set_membership_v1",
+                    "reason": "clock_anchor_unresolved", "detail": "native_exact_inputs_unavailable",
+                    "trace_fallback_method": "synthetic_fallback",
+                })
+
+        world = self.world("unresolved-anchor", unresolved)
+        certify.run(world.pins_argv())
+        self.assertEqual(world.cli(world.certify_argv()), (
+            2, b"RAIL ANCHORS rail_anchor.bounded=10 rail_anchor.unknown=2 rail_anchor_not_bounded=2 "
+               b"rail_anchor_missing=0\n", b"REFUSE DC-CERT INPUT_CHANNELS\n",
+        ))
+        self.assertEqual({path.name for path in world.private.iterdir()}, {certify.PINS})
+
+    def test_certify_does_not_report_a_partial_tally_for_an_absent_or_invalid_anchor(self):
+        for name, anchor in (("absent", None), ("missing-status", {}), ("invalid-status", {"status": "L012"})):
+            with self.subTest(name=name):
+                world = self.world(name, lambda root: self.replace_rail_anchor(root, "L012", anchor))
+                certify.run(world.pins_argv())
+                self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_CHANNELS\n"))
+                self.assertEqual({path.name for path in world.private.iterdir()}, {certify.PINS})
 
     def test_each_code_names_what_the_leg_needs(self):
         # Freeze 2's variants for six codes on L002. Its meter_absent variant leaves other legs' streams sampled,
@@ -597,16 +639,18 @@ class DcCertificateTests(TestCase):
                 patch.object(blind, "float", self.refuse_sentinel(float), create=True), \
                 patch.object(blind, "int", self.refuse_sentinel(int), create=True), \
                 patch("json.loads", guarded_loads), patch.object(blind, "_convert", guarded_convert):
-            world.run()
+            line = world.run()
         self.assertTrue(lexed, "the rail guard saw no row")
         self.assertTrue(counters, "the packed-sample guard saw no counter")
+        self.assertIn(" rail_anchor.bounded=12 rail_anchor.unknown=0 rail_anchor_not_bounded=0 ", line)
         before = {name: json.loads(raw) for name, raw in world.certificates().items()}
 
         changed = self.world("blind-readings", self.plant_sentinels)
         FROZEN["mutate"](changed.root, None, "tamper_dc_value")
         FROZEN["reanchor"](changed.root, changed.spans / "ctl-01-s01")
         changed.write_checks()
-        changed.run()
+        changed_line = changed.run()
+        self.assertEqual(line.rsplit(" routing_sha256=", 1)[0], changed_line.rsplit(" routing_sha256=", 1)[0])
         after = {name: json.loads(raw) for name, raw in changed.certificates().items()}
         timing = ("dc_code", "H_ns", "candidates", "stream", "dc_times_sha256", "offset_ns", "method")
         for name in before:
@@ -667,6 +711,7 @@ class DcCertificateTests(TestCase):
         FROZEN["dump"](bundle / "config.json", config)
         metadata = json.loads((bundle / "metadata.json").read_bytes())
         metadata["config_sha256"] = digest((bundle / "config.json").read_bytes())
+        metadata["idle_drift_bound_w"] = float(SENTINELS[1])
         FROZEN["dump"](bundle / "metadata.json", metadata)
         episode = json.loads((bundle / "outputs/align_episode.json").read_bytes())
         episode["hardware"]["task_diagnostics"]["evaluation_outputs"]["synthetic_sentinel"] = float(SENTINELS[0])
@@ -681,7 +726,9 @@ class DcCertificateTests(TestCase):
         status, stdout, stderr = world.cli(world.certify_argv())
         self.assertEqual((status, stderr), (0, b""))
         self.assertRegex(stdout, rb"^DC-IN CERTIFICATES ok=12 disposition=0 referral=0 not_dispatched=0 code\.ok=12 "
-                                 rb"disposition_route=closed dc_in_quorum=yes routes=none routing_sha256=[0-9a-f]{64}\n$")
+                                 rb"disposition_route=closed dc_in_quorum=yes routes=none "
+                                 rb"rail_anchor\.bounded=12 rail_anchor\.unknown=0 rail_anchor_not_bounded=0 "
+                                 rb"rail_anchor_missing=0 routing_sha256=[0-9a-f]{64}\n$")
         self.assertEqual(stat.S_IMODE((world.private / certify.CERTIFICATES).stat().st_mode), 0o700)
         for path in (world.private / certify.CERTIFICATES).iterdir():
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)

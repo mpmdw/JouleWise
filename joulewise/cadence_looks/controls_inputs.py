@@ -39,6 +39,10 @@ FILES = {
     "metadata": "metadata.json",
     "rails": "power_trace.csv",
 }
+RAIL_ANCHOR_FIELDS = {
+    "run_id": STRING, "config_sha256": STRING,
+    "uncertainty_evidence": {"clock_anchor": {"status": STRING}},
+}
 SCRIPT_FIELDS = RequiredRecordFields(
     kind=STRING, hidden_tokens=INTEGER, cpu_s=INTEGER, gap_s=INTEGER, recovery_s=NUMBER,
     turn_tokens=[INTEGER],
@@ -504,7 +508,42 @@ class Inputs:
     sources: SourceBindings
 
 
-def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic):
+class RailAnchorRefusal(GateRefusal):
+    """The complete status tally is available even when rail placement is unresolved."""
+
+    def __init__(self, tally):
+        super().__init__("INPUT_CHANNELS")
+        self.tally = tally
+
+
+def _collect_rail_anchors(source, spans, kit, tally, *, synthetic):
+    """Bind each terminal and project the recorded anchor status from its verified metadata."""
+    terminals, metadata = {}, {}
+    for ids, check, (_, close_legs, _) in spans:
+        root = source / check["span_id"]
+        for ordinal, (leg_id, close_leg) in enumerate(zip(ids, close_legs, strict=True)):
+            terminal = _terminal(root, check, close_leg, kit[leg_id], ordinal, synthetic=synthetic)
+            terminals[leg_id] = terminal
+            position, _ = terminal
+            if not position["g0_released"]:
+                tally["missing"] += 1
+                continue
+            files = position["files"]
+            raw = _read(root / files["metadata"]["path"], files["metadata"])
+            view = project_json(raw, RAIL_ANCHOR_FIELDS, strict=True)
+            _require((view.get("run_id"), view.get("config_sha256")) ==
+                     (position["run_id"], files["config"]["sha256"]))
+            status = view.get("uncertainty_evidence", {}).get("clock_anchor", {}).get("status")
+            _require(status in ("bounded", "unknown"), "INPUT_CHANNELS")
+            tally[status] += 1
+            metadata[leg_id] = raw
+    tally["not_bounded"] = tally["unknown"]
+    if tally["not_bounded"]:
+        raise RailAnchorRefusal(tally)
+    return terminals, metadata
+
+
+def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic, rail_anchor_tally):
     kit_sha = digest(kit_raw)
     _require(len(checks) == 2 and len({row["span_id"].casefold() for row in checks}) == 2
              and len({row["check_item"] for row in checks}) == len({row["close_item"] for row in checks}) == 2)
@@ -515,12 +554,16 @@ def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic):
         closes.append(_bind_span(kit_sha, runner_commit, check, source / check["span_id"], ids, synthetic=synthetic))
     # Both Checked close receipts name the kit's sha256: no kit other than the one the runner ran is decoded.
     kit = _kit_inputs(kit_raw, runner_commit, synthetic=synthetic)
+    spans = tuple(zip((PILOT, REMAINDER), checks, closes, strict=True))
+    terminals, metadata = {}, {}
+    if rail_anchor_tally is not None:
+        terminals, metadata = _collect_rail_anchors(source, spans, kit, rail_anchor_tally, synthetic=synthetic)
     inventory = dict(schema=INVENTORY_SCHEMA, kit_sha256=kit_sha, runner_commit=runner_commit,
                      spans={}, positions={})
     sources = SourceBindings(source, private, inventory)
     legs, certificate_entries = [], {}
     episode_ids = set()
-    for number, (ids, check, close) in enumerate(zip((PILOT, REMAINDER), checks, closes, strict=True), 1):
+    for number, (ids, check, close) in enumerate(spans, 1):
         span_id = check["span_id"]
         root = source / span_id
         close_entry, close_legs, streams = close
@@ -530,7 +573,10 @@ def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic):
                     streams=streams, capture_leg=ids[0])
         sources.spans[span_id] = span
         for ordinal, (leg_id, close_leg) in enumerate(zip(ids, close_legs, strict=True)):
-            position, work = _terminal(root, check, close_leg, kit[leg_id], ordinal, synthetic=synthetic)
+            if rail_anchor_tally is None:
+                position, work = _terminal(root, check, close_leg, kit[leg_id], ordinal, synthetic=synthetic)
+            else:
+                position, work = terminals[leg_id]
             position.update(span_index=number, disposition_sha256=None, certificate=None)
             sources.positions[leg_id] = position
             if ordinal == 0:
@@ -548,7 +594,10 @@ def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic):
             issued = kit[leg_id]["script"]
             plan = None
             if position["g0_released"]:
-                payloads = {name: _read(root / files[name]["path"], files[name]) for name in FILES}
+                payloads = {name: _read(root / files[name]["path"], files[name]) for name in FILES
+                            if name != "metadata" or rail_anchor_tally is None}
+                if rail_anchor_tally is not None:
+                    payloads["metadata"] = metadata[leg_id]
                 timing, period, evidence = binding_projection(
                     payloads["episode"], payloads["config"], payloads["metadata"],
                     run_id=position["run_id"], config_sha256=files["config"]["sha256"], synthetic=synthetic,
@@ -590,9 +639,10 @@ def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic):
     return Inputs(projection, admissions, sources)
 
 
-def make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic=False):
+def make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic=False, rail_anchor_tally=None):
     try:
-        return _make_inputs(source, private, kit_raw, checks, runner_commit, synthetic=synthetic)
+        return _make_inputs(source, private, kit_raw, checks, runner_commit, synthetic=synthetic,
+                            rail_anchor_tally=rail_anchor_tally)
     except RosterIdentifierError as error:
         raise GateRefusal("ROSTER_IDENTIFIER") from error
     except (FileNotFoundError, TimeFieldError) as error:

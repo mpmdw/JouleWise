@@ -50,8 +50,11 @@ partial file at a published name, and the next run clears the staging directory 
   review but no research-lead disposition is requested (one cannot restore the quorum).
 
 A rerun on the same inputs rewrites nothing and refuses if any byte would differ. Standard output is one line of
-counts, route words and digests: no leg identifier, per-leg code or time leaves the private directory. A refusal,
-a usage error included, prints one closed token and exits 2.
+counts, route words and digests: no leg identifier, per-leg code or time leaves the private directory. The rail
+anchor tally reads the recorded status from the verified metadata at each dispatched position (RL-234 section 8,
+RL-202 section 1.6). It counts undispatched positions as missing. A missing or invalid status on a dispatched leg
+refuses the tally. If any recorded anchor is unknown, the command prints only the complete aggregate tally on
+stdout and refuses certification. Refusals print one closed token on stderr and exit 2.
 
 Usage, from a checkout at the look's code commit::
 
@@ -374,12 +377,14 @@ def build_certificates(source, kit_raw, pins_raw, run_state_text, runner_commit,
 
     _kit_role(kit_raw)
     pins = _checked_pins(pins_raw, run_state_text)
+    rail_anchor_tally = dict(bounded=0, unknown=0, not_bounded=0, missing=0)
     inputs = make_inputs(absolute(os.fspath(source)), absolute(os.fspath(private)), kit_raw, pins["spans"],
-                         runner_commit, synthetic=synthetic)
+                         runner_commit, synthetic=synthetic, rail_anchor_tally=rail_anchor_tally)
     spans = sorted(inputs.sources.spans.values(), key=lambda span: span["layout_index"])
     provenance = dict(kit_sha256=_digest(kit_raw), pins_sha256=_digest(pins_raw), checks_commit=checks_commit,
                       run_state_sha256=_digest(run_state_text.encode("utf-8")), runner_commit=runner_commit,
-                      close_receipt_sha256=[span["close_receipt"]["sha256"] for span in spans])
+                      close_receipt_sha256=[span["close_receipt"]["sha256"] for span in spans],
+                      rail_anchor_tally=rail_anchor_tally)
     return dict(inputs.sources.certificates), routing(inputs, provenance)
 
 
@@ -576,6 +581,11 @@ def write_certificates(private_fd, certificates, routing_raw):
     _drop_staging(private_fd)
 
 
+def _rail_anchor_fields(tally):
+    return [f"rail_anchor.bounded={tally['bounded']}", f"rail_anchor.unknown={tally['unknown']}",
+            f"rail_anchor_not_bounded={tally['not_bounded']}", f"rail_anchor_missing={tally['missing']}"]
+
+
 def summary(routing_raw):
     """One line of counts, route words and digests: no leg identifier and no per-leg value."""
     from .controls_inputs import load_canonical
@@ -587,7 +597,9 @@ def summary(routing_raw):
     fields += [f"code.{code}={count}" for code, count in sorted(codes.items())]
     fields += [f"disposition_route={document['disposition_route']}",
                f"dc_in_quorum={'yes' if document['quorum']['dc_in'] else 'no'}",
-               f"routes={','.join(document['routes']) or 'none'}", f"routing_sha256={_digest(routing_raw)}"]
+               f"routes={','.join(document['routes']) or 'none'}"]
+    fields += _rail_anchor_fields(document["rail_anchor_tally"])
+    fields.append(f"routing_sha256={_digest(routing_raw)}")
     return "DC-IN CERTIFICATES " + " ".join(fields) + "\n"
 
 
@@ -683,11 +695,17 @@ def run(argv, *, synthetic=False):
 
 
 def main(argv=None, *, synthetic=False):
-    """Exit 0 with one summary line, or 2 with one closed refusal token and nothing read back from custody."""
+    """Print the routing summary on success or a closed token and, for unresolved anchors, the tally on refusal."""
+    from .controls_inputs import RailAnchorRefusal
     from .controls_manifest import RosterIdentifierError
 
     try:
         line = run(sys.argv[1:] if argv is None else argv, synthetic=synthetic)
+    except RailAnchorRefusal as error:
+        line = "RAIL ANCHORS " + " ".join(_rail_anchor_fields(error.tally)) + "\n"
+        os.write(1, line.encode("ascii"))
+        os.write(2, f"REFUSE DC-CERT {_token(error)}\n".encode("ascii"))
+        return 2
     except GateRefusal as error:
         os.write(2, f"REFUSE DC-CERT {_token(error)}\n".encode("ascii"))
         return 2
