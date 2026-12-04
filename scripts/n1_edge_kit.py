@@ -22,8 +22,10 @@ def frozen_paths(commit):
         return subprocess.check_output(["git", "-C", str(ROOT), *args])
 
     head = git("rev-parse", "--verify", f"{commit}^{{commit}}").decode().strip()
-    tree = git("ls-tree", "-rz", head, "joulewise", "scripts",
-               "docs/registrations/n1_edge_v1.schema.json")
+    tree = git(
+        "ls-tree", "-rz", head, "joulewise", "scripts",
+        "docs/registrations/n1_edge_v1.schema.json", "docs/registrations/n1_edge_v1.schema.draft.json",
+    )
     paths = {}
     # Python imports below the runtime package are lazy in several adapters.
     # Pin all tracked Python sources there and the executable scripts.
@@ -31,7 +33,7 @@ def frozen_paths(commit):
         if not entry:
             continue
         header, path = entry.split("\t", 1)
-        if path.endswith((".py", ".sh")) or path == "docs/registrations/n1_edge_v1.schema.json":
+        if path.endswith((".py", ".sh")) or path.startswith("docs/registrations/n1_edge_v1.schema."):
             _, kind, oid = header.split()
             if kind != "blob":
                 raise ValueError(f"N1 execution source is not a file: {path}")

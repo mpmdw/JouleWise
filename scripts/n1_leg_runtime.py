@@ -27,12 +27,14 @@ STAMP_FIELDS = ("epoch_s", "monotonic_before_s", "monotonic_after_s", "wall_reso
                 "monotonic_resolution_s")
 
 
-def _support_fractions(bundle, timestamp):
+def _support_fractions(bundle, stamp):
     """Return the final nominal support fraction and conservative anchor endpoints."""
-    extra = json.loads((bundle / "metadata.json").read_text()).get("extra", {})
-    anchor = (extra.get("uncertainty_evidence") or {}).get("clock_anchor") or {}
-    if timestamp is None or anchor.get("status") != "bounded":
+    metadata = json.loads((bundle / "metadata.json").read_text())
+    anchor = (metadata.get("uncertainty_evidence") or {}).get("clock_anchor") or {}
+    if anchor.get("status") != "bounded":
         return None
+    timestamp = stamp["epoch_s"]
+    half_width = stamp["wall_resolution_s"] + (stamp["monotonic_after_s"] - stamp["monotonic_before_s"]) / 2
     point = anchor["first_sample_end_point_epoch_s"]
     left = anchor["admissible_lower_epoch_s"] - point
     right = anchor["admissible_upper_epoch_s"] - point
@@ -46,8 +48,8 @@ def _support_fractions(bundle, timestamp):
                 width = end - start
                 return {
                     "fraction": (timestamp - start) / width,
-                    "same_support_lower_fraction": (timestamp - start - right) / width,
-                    "same_support_upper_fraction": (timestamp - start - left) / width,
+                    "same_support_lower_fraction": (timestamp - start - right - half_width) / width,
+                    "same_support_upper_fraction": (timestamp - start - left + half_width) / width,
                     "support_start_epoch_s": start, "support_end_epoch_s": end,
                 }
     return None
@@ -64,7 +66,7 @@ def timing_row(bundle):
         "phase_reference": phase["reference"] if phase is not None else None,
         "start_target_epoch_s": phase["target_epoch_s"] if phase is not None else None,
         "projected_start_fraction": phase["projected_realized_fraction"] if phase is not None else None,
-        "realized_start_support": _support_fractions(bundle, phase["epoch_s"]) if phase is not None else None,
+        "realized_start_support": _support_fractions(bundle, phase) if phase is not None else None,
         "output_tokens": output.get("output_tokens"),
         "token_ids_sha256": output.get("token_ids_sha256"),
     }

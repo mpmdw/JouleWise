@@ -14,7 +14,7 @@ from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
 from joulewise.adapters.n1_timing import ARM_ENV, PhaseReference
 from joulewise.cadence import kit, legs, n1_edge as n1, queue
 from joulewise.clock import FakeClock
-from scripts import cadence_legs_runner as runner, launch_cadence_span as launcher, n1_edge_kit
+from scripts import cadence_legs_runner as runner, launch_cadence_span as launcher, n1_edge_kit, n1_leg_runtime
 from tests.test_mlx_runtime import FakeTokenizer, make_config
 
 
@@ -95,6 +95,25 @@ class TimingTests(unittest.TestCase):
              if event.event_type != "n1_timing"],
         )
 
+    def test_row_uses_final_support_and_preserves_reference(self):
+        native, _, _ = self.execute("native")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            events = [{"event_type": event.event_type, "phase": event.phase, "metadata": event.metadata}
+                      for event in native.events]
+            (root / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+            (root / "metadata.json").write_bytes(n1.encode({"uncertainty_evidence": {"clock_anchor": {
+                "status": "bounded", "first_sample_end_point_epoch_s": 1000.4,
+                "admissible_lower_epoch_s": 1000.39, "admissible_upper_epoch_s": 1000.42,
+            }}}))
+            (root / "power_trace.csv").write_text("interval_start_s,interval_end_s\n1000.4,1000.6\n")
+            row = n1_leg_runtime.timing_row(root)
+            self.assertEqual(row["output_tokens"], 3)
+            self.assertAlmostEqual(row["projected_start_fraction"], .5)
+            self.assertAlmostEqual(row["realized_start_support"]["fraction"], .25)
+            self.assertAlmostEqual(row["realized_start_support"]["same_support_lower_fraction"], .15)
+            self.assertAlmostEqual(row["realized_start_support"]["same_support_upper_fraction"], .3)
+
 
 class KitTests(unittest.TestCase):
     def test_schedule_balanced_and_seeded(self):
@@ -167,3 +186,33 @@ class KitTests(unittest.TestCase):
                     b'"--output", "/out", "--legs", "L001", "--batch-window", "02:00-02:35", '
                     b'"--deadline", "12345", "--pmset-bin", "/bin/pmset"]')
         self.assertEqual(json.dumps(launcher.runner_argv(args)).encode(), expected)
+
+    def test_legacy_mock_bytes_match_pin_a_for_both_kinds(self):
+        # Synthetic output digests from the unmodified pin-A runner at 2d347f721.
+        expected = {
+            "cadence-legs-v1": ("1b182c07535dd13060a8418e47c585195", "26a1b808cab12b4c5d21d12cdb70ecd"),
+            "cadence-legs-v1.1": ("22a7b75b96a62ba64f19753f8667a724", "161e05af7adea9b04df4049caa8ded6a"),
+        }
+        files = ["runner_receipt.json", "span_plan.json", "chain-stages.jsonl",
+                 "legs/L001/leg_spec.json", "legs/L001/leg_record.json", "legs/L001/leg_summary.json"]
+        for kind, digest_parts in expected.items():
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                leg = {"leg_id": "L001", "seed": 17, "start_band": "q0"}
+                if kind == "cadence-legs-v1.1":
+                    leg.update(prefill_tokens=2048, decode_tokens=512, g0_shape="span")
+                fixture = {
+                    "campaign_id": "synthetic", "runner": {"kind": kind}, "legs": [leg],
+                    "leg_defaults": {"prefill_tokens": 2048, "decode_tokens": 512},
+                    "span_template": {"legs_per_span": 1, "soak_s": 1950, "fixed_overhead_s": 1200,
+                                      "leg_budget_s": 1750, "leg_worst_case_s": 2700, "redo_quota": 0},
+                    "frozen": {"commit": "a" * 40}, "desk": {"adapter": "leg-summary-v1"},
+                    "stop_rules": n1.STOP_RULES,
+                }
+                out_dir = Path(tmp) / "run"
+                rc, _, _, _ = runner.run_mock(
+                    kit=fixture, kit_sha256="c" * 64, output=out_dir,
+                    t0_epoch=epoch("2026-12-05T13:18"), windows=WINDOW,
+                )
+                self.assertEqual(rc, 0)
+                rows = [(out_dir / file).read_bytes().replace(str(out_dir).encode(), b"$OUT") for file in files]
+                self.assertEqual(n1.digest(b"\0".join(rows)), "".join(digest_parts))

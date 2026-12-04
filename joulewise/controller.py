@@ -2335,11 +2335,13 @@ class _Execution:
         self._capture_adapter_metadata()
         context = self._context
         if "JOULEWISE_N1_ARM" in os.environ:
-            if self._suite_manifest is not None or context is None or not hasattr(self._telemetry, "n1_phase_reference"):
+            from joulewise.adapters.n1_powermetrics import PowermetricsTelemetryAdapter, phase_reference
+
+            if self._suite_manifest is not None or context is None or not isinstance(self._telemetry, PowermetricsTelemetryAdapter):
                 raise ValueError("N1 requires a single request and a live powermetrics phase reference")
             context = replace(
                 context,
-                n1_phase_reference=self._telemetry.n1_phase_reference(self._config),
+                n1_phase_reference=phase_reference(self._telemetry, self._config),
             )
         # D-026: the measured window the reducer integrates is bounded by the
         # sampling_started/sampling_stopped marker events, not the stage
