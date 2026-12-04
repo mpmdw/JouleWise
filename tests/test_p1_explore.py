@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from xml.etree import ElementTree
 
 from scripts import independent_recompute_b5 as b5, p1_explore
 from tests.independent_recompute import support
