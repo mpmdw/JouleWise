@@ -90,7 +90,7 @@ class Sidecar:
     def __init__(self, outputs_dir: Path | None, config: Mapping[str, Any], *, reader=None, ctx=None,
                  status_reader=None):
         from joulewise.hazards.base import Context
-        from joulewise.align.apple.smc_reader import Reader
+        from joulewise.align.apple.cadence_smc_reader import Reader
         self.config = validate_policy(config)
         self.selected = keys(self.config)
         self.path = Path(outputs_dir) / "align_thermal.jsonl" if outputs_dir is not None else None

@@ -20,8 +20,13 @@ from joulewise.adapters.n1_mlx import N1Registry
 from joulewise.adapters.n1_timing import EdgeOptions
 from joulewise.cadence import n1_edge as n1
 from joulewise.clock import SystemClock
-from joulewise.controller import run_benchmark, cooldown_gate
-from joulewise.schemas import BenchmarkConfig, CampaignPolicy, RunStatus
+from joulewise.controller import (
+    _experiment_cooldown_anchor, _experiment_cooldown_reference_eligibility,
+    cooldown_gate, run_benchmark,
+)
+from joulewise.cooldown_anchor import cooldown_anchor_eligibility, idle_baseline_from_anchor
+from joulewise.interfaces import AdapterFailure
+from joulewise.schemas import AdmissionFailureAction, BenchmarkConfig, CampaignPolicy, RunStatus
 
 
 ROW_NAME = "n1-row.json"
@@ -63,6 +68,9 @@ def timing_row(bundle):
     timings = {event["phase"]: event["metadata"] for event in events if event["event_type"] == "n1_timing"}
     phase = timings.get("prefill_start")
     output = timings.get("decode_end", {})
+    ordering = _ordering(timings)
+    stage_starts = {e["phase"]: e["timestamp_s"] for e in events if e["event_type"] == "stage_started"}
+    phase_starts = {e["phase"]: e["timestamp_s"] for e in events if e["event_type"] == "phase_start"}
     return {
         "timing": {name: {key: stamp[key] for key in STAMP_FIELDS} for name, stamp in timings.items()},
         "stamps": {
@@ -73,10 +81,17 @@ def timing_row(bundle):
             "decode_end_s": _phase_stamp(events, "phase_end", "decode"),
             "fence_call_s": (timings.get("prefill_fence_enter") or {}).get("epoch_s"),
         },
-        "ordering": _ordering(timings),
+        "ordering": ordering,
+        "realized_gap_ms": (ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"]) / 1e6
+        if ordering is not None else None,
+        "phase_wait_overshoot_ms": phase["wait_overshoot_ms"] if phase is not None else None,
+        "stage_wall_s": {e["phase"]: e["timestamp_s"] - stage_starts[e["phase"]]
+                         for e in events if e["event_type"] == "stage_completed" and e["phase"] in stage_starts},
+        "request_phase_wall_s": {e["phase"]: e["timestamp_s"] - phase_starts[e["phase"]]
+                                 for e in events if e["event_type"] == "phase_end" and e["phase"] in phase_starts},
         "phase_reference": phase["reference"] if phase is not None else None,
         "start_target_epoch_s": phase["target_epoch_s"] if phase is not None else None,
-        "projected_start_fraction": phase["projected_realized_fraction"] if phase is not None else None,
+        "projected_start_fraction": phase["projected_grid_fraction"] if phase is not None else None,
         "realized_start_support": _support_fractions(bundle, phase) if phase is not None else None,
         "output_tokens": output.get("output_tokens"),
         "token_ids_sha256": output.get("token_ids_sha256"),
@@ -121,7 +136,81 @@ def validate_workload(config, spec):
         raise ValueError("N1 config prompt expectation differs from its workload")
 
 
+def write_sidecar(path, value):
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("xb") as handle:
+        handle.write(n1.encode(value))
+        handle.flush()
+        os.fsync(handle.fileno())
+    temporary.rename(path)
+
+
+def read_sidecar(path):
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return None
+
+
+def cooldown_before_run(directory, row, config, clock, policy, policy_sha):
+    """Carry Part 1's preceding cooldown result across the leg processes."""
+    seq = row["seq"]
+    policy_binding = {"policy_sha256": policy_sha, "before_run": row["run_id"]}
+    if seq == 1:
+        note = policy_binding | {"result": "first_run_exempt"}
+    else:
+        previous = read_sidecar(directory / f"reference-{seq - 1:03d}.json")
+        anchor = read_sidecar(directory / "frozen-anchor.json")
+        eligible = cooldown_anchor_eligibility(previous, policy_sha)["eligible"]
+        reference = previous if eligible else anchor
+        baseline = (idle_baseline_from_anchor(reference)
+                    if cooldown_anchor_eligibility(reference, policy_sha)["eligible"] else None)
+        after_run = f"{row['run_id'].rsplit('-', 1)[0]}-l{seq - 1:03d}"
+        note = policy_binding | {"after_run": after_run, "result": "unknown"}
+        if baseline is not None:
+            note.update(reference_selection="preceding_eligible_baseline" if eligible else "frozen_clean_anchor",
+                        reference_run=reference["bundle_id"])
+            telemetry, failure = adapters.resolve_telemetry(config, clock)
+            if telemetry is not None:
+                try:
+                    note.update(cooldown_gate(telemetry, baseline, config, clock,
+                                              run_id=f"{after_run}-cooldown", policy=policy.cooldown))
+                except AdapterFailure as error:
+                    note["failure_reason"] = error.failure_reason.value
+            elif failure is not None:
+                note["failure_reason"] = failure.failure_reason.value
+        else:
+            note["reference_selection"] = "none"
+        if note["result"] not in {"recovered", "cap_hit"}:
+            note["fail_closed_action"] = policy.idle_admission.on_fail.value
+    write_sidecar(directory / f"after-{seq - 1:03d}.json", note)
+    return note
+
+
+def part1_exclusions(bundle, result):
+    reasons = []
+    quality = result.measurement_quality
+    if quality is not None:
+        if quality.cooldown_cap_hit is True:
+            reasons.append("cooldown_cap_hit")
+        if quality.idle_window_suspect is not False:
+            reasons.append("idle_window_suspect" if quality.idle_window_suspect else "idle_window_suspect_unknown")
+        if quality.runtime_cleanup_ok is False:
+            reasons.append("runtime_cleanup_ok")
+        if quality.remote_cleanup_failed:
+            reasons.append("remote_cleanup_failed")
+    metadata = json.loads((bundle / "metadata.json").read_text())
+    admission = metadata.get("environment_admission") or {}
+    if admission.get("claim_reason") == "environment_admission_failed":
+        reasons.append("environment_admission_failed")
+    if result.failure_reason is not None:
+        reasons.append(result.failure_reason.value)
+    return reasons
+
+
 def run_leg(args):
+    clock = SystemClock()
+    started = clock.stamp().monotonic_after_s
     spec = n1.validate_spec(json.loads(args.leg_spec.read_text()))
     inputs, _ = n1.read_inputs(args.inputs, args.inputs_sha256)
     selected = inputs["configs"][f"{spec['model']}/{spec['workload']}"]
@@ -140,41 +229,58 @@ def run_leg(args):
         "JOULEWISE_CAMPAIGN_POLICY_PATH": str(policy_path),
         "JOULEWISE_CAMPAIGN_POLICY_SHA256": inputs["policy"]["sha256"],
     })
-    clock = SystemClock()
     row = n1.run_row(spec, "failed")
     config = replace(config, run_id=row["run_id"])
+    span = args.output.parents[2]
+    cooldown_dir = span / "n1-cooldown"
+    cooldown_dir.mkdir(exist_ok=True)
+    policy_sha = inputs["policy"]["sha256"]
+    cooldown_started = clock.stamp().monotonic_after_s
+    cooldown = cooldown_before_run(cooldown_dir, row, config, clock, policy, policy_sha)
+    measurement_started = clock.stamp().monotonic_after_s
+    extra = {}
+    if cooldown["result"] == "cap_hit":
+        extra["cooldown_cap_hit"] = True
+        row["part1_exclusions"].append("cooldown_cap_hit")
+    if cooldown.get("fail_closed_action"):
+        row["part1_exclusions"].append("campaign_cooldown_evidence_missing")
+        if policy.idle_admission.on_fail == AdmissionFailureAction.ABORT:
+            write_sidecar(args.output / ROW_NAME, row)
+            return 0
+        extra["environment_admission_failed"] = True
     registry = N1Registry(
         clock, EdgeOptions(spec["arm"], spec["phase_cmd"], spec["seed"]),
         n1.WORKLOADS[spec["workload"]], args.observed_origin,
     )
-    bundle, result = run_benchmark(config, args.output, clock, registry=registry)
+    bundle, result = run_benchmark(config, args.output, clock, registry=registry, extra_metadata=extra or None)
+    measurement_ended = clock.stamp().monotonic_after_s
+    eligibility = _experiment_cooldown_reference_eligibility(bundle, result)
+    if eligibility["eligible"]:
+        anchor = _experiment_cooldown_anchor(bundle, result, eligibility, policy_sha256=policy_sha)
+        if cooldown_anchor_eligibility(anchor, policy_sha)["eligible"]:
+            write_sidecar(cooldown_dir / f"reference-{row['seq']:03d}.json", anchor)
+            if not (cooldown_dir / "frozen-anchor.json").exists():
+                write_sidecar(cooldown_dir / "frozen-anchor.json", anchor)
     evidence = timing_row(bundle)
-    cooldown = "unavailable"
-    if result.idle_baseline is not None and result.idle_baseline.idle_window_suspect is False:
-        telemetry, failure = adapters.resolve_telemetry(config, clock)
-        if telemetry is None:
-            raise ValueError(f"N1 cooldown telemetry unavailable ({failure.failure_reason.value})")
-        gate = cooldown_gate(
-            telemetry, result.idle_baseline, config, clock,
-            run_id=f"{config.run_id}-cooldown", policy=policy.cooldown,
-        )
-        cooldown = gate["result"]
-    if result.status is RunStatus.SUCCEEDED and evidence["output_tokens"] == 512 and cooldown == "recovered":
-        row.update(status="completed", bundle=bundle.relative_to(args.output.parents[2]).as_posix())
-    elif cooldown == "cap_hit":
-        row["status"] = "over_cap"
-    if result.failure_reason is not None:
-        row["part1_exclusions"].append(result.failure_reason.value)
+    if result.status is RunStatus.SUCCEEDED and evidence["output_tokens"] == 512:
+        row.update(status="completed", bundle=bundle.relative_to(span).as_posix())
+    row["part1_exclusions"] = sorted(set(row["part1_exclusions"] + part1_exclusions(bundle, result)))
     reference = evidence["phase_reference"]
     row.update(
         output_tokens=evidence["output_tokens"], output_token_ids_sha256=evidence["token_ids_sha256"],
         stamps=evidence["stamps"], ordering=evidence["ordering"],
         phase_fallback=reference is not None and reference["method"] == "first_observed_record",
     )
-    with (args.output / "n1-timing.json").open("xb") as handle:
-        handle.write(n1.encode(evidence | {"config_sha256": selected["sha256"], "cooldown": cooldown}))
-    with (args.output / ROW_NAME).open("xb") as handle:
-        handle.write(n1.encode(row))
+    write_sidecar(args.output / "n1-timing.json", evidence | {
+        "config_sha256": selected["sha256"], "cooldown": cooldown["result"],
+        "slot_phase_wall_s": {
+            "setup": cooldown_started - started,
+            "cooldown": measurement_started - cooldown_started,
+            "benchmark": measurement_ended - measurement_started,
+            "export": clock.stamp().monotonic_after_s - measurement_ended,
+        },
+    })
+    write_sidecar(args.output / ROW_NAME, row)
     return 0
 
 

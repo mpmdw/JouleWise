@@ -145,6 +145,7 @@ def launch(args) -> None:
             raise ValueError("N1 needs --queue and --n1-inputs")
         if args.deadline > plan["deadline_epoch_s"] + legs.FENCE_TAIL_S:
             raise ValueError("N1 deadline exceeds its full pin-A fence")
+        n1.require_s1_disk(kit, args.output)
         args.n1_os_build = n1.os_build()
     if args.deadline - time.time() < cadence_minimum_seconds(plan):
         raise ValueError("cadence-legs-v1 deadline cannot fit the span's worst case, work reserve and cleanup grace")

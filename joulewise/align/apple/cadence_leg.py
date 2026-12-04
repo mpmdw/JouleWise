@@ -99,7 +99,7 @@ class CadenceLegSegment(rt.Segment):
     def span_reference(self, session=None):
         """The span's reference (RL-150 R1 part 2): the first leg's capture, read and verified exactly as
         ``Segment.consume_d_reference`` reads step-D's R_D, with the span's first leg in step-D's place."""
-        from joulewise.align.apple.thermal_gates import WindowReferenceRefused, load_window_reference
+        from joulewise.align.apple.cadence_thermal_gates import WindowReferenceRefused, load_window_reference
         if self.span_source is None:
             raise rt.Refused("a span-reference consumer needs --span-reference (the span's first leg's attempt)")
         source_dir = Path(self.span_source)

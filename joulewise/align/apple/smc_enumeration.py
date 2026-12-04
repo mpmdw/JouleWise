@@ -19,7 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from joulewise.align.apple import thermal as temperature
+from joulewise.align.apple import cadence_thermal as temperature
 from joulewise.hazards.base import Context
 
 RULE = ("D1-D6 model-free classifier: reject idle/recovery readings below 10 degC, "

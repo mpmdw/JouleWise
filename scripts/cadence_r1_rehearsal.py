@@ -1138,7 +1138,7 @@ def runtime_step_deadman_s(runtime_argv):
 
 def runtime_g0_timeout_s(runtime_argv):
     """LEAD-RULINGS-2 R7-2: the R1 G0 timeout, one runtime-config constant."""
-    from joulewise.align.apple.thermal_gates import G0_CAP_DEFAULT_S, G0_CAP_MAX_S
+    from joulewise.align.apple.cadence_thermal_gates import G0_CAP_DEFAULT_S, G0_CAP_MAX_S
     _, value = _runtime_config_value(runtime_argv, (G0_TIMEOUT_KEY,), "the R7-2 G0 timeout")
     value = _finite_number(value, f"runtime config {G0_TIMEOUT_KEY}")
     if not G0_CAP_DEFAULT_S <= value <= G0_CAP_MAX_S:

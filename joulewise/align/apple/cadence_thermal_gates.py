@@ -14,10 +14,10 @@ import os
 from statistics import median
 from types import GeneratorType
 
-from joulewise.align.apple import thermal
-from joulewise.align.apple.thermal import NS, Coverage, validate_policy, valid_value
+from joulewise.align.apple import cadence_thermal as thermal
+from joulewise.align.apple.cadence_thermal import NS, Coverage, validate_policy, valid_value
 from joulewise.align.apple.sampler import monotonic_ns, _stamp_record
-from joulewise.align.apple.budget import DeadmanExpired
+from joulewise.align.apple.cadence_budget import DeadmanExpired
 from joulewise.interfaces import RuntimeEvent
 
 REFERENCE_SCHEMA = 'joulewise.align_window_reference.v1'
@@ -767,7 +767,7 @@ class ThermalRegistry:
     def _bind(self):
         if self.runtime is None or self.telemetry is None:
             return
-        from joulewise.align.apple.workload import EpisodeRuntimeAdapter
+        from joulewise.align.apple.cadence_workload import EpisodeRuntimeAdapter
         if isinstance(self.runtime, EpisodeRuntimeAdapter):
             self.runtime.thermal_factory = self.thermal_factory
             self.runtime.thermal_status_reader = self.status_factory(self.telemetry, self.runtime.clock)

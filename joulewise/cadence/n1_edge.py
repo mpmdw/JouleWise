@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import random
 import re
+import shutil
 import subprocess
 
 from joulewise.adapters.n1_timing import ARMS, PHASES
@@ -27,8 +28,9 @@ BLOCK_CELLS = (CELLS[1], CELLS[3], CELLS[0], CELLS[2])
 BLOCK_ORDERS = ((0, 1, 2, 3), (1, 3, 0, 2), (2, 0, 3, 1), (3, 2, 1, 0))
 COOLDOWN_CAP_S = 300
 LEG_BUDGET_S = 200
-# Keep the full cooldown cap available after the idle, warm-up and request.
-LEG_CAP_S = 435
+# 300 s gate + 15 s final probe/teardown + 210 s benchmark + 5 s dispatch/export.
+LEG_CAP_S = COOLDOWN_CAP_S + 15 + 210 + 5
+MIN_S1_FREE_BYTES = 25_000_000_000
 BATCH_WINDOW = "02:00-02:35"
 SOAK_WINDOW = "11:45-13:15"
 TEMPLATE = {
@@ -54,6 +56,17 @@ def digest(data):
 
 def span_id(kit):
     return f"S{kit['span']}"
+
+
+def require_s1_disk(kit, output):
+    if kit["span"] != 1:
+        return
+    path = Path(output).resolve()
+    while not path.exists():
+        path = path.parent
+    available = shutil.disk_usage(path).free
+    if available < MIN_S1_FREE_BYTES:
+        raise ValueError(f"N1 S1 needs 25 GB free on the output volume ({available} bytes available)")
 
 
 def os_build():

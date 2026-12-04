@@ -47,3 +47,44 @@ command fingerprints support the migration. The inventory test passed
 locally.
 The full suite runs in hosted CI. Gate evidence belongs on the full-tier
 PR body and the final head/CI record is in the seat report.
+
+## Round 2
+
+Opus 5.5 ran the executing gate on `6e6fea29d49cdbd24e9a3fe44baee3e0c2de4e40`
+and returned `CHANGES_REQUIRED`. The gate seat's report is
+`/Volumes/JW-EXT/scratch/op-gate-pr1007-1204/REPORT.md`. A delta pass on the
+revised measurement and admission paths remains an independent review step.
+
+- HIGH-1 and MED-5. A cooldown sidecar binds a gate to the preceding and
+  following slots. The following bundle and row inherit a cap hit. The gate
+  uses an eligible preceding baseline or a frozen clean anchor. With no
+  valid evidence the policy flags or aborts the affected request. The initial
+  request is exempt. Bundle measurement-quality exclusions travel with the
+  row. Request-window contention remains unobserved. The lead owns the
+  corresponding registration wording in #1008.
+- MED-1 and MED-2. A scoped mlx-lm generation proxy counts eval and async
+  eval submissions before the fence, excluding the pinned prompt chunk and
+  the explicit final-prompt eval. The gap and phase waits use monotonic
+  deadlines and blocking polls. Smoke records the realized gap and requires
+  ±5 ms for `sync1000` and at most 5 ms phase-wait overshoot.
+- MED-3, LOW-3, LOW-4 and NIT-1. The bound N1 soak runs the production idle
+  path without the Part C S6 file. The head-level soak test uses production
+  config shape, synthetic host probes and the actual runtime entry, journal,
+  settling check and reference writer. Cadence-specific module names keep
+  the imported sources outside Part C's import paths. Production legacy
+  runs remain at pin A. The error prefix names the cadence runtime.
+- MED-4 and LOW-6. The 530 s slot allows a capped cooldown and one idle
+  admission retry. A proven child teardown allows the span to continue after
+  a slot overrun. S0 captures phase wall times and bytes per run, and S1
+  requires 25 GB free on the output volume.
+- LOW-1, LOW-5 and NIT-3. The live target uses the clock map's last complete
+  endpoint and a recent median record width. Fallback uses the span's first
+  observed boundary and a seeded offset over the median width. Only the
+  last 16 frames are fully decoded at handoff. Older frames supply compact
+  clock-map inputs. The live grid fraction is separate from final realized
+  support.
+- LOW-2 and NIT-2. Synthetic tests cover the fence and device markers, the
+  MLX version pin, the seeded roster, the cooldown cap and attribution, the
+  512-token disposition, the phase fallback and the projected endpoint.
+  Ledger row 4 calls for an independent measurement-code delta pass before
+  merge. The magistrate's S0 smoke follows the merge.

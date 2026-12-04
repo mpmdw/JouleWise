@@ -31,8 +31,18 @@ class EdgeOptions:
     phase: float
     seed: int = 0
 
+
 def witness(name: str, stamp: ClockStamp, **metadata: Any) -> RuntimeEvent:
     return RuntimeEvent(stamp.epoch_s, "n1_timing", name, name, asdict(stamp) | metadata)
+
+
+def sleep_until(clock: Clock, deadline: float) -> None:
+    """Leave a short margin for host timer coalescing without spinning."""
+    remaining = deadline - clock.stamp().monotonic_after_s
+    if remaining > 0.003:
+        clock.sleep(remaining - 0.003)
+    while (remaining := deadline - clock.stamp().monotonic_after_s) > 0:
+        clock.sleep(min(0.0005, remaining))
 
 
 def start_phase(
@@ -50,13 +60,14 @@ def start_phase(
     # Convert once from epoch to monotonic so wall clock movement cannot extend
     # the requested sleep. The actual event carries a fresh paired stamp.
     deadline = now.monotonic_after_s + (target - now.epoch_s)
-    clock.sleep(max(0.0, deadline - clock.stamp().monotonic_after_s))
+    sleep_until(clock, deadline)
     actual = clock.stamp()
     realized = ((actual.epoch_s - reference.epoch_s) / period) % 1.0
     return witness(
         "prefill_start", actual, arm=options.arm, commanded_fraction=options.phase,
         quiet_start_s=now.epoch_s,
-        projected_realized_fraction=realized, reference=asdict(reference), target_epoch_s=target,
+        projected_grid_fraction=realized, reference=asdict(reference), target_epoch_s=target,
+        wait_overshoot_ms=(actual.monotonic_after_s - deadline) * 1000,
     )
 
 
@@ -71,7 +82,7 @@ class SynchronizedSampler:
 
     def __init__(
         self, sampler: Any, mx: Any, stream: Any, clock: Clock,
-        gap_ms: int, emit: Callable[[RuntimeEvent], None],
+        gap_ms: int, emit: Callable[[RuntimeEvent], None], submissions: Callable[[], int],
     ) -> None:
         self.sampler = sampler
         self.mx = mx
@@ -79,6 +90,7 @@ class SynchronizedSampler:
         self.clock = clock
         self.gap_ms = gap_ms
         self.emit = emit
+        self.submissions = submissions
         self.calls = 0
 
     def __call__(self, logprobs: Any) -> Any:
@@ -92,11 +104,11 @@ class SynchronizedSampler:
             self.emit(witness("prefill_complete", completed, method="synchronize_return"))
             if self.gap_ms:
                 deadline = completed.monotonic_after_s + self.gap_ms / 1000
-                self.clock.sleep(max(0.0, deadline - self.clock.stamp().monotonic_after_s))
+                sleep_until(self.clock, deadline)
             self.emit(witness("gap_end", self.clock.stamp(), gap_ms=self.gap_ms))
         elif self.calls == 1:
             # The second graph is built here. Pinned generate_step enqueues it
             # after this callback returns. This is a host pre-submission bound.
-            self.emit(witness("decode_submit", self.clock.stamp(), decode_submissions_before_fence=0))
+            self.emit(witness("decode_submit", self.clock.stamp(), decode_submissions_before_fence=self.submissions()))
         self.calls += 1
         return token

@@ -5,12 +5,40 @@ from __future__ import annotations
 from hashlib import sha256
 import importlib
 import json
+import sys
 
 from joulewise.adapters import resolve_transport
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter, _module_or_distribution_version
 from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter
 from joulewise.adapters.n1_timing import ARMS, SynchronizedSampler, start_phase, witness
 from joulewise.interfaces import RuntimeEvent
+
+
+class _GenerationSubmissions:
+    """Observe submissions at the pinned generator's MLX entry points."""
+
+    def __init__(self, generation, timing):
+        self.mx = generation.mx
+        self.prompt_step = getattr(getattr(generation, "generate_step", None), "__code__", None)
+        self.timing = timing
+        self.count = 0
+
+    def __getattr__(self, name):
+        return getattr(self.mx, name)
+
+    def eval(self, *graphs):
+        # Pinned generate_step evaluates one list of cache states per prompt
+        # chunk. The explicit final-prompt eval uses the original mx below.
+        prompt_chunk = (len(graphs) == 1 and isinstance(graphs[0], list)
+                        and sys._getframe(1).f_code is self.prompt_step)
+        if not prompt_chunk and "prefill_complete" not in self.timing:
+            self.count += 1
+        return self.mx.eval(*graphs)
+
+    def async_eval(self, *graphs):
+        if "prefill_complete" not in self.timing:
+            self.count += 1
+        return self.mx.async_eval(*graphs)
 
 
 class N1MlxAdapter(MlxRuntimeAdapter):
@@ -23,12 +51,23 @@ class N1MlxAdapter(MlxRuntimeAdapter):
         self.expected_prompt_tokens = expected_prompt_tokens
         self.timing = {}
         self.generation_sampler = None
+        self.submissions = None
 
     def _generate(self, *args, **kwargs):
         if self.telemetry.reference is None or _module_or_distribution_version(self._mlx_lm, "mlx-lm") != "0.31.3":
             raise ValueError("N1 requires a sampler phase reference and mlx-lm 0.31.3")
         self.timing.clear()
-        record = super()._generate(*args, **kwargs)
+        if self.edge.arm == "native":
+            record = super()._generate(*args, **kwargs)
+        else:
+            generation = importlib.import_module("mlx_lm.generate")
+            submissions = _GenerationSubmissions(generation, self.timing)
+            self.submissions = generation.mx = submissions
+            try:
+                record = super()._generate(*args, **kwargs)
+            finally:
+                generation.mx = submissions.mx
+                self.submissions = None
         ended = self._clock.stamp()
         if record.output_token_ids:
             tokens = json.dumps(record.output_token_ids, separators=(",", ":")).encode()
@@ -52,8 +91,8 @@ class N1MlxAdapter(MlxRuntimeAdapter):
             return sampler, provenance
         generation = importlib.import_module("mlx_lm.generate")
         return SynchronizedSampler(
-            sampler, generation.mx, generation.generation_stream, self._clock,
-            ARMS[self.edge.arm], self._add_witness,
+            sampler, self.submissions.mx, generation.generation_stream, self._clock,
+            ARMS[self.edge.arm], self._add_witness, lambda: self.submissions.count,
         ), provenance
 
     def _sampler_for_generation(self):

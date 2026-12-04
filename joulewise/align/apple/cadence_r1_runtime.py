@@ -333,7 +333,7 @@ class InventoryJournal:
             self.keys = sorted(item["key"] for item in inventory["keys"])
 
     def sample(self):
-        from joulewise.align.apple import thermal
+        from joulewise.align.apple import cadence_thermal as thermal
         with self._lock:
             if self.inventory is None:
                 raise RuntimeFailure("SMC inventory journal has not started")
@@ -401,7 +401,7 @@ def _inventory_process(path, stop, ready, reader_factory):
 class ProcessInventory:
     """Parent handle; inventory rows are read only after the worker stops."""
 
-    def __init__(self, path, *, reader_factory="joulewise.align.apple.smc_reader:Reader"):
+    def __init__(self, path, *, reader_factory="joulewise.align.apple.cadence_smc_reader:Reader"):
         import multiprocessing
         self.path = Path(path)
         context = multiprocessing.get_context("spawn")
@@ -606,7 +606,7 @@ def load_config(path):
 
 
 def sensors_policy(config):
-    from joulewise.align.apple.thermal import validate_policy
+    from joulewise.align.apple.cadence_thermal import validate_policy
     value = config.get("sensors")
     if _pending(value):
         raise Refused("r1 runtime config sensors are PENDING R0 (SMC key selection)")
@@ -664,7 +664,7 @@ def bands_c(soak, sensors, *, slow_floor=None):
 
 
 def gate_policy(sensors, bands, *, turn_cap_s, chunk_tokens, heavy, per_turn, g0_cap_s=None):
-    from joulewise.align.apple.thermal_gates import validate_gate_policy
+    from joulewise.align.apple.cadence_thermal_gates import validate_gate_policy
     policy = {
         "sensors": sensors, "delta_fast_c": bands["delta_fast_c"], "delta_slow_c": bands["delta_slow_c"],
         "turn_cap_s": turn_cap_s, "chunk_tokens": chunk_tokens, "heavy": heavy, "per_turn": per_turn,
@@ -678,7 +678,7 @@ def gate_policy(sensors, bands, *, turn_cap_s, chunk_tokens, heavy, per_turn, g0
 
 def g0_timeout_s(config):
     """LEAD-RULINGS-2 R7-2: the one R1 G0 timeout constant (runtime config)."""
-    from joulewise.align.apple.thermal_gates import G0_CAP_DEFAULT_S, G0_CAP_MAX_S
+    from joulewise.align.apple.cadence_thermal_gates import G0_CAP_DEFAULT_S, G0_CAP_MAX_S
     value = config.get(G0_TIMEOUT_CONFIG_KEY)
     if (type(value) not in (int, float) or not math.isfinite(value)
             or not G0_CAP_DEFAULT_S <= value <= G0_CAP_MAX_S):
@@ -906,7 +906,7 @@ class BatteryJournal:
 # --------------------------------------------------------------------------
 def journal_rows(path):
     """Normalized SMC sample rows (thermal_gates.sample_rows) from a journal file."""
-    from joulewise.align.apple.thermal_gates import sample_rows
+    from joulewise.align.apple.cadence_thermal_gates import sample_rows
     path = Path(path)
     if not path.is_file():
         return []
@@ -914,7 +914,7 @@ def journal_rows(path):
 
 
 def valid_series(rows, key):
-    from joulewise.align.apple.thermal import valid_value
+    from joulewise.align.apple.cadence_thermal import valid_value
     return [(r["monotonic_ns"], r["sensors"][key]) for r in rows
             if key not in r.get("errors", {}) and valid_value(key, r.get("sensors", {}).get(key))]
 
@@ -1013,7 +1013,7 @@ def step_response(rows, key, start_ns, end_ns):
 def recovery_time(rows, sensors, reference, bands, peak_ns):
     """Peak to the first sample with both keys within delta of R (FD 2.6 S7)."""
     fast, slow = sensors["s_fast"], sensors["s_slow"]
-    from joulewise.align.apple.thermal import valid_value
+    from joulewise.align.apple.cadence_thermal import valid_value
     for r in rows:
         if r["monotonic_ns"] < peak_ns:
             continue
@@ -1115,7 +1115,7 @@ def quiet_baseline(rows, key, *, prefill_ns, quiet_s):
     capture ``classify_step`` builds: valid, bracketed reads of the idle phase
     (the ``quiet_s`` before prefill) inside its last ``IDLE_WINDOW_S``; the
     median of those values and ``_idle_stats``'s OLS residual SD."""
-    from joulewise.align.apple import smc_enumeration, thermal
+    from joulewise.align.apple import smc_enumeration, cadence_thermal as thermal
     origin = prefill_ns - round(quiet_s * NS)
     end_idle = (prefill_ns - origin) / NS
     span_end = origin + round(end_idle * 1e9)
@@ -1473,7 +1473,7 @@ class ProductionBackend:
         return time.monotonic()
 
     def inventory_reader(self):
-        from joulewise.align.apple.smc_reader import Reader
+        from joulewise.align.apple.cadence_smc_reader import Reader
         return Reader()
 
     def ticker(self, callback):
@@ -1503,7 +1503,7 @@ class ProductionBackend:
         return BenchmarkConfig.from_mapping(template)
 
     def session(self, policy, outputs_dir, run_id, *, pm_status=False):
-        from joulewise.align.apple.thermal_gates import PowermetricsStatus, ThermalSession
+        from joulewise.align.apple.cadence_thermal_gates import PowermetricsStatus, ThermalSession
         closers, status = [], None
         outputs_dir = Path(outputs_dir)
         outputs_dir.mkdir(parents=True, exist_ok=True)
@@ -1533,7 +1533,7 @@ class ProductionBackend:
 
     def run_member(self, config_map, runs_root, hook):
         from joulewise.align.apple.powermode import observe_ac_powermode
-        from joulewise.align.apple.thermal_gates import ThermalRegistry, ThermalSession
+        from joulewise.align.apple.cadence_thermal_gates import ThermalRegistry, ThermalSession
         from joulewise.controller import run_benchmark
         from joulewise.schemas import BenchmarkConfig
 
@@ -1551,7 +1551,7 @@ class ProductionBackend:
         return ProcessHeater(workdir)
 
     def pm_samples(self, bundle, ep):
-        from joulewise.align.apple.thermal_desk import native_pm_samples
+        from joulewise.align.apple.cadence_thermal_desk import native_pm_samples
         return native_pm_samples(bundle, ep)
 
     def close(self):
@@ -1584,6 +1584,7 @@ class Segment:
         self.inventory = None
         self.inventory_readers = []
         self._stop_inventory = None
+        self.cadence_n1_soak = False
 
     # Journals -------------------------------------------------------------
     def _tick(self):
@@ -1648,7 +1649,7 @@ class Segment:
 
     def consume_d_reference(self, session=None):
         """Authenticate R_D with W1's verifier, including journal and config bytes."""
-        from joulewise.align.apple.thermal_gates import load_window_reference
+        from joulewise.align.apple.cadence_thermal_gates import load_window_reference
         step = self.accepted_result(STEP_D_SEGMENT, "step-d")
         source = self.out.parent / STEP_D_SEGMENT / step["bundle"]
         policy = self.observe_policy()
@@ -1713,7 +1714,10 @@ class Segment:
 
     # Sensor sessions --------------------------------------------------------
     def observe_policy(self):
-        return gate_policy(self.sensors, self.bands(), turn_cap_s=300, chunk_tokens=256,
+        # The N1 idle soak only journals sensors. It has no G0 or per-turn gate.
+        bands = ({"delta_fast_c": BAND_FLOOR_C, "delta_slow_c": BAND_FLOOR_C}
+                 if self.cadence_n1_soak else self.bands())
+        return gate_policy(self.sensors, bands, turn_cap_s=300, chunk_tokens=256,
                            heavy=False, per_turn=False)
 
     def open_session(self, label, *, pm_status=False, reference=None, policy=None):
@@ -1745,7 +1749,7 @@ class Segment:
     def run_member(self, config_map, hook=None):
         runs = self.out / "runs"
         runs.mkdir(exist_ok=True)
-        from joulewise.align.apple.workload import read_episode_bundle
+        from joulewise.align.apple.cadence_workload import read_episode_bundle
         start = self.clock.stamp()
         bundle, summary = self.backend.run_member(config_map, runs, hook)
         end = self.clock.stamp()
@@ -1888,7 +1892,7 @@ class Segment:
 
     @property
     def armed_g0_cap_s(self):
-        from joulewise.align.apple.thermal_gates import G0_CAP_DEFAULT_S
+        from joulewise.align.apple.cadence_thermal_gates import G0_CAP_DEFAULT_S
         cap = self.g0_cap_s
         return G0_CAP_DEFAULT_S if cap is None else cap
 
@@ -2227,7 +2231,7 @@ class Segment:
         # W1's inter-member schedule (this member's configured idle).
         reference = self.reference()
         member = self.run_member(config, self.reference_hook(reference))
-        from joulewise.align.apple.thermal_desk import read_bundle_record
+        from joulewise.align.apple.cadence_thermal_desk import read_bundle_record
         record = read_bundle_record(member.bundle)
         ep = member.ep
         budget = ep.hardware.get("token_budget") or {}
@@ -2280,7 +2284,7 @@ class Segment:
         spec = step_spec(tspec, step, policy, deadman_s=step["deadman_s"])
         config = member_config(template, spec, run_id=f"align-v4-r1-{self.kind}", kind=self.kind)
         member = self.run_member(config, self.planning_hook(reference, target, rearm_s=step["deadman_s"]))
-        from joulewise.align.apple.thermal_desk import read_bundle_record
+        from joulewise.align.apple.cadence_thermal_desk import read_bundle_record
         record = read_bundle_record(member.bundle)
         thermal = member.ep.hardware.get("thermal") or {}
         g0 = next((r for r in thermal.get("intervals", []) if r["kind"] == "G0"), None)
@@ -2326,7 +2330,7 @@ class Segment:
         config = member_config(template, spec, run_id="align-v4-r1-x-g", kind=self.kind)
         reference = self.reference()   # Authenticated step-D R_D (RL-59/72).
         member = self.run_member(config, self.reference_hook(reference))
-        from joulewise.align.apple.thermal_desk import read_bundle_record
+        from joulewise.align.apple.cadence_thermal_desk import read_bundle_record
         record = read_bundle_record(member.bundle)
         return {**self.reference_fields(reference, member.ep), **self.schedule_fields(template),
                 "energy_j": record["turn_owned_j"], "admitted_turns": len(member.ep.turns),
@@ -2420,7 +2424,11 @@ def parse_args(argv=None):
     parser.add_argument("--host-lock-fd", type=int)
     parser.add_argument("--smoke-part", choices=("A", "B"))
     parser.add_argument("--smoke-started", type=float)
-    return parser.parse_args(argv)
+    parser.add_argument("--cadence-n1-soak", action="store_true")
+    args = parser.parse_args(argv)
+    if args.cadence_n1_soak and args.r1_kind != "idle":
+        parser.error("--cadence-n1-soak requires --r1-kind idle")
+    return args
 
 
 def main(argv=None, *, backend_factory=None, stdout=None):
@@ -2467,6 +2475,7 @@ def main(argv=None, *, backend_factory=None, stdout=None):
         backend = (backend_factory or make_backend)(config)
         segment = Segment(kind=args.r1_kind, out=out, duration_s=args.duration_s, soak=soak, config=config,
                           config_sha256=config_sha256, backend=backend)
+        segment.cadence_n1_soak = args.cadence_n1_soak
         segment.host_lock_fd = args.host_lock_fd
         if args.smoke_part and args.r1_kind == "step-d":
             segment.smoke_part = args.smoke_part
@@ -2522,6 +2531,6 @@ def main(argv=None, *, backend_factory=None, stdout=None):
             if own_stdout:
                 stdout.close()
             if code != 0:
-                print(f"align_r1_runtime: {record['status']}: {record.get('error')}", file=sys.stderr)
+                print(f"cadence_r1_runtime: {record['status']}: {record.get('error')}", file=sys.stderr)
             term.restore()
     return code

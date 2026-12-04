@@ -322,7 +322,8 @@ def soak_child(output, inputs, *, bound_config=None):
         argv = r1.runtime_argv_from_inputs(inputs)
     else:
         # N1 has already checked its own checkout and the kit-bound config.
-        argv = [sys.executable, "-B", str(ROOT / "scripts/cadence_r1_runtime.py"), "--config", str(bound_config)]
+        argv = [sys.executable, "-B", str(ROOT / "scripts/cadence_r1_runtime.py"),
+                "--config", str(bound_config), "--cadence-n1-soak"]
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     def overlaps_batch(_delay):
@@ -370,13 +371,10 @@ class PartDeadline(night._WindowDeadline):
 
 
 def part(args, which, feeds, *, on_start=lambda: None):
+    if which != "soak":
+        raise ValueError("Run legacy R1 smoke parts from pin A")
     argv = part_argv(args, which)
-    if which == "soak":
-        cap = r1_soak_cap_s()
-    elif which == "C":
-        cap = launcher.r1_part_c_cap_s()
-    else:
-        cap = launcher.r1_part_caps()[which]
+    cap = r1_soak_cap_s()
     remaining = work_remaining(args)
     if remaining < cap:
         raise TimeoutError(f"Part {which} not started: full {cap:g} s cap cannot fit before work deadline")

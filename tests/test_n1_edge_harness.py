@@ -1,9 +1,13 @@
 """Synthetic N1 timing, cadence envelope and schedule checks."""
 
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+import io
+from importlib.util import find_spec
 import json
+import os
 from pathlib import Path
+import plistlib
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -11,12 +15,16 @@ from unittest.mock import patch
 
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
 from joulewise.adapters.n1_mlx import N1MlxAdapter
-from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter
+from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter, phase_reference
 from joulewise.adapters.n1_timing import EdgeOptions, PhaseReference
-from joulewise.adapters.powermetrics import PowermetricsTelemetryAdapter
+from joulewise.adapters.powermetrics import (
+    PowermetricsTelemetryAdapter, anchor_records_from_powermetrics, parse_powermetrics_records,
+)
 from joulewise.cadence import kit, legs, meter, n1_edge as n1, queue
 from joulewise.clock import FakeClock
 from joulewise.interfaces import AdapterResult
+from joulewise.schemas import AdmissionFailureAction, IdleBaseline, MeasurementQuality, RunStatus, TelemetryBackend
+from joulewise.uncertainty_evidence import ACTIVE_CAPTURE_ANCHOR_METHOD, resolve_clock_evidence_deriver
 from scripts import cadence_legs_runner as runner, launch_cadence_span as launcher, n1_edge_kit, n1_leg_runtime
 from tests.test_mlx_runtime import FakeTokenizer, make_config
 
@@ -47,24 +55,34 @@ class TimingTests(unittest.TestCase):
             sampler._admission_sampling_start_requested = False
             self.assertTrue(sampler.start_sampling(config).ok)
             self.assertIs(sampler.reference, reference)
-            observe.assert_called_once_with(sampler, config, Path("synthetic-origin"))
+            observe.assert_called_once_with(sampler, Path("synthetic-origin"))
 
-    def execute(self, arm):
+    def execute(self, arm, *, version="0.31.3", early_submissions=False):
         clock = FakeClock(1000)
         calls = []
         stream = object()
+        def sync(selected):
+            calls.append(("synchronize", clock.now(), selected))
+            clock.sleep(.007)
+
         mx = SimpleNamespace(
             eval=lambda *arrays: calls.append(("eval", clock.now())),
-            synchronize=lambda selected: calls.append(("synchronize", clock.now(), selected)),
+            async_eval=lambda *arrays: calls.append(("async_eval", clock.now())),
+            synchronize=sync,
         )
+        generation = SimpleNamespace(mx=mx, generation_stream=stream)
 
         def generate(_model, _tokenizer, _prompt, max_tokens, sampler=None):
             if arm in ("sync0", "sync1000"):
+                if early_submissions:
+                    generation.mx.eval("unexpected graph")
+                    generation.mx.async_eval("unexpected lookahead")
                 sampler("prefill")
                 calls.append(("prefill_async_eval", clock.now()))
                 for index in range(max_tokens):
                     sampler("lookahead")
                     calls.append(("decode_async_eval", clock.now()))
+                    clock.sleep(.011)
                     yield SimpleNamespace(token=index, text=str(index), finish_reason=None)
             else:
                 self.assertIs(sampler, original_sampler)
@@ -77,15 +95,16 @@ class TimingTests(unittest.TestCase):
             MlxRuntimeAdapter(clock) if arm is None else
             N1MlxAdapter(clock, EdgeOptions(arm, .5), SimpleNamespace(reference=reference), 4)
         )
-        adapter._mlx_lm = SimpleNamespace(__version__="0.31.3", stream_generate=generate)
+        adapter._mlx_lm = SimpleNamespace(__version__=version, stream_generate=generate)
         adapter._model = object()
         adapter._tokenizer = FakeTokenizer()
         with patch.object(MlxRuntimeAdapter, "_sampler_for_generation", return_value=(original_sampler, {})), patch(
             "joulewise.adapters.n1_mlx.importlib.import_module",
-            return_value=SimpleNamespace(mx=mx, generation_stream=stream),
+            return_value=generation,
         ):
             result = adapter.run_workload(make_config())
         self.assertEqual(adapter._tokenizer.eos_token_ids, {99})
+        self.assertIs(generation.mx, mx)
         return result, calls, stream
 
     def test_synchronized_pause_precedes_decode_lookahead(self):
@@ -93,11 +112,11 @@ class TimingTests(unittest.TestCase):
             with self.subTest(arm=arm):
                 result, calls, stream = self.execute(arm)
                 stamps = {e.phase: e for e in result.events if e.event_type == "n1_timing"}
-                self.assertAlmostEqual(stamps["prefill_start"].metadata["projected_realized_fraction"], .5)
+                self.assertAlmostEqual(stamps["prefill_start"].metadata["projected_grid_fraction"], .5)
                 self.assertEqual([c[0] for c in calls[:4]],
                                  ["eval", "synchronize", "prefill_async_eval", "decode_async_eval"])
                 self.assertIs(calls[1][2], stream)
-                self.assertAlmostEqual(calls[3][1] - calls[1][1], intended)
+                self.assertAlmostEqual(calls[3][1] - calls[1][1], intended + .007)
                 self.assertLessEqual(stamps["prefill_submit"].timestamp_s, stamps["prefill_complete"].timestamp_s)
                 self.assertLessEqual(stamps["prefill_complete"].timestamp_s, stamps["decode_submit"].timestamp_s)
                 self.assertLessEqual(stamps["decode_submit"].timestamp_s, stamps["host_first_token"].timestamp_s)
@@ -107,6 +126,19 @@ class TimingTests(unittest.TestCase):
                 self.assertEqual(ordering["decode_submissions_before_fence"], 0)
                 self.assertEqual(ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"],
                                  int(intended * 1e9))
+                self.assertEqual(ordering["fence_return_mono_ns"] - ordering["fence_call_mono_ns"], 7_000_000)
+                physical = {(e.event_type, e.phase): e.timestamp_s for e in result.events}
+                self.assertEqual(physical["phase_end", "prefill"], stamps["prefill_complete"].timestamp_s)
+                self.assertEqual(physical["phase_start", "decode"], stamps["decode_submit"].timestamp_s)
+                self.assertGreater(stamps["host_first_token"].timestamp_s, physical["phase_start", "decode"])
+
+    def test_unexpected_submissions_are_observed_and_version_is_pinned(self):
+        result, calls, _ = self.execute("sync0", early_submissions=True)
+        ordering = next(e for e in result.events if e.event_type == "n1_timing" and e.phase == "decode_submit")
+        self.assertEqual(ordering.metadata["decode_submissions_before_fence"], 2)
+        self.assertEqual([call[0] for call in calls[:4]], ["eval", "async_eval", "eval", "synchronize"])
+        with self.assertRaisesRegex(ValueError, "mlx-lm 0.31.3"):
+            self.execute("sync0", version="0.31.2")
 
     def test_native_preserves_stock_generation_and_names(self):
         legacy, calls, _ = self.execute(None)
@@ -142,6 +174,216 @@ class TimingTests(unittest.TestCase):
             self.assertEqual(row["stamps"]["prefill_start_s"], row["timing"]["prefill_start"]["epoch_s"])
             self.assertIsNone(row["ordering"])
 
+    def test_phase_reference_uses_last_endpoint_and_bounded_tail_parse(self):
+        sampler = N1PowermetricsAdapter(FakeClock(1070), Path("unused"))
+        sampler._pre_spawn_stamp = FakeClock(999.9).stamp()
+        sampler._first_parse_stamp = FakeClock(1000.2).stamp()
+        endpoint_ns = 1_000_150_000_000
+        frames = []
+        for index in range(500):
+            width = (129 + index % 3) * 1_000_000
+            if index:
+                endpoint_ns += width
+            frames.append(plistlib.dumps({
+                "elapsed_ns": width, "is_delta": True,
+                "timestamp": datetime(1970, 1, 1) + timedelta(seconds=endpoint_ns // 10**9),
+                "processor": {"cpu_power": 1000, "cpu_energy": width // 1_000_000,
+                              "gpu_power": 0, "gpu_energy": 0, "ane_power": 0, "ane_energy": 0},
+            }))
+        captures = b"\0".join(frames)
+        native = anchor_records_from_powermetrics(parse_powermetrics_records(captures))
+        now = sampler._clock.stamp()
+        _, point = resolve_clock_evidence_deriver(ACTIVE_CAPTURE_ANCHOR_METHOD)(
+            stamps={"pre_spawn": sampler._pre_spawn_stamp, "first_parse": sampler._first_parse_stamp,
+                    "sampling_started": now, "sampling_stopped": now, "post_parse": now}, records=native,
+        )
+        self.assertIsNotNone(point)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = sampler._capture_path = root / "synthetic.plist"
+            origin = root / "origin.txt"
+            path.write_bytes(captures + b"\0<incomplete>")
+            sampler._initialize_stream_cursor(path)
+            with patch.object(sampler, "_read_completed_stream_frames", wraps=sampler._read_completed_stream_frames) as read:
+                reference = phase_reference(sampler, origin)
+                read.assert_called_once_with(path, start=484, count=16)
+            self.assertEqual(reference.method, "projected_sampler_map")
+            self.assertAlmostEqual(reference.epoch_s, point + sum(r.elapsed_ns for r in native[1:]) / 1e9)
+            self.assertEqual(reference.period_s, .13)
+            path.write_bytes(b"\0".join(frames[:8]) + b"\0")
+            sampler._initialize_stream_cursor(path)
+            sampler._first_parse_stamp = FakeClock(1001.2).stamp()
+            reference = phase_reference(sampler, origin)
+            self.assertEqual(reference, PhaseReference(1000.2, .13, "first_observed_record", None, None))
+
+
+class LegTests(unittest.TestCase):
+    def test_cooldown_precedes_the_next_measurement_and_uses_a_frozen_anchor(self):
+        policy = SimpleNamespace(cooldown=SimpleNamespace(cap_s=300, require_thermal_nominal=True),
+                                 idle_admission=SimpleNamespace(enabled=True, on_fail=AdmissionFailureAction.FLAG),
+                                 post_window_sampling_dwell_s=1.0)
+        specs = n1.schedule(n1.MASTER_SEED, 1)["legs"]
+        pins = {"configs": {f"{m}/{w}": {"sha256": "e" * 64} for m, w in n1.CELLS},
+                "policy": {"sha256": "f" * 64}}
+        invocations = []
+
+        def measure(config, out, clock, *, registry, extra_metadata):
+            seq = int(config.run_id[-3:])
+            invocations.append(("measure", seq, extra_metadata))
+            suspect = seq == 3
+            bundle = out / config.run_id
+            bundle.mkdir()
+            (bundle / "metadata.json").write_bytes(n1.encode({
+                "campaign_policy": {"sha256": "f" * 64},
+                "environment_admission": {"critical_environment_passed": True, "decision": "admitted",
+                                          "reference_provenance_present": True,
+                                          "per_run_environment_evaluation": {"snapshot_sha256": "d" * 64}},
+            }))
+            baseline = IdleBaseline(float(seq), 0, 57.6, 576, TelemetryBackend.POWERMETRICS,
+                                    idle_window_suspect=suspect)
+            quality = MeasurementQuality(10, idle_window_suspect=suspect, runtime_cleanup_ok=seq != 3,
+                                         cooldown_cap_hit=(extra_metadata or {}).get("cooldown_cap_hit"))
+            return bundle, SimpleNamespace(status=RunStatus.SUCCEEDED, failure_reason=None,
+                                           idle_baseline=baseline, measurement_quality=quality)
+
+        def gate(telemetry, baseline, config, clock, *, run_id, policy):
+            seq = int(config.run_id[-3:])
+            invocations.append(("cooldown", seq, baseline.power_w_mean))
+            return {"result": "cap_hit" if seq == 3 else "recovered"}
+
+        def timing(bundle):
+            seq = int(bundle.name[-3:])
+            return {"output_tokens": 511 if seq == 4 else 512, "token_ids_sha256": "a" * 64,
+                    "stamps": {}, "ordering": None,
+                    "phase_reference": {"method": "first_observed_record" if seq == 3 else "projected_sampler_map"}}
+
+        with (
+            tempfile.TemporaryDirectory() as directory, patch.dict(os.environ),
+            patch.object(n1, "read_inputs", return_value=(pins, None)),
+            patch.object(n1, "pinned_input", return_value=(Path(directory) / "pinned.json", b"{}")),
+            patch.object(n1_leg_runtime.BenchmarkConfig, "from_mapping", return_value=make_config()),
+            patch.object(n1_leg_runtime.CampaignPolicy, "from_mapping", return_value=policy),
+            patch.object(n1_leg_runtime, "validate_workload"),
+            patch.object(n1_leg_runtime, "SystemClock", return_value=FakeClock(1000)),
+            patch.object(n1_leg_runtime, "run_benchmark", side_effect=measure),
+            patch.object(n1_leg_runtime, "timing_row", side_effect=timing),
+            patch.object(n1_leg_runtime.adapters, "resolve_telemetry", return_value=(object(), None)),
+            patch.object(n1_leg_runtime, "cooldown_gate", side_effect=gate),
+        ):
+            root = Path(directory)
+
+            def run(spec, span):
+                node = span / "legs" / spec["leg_id"]
+                node.mkdir(parents=True)
+                path = node / "spec.json"
+                path.write_bytes(n1.encode(spec))
+                args = SimpleNamespace(leg_spec=path, inputs=root / "inputs.json", inputs_sha256=None,
+                                       output=node / "runtime", observed_origin=span / "origin.txt")
+                self.assertEqual(n1_leg_runtime.run_leg(args), 0)
+                return json.loads((args.output / n1_leg_runtime.ROW_NAME).read_text())
+
+            span = root / "span"
+            first, second, third, fourth = [run(spec, span) for spec in specs[:4]]
+            self.assertEqual(invocations, [
+                ("measure", 1, None), ("cooldown", 2, 1.0), ("measure", 2, None),
+                ("cooldown", 3, 2.0), ("measure", 3, {"cooldown_cap_hit": True}),
+                ("cooldown", 4, 1.0), ("measure", 4, None),
+            ])
+            self.assertEqual(json.loads((span / "n1-cooldown/after-000.json").read_text())["result"], "first_run_exempt")
+            self.assertEqual(json.loads((span / "n1-cooldown/after-002.json").read_text())["result"], "cap_hit")
+            self.assertEqual(json.loads((span / "n1-cooldown/after-003.json").read_text())["reference_selection"],
+                             "frozen_clean_anchor")
+            self.assertEqual(first["status"], "completed")
+            self.assertEqual(second["status"], "completed")
+            self.assertEqual(second["part1_exclusions"], [])
+            self.assertEqual(third["status"], "completed")
+            self.assertEqual(third["part1_exclusions"], ["cooldown_cap_hit", "idle_window_suspect", "runtime_cleanup_ok"])
+            self.assertTrue(third["phase_fallback"])
+            self.assertEqual(fourth["status"], "failed")
+            self.assertIsNone(fourth["bundle"])
+            flagged = run(specs[1], root / "missing-anchor-flag")
+            self.assertEqual(flagged["part1_exclusions"], ["campaign_cooldown_evidence_missing"])
+            self.assertEqual(invocations[-1], ("measure", 2, {"environment_admission_failed": True}))
+            policy.idle_admission.on_fail = AdmissionFailureAction.ABORT
+            refused = run(specs[1], root / "missing-anchor-abort")
+            self.assertEqual(refused["status"], "failed")
+            self.assertEqual(refused["part1_exclusions"], ["campaign_cooldown_evidence_missing"])
+            self.assertEqual(len(invocations), 8)
+
+
+class SoakTests(unittest.TestCase):
+    def test_pin_a_modules_stay_private_to_cadence(self):
+        for module in ("budget", "endpoint", "smc_reader", "stop_precedence", "thermal", "thermal_desk",
+                       "thermal_gates", "workload", "xml_tool_calls"):
+            with self.subTest(module=module):
+                self.assertIsNone(find_spec(f"joulewise.align.apple.{module}"))
+                self.assertIsNotNone(find_spec(f"joulewise.align.apple.cadence_{module}"))
+
+    def test_n1_soak_child_resolves_production_idle_at_head(self):
+        from joulewise.align.apple import cadence_r1_runtime as runtime, cadence_smc_reader as smc
+        from scripts import cadence_r1_rehearsal as rehearsal
+
+        class TimedClock(FakeClock):
+            def __init__(self):
+                super().__init__(1000)
+                self.callbacks = []
+
+            def sleep(self, seconds):
+                super().sleep(seconds)
+                for callback in self.callbacks:
+                    callback()
+
+        class HostStub(runtime.ProductionBackend):
+            def __init__(self, config):
+                self.config, self.clock = config, TimedClock()
+
+            def monotonic(self):
+                return self.clock.now()
+
+            def run_cmd(self, argv):
+                return SimpleNamespace(returncode=0, stdout=f"{os.getpid()} 1 0.0 synthetic\n")
+
+            def ticker(self, callback):
+                self.clock.callbacks.append(callback)
+                return lambda: self.clock.callbacks.remove(callback)
+
+            def session(self, policy, outputs_dir, run_id, *, pm_status=False):
+                managed = super().session(policy, outputs_dir, run_id, pm_status=pm_status)
+                self.clock.callbacks.append(managed.session.sample)
+                managed.on_close = lambda: self.clock.callbacks.remove(managed.session.sample)
+                return managed
+
+        def invoke(argv):
+            self.assertEqual(Path(argv[2]).name, "cadence_r1_runtime.py")
+            self.assertIn("--cadence-n1-soak", argv)
+            buf = io.StringIO()
+            rc = runtime.main(argv[3:], backend_factory=HostStub, stdout=buf)
+            return SimpleNamespace(returncode=rc, stdout=buf.getvalue(), stderr="")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            soak = {"schema": runtime.CONFIG_SCHEMA, "backend": "production",
+                    "templates": dict.fromkeys(("d_spam", "d_bank", "model_30b", "x_g"), "missing-template.json"),
+                    "sensors": {"s_fast": "T001", "s_slow": "T002", "fan_keys": [], "r0_sha256": "a" * 64}}
+            raw = n1.encode(soak)
+            (root / "soak.json").write_bytes(raw)
+            binding = {"path": "soak.json", "sha256": n1.digest(raw)}
+            manifest = n1.encode({"schema": n1.INPUTS_SCHEMA, "part1_os_build": "synthetic",
+                                  "soak_config": binding, "policy": binding,
+                                  "configs": {f"{m}/{w}": binding for m, w in n1.CELLS}})
+            (root / "inputs.json").write_bytes(manifest)
+            reader = SimpleNamespace(read=lambda keys: {"values": {key: 28.0 for key in keys}}, close=lambda: None)
+            with (
+                patch.object(rehearsal, "_run", side_effect=invoke),
+                patch.object(rehearsal, "wait_outside_os_batch"),
+                patch.object(smc, "Reader", return_value=reader),
+                patch.object(runtime, "R1_REGISTRATION", root / "missing-registration.json"),
+            ):
+                rc = runner.main(["soak-child", "--output", str(root / "soak"), "--inputs", str(root / "inputs.json"),
+                                  "--n1-inputs-sha256", n1.digest(manifest)])
+            self.assertEqual(rc, 0)
+            self.assertTrue((root / "soak/soak_reference.json").is_file())
+
 
 class KitTests(unittest.TestCase):
     def test_schedule_balanced_and_seeded(self):
@@ -153,6 +395,10 @@ class KitTests(unittest.TestCase):
         self.assertEqual({r["phase_cmd"] for r in actual[0]["legs"]}, set(n1.PHASES))
         self.assertEqual({(r["model"], r["workload"]) for r in actual[0]["legs"]},
                          {("qwen3-1p7b", "P2048"), ("qwen3-8b", "D42")})
+        self.assertEqual([{leg["phase_cmd"] for leg in actual[0]["legs"][i:i+6]} for i in (0, 6)],
+                         [{0.0, .5}, {.25, .75}])
+        self.assertEqual(n1.digest(n1.encode(actual)), "816cd65d407b3a03a0dfc07aed9571ee72cee7d4516a3eb92eeb7421c5a728c0")
+        self.assertEqual(n1.COOLDOWN_CAP_S, 300)
         cells = [("qwen3-1p7b", "P2048"), ("qwen3-8b", "P2048"), ("qwen3-1p7b", "D42"), ("qwen3-8b", "D42")]
         for index, order in enumerate(("abcd", "bdac", "cadb", "dcba"), 1):
             blocks = actual[index]["legs"][::18]
@@ -168,6 +414,19 @@ class KitTests(unittest.TestCase):
         )
         self.assertEqual(len(counts), 48)
         self.assertEqual(set(counts.values()), {6})
+
+    def test_s1_requires_25_gb_free_on_output_volume(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(n1.shutil, "disk_usage") as usage:
+            root = Path(directory).resolve()
+            output = root / "new" / "span"
+            usage.return_value = SimpleNamespace(free=24_999_999_999)
+            with self.assertRaisesRegex(ValueError, "25 GB"):
+                n1.require_s1_disk({"span": 1}, output)
+            usage.assert_called_once_with(root)
+            usage.return_value = SimpleNamespace(free=25_000_000_000)
+            n1.require_s1_disk({"span": 1}, output)
+            n1.require_s1_disk({"span": 0}, output)
+            self.assertEqual(usage.call_count, 2)
 
     def test_content_addressed_queue_validates_and_refuses_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -226,24 +485,65 @@ class KitTests(unittest.TestCase):
             self.assertTrue(all(row["status"] == "completed" and set(row) == set(schema["run_row"]["required"])
                                 for row in rows[1:]))
 
-    def test_failed_span_writes_the_entire_registered_roster(self):
+    def test_slot_overrun_preserves_the_remaining_roster(self):
         doc = n1.make_kit(n1.schedule(n1.MASTER_SEED, 0), FROZEN, "c" * 64)
         t0 = epoch("2026-12-05T13:18")
         plan = legs.plan_span(doc, t0_epoch=t0, windows=WINDOW)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "synthetic"
             deps = runner.mock_deps(path, runner.FakeClock(t0))
-            def reaches_cap(*args, **kwargs):
-                raise runner.N1SlotCap("synthetic slot cap", 3)
+            original = deps.run_leg
+
+            def reaches_cap(attempt_dir, *args, **kwargs):
+                if attempt_dir.parent.name == "L001":
+                    deps.clock.sleep(n1.LEG_CAP_S)
+                    raise runner.N1SlotCap("synthetic slot cap", 3)
+                return original(attempt_dir, *args, **kwargs)
             deps.run_leg = reaches_cap
             rc = runner.run_span(kit=doc, kit_sha256="b" * 64, output=path, windows=WINDOW,
                                  deadline=runner.launch_deadline(plan), deps=deps)
             rows = [json.loads(line) for line in (path / n1.ROWS_NAME).read_text().splitlines()]
-            self.assertEqual(rc, 3)
-            self.assertEqual(rows[0]["close_status"], "not_clean")
+            self.assertEqual(rc, 0)
+            self.assertEqual(rows[0]["close_status"], "clean")
             self.assertEqual(rows[0]["counted"], False)
-            self.assertEqual([row["status"] for row in rows[1:]], ["over_cap"] + ["not_started"] * 11)
-            self.assertTrue(all(row["bundle"] is None for row in rows[1:]))
+            self.assertEqual([row["status"] for row in rows[1:]], ["over_cap"] + ["completed"] * 11)
+            self.assertIsNone(rows[1]["bundle"])
+            smoke = json.loads((path / "n1-smoke-checks.json").read_text())
+            self.assertTrue(smoke["soak_pass"])
+            self.assertFalse(smoke["sync1000_gap_pass"])
+            self.assertEqual(smoke["runs"][0]["slot_wall_s"], n1.LEG_CAP_S)
+            self.assertGreater(smoke["runs"][0]["disk_bytes"], 0)
+
+            failed_path = Path(tmp) / "refused"
+            deps = runner.mock_deps(failed_path, runner.FakeClock(t0))
+            def teardown_failure(*args, **kwargs):
+                raise runner.SpanRefusal("synthetic teardown failure")
+
+            deps.run_leg = teardown_failure
+            rc = runner.run_span(kit=doc, kit_sha256="b" * 64, output=failed_path, windows=WINDOW,
+                                 deadline=runner.launch_deadline(plan), deps=deps)
+            failed = [json.loads(line) for line in (failed_path / n1.ROWS_NAME).read_text().splitlines()]
+            self.assertNotEqual(rc, 0)
+            self.assertEqual(failed[0]["close_status"], "not_clean")
+            self.assertEqual([row["status"] for row in failed[1:]], ["failed"] + ["not_started"] * 11)
+
+    def test_smoke_applies_gap_and_phase_wait_thresholds(self):
+        spec = next(spec for spec in n1.schedule(n1.MASTER_SEED, 0)["legs"] if spec["arm"] == "sync1000")
+        leg_id = spec["leg_id"]
+        row = n1.run_row(spec, "completed")
+        record = {"legs": [], "steps": [{"name": "soak", "rc": 0}], "soak_reference": "synthetic"}
+        for realized, overshoot, gap_pass, phase_pass in ((995, 5, True, True), (1005, 0, True, True),
+                                                          (1005.01, 5.01, False, False), (994.99, 3, False, True)):
+            with self.subTest(realized=realized), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory)
+                attempt = output / "legs" / leg_id / "runtime"
+                attempt.mkdir(parents=True)
+                timing = {"realized_gap_ms": realized, "phase_wait_overshoot_ms": overshoot}
+                (attempt / "n1-timing.json").write_bytes(n1.encode(timing))
+                runner.write_n1_smoke(output, record, {leg_id: row})
+                smoke = json.loads((output / "n1-smoke-checks.json").read_text())
+                self.assertEqual(smoke["sync1000_gap_pass"], gap_pass)
+                self.assertEqual(smoke["phase_wait_pass"], phase_pass)
 
     def test_legacy_runner_argv_bytes_unchanged(self):
         args = SimpleNamespace(python_bin=Path("/bin/python"), repo=Path("/repo"), kit=Path("/kit"),

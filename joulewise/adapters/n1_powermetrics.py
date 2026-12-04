@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import math
+import mmap
 from pathlib import Path
+import re
 import statistics
 
 from joulewise.adapters.n1_timing import PhaseReference
@@ -12,15 +15,56 @@ from joulewise.adapters.powermetrics import (
     anchor_records_from_powermetrics,
     parse_powermetrics_records,
 )
-from joulewise.schemas import BenchmarkConfig
 from joulewise.uncertainty_evidence import (
     ACTIVE_CAPTURE_ANCHOR_METHOD,
+    NativeAnchorRecord,
     resolve_clock_evidence_deriver,
 )
 from joulewise.validation import finite_float
 
 
-def phase_reference(sampler, config: BenchmarkConfig, observed_origin: Path) -> PhaseReference:
+_ANCHOR_KEYS = (
+    b"elapsed_ns", b"timestamp", b"is_delta", b"cpu_power", b"gpu_power", b"ane_power",
+    b"cpu_energy", b"gpu_energy", b"ane_energy",
+)
+_ANCHOR_FIELDS = re.compile(
+    rb"<key>(" + b"|".join(_ANCHOR_KEYS) + rb")</key>\s*"
+    rb"(?:<(integer|real|date)>([^<]+)</\2>|<(true|false)\s*/>)"
+)
+_EPOCH = datetime.fromisoformat("1970-01-01T00:00:00+00:00")
+
+
+def _anchor_prefix(path, boundaries):
+    """Read only clock-map scalars from older frames, without decoding their plists."""
+    if not boundaries:
+        return []
+    records = []
+    with path.open("rb") as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as stream:
+        start = 0
+        for end in boundaries:
+            fields = {}
+            for match in _ANCHOR_FIELDS.finditer(stream, start, end):
+                key, _, value, flag = match.groups()
+                if key in fields:
+                    raise ValueError("duplicate powermetrics anchor field")
+                fields[key] = value or flag
+            if fields.keys() != set(_ANCHOR_KEYS):
+                raise ValueError("missing powermetrics anchor field")
+            elapsed = int(fields[b"elapsed_ns"])
+            date = datetime.fromisoformat(fields[b"timestamp"].decode("ascii").replace("Z", "+00:00"))
+            timestamp_ns = (date - _EPOCH) // timedelta(microseconds=1) * 1000
+            records.append(NativeAnchorRecord(
+                elapsed_s=elapsed / 1e9, native_timestamp_s=timestamp_ns / 1e9,
+                power_w=math.fsum(float(fields[key]) for key in _ANCHOR_KEYS[3:6]) / 1000,
+                energy_j=math.fsum(int(fields[key]) for key in _ANCHOR_KEYS[6:9]) / 1000,
+                is_delta=fields[b"is_delta"] == b"true", elapsed_ns=elapsed,
+                native_timestamp_ns=timestamp_ns,
+            ))
+            start = end + 1
+    return records
+
+
+def phase_reference(sampler, observed_origin: Path) -> PhaseReference:
     """Project a sampler grid from complete live timing records before the request."""
     first = sampler._first_parse_stamp
     path = sampler._capture_path
@@ -35,29 +79,40 @@ def phase_reference(sampler, config: BenchmarkConfig, observed_origin: Path) -> 
     except FileExistsError:
         observed = finite_float(float(observed_origin.read_text()), "N1 observed origin")
 
-    period = sampler._interval_ms(config) / 1000
+    records = sampler._pre_idle_records[-8:]
+    prefix_count = 0
     try:
         count = sampler._advance_stream_cursor(path)
-        data = sampler._read_completed_stream_frames(path, start=0, count=count)
+        prefix_count = max(0, count - 16)
+        data = sampler._read_completed_stream_frames(path, start=prefix_count, count=count - prefix_count)
         records = parse_powermetrics_records(data)
     except (OSError, ValueError):
-        return PhaseReference(observed, period, "first_observed_record", None, None)
-    if len(records) >= 8:
-        period = statistics.median(record.elapsed_ns / 1e9 for record in records[-8:])
-    if period <= 0:
-        raise ValueError("N1 sampler reported a non-positive period")
+        tail_available = False
+    else:
+        tail_available = len(records) == count - prefix_count
+    if not records or any(record.elapsed_ns <= 0 for record in records[-8:]):
+        raise ValueError("N1 has no usable sampler record widths")
+    period = statistics.median(record.elapsed_ns / 1e9 for record in records[-8:])
+    fallback = PhaseReference(observed, period, "first_observed_record", None, None)
+    if not tail_available:
+        return fallback
+    try:
+        native = _anchor_prefix(path, sampler._stream_frame_boundaries[:prefix_count])
+    except (OSError, ValueError, TypeError):
+        return fallback
+    native.extend(anchor_records_from_powermetrics(records))
     now = sampler._clock.stamp()
     evidence, point = resolve_clock_evidence_deriver(ACTIVE_CAPTURE_ANCHOR_METHOD)(
         stamps={
             "pre_spawn": sampler._pre_spawn_stamp, "first_parse": first,
             "sampling_started": now, "sampling_stopped": now, "post_parse": now,
         },
-        records=anchor_records_from_powermetrics(records),
+        records=native,
     )
     if point is None:
-        return PhaseReference(observed, period, "first_observed_record", None, None)
+        return fallback
     clock = evidence["clock_anchor"]
-    relative_end = math.fsum(record.elapsed_ns / 1e9 for record in records[1:])
+    relative_end = sum(record.elapsed_ns for record in native[1:]) / 1e9
     return PhaseReference(
         point + relative_end, period, "projected_sampler_map",
         clock["admissible_lower_epoch_s"] + relative_end,
@@ -76,5 +131,5 @@ class N1PowermetricsAdapter(PowermetricsTelemetryAdapter):
     def start_sampling(self, config, context=None):
         result = super().start_sampling(config, context)
         if result.ok and not self._admission_sampling_start_requested:
-            self.reference = phase_reference(self, config, self.observed_origin)
+            self.reference = phase_reference(self, self.observed_origin)
         return result

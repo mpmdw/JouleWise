@@ -18,11 +18,11 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping
 
-from joulewise.align.apple.endpoint import MlxEndpoint
-from joulewise.align.apple.budget import DeadmanExpired, EpisodeDeadman, budget_record
-from joulewise.align.apple.endpoint import MlxEndpoint, template_execution_policy
-from joulewise.align.apple.xml_tool_calls import XML_MODEL_FAMILIES, validate_model_family
-from joulewise.align.apple.stop_precedence import has_fault, primary_stop
+from joulewise.align.apple.cadence_endpoint import MlxEndpoint
+from joulewise.align.apple.cadence_budget import DeadmanExpired, EpisodeDeadman, budget_record
+from joulewise.align.apple.cadence_endpoint import MlxEndpoint, template_execution_policy
+from joulewise.align.apple.cadence_xml_tool_calls import XML_MODEL_FAMILIES, validate_model_family
+from joulewise.align.apple.cadence_stop_precedence import has_fault, primary_stop
 from joulewise.align.apple.sampler import (
     NS_PER_SECOND, monotonic_ns, power_records, stamp_mapping, _stamp_record, _restore_stamp,
 )
@@ -164,8 +164,8 @@ class EpisodeSpec:
         if spec.warmup_condition not in (None, 'benign'):
             raise ValueError('neutral warmup_condition must be benign')
         if spec.thermal is not None:
-            from joulewise.align.apple.thermal import validate_policy
-            from joulewise.align.apple.thermal_gates import validate_gate_policy
+            from joulewise.align.apple.cadence_thermal import validate_policy
+            from joulewise.align.apple.cadence_thermal_gates import validate_gate_policy
             if 'sensors' in spec.thermal:
                 validate_gate_policy(spec.thermal)
                 if spec.warmup_condition != 'benign' or spec.max_episode_seconds is not None:
@@ -237,8 +237,8 @@ class EpisodeRuntimeAdapter:
             self.task.user_prompt()
             # Identity readiness has no bundle context and must open no sensor.
             if self.spec.thermal is not None and (context is not None or not isinstance(self.clock, SystemClock)):
-                from joulewise.align.apple.thermal import Sidecar
-                from joulewise.align.apple.thermal_gates import ThermalSession
+                from joulewise.align.apple.cadence_thermal import Sidecar
+                from joulewise.align.apple.cadence_thermal_gates import ThermalSession
                 if 'sensors' in self.spec.thermal:
                     factory = self.thermal_factory or ThermalSession
                     self.thermal = factory(self.spec.thermal, self.clock, context,
@@ -252,7 +252,7 @@ class EpisodeRuntimeAdapter:
                     self.thermal_sidecar.start()
         except Exception as exc:
             self._close_thermal()
-            from joulewise.align.apple.thermal_gates import WindowReferenceRefused
+            from joulewise.align.apple.cadence_thermal_gates import WindowReferenceRefused
             self.flags.append(exc.code if isinstance(exc, WindowReferenceRefused)
                               else f"task_unavailable:{type(exc).__name__}:{exc}")
             return AdapterResult(
@@ -405,7 +405,7 @@ class EpisodeRuntimeAdapter:
                 self.flags.append(f"warmup_failed:{result.message}")
         except Exception as exc:
             self.flags.append(f"warmup_failed:{type(exc).__name__}:{exc}")
-            from joulewise.align.apple.thermal_gates import WindowReferenceRefused
+            from joulewise.align.apple.cadence_thermal_gates import WindowReferenceRefused
             if isinstance(exc, WindowReferenceRefused):
                 return AdapterResult(ok=False, failure_reason=FailureReason.RUNTIME_UNAVAILABLE,
                                      message=exc.code, metadata={"flags": list(self.flags)})
@@ -430,7 +430,7 @@ class EpisodeRuntimeAdapter:
         gate_deadman = (EpisodeDeadman(self.clock, self.clock.stamp(), self.spec.deadman_s)
                         if self.thermal is not None and self.spec.deadman_s is not None else None)
         if self.thermal is not None:
-            from joulewise.align.apple.thermal_gates import ThermalFault
+            from joulewise.align.apple.cadence_thermal_gates import ThermalFault
             try:
                 g0_row = self.thermal.wait('G0', deadman=gate_deadman)
             except ThermalFault as exc:

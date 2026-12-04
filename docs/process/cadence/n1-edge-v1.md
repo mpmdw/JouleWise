@@ -29,13 +29,20 @@ Set `part1_os_build` to the build identified by the registration owner.
 The manifest and its input files are passed to the magistrate separately.
 The kit generator reads the manifest shape and digest.
 
-Each full span budgets 1,950 s for soak, 1,200 s fixed overhead and 435 s
-per slot. The 435 s cap reserves the full 300 s cooldown plus 135 s for
-admission, warm-up, request and finalization. The plan is 34,470 s plus the
-1,460 s fence tail. The smoke plan is 8,370 s plus the fence tail. Zero
-automatic redos. The pin-A batch is 02:00–02:35 Pacific, and the full fence
-ends by 01:50. The midday launch rule disallows 10:50:01 through 13:14:59.
-Run caps and smoke parity need live confirmation.
+Each full span budgets 1,950 s for soak, 1,200 s fixed overhead and 530 s
+per slot. The cap allows 300 s for the preceding cooldown, 15 s for its
+last probe and teardown, 210 s for the benchmark including one idle
+admission retry, and 5 s for dispatch and export. Full spans reserve 41,310 s
+and smoke reserves 9,510 s, each with a further 1,460 s fence tail. A capped
+slot is `over_cap`. After the runner proves its process group stopped, it
+continues with the next slot. Zero automatic redos. The pin-A batch is
+02:00–02:35 Pacific, and the full fence ends by 01:50. The midday launch
+rule disallows 10:50:01 through 13:14:59.
+
+Use pin A for production `cadence-legs-v1`, `cadence-legs-v1.1`, R1 smoke
+parts and Part C. The N1 pin supports legacy kit validation, plans and
+mock spans. N1 uses the hash-bound production R1 sensor config for its idle
+soak. That sensor-only route uses no Part C gate or model template.
 
 ## Per-run rows
 
@@ -49,24 +56,37 @@ realized start phase evidence. The desk bundle carries operational fields.
 The canonical rows report bracket status `not_wired`, and the kit and
 receipt mark E3 as not estimable.
 
+The first request after the soak carries `first_run_exempt`. Before each
+later slot, the Part 1 cooldown gate uses the preceding eligible baseline
+or the first frozen clean anchor. The `n1-cooldown/after-NNN.json` sidecar
+binds that gate to both slots. A cap hit enters the following row's
+`part1_exclusions` and bundle metadata. Unavailable cooldown evidence fails
+closed with `campaign_cooldown_evidence_missing` and follows the policy's
+flag or abort action for that request. The harness also copies Part 1
+bundle quality exclusions into each row. Request-window contention remains
+unobserved.
+
 N1 projects a start grid from complete records using the existing
-rate-aware sampler clock map and the median duration of the last eight
-complete records when available. It waits through the 400 ms quiet period
-and then toward the assigned phase on that grid. A span-level sidecar
-records the first observed complete record's host timestamp for the
-fallback grid. The fallback uses a uniform fractional offset derived from
-that run's schedule seed. The supplemental timing record distinguishes
-live projected phase from the realized fraction in
-the final sampler support. The final analysis should use the full clock
-envelope and its registered matching rules.
+rate-aware sampler clock map. The handoff decodes the last 16 complete
+plists and extracts only the map's scalar inputs from older frames. The
+projection uses the last complete record's endpoint and the median of up
+to eight recent record widths. It targets the first assigned phase after
+a 400 ms quiet interval. If the map cannot bound the endpoint, fallback
+uses a seeded uniform fraction of the same median width from the span's
+first observed record timestamp. If the tail is unreadable, it takes the
+median from the recent idle records. The projected grid fraction checks
+the wait itself. Final realized support fractions use the full reduced
+clock map and its anchor envelope.
 
 The pinned mlx-lm 0.31.3 generator invokes the sampler callback for the
 first lazy token before it enqueues decode lookahead. The synchronized
 arms evaluate the token and log probabilities, synchronize that generation
-stream and stamp the return. `sync1000` sleeps for 1,000 ms from that stamp.
+stream and stamp the return. `sync1000` sleeps toward a monotonic deadline
+1,000 ms from that stamp, with short blocking polls near the deadline.
 The next sampler callback stamps the host boundary just before mlx-lm
 enqueues decode. The fence return bounds completion, and the pre-enqueue
-timestamp bounds submission. Native uses the stock generator and its
+timestamp bounds submission. N1 counts unexpected pre-fence calls to the
+generator's `mx.eval` and `mx.async_eval`. Native uses the stock generator and its
 original phase markers. All arms carry a separate host first-yield witness.
 Only the N1 child selects these adapters through the controller registry.
 
@@ -109,7 +129,13 @@ Use the epoch at the qualifying census for `T0`, then launch promptly.
 The launcher rechecks the actual band and bounds the deadline to the
 full permitted fence. Exit after the launcher reports the
 fence. Check only after the fence PID is gone and the receipt exists.
-Smoke needs a structure-only review of timestamp order, gap, phase spread,
-greedy token hash parity, feed health, cooldown, slot wall time and close.
+Open `n1-smoke-checks.json` for the S0 operational checks. Require a
+completed soak from the N1 pin, 12 completed slots, measured `sync1000`
+gaps within ±5 ms and phase-wait overshoot at most 5 ms. Review zero early
+submissions, fence order, phase spread and clock support, greedy token hash
+parity within each cell, verified cooldown provenance, KM003C and feed
+health, restored power and a clean close. Review the per-slot, benchmark
+stage and request phase wall times and per-run bytes. Before S1 the
+launcher and runner require at least 25 GB free on its output volume.
 The lead may reschedule any production span with a new prospective queue
 if the smoke slips.

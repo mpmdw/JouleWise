@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from joulewise.align.attribution import attribute_episode
-from joulewise.align.apple import thermal as temperature
+from joulewise.align.apple import cadence_thermal as temperature
 
 NS = 1_000_000_000
 
@@ -794,7 +794,7 @@ def read_bundle_record(bundle, *, os_journal=(), temperature_journal=None, regis
     """
     import json
     from pathlib import Path
-    from joulewise.align.apple.workload import read_episode_bundle
+    from joulewise.align.apple.cadence_workload import read_episode_bundle
     from joulewise.desk_compress import read_bytes
     bundle = Path(bundle)
     ep = read_episode_bundle(bundle)

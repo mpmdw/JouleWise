@@ -455,18 +455,26 @@ def run_span(*, kit, kit_sha256, output, deadline, windows, deps, leg_ids=None):
             n = len(attempts) + 1
             started = clock.time()
             first_start = first_start if first_start is not None else started
+            capped = False
             try:
                 result = step(f"{leg_id}.a{n}", lambda: deps.run_leg(attempt_dir, spec_path, soak_reference, cap,
                                                                       deps.feeds, work_remaining, **span_kw),
                               kind="leg", cap_s=cap, keep=_RESULT_KEEP)
-            except BaseException as error:
+            except N1SlotCap:
+                # run_child has already proven group teardown before this
+                # exception reaches us. A teardown failure is a SpanRefusal.
+                row = state["n1_rows"][leg_id]
+                row["status"] = "over_cap"
+                result = {"leg_status": "unavailable", "n1_row": row}
+                capped = True
+            except BaseException:
                 if is_n1:
-                    state["n1_rows"][leg_id]["status"] = "over_cap" if isinstance(error, N1SlotCap) else "failed"
+                    state["n1_rows"][leg_id]["status"] = "failed"
                 raise
             if is_n1:
                 state["n1_rows"][leg_id] = result["n1_row"]
             ended = clock.time()
-            verdict = deps.load_verdict(leg_id, result, ended - started)
+            verdict = {"redo": False} if capped else deps.load_verdict(leg_id, result, ended - started)
             attempt = {"attempt": n, "started_epoch_s": started, "ended_epoch_s": ended, "wall_s": ended - started,
                        "os_batch_wait_s": delay, "contaminated": bool(verdict["redo"]),
                        "redo_reason": "cpu_load" if verdict["redo"] else None, "redone": False,
@@ -620,6 +628,8 @@ def _close(record, state, deps, output, step, kit):
     if "n1_rows" in state:
         try:
             write_n1_rows(output, record, state["n1_rows"], deps, kit)
+            if kit["span"] == 0:
+                write_n1_smoke(output, record, state["n1_rows"])
         except Exception as exc:  # noqa: BLE001 - write the terminal receipt even if rows fail
             record["rc"] = record["rc"] or 2
             record["n1_rows_error"] = type(exc).__name__
@@ -654,6 +664,41 @@ def write_n1_rows(output, record, runs, deps, kit):
         handle.flush()
         os.fsync(handle.fileno())
     temporary.rename(path)
+
+
+def write_n1_smoke(output, record, runs):
+    from scripts.n1_leg_runtime import read_sidecar, write_sidecar
+
+    recorded = {item["leg_id"]: item for item in record["legs"]}
+    checks = []
+    for leg_id, row in runs.items():
+        path = output / "legs" / leg_id
+        timing = read_sidecar(path / "runtime" / "n1-timing.json") or {}
+        gap = timing.get("realized_gap_ms")
+        overshoot = timing.get("phase_wait_overshoot_ms")
+        attempts = recorded.get(leg_id, {}).get("attempts", [])
+        checks.append({
+            "leg_id": leg_id, "arm": row["arm"], "status": row["status"],
+            "disk_bytes": sum(item.stat().st_size for item in path.rglob("*")
+                              if not item.is_symlink() and item.is_file()),
+            "slot_wall_s": attempts[-1]["wall_s"] if attempts else None,
+            "slot_phase_wall_s": timing.get("slot_phase_wall_s"),
+            "benchmark_stage_wall_s": timing.get("stage_wall_s"),
+            "request_phase_wall_s": timing.get("request_phase_wall_s"),
+            "preceding_cooldown": timing.get("cooldown"),
+            "realized_gap_ms": gap,
+            "sync1000_gap_pass": abs(gap - 1000) <= 5 if gap is not None and row["arm"] == "sync1000" else None,
+            "phase_wait_overshoot_ms": overshoot,
+            "phase_wait_pass": overshoot is not None and 0 <= overshoot <= 5,
+            "ordering": row["ordering"],
+        })
+    soak = next((step for step in record["steps"] if step["name"] == "soak"), {})
+    write_sidecar(output / "n1-smoke-checks.json", {
+        "soak_pass": soak.get("rc") == 0 and bool(record.get("soak_reference")),
+        "sync1000_gap_pass": all(item["sync1000_gap_pass"] is True for item in checks if item["arm"] == "sync1000"),
+        "phase_wait_pass": all(item["phase_wait_pass"] for item in checks),
+        "runs": checks,
+    })
 
 
 # --------------------------------------------------------------------------
@@ -978,6 +1023,11 @@ def main(argv=None):
     n1_kit = kit if kit["runner"]["kind"] == n1.RUNNER_KIND else None
     if n1_kit is not None and (args.expected_kit_sha256 != sha or not args.n1_os_build):
         parser.error("N1 requires the queue-bound --expected-kit-sha256 and --n1-os-build")
+    if n1_kit is not None:
+        try:
+            n1.require_s1_disk(n1_kit, output)
+        except ValueError as error:
+            parser.error(str(error))
     deps = production_deps(inputs=args.inputs, pmset_bin=args.pmset_bin, output=output,
                            n1_kit=n1_kit, n1_os_build=args.n1_os_build)
     return run_span(kit=kit, kit_sha256=sha, output=output, deadline=args.deadline, windows=windows, deps=deps,

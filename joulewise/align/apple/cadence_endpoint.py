@@ -18,9 +18,9 @@ from joulewise.align.endpoints import AssistantMessage, _coalesce_assistant_call
 from joulewise.align.interfaces import ChatMessage, ChatResult, ToolCallRequest
 from joulewise.align.apple.sampler import monotonic_ns, seconds_ns, stamp_mapping
 from joulewise.align.apple.sampling import turn_seed
-from joulewise.align.apple.budget import DeadmanExpired
+from joulewise.align.apple.cadence_budget import DeadmanExpired
 from joulewise.align.apple.generation import generate_turn
-from joulewise.align.apple.xml_tool_calls import (
+from joulewise.align.apple.cadence_xml_tool_calls import (
     XML_MODEL_FAMILIES, normalize_model_family, parse_xml_calls, validate_model_family,
 )
 from joulewise.clock import Clock
@@ -312,7 +312,7 @@ class _StreamObservation:
                             and count % thermal.policy['chunk_tokens'] == 0
                             and (max_tokens is None or count < max_tokens)
                             and self.finish_reason not in ('stop', 'eos', 'length', 'max_tokens')):
-                        from joulewise.align.apple.thermal_gates import drain_decode
+                        from joulewise.align.apple.cadence_thermal_gates import drain_decode
                         # Drain before the hold's entry stamp, under the model
                         # alarm. Never dispatch next(stream) to obtain a boundary.
                         try:
@@ -722,7 +722,7 @@ class MlxEndpoint:
                 completion_tokens = record.output_tokens
                 new_events = record.events
                 if self.thermal is not None:
-                    from joulewise.align.apple.thermal_gates import split_decode_events
+                    from joulewise.align.apple.cadence_thermal_gates import split_decode_events
                     new_events = split_decode_events(new_events, [r for r in self.thermal.intervals
                         if r['kind'] == 'H' and r['turn'] == turn_index])
                 self.prompt_token_ids.extend(record.prompt_token_ids)
