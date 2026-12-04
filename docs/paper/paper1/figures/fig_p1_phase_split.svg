@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1080" viewBox="0 0 900 1080" role="img" aria-label="Phase split by overlap, the method chain from records to the claim gate, and the timing of a phase edge, schematic">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1095" viewBox="0 0 900 1095" role="img" aria-label="Phase split by overlap, the method chain from records to the claim gate, and the timing of a phase edge, schematic">
 <title>Phase split by overlap, the method chain from records to the claim gate, and the timing of a phase edge, schematic</title>
 <style>
 text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
@@ -11,7 +11,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 </style>
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
 <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#2b6cb0" stroke-width="2"/></pattern></defs>
-<rect width="900" height="1080" fill="#ffffff"/>
+<rect width="900" height="1095" fill="#ffffff"/>
 <text x="20" y="26" class="t" text-anchor="start">(a) Phase split by time overlap, and the energy moved when an edge moves</text>
 <line x1="80" y1="300" x2="860" y2="300" class="line"/>
 <line x1="80" y1="300" x2="80" y2="60" class="line"/>
@@ -30,7 +30,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <rect x="390" y="100" width="40" height="200" fill="url(#hatch)" opacity="0.8"/>
 <line x1="430" y1="70" x2="430" y2="300" class="line"/>
 <line x1="390" y1="90" x2="390" y2="300" class="dash"/>
-<text x="436" y="84" class="xs" text-anchor="start">recorded edge (first output token)</text>
+<text x="436" y="84" class="xs" text-anchor="start">illustrative shared edge (first yield)</text>
 <text x="382" y="150" class="xs" text-anchor="end">edge moved by g</text>
 <text x="250" y="60" class="s" text-anchor="middle">PREFILL</text>
 <text x="640" y="60" class="s" text-anchor="middle">DECODE</text>
@@ -43,8 +43,8 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <text x="570" y="398" class="xs" text-anchor="start">Enclosure of decode: records 4–5 to records 3–5.</text>
 <rect x="80" y="330" width="450" height="80" class="box" rx="4"/>
 <text x="90" y="350" class="xs" text-anchor="start">Assigned prefill energy = sum over records of power × overlap.</text>
-<text x="90" y="366" class="xs" text-anchor="start">Moving an edge moves energy between phases; the request</text>
-<text x="90" y="382" class="xs" text-anchor="start">total is unchanged. Power within a record is unknown; the</text>
+<text x="90" y="366" class="xs" text-anchor="start">Moving a shared edge moves energy between the phases; their</text>
+<text x="90" y="382" class="xs" text-anchor="start">sum is unchanged. Power within a record is unknown; the</text>
 <text x="90" y="398" class="xs" text-anchor="start">enclosure (Section 4.1) needs no model of it.</text>
 <text x="20" y="448" class="t" text-anchor="start">(b) From power records to a claim: what each step adds, and what decides</text>
 <rect x="20" y="466" width="280" height="112" class="blue" rx="4"/>
@@ -55,11 +55,12 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <text x="290" y="570" class="note" text-anchor="end">Section 4.1</text>
 <path d="M300 522.0 L315 522.0" class="arrow"/>
 <rect x="315" y="466" width="280" height="112" class="blue" rx="4"/>
-<text x="325" y="484" class="s" text-anchor="start" style="font-weight:bold">2 · Edge timing</text>
-<text x="325" y="502" class="xs" text-anchor="start">Pulse captures give b; the clock fit gives</text>
-<text x="325" y="516" class="xs" text-anchor="start">m and s; each edge lies within ±g = b + s.</text>
-<text x="325" y="530" class="xs" text-anchor="start">First-kind bound: the most a run's energy</text>
-<text x="325" y="544" class="xs" text-anchor="start">can move over those edge and trace shifts.</text>
+<text x="325" y="484" class="s" text-anchor="start" style="font-weight:bold">2 · Marker timing</text>
+<text x="325" y="502" class="xs" text-anchor="start">Pulse captures give b; the clock fit gives m;</text>
+<text x="325" y="516" class="xs" text-anchor="start">wall-minus-monotonic movement gives s.</text>
+<text x="325" y="530" class="xs" text-anchor="start">Markers move over ±g = b + s, a registered</text>
+<text x="325" y="544" class="xs" text-anchor="start">sensitivity range. First-kind bound: the</text>
+<text x="325" y="558" class="xs" text-anchor="start">most a run's energy moves over those shifts.</text>
 <text x="585" y="570" class="note" text-anchor="end">Section 4.2 · Table 13</text>
 <path d="M595 522.0 L610 522.0" class="arrow"/>
 <rect x="610" y="466" width="280" height="112" class="blue" rx="4"/>
@@ -95,7 +96,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <path d="M750.0 578 L750.0 597 L160.0 597 L160.0 616" class="arrow"/>
 <text x="20" y="756" class="xs" text-anchor="start">Steps 1 to 4 estimate (blue); steps 5 and 6 decide (orange). The attribution floor and the dominance ratios are printed</text>
 <text x="20" y="772" class="xs" text-anchor="start">beside the results and decide no contrast. Table 12 lists, for each printed quantity, its inputs, its table and what it decides.</text>
-<text x="20" y="812" class="t" text-anchor="start">(c) Where a phase edge sits: three time bases and the terms that bound it</text>
+<text x="20" y="812" class="t" text-anchor="start">(c) Where the phase markers sit: three time bases and the timing terms</text>
 <text x="20" y="862" class="s" text-anchor="start">session</text>
 <line x1="110" y1="860" x2="860" y2="860" class="line"/>
 <rect x="120" y="846" width="8" height="14" class="blue" rx="0"/>
@@ -134,26 +135,34 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <rect x="710" y="902" width="75" height="30" class="grey" rx="0"/>
 <rect x="785" y="902" width="75" height="30" class="grey" rx="0"/>
 <text x="20" y="966" class="s" text-anchor="start">program</text>
-<text x="20" y="980" class="s" text-anchor="start">events</text>
+<text x="20" y="980" class="s" text-anchor="start">markers</text>
 <line x1="110" y1="962" x2="860" y2="962" class="line"/>
-<line x1="160" y1="952" x2="160" y2="972" class="line"/>
-<text x="160" y="990" class="xs" text-anchor="middle">request start</text>
-<line x1="430" y1="944" x2="430" y2="976" class="line"/>
+<line x1="190" y1="944" x2="190" y2="976" class="line"/>
+<line x1="160" y1="962" x2="220" y2="962" class="line"/>
+<line x1="160" y1="956" x2="160" y2="968" class="line"/>
+<line x1="220" y1="956" x2="220" y2="968" class="line"/>
+<line x1="190" y1="932" x2="190" y2="944" class="dash"/>
+<text x="190" y="990" class="xs" text-anchor="middle">prefill start</text>
+<line x1="427" y1="944" x2="427" y2="976" class="line"/>
+<line x1="433" y1="944" x2="433" y2="976" class="line"/>
 <line x1="400" y1="962" x2="460" y2="962" class="line"/>
 <line x1="400" y1="956" x2="400" y2="968" class="line"/>
 <line x1="460" y1="956" x2="460" y2="968" class="line"/>
 <line x1="430" y1="932" x2="430" y2="944" class="dash"/>
-<text x="430" y="990" class="xs" text-anchor="middle">first token, within ±g</text>
-<line x1="780" y1="944" x2="780" y2="976" class="line"/>
-<line x1="750" y1="962" x2="810" y2="962" class="line"/>
-<line x1="750" y1="956" x2="750" y2="968" class="line"/>
-<line x1="810" y1="956" x2="810" y2="968" class="line"/>
-<line x1="780" y1="932" x2="780" y2="944" class="dash"/>
-<text x="780" y="990" class="xs" text-anchor="middle">last token, within ±g</text>
-<text x="295" y="954" class="xs" text-anchor="middle">prefill</text>
+<text x="430" y="990" class="xs" text-anchor="middle">first yield: prefill end, decode start</text>
+<line x1="790" y1="944" x2="790" y2="976" class="line"/>
+<line x1="760" y1="962" x2="820" y2="962" class="line"/>
+<line x1="760" y1="956" x2="760" y2="968" class="line"/>
+<line x1="820" y1="956" x2="820" y2="968" class="line"/>
+<line x1="790" y1="932" x2="790" y2="944" class="dash"/>
+<text x="790" y="990" class="xs" text-anchor="middle">decode end, after clean-up</text>
+<line x1="740" y1="956" x2="740" y2="968" class="dash"/>
+<text x="740" y="948" class="xs" text-anchor="middle">last token</text>
+<text x="310" y="954" class="xs" text-anchor="middle">prefill</text>
 <text x="605" y="954" class="xs" text-anchor="middle">decode</text>
 <text x="20" y="1016" class="xs" text-anchor="start">m: spread of the fits between the wall and monotonic clocks; the whole record trace may shift within ±m.</text>
-<text x="20" y="1031" class="xs" text-anchor="start">s: change of wall minus monotonic time over this run's sampler stream. Each edge lies within ±g, g = b + s (Section 4.2, Table 13).</text>
-<text x="20" y="1046" class="xs" text-anchor="start">The bracket checks long square GPU pulses at the session's two ends; it does not observe the runs or their first-token edges.</text>
-<text x="890" y="1072" text-anchor="end" class="note">Schematic. No measured data; all values and widths illustrative, not to scale.</text>
+<text x="20" y="1031" class="xs" text-anchor="start">s: change of wall minus monotonic time over this run's sampler stream, a separate quantity from the clock fit.</text>
+<text x="20" y="1046" class="xs" text-anchor="start">Each marker is moved over ±g, g = b + s: a registered sensitivity range, not an observed edge location (Section 4.2, Table 13).</text>
+<text x="20" y="1061" class="xs" text-anchor="start">The bracket checks long square GPU pulses at the session's two ends; it does not observe the runs or their markers.</text>
+<text x="890" y="1087" text-anchor="end" class="note">Schematic. No measured data; all values and widths illustrative, not to scale.</text>
 </svg>
