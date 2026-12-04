@@ -3,7 +3,11 @@
 from copy import deepcopy
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -187,10 +191,12 @@ class Allowlist(unittest.TestCase):
             self.check()
 
     def test_manifest_must_match_launch_pin_and_derived_bytes(self):
-        with self.assertRaises(allowlist_tool.Refused):
+        with self.assertRaisesRegex(allowlist_tool.Refused, "allowlist differs"):
             self.check(pin="c" * 64)
-        with self.assertRaises(allowlist_tool.Refused):
-            self.check(manifest=allowlist_tool.manifest_bytes(self.support))
+        entries = allowlist_tool.load_manifest(self.build())
+        for label, different in (("subset", self.support), ("superset", entries | {"meta/extra": "f" * 64})):
+            with self.subTest(label=label), self.assertRaisesRegex(allowlist_tool.Refused, "allowlist differs"):
+                self.check(manifest=allowlist_tool.manifest_bytes(different))
 
     def test_final_is_bound_to_original_and_exact_map(self):
         final = deepcopy(self.final)
@@ -219,3 +225,41 @@ class Allowlist(unittest.TestCase):
         si.load_record(encode(self.final), final=True)
         with self.assertRaisesRegex(allowlist_tool.Refused, "receipt_directory is not the launched one"):
             self.check()
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("shasum"), "copy-in commands require Bash and shasum")
+class CopyIn(unittest.TestCase):
+    def test_copy_in_lists_and_refuses_non_regular_entries(self):
+        sandbox = (PACKET / "A02-input-record/04-sandbox.md").read_text()
+        check = sandbox.split("```bash\n", 1)[1].split("```", 1)[0]
+        with tempfile.TemporaryDirectory() as scratch:
+            seat = Path(scratch)
+            inputs = seat / "inputs"
+            inputs.mkdir()
+            admitted = inputs / "admitted"
+            payload = b"synthetic\n"
+            admitted.write_bytes(payload)
+            target = seat / "synthetic-source"
+            target.write_bytes(payload)
+            allow = seat / "allow.sha"
+            allow.write_bytes(allowlist_tool.manifest_bytes({admitted.name: digest(payload)}))
+
+            def verify():
+                return subprocess.run(["bash", "-c", check], cwd=seat, env={**os.environ, "allow": str(allow)},
+                                      capture_output=True, text=True, timeout=10)
+
+            self.assertEqual(verify().returncode, 0)
+            for name in ("extra", "admitted"):
+                entry = inputs / name
+                if entry == admitted:
+                    admitted.unlink()
+                for kind in ("symlink", "FIFO"):
+                    with self.subTest(name=name, kind=kind):
+                        if kind == "symlink":
+                            entry.symlink_to(target)
+                        else:
+                            os.mkfifo(entry)
+                        result = verify()
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(f"non-regular inputs/{name}", result.stdout)
+                        entry.unlink()

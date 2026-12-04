@@ -7,7 +7,8 @@ This ruling follows the shared cutoff.
 
 ## 1. Inclusion at the cutoff
 
-Set `C` to the last field printed in step 1 before running steps 2 and 3.
+Run the guarded step 1 in §1.1, then continue with `git fetch origin main` and steps 2–4 below.
+For sentence L, also run step 5 in §1.1.
 
 <!-- verbatim RLD:30002-30032 begin -->
 ### B.1 The rule
@@ -42,6 +43,39 @@ done
 - **The path is the rule's.** If a look's registered layout names another repository path, the same bytes are also committed at `public/<look id>/PUBLIC.json`, and this path is the one read.
 - **Moving the cutoff.** It is one instant for both looks (RL-230 §3.4 item 1, RLD:28695; RL-243, RLD:29911). Ed may move it by his words in a new RUN_STATE item only before the first executor read of either look begins (RL-243, RLD:29910). After that it does not move for this print, and a look that misses it enters a later version.
 <!-- verbatim end -->
+
+### 1.1. Guarded lookup and publication date
+
+In Bash, use this in place of step 1's pipeline. Stop on a failed request or an empty `C`.
+
+```bash
+set -o pipefail
+row=$(gh api --paginate 'repos/mpmdw/JouleWise/activity?ref=refs/heads/main&per_page=100' \
+  --jq '.[] | select(.timestamp <= "2026-12-15T07:59:59Z") | [.id, .timestamp, .activity_type, .after] | @tsv' | sed -n '1p') || exit 1
+C=$(printf '%s\n' "$row" | cut -s -f4)
+test -n "$C" || exit 1
+printf '%s\n' "$row"
+```
+
+For a late look, set `P` to the single publication commit from step 3. Step 5 prints the PST date of the first activity whose resulting commit contains `P`.
+
+```bash
+# 5. first arrival on main for sentence L
+rows=$(gh api --paginate 'repos/mpmdw/JouleWise/activity?ref=refs/heads/main&direction=asc&per_page=100' \
+  --jq '.[] | select(.timestamp > "2026-12-15T07:59:59Z") | [.timestamp, .after] | @tsv') || exit 1
+first=
+while IFS=$'\t' read -r stamp after; do
+  test -n "$after" || continue
+  if git merge-base --is-ancestor "$P" "$after"; then
+    first=$stamp
+    break
+  else
+    test "$?" -eq 1 || exit 1
+  fi
+done <<< "$rows"
+test -n "$first" || exit 1
+jq -nr --arg stamp "$first" '$stamp | fromdateiso8601 - 28800 | strftime("%Y-%m-%d PST")'
+```
 
 ## 2. States and sentences for the first print
 
@@ -247,9 +281,9 @@ pilot sentence (RLD:28685).
 
 ## 7. Ruling skeletons
 
-Use the RUN_STATE item containing §1's four outputs, and record the lawful state
+Use the RUN_STATE item containing §1's lookup outputs, and record the lawful state
 for each look from §2. Fill each read date from the executor's stage-2 start in PST
-and each publication date from the GitHub activity row that first carried it.
+and each late publication date from step 5.
 
 ### 7.1 Both looks in
 

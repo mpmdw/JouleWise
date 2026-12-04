@@ -57,7 +57,7 @@ and before the cold pass.
 | A14b: stage 2, once | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §2–§4 | RLD:18933-18935, 19063-19076, 22466, 23370-23382, 28695-28700, 29271-29273, 29479, 30135-30139 | `PUBLIC.json` at `public/lm-inst-01/PUBLIC.json` on `main` with its immediate ON-MAIN notice |
 | A15 + B21: freezing line and ctl bytes | Chair | [`A15-B21-ruling-packet.md`](A15-B21-ruling-packet.md) | RLD:22475-22487, 22513-22533, 23887-23908, 28934, 29303 | One ruling with two separable sections, or a typed `ctl01_withheld` |
 | B22: the ctl look, once | Lead / registered analyst (detached) | [`B22-ctl-run-sheet.md`](B22-ctl-run-sheet.md) | RLD:23869-23874, 23893-23907, 23944-23955, 28695-28700, 28909-28914, 28943-28952, 30135-30139 | ctl `PUBLIC.json` at `public/lm-ctl-01/PUBLIC.json` and its `published` event on `main`, with its immediate ON-MAIN notice |
-| B23: the figures ruling | Lead, then chair and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29973-30089, 30152-30169 | One RUN_STATE item from the four cutoff checks, then the applicable ruling: both in, idle noise in and control out, or neither in |
+| B23: the figures ruling | Lead, then chair and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29973-30089, 30152-30169 | One RUN_STATE item with the cutoff checks and first-publication date for each late look, then the applicable ruling: both in, idle noise in and control out, or neither in |
 
 The chain's observables, in order: ACCEPT/RETURN page → exact-tree admission → verifier, rehearsal and stamps
 notice → cold ruling → committed stage-1 artifact and evidence → `PUBLIC.json` on main → freezing line and ctl bytes

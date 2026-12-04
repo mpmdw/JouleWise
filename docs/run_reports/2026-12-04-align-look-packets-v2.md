@@ -76,3 +76,29 @@ RL-244 §D.2 item 8 calls for five checks on the final PR head:
 The scratch build report at `/Volumes/JW-EXT/scratch/sol-align-v2-build-1204/REPORT.md`
 carries the builder's verification and hosted evidence. The independent Claude-family
 executing review and lead's gate dispositions follow this build.
+
+## v3.1 · Opus executing review and narrow delta
+
+4 December 2026 · Sol 6.2 builder · PR #1006. The lead assigned
+`op-review-pr1006v3-1204/REPORT.md` on `ce1670d29c0598d21b5f8a477e5ece754e4feff0`
+to ledger rows 1 and 4. The review returned CHANGES_REQUIRED. It disclosed
+that its Opus 5.5 seat shared a model family with earlier builders and that
+it was an Opus review. The lead verifies the v3.1 delta.
+
+| Finding | Lead disposition and delta |
+|---|---|
+| 1 · MED | Use `sol_seat.sh` for the read-only review. Verify the pinned `mythos-seat.sb` hash before launch. The steward verifies no seat commit or push. |
+| 2 · LOW | Compare every non-directory path before hashing, identifying non-regular entries so even a substituted listed path refuses. Cover symlinks and FIFOs in the packet regression test. |
+| 3 · NIT | Point the brief directly to `inputs/`. |
+| 4 · NIT | In the guarded step 1, refuse a GitHub error or empty cutoff commit before any tree lookup. |
+| 5 · NIT | For sentence L, print the PST date of the first ancestry-confirmed main activity carrying the publication commit. |
+| 6 · NIT | Assert the derived-allowlist refusal on a subset and a superset with their corresponding pins. |
+| 7 · NIT | Credit Sol 6.2 for v2 and v3 in the PR body. Use the Sol trailer with the Claude-Session link on the delta commit. |
+
+All 10 tests in the changed module passed locally. The strengthened test
+kills M-derive. The Bash probes exercised a complete and empty cutoff row,
+a GitHub failure after partial output, earliest publication ancestry, the
+UTC-to-PST conversion and the profile digest mismatch. All 11 marked ruling
+blocks remain byte-equal. The live launcher was inspected as code. The
+builder's verification and CI evidence are in the v3.1 section of the
+scratch report.

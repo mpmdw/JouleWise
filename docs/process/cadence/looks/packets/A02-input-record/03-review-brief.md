@@ -60,8 +60,8 @@ criteria below as they are written. Re-decide nothing on seeing the files (RL-19
 
 ### What you may open
 
-RL-244 §C (RLD:30091-30112) supplies the amended boundary. Open only the named inputs from the verified
-read-only image. Under its three evidence roots take only the receipts, rostered leg records,
+RL-244 §C (RLD:30091-30112) supplies the amended boundary. Open only the named files from `inputs/`.
+Under its three evidence roots take only the receipts, rostered leg records,
 inventories and the row-7 files individually listed in the manifest. Never open a stream, other
 bundle member, `power_trace.csv`, `events.jsonl`, `hazards/` or `RESTRICTED/`. Record every evidence
 file opened as `{root, path, sha256}`, with root one of `restore`, `sums` or `evidence`, path
