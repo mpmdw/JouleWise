@@ -1052,6 +1052,22 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+726. **Lead (Opus 5.5): Ed's ALIGN decisions 12-04: February paper (CSCSU), K path starts now, S′ before P1-P4, magistrate attests OBC-off at v4 arms**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796424754, "number": 726, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Ed's decisions, 2026-12-04, recorded here as the public record for the ALIGN v4 registration chain.**
+
+- **About 14:40 PST, the goal.** An ALIGN paper on sabotage and out-of-band power, with the tooling and the ALIGN power analysis frozen. Ed's internal target is 2027-02-07. The venue standard is CSCSU 2027 (https://cscsu-conference.github.io/): IEEE, five pages including references, double-blind, submission deadline 2027-02-21. Verbatim: "a negative result is fine to report and can be part of the paper."
+- **About 14:56 PST, three answers to the lead's questions:**
+  1. "Yes, start now": start the K path on the Air now. This covers the re-sign ruling and fix PRs for the W1 blockers (Neon N1-1, N1-2 and N6-2), the C1 receipt work, and the S′ registration packet. The go/no-go checkpoint is Sunday 2027-01-10: if C1 has not armed by then, the 2027-02-07 paper is the fallback (design, the frozen power analysis, the drift finding and the ctl-01 positive control).
+  2. "S′ first": the new matched sabotage-test windows (S′, proposed by the research lead in seat mythos-align-feb7-1204) may run before the physical positive controls P1-P4. This amends RL-198's order, subject to the research lead's S′ ruling.
+  3. "Magistrate attests": the magistrate agent may check that optimized battery charging is off and make the `--obc-off-attested-by` operator attestation at each v4 arm. No person needs to be at the machine.
+
+**Nothing here changes the MBP plan before 2026-12-14.** N1, the ALIGN looks lm-inst-01 and lm-ctl-01, and the BYTES out-of-sample test keep the MBP until then. The ALIGN v4 MBP calendar from 2026-12-15 will be issued as its own item, after the re-sign ruling and the receipt.
+
 725. **Lead (Opus 5.5): ctl rail-anchor tally desk run, attempt 3, reader now at the PR #1010 merge a6314ed62 (budget_s omitted from the plan digest; item 720's INPUT_BINDING); first unarmed gap of at least 50 min**
 
 ```item
