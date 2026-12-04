@@ -175,6 +175,8 @@ The E sentence makes no assertion that ctl is unread.
 - **Published-out ctl or instrument.** Use §1.1. If the case returns, the chair supplies wording
   that carries the verified date outcome and truthful read status. The unread forms of S-7
   require both the relevant collection and positive evidence that no read began by print.
+  Confirm the design opening against the collection and laptop records. If stock S-1
+  would misstate which look was read, obtain the applicable S-1 wording from the chair.
 - **Case F.** S-7 has no form for the case where the instrument's read failed and ctl never ran. The ruling writes
   it: ⟨⟩.
 - **Case H: S-3's design clauses and the order.** RL-240 item 3 has S-3's design clauses print without values:
