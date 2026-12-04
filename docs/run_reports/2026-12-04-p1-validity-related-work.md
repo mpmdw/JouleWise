@@ -84,13 +84,36 @@ byte-identical; each is qualified in an adjacent sentence.
 
 - `build_fill_index.py` prints `67 48 60 52`, main's census at `d41a2fcd`. A rerun is byte-identical. The index
   differs from main's only in `paper1.md:N` locations (46 rows). The FILL tokens are identical to main's.
-- `build_paper.py` exits 0 with 25 tables. Table 16 renders as 6 × 5, Table 14 as 7 × 4 and Table 17 as 7 × 5,
-  header rows included. No comment text is visible. `check_markdown.py`: 0 hard defects. `git diff --check` is
+- `build_paper.py` exits 0 with 25 tables. At `2b224d52f`, Table 16 rendered as 6 × 5, Table 14 as 7 × 4 and
+  Table 17 as 7 × 5, header rows included; the render fix below changes these to 9 × 6, 8 × 4 and 8 × 5. No comment text is visible. `check_markdown.py`: 0 hard defects. `git diff --check` is
   clean.
 - `git merge-tree`: clean with `origin/main` (`d41a2fcd`) and with #1004 (`afedce024`). With #998 (`2f7b0713d`),
   #999 (`42cae4656`) and #1005 (`49aaf4c0c`), the only conflict is the generated `fill_index.md`. `paper1.md`
   auto-merges in each, including §7.3 with #1005. Rerunning the generator after any merge resolves the index.
 - `RUN_STATE.md` and `TASK_QUEUE.md` are unchanged from the merge base.
+
+### Round 3 PDF render fix
+
+Main gained the Paper 1 PDF pipeline (PR #1003) while round-3 CI ran, and `dc3c52a7c` merged it. Its
+`paper1-render` job failed on that head with `paper1 TeX checks failed: {'Float too large': 3}` (run
+47375184821). In the two-column layout, `docs/paper/build/paper_pdf.py` sets a table with fewer than 8 rows,
+header included, as a non-breaking full-width float. A table with 8 or more rows goes on full-width pages that
+break between rows. Tables 14, 16 and 17 had 7, 6 and 7 rows, and each was taller than a page. Without changing
+any fact, I restructured them:
+
+- **Table 16** is transposed: one column per quantity and one row per aspect. The rows are what it is and where
+  it is sensed, configured cadence, timing model assumed, firmware, vendor specification, verified accuracy,
+  uncertainty carried, and limits. The cell text is unchanged, only regrouped; the two tables' vocabularies
+  differ only in the row labels and pointers. The result is 9 rows × 6 columns, and the §3.2 lead-in and the
+  caption say so.
+- **Table 14**'s "Meter label offset and sample membership" becomes two threats, "Meter label offset" and "Meter
+  sample membership", the two issues HIGH-1 separates. The table now has 7 threats, 8 rows × 4 columns, and the
+  §9 lead says "seven threats".
+- **Table 17**'s "Rail scope and gain" becomes "Rail scope" and "Rail gain", giving 8 rows × 5 columns.
+
+The local HTML build counts 9, 8 and 8 rows. Every table reference still resolves under the renderer's own
+`REFERENCE` pattern, applied in Python because pandoc and XeLaTeX are not installed on this machine. The hosted
+`paper1-render` job is the check of record.
 
 ## Round 2: reviewer fixes V1 to V4
 
