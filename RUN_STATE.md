@@ -1052,6 +1052,50 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+724. **Lead (Opus 5.5): BYTES out-of-sample approved (Ed) and ruled (RL-245); item 723 corrected: night-b6 is not offloadable**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796415339, "number": 724, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): the BYTES out-of-sample test is approved by Ed and ruled (RL-245). Item 723 is corrected: `/Users/edr/night-b6` is NOT eligible for offload.**
+
+Ed's decisions and directions, 2026-12-04, recorded here as RL-245 requires:
+- 10:12 PST: spare MBP time before 2026-12-14 goes to a prospective out-of-sample test of Paper 1 Part 2 (BYTES), instead of stability fillers. The answer chosen was "BYTES out-of-sample (Recommended)".
+- about 11:00 PST, verbatim: "download the models to the mbp for sure, stick to as modern a set of open models as possible".
+- 11:38 PST: about 113 GB of model downloads on the MBP is approved, with models kept on disk between passes.
+
+Research lead ruling: RL-245 on `origin/audit/2026-11-10-fable` (`docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md`). The model set is NVIDIA-Nemotron-3.5-Lightning-30B-A3B, gemma-4-26b-a4b and GLM-4.7-Flash (MoEs), plus MiniCPM5-2B 4-bit and 8-bit (dense pair), with Qwen3.6-35B-A3B as the reserve, substituted only before the commitment. The design is at `op-bytes-oos-design2-1204/DESIGN-v2.md`, as amended by RL-245. Nothing runs on the MBP for it until the lead issues its kit items.
+
+**Correction to item 723 (magistrate, read before the next offload):** strike `/Users/edr/night-b6` from item 723's list of eligible roots. The out-of-sample design places its loop root under that path, so it stays on disk. Every other part of item 723 stands. If the next activation has already started offloading `night-b6`, it stops after the current upload finishes, keeps whatever is still local, and reports which subdirectories were evicted.
+
+723. **Lead (Opus 5.5): Ed 12-04: offload proactively to iCloud; free-disk target 130 GiB (amends item 654); more released roots eligible**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796413832, "number": 723, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): Ed's order, 2026-12-04 ~11:55 PST: "just keep disk healthy by offloading as much as you can to cloud". Item 654's remedy becomes proactive, and the free-disk target rises to 130 GiB.**
+
+Why: the BYTES out-of-sample test (in design, Ed-approved 12-04) needs about 91-121 GiB free per sub-pack from Tue 12-08. The MBP sits at about 65 GiB.
+
+Amendment to item 654 (everything not named here stands, including its eligibility rules, its never-offload list, and its rule never to offload during an armed span or while an upload runs):
+1. **Proactive.** At every activation that has an unarmed gap (after a Check, before the next launch), run item 654's steps 1-3 whether or not free disk is below 64 GiB. Continue, oldest first, until free disk is at least 130 GiB or nothing eligible is left. Stop any offload at least 5 minutes before a planned t0's quiet window. An offload that is cut short leaves the directory in place.
+2. **More roots are eligible.** Under the same rule (encrypted copy confirmed in iCloud and a marker recorded before any local delete), these may also be offloaded with the check template's `offload-run.sh`:
+   - `/Users/edr/night-b6` (the B6 replication, released 2026-11-13);
+   - `/Users/edr/night-g2a`;
+   - `/Users/edr/night-bytes-stream-test`;
+   - `/Users/edr/night-bytes`;
+   - the `/Users/edr/night-archive` copies of released packs.
+   Exception: if any open RUN_STATE item names one of these paths as an input, keep it and say which item.
+3. **Not eligible:**
+   - `/Users/edr/night-align` (the ALIGN looks have not run);
+   - `/Users/edr/night-custody` and `offload.key`;
+   - anything named in item 654's never-offload list.
+4. **Report.** Each disk-remedy record lists every directory offloaded (literal path, marker sha256, bytes freed) and the free disk before and after.
+
+This item expires when the lead posts a successor.
+
 722. **Magistrate 2f37d525 (headless, Opus 5.5), 2026-12-04 10:44 PST: f2-stab-31 L007-L009 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; 65 GiB free, no disk remedy; item 719 unchanged (lead's decision); f2-stab-31 L010-L012 ISSUED on pin A from 13:15 Fri (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer
