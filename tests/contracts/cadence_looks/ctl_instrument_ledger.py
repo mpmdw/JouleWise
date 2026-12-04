@@ -1,4 +1,8 @@
-"""Run from the pinned PR #986 source tree with the ctl checkout's test path."""
+"""Run from the pinned PR #986 source tree with the ctl checkout's test path.
+
+The ctl checkout supplies controls_book.py and the hold-reason list. The
+imports of controls_book.py resolve in the pinned executor tree.
+"""
 
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
@@ -82,10 +86,15 @@ class InstrumentLedger(executor.builder.Scratch):
             "digest": ledger(dict(row, sha256="d" * 64)),
             "regression": ledger(dict(row, status="committed")),
             "unknown status": ledger(dict(row, status="invented")),
+            "non-string status": ledger(dict(row, status=[])),
         }
-        for name, edit in edits.items():
+        histories = {name: [ledger(row), edit, ledger(row)] for name, edit in edits.items()}
+        histories["spent to another spent status"] = [ledger(dict(row, status="run")),
+                                                       ledger(dict(row, status="frozen"))]
+        histories["malformed initial digest"] = [ledger(dict(row, sha256="d" * 63))]
+        for name, steps in histories.items():
             with self.subTest(change=name):
-                book, _ = self.main_ledger(name, [ledger(row), edit, ledger(row)], b"")
+                book, _ = self.main_ledger(name, steps, b"")
                 with self.assertRaises(ctl.GateRefusal):
                     self.read_ctl(book)
 
