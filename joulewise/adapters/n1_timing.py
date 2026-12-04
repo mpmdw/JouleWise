@@ -14,6 +14,7 @@ from joulewise.interfaces import RuntimeEvent
 
 ARMS = {"native": 0, "sync0": 0, "sync1000": 1000}
 PHASES = (0.0, 0.25, 0.5, 0.75)
+QUIET_WAIT_S = 0.65
 QUIET_RECORD_MIN = 3
 
 
@@ -53,7 +54,7 @@ def start_phase(
     now = clock.stamp()
     period = reference.period_s
     # Include the fixed quiet interval and select the first grid target after it.
-    earliest = now.epoch_s + 0.65
+    earliest = now.epoch_s + QUIET_WAIT_S
     fraction = (random.Random(options.seed).random()
                 if reference.method == "first_observed_record" else options.phase)
     origin = reference.epoch_s + fraction * period

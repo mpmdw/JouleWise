@@ -4,11 +4,13 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 import io
 from importlib.util import find_spec
+from itertools import takewhile
 import json
 import os
 from pathlib import Path
 import plistlib
 import random
+import re
 from statistics import median
 import tempfile
 from types import SimpleNamespace
@@ -18,7 +20,7 @@ from unittest.mock import patch
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
 from joulewise.adapters.n1_mlx import N1MlxAdapter
 from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter, phase_reference
-from joulewise.adapters.n1_timing import EdgeOptions, PhaseReference, start_phase, whole_quiet_records
+from joulewise.adapters.n1_timing import EdgeOptions, PhaseReference, QUIET_WAIT_S, start_phase, whole_quiet_records
 from joulewise.adapters.powermetrics import (
     PowermetricsTelemetryAdapter, anchor_records_from_powermetrics, parse_powermetrics_records,
 )
@@ -36,6 +38,7 @@ FROZEN = {"commit": "a" * 40, "paths": {"scripts/cadence_legs_runner.py": "b" * 
 WINDOW = [legs.parse_window(n1.BATCH_WINDOW)]
 SOAK_WINDOW = [legs.parse_window(n1.SOAK_WINDOW)]
 DATES = tuple(date(2026, 12, day) for day in (5, 5, 6, 6, 7))
+REGISTRATION = Path(__file__).resolve().parents[1] / "docs/registrations/n1_edge_v1.md"
 
 
 def epoch(local):
@@ -164,7 +167,8 @@ class TimingTests(unittest.TestCase):
 
     def test_row_uses_final_support_and_preserves_reference(self):
         native, _, _ = self.execute("native")
-        prefill = next(e.timestamp_s for e in native.events if e.event_type == "n1_timing" and e.phase == "prefill_start")
+        phase = next(e for e in native.events if e.event_type == "n1_timing" and e.phase == "prefill_start")
+        prefill = phase.timestamp_s
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             events = [{"event_type": event.event_type, "phase": event.phase, "metadata": event.metadata,
@@ -176,7 +180,8 @@ class TimingTests(unittest.TestCase):
                 "status": "bounded", "first_sample_end_point_epoch_s": support_start,
                 "admissible_lower_epoch_s": support_start - .01, "admissible_upper_epoch_s": support_start + .02,
             }}}))
-            (root / "power_trace.csv").write_text(
+            trace = root / "power_trace.csv"
+            trace.write_text(
                 "interval_start_s,interval_end_s\n"
                 f"999.95,1000.05\n1000.05,1000.2\n1000.05,1000.2\n1000.2,1000.35\n1000.35,{support_start}\n"
                 f"{support_start},{prefill + .15}\n"
@@ -191,22 +196,25 @@ class TimingTests(unittest.TestCase):
             self.assertEqual(row["stamps"]["prefill_start_s"], row["timing"]["prefill_start"]["epoch_s"])
             self.assertIsNone(row["ordering"])
 
-    def test_real_start_scheduling_preserves_e1_quiet_complete_cases(self):
+            trace.write_text("interval_start_s,interval_end_s\n"
+                             f"999.95,1000.15\n1000.15,1000.35\n1000.35,{support_start}\n"
+                             f"{support_start},{prefill + .15}\n")
+            self.assertEqual(n1_leg_runtime.timing_row(root)["whole_quiet_records"], 2)
+
+            quiet_start = phase.metadata["quiet_start_s"]
+            boundaries = [quiet_start + i * (prefill - quiet_start) / 5 for i in range(5)] + [prefill]
+            trace.write_text("interval_start_s,interval_end_s\n" + "".join(
+                f"{start},{end}\n" for start, end in zip(boundaries, boundaries[1:])
+            ) + f"{prefill},{prefill + .15}\n")
+            self.assertEqual(n1_leg_runtime.timing_row(root)["whole_quiet_records"], 5)
+
+    @staticmethod
+    def _scheduled_collections(count):
         roster = [spec for span in range(1, 5) for spec in n1.schedule(n1.MASTER_SEED, span)["legs"]]
         rng = random.Random(238)
-        waveform_rng = random.Random(243)
         epoch_start = 1_765_000_000.0
-        # The stand-alone harness always checks the registered quiet minima.
-        # When the paired registration is present, also run its frozen estimator.
-        paired_analysis = find_spec("joulewise.n1_edge_analysis") is not None
-        if paired_analysis:
-            from joulewise import n1_edge_analysis as analysis
-            from tests.test_n1_edge_analysis import profiles
-
-            toy_profiles = profiles(5.0)
-        for collection in range(128):
-            complete = Counter()
-            replay = []
+        for _ in range(count):
+            scheduled = []
             for spec in roster:
                 starts, ends = [], []
                 boundary = epoch_start
@@ -221,19 +229,52 @@ class TimingTests(unittest.TestCase):
                                            "projected_sampler_map", None, None)
                 options = EdgeOptions(spec["arm"], spec["phase_cmd"], spec["seed"])
                 stamp = start_phase(FakeClock(quiet_start), options, reference)
+                scheduled.append((spec, stamp, supports))
+            yield scheduled
+
+    def test_real_start_scheduling_preserves_e1_quiet_complete_cases(self):
+        self.assertEqual(QUIET_WAIT_S, 0.65)
+        if REGISTRATION.is_file():
+            with REGISTRATION.open(encoding="utf-8") as lines:
+                self.assertIsNotNone(next((line for line in lines if line.startswith("### 3.2 ")), None))
+                section = "".join(takewhile(lambda line: not line.startswith("#"), lines))
+            match = re.search(r"at\s+least\s+(\d+(?:\.\d+)?)\s+s\s+after quiet starts", section)
+            self.assertIsNotNone(match)
+            self.assertEqual(float(match[1]), QUIET_WAIT_S)
+
+        minimum_wait = float("inf")
+        for collection, scheduled in enumerate(self._scheduled_collections(128)):
+            complete = Counter()
+            for spec, stamp, supports in scheduled:
+                wait = stamp.timestamp_s - stamp.metadata["quiet_start_s"]
+                self.assertGreaterEqual(wait, QUIET_WAIT_S, (collection, spec["leg_id"]))
+                minimum_wait = min(minimum_wait, wait)
                 if whole_quiet_records(supports, stamp.metadata["quiet_start_s"], stamp.timestamp_s) >= 3:
                     complete[spec["model"], spec["workload"], spec["arm"]] += 1
-                if paired_analysis and collection < 32 and spec["arm"] in {"native", "sync1000"}:
+            for model, workload in n1.CELLS:
+                for arm in n1.ARMS:
+                    self.assertGreaterEqual(complete[model, workload, arm], 16, (collection, model, workload, arm))
+        self.assertLess(minimum_wait, QUIET_WAIT_S + 0.001)
+
+    def test_paired_estimator_with_real_start_scheduling(self):
+        if find_spec("joulewise.n1_edge_analysis") is None:
+            self.skipTest("paired #1008 analysis is absent from the harness checkout")
+        from joulewise import n1_edge_analysis as analysis
+        from tests.test_n1_edge_analysis import profiles
+
+        toy_profiles = profiles(5.0)
+        waveform_rng = random.Random(243)
+        for collection, scheduled in enumerate(self._scheduled_collections(32)):
+            replay = []
+            for spec, stamp, supports in scheduled:
+                if spec["arm"] in {"native", "sync1000"}:
                     profile = toy_profiles[spec["model"], spec["workload"]]
                     run = self._scheduled_e1_run(analysis, spec, profile, stamp, supports, waveform_rng)
                     analysis.compute_run_values(run)
                     replay.append(run)
             for model, workload in n1.CELLS:
-                for arm in n1.ARMS:
-                    self.assertGreaterEqual(complete[model, workload, arm], 16, (collection, model, workload, arm))
-                if replay:
-                    result = analysis.beta_for_pair(replay, (model, workload))
-                    self.assertTrue(result["estimable"], (collection, model, workload, result.get("reasons")))
+                result = analysis.beta_for_pair(replay, (model, workload))
+                self.assertTrue(result["estimable"], (collection, model, workload, result.get("reasons")))
 
     @staticmethod
     def _scheduled_e1_run(analysis, spec, profile, stamp, supports, rng):
@@ -625,6 +666,8 @@ class KitTests(unittest.TestCase):
         rows = {spec["leg_id"]: n1.run_row(spec, "completed") for spec in n1.schedule(n1.MASTER_SEED, 0)["legs"]}
         affected = next(leg_id for leg_id, row in rows.items() if row["arm"] == "sync1000")
         record = {"legs": [], "steps": [{"name": "soak", "rc": 0}], "soak_reference": "synthetic"}
+        phase_times = {"slot_phase_wall_s": {"benchmark": 180}, "stage_wall_s": {"warmup": 2},
+                       "request_phase_wall_s": {"prefill": 0.1}}
         for realized, overshoot, count, gap_pass, phase_pass in (
             (995, 5, 3, True, True), (1005, 0, 3, True, True), (1005.01, 5.01, 3, False, False),
             (994.99, 3, 3, False, True), (1000, 0, 2, True, False), (1000, 0, None, True, False),
@@ -635,6 +678,7 @@ class KitTests(unittest.TestCase):
                     attempt = output / "legs" / leg_id / "runtime"
                     attempt.mkdir(parents=True)
                     timing = {"realized_gap_ms": 1000, "phase_wait_overshoot_ms": 0, "whole_quiet_records": 3}
+                    timing.update(phase_times)
                     if affected == leg_id:
                         timing.update(realized_gap_ms=realized, phase_wait_overshoot_ms=overshoot, whole_quiet_records=count)
                     (attempt / "n1-timing.json").write_bytes(n1.encode(timing))
@@ -643,6 +687,8 @@ class KitTests(unittest.TestCase):
                 self.assertEqual(smoke["sync1000_gap_pass"], gap_pass)
                 self.assertEqual(smoke["quiet_records_pass"], count == 3)
                 self.assertEqual(smoke["phase_wait_pass"], phase_pass)
+                for run in smoke["runs"]:
+                    self.assertTrue({"slot_phase_wall_s", "benchmark_stage_wall_s", "request_phase_wall_s"}.isdisjoint(run))
 
     def test_legacy_runner_argv_bytes_unchanged(self):
         args = SimpleNamespace(python_bin=Path("/bin/python"), repo=Path("/repo"), kit=Path("/kit"),

@@ -691,9 +691,6 @@ def write_n1_smoke(output, record, runs):
             "disk_bytes": sum(item.stat().st_size for item in path.rglob("*")
                               if not item.is_symlink() and item.is_file()),
             "slot_wall_s": attempts[-1]["wall_s"] if attempts else None,
-            "slot_phase_wall_s": timing.get("slot_phase_wall_s"),
-            "benchmark_stage_wall_s": timing.get("stage_wall_s"),
-            "request_phase_wall_s": timing.get("request_phase_wall_s"),
             "preceding_cooldown": timing.get("cooldown"),
             "realized_gap_ms": gap,
             "sync1000_gap_pass": abs(gap - 1000) <= 5 if gap is not None and row["arm"] == "sync1000" else None,

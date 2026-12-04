@@ -109,3 +109,23 @@ executing reviewer, also authored the N1 specification.
 - M3. The operator uses the registered executable smoke gate's exit status
   and refusal code. Request timings stay with the recorder. The runbook
   records the #1008-before-#1007 merge order and the bracket limitation.
+
+## Round 4
+
+The Opus 5.5 executing delta gate at `df6778ce3` returned
+`ACCEPT_WITH_NITS`. Its report is
+`/Volumes/JW-EXT/scratch/op-gate-pr1007r3-1204/REPORT.md`. Ledger row 4
+combines that review with the lead's check of the narrow final-head delta.
+
+- LOW-1. `QUIET_WAIT_S` pins 0.65 s. The synthetic scheduler test requires
+  every wait to be at least 0.65 s and the shortest to be under 0.651 s.
+  The test checks registration §3.2 when present.
+  The gate's 0.55 s and 0.60 s substitutions (M11 and M12) both fail.
+- NIT-1. Synthetic timing traces test two whole records and a quiet
+  window whose first and last supports meet the stamped boundaries.
+- NIT-2. The S0 checks file carries the slot total. Request, benchmark
+  stage and slot phase durations stay in the recorder's timing sidecar.
+- NIT-3. The paired estimator replay is a separate test with a visible
+  skip until the paired registration analysis is present.
+
+LOW-2 remains on #1008's text lane with the lead.
