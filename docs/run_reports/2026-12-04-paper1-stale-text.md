@@ -34,3 +34,29 @@ between round labels and armed attempts. The fill owner owns the registered
 BYTES branches, comparer disclosure and Block 6 supplementary disclosures.
 The seat report has the full disposition by survey item. No decision-log
 or risk-register updates were needed.
+
+## Round 2
+
+The independent Opus 5.5 review returned CHANGES_REQUIRED on `5a9cc14de`.
+RL-237 at `ddcece181` resolves F1. The manuscript quotes registration §10
+verbatim, follows it with the ruled description of the implemented error
+control and points to the Part 2 writer's family table. The post-release
+BYTES deviation log records the narrower claim. The event B tree remains the
+source for the frozen implementation and release-time log.
+
+- F2, F5 and F6 restore Conditionality, branch selection by issued fields
+  and the registered-analysis fill instruction.
+- F3 returns Figure 3's lead-in to the timeline writer and aligns the boundary
+  labels with #997. The rebase onto the merged #991 keeps its collection cutoff
+  and the planned-rotation reference in §7.2.
+- F4 renders the issued refusal reason, including either insufficient
+  degrees of freedom or an analysis error. RUN_STATE item 714 dates delivery
+  of the released outputs to the Air after the original edit. This round
+  used the public code, ruling and review while blind to stage-2 outputs.
+- F7–F9 correct the ruling and source pointers and restore the estimator
+  references. Table 6's caption remains with the Part 1 interpretation
+  writer. The timeline writer can cite the new public row in Table E2.
+
+The explicit Paper 1 HTML build and Markdown structure check passed. The
+baseline abstract emphasis advisory remains. The regenerated FILL index
+records the shifted lines. Every existing FILL marker and ID is intact.
