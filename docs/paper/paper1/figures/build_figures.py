@@ -21,8 +21,9 @@ def T(x,y,t,c='s',a='start'): return f'<text x="{x}" y="{y}" class="{c}" text-an
 def R(x,y,w,h,c='box',rx=4): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" class="{c}" rx="{rx}"/>'
 def L(x1,y1,x2,y2,c='line'): return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" class="{c}"/>'
 
-# Fig 1 phase split
-b=[T(20,26,'Phase split by time overlap, and the energy moved when an edge moves','t')]
+# Fig 1: (a) phase split by overlap; (b) the method chain of Section 4, from records to the claim gate
+# (gap survey 2026-12-04 task 2; every box restates a Section 4 definition, no measured data).
+b=[T(20,26,'(a) Phase split by time overlap, and the energy moved when an edge moves','t')]
 x0,y0=80,300  # axis origin
 b.append(L(x0,y0,860,y0)); b.append(L(x0,y0,x0,60))
 b.append(T(880,y0+4,'time','s','end')); b.append(f'<text x="30" y="180" class="s" transform="rotate(-90 30 180)" text-anchor="middle">average power</text>')
@@ -40,7 +41,25 @@ b.append(T(570,366,'in proportion to its time overlap with each.','xs'))
 b.append(T(570,382,'Hatched: energy reassigned if the edge moves by g.','xs'))
 b.append(R(80,330,450,64,'box')); b.append(T(90,350,'Assigned prefill energy = sum over records of power × overlap.','xs'))
 b.append(T(90,366,'Moving an edge moves energy between phases; the request','xs')); b.append(T(90,382,'total is unchanged. Power within a record is unknown.','xs'))
-svg('fig_p1_phase_split.svg',900,420,'\n'.join(b),'Phase split by overlap, schematic')
+b.append(T(20,432,'(b) From power records to a claim: what each step adds, and what decides','t'))
+steps=[('1 · Records → phase energy','blue',['Each record\'s energy is shared between','phases by time overlap (panel a); gross;','a phase needs at least three records.'],'Section 4.1'),
+       ('2 · Edge timing','blue',['Pulse captures give b; the clock fit gives','m and s; each edge lies within ±g = b + s.','First-kind bound: the most a run\'s energy','can move over those edge and trace shifts.'],'Section 4.2'),
+       ('3 · Kept units → reported cell','blue',['10 repeats and 10 null quads; at least','five kept units per stratum. Interval','m ± (h + B): scatter h plus averaged bounds','B. Attribution floor printed beside it.'],'Sections 4.3, 4.4 · Table 2'),
+       ('4 · Null runs → floor gate','blue',['Point floor, widened over the timing','corners, small-sample guard, plus the','drift allowance. R = corner ÷ point','decides only the dominance branch.'],'Sections 4.5–4.7 · Tables 3, 4'),
+       ('5 · Contrast quads → outcome word','orange',['d̄ over at least five kept quads;','metrology interval; decision interval','adds D; Holm over the two contrasts;','|d̄| compared with the floor gate.'],'Section 4.8 · Table 5'),
+       ('6 · Claim gate','orange',['L2 only if direction supported, in the','registered direction, not verdict-','influential and confirmatory;','otherwise the result is stated at L1.'],'Section 4.8 · Table 5')]
+bx=[20,315,610]; by=[450,600]; bw,bh=280,112
+for i,(head,c,lines,foot) in enumerate(steps):
+    x,y=bx[i%3],by[i//3]
+    b.append(R(x,y,bw,bh,c))
+    b.append(f'<text x="{x+10}" y="{y+18}" class="s" text-anchor="start" style="font-weight:bold">{head}</text>')
+    for k,ln in enumerate(lines): b.append(T(x+10,y+36+k*14,ln,'xs'))
+    b.append(T(x+bw-10,y+bh-8,foot,'note','end'))
+    if i%3<2: b.append(f'<path d="M{x+bw} {y+bh/2} L{x+bw+15} {y+bh/2}" class="arrow"/>')
+b.append(f'<path d="M{bx[2]+bw/2} {by[0]+bh} L{bx[2]+bw/2} {by[0]+bh+19} L{bx[0]+bw/2} {by[0]+bh+19} L{bx[0]+bw/2} {by[1]}" class="arrow"/>')
+b.append(T(20,740,'Steps 1 to 4 estimate (blue); steps 5 and 6 decide (orange). The attribution floor and the dominance ratios are printed','xs'))
+b.append(T(20,756,'beside the results and decide no contrast. Table M1 lists, for each printed quantity, its inputs, its table and what it decides.','xs'))
+svg('fig_p1_phase_split.svg',900,790,'\n'.join(b),'Phase split by overlap, and the method chain from records to the claim gate, schematic')
 
 # Fig 2 session shape
 b=[T(20,26,'Shape of one measurement session (identical in every pack)','t')]
