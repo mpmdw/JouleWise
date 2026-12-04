@@ -358,3 +358,105 @@ The merge keeps this PR's text, as round 3 recommended, and adds #997's "(Sectio
 **Disclosures.**
 - The merge-tree output again printed PR #998's §6.9, which repeats Part 1 decision intervals already in the paper, and the merge diff of `dc3783fd1` listed PR #997's validity tables. Neither was used.
 - No custody, stage-1, release, stream or events file was opened, and no SSH was used. `RUN_STATE.md` and `TASK_QUEUE.md` equal main's.
+
+## Round 5 (lead's brief, 2026-12-04 14:30 PST; review sol-review-pr1005r2-1204)
+
+The lead's brief is the last writer round, granted as a round-cap exception. It applies the second Sol review
+(`/Volumes/JW-EXT/scratch/sol-review-pr1005r2-1204/REPORT.md`, CHANGES_REQUIRED at `f02870350`) and uses its
+replacement text. Commits:
+- `46dedd0c8`: the round-5 edits.
+- `3a29322aa`: merge of main `c48502ded` (PRs #999, #1012 and #1010). PR #999 merged before this PR, so this PR
+  resolves the conflicts with it, as the brief directs ("whichever merges later resolves them").
+- The commit that adds this section: one stale comment in §7.2, the H1 sidecar's predictor names, and the
+  regenerated index.
+
+Line numbers below are at the commit that adds this section.
+
+**Blind status.** No BYTES value was read. Sources:
+- the review;
+- the research lead's cold read (`/Volumes/JW-EXT/scratch/mythos-p1-coldread-1204/REPORT.md`), for its line references;
+- the frozen evaluator's no-answer reasons (`joulewise/bytes_analysis.py` at `f6304fcba`, code only);
+- registration §1's known-bytes sentence at `d7098081d` (line 45), which the paper already quoted in Appendix C;
+- PR #999's Appendix E as merged on main.
+
+**Dispositions of the review's ten findings.**
+
+| Finding | Disposition | Where |
+| --- | --- | --- |
+| R1 HIGH: physical-read and component claims | **Fixed in the regions this PR edits**, with the review's text. The known-bytes sentences replace registered text (registration §1; RL-201 §1.3), so they are recorded as deviation row 5, ruling id pending. **Not changed**, because this PR does not edit those regions: the introduction (:67), contribution (:131), scope (:146) and background (:219) sites, and the cold read's L62, L126 and L141. W1's "bytes read per pass" is unchanged too: RL-239 keeps W1's first sentence, and the review says that change needs the ruling owner. | Abstract 42; §3.3 383 and 390; §7.1 1474-1477 (the registered question follows as an attributed quotation, as R1 allows); §9 2825; Appendix C 3105; `DEVIATION-LOG.md` row 5 (line 13); H1 sidecar ("format-derived bytes per pass, resident weight storage and decode time"; "the bytes line") |
+| R2 MED: "decide the test" | **Fixed**, verbatim. The registered dense-model sentence follows unchanged. | 1815 |
+| R3 MED: #994's causal H2 label | **Deferred to PR #994's lane** (the brief). | — |
+| R4 MED: no-answer paths | **Figure part fixed.** The sidecar prints the evaluator's reason in the review's two sentences, an unavailable word prints as "no H1 word", and an unknown reason raises. A new test covers both reasons, the word status and the unknown reason, on the panel and through a loaded fixture. **Deferred:** #994's conclusion paths to its lane; the scaffold (:319, :400-404) to its owner. | `scripts/bytes_figures.py` 42-49, 272, 277-285; `tests/test_bytes_figures.py` 184 |
+| R5 MED: Table 10 and FITRANGE fill outputs | **Deferred to PR #994's lane** (the brief's "#994 fill findings"). The review says the draft placeholders can remain in #1005 as acceptance conditions for the fill. Its first two bullets would replace two sentences of Table 10's caption, which this PR owns. They are not applied; see "For the lead". | — |
+| R6 LOW: quotation bytes and envelope | **Fixed.** Each ruled text is one line, byte-equal to the template, at every print site in §7.5 and Appendix C. AWb is "⟨Boundary⟩." followed by the unchanged sentence. A2 keeps its long FILL marker and W5 its LOGR fill, which the review allows at fill time; the template records both. The sidecar names the envelope once. S2's caption has the review's two sentences. | AWb 2045; sidecar line 1; S2 3515; `drafts/rl239-branch-template.md` |
+| R7 LOW: exploratory heading and place | **Fixed.** The heading is `### Exploratory analyses (added in response to review)`, the same line as PR #998's Part 1 heading. The review proposed `####`, but the brief requires exactly Part 1's heading. The block follows §7.5's agreement paragraph and points once to Part 1's block, which arrives with PR #998. | 2262-2263 |
+| R8 MED: #998 and #999 conflicts | **#999: resolved in `3a29322aa`**, as R8 specifies (below). **#998: not pre-resolved**, as the brief directs; whichever merges later resolves it. | 3255, 3503 |
+| R9 MED: ledger rows 1, 4 and 5 | **Evidenced by this report** (below). Rows 2 and 3 carry the final head. | — |
+| R10 NIT: deviation row 3 | **Fixed**, verbatim. | `DEVIATION-LOG.md` line 11 |
+
+**Merge of `c48502ded` at `3a29322aa`.**
+- **Conflict.** Both sides appended a section after D.7. Appendix E comes first (3255) and "Supplementary figures"
+  after it (3503), as R8 specifies. The build puts both in the supplement, because an "Appendix" heading moves
+  everything after it there.
+- **Table E2 (3325-3326).** PR #999's comment set two rows (RL-239 and RL-243) to print once PR #1005 carried the
+  branch texts and the RL-239 deviation row. Both are now on this branch, so the rows print after the RL-237 row,
+  with the cells exactly as that comment set them. FACT T04 now numbers the group row (33), and the comment records
+  the merge in place of the pending condition. **The lead should confirm.**
+- **§7.2 comment (1507-1509).** It said the §3.3 opening "still says" that memory energy is split. It now says that
+  round 5 replaced that opening.
+- **Other checks.** `fill_index.md` was regenerated ("76 57 66 58"). `RUN_STATE.md` and `TASK_QUEUE.md` equal
+  main's bytes.
+
+**Gate-ledger evidence for rows 1, 4 and 5**, as the brief assigns it.
+- **Row 1, independent review by a non-author with a lens that executes the code.** Two Sol reviews (gpt-6.1-sol),
+  neither by this PR's author:
+  - `sol-review-pr1005-1204` (`/Volumes/JW-EXT/scratch/sol-review-pr1005-1204/REPORT.md`): 12 findings,
+    CHANGES_REQUIRED at `250b354c7`. It ran `scripts/check_gate_ledger.py` against the PR body and head. It also
+    executed synthetic probes of the frozen H1 functions (precedence, overlap, missing fit lines, rest answers, null
+    ratios), an H2 collinearity probe and a PDF-partition probe on synthetic Pandoc nodes.
+  - `sol-review-pr1005r2-1204`: 10 findings, CHANGES_REQUIRED at `f02870350`. It ran 66 focused fill-source,
+    consistency and gate-ledger tests. It also executed synthetic probes of the frozen H1 functions, the evaluator's
+    routing, the figure caption producer and the Pandoc partition.
+- **Row 4, cold final pass on claims.** The two reviews above read the claims cold; neither had seen the stage-2
+  outputs. The lead adds a delta check of the round-5 head before merging, and records that check; this report
+  cannot record it in advance. No Fable pass was run for this row.
+- **Row 5, findings dispositioned.**
+  - The first review's 12 findings: the Round 3 table above. The second review's "Disposition of the prior review's
+    12 findings" marks 2, 3, 4, 9 and 11 fixed and the rest partial. It routes each remainder to its own finding
+    R1 to R10.
+  - The second review's ten findings: the table above.
+
+**Verification at the commit that adds this section.**
+- **Tests:** 57 targeted tests pass, 11 skipped. They are the two working-paper fill tests,
+  `tests.test_paper1_fill_sources`, `tests.test_paper1_consistency`, `tests.test_bytes_figures` and
+  `tests.test_p1_explore`. The skipped tests need Matplotlib, which this shell lacks.
+- **Ruled-text check:** the seat script `tmp/r4/check_rl243_r5.py` passes every check.
+  - Each ruled text appears byte for byte, with no whitespace normalization, at its expected count.
+  - AWb is "⟨Boundary⟩. " followed by the conditional sentence.
+  - The exploratory heading line is exact.
+  - The envelope term appears once.
+- **Index:** `build_fill_index.py --stdout` equals the committed index.
+- **`check_markdown.py`:** the same 2 expected missing assets (`bytes-h1.pdf` and `bytes-h2.pdf`).
+- **`licence_check_b5.py`:** two Part 1 findings (L935 and L1237). The same two are on main `c48502ded` (L932 and L1234).
+- **Diff:** `git diff --check` is clean.
+- **Structure against the merged build** (seat driver, pandoc 3.1.3):
+  - Draft passes: 57 FILLs, 31 tables, 10 figures.
+  - `--final` on the synthetic copy passes: 34 tables, with S1 and S2 in the supplement.
+  - Appendix E's five tables account for the rise from 26 and 29.
+
+**For the lead.**
+- **Ledger rows 1, 4 and 5** point to this report. Row 4 rests on the two Sol reviews and your delta check, not on a Fable pass. Please record the delta check when you make it.
+- **Ruling ids.** Deviation rows 4 and 5 have none yet. Row 5 replaces registered text, the known-bytes sentence of registration §1 / RL-201 §1.3, under your round-5 decision. The deciding lead had read the outputs, and the row says so.
+- **Table E2's two new rows** come from PR #999's own instruction. They are the only edit in #999's region beyond the conflict resolution.
+- **R5's Table 10 sentences** ("The primary fit uses every model with a point. …" and "A printed two-pass sensitivity line gives the number of intervals it emits …") are manuscript text in this PR's region. Per the brief, they went to #994's lane unapplied. Whoever lands the fill needs them in `paper1.md`.
+- **R1 sites left unchanged:**
+  - W1's "bytes read per pass" (1981), which needs the ruling owner;
+  - :67, :131, :146 and :219, and the cold read's L62, L126 and L141;
+  - abstract line 25, "the weights each token reads", which R1 did not name.
+- **Untested here:** the S2 plot label change in `scripts/bytes_figures.py`. Matplotlib is missing locally, and hosted CI also skips those tests.
+- **Carried from round 4:** the §7.2 merge choice, and the scaffold (C7-R; also R4's scaffold bullet).
+- **Merge order:** PR #998 still conflicts with this branch. RL-243 decision 7 still needs this PR on main before PR #994's fill merges.
+
+**Disclosures.**
+- The cold read was read for its line references to manuscript prose.
+- No custody, stage-1, release, stream or events file was opened, and no SSH was used. `RUN_STATE.md` and `TASK_QUEUE.md` equal main's.

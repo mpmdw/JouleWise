@@ -1504,8 +1504,9 @@ replaced the sentence "so the energy of reading memory is split: the chip's shar
 memory chips' share only in the rest." PR #997 (merged at dc3783fd1; its MED-3, 10:25 PST) kept that sentence
 and qualified it as "an allocation by boundary, not a measured split"; the two edits were made without sight of
 each other. In merging main (round 4) this paragraph keeps the PR #1005 decision and takes #997's section
-reference; the choice is flagged to the lead. The §3.3 opening (RL-201 §1.3, ruled text) still says the
-energy of reading memory is split between the rails and the rest; it is left for the ruling owner. -->
+reference; the choice is flagged to the lead. The §3.3 opening (RL-201 §1.3, ruled text) said the energy of
+reading memory is split between the rails and the rest; the lead's round-5 decision on PR #1005 (2026-12-04 14:30;
+review sol-review-pr1005r2-1204 R1) replaced it, as Section 3.3's comment records. -->
 
 **Models.** Table 7 lists ten 4-bit or 8-bit MLX checkpoints. The frozen manifest identified in its caption records
 the checkpoint revisions. The **fit set** is three dense models, Qwen3-1.7B, Qwen3-4B and Qwen3-8B, used to fit the rival lines. The seven **held-out** models
