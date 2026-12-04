@@ -17,7 +17,9 @@ needs no energy, and it stays **UNSIGNED** text until ctl's final manifest is co
 
 ### 0.1 Preconditions for the chair's read
 
-- [ ] `lm-inst-01`'s `PUBLIC.json` is on `main`, with A14's VERIFIED notice: ⟨item⟩.
+- [ ] `lm-inst-01`'s `PUBLIC.json` is on `main`, with A14 §3.2's ON-MAIN notice: ⟨item⟩. That notice is checked
+      right after publication and is not a cutoff decision. Nothing here waits for the cutoff: in or out is
+      decided once after it, for B23 and the paper only (A14 §3.3).
 - [ ] Freeze 2 is in effect (RS614), so the cold pass's stanza is now effective (RLD:22466).
 - [ ] `n_interval_ledger_mismatch` = ⟨⟩. If it is above zero, the chair rules on it first: no number from the look
       is used until then (RLD:23382).
@@ -77,9 +79,10 @@ chair (RLD:23889-23891).
 
 - [ ] Every contributing leg's anchor is `bounded`. The lag prints plainly.
 - [ ] Some contributing leg's anchor is not `bounded`. **Either** the lag prints with its placement method beside
-      it: "⟨lag⟩ (rail trace placed by ⟨method⟩)". **Or** it is withheld: "withheld: the rail trace's placement is not
-      bounded for ⟨n⟩ contributing legs". The choice does not depend on the lag's value. Both quoted forms are this
-      packet's template wording: RLD:29303 fixes the choice and its reason, not these words.
+      it: "⟨lag⟩ (rail trace placed by ⟨method⟩)". **Or** it is withheld:
+      "withheld: the rail trace's placement is not bounded for ⟨n⟩ contributing legs".
+      The choice does not depend on the lag's value. Both quoted forms are this packet's template wording:
+      RLD:29303 fixes the choice and its reason, not these words.
 
 ### I.3 Null cases (RL-190 §3.9, RLD:22513-22522)
 

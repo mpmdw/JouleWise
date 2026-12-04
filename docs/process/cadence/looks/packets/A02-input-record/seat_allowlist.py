@@ -2,10 +2,10 @@
 """The once-only review seat's read allowlist for ``lm-inst-01`` (RL-232 section 1.1 items 3 and 4), built from the
 input record as launched.
 
-What the profile allows is RL-232 section 1.1 item 3's (RLD:29090), in paraphrase: under any custody root,
-directory names, each span's receipt, each rostered leg's leg record, the 18 inventories and row 7's files; one
-canary beside the receipts, off the list. Item 4 (RLD:29091) has the fresh Mythos reader check the profile against
-item 3 and the seat's ``files_opened`` against the profile.
+What the profile allows is RL-232 section 1.1 item 3's (RLD:29090), in paraphrase (not a quotation): under any
+custody root, directory names, each span's receipt, each rostered leg's leg record, the 18 inventories and row 7's
+files; one canary beside the receipts, off the list. Item 4 (RLD:29091) has the fresh Mythos reader check the
+profile against item 3 and the seat's ``files_opened`` against the profile.
 
 The record is read through its own validator, ``joulewise.cadence_looks.inst01_span_index.load_record`` (PR #988),
 from the checkout this file sits in. So the index is the one ``INDEX_SHA256`` closes, and row 7 has one Q1 record
@@ -14,19 +14,29 @@ opens, lists and stats nothing under any root. A root is a string here. It print
 inventory or stream.
 
     python3 -I -B seat_allowlist.py build --record LAUNCH_RECORD --span-dirs SPAN_DIRS \\
-        --restore-root DIR --sums-root DIR --evidence-root DIR --canary ABS --control ABS [--control ABS ...] \\
-        [--sentinel ABS ...] [--deny-root DIR ...] [--draft]
+        --restore-root DIR --sums-root DIR --evidence-root DIR --canary ABS [--deny-root DIR ...]
+    python3 -I -B seat_allowlist.py build --rehearsal ... --canary ABS --control ABS ... [--sentinel ABS ...]
     python3 -I -B seat_allowlist.py check --allowlist ALLOWLIST PATH ...
     python3 -I -B seat_allowlist.py check --allowlist ALLOWLIST --launch-record LAUNCH_RECORD --files-opened FINAL
 
 ``build`` writes the canonical allowlist (sorted keys, no spaces, UTF-8, one newline) to stdout and its sha256 to
 stderr. ``SPAN_DIRS`` is a JSON object mapping each attempt ID to the exact restore directory the lead's projection
-found for it. Only those directories are allowed, so a second stamped directory for a span is not. Controls are
-synthetic files the profile must let the seat read, one beside the canary and one beside each sentinel (see
-``deny_canary.py``). The canary and the sentinels must end up off the list. Every fixture is under one of the three
-roots; nothing is staged under a deny root. ``--draft`` builds from a record whose
-``row7.records`` is still ``TODO_LEAD``, or without ``--span-dirs``. A draft allowlist is never launched, and
-``check --files-opened`` refuses it.
+found for it. Only those directories are allowed, so a second stamped directory for a span is not. Every rule
+carries its exact path. ``peer`` is the receipt beside the canary: ``deny_canary.py matrix`` asks the witness that
+the profile allows it, as same-parent evidence, and never opens it.
+
+There are three modes:
+
+- **launch** (the default) is the allowlist the seat runs under, on the reviewed copy. It carries the ruled list
+  and the one canary, and nothing else: no synthetic control and no sentinel, because neither is on RL-232's list.
+- **rehearsal** (``--rehearsal``) is for the lead's rehearsal on a synthetic tree with the same layout, outside
+  every custody root. It adds a synthetic control, which the profile must let the seat read, beside the canary and
+  beside each sentinel. The sentinels stay off the list.
+- **draft** (``--draft``) builds from a record whose ``row7.records`` is still ``TODO_LEAD``, or without
+  ``--span-dirs``.
+
+Neither a rehearsal nor a draft allowlist is ever launched, and ``check --files-opened`` refuses both. Every fixture
+is under one of the three roots. Nothing is staged under a deny root.
 
 ``check`` with paths classifies each one: ``ALLOWED <rule>``, ``OUTSIDE`` (under no root) or ``NOT ALLOWED
 <why>``. This classifies only; it is no evidence of enforcement. ``check --files-opened`` is the reader's account
@@ -53,7 +63,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 from joulewise.cadence_looks import inst01_span_index as si  # noqa: E402  (the record's own reader, PR #988)
 
-SCHEMA = "joulewise.lm_inst_01_review_seat_allowlist.v2"
+SCHEMA = "joulewise.lm_inst_01_review_seat_allowlist.v3"
 RULING = "RL-232 section 1.1 item 3 (RLD:29090)"
 ROW7_ROLES = ("q1", "desk_final", "hand_table")
 ROOT_NAMES = ("restore", "sums", "evidence")
@@ -64,6 +74,7 @@ CANARY_NAME = re.compile(r"CANARY-lm-inst-01-review\.txt")
 SENTINEL_NAME = re.compile(rf"SENTINEL-lm-inst-01-{TAG}\.txt")
 CONTROL_NAME = re.compile(rf"CONTROL-lm-inst-01-{TAG}\.txt")
 STAMP = r"(?:-[0-9]{8}T[0-9]{6}Z)?"     # draft only: RL-230 section 1.3 row 1 (RLD:28597)
+MODES = ("launch", "rehearsal", "draft")
 
 
 class Refused(Exception):
@@ -141,7 +152,11 @@ def _span_dirs(raw, rows):
     return doc
 
 
-def build(record_raw, *, span_dirs_raw, restore, sums, evidence, canary, controls, sentinels, deny_roots, draft):
+def build(record_raw, *, span_dirs_raw, restore, sums, evidence, canary, controls, sentinels, deny_roots,
+          mode="launch"):
+    if mode not in MODES:
+        _refuse(f"mode {mode!r}: one of {', '.join(MODES)}")
+    draft = mode == "draft"
     doc = _load(record_raw, "--record")
     rows = doc["span_index"]
     roots = {"restore": _absolute(restore, "--restore-root"), "sums": _absolute(sums, "--sums-root"),
@@ -159,6 +174,9 @@ def build(record_raw, *, span_dirs_raw, restore, sums, evidence, canary, control
                 "pass --draft)")
     if span_dirs_raw is None and not draft:
         _refuse("--span-dirs is required: a launched allowlist names each span's exact restore directory")
+    if mode == "launch" and (controls or sentinels):
+        _refuse("a launched allowlist carries the ruled list and the one canary only: controls and sentinels "
+                "belong to the rehearsal (--rehearsal), on a synthetic tree")
     directories = _span_dirs(span_dirs_raw, rows) if span_dirs_raw is not None else None
     restore_re = re.escape(roots["restore"])
     rules = []
@@ -166,38 +184,55 @@ def build(record_raw, *, span_dirs_raw, restore, sums, evidence, canary, control
         attempt = row["attempt_id"]
         span_dir = (f"{restore_re}/{re.escape(directories[attempt])}" if directories is not None
                     else f"{restore_re}/{re.escape(attempt)}{STAMP}")
-        rules.append({"rule": "receipt", "span_id": attempt, "pattern": f"^{span_dir}/runner_receipt\\.json$"})
+        exact = f"{roots['restore']}/{directories[attempt]}" if directories is not None else None
+        rules.append(_rule({"rule": "receipt", "span_id": attempt,
+                            "pattern": f"^{span_dir}/runner_receipt\\.json$"},
+                           exact and f"{exact}/runner_receipt.json"))
         for leg in row["legs"]:
-            rules.append({"rule": "leg_record", "span_id": attempt, "leg_id": leg,
-                          "pattern": f"^{span_dir}/legs/{leg}/leg_record\\.json$"})
-        rules.append({"rule": "inventory", "span_id": attempt,
-                      "pattern": f"^{re.escape(roots['sums'])}/{re.escape(attempt)}\\.SHA256SUMS$"})
+            rules.append(_rule({"rule": "leg_record", "span_id": attempt, "leg_id": leg,
+                                "pattern": f"^{span_dir}/legs/{leg}/leg_record\\.json$"},
+                               exact and f"{exact}/legs/{leg}/leg_record.json"))
+        inventory = f"{roots['sums']}/{attempt}.SHA256SUMS"
+        rules.append(_rule({"rule": "inventory", "span_id": attempt,
+                            "pattern": f"^{re.escape(inventory)}$"}, inventory))
     for record in row7["records"] if written else ():
         for role in ROW7_ROLES:
             if record[role] is not None:
                 path = roots["evidence"] + "/" + _relative(record[role]["path"], f"row7 {role} path")
-                rules.append({"rule": f"row7.{role}", "span_id": record["span_id"],
-                              "pattern": f"^{re.escape(path)}$"})
+                rules.append(_rule({"rule": f"row7.{role}", "span_id": record["span_id"],
+                                    "pattern": f"^{re.escape(path)}$"}, path))
     allowlist = {
-        "schema": SCHEMA, "look_id": si.LOOK_ID, "ruling": RULING, "draft": bool(draft or not written
-                                                                               or directories is None),
+        "schema": SCHEMA, "look_id": si.LOOK_ID, "ruling": RULING,
+        "mode": "draft" if draft or not written or directories is None else mode,
         "input_record_sha256": hashlib.sha256(record_raw).hexdigest(),
         "span_dirs_sha256": hashlib.sha256(span_dirs_raw).hexdigest() if span_dirs_raw is not None else None,
         "span_directories": directories, "roots": roots, "deny_roots": denied,
         "canary": _absolute(canary, "--canary"),
+        "peer": _parent(_absolute(canary, "--canary")) + "/runner_receipt.json",
         "controls": sorted(_absolute(path, "--control") for path in controls),
         "sentinels": sorted(_absolute(path, "--sentinel") for path in sentinels),
         "directories": "the names of directories under the three roots may be listed; no file content",
         "files": rules,
     }
     _check_fixtures(allowlist, rows)
+    if allowlist["mode"] != "draft" and not any(rule.get("path") == allowlist["peer"] for rule in rules
+                                                if rule["rule"] == "receipt"):
+        _refuse("--canary: its span's receipt is not on the list beside it")
     return canonical(allowlist)
 
 
+def _rule(rule, path):
+    """A rule with its exact path, when the path is exact (always, outside a draft without span directories)."""
+    if path is not None:
+        rule["path"] = path
+    return rule
+
+
 def _check_fixtures(allowlist, rows):
-    """The canary sits directly in one span's restore directory, off the list; each sentinel is under one of the
-    three roots and off the list; each control is under one of the three roots and shares a directory with the canary
-    or a sentinel; every off-list fixture has a control beside it. No fixture is under a deny root."""
+    """The canary sits directly in one span's restore directory, off the list. In a rehearsal (or a draft that names
+    any), each sentinel is under one of the three roots and off the list, each control is under one of the three
+    roots and shares a directory with the canary or a sentinel, and every off-list fixture has a control beside it.
+    A launch names none. No fixture is under a deny root."""
     canary, controls, sentinels = allowlist["canary"], allowlist["controls"], allowlist["sentinels"]
     if not CANARY_NAME.fullmatch(canary.rsplit("/", 1)[1]):
         _refuse("--canary: named CANARY-lm-inst-01-review.txt")
@@ -211,8 +246,8 @@ def _check_fixtures(allowlist, rows):
         beside = bool(name) and "/" not in name and any(si.directory_fits(name, row["attempt_id"]) for row in rows)
     if not beside:
         _refuse("--canary: directly inside one span's restore directory, beside its receipt")
-    if not controls:
-        _refuse("--control: at least the one beside the canary")
+    if allowlist["mode"] == "rehearsal" and not controls:
+        _refuse("--control: a rehearsal needs at least the one beside the canary")
     if len(set(controls)) != len(controls) or len(set(sentinels)) != len(sentinels):
         _refuse("a control or sentinel is named twice")
     # Nothing is staged under a deny root: it stays refused whole, and is probed by policy query only.
@@ -228,7 +263,7 @@ def _check_fixtures(allowlist, rows):
         _refuse("a control is also the canary or a sentinel")
     parents = {_parent(path) for path in off_list}
     for path in off_list:
-        if not any(_parent(control) == _parent(path) for control in controls):
+        if (controls or sentinels) and not any(_parent(control) == _parent(path) for control in controls):
             _refuse(f"{path}: no control beside it")
     for path in controls:
         if _parent(path) not in parents:
@@ -294,8 +329,8 @@ def _chain_same(launch, final):
 def files_opened(allowlist, launch_raw, final_raw):
     """The final record's ``files_opened`` as absolute paths, after binding the final record to the launch-time
     record and to the launched allowlist."""
-    if allowlist.get("draft") is not False:
-        _refuse("--allowlist: a draft allowlist is never the one launched")
+    if allowlist.get("mode") != "launch":
+        _refuse(f"--allowlist: a {allowlist.get('mode')} allowlist is never the one launched")
     if hashlib.sha256(launch_raw).hexdigest() != allowlist.get("input_record_sha256"):
         _refuse("--launch-record: not the record this allowlist was built from")
     launch = _load(launch_raw, "--launch-record")
@@ -336,7 +371,9 @@ def main(argv=None):
     one.add_argument("--control", action="append", default=[], help="absolute path of a control (synthetic)")
     one.add_argument("--sentinel", action="append", default=[], help="absolute path of a sentinel (synthetic)")
     one.add_argument("--deny-root", action="append", default=[], help="another custody root: nothing under it")
-    one.add_argument("--draft", action="store_true")
+    modes = one.add_mutually_exclusive_group()
+    modes.add_argument("--draft", action="store_true")
+    modes.add_argument("--rehearsal", action="store_true", help="a synthetic tree: controls and sentinels allowed")
     two = sub.add_parser("check", allow_abbrev=False)
     two.add_argument("--allowlist", required=True)
     two.add_argument("--launch-record")
@@ -351,7 +388,8 @@ def main(argv=None):
             payload = build(_read(args.record), span_dirs_raw=_read(args.span_dirs) if args.span_dirs else None,
                             restore=args.restore_root, sums=args.sums_root, evidence=args.evidence_root,
                             canary=args.canary, controls=args.control, sentinels=args.sentinel,
-                            deny_roots=args.deny_root, draft=args.draft)
+                            deny_roots=args.deny_root,
+                            mode="draft" if args.draft else "rehearsal" if args.rehearsal else "launch")
             sys.stdout.buffer.write(payload)
             sys.stdout.flush()
             sys.stderr.write(f"allowlist sha256 {hashlib.sha256(payload).hexdigest()}\n")

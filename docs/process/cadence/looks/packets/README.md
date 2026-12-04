@@ -30,13 +30,18 @@ A11–12, A13, A14a/b, A15+B21, B22, B23). That snapshot numbers steps by RL-230
 ## Cites
 
 - `RLD:n` is a line of `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md` on
-  `audit/2026-11-10-fable` at `64a14f5de`. Lines 1-29548 are byte-identical at `492c636b37`, which the planning
-  snapshot cites. RL-236a is appended at RLD:29550-29563.
+  `audit/2026-11-10-fable` at `a3146cc11`. The log is append-only: lines 1-29563 are the same at `64a14f5de` (the
+  first round's pin) and lines 1-29667 at `80b0b0b06`. Lines 1-29548 are byte-identical at `492c636b37`, which the
+  planning snapshot cites. RL-236a is at RLD:29550-29563. RL-240, the "control in, idle noise out" state, is at
+  RLD:29657-29667, and RL-241, S-8's fourth sentence, at RLD:29669-29675. The lead ruled both for the research lead
+  on 2026-12-04, and both are pending Mythos 5.2's batch review after 2026-12-07 21:00 PST.
 - `RS<n>` is RUN_STATE item n on `main` at `1e77a4f71`. RS713 is Ed's Paper 1 cutoff, **2026-12-14 23:59:59 PST**
   (2026-12-15T07:59:59Z). It is each look's cutoff unless Ed's words in RUN_STATE move it for that look before that
   look's reservation (RLD:28699). Each look's controlling item is recorded before its own reservation: A10 row 9
   for the instrument, B22 §1 row 14 for ctl. A look is in if its `PUBLIC.json` is on `main` **at** its deadline,
-  which [`cutoff_state.py`](cutoff_state.py) reads from GitHub's activity log (A14 §3.2).
+  which [`cutoff_state.py`](cutoff_state.py) decides once, after the deadline, from a capture of GitHub's activity
+  log (B23 §1). That decision feeds only B23 and the paper. Publication is checked at once by the same tool's
+  `on-main` (A14 §3.2, B22 §5.2), and A15 and B22 wait for that only.
 - Code on `main` at `1e77a4f71`: `joulewise/cadence_looks/inst01_span_index.py` (PR #988),
   `controls_dc_certificates.py` (PR #985), `controls_run.py` and `scripts/cadence_controls_run.py`. Executor code:
   PR #986 at `5b0e53dfc` (`scripts/cadence_description_run.py`, `joulewise/cadence_looks/description*.py`).
@@ -54,10 +59,10 @@ and before the cold pass.
 | A10–A12½: manifest, verifier, rehearsal, stamps-only pass | Lead (detached, named host) | [`A10-A12-prerequisites.md`](A10-A12-prerequisites.md) | RLD:22452-22473, 23337-23348, 29279-29287, 29473-29518 | The pass's notice line, captured verbatim |
 | A13: the cold pass | Chair (fresh seat) | [`A13-cold-pass.md`](A13-cold-pass.md) | RLD:22426-22432, 22463-22466, 28872-28880, 28983, 29479-29482, 29514-29518 | The ruling with its stanza on the audit branch, and `authority/cold.json` |
 | A14a: stage 1 | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §1 | RLD:22452-22456, 23182-23189, 28943-28952, 29168-29171, 29476-29481 | The stage-1 artifact commit, then the `stage1_committed` row commit |
-| A14b: stage 2, once | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §2–§4 | RLD:18933-18935, 19063-19076, 23370-23382, 29271-29273, 29479 | `PUBLIC.json` on `main`, and `main`'s tree at the look's own deadline from GitHub's activity log |
+| A14b: stage 2, once | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §2–§4 | RLD:18933-18935, 19063-19076, 22466, 23370-23382, 28695-28700, 29271-29273, 29479 | `PUBLIC.json` at `public/lm-inst-01/PUBLIC.json` on `main` with its ON-MAIN notice; after the deadline, its AS OF CUTOFF notice |
 | A15 + B21: freezing line and ctl bytes | Chair | [`A15-B21-ruling-packet.md`](A15-B21-ruling-packet.md) | RLD:22475-22487, 22513-22533, 23887-23908, 28934, 29303 | One ruling with two separable sections, or a typed `ctl01_withheld` |
-| B22: the ctl look, once | Lead / registered analyst (detached) | [`B22-ctl-run-sheet.md`](B22-ctl-run-sheet.md) | RLD:23869-23874, 23893-23907, 23944-23955, 28909-28914, 28943-28952 | ctl `PUBLIC.json` and its `published` event on `main`, and `main`'s tree at ctl's own deadline |
-| B23: the figures ruling | Chair, then lead and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29000-29006 | The ruling the case selects: both looks named, the instrument only (no ctl read), or no number. A case with no prescribed wording goes to the chair |
+| B22: the ctl look, once | Lead / registered analyst (detached) | [`B22-ctl-run-sheet.md`](B22-ctl-run-sheet.md) | RLD:23869-23874, 23893-23907, 23944-23955, 28695-28700, 28909-28914, 28943-28952 | ctl `PUBLIC.json` at `public/lm-ctl-01/PUBLIC.json` and its `published` event on `main`, with its ON-MAIN notice; after ctl's deadline, B23 §1 decides it |
+| B23: the figures ruling | Chair, then lead and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29000-29006, 29657-29675 | Both looks' in/out from one capture after the later deadline, then the ruling the case selects: both looks named, the instrument only (no ctl read), ctl only under RL-240 (case H), or no number. A case with no prescribed wording goes to the chair |
 
 The chain's observables, in order: ACCEPT/RETURN page → exact-tree admission → verifier, rehearsal and stamps
 notice → cold ruling → committed stage-1 artifact and evidence → `PUBLIC.json` on main → freezing line and ctl bytes
@@ -69,9 +74,9 @@ no authority to start again.
 
 | Tool | Used in | Tested in |
 |---|---|---|
-| [`A02-input-record/seat_allowlist.py`](A02-input-record/seat_allowlist.py) | A02/04 §1, §6 | `tests/contracts/cadence_looks/test_align_packet_seat_tools.py` |
-| [`A02-input-record/deny_canary.py`](A02-input-record/deny_canary.py) | A02/04 §3–§5, A02/03 | the same |
-| [`cutoff_state.py`](cutoff_state.py) | A14 §3.2, B22 §5.2, B23 §1 | the same, on synthetic histories |
+| [`A02-input-record/seat_allowlist.py`](A02-input-record/seat_allowlist.py): the launch or rehearsal allowlist, and the reader's `files_opened` check | A02/04 §1, §4, §7 | `tests/contracts/cadence_looks/test_align_packet_seat_tools.py` |
+| [`A02-input-record/deny_canary.py`](A02-input-record/deny_canary.py): baselines, the identity-checked canary probe, policy queries with synthetic descendants, and the probe matrix (the seat's first command) | A02/04 §3–§6, A02/03 | the same, under a fake Seatbelt policy |
+| [`cutoff_state.py`](cutoff_state.py): `on-main` (published, now), `capture` and `decide` (in or out at a deadline, once, after it) | A14 §3.2–§3.3, B22 §5.2–§5.3, B23 §1 | the same, on disposable git histories |
 
 ## Not in these packets
 

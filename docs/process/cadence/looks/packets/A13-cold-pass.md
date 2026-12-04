@@ -152,8 +152,9 @@ revises the `committed` row to bind its sha256. A `committed` row may still be r
 }
 ```
 
-The two lists must equal stage 1's census exactly, or stage 1 refuses ("the cold pass lists other … positions
-than this census"). Re-read the required keys at the admitted head (packet rule 5).
+The two lists must equal stage 1's census exactly, or stage 1 refuses, with a reason that begins
+"the cold pass lists other … positions than this census" (abridged).
+Re-read the required keys and the refusal's text at the admitted head (packet rule 5).
 
 ## 5. Observable and red branch
 

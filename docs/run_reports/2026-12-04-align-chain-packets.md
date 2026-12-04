@@ -69,12 +69,13 @@ The whole suite was not run locally. CI runs it.
 6. **B23 §2.1:**
    - the §10 text for the absent forms;
    - S-7 has no form for the case where the instrument's read failed and ctl never ran;
-   - S-8's fixed text uses "tripwire", which §3.8 forbids;
-   - case H (instrument out by date, ctl in) has no prescribed wording;
+   - case H: the wording of S-3's design clauses without values, and where RL-240's sentence sits relative to them
+     (RL-240 places it after S-1 and before S-4);
    - which read ruling 3's L entries come from;
-   - whether C5 is named when ctl is not in.
+   - whether C5 is named in cases B to D.
 
-   The figures ruling settles each.
+   The figures ruling settles each. Round 3: S-8's "tripwire" is settled by RL-241 (RLD:29673), and case H by
+   RL-240 (RLD:29661-29665). Both are pending Mythos 5.2's batch review after 2026-12-07 21:00 PST.
 7. **RL-220 B.2's hold** (RLD:26820): no freeze-2 read on a `main` that holds ctl's row until the successor reader
    is audited. This affects when ctl's row may land relative to `lm-inst-01`'s stage 1 and stage 2 (`B22` row 10).
 8. **ctl's committed stage-1 snapshot.** `controls_run` reads a private `stage1.committed.json` at preflight. Its
@@ -83,6 +84,15 @@ The whole suite was not run locally. CI runs it.
 10. **A once-only review after a protocol failure.** If the Sol seat's final envelope is missing or malformed,
     nothing is copied into the record. Whether the review may be launched again is not this packet's to decide
     (`03`, lead notes).
+11. **Round 3: two narrowings and one addition to RL-232 item 3's profile, for the lead to confirm.** (a) The
+    profile allows `stat` (metadata, not data) of the canary's exact path, because the lead's decision requires a
+    positive identity check before the attempt. (b) Directory listing is allowed by literal directory path (the
+    three roots, each span directory, its `legs/` and each rostered leg directory), narrower than RL-232's
+    "directory names", because a pattern would also allow `stat` of unlisted names, which the matrix refuses.
+    (c) Every other `stat` under the roots is refused. `04` §1 states all three.
+12. **Round 3: the public paths.** `cutoff_state.py` fixes `public/lm-inst-01/PUBLIC.json` and
+    `public/lm-ctl-01/PUBLIC.json`, after `public/lm-interim-01/PUBLIC.json`. If ctl's registered manifest names
+    another repository path, the tool is changed by a reviewed PR before ctl's deadline (`B22` §5.1).
 
 ## Review
 
@@ -94,7 +104,8 @@ cites, the command names against the code, and whether any line leaks or require
 | Round | Head | Reviewer | Lens | Verdict | Report |
 |---|---|---|---|---|---|
 | 1 | `afde92b57aa97ca30c8d0ae3a01b9be8cfac642d` | Sol 6.2, fresh seat, launched by the lead | Executing: ran the module against a synthetic record, eight probes and two mutants; compared the seven verbatim blocks with the RLD at the pin and at the fetched tip; ran the ledger checker | CHANGES_REQUIRED, 14 findings (4 HIGH, 9 MEDIUM, 1 LOW) | `/Volumes/JW-EXT/scratch/sol-review-pr1006-1204/REPORT.md`, 54 lines, sha256 `930e11ed714a7596131f29bc3f87a58b2c00f851d65adc3a7b330dc4a383d103` (scratch, outside the repository) |
-| 2 | this branch's round-2 head (the PR's ledger row 3) | A fresh executing reviewer, per the lead | — | Pending | — |
+| 2 | `33ec2f1072b5329eb95e42bd1617c179e8a5f4c1` | Sol 6.2, fresh seat, launched by the lead | Executing: reran the 39 tests, the eight round-1 probes and four mutants; new cutoff probes C1-C9 and deny probes D1-D3 on synthetic inputs; byte spans of every quote; the ledger checker and hosted CI metadata | CHANGES_REQUIRED, 11 findings (5 HIGH, 3 MEDIUM, 3 LOW); of round 1's 14: 9 fixed, 4 partial, 1 open | `/Volumes/JW-EXT/scratch/sol-review-pr1006r2-1204/REPORT.md`, 68 lines, sha256 `f00383f6fd6fbfa1990cd3b6dbf870bc3b6d7c4b6945b60a7d1c6ecbab13d5f6` (scratch, outside the repository) |
+| 3 | this branch's round-3 head (the PR's ledger row 3) | The lead returns to the spec after this round | — | Pending | — |
 
 ## Round 2 (2026-12-04): the fourteen findings
 
@@ -144,6 +155,60 @@ now let exactly that witness settle after the review, and nothing else in `chain
 Not run locally: `tests.test_shard_tests`, for the round-1 reason in Blind status, and the whole suite. CI runs
 both.
 
+## Round 3 (2026-12-04): the eleven round-2 findings
+
+Round 2 said every round-1 finding was fixed. The round-2 review did not uphold that for five of them: round-1
+finding 1 was still open, and findings 3, 11, 12 and 13 were partial. Their remaining parts are round-2 findings
+1-3, 5, 7, 8 and 9 below. The lead's message of 06:08 PST decided the five HIGHs:
+
+- **Canary:** verify the baseline file's identity (inode, device, size, sha256) positively before the deny attempt.
+  Metadata unavailable at deny time is INCONCLUSIVE, never a pass.
+- **Sandbox matrix:** test recursive read, `stat` and listing of a synthetic descendant under every deny root,
+  under the policy actually applied to the seat. A root-only deny must fail.
+- **Cutoff and ctl's launch:** a design error. Publication is verified at once (the notice checks the file is on
+  `main`), not at the cutoff. A15 and B22 depend only on that notice. In or out is decided once, after the cutoff,
+  and feeds only B23 and the paper. With RS713 unchanged, ctl must be able to run and publish before 14 December.
+- **RL-240:** case H (instrument OUT, ctl IN) is a signable branch, with RL-240's sentence, the read-event
+  disclosure and no idle-derived figure.
+- **Cutoff evidence:** a capture taken after the deadline, a consistent first-parent history from the deadline
+  commit to the capture, and an activity log that connects. A lookup error, a gap or a pre-deadline snapshot gives
+  NO DECISION, each with a test.
+
+Every finding is dispositioned below. None is deferred or rejected.
+
+| # | Sev. | Finding (short) | Disposition | Evidence (tests in `test_align_packet_seat_tools.py`) |
+|---|---|---|---|---|
+| 1 | HIGH | The canary passed with the target removed and its metadata hidden (D1) | **Fixed.** Before the attempt, `lstat` of the target must succeed under the profile and return the baseline identity: device, inode, mode, owner, link count, size, mtime, ctime and flags. A write changes size, mtime or ctime, and no user process sets a ctime, so the identity binds the baseline's sha256. The target must be read-only with one link before its baseline. Any `lstat` error is `INCONCLUSIVE target-metadata-unavailable-<errno>`. The witness must say data denied and metadata allowed, so the profile allows `stat` of the canary's exact path only. The identity is checked again after the attempt; a successful open reports the descriptor's identity and reads nothing | `test_d1_target_gone_and_its_metadata_hidden_is_inconclusive`; `test_a_changed_target_is_inconclusive` (new inode with the same bytes, touched, made writable); `test_a_change_during_the_attempt_is_inconclusive`; `test_missing_file_under_an_unsearchable_directory_is_inconclusive`; `test_baseline_refusals`; witness contradictions |
+| 2 | HIGH | A root-only deny passed the root row (D2); a witness error read as allow (D3); the profile hash named an input file, not the applied policy | **Fixed.** `policy --subtree` asks the witness, for read and `stat`, on the root and on three descendants each run invents (a file, a directory and a file in it). Listing is `file-read-data` on a directory. `matrix` runs every row the launched allowlist implies, in the seat's own process as its first command: the canary; every deny root with `--subtree`; a synthetic name with `--subtree` under each root, span directory and leg directory; `allows` for every listed file. It is bound to the allowlist, baselines and profile pins, and ends `MATRIX PASS` with a digest of its lines. The witness treats any `sandbox_check` return other than 0 or 1 as unavailable. 04 §4 adds a rehearsal on a synthetic tree and a wrong-profile run that must stop | `test_d2_a_deny_on_the_root_name_alone_fails`; `test_stat_or_listing_left_open_under_a_deny_root_fails`; `test_the_descendants_are_new_each_run`; `test_d3_the_seatbelt_witness_refuses_a_nondecision`; `Matrix` (a correct profile passes; five wrong profiles stop at their row; seven pin failures stop before any row) |
+| 3 | HIGH | A15 and B22 waited for an after-cutoff notice, so ctl could not run before the cutoff | **Fixed.** `cutoff_state.py on-main` checks, right after publication, that the fetched `main` equals `ls-remote` and holds the look's `PUBLIC.json` with the published bytes; it is labelled "publication only; not a cutoff decision". A14 §3.2 and B22 §5.2 post that ON-MAIN notice; A15 §0.1 and B22 row 1 and its GO line wait for it only. In or out is A14 §3.3 / B22 §5.3 / B23 §1, after the deadline, for B23 and the paper only | `CutoffOnMain` (on main; absent; other bytes; a directory; a moved ref; the fetched ref resolved by git) |
+| 4 | HIGH | RL-240 was absent: case H went to the chair | **Fixed.** B23 §1 routes the pair from one capture, with an RL-240 check: the instrument was read and published after its cutoff, its cutoff is RS713's (the sentence prints 14 December 2026), and ctl is in, published, with its stanza effective. Case H has a row in §2, a ctl read, §3.2's C table without idle-derived entries (C3's noise figure and multiple, marks on a multiple, C5), S-5 without its multiples sentence and two variants, S-3's design clauses without values, RL-240's sentence, §5.6 and `P1-AVAIL` "read, not in this release", §9's sentence, and skeleton §7.4. The Mythos batch-review status is carried | `test_c2_the_rl240_pair_from_one_capture` (instrument OUT, ctl IN, the same capture) |
+| 5 | HIGH | The cutoff tool decided from a pre-deadline snapshot (C3), a disconnected log (C4), bad UTF-8 (C5), repeated members (C6), and read a git error as absence (C8) | **Fixed.** `capture` records the activity log, then `main`'s ref, closed by GitHub's `Date` header (status 200, exactly one `Date`). `decide` needs the capture and this host's clock after the deadline, the log not behind the ref, a connected log with unique ids and `after`s and known types, no tie at the deadline, and the deadline commit then every later `after` in order on the tip's first-parent chain. Every git error is NO DECISION. The look's path is fixed per look; `--published-in` must hold the given sha256; `--absent` covers a look with no digest | C1-C9 ported: `test_c1_…`, `test_c3_…` (three forms, and the reviewer's future deadline), `test_c4_…` (disconnected entry and a gap), `test_c5_c6_…` (eleven malformed captures), `test_c7_…`, `test_c8_…`, `test_c9_…` (real trees: file, absent, directory, symlink); a foxtrot merge; out-of-order history; `CutoffCapture` (seven capture failures) |
+| 6 | MED | The launched allowlist made synthetic controls readable under custody roots | **Fixed.** The launch allowlist (schema v3, `"mode":"launch"`) carries the ruled list and the canary only; `build` refuses a control or sentinel in launch mode, and `matrix` refuses a launch allowlist that names one. Controls and sentinels belong to `--rehearsal`, on a synthetic tree. Same-parent evidence at launch is the witness allowing the receipt beside the canary (`peer`), never opened | `test_a_launch_carries_no_control_or_sentinel`; `test_files_opened_refuses_a_draft_or_rehearsal_allowlist`; matrix pins |
+| 7 | MED | The brief and 06 prefilled row-6 results and exclusion labels | **Fixed.** 03 quotes rows 1-5 and 7 verbatim (RLD:28595-28601, 28603-28606), row 6's rule as a one-line quote of RLD:28602's operative sentences, RL-232 §2 item 2's operative clause (RLD:29111) and item 3 verbatim (RLD:29112). The named spans and their window are left out. 06 fills the exclusion spans from `row7.required_spans` | Strict quote checker (below) |
+| 8 | MED | Review not recorded; dispositions incomplete; merge-tree evidence stale | **Fixed.** This review is row 2 of the review chain, with this table. PR body rows 1 and 5 cite both and no longer say every round-1 finding was fixed. The new head's CI runs on GitHub's merge of the head with current `main`, which is the current merge tree. The hosted gate-ledger job skips drafts by design (`gate-ledger.yml`, the job's `if`); it runs when the lead marks the PR ready. Until then the evidence is the local `scripts/check_gate_ledger.py` run on the final body and head | PR body; checker output in the PR's final state |
+| 9 | LOW | Three inline quotes wrapped across lines | **Fixed.** 03's RLD:28865 and B23's RLD:28678 and RLD:28753 quotes are each on one physical line, as is B23's "Comes back to me", which the stricter checker also found | Strict checker: 0 wrapped |
+| 10 | LOW | RL-241 already rules S-8's fourth sentence | **Fixed.** B23 §2.1, §4, §5 and the skeletons use RL-241's sentence (RLD:29673) and carry its pending Mythos batch-review status | — |
+| 11 | LOW | The early return lacked the NEEDS_RULING fields | **Fixed.** 03 requires `Question`, `Options considered`, `Recommendation` and `Blocked work` (contract §3) for a matrix STOP and for any NEEDS_RULING | — |
+
+**Found while fixing (not in the review).** The strict quote checker also found wrapped posting templates in
+A02/05, A10, A13 and A15; they are now fenced or on one line. Two cutoff guards (log behind the ref; something
+present under `--absent`) were also caught by a later guard, so their mutants survived until the tests asserted the
+specific reason. The matrix's check that `peer` is a listed receipt is now tested with a crafted allowlist.
+
+### Round 3 verification
+
+| Check | Command | Result |
+|---|---|---|
+| Seat tools and the cutoff tool | `python3 -B -m unittest tests.contracts.cadence_looks.test_align_packet_seat_tools` | 66 tests OK, 3.8 s |
+| The four scanner suites | `python3 -B -m unittest tests.test_single_count_discipline_census tests.test_git_fixture_maintenance tests.test_battery_float_consumers tests.test_ci_docs_only` | 66 tests OK (1 skipped) |
+| Mutants | 34 single mutations of the three tools, each applied in place, the module run, the file restored (sha256 checked after) | 34 of 34 killed, including the reviewer's two: cutoff `<=` to `<`, and the canary's witness check removed |
+| Verbatim blocks and inline quotes | Strict scratch checker against the RLD at `a3146cc11`: each marked block byte-equal to its lines; each inline quote of 20 or more characters on one physical line and a raw substring of the RLD | 10 of 10 blocks equal; 0 wrapped; every other quoted span is a labelled template, tool output or code |
+| Protected files | `git diff 1e77a4f71 -- RUN_STATE.md TASK_QUEUE.md docs/paper/paper1/paper1.md` | Empty |
+| `git diff --check` | — | Clean |
+
+Not run locally: `tests.test_shard_tests` and the whole suite, per the test budget. CI runs both. The timing
+exemption for the module (`scripts/test_timings.json`) is updated to 66 tests and three tools.
+
 ## Blind status
 
 Blind. Opened: rulings (RLD), code and schemas at public commits, PR #986's files at `5b0e53dfc`, the committed
@@ -161,5 +226,12 @@ RLD lines and code at public commits (`controls_book.py`, `controls_layout.py`, 
 `inst01_span_index.py`), PR #986's exported files, and CI logs of this PR. Every canary, sentinel, control and
 activity history in the tests is synthetic, under a temporary directory. The one git smoke run of
 `cutoff_state.py` looked up this repository's own `README.md`. Nothing listed above as not opened was opened.
+
+**Round 3.** Still blind. Opened in addition: the round-2 review report (not its `events.jsonl`), RLD lines up to
+RL-241 at `a3146cc11`, `controls_layout.py` and `controls_release.py` for the public file's name, and
+`gate-ledger.yml`. The path `public/lm-interim-01/PUBLIC.json` appeared only in file listings; the file was not
+opened. Every git history in the tests is a
+disposable repository of synthetic commits, and every Seatbelt answer but one comes from a fake policy. The one
+real `sandbox_check` call asks about a missing path in a temporary directory and opens nothing.
 
 `RUN_STATE.md`, `TASK_QUEUE.md` and `paper1.md` are unchanged on this branch.

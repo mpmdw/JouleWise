@@ -21,11 +21,13 @@ record file, never into this page.
 | `marker_enc_sha256` | The marker's encrypted-archive digest field | ⟨64 hex⟩, `MISSING` or `NOT IN MARKER` | Cited |
 | `outer_sha256_lines` | The two lines of `<plan>.outer.sha256`, verbatim | ⟨two lines⟩ or `MISSING` | One line carries `sums_sha256`. Cited only (RL-195 §2.2) |
 | `original_directory` | The raw attempt directory's literal name: attempt ID, `-`, UTC stamp | ⟨name⟩, `GONE` or `MISSING` | Row 1 matches the receipt's directory by this name, so the restore keeps it |
-| `witnesses` | For `marker`, `outer_sha256` and `original_directory`: `{source, disposition}` | ⟨source⟩; `agrees`, `contradicts` or `unavailable` | The validator recomputes the disposition. A contradiction is recorded, never dropped, and holds the record. The `original_directory` witness compares this name with the directory the review seat records. Before the review it can only be `unavailable` (or the whole `witnesses` left `TODO_MAGISTRATE`), and it settles after the review (README step 8). Every other `chain` field stays as launched (04 §6) |
+| `witnesses` | For `marker`, `outer_sha256` and `original_directory`: `{source, disposition}` | ⟨source⟩; `agrees`, `contradicts` or `unavailable` | The validator recomputes the disposition. A contradiction is recorded, never dropped, and holds the record. The `original_directory` witness compares this name with the directory the review seat records. Before the review it can only be `unavailable` (or the whole `witnesses` left `TODO_MAGISTRATE`), and it settles after the review (README step 8). Every other `chain` field stays as launched (04 §7) |
 
-Magistrate item text (posted by the lead as a typed item, then filled in the Check): "Fill `chain[*]` of the
-`lm-inst-01` input record at ⟨record commit⟩ for the 18 spans, from inventories, markers and `outer.sha256` files
-only. Open no tar, stream or bundle member. Print each field per span. Return a contradiction as recorded."
+Magistrate item text (posted by the lead as a typed item, then filled in the Check):
+
+```text
+Fill `chain[*]` of the `lm-inst-01` input record at ⟨record commit⟩ for the 18 spans, from inventories, markers and `outer.sha256` files only. Open no tar, stream or bundle member. Print each field per span. Return a contradiction as recorded.
+```
 
 ## B. Filled by the lead
 

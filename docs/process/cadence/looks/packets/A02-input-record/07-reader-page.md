@@ -24,8 +24,9 @@ and the cold pass cites the record's sha256 and the page's. RL-232 §3, the "not
   - ⟨span-dirs path⟩, sha256 ⟨⟩;
   - ⟨brief launch copy path⟩;
   - ⟨allowlist path⟩, and the exact `build` command that made it;
+  - ⟨baselines path⟩, sha256 ⟨⟩;
   - ⟨profile path⟩;
-  - ⟨launch note path⟩, holding the matrix lines (04 §4);
+  - ⟨launch note path⟩, holding the rehearsal's matrix lines and the wrong-profile run (04 §4);
   - ⟨seat output path⟩;
   - this page's template.
 - **Output:** one page, below, written to ⟨page path⟩. The lead records its sha256 and commits it beside the record
@@ -54,17 +55,23 @@ R2  The brief carries RL-184 section 3.3 with F01-F05, RL-194 conditions 5 and 6
 R3  The profile against item 3 (RLD:29090)
     sha256(launch-time record) = the allowlist's input_record_sha256 ⟨⟩: PASS/FAIL
     the allowlist rebuilt with the recorded build command, from the launch-time record and the span-dirs file,
-    is byte-identical (sha256 ⟨⟩ = ⟨⟩), and its "draft" is false: PASS/FAIL
-    the profile ⟨mechanism⟩ realises those rules and no wider rule: PASS/FAIL ⟨how read⟩
-    the launch note's matrix: canary and each sentinel REFUSED EPERM with witness=seatbelt:confined,denies;
-    each deny root POLICY DENIES; one path per allowed rule POLICY ALLOWS; every line exit 0 and naming
-    profile=⟨sandbox_sha256⟩: PASS/FAIL
-R4  files_opened against the profile
+    is byte-identical (sha256 ⟨⟩ = ⟨⟩), its mode is launch, and it names no control or sentinel: PASS/FAIL
+    the profile ⟨mechanism⟩ realises those rules and no wider rule, with stat allowed on the canary's exact
+    path only and listing by literal directory path only: PASS/FAIL ⟨how read⟩
+    the launch note's rehearsal ends MATRIX PASS rehearsal, its wrong-profile run ends MATRIX STOP at a deny
+    root's row: PASS/FAIL
+R4  files_opened against the profile, and the matrix the seat ran
     seat_allowlist.py check --allowlist ⟨⟩ --launch-record ⟨⟩ --files-opened ⟨final record⟩:
-    ⟨OK n path(s), 0 not allowed⟩ (it refuses a draft allowlist, another launch record, a record that is not
-    final, a changed member, another span directory, or an empty account): PASS/FAIL
-    header.command opens with the canary line "CANARY REFUSED EPERM ⟨canary⟩ baseline=⟨⟩ control=ok
-    profile=⟨sandbox_sha256⟩ witness=seatbelt:confined,denies", and its profile pin equals R1's: PASS/FAIL
+    ⟨OK n path(s), 0 not allowed⟩ (it refuses a draft or rehearsal allowlist, another launch record, a record
+    that is not final, a changed member, another span directory, or an empty account): PASS/FAIL
+    header.command opens with the matrix lines: first CANARY REFUSED EPERM ⟨canary⟩ baseline=⟨⟩ identity=same
+    peer=allowed profile=⟨sandbox_sha256⟩ witness=seatbelt:confined,denies-data,allows-metadata; then one
+    POLICY DENIES … subtree=4x2 line per deny root and per synthetic name; then one POLICY ALLOWS line per
+    allowlist file; last MATRIX PASS launch rows=⟨n⟩ allowlist=⟨allowlist sha256⟩ baselines=⟨baselines
+    sha256⟩ profile=⟨sandbox_sha256⟩ witness=seatbelt:confined lines_sha256=⟨⟩: PASS/FAIL
+    lines_sha256 = sha256 of the lines before it, each with a newline ⟨computed⟩; the row count equals the
+    allowlist's (1 + deny roots + 3 roots + span directories + leg directories + files); every pin equals
+    R1's and R3's: PASS/FAIL
 R5  Each distinct shape and writer line against the code at 2d347f721 (RLD:21127)
     ⟨n⟩ distinct (F, shape, writer) triples; each writer line can write that shape: PASS/FAIL
     ⟨triples that fail, as F, shape, writer⟩

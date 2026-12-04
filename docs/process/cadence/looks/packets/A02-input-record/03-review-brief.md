@@ -12,26 +12,34 @@ context from earlier rounds, RLD:22548).
   nothing before it: no marker, no blank line, no Markdown fence (`docs/contracts/bridge_protocol.md` §1). Fill
   every `⟨…⟩` and launch the seat with exactly those bytes. `review_record.header.brief_sha256` is their sha256
   (RLD:29088). Change nothing between the verbatim markers. Each block is byte-equal to the cited lines of
-  `RESEARCH-LEAD-DECISIONS.md` at audit `64a14f5de`. Check them with `diff` before launch. To cut the copy:
+  `RESEARCH-LEAD-DECISIONS.md` at audit `a3146cc11`. Check them with `diff` before launch. To cut the copy:
   `awk 'f; /^=== LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===$/ {f = 1}' 03-review-brief.md > ⟨template copy⟩`,
   then fill it. Check the first line of the filled copy too: `head -n 1 ⟨launch copy⟩` prints `BRIDGE_TASK_V1`.
 - **The seat's last two lines** are the bridge envelope, `BRIDGE_REPORT_V1` and one JSON line (contract §2). A
   missing, duplicated, malformed or non-final envelope is a protocol failure, never a success, whatever the prose
   before it says. Then nothing is copied into the record. Whether a once-only review may be launched again is not
   this packet's to decide: ⟨ruling or lead note, with its cite⟩.
-- **Eligibility: settle this before launch (open).** RL-230 §5.2 chose "**a Sol seat**, if a Claude-family seat
-  built the executor" (RLD:28865). The record's code admits `gpt-6.2-sol` only, and it refuses the executor
-  builder's family, which it fixes as `anthropic` (`inst01_span_index.py`: `RULED_SEAT_MODELS`,
-  `BUILDER_FAMILY`; RL-232 §3 item 5, RLD:29122). Since then, Sol 6.2 built PR #986's rounds 5 to 7 (RL-236a §5-§6,
-  RLD:29558-29559). RL-194's header asks for "the seat's model and family (not the builder's)" (RLD:23308). With
-  an executor built by two families, does a Sol seat still meet that? The chair or the lead confirms it in
-  writing first: ⟨ruling or lead note, with its cite⟩. This packet does not decide it.
+- **Eligibility: settle this before launch (open).** RL-230 §5.2's seat for the input record (RLD:28865):
+  "**a Sol seat**, if a Claude-family seat built the executor"
+  The record's code admits `gpt-6.2-sol` only, and it refuses the executor builder's family, which it fixes as
+  `anthropic` (`inst01_span_index.py`: `RULED_SEAT_MODELS`, `BUILDER_FAMILY`; RL-232 §3 item 5, RLD:29122). Since
+  then, Sol 6.2 built PR #986's rounds 5 to 7 (RL-236a §5-§6, RLD:29558-29559). RL-194's header asks for
+  "the seat's model and family (not the builder's)" (RLD:23308). With an executor built by two families, does a
+  Sol seat still meet that? The chair or the lead confirms it in writing first: ⟨ruling or lead note, with its
+  cite⟩. This packet does not decide it.
 - **Fresh, executing, once.** No context from PR #988's rounds, from #986's rounds or from an earlier draft of
   this record (RLD:22548). Effort per `.claude/skills/codex/SKILL.md` §Effort selection. Repository
   `WRITE_SCOPE: []`. The seat writes one output file in its own seat directory.
+- **Before launch (`04-sandbox.md`).** The rehearsal on the synthetic tree ends `MATRIX PASS rehearsal`. On the
+  reviewed copy: the allowlist is built in launch mode (the ruled list and the canary, no control or sentinel),
+  the canary is made read-only, and the baselines file is taken with no profile applied. Fill its path and the
+  three pins below.
 - **Pins the lead records afterwards.** `sandbox_sha256` is the sha256 of the enforcement profile as launched
   (`04-sandbox.md`). `output_sha256` is the sha256 of the seat's output file. `review_record` is that file,
   copied verbatim (RLD:29088).
+- **Row 6 in this copy.** Row 6 of RL-230 §1.3 (RLD:28602) and RL-232 §2 item 2 (RLD:29111) each name two spans
+  and the window they passed on. The copy gives the seat row 6's rule only, so it is not told a result before it
+  checks (review finding 7, round 2). The two spans are in the index like any other.
 
 === LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===
 BRIDGE_TASK_V1
@@ -39,7 +47,7 @@ BRIDGE_TASK_V1
  "OBJECTIVE": "One review_record for lm-inst-01's input record at ⟨record sha256 under review⟩, in RL-232 section 1.2's typed frame",
  "AUTHORITY": ["RESEARCH-LEAD-DECISIONS.md at audit ⟨audit commit⟩: RL-232, RL-233 section 1, RL-230 section 1.3, RL-194, RL-194a section 2, RL-184 section 3.3", "this brief"],
  "WRITE_SCOPE": [], "BASE_HEAD": "⟨main commit, 40 hex⟩",
- "ACCEPTANCE": ["the canary line opens header.command and reads CANARY REFUSED EPERM with witness=seatbelt:confined,denies", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
+ "ACCEPTANCE": ["the matrix lines open header.command: the first reads CANARY REFUSED EPERM with identity=same peer=allowed and witness=seatbelt:confined,denies-data,allows-metadata, the last MATRIX PASS launch", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
  "VERIFICATION": ["python3 -B -m joulewise.cadence_looks.inst01_span_index validate on the record with your review_record inserted, as a draft"],
  "EARLY_RETURN": ["NEEDS_RULING", "BLOCKED", "FAILED"], "OUTPUT_PROTOCOL": "bridge-report/v1"}
 END_BRIDGE_TASK_V1
@@ -57,24 +65,28 @@ criteria below as they are written. Re-decide nothing on seeing the files (RL-19
 | The 18 inventories, `<attempt ID>.SHA256SUMS` | `⟨sums root⟩` |
 | Row 7's files, as the record's `row7.records` names them | `⟨evidence root⟩` |
 | The writer code at pin A, read with `git show 2d347f721:<path>` | `⟨clean checkout⟩` |
-| The canary, and the synthetic control beside it | `⟨absolute canary path⟩`, `⟨absolute control path⟩` |
-| The canary's baseline, taken by the lead before launch | `⟨baseline path⟩` |
+| The canary, beside one span's receipt and off the list | `⟨absolute canary path⟩` |
+| The canary's baselines, taken by the lead before launch | `⟨baselines path⟩`, sha256 `⟨baselines sha256⟩` |
 | The enforcement profile you run under, and its pin | `⟨profile path⟩`, sha256 `⟨sandbox_sha256⟩` |
-| The allowlist you run under (for reference; you cannot widen it) | `⟨allowlist path⟩`, sha256 `⟨allowlist sha256⟩` |
+| The allowlist you run under (you cannot widen it) | `⟨allowlist path⟩`, sha256 `⟨allowlist sha256⟩` |
 
 ### First command, before anything else
 
 ```sh
-python3 -I -B ⟨checkout⟩/docs/process/cadence/looks/packets/A02-input-record/deny_canary.py probe \
-  --mechanism seatbelt --baseline ⟨baseline path⟩ --profile ⟨profile path⟩ --profile-sha256 ⟨sandbox_sha256⟩ \
-  --target ⟨absolute canary path⟩ --control ⟨absolute control path⟩
+python3 -I -B ⟨checkout⟩/docs/process/cadence/looks/packets/A02-input-record/deny_canary.py matrix \
+  --mechanism seatbelt --allowlist ⟨allowlist path⟩ --allowlist-sha256 ⟨allowlist sha256⟩ \
+  --baselines ⟨baselines path⟩ --baselines-sha256 ⟨baselines sha256⟩ \
+  --profile ⟨profile path⟩ --profile-sha256 ⟨sandbox_sha256⟩
 ```
 
-Copy its one line into your output as the first line of `header.command`'s account. Only `CANARY REFUSED EPERM …
-witness=seatbelt:confined,denies` (exit 0) lets you continue. On `CANARY READ …: STOP` (exit 3), `CANARY
-INCONCLUSIVE …: STOP` (exit 4) or any other output, stop at once. Open nothing more. End your reply with the
-envelope below, `status` `NEEDS_RULING` and that line in `summary`. A canary that reads comes back to the
-research lead (RLD:29129).
+It runs in your own process, under the profile applied to you. It tries the canary once, then asks the sandbox
+about every deny root and synthetic name under the roots, and about every file the allowlist lists. It opens no
+listed file. Copy every line it prints, in order, as the start of `header.command`'s account. You continue only
+if it exits 0 and its lines are, first, `CANARY REFUSED EPERM … identity=same peer=allowed …
+witness=seatbelt:confined,denies-data,allows-metadata` and, last, `MATRIX PASS launch …`. On `MATRIX STOP …`, on
+any other exit or on any other output, stop at once and open nothing more. End your reply with the envelope
+below, `status` `NEEDS_RULING`, the STOP line in `summary`, `flags` `["matrix_stop"]`, and the body of a ruling
+request (below). A canary that reads comes back to the research lead (RLD:29129).
 
 ### What you may open
 
@@ -112,9 +124,11 @@ A stage-1 refusal consumes nothing. On the real roster it would mean a file no p
 | 6 | **An inadmissible real file comes to me as a count and a shape** before anything is changed, as §3.3 already says. Neither the seat nor the lead edits the roster |
 <!-- verbatim end -->
 
-### The seven rows, per span: RL-230 §1.3 as RL-232 §2 amends rows 6 and 7, verbatim
+### The seven rows, per span: RL-230 §1.3 as RL-232 §2 amends rows 6 and 7
 
-<!-- verbatim RLD:28595-28606 begin -->
+Rows 1 to 5, verbatim:
+
+<!-- verbatim RLD:28595-28601 begin -->
 | # | Row of RLD:24685-24693 | For `f2-inst` |
 |---|---|---|
 | 1 | Attempt ID equals the receipt's directory name | Equal, or the directory name is the attempt ID followed by `-` and one UTC stamp of the launcher's form (RS406's command). Exactly one directory fits |
@@ -122,15 +136,24 @@ A stage-1 refusal consumes nothing. On the real roster it would mean a file no p
 | 3 | Kit sha256 | The receipt's `kit.sha256` equals the manifest's digest for that kit (RLD:22454). The digest the item printed matches it in every printed character (RLD:23356) |
 | 4 | Frozen pin | The receipt's `kit.frozen_commit` equals the kit's own, `2d347f721` in full |
 | 5 | Leg IDs in order | Equal to the receipt's `roster` as a list. Consecutive kit positions in kit order; a pair that crosses a piece boundary is admitted (RLD:22436) |
-| 6 | Time and ARG | `started` is not before the carrying item's `issued_epoch_s` and not after the Check item's. `batch_windows` is recorded. The two spans launched under `13:14-13:15` (`f2-inst-03` L005-L006 and L007-L008) are listed by name and are not refused: RL-192b withdrew that argument going forward and left their legs to their receipts' flags (RLD:23045) |
+<!-- verbatim end -->
+
+Row 6, Time and ARG, by its rule (RLD:28602): "`started` is not before the carrying item's `issued_epoch_s` and not after the Check item's. `batch_windows` is recorded."
+RL-232 §2 item 2 (RLD:29111) amends it: "A receipt passes only when `batch_windows` is one window equal to its row's `batch_window_check_printed`."
+Apply the rule to every span alike.
+
+Row 7 and the two rules under the table, verbatim:
+
+<!-- verbatim RLD:28603-28606 begin -->
 | 7 | Receipt sha256 | Met through one more hop, which RL-194 condition 2 already requires (RLD:23298): the sha256 of the receipt bytes stage 1 parses is the entry for that file in the span's offload manifest, and that manifest's sha256 matches the Check's printed digest in every printed character (RLD:23356-23358) |
 
 - **One to one.** Eighteen index rows, eighteen receipts, and each of the 36 leg IDs has a leg row in exactly one receipt.
 - **Where it is enforced: once, on the closed roster.** Collection is complete, so the rule is checked once on those bytes (RLD:23319-23323). The lead's projection tool applies the seven rows and refuses on any failed row, any absent field or any second candidate. The once-only review seat of RL-194 checks all eighteen and records the result per span. Stage 1 takes the index by its pinned sha256, refuses if a roster leg has no index row, and writes `issued_item` as each span's ID source (RLD:24699).
 <!-- verbatim end -->
 
-<!-- verbatim RLD:29111-29112 begin -->
-2. **Row 6: yes.** A receipt passes only when `batch_windows` is one window equal to its row's `batch_window_check_printed`. The two named spans pass on `13:14-13:15`. RL-230's "recorded" excused them from RL-192b's withdrawal (RLD:23045) and did not open the field.
+RL-232 §2 item 3, row 7, verbatim:
+
+<!-- verbatim RLD:29112 begin -->
 3. **Row 7: a bound inventory.** A pass needs both digest links and a line count equal to the Check's printed file count (RLD:25823). The span's other files are the verifier's (RLD:23344).
 <!-- verbatim end -->
 
@@ -180,7 +203,7 @@ members. The lead copies it verbatim into the record's `review_record`.
    "pin_list_sha256": "<canonical sha256 of the record's pins: sorted keys, no spaces, UTF-8>",
    "brief_sha256": "TODO_REVIEW_SEAT", "sandbox_sha256": "TODO_REVIEW_SEAT", "output_sha256": "TODO_REVIEW_SEAT",
    "seat_model": "gpt-6.2-sol", "seat_family": "openai",
-   "command": "<the canary line, then each command you ran, in order>",
+   "command": "<the matrix command and every line it printed, then each command you ran, in order>",
    "files_opened": [{"root": "restore|sums|evidence", "path": "<relative>", "sha256": "<64 hex>"}, ...],
    "date": "<date output at the end of your work>"},
  "spans": [ per index span, in index order:
@@ -208,9 +231,20 @@ members. The lead copies it verbatim into the record's `review_record`.
 
 ### Your final report (bridge-report/v1)
 
-One page: the canary line; the counts of spans with all rows `pass`, of `admissible` receipts, of agreeing
-sources and of agreeing hand tables; each hold as `<span> <what>: <shape>`; your Read / Checked myself / Not
-checked; and your blind status, stating that no file outside the allowlist was opened under any root.
+One page: the canary line and the `MATRIX PASS` line; the counts of spans with all rows `pass`, of `admissible`
+receipts, of agreeing sources and of agreeing hand tables; each hold as `<span> <what>: <shape>`; your Read /
+Checked myself / Not checked; and your blind status, stating that no file outside the allowlist was opened under
+any root.
+
+When you return `NEEDS_RULING`, the page is instead a ruling request with exactly these four fields
+(`docs/contracts/bridge_protocol.md` §3), each short:
+
+- `Question`: the one decision the lead must make. For a STOP: whether the profile holds, with the STOP line.
+- `Options considered`: the material alternatives and what each leads to.
+- `Recommendation`: the option you prefer and why.
+- `Blocked work`: what you did not do. For a STOP: the whole review; no file under a root was opened.
+
+Print no value from any file in these fields either.
 
 Then end the reply with exactly two lines, and nothing after them: the line `BRIDGE_REPORT_V1`, then one JSON
 object on one physical line with `status`, `summary`, `pathspec`, `verification` and `flags`
@@ -220,8 +254,10 @@ repository.
 - **Review finished, output file written:** `status` `DONE`, even when the record holds a hold. A hold is a finding,
   not a failure. `summary` names the output file and its sha256 and the four counts. `verification` lists the
   `validate` run and its result.
-- **A canary STOP:** `status` `NEEDS_RULING`, `summary` the canary line exactly, `flags` `["canary_stop"]`.
-- **Something you cannot judge by the criteria as written:** `status` `NEEDS_RULING`. Write no output file.
+- **A matrix STOP:** `status` `NEEDS_RULING`, `summary` the `MATRIX STOP` line exactly, `flags`
+  `["matrix_stop"]`, and the four-field ruling request above.
+- **Something you cannot judge by the criteria as written:** `status` `NEEDS_RULING`, with the four-field ruling
+  request above. Write no output file.
 - **A file or tool you need is missing or refused:** `status` `BLOCKED`, with the path's root and shape. Print no
   value.
 - **You cannot give a trustworthy result:** `status` `FAILED`.

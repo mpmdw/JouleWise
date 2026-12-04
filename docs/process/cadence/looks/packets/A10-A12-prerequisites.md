@@ -21,7 +21,7 @@ report at the admitted head.
 | 6 | `docs/process/cadence/looks/lm-inst-01-DEVIATIONS.md` | RL-234 §8's five rows, plus the piece-1 section, verbatim (RLD:29294-29301, 29508-29512) | ⟨deviations sha256⟩ |
 | 7 | The `committed` ledger row in `LOOKS.json` | `execution_host` is the named host's own `host-id` output, never typed from a note (RLD:21002). The executor requires it from `committed` on | ⟨`hw1:` + 64 hex⟩ |
 | 8 | Copy attestation, `authority/copy.json` | `verified` true; binds `receipt_commit` and `execution_host` (`scoring_sources`) | ⟨attestation sha256⟩ |
-| 9 | Ed's cutoff item, before `lm-inst-01`'s stage-2 reservation (RLD:28695) | RS713 names 2026-12-14 23:59:59 PST. Ed's own words in RUN_STATE may move it for this look only before this look's reservation (RLD:28699). The controlling item is the last such one before the reservation. Record it here before reserving; A14 §3.2 reads it | ⟨controlling item, its time, and the reservation's time⟩ |
+| 9 | Ed's cutoff item, before `lm-inst-01`'s stage-2 reservation (RLD:28695) | RS713 names 2026-12-14 23:59:59 PST. Ed's own words in RUN_STATE may move it for this look only before this look's reservation (RLD:28699). The controlling item is the last such one before the reservation. Record it here before reserving; A14 §3.3 and B23 §1 read it | ⟨controlling item, its time, and the reservation's time⟩ |
 
 The cold packet also carries two lists, kept separate (RLD:22432): **dropped** ⟨ids and reasons from stage 1's
 census, or the census's own line that the list is empty⟩ and **not qualified** ⟨ids and reasons from the ruled
@@ -85,11 +85,11 @@ python3 -B scripts/cadence_description_run.py stamps --repo ⟨checkout at main�
 | 2, with a notice and the stderr line "… legs return before the reservation (RL-234 section 6.4)" | One or more returns. The record is written | Return item to the chair as a count and a shape: the three counts and the sites. **The cold pass is not signed while a return is outstanding** (RLD:29481) |
 | 2, with no notice | A file the gates cannot vouch for: the whole pass stops, no record, nothing reserved (RLD:29491-29495) | Fix the input record or the copy. A changed record goes back through the Sol check (RLD:29494) |
 
-**Return item (count only), for the lead to post:** "lm-inst-01 stamps-only pass on manifest ⟨sha256⟩: notice
-⟨record sha256⟩; legs ⟨n⟩, readable ⟨n⟩; sites ⟨site: count, …⟩. To the research lead under RL-234 §6.4 and RL-236
-§1.7. Owner: research lead. Deadline: ⟨⟩. Branches: (a) ruled with no code change → cold pass may proceed on this
-notice; (b) ruled code change → new executor revision, rehearsal and pass again (RLD:29481); (c) `stream.none` →
-RL-202 §2.2's true-absence test (RLD:29489)."
+**Return item (count only), for the lead to post:**
+
+```text
+lm-inst-01 stamps-only pass on manifest ⟨sha256⟩: notice ⟨record sha256⟩; legs ⟨n⟩, readable ⟨n⟩; sites ⟨site: count, …⟩. To the research lead under RL-234 §6.4 and RL-236 §1.7. Owner: research lead. Deadline: ⟨⟩. Branches: (a) ruled with no code change → cold pass may proceed on this notice; (b) ruled code change → new executor revision, rehearsal and pass again (RLD:29481); (c) `stream.none` → RL-202 §2.2's true-absence test (RLD:29489).
+```
 
 **Still owed, separately (RS712):** the ctl legs' `clock_anchor.status` count. At `5b0e53dfc` this pass accepts
 `lm-inst-01` only, so the ctl count needs its own producer (RLD:29307). Other seats are building it. B21 consumes

@@ -23,8 +23,8 @@ nothing. The review seat compares; the reader checks the comparison.
 - [ ] `row7.sample` is this list, in index order, as strings:
       `cq-f2-inst-01-l009-l010-a1`, `cq-f2-inst-02-l003-l004-a1`, `cq-f2-inst-02-l005-l006-a1`,
       `cq-f2-inst-03-l007-l008-a1`, `cq-f2-inst-03-l011-l012-a1` (RLD:29110).
-- [ ] Both spans with an exclusion are in it: `cq-f2-inst-02-l005-l006-a1` and `cq-f2-inst-03-l007-l008-a1`
-      (`row7.required_spans`; RLD:28931).
+- [ ] Both spans with an exclusion are in it. Fill them from the record's `row7.required_spans`, which the
+      validator derives from the module's `LOST` list (RLD:28931): ⟨`row7.required_spans`, as the record holds it⟩.
 - [ ] The manifest's `inputs.row7_sample` (A10) will be this same list. The executor requires the two to be equal
       (RLD:29292).
 

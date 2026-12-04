@@ -3,8 +3,9 @@
 **Binds:** RL-230 §5.3 item 1 ("lists Read, Checked myself and Not checked", RLD:28876). RL-194's record header
 (RLD:23308).
 
-Every cite below was read on 2026-12-04 by the builder of this packet: `RLD` at `64a14f5de`, RUN_STATE item headers
-at `1e77a4f71`, code at the commits named. "Header only" means the item's first line was read and its body was not.
+Every cite below was read on 2026-12-04 by the builder of this packet: `RLD` at `64a14f5de` and again at
+`a3146cc11` (the same lines; the log is append-only), RUN_STATE item headers at `1e77a4f71`, code at the commits
+named. "Header only" means the item's first line was read and its body was not.
 A seat that uses this list re-reads what it relies on. The list is where to look; it is not evidence.
 
 ## Rulings
