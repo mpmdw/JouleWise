@@ -284,3 +284,77 @@ in the generated index. Each conflict comes from this round's required edits:
   seat's `tmp/tools`. It reads no data.
 - No custody, stage-1, release, stream or events file was opened, and no SSH was used. `RUN_STATE.md` and `TASK_QUEUE.md`
   equal main's.
+
+## Round 4 (lead's brief, 2026-12-04, RL-243)
+
+The lead's brief applies RL-243 (Mythos 5.2, research lead; `origin/audit/2026-11-10-fable` at `3c04907f3`,
+`RESEARCH-LEAD-DECISIONS.md` from line 29694) in the regions this PR owns. Main was merged twice:
+- `462f97b88` (PRs #1011, #1002 and #1009) at `505731391`. The Multiplicity paragraph and the deviation log conflicted, and both were resolved to main's text plus this PR's rows.
+- `dc3783fd1` (PRs #997, #1013 and #1006) at `9ff96b383`, after the round-4 commit `725958a64`. One conflict, described below.
+
+Line numbers below are at `9ff96b383`.
+
+**Blind status.** No BYTES value was read. Sources:
+- RL-243 and RL-239 (ruling text);
+- paper draft `037582d69` (27 October 2026), for the six withdrawn endings;
+- PR #994's renderer at `d2cff53ce` (`scripts/bytes_fill.py`, code only);
+- PR #1012's tool at `081d5df59` (`scripts/p1_explore.py`, names and the refusal sentence only);
+- main's `scripts/bytes_figures.py`.
+
+| RL-243 item | Where | Change |
+| --- | --- | --- |
+| RL-239 amendment: A1 | 1960-1975 | A1's text after "beyond the registered uncertainty." is RL-243's replacement, verbatim. It ends with the precedence sentence, "The registered rule checks the resident pattern first, so it prints `active` whether or not the bytes line also misses." |
+| RL-239 amendment: conditional sentence | 1964-1968 (A1b), 1942-1945 (AWb), comments at 54-61 and 2701-2707 | Sub-branch **6.5.A1b** now holds RL-243's sentence ("At this boundary the bytes line also underpredicts all three MoE models: …"). It is kept only where all three MoE rows of the record's `misses` have `bytes_below` true. "What the answer says" prints the precedence sentence and a new per-boundary branch, **6.5.AWb**, with the same sentence and the same condition. The abstract and conclusion comments say to print it with an `active` answer they quote, under the same condition. PR #994 at `d2cff53ce` already prints this text (`BOTH_PATTERNS`), and so does main's figure caption (PR #1013). |
+| RL-239 amendment: W1/W2 caveat and W3 | 1870-1884 | W1, W2 and W3 each keep their first sentence, followed by RL-243's two caveat sentences. W3's constant-power ending is withdrawn. |
+| RL-239 amendment: item 1's wording | `DEVIATION-LOG.md` row 3 | The Departure cell begins "The branch endings, written before the outcome (paper draft `037582d69`, 27 October 2026; the registration fixes only the question, the words and the rules), …" and quotes the six withdrawn endings (W1, W2, W3, W5, A1 and A2) verbatim from `037582d69`. A script checked each quote against that commit. The Effect cell describes the amended texts. The Authority cell cites RL-239 and RL-243. |
+| RL-239 amendment: the "decide" sentence | 1840-1846 | "The registered comparison is read on the three MoE models: … It is a comparison of predictions, not a test of mechanism." The introduction's change (:62) came from PR #1011 and is not duplicated. |
+| RL-239 amendment: withdrawal sentence | 2011-2017 | Printed once, after F1, before **H2.** |
+| Paper-bound decision 3: rest answer | 1918-1931, 1778-1780, 2700-2707 | The rest answer prints beside the rails and DC-input answers, with the same templates and fills. Table 9's caption names the answer rows that PR #994 appends to the slot: one per boundary, all three. The conclusion slot's gloss asks for one sentence that states all three answers. The abstract keeps the rails and DC input, which it names. |
+| (d) X4 | 2149-2160, 2184-2191 | The X4 entry gets the two added sentences after "…not a paired contrast." and the replacement last sentence. The block opens with the two ruled head sentences, which name all five analyses. |
+| (d) X4: pack-wide divisor | 2201-2221 | A new entry, *One divisor across the pack*, and a placeholder caption for Table [P1-PACKWIDE]. The divisor is the sum of the recorded family sizes (92 at full roster). The table gives words, answers and primary H2 intervals at both divisors, with the reproduction-or-refusal rule. It is computed once with `scripts/p1_explore.py x5-packwide` (PR #1012). |
+| Decision 4: exploratory home | 2149 | The block's label is "Exploratory analyses (added in response to review)". One added sentence says that the enclosure and drift analyses are printed with Part 1's results. The block stays where it was in §7.5. |
+
+**Also aligned with RL-243 (not listed in the brief; please confirm).**
+- **F1 (1995-2009).** It now reports a computed held-out point only as its measured value and interval, with no prediction, envelope or log ratio. It is kept if and only if the record's `unavailable` list has the reason. This is RL-243 (a)'s amendment of scaffold C5 rule 4, which F1 mirrors.
+- **Table 15's caption (1602-1605).** It now says "the divisors that registration §10 fixes and the frozen analysis applies". The old wording, "as implemented", is the phrasing RL-243's RL-237 amendment says reads like drift.
+- **Appendix C (2874-2918), the template file and deviation-log row 4.** Appendix C and `drafts/rl239-branch-template.md` carry the amended texts. Row 4 drops its A1b part, which RL-243 now governs, and cites RL-243 (a) for F1.
+
+**Merge of `dc3783fd1`: §7.2 "Boundaries" (1397-1411).** Two edits were made at about the same time without sight of each other:
+- this PR's round-3 text (the lead's decision on finding 1: the rest is a residual boundary, and no energy is attributed to memory);
+- PR #997's MED-3 (10:25 PST), which kept "the energy of reading memory is split …" and qualified it as "an allocation by boundary, not a measured split".
+
+The merge keeps this PR's text, as round 3 recommended, and adds #997's "(Sections 3.2 and 3.3)". A comment records both. **The lead should confirm.**
+
+**Verification at `9ff96b383`.**
+- **Fill and consistency tests:** the two working-paper fill tests, `tests.test_paper1_fill_sources` and `tests.test_paper1_consistency` pass (26 tests).
+- **Index:** regenerated, with output "76 57 66 58". No id is added, removed or renamed. The `P1-BY-CONCLUSION` gloss changed.
+- **Ruled-text check:** a seat script (`tmp/r4/check_rl243.py`) applies the template's §4.
+  - A1, A1b, AWb (with "At ⟨boundary⟩"), A2, W1, W2, W3 and W5 equal the ruled texts.
+  - The comparison, withdrawal, block-head and X4 sentences each occur once in §7.5. The withdrawal sentence sits between F1 and **H2.**
+  - The six withdrawn texts and RL-239's old caveat occur nowhere in printed text.
+  - Outside the branches, the conditional sentence occurs only in Appendix C's quote.
+- **`check_markdown.py`:** the same 2 expected missing assets (`bytes-h1.pdf` and `bytes-h2.pdf`).
+- **`licence_check_b5.py`:** the same two Part 1 findings (L748, L1000). They are also present on main `dc3783fd1`.
+- **Diff:** `git diff --check` is clean.
+- **Structure against the merged build** (seat driver, pandoc 3.1.3):
+  - Draft passes: 57 FILLs, 26 tables, 10 figures.
+  - `--final` on the synthetic copy passes: 29 tables, and Figures 1-7 and 6b in the main part with B1, S1 and S2 in the supplement.
+
+**Merges with the open PRs** (`git merge-tree` at `9ff96b383`):
+- **PR #1012 (`081d5df59`):** clean.
+- **PR #998 (`8423f00bb`):** conflicts in `paper1.md`. It adds §6.9 just before §7 and edits the §7 heading and §7.1 opening line. Keep #998's §6.9, then this PR's §7 heading and §7.1, which already carry "assigned energy to".
+- **PR #999 (`84b467962`):** both append after D.7. Keep both, with Appendix E before "Supplementary figures".
+- **PR #994 (`d2cff53ce`):** conflicts only in its own non-paper files, because its base is behind main.
+- **Every case:** regenerate `fill_index.md` after resolving.
+
+**For the lead.**
+- **AWb's substitution.** In "What the answer says", RL-243's sentence begins "At ⟨boundary⟩" instead of "At this boundary", because that paragraph covers all three boundaries. The template records this as a placeholder substitution. A1b keeps the ruled text exactly.
+- **Reading guide (1701).** "The mixture-of-experts models decide the test." is unruled prose that RL-243 did not address. It sits uneasily with "a comparison of predictions, not a test of mechanism". It is left unchanged for a ruling. One possibility: "The registered comparison is decided on the mixture-of-experts models."
+- **The scaffold** (`drafts/intro-conclusion-scaffold.md`, lines 319 and 400; C7-R) still quotes the old conclusion gloss and limits the answer to the rails and DC input. RL-243's decision 3 supersedes this, and the scaffold lies outside this PR.
+- **Deviation-log row 4** (H1/H2 wording, W5 qualifier, F1, and the round-3 T9 and `P1-BY-FITRANGE`) still has no ruling id. RL-243 lists it as an open batch, "the lead's unnumbered paper edits".
+- **Merge order.** RL-243 decision 7 requires the RL-239 row to be on main before PR #994's fill merges, and only this PR carries it.
+- **§3.3 opening (RL-201 §1.3, ruled):** still says that the energy of reading memory is split between the rails and the rest. See the §7.2 resolution above.
+
+**Disclosures.**
+- The merge-tree output again printed PR #998's §6.9, which repeats Part 1 decision intervals already in the paper, and the merge diff of `dc3783fd1` listed PR #997's validity tables. Neither was used.
+- No custody, stage-1, release, stream or events file was opened, and no SSH was used. `RUN_STATE.md` and `TASK_QUEUE.md` equal main's.
