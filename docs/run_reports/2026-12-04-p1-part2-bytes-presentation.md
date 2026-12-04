@@ -88,3 +88,66 @@ Paper, outside this region or without a slot:
 
 No FILL was filled and no value was read. Figures are placeholders until PR #1000's SVG output exists.
 RUN_STATE.md and TASK_QUEUE.md are untouched.
+
+## Round 2 (lead's brief, 2026-12-04 03:56 PST)
+
+Commit `1f07ae113` on the same branch. Main moved to `cf0691f54`, but only `RUN_STATE.md` and `docs/process/CURRENT.json`
+changed. The branch is not rebased: it is already pushed, and the standing rules forbid force pushes and merges. Line
+numbers are at this commit.
+
+**Blind status.** Unchanged: no BYTES value was read.
+- Sources: RL-237 (`ddcece181`) and RL-239 (`f331fa3a5`); the lead's fix list; the three simulated reviews; the stale-text
+  and gap reports; and code at `8a5496581` (`joulewise/bytes_analysis.py`, the same blob as `f6304fcba`).
+- Also read: `scripts/p1_explore.py` at PR #1001 head `12ea4b11d`, and the PR #995 diff and its
+  `docs/bytes/DEVIATION-LOG.md`.
+
+| Item | Where | Change |
+| --- | --- | --- |
+| RL-239 item 3 | 1307-1312 | Envelope named once at first use, in the Figure 4 caption: "fit-cell endpoint envelope (registered term: prediction interval)". Later explanatory text says "envelope"; registered sentences keep "prediction interval". The caption's line 1306 stays untouched so that PR #995's edit of 1304-1305 still merges. |
+| RL-239 item 1, P1 | 1362-1369 | §7.3: the precedence rule; what the envelope does not carry (departure from a line, model-to-model error, error in a measured τ); one residual df per line; the time line uses a measured τ. |
+| P2 | 1383-1388, 1398-1407 | §7.3 H2: e = P₀τ + εb + ρR per decode pass; 1/τ² weighting; shared-τ error; ε as a fitted slope per format-derived GB on this roster; HC3 nominal and conditional on the mapped meter energies; the other refusal reasons. |
+| P3 (RL-237) | 1451-1475 | **Table 15**, the error-control families, at the end of §7.3. Columns: unit and target, scope, level and divisor, refusal, coverage, and the assumptions under which the error claim holds. Rows: H1 checks; the answer (no family of its own); H2 primary intervals (realized k: 9/9/11 at full roster); labelled alternatives; sensitivity lines. A source comment says it fills `Table [P1-FAMILY-TABLE]` from PR #995. |
+| P1 | 1497-1502, 1512-1514 | Reading guide: "envelope"; error control bounds wrong exclusions only; no word or answer identifies the physical traffic. |
+| P1 | 1571-1574 | New fill `P1-BY-FITRANGE`: whether each held-out model lies inside or outside the fit set's range in b, R and τ. |
+| P1 | 1654-1672 | **Literal readings** beside every word and answer, and the precedence note. |
+| RL-239 item 2 | 1675-1699, 1740-1755 | W1, W2, W5, A1 and A2: first sentences kept; endings replaced by the ruling's texts verbatim. A1 and A2 carry `P1-BY-AR-MISSES`. A2's short-form marker carries A1's description, because the fill tools need the "id \| description" form. |
+| RL-239 precedence | 1722-1738 | "What the answer says" uses the ruling's precedence sentence and reading, verbatim. |
+| P2 | 1776-1778, 1807-1825 | Table 10: k is the realized divisor. "How H2 is read" adds: ε's label; ρ's signed interval; both clauses of "resident adds nothing"; no equivalence claim; realized k; refusal reasons. |
+| P2, P4 | 1861-1903 | Exploratory placeholders `Table [P1-H2-SENS]` (X3: leave-one-model and leave-one-sub-pack refits, leverage, correlation, unweighted energy-scale fit) and `Table [P1-QUANT-PAIR]` (X4: Qwen3-8B 4-bit vs 8-bit, descriptive across sessions, no quality comparison). No numbers. |
+| Appendix C | 2483-2506 | RL-239's sentences, listed separately with the ruling's disclosure (the ruler had read the outputs). The † note's scope covers every later table that names the model. |
+| Structure | three figure comments | Image syntax inside the Figure 5-7 placeholder comments was a hard defect for `check_markdown.py`. Round 1 had introduced three; reworded, it now reports zero. |
+
+Verification:
+- **Fill tests:** the two working-paper fill tests pass.
+- **Structure:** `check_markdown.py` reports 0 hard defects.
+- **Wording lint:** `licence_check_b5.py` shows the same two Part 1 findings as base.
+- **Diff:** `git diff --check` is clean.
+- **Fill index:** regenerated; 67 ids, 59 new. P1-BY-AR-MISSES (two occurrences) and P1-BY-FITRANGE are added; every other id is unchanged.
+- **RL-239 texts:** each quoted replacement is present, ignoring whitespace, and none of the five removed endings remains.
+- **Merges:** `git merge-file` merges this paper cleanly with the heads of PRs #991, #995, #997, #998 and #999 one at a time. Applied in sequence, the only conflicts are among those PRs themselves (#991/#995, #995/#999, #998/#999); they appear without this PR too and none touches its lines.
+- **Not run:** the HTML build, because `markdown_it` is not installed here.
+
+### Deviation-log row for RL-239: drafted, not entered
+
+The public post-release log `docs/bytes/DEVIATION-LOG.md` exists only in open PR #995. Adding it here would
+create an add/add conflict (checked with `git merge-file`). I cannot resolve that conflict without a merge or
+a force push, and the file is outside this region. Append this row to that log after PR #995 lands; it follows
+the log's columns and quotes RL-239's disclosure:
+
+```
+| 2026-12-04, simulated systems, measurement and statistics reviews and the PR #1004 review, none of which had seen the stage-2 outputs | Branch texts 6.5.W1, W2, W5, A1 and A2, written before the outcome, ended with mechanism readings that the registered word and answer rules do not test: each rule tests one line's directional miss, and `active` is printed when both the resident and the bytes pattern hold. | The branches keep their first sentences and words; RL-239's literal directional readings and precedence note replace the endings, and the new fill P1-BY-AR-MISSES prints the bytes and time misses. No word, estimator, threshold, population or decision rule changes. The lead had read the released BYTES stage-2 outputs (RL-201 §4.4) before writing this ruling. The ruling is triggered by four reviews that did not see those outputs, all made between 01:27 and 02:56 PST on 2026-12-04. | [RL-239](https://github.com/mpmdw/JouleWise/blob/f331fa3a5/docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md#L29612-L29643) |
+```
+
+### Round-2 handoffs
+
+- **After PR #995 lands:**
+  - In its Multiplicity paragraph, replace `Table [P1-FAMILY-TABLE]` with `Table 15` (comment at 1469).
+  - Append the row above to its deviation log.
+- **PR #994 (renderer):**
+  - Render `P1-BY-AR-MISSES` (RL-239 item 4) for A1 and A2.
+  - `P1-BY-FITRANGE` is a descriptive fill, from Table 7 (b, R) and Table 8 (τ).
+- **PR #1001 (lead run):** the two placeholders name the `h2-sens` and `quant-pair` outputs they expect.
+- **PR #1004 (scaffold):** its item 5 places the envelope naming at §7.3. Here it sits at first use, in the Figure 4
+  caption, and §7.3 uses "envelope" after it.
+- **Research lead:** the round-1 branch-gloss question is answered by RL-239. The rest-boundary answer still has no
+  print site.
