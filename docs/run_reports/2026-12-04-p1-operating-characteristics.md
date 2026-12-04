@@ -14,3 +14,5 @@ RL-246 §7.4 at ruling commit `c7364113c` authorizes a desk simulation and a sta
 The read-only non-author Codex review checked the pinned ruling, the three printed input tables, the implementation and the focused test module. The reviewer's guarded Python 3.13 execution passed all six tests. The reviewer confirmed the pack shape, the 648-world grid, the guard and drift ordering, the contrast and Holm rules, and the two distinct common-mode vertices at zero local width.
 
 The reviewer made one wording finding. The appendix now states that the directional family has no equivalence margin and uses the four outcomes specified in Section 4.8. The review found no blocking defects.
+
+The first GitHub Actions run failed the shard census because the new test module had no scheduling weight. The timing map now records the 13.040-second local Python 3.13 observation for the six synthetic tests.
