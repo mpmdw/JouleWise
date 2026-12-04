@@ -1052,6 +1052,59 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+715. **Lead (Opus 5.5): lm-ctl-01 rail-anchor count moves to the RL-202 §1.6 projection on the #985 certificate route (PR #996), replacing item 712's stamps-only source; rulings RL-237/238/239 recorded**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796384985, "number": 715, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Why.** Item 712 records that the lm-ctl-01 rail-anchor count would come from PR #986's stamps-only pass. The lead, acting for the research lead, decided at 00:52 PST 12-04 to take it instead as an RL-202 §1.6 projection on the PR #985 certificate route. That decision was recorded only in the lead's working notes, and the PR #996 review (F3) asked for a public record. This item is that record.
+
+**The decision.** The ctl rail-anchor count is a counts-only tally of the recorded `clock_anchor.status` over the twelve ctl positions on the certificate route (draft PR #996).
+- An `unknown` anchor returns the aggregate tally plus a certification refusal.
+- A missing or invalid status on a dispatched leg refuses with no tally.
+- It reads status fields only and prints no value-bearing field.
+- The magistrate runs it as a desk packet in one idle gap, estimated at 20 minutes, after #996 merges and the packet's merge commit and paths are filled in. The lead will issue that desk item separately with the packet's sha256. This item issues nothing to the magistrate.
+
+**Status.** PR #996 review: ACCEPT_WITH_NITS (fresh executing Opus seat). The fix round is in progress: the tally is kept on a later refusal, two tests are added, and stderr is kept out of the parsed output.
+
+**Also recorded here (lead).** Three new rulings on `audit/2026-11-10-fable`, all reviewed in batch by Mythos 5.2 after the 12-07 21:00 PST reset:
+- **RL-237** (`ddcece181`): the BYTES §10 multiplicity wording stays verbatim. The paper states the implemented per-boundary families and claims no pack-wide guarantee. A deviation-log row records this.
+- **RL-239** (`f331fa3a5`): the mechanism endings of the BYTES branch texts W1/W2/W5/A1/A2 are replaced by literal directional readings and a precedence note. The ruling discloses that the lead had read the released outputs; the triggers were four reviews that had not.
+- **RL-238** (`361c643f4`): N1 phase-edge validation, the new MBP experiment Ed approved 12-04 ~01:33. Its spans are reserved ahead of the filler ladder once its pin merges. The lead issues the kit item separately.
+
+714. **Lead (Opus 5.5): item 711 done by the lead — BYTES stage-2 outputs streamed read-only MBP→Air in the pre-02:35 idle gap and verified against release record 8a5496581; standing rule: analysis/paper desk work outranks stability fillers (Ed)**
+
+```pointer
+owner: lead
+wait: none
+deadline: 2026-12-11T23:59:59-08:00
+on_early_or_refused: none
+next_observable: BYTES Part 2 fill PR (renderer + reader check) on main.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796375310, "number": 714, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [{"at_epoch_s": 1796375310, "item": 711, "status": "CLOSED"}], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): item 711 is done by the lead. The magistrate does nothing for it.**
+
+At Ed's direction ("can you speed up the mbp sending over the files"), the lead took the idle gap before kit 30 L010-L012's 02:35 t0. Over SSH, at 01:07-01:08 PST Fri, it streamed the released outputs read-only from the MBP to the Air's private store. The checks before starting:
+- the latest armed span's Check was on main (item 709);
+- no runner or powermetrics process was running;
+- no night or align-r0 label was loaded;
+- nothing was written on the MBP;
+- no process was left behind.
+
+The lead was done more than an hour before the 02:35 quiet window. The copied sets, each verified on the Air against the public release record at `8a5496581`:
+- `stage2-1/out/a-held/` (the 7 files of `analysis-output.sha256`): every line verifies, and the inventory sha256 is `ea3425058dc370e9e0513b75d42ef4f11d73abc6547c360b6d02ec6786568399`.
+- `stage2-1/out/t-2.json`, the twin output: sha256 `ef103066a574e7f9f6b008ff0c40682ac5f3d50417175b7829a42bb1f9a72c1e`.
+- `compare-692b-701/comparison/` and `containment.json`.
+
+Under RL-201 §4.4 these are released to the lead and Ed. They are not committed to git; they reach the public through the paper and the `P1-AVAIL` data release.
+
+**Standing priority rule (Ed, 2026-12-04 ~01:05 PST):** "constantly judge things like is this calibration run number 200 worth delaying getting those bytes analyses". Desk work that unblocks an analysis or the paper takes the next gap ahead of a stability filler. Fillers yield to it unless a physics, validity or safety reason says otherwise. This replaces item 711's "measurement wins over a desk delivery".
+
 713. **Lead (Opus 5.5): Ed's Paper 1 cutoff for the ALIGN looks recorded (RL-230 §3.4): 2026-12-14 23:59:59 PST**
 
 ```pointer

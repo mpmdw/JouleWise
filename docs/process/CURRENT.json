@@ -1,7 +1,19 @@
 {
   "armed": null,
-  "next_observable": "lm-inst-01 PUBLIC.json on main (inclusion read from GitHub activity at the cutoff).",
+  "next_observable": "BYTES Part 2 fill PR (renderer + reader check) on main.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 715,
+      "owner": "lead",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": null,
+      "item": 714,
+      "owner": "lead",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 713,
@@ -12,12 +24,6 @@
       "expires_epoch_s": null,
       "item": 712,
       "owner": "lead",
-      "status": "ISSUED"
-    },
-    {
-      "expires_epoch_s": null,
-      "item": 711,
-      "owner": "magistrate",
       "status": "ISSUED"
     },
     {
@@ -329,10 +335,10 @@
   ],
   "owner": "lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "713",
-  "source_item_heading_date": "2026-12-14",
+  "source_item": "714",
+  "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1797321599,
+    "deadline_epoch_s": 1797062399,
     "observable": "none",
     "on_early_or_refused": "none"
   }
