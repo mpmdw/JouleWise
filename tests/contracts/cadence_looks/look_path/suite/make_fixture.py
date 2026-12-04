@@ -1,4 +1,4 @@
-"""Regenerate the frozen synthetic tree with runner 043b972f9 on PYTHONPATH."""
+"""Regenerate the frozen synthetic tree with runner f45e22e4e on PYTHONPATH."""
 import hashlib
 import json
 import math
@@ -48,7 +48,8 @@ class OffsetClock(FakeClock):
         return replace(stamp, epoch_s=stamp.epoch_s + WALL)
 
 
-def make_leg(span, spec, start, capture):
+def make_leg(span, plan_row, start, capture):
+    spec = {key: plan_row[key] for key in legs.leg_spec_keys(plan_row)}
     leg = spec["leg_id"]
     legdir = span / "legs" / leg
     runtime = legdir / "runtime"
@@ -125,7 +126,7 @@ def make_leg(span, spec, start, capture):
     write_custody(runtime, {"status": "complete"})
     attempt = {"attempt": 1, "redone": False, "contaminated": False, "output_dir": "legs/"+leg+"/runtime",
                "started_epoch_s": start+WALL-2, "ended_epoch_s": end+WALL+2, "leg_status": "complete"}
-    write(legdir/"leg_record.json", {"schema": "joulewise.cadence_leg_record.v1", "spec": spec,
+    write(legdir/"leg_record.json", {"schema": "joulewise.cadence_leg_record.v1", "spec": plan_row,
                                      "attempts": [attempt], "result": result})
     ordinal = int(leg[1:])
     return dict(leg_id=leg, attempts=[attempt], summary={"leg_id": leg, "admitted": True}), capture, (start, end, edge, ordinal)
@@ -176,8 +177,9 @@ def main(out):
         start = index*10000
         rows, windows = [], []
         capture = None
-        for spec in legs.leg_specs(kit, ids):
-            row, capture, window = make_leg(span, spec, start, capture)
+        plan = legs.plan_span(kit, t0_epoch=start+WALL, windows=(), leg_ids=ids)
+        for plan_row in plan["legs"]:
+            row, capture, window = make_leg(span, plan_row, start, capture)
             rows.append(row)
             windows.append(window)
             start = math.ceil(window[1])+6

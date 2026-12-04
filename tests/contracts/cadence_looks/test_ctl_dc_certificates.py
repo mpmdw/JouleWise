@@ -455,6 +455,62 @@ class DcCertificateTests(TestCase):
     def freeze3(profile):
         return lambda root: FREEZE3["materialize"](root, profile, FREEZE3["catalog"]()["profiles"][profile])
 
+    def test_both_readers_accept_writer_plan_rows(self):
+        world = self.world("writer-plan")
+        for leg in IDS:
+            _, runtime, _ = FROZEN["location"](world.root, leg)
+            stored_spec = json.loads((runtime.parent / "leg_spec.json").read_bytes())
+            plan_row = json.loads((runtime.parent / "leg_record.json").read_bytes())["spec"]
+            budget = plan_row.pop("budget_s")
+            self.assertIs(type(budget), int)
+            self.assertGreater(budget, 0)
+            self.assertEqual(plan_row, stored_spec)
+
+        certify.run(world.pins_argv())
+        status, stdout, stderr = world.cli(world.certify_argv())
+        self.assertEqual((status, stderr), (0, b""))
+        self.assertTrue(stdout.startswith(b"DC-IN CERTIFICATES ok=12 "))
+        self.assertIn(BOUNDED_TALLY.removeprefix(b"RAIL ANCHORS ").rstrip(), stdout)
+        self.assertEqual(world.stage1()[:2], (0, b""))
+
+    def assert_plan_refusal(self, name, change, token):
+        def rewrite(root):
+            span, runtime, _ = FROZEN["location"](root, "L001")
+            path = runtime.parent / "leg_record.json"
+            record = json.loads(path.read_bytes())
+            change(record["spec"])
+            FROZEN["dump"](path, record)
+            FROZEN["reanchor"](root, span)
+
+        world = self.world(name, rewrite)
+        certify.run(world.pins_argv())
+        with self.subTest(route="desk"):
+            self.assertEqual(world.cli(world.certify_argv()), (2, b"", f"REFUSE DC-CERT {token}\n".encode()))
+        with self.subTest(route="stage1"):
+            self.assertEqual(world.stage1()[:2], (2, f"REFUSE PREFLIGHT {token}\n".encode()))
+
+    def test_both_readers_bind_every_genuine_spec_field(self):
+        _, runtime, _ = FROZEN["location"](self.pristine, "L001")
+        stored_spec = json.loads((runtime.parent / "leg_spec.json").read_bytes())
+        for key, value in stored_spec.items():
+            if key == "script":
+                changed = {**value, "recovery_s": value["recovery_s"] + 1}
+            elif type(value) is int:
+                changed = value + 1
+            else:
+                changed = value + "-different"
+            with self.subTest(field=key):
+                self.assert_plan_refusal(f"changed-{key}", lambda row: row.update({key: changed}), "INPUT_BINDING")
+
+    def test_both_readers_require_a_positive_integer_budget(self):
+        for name, value in (("float", 1516.0), ("string", "1516"), ("bool", True), ("zero", 0), ("negative", -1)):
+            with self.subTest(budget=name):
+                self.assert_plan_refusal(f"budget-{name}", lambda row: row.update(budget_s=value), "INPUT_CHANNELS")
+
+    def test_both_readers_omit_only_the_top_level_budget(self):
+        self.assert_plan_refusal("extra-member", lambda row: row.update(planner_note=1), "INPUT_BINDING")
+        self.assert_plan_refusal("nested-budget", lambda row: row["script"].update(budget_s=1), "INPUT_BINDING")
+
     def test_certificates_are_stage1_certificates_byte_for_byte(self):
         world = self.world("same-bytes")
         line = world.run()

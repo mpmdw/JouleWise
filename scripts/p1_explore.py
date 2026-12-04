@@ -21,6 +21,9 @@ GROUP_KEYS = ("selection", "basis", "boundary")
 PAIR = ("Qwen3-8B-4bit", "Qwen3-8B-8bit")
 PAIR_BOUNDARIES = ("rails", "DC input")
 BASES = ("gross primary", "idle-subtracted secondary")
+PACKWIDE_TABLE = "Table [P1-PACKWIDE]"
+PACKWIDE_REFUSAL = ("Exact reproduction of the registered words, answers and primary intervals failed, "
+                    "so Table [P1-PACKWIDE] is unavailable.")
 
 
 def read_json(path):
@@ -398,10 +401,9 @@ def drift(args):
                                                 "basis": "observed B−A for additive c × position²"}}
 
 
-def bytes_backend(source, analysis_dir):
+def bytes_backend(source, record):
     source = source.resolve()
     path = source / "joulewise/bytes_analysis.py"
-    record = read_json(analysis_dir / "analysis_record.json")
     expected = record["bytes_analysis_sha256"]["evaluating"]
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
         raise ValueError("--bytes-source bytes_analysis.py SHA-256 disagrees with analysis_record.json")
@@ -541,7 +543,7 @@ def coefficient_ranges(refits):
 
 
 def h2_sens(args):
-    ba = bytes_backend(args.bytes_source, args.analysis_dir)
+    ba = bytes_backend(args.bytes_source, read_json(args.analysis_dir / "analysis_record.json"))
     points = read_json(args.analysis_dir / "model_estimates.json")
     h2 = read_json(args.analysis_dir / "h2.json")
     manifest = read_json(args.manifest)
@@ -630,6 +632,129 @@ def quant_pair(args):
     return {"table": output}
 
 
+def primary_gross(row):
+    return (row["selection"], row["basis"]) == ("primary", BASES[0])
+
+
+def packwide_points(ba, points, divisor):
+    passes = []
+    for point in points:
+        for row in point["passes"]:
+            if row["status"] == "computed":
+                # The released cells carry the variance and df used by _phase_cell.
+                # Keep its arithmetic order and leave the metrology allowance fixed.
+                critical = ba.student_t_quantile(1 - .05 / (2 * divisor), row["df"])
+                h = critical * math.sqrt(row["variance"])
+                mean, bound = row["mean_j"], row["B_j"]
+                row = dict(row, h_j=h, lower_j=mean - h - bound, upper_j=mean + h + bound)
+            passes.append(row)
+    combined = ba.combine_passes(passes)
+    for source, point in zip(points, combined, strict=True):
+        if (source["model"], point_key(source)) != (point["model"], point_key(point)):
+            raise ValueError("model/pass identity mismatch")
+        # Carry the release writer's missing labels and flags through recombination.
+        if point["status"] == "unavailable" and source["status"] in ("missing", "unavailable"):
+            point.update(status=source["status"], reason=source["reason"])
+        if "flags" in source:
+            point["flags"] = source["flags"]
+    return combined
+
+
+def packwide_replay(ba, points, manifest):
+    frozen = ba.frozen_predictions([point for point in points if point["role"] == "fit"], manifest)
+    return ba.evaluate(points, frozen)
+
+
+def primary_h2(rows):
+    return unique_index([row for row in rows if primary_gross(row) and row["analysis"] == "primary"],
+                        lambda row: row["boundary"])
+
+
+def packwide_words(result):
+    words = unique_index([row for row in result["h1"] if row["role"] == "heldout" and row["pass_id"] == "mean"],
+                         lambda row: (row["boundary"], row["model"]))
+    return {key: row.get("word", "missing") for key, row in words.items()}
+
+
+def x5_packwide(args):
+    directory = args.analysis_dir
+    record = read_json(directory / "analysis_record.json")
+    ba = bytes_backend(args.bytes_source, record)
+    manifest = read_json(args.manifest)
+    h1_size = record["H1_checks"]
+    if (record["manifest_sha256"] != ba.digest(manifest) or type(h1_size) is not int
+            or h1_size <= 0 or h1_size != ba.h1_checks(manifest)):
+        raise ValueError("registered manifest or H1 size mismatch")
+    families = unique_index([row for row in record["H2_intervals"] if primary_gross(row)],
+                            lambda row: row["boundary"])
+    if set(families) != set(ba.BOUNDARIES):
+        raise ValueError("registered H2 families must cover all boundaries")
+    points = [row for row in read_json(directory / "model_estimates.json") if primary_gross(row)]
+    registered = packwide_replay(ba, packwide_points(ba, points, h1_size), manifest)
+    for name in ("h1", "moe"):
+        released = [row for row in read_json(directory / f"{name}.json") if primary_gross(row)]
+        if registered[name] != released:
+            raise ValueError("registered H1 replay mismatch")
+    original = primary_h2(registered["h2"])
+    released_h2 = primary_h2(read_json(directory / "h2.json"))
+    if original.keys() != released_h2.keys() or set(original) != set(families):
+        raise ValueError("registered H2 boundary mismatch")
+    for boundary, family in families.items():
+        row, released = original[boundary], released_h2[boundary]
+        if (type(family["k"]) is not int or family["k"] < 0
+                or any(row[key] != family[key] or released[key] != family[key] for key in ("n", "k"))
+                or row["primary_intervals"] != released["primary_intervals"]):
+            raise ValueError("registered H2 replay mismatch")
+
+    divisor = sum(h1_size + family["k"] for family in families.values())
+    widened = packwide_points(ba, points, divisor)
+    replay = packwide_replay(ba, widened, manifest)
+    original_words, widened_words = packwide_words(registered), packwide_words(replay)
+    original_answers = {row["boundary"]: row["answer"] for row in registered["moe"]}
+    widened_answers = {row["boundary"]: row["answer"] for row in replay["moe"]}
+    available = [point for point in widened if point["status"] == "computed"]
+    rails = {point["model"]: point["power"] for point in available if point["boundary"] == "rails"}
+    boundaries = []
+    for boundary in ba.BOUNDARIES:
+        h2 = ba.h2([point for point in available if point["boundary"] == boundary], rails,
+                   boundary=boundary, family_size=divisor)
+        intervals = []
+        for left, right in zip(original[boundary]["primary_intervals"], h2["primary_intervals"], strict=True):
+            if left["term"] != right["term"]:
+                raise ValueError("H2 primary interval identity changed")
+            intervals.append({"term": left["term"], "registered": [left["lower"], left["upper"]],
+                              "packwide": [right["lower"], right["upper"]]})
+        models = []
+        for point in points:
+            if point["boundary"] == boundary and point["role"] == "heldout":
+                key = boundary, point["model"]
+                models.append({"model": point["model"], "registered": original_words.get(key, "missing"),
+                               "packwide": widened_words.get(key, "missing")})
+        boundaries.append({"boundary": boundary, "registered_h1_divisor": h1_size,
+                           "registered_h2_divisor": families[boundary]["k"], "heldout_words": models,
+                           "answer": {"registered": original_answers[boundary], "packwide": widened_answers[boundary]},
+                           "primary_h2_intervals": intervals})
+    return {"table": PACKWIDE_TABLE, "selection": "primary", "basis": BASES[0],
+            "packwide_divisor": divisor, "boundaries": boundaries}
+
+
+def packwide_markdown(result):
+    lines = [f"### {PACKWIDE_TABLE}", "",
+             f"{LABEL}. Primary selection, gross basis. Pack-wide divisor = {result['packwide_divisor']}.", "",
+             "| Boundary | Result | Registered divisor | Registered | Pack-wide |",
+             "| --- | --- | ---: | --- | --- |"]
+    for row in result["boundaries"]:
+        boundary = row["boundary"]
+        h1, h2 = row["registered_h1_divisor"], row["registered_h2_divisor"]
+        for word in row["heldout_words"]:
+            lines.append(f"| {boundary} | {word['model']} | {h1} | {word['registered']} | {word['packwide']} |")
+        answer = row["answer"]
+        lines.append(f"| {boundary} | Active or resident | {h1} | {answer['registered']} | {answer['packwide']} |")
+        for interval in row["primary_h2_intervals"]:
+            lines.append(f"| {boundary} | {interval['term']} | {h2} | {interval['registered']} | {interval['packwide']} |")
+    return "\n".join(lines) + "\n"
+
+
 def parser():
     cli = argparse.ArgumentParser(description=__doc__ + " " + LABEL)
     subcommands = cli.add_subparsers(dest="command", required=True)
@@ -643,15 +768,18 @@ def parser():
         window.add_argument("--pack", choices=("ALPHA", "BETA", "GAMMA"), help="Block 5 pack")
         window.add_argument("--session", help="Block 6 session ID")
         sub.set_defaults(handler=handler)
-    for name, handler in (("h2-sens", h2_sens), ("quant-pair", quant_pair)):
+    for name, handler in (("h2-sens", h2_sens), ("quant-pair", quant_pair), ("x5-packwide", x5_packwide)):
         sub = subcommands.add_parser(name)
         sub.add_argument("analysis_dir", type=Path, help="released BYTES analysis output directory")
         sub.add_argument("--manifest", type=Path, required=True, help="matching released analysis manifest")
         sub.set_defaults(handler=handler)
-        if handler is h2_sens:
+        if handler in (h2_sens, x5_packwide):
             sub.add_argument("--bytes-source", type=Path, required=True, help="pinned BYTES analysis source checkout")
+        if handler is h2_sens:
             sub.add_argument("--selection", default="primary", choices=("primary", "flagged-inclusive"))
             sub.add_argument("--basis", default=BASES[0], choices=BASES)
+        if handler is x5_packwide:
+            sub.add_argument("--markdown", type=Path, required=True, help="new Markdown table path (JSON on stdout)")
     return cli
 
 
@@ -659,10 +787,21 @@ def main(argv=None):
     args = parser().parse_args(argv)
     header = {"label": LABEL, "analysis": args.command}
     try:
-        payload = json.dumps({**header, **args.handler(args)}, indent=2, allow_nan=False)
+        result = args.handler(args)
+        payload = json.dumps({**header, **result}, indent=2, allow_nan=False)
     except (OSError, ImportError, KeyError, TypeError, ValueError, ArithmeticError) as exc:
-        print(json.dumps({**header, "status": "refused", "reason": str(exc)}, allow_nan=False))
+        if args.handler is x5_packwide:
+            print(PACKWIDE_REFUSAL)
+        else:
+            print(json.dumps({**header, "status": "refused", "reason": str(exc)}, allow_nan=False))
         return 2
+    if args.handler is x5_packwide:
+        try:
+            with args.markdown.open("x", encoding="utf-8") as table:
+                table.write(packwide_markdown(result))
+        except OSError as exc:
+            print(f"Could not write the Markdown table: {exc}", file=sys.stderr)
+            return 2
     print(payload)
     return 0
 
