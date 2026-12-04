@@ -19,41 +19,50 @@ from check_markdown import _table_defects
 
 BUILD = Path(__file__).resolve().parent
 PAPER = BUILD.parent / "paper1" / "paper1.md"
-REPO = BUILD.parents[2]
 READER = "markdown+tex_math_single_backslash-raw_tex-implicit_figures-simple_tables-multiline_tables-grid_tables"
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 FILL = re.compile(r"\{\{FILL:\s*([\w-]+)\s*(?:\\?\|\s*(.*?))?\}\}", re.S)
 FILL_START = re.compile(r"\{\{\s*FILL\b", re.I)
 FILL_TOKEN = re.compile(r"JWPaperFill\d+End")
 BRANCH_WRAPPER = re.compile(
-    r"\[\s*(?:END\s+)?BRANCH\b|^\s*\*{1,2}BRANCH\b|\bEND\s+BRANCH\b",
-    re.I | re.M,
+    r"(?:\[|\*{1,2})\s*(?:END\s+)?BRANCH\s+[A-Z0-9][A-Za-z0-9_.-]*(?=[\s\]*])",
 )
 BYTES_FIGURES = {"6": "bytes-h1.pdf", "7": "bytes-h2.pdf"}
 PENDING_TABLES = {"P1-BY-TABLE": "8", "P1-BY-H1-TABLE": "9", "P1-BY-H2-TABLE": "10"}
+NUMBERED_LABEL = r"[A-Z]?\d+[a-z]?"
 IDENTIFIERS = {
-    "table": r"[Ss]?\d+[a-z]?",
-    "figure": r"[Bb]?\d+",
+    "table": NUMBERED_LABEL,
+    "figure": NUMBERED_LABEL,
     "section": r"\d+(?:\.\d+)*",
     "appendix": r"[A-Z](?:\.\d+)*",
 }
+
+
+def numbered_reference_pattern(kind, identifier):
+    plural = f"{kind}_plural"
+    noun = (rf"(?:Appendix|(?P<{plural}>Appendices))" if kind == "appendix"
+            else rf"{kind.title()}(?P<{plural}>s)?")
+    # A singular caption commonly continues with a comma and a hardware name.
+    # Only the plural form introduces a comma-separated list of references.
+    range_tail = rf"(?:\s*[–—-]\s*{identifier})?"
+    list_tail = rf"(?:(?:\s*[,–—-]\s*|\s+and\s+){identifier})*"
+    return rf"(?P<{kind}>{noun}\s+(?P<{kind}_ids>{identifier}(?({plural}){list_tail}|{range_tail})))"
+
+
 REFERENCE = re.compile(
-    r"\b(?:" + "|".join(
-        rf"(?P<{kind}>(?:{kind.title()}s?|Appendices)\s+(?P<{kind}_ids>{pattern}"
-        rf"(?:(?:\s*(?:,|–|—|-)\s*|\s+and\s+){pattern})*))"
-        if kind == "appendix" else
-        rf"(?P<{kind}>{kind.title()}s?\s+(?P<{kind}_ids>{pattern}"
-        rf"(?:(?:\s*(?:,|–|—|-)\s*|\s+and\s+){pattern})*))"
-        for kind, pattern in IDENTIFIERS.items()
-    ) + r")(?![\w]|\.\d)|(?P<citation>\[\d+(?:\s*[,–—-]\s*\d+)*\])"
+    r"\b(?:" + "|".join(numbered_reference_pattern(kind, pattern) for kind, pattern in IDENTIFIERS.items())
+    + r")(?![\w]|\.\d)|(?P<citation>\[\d+(?:\s*[,–—-]\s*\d+)*\])"
 )
 SCRIPT_CHARACTERS = {
     "Superscript": str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ", "0123456789+−n"),
     "Subscript": str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋ᵢ", "0123456789+−i"),
 }
 SCRIPT_RUN = re.compile(r"([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉₊₋ᵢ]+)")
-TABLE_CAPTION = re.compile(r"^Table ([Ss]?\d+[a-z]?)\.")
-FIGURE_CAPTION = re.compile(r"^Figure ([Bb]?\d+)\.")
+TABLE_CAPTION = re.compile(rf"^Table ({NUMBERED_LABEL})\.")
+FIGURE_CAPTION = re.compile(rf"^Figure ({NUMBERED_LABEL})\.")
+HTML_ANCHOR = re.compile(r"""<a\s+id\s*=\s*(?P<quote>["'])(?P<name>[A-Za-z0-9_.:-]+)(?P=quote)\s*>""")
+HTML_LINK = re.compile(r"""<a\s+href\s*=\s*(?P<quote>["'])(?P<target>#[A-Za-z0-9_.:-]+)(?P=quote)\s*>""")
+HTML_SCRIPT = {"<sup>": "Superscript", "<sub>": "Subscript"}
 
 
 class BuildError(RuntimeError):
@@ -91,6 +100,61 @@ def raw(tex, *, inline=False):
     return node("RawInline" if inline else "RawBlock", ["latex", tex])
 
 
+def normalize_html(tree):
+    """Convert the manuscript's supported HTML to explicit Pandoc nodes."""
+    def html_anchor(name):
+        return node("Span", [[name, ["paper-html-anchor"], []], []])
+
+    if isinstance(tree, dict):
+        kind, content = tree["t"], tree.get("c")
+        if kind == "RawBlock" and content[0] == "html":
+            match = HTML_ANCHOR.match(content[1].strip())
+            if match and content[1].strip()[match.end():].strip() == "</a>":
+                return node("Plain", [html_anchor(match["name"])])
+            raise BuildError("unsupported raw HTML block in manuscript")
+        return node(kind, normalize_html(content)) if "c" in tree else tree
+    if not isinstance(tree, list):
+        return tree
+
+    frames = [(None, [])]
+    i = 0
+    while i < len(tree):
+        child = tree[i]
+        if not (isinstance(child, dict) and child["t"] == "RawInline" and child["c"][0] == "html"):
+            frames[-1][1].append(normalize_html(child))
+        else:
+            tag = child["c"][1].strip()
+            match = HTML_ANCHOR.match(tag)
+            if match:
+                rest = tag[match.end():].strip()
+                if not rest and i + 1 < len(tree) and tree[i + 1] == node("RawInline", ["html", "</a>"]):
+                    i += 1
+                elif rest != "</a>":
+                    raise BuildError("HTML anchors must be empty")
+                frames[-1][1].append(html_anchor(match["name"]))
+            elif tag in HTML_SCRIPT or HTML_LINK.fullmatch(tag):
+                frames.append((tag, []))
+            elif tag in {"</sup>", "</sub>"}:
+                if frames[-1][0] != "<" + tag[2:]:
+                    raise BuildError("unmatched HTML superscript or subscript")
+                opening, inlines = frames.pop()
+                frames[-1][1].append(node(HTML_SCRIPT[opening], inlines))
+            elif tag == "</a>":
+                link = HTML_LINK.fullmatch(frames[-1][0] or "")
+                if not link:
+                    raise BuildError("unmatched HTML fragment link")
+                _, inlines = frames.pop()
+                frames[-1][1].append(node("Link", [["", [], []], inlines, [link["target"], ""]]))
+            elif re.fullmatch(r"<br\s*/?>", tag):
+                frames[-1][1].append({"t": "LineBreak"})
+            else:
+                raise BuildError("unsupported raw HTML inline in manuscript")
+        i += 1
+    if len(frames) != 1:
+        raise BuildError("unclosed inline HTML in manuscript")
+    return frames[0][1]
+
+
 def elements(tree, kind):
     if isinstance(tree, dict):
         if tree["t"] == kind:
@@ -111,7 +175,7 @@ def plain(tree):
         if kind in {"Space", "SoftBreak", "LineBreak"}:
             return " "
         if kind in {"Emph", "Strong", "Plain", "Para", "Underline", "Strikeout",
-                    "Superscript", "Subscript", "SmallCaps"}:
+                    "Superscript", "Subscript", "SmallCaps", "Note"}:
             return plain(content)
         if kind in {"Link", "Span", "Image", "Quoted"}:
             return plain(content[1])
@@ -149,8 +213,8 @@ def label(kind, value):
     return f"paper-{kind}-{value.lower()}"
 
 
-def anchor(name):
-    return raw(r"\hypertarget{" + name + "}{}")
+def anchor(name, *, inline=False):
+    return raw(r"\hypertarget{" + name + "}{}", inline=inline)
 
 
 def caption(block, pattern):
@@ -239,6 +303,7 @@ def read_source(original, final):
         raise BuildError("bibliography entries must be numbered consecutively from 1")
 
     document = json.loads(command("pandoc", "-f", READER, "-t", "json", data=source, input_mode=True))
+    document["blocks"] = normalize_html(document["blocks"])
     tables = len(list(elements(document["blocks"], "Table")))
     source_tables, defects = _table_defects(source.splitlines())
     if defects:
@@ -257,12 +322,12 @@ def stage_image(source, destination, work, env):
         raise BuildError("unsupported figure format")
 
 
-def manuscript_image(source, target, number, figure_dir):
+def manuscript_image(source, target, number, figure_dir, paper1):
     figures = ((source.parent / "figures").resolve(), (source.parent.parent / "figures").resolve())
     path = (source.parent / unquote(target)).resolve()
-    if source == PAPER and not any(path.is_relative_to(root) for root in figures):
+    if paper1 and not any(path.is_relative_to(root) for root in figures):
         raise BuildError("manuscript image is outside the paper figure directories")
-    if source != PAPER and not path.is_relative_to(source.parent):
+    if not paper1 and not path.is_relative_to(source.parent):
         raise BuildError("fixture image is outside the source directory")
     if figure_dir is not None and BYTES_FIGURES.get(number) == path.name:
         path = figure_dir / path.name
@@ -289,7 +354,7 @@ def following_caption(blocks, i, number):
     return match is not None and match[1] == number
 
 
-def partition(document, source, work, figure_dir, final, env):
+def partition(document, source, work, figure_dir, final, env, paper1):
     blocks = document["blocks"]
     groups = group_tables(blocks)
     if not blocks or blocks[0]["t"] != "Header" or blocks[0]["c"][0] != 1:
@@ -305,14 +370,28 @@ def partition(document, source, work, figure_dir, final, env):
     table_rows = {}
     i = 1
     figures = 0
-    missing_figures = set(BYTES_FIGURES) if source == PAPER else set()
+    missing_figures = set(BYTES_FIGURES) if paper1 else set()
     bytes_results = None
 
-    def register(name, owner):
+    def register(name, owner, *, inline=False):
         if name in targets:
             raise BuildError(f"duplicate cross-reference target {name}")
         targets[name] = owner
-        return anchor(name)
+        return anchor(name, inline=inline)
+
+    def materialize_anchors(tree, owner):
+        if isinstance(tree, list):
+            return [materialize_anchors(child, owner) for child in tree]
+        if isinstance(tree, dict) and "c" in tree:
+            kind, content = tree["t"], tree["c"]
+            if kind == "Span" and content[0][1] == ["paper-html-anchor"] and not content[1]:
+                return register(content[0][0], owner, inline=True)
+            return node(kind, materialize_anchors(content, owner))
+        return tree
+
+    def page_breaking(items):
+        # Larger ledgers get full-width pages with repeatable table heads.
+        return any(item["t"] == "Table" and len(list(row_inventory(item["c"]))) >= 8 for item in items)
 
     def table_block(block, opening=(), closing=()):
         index = len(table_rows) + 1
@@ -326,8 +405,7 @@ def partition(document, source, work, figure_dir, final, env):
             end, name, supplemental = groups[i]
             owner = "supplement" if supplemental else part
             table_anchor = register(name, owner)
-            # The kept-unit ledger and replication panels can span pages.
-            wide = name in {"paper-table-1", "paper-table-6", "paper-table-6a"}
+            wide = page_breaking(blocks[i:end])
             if wide:
                 parts[owner].append(raw(r"\PaperWideStart"))
             for j in range(i, end - 1):
@@ -369,7 +447,10 @@ def partition(document, source, work, figure_dir, final, env):
                 parts[part].append(register(heading_id, part))
                 content[1][0] = ""
         if kind == "Table":
-            parts[part].extend(table_block(block))
+            wide = page_breaking([block])
+            opening = [raw(r"\PaperWideStart")] if wide else []
+            closing = [raw(r"\PaperWideEnd")] if wide else []
+            parts[part].extend([*opening, *table_block(block), *closing])
         elif image_block(block):
             _, alt, (path, _) = content[0]["c"]
             match = FIGURE_CAPTION.match(plain(alt))
@@ -377,7 +458,7 @@ def partition(document, source, work, figure_dir, final, env):
                 raise BuildError("standalone figure alt text must start with Figure N.")
             number = match[1]
             name = label("figure", number)
-            image = manuscript_image(source, path, number, figure_dir)
+            image = manuscript_image(source, path, number, figure_dir, paper1)
             if number in missing_figures and Path(unquote(path)).name != BYTES_FIGURES[number]:
                 raise BuildError(f"Figure {number} must reference {BYTES_FIGURES[number]}")
             missing_figures.discard(number)
@@ -396,6 +477,15 @@ def partition(document, source, work, figure_dir, final, env):
             else:
                 caption_block = node("Para", [node("Emph", alt)])
             parts[part].extend(figure(name, filename, caption_block))
+        elif match := caption(block, FIGURE_CAPTION):
+            number = match[1]
+            if final:
+                raise BuildError(f"final build refused: Figure {number} caption needs an image block")
+            missing_figures.discard(number)
+            name = label("figure", number)
+            register(name, part)
+            parts[part].extend(figure(name, None, block))
+            figures += 1
         else:
             parts[part].append(block)
         if kind == "Header" and plain(content[2]).startswith("7.5 "):
@@ -411,6 +501,8 @@ def partition(document, source, work, figure_dir, final, env):
             register(name, owner)
             parts[owner][position:position] = figure(name, None)
             figures += 1
+    title = materialize_anchors(title, "main")
+    parts = {owner: materialize_anchors(blocks, owner) for owner, blocks in parts.items()}
     return title, parts, targets, table_rows, figures
 
 
@@ -456,11 +548,78 @@ def reference_ids(kind, value):
             yield first
 
 
-def rewrite(tree, targets, owner, layout, placeholders, source, revision, expected_links):
-    def link(name, text):
+REFERENCE_OPAQUE = {"Header", "Code", "CodeBlock", "Math", "RawInline", "RawBlock"}
+
+
+def inline_runs(items):
+    def is_text(item):
+        return isinstance(item, dict) and item["t"] in {"Str", "Space", "SoftBreak"}
+
+    i = 0
+    while i < len(items):
+        if is_text(items[i]):
+            end = i + 1
+            while end < len(items) and is_text(items[end]):
+                end += 1
+            yield True, plain(items[i:end])
+            i = end
+        else:
+            yield False, items[i]
+            i += 1
+
+
+def reference_match(match):
+    if match["citation"]:
+        return "ref", match["citation"]
+    kind = next(key for key in IDENTIFIERS if match[key])
+    return kind, match[kind + "_ids"]
+
+
+def reference_target(kind, number, targets):
+    name = label(kind, number)
+    if kind == "figure" and name not in targets and number[-1].islower():
+        parent = label(kind, number[:-1])
+        if parent in targets:
+            return parent
+    return name
+
+
+def expected_reference_links(tree, targets):
+    counts = Counter()
+
+    def require(name):
         if name not in targets:
             raise BuildError(f"unresolved cross-reference or citation {name}")
-        expected_links[name] += 1
+        return name
+
+    def walk(item):
+        if isinstance(item, dict):
+            kind, content = item["t"], item.get("c")
+            if kind == "Link":
+                target = content[2][0]
+                if target.startswith("#"):
+                    counts[require(unquote(target[1:]))] += 1
+            elif kind not in REFERENCE_OPAQUE:
+                walk(content)
+        elif isinstance(item, list):
+            for is_text, child in inline_runs(item):
+                if not is_text:
+                    walk(child)
+                    continue
+                for match in REFERENCE.finditer(child):
+                    kind, value = reference_match(match)
+                    for number in reference_ids(kind, value):
+                        require(reference_target(kind, number, targets))
+                    counts.update(reference_target(kind, number, targets) for number in re.findall(
+                        IDENTIFIERS.get(kind, r"\d+"), value,
+                    ))
+
+    walk(tree)
+    return counts
+
+
+def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, no_repo_links):
+    def link(name, text):
         if targets[name] == owner or layout == "arxiv":
             return [raw(rf"\hyperlink{{{name}}}{{", inline=True), *text, raw("}", inline=True)]
         pdf = "paper1" if targets[name] == "main" else "paper1-supplement"
@@ -480,12 +639,7 @@ def rewrite(tree, targets, owner, layout, placeholders, source, revision, expect
                 if description:
                     result.extend(words(" " + description, in_table=in_table))
                 continue
-            kind = next(key for key in IDENTIFIERS if match[key]) if not match["citation"] else "ref"
-            value = match["citation"] if kind == "ref" else match[kind + "_ids"]
-            names = [label(kind, number) for number in reference_ids(kind, value)]
-            for name in names:
-                if name not in targets:
-                    raise BuildError(f"unresolved cross-reference or citation {name}")
+            kind, value = reference_match(match)
             # Put each written endpoint (or citation number) on its own link.
             pattern = IDENTIFIERS.get(kind, r"\d+")
             head = match[0][:-len(value)]
@@ -493,7 +647,7 @@ def rewrite(tree, targets, owner, layout, placeholders, source, revision, expect
             cursor = 0
             for number in re.finditer(pattern, value):
                 result.extend(words(value[cursor:number.start()]))
-                result.extend(link(label(kind, number[0]), words(number[0])))
+                result.extend(link(reference_target(kind, number[0], targets), words(number[0])))
                 cursor = number.end()
             result.extend(words(value[cursor:]))
         result.extend(words(text[pos:], in_table=in_table))
@@ -516,43 +670,37 @@ def rewrite(tree, targets, owner, layout, placeholders, source, revision, expect
                 if target.startswith("#"):
                     return link(unquote(target[1:]), content[1])
                 if not re.match(r"^(?:https?://|mailto:)", target):
+                    if no_repo_links:
+                        return content[1]
                     path = (source.parent / unquote(target.partition("#")[0])).resolve()
-                    if not path.is_relative_to(REPO):
-                        raise BuildError("relative link leaves the repository")
-                    if revision is None:
+                    if repo is None or revision is None:
                         raise BuildError("a repository-relative link needs a committed manuscript revision")
-                    repo_path = quote(path.relative_to(REPO).as_posix())
+                    if not path.is_relative_to(repo):
+                        raise BuildError("relative link leaves the repository")
+                    repo_path = quote(path.relative_to(repo).as_posix())
                     url = f"https://github.com/mpmdw/JouleWise/blob/{revision}/{repo_path}"
                     if "#" in target:
                         url += "#" + target.partition("#")[2]
                     content[2][0] = url
                 return item
-            if kind in {"Header", "Code", "CodeBlock", "Math", "RawInline", "RawBlock"}:
+            if kind in REFERENCE_OPAQUE:
                 return item
             return node(kind, walk(content, in_table or kind == "Table")) if "c" in item else item
         if not isinstance(item, list):
             return item
         output = []
-        i = 0
-        while i < len(item):
-            child = item[i]
-            if isinstance(child, dict) and child["t"] in {"Str", "Space", "SoftBreak"}:
-                end = i + 1
-                while end < len(item) and isinstance(item[end], dict) and item[end]["t"] in {"Str", "Space", "SoftBreak"}:
-                    end += 1
-                output.extend(prose(plain(item[i:end]), in_table))
-                i = end
+        for is_text, child in inline_runs(item):
+            if is_text:
+                output.extend(prose(child, in_table))
             else:
                 if isinstance(child, dict) and child["t"] == "Code":
                     output.extend(wrapped_code(child["c"][1]))
-                    i += 1
                     continue
                 rendered = walk(child, in_table)
                 if isinstance(child, dict) and child["t"] == "Link" and isinstance(rendered, list):
                     output.extend(rendered)
                 else:
                     output.append(rendered)
-                i += 1
         return output
 
     return walk(tree)
@@ -570,6 +718,10 @@ def text_inventory(tree, placeholders):
                 yield plain(item)
             elif kind == "Header":
                 yield plain(content[2])
+            elif kind == "DefinitionList":
+                for term, definitions in content:
+                    yield plain(term)
+                    yield from leaf_text(definitions)
             elif kind == "RawBlock" and content == ["latex", r"\begin{thebibliography}{99}"]:
                 yield "References"
             else:
@@ -600,6 +752,17 @@ def source_text_inventory(blocks, placeholders):
                 continue
         visible.append(block)
     return text_inventory(visible, placeholders)
+
+
+def mark_text_blocks(blocks):
+    """Put a deferred shipout marker in each visible paragraph and table cell."""
+    count = 0
+    for kind in ("Para", "Plain"):
+        for inlines in elements(blocks, kind):
+            if plain(inlines).strip():
+                count += 1
+                inlines.append(raw(rf"\PaperTextBlock{{{count}}}", inline=True))
+    return set(range(1, count + 1))
 
 
 TABLE_BLOCK = re.compile(r"\\PaperBeginTable\{(\d+)\}\s*(.*?)\\PaperEndTable", re.S)
@@ -642,16 +805,12 @@ def lay_out_tex(tex, two_columns, expected):
     )
 
 
-def compile_pdf(name, tex, work, engine, expected_rows, env):
+def compile_pdf(name, tex, work, expected_rows, expected_blocks, env):
     tex_path = work / f"{name}.tex"
     tex_path.write_text(tex, encoding="utf-8")
-    if engine == "tectonic":
-        command(engine, "-X", "compile", "--keep-logs", "--keep-intermediates",
+    for _ in range(2):
+        command("xelatex", "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape",
                 tex_path.name, cwd=work, env=env)
-    else:
-        for _ in range(2):
-            command(engine, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape",
-                    tex_path.name, cwd=work, env=env)
     log = (work / f"{name}.log").read_text(encoding="utf-8", errors="replace")
     errors = re.findall(
         r"(?im)^.*?(undefined (?:references|citations)|(?:reference|citation).*?undefined"
@@ -668,6 +827,10 @@ def compile_pdf(name, tex, work, engine, expected_rows, env):
     if rendered != expected_rows:
         raise BuildError(f"{name} PDF table row mismatch: {len(expected_rows - rendered)} missing,"
                          f" {len(rendered - expected_rows)} extra")
+    rendered_blocks = {int(block) for block in re.findall(r"\\PaperRenderedBlock\{(\d+)\}", aux)}
+    if rendered_blocks != expected_blocks:
+        raise BuildError(f"{name} PDF text block mismatch: {len(expected_blocks - rendered_blocks)} missing,"
+                         f" {len(rendered_blocks - expected_blocks)} extra")
 
 
 def check_pdfs(work, names, targets, expected_links):
@@ -707,19 +870,30 @@ def check_pdfs(work, names, targets, expected_links):
     return {name: len(reader.pages) for name, reader in readers.items()}
 
 
-def source_revision(source):
-    if source.is_relative_to(REPO) and shutil.which("git"):
+def source_revision(source, original):
+    def git(cwd, *args, data=None):
         result = subprocess.run(
-            ["git", "log", "-1", "--format=%H %ct", "--", source.relative_to(REPO)],
-            cwd=REPO, capture_output=True, text=True, check=False,
+            ["git", *args], cwd=cwd, input=data, capture_output=True, check=False,
         )
-        if not result.returncode and result.stdout.strip():
-            return tuple(result.stdout.split())
-    return None, "0"
+        return result.stdout.decode("utf-8").strip() if not result.returncode else ""
+
+    root = git(source.parent, "rev-parse", "--show-toplevel") if shutil.which("git") else ""
+    if not root:
+        return None, None, "0", None
+    repo = Path(root).resolve()
+    relative = source.relative_to(repo).as_posix()
+    revision_line = git(repo, "log", "-1", "--format=%H %ct", "--", relative)
+    if not revision_line:
+        return repo, None, "0", True
+    revision, epoch = revision_line.split()
+    committed = git(repo, "rev-parse", "--verify", f"{revision}:{relative}")
+    dirty = committed != git(repo, "hash-object", "--stdin", data=original)
+    return repo, revision, epoch, dirty
 
 
 def build(args):
     source = args.source.resolve()
+    paper1 = args.paper1 or source.name == PAPER.name
     # Invalidate the previous edition before validation. These exact filenames
     # are reserved for the builder in its dedicated output directory.
     for filename in ("render-report.json", "paper1.pdf", "paper1-supplement.pdf"):
@@ -727,7 +901,7 @@ def build(args):
     original = source.read_bytes()
     document, placeholders, refs, source_tables = read_source(original.decode("utf-8"), args.final)
     source_text = source_text_inventory(document["blocks"], placeholders)
-    revision, default_epoch = source_revision(source)
+    repo, revision, default_epoch, dirty = source_revision(source, original)
     epoch = os.environ.get("SOURCE_DATE_EPOCH", default_epoch)
     if not re.fullmatch(r"[0-9]+", epoch):
         raise BuildError("SOURCE_DATE_EPOCH must be a nonnegative integer")
@@ -736,7 +910,7 @@ def build(args):
     with tempfile.TemporaryDirectory(prefix="paper1-") as tmp:
         work = Path(tmp)
         title, parts, targets, rows, figures = partition(
-            document, source, work, args.figure_dir, args.final, env,
+            document, source, work, args.figure_dir, args.final, env, paper1,
         )
         if source_tables != len(rows):
             raise BuildError("table inventory changed while splitting the manuscript")
@@ -759,19 +933,25 @@ def build(args):
         printed_fills = 0
         rendered_text = text_inventory(node("Plain", title), {})
         expected_links = {}
+        shipped_text_blocks = 0
         for owner, name in editions.items():
             blocks = parts[owner]
             if not blocks:
                 raise BuildError(f"{owner} has no content")
-            links = Counter()
-            expected_links[name + ".pdf"] = links
-            prepared = rewrite(blocks, targets, owner, args.layout, placeholders, source, revision, links)
+            expected_links[name + ".pdf"] = expected_reference_links(blocks, targets)
+            prepared = rewrite(
+                blocks, targets, owner, args.layout, placeholders,
+                source, repo, revision, args.no_repo_links,
+            )
             rendered_text.update(text_inventory(prepared, {}))
+            text_markers = mark_text_blocks(prepared)
+            shipped_text_blocks += len(text_markers)
+            subtitle = args.supplement_title or ("Supplement" if not args.final else "")
             meta = {
                 "title": node("MetaInlines", title),
                 "author": node("MetaInlines", words(args.author)),
                 "twocolumn": node("MetaBool", two_columns and owner == "main"),
-                "draft-supplement": node("MetaBool", owner == "supplement" and not args.final),
+                "supplement-title": node("MetaInlines", words(subtitle if owner == "supplement" else "")),
                 "draft": node("MetaBool", not args.final),
             }
             converted = {**document, "blocks": prepared, "meta": meta}
@@ -782,7 +962,7 @@ def build(args):
                              if (match := re.fullmatch(r"\\PaperBeginTable\{(\d+)\}", block["c"][1]))}
             tex = lay_out_tex(tex, meta["twocolumn"]["c"], table_indices)
             expected_rows = {(index, row) for index in table_indices for row in range(1, rows[index] + 1)}
-            compile_pdf(name, tex, work, args.engine, expected_rows, env)
+            compile_pdf(name, tex, work, expected_rows, text_markers, env)
 
         if printed_fills != len(placeholders):
             raise BuildError("a draft FILL marker was lost during conversion")
@@ -796,12 +976,13 @@ def build(args):
                   "tables": len(rows), "table_rows": sum(rows.values()), "figures": figures,
                   "bibliography_entries": refs, "cross_reference_targets": len(targets),
                   "cross_reference_links": sum(sum(links.values()) for links in expected_links.values()),
-                  "text_blocks": sum(source_text.values()), "fills": len(placeholders),
+                  "text_blocks": sum(source_text.values()), "shipped_text_blocks": shipped_text_blocks,
+                  "fills": len(placeholders),
                   "source_sha256": sha256(original).hexdigest(),
-                  "source_revision": revision, "source_date_epoch": int(epoch),
+                  "source_revision": revision, "source_dirty": dirty, "source_date_epoch": int(epoch),
                   "tool_versions": {
                       tool: command(tool, "--version").splitlines()[0]
-                      for tool in ("pandoc", args.engine)
+                      for tool in ("pandoc", "xelatex")
                   },
                   "pdf_sha256": {name: sha256((work / name).read_bytes()).hexdigest() for name in names}}
         for name in names:
@@ -818,7 +999,9 @@ def main(argv=None):
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--figure-dir", type=Path, help="directory with reviewed BYTES figure PDFs")
     parser.add_argument("--author", default="", help="optional author line for the title")
-    parser.add_argument("--engine", choices=("xelatex", "tectonic"), default="xelatex")
+    parser.add_argument("--supplement-title", default="", help="approved subtitle for the standalone supplement")
+    parser.add_argument("--paper1", action="store_true", help="apply the Paper 1 figure requirements to a renamed copy")
+    parser.add_argument("--no-repo-links", action="store_true", help="print repository-relative link text without URLs")
     parser.add_argument("--final", action="store_true", help="refuse unfilled drafts")
     args = parser.parse_args(argv)
     if args.output_dir is None:

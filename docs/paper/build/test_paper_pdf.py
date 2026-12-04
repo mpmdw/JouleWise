@@ -1,13 +1,15 @@
 """PDF renderer regression checks using synthetic manuscript content."""
 
 from collections import Counter
+from contextlib import redirect_stderr
+import io
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 BUILDER = Path(__file__).with_name("build_paper.py")
 SOURCE = r"""# Synthetic venue draft
@@ -57,19 +59,10 @@ class PaperPdfTest(unittest.TestCase):
 
     def render(self, source, *flags, layout="arxiv", as_paper=False):
         self.source.write_text(source, encoding="utf-8")
-        launcher = [BUILDER, "pdf"]
-        if as_paper:
-            launcher = [
-                "-c",
-                "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
-                "import paper_pdf; paper_pdf.PAPER = Path(sys.argv[2]); "
-                "raise SystemExit(paper_pdf.main(sys.argv[2:]))",
-                BUILDER.parent,
-            ]
+        profile = ["--paper1"] if as_paper else []
         return subprocess.run(
-            [sys.executable, "-B", *launcher, self.source, "--layout", layout,
-             "--engine", os.environ.get("PAPER_TEST_ENGINE", "xelatex"),
-             "--output-dir", self.root / layout, *flags],
+            [sys.executable, "-B", BUILDER, "pdf", self.source, "--layout", layout,
+             "--output-dir", self.root / layout, *profile, *flags],
             capture_output=True, text=True, check=False,
         )
 
@@ -86,6 +79,7 @@ class PaperPdfTest(unittest.TestCase):
         self.assertEqual(report["fills"], 1)
         self.assertGreater(report["cross_reference_links"], 0)
         self.assertGreater(report["text_blocks"], 0)
+        self.assertGreater(report["shipped_text_blocks"], 0)
         main = "".join(page.extract_text() for page in PdfReader(out / "paper1.pdf").pages)
         supplement = "".join(page.extract_text() for page in PdfReader(out / "paper1-supplement.pdf").pages)
         self.assertIn("FILL: DEMO", main)
@@ -115,11 +109,19 @@ class PaperPdfTest(unittest.TestCase):
             "**[BRANCH 7.5.W1 — worked example]** Text.",
             "Text. **[BRANCH 7.5.W2 — worked example]** More text.",
             "Text. **[END BRANCH 7.5.W2]**",
+            "Text. **BRANCH 7.5.W4 — worked example**",
         ):
             with self.subTest(marker=marker):
                 result = self.render(RESOLVED.replace("A draft marker resolved.", marker), "--final")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("editorial branch wrappers remain", result.stderr)
+        ordinary = RESOLVED.replace(
+            "A draft marker resolved.",
+            "**Branch** coverage in a dead end branch and [branch predictor] prose. "
+            "See the [supporting description](notes.md).",
+        )
+        result = self.render(ordinary, "--final", "--no-repo-links")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_final_requires_authored_bytes_figures_and_is_reproducible(self):
         from pypdf import PdfReader
@@ -150,6 +152,9 @@ class PaperPdfTest(unittest.TestCase):
             "![Figure 7. Authored second caption.](figures/bytes-h2.pdf)\n\n"
             "## References",
         )
+        missing = self.render(authored, "--final", as_paper=True)
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("manuscript Figure 6 asset is missing", missing.stderr)
         out = self.root / "arxiv" / "paper1.pdf"
         final = self.render(authored, *options, as_paper=True)
         self.assertEqual(final.returncode, 0, final.stderr)
@@ -163,6 +168,96 @@ class PaperPdfTest(unittest.TestCase):
         repeat = self.render(authored, *options, as_paper=True)
         self.assertEqual(repeat.returncode, 0, repeat.stderr)
         self.assertTrue(out.read_bytes() == first_pdf, "identical inputs produced different PDF bytes")
+
+    def test_html_note_preserves_anchor_links_and_script_nodes(self):
+        from paper_pdf import elements, read_source
+        from pypdf import PdfReader
+
+        source = RESOLVED.replace(
+            "A draft marker resolved.",
+            'Note<sup>[1](#note-x)</sup> and <a href="#note-x">another link</a>. '
+            'Rate 10<sup>6</sup>.<br />H<sub>2</sub>O.',
+        ).replace(
+            "See Section 1, Table 1, and [1].",
+            '<a id="note-x"></a><sup>1</sup> Synthetic note.',
+        )
+        document, _, _, _ = read_source(source, True)
+        blocks = document["blocks"]
+        self.assertEqual(len(list(elements(blocks, "Superscript"))), 3)
+        self.assertEqual(len(list(elements(blocks, "Subscript"))), 1)
+        result = self.render(source, "--final", "--supplement-title", "Approved supplement label",
+                             layout="twocolumn")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = self.root / "twocolumn"
+        main = PdfReader(out / "paper1.pdf")
+        supplement = PdfReader(out / "paper1-supplement.pdf")
+        self.assertIn("note-x", supplement.named_destinations)
+        self.assertIn("Approved supplement label", supplement.pages[0].extract_text())
+        actions = [
+            entry.get_object().get("/A", {})
+            for page in main.pages for entry in (page["/Annots"] if "/Annots" in page else [])
+        ]
+        self.assertEqual(sum(action.get("/S") == "/GoToR" and action.get("/D") == "note-x"
+                             for action in actions), 2)
+
+    def test_unsupported_html_refuses(self):
+        result = self.render(RESOLVED.replace("A draft marker resolved.", "<kbd>Example</kbd>"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unsupported raw HTML", result.stderr)
+
+    def test_shipout_check_rejects_a_dropped_link_free_paragraph(self):
+        import re
+        import paper_pdf
+
+        prose = "Synthetic prose for the shipout check."
+        self.source.write_text(RESOLVED.replace("A draft marker resolved.", prose))
+        layout_tex = paper_pdf.lay_out_tex
+
+        def drop_paragraph(*args):
+            tex = layout_tex(*args)
+            tex, count = re.subn(re.escape(prose) + r"\\PaperTextBlock\{\d+\}", "", tex)
+            self.assertEqual(count, 1)
+            return tex
+
+        errors = io.StringIO()
+        with patch.object(paper_pdf, "lay_out_tex", drop_paragraph), redirect_stderr(errors):
+            code = paper_pdf.main([str(self.source), "--layout", "arxiv",
+                                   "--output-dir", str(self.root / "mutated")])
+        self.assertEqual(code, 1)
+        self.assertIn("PDF text block mismatch: 1 missing", errors.getvalue())
+
+    def test_source_revision_flags_uncommitted_bytes(self):
+        from paper_pdf import source_revision
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+
+        git("init", "-q")
+        self.source.write_text(RESOLVED)
+        git("add", self.source.name)
+        git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "-qm", "Synthetic manuscript")
+        self.assertFalse(source_revision(self.source, self.source.read_bytes())[3])
+        self.source.write_text(RESOLVED + "\nExtra prose.\n")
+        repo, revision, _, dirty = source_revision(self.source, self.source.read_bytes())
+        self.assertEqual(repo.resolve(), self.root.resolve())
+        self.assertEqual(revision, git("rev-parse", "HEAD"))
+        self.assertTrue(dirty)
+
+    def test_caption_only_figure_and_prefixed_table(self):
+        source = RESOLVED.replace("Table S1,", "Table V1, Figure 5b,").replace(
+            "## References", "*Figure 5. Authored figure caption.*\n\n## References",
+        ).replace("*Table S1.", "*Table V1.")
+        result = self.render(source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        from pypdf import PdfReader
+
+        reader = PdfReader(self.root / "arxiv" / "paper1.pdf")
+        self.assertIn("paper-table-v1", reader.named_destinations)
+        self.assertIn("paper-figure-5", reader.named_destinations)
+        final = self.render(source, "--final")
+        self.assertNotEqual(final.returncode, 0)
+        self.assertIn("Figure 5 caption needs an image block", final.stderr)
 
     def test_rejects_unresolved_references_and_citations(self):
         for known, unknown, anchor in (

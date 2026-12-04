@@ -31,11 +31,13 @@ $endif$
 \newcommand{\PaperMissingFigure}[1]{%
   \fbox{\parbox[c][.85in][c]{.83\linewidth}{\centering\PaperFill{#1}}}}
 \newcommand{\PaperRenderedRow}[2]{}
+\newcommand{\PaperRenderedBlock}[1]{}
 \makeatletter
 % A deferred write runs at shipout, so the audit sees rows placed on PDF pages.
 \newcommand{\PaperTableRow}[2]{\write\@auxout{\string\PaperRenderedRow{#1}{#2}}}
+\newcommand{\PaperTextBlock}[1]{\write\@auxout{\string\PaperRenderedBlock{#1}}}
 \makeatother
-\title{$title$$if(draft-supplement)$\\[.35em]\large Supplement$endif$}
+\title{$title$$if(supplement-title)$\\[.35em]\large $supplement-title$$endif$}
 \author{$author$}
 \date{$if(draft)$\PaperFill{DRAFT}$endif$}
 \begin{document}

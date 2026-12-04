@@ -60,3 +60,30 @@ points to the PDF command.
 The local checks use synthetic fixtures and the existing manuscript with
 seat-local tools. The shard 1 rerun uses the existing repository suite.
 The seat report and draft PR record CI outcomes and remaining gates.
+
+## Round 3
+
+PR #991 introduced an HTML-anchored note in Paper 1. The rebased
+round-2 renderer rejected its target in both layouts. The round-3
+renderer registers empty HTML anchors in their owning edition. It
+normalizes fragment links and sup/sub and line-break markup before
+cross-reference resolution and rejects unsupported raw HTML.
+
+The checks count expected links independently of link emission and
+verify that marked text blocks ship with the table rows. The final
+guard recognizes editorial branch labels and preserves ordinary branch
+prose. Paper 1 figure requirements follow the manuscript name, and
+the explicit Paper 1 option covers renamed copies. The report flags
+uncommitted source bytes, and CI uses complete Git history to resolve
+the manuscript revision. A venue can suppress repository-relative URLs
+and provide an approved supplement subtitle. The supported build
+command uses XeLaTeX.
+
+Both current manuscript layouts and the two drafts at each of the five
+requested detached writer heads compiled with the seat-local TeX
+adapter. The compatibility checks covered prefixed tables in PR #997
+and PR #999, HTML fragment links, panel references and long tables in
+PR #998, and caption-only draft figures in PR #1005. The seat report
+records the detached head IDs, page counts and remaining final-mode
+requirements. This branch changes the renderer and its verification
+files.
