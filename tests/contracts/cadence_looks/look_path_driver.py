@@ -126,7 +126,7 @@ def install(world, bench, fault, legacy):
     instrument_sha = digest((repo/instrument_manifest_path).read_bytes())
     put(repo/book.LOOKS, dict(schema="joulewise.cadence_look_ledger.v1", events=[],
                              looks=[dict(look_id=INST, manifest_path=instrument_manifest_path,
-                                         sha256=instrument_sha, status="registered")]))
+                                         sha256=instrument_sha, status="committed")]))
     instrument_revision = commit(repo, "Synthetic instrument registration")
     positions = {f"f2-inst-01/L00{index}": {"disposition": "qualified"} for index in (1, 2)}
     put(repo/book.INSTRUMENT_STAGE1, dict(look_id=INST, status="committed", positions=positions, counts={"n_legs": 2}))
