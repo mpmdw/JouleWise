@@ -1495,8 +1495,8 @@ families.*
 RL-201 §3.4's, verbatim. Rendering from PR #994: replace the marker with the renderer's header row and rows
 and drop its "## Table 8" heading, caption and note lines, which this caption replaces. The renderer names
 models by roster id (Qwen3-14B-4bit and so on); print Table 7's names or state the mapping once. The two
-§21 thermal lines are not produced by the PR #994 renderer (labels: scripts/bytes_thermal_lines.py); print
-them from their released record. Venue pass: the main text may keep the primary, gross pass-mean and pass
+§21 thermal lines are not produced by the PR #994 renderer (labels: scripts/bytes_thermal_lines.py at
+f6304fcba, the analysis pin; not on main); print them from their released record. Venue pass: the main text may keep the primary, gross pass-mean and pass
 lines and move the other lines to a supplementary table that keeps these columns and this caption. -->
 
 **The committed lines.** {{FILL: P1-BY-LINES | the predictions file's SHA-256 and commit, the commitment date relative to the stage-2 release, and for each boundary the three fit lines (intercept, slope) with their corner-line ranges; and, if a second commitment exists, both, labelled}}
