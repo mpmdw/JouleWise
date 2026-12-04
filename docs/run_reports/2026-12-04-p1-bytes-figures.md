@@ -15,8 +15,8 @@ outputs total 918,701 bytes. The session used code and synthetic inputs.
 - **B** shows labelled model points and the ordinary two-term fit over observed
   bandwidth. The band is the statistical fitted-mean interval formed with the
   stored HC3 covariance and critical value.
-- **C** shows the reported log ratios on a shared horizontal scale centered on
-  a zero reference line. Undefined log ratios appear outside the axes.
+- **C** shows the reported log ratios on a shared horizontal scale with a zero
+  reference line. Undefined log ratios appear outside the axes.
 
 With the `analysis` extra installed, render a released held-out output directory
 from the repository root with:
