@@ -6,8 +6,10 @@ Run from the repository root with Python 3, Pandoc 3.1.3 or newer, XeLaTeX
 (with TeX Gyre Termes text and math fonts), `rsvg-convert`, and Python
 `pypdf`. The GitHub job uses Ubuntu 24.04 with `pandoc`, `texlive-xetex`,
 `texlive-latex-extra`, `texlive-fonts-recommended`, `lmodern`, the TeX Gyre
-font packages, `librsvg2-bin`, and `python3-pypdf`. A portable
-Tectonic 0.17 executable can also compile the PDFs using `--engine tectonic`.
+font packages, `librsvg2-bin`, and `python3-pypdf`. The CI summary records
+the installed package versions. XeLaTeX is the supported CI path.
+`--engine tectonic` is optional and unpinned. Its first build can download
+an external TeX bundle. The `paper1-render` check is advisory.
 
 ```sh
 python3 -B docs/paper/build/build_paper.py pdf --layout twocolumn
@@ -23,24 +25,36 @@ python3 -B docs/paper/build/build_paper.py pdf --layout arxiv
   go in the supplement in both layouts.
 - Both write `render-report.json` alongside the PDFs. The build checks
   citations and cross-reference destinations, validates the source table
-  shapes, and checks which table rows reached PDF pages. It reports totals
-  and page counts. `--output-dir` chooses a different directory.
+  shapes, checks manuscript text during conversion, and checks which table
+  rows and links reached PDF pages. It reports counts, tool versions and
+  source and PDF hashes. `--output-dir` chooses a dedicated directory.
+  Each invocation removes the previous generated PDFs and report there
+  before validating the input.
+
+PDF metadata uses `SOURCE_DATE_EPOCH`. When unset, the build uses the
+manuscript's Git commit timestamp, or zero for an untracked fixture.
+Repeat builds are byte-identical with the same inputs, epoch and toolchain.
 
 The profiles are generic venue layouts. Supply the approved author line with
 `--author` when available. The default draft makes every manuscript FILL slot
 visible. `--final` refuses while any FILL slot, visible editorial branch wrapper
-or missing BYTES plot remains. Neither mode edits the manuscript. The renderer
-preserves the authored reference numbers and labels. It links forms such as
+or missing authored BYTES figure block or asset remains. Final figure
+captions come from the manuscript. The renderer preserves the authored
+reference numbers and labels. It links forms such as
 `Table S1`, `Section 4.2`, `Appendix D.3`, and `[27]`. External section
-locators written as `§` retain their source wording.
+locators written as `§` retain their source wording. Repository-relative
+links use the manuscript's Git revision.
 
 Use the existing trailing standalone caption syntax
 `*Table 8. Approved caption.*` for numbered pipe tables. The draft anchors
 Tables 8–10 at their FILL slots until the tables and captions appear.
 Use `![Figure N. Caption.](figures/name.svg)` for standalone figures.
-For the two BYTES figure slots, pass `--figure-dir` with the reviewed
-`bytes-h1.pdf` and `bytes-h2.pdf` files. The renderer reads those files as
-image inputs. It does not invoke the figure producer.
+Add authored Figure 6 and Figure 7 blocks referring to `figures/bytes-h1.pdf`
+and `figures/bytes-h2.pdf` at the approved locations. A following standalone
+caption paragraph takes precedence over the image's alt text. Pass
+`--figure-dir` to resolve the two assets in a different directory. Until
+those blocks are authored, drafts show boxes under §7.5 with the figure
+numbers. The build takes the images as inputs.
 
 Run the synthetic regression checks with
 `python3 -B docs/paper/build/test_paper_pdf.py`. Set

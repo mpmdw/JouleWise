@@ -35,3 +35,28 @@ page counts were 40 main plus 14 supplement, and 64 for the combined
 single-column PDF. Three synthetic regression cases passed. The local TeX
 logs retained some horizontal overflow advisories, with no missing glyphs or
 oversize floats. The venue class and final page budget are lead choices.
+
+## Round 2
+
+The independent Opus review requested changes on the first draft. Final
+figures now require authored Figure 6 and Figure 7 blocks and reviewed
+assets, and each final caption comes from the manuscript. Drafts show
+numbered boxes for missing figures. The final guard rejects both opening
+and closing bracketed branch wrappers, including mid-line labels. The PR
+includes no manuscript markup edits.
+
+The render job remains advisory. Its paths and sparse checkout include
+both paper figure directories. The build records the tool versions,
+source and PDF hashes and the chosen `SOURCE_DATE_EPOCH`. CI records the
+installed package versions and compares hashes from repeat builds.
+The optional Tectonic engine and its downloaded bundle are unpinned.
+Citation and cross-reference ranges validate interior members. The
+renderer compares the authored text blocks through document conversion
+and checks that the expected link annotations reach the PDFs.
+Repository-relative links are revision-pinned. Each build clears the
+prior generated edition files before validation. The canonical map
+points to the PDF command.
+
+The local checks use synthetic fixtures and the existing manuscript with
+seat-local tools. The shard 1 rerun uses the existing repository suite.
+The seat report and draft PR record CI outcomes and remaining gates.

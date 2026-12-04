@@ -35,7 +35,7 @@ $endif$
 % A deferred write runs at shipout, so the audit sees rows placed on PDF pages.
 \newcommand{\PaperTableRow}[2]{\write\@auxout{\string\PaperRenderedRow{#1}{#2}}}
 \makeatother
-\title{$title$$if(supplement)$\\[.35em]\large Supplement$endif$}
+\title{$title$$if(draft-supplement)$\\[.35em]\large Supplement$endif$}
 \author{$author$}
 \date{$if(draft)$\PaperFill{DRAFT}$endif$}
 \begin{document}
