@@ -19,3 +19,7 @@ shards. The local verification used only the targeted tests because the
 unrestricted suite includes readers outside the blinding boundary. The draft
 PR uses hosted CI and leaves independent executing review and disposition to
 an Opus reviewer. No manuscript edits or live validation were part of this run.
+
+The first hosted attempt exposed a fixture lint failure. The synthetic
+repository now uses the shared initializer that disables detached Git
+maintenance, and the fixture census passes locally.

@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from docs.paper.paper1 import build_fill_index
 from scripts import paper1_consistency as checker
+from tests.git_fixture import init_git_fixture
 
 
 def md(text):
@@ -225,7 +226,7 @@ class CliTests(unittest.TestCase):
                     capture_output=True, text=True, check=True,
                 ).stdout.strip()
 
-            git("init", "-q")
+            init_git_fixture(root, "-q")
             write(checker.RULINGS, "## RL-1. Fixture ruling\n")
             git("add", "--all")
             git("commit", "-qm", "Pin synthetic rulings")
