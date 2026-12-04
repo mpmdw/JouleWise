@@ -89,10 +89,11 @@ Branch 6.5.W4 is unchanged by either ruling.
 
 | Site | Ruled text | Text in `paper1.md` | Reason |
 |---|---|---|---|
-| All | One line per text | Hard-wrapped at about 110 columns | Line breaks are whitespace in Markdown; the printed text is the same |
+| All | One line per text | One line per text, inside a longer source line where a branch label or a bullet's lead-in precedes it | None since round 5 (review sol-review-pr1005r2-1204 R6): each ruled text appears byte for byte |
 | 6.5.W5 | `(…)` | `({{FILL: P1-BY-LOGR \| for this model and boundary, ln(measured/predicted) under each line}})` | The ruling keeps W5's log-ratio fill; `…` stands for it |
 | 6.5.A2 | `{{FILL: P1-BY-AR-MISSES}}` | `{{FILL: P1-BY-AR-MISSES \| for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}` | The fill tools match only the `id \| description` form; the description is A1's, and the printed text is the same |
-| 6.5.AWb | `At this boundary` | `At ⟨boundary⟩` | "What the answer says" covers all three boundaries, so its copy names the boundary it is about; one copy per boundary that meets the condition |
+| 6.5.AWb | (none) | `⟨Boundary⟩.` before the unchanged sentence | "What the answer says" covers all three boundaries, so each copy starts with its boundary's name as a label; the ruled sentence follows unchanged (review sol-review-pr1005r2-1204 R6) |
+| Appendix C | `{{FILL: …}}` markers and `(…)` | `⟨…⟩` placeholders | Appendix C quotes the texts and must not carry a fill slot; the placeholder repeats the marker's description |
 
 ## 3. Conditions and additions decided outside the rulings
 
@@ -117,5 +118,6 @@ None edits a ruled sentence.
 
 For each ruled text: take the manuscript's branch or sentence, drop a branch's first sentence, remove the
 `**[BRANCH …]**` and `**[END BRANCH …]**` wrappers (A1 ends before A1b; A1b and AWb are checked against the
-conditional sentence), drop the additions of section 3, apply the substitutions of section 2 in reverse, and
-collapse every run of whitespace to one space. The result must equal the ruled text above exactly.
+conditional sentence; AWb after its `⟨Boundary⟩.` label), drop the additions of section 3, and apply the
+substitutions of section 2 in reverse. The result must equal the ruled text above byte for byte, with no
+whitespace normalization: since round 5 every print site carries each text on one line.
