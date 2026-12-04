@@ -36,3 +36,31 @@ fault case retains its original assertions.
   refusals, so its durations were discarded. The fixture checks and full
   suite run in hosted CI. The PR body records the resulting wall times and
   final-head evidence.
+
+## Round 2
+
+On the rebased head `e9f9e2e97`, hosted run 47376281616 attempt 1
+failed in shard 5, worker 1. The other CI jobs passed. In the failing
+worker's ordered units, `test_b5_driver` ran before
+`test_epoch_continuation`. The arm-adapter test patched `sys.modules`
+with a whole-dictionary rollback. The production adapter lazily loaded
+the continuation module inside the patch. Rollback removed its cache
+entry while the package still referenced it. The later epoch test
+therefore imported a different exception object from the one the issuer
+raised, producing three subtest errors.
+
+The arm-adapter test now patches the real hazard module's `ArmConfig`
+and `run` attributes. Its original assertions are unchanged. A regression
+guard runs that test in a fresh child, then imports the continuation
+module and issuer in the same process. It checks the canonical module
+identity and catches the issuer's synthetic refusal using the consumer's
+exception type.
+
+The local reproduction selected the two relevant methods from the
+24 ordered worker units through `shard_tests.py --shards 6 --index 5
+--units-file`. The acceptance and ledger inputs for the reproduction
+were supplied in memory, preserving the original epoch assertion. The
+unmodified source produced the three errors with unequal identities.
+The updated source passed both methods with matching identities. The
+new guard failed on the original patch and passed after the change.
+The full worker and suite run on hosted CI.
