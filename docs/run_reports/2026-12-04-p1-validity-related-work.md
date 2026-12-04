@@ -14,8 +14,8 @@ round 1 is now Table V2.
 ## Round 2: reviewer fixes V1 to V4
 
 Line references are to `paper1.md` at the round-1 head `bf44d0e89` (before) and the round-2 commit `cf0f90ac4`
-(after). Merging `origin/main` afterwards (PR #991, which fills BYTES release metadata) moved them by +3 in §§2–3 and
-by +31 in §9.
+(after). Merging `origin/main` afterwards (PR #991, BYTES release metadata; then PRs #995 and #1001) moved them
+by +3 in §§2–3 and by +34 in §9.
 
 | Item | Before | After | Change |
 | --- | --- | --- | --- |
@@ -195,7 +195,7 @@ The review's other four baselines are already cited: TokenPowerBench [6] (arXiv:
 Round 2 checks, at the round-2 head:
 
 - `build_fill_index.py` prints `73 52 65 57` again. A second run is byte-identical. Only `paper1.md:N` locations
-  changed. After merging `origin/main` (`cf0691f5`, PR #991), it prints `67 48 60 52`, main's own census. The
+  changed. After merging `origin/main` (`cf0691f5`, PR #991, and then `559a40bc`, PRs #995 and #1001), it prints `67 48 60 52`, main's own census. The
   index then differs from main's only in `paper1.md:N` locations, and the FILL tokens are identical to main's
   (45 lines).
 - The full `{{FILL: …}}` tokens are identical before and after (53 IDs), and the body cites [1]–[27], all present.

@@ -1,7 +1,19 @@
 {
   "armed": null,
-  "next_observable": "BYTES Part 2 fill PR (renderer + reader check) on main.",
+  "next_observable": "a magistrate RUN_STATE item that relays preflight_rc, pins_rc, certify_rc, the stderr line counts, and the RAIL ANCHORS or DC-IN CERTIFICATES line with its hashes",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 717,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": null,
+      "item": 716,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 715,
@@ -30,12 +42,6 @@
       "expires_epoch_s": null,
       "item": 710,
       "owner": "lead",
-      "status": "ISSUED"
-    },
-    {
-      "expires_epoch_s": null,
-      "item": 709,
-      "owner": "magistrate",
       "status": "ISSUED"
     },
     {
@@ -333,13 +339,13 @@
       "status": "ISSUED"
     }
   ],
-  "owner": "lead",
+  "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "714",
+  "source_item": "717",
   "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1797062399,
+    "deadline_epoch_s": 1796508000,
     "observable": "none",
-    "on_early_or_refused": "none"
+    "on_early_or_refused": "Run only in the first unarmed gap of at least 50 minutes before the next arm, after the f2-stab-31 L001-L003 Check. A packet refusal ends the attempt with no retry. Post the printed lines exactly as the packet's last paragraph says, and keep the private image detached and untouched. The lead decides on any re-run."
   }
 }
