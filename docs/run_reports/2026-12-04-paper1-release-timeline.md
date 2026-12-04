@@ -200,3 +200,59 @@ abstract is Ed's, so this is left for the abstract seat.
 - FILL (53) and branch (38, with END markers) multisets equal to `main`'s.
 - `tests.independent_recompute.test_examples`: 30 OK. It is not a touched test; it was run once to verify the
   replay pointer.
+
+## Round 3 (2026-12-04, after the Sol 6.2 review of 04:40 PST)
+
+Same branch, PR #999, full tier. Review: `/Volumes/JW-EXT/scratch/sol-review-pr999-1204/REPORT.md`
+(CHANGES_REQUIRED, 7 findings). Rulings are cited at `a3146cc11`, whose first 29,548 lines are byte-identical to
+`492c636b3`, so every earlier `RLD:` line still holds. Line numbers are at the round-3 head.
+
+**Integration (finding 4).** Main at `59645c059` (PR #991) is merged into the branch by a merge commit, not
+rebased. The branch was already pushed at `abb2ea879`, and pushing a rebase would need a force push, which the
+standing rules forbid. The merged tree is byte-identical to the tree of a local rebase made first. The only conflict
+was `fill_index.md`, a generated file, resolved by regenerating it (`67 48 60 52`). `RUN_STATE.md` and
+`TASK_QUEUE.md` equal `main`'s.
+
+| Finding | What changed |
+|---|---|
+| 1 HIGH, RL-240 | `OUTLOOK-INCLUSION-SHELLS.md`: a state row "Control in, idle noise out (RL-240)" (§1, line 38); RL-240's sentence verbatim as S-7's "idle noise alone out" form (§2.4, 114–119); S-3's design clauses without values (§2.2, 69–74); S-5 cut to its sentences with no idle-noise value (§2.3, 89–100); the control table without its two idle-noise columns or C5, and no noise table (§5); both read events, with idle noise "read, not in this release" (§4, 155–162); and two pre-print checks: S-7's facts, and no idle-noise figure (§7, 220–228). `paper1.md`: RL-240 pointers at §5.6 (716–721), §10 (2148–2151) and `P1-AVAIL` (2221–2224). |
+| 2 HIGH, BY-BLIND-1 | The 27 October read (thermal timing relative to request ends, by an operations agent; it motivated the pass-2 window) and the 28 October read (each science request's decode duration, by a structural check that window required, then public) are stated apart in §5.8 (799–807), the §8 lead (1716–1722), §5.5 (699) and Table E1. Both say the estimator and manifest predate both reads and did not change, and that the pass-2 window decides which runs count. E2 gives the second read its own row, labelled per-request timing, with RL-45's coarse stage timing (public for every session; readership unknown) beside it. §8.3 is unchanged and is the pointer for RL-45. |
+| 3 MED, chronology | Table E2 (2482–2574) is now 27 dated rows plus the group row, in Pacific time. Rulings and entries are separate rows: BY-AGREE-1 (stopped and ruled 11 Nov; entered `8c165af3f` 07:33, merged `d7098081d` 11:57:57 on 12 Nov, before event A) and BY-LABEL-1 (RL-92, 12 Nov, before the commitment; row committed 22 Nov `346d5ec60`, restored `54709c97a`, amended `27485be5f`; landed 24 Nov `35ef91504`). Known-bytes has four rows: revision (`53bcceeac`, 30 Oct 22:04 PDT); run (23:21 to 00:38 PDT); the two post-data corrections (lag count; GPU edge bound), disposed 31 Oct and entered as Part B on 11 Nov (`5bbc07c65`, source: the reading rule at `d7098081d`, landing header item 3); and the post-outcome acceptance (RL-44). The replication has four rows: DLE-2 adopted 6 Nov, the 7 Nov audit `07b9f704b`, the post-release choices of 10 Nov (RL-6 (b), RL-25) and the 13 Nov entry `35b94bca5`. New rows: both releases (8 Nov 11:17; 13 Nov 18:54:56), and the stage-2 sequence of 3 Dec, ending with event B (masked rows and blinded agreement 00:38; factors released inside custody 00:38:54; analysis and twin 02:38 and 04:09; hold 04:09). A comment drafts the RL-239 row for when PR #1005 lands (2568–2574). FACT T04 cites every row. |
+| 4 MED, gate evidence | Main merged (above); ledger rows 2 and 3 move to the new head after CI. |
+| 5 MED, peer conflicts | See below. |
+| 6 LOW | S-8's fourth sentence is RL-241's, "The check was designed for one planned test and not as a thermal characterization.", and no other word changes (checked sentence by sentence against RLD:28767). Figure 3's SVG title and `aria-label` are "Registered rotation, schematic"; only that SVG changes. |
+| 7 LOW | The `P1-DEV-LIST` description and `build_fill_index.py`'s source note say DLE-0 through DLE-14. The ID is unchanged. `fill_index.md` is regenerated. No code pins the description: `fill_coverage_b5.py` matches by ID, and its TSV reads a pinned paper blob. |
+
+**Peer PRs (finding 5), by `git merge-tree` against the round-3 head.**
+- PR #997 and PR #1004 merge cleanly.
+- PR #1005 conflicts only in `fill_index.md`; regenerate it.
+- PR #998 conflicts in `fill_index.md` and in two `paper1.md` hunks. Resolution, tested in scratch:
+  - **§1.2**, one line on each side. Keep this PR's line, and insert #998's clause ("On 4 December 2026, by a seat
+    that had read no BYTES result, Section 4 was condensed … until they are run on released data.") just before
+    "Each block's energies stayed hidden". Both provenance clauses then print, and the closing sentence is this
+    PR's.
+  - **§5.8 and §6.** Keep this PR's §5.8 with its FACT T01 comment, then #998's heading "## 6. Results I: phase
+    allocation, operational floors and model contrasts".
+
+  The resolved file passes `check_markdown.py`: 29 tables, 0 broken rows. Its one "missing image" is
+  `../figures/fig4_edge_excursions.svg`, which resolves only from the paper's own directory. If #998 lands
+  first, rerun `figures/build_figures.py`: both PRs edit it, and git merges them cleanly.
+
+**Drafted, for the research lead.** RL-240 rules the content; these are this seat's wordings and are marked
+**drafted** in the shells file:
+- S-3's design-only sentence;
+- which S-5 sentences are cut;
+- C5 is treated as idle-derived: RL-187 §3.7's dose rule is set by the 10 s idle-noise floor (RLD:23889);
+- the §4 idle-noise read sentence around the ruled phrase.
+
+The Figure 3 title follows the other figures' titles, with no final period.
+
+**Checks, round 3.**
+- `check_markdown.py`: `paper1.md` 27 tables, 0 broken rows, 0 hard defects; shells file 0 hard defects.
+- `build_paper.py`: exit 0.
+- `build_figures.py`: exit 0; only `fig_p1_session_ledger.svg` changed.
+- `build_fill_index.py`: `67 48 60 52`, the same as `main`'s.
+- FILL markers: 49, equal to `main`'s except the `P1-DEV-LIST` description. Branch markers: 38, equal to
+  `main`'s.
+- The §8.3 figure "27.1 h" and "1 h 46 min" is unchanged.
+- `git diff --check`: clean.
