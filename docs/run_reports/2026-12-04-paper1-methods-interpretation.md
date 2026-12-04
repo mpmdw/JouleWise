@@ -150,7 +150,7 @@ Codex read at high effort; its verdict was CHANGES_REQUIRED, with eleven finding
 below. Line numbers are this branch's `paper1.md` after round 3 and after merging main.
 
 **Branch update.** Main moved during the round. Rebasing would rewrite pushed commits, which needs a force push,
-and the standing rules forbid that, so main was merged into the branch four times, as PR #988 did.
+and the standing rules forbid that, so main was merged into the branch five times, as PR #988 did.
 1. Commit `b36f74d` brought `cf0691f54`: RUN_STATE 715 and PR #991 (BYTES release and registration metadata).
    `paper1.md` merged without conflict.
 2. Commit `ce5cea2` brought `559a40bc7`: PR #995, PR #1001, the lm-ctl-01 tally changes and RUN_STATE 716-717.
@@ -164,9 +164,14 @@ and the standing rules forbid that, so main was merged into the branch four time
 4. Commit `5a7f23b` brought `7a3da5026`: PR #992 (BYTES fill sources point to the release accession). The one
    conflict was `fill_index.md`; it was regenerated with main's new `build_fill_index.py` from this branch's
    `paper1.md`. `tests.test_paper1_fill_sources`: 8 OK.
+5. Commit `60492dd` brought `dae9e620a`: PR #1009 (CI splits shard 1), PR #1002 (Paper 1 consistency checker and a
+   rewrite of `build_fill_index.py`), PR #1004 (introduction and conclusion scaffold), PR #1000 (BYTES figure
+   pipeline), PR #993 (ctl ledger reader) and RUN_STATE 720-722. No conflict. It was merged because shard 1 had
+   timed out twice on the previous head (see Checks) and PR #1009 splits it, and so the new checker runs on this
+   PR's text.
 
-After merges 1, 2 and 4, `fill_index.md` was regenerated, not hand-resolved, and it equals main's modulo
-`paper1.md:N`. RUN_STATE.md, TASK_QUEUE.md and
+After merges 1, 2, 4 and 5, `fill_index.md` was regenerated, not hand-resolved, and it equals main's modulo
+`paper1.md:N` (after merge 5 the rewritten builder reproduced it byte for byte). RUN_STATE.md, TASK_QUEUE.md and
 `docs/process/CURRENT.json` equal main's bytes. Apart from that §7.1 line, the set of lines this PR changes in
 `paper1.md` relative to main is the set it changed relative to the old base. Main's `scripts/p1_explore.py` is
 byte-identical to the `12ea4b11d` version that the paper's comments cite.
@@ -186,16 +191,16 @@ byte-identical to the `12ea4b11d` version that the paper's comments cite.
 | F11 (LOW), ledger rows 1 and 5 | **For the lead.** Row 1 needs the independent executing review and row 5 the dispositions in this table. The PR stays a draft until then. | PR body |
 
 **Merge simulation** (file-level three-way merge of `paper1.md` at each open PR head, from the head after the
-second merge of main; the third and fourth merges did not change `paper1.md`):
+second merge of main; merges 3-5 did not change `paper1.md`):
 
-- PR #1005 (`ccca7ff18`) and PR #997 (`f44ed5f1d`): no conflict. PR #1004 does not touch `paper1.md`. PR #995 and
-  PR #1001 have merged.
+- PR #1005 (`ccca7ff18`) and PR #997 (`f44ed5f1d`): no conflict. PR #995, PR #1001 and PR #1004 have merged
+  (PR #1004 does not touch `paper1.md`).
 - PR #999 (`8d20f6a04`): two textual conflicts, both keep-both resolutions.
   - §1.2: both PRs append a 4 December clause to the same line.
   - Above the §6 heading: PR #999 inserts §5.8 next to this PR's retitled heading.
 - `fill_index.md` conflicts with every PR that regenerates it. Regenerate it from the merged manuscript and variants.
 
-**Checks (round 3, local, on the tree after the second merge; the third merge changed none of the checked files, and after the fourth `fill_index.md` was regenerated and re-checked).**
+**Checks (round 3, local, on the tree after the second merge; merges 3-5 did not change `paper1.md` or the figures, and `fill_index.md` was regenerated and re-checked after merges 4 and 5).**
 - `licence_check_b5.py`: the same two findings as main itself at `559a40bc7` (main L748 and L1000; here L928 and L1237); `--self-test` OK.
 - `fill_check_b5.py`: PASS.
 - `check_markdown.py`: 0 hard defects.
@@ -215,7 +220,20 @@ second merge of main; the third and fourth merges did not change `paper1.md`):
 - After the third merge, on `7f43a79`: ci run 47365140033 passed every check (554 modules, 27,611 tests, 0 failures,
   0 errors, 211 skipped), and paper1-render run 47365140462 built both layouts from this branch's `paper1.md` and
   passed its render checks. PR #992 then merged into main and conflicted on `fill_index.md`, hence the fourth merge.
-  The run on the final head is recorded in the PR body (rows 2 and 3).
+- On `f303c58` (after the fourth merge): paper1-render run 47378537996 passed with the same page counts and PDF
+  hashes. ci run 47378538305 was cancelled twice (attempt 2 reran only shard 1) at shard 1's 60-minute limit. Each
+  time the worker running `test_look_path_followups` was still inside it after 56-58 minutes. Shards 2-6 passed.
+  Main's own CI had shard 1 cancelled at the same limit on its last five merge commits (`850610564`, `81fe7bf35`,
+  `7a3da5026`, `72940457b`, `6d31979b8`); for `7a3da5026` I checked that the module was the same. PR #1009 then
+  split shard 1, hence the fifth merge.
+- `scripts/paper1_consistency.py` (PR #1002) on the merged tree: 88 errors, all `commit-sha` findings that do not
+  resolve in this partial local clone; main's own manuscript gives the same 88 there. Against main, this branch adds
+  13 warnings and no errors. Nine are pending targets (Tables [P1-ENCLOSURE] and [P1-DRIFT], by design). Two are
+  caption order (Table 12 precedes Table 1, from the round-2 numbering decision). One is a summary number (the date
+  in the RL-47 §1.2 clause, a false positive). One is an overclaim lead, "always", in §4.1's enclosure: the
+  held-average value lies between the two ends because record energies are non-negative, so it is kept.
+  `tests.test_paper1_consistency` and `tests.test_paper1_fill_sources`: 24 OK.
+- The run on the final head is recorded in the PR body (rows 2 and 3).
 
 **Left, with owners.**
 - §1.1's question "how finely can these sensors divide energy between phases" (P:78) and the title ("Can Resolve") are Ed's. They were not in F7's line list, and §1.1 already calls any split "an allocation" in the sentence before.
