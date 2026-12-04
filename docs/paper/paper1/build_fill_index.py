@@ -111,6 +111,22 @@ def source(fid):
         )
     if fid == 'P1-BY-TWIN':
         return f'{BY_ACCESSION}. Fixed comparer counts from `outputs.comparisons` and slot text from RL-235 §4.2'
+    if fid == 'P1-BY-FITRANGE':
+        return (
+            f'{BY_ACCESSION}. `model_estimates.json` pass-mean rows per boundary, selection `primary`, basis '
+            '`gross primary`, at full precision: `bytes` ((W_bytes + KV_bytes)/1e9) and `resident` '
+            f'(R_bytes/1e9) from the frozen manifest ({BY}:91, §4), and `time` (measured decode duration/512). '
+            'Fit range per line = least and greatest value over the three `role` = `fit` rows; a held-out '
+            'row is in range, or outside with value / nearest end (as `scripts/bytes_figures.py` '
+            '`_panel()` and `_held_out()`). Print `unavailable` with the record\'s reason for a held-out row '
+            'without `status` = `computed`, and for every row of a boundary whose three fit rows are not all computed'
+        )
+    if fid in ('P1-BY-FIG-S1', 'P1-BY-FIG-S2'):
+        return (
+            '`scripts/bytes_figures.py` (PR #1000) run on the released stage-2 outputs: '
+            '`fig-s1-h1-rest.pdf` (S1) or `fig-c-log-ratios.pdf` (S2) with its `.caption.md` sidecar, '
+            'placed in `figures/`; the fill is the image line'
+        )
     if fid.startswith('P1-BY-') or fid == 'P1-ABS-PART2':
         return BY_ACCESSION
     # FACT S9-12 (RL-24 seat 9): per-id sources for the Section 7 automation fills, through 10 November 2026.
