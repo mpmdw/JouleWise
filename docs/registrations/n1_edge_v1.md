@@ -550,7 +550,7 @@ facts and the booleans.
 | S0 boolean | Required predicate |
 |---|---|
 | `soak` | N1 soak on the frozen pin succeeded with a reference. |
-| `phase_wait` | All waits overshot their targets by 0–5 ms inclusive. |
+| `phase_wait` | All waits overshot their targets by 0–5 ms inclusive, and both S0 runs of every smoke cell and arm have at least three whole quiet records before prefill start (§3.2). |
 | `realized_start_spread` | Both anchored start fractions exist for each of six pair/arm groups. Their circular distance is at least ¼ record. |
 | `clock_support` | Each anchor is bounded, and handoff and realized support are available. |
 | `token_parity` | The two smoke pairs each have one common 512-token hash across their six rows. |
