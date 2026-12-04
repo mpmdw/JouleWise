@@ -29,7 +29,7 @@ pass mean and difference; H2 is also printed over models with two passes as a la
 
 Both extension models were dropped: Nemotron had no loadable compatible build; Qwen3.8-27B was dropped under
 the registered extension-first rule. {{FILL: P1-BYX-STATUS | source identifiers for the two structural drop decisions only; no model quantities or results}}
-<!-- FACT H29: RL-5 item 5; paper-audit §4.2/F-18; RUN_STATE.md:902. -->
+<!-- FACT H29: RL-5 item 5; paper-audit §4.2/F-18; RUN_STATE item 151 (Qwen drop). -->
 
 ## §7.5, opening (adds before "Collection")
 

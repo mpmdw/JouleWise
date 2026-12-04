@@ -1,7 +1,7 @@
 # Tier C: the replication reported as collected, its release following as an addendum
 
-<!-- Use when the replication release slips past about 22 November. Decided by date, not by any result.
-Replaces the named parts of ../paper1.md. The replication data stay blinded; nothing below reads them. -->
+<!-- Historical contingency for a replication release slipping past about 22 November.
+The replication was released on 13 November and its results appear in Section 6.8 (RUN_STATE item 312; RL-147 §§8–10). -->
 
 ## Abstract (replaces the replication clause)
 
