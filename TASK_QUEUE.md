@@ -95,6 +95,14 @@ The former hand-authored live table was removed because it duplicated kernel
 tasks. Dated completion and disposition history remains below; the generated
 Current Queue region is the sole live work-selection view.
 
+## W1 Neon blockers [AGENT] — 2026-12-04
+
+The five body-of-W1 blockers from Neon take priority in the signing worktree
+because install and artifact binding block arm and desk output can expose sealed
+members. The builder implemented and tested the fixes with synthetic sessions.
+Lead review and prospective signing gate the next W1 action.
+[Run report](docs/run_reports/2026-12-04-w1-neon-blockers.md).
+
 ## Completed Queue Items
 
 - **LR-WP19-1 [AGENT], 2026-11-27:** WP19 seed-deviation receipt implementation

@@ -1535,7 +1535,7 @@ def arm_checks(measurement_root, plan, *, runner=None, volume_runner=None, lock=
                now=None, next_arm_triage=None, commit_check=None, record_check=None,
                packet_builder=None, meter_probe=None, dwell_start=None, series_bind=None, pre_dwell=None,
                watchdog_plist=None, watchdog_check=None, watchdog_plan=None, watchdog_plan_path=None,
-               held_window_ruling=None, c1_kit_root=None, c1_handoff=None):
+               held_window_ruling=None, c1_kit_root=None, c1_handoff=None, source_root=None):
     """W1/D arm evidence: ruling 7 AC powermode and ruling 20 volumes.
 
     R17 review F7: every Git check (record commit, record binding) and the frozen-series binding
@@ -1557,7 +1557,9 @@ def arm_checks(measurement_root, plan, *, runner=None, volume_runner=None, lock=
     from joulewise.align.apple import external_volume, powermode
     expected = (plan.get('runtime_requirements') or {}).get('ac_powermode')
     context = None
-    evidence_root = measurement_root
+    # The launch view is symlinked. Receipt paths and Git evidence belong to
+    # the source checkout, while the meter probe uses the view that will run.
+    evidence_root = source_root or measurement_root
     now_s = (now or time.time)()
     c1_prepared = Path(measurement_root).parent / 'c1-prepared.json'
     if (c1_handoff is not None or c1_kit_root is not None or plan.get('window_id') == C1_WINDOW
@@ -1571,7 +1573,7 @@ def arm_checks(measurement_root, plan, *, runner=None, volume_runner=None, lock=
         except PacketKitMismatch as exc:
             return {'admitted': False, 'reasons': [exc.reason],
                     'packet_kit': {'ok': False, 'reason': exc.reason, 'detail': exc.detail}}
-    marker = Path(evidence_root) / powermode.R1_HIGH_POWER_MARKER
+    marker = Path(evidence_root if context is not None else measurement_root) / powermode.R1_HIGH_POWER_MARKER
     power = powermode.admit_ac_powermode(expected, marker=marker, markers=(powermode.host_marker_path(),),
                                          runner=runner, lock=lock, owner=owner)
     reasons = [] if power['admitted'] else ['ac_powermode: ' + str(power['reason'])]
@@ -1630,7 +1632,7 @@ def arm_checks(measurement_root, plan, *, runner=None, volume_runner=None, lock=
                             'record_commit_exists': True, 'record_bound': True}
             else:
                 supplied, packet_file_sha256 = _read_packet(next_arm_triage)
-                current_digest = v4_registration.artifact_set_digest(measurement_root)
+                current_digest = v4_registration.artifact_set_digest(evidence_root)
                 if packet_builder is None:
                     from scripts import align_v4_next_arm_packet as builder
                     packet_builder = builder.rebuild_and_compare
@@ -1656,7 +1658,7 @@ def arm_checks(measurement_root, plan, *, runner=None, volume_runner=None, lock=
     with timing_receipts.span("arm", "v4_meter_probe"):
         probe_started_ns = time.monotonic_ns()
         try:
-            meter = dict((meter_probe or _probe_meter_live)(context['view'].root if context else evidence_root))
+            meter = dict((meter_probe or _probe_meter_live)(context['view'].root if context else measurement_root))
         except Exception as exc:  # noqa: BLE001 - an unverifiable meter refuses; it never raises out of the arm
             meter = {'live': False, 'reason': f'{type(exc).__name__}: {exc}'}
     meter.setdefault('probe_started_ns', probe_started_ns)
@@ -1900,7 +1902,11 @@ def install(session_root, *, runner=None, volume_runner=None, now=None, w1_disk_
         measurement_root = state['measurement_root']
         if (state.get('v4_series') or {}).get('window_id') == C1_WINDOW:
             raise PacketKitMismatch('an explicit committed C1 handoff is required')
-        source_root = state['source_measurement_root'] if state.get('v4_series') else measurement_root
+        source_root = state.get('source_measurement_root') or measurement_root
+        if Path(source_root) != Path(measurement_root):
+            for leaf in ('scripts', 'joulewise', 'configs/align', kit.KIT):
+                if (Path(measurement_root) / leaf).resolve() != (Path(source_root) / leaf).resolve():
+                    raise ValueError(f'prepared launch view differs from the source checkout at {leaf}')
         kit.generate(source_root, check=True, source_root=source_root)
         plan = (validate_series_state(state) if state.get('v4_series') else
                 json.loads((Path(measurement_root) / kit.KIT / 'collection_plan.json').read_bytes()))
@@ -2205,7 +2211,8 @@ def _arm_and_install(session, state, measurement_root, plan, high, *, runner, vo
         if receipt is not None:
             pilot.h.write(session / 'staging/w1_disk_gate.json', receipt)
 
-    record = arm_checks(measurement_root, plan, runner=runner, volume_runner=volume_runner, lock=lock,
+    record = arm_checks(measurement_root, plan, source_root=binding_root,
+                        runner=runner, volume_runner=volume_runner, lock=lock,
                         owner=owner, obc_off_attested_by=obc_off_attested_by, battery_runner=battery_runner,
                         battery_log=battery_log, window_battery_journal=window_battery_journal, now=now,
                         next_arm_triage=next_arm_triage, commit_check=commit_check,

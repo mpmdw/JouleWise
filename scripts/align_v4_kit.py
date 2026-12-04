@@ -424,14 +424,14 @@ def check_r1_evidence(inputs, r1_slots, *, synthetic=False, planning_release=Non
         raise ValueError('R1 r1_slots must record passing external-volume censuses (ruling 20)')
     check_r1_fast_band(inputs['R1'], r1_slots)
     check_r1_budget_and_policy(inputs['R1'], r1_slots,
-                               x_max_turns=((inputs.get('WP18') or {}).get('X') or {}).get('max_turns'))
+                               x_max_turns=((inputs.get('WP18') or {}).get('X') or {}).get('max_turns'), root=root)
     check_duty_bar_consistency(r1_slots)
     duty = r1_slots.get('duty_bar')
     if not isinstance(duty, dict) or type(duty.get('pass')) is not bool:
         raise ValueError('R1 r1_slots must carry the ruling 1(d) duty bar verdict')
     # LEAD-RULINGS-2 R6-1: the bar was measured under W1's inter-member schedule.
     schedule = duty.get('schedule')
-    expected = w1_inter_member_idle_s()
+    expected = w1_inter_member_idle_s(root)
     if (not isinstance(schedule, dict) or schedule.get('authority') != 'LEAD-RULINGS-2 R6-1'
             or schedule.get('inter_member_idle_s') != expected):
         raise ValueError('R1 duty bar must record the R6-1 schedule: each gated D run and X-G after a D turn with '
@@ -690,7 +690,7 @@ def w1_g0_cap(r1_slots, root=ROOT):
             'rule': 'clamp(ceil(1.25 * max counted gated D and X-G G0 wait), 600, R1 g0_timeout_s)'}
 
 
-def gated_fit_inputs(r1_slots):
+def gated_fit_inputs(r1_slots, *, root=ROOT):
     """The three gated D rows, their phase seconds, r_decode and the turn cap
     (ruling 1(f), R6-3), validated as ruling_1f_fit always has."""
     budget = r1_slots.get('deadman_budget')
@@ -722,13 +722,14 @@ def gated_fit_inputs(r1_slots):
     if not finite(recorded) or not math.isclose(recorded, rate, rel_tol=1e-9, abs_tol=1e-12):
         raise ValueError(f'ruling 1(f): budget_fit_inputs.r_decode_tok_per_s {recorded!r} is not min(step-d, '
                          f'every gated run\'s observed decode rate) = {rate!r} (R6-3)')
-    if cap != d_turn_cap_tokens():
+    w1_turn_cap = d_turn_cap_tokens(root)
+    if cap != w1_turn_cap:
         raise ValueError(f'ruling 1(f): the gated runs armed a {cap}-token turn cap, but W1 D members carry '
-                         f'{d_turn_cap_tokens()}')
+                         f'{w1_turn_cap}')
     return rows, phases, rate, cap
 
 
-def ruling_1f_fit(r1_slots, b_d, t_dead):
+def ruling_1f_fit(r1_slots, b_d, t_dead, *, root=ROOT):
     """Council ruling 1(f) for a B_D (lead ruling R5-4): the worst case R1
     measured must fit T_dead.
 
@@ -749,9 +750,9 @@ def ruling_1f_fit(r1_slots, b_d, t_dead):
     row's ``decode_tokens`` / ``phases_s.decode`` (a run that decoded nothing
     has no rate). Returns the arithmetic.
     """
-    rows, phases, rate, cap = gated_fit_inputs(r1_slots)
-    g0_cap = w1_g0_cap(r1_slots)
-    d_cap = w1_d_g0_cap(r1_slots)
+    rows, phases, rate, cap = gated_fit_inputs(r1_slots, root=root)
+    g0_cap = w1_g0_cap(r1_slots, root)
+    d_cap = w1_d_g0_cap(r1_slots, root)
     g0_term, holds, rule = g0_cap['value_s'], max(p['G1'] + p['H'] for p in phases), 'R6-3, R7-2 G0_cap_W1'
     terms = {'G0_s': g0_term, 'holds_s': holds,
              'prefill_tool_s': max(p['prefill'] + p['tool'] for p in phases),
@@ -769,7 +770,7 @@ TYPICAL_CASE_AUTHORITY = 'RL-148 section 2 ("What replaces the fit in the kit");
 G1_RECONCILE_TOL_S = 1.0
 
 
-def typical_case_fit(r1_slots, t_dead, g_turn_s):
+def typical_case_fit(r1_slots, t_dead, g_turn_s, *, root=ROOT):
     """RL-148 section 2, as RL-149 section 1.5 sets it: the typical case, not the worst case, must fit.
 
     Each of R1's three gated D runs, with its own recorded prefill, tool and decode seconds, plus the G0
@@ -793,7 +794,7 @@ def typical_case_fit(r1_slots, t_dead, g_turn_s):
     recorded without a timeout flag and is legitimate; it is counted per run (``g1_waits_at_cap_unflagged``,
     waits at or above ``g_turn_s`` less the flagged timeouts) and the
     arithmetic already takes that wait as the G1 term."""
-    rows, phases, _rate, _cap = gated_fit_inputs(r1_slots)
+    rows, phases, _rate, _cap = gated_fit_inputs(r1_slots, root=root)
     if not finite(t_dead) or t_dead <= 0 or not finite(g_turn_s) or g_turn_s <= 0:
         raise ValueError('typical-case fit: T_dead and the G_turn cap must be finite and positive')
     g1_waits, timeouts = {}, {}
@@ -974,7 +975,7 @@ def max_fitting_b_d(r1_slots, t_dead):
     return None
 
 
-def check_r1_budget_and_policy(r1_inputs, r1_slots, *, x_max_turns=None):
+def check_r1_budget_and_policy(r1_inputs, r1_slots, *, x_max_turns=None, root=ROOT):
     """Lead ruling R5-4 (executing review MEDIUM-2, cold pass MEDIUM-2).
 
     inputs.R1.B_D must equal the budget named by decide (RL-189 section 2.5),
@@ -1001,7 +1002,7 @@ def check_r1_budget_and_policy(r1_inputs, r1_slots, *, x_max_turns=None):
     policy = r1_inputs.get('thermal_policy')
     if not isinstance(policy, dict):
         raise ValueError('inputs.R1.thermal_policy must be an object')
-    derived = w1_g0_cap(r1_slots)
+    derived = w1_g0_cap(r1_slots, root)
     recorded = r1_slots.get('g0_cap_w1')
     if (not isinstance(recorded, dict) or type(recorded.get('value_s')) is not int
             or type(recorded.get('x_g_fallback')) is not bool
@@ -1019,7 +1020,7 @@ def check_r1_budget_and_policy(r1_inputs, r1_slots, *, x_max_turns=None):
     if not finite(policy.get('g0_cap_s')) or policy['g0_cap_s'] != derived['value_s']:
         raise ValueError('inputs.R1.thermal_policy.g0_cap_s must equal r1_slots.g0_cap_w1.value_s '
                          f'{derived["value_s"]} (LEAD-RULINGS-2 R7-2)')
-    contrast = w1_contrast_g0_cap(r1_slots, x_max_turns)
+    contrast = w1_contrast_g0_cap(r1_slots, x_max_turns, root)
     if policy.get('contrast_g0_cap_s') != contrast['value_s'] or policy.get('contrast_fit') != contrast:
         raise ValueError('R11 contrast_fit/contrast_g0_cap_s must bind the rederived non-veto contrast on every path')
     classified = (r1_slots.get('thermometry') or {}).get('D') or {}
@@ -1078,8 +1079,8 @@ def check_r1_budget_and_policy(r1_inputs, r1_slots, *, x_max_turns=None):
     # is withdrawn for D and no longer refuses; it is computed and returned for the record. The typical
     # case must fit, on the slot session's own seconds (typical_case_fit). The duty bar and the
     # three-turn opportunity at B_D stay (check_r1_evidence).
-    fit = ruling_1f_fit(r1_slots, r1_inputs['B_D'], r1_inputs['T_dead'])
-    typical = typical_case_fit(r1_slots, r1_inputs['T_dead'], policy.get('turn_cap_s'))
+    fit = ruling_1f_fit(r1_slots, r1_inputs['B_D'], r1_inputs['T_dead'], root=root)
+    typical = typical_case_fit(r1_slots, r1_inputs['T_dead'], policy.get('turn_cap_s'), root=root)
     if not typical['fits']:
         raise ValueError(f'RL-148 typical-case bar: a gated D run does not fit T_dead {typical["T_dead_s"]:.2f} s '
                          f'with G0 {typical["G0_s"]:.2f} s and each G1 at {typical["G1_max_s"]:.2f} s '
@@ -1099,7 +1100,7 @@ def require_ready(inputs, r1_slots=None, *, synthetic=False, planning_release=No
     if pending:
         raise ValueError(pending_message(pending))
     if r1_slots is None:
-        r1_slots = read_r1_slots()
+        r1_slots = read_r1_slots(root)
     if r1_slots.get('ac_powermode') not in (0, 2):
         raise ValueError('R1 r1_slots must freeze AC powermode 0 or 2')
     # Filled values are not automatically evidence; validate the bounded inputs.
