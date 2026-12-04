@@ -41,5 +41,9 @@ controller, adapter and launcher bytes at main and the pin-A R1 helpers use
 cadence-specific module names. The existing HAZARD refusal and battery
 guards retain their original allowlists. The Part C fixture keeps its
 existing import boundary.
+The host-command inventory carries 45 exact entries from pin A, with only
+the two cadence-specific source paths adjusted. The original seam text and
+command fingerprints support the migration. The inventory test passed
+locally.
 The full suite runs in hosted CI. Gate evidence belongs on the full-tier
 PR body and the final head/CI record is in the seat report.
