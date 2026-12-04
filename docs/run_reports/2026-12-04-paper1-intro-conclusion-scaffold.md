@@ -3,33 +3,56 @@
 Writer: Opus 5.5, 2026-12-04. Deliverable: `docs/paper/paper1/drafts/intro-conclusion-scaffold.md` (new file). This PR
 does not edit `paper1.md`, `RUN_STATE.md` or `TASK_QUEUE.md`.
 
-## What it contains (after round 2)
+## What it contains (after round 3)
 
-- Two complete candidate introductions, A at 898 words and B at 894 with the shared contributions list, citation and
-  reserved markers stripped. Candidate A opens with the measurement question. Candidate B opens with the
-  mixture-of-experts models, where the bytes and resident lines predict furthest apart. Both use Ed's 22 November
-  framing (PR #948): a test of what a laptop's roughly 0.1 s power records can support about request structure, at
-  two scales.
+- Two complete candidate introductions, A at 898 words and B at 883 with the shared contributions list, citation and
+  reserved markers stripped. **A is recommended**; B is kept available. Candidate A opens with the question of which
+  inferences about LLM inference energy a laptop's roughly 0.1 s power records support. Candidate B opens with the
+  mixture-of-experts models, where the bytes and resident lines separate. Both narrow Ed's 22 November framing (PR
+  #948) by RL-239.
   - Part 1 assigns energy to whole phases by time overlap under the held-average reconstruction. This is an
-    allocation, not a measured physical split.
-  - Part 2 tests, by cross-model prediction, which of three frozen lines predicts energy per decode forward pass.
-    Its words are predictive comparisons on this roster, not identifications of physical traffic (RL-239).
+    allocation, not a measured physical split. Its timing and repeatability diagnostics rest on a GPU-pulse
+    calibration whose transfer to inference edges was not tested.
+  - Part 2 compares energy predictions from three proxies (format-derived bytes read, resident size, decode time) on
+    this roster. It does not test which weights a token reads, and its words do not identify physical traffic.
+  - Part 1 does not validate Part 2.
 - Abstract sentence proposals (AB-1 to AB-4) and a denominators footnote (FN-1), from reviewer-fix A1.
 - One conclusion skeleton, paragraphs C1 to C9.
   - Checker-pinned Part 1 sentences are kept by reference, not copied.
   - `{{FILL: P1-BY-CONCLUSION}}` keeps its manuscript id and gloss.
-  - The rendering rules come from RL-201 §2.1–§2.3 and §4.6, RL-235 §3 and §4, RL-239 and Appendix C.
+  - The rendering rules come from RL-201 §2.1–§2.3 and §4.6, RL-235 §3 and §4, RL-239, the frozen evaluator and
+    Appendix C.
 - The look sentences, per look, with in-by-date and out-by-date forms: cutoff 2026-12-14 23:59:59 PST (RUN_STATE item
-  713), date test of RL-230 §3.4. They are outside the conclusion, as RL-230 §3.1 requires.
+  713), date test of RL-230 §3.4, and RL-240 for "control in, idle noise out". They are outside the conclusion, as
+  RL-230 §3.1 requires.
 - A "choices for Ed" list and an adoption checklist.
 
 Every claim carries a section or ruling citation. The file has no result number.
+
+## Round 3 (second Sol 6.2 review, CHANGES_REQUIRED; RL-240)
+
+Lead, 2026-12-04 04:23 PST. Review: `/Volumes/JW-EXT/scratch/sol-review-pr1004r2-1204/REPORT.md`. Ruling: RL-240 at
+`80b0b0b06`.
+
+| Finding | Change |
+|---|---|
+| 1 HIGH, prediction read as "which weights a token reads" | Both openings, A.3/B.3, A.5/B.5, C1, C7, the §0 framing table and AB-3 now say Part 2 compares energy predictions from three proxies (format-derived bytes read, resident size, decode time) on this roster, using model and runtime information beyond the records. B.1 names only the bytes-versus-resident separation and leaves the time line to the recorded comparisons. §0 limit 2 records RL-239 item 1's case: `active` can print when only the time line overlaps. T2's "by Bytes Read" became "Across Models"; T4 was reworded; a title constraint was added. |
+| 2 MED, a computed point alone does not yield a word | Words only where a computed point and the frozen fit lines both exist (A.5, B.5, §0, C5 rule 1). W6 is limited to its ruled pass statuses. C5 rule 4 covers the missing-fit-lines state from the frozen evaluator (`H1 requires complete fit cells`); no ruled branch describes it, so it is marked NEEDS RULING. |
+| 3 MED, C5 and C7 conflict | Both answer branches of C7-R use RL-239's text verbatim with `P1-BY-AR-MISSES` and miss signs, and each says the answer records one line's failure, not the named line's success. The BY-LABEL-1 no-real-case clause is confined to the end of §7.5's H1 words paragraph under RL-201 §2.3's condition (C5 rule 5). C5 rule 7 and both candidates carry RL-239 item 3's "fit-point uncertainty only". |
+| 4 MED, chronology | The fit-and-commit sequence is stated (factors released, lines fitted, then committed), and B.6 now says the estimator was registered in advance, not the lines. The public per-stage timestamps are in A.6, B.6, AB-3, C6 and choice O. "No energy or power field" is attached to the diagnostic read. C6 keeps both of RL-201 §3.1's push-evidence limits. |
+| 5 MED, instrument and portability language | Part 1 is described by "timing and repeatability diagnostics for the reconstruction, on the reported scale" in A.4, B.4, C2 and C7, with the untested calibration transfer and the unchecked split beside them. B.4 uses A.4's numerator and comparator and the recomputation's coverage limit. C9's calibration "supports a conditional edge allowance". |
+| 6 LOW, failed-read metadata | The failed-read row adds the date and the out-of-release statement for the affected look only. |
+| RL-240 | Section 5 gains the "idle noise alone out" form verbatim, a state row, and items (a) to (c): no idle-derived figure, S-3's design clauses only, and the read event named "read, not in this release". `‹NEEDS RULING›` there is replaced by RL-240. |
+| Lead item 3 | Choice I marks A as recommended and keeps B, whose framing of Part 1 as a precondition for Part 2 is removed. |
+
+The round-2 review judged round-1 findings 1–4, 6 and 7 only partly closed by round 2. The round-2 table below records
+what round 2 changed, not closure.
 
 ## Round 2 (Sol 6.2 review of PR #1004, CHANGES_REQUIRED; RL-239)
 
 | Finding | Change |
 |---|---|
-| HIGH-1, mechanism language | All mechanism wording is gone ("sets", "deciding test", "decide between", the sparse-model conditional). Part 2 is framed as predictive compatibility of frozen lines on this roster. C5 rule 4 and C7-R use RL-239's replacement texts, the precedence rule and `{{FILL: P1-BY-AR-MISSES}}`; all stay conditional. "Fit-cell endpoint envelope (registered term: prediction interval)" is introduced once. Checklist item 6 no longer asserts that the candidates are clean, and item 7 lists the overstatements to keep out. |
+| HIGH-1, mechanism language | The mechanism endings were removed ("sets", "deciding test", "decide between", the sparse-model conditional). Part 2 is framed as predictive compatibility of frozen lines on this roster. C5 rule 4 and C7-R use RL-239's replacement texts, the precedence rule and `{{FILL: P1-BY-AR-MISSES}}`; all stay conditional. "Fit-cell endpoint envelope (registered term: prediction interval)" is introduced once. Checklist item 6 no longer asserts that the candidates are clean, and item 7 lists the overstatements to keep out. |
 | HIGH-2, assignment is not a physical split | C1, C2, A.3/A.4 and B.3/B.4 use "assigned under the held-average reconstruction". C2 is new text for P:1967–1970 that leads into the pinned replication clause, which is kept verbatim. C9 states the prerequisites for another counter: known record support, phase timestamps on a mapped clock, a timing calibration, enough support and repeats. T4 now says "Assigning and Predicting". |
 | MED-3, ordering | RL-201 §3.1's wording: fitted on the released fit set and committed before any held-out energy was unblinded. The Llama-3.3-70B timing exception is beside it, with no energy or power field read, the pass-2 thermal window and the public stage timestamps. The twin matches "under a registered comparison bar". C6 gives the push-log evidence and its limits. |
 | MED-4, floors | Detection floor = registered session-specific decision threshold, not a bound. Dominance ratios = point diagnostics comparing the timing-widened floor with the point floor. A.R says the shared-sign replays blocked the branch-A statement. The recomputation checks core arithmetic from recorded inputs, with limited coverage. |
@@ -43,8 +66,11 @@ Every claim carries a section or ruling citation. The file has no result number.
 
 ## Points for the lead and Ed
 
-1. **NEEDS RULING: control in, idle noise out.** The scaffold drafts one sentence and three questions (section 5).
-2. **The ordering sentence and "first".** Both are decided by the lead in round 2. Choices O and F record them.
+1. **NEEDS RULING: a boundary whose frozen fit lines do not exist.** The frozen evaluator then prints no H1 word for
+   any held-out model in that group, even one with a computed point, and records the answer as missing with the
+   reason `H1 requires complete fit cells`. Neither W6 nor A4 describes this state (scaffold C5 rule 4).
+2. **Settled:** "control in, idle noise out" by RL-240; the ordering sentence and "first" by the lead in round 2
+   (choices O and F); candidate A as the base by the lead in round 3 (choice I).
 3. **Strings the fill checkers pin in Ed's regions.** `fill_check_b6.py` `S8_NEW` pins two §1.3 item-2 strings and the
    §11 replication clause. `fill_check_b5.py` pins the §11 9.D and 9.C sentences. Each must appear exactly once, or
    the checker must change in the same PR.
@@ -52,27 +78,33 @@ Every claim carries a section or ruling citation. The file has no result number.
    introduction and conclusion need their own dated clause.
 5. **RL-239's timing.** RL-239 was ruled after its author read the stage-2 outputs. It changes no decision rule, but
    an adopted sentence must not say every printed branch text was fixed before unblinding (checklist item 6).
+6. **Main has moved.** PR #991 merged as `cf0691f54` after this scaffold's base. The writer did not open `paper1.md`
+   there. Every `P:` locator refers to `1e77a4f71` and must be re-resolved at adoption (checklist item 3).
 
 ## Blind status and sources
 
 - **Blind to:** every BYTES held-out value, fit-set energy and fitted line, and every look output.
-- **Read:** `paper1.md` at `1e77a4f71` (including Part 1's released §6.4), the ruling log at `f331fa3a5` (RL-7, RL-8,
-  RL-9, RL-47 A-1, RL-201 §§0–5, RL-230 §3, RL-235, RL-237, RL-239), RUN_STATE items 256b, 710, 711 and 713,
-  `docs/bytes/TIER-CALL.md`, PR #948 metadata and its design note, the gap survey, the PR #1004 review,
-  `P1-REVIEW-FIXES.md`, section 5 of the three simulated reviews, and commit `569591e5`'s metadata.
+- **Read:** `paper1.md` at `1e77a4f71` (including Part 1's released §5.7 and §6.4), the ruling log at `80b0b0b06`
+  (RL-7, RL-8, RL-9, RL-47 A-1, RL-201 §§0–5, RL-230 §3, RL-235, RL-237, RL-239, RL-240), the frozen evaluator's
+  `evaluate` function (`joulewise/bytes_analysis.py` at `8a5496581`, code only), RUN_STATE items 256b, 710, 711 and
+  713, `docs/bytes/TIER-CALL.md`, PR #948 and PR #991 metadata, the design note, the gap survey, both PR #1004
+  reviews, `P1-REVIEW-FIXES.md`, section 5 of the three simulated reviews, and commit `569591e5`'s metadata.
 - **RL-239's author** had read the released BYTES outputs and says so. Every Part 2 sentence here stays conditional.
+  RL-240's author had read neither look.
 - **Fill checkers:** only the pinned-string lists of `fill_check_b5.py` and `fill_check_b6.py` were read. Neither
   checker was run.
-- **Not opened:** nothing under `docs/bytes/stage1/`, no custody, energy, transcript, key or sealed source, and no
-  `stream.jsonl` or `events.jsonl`.
+- **Not opened:** `paper1.md` at `cf0691f54`, anything under `docs/bytes/stage1/`, any custody, energy, transcript,
+  key or sealed source, and any `stream.jsonl` or `events.jsonl`.
 
 ## Verification
 
 - Word counts per candidate, with citation and reserved markers stripped, from a script in the seat directory: A 898;
-  B 784 plus the shared contributions list of 110, 894.
+  B 772 plus the shared contributions list of 111, 883.
 - No `D-nnn` token, which `tests/test_docs_freshness.py` resolves across `docs/**/*.md`.
 - No energy value or interval.
 - FILL ids: the manuscript's `P1-BY-CONCLUSION` and RL-239's `P1-BY-AR-MISSES` only.
+- Every RLD line cited was re-checked at `80b0b0b06`; the log only appended after `f331fa3a5`, so earlier line
+  numbers are unchanged.
 - Local test: the two decision-reference tests of `tests/test_docs_freshness.py`, OK. Hosted CI runs the rest.
 
 ## Worktree note
