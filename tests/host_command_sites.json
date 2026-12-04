@@ -186,6 +186,30 @@
     "seam": "Pinned environment error-map field list in the ancillary metadata schema. The projector only validates JSON."
   },
   {
+    "file": "joulewise/cadence_looks/description.py",
+    "locator": "_kits:bb5af30d5f757e08",
+    "command": "pmset",
+    "seam": "kit mode text only: the exact phrase the authenticated instrument kit's block_power_mode rule must contain; a string comparison, no command"
+  },
+  {
+    "file": "joulewise/cadence_looks/description_freeze2.py",
+    "locator": "audited_freeze2:e9ae760ce9f8e985",
+    "command": "python-isolated",
+    "seam": "RL-230 section 2.2 freeze-2 read: the audited row-scoped reader (manifest.py at 308000f1e, PR #987; RL-233 section 4.2) is exported from the book's object store and called under -I by a fixed driver; it prints the reader's five-value evidence or its refusal. Tests replace description.freeze2_authority, the one caller"
+  },
+  {
+    "file": "joulewise/cadence_looks/description_verify.py",
+    "locator": "run_verifier:d24d3ce093108661",
+    "command": "python-isolated",
+    "seam": "RL-194a section 1 hash-only verifier: this file re-run under -I so that neither the package nor a decoder is imported; it reads pinned files as opaque bytes and reports words and hashes on stdout"
+  },
+  {
+    "file": "joulewise/cadence_looks/step3_energy_ratios.py",
+    "locator": "<module>:fc9ea9bc8b139d43",
+    "command": "python-isolated",
+    "seam": "usage line in the docstring of the byte-pinned lm-interim-01 step-3 loader (sha256 84a1a553...); lm-inst-01 execs only load_gpu_trace from these bytes and runs no command"
+  },
+  {
     "file": "joulewise/calibration_ledger.py",
     "locator": "_stop_custody_worker:80730f9e4c2a3989",
     "command": "kill",

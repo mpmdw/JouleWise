@@ -1,18 +1,18 @@
 <!--
-PAPER 1 — FULL DRAFT WITH PLACEHOLDERS (written 2026-10-27, before any block-5, block-6 or BYTES
-result was released or seen by the author).
+PAPER 1 — FULL DRAFT (first written 2026-10-27, before any block-5, block-6 or BYTES
+result was released or seen by the author; provenance at e99bdff52).
 
 How to read this file:
-- Every measured energy, floor, ratio, outcome word, count derived from collected data, and BYTES
-  result is a placeholder {{FILL: <id> | <what it is>}}. Ids are listed in fill_index.md with the
-  artifact and field that supply each one.
-- Where the text must depend on an outcome, it is written in labelled branches:
-  **[BRANCH <id>.<n> — <condition>]** ... **[END BRANCH <id>]**. On fill, keep exactly one branch of
-  each group (the one the issued artifact selects) and delete the others. Never choose a branch by
-  reading a number; the branch is selected by the artifact's outcome field named in fill_index.md.
+- The primary and replication results are printed (RL-52, RL-55, RL-147; Section 6). Remaining
+  placeholders use {{FILL: <id> | <what it is>}}. The index lists their source artifacts and fields.
+- Part 2 uses the full registered report (RUN_STATE item 710; docs/bytes/TIER-CALL.md).
+- Outcome-dependent text uses labelled branches:
+  **[BRANCH <id>.<n> — <condition>]** ... **[END BRANCH <id>]**. Apply the branch rule for each
+  model, fit or boundary as specified, using the issued fields in fill_index.md (RL-201 §2). Never choose a branch by reading a number.
+  Multiple H2 conditions may apply to different fits or boundaries (Section 7.5).
   Branch ids are stable keys from the 27 October numbering and are not section numbers (`OUTLINE-MAP-2026-11-11.md`).
 - Synthetic worked examples are labelled "synthetic" and are not results.
-- Shorter alternative sections for the contingency tiers B-E are in variants/.
+- Historical contingency templates for tiers B-E are in variants/.
 - This text changes no registered analysis. If wording here and a registration differ, the
   registration governs and this text is corrected.
 -->
@@ -51,6 +51,9 @@ active-or-resident answer (P1-BY-AR-*), and the primary energy-per-bandwidth coe
 phase-accounting check. The study was run by a pipeline of AI agents under human
 direction; we describe the controls that kept the agents from changing what was measured or how, and where
 those controls failed.
+<!-- RL-201 §2.2: if the record gives no active-or-resident answer at a boundary, the
+abstract says "no active-or-resident answer at ⟨boundary⟩". Do not substitute `mixed`
+or summarize the available MoE words as an answer. -->
 
 ## 1. Introduction
 
@@ -706,7 +709,13 @@ exploratory. The replication stayed blinded until its own release, which require
 with hidden multiplicative offsets (Section 7.3).
 <!-- FACT H11: R2P P2; DEVIATION-LOG.md:71-128 (DLE-1); paper-audit C-5/C-11; RL-147 §8; RUN_STATE item 312. -->
 
-The primary block was released on 8 November 2026 at 11:17 PST, after its release check agreed; its record ties the sealed documents' digests to the three analysed sessions' harvest records and to the released output (`c06ee7c8…`). The record of that event was written into the seal record on 13 November 2026. The replication block was released on 13 November 2026 at 18:54:56 PST, when its release record was merged into `main` (`66469ccf4`). The record ties the registration (`7243a2bc…`), the flag catalog (`b5bce6c6…`), the custody manifest (`b2901d51…`), the nine sessions' harvest digests and the outputs of the blind dry run that print here (restricted `92e67c38…`, public `c2b5c409…`). {{FILL: P1-RELEASE-BYTES | dates of the BYTES stage-1 commitment and stage-2 release, with the digests each record ties; no sentence about BYTES is printed until its events exist (RL-147 §4 item 4)}}
+The primary block was released on 8 November 2026 at 11:17 PST, after its release check agreed; its record ties the sealed documents' digests to the three analysed sessions' harvest records and to the released output (`c06ee7c8…`). The record of that event was written into the seal record on 13 November 2026. The replication block was released on 13 November 2026 at 18:54:56 PST, when its release record was merged into `main` (`66469ccf4`). The record ties the registration (`7243a2bc…`), the flag catalog (`b5bce6c6…`), the custody manifest (`b2901d51…`), the nine sessions' harvest digests and the outputs of the blind dry run that print here (restricted `92e67c38…`, public `c2b5c409…`). The BYTES predictions were committed on 12 November 2026 (commit `569591e5…` on the protected branch `records/2026-11-bytes-stage1`; predictions file `a6cb172c…`; pushed at 20:00:59 UTC), and the BYTES results were released on 3 December 2026 at 10:29:38 PST, when the stage-2 release record was pushed to the same branch (`8a5496581`). The record ties the commitment, the registration (`9e51eec4…`), the bytes manifest (`76452108…`) and the analysis input manifest built from it (`3cd3956e…`), the estimator (`18582818…`), the journal of the three held-out steps, the held-out key release of 3 December 2026, 00:38:54 PST and the outputs that print here (analysis `ea342505…`, twin `ef103066…`).<sup>[1](#bytes-manifest-note)</sup>
+
+<a id="bytes-manifest-note"></a><sup>1</sup> The release record's prose names the analysis input manifest `3cd3956e…` as 'the bytes manifest'. The frozen bytes manifest is `76452108…` (registration §4). Both are bound by the record's digests.
+
+<!-- P1-RELEASE-BYTES: clause from `records/2026-11-bytes-stage1@8a5496581:docs/bytes/stage2/RELEASE.md`
+and `release-record.json` at the same commit. Event B push time from `docs/bytes/TIER-CALL.md`.
+Manifest names and footnote follow RL-201c §3 (`ae8fb2660`). -->
 
 ### 5.7 Independent recomputation
 
@@ -746,14 +755,14 @@ The bars, the counts and the agreement are given per family for the primary bloc
 docs/analysis/b5/rederivation.tsv at 0b8763f0a, the RL-43 print authority, and in a second fill the same day
 (RL-52, RL-55) from the extended ledger at 766f8d4bb, with every Block 5 value rounded once from its row by
 RL-52's print-precision rule; docs/paper/paper1/fill_check_b5.py checks each one. Tables S1 to S8 are the
-registered disclosure tables. Remaining placeholders are pending (see docs/run_reports/2026-11-11-p1-seat12.md
-and docs/run_reports/2026-11-11-p1-b5-fill2.md). Fill only from the issued artifacts named in fill_index.md,
-after the release event of the block concerned. Keep one branch of each group. -->
+registered disclosure tables. Replication results and agreement are reported in Sections 6.8 and 6.7
+(RL-147 §§8–10). The replication registration's §9.5 supplementary disclosures are a follow-up (RL-147 §10).
+Fill remaining slots only from the issued artifacts named in fill_index.md, after the block's release. -->
 
 Every phase energy in this section rests on sampler timing; phase attribution was not checked by an independent
-measuring instrument (Section 9). Every number is conditional on sessions that passed the registered
-physical-hazard checks at arm and kept at least five of ten units per stratum after the registered exclusions;
-the kept units of each cell are printed beside it (Appendix C: Phase attribution, Conditionality).
+measuring instrument (Section 9). Every registered estimate (phase energies, floors, ratios and contrasts) in this
+section is conditional on sessions that passed the registered physical-hazard checks at arm and kept at least five of ten
+units per stratum after the registered exclusions; the kept units of each cell are printed beside it (Appendix C: Phase attribution, Conditionality). <!-- RL-237 item 3. -->
 
 ### 6.1 What was collected
 
@@ -1095,8 +1104,8 @@ The largest observed difference per class is not printed: the pinned program com
 
 ### 6.8 Replication
 
-Table 6 places the primary block's value of every Part 1 quantity beside each counting replication session's
-value, under the same estimators, with each session's interval, kept units and flags.
+Table 6 compares the displayed phase energies, contrasts, floors and ratios for the primary block and counting replication sessions under the same estimators.
+Intervals appear on the rows that report them. Table 6a gives the kept units and flags. <!-- Source: Tables 6 and 6a at e8ebbb1dd. -->
 
 **ALPHA (Qwen3-1.7B).**
 
@@ -1220,7 +1229,7 @@ The per-session disclosures of the replication registration's §9.5 (kept units 
 
 ### 7.1 The question
 
-Part 1 divided energy between phases that each span many power records. The structure that matters most for sparse models is finer than any record: which weights a token reads. A mixture-of-experts model holds E expert blocks per layer and uses k of them per token, so the bytes it reads per token are a small fraction of the bytes it holds. If energy follows bytes read, a sparse model's energy per token is set by its active part; if it follows bytes held, sparsity saves time but not energy in proportion. No record can be split to answer this. It can be answered across models, by asking which count predicts energy per token on models the lines were not fitted to.
+Part 1 divided energy between the reported prefill and decode phases. The prefill workload was selected for overlap with sampler records (Section 5.1), and attribution to the phases still depends on sampler timing (Section 4.2). The structure that matters most for sparse models is finer than any record: which weights a token reads. A mixture-of-experts model holds E expert blocks per layer and uses k of them per token, so the bytes it reads per token are a small fraction of the bytes it holds. If energy follows bytes read, a sparse model's energy per token is set by its active part; if it follows bytes held, sparsity saves time but not energy in proportion. No record can be split to answer this. It can be answered across models, by asking which count predicts energy per token on models the lines were not fitted to. <!-- Record support and phase timing: e8ebbb1dd, Sections 5.1 and 4.2. -->
 
 During decode, each forward pass reads the weights it uses and the KV cache of earlier tokens from memory. On the
 laptop of Part 1, energy per decode pass might follow (i) the **format-derived bytes read per pass**, b: the
@@ -1241,19 +1250,19 @@ separate questions (Section 3.3).
 
 ### 7.2 Design
 
-**Boundaries.** Each energy is measured at three boundaries: the **processor rails** of Part 1; the **DC input**,
-the energy entering the laptop through its USB-C cable after the adapter, from the inline meter, plus the energy
-the battery supplies when the laptop draws more than the adapter delivers; and the **rest**, DC input minus rails,
-which includes the memory chips, conversion losses, storage and fans. The sampler reports no memory (DRAM) rail,
+**Boundaries.** BYTES reports energy at three boundaries: the **processor rails** of Part 1, **DC input** (battery-adjusted),
+and the **rest**. The replication block's whole-machine line uses the inline USB-C meter alone (Section 6.8).
+**DC input** means the meter-only DC input plus the battery term (Section 7.3). The **rest** is
+this adjusted input minus the rails and includes the memory chips, conversion losses, storage and fans. The sampler reports no memory (DRAM) rail,
 so the energy of reading memory is split: the chip's share appears in the rails, the memory chips' share only in
-the rest.
+the rest. <!-- Boundaries: RL-147 §3 (replication); e8ebbb1dd, Sections 3.2, 6.8 and 7.3. -->
 
-**Models.** Ten 4-bit or 8-bit MLX checkpoints, pinned by revision (Table 7). The **fit set** is three dense
-models, Qwen3-1.7B, Qwen3-4B and Qwen3-8B, through which the rival lines are drawn. The seven **held-out** models
+**Models.** Table 7 lists ten 4-bit or 8-bit MLX checkpoints. The frozen manifest identified in its caption records
+the checkpoint revisions. The **fit set** is three dense models, Qwen3-1.7B, Qwen3-4B and Qwen3-8B, used to fit the rival lines. The seven **held-out** models
 are predicted from those lines: four dense (Qwen3-14B, Qwen3-32B, Llama-3.3-70B-Instruct and Qwen3-8B at 8 bits,
 which has the fit-set 8B's architecture and about twice its bytes per token) and three MoE (Qwen3-30B-A3B,
 Qwen3-Next-80B-A3B-Instruct and Qwen3.5-122B-A10B). Llama-3.3-70B was chosen to set the upper end of the range of
-bytes per token.
+bytes per token. <!-- Sources: e8ebbb1dd, Table 7; 8a5496581:docs/registrations/bytes_pack_v1.md §4, and scripts/bytes_manifest.py:306–337 at the same commit. -->
 
 | Role | Model | Experts used per token (k of E) | b (GB) | R (GB) |
 |---|---|---|---|---|
@@ -1272,11 +1281,12 @@ bytes per token.
 one embedding row, the whole output layer, k/E of the routed expert weights and any shared experts, plus the KV
 cache averaged over the positions after prefill and after the last decode pass); R = all loaded weight storage.
 Both are counted, not estimated, from the model files by a manifest script frozen before the first session
-({{FILL: P1-BY-MANIFEST | SHA-256 of the frozen bytes manifest, from the registration}}); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type
+(SHA-256 `76452108c1a10b1f63b48fc95b306b6c4aa936a0d2e94244be65dc067c356264`); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type
 have a constant-size state. The roster spans a 32-fold range of b and a 71-fold range of R.
 † Per-request decode durations of this model's pass-1 session were read and published before the stage-1
 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
 families.*
+<!-- P1-BY-MANIFEST: `8a5496581:docs/registrations/bytes_pack_v1.md:91`, §4. -->
 
 **Workload.** Every run is the same request: a prompt of exactly 2,048 token ids, then exactly 512 output tokens
 chosen greedily with the end-of-sequence token suppressed, after a 4-token warm-up. The runtime dispatches 512
@@ -1289,8 +1299,9 @@ quads (50 runs). The ten models are grouped into six **sub-packs**, one session 
 30B-A3B (the cleanest dense and MoE pair share a session); 14B with Next-80B; 32B with 8B-8-bit; Llama-70B; and
 Qwen3.5-122B. Each session also runs the shared reference workload of Section 4.7. A **pass** is one session of
 every sub-pack. The target is two passes, the minimum one; pass 2 reverses the module order within each sub-pack
-and the order of sub-packs. BYTES sessions were interleaved with the replication rounds (Figure 3), never
-displacing them. No session could start after {{FILL: P1-BY-END | the registered BYTES collection end (no session start after this time), from the BYTES registration as last amended}}.
+and the order of sub-packs. BYTES sessions were interleaved with the replication rounds (planned rotation in Figure 3), never
+displacing them. No session could start after the registered cutoff of 5 November 2026 at 00:00 PST.
+<!-- P1-BY-END: `8a5496581:docs/registrations/bytes_end_date_amendment_2026-10-27.md`. -->
 
 **What counts.** BYTES uses the replication block's flag catalog with a few disclose-only additions; any thermal
 pressure above zero excludes the run. A run that is excluded, or has no usable record, removes its whole unit, and
@@ -1301,17 +1312,17 @@ every unit excluded by a catalog code whose runs have a valid energy record.
 
 ![Figure 4. BYTES design: fit set, frozen rival lines, held-out predictions, two-stage unblinding (schematic).](figures/fig_p1_bytes_design.svg)
 
-*Figure 4. Schematic, no measured data. Left: three fit-set models give three points per hypothesis, through
-which a line in b, a line in R and a line in τ are drawn and committed. Right: each held-out model's measured
+*Figure 4. Schematic, no measured data. Left: three fit-set models give three points per hypothesis. A line in b,
+a line in R and a line in τ are fitted to the respective points and committed. Right: each held-out model's measured
 interval is compared with each line's prediction interval; the word is the single hypothesis whose prediction
 interval overlaps, or "unresolved" (two or more) or "neither" (none). Bottom: the stages of unblinding.*
 
 ### 7.3 Analysis
 
-**Cell estimate.** For one model, pass and boundary, over the kept units, the Part 1 estimator of Section 4.3 is
-used unchanged except that the statistical half-width uses the Student-t quantile at 1 − 0.05/(2 × 21), the
-Bonferroni level of the 21 primary consistency checks (Section 7.3, "Multiplicity"). The bound B combines, by
-boundary:
+**Cell estimate.** For one model, pass and boundary, BYTES uses the Part 1 estimator of Section 4.3, with
+boundary-specific bound terms. The statistical half-width uses the Student-t quantile at 1 − 0.05/(2 × 21)
+for the registered H1 checks (Section 7.3, "Multiplicity"). The systematic bound B combines:
+<!-- Implementation: 8a5496581:joulewise/bytes_analysis.py:1258–1298. -->
 
 | Term | Rails | DC input | Rest |
 |---|---|---|---|
@@ -1324,7 +1335,7 @@ boundary:
   latency of the meter's clock fit, and Δt is the meter's 20 ms sample interval.
 - **The battery term and v.** At each meter poll (five a second) the laptop's latest published battery current
   and voltage give the battery's power into the machine, positive while discharging. Battery energy over a span is
-  the mean of the polls in it times the span's length, and DC-input energy is the meter's energy plus this term.
+  the mean of the polls in it times the span's length. BYTES's battery-adjusted DC-input energy is the meter's energy plus this term.
   The laptop publishes battery readings about once a second, each averaging the second before, and a poll sees
   them up to one poll interval later, so battery energy is reported up to τ_b = 2 s plus the largest poll interval
   late, never early. The edge term v sums, at each decode edge, the absolute battery energy in the polls received
@@ -1345,9 +1356,9 @@ surviving pass, labelled *one pass*, when one pass of a model refuses or its wit
 neither pass has no point and no word. From E and the model's mean decode duration T: e = E/512 per decode pass,
 τ = T/512, mean decode power P̄ = E/T and effective bandwidth BW = b × 512/T.
 
-**H1: frozen rival lines.** For each hypothesis x ∈ {b, R, τ}, an ordinary least-squares line e = a + s·x is drawn
-through the three fit-set points. Its **prediction interval** at a held-out model is the range of the predictions
-of the 2³ = 8 lines through every combination of the fit points' interval endpoints. Hypothesis x is
+**H1: frozen rival lines.** For each hypothesis x ∈ {b, R, τ}, an ordinary least-squares line e = a + s·x is fitted
+to the three fit-set points. Its **prediction interval** at a held-out model is the range of predictions from
+2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is
 **consistent** for a held-out model when the model's measured interval for e and x's prediction interval overlap.
 The **word** per held-out model and boundary is `bytes`, `resident` or `time` when exactly one hypothesis is
 consistent, `unresolved` when two or more are, and `neither` when none is. For every model and hypothesis,
@@ -1361,7 +1372,7 @@ prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (
 [0.050714, 0.052714] J (time); only bytes overlaps, so the word is `bytes`.
 This synthetic example uses the registration's four-decimal pilot regressors, rather than the rounded manifest
 entries printed in Table 7; recomputing from that table does not reproduce every printed digit.
-<!-- FACT H32: paper-audit F-22; bytes_pack_v1.md:297 at origin/lane/2026-11-07-bytes-stage1 (912cf8c3a). -->
+<!-- FACT H32: paper-audit F-22; bytes_pack_v1.md:297 at origin/lane/2026-11-07-bytes-stage1 (912cf8c3a). Line and corner fits: 8a5496581:joulewise/bytes_analysis.py:71–108. -->
 
 **H2: power against bandwidth.** Over models, on each boundary and basis, ordinary least-squares fits of
 P̄ = P₀ + ε·BW (simple), and P̄ = P₀ + ε·BW + ρ·(R/τ) (resident-extended, whose ε is primary); "resident adds
@@ -1384,9 +1395,10 @@ not carry. Beside every H2 coefficient at DC input and rest a labelled alternati
 propagates the edge powers and battery edge terms through the fit, and every zero or sign statement at those
 boundaries is printed under both intervals.
 
-**Multiplicity.** The family is the H1 consistency checks plus the H2 intervals printed as primary, protected
-familywise at 0.05 by Bonferroni within the pack: for H1, 7 held-out models × 3 hypotheses = 21 checks per
-boundary; for H2, 9 primary intervals at rails and DC input and 11 at rest. The systematic term B is never widened.
+**Multiplicity.** The registration (§10) states: “The pack's family of inferences is the H1 consistency checks plus the H2 intervals printed as primary, protected **familywise** (the chance of any false statement in the family at most 0.05) by **Bonferroni** (each of the k statements at level 0.05 / k) within the pack, as DIFFICULTY does (R5).”
+As implemented in the frozen analysis code, error control is per boundary block: H1 uses the registered 21 checks per boundary, and H2 corrects within each selection, basis and boundary. The paper therefore claims no pack-wide familywise guarantee across H1, H2 and boundaries; Table [P1-FAMILY-TABLE] lists each family's unit, divisor and refusal behaviour.
+The systematic term B is never widened.
+<!-- RL-237 item 2 (ddcece181); docs/bytes/DEVIATION-LOG.md; registration §10 and frozen estimator at 8a5496581, joulewise/bytes_analysis.py:300–315,398–404,1294–1298,1524–1529,1578–1587. -->
 
 **Blinding in two stages.** At harvest every science energy and power was multiplied by a secret pack factor drawn
 once, uniform on [0.8, 1.25], and each model configuration's by a secret factor uniform on [0.97, 1.03], adapting
@@ -1407,12 +1419,30 @@ reveal a withheld module's duration. The registered stages are:
 4. **Stage 2 (held-out):** every held-out factor is released, the predictions file's hash is checked, and the H1
    words, the active-or-resident answer and every H2 fit are computed.
 
-The required ordering is a recorded prediction commitment before held-out energies are *unblinded*, rather than
-before they are measured. The commitment record remains unfilled here; this description of the requirement
-does not assert that it has been satisfied.
-<!-- FACT H30: paper-audit §4.2 (commitment), F-08; RL-7(a); RL-24 seat 3.
-RL-201 §3.1: RL-7(d), RL-33 item 2 and RL-44 refer to §7.3 in the current manuscript.
-Replace the ordering paragraph and this comment at stage-2 release or the Tier D call. -->
+**What the ordering rests on.** The predictions were committed before the held-out energies were *unblinded*,
+not before they were measured. The commitment is commit `569591e5…` on the branch
+`records/2026-11-bytes-stage1` of the project repository, a protected branch that cannot be force-pushed or
+deleted. GitHub recorded its push at 20:00:59 UTC on 12 November 2026; the branch had been created by a push
+of the same commit 98 s earlier, and the later time is the one used. Each guarded held-out step (admitting
+the held-out rows, releasing their keys, running the held-out analysis) first appended a line naming that
+commitment to a journal on the same branch, and each line was committed and pushed before the next step.
+The evidence for the order is therefore the order of commits on that branch and GitHub's push log, not the
+project's own clocks. It has two limits. The journal records admissions made through the guarded commands;
+it cannot show that a held-out file was never opened some other way, which is what custody (Section 8.2) is
+for. And the offline check replays saved evidence, so the third party is GitHub's branch history and push log.
+
+The primary block of Part 1 was released on 8 November 2026, four days before this commitment, and the
+replication block on 13 November, after it and before the held-out release. Two of the three fit-set models,
+Qwen3-1.7B and Qwen3-8B (4-bit), are the models of Part 1, measured there with a different prompt length.
+Whoever made the commitment could therefore have known Part 1's released energies for those two models.
+The committed lines cannot depend on that knowledge: they are computed from the fit set by an estimator
+whose digest was registered on 24 October 2026, from a manifest frozen on 22 October 2026, and no analysis
+choice was left open. Held-out timing of one model was also read before the commitment (Section 8.3).
+<!-- RL-201 §3.1 and RL-201c item 4. GitHub recorded branch creation with `569591e53` at
+19:59:21Z and the push of empty commit `f50e80d16` at 20:00:59Z on 12 November 2026. Ordering
+checked against ruleset 27005939 and the journal entries in the public
+`8a5496581:docs/bytes/stage2/release-record.json`. The comparison is Part 1's 42-token decode
+workload (§5.1) against BYTES's 2,048-token prompt (§7.2). -->
 
 **Two implementations.** The analysis and an independent twin, written from the registration alone and sharing no
 code with it, compute the same tables. They agree when every word, count, degree of freedom, refusal, label and
@@ -1423,13 +1453,13 @@ h + B; durations within 1 ms).
 
 Both extension models, Qwen3.8-27B (8-bit) and NVIDIA Nemotron 3.5 Super 120B-A12B, were dropped.
 Nemotron had no loadable compatible build; Qwen3.8-27B was dropped under the registered rule that extension
-sessions are dropped first ({{FILL: P1-BYX-STATUS | source identifiers for the two structural drop decisions only; no model quantities or results}}).
-<!-- FACT H16: RL-5 item 5; paper-audit §4.2/F-18; RUN_STATE.md:902 (Qwen drop). -->
+sessions are dropped first (extension registration at `386e1bbc7:docs/registrations/bytes_extension_models_2026-10-27.md`; RUN_STATE item 151 (Qwen3.8-27B); BY-EXT-1 status at `05cf212fe:RUN_STATE.md` (Nemotron)).
+<!-- FACT H16: RL-5 item 5; paper-audit §4.2/F-18; RUN_STATE item 151 (Qwen drop). -->
 
 ### 7.5 Results
 
-<!-- TEMPLATE. Fill only from the stage-2 records of the registered analysis after release.
-Select the H1 word branch per model and boundary, and the active-or-resident branch per boundary.
+<!-- Full registered report (RUN_STATE item 710; docs/bytes/TIER-CALL.md). Fill only from the released stage-2 records of the registered analysis (RL-201 §4.5 accession).
+Select the H1 word branch per model and boundary, and the active-or-resident branch per boundary (RL-201 §2).
 Extension results removed under RL-5 item 5 (H16). -->
 
 **Collection.** {{FILL: P1-BY-SESSIONS | per sub-pack and pass: counting or not with cause; per model: pass status (two passes, one pass, no pass) and kept units per stratum and boundary}}
@@ -1570,14 +1600,18 @@ is {{FILL: P1-BY-H2-REG | decision under the registered interval}}; under the la
 {{FILL: P1-BY-H2-ALT | decision under the alternative}}. The meter's label offset has not been measured, so we
 report both and choose neither. **[END BRANCH 6.5.H3]**
 
-**[BRANCH 6.5.H4 — a fit refused]** The {{FILL: P1-BY-H2-REFUSED | fit and boundary}} fit was refused because it had
-fewer than two residual degrees of freedom; it has no primary interval, and a refused tier fit refuses its
-deviations. **[END BRANCH 6.5.H4]**
+**[BRANCH 6.5.H4 — a fit refused]** The {{FILL: P1-BY-H2-REFUSED | fit and boundary}} fit was refused
+(⟨issued reason: fewer than two residual degrees of freedom, or the analysis error returned for the fit⟩).
+It has no primary interval, and a refused tier fit refuses its deviations. **[END BRANCH 6.5.H4]**
+<!-- RL-237 item 3; 8a5496581:joulewise/bytes_analysis.py:250–266,300–306. The original H4 edit
+predated the released outputs' delivery to the Air at 01:07–01:08 PST (RUN_STATE item 714). -->
 
 **One pass.** **[BRANCH 6.5.P1 — the one-pass fallback applied to any model]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*; H2 is also printed over the
 models with two passes as a labelled sensitivity line ({{FILL: P1-BY-H2-TWOPASS | that line}}). **[END BRANCH 6.5.P1]**
 
 **Commitment record.** {{FILL: P1-BY-COMMIT | the stage-2 record's commitment SHA-256, committed and evaluating module digests, any module-changed or not-rebuilt flags with field names; and, if a post-agreement fix produced a second commitment, both results with every differing word reported}}
+The analysis script and the twin, but not the estimator, were changed after the commitment and before any
+held-out row was read (deviation BY-LABEL-1); the estimator's digest is the committed one.
 
 **Agreement of the two implementations.** {{FILL: P1-BY-TWIN | per stage: counts of printed fields compared and of differences under and above the bar; attribution and ruling of any difference above the bar}}
 
@@ -1985,6 +2019,9 @@ The 8B model used more gross processor-rail energy per request than the 1.7B mod
 <!-- FACT H22: RL-5 item 5; R2P P11; paper-audit C-10. Unconditional resolution gloss removed. -->
 
 **[BRANCH 9.B — BYTES]** {{FILL: P1-BY-CONCLUSION | one sentence: the H1 words for the MoE models and the active-or-resident answer at rails and DC input, and the primary ε, in the registered wording; with the dense-model sentence}} **[END BRANCH 9.B]**
+<!-- RL-201 §2.2: if the record gives no active-or-resident answer at a boundary, the
+conclusion says "no active-or-resident answer at ⟨boundary⟩". Do not substitute `mixed`
+or summarize the available MoE words as an answer. -->
 
 These methods need only interval-average power records, so they can be applied to other software power
 counters; we have applied them to one. As for the automation, agents could run this study because the rules that
@@ -2032,7 +2069,7 @@ protected it were mechanical.
 | Prefill, decode | The phase that reads the prompt and computes the first output token; the phase that writes the remaining tokens (1.1) |
 | Power record; support | One sampler output: average rail power over its own time span, the support (3.1) |
 | Processor rails | CPU + GPU + neural engine power as reported by `powermetrics`; the Part 1 boundary (3.1) |
-| DC input; rest | Energy entering the laptop after its adapter, with the battery term; DC input minus rails (3.2, 7.2) |
+| Meter-only DC input; DC input; rest | Energy measured in the USB-C cable after the adapter; that energy plus the battery term (battery-adjusted); DC input minus rails (3.2, 6.8, 7.2) <!-- Source: RL-147 §3, e8ebbb1dd Sections 6.8 and 7.3, and the boundary names in PR #997. --> |
 | Run; measured request; sampler stream | One request in its own process; the request whose energy is reported; the continuous sampler process of one run (4.1) |
 | Gross energy | Energy with no idle power subtracted (4.1) |
 | Held-average reconstruction | Treating power as constant within each record when sharing it between phases (4.1) |
@@ -2056,8 +2093,8 @@ protected it were mechanical.
 | Counting session; replicated | A replication session with no stop and no session-excluding condition; same outcome word and sign in every counting session (5.4) |
 | Blind dry run; release event | End-to-end run writing only structure; the recorded moment after which numbers may be read (5.6) |
 | Independent recomputation; second side; twin | Primary block: a second computation of the core arithmetic by separate code, with recorded collection-time judgments as inputs. Replication block: the twins, checker and reducer cross-check set against the printing program; it covers named families only and takes two named inputs from that program. BYTES: a second implementation written from the registration (5.7, 7.3) |
-| Format-derived bytes b; resident size R; decode time τ | BYTES regressors (7.1) |
-| Fit set; held-out; word; active or resident | Models the lines are drawn through; models predicted from them; the H1 verdict per model; the MoE answer (7.2, 7.3) |
+| Format-derived bytes b; resident size R; decode time τ; H2 coefficient ρ | BYTES regressors b, R and τ (7.1); ρ is the H2 coefficient on resident bytes per second (7.3). Part 1 uses b for a timing bound, R for a floor ratio and ρ for a rail share (3.2, 4.2, 4.6). <!-- Source: e8ebbb1dd, Sections 3.2, 4.2, 4.6, 7.1 and 7.3. --> |
+| Fit set; held-out; word; active or resident | Models used to fit the lines; models whose energies those lines predict; the H1 verdict per model; the MoE answer (7.2, 7.3) <!-- Line fit: 8a5496581:joulewise/bytes_analysis.py:71–99. --> |
 
 ## Appendix B. Historical timing diagnostics
 
@@ -2160,15 +2197,15 @@ interval is [9.9917, 10.3283] J.
 ### D.4 Detection-floor example
 
 *Synthetic example:* ten repeats with s = 0.2 J and largest deviation 0.4 J give a prediction of
-2.262 × 0.2 × √1.1 = 0.4745 J, the point floor; with wᵢ = 0.05 J on every run the operative floor is 0.5730 J.
-Ten null-quad differences with mean 0.04 J and s = 0.0966 J give a point floor of 0.2692 J; with a shared-edge
-width of 0.30 J on every quad the operative floor is 1.0349 J.
+2.262 × 0.2 × √1.1 = 0.4745 J, the point floor. Ten null-quad differences with mean 0.04 J and s = 0.0966 J
+give a point floor of 0.2692 J. With widths of 0.05 J per repeat and 0.30 J per quad, take 0.5730 J and
+1.0349 J as illustrative corner-widened floors for D.5. Computing those floors requires the individual repeat and quad values (Section 4.5). <!-- Source: e8ebbb1dd, Appendix D.4 and Section 4.5. -->
 
 ### D.5 Dominance example
 
-In the
-synthetic examples above, the absolute R is 0.5730 / 0.4745 = 1.21 (fails) and the comparative R is
-1.0349 / 0.2692 = 3.84 (passes).
+Using the illustrative corner-widened and point floors before the small-sample guard and drift allowance,
+the absolute R is 0.5730 / 0.4745 = 1.21 (fails) and the comparative R is 1.0349 / 0.2692 = 3.84 (passes).
+<!-- Ratio definition: e8ebbb1dd, Section 4.6. -->
 
 ### D.6 Drift bound and scaled sensitivity line
 
