@@ -1,4 +1,4 @@
-"""N1 phase-edge validation: the frozen analysis.
+"""N1 phase-edge check: the frozen analysis.
 
 Registration: ``docs/registrations/n1_edge_v1.md`` (the ONE home for every
 rule below; section numbers in comments point there). Input contract:
@@ -37,9 +37,11 @@ import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
+from zoneinfo import ZoneInfo
 
 from joulewise.analysis_engine.distributions import student_t_quantile
 from joulewise.bundle_read import BundleReader, BundleReadError, TracePoint, Window
@@ -110,8 +112,7 @@ TAU_J: dict[tuple[str, str], float] = {
     ("qwen3-8b", "decode"): 2.39,
     ("qwen3-8b", "prefill"): 2.41,
 }
-# Target cell -> (source workload, sign). The internal edge only moves energy
-# between the two phases, so the decode-cell error is minus the D42 prefill one.
+# Target cell -> (source workload, registered comparison sign).
 CELLS: tuple[tuple[str, str, str, int], ...] = (
     ("qwen3-1p7b", "decode", "D42", -1),
     ("qwen3-1p7b", "prefill", "P2048", 1),
@@ -175,9 +176,39 @@ HEADLINE_E1 = {
     "none": "N1 could not estimate the observed-arm contrasts.",
 }
 SENTENCE_TRANSFER = (
-    "On this stack and sampler, N1 provides a qualitative check of sensitivity "
-    "to phase attribution in Part 1."
+    "On this stack and sampler, N1 compares Part 1's assignment of energy at the first-token "
+    "edge with a gap-isolated estimate. It gives no effect size, direction or correction "
+    "for any Part 1 number."
 )
+SENTENCE_E1_INDEPENDENCE = "The E1 intervals were computed under a working assumption of independent runs."
+SENTENCE_OUTSIDE_LIMITATION = (
+    "N1 does not separate an error in Part 1's assignment at the first-token edge from an effect "
+    "of the pause itself, so Part 1's phase split for {cells} carries this as an unresolved limitation."
+)
+SENTENCE_LABEL = (
+    "The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. "
+    "Its thresholds are Part 1's average first-kind timing bounds from Table S5, borrowed as a yardstick."
+)
+SENTENCE_PREREGISTERED = "N1 was registered before any N1 run."
+SENTENCE_TABLE_S5_MISMATCH = "The timing bounds in the printed Table S5 differ from the thresholds registered for N1."
+PUBLICATION_PARENTHESIS = "N1: a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack"
+PUBLICATION_ABSENT = {
+    "a": "A phase-edge check ({n1}) was designed but not run for this print.",
+    "b": (
+        "A phase-edge check ({n1}) was registered on {registered} and had not been run when "
+        "this paper was printed."
+    ),
+    "c": (
+        "A phase-edge check ({n1}) was registered on {registered} and its runs were collected. "
+        "Their energy had not been analysed when this paper was printed, and this paper reports no number from it."
+    ),
+    "d": (
+        "A phase-edge check ({n1}) was registered on {registered}, run, and analysed on {analysed}, "
+        "but its public record was not on the project's main branch at this paper's cutoff of 14 December 2026, "
+        "so this paper reports no result from it."
+    ),
+}
+SENTENCE_ABSENT_DATE_RULE = "That it is absent was decided by date, by a rule fixed before any N1 run."
 
 
 class N1Refusal(ValueError):
@@ -1681,7 +1712,10 @@ def analyse(
         "descriptives": descriptives(kept),
         "labelled_lines": labelled,
     }
+    record["publication_label"] = _publication_label(True, False)
     record["sentences"] = render_sentences(record)
+    limitation = _outside_limitation(e1)
+    record["part1_limitations"] = _with_os_build(limitation, os_disclosure) if limitation else None
     return record
 
 
@@ -1694,6 +1728,26 @@ def _join(names: Sequence[str]) -> str:
     if len(names) == 1:
         return f"the {names[0]} cell"
     return "the " + ", ".join(names[:-1]) + f" and {names[-1]} cells"
+
+
+def _outside_limitation(cells: Sequence[Mapping[str, Any]]) -> str | None:
+    outside = [_cell_name(cell) for cell in cells if cell["word"] == OUTSIDE]
+    return SENTENCE_OUTSIDE_LIMITATION.format(cells=_join(outside)) if outside else None
+
+
+def _with_os_build(paragraph: str, disclosure: str | None) -> str:
+    return f"{paragraph} {disclosure}" if disclosure else paragraph
+
+
+def _e3_table(groups: Mapping[str, Mapping[str, int]]) -> str:
+    lines = [
+        "| Span | Model | Workload | Edge | Attempted | Within | Outside | Unresolved | Undetected |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for key, group in sorted(groups.items()):
+        counts = [str(group[field]) for field in ("attempted", "within", "outside", "unresolved", "undetected")]
+        lines.append("| " + " | ".join([*key.split("/"), *counts]) + " |")
+    return "\n".join(lines)
 
 
 def render_headline(record: Mapping[str, Any]) -> str:
@@ -1717,6 +1771,7 @@ def render_sentences(record: Mapping[str, Any]) -> list[str]:
     """§8: the registered sentences, selected by the words, in fixed order."""
 
     sentences: list[str] = [render_headline(record)]
+    limitation = _outside_limitation(record["E1"])
     for cell in record["E1"]:
         if cell["word"] == NOT_ESTIMABLE:
             sentences.append(
@@ -1738,9 +1793,12 @@ def render_sentences(record: Mapping[str, Any]) -> list[str]:
             text += " " + SENTENCE_A0.format(
                 d=f"{a0['d_j']:.2f}", lo=f"{a0['interval_j'][0]:.2f}", hi=f"{a0['interval_j'][1]:.2f}"
             )
+        if cell["word"] == OUTSIDE and limitation:
+            text += " " + limitation
         sentences.append(text)
     estimable = any(cell["word"] != NOT_ESTIMABLE for cell in record["E1"])
     if estimable:
+        sentences.append(SENTENCE_E1_INDEPENDENCE)
         sentences.append(SENTENCE_SCOPE)
     if all(
         cell["word"] != NOT_ESTIMABLE
@@ -1764,10 +1822,12 @@ def render_sentences(record: Mapping[str, Any]) -> list[str]:
     e3 = record["E3"]
     if e3["word"] == NOT_ESTIMABLE:
         sentences.append(SENTENCE_E3_NOT_ESTIMABLE.format(reason=e3["reason"]))
-    else:
-        sentences.append(SENTENCE_E3.format(**e3))
-    if record["os_build"]["disclosure"]:
-        sentences = [f"{sentence} {record['os_build']['disclosure']}" for sentence in sentences]
+    disclosure = record["os_build"]["disclosure"]
+    sentences = [_with_os_build(sentence, disclosure) for sentence in sentences]
+    groups = e3["by_span_model_workload_edge"]
+    if e3["word"] == DESCRIPTIVE and groups:
+        pooled = _with_os_build(SENTENCE_E3.format(**e3), disclosure)
+        sentences.append(f"{pooled}\n\n{_e3_table(groups)}")
     return sentences
 
 
@@ -1786,6 +1846,7 @@ def printed_words(record: Mapping[str, Any]) -> list[str]:
 REGISTRATION_PATH = "docs/registrations/n1_edge_v1.md"
 FREEZE_PATH = "docs/registrations/n1_edge_v1.freeze.json"
 CLOSE_PATH = "docs/registrations/n1_edge_v1.close.json"
+PUBLICATION_RECORD_PATH = "docs/registrations/n1_edge_v1.record.json"
 COLLECTION_DEADLINE = 1796975999  # 2026-12-10 23:59:59 PST, inclusive
 SPAN_EXCLUSIONS = {None, "frozen_path_mismatch", "identity_mismatch", "clock_step", "os_build_change"}
 SMOKE_CHECKS = (
@@ -1833,6 +1894,103 @@ def _commit_timestamp(commit: str) -> int:
 
 def _committed(commit: str, path: str) -> bytes:
     return _git("show", f"{commit}:{path}")
+
+
+def _public_blob_present(commit: str, path: str) -> bool:
+    # Read tree metadata only. In particular, never open the publication record.
+    row = _git("ls-tree", "-l", commit, "--", path).split()
+    return len(row) == 5 and row[0] in (b"100644", b"100755") and row[1] == b"blob" and int(row[3]) > 0
+
+
+def _publication_date(epoch: int) -> str:
+    try:
+        local = datetime.fromtimestamp(epoch, ZoneInfo("America/Los_Angeles"))
+    except (OverflowError, OSError, ValueError) as exc:
+        raise N1Refusal("publication_evidence_invalid", "unrepresentable date") from exc
+    return f"{local.day} {local:%B %Y}"
+
+
+def _publication_label(registered: bool, table_s5_differs: bool) -> str:
+    parts = [SENTENCE_LABEL]
+    if registered:
+        parts.append(SENTENCE_PREREGISTERED)
+    if table_s5_differs:
+        parts.append(SENTENCE_TABLE_S5_MISMATCH)
+    return " ".join(parts)
+
+
+def publication_disposition(
+    *,
+    cutoff_main: str,
+    print_main: str,
+    close_commit: str | None = None,
+    record_commit: str | None = None,
+    magistrate_receipt: Path | None = None,
+    table_s5_differs: bool = False,
+) -> dict[str, str | None]:
+    """§11, using the two main SHAs identified by the lead from GitHub activity."""
+    code = "publication_evidence_invalid"
+    for commit in (cutoff_main, print_main, close_commit, record_commit):
+        if commit is not None:
+            _commit_timestamp(commit)
+    _git("merge-base", "--is-ancestor", cutoff_main, print_main)
+
+    if _public_blob_present(cutoff_main, PUBLICATION_RECORD_PATH):
+        return {"form": "included", "sentence": None, "label": _publication_label(True, table_s5_differs)}
+
+    registered = _public_blob_present(print_main, REGISTRATION_PATH)
+    label = _publication_label(registered, table_s5_differs)
+    if not registered:
+        return {
+            "form": "a", "sentence": PUBLICATION_ABSENT["a"].format(n1=PUBLICATION_PARENTHESIS), "label": label
+        }
+
+    # The first-parent addition is the registration's entry on main. Read the
+    # merge/commit date, rather than the author date on the registration branch.
+    additions = _git(
+        "log", "--first-parent", "--diff-filter=A", "--format=%ct", print_main, "--", REGISTRATION_PATH
+    ).splitlines()
+    if not additions or magistrate_receipt is None:
+        raise N1Refusal(code, "registration date and magistrate receipt required")
+    receipt = _object(
+        _json_object(magistrate_receipt.read_bytes(), code),
+        ("schema", "counted_span_closed", "analysis_output_at"),
+        code,
+    )
+    analysed = receipt["analysis_output_at"]
+    counted_closed = receipt["counted_span_closed"]
+    if (
+        receipt["schema"] != "n1-edge-v1/publication-receipt/1"
+        or type(counted_closed) is not bool
+        or (analysed is not None and (type(analysed) is not int or analysed < int(additions[-1])))
+    ):
+        raise N1Refusal(code, "invalid magistrate receipt")
+    if close_commit is not None:
+        close = _json_object(_committed(close_commit, CLOSE_PATH), code)
+        if close.get("schema") != "n1-edge-v1/close/1":
+            raise N1Refusal(code, "invalid close commit")
+        slots = _object(close.get("slots"), COUNTED_SPANS, code)
+        for attempts in slots.values():
+            if not isinstance(attempts, list) or any(not isinstance(attempt, dict) for attempt in attempts):
+                raise N1Refusal(code, "invalid close slots")
+            counted_closed |= any(attempt.get("receipt_at") is not None for attempt in attempts)
+
+    committed_output = _public_blob_present(print_main, PUBLICATION_RECORD_PATH)
+    if record_commit is not None:
+        if not _public_blob_present(record_commit, PUBLICATION_RECORD_PATH):
+            raise N1Refusal(code, "specified record commit lacks the record")
+        committed_output = True
+    if committed_output and analysed is None:
+        raise N1Refusal(code, "analysis date missing from the magistrate receipt")
+    form = "d" if analysed is not None else ("c" if counted_closed else "b")
+    sentence = PUBLICATION_ABSENT[form].format(
+        n1=PUBLICATION_PARENTHESIS,
+        registered=_publication_date(int(additions[-1])),
+        analysed=_publication_date(analysed) if analysed is not None else None,
+    )
+    if form in ("c", "d"):
+        sentence += " " + SENTENCE_ABSENT_DATE_RULE
+    return {"form": form, "sentence": sentence, "label": label}
 
 
 def check_registered_pins(registration: bytes, root: Path = REPO_ROOT) -> None:
@@ -2205,12 +2363,38 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--collection", type=Path, help="root of the frozen input paths and selected attempts")
     mode.add_argument("--smoke", type=Path, help="S0 rows, structural checks only")
+    mode.add_argument("--publication", action="store_true", help="§11 publication form from structural evidence")
     parser.add_argument("--freeze", help="full commit containing the pre-arm freeze manifest")
     parser.add_argument("--close", help="full commit containing the outcome-blind close manifest")
     parser.add_argument("--smoke-checks", type=Path, help="boolean-only S0 attestation (synthetic preflight)")
     parser.add_argument("--smoke-kit", type=Path, help="frozen S0 kit for a production smoke Check")
     parser.add_argument("--production-root", type=Path, help="output volume for the counted spans")
+    parser.add_argument("--cutoff-main", help="main SHA at the registered publication cutoff")
+    parser.add_argument("--print-main", help="main SHA at print time")
+    parser.add_argument("--record-commit", help="full SHA containing a record still off main")
+    parser.add_argument("--magistrate-receipt", type=Path, help="structure-only publication receipt")
+    parser.add_argument("--table-s5-differs", action="store_true", help="print the Table S5 mismatch disclosure")
     args = parser.parse_args(argv)
+
+    if args.publication:
+        if not args.cutoff_main or not args.print_main or any(
+            (args.freeze, args.smoke_checks, args.smoke_kit, args.production_root)
+        ):
+            parser.error("--publication requires --cutoff-main and --print-main with publication evidence only")
+        try:
+            publication = publication_disposition(
+                cutoff_main=args.cutoff_main, print_main=args.print_main, close_commit=args.close,
+                record_commit=args.record_commit, magistrate_receipt=args.magistrate_receipt,
+                table_s5_differs=args.table_s5_differs,
+            )
+        except (N1Refusal, OSError) as exc:
+            code = exc.code if isinstance(exc, N1Refusal) else "publication_evidence_invalid"
+            print(f"N1 publication refused: {code}", file=sys.stderr)
+            return 1
+        print(json.dumps(publication, sort_keys=True))
+        return 0
+    if any((args.cutoff_main, args.print_main, args.record_commit, args.magistrate_receipt, args.table_s5_differs)):
+        parser.error("publication evidence requires --publication")
 
     if args.smoke is not None:
         if args.freeze or args.close:

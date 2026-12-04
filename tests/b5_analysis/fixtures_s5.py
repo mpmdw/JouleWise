@@ -191,7 +191,9 @@ def finalization_base():
     import tempfile
     from tests.test_analysis_finalizer import install_synthetic_finalization_fixture
     tmp=tempfile.TemporaryDirectory(prefix='s5-finalize-base-');atexit.register(tmp.cleanup)
-    return install_synthetic_finalization_fixture(Path(tmp.name),shared_family=True)
+    fixture=install_synthetic_finalization_fixture(Path(tmp.name),shared_family=True)
+    fixture['_temp_owner']=tmp
+    return fixture
 
 
 @lru_cache(maxsize=None)
@@ -264,6 +266,10 @@ def _finalization_case(*, removed=(4,)):
     fixture['block5_inputs']={'gamma_archive':archive,'kept_units':units,
         'archive_contexts':{str(fixture['runs_root'].resolve()):context},'brackets':{'gamma':wb}}
     fixture['archive']=archive;fixture['units']=units
+    # A multiprocessing fork clears inherited atexit callbacks. The cache
+    # must also own the TemporaryDirectory so that clearing the child's copy
+    # cannot release its finalizer and delete the parent's fixture.
+    fixture['_temp_owner']=tmp
     return fixture
 
 

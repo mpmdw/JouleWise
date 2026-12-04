@@ -15,12 +15,15 @@ import hashlib
 import io
 import json
 import math
+import os
 import random
 import re
 import statistics
+import subprocess
 import tempfile
 import unittest
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -485,6 +488,8 @@ class DecisionScenarioTests(unittest.TestCase):
         text = " ".join(record["sentences"])
         self.assertIn("inside the Part 1 comparison threshold of 2.31 J", text)
         self.assertIn(n1.SENTENCE_SCOPE, text)
+        self.assertIn("under a working assumption of independent runs", text)
+        self.assertIsNone(record["part1_limitations"])
         self.assertEqual(record["counts"]["quiet_cpu_unobserved_kept_by_arm"],
                          {"native": 0, "sync0": 0, "sync1000": 0})
         # Request-window contention is never observed: the limitation prints anyway.
@@ -524,6 +529,13 @@ class DecisionScenarioTests(unittest.TestCase):
             self.assertEqual(cell["word"], n1.OUTSIDE, cell)
             self.assertLess(cell["beta_j"], -cell["tau_j"])
         self.assertIn("outside the Part 1 comparison threshold", " ".join(record["sentences"]))
+        outside = [cell for cell in record["E1"] if cell["word"] == n1.OUTSIDE]
+        limitation = n1.SENTENCE_OUTSIDE_LIMITATION.format(
+            cells=n1._join([n1._cell_name(cell) for cell in outside])
+        )
+        self.assertEqual(record["part1_limitations"], limitation)
+        for cell, sentence in zip(record["E1"], record["sentences"][1:5], strict=True):
+            self.assertEqual(limitation in sentence, cell["word"] == n1.OUTSIDE)
 
     def test_indeterminate_case(self) -> None:
         # Monte-Carlo beta* is about -2.31 J (the 1.7B prefill tau) at dP = 122 W.
@@ -596,6 +608,14 @@ class DecisionScenarioTests(unittest.TestCase):
         for key, value in record["E2"]["pairs"].items():
             self.assertEqual(value["word"], n1.ENCLOSED, key)
             self.assertNotEqual(value["word"], n1.VIOLATED)
+        pooled, table = record["sentences"][-1].split("\n\n", 1)
+        self.assertEqual(pooled, n1.SENTENCE_E3.format(**record["E3"]))
+        self.assertIn("| S1 | qwen3-1p7b | P2048 | prefill_fall |", table)
+        self.assertIn("| S4 | qwen3-8b | D42 | decode_rise |", table)
+        without_table = deepcopy(record)
+        without_table["E3"]["by_span_model_workload_edge"] = {}
+        self.assertNotIn(pooled, "\n".join(n1.render_sentences(without_table)))
+        self.assertNotIn("enclosure", record["sentences"][0])
 
 
 class EdgeFitTests(unittest.TestCase):
@@ -631,6 +651,8 @@ class RegistrationConsistencyTests(unittest.TestCase):
             n1.SENTENCE_E1_LEAD, *n1.SENTENCE_E1_TAIL.values(), n1.SENTENCE_E1_NOT_ESTIMABLE,
             n1.SENTENCE_SCOPE, n1.SENTENCE_A0, n1.SENTENCE_A0_D42, n1.SENTENCE_A0_UNAVAILABLE,
             n1.SENTENCE_E3, n1.SENTENCE_E3_NOT_ESTIMABLE, *n1.HEADLINE_E1.values(), n1.SENTENCE_TRANSFER,
+            n1.SENTENCE_E1_INDEPENDENCE, n1.SENTENCE_OUTSIDE_LIMITATION, n1.SENTENCE_LABEL,
+            n1.SENTENCE_PREREGISTERED, n1.SENTENCE_TABLE_S5_MISMATCH, n1.SENTENCE_ABSENT_DATE_RULE,
             n1.SENTENCE_E2_VIOLATED, n1.SENTENCE_OS_BUILD, n1.SENTENCE_QUIET_CPU_UNOBSERVED,
         ]
         flat = re.sub(r"\s+", " ", self.text)
@@ -1311,6 +1333,121 @@ class CommitmentReviewTests(unittest.TestCase):
             self.code("n1.run_identity_mismatch", lambda: n1.load_bundle_records(bundle, config, "a" * 40))
             path.write_text(json.dumps(meta | {"config_sha256": "0" * 64}))
             self.code("n1.run_identity_mismatch", lambda: n1.load_bundle_records(bundle, config, "b" * 40))
+
+
+class PublicationTests(unittest.TestCase):
+    """RL-243 selects from Git trees and structural receipts only."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        repo_patch = patch.object(n1, "REPO_ROOT", self.root)
+        repo_patch.start()
+        self.addCleanup(repo_patch.stop)
+        self.git("init", "-q", "--initial-branch=main")
+        self.git("commit", "-q", "--allow-empty", "-m", "Before registration", when="2026-12-03T09:00:00-08:00")
+        self.before_registration = self.sha()
+        self.git("checkout", "-q", "-b", "registration")
+        self.commit_file(n1.REGISTRATION_PATH, "Synthetic registration", "2026-12-03T12:00:00-08:00")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "registration", "-m", "Register N1", when="2026-12-04T05:00:00-08:00")
+        self.registration = self.sha()
+        self.receipt = self.root / "receipt.json"
+        self.write_receipt(False)
+
+    def git(self, *args, when=None):
+        env = os.environ.copy()
+        if when is not None:
+            env.update(GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
+        return subprocess.check_output(
+            ["git", "-C", str(self.root), "-c", "user.name=N1 Test", "-c", "user.email=n1@example.invalid", *args],
+            env=env,
+        )
+
+    def sha(self):
+        return self.git("rev-parse", "HEAD").decode().strip()
+
+    def commit_file(self, path, content, when):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        self.git("add", path)
+        self.git("commit", "-q", "-m", f"Add {path}", when=when)
+        return self.sha()
+
+    def write_receipt(self, closed, analysed=None):
+        self.receipt.write_text(json.dumps({
+            "schema": "n1-edge-v1/publication-receipt/1",
+            "counted_span_closed": closed,
+            "analysis_output_at": None if analysed is None else int(datetime.fromisoformat(analysed).timestamp()),
+        }))
+
+    def select(self, *, printed=None, cutoff=None, **kwargs):
+        return n1.publication_disposition(
+            cutoff_main=cutoff or self.registration,
+            print_main=printed or self.registration,
+            magistrate_receipt=self.receipt,
+            **kwargs,
+        )
+
+    def test_a_registration_absent(self):
+        result = self.select(printed=self.before_registration, cutoff=self.before_registration)
+        self.assertEqual(result["form"], "a")
+        self.assertEqual(result["sentence"],
+                         "A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on "
+                         "the same laptop and stack) was designed but not run for this print.")
+        self.assertNotIn(n1.SENTENCE_PREREGISTERED, result["label"])
+
+    def test_b_registered_without_counted_close(self):
+        result = self.select(cutoff=self.before_registration)
+        self.assertEqual(result["form"], "b")
+        self.assertEqual(result["sentence"],
+                         "A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on "
+                         "the same laptop and stack) was registered on 4 December 2026 and had not been run when "
+                         "this paper was printed.")
+        self.assertIn(n1.SENTENCE_PREREGISTERED, result["label"])
+
+    def test_c_closed_without_analysis_output(self):
+        self.write_receipt(True)
+        result = self.select()
+        self.assertEqual(result["form"], "c")
+        self.assertEqual(result["sentence"],
+                         "A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on "
+                         "the same laptop and stack) was registered on 4 December 2026 and its runs were collected. "
+                         "Their energy had not been analysed when this paper was printed, and this paper reports no "
+                         "number from it. That it is absent was decided by date, by a rule fixed before any N1 run.")
+        self.write_receipt(False)
+        close = {"schema": "n1-edge-v1/close/1", "slots": {span: [] for span in n1.COUNTED_SPANS}}
+        close["slots"]["S1"] = [{"receipt_at": 1796975700, "completed": 0}]
+        commit = self.commit_file(n1.CLOSE_PATH, json.dumps(close), "2026-12-10T23:59:59-08:00")
+        self.assertEqual(self.select(printed=commit, close_commit=commit), result)
+
+    def test_d_analysis_output_absent_at_cutoff(self):
+        self.write_receipt(True, "2026-12-11T18:00:00-08:00")
+        result = self.select()
+        self.assertEqual(result["form"], "d")
+        self.assertEqual(result["sentence"],
+                         "A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on "
+                         "the same laptop and stack) was registered on 4 December 2026, run, and analysed on "
+                         "11 December 2026, but its public record was not on the project's main branch at this "
+                         "paper's cutoff of 14 December 2026, so this paper reports no result from it. "
+                         "That it is absent was decided by date, by a rule fixed before any N1 run.")
+        late = self.commit_file(n1.PUBLICATION_RECORD_PATH, "synthetic output", "2026-12-15T08:00:00-08:00")
+        self.assertEqual(self.select(printed=late), result)
+        self.assertEqual(self.select(record_commit=late), result)
+
+    def test_cutoff_tree_includes_structured_refusal_without_reading_it(self):
+        cutoff = self.commit_file(n1.PUBLICATION_RECORD_PATH, '{"refusal":{"code":"synthetic"}}',
+                                  "2026-12-14T23:59:59-08:00")
+        with patch.object(n1, "_committed", side_effect=AssertionError("record read")), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(n1.main(["--publication", "--cutoff-main", cutoff, "--print-main", cutoff,
+                                      "--table-s5-differs"]), 0)
+        self.assertEqual(json.loads(out.getvalue()), {
+            "form": "included", "sentence": None, "label": " ".join(
+                [n1.SENTENCE_LABEL, n1.SENTENCE_PREREGISTERED, n1.SENTENCE_TABLE_S5_MISMATCH]
+            ),
+        })
 
 
 if __name__ == "__main__":

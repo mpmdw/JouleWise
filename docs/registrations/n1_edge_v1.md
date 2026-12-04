@@ -1,19 +1,18 @@
-# N1 phase-edge validation: registration (`n1-edge-v1`)
+# N1 phase-edge check: registration (`n1-edge-v1`)
 
 **Status.** Registration under RL-238 (Opus 5.5 lead, prereg owner, 2026-12-04;
 `origin/audit/2026-11-10-fable` at `361c643f4`,
 `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md`, last section).
 It is registered when it is merged on `main` with the analysis and schema hashes
-in §13, before the first counted span (S1) arms. The N1 pin and the kit hash are
-added by the lead's freeze addendum (§13) before S1 arms. Written by Claude
-Opus 5.5 (registration seat `op-n1-reg-1204`); reviewed cold by Sol 6.2 high
-(RL-238 decision 8). Nothing in this file was chosen after any N1 measurement: no N1
-span, smoke or analysis output existed when it was written.
+in §13, before the smoke span (S0) arms. No byte of this file other than the freeze addendum changes after S0 arms; a change the smoke forces is a dated amendment that names what the smoke showed.
+The N1 pin and the kit hash are added by the lead's freeze addendum (§13)
+before S1 arms. First written by Claude Opus 5.5 (`op-n1-reg-1204`) and revised by Sol 6.2 (`sol-n1-reg-r2-1204`) under the lead's decisions of 2026-12-04; the final-head gate is named in the PR record.
+No N1 span, smoke or analysis output existed when this file was written.
 
 The frozen analysis is `joulewise/n1_edge_analysis.py`; its input contract is
 `docs/registrations/n1_edge_v1.schema.json`. Where this text and the code
-differ, the difference is a defect to be fixed before S1 arms; after S1 arms it
-is a deviation under §12 and the code as frozen is what ran.
+differ, fix the defect before S0 arms or follow §12 for a dated amendment or
+deviation.
 
 ## 1. Question and scope
 
@@ -22,6 +21,9 @@ average power constant. N1 compares that allocation in native runs with the
 quiet-adjusted estimate from runs with a device-synchronized 1 s gap (E1).
 It also describes agreement between fitted rail transitions and timing
 witnesses (E3) when a span has an accepted pulse bracket.
+
+The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's average first-kind timing bounds from Table S5, borrowed as a yardstick.
+N1 was registered before any N1 run.
 
 N1 measures the combined CPU, GPU and ANE rails on the Part 1 M3 Max MacBook
 Pro, using its models, workloads and sampler. The observed-arm contrast tests
@@ -342,8 +344,8 @@ Prefill cells (1.7B, 8B) use β(·, P2048). Decode cells use the registered orie
 
 ### 7.1 E1 (primary), observed-arm contrast per target cell
 
-h = t(1 − 0.05/8, ν)·√V (two-sided, Bonferroni over the 4 cells: familywise
-0.05 under the working run-independence model). I_c = β̂_c ± (h + A_id). Threshold τ_c =
+h = t(1 − 0.05/8, ν)·√V (two-sided, Bonferroni over the 4 cells, at familywise
+0.05 under a working assumption of independent runs). I_c = β̂_c ± (h + A_id). Threshold τ_c =
 Part 1's published average first-kind timing bound (paper1.md Table S5,
 "First-kind timing bound" column, main @ 2d5093213; RL-238 decision 2). The
 lead checked the four values against that table on 2026-12-04:
@@ -382,6 +384,8 @@ The record gives counts for all attempted edges and by span, model, workload
 and edge type. No attempts gives NOT ESTIMABLE. Shared runs and spans and
 selective fit detection prevent a population rate claim. A fitted combined-rail
 transition and a host stamp witness different events.
+The pooled count sentence prints only with its by-span, by-edge-type table
+beside it or cited.
 
 ### 7.3 E2, native total enclosure with gapped total context
 
@@ -399,6 +403,7 @@ Tot. This contextual comparison does not decide enclosure. A group mean
 cannot be used as a prediction for one run. The record also reports the mean
 of the run-level ratios L/Tot and (U−L)/Tot across positive native Tot, giving
 their denominator. E2 neither adjudicates the timing domain nor vetoes E1.
+The absence of an out-of-enclosure run is never cited as support for anything.
 
 ### 7.4 Descriptives
 
@@ -440,6 +445,11 @@ with estimates disclose a flagged or unavailable prefix comparison. Any
 published use of N1 E1 also carries the scope, contention and its applicable
 cell limitations. The paper consumer preserves the exact paragraph, OS
 pairing, the limits on transfer and the cutoff rule.
+The paper calls N1 a phase-edge check and uses the label beside every N1
+mention. It uses the Table S5 mismatch sentence beside the N1 paragraph
+when the printed table differs from the registered thresholds. Outside the
+registered §8 sentences, no sentence says that N1 validates, confirms or
+bounds a Part 1 number.
 
 ### 8.1 Fixed templates
 
@@ -461,17 +471,21 @@ pairing, the limits on transfer and the cutoff rule.
 - `The observed-arm contrast lay outside the Part 1 comparison threshold for {cells}.`
 - `The observed-arm comparison was unresolved or unavailable for {cells}.`
 - `N1 could not estimate the observed-arm contrasts.`
-- `On this stack and sampler, N1 provides a qualitative check of sensitivity to phase attribution in Part 1.`
+- `On this stack and sampler, N1 compares Part 1's assignment of energy at the first-token edge with a gap-isolated estimate. It gives no effect size, direction or correction for any Part 1 number.`
+- `The E1 intervals were computed under a working assumption of independent runs.`
+- `The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's average first-kind timing bounds from Table S5, borrowed as a yardstick.`
+- `N1 was registered before any N1 run.`
+- `The timing bounds in the printed Table S5 differ from the thresholds registered for N1.`
 
 ### 8.2 Qualitative Part 1 transfer
 
 Use the registered qualitative sentence only when all four E1 cells are
 estimable, the roster agrees and both P2048 prefix checks are available and
-unflagged. It refers to sensitivity to phase attribution on the tested stack
-and sampler. It gives neither an effect size for Part 1 nor a direction or
-numeric correction to any Part 1 phase or model contrast. Any OUTSIDE word
-can describe the N1 arm comparison only. Part 1 keeps “assigns” for its
-overlap allocation.
+unflagged.
+
+Every E1 word, WITHIN, OUTSIDE or INDETERMINATE, describes the N1 arm comparison, and each is read for Part 1 in the same way. A WITHIN word is not cited as confirming a Part 1 number. Where any cell's word is OUTSIDE, the paper prints beside it, and in Part 1's limitations: "N1 does not separate an error in Part 1's assignment at the first-token edge from an effect of the pause itself, so Part 1's phase split for {cells} carries this as an unresolved limitation."
+
+Part 1 keeps “assigns” for its overlap allocation.
 
 ### 8.3 OS-build disclosure
 
@@ -479,16 +493,19 @@ When builds differ, append the OS-build sentence in the same paragraph as
 every N1 use. The output does this for each printable paragraph. The paper
 consumer repeats the pairing for excerpts, captions and tables.
 
-### 8.4 Design-only sentences
+### 8.4 Absent forms
 
-If N1's output record is not on `main` by the cutoff (§11), the paper prints,
-in place of every N1 sentence:
+If the output record is absent from `main` at the cutoff (§11), the paper
+prints the one form that is true at print time. The parenthesis is
+`(N1: a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack)`.
 
-`A preregistered phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack) was designed, but its result was not available for this print.`
+- (a) Registration not on main. “A phase-edge check (N1: …) was designed but not run for this print.”
+- (b) Registered, no counted span closed. “A phase-edge check (N1: …) was registered on ⟨date⟩ and had not been run when this paper was printed.”
+- (c) Spans collected, no analysis output. “A phase-edge check (N1: …) was registered on ⟨date⟩ and its runs were collected. Their energy had not been analysed when this paper was printed, and this paper reports no number from it.”
+- (d) Analysis output exists, record not on main at the cutoff. “A phase-edge check (N1: …) was registered on ⟨date⟩, run, and analysed on ⟨date⟩, but its public record was not on the project's main branch at this paper's cutoff of 14 December 2026, so this paper reports no result from it.”
 
-If this registration itself is not on `main` by the cutoff, the paper prints:
-
-`A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack) was designed but not run for this print.`
+Forms (c) and (d) end: “That it is absent was decided by date, by a rule fixed before any N1 run.”
+Form (a) uses the design and threshold label without a claim of registration.
 
 ## 9. Planning arithmetic and synthetic checks
 
@@ -585,13 +602,36 @@ attests actual publication, blind decision making and physical custody.
 
 ## 11. Inclusion rule
 
-The magistrate hands the first frozen record to the lead for GitHub activity
-on main by 2026-12-14 23:59:59 PST regardless of the words, including a
-structured refusal. A refusal is described as unavailable with its
-structural code. An absent record yields the design-only sentence (§8.4).
-The lead forwards the result or refusal before reviewing the words, using
-the registered handoff. The paper consumer applies the cutoff to every
-use. Late or alternate calculations are exploratory.
+N1 prints if and only if its output record is on main by 2026-12-14 23:59:59
+PST, whatever its numbers or words, a structured refusal included. The
+magistrate hands the first frozen record to the lead for publication at
+`docs/registrations/n1_edge_v1.record.json`. The lead forwards it before
+reviewing the words. A refusal is described as unavailable with its
+structural code. The paper consumer applies the same cutoff to every use.
+Late or alternate calculations are exploratory.
+
+The lead takes the two main SHAs at cutoff and at print from GitHub activity.
+Run `python3 -m joulewise.n1_edge_analysis --publication --cutoff-main SHA --print-main SHA`.
+The cutoff test uses only the presence of the record blob. After cutoff,
+the registration on the print-time main selects (a) or establishes the
+registration date from its entry into main. For a registered absent case,
+pass `--magistrate-receipt PATH` with the structure-only keys `schema`
+(`n1-edge-v1/publication-receipt/1`), `counted_span_closed` (boolean), and
+`analysis_output_at` (UTC epoch second or null). The date is when the
+first complete output existed, including structured refusals. An empty
+reserved output is not a complete record. A nonnull output time selects
+(d), including an output kept off main. Otherwise a terminal receipt for
+any counted span selects (c), and the absence of such a receipt selects (b).
+
+Pass `--close SHA` when the close commit exists and `--record-commit SHA`
+when the record has a commit off main. A counted terminal receipt in the
+close manifest can also establish (c). A late record on main or in a
+supplied record commit requires its analysis date in the magistrate's
+receipt. Dates print in Pacific time. The command returns the form, exact
+sentence and companion label. `--table-s5-differs` adds the mismatch
+sentence to the label when the paper consumer finds a discrepancy. This flag
+has no effect on inclusion or form selection. The selector never reads
+record contents or result words or numbers.
 
 ## 12. Deviations policy
 
@@ -607,7 +647,7 @@ ruling. The publication cutoff is independent of the result.
 
 | Item | Path | sha256 |
 |---|---|---|
-| Frozen analysis | `joulewise/n1_edge_analysis.py` | `9c64c5cca735f94eca0f735264d4027044bc7f90b68974503a34d14af65fd590` |
+| Frozen analysis | `joulewise/n1_edge_analysis.py` | `dd8b26f94c15bfb9445fb677304847136a80ac6e4543b28b4490ba0ef035ff37` |
 | Rows schema | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 | Reused enclosure | `scripts/paper/partial_record_enclosure.py` | `0fe7e2dc3c94f03f635e30d925d0f37cf26518341aadc34f95100f3f31d13aee` |
 | Reused reducer | `joulewise/reduce.py` | `7b9c0d28869040229e113ea2d40ecc69966075fd34052fbb51cfaffbd9ff9fcc` |
@@ -670,3 +710,11 @@ acting research lead narrowed the claims before any N1 hardware data.
    publication and amendment handling. Pair OS builds with each output use.
 9. KM003C and alternate analysis, including any meter-alignment variant, are
    exploratory. The harness retains the feed separately.
+10. RL-243 amends the publication and review record before S0. The cutoff
+    still uses the record's presence on main. Structural evidence selects
+    four distinct absent forms. Part 1 uses the after-analysis label, the
+    Table S5 mismatch disclosure and the same interpretation for every E1
+    word. An OUTSIDE cell carries the registered limitation. E3 pooled
+    wording travels with its table, and E2's absence of failure supplies
+    no support. The PR record names each builder and the fresh final-head
+    review seat.

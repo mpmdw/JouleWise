@@ -147,3 +147,27 @@ adapted mutation replay caught all 18 cases. M17 tests loss of the separate
 E2 diagnostic because the revised registration removes the former veto.
 The unchanged analysis also passed the 288-run synthetic replay from
 #1007's writer through committed manifests and the real bundle reader.
+
+## Round 3 under RL-243 (Sol 6.2, 2026-12-04)
+
+The publication command has four absent forms and includes any complete
+record present on main at the registered cutoff. Tests build synthetic
+Git history, including a registration merge, a late record and a
+structured refusal at the deadline. The selector reads tree metadata and
+a structural receipt without opening the record. Section 8 carries the
+ruled Part 1 label, symmetric interpretation, OUTSIDE limitation and
+E3 table rule. Section 13 pins the changed analysis in the same revision.
+The harness rows schema is unchanged.
+
+Round 2's hosted shard 5 ran `test_sibling_pinset`,
+`test_agent_census_concurrency` and `test_finalize_analysis_manifest`
+in that order in worker 1. The first populates the fixture cache. Python
+3.13's fork worker clears inherited exit callbacks, releasing the fixture's
+`TemporaryDirectory` owner in the child and deleting the shared directory.
+A synthetic fork probe reproduced the loss and passed with a retained
+owner. The fix keeps each cached fixture's directory owner reachable.
+A fresh-process regression checks both caches in hosted CI. The main
+control passed the finalizer module with a different worker grouping.
+
+The local run was limited to N1 under `taskpolicy -c utility`.
+The PR record lists the builder models and the pending Mythos 5.2 gate.
