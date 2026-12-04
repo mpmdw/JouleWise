@@ -64,3 +64,18 @@ unmodified source produced the three errors with unequal identities.
 The updated source passed both methods with matching identities. The
 new guard failed on the original patch and passed after the change.
 The full worker and suite run on hosted CI.
+
+The first hosted run with the B5 driver change passed shard 5 in 23m 02s
+but exposed a second fixture with the same import-cache failure in shard 6.
+The calibration-reservation fixture rolled back `sys.modules` while the
+reservation lazily imported the B5 plan module and `night_gate`. Two
+qualification tests then reached a plan-binding refusal because their
+`NightPlan` objects came from different class definitions.
+
+The MLX fixture now restores just `mlx` and `mlx.core`. Its regression
+guard calls the reservation's identity path in a fresh interpreter
+with synthetic identity and hash readers, then imports the night driver
+and compares the resulting `NightPlan` class. The same local sequence
+showed different classes before the change and one class after it.
+Both isolation guards passed under the local utility policy. The
+qualification tests themselves are unchanged.
