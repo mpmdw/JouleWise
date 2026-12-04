@@ -73,7 +73,7 @@ b.append(T(30,296,'blue/orange squares are science runs (blue = side A, orange =
 svg('fig_p1_session_shape.svg',900,340,'\n'.join(b),'Session shape, schematic')
 
 # Fig 3 session ledger (no outcomes)
-b=[T(20,26,'Order of collection (registered rotation; attempt verdicts are filled from harvest records)','t')]
+b=[T(20,26,'Registered rotation as planned: cells are places, not attempts (attempts as run: Table E3)','t')]
 cols=['round','1st','2nd','3rd','then']
 xs=[20,140,320,500,680]
 for c,x in zip(cols,xs): b.append(T(x,60,c,'s'))
@@ -91,7 +91,7 @@ for i,r in enumerate(rows):
             w=170 if j<4 else 190
             if 'rotation' in r[j]: w=530
             b.append(R(xs[j],y,w,32,c)); b.append(T(xs[j]+8,y+15,r[j],'xs'))
-            if j<4 and 'rotation' not in r[j]: b.append(T(xs[j]+8,y+28,'verdict: filled at release','xs'))
+            if j<4 and 'rotation' not in r[j]: b.append(T(xs[j]+8,y+28,'planned place','xs'))
 b.append(R(20,310,860,48,'box'))
 b.append(T(30,328,'Each replication contrast session takes floors from the same round\'s counting floor sessions, else the next, else the previous,','xs'))
 b.append(T(30,344,'else the primary block\'s. The replication block closes at 3 counting sessions per pack or at the end of 1 November 2026 (Pacific).','xs'))

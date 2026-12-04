@@ -10,7 +10,8 @@ and carries comments at each site that point here. The fill-index generator does
 `‹›` slots below are not FILL markers. Each slot is filled only from the ruling that names that look's numbers
 (RL-230 §3.5, RLD:28704), never from a look's output directly.
 
-Text marked **ruled** is RL-230's or RL-231's, verbatim. Text marked **drafted** is this seat's and returns to the
+Text marked **ruled** is RL-230's or RL-231's, verbatim except for two changes the lead decided on 2026-12-04 and
+marked where they occur: the host phrase of S-1 and S-7 (§2.1), and one word of S-8 (§2.5). Text marked **drafted** is this seat's and returns to the
 research lead with the section 10 draft before it prints (RL-230, "What comes back to me", RLD:29000).
 
 ## 1. Selection (ruled, RL-230 §3.4, RLD:28691-28700)
@@ -45,12 +46,14 @@ control is in. RL-9's pilot sentence and design statements about the registered 
 other number. `paper1.md` already holds the pilot sentence and the design statements; this paragraph replaces only
 the S-7 paragraph.
 
-### 2.1 S-1, status (ruled, RLD:28733). First in the supplement and in the section 10 paragraph
+### 2.1 S-1, status (ruled, RLD:28733; host phrase changed, below). First in the supplement and in the section 10 paragraph
 
-> The measurements in this section are not part of this paper's registered analysis. They come from a second configuration of the same laptop, set up for a separately registered study of agent auditing: Qwen3.8-27B (8-bit) under that study's runtime and start-state gates. Their designs and their print code were fixed before any of their energy was read, each was read once, and they are description: there is no test, no outcome word and no independent recomputation. Their records are held for that study's data release and are not in this paper's release.
+> The measurements in this section are not part of this paper's registered analysis. They come from a second configuration of the same measurement host (by its public host label), set up for a separately registered study of agent auditing: Qwen3.8-27B (8-bit) under that study's runtime and start-state gates. Their designs and their print code were fixed before any of their energy was read, each was read once, and they are description: there is no test, no outcome word and no independent recomputation. Their records are held for that study's data release and are not in this paper's release.
 
-"The same laptop" is inferred. The lead confirms it from the host records; otherwise S-1 and S-7 say "a laptop of
-the same model" (RLD:28735).
+**Decided (lead, 2026-12-04).** RL-230 allows "the same laptop" only if the host records confirm it (RLD:28735).
+The lead's rule: say it only if public RUN_STATE or process-trace host labels support it, otherwise "the same
+measurement host (by its public host label)". S-1 and S-7 here and in `paper1.md` use the second form. Sources:
+RUN_STATE item 296 (pointer `host: MBP Mac15,9 (measurement Mac)` for that study's night of 2026-11-12), item 181 (the supervisory agent orchestrates measurement on the MacBook Pro), item 570 (that agent's check of a `ctl-01` span), items 213 and 261 (the MBP for the primary block's campaign and for the replication and BYTES loops). no public label is attached to the look runs themselves; hence the second form.
 
 ### 2.2 S-3, idle noise (ruled, RLD:28739)
 
@@ -73,19 +76,19 @@ Conditional replacements and additions to S-5 (ruled, RLD:28745-28748):
 
 S-6 always prints with S-4 or S-5.
 
-### 2.4 S-7, the absent forms (ruled, RLD:28752-28756)
+### 2.4 S-7, the absent forms (ruled, RLD:28752-28756; host phrase changed as in §2.1)
 
 - Neither look is in (the form `paper1.md` prints now):
 
-  > On a second configuration of the same laptop, set up for a separately registered study of agent auditing, we collected 36 idle-noise runs and a twelve-run positive control with scripted unlogged work (decoding of 128, 256 and 512 extra tokens, a single-core burn of 10, 30 and 90 s, an extra turn, and a split turn with its matched plain turn). Their energy had not been read when this paper was printed, and this paper reports no number from them. That they are absent was decided by date, before any of their energy was read.
+  > On a second configuration of the same measurement host (by its public host label), set up for a separately registered study of agent auditing, we collected 36 idle-noise runs and a twelve-run positive control with scripted unlogged work (decoding of 128, 256 and 512 extra tokens, a single-core burn of 10, 30 and 90 s, an extra turn, and a split turn with its matched plain turn). Their energy had not been read when this paper was printed, and this paper reports no number from them. That they are absent was decided by date, before any of their energy was read.
 
 - The control alone is out: S-4's first sentence with "collected" for "ran", then "Its energy had not been read when this paper was printed. That it is absent was decided by date, before any of its energy was read."
 - `ctl01_withheld`: "The control was collected and was not read: the idle-noise read gave ‹no noise figure at DC input / no qualified run at the control's prompt size / a smallest dose under the noise after two doublings›, and a rule fixed beforehand withholds the read in that case."
 - A look that failed after its read began: "The read of ‹› failed after it had started and its single read was spent. No number from it is reported."
 
-### 2.5 S-8, the drift brackets (ruled, RLD:28767-28772). Prints whenever the control's numbers do
+### 2.5 S-8, the drift brackets (ruled, RLD:28767-28772; one word changed under §3.8, below). Prints whenever the control's numbers do
 
-> A drift check registered with that study's calibration look measured, on development runs with no condition, how much the energy of a token changed within one generation started from that study's reference state. With prompts of 10,000 and 19,458 tokens the change was at most 2 %. With prompts of 2,000 tokens it was a rise of more than 30 % (12, 36 and 12 runs, in that order; only these brackets are public). The check was a tripwire for one planned test and not a thermal characterization. Whether the large value at the smallest prompt is the machine or the check's estimator at that size has not been examined, and this paper draws no instrument specification from it. This paper's registered analysis has no within-turn drift check; its drift screen compares reference requests across a session (Section 4.7).
+> A drift check registered with that study's calibration look measured, on development runs with no condition, how much the energy of a token changed within one generation started from that study's reference state. With prompts of 10,000 and 19,458 tokens the change was at most 2 %. With prompts of 2,000 tokens it was a rise of more than 30 % (12, 36 and 12 runs, in that order; only these brackets are public). The check was a check for one planned test and not a thermal characterization. Whether the large value at the smallest prompt is the machine or the check's estimator at that size has not been examined, and this paper draws no instrument specification from it. This paper's registered analysis has no within-turn drift check; its drift screen compares reference requests across a session (Section 4.7).
 
 Beside it, in the supplement only (ruled, RLD:28770): "One restricted file of that look was read once before its
 data release, by the research lead under a named ruling, as a projection of three cell-level statistics on runs
@@ -95,9 +98,12 @@ with no condition. A sign and a bracket for each cell were then made public."
 at this commit defines a drift screen on reference requests at the start, midpoint and end of a session and no
 within-turn check, so the sentence stands as ruled. The lead repeats the check before print.
 
-**Conflict to resolve before print.** S-8 is ruled verbatim and contains "tripwire", which RL-230 §3.8 lists among
-the words Paper 1 does not say (RLD:28776). This file keeps the ruled sentence unchanged; the research lead decides
-which rule governs.
+**One word changed (lead, 2026-12-04).** S-8 as ruled (RL-230 §3.6, RLD:28767-28772) said "a tripwire for one
+planned test". RL-230 §3.8 lists "tripwire" among the words Paper 1 does not say (RLD:28776) and names no
+replacement. The lead ruled that §3.8, the later and more specific rule, governs: the sentence keeps every other
+word and uses "check". The repeated "check ... a check" is the cost of keeping the other words unchanged.
+<!-- Source: RL-230 §3.6 S-8 (RLD:28767-28772) and §3.8 (RLD:28776); the lead's decision of 2026-12-04, recorded
+in docs/run_reports/2026-12-04-paper1-release-timeline.md, round 2. -->
 
 ## 3. Section 9 (ruled, RLD:28686). Only if the control is in
 
@@ -162,7 +168,7 @@ If a look that was out is added later:
 ## 7. Checks before any of this prints
 
 - **Words.** Search the manuscript for RL-230 §3.8's list (RLD:28774-28784): any K, S or Q word, statistic or
-  threshold; "tripwire" (but see §2.5); "sabotage"; "an energy signature"; "detects", "detected", "catches", a
+  threshold; "tripwire" (none left: §2.5); "sabotage"; "an energy signature"; "detects", "detected", "catches", a
   detection rate, statistical power, H50 or H90; "detection limit" for this configuration; "pre-registered" or
   "blinded" for these looks without "under a separate registration"; any per-leg value of the instrument look; any
   drift value; any stability figure; the 27B energy per token on a BYTES table or line; the idle noise beside

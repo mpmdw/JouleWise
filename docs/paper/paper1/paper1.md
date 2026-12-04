@@ -648,9 +648,8 @@ results were released on 13 November 2026 (Section 5.6) and are reported in Sect
 *Figure 3. Schematic of the registered rotation, as planned, with no outcomes. Rows are the primary block and the rounds of the replication block;
 cells are the planned places of each pack in the registered rotation, with BYTES sessions planned between rounds
 (Section 7.2). A cell is a place in the plan, not an attempt: a round label names a place in the rotation, a place
-can hold more than one armed attempt, and a pack that has reached its target takes no further place. The line
-"verdict: filled at release" in each cell is not filled in the figure: the attempts as run, with their verdicts,
-are in Table E3.*
+can hold more than one armed attempt, and a pack that has reached its target takes no further place. The attempts
+as run, with their verdicts, are in Table E3.*
 
 ### 5.5 Pre-registration and changes after registration
 
@@ -682,7 +681,10 @@ rules stayed unchanged after collection. The primary block's history includes:
   reason-mapping correction plus the documented engineering and comparison changes (3), r4's campaign-log
   member-parse correction in the floor binder (4), and the comparator's floor-leaf coverage correction (5);
 - the later reporting entries DLE-6 through DLE-10: the pre-print reader gate, placement, the phase-attribution
-  limitation, fixed-sentence reporting, and printing the primary block while replication remains sealed.
+  limitation, fixed-sentence reporting, and printing the primary block while replication remains sealed;
+- the entries DLE-11 through DLE-14, made after the release on 12 and 13 November 2026, none of which changes a
+  number: a label and disclosed interpretations for the cross-instrument edge check (11, 12), the primary release
+  recorded in the seal record five days late (13), and a cited rebind of an exclusion parameter after the fact (14).
 
 The D5b correction followed a permitted structural read of floor-resolution status and reason words; it was not
 a prospective change made before collection. These are changes to implementation, interpretation or reporting,
@@ -696,9 +698,10 @@ stage-1 commitment (Section 8.3); BY-LABEL-1, a change in how a model with no H1
 analysis script and the twin but not the estimator, ruled on 12 November 2026 and entered after the commitment,
 before any held-out row was read (Section 7.5); and BY-AGREE-2, the comparison program's repair of
 3 December 2026 (Section 7.5). Every entry of the three blocks, with its date, applicability and read state, is in
-the deviation ledger (Appendix E, Table E2).
+the event ledger (Appendix E, Table E2).
 <!-- FACT H09: R2P P6/P7/P8; RL-5 items 1-2; SEAL_RECORD.md; l9-rulings/RULING.md J5;
-L9-RULING-ADDENDUM.md; decision_log.md D-188-D-190; docs/analysis/b5/DEVIATION-LOG.md DLE-0-DLE-10.
+L9-RULING-ADDENDUM.md; decision_log.md D-188-D-190; docs/analysis/b5/DEVIATION-LOG.md DLE-0-DLE-10, and DLE-11 to
+DLE-14 by their headings (:945, :963, :980, :997; logged 2026-11-12, 2026-11-12, 2026-11-13, 2026-11-13).
 Repair dates: DEVIATION-LOG.md DLE-3, DLE-4 (adopted 2026-11-07); replication §17-R13 (Section 6.7); BY-AGREE-2,
 RL-235 §4.1 (RLD:29425-29427). Replication §17 entries after the primary release: Section 5.4. BY-BLIND-1: RL-201 §3.2
 (RLD:24848). BY-LABEL-1: RL-201 §2.4 and §4.5 (RLD:24822-24824, 24922). P1-DEV-LIST moved, unchanged, to Table E2. -->
@@ -768,27 +771,39 @@ The bars, the counts and the agreement are given per family for the primary bloc
 
 The three blocks were released separately, and BYTES in two events. Appendix E gives, for each block, its
 registration, the analysis as fixed before release, what its comparison of two computations covered, its recorded
-departures and its release (Table E1); the layouts of the dated deviation ledger (Table E2) and of the attempt
-ledger (Table E3); and, for each results table, the record it is printed from and the check behind it (Table E4).
+departures and its release (Table E1); the dated event ledger of decisions and reads (Table E2); the layout of the
+attempt ledger (Table E3); and, for each results table, the record it is printed from and the check behind it
+(Table E4).
 
 What could be read before a release differed by block. During every collection only structure was released
 (Section 5.6). Before the primary release on 8 November 2026, analysis status and reason words were read under a
 structural ruling (Section 5.6). The replication stayed blinded until its own release on 13 November 2026, after
-the primary release (Section 5.6). In BYTES the fit set's factors were released inside the analysis at stage 1, and
-on 12 November 2026 the predictions and the stage-1 summaries were committed to the public records branch before
-any held-out row was admitted (Section 7.3); the rule for project seats was not to open those files before the
-release and to check them by hash. The held-out factors were then released to the programs only, inside custody,
-and the stage-2 release record was pushed on 3 December 2026; when that release was called, no person or agent had
-read a BYTES held-out number. Held-out timing of one model had been read before the commitment (Section 8.3).
+the primary release (Section 5.6). BYTES held-out energies were masked and released in stages, with a disclosed
+precommitment timing exposure. The fit set's factors were released inside the analysis at stage 1, and on
+12 November 2026 the predictions and the stage-1 summaries were committed to the public records branch before any
+held-out row was admitted (Section 7.3). The held-out factors were then released to the programs only, inside
+custody, and the stage-2 release record was pushed on 3 December 2026; when that release was called, no held-out
+energy had been read by any person or agent. The exposure came earlier: on 27 and 28 October 2026, per-request
+decode durations of one held-out model's pass-1 session, Llama-3.3-70B, were read from raw session records and
+published, with no energy read (deviation BY-BLIND-1; Section 8.3), and the first of those reads motivated the
+pass-2 thermal window (Table E2). The rule for project seats was not to open the committed stage-1 files before
+the release, and to check them by hash. On 3 December 2026, before the release, a search by one seat printed lines
+of those files into that seat's log, against that rule. The lines were attribution floors of fit-set models, which
+enter no interval and no word, and no held-out number was read; that seat did no further BYTES work before the
+release.
 <!-- FACT T01: Section 5.6 (structure only; the D5b status read); RUN_STATE item 231 (primary unsealed 2026-11-08
 11:17 PST); item 312 (replication released 2026-11-13); RL-201 §4.4 (RLD:24911: "No project seat opens
 `predictions.json`, `lines-summary.txt` or `stage1-summary.json` either; they are public by registration and are
 checked by hash"); RL-201 §4.1 (event A 2026-11-12T20:00:59Z, event B on the same branch); RL-201 §5.4's
 `heldout_keys` state sentence (factors released inside custody, RLD:24977); RUN_STATE item 710 (tier call text:
 "No BYTES held-out number, blinded or unblinded, had been read by any person or agent when it was made"; push of
-`8a5496581` at 2026-12-03T18:29:38Z). "The rule for project seats" states the rule, not compliance, deliberately: RL-235 §6 (RLD:29441-29446) records one breach of
-RL-201 §4.4's second sentence on 2026-12-03 (fit-set attribution-floor lines printed in one seat's log; no
-held-out number read). Whether the paper prints that breach is for the research lead. -->
+`8a5496581` at 2026-12-03T18:29:38Z); "energy" is used here because the BY-BLIND-1 durations are held-out
+timing (RL-44, RLD:1768-1772: "No energy or power field was read"). The exposure and the pass-2 window: Table E2,
+FACT T04 rows 1 and 2. The 3 December search: RL-235 §6 (RLD:29441-29446: a breach of RL-201 §4.4's second
+sentence, not its first; "The lines were fit-set attribution floors, which are printed beside B and enter no
+interval and no word"; the seat "does no further BYTES work before event B") and RUN_STATE item 696; RL-235 is
+dated 2026-12-03 04:44 PST, before event B at 10:29:38 PST. Printed plainly at the lead's decision of 2026-12-04
+(docs/run_reports/2026-12-04-paper1-release-timeline.md, round 2). -->
 
 ## 6. Results I, instrument validation: phase energy, floors and contrasts
 
@@ -1352,6 +1367,20 @@ leaves its rail record eligible. Battery assist during decode is disclosed, not 
 prints a labelled line without the assisted units. Beside every primary line a flagged-inclusive line restores
 every unit excluded by a catalog code whose runs have a valid energy record.
 
+**Thermal window by pass.** The thermal rule looks at different windows in the two passes. In pass 1 a run is
+excluded for thermal pressure anywhere in its whole member span. Pass 2, under an amendment registered on
+28 October 2026 before any pass-2 session, looks only from the member's start to the end of its request, for fit
+set and held-out models alike, and prints the whole-span line beside it. A value that pools both passes therefore
+averages cells selected under two windows. The lines with one window throughout are pass 2 under the whole span
+and, labelled post hoc, the pass-1 session of Llama-3.3-70B under the request-end window. The amendment was
+motivated by a structural read of that held-out session (deviation BY-BLIND-1; Section 8.3 and Table E2).
+<!-- FACT T05: RUN_STATE item 85 (registration §21: "pass-2 science members get `thermal.os_level_nonzero` on [hull
+start, request end], with the full hull printed beside"; registered and collecting 2026-10-28, before the first
+pass-2 session); item 82 (thermal council round 2, ruled for s5-p1: registered result plus a labelled post hoc
+"request-end OS-window sensitivity" on [member start, request end]); RL-44 (RLD:1788-1790: §21 item 3 "applies to
+fit-set members too, and it was motivated by structure seen on this held-out session"). This paragraph states the
+windows only; which pooled and matched-window lines print beside each result is the Part 2 fill's. -->
+
 ![Figure 4. BYTES design: fit set, frozen rival lines, held-out predictions, two-stage unblinding (schematic).](figures/fig_p1_bytes_design.svg)
 
 *Figure 4. Schematic, no measured data. Left: three fit-set models give three points per hypothesis, through
@@ -1636,6 +1665,18 @@ models with two passes as a labelled sensitivity line ({{FILL: P1-BY-H2-TWOPASS 
 
 ## 8. Research automation: controls, and where they failed
 
+Two documented cases show where the controls of this section reached and where they did not. In a later study
+on the same laptop, a session refused before measuring, its record still read GO, and the loss went unseen for
+2.5 days, because no program derived the verdict from what was captured. Before the BYTES commitment, an
+operations agent diagnosing a thermal hazard read per-request decode durations of one held-out model's pass-1
+session from raw session records, a route that the closure of the analysis exports did not cover; no energy was
+read, and the exposure is a disclosed deviation (BY-BLIND-1). Section 8.3 gives both in full. The rest of the
+section says how the work was done (8.1), which controls were mechanical (8.2), what else failed (8.3) and who
+decided what (8.4); the arming and authority chronology is in Appendix E (Table E5).
+<!-- FACT S8-LEAD: the two cases are FACT S9-06 (RUN_STATE item 249) and P1-AUTO-BLINDCHECK (RL-44, RLD:1768-1790;
+BY-BLIND-1), both restated from Section 8.3. Placement and the move of the arming chronology:
+docs/run_reports/2026-12-04-paper1-release-timeline.md, round 2 (T2). -->
+
 ### 8.1 How the work was done
 
 This study was designed, implemented, collected, reviewed and drafted by AI agents working under one human
@@ -1705,42 +1746,11 @@ rules. No agent process may remain alive during collection. Primary-block L9 out
 dry run and verified at release (Section 5.6); printing additionally requires the independent comparison and
 separate checks of uncovered quantities (Section 5.7). The analysis-host column shows the primary block. In the replication block the recomputation's functions print the numbers and a second side is compared with them (Section 5.7).*
 
-**What armed each collection.** The record separates two questions: what performed each arm, and who held
-standing authority over when to collect.
-
-| Collection | Sessions armed by | Agent's part |
-|---|---|---|
-| Primary block, 8 to 12 October 2026 | An agent. Each of the 11 recorded arms was performed by a headless supervisory agent activation. | Under the block's written brief, the activation ran the pre-arm checks, sent the arm notice and installed two launchd jobs: a launch job that started the session program at a calendar t0, and a dead-man job. It armed only packs that a program-read release line, set by recorded gates, released. |
-| Replication, 17 to 21 October 2026 | The scheduled loop program. | An activation loaded the loop on 17 October and reloaded it after a fix the same evening. The loop then pre-checked each session, sent the arm notice, waited at least 1,800 s for the researcher's veto, checked again and started the session, until its terminal state, reached once nine sessions counted. |
-| BYTES, 25 to 30 October 2026 | The scheduled loop program, under its BYTES configuration. | An activation loaded the loop for pass 1 on 25 October; another resumed it for pass 2 on 28 October. The loop armed the BYTES sessions as above until all 12 sub-packs counted. |
-
-The loop runs every 300 s under launchd. It could also start a headless agent session at fixed desk points, and
-supervisory activations held or resumed packs through the loop's own commands. Standing authority over when and
-whether to run, re-run, schedule and arm measurement sessions passed to the headless supervisory agent on
-6 November 2026, after all three collections had closed. It covers a later study's sessions on the same laptop, not
-these collections.
-<!-- FACT S9-02 (R-5; RL-40). Primary block: 11 arm records, docs/process_traces/2026-10-block5/{alpha-a1,alpha-a2,
-alpha-a3}-arm.md and seal2-{alpha-a1,beta-a1..a6,gamma-a1}-arm.md, each headed "Magistrate activation <id> (Opus
-5.5, headless)"; first alpha-a1-arm.md:3 (2026-10-08); procedure "sections 3 and 5 of
-docs/process_traces/2026-10-07-block5-seal/40-magistrate-brief.md" (alpha-a1-arm.md:4); jobs
-seal2-alpha-a1-arm.md:64-68 (labels `com.joulewise.night`, `com.joulewise.night.deadman`; the night job runs
-`scripts/run_night.py run --plan <the plan>` on a calendar; dead-man calendar); release line `B5-ARM-RELEASED`
-"read by a program" (RUN_STATE.md head block) and seal2-gamma-a1-arm.md ("Why it is armed"); collection closed
-2026-10-12, RUN_STATE item 31. Replication: item 44 (first `launchctl bootstrap` refused by the agent's permission
-classifier; Ed emailed the command), item 45 (activation 88c501e5, "Block-6 round 1 ARMED 18:05 PDT: the
-`launchctl bootstrap` of `com.joulewise.b6loop` succeeded ... The loop sends the arm notice"), item 47
-(re-bootstrapped 19:22 PDT), item 59 ("9 of 9 finished sessions counting. The loop moved to DONE at 02:54 PDT"
-2026-10-21). Loop arming code at the replication pin f31aca19f: joulewise/b6/loop.py:285-310 (`_precheck`;
-`arm_notice` with `t0_not_before = clock + 1800`) and :510 (transition to SESSION_RUN after the NO check).
-BYTES: item 70 and its pointer (RUN_STATE "THE BYTES PASS-1 LOOP IS ARMED", written 2026-10-25 by activation
-f18a96e1; configs/b6/loop_bytes.json at 6731d5249); item 85 (activation
-39206674, 2026-10-28: "The loop was resumed 06:21"); item 151 (2026-10-30: "All 12 sub-packs count, and the loop is
-DONE"); loop.py:301-326 and :526 at 6731d5249 and at 2649fad54. Loop interval:
-configs/launchd/com.joulewise.b6loop.plist.template:7 at f31aca19f (`StartInterval 300`). Wake sessions: RUN_STATE
-items 52 and 59 ("Loop wake ... headless"), item 261 (`b6_loop.py tick` "can ... bootstrap a `claude -p` wake
-job"). Hold and resume: item 52 ("judged wrong and resumed"). Authority: RUN_STATE item 181 (2026-11-06 about
-09:10 PST: "The magistrate decides when and whether to run, re-run, schedule and arm R0, R1, W1 and the calibration
-windows"); paper-audit C-7 dates the agent's ownership of arming from item 181. -->
+**What armed each collection.** A headless supervisory agent activation armed each primary-block session; the
+scheduled loop program armed the replication's and BYTES's sessions, each after its pre-checks and a veto period
+for the researcher. Standing authority over when to collect passed to the supervisory agent on 6 November 2026,
+after all three collections had closed. Appendix E (Table E5) gives the chronology.
+<!-- Summary of Appendix E, Table E5; its sources are FACT S9-02 there (moved with the table, 2026-12-04). -->
 
 ### 8.2 Integrity controls
 
@@ -1968,7 +1978,7 @@ gives in the researcher's own words; every other decision was an agent's, under 
 | Steps an agent's own permission check refused (loading the replication's loop; stopping a stray process) | The researcher, from a command emailed to the researcher | The researcher's action | — |
 | What a session reads | Digest inventory and identity check at arm; executed-code check at harvest | Mechanical | — |
 | No AI agent process during collection | Agent census at arm; stop (primary block) or pause (replication, BYTES) during a session | Mechanical | Agent processes on the measurement laptop cost sessions and held the loop; a leaked test process was not counted by the census until later (Section 8.3) |
-| No measured value read before its block's release | Restricted paths in a custody map; on the analysis laptop, custody by rule | Partly mechanical, partly a rule | Held-out timing read from raw records before the BYTES commitment (BY-BLIND-1; Section 8.3) |
+| No measured value read before its block's release | Restricted paths in a custody map; on the analysis laptop, custody by rule | Partly mechanical, partly a rule | Held-out timing read from raw records before the BYTES commitment (BY-BLIND-1; Section 8.3); lines of the committed stage-1 files printed in one seat's log on 3 December 2026, no held-out number read (Section 5.8) |
 | BYTES lines committed before held-out values are unblinded | Guarded commands that append to a journal on a protected branch; the host's push log | Mechanical, timed by a third party | — |
 | Agreement of two computations | Comparator with bars fixed blind (primary block); second side (replication); twin and comparison program (BYTES) | Mechanical | A fault in the BYTES comparison program passed its synthetic campaigns; its own stop exposed it before the release (BY-AGREE-2; Section 7.5) |
 | Review of number-bearing code by execution | Two executing reviews from different model families, from 27 October 2026 | A rule of the gate policy, carried out by agents | — |
@@ -1987,7 +1997,8 @@ from 2026-12-01, RL-230 lead note; Opus 5.5 acting, RL-236 lead note); the two s
 unsealing "needs Ed's OK"). (5) FACT S9-02 (arm records; items 45, 70, 85; loop.py:285-310 `t0_not_before = clock + 1800`).
 (6) FACT S9-09 (items 42 and 44). (7) Section 8.2 item 1; Sections 5.3 and 5.5. (8) FACT S9-01 and H19 (items 16, 67,
 78, 158); FACT S9-05 (item 42: the orphaned process; item 198: the watchdog's later fixture-orphan census).
-(9) Section 8.1 (registration_block5.md:4853, "kept by rule, not by the file system"); BY-BLIND-1, RL-201 §3.2.
+(9) Section 8.1 (registration_block5.md:4853, "kept by rule, not by the file system"); BY-BLIND-1, RL-201 §3.2;
+the 3 December search, RL-235 §6 and RUN_STATE item 696 (FACT T01).
 (10) RL-201 §3.1 (RLD:24838): journal lines committed and pushed before each guarded step; GitHub's push log.
 (11) Sections 5.7 and 6.7; RL-235 §4.1 (RLD:29427: "The synthetic campaigns had not shown the difference").
 (12) b5a3b1154:docs/process/gate_policy.md:28-34. (13) FACT S9-06 (item 249). (14) FACT S9-07 (item 165). -->
@@ -2082,13 +2093,14 @@ paper offers such an audit is the terms in which an answer has to be given: a di
 against the differences that identical runs produce, and against how far timing alone can move the energy assigned
 to a span (Sections 4 and 6).
 
-<!-- RL-230 §3.4 design-only form: S-7's first form, verbatim. It prints while neither look's PUBLIC.json is on main
+<!-- RL-230 §3.4 design-only form: S-7's first form, verbatim except the host phrase (below). It prints while neither look's PUBLIC.json is on main
 at the researcher's cutoff (RL-230 §3.4 items 2 and 4; recorded as 2026-12-14 23:59:59 PST, RUN_STATE item
 713); if either look is in, this paragraph is replaced by the
-inclusion paragraph of OUTLOOK-INCLUSION-SHELLS.md §2. RL-231 §1: no lower-dose clause. Before print the lead
-confirms "the same laptop" from the host records, or both S-1 and S-7 say "a laptop of the same model"
-(RL-230 §3.6); "collected" presumes both looks' runs exist at print. -->
-On a second configuration of the same laptop, set up for a separately registered study of agent auditing, we collected 36 idle-noise runs and a twelve-run positive control with scripted unlogged work (decoding of 128, 256 and 512 extra tokens, a single-core burn of 10, 30 and 90 s, an extra turn, and a split turn with its matched plain turn). Their energy had not been read when this paper was printed, and this paper reports no number from them. That they are absent was decided by date, before any of their energy was read.
+inclusion paragraph of OUTLOOK-INCLUSION-SHELLS.md §2. RL-231 §1: no lower-dose clause. "The same laptop" of
+RL-230 §3.6 is replaced by "the same measurement host (by its public host label)" at the lead's decision of
+2026-12-04 (run report, round 2), because public labels name the host but not the look runs: RUN_STATE item 296 (pointer `host: MBP Mac15,9 (measurement Mac)` for that study's night of 2026-11-12), item 181 (the supervisory agent orchestrates measurement on the MacBook Pro), item 570 (that agent's check of a `ctl-01` span), items 213 and 261 (the MBP for the primary block's campaign and for the replication and BYTES loops). No public label is attached to the look runs themselves.
+"Collected" presumes both looks' runs exist at print; the lead checks it with the cutoff. -->
+On a second configuration of the same measurement host (by its public host label), set up for a separately registered study of agent auditing, we collected 36 idle-noise runs and a twelve-run positive control with scripted unlogged work (decoding of 128, 256 and 512 extra tokens, a single-core burn of 10, 30 and 90 s, an extra turn, and a split turn with its matched plain turn). Their energy had not been read when this paper was printed, and this paper reports no number from them. That they are absent was decided by date, before any of their energy was read.
 <!-- FACT O01: RL-9 (RLD:214-221: no ALIGN result; the pilot as motivation "with its limits in the same sentence")
 and paper-audit.md §2.5 (audit branch, lines 190-194: the limits, and "a design selected on pilots 4-7"); RL-230
 §3.2 (RLD:28662-28667), §3.3 (RLD:28680-28689: section 10 holds RL-9's pilot sentence and design statements, "No
@@ -2154,6 +2166,22 @@ RLD:24913); the BYTES lineage is on main before submission (RL-201 §6 item 1, R
 (RL-230 §3.3): a look that is in adds its read event, date, and that its records are held for the other study's
 data release and are not in this one; a look that is out adds nothing here (OUTLOOK-INCLUSION-SHELLS.md §4).
 Each block's release record and date: Appendix E, Table E1. -->
+
+**A minimal replay without released data.** In the repository, `python3 -m unittest
+tests.independent_recompute.test_examples` runs the independent recomputation (`scripts/independent_recompute_b5.py`,
+Python standard library only) on 30 worked synthetic cases, each with its expected output stated in the test. The
+input of the overlap case is a list of power records, each a start time and an end time in seconds and a mean power
+in watts, and a phase's start and end; its output is the phase's energy in joules (Section 4.1). Other cases cover
+the timing envelope, the reported estimate and its interval, the floors, the dominance ratio, the drift screen and
+the contrast with its outcome word (Sections 4.2 to 4.8). Which printed values a second computation covers is in
+Appendix E, Table E4.
+<!-- FACT A01: tests/independent_recompute/test_examples.py (docstring "Every E1-E19 and S1-S11 worked arithmetic
+acceptance case"; test_E1_overlap: records (9.90, 10.03, 20.), (10.03, 10.16, 30.), (10.16, 10.29, 30.) and the
+phase [10.0, 10.25] give 7.2 J; E2-E19 and S1-S11 by name: envelope, crossing, reported estimate, unit removal,
+absolute and comparative floors, dominance, contrast, NEG-8, attribution, Holm, outcome); tests/independent_recompute/support.py:1
+("Independent synthetic inputs ... no repository estimator imports"); imports of scripts/independent_recompute_b5.py
+are standard-library modules only. Run on 2026-12-04 at this PR's base: "Ran 30 tests ... OK". -->
+
 
 ## References
 
@@ -2358,12 +2386,14 @@ ratio of phase energies, exp(mean of ln(B-side mean / A-side mean)) with its t i
 bounds; and d̄ per token (÷ 512 output tokens for decode, ÷ 2,048 prompt tokens for prefill). Phase energy is
 gross, and the 8B phase lasts longer, so part of any difference is baseline power times the extra duration.
 
-## Appendix E. Release timeline, ledgers and reader map
+## Appendix E. Release timeline, event and attempt ledgers, reader map and arming chronology
 
-This appendix supports Section 5.8. Table E1 is the timeline of the three blocks. Tables E2 and E3 are the layouts
-of the deviation ledger and the attempt ledger, whose rows are filled from the records named in them. Table E4 maps
-each results table to the record it is printed from and the check behind it. Each entry cites the section of this
-paper that states it; the records behind those sections are named in the comment after each table.
+This appendix supports Sections 5.8 and 8.1. Table E1 is the timeline of the three blocks. Table E2 is the event
+ledger: the decisions and reads that changed what could be known or what was counted, in date order, with its last
+row filled from the records it names. Table E3 is the layout of the attempt ledger, filled the same way. Table E4
+maps each results table to the record it is printed from and the check behind it. Table E5 records what armed each
+collection. Each entry cites the section of this paper that states it; the records behind those sections are named
+in the comment after each table.
 
 | Block | Registration and collection | Analysis fixed before release | Comparison of two computations | Recorded departures | Release |
 |---|---|---|---|---|---|
@@ -2377,10 +2407,11 @@ last column; before it, only the reading described in Section 5.8 was permitted.
 2026-10-08 (FACT S9-02), RUN_STATE item 31 (collection closed 2026-10-12); recompute_bars.json and DEVIATION-LOG.md
 DLE-0, DLE-1, DLE-3 and DLE-4 (adopted 2026-11-07), DLE-5; Table S8; RUN_STATE item 231 (Ed's unseal OK,
 2026-11-08 11:17 PST, after the release check of item 229). The log holds DLE-11 to DLE-14 (2026-11-12 and 13),
-after the release, which Section 5.5's list does not name; the deviation ledger lists them. Replication: RUN_STATE
+after the release; Section 5.5 names them and the event ledger lists them. Replication: RUN_STATE
 item 37 (2026-10-14 01:18 PDT), item 42 (cold gate by two blind judges), block6_replication_DRAFT.md:32-43
 (revision of 2026-10-15), items 45 and 59 (round 1 armed 2026-10-17; closed 2026-10-21); Table S9 and Section 6.7;
-§17-R13; item 312 and `git log` of `66469ccf4` (committer time 18:54:56 PST; GitHub's merge time is 18:54:57).
+§17-R13; item 312 and its correction of 2026-11-13 20:04 PST (the release time is the merge commit's own time,
+18:54:56 PST, `66469ccf4`, under RL-146 "Release time" and RL-147 §4 item 2; not GitHub's 18:54:57).
 BYTES: items 69 and 85 (cold gates, passes 1 and 2), Section 8.3 (manifest 2026-10-22, estimator 2026-10-24),
 items 70 and 151 (collection 2026-10-25 to 30, all 12 sub-packs count); RL-201 §4.1 (RLD:24877, event A
 `569591e53ffcd91efbab7a9ebaff1d580bbc78ba`, push 2026-11-12T20:00:59Z); RL-201 §2 and §2.5 (RLD:24783-24828,
@@ -2391,24 +2422,44 @@ RUN_STATE item 710 (push of `8a5496581` at 2026-12-03T18:29:38Z, before the 23:5
 made exact by RL-201 §5.1, RLD:24944; full registered report; docs/bytes/TIER-CALL.md). The record's commit time
 is 10:29:29 PST; the push time prints, as RL-201 §4.1 directs. The digests each release record ties are printed in Section 5.6. -->
 
-| Entry | Entered | Applies to | Kind | Read state when made | Changed a printed value | Source |
+| Date | Event | Rule in force | Affects | Seen when decided | Approval or record | Impact |
 |---|---|---|---|---|---|---|
-| *Primary block: seals and prospective errata* | — | — | — | — | — | `SEAL_RECORD.md` |
-| *Primary block: L9 rulings J1–J8, their erratum, the roster ruling and the later addendum* | — | — | — | — | — | `l9-rulings/`; `L9-RULING-ADDENDUM.md` |
-| *Primary block: D-188 to D-190* | — | — | — | — | — | `docs/decision_log.md` |
-| *Primary block: the analysis deviation log, from DLE-0* | — | — | — | — | — | `docs/analysis/b5/DEVIATION-LOG.md` |
-| *Replication: registration §17 entries* | — | — | — | — | — | `docs/registrations/block6_replication_DRAFT.md` §17 |
-| *BYTES: BY-BLIND-1, BY-LABEL-1, BY-AGREE-2* | — | — | — | — | — | `bytes_deviation_log.md` at the release tree; RL-201 §2.4; RL-235 §4 |
+| 27 and 28 Oct 2026 | BY-BLIND-1: held-out timing read before the commitment | BYTES registration §11 item 2: clock times kept out of analysis exports, not out of raw session records | Llama-3.3-70B, pass-1 session | Structure only: the thermal level's timing relative to request ends (27 Oct); each science request's decode duration, then public (28 Oct). No energy or power | Found by a structure-only check; entered 11 Nov 2026, before the commitment (RL-44) | Label: the model stays in the registered families, marked †, and the H1 words are also stated over the other six. It motivated the next row |
+| 28 Oct 2026 | Pass-2 thermal window | Registration §21, entered before any pass-2 session | Every pass-2 science run, fit set and held out | The 27 October read; no energy | Cold gate by two blind judges (RUN_STATE item 85) | Membership: pass 1 excludes a run for thermal pressure anywhere in its member span (the full hull); pass 2 only from the member's start to its request's end, with the full-hull line printed beside. A point pooling both passes averages cells selected under two windows; the matched-window lines are pass 2 under the full hull and, labelled post hoc, Llama-3.3-70B's pass-1 session under the request-end window |
+| 30 and 31 Oct 2026 | Known-bytes reading rule revised before the test ran | Rule admitted 30 Oct | The known-bytes test (non-claim) | The admitted rule's refusals of four real scans; no outcome existed | Bound by the lead's arming from `53bcceeac`; accepted as the rule's admission on 11 Nov 2026, after the outcome; two text corrections after the data | None registered: the test changes no registered number (Section 3.3) |
+| Before 8 Nov 2026 | D5b: structural read, then correction | A structural ruling on reading analysis status | The primary block's floor resolution | Status and reason words; no measured value | DLE-3 (r3), adopted 7 Nov 2026 | Reason mapping corrected; a disclosed exception (Sections 5.5 and 5.6) |
+| 7 Nov 2026 | Repairs r3 and r4 | The sealed analysis | Primary-block analysis code | After collection, blind | DLE-3, DLE-4 | Disclosed repairs, before the release (Section 5.5) |
+| Drafted 6 and 7 Nov; entered 13 Nov 2026 | Replication print program and agreement display (§17-DLE2, §17-R1 to R12) | The replication registration as collected | Which program prints the replication's numbers and how agreement is shown | Texts drafted before the primary release; entered after it, labelled as such | RL-6 (b); registration §17 | Reporting path; no entry changes the registered arithmetic (Section 5.4) |
+| 11 Nov 2026 | BY-AGREE-1 | Registration §12 agreement bar | BYTES stage 1, every fit cell | The bar's stop; the cause attributed from text and code before any value was compared; blind to every BYTES energy | RL-80, RL-82; entered before the commitment | The twin corrected (a timing-bound term; flag lists). No central estimate differed: the uncertainty and disclosure fields have their own audit history |
+| 12 Nov 2026 | Commitment (event A) | The registration as committed | Every BYTES line | Fit set only | `569591e5`, pushed 20:00:59 UTC (RL-201 §4.1) | — |
+| 12 Nov 2026 | BY-LABEL-1 | RL-201 §2.4 | The label of a model with no H1 word | Before any held-out row was read | Ruled 12 Nov; entered after the commitment | Label only; whether it applied to a real model is stated with the H1 words (Section 7.5) |
+| 13 Nov 2026 | Repair r2 (§17-R13) | The replication registration | Replication analysis code | After collection, blind | §17-R13 | Disclosed repair, before the release (Section 6.7) |
+| 3 Dec 2026 | A search printed committed stage-1 lines into one seat's log | RL-201 §4.4: no project seat opens the committed stage-1 files before the release | Fit-set attribution floors | Those lines; no held-out number | RL-235 §6; RUN_STATE item 696 | None: the lines enter no interval and no word. The seat did no further BYTES work before the release |
+| 3 Dec 2026 | BY-AGREE-2 | Registration §12 agreement bar | The comparison program only | The comparison's stop; no held-out number read | RL-235; entered before the release | Comparison corrected: 4 of 268,086 fields above the bar under the old program, none under the corrected one. Analysis, twin and outputs unchanged |
+| 3 Dec 2026 | Stage-2 release (event B) | RL-201 §4.1 | Every BYTES result | — | `8a5496581`, pushed 10:29:38 PST | Held-out energies released (Table E1) |
+| *Every other entry, by group: the primary block's seals and prospective errata (`SEAL_RECORD.md`), L9 rulings J1–J8 with their erratum, roster ruling and addendum (`l9-rulings/`, `L9-RULING-ADDENDUM.md`), D-188 to D-190 (`docs/decision_log.md`), DLE-0 to DLE-14 (`docs/analysis/b5/DEVIATION-LOG.md`), the replication's other §17 entries and the BYTES deviation log at the release tree* | — | — | — | — | — | — |
 
-*Table E2. Layout of the deviation ledger. Each group row is replaced by its entries in date order. An entry gives
-its identifier; the date it was entered; the block and the attempts or stages it applies to; its kind (prospective
-erratum, registered deviation, interpretation, disclosed repair or reporting change); what could be read when it was
-made (before collection; after collection and blind; after a structural read; after the block's release); whether it
-changed a printed value; and its source ({{FILL: P1-DEV-LIST | dated list of every erratum, deviation, interpretation and disclosed repair with applicability and blind status: primary-block SEAL_RECORD.md (two seals, three prospective errata), L9 rulings and addenda including the 2026-10-12 J5 floor-drift correction, docs/analysis/b5/DEVIATION-LOG.md DLE-0 through DLE-10, docs/decision_log.md D-188 through D-190, replication §17 and BYTES addenda}}).*
-<!-- Layout only; no entry is filled here. The analysis deviation log now runs to DLE-14 (DLE-11 to DLE-14 logged
-2026-11-12 and 13); the slot's text above still says DLE-10 and is kept unchanged. BYTES rows: RL-201 §2.4
-(BY-LABEL-1's amended row text), RL-235 §4.1 (BY-AGREE-2's row text, verbatim), BY-BLIND-1 at
-`d7098081d:docs/registrations/bytes_deviation_log.md`. -->
+*Table E2. Event ledger: the decisions and reads that changed what could be known, or what was counted, in date
+order. For each: the rule in force when it happened; the sessions, stages or code it affects; what was seen when it
+was decided; its approval or record; and whether it moved sample membership, an estimate, an interval, or only a
+label. BYTES held-out energies were masked and released in stages, with a disclosed precommitment timing exposure
+(the first two rows). The last row is replaced by its entries in date order, each with the same columns
+({{FILL: P1-DEV-LIST | dated list of every erratum, deviation, interpretation and disclosed repair with applicability and blind status: primary-block SEAL_RECORD.md (two seals, three prospective errata), L9 rulings and addenda including the 2026-10-12 J5 floor-drift correction, docs/analysis/b5/DEVIATION-LOG.md DLE-0 through DLE-10, docs/decision_log.md D-188 through D-190, replication §17 and BYTES addenda}}).*
+<!-- FACT T04, by row. (1) RL-44 (RLD:1766-1810: the facts, "§21 item 3 was motivated by the first read", the
+BY-BLIND-1 row text entered 2026-11-11); P1-AUTO-BLINDCHECK (Section 8.3). (2) RUN_STATE item 85 (2026-10-28:
+"Registration §21 ... pass-2 science members get `thermal.os_level_nonzero` on [hull start, request end], with the
+full hull printed beside"; cold gate "Fable and Opus, blind"); item 82 (thermal council round 2, ruled for s5-p1:
+the registered result plus a labelled post hoc "request-end OS-window sensitivity" on [member start, request end]);
+RL-44 ("applies to fit-set members too"). Matched-window lines: pass 2 under the full hull (registered, item 85);
+pass 1 under the request-end window, post hoc, ruled for the Llama-3.3-70B session (item 82). (3) Section 3.3 and
+its sources. (4) Section 5.6 and FACT H10; DLE-3 adopted 2026-11-07 (FACT H09). (5) FACT H09. (6)
+block6_replication_DRAFT.md:1413-1415 (2026-11-13 entry of §17 under RL-6 (b)) and :1425, :1433, :1441 (R0, DLE2,
+R1: "Entered after the Block 5 unseal (2026-11-08); text drafted pre-unseal on 2026-11-06/07"); Section 5.4 ("No
+entry changes the registered arithmetic"). (7) RL-82's BY-AGREE-1 row (RLD:4605-4615: "No central estimate
+differed"; the twin's timing-bound term and flag lists corrected). (8) RL-201 §4.1. (9) RL-201 §2.4 (RLD:24822-24824).
+(10) §17-R13 (Section 6.7). (11) RL-235 §6 (RLD:29441-29446); RUN_STATE item 696 ("The attribution seat does no
+further BYTES work before event B"). (12) RL-235 §4.1 (RLD:29425-29427). (13) RUN_STATE items 703 and 710. The
+deviation log runs to DLE-14 (Section 5.5); the slot's text says DLE-10 and is kept unchanged. -->
 
 | Block | Pack, or sub-pack and pass | Attempt | Armed | Counted | Cause if not counted | Record |
 |---|---|---|---|---|---|---|
@@ -2438,10 +2489,55 @@ aborted, not counting), 85 and 151. Items 67 and 158 are refused arms of other m
 
 *Table E4. Reader map. For each results table: the record it is printed from, whether a second computation stands
 behind it, and the further check. A value with no second computation carries its label where it is printed
-(Sections 5.7 and 6.7).*
+(Sections 5.7 and 6.7). Five labels separate what a check covered: *compared*, two programs agreed under a bar;
+*shared input*, both programs read the same recorded selection, clock-anchor inputs, calibration fits, hazard flags,
+reference membership and drift-screen decision, so their agreement does not check those inputs; *single-source*,
+one program produces the value; *first-program-only*, printed by the first program outside the second side's keys
+and not compared; *reader-verified*, read against the released records by a separate reader. A family or class in
+which no row was compared is printed with its count of zero, not as agreement.*
 <!-- FACT T03: Sections 5.6, 5.7 and 6.7 for the primary and replication rows; fill_check_b5.py docstring (every
 Block 5 value checked against the print authority recorded in docs/analysis/b5/REDERIVATION.md); fill_check_b6.py
 docstring (every Block 6 value rendered from a named key of a released output); Section 6.7 (1,534 of 1,534 printed
 elements re-read; 72 of 72 disclosure rows; RL-113 term 7). BYTES: RL-201 §4.4 (the fill reads printed-table keys
 only, RLD:24912), §4.5 (accession, RLD:24917), §6 (fill renderer and its reader check, RLD:25011; renderer in draft
-PR #994 at the time of writing). Table 7's manifest: P1-BY-MANIFEST (Section 7.2). -->
+PR #994 at the time of writing). Table 7's manifest: P1-BY-MANIFEST (Section 7.2). Coverage labels: Section 5.7
+("Recorded selection, clock-anchor inputs, pulse-calibration fits, hazard flags, clean reference membership and
+the drift-screen decision remain inputs"; *first-program-only*; *single-source*; the separate reader check);
+Tables S8 and S9 (a family, and classes, with no compared row). -->
+
+Table E5 supports Section 8.1. The loop runs every 300 s under launchd. It could also start a headless agent
+session at fixed desk points, and supervisory activations held or resumed packs through the loop's own commands.
+Standing authority over when and whether to run, re-run, schedule and arm measurement sessions passed to the
+headless supervisory agent on 6 November 2026, after all three collections had closed. It covers a later study's
+sessions on the same laptop, not these collections.
+
+| Collection | Sessions armed by | Agent's part |
+|---|---|---|
+| Primary block, 8 to 12 October 2026 | An agent. Each of the 11 recorded arms was performed by a headless supervisory agent activation. | Under the block's written brief, the activation ran the pre-arm checks, sent the arm notice and installed two launchd jobs: a launch job that started the session program at a calendar t0, and a dead-man job. It armed only packs that a program-read release line, set by recorded gates, released. |
+| Replication, 17 to 21 October 2026 | The scheduled loop program. | An activation loaded the loop on 17 October and reloaded it after a fix the same evening. The loop then pre-checked each session, sent the arm notice, waited at least 1,800 s for the researcher's veto, checked again and started the session, until its terminal state, reached once nine sessions counted. |
+| BYTES, 25 to 30 October 2026 | The scheduled loop program, under its BYTES configuration. | An activation loaded the loop for pass 1 on 25 October; another resumed it for pass 2 on 28 October. The loop armed the BYTES sessions as above until all 12 sub-packs counted. |
+
+*Table E5. What armed each collection (Section 8.1). The record separates two questions: what performed each
+arm, and who held standing authority over when to collect.*
+<!-- FACT S9-02 (R-5; RL-40). Primary block: 11 arm records, docs/process_traces/2026-10-block5/{alpha-a1,alpha-a2,
+alpha-a3}-arm.md and seal2-{alpha-a1,beta-a1..a6,gamma-a1}-arm.md, each headed "Magistrate activation <id> (Opus
+5.5, headless)"; first alpha-a1-arm.md:3 (2026-10-08); procedure "sections 3 and 5 of
+docs/process_traces/2026-10-07-block5-seal/40-magistrate-brief.md" (alpha-a1-arm.md:4); jobs
+seal2-alpha-a1-arm.md:64-68 (labels `com.joulewise.night`, `com.joulewise.night.deadman`; the night job runs
+`scripts/run_night.py run --plan <the plan>` on a calendar; dead-man calendar); release line `B5-ARM-RELEASED`
+"read by a program" (RUN_STATE.md head block) and seal2-gamma-a1-arm.md ("Why it is armed"); collection closed
+2026-10-12, RUN_STATE item 31. Replication: item 44 (first `launchctl bootstrap` refused by the agent's permission
+classifier; Ed emailed the command), item 45 (activation 88c501e5, "Block-6 round 1 ARMED 18:05 PDT: the
+`launchctl bootstrap` of `com.joulewise.b6loop` succeeded ... The loop sends the arm notice"), item 47
+(re-bootstrapped 19:22 PDT), item 59 ("9 of 9 finished sessions counting. The loop moved to DONE at 02:54 PDT"
+2026-10-21). Loop arming code at the replication pin f31aca19f: joulewise/b6/loop.py:285-310 (`_precheck`;
+`arm_notice` with `t0_not_before = clock + 1800`) and :510 (transition to SESSION_RUN after the NO check).
+BYTES: item 70 and its pointer (RUN_STATE "THE BYTES PASS-1 LOOP IS ARMED", written 2026-10-25 by activation
+f18a96e1; configs/b6/loop_bytes.json at 6731d5249); item 85 (activation
+39206674, 2026-10-28: "The loop was resumed 06:21"); item 151 (2026-10-30: "All 12 sub-packs count, and the loop is
+DONE"); loop.py:301-326 and :526 at 6731d5249 and at 2649fad54. Loop interval:
+configs/launchd/com.joulewise.b6loop.plist.template:7 at f31aca19f (`StartInterval 300`). Wake sessions: RUN_STATE
+items 52 and 59 ("Loop wake ... headless"), item 261 (`b6_loop.py tick` "can ... bootstrap a `claude -p` wake
+job"). Hold and resume: item 52 ("judged wrong and resumed"). Authority: RUN_STATE item 181 (2026-11-06 about
+09:10 PST: "The magistrate decides when and whether to run, re-run, schedule and arm R0, R1, W1 and the calibration
+windows"); paper-audit C-7 dates the agent's ownership of arming from item 181. -->
