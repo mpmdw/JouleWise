@@ -22,8 +22,8 @@ def R(x,y,w,h,c='box',rx=4): return f'<rect x="{x}" y="{y}" width="{w}" height="
 def L(x1,y1,x2,y2,c='line'): return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" class="{c}"/>'
 
 # Fig 1: (a) phase split by overlap; (b) the method chain of Section 4, from records to the claim gate;
-# (c) the clocks and timing terms that place a phase edge (gap survey 2026-12-04 task 2; reviewer-fix M2 and M3;
-# every element restates a Section 4 definition, no measured data).
+# (c) the timing terms that place the phase markers (gap survey 2026-12-04 task 2; reviewer-fix M2 and M3;
+# review of PR #998 round 2, R1 and R2; every element restates a Section 4 definition, no measured data).
 b=[T(20,26,'(a) Phase split by time overlap, and the energy moved when an edge moves','t')]
 x0,y0=80,300  # axis origin
 b.append(L(x0,y0,860,y0)); b.append(L(x0,y0,x0,60))
@@ -43,10 +43,10 @@ b.append(T(570,382,'Hatched: energy reassigned if the edge moves by g.','xs'))
 b.append(T(570,398,'Enclosure of decode: records 4–5 to records 3–5.','xs'))
 b.append(R(80,330,450,80,'box')); b.append(T(90,350,'Assigned prefill energy = sum over records of power × overlap.','xs'))
 b.append(T(90,366,'Moving a shared edge moves energy between the phases; their','xs')); b.append(T(90,382,'sum is unchanged. Power within a record is unknown; the','xs'))
-b.append(T(90,398,'enclosure (Section 4.1) needs no model of it.','xs'))
+b.append(T(90,398,'enclosure (Appendix D.1) needs no model of it.','xs'))
 b.append(T(20,448,'(b) From power records to a claim: what each step adds, and what decides','t'))
 steps=[('1 · Records → phase energy','blue',['Each record\'s energy is shared between','phases by time overlap (panel a); gross;','a phase needs at least three records.'],'Section 4.1'),
-       ('2 · Marker timing','blue',['Pulse captures give b; the clock fit gives m;','wall-minus-monotonic movement gives s.','Markers move over ±g = b + s, a registered','sensitivity range. First-kind bound: the','most a run\'s energy moves over those shifts.'],'Section 4.2 · Table 13'),
+       ('2 · Marker timing','blue',['Pulse captures and bracket allowance give b.','The effective clock bound m includes the','offset span s. Trace shift ±m; each marker','±g, g = b + s, a registered range. First-kind','bound: the most a run\'s energy moves.'],'Section 4.2 · Table 13'),
        ('3 · Kept units → reported cell','blue',['10 repeats and 10 null quads; at least','five kept units per stratum. Interval','m ± (h + B): scatter h plus averaged bounds','B. Attribution floor printed beside it.'],'Sections 4.3, 4.4 · Table 2'),
        ('4 · Null runs → floor gate','blue',['Point floor, widened over the timing','corners, small-sample guard, plus the','drift allowance. R = corner ÷ point','decides only the dominance branch.'],'Sections 4.5–4.7 · Tables 3, 4'),
        ('5 · Contrast quads → outcome word','orange',['d̄ over at least five kept quads;','metrology interval; decision interval','adds D; Holm over the two contrasts;','|d̄| compared with the floor gate.'],'Section 4.8 · Table 5'),
@@ -63,7 +63,7 @@ b.append(f'<path d="M{bx[2]+bw/2} {by[0]+bh} L{bx[2]+bw/2} {by[0]+bh+19} L{bx[0]
 b.append(T(20,756,'Steps 1 to 4 estimate (blue); steps 5 and 6 decide (orange). The attribution floor and the dominance ratios are printed','xs'))
 b.append(T(20,772,'beside the results and decide no contrast. Table 12 lists, for each printed quantity, its inputs, its table and what it decides.','xs'))
 # (c) timing diagram (reviewer-fix M3, 2026-12-04): restates Section 4.2 and Table 13; no measured data.
-b.append(T(20,812,'(c) Where the phase markers sit: three time bases and the timing terms','t'))
+b.append(T(20,812,'(c) Where the phase markers sit: three aligned lanes and the timing terms','t'))
 b.append(T(20,862,'session','s')); b.append(L(110,860,860,860))
 for i in range(5):
     b.append(R(120+i*16,846,8,14,'blue',0)); b.append(R(780+i*16,846,8,14,'blue',0))
@@ -79,16 +79,19 @@ b.append(T(20,966,'program','s')); b.append(T(20,980,'markers','s'))
 b.append(L(110,962,860,962))
 # Markers the reduction pairs (joulewise/adapters/mlx_runtime.py:825, :879, :887, :960): prefill start before the
 # stream opens; prefill end and decode start, two consecutive stamps at the first yield; decode end after the
-# stream is exhausted and the end-of-sequence setting restored. Each marker is moved over the registered range ±g.
+# stream is exhausted and the end-of-sequence setting restored. Each marker may shift independently within ±g, so
+# the two first-yield stamps carry separate ranges (drawn above and below the lane; review of PR #998 round 2, R2).
+def rng(cx,y): return [L(cx-30,y,cx+30,y), L(cx-30,y-5,cx-30,y+5), L(cx+30,y-5,cx+30,y+5)]
 for ex,ticks,lab in ((190,(190,),'prefill start'),(430,(427,433),'first yield: prefill end, decode start'),(790,(790,),'decode end, after clean-up')):
     for tx in ticks: b.append(L(tx,944,tx,976))
-    b.append(L(ex-30,962,ex+30,962)); b.append(L(ex-30,956,ex-30,968)); b.append(L(ex+30,956,ex+30,968))
+    if len(ticks) == 1: b.extend(rng(ex,962))
+    else: b.extend(rng(ticks[0],953)); b.extend(rng(ticks[1],971))
     b.append(L(ex,932,ex,944,'dash')); b.append(T(ex,990,lab,'xs','middle'))
 b.append(L(740,956,740,968,'dash')); b.append(T(740,948,'last token','xs','middle'))
 b.append(T(310,954,'prefill','xs','middle')); b.append(T(605,954,'decode','xs','middle'))
-b.append(T(20,1016,'m: spread of the fits between the wall and monotonic clocks; the whole record trace may shift within ±m.','xs'))
-b.append(T(20,1031,"s: change of wall minus monotonic time over this run's sampler stream, a separate quantity from the clock fit.",'xs'))
-b.append(T(20,1046,'Each marker is moved over ±g, g = b + s: a registered sensitivity range, not an observed edge location (Section 4.2, Table 13).','xs'))
+b.append(T(20,1016,"s: the span of the bracketed wall-minus-monotonic offsets over the stream's clock readings; it enters both m and g.",'xs'))
+b.append(T(20,1031,"m: the half-width of the fit's interval for the first record's end, plus s, stamp resolution and padding; the whole trace may shift within ±m.",'xs'))
+b.append(T(20,1046,'Each marker may shift independently within ±g, g = b + s: a registered sensitivity range, not an observed edge (Section 4.2, Table 13).','xs'))
 b.append(T(20,1061,"The bracket checks long square GPU pulses at the session's two ends; it does not observe the runs or their markers.",'xs'))
 svg('fig_p1_phase_split.svg',900,1095,'\n'.join(b),'Phase split by overlap, the method chain from records to the claim gate, and the timing of a phase edge, schematic')
 

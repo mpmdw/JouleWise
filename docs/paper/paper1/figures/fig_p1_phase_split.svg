@@ -45,7 +45,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <text x="90" y="350" class="xs" text-anchor="start">Assigned prefill energy = sum over records of power × overlap.</text>
 <text x="90" y="366" class="xs" text-anchor="start">Moving a shared edge moves energy between the phases; their</text>
 <text x="90" y="382" class="xs" text-anchor="start">sum is unchanged. Power within a record is unknown; the</text>
-<text x="90" y="398" class="xs" text-anchor="start">enclosure (Section 4.1) needs no model of it.</text>
+<text x="90" y="398" class="xs" text-anchor="start">enclosure (Appendix D.1) needs no model of it.</text>
 <text x="20" y="448" class="t" text-anchor="start">(b) From power records to a claim: what each step adds, and what decides</text>
 <rect x="20" y="466" width="280" height="112" class="blue" rx="4"/>
 <text x="30" y="484" class="s" text-anchor="start" style="font-weight:bold">1 · Records → phase energy</text>
@@ -56,11 +56,11 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <path d="M300 522.0 L315 522.0" class="arrow"/>
 <rect x="315" y="466" width="280" height="112" class="blue" rx="4"/>
 <text x="325" y="484" class="s" text-anchor="start" style="font-weight:bold">2 · Marker timing</text>
-<text x="325" y="502" class="xs" text-anchor="start">Pulse captures give b; the clock fit gives m;</text>
-<text x="325" y="516" class="xs" text-anchor="start">wall-minus-monotonic movement gives s.</text>
-<text x="325" y="530" class="xs" text-anchor="start">Markers move over ±g = b + s, a registered</text>
-<text x="325" y="544" class="xs" text-anchor="start">sensitivity range. First-kind bound: the</text>
-<text x="325" y="558" class="xs" text-anchor="start">most a run's energy moves over those shifts.</text>
+<text x="325" y="502" class="xs" text-anchor="start">Pulse captures and bracket allowance give b.</text>
+<text x="325" y="516" class="xs" text-anchor="start">The effective clock bound m includes the</text>
+<text x="325" y="530" class="xs" text-anchor="start">offset span s. Trace shift ±m; each marker</text>
+<text x="325" y="544" class="xs" text-anchor="start">±g, g = b + s, a registered range. First-kind</text>
+<text x="325" y="558" class="xs" text-anchor="start">bound: the most a run's energy moves.</text>
 <text x="585" y="570" class="note" text-anchor="end">Section 4.2 · Table 13</text>
 <path d="M595 522.0 L610 522.0" class="arrow"/>
 <rect x="610" y="466" width="280" height="112" class="blue" rx="4"/>
@@ -96,7 +96,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <path d="M750.0 578 L750.0 597 L160.0 597 L160.0 616" class="arrow"/>
 <text x="20" y="756" class="xs" text-anchor="start">Steps 1 to 4 estimate (blue); steps 5 and 6 decide (orange). The attribution floor and the dominance ratios are printed</text>
 <text x="20" y="772" class="xs" text-anchor="start">beside the results and decide no contrast. Table 12 lists, for each printed quantity, its inputs, its table and what it decides.</text>
-<text x="20" y="812" class="t" text-anchor="start">(c) Where the phase markers sit: three time bases and the timing terms</text>
+<text x="20" y="812" class="t" text-anchor="start">(c) Where the phase markers sit: three aligned lanes and the timing terms</text>
 <text x="20" y="862" class="s" text-anchor="start">session</text>
 <line x1="110" y1="860" x2="860" y2="860" class="line"/>
 <rect x="120" y="846" width="8" height="14" class="blue" rx="0"/>
@@ -139,30 +139,33 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <line x1="110" y1="962" x2="860" y2="962" class="line"/>
 <line x1="190" y1="944" x2="190" y2="976" class="line"/>
 <line x1="160" y1="962" x2="220" y2="962" class="line"/>
-<line x1="160" y1="956" x2="160" y2="968" class="line"/>
-<line x1="220" y1="956" x2="220" y2="968" class="line"/>
+<line x1="160" y1="957" x2="160" y2="967" class="line"/>
+<line x1="220" y1="957" x2="220" y2="967" class="line"/>
 <line x1="190" y1="932" x2="190" y2="944" class="dash"/>
 <text x="190" y="990" class="xs" text-anchor="middle">prefill start</text>
 <line x1="427" y1="944" x2="427" y2="976" class="line"/>
 <line x1="433" y1="944" x2="433" y2="976" class="line"/>
-<line x1="400" y1="962" x2="460" y2="962" class="line"/>
-<line x1="400" y1="956" x2="400" y2="968" class="line"/>
-<line x1="460" y1="956" x2="460" y2="968" class="line"/>
+<line x1="397" y1="953" x2="457" y2="953" class="line"/>
+<line x1="397" y1="948" x2="397" y2="958" class="line"/>
+<line x1="457" y1="948" x2="457" y2="958" class="line"/>
+<line x1="403" y1="971" x2="463" y2="971" class="line"/>
+<line x1="403" y1="966" x2="403" y2="976" class="line"/>
+<line x1="463" y1="966" x2="463" y2="976" class="line"/>
 <line x1="430" y1="932" x2="430" y2="944" class="dash"/>
 <text x="430" y="990" class="xs" text-anchor="middle">first yield: prefill end, decode start</text>
 <line x1="790" y1="944" x2="790" y2="976" class="line"/>
 <line x1="760" y1="962" x2="820" y2="962" class="line"/>
-<line x1="760" y1="956" x2="760" y2="968" class="line"/>
-<line x1="820" y1="956" x2="820" y2="968" class="line"/>
+<line x1="760" y1="957" x2="760" y2="967" class="line"/>
+<line x1="820" y1="957" x2="820" y2="967" class="line"/>
 <line x1="790" y1="932" x2="790" y2="944" class="dash"/>
 <text x="790" y="990" class="xs" text-anchor="middle">decode end, after clean-up</text>
 <line x1="740" y1="956" x2="740" y2="968" class="dash"/>
 <text x="740" y="948" class="xs" text-anchor="middle">last token</text>
 <text x="310" y="954" class="xs" text-anchor="middle">prefill</text>
 <text x="605" y="954" class="xs" text-anchor="middle">decode</text>
-<text x="20" y="1016" class="xs" text-anchor="start">m: spread of the fits between the wall and monotonic clocks; the whole record trace may shift within ±m.</text>
-<text x="20" y="1031" class="xs" text-anchor="start">s: change of wall minus monotonic time over this run's sampler stream, a separate quantity from the clock fit.</text>
-<text x="20" y="1046" class="xs" text-anchor="start">Each marker is moved over ±g, g = b + s: a registered sensitivity range, not an observed edge location (Section 4.2, Table 13).</text>
+<text x="20" y="1016" class="xs" text-anchor="start">s: the span of the bracketed wall-minus-monotonic offsets over the stream's clock readings; it enters both m and g.</text>
+<text x="20" y="1031" class="xs" text-anchor="start">m: the half-width of the fit's interval for the first record's end, plus s, stamp resolution and padding; the whole trace may shift within ±m.</text>
+<text x="20" y="1046" class="xs" text-anchor="start">Each marker may shift independently within ±g, g = b + s: a registered sensitivity range, not an observed edge (Section 4.2, Table 13).</text>
 <text x="20" y="1061" class="xs" text-anchor="start">The bracket checks long square GPU pulses at the session's two ends; it does not observe the runs or their markers.</text>
 <text x="890" y="1087" text-anchor="end" class="note">Schematic. No measured data; all values and widths illustrative, not to scale.</text>
 </svg>

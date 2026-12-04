@@ -1184,7 +1184,9 @@ def fill_summary_b6(R: Src, S: Src, X: dict) -> str:
 
 # ---------------------------------------------------------------- assembly
 
-PENDING = {'P1-RELEASE-BYTES', 'P1-B6-DISCLOSURES'}
+# P1-RELEASE-BYTES was filled by PR #991 and is guarded below against reintroduction (review of PR #998 round 2,
+# R8; tests/test_fill_check_b6_pending.py).
+PENDING = {'P1-B6-DISCLOSURES'}
 
 # RL-147 §8: the research lead's text for the stale "blinded" sentences, P1-RECOMPUTE and the abstract's replication
 # clause. Each new text must be present once and each old one gone. The Block 5 numbers of P1-ABS-PART1 are
@@ -1312,9 +1314,9 @@ def check(paper: str, fills: dict[str, str], branch: str) -> None:
     for fid in sorted(i for i in ids if i.startswith('P1-B6-')):
         if fid not in PENDING:
             fail(f'{fid} is a placeholder but neither filled nor pending')
-    for fid in ('P1-ABS-PART1', 'P1-RECOMPUTE'):
+    for fid in ('P1-ABS-PART1', 'P1-RECOMPUTE', 'P1-RELEASE-BYTES'):
         if fid in ids:
-            fail(f'{fid} is still a placeholder (RL-147 §8)')
+            fail(f'{fid} is still a placeholder')
     for t in S8_NEW + [fills['P1-ABS-PART1-CLAUSE']]:
         if flat.count(norm(t)) != 1:
             fail(f'RL-147 §8 text not in paper1.md once: {t[:70]!r}')
