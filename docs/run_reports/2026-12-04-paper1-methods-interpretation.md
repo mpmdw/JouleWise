@@ -150,7 +150,7 @@ Codex read at high effort; its verdict was CHANGES_REQUIRED, with eleven finding
 below. Line numbers are this branch's `paper1.md` after round 3 and after merging main.
 
 **Branch update.** Main moved during the round. Rebasing would rewrite pushed commits, which needs a force push,
-and the standing rules forbid that, so main was merged into the branch five times, as PR #988 did.
+and the standing rules forbid that, so main was merged into the branch six times, as PR #988 did.
 1. Commit `b36f74d` brought `cf0691f54`: RUN_STATE 715 and PR #991 (BYTES release and registration metadata).
    `paper1.md` merged without conflict.
 2. Commit `ce5cea2` brought `559a40bc7`: PR #995, PR #1001, the lm-ctl-01 tally changes and RUN_STATE 716-717.
@@ -169,9 +169,13 @@ and the standing rules forbid that, so main was merged into the branch five time
    pipeline), PR #993 (ctl ledger reader) and RUN_STATE 720-722. No conflict. It was merged because shard 1 had
    timed out twice on the previous head (see Checks) and PR #1009 splits it, and so the new checker runs on this
    PR's text.
+6. Commit `4f61031` brought `93c9a08a2`: PR #1011 (RL-243 amendments in `paper1.md` and the scaffold; the rulings
+   pin advanced to `3c04907f3`) and RUN_STATE 723. `paper1.md` merged without conflict, and this PR's diff against
+   main is byte-identical before and after the merge. It was merged because main changed `paper1.md` itself, so
+   the combined manuscript is rendered and tested before merge.
 
-After merges 1, 2, 4 and 5, `fill_index.md` was regenerated, not hand-resolved, and it equals main's modulo
-`paper1.md:N` (after merge 5 the rewritten builder reproduced it byte for byte). RUN_STATE.md, TASK_QUEUE.md and
+After merges 1, 2, 4, 5 and 6, `fill_index.md` was regenerated, not hand-resolved, and it equals main's modulo
+`paper1.md:N` (after merges 5 and 6 the builder reproduced it byte for byte). RUN_STATE.md, TASK_QUEUE.md and
 `docs/process/CURRENT.json` equal main's bytes. Apart from that §7.1 line, the set of lines this PR changes in
 `paper1.md` relative to main is the set it changed relative to the old base. Main's `scripts/p1_explore.py` is
 byte-identical to the `12ea4b11d` version that the paper's comments cite.
@@ -191,7 +195,7 @@ byte-identical to the `12ea4b11d` version that the paper's comments cite.
 | F11 (LOW), ledger rows 1 and 5 | **For the lead.** Row 1 needs the independent executing review and row 5 the dispositions in this table. The PR stays a draft until then. | PR body |
 
 **Merge simulation** (file-level three-way merge of `paper1.md` at each open PR head, from the head after the
-second merge of main; merges 3-5 did not change `paper1.md`):
+second merge of main; merges 3-5 did not change `paper1.md`, and merge 6 changed only main's own lines):
 
 - PR #1005 (`ccca7ff18`) and PR #997 (`f44ed5f1d`): no conflict. PR #995, PR #1001 and PR #1004 have merged
   (PR #1004 does not touch `paper1.md`).
@@ -200,7 +204,7 @@ second merge of main; merges 3-5 did not change `paper1.md`):
   - Above the §6 heading: PR #999 inserts §5.8 next to this PR's retitled heading.
 - `fill_index.md` conflicts with every PR that regenerates it. Regenerate it from the merged manuscript and variants.
 
-**Checks (round 3, local, on the tree after the second merge; merges 3-5 did not change `paper1.md` or the figures, and `fill_index.md` was regenerated and re-checked after merges 4 and 5).**
+**Checks (round 3, local, on the tree after the second merge; merges 3-6 did not change this PR's lines of `paper1.md` or the figures, and `fill_index.md` and the paper checks were rerun after merges 4-6).**
 - `licence_check_b5.py`: the same two findings as main itself at `559a40bc7` (main L748 and L1000; here L928 and L1237); `--self-test` OK.
 - `fill_check_b5.py`: PASS.
 - `check_markdown.py`: 0 hard defects.
@@ -232,7 +236,12 @@ second merge of main; merges 3-5 did not change `paper1.md`):
   caption order (Table 12 precedes Table 1, from the round-2 numbering decision). One is a summary number (the date
   in the RL-47 §1.2 clause, a false positive). One is an overclaim lead, "always", in §4.1's enclosure: the
   held-average value lies between the two ends because record energies are non-negative, so it is kept.
-  `tests.test_paper1_consistency` and `tests.test_paper1_fill_sources`: 24 OK.
+  `tests.test_paper1_consistency` and `tests.test_paper1_fill_sources`: 24 OK. After merge 6, with the advanced
+  rulings pin, the result is the same: no new error, and the same 13 warnings. `fill_check_b5.py` PASS and
+  `check_markdown.py` 0 hard defects.
+- On `8363f9d` (after the fifth merge): ci run 47402925294 passed every check (573 modules, 27,650 tests,
+  0 failures, 0 errors, 220 skipped), and paper1-render run 47402925589 passed with the same page counts and PDF
+  hashes. PR #1011 then changed `paper1.md` on main, hence the sixth merge.
 - The run on the final head is recorded in the PR body (rows 2 and 3).
 
 **Left, with owners.**
