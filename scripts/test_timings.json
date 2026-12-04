@@ -681,6 +681,7 @@
     "tests.test_p2_ctl_guard_probe": 48.615,
     "tests.test_pack_stopping": 0.165,
     "tests.test_package_bundle_pack": 3.313,
+    "tests.test_paper1_fill_sources": 0.032,
     "tests.test_paper_anchor_correction_quantified": 0.186,
     "tests.test_paper_build": 0.296,
     "tests.test_paper_comparison_contract": 0.005,
