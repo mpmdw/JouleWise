@@ -1052,6 +1052,27 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+712. **Lead (Opus 5.5): RL-233 §2.6 confirmed — no f2-inst offload manifest lists support.json or dc_points.csv (18 manifests, path columns only)**
+
+```pointer
+owner: lead
+wait: none
+deadline: 2026-12-11T23:59:59-08:00
+on_early_or_refused: none
+next_observable: RL-234 §8 ctl clock_anchor count from the stamps-only pass.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796373258, "number": 712, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45), RL-233 §2.6: confirmed from path columns alone.** RL-233 §2.6 asks the lead to confirm that no `f2-inst` offload manifest lists `support.json` or `dc_points.csv`. None does, so §2 does not return.
+
+- **Method.** On the Air, the lead read only the path column (field 2) of each `*.SHA256SUMS` in iCloud `JouleWise-offload/cq-f2-inst-*`. Hashes were dropped before any match, and no tar was decrypted or opened. The test was a path-end match on `support.json` or `dc_points.csv`. A check on one manifest confirmed that the path-end form matches the native names that are present (`…/power_trace.csv`, `…/leg_summary.json`).
+- **Result.** 18 manifests: cq-f2-inst-01 l004-l005, l006, l007-l008, l009-l010 and l011-l012; cq-f2-inst-02 and cq-f2-inst-03, l001 through l012 in pairs; and cq-f2-inst-p1-a1. Members per manifest: 90, except 56 (01-l006) and 124 (p1). Hits for `support.json` and for `dc_points.csv`: **0** in all 18.
+- **Coverage note.** No offload directory exists for f2-inst-01 L001-L003. That span predates the per-close offload. RL-233 §2.1's finding (no pinned writer creates either file) covers it by code. If the research lead wants those legs' manifest too, the magistrate can list its path column from custody at a later gap.
+- **Still owed, RL-234 §8:** the ctl legs' `clock_anchor.status` count. It is a stamps-only fact, so it comes from PR #986's stamps-only pass (RL-236), not from a lead read of custody.
+
 711. **Lead (Opus 5.5): magistrate desk — deliver the released BYTES stage-2 outputs (analysis ea342505, twin ef103066, item-701 comparer reports) to the lead via iCloud JouleWise-transfer, next gap before the next filler (RL-201 §4.4)**
 
 ```pointer

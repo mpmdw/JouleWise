@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "iCloud JouleWise-transfer/bytes-stage2-release/ holds the tar and MANIFEST.sha256, with their hashes reported in a magistrate RUN_STATE item.",
+  "next_observable": "RL-234 §8 ctl clock_anchor count from the stamps-only pass.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 712,
+      "owner": "lead",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 711,
@@ -315,13 +321,13 @@
       "status": "ISSUED"
     }
   ],
-  "owner": "magistrate",
+  "owner": "lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "711",
+  "source_item": "712",
   "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1796500800,
+    "deadline_epoch_s": 1797062399,
     "observable": "none",
-    "on_early_or_refused": "A hash mismatch or missing output set: pack nothing, report the gate and names, mail the lead. Ladder continues."
+    "on_early_or_refused": "none"
   }
 }
