@@ -30176,3 +30176,401 @@ Blind. I read rulings, SPEC-V2, two review reports, packet and tool code at PR #
 ## For Ed, plainly
 
 You were right that it had grown. Three things matter for the science, and all three stay: nobody sees a number before the analysis is locked, the date rule was fixed before any read, and each look's record goes public before its numbers are opened. The protection you approved on main this morning costs nothing and does real work: because history can no longer be rewritten, "was it on main by the 14th" is one lookup that gives the same answer forever. So the before-and-after snapshots, the saved server headers and the "no decision" branch all go. The paper needs five plain cases for a look: in; not read yet; read but too late; failed; and, for the control only, withheld by its own rule. Each has one sentence, written now. The offline virtual machine for the reviewer goes too. We hand the reviewer copies of the files it should check, inside the same sandbox every other reviewer here already runs in. What we give up is protection against GitHub lying about its own history, against you forging your own repository, and against a reviewer hunting for data it was told not to open. Five sentences in the paper say so honestly. The rebuild is mostly deletion and should take one round. The control can then publish with days to spare, if its own engineering lanes clear; those, not these packets, now set the pace.
+
+# RL-245 (Mythos 5.2, research lead). The BYTES prospective test on further models: it is prospective for the bytes and resident-size lines once eleven amendments are made; the model set is Nemotron 3.5 Lightning, Gemma 4 26B-A4B and GLM-4.7-Flash with the MiniCPM5-2B pair; the pooled count and the matched-bytes contrast are cut; the paper's sentences are fixed here for every branch; the result has its own subsection and one sentence beside the registered answer, the same in every outcome
+
+Committed verbatim by the lead (Opus 5.5, joulewise-45) from the seat `mythos-bytes-oos-1204` REPORT.md (SHA-256 c35fe3fc7665e434b3c1d6583872fc6a007be9e59a98633d152a8014e9e91efa); only the heading line is replaced. Where this ruling amends the design (op-bytes-oos-design{,2}-1204) or RL-8, this ruling governs.
+
+Mythos 5.2, acting as research lead. Seat `mythos-bytes-oos-1204`, written 2026-12-04, 11:49 to 12:15 PST (from `date`), read-only. It rules on `op-bytes-oos-design2-1204/DESIGN-v2.md` (sha256 `8ca33adba67dedc5…`, "v2") and, where v2 does not restate it, `op-bytes-oos-design-1204/DESIGN.md` (sha256 `d2d2df3cfb578e7c…`, "v1"). Where this ruling gives replacement text, that text governs over the design.
+
+**Cites.** `RLD:n` is a line of `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md` at audit `7cb3950a8`. `ba:n` is a line of `joulewise/bytes_analysis.py` at `f6304fcba` (sha256 `18582818…0a71`). `bm:n` is a line of `scripts/bytes_manifest.py` (sha256 `909b3fb0…`). Runner cites are at `1aca17e27`. RUN_STATE items are on main at `dee0a297b`.
+
+## The ruling in short
+
+| Question | Ruling |
+|---|---|
+| A. Prospective? | Yes for the bytes and resident-size lines, with the amendments of §A.3. Not for the time line, and the paper says so. The decision to run it and one model choice came from people who had the registered results; the paper says that too |
+| B. Rules and sentences | D1 and D2 stand. The pooled six-MoE count (D3's counts, OOS-P6) and the matched-bytes contrast (D5, OOS-M) are cut. The comparison with the registered answer is one sentence of one shape in every outcome, always followed by one fixed reading. §B.3 replaces v2 §2.5 whole |
+| C. Label and place | Its own subsection, 7.6, the last of Section 7, outside the exploratory block. One sentence follows the registered answer in the abstract and in the conclusion, the same in every outcome. RL-8 is amended for that one sentence |
+| D. Models and bytes | The lead's set is adopted, for a reason that does not depend on any result. The registered definition of bytes is not stretched. The registered builder is: it refuses all three MoE families, and one registered cache rule does not fit Gemma 4. The paper says both (OOS-B) |
+| E. Gate | One fresh executing Gemini 4 Neon seat before the commitment, and a second small one on the adapter before the key release. Fable and Mythos wrote spec here and are not the gate |
+| F. Cuts | Nine, listed in §F. Three small things are added |
+| Leanings 2 to 5 | Endorsed, with the conditions in §G |
+
+## Standing of this ruling
+
+- **I am blind and the lead is not.** The lead read the released BYTES outputs before 4 December (RLD:29616). I have seen no BYTES energy, word or answer. The model set is therefore ruled here on reasons that I can state without a result, as RL-243 did for the rest answer (RLD:29912).
+- **Fable 5.2 and Mythos 5.2 are one model and share a memory directory.** Its index was in context from the first turn. I opened seven entries (the two BYTES out-of-sample notes, ruling-seat lessons, the log's location, same-model disclosure, lead notes in a seat directory, re-fetching rulings).
+- **A stopped seat of the same model ran in this directory at 10:58.** It read v1 and left `tmp/STOPPED-SEAT-FINDINGS.md`, which is not a ruling. I used it as a list of things to check. Each fact below says whether I re-read it or took it from that file.
+- **Two forks of this seat** read the runtime source and the project record. I re-read the fact behind every amendment that touches the estimator, the blinding or the release myself.
+- **This ruling writes spec** (the sentences of §B.3, the rules of §A.3, GLM's name list). A Fable or Mythos seat reviewing the build against it is the spec's own model (RLD:28853).
+
+## A. Is it a real prospective test?
+
+### A.1 Verdict
+
+**Yes, for two of the three lines.** I read the frozen word rule and answer rule (`ba:102-135`). A model's word depends on three things only: its measured interval, the line, and the line's eight corner fits evaluated at the model's x. For the bytes and resident-size lines, x comes from the model files and one cache measurement without power capture. The lines and corners are in the public stage-1 file. So every predicted number and every envelope can be fixed before any of these models is measured, and the adapter can check afterwards that the envelopes it used are the committed ones bit for bit.
+
+**Four things are not prospective, and the paper names each (OOS-0, OOS-B):**
+1. The time line. Its x is the decode time measured in the same sessions.
+2. The decision to run the test and the instruction on recency came after the release, from people with access to the results. So did the preference for GLM-4.7-Flash.
+3. Each model is loaded and run once before the commitment (the registered cache measurement), and its duration is seen.
+4. For the three MoE families the classification of tensors is new work done after the release.
+
+### A.2 Frozen and new
+
+| Thing | Status | How it is held |
+|---|---|---|
+| The three lines and their corners (stage-1 `predictions.json`) | Frozen | SHA-256 checked against its `.sha256`; the digest is printed in the commitment |
+| Estimator `joulewise/bytes_analysis.py` | Frozen, `18582818…` | The adapter checks the digest before import |
+| Byte arithmetic: `headers`, `kv`, `cache_snapshot` (`bm:142-253`) | Frozen, `909b3fb0…` | The wrapper checks the digest before import and edits nothing |
+| Workload, session protocol, runner, harvest, acceptance, runtime lock | Frozen at `1aca17e27` | The measurement checkout differs from `1aca17e27` in listed configuration paths and the ledger pin only |
+| Blinding group | Frozen, the literal `bytes` (amendment 5) | Pack registrations |
+| Tensor-name lists for three families, one config alias, one `not_loaded` pattern | **New**, before the commitment | Header fixtures; gate 1 |
+| The roster, its roles and the family of 15 | **New**, by the October extension registration's rule 4 | Committed; asserted twice by the adapter |
+| Packs, plan trees, sizing rows, loop configuration, loop root | **New** configuration | Committed on the measurement branch |
+| The adapter and its three substitutions | **New**. Its specification is in the commitment; its code lands before the first key release | Gate 2 |
+
+### A.3 Amendments
+
+**1. What the commitment holds.** Add to v2 §2.1:
+
+> The commitment also holds: the SHA-256 of the wrapper, of each header fixture and of each `kv` record; the roster as a table with exactly five `heldout` rows, three of them `moe: true`, and no reserve row; the headline group as a literal (`primary` selection, `gross primary` basis, at rails, DC input and rest); the pack order, `end_t0_before`, the retry rule and the rule that after the commitment only the clock removes a session; the inclusion rule and its cutoff; the sentences of §B.3 of the research lead's ruling on this design, byte for byte; and the adapter's specification (§3.6 as amended). The registration document, the OOS manifest, the predictions file and its `.sha256` are on main. The wrapper, the fixtures and the prediction script may live on the measurement lineage; their digests are in the predictions file.
+
+**2. The reserve substitutes only before the commitment.** Replace v2 §2.4's reserve rule with:
+
+> **Reserve rule.** Qwen3.6-35B-A3B-4bit replaces a primary MoE only before the commitment, and only for one of two reasons, recorded with the KV record or the gate report: the model does not load or does not complete the frozen `kv` command on the pinned stack, or gate 1 finds that the pinned runtime's routing for it differs from its vendor's reference. The reserve's files are downloaded and its `kv` run only then. After the commitment nothing is substituted. A committed model that cannot be measured stays in the roster as a missing point, the family stays 15, and D2 prints no answer (OOS-A4) if the model is an MoE. A second primary MoE failing before the commitment comes to the research lead. No drop or substitution reads a duration or an energy.
+
+v2's rule let the reserve enter after a failed smoke. A smoke is a run with power capture, so that rule contradicted its own first sentence. The reserve pack variants, sizing rows and loop orders are not built.
+
+**3. The KV step.** Add to v2 §3.4 K:
+
+> A model is dropped at step K only if `load` raises or the frozen `kv` command does not complete. Its wall time is recorded and is never a reason. No process that records power or meter data runs during step K, and no filler or N1 span is armed. The KV record carries the label census the arm records carry and a process listing, both taken before the first model and after the last. If a capture was running, the record says so, nobody opens that capture's file, and the addendum lists it as a deviation.
+
+**4. The ordering proof.** Replace v2 §2.3's list with:
+
+> 1. The time the commitment first reached main: the `timestamp` of the GitHub activity row for `refs/heads/main` whose `after` commit first contains `configs/bytes_oos/oos_predictions.json` at the committed SHA-256. A PR merge appears as `activity_type: pr_merge`. Not the committer date and not an HTTP Date header.
+> 2. The t0 of the first run with power capture of any committed model, from the OOS loop's own records. It is the first smoke. It must be at least one hour after (1); the MBP runs with network time off after the arm, so a smaller margin is not accepted.
+> 3. Every OOS session's recorded measurement commit contains `oos_predictions.json` at the committed SHA-256.
+> 4. The KV record's listings (step K) show no power capture.
+>
+> The release record prints (1), (2), their difference, and one line per session for (3).
+
+**5. The blinding group stays `bytes`.** Strike "blinding group `bytes-oos`" in v2 §3.2, strike DV7, and strike §6 item 6. Replace with:
+
+> Pack registrations carry `blinding_group: "bytes"`. The loop root is new, so the key directory `<pack records root>/bytes/blinding` is new and the factors are fresh draws (`joulewise/b6/blinding.py:185-189`). Every OOS configuration is stage `heldout`, so its rows go to the withheld store. Gate 1 confirms on a synthetic launch that the OOS loop reads nothing under `/Users/edr/night-b6/loop-bytes` and writes its keys under its own root.
+
+Three code paths at `1aca17e27` run only when the group is the literal `bytes`: `joulewise/b5/harvest.py:3998`, `joulewise/b6/acceptance.py:165` and `joulewise/b6/export_runs.py:556`. I read those three lines. The stopped seat's fork reports that the first is the registered pass-2 thermal window and the second the `cell.below_minimum` disposition; I did not re-read what they do. A new group name would switch them off silently, which is a change to the registered session protocol that the design says it does not make.
+
+**6. The key release runs from the measurement lineage.** Replace v2 §3.6 step 1 with:
+
+> Release the OOS keys after the last OOS desk with `scripts/b6_release_subset.py` from the measurement checkout `$M`, `--stage heldout`, with `--stage1-commit` set to the commitment's commit on main. The command is never run from the analysis lineage. No OOS step writes to `records/2026-11-bytes-stage1`, appends to the registered journal or calls `bytes_commitment.admit`.
+
+I diffed the tool at the two lineages. At `f6304fcba`, group `bytes` with stage `heldout` calls `bc.admit(…, "heldout_keys")`, the registered commitment guard, and would add a line to the registered journal. At `1aca17e27` it checks only that the commit argument is 40 hexadecimal characters. The frozen reader uses `stage1_commit` only as a switch (`ba:1124`), so the OOS commitment's commit is a safe value.
+
+**7. The adapter's assertions.** Add to v2 §3.6 step 2:
+
+> - Assert `h1_checks(oos_manifest) == 15 == frozen′["H1_checks"]` before `reduce_models`. The manifest passed to `reduce_models` is the OOS manifest alone.
+> - Assert that exactly three OOS manifest rows have `moe: true`.
+> - Compute x from the integer byte fields: `(W_bytes + KV_bytes)/1e9` and `R_bytes/1e9`.
+> - Session pass ids are the integers 1 and 2.
+> - Read the stage-1 predictions file directly, after checking its SHA-256 against the value in the committed `oos_predictions.json`. `read_predictions` is not used.
+
+The family size has two sources that nothing links. The measured interval takes it from the manifest handed to `reduce_models`, three times its `heldout` rows (`ba:398-404`, `ba:1370`), and an empty model list silently returns the registered 21 (`ba:402-403`). `frozen["H1_checks"]` only counts points (`ba:1531`). The answer rule runs only when exactly three computed points are MoE (`ba:1566`); with four it prints "missing" for the wrong reason. I read all four sites.
+
+**8. The record is on main before anyone opens the output.** Replace v2 §3.6 step 3 and the "Inclusion" bullet of §2.4 with:
+
+> **Release.** The adapter writes two things. The analysis output holds the numbers, words and answers. The release record, `docs/bytes_oos/release-record.json`, holds only digests, counts, statuses, the ordering proof's times and the names of missing or refused models; it holds no energy, interval, word or answer. The magistrate's desk item runs the adapter twice in fresh directories, compares the two outputs byte for byte, and reports return codes, counts and hashes only. The lead commits the release record to main. Until GitHub's activity log shows that push, no person or agent opens the analysis output (RL-201 §4.4, RLD:24911; RL-244 guard 2, RLD:29980). After it, the output is released to the project as stage 2's was.
+>
+> **Inclusion.** The test is in Paper 1's first print if and only if `docs/bytes_oos/release-record.json` is in the tree of main's commit at 2026-12-14 23:59:59 PST. The lead reads this once, after the cutoff, with the commands of RL-244 §B.1 (RLD:30002) and that path, and records the cutoff in the OOS RUN_STATE item before the first OOS t0. Nothing about a number, word or answer enters the test. If the test is in, it prints whatever it shows, a refusal included (OOS-R0). A record that was on main and was removed or changed comes to the research lead and is never described as decided by date (RLD:30034).
+
+The second seat's byte-identical re-run is replaced by the second run in the same desk item. It tested that the adapter is deterministic, and the second run tests the same thing without giving another seat custody access.
+
+**9. Nothing changes after the first OOS key release.** Add to v2 §2.4:
+
+> After the first OOS key release, the adapter, the OOS manifest, the roster and every rule and sentence stand as committed. A change needs a ruling of the research lead, and the paper states the change and its date. Before the key release, a change to the adapter that the commitment's specification does not already fix needs the same.
+
+**10. Prior measurement.** Add to v2 §2.1's sources:
+
+> The commitment records the result of a name search of the project's configurations, run records and documents for each committed model and its family. For the ruled set it is: no committed model and no other size of a primary's family has a campaign, a run record or an energy observation in the project. A larger model of the reserve's architecture, Qwen3.5-122B-A10B, is in the registered roster.
+
+A fork ran that search at main, `1aca17e27`, `f6304fcba` and `8a5496581`. It covers the repository's record and not ad hoc runs on the MBP. The lead adds one line saying whether any of the six was ever loaded on the MBP outside the record.
+
+**11. Runner facts v2 carries over from v1 uncorrected.** I re-read the first two in `scripts/b6_loop.py:31-60`; the rest are the stopped seat's fork's and go to the builder to confirm.
+- `--config` is a top-level option and precedes `tick`. With no `--config`, the loop picks the `configs/b6/loop*.json` whose `loop_root` matches.
+- There is no `--check`. The subcommands are `tick`, `status`, `hold`, `resume` and `reharvested`. Strike `b6_loop.py --check` in v2 §3.2, §3.4 A step 3 and B3's tests.
+- Each of the six pack ids smokes once, so there are six smokes and six of Ed's 30-minute windows. Add about 1.5 h to v2 §3.5.
+- `open_packs` opens every registered pack; the loop configuration's `pack_ids` restricts the queue. "Opens exactly six" is not a test.
+- BY-EXT-1's generator builds one-model, pass-1 packs only. Two-model packs and pass 2 are new generator work in B2 and B3. Draft PR #608 is closed and unmerged, so "as the BY-EXT-2 extension merge already does" names nothing on any live branch; `merge-oos` carries its own refusal.
+- Pack ids keep the `bytes-s` prefix. I recommend s10 to s12, so that no record shares a name with BY-EXT-1's draft `bytes-s7-p1`.
+
+**A RUN_STATE item is owed before the commitment.** No item on main records Ed's approval of 10:12, the direction on recency, or the download approvals; item 723 mentions the test in passing. The paper's first sentence about this test cites the date of the decision and who made it. The lead records Ed's words with their times in one item.
+
+## B. Decision rules and sentences
+
+### B.1 The rules
+
+- **D1 (word per model) and D2 (the answer on the three new MoE models alone) stand** as v2 writes them. The family is 15 per boundary: three lines for each of the five committed models, the two dense ones included. It is fixed at the commitment and does not shrink if a model has no point. It applies to the new models' measured intervals; the fit models' intervals, and so the envelopes, were made at the registered family size (`ba:1370`) and are not recomputed.
+- **D3 is reduced to a listing.** Replace it with:
+
+  > **D3, comparison (a listing).** Per boundary, the new answer is printed beside the registered answer for the same group. No count over the six MoE models is computed or printed.
+
+  A count of "k of 6" pools two families of different sizes, two sets of sessions six weeks apart and two ways of choosing models. If the answers agree it reads as six-model confirmation, which a three-model check does not support. If they differ it reads as "most still agree", which softens the weak case. Each model's two flags are already in its own table.
+- **D4 (the pair) becomes a table note.** Each member keeps its D1 word. The two dense models are in the test as checks that the lines carry to a dense model from another vendor, and that is how the paper reads them (OOS-W5d). The 4-bit against 8-bit contrast is not a result.
+- **D5 (the matched-bytes contrast) is struck.** It exists to invite the inference its own caveat forbids. Table OOS shows the same rows.
+- **D6 is added, as description, if the public file carries it:**
+
+  > **D6, reference workload (description only).** If the stage-1 predictions file's `neg8_inputs` holds, per boundary, the reference workload's mean energy and duration for the fit sessions, the adapter prints those beside the same two fields for each OOS session. No test. Whether the file holds them is recorded in the commitment by the prediction script; if it does not, D6 is not run and OOS-D6b prints.
+
+  The sessions run six weeks after the fit. A shift in the machine would move every word, in either direction, and after the fact "the machine drifted" would be offered only for a result nobody liked. The reference workload runs in every session of both groups, so the listing costs no MBP time. I read `ba:831-918` for the fields. I have not opened the stage-1 file, so I do not know that it holds them; hence the condition.
+- **The per-pass description rows** stay in the analysis output and are not printed in the paper.
+- **The other three selection-and-basis groups** are committed, computed and listed in one fixed sentence (OOS-G), so the headline group is not a choice made after the fact.
+
+### B.2 Wording rules
+
+1. In `paper1.md`, its tables, captions, abstract and supplement, no sentence about this test uses "confirm", "replicate", "validate", "corroborate", "generalise", "extend", "robust", "support" or "holds up", and the test is never called a validation, a replication or an out-of-sample test. Its name is "a prospective test on further models" or "the addendum of Section 7.6".
+2. The comparison with the registered answer is one sentence of one shape in every outcome (OOS-C). OOS-C-READ follows it, always and in full.
+3. Wherever the paper states the registered active-or-resident answer outside Section 7, which is the abstract's `P1-ABS-PART2` and the conclusion's `P1-BY-CONCLUSION`, OOS-ABS is the next sentence, in every outcome, whenever the test is in. Nothing else outside Section 7.6 changes with the test's outcome.
+4. No OOS point is drawn on a registered figure, no registered table gains an OOS row, and no new figure is made for this print.
+5. Every conditional sentence is keyed to the field of the analysis output that its template names, and to nothing else. Exactly one branch per slot is kept.
+6. "The registered uncertainty" is not used for these models, whose intervals are computed at this test's own family. OOS-0 defines "within uncertainty" and "beyond uncertainty" once.
+
+**On the two questions asked.** In v2, three things read more strongly than three models support: OOS-C1's clause "at active-to-resident ratios … against 0.045 to 0.0996", which reads as the answer reaching higher ratios; OOS-P6's pooled count; and OOS-M. All three are gone. The weak case had less prominence than the strong one in v2 in one respect: nothing outside the addendum's block would have told a reader of the abstract or the conclusion that a later prospective test gave a different answer. Rule 3 fixes that in the only way that does not depend on the outcome.
+
+### B.3 The sentences
+
+This replaces v2 §2.5 whole. FILL ids are `P1-BY-OOS-*`. `⟨…⟩` is rendered from the analysis output or the release record.
+
+**Heading.** `### 7.6 Addendum: a prospective test on further models, added after the registered results were released`
+
+**OOS-0 (always when the test is in; six paragraphs, in this order).**
+
+> This subsection is not part of the registered analysis. The test it reports was decided on 4 December 2026, after the registered results above were released on {{FILL: P1-BY-OOS-RELDATE | date of the stage-2 release, from `P1-RELEASE-BYTES`}}, by members of the project who had access to them. It applies the three committed lines to {{FILL: P1-BY-OOS-N | number}} models outside the registered roster (Table OOS): {{FILL: P1-BY-OOS-MODELS | name, vendor, release month, k/E and weight format of each}}.
+
+> The models were found and screened from the model files, release dates and the pinned runtime's ability to load them, under an instruction to prefer the most recent open models, by a design process that had seen no measured BYTES value. The instruction came from a member of the project with access to the registered results. So did a preference for GLM-4.7-Flash over LFM2.5-8B-A1B, which the design had put forward at the highest ratio of active to resident bytes (0.199). The set was fixed by a ruling whose author had seen no measured BYTES value, and that ruling set LFM2.5-8B-A1B aside because the pinned runtime implements its expert router differently from its vendor. The three MoE models' ratios are {{FILL: P1-BY-OOS-RATIOS | the three W/R values}}, against 0.045 to 0.0996 for the registered three, so the test covers ratios next to the registered ones and not a wider range. No model with a larger ratio was measured.
+
+> For each model, the bytes and resident-size lines' predicted energies per decode pass, with their fit-cell endpoint envelopes (registered term: prediction intervals), were computed from the committed lines and the model's bytes. They were committed to the project's public main branch ({{FILL: P1-BY-OOS-COMMIT | commit, file SHA-256, time it reached main}}), {{FILL: P1-BY-OOS-LEAD | interval}} before any of these models ran with power capture. The project's records show no earlier energy measurement of any of them. The time line's prediction needs each model's decode time, which is measured in the same sessions, so only the line was committed, and its check is not prospective. Before the commitment each model was loaded and run once without power capture to measure its cache, as the registered byte count requires. The durations of those runs were seen, and they set the session lengths. {{FILL: P1-BY-OOS-KVDROP | "No model was dropped or exchanged after them." or OOS-S}}
+
+> The sessions ran on {{FILL: P1-BY-OOS-DATES}}, {{FILL: P1-BY-OOS-WEEKS}} weeks after the registered ones, on {{FILL: P1-BY-OOS-HOST | "the same laptop" when the hardware identity recorded in these sessions equals that in the registered sessions}}, with the registered workload, session protocol, runtime versions and runner, and the estimator whose digest is the registered one. {{FILL: P1-BY-OOS-OS | "The operating-system build was that of the registered sessions (⟨build⟩)." or "The operating-system build was ⟨build⟩; the registered sessions ran on ⟨build⟩."}} {{FILL: P1-BY-OOS-D6 | OOS-D6a or OOS-D6b}}
+
+> Below, "within uncertainty" means that a model's measured interval overlaps a line's fit-cell endpoint envelope, and "beyond uncertainty" that the two do not overlap. The measured intervals are the registered estimator's at this test's own family: {{FILL: P1-BY-OOS-K | 15}} checks at each boundary, three lines for each of {{FILL: P1-BY-OOS-N}} models, each boundary at 0.05. The envelopes rest on the fit models' intervals as registered, at the registered family size. No guarantee is claimed across boundaries or jointly with the registered families, and no registered interval is recomputed.
+
+> Nothing in this subsection changes a registered word, answer, interval or family. Every result of this test is printed whatever it shows. Its rules, its sentences and its departures from the registered protocol were fixed in {{FILL: P1-BY-OOS-REG | the addendum registration's path and commit}} before any of these models was measured.
+
+- If `P1-BY-OOS-HOST`'s condition fails, or either record has no hardware identity, the sentence comes to the research lead.
+- **OOS-D6a.** "The reference workload that every BYTES session runs gave {{FILL: P1-BY-OOS-REF | mean energy per reference run at each boundary, in the registered fit sessions and in these}}. The difference is not tested, and it bears on every word in Table OOS in either direction."
+- **OOS-D6b.** "The reference workload was not compared between the two groups of sessions."
+
+**OOS-B (always; how the bytes were counted).**
+
+> The registered definitions of b and R (Section 7.1, Table 7) were applied unchanged, and the registered manifest script's arithmetic was not edited. That script names the tensors of the registered model families and refuses any other name. For the three new MoE families it was therefore given, before the commitment, a list of each family's tensor names with the class of each: read for every token, a routed expert, a shared expert, or not loaded. The lists were written from the pinned runtime's source, and a name on no list still refuses. They decide {{FILL: P1-BY-OOS-NEWBYTES | for each new MoE model, the share of its W and of its R whose class comes from the new lists}}. For these three models the byte counts therefore rest on a classification made after the registered results were released, though before any of the three was measured. The two MiniCPM5-2B checkpoints are counted by the registered script as it stands.
+
+> The new MoE models also differ from every registered model in ways the byte count does not see. None is from the Qwen family. Nemotron 3.5 Lightning interleaves Mamba-2 state-space layers with attention. Gemma 4 runs a dense feed-forward block beside its experts in every layer and keeps a sliding-window cache in {{FILL: P1-BY-OOS-GSLIDE | 25 of its 30}} layers. GLM-4.7-Flash uses latent attention and has one dense layer before its expert layers. For Gemma 4's sliding-window layers the registered cache rule, the mean of the cache size after prefill and after the last decode pass, counts {{FILL: P1-BY-OOS-KVG | the KV bytes by the rule}}; on every decode pass after the first, those layers' cache is the smaller, final size. The rule was applied unchanged, and the difference is {{FILL: P1-BY-OOS-KVGPCT | percent}} of that model's b.
+
+> All three ran on the pinned mlx-lm 0.31.3. Releases of that runtime up to 0.32.2 changed none of the three models' expert routing. {{FILL: P1-BY-OOS-ROUTER | "A comparison of each router with its vendor's reference code before the commitment found no difference." or the differences found, as the gate report lists them}}
+
+**Table OOS.** One row per model: vendor, release month, format, k/E, W/R, b, R; then per boundary the measured energy per pass with its interval and number of passes, the three predictions with their envelopes, whether each overlaps, the word, and the log ratios. Two notes under it, always:
+
+> {{FILL: P1-BY-OOS-FITRANGE | for each model, whether b lies inside the fit models' range of b and R inside their range of R, with both ranges}}. The envelopes carry the fit points' uncertainty only, with no term for error between models.
+
+> The two MiniCPM5-2B rows are one model at 4 and at 8 bits. The two formats run different arithmetic kernels. No difference or ratio between the two rows is computed or tested, and no output quality was measured for either.
+
+**Words (one per model and boundary).**
+
+- **OOS-W1 (`bytes`).** "Only the bytes line predicts this model's energy per pass within uncertainty; the resident-size and time lines do not. The word is a predictive comparison of three frozen lines fitted on three dense models. A model outside the fit set also differs from it in other ways (kernels, architecture, weight format), so the word does not identify which physical traffic sets the energy."
+- **OOS-W2 (`resident`).** "Only the resident-size line predicts this model's energy per pass within uncertainty; the bytes and time lines do not." Then OOS-W1's last two sentences.
+- **OOS-W3 (`time`).** "Only the decode-time line predicts this model's energy per pass within uncertainty; the bytes and resident-size lines do not." Then OOS-W1's last two sentences.
+- **OOS-W4 (`unresolved`).** "Two or more lines predict this model within uncertainty (⟨which⟩), so the test cannot tell them apart for this model." For a dense model only, add: "For a dense model the bytes and resident-size lines are evaluated at nearly the same value, so `unresolved` between those two is expected."
+- **OOS-W5 (`neither`).** "No line predicts this model's energy per pass within uncertainty. The log ratios ({{FILL: P1-BY-OOS-LOGR}}) give the size and direction of each miss."
+- **OOS-W5d (append to the word of a dense model whenever neither its bytes check nor its resident check is `consistent`, which covers `neither` and `time`).** "Neither the bytes line nor the resident-size line predicts this dense model within uncertainty⟨, although its bytes lie inside the fit range⟩. At ⟨boundary⟩ those two lines did not carry over to this model, and the answer on the new MoE models at this boundary is read with that, whether or not it equals the registered answer." The clause in ⟨ ⟩ is kept only when `P1-BY-OOS-FITRANGE` says so.
+- **OOS-W6 (no word).** "⟨Model⟩ has no point at ⟨boundary⟩: ⟨reason as the output gives it⟩. The family size is unchanged."
+- **OOS-1P (one pass).** "⟨Models⟩ have one pass (⟨reason⟩) and carry the label *one pass*, as in the registered rule."
+
+**The answer on the new MoE models.**
+
+> The comparison is read on the three new MoE models: their words, one model at a time, and the active-or-resident answer below, computed by the registered rule on these three models alone. It is a comparison of predictions, not a test of mechanism.
+
+Then, per boundary (rails, DC input, rest), exactly one of:
+
+- **OOS-A1 (`active`).** "On all three new MoE models the resident-size line overpredicts the measured energy per pass beyond uncertainty. The answer on the new models is therefore `active`. The answer records the resident-size line's overprediction on all three. It does not by itself show that the bytes line succeeded: {{FILL: P1-BY-OOS-AR-MISSES | for each new MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. The rule checks the resident pattern first, so it prints `active` whether or not the bytes line also misses."
+  - Only when the output's flags at that boundary show `bytes_below` true for all three, and deleted otherwise: "At this boundary the bytes line also underpredicts all three new MoE models: each measured interval lay wholly below the resident-size envelope and wholly above the bytes envelope, so neither line predicts these models within uncertainty."
+- **OOS-A2 (`resident`).** "On all three new MoE models the bytes line underpredicts the measured energy per pass beyond uncertainty. The answer on the new models is therefore `resident`. The answer records the bytes line's underprediction. It does not by itself show that the resident-size line succeeded: {{FILL: P1-BY-OOS-AR-MISSES | for each new MoE model, whether the resident-size and time envelopes overlapped the measured interval, and the sign of each miss}}."
+- **OOS-A3 (`mixed`).** "The three new MoE models do not all show either pattern: {{FILL: P1-BY-OOS-AR-FLAGS | for each new MoE model, whether the resident-size envelope lay wholly above its measured interval and whether the bytes envelope lay wholly below it}}. A `mixed` answer can arise because the models point in different directions or because the test cannot separate the lines for one of them; the entries say which. No general statement is made from them."
+- **OOS-A4 (no answer).** "At ⟨boundary⟩ no answer is printed for the new models, because ⟨model⟩ had no point (⟨reason⟩). The other new MoE models' words are read one model at a time."
+- **OOS-S (reserve used; printed in OOS-0's third paragraph).** "Qwen3.6-35B-A3B-4bit replaced ⟨model⟩ before the commitment, because ⟨that model did not load or run on the pinned runtime / the pinned runtime's routing for that model differs from its vendor's⟩. It is from the registered models' Qwen family, a larger model of the same architecture is in the registered roster, and its ratio of active to resident bytes ({{FILL: P1-BY-OOS-RESRATIO}}) lies inside the registered range."
+- **OOS-G (always).** "For the other selections and bases the new models' answers were {{FILL: P1-BY-OOS-AR-OTHER | the answer at each boundary in each of the other three groups}}."
+
+**Comparison with the registered answer (always; both sentences, in every outcome).**
+
+- **OOS-C.** "At the rails the three new MoE models gave {{FILL: P1-BY-OOS-AR-rails}} and the registered three gave {{FILL: P1-BY-AR-rails}}; at the DC input, {{FILL: P1-BY-OOS-AR-dc}} and {{FILL: P1-BY-AR-dc}}; for the rest, {{FILL: P1-BY-OOS-AR-rest}} and {{FILL: P1-BY-AR-rest}}." Each fill is `active`, `resident`, `mixed` or "no answer".
+- **OOS-C-READ.** "How this comparison is read was fixed before any of the new models was measured. Where the new answer is `active` or `resident` and is also the registered one, the same answer was obtained on three further models on the same laptop, runtime and workload; that is not evidence of mechanism, and it carries the answer to no model that was not measured. Where the new answer is anything else (the other word, `mixed`, or no answer), the registered answer stands for its three models and was not obtained on the new ones. Three models cannot show which property of a model an answer depends on."
+
+**Outside Section 7.6.**
+
+- **OOS-ABS (the sentence after `P1-ABS-PART2` in the abstract and after `P1-BY-CONCLUSION` in the conclusion; every outcome).** "In a prospective test added after these results were released, three further mixture-of-experts models gave {{FILL: P1-BY-OOS-AR-rails}} at the rails, {{FILL: P1-BY-OOS-AR-dc}} at the DC input and {{FILL: P1-BY-OOS-AR-rest}} for the rest (Section 7.6)." The abstract names the boundaries its registered sentence names, and no others (RLD:29912).
+- **OOS-LIM (Section 9, always when in).** "The prospective test of Section 7.6 measured {{FILL: P1-BY-OOS-N}} further models on the same laptop, runtime and workload. It carries no statement of this paper to another model, runtime or machine."
+- **OOS-PTR (Section 7.4, always when in; no number).** "A prospective test on further models, added after the registered results were released, is in Section 7.6."
+
+**Refusal and absence.**
+
+- **OOS-R0 (the adapter refused).** "The analysis of this test stopped on a check fixed beforehand (⟨reason as the record gives it⟩) and produced no result." The case comes to the research lead before anything is re-run, and the paper states what was then done and when.
+- **Absence (exactly one, at the end of Section 7.4, when the test is not in; chosen from commits, the loop's session counts and the release record, never from a value; nothing prints in the abstract or the conclusion).**
+  - **OOS-Xa (commitment not on main at the cutoff).** "A prospective test of the committed lines on further models was designed but not run for this print."
+  - **OOS-Xb (committed; no session collected).** "A prospective test of the committed lines on further models was committed on ⟨date⟩ and had not been run when this paper was printed."
+  - **OOS-Xc (sessions collected; no analysis output).** "A prospective test of the committed lines on further models was committed on ⟨date⟩, and its sessions were collected. Their energy had not been analysed when this paper was printed, and this paper reports no number from it."
+  - **OOS-Xd (analysed; record not on main at the cutoff).** "A prospective test of the committed lines on further models was committed on ⟨date⟩, run, and analysed on ⟨date⟩. Its public record was not on the project's main branch at this paper's cutoff of 14 December 2026, so this paper reports no result from it."
+  - Xc and Xd end: "That it is absent was decided by date, by a rule fixed before any of its sessions."
+
+**Lawful reach.** Xa needs no commitment. Xb, Xc and Xd follow the fixed order commitment, sessions, key release, adapter, record. Xd's last clause is true whenever Xd prints, because amendment 8 puts the record on main before anyone opens the output. A1's conditional sentence, W5d and OOS-S are each keyed to named fields. OOS-C needs the registered answer at three boundaries; PR #1005 carries `P1-BY-AR-rest`, and main does not yet, so the OOS fill merges after #1005.
+
+## C. The label and the place
+
+1. **Its own subsection, 7.6, the last of Section 7.** It is not in the exploratory block. That block holds post hoc analyses of the released outputs, under a head sentence that counts five of them (RLD:29906). This test has its own data and its own commitment. Strike v2 §2.5's "These go in Part 2's exploratory and addendum block". RL-243 decision 4 (RLD:29913) is not touched.
+2. **No registered sentence, table or figure changes.** The additions outside 7.6 are OOS-PTR, OOS-ABS twice, OOS-LIM, and the events in Section 5.6 and `P1-AVAIL` (the commitment and the release record, with dates).
+3. **Section 5.5 and `P1-DEV-LIST` gain no row.** They list changes to registered analyses, and this is not one. Section 5.5 gains one sentence when the test is in: "Section 7.6 reports a test added after the release; its rules and its departures from the registered protocol are in its own addendum registration and change nothing registered." v2 §4's heading "Paper 1 §8.3" is wrong: 8.3 is "Failures and lessons". The DV list lives in the addendum registration.
+4. **RL-8 is amended for one sentence.** RL-8 (RLD:203) lets the title and abstract name only parts released at the scope freeze. I amend it for this test: OOS-ABS prints in the abstract, in every outcome, when the test is in. The title never names the test. Reason: if the new answer differs, an abstract that states the registered answer and says nothing more misleads; if it is the same, the sentence may not appear only then. One fixed sentence in both cases is the only form that does not depend on the outcome. **The abstract is Ed's.** He may instead keep RL-8 as it was, with no sentence about this test in the abstract in any outcome, by his words in RUN_STATE before the first OOS key release. After that release it does not change for this print. The conclusion's sentence is not optional.
+5. **The October extension registration is the precedent** and is followed: its own family, never added to the registered one, its own labelled section, and a statement of when and why it was added (`docs/registrations/bytes_extension_models_2026-10-27.md`, rules 4 and 6, line 14).
+
+## D. The model set, the format, and what "format-derived bytes" means here
+
+### D.1 The set
+
+**Ruled: Nemotron-3.5-Lightning-30B-A3B-4bit, gemma-4-26b-a4b-it-4bit and GLM-4.7-Flash-4bit as the three MoE models; MiniCPM5-2B at 4 and 8 bits as the two dense models; Qwen3.6-35B-A3B-4bit as the reserve.** All are in the registered MLX affine format.
+
+**Why GLM and not LFM2.5.** The lead leans this way and has read the outputs, so I give my own reason. A model whose runtime implementation is known beforehand to differ from its vendor's can be discounted afterwards in either direction: blamed if it disagrees, dismissed if it agrees. A row that can be explained away whichever way it falls is a weak row, and that is true before any result exists. I read the difference (`lfm2_moe.py` at 0.31.3 against 0.32.2): the pinned router takes a softmax and adds the expert bias to the scores it both selects and weights with; the vendor's uses sigmoid scores and the bias for selection only. The same four of 32 experts' worth of bytes is read per token, so I do not expect it to move the energy. But "we do not expect" is the sentence a referee will not accept about one row in three.
+
+**The cost, stated.** The three ratios become 0.103, 0.120 and 0.152. All sit just above the registered 0.045 to 0.0996, and the three models are close in both predictors (b about 1.9 to 2.5 GB, R about 14 to 18 GB). The test now asks about neighbouring ratios on other lineages. It no longer has a model near 0.2 or one with a resident size near 9 GB. OOS-0's second paragraph says this and names the model set aside, who preferred the change and who made it.
+
+**GLM-4.7-Flash's row for v2 §1.1** (fork, from the v2 seat's header fetch and a re-run of its planning wrapper):
+
+| Slot | Repo @ revision | Released: upstream / mlx-community | Payload / all files (bytes) | Type, format | k/E | W (GB) | R (GB) | W/R | KV plan (GB) | b plan (GB) | R − b plan (GB) | Builder |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| MoE | `mlx-community/GLM-4.7-Flash-4bit` @ `1454cffb1a21737e162f508e5bc70be9def89276` | 2026-01-19 / 2026-01-19 | 16,852,441,819 / 16,872,850,407 | `glm4_moe_lite` (latent attention; layer 0 dense, layers 1 to 46 MoE), 4b/64g affine, no per-layer overrides, converted with mlx-lm 0.30.5 | 4/64 + 1 shared | 2.022554 | 16.852202 | 0.1200 | 0.12 (inferred, not run) | 2.15 | 14.7 | wrapper: family `glm4_moe_lite` and its tensor list |
+
+- Strict structural load on the pinned stack passes: 1,970 tensors, 47 `KVCache` (fork, re-run).
+- **Wrapper list (v2 §1.2 step 4; replaces the `lfm2_moe` list, and `lfm2_moe` leaves step 2's family set):**
+
+  > `glm4_moe_lite`: per layer, `self_attn.(q_a_proj|q_b_proj|kv_a_proj_with_mqa|embed_q|unembed_out).L`, `self_attn.(q_a_layernorm|kv_a_layernorm).weight` and `mlp.gate.e_score_correction_bias` → always_active.
+
+  That is 845 names and 298,140,672 bytes, all read for every token. `kv_b_proj` is not stored and is not on the list. The frozen patterns already classify the routed experts, the shared expert, the router weight, layer 0's dense block, `o_proj`, the norms, the embedding and the output layer, and a fork checked each of those against the forward pass.
+- A header fixture for GLM is added to B1's tests. It must reproduce W 2,022,553,728 and R 16,852,202,496.
+- v2 §1.2's Nemotron list is right as written: implemented literally, it matches every refused name (fork).
+
+### D.2 Is "format-derived bytes" stretched?
+
+**The definition is not.** Registration §1 and §4 define b as the stored sizes of the tensors a model uses for one token plus the cache, read from the model files, and R as all loaded weight storage. No sentence limits either to a family or a weight format. The October extension registration already named a Nemotron MoE as a second-family test counted "by the registered manifest script".
+
+**The builder is, in two ways.**
+
+1. **It cannot classify these models.** The frozen script refuses all three families by name (`bm:27`, `bm:145`) and refuses unknown tensor names (`bm:139`). For Nemotron it accepts three names of 729. For GLM it refuses 845. For Gemma 4 it needs a list, an alias for k and a new `not_loaded` pattern (`embed_vision.*`). So W for these three models comes from a classification written after the release. I read the arithmetic (`bm:142-175`): once a name has a class, nothing else is new. A fork read the pinned runtime's forward pass for each family: each gathers only the top k experts' weights per token (`switch_layers.py:75-87`), each runs its shared expert or dense block on every token, and nothing evaluates all experts and masks.
+2. **One registered cache rule does not fit Gemma 4.** KV is the mean of the cache size after prefill and after the last decode pass (`bm:206-211`). That is exact for a cache that grows by one position per pass. I read the pinned `RotatingKVCache`: a 2,048-token prefill stores all 2,048 positions, and the first single-token step trims the layer to 1,024. So for Gemma 4's 25 sliding layers the two snapshots are 2,048 and 1,024 positions, and the rule counts 1,536 where 511 of the 512 decode passes read 1,024. By my estimate from the planning figures that overstates b by roughly 0.1 GB, about 4%; the KV record will give the real figure. It does not touch the answer rule, which uses the resident line's overprediction; it can move Gemma 4's own `bytes` check.
+
+**What I rule on the second.** The frozen `kv` is applied unchanged, and its number is committed. No second KV is computed, because two candidate x values for one model is exactly the choice a commitment exists to remove. The paper states the rule's misfit and its size (OOS-B, second paragraph); both fills come from the KV record before any measurement. The addendum registration records that for these layers `occupied_length` exceeds `allocated_capacity` at the second snapshot, where registration §4 says the two coincide for the registered models.
+
+**What the paper must say** is OOS-B, whole: that the lists are new and how much of each model's W they decide; the four architectural differences; the Gemma 4 cache rule; and the runtime sentence.
+
+### D.3 The router check, so the reason for setting LFM2.5 aside is applied to all three
+
+A fork diffed 0.31.3 against 0.32.2 for the three families and the shared switch layer: no change to routing, scoring or normalisation in the affine path. Nobody has compared the three routers with their vendors' reference code. LFM2.5's difference was found only because a later release happened to fix it. So:
+
+> Gate 1 compares, for each of the three MoE families, the pinned runtime's routing (score function, use of the bias, selection of the top k, weighting, the shared path) and every configuration key it ignores with the vendor's reference implementation. A difference in routing is treated as LFM2.5's was: the model is replaced by the reserve before the commitment, and the paper names it. A second such model comes to the research lead. Other differences are listed in the addendum registration and in `P1-BY-OOS-ROUTER`.
+
+Nemotron's configuration sets `moe_shared_expert_overlap`, `use_mamba_kernels` and `mamba_ssm_cache_dtype`, which the pinned runtime ignores (fork). The gate says what each does in the vendor's code.
+
+### D.4 The DV list (v2 §4)
+
+- **DV7** is struck (amendment 5).
+- **DV8** becomes: "Models are downloaded once per pack at the pinned revision and kept on disk from pass 1 to pass 2; C4 pins check the file hashes."
+- **DV11** becomes: "D2 is a second application of the registered rule to new models, not the registered answer. D3 is a listing. D6 is description."
+- **DV12** becomes the reserve rule of amendment 2.
+- **DV15** becomes: "LFM2.5-8B-A1B, the design's first choice at the highest ratio, was set aside before the commitment because the pinned `lfm2_moe` router differs from the vendor's (mlx-lm #1354). GLM-4.7-Flash took its place. The change was offered by the blind design seat, preferred by the lead, who had read the registered outputs, and ruled by the research lead, who had not."
+- **New DV16:** the extent of the new classification (the `P1-BY-OOS-NEWBYTES` figures).
+- **New DV17:** the Gemma 4 cache rule (§D.2).
+- **New DV18:** the KV runs' durations were seen before the commitment and set the session lengths.
+- **New DV19:** the test was decided after the release by people with access to the results.
+
+## E. The gate
+
+The rule is RL-230 §5.1 (RLD:28846): one executing, fresh seat of a top-tier model that neither built the thing nor wrote the spec it is judged against. Here Sol builds. Opus 5.5 wrote both designs. This ruling adds spec, so Fable 5.2 and Mythos 5.2, which are one model, are spec authors too. v2 §5.2's "the seat is Fable 5.2 or Mythos 5.2" is therefore replaced.
+
+1. **Gate 1, before the commitment merges: one fresh executing Gemini 4 Neon seat.** It is the third family and has reviewed in this project today. If no Neon seat can report by Mon 12-07 12:00 PST, a GPT 6.2 Astra seat serves, and the PR record says it shares a vendor with the builder. If neither can, a Fable 5.2 seat serves as a recorded exception to RL-230 §5.1, with the words "shares its model with the research lead's ruling on this design". An Opus seat does not serve as gate 1: the name lists are Opus's, and they are the item where an independent reading matters most.
+2. **What gate 1 executes** (about 3 to 4 h):
+   - the wrapper: the ten registered rows re-derive identically; the five fixtures reproduce W and R; an unknown name and a cross-family name refuse; each list entry's class is checked against the pinned runtime's forward pass;
+   - the router comparison of §D.3;
+   - the predictions: every committed bytes and resident number recomputed from the public stage-1 file and the OOS manifest with the gate's own few lines, not B4's, and compared bit for bit;
+   - the kit: `$M` differs from `1aca17e27` only in the listed configuration paths; group `bytes`; stage `heldout`; one synthetic launch to close that shows the OOS root's own keys and withheld rows;
+   - the registration document carries §B.3 byte for byte (a diff, not a reading);
+   - the ordering-proof command, run against main with a past instant.
+3. **Gate 2, before the first OOS key release: one fresh executing seat under the same rule, about 1.5 h.** It runs the adapter's equivalence on the synthetic world, plants a fault against each assertion of amendment 7 and each refusal in B5's list, and checks that the release record's schema admits no value.
+4. **No second round** unless a finding touches a committed number, D1, D2 or a name list.
+5. **The PR record names the builder's model** whatever the trailers say (RLD:29796), and names which review is the gate before it starts.
+6. **This seat's forks are not a gate.** Their reading of the routing code and of GLM's names is a spec author's reading.
+7. **The paper fill** for `P1-BY-OOS-*` is reviewed as PR #994's is. Branches are chosen from the output's fields. The lead has read the registered outputs, so no branch, sentence or placement is left to the lead's choice; §B.3 leaves none.
+
+## F. Cuts, and three additions
+
+**Cut:**
+1. The pooled six-MoE count (D3's counts, OOS-P6) and its code.
+2. The matched-bytes contrast (D5, OOS-M). The pair's contrast is reduced to a table note.
+3. Substitution after the commitment, with the reserve's pack variants, sizing rows and loop orders. The reserve's download (20.4 GB) and KV run happen only if it is needed.
+4. v2 §5.3's rule "Wed 12-09 06:00 … drop the dense pair; s7 and s8 become single-MoE packs". It changes pack composition after the commitment and needs a second kit. After the commitment only the clock removes a session: `end_t0_before` stands, an unstarted pass-2 session is lost, and its models carry *one pass*. All three pass-1 sessions come first, so the answer needs only those.
+5. The adapter (B5) leaves the commitment's critical path. It is needed before the first key release, about Thursday night, and has its own small gate.
+6. The second seat's re-run (amendment 8).
+7. The new blinding group (amendment 5): one new thing fewer to build, test and disclose.
+8. Per-pack delete and re-download between passes. Files stay on disk from pass 1 to pass 2, as Ed approved.
+9. Any new figure, and the per-pass rows in the paper.
+
+**Added, each small:** the router comparison in gate 1 (about 1 h); D6, a listing that needs no MBP time and is skipped if the public file lacks the fields; the two Gemma 4 fills, which come from the KV record.
+
+**The dense pair stays.** Without a dense model from another vendor, an `active` answer on the new MoE models could not be told from a general shift between model families, since the resident line would overpredict in both cases. The pair is the only thing in the test that guards against over-reading agreement, and it costs about 6.5 h of 58.
+
+**The date.** With these cuts the path is: this ruling → B1 → KV gap (five models) → manifest → predictions → gate 1 → commitment on main by Tue 12-08 10:00 → six sessions → gate 2 → key release → record. A fork's calendar with GLM in the first pack ends late Thursday (programmed span 30.1 h against v2's 29.7 h); the three extra smokes of amendment 11 push that into the first hours of Friday, still before the 16:00 limit. One N1 slip of 10 h still leaves all pass-1 sessions inside the window.
+
+## G. The lead's leanings 2 to 5
+
+**2. Offload.** Endorsed, and item 723 has overtaken it: Ed's order of about 11:55 raises the free-disk target to 130 GiB and makes more roots eligible. Three conditions, none paper-bound.
+- **Item 723 makes `/Users/edr/night-b6` eligible for offload, and v2 puts the OOS loop root and its sessions under that root.** Before any offload of that root, the OOS item names as inputs, under item 723's exception, the OOS loop root, the sessions root, the desk summary tool under `night-archive` and anything else the OOS run reads there. OOS session directories are never offloaded before the release record is on main.
+- **The download total changes with GLM.** Figures are a fork's, from v2's sizing script with GLM's row, and are planning figures.
+
+  | Scheme | Transfer | Free disk needed, counted before any OOS model is on disk |
+  |---|---|---|
+  | Re-download per pack (v2 §3.3) | 144.7 GB without the reserve | 113.5, 110.0 and 91.1 GiB before each pack's download |
+  | **Keep from pass 1 to pass 2; KV-gap copies deleted; no reserve** | **108.3 GB** | peak **128.2 GiB** at the second pack's arms |
+  | Download once at the KV gap and keep to DONE | 54.1 GB | 145.8 GiB at the first arm |
+
+  The middle row is inside the 113 GB Ed approved only because the reserve is no longer downloaded by default; with it the total is 128.7 GB. Its peak is 1.8 GiB under item 723's target. The lead either has the magistrate offload a few GiB past the target before the second pack arms, or deletes the first pack's files after its pass 1 and asks Ed for the 19.6 GB that re-downloading them costs.
+- The first pack with GLM needs 113.5 GiB before its download, against v2's 103.5.
+
+**3. Size sessions from timed KV runs.** Endorsed. An overestimate is safe. The durations are disclosed (DV18, OOS-0) and are never a reason to drop a model (amendment 3).
+
+**4. N1 keeps priority.** Endorsed. The OOS never holds an N1 span. If N1 slips, the OOS loses pass-2 sessions by the clock and nothing else changes.
+
+**5. Stop and rule on an OS build change.** Endorsed, at two points. If `sw_vers` at the KV gap is not the registered sessions' build, stop before the commitment and bring me both build strings. If the build at any arm differs from the build at the KV gap, hold at NEXT and bring me the strings; that is a structural stop and reads no energy. Automatic updates stay off for the reservation. `P1-BY-OOS-OS` has a form for either outcome.
+
+## What comes back to me
+
+Nothing on the clean path. These do:
+- a second primary MoE failing before the commitment, or a second router difference;
+- an OS build that differs, at the KV gap or at an arm;
+- a hardware identity that differs or is missing (`P1-BY-OOS-HOST`);
+- an adapter refusal after the key release (OOS-R0), before anything is re-run;
+- a release record that was on main and was removed or changed;
+- any wish to change the roster, a rule or a sentence after the commitment;
+- a capture found running during the KV step.
+
+## For Ed, plainly
+
+The test is worth running and is sound. Three new MoE models from NVIDIA, Google and Zhipu, and one small dense model at two bit widths, get their predicted energies locked on main before any of them is measured. I took GLM over LFM2.5 because the pinned runtime runs LFM2.5's router differently from its vendor, which would let anyone discount that row whichever way it fell; the price is that all three new MoEs sit just above the registered ratios, and the paper says so. Whatever the new models show, the same sentence goes beside the registered answer in the abstract and the conclusion. If you would rather the abstract not mention the test at all, say so in RUN_STATE before the keys are released; after that it is fixed. The paper will say the test was decided after the results were out, by people who had them. Under the 130 GiB target the disk has about 2 GiB to spare at one arm, and the downloads fit your 113 GB only because the reserve model is fetched only if needed.
+
+## Checked, and not
+
+- **Read or run by me:** v2 and its report whole; the stopped seat's findings; RL-237, RL-239, RL-243 whole, RL-244 to the end of §B, RL-201 §2, §4 and §5, RL-230 §3.3, §3.4, §3.8, §5.1 and §5.2, RL-8; the frozen estimator's `h1_point`, `active_or_resident`, `h1_checks`, `evaluate`, `reduce_models`' family argument, `neg8_inputs` and `read_predictions`; the frozen builder's `classify`, `headers` and `kv`; the pinned `RotatingKVCache`; the `lfm2_moe` router diff; the three group-literal lines and `blinding.py:185-189` at `1aca17e27`; the release tool's diff between lineages; `b6_loop.py`'s argument parser; RUN_STATE item 723; the v2 seat's evaluated header rows.
+- **From forks, not re-run:** GLM's revision, sizes, refused names and strict load; the routing reads for the three families and the shared switch layer; the 0.31.3 to 0.32.2 diffs for those families; the sizing and calendar with GLM; the prior-measurement search; RUN_STATE items 654 and 713; the paper's heading tree and slots on main and at PR #1005; the October extension registration's rules; the activity endpoint's row shape.
+- **From the stopped seat's fork, not re-run:** what the two harvest and acceptance paths do; six smokes; `open_packs`; the generator's limits; pack-name prefixes.
+- **Not checked:** the vendors' reference routers (ordered for gate 1); any forward pass, tokenizer load or real KV run; whether the stage-1 file holds the reference fields D6 needs; the MBP itself (disk, what lives under `night-b6`, OS build); the hardware identity field in session records; whether the registered sessions avoided 02:00 to 02:35; the release date of 3 December beyond the design's statement of it (the paper fills it from `P1-RELEASE-BYTES`); PR #1005's branch texts beyond what RL-243 quotes.
+
+## Blind status
+
+I opened no custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value data, nothing under `docs/bytes/stage1/` or the release directory, and no look output. I do not know the registered answer or any BYTES energy. The rulings were read through a digit mask that keeps ruling, section, item and date numbers. The estimator source shows the registered family sizes, which are design constants. RL-201 told me the known-bytes instrument test's branch, which is registered text and not a BYTES energy. A fork read `paper1.md` with decimals masked, after counting that Part 2's slots are unfilled on main and at PR #1005, and reported headings, slot ids and design sentences only. Public RUN_STATE gave free-disk figures. This report carries no lead-only value.
+
+**Scope.** No commit, push or ssh. Network: `git fetch` of the public repository, and a fork's anonymous Hugging Face metadata and public mlx-lm source reads. Writes are under this seat's `tmp/`, and this file. The only processes touched were my own.
