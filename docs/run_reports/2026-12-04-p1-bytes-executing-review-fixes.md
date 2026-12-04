@@ -48,7 +48,8 @@ addresses both LOWs and the three layout nits.
   Opus N9 and N12 mutations each triggered assertion failures.
 - NITs. Clear the S1 tick labels and Figure B axis title from their notes.
   Add an H1 arrow key and give signed nonpositive values space above the
-  caret. The print-size checks cover the note gaps and the caret offset.
+  caret. The print-size checks cover both note gaps and the clearance
+  above and below a long negative label.
 
 The focused builder rerun passed 19 figure tests with Matplotlib 3.11.2
 and 14 synthetic PDF tests with Pandoc and the review's cached Tectonic

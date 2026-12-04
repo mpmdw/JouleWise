@@ -25,7 +25,7 @@ CAPTION_TEMPLATES = ("bytes-h1.caption.md", "bytes-h2.caption.md")
 PRINT_SIZE = (6.55, 4.40)
 PRINT_FONT = 7.5
 MARKER_SIZE = 5
-FLOOR_STRIP = .35
+FLOOR_STRIP = .365
 # Shape and position distinguish the series even in grayscale.
 STYLES = {
     "measured": ("Measured", "#222222", "o"),
@@ -354,7 +354,7 @@ def _draw_interval(ax, x, interval, series, gid, *, filled, floor_strip):
         ax.plot(x, .028, marker=CARETDOWN, color=color, ms=6, zorder=5,
                 transform=transform, gid=f"{gid}:nonpositive")
         value = f"{interval.center:.6f}".replace("-", "−")
-        ax.annotate(value, (x, .028), xycoords=transform, xytext=(0, 6), textcoords="offset points",
+        ax.annotate(value, (x, .028), xycoords=transform, xytext=(0, 5), textcoords="offset points",
                     rotation=90, ha="center", va="bottom", fontsize=PRINT_FONT, color=color, zorder=6,
                     gid=f"{gid}:nonpositive-value")
         return

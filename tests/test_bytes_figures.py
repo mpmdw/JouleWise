@@ -509,7 +509,7 @@ class BytesFigureRenderTest(unittest.TestCase):
         rail, dc, rest = self.analysis.panels
         first, *remaining = rest.held_out
         prediction = replace(first.predictions["resident"], interval=figures.Interval(0, -.02, 0), log_ratio=None)
-        row = replace(first, measured=figures.Interval(-.002, -.01, .04),
+        row = replace(first, measured=figures.Interval(-12.345678, -15, .04),
                       predictions={**first.predictions, "resident": prediction})
         variant = replace(self.analysis, panels=(rail, dc, replace(rest, held_out=(row, *remaining))))
         with rc_context({"text.parse_math": False}):
@@ -519,7 +519,7 @@ class BytesFigureRenderTest(unittest.TestCase):
         self.addCleanup(self.plt.close, fig_a)
         ax = fig_a.axes[0]
         renderer = fig_a.canvas.get_renderer()
-        for name, value in (("measured", "−0.002000"), ("resident", "0.000000")):
+        for name, value in (("measured", "−12.345678"), ("resident", "0.000000")):
             lines = _artists(ax.lines)
             mark = lines[f"{first.model}:{name}:nonpositive"]
             self.assertEqual(mark.get_marker(), CARETDOWN)
@@ -529,6 +529,8 @@ class BytesFigureRenderTest(unittest.TestCase):
             self.assertEqual(label.get_rotation(), 90)
             self.assertGreater(label.get_window_extent(renderer).ymin, mark.get_window_extent(renderer).ymax)
         edge = _artists(ax.lines)[f"{first.model}:measured:interval-cut"]
+        measured_label = _artists(ax.texts)[f"{first.model}:measured:nonpositive-value"]
+        self.assertGreater(edge.get_window_extent(renderer).ymin, measured_label.get_window_extent(renderer).ymax)
         self.assertEqual(edge.get_marker(), "v")
         self.assertEqual(edge.get_markerfacecolor(), "white")
         self.assertNotIn(f"{first.model}:resident:interval", _artists(ax.collections))
