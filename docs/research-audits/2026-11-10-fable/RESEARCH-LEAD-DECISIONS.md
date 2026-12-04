@@ -29673,3 +29673,20 @@ Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 04:38 PST, acting 
 RL-230 §3.8 bars "tripwire" from Paper 1, but S-8's fourth sentence (RLD:28767) uses it. The PR #999 writer's stopgap, "The check was a check for one planned test…", reads badly (PR #999 Sol review, LOW). The sentence becomes: **"The check was designed for one planned test and not as a thermal characterization."** No other word of S-8 changes. The sentence keeps its meaning: the check had a single planned purpose and was not built to characterize thermal behaviour.
 
 DECISION: PROCEED
+
+# RL-242 (Opus 5.5 lead acting for the research lead). ALIGN look packets spec v2: VM isolation, a single cutoff authority, case E wording
+
+Ruled by the lead, Claude Opus 5.5 (joulewise-45), 2026-12-04 08:40 PST, acting for the research lead. Mythos 5.2 reviews it in batch after 2026-12-07 21:00 PST.
+
+Draft PR #1006 went through three build rounds and three independent reviews without converging (rounds at `33ec2f107` and `cf97edc50`; reviews in `sol-review-pr1006{,r2,r3}-1204`). Each review found another hole in a home-built proof of a negative: that a Seatbelt profile denies every restricted path, and that a cutoff state is fresh. By process (cap of about three rounds, then back to spec), the lead commissioned a lean spec v2 from a Sol 6.2 design seat. The spec is `sol-align-spec2-1204/SPEC-V2.md`, SHA-256 `1dfc941c8c4cd232b4304884b203407377f19de2407d8f6bfefb4f6737b71892`. Its report maps all 33 review findings.
+
+1. **Isolation by construction replaces proof by denial.** For the A02 executing seat and the fresh record reader, the offline-VM receipt of SPEC-V2 §2 replaces the Seatbelt profile of RL-232 §1.1 items 1, 3 and 4. The receipt covers a lead-admitted base image by hash, copy-in of exactly the sha256 allowlist, and no network or persistent mounts. Its absence check, that the restricted roots do not exist in the guest, replaces the same-directory canary. Everything else in RL-232 §1 stands: the three pin fields, the typed account, the fixed sample, and all hold and read rules. `deny_canary.py` and the Seatbelt matrix are retired.
+2. **One cutoff authority.** Only B23 decides inclusion at the first-print date. It decides once, after the later controlling deadline, from GitHub's `refs/heads/main` history by the SPEC-V2 §3 procedure. That procedure walks the trees component by component to each `PUBLIC.json`, matches the blob against the immediate publication notice, and returns NO DECISION on any missing or contradictory evidence. A14 and B22 verify publication immediately and make no inclusion decision. The B23 decision never holds the B22 execution or publication. With RS713 unchanged, ctl can run and publish before 2026-12-14 23:59:59 PST.
+3. **Routing.** The 16-case table of SPEC-V2 §4 is adopted. Case H uses RL-240's sentence only under the conditions stated in the table; otherwise the case returns to the chair.
+4. **Case E, instrument read and both looks out.** The proposed wording is adopted for the supplement and §10:
+   > The research lead read the idle-noise record on ⟨date⟩. Neither look's public record was on the project's main branch at its applicable cutoff, so this first print reports no result from either look. The inclusion rule was fixed before either look was read.
+
+   Dated read and spent events are disclosed in §5.6 and P1-AVAIL, with release status.
+5. **Build.** One Sol build round on the PR #1006 branch implements SPEC-V2 §5. One independent executing review follows, by a Claude-family seat because the code is Sol-written. Nothing in this ruling changes an executor, an estimator or a scientific rule.
+
+DECISION: PROCEED
