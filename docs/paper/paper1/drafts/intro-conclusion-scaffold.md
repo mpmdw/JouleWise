@@ -1,16 +1,17 @@
 <!--
 SCAFFOLD FOR ED. NOT MANUSCRIPT TEXT AND NOT A FILL SOURCE.
-Written 2026-12-04 by an Opus 5.5 writer seat (Paper 1 gap survey, task 1); round 3 after two Sol 6.2 reviews of
-PR #1004, RL-239 and RL-240. Ed owns the final introduction and conclusion (RUN_STATE item 256b, E3). This file
-changes nothing in paper1.md. build_fill_index.py scans only paper1.md and variants/tier*.md, so every {{FILL: ...}}
-below names a manuscript id (or, for P1-BY-AR-MISSES, the id RL-239 adds) and adds no site.
+Written 2026-12-04 by an Opus 5.5 writer seat (Paper 1 gap survey, task 1); round 4 after three Sol 6.2 reviews of
+PR #1004, RL-239 to RL-241, and the lead's round-4 instructions. Ed owns the final introduction and conclusion
+(RUN_STATE item 256b, E3). This file changes nothing in paper1.md. build_fill_index.py scans only paper1.md and
+variants/tier*.md, so every {{FILL: ...}} below names a manuscript id (or, for P1-BY-AR-MISSES, the id RL-239 adds)
+and adds no site.
 -->
 
 # Paper 1 introduction and conclusion: a scaffold for Ed
 
-4 December 2026, round 3 · Opus 5.5 writer seat · manuscript `docs/paper/paper1/paper1.md` at `1e77a4f71`
+4 December 2026, round 4 · Opus 5.5 writer seat · manuscript `docs/paper/paper1/paper1.md` at `1e77a4f71`
 (unchanged since the gap survey's `e8ebbb1dd`, so its `P:` line numbers hold there) · rulings
-`audit/2026-11-10-fable` at `80b0b0b06`
+`audit/2026-11-10-fable` at `a3146cc11`
 
 **Main has moved.** PR #991 ("Paper 1: fill BYTES release and registration metadata") merged as `cf0691f54` after
 this scaffold's base. The writer did not open `paper1.md` at that commit. Every `P:` locator below refers to
@@ -29,7 +30,7 @@ scaffold." The sections are:
 output of the instrument and control looks. I read the following:
 
 - Paper 1's public text at `1e77a4f71`, including Part 1's released results;
-- the ruling log, including RL-237 to RL-240;
+- the ruling log, including RL-237 to RL-241;
 - the frozen BYTES evaluator's code (`joulewise/bytes_analysis.py` at `8a5496581`, the `evaluate` function);
 - the research lead's framing note behind PR #948, the gap survey and both PR #1004 reviews;
 - section 5 of the three simulated reviews;
@@ -43,13 +44,13 @@ custody, energy, transcript, key or sealed source.
 
 - `[§4.1]`, `[App. C, Short prefill]` and `[RL-201 §3.1]` cite the source of the claim before them. On adoption,
   convert them to "(Section 4.1)" or delete them. `P:n` is a line of `paper1.md` at `1e77a4f71`. `RLD:n` is a line of
-  the ruling log at `80b0b0b06`.
+  the ruling log at `a3146cc11`.
 - `{{FILL: <id> | …}}` marks a manuscript slot, copied with its id and gloss unchanged. `P1-BY-AR-MISSES` is RL-239's
   new slot. PR #994 and the Part 2 writer add it, and it is not in `paper1.md` at this base.
 - `⟨…⟩` marks a field or sentence rendered later from the record or ruling named beside it. It is not a FILL id.
 - `‹KEEP …›` marks a sentence that stays verbatim in `paper1.md` because a fill checker pins it. It is cited here by
   line, not copied.
-- `‹NEEDS RULING›` marks a state that no ruling yet covers.
+
 
 No result number appears in this file. Design facts (model names, token counts, dates) appear only where the paper
 already states them.
@@ -64,12 +65,12 @@ the records.
 
 | | Part 1 (Sections 4 to 6) | Part 2, BYTES (Section 7) |
 |---|---|---|
-| Question | how much energy the sampler's records assign to each phase of one request, and with what timing and repeatability diagnostics [§1.1; §4] | how well three proxies (format-derived bytes read per decode forward pass, resident size, decode time) predict energy per decode forward pass on this roster [§7.1] |
+| Question | how much energy the sampler's records assign to each phase of one request, and with what timing and repeatability diagnostics [§1.1; §4] | how well three proxies (format-derived byte count per decode pass, resident size, decode time) predict energy per decode forward pass on this roster [§7.1] |
 | Use of the power records | a reported phase has at least three records of support; a phase with less is refused [§4.1] | decode energy divided by a count of forward passes; nothing inside a decode step is assigned [§7.2] |
 | Method | assignment by time overlap under the held-average reconstruction, an allocation and not a measured physical split [§4.1] | prediction: one frozen line per proxy, fitted on three dense models, compared with seven held-out models [§7.2; §7.3] |
 | What is printed | an interval; an attribution floor; a detection floor, which is a registered session-specific decision threshold; dominance ratios, which are point diagnostics [§4.3 to §4.6] | for each held-out model with a computed point at a boundary where the frozen fit lines exist: a registered word with its literal directional reading. Over the MoE models: an active-or-resident answer with each model's misses. H2 fits [§7.3; RL-239] |
-| Where the alternatives separate | 1.7B against 8B in each phase, interleaved in one contrast session [§4.8] | the three MoE models, where the bytes and resident lines separate because format-derived bytes read per pass are far below resident size [§7.1; Table 7] |
-| Protection | estimators, exclusions and fixed sentences registered before the data, with dated departures disclosed; blinding to a recorded release; a registered replication; an independent recomputation of the core arithmetic from recorded inputs, with limited coverage [§1.2; §5.4 to §5.7] | registration; secret factors; held-out rows withheld; lines fitted on the released fit set and committed before any held-out energy was unblinded; public per-stage timestamps and one disclosed timing read; an independent twin under a registered comparison bar [§7.3; §8.3; RL-201 §3.1–§3.2] |
+| Where the comparison looks | 1.7B against 8B in each phase, interleaved in one contrast session [§4.8] | the three MoE models, whose format-derived byte counts per decode pass are far below their resident sizes. That gap is the reason to look there; whether the fitted predictions separate is shown only by the recorded comparisons [§7.1; Table 7] |
+| Protection | estimators, exclusions and fixed sentences registered before the data, with dated departures disclosed; blinding to a recorded release; a registered replication; an independent recomputation of the core arithmetic from recorded inputs, with limited coverage [§1.2; §5.4 to §5.7] | registration; secret factors; held-out rows withheld; lines fitted on the released fit set and committed before any held-out energy was unblinded; public per-stage timestamps and two disclosed timing reads; an independent twin under a registered comparison bar [§7.3; §8.3; RL-201 §3.1–§3.2] |
 
 Limits on the framing:
 
@@ -126,25 +127,24 @@ replication repeats them later [§4.8; §5.3; §5.4]. An independent recomputati
 recorded inputs, with limited coverage [§5.7].
 
 **A.5** Part 2, BYTES, a predictive stress test, compares decode-energy predictions from three proxies on this roster:
-format-derived bytes read per forward pass, resident size in memory, and decode time [§7.1]. The bytes and resident
-predictions separate most on mixture-of-experts models, whose format-derived bytes per pass are far below their
-resident size [§7.1; Table 7]. Frozen lines fitted on three dense models predict seven held-out models, three of them
+a byte count per decode pass calculated from the model format, resident size in memory, and decode time [§7.1]. On
+mixture-of-experts models that count is far below resident size, the reason to look there for separated predictions
+[§7.1; Table 7]. Frozen lines fitted on three dense models predict seven held-out models, three of them
 mixture-of-experts, each with a fit-cell endpoint envelope (registered term: prediction interval) that propagates
 fit-point uncertainty only [§7.3; RL-239 item 3]. The comparison runs at the processor rails, the battery-adjusted DC
-input (meter plus battery term) and the rest, a derived residual of DC input minus rails [§3.2; §7.2]. A held-out
-model with a computed point, at a boundary where the frozen fit lines exist, receives a registered word, printed with
-which envelopes overlap its measured interval and the direction of each miss [§7.3; RL-239 item 2]. Overlaps and
-misses bear on each proxy's predictive use on this roster, not on which physical traffic sets the energy [RL-239 item
-2].
+input (meter plus battery term) and the rest, a derived residual of DC input minus rails [§3.2; §7.2]. Where a
+held-out model has a computed point and the frozen fit lines exist, it receives a registered word with the envelopes
+it overlaps and the direction of each miss [§7.3; RL-239 item 2]. Overlaps and misses bear on each proxy's predictive
+use on this roster, not on which physical traffic sets the energy [RL-239 item 2].
 
 **A.6** Both parts fixed their estimators, exclusion rules and decision rules before the data they govern, and
 disclose dated departures [§1.2; §5.5]. In BYTES, energies were hidden behind secret factors and held-out rows
 withheld. The fit set's factors were released, the lines fitted on that set and committed on 12 November 2026, before
 any held-out energy was unblinded, as commit `569591e5` on a protected branch [§7.3; RL-201 §3.1]. Before the
-commitment, per-stage timestamps of every session were public, and a thermal-hazard diagnosis read one held-out
-model's per-request decode durations, with no energy or power field. That read motivated a pass-2 thermal window,
-registered before any pass-2 session and applied to every model [§8.3; RL-201 §3.2]. An independent twin, written from
-the registration alone, must match the analysis under a registered comparison bar [§7.3].
+commitment, per-stage session timestamps were public, and a thermal-hazard diagnosis read one held-out model's thermal
+timing, which motivated a pass-2 thermal window registered before any pass-2 session and applied to every model, then
+its per-request decode durations. Neither read opened an energy or power field [§8.3; RL-201 §3.2]. An independent
+twin, written from the registration alone, must match the analysis under a registered comparison bar [§7.3].
 
 **A.7** The paper makes four contributions.
 
@@ -153,7 +153,7 @@ the registration alone, must match the analysis under a registered comparison ba
 2. **A pre-registered, blinded measurement with a registered replication**: assigned gross rail energies for two
    models and two contrasts under a claims ladder (Sections 5 and 6). The replication's results are reported beside
    the primary block's (Section 6.8).
-3. **BYTES, a pre-registered comparison of decode-energy predictions from three proxies** (format-derived bytes read,
+3. **BYTES, a pre-registered comparison of decode-energy predictions from three proxies** (format-derived byte count,
    resident size, decode time) on seven held-out models (Section 7). ⟨R-3: one clause giving the registered outcome and
    its literal reading, under the C5 rules of section 4. No mechanism.⟩
 4. **An account of research run by AI agents** under human direction, with its controls and their failures (Section
@@ -179,16 +179,16 @@ interleaved quads. Each contrast was *direction supported* at claim level L2 und
 
 About 900 words without the markers, counting the shared contributions list. It has the same scope, contributions
 and footnote as candidate A, so it keeps the pinned strings of section 7, item 2. Candidate A opens with the question
-about inferences. Candidate B opens with the models on which two of the proxies separate. Round 3 removed its framing
+about inferences. Candidate B opens with the models on which two proxies' inputs differ most. Round 3 removed its framing
 of Part 1 as a precondition for Part 2: the two designs stand separately (section 0, limit 4).
 
 **B.1** A mixture-of-experts model holds many blocks of expert weights in each layer and uses a few of them for each
-token. By format-derived count it reads far fewer bytes per decode pass than it holds in memory [§2.3; §7.1]. On such
-models, a line predicting decode energy from format-derived bytes read and a line predicting it from resident size
-separate. Where a third line, from decode time, falls is left to the recorded comparisons [§7.1]. This paper compares
-those predictions on one Apple M3 Max laptop with its `powermetrics` sampler and an inline USB-C meter [§3.1; §3.2].
-The sampler gives one average for each record of roughly a tenth of a second [§3.1]. In a separate design, the paper
-also reports what such records support for the phases of one request.
+token. Its format-derived byte count per decode pass, calculated from the model files, is therefore far below its
+resident size [§2.3; §7.1]. That gap is the reason to compare there lines predicting decode energy from the byte
+count, from resident size and from decode time. Whether the fitted predictions separate is shown only by the recorded
+comparisons [§7.1]. This paper compares those predictions on one Apple M3 Max laptop with its `powermetrics` sampler
+and an inline USB-C meter [§3.1; §3.2]. The sampler gives one average for each record of roughly a tenth of a second
+[§3.1]. In a separate design, the paper also reports what such records support for the phases of one request.
 
 **B.2** A language model writes one *token* at a time. In *prefill* it processes the prompt and computes the first
 output token. In *decode* it produces each later token with one forward pass, which reads from memory the weights it
@@ -224,11 +224,12 @@ directional failure on all three mixture-of-experts models, not the other line's
 **B.6** The estimator, the rules that assign each word and the family sizes were registered in advance [§7.3].
 Energies were hidden behind secret factors and held-out rows withheld. The fit set's factors were released, the lines
 fitted on that set and committed on 12 November 2026, before any held-out energy was unblinded, as commit `569591e5`
-on a protected branch [§7.3; RL-201 §3.1]. Before the commitment, per-stage timestamps of every session were public,
-and a thermal-hazard diagnosis read the per-request decode durations of one held-out model, Llama-3.3-70B, with no
-energy or power field. The words are also stated without that model, and the read motivated a pass-2 thermal window
-that applies to every model [§7.5; §8.3; RL-201 §3.2; RL-201 §3.5]. An independent twin, written from the registration
-alone, must match the analysis under a registered comparison bar [§7.3].
+on a protected branch [§7.3; RL-201 §3.1]. Before the commitment, per-stage timestamps of every session were public. A
+thermal-hazard diagnosis read one held-out model's records, Llama-3.3-70B's: first the thermal level's timing relative
+to request ends, which motivated a pass-2 thermal window that applies to every model, then the per-request decode
+durations. Neither read opened an energy or power field, and the words are also stated without that model [§7.5; §8.3;
+RL-201 §3.2; RL-201 §3.5]. An independent twin, written from the registration alone, must match the analysis under a
+registered comparison bar [§7.3].
 
 **B.7** The paper makes four contributions. ‹Use the list of A.7 unchanged. Its item 2 holds two strings pinned by
 `fill_check_b6.py`.›
@@ -254,7 +255,7 @@ as it is:
 |---|---|---|
 | AB-1, P:30–33 (statistics review §5) | "We assign each record's energy … and we carry every source of timing uncertainty into the result: …" | "Under a held-average reconstruction we assign each record's energy to a phase in proportion to its time overlap with the phase, and we carry the registered timing terms into the result: a calibration with commanded GPU pulses before and after each measurement session, a fitted clock mapping, and a drift screen built from repeated reference requests. The result is gross processor-rail energy assigned to the runtime-stamped phase interval, on the sampler's reported scale; the calibration's transfer to inference edges was not tested." [M1; §4.1–§4.3; §4.7; §9] |
 | AB-2, P:34–37 | "the *detection floor* (the largest difference the instrument produces when nothing differs), and the *dominance ratio* (how much timing uncertainty enlarges the detection floor)" | "the *detection floor* (a registered, session-specific decision threshold built from differences between runs that do the same thing), and the *dominance ratios* (point diagnostics comparing the timing-widened floor with the point floor)" [M4; §4.5; §4.6] |
-| AB-3, P:42–45 | "… the registration requires three straight lines fixed on three dense models to be committed before seven held-out models … are unblinded." | "The second design, BYTES, compares predictions of decode energy per forward pass from three proxies on the same laptop: the format-derived bytes a model reads per pass, its resident size in memory, and its decode time. One line per proxy was fitted on three dense models after their factors were released, and the lines were committed on 12 November 2026, before any held-out energy was unblinded. Before the commitment, per-stage session timestamps were public, and a diagnostic read of one held-out model's per-request decode durations opened no energy or power field. Seven held-out models, three of them mixture-of-experts, test the lines at the processor rails, the battery-adjusted DC input and the residual rest." [§7.1–§7.3; §8.3; RL-201 §3.1–§3.2] |
+| AB-3, P:42–45 | "… the registration requires three straight lines fixed on three dense models to be committed before seven held-out models … are unblinded." | "The second design, BYTES, compares predictions of decode energy per forward pass from three proxies on the same laptop: a format-derived byte count per decode pass, calculated from the model files, the model's resident size in memory, and its decode time. One line per proxy was fitted on three dense models after their factors were released, and the lines were committed on 12 November 2026, before any held-out energy was unblinded. Before the commitment, per-stage session timestamps were public, and a thermal-hazard diagnosis read one held-out model's thermal timing and then its per-request decode durations, opening no energy or power field. Seven held-out models, three of them mixture-of-experts, test the lines at the processor rails, the battery-adjusted DC input and the residual rest." [§7.1–§7.3; §8.3; RL-201 §3.1–§3.2] |
 | AB-4, `P1-ABS-PART2` (P:47–50) | the slot | Render by the C5 rules of section 4. Each registered word or answer carries its literal directional reading and no removed mechanism ending [RL-239 item 4]. |
 
 The systems review's three §5 quotes are handled as follows:
@@ -279,11 +280,11 @@ named fill or record. Under RL-230 §3.1 (RLD:28660) the conclusion names neithe
 Their sentences are in section 5.
 
 **C1, the question and the two designs (drafted).** We asked which inferences about LLM inference energy a laptop's
-own power records, each roughly a tenth of a second long, support [§1.1]. The reported phases each have at least
-three records of support. For them, energy can be assigned by time overlap under a held-average reconstruction, with
-timing and repeatability diagnostics printed beside it [§4]. Nothing inside a decode step can be assigned from these
-records. Across models, we compared energy predictions from three proxies (format-derived bytes read, resident size
-and decode time), with lines committed before any held-out energy was unblinded [§7.1; §7.3].
+own power records, each roughly a tenth of a second long, support [§1.1]. The reported phases each have at least three
+records of support. For them, energy can be assigned by time overlap under a held-average reconstruction, with timing
+and repeatability diagnostics printed beside it [§4]. Nothing inside a decode step can be assigned from these records.
+Across models, we compared energy predictions from three proxies (format-derived byte count, resident size and decode
+time), with lines committed before any held-out energy was unblinded [§7.1; §7.3].
 
 **C2, Part 1's method and replication (drafted around a kept clause).** This replaces the unpinned opening of
 P:1967–1970 (systems review §5, quote 1):
@@ -308,8 +309,10 @@ It should not be strengthened. Its authority is in the comment at P:1981 [§6.3;
 
 **C4, the contrasts (kept).** ‹KEEP P:1984 verbatim, the branch 9.C sentence pinned by `fill_check_b5.py`
 (`CONCLUSION_9C`). It ends with the fixed sentence "Phase attribution is reported without a measured instrument
-phase-accounting check."› If Ed wants M1's "assigned" inside that sentence, its checker template changes in the same
-PR.
+phase-accounting check."› The sentence stays as registered, and its checker is not edited. M1's clarification goes in
+the next sentence: "Here, phase energy means energy assigned to each phase under the held-average reconstruction, an
+allocation rather than a measured split (Section 4.1)." A change to the registered sentence itself would need a
+wording ruling first.
 
 **C5, Part 2's result (reserved).** The slot is copied from P:1987, with the id and gloss unchanged:
 
@@ -327,20 +330,26 @@ These rules govern this slot and any Part 2 sentence that the abstract or introd
 3. **A boundary with no answer because an MoE model lacks a point** (6.5.A4). The slot says "no active-or-resident
    answer at ⟨boundary⟩". It does not report `mixed`, and it does not summarise the available MoE words as an answer
    [RL-201 §2.2, RLD:24809].
-4. **‹NEEDS RULING›: a boundary whose frozen fit lines do not exist.** If a fit cell is unavailable, the frozen
-   evaluator prints no H1 word for any held-out model in that group, even one with a computed point, and records the
-   answer as missing with the reason `H1 requires complete fit cells` (`joulewise/bytes_analysis.py` at
-   `8a5496581`, `evaluate`). Neither W6 nor A4 describes this state, because both speak of models without a point.
-   Print the recorded reason and send the wording to the lead.
+4. **A boundary whose frozen fit lines do not exist** (lead's ruling, round 4, 2026-12-04). If a fit cell is
+   unavailable, the frozen evaluator prints no H1 word for any held-out model in that group, even one with a computed
+   point, and records the answer as missing with the reason `H1 requires complete fit cells`
+   (`joulewise/bytes_analysis.py` at `8a5496581`, `evaluate`). At that boundary, print no H1 word for any model, give
+   the reason `H1 requires complete fit cells` verbatim, and report any computed held-out point descriptively only,
+   with no word, answer or overlap reading. W6 and A4 do not apply. This branch was not reached: the released analysis
+   has H1 answers at every boundary (lead, round 4).
 5. **The BY-LABEL-1 no-real-case clause stays in §7.5.** It prints once, at the end of §7.5's H1 words paragraph, only
    if no held-out model has pass status `no_pass` at any of the three boundaries in the stage-2 record on the first
    commitment [RL-201 §2.3]. It does not enter the abstract, the introduction or this slot.
 6. **Literal directional readings, no mechanism** [RL-239 items 1, 2 and 4].
    - Beside every word, give which envelopes overlapped the measured interval and the sign of each miss.
-   - Beside an answer, use RL-239's replacement text verbatim, followed by {{FILL: P1-BY-AR-MISSES | for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. C7-R below applies this to each answer.
-   - State the precedence rule: `active` is checked first, so it prints when both patterns hold. In that case the
-     reading is the one RL-239 gives: "measured energy per pass lay below what resident size predicts and above what
-     active bytes predict".
+   - Beside an answer, print RL-239's template for that answer after the branch's first sentence, which ends "beyond
+     the registered uncertainty." Each template carries `P1-BY-AR-MISSES` once, in place. Nothing is appended after
+     the template, and C7-R adds no second copy.
+     - `active` (6.5.A1): "The registered answer is therefore `active`. The answer records the resident-size line's failure on all three MoE models. It does not by itself show that the bytes line succeeded: {{FILL: P1-BY-AR-MISSES | for each MoE model, whether the bytes and time envelopes overlapped the measured interval, and the sign of each miss}}. When the bytes line also underpredicts all three, the registered rule still prints `active` (it checks the resident pattern first). The paper then reads the result as: measured energy per pass lay below what resident size predicts and above what active bytes predict."
+     - `resident` (6.5.A2): "The registered answer is therefore `resident`. The answer records the bytes line's underprediction. It does not by itself show that the resident line succeeded; {{FILL: P1-BY-AR-MISSES}}."
+   - The precedence reading in the `active` template is conditional. It describes the result only when both
+     directional failures hold: the resident envelope above and the bytes envelope below the measured interval for all
+     three MoE models. No sentence outside the template states it as an outcome unless the record shows both.
    - An answer can print while the competing line also misses, and `active` can print when only the time line
      overlaps (RL-239 item 1). Never present an answer as the success of the line it names.
    - Never restate a removed ending of 6.5.W1, W2, W5, A1 or A2.
@@ -362,15 +371,16 @@ These rules govern this slot and any Part 2 sentence that the abstract or introd
 **C6, how the Part 2 comparison was protected (drafted, plus one reserved sentence).** The fit set's factors were
 released and the three lines were fitted on that set. The lines were committed on 12 November 2026, before any
 held-out energy was unblinded [§7.3; RL-201 §3.1]. The evidence for that order is the commit history and GitHub's push
-log of a protected branch. Each guarded held-out step first appended a line naming the commitment to a journal on
-that branch. That evidence has two limits. The journal records admissions made through the guarded commands; it
-cannot show that a held-out file was never opened some other way, which is what custody is for. And the offline check
-replays saved evidence, so the third party is GitHub's branch history and push log [RL-201 §3.1; §8.2]. Part 1's
-primary energies for two of the fit-set models had been released four days before the commitment. The lines are
-computed from the fit set by an estimator whose digest was registered in October, with no analysis choice left open
-[RL-201 §3.1]. Before the commitment, per-stage timestamps of every session were public, and one held-out model's
-per-request decode durations were read in a thermal-hazard diagnosis that opened no energy or power field. That read
-motivated the pass-2 thermal window, registered before any pass-2 session [§8.3; RL-201 §3.2].
+log of a protected branch. Each guarded held-out step first appended a line naming the commitment to a journal on that
+branch. That evidence has two limits. The journal records admissions made through the guarded commands; it cannot show
+that a held-out file was never opened some other way, which is what custody is for. And the offline check replays
+saved evidence, so the third party is GitHub's branch history and push log [RL-201 §3.1; §8.2]. Part 1's primary
+energies for two of the fit-set models had been released four days before the commitment. The lines are computed from
+the fit set by an estimator whose digest was registered in October, with no analysis choice left open [RL-201 §3.1].
+Before the commitment, per-stage timestamps of every session were public, and a thermal-hazard diagnosis read one
+held-out model's pass-1 records twice. It read first the thermal level's timing relative to request ends, which
+motivated the pass-2 thermal window, registered before any pass-2 session, and then each request's decode duration.
+Neither read opened an energy or power field [§8.3; RL-201 §3.2].
 ⟨C6-TWIN: one sentence, rendered only from the filled `P1-BY-TWIN`. It says whether the analysis and its independent
 twin matched under the registered comparison bar, as judged by the corrected comparison program. It names the first
 comparison's stop and its attribution to the comparison program and to neither implementation (deviation
@@ -381,18 +391,17 @@ print.⟩
 phases with enough record support, a laptop's records can assign energy, and the assignment comes with timing and
 repeatability diagnostics that rest on an untested calibration transfer [§4.4 to §4.6; §9]. Inside a decode step they
 assign nothing. With model and runtime information added, they can still support a predictive comparison: lines from
-three proxies, committed before any held-out energy was unblinded, compared with held-out models among which the
-bytes and resident lines separate. The result is a statement about each proxy's predictive use on this roster, not
-about which physical traffic sets the energy [§7.1; §7.3; RL-239 item 2].
-⟨C7-R: per boundary, the registered answer under C5 rule 6, with RL-239's text verbatim and `P1-BY-AR-MISSES` after it
-in both answer branches.
+three proxies, committed before any held-out energy was unblinded, compared with held-out models that include three
+mixture-of-experts models, on which the byte-count and resident-size proxies differ widely. Whether the predictions
+separate there is shown by the recorded comparisons. The result is a statement about each proxy's predictive use on
+this roster, not about which physical traffic sets the energy [§7.1; §7.3; RL-239 item 2].
+⟨C7-R: for the rails and the DC input, the scope of C5's slot, the registered answer rendered with its C5 rule 6
+template. `P1-BY-AR-MISSES` appears once, where the template places it; C7-R adds no second copy.
 - `active` (6.5.A1): the resident-size envelope lay above the measured interval for all three MoE models. The answer
-  records the resident line's failure, not the bytes line's success. `P1-BY-AR-MISSES` gives, for each MoE model,
-  whether the bytes and time envelopes overlapped and the sign of each miss. When the bytes line also underpredicts
-  all three, add RL-239's precedence reading.
+  records the resident line's failure, not the bytes line's success. The template's precedence reading describes the
+  result only if the bytes envelope also lay below all three.
 - `resident` (6.5.A2): the bytes envelope lay below the measured interval for all three MoE models. The answer records
-  the bytes line's underprediction, not the resident line's success. `P1-BY-AR-MISSES` follows, as RL-239's A2 text
-  places it, with the sign of each miss.
+  the bytes line's underprediction, not the resident line's success.
 - `mixed` (6.5.A3): no general statement; each model's misses are printed.
 - No answer: C5 rule 3, or C5 rule 4 when the fit lines do not exist.
 If the rails and the DC input differ, say both. No mechanism.⟩
@@ -439,7 +448,9 @@ registered; description", and the heading goes to the research lead for review (
 - **A look that is in prints, whatever it shows.** The paper waits for the ruling that names its numbers.
 - **Moving the cutoff:** only by Ed's words in RUN_STATE, and only for a look whose reservation has not been made.
 
-**Which sentences, per look.** S-1 to S-8 are RL-230 §3.6–§3.7's fixed sentences (RLD:28733–28767). They are named
+**Which sentences, per look.** S-1 to S-8 are RL-230 §3.6–§3.7's fixed sentences (RLD:28733–28767), with one
+override: RL-241 (RLD:29669–29675) replaces S-8's fourth sentence with "The check was designed for one planned test and
+not as a thermal characterization." No other word of S-8 changes. They are named
 here, not copied, except for the short absent and late forms and RL-240's form, which carry no measured value. Each
 look's row is chosen by its own state. The other look keeps its own row.
 
@@ -533,9 +544,10 @@ exception beside it (lead, round 2; round-1 review finding 3).
 - **The ruled sequence:** the fit set's factors were released, the lines were fitted on that set, and the lines were
   committed before any held-out energy was unblinded. The estimator, not the realized lines, was registered in
   advance.
-- **The timing exception:** before the commitment, per-stage timestamps of every session were public, and one
-  held-out model's per-request decode durations were read and published in a diagnostic read that opened no energy or
-  power field. That read motivated the pass-2 thermal window [§8.3; RL-201 §3.2].
+- **The timing exception:** before the commitment, per-stage timestamps of every session were public, and a thermal-hazard
+  diagnosis read one held-out model's pass-1 records in two steps. First came the thermal level's timing relative to
+  request ends, which motivated the pass-2 thermal window. Then came each request's decode duration, which was
+  published. Neither read opened an energy or power field [§8.3; RL-201 §3.2].
 
 The framing's "before held-out data were read" is not used.
 
@@ -563,8 +575,9 @@ because the checkers count exactly one copy (section 7, item 2).
 1. **Chronology clause.** RL-47 A-1's standing rule (RLD:2056–2069): §1.2's chronology paragraph (P:95–99) survives in
    substance. Every change to the manuscript adds its own dated clause, including Ed's introduction and conclusion.
    The clause says what the writer could know, for example whether BYTES held-out results had been read.
-2. **Strings the fill checkers pin.** Each of these must appear exactly once in `paper1.md`. Rewording one means
-   changing its checker in the same PR.
+2. **Strings the fill checkers pin.** Each of these must appear exactly once in `paper1.md`, verbatim. Rewording one
+   needs a wording ruling first, and only then does its checker change, in the same PR. A clarification goes in an
+   adjacent sentence instead (C4).
    - §1.3 item 2: "**A pre-registered, blinded measurement with a registered replication**" (P:109) and "The
      replication's results are reported beside the primary block's (Section 6.8)." (P:112). Both are in
      `fill_check_b6.py` `S8_NEW`.
@@ -588,7 +601,8 @@ because the checkers count exactly one copy (section 7, item 2).
    §5.5].
 6. **Part 2 wording.**
    - Words only where a computed point and the frozen fit lines both exist (C5 rule 1). The no-word form follows C5
-     rule 2, the no-answer form C5 rule 3, and the missing-fit-lines state C5 rule 4, which awaits a ruling.
+     rule 2, the no-answer form C5 rule 3, and the missing-fit-lines state C5 rule 4, as the lead ruled in round 4 (an
+     unreached branch).
    - The BY-LABEL-1 no-real-case clause stays at the end of §7.5's H1 words paragraph (C5 rule 5).
    - Literal readings and no mechanism, everywhere [RL-239 item 4].
    - RL-239 narrowed five branch texts after its author had read the stage-2 outputs. It changes no word, estimator,
@@ -627,15 +641,16 @@ because the checkers count exactly one copy (section 7, item 2).
 
 - `paper1.md` at `1e77a4f71`: header, abstract, §1, §2, §3.1–§3.3, §4.1, §4.3–§4.6, §5.7, §6.4, §7 whole, §9, §11,
   Appendix C.
-- Ruling log at `80b0b0b06`: RL-7 (e)–(g), RL-8, RL-9, RL-47 A-1, RL-201 §§0–5, RL-230 §3, the RL-231 heading,
-  RL-235, RL-237, RL-239 and RL-240.
+- Ruling log at `a3146cc11`: RL-7 (e)–(g), RL-8, RL-9, RL-47 A-1, RL-201 §§0–5, RL-230 §3, the RL-231 heading,
+  RL-235, RL-237 and RL-239 to RL-241.
 - `joulewise/bytes_analysis.py` at `8a5496581`, function `evaluate` (code only; no record or output).
 - RUN_STATE items 256b (Ed's decisions E1–E6), 710–711 (event B and the tier call) and 713 (the cutoff).
 - `docs/bytes/TIER-CALL.md` (full registered report).
 - Commit `569591e5` metadata: authored 2026-11-12T19:59:19Z. RL-201 §3.1 gives the push as 20:00:59 UTC.
 - PR #948 and PR #991 metadata, and the research-lead design note PR #948 applied (22 November 2026).
 - Gap survey, 4 December 2026 (Sol 6.2), §§1, 2, 4 and 5.
-- The two PR #1004 reviews (Sol 6.2, both CHANGES_REQUIRED): ten findings in round 1, six in round 2.
+- The three PR #1004 reviews (Sol 6.2, all CHANGES_REQUIRED): ten findings in round 1, six in round 2 and six in round 3.
+- The lead's round-4 instructions (2026-12-04 06:57 PST), including the ruling on C5 rule 4.
 - `P1-REVIEW-FIXES.md` items A1, M1, M4 and P1.
 - The systems, measurement and statistics reviews, §5 only.
 - `fill_check_b5.py` and `fill_check_b6.py`, the pinned-string lists only. Neither checker was run.
