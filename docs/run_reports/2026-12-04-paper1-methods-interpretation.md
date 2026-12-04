@@ -142,3 +142,66 @@ definition and the §6 heading. The licence check also reads the released ledger
 branch rows), which completes the disclosure above.
 
 Tier: full, at the lead's direction (a `.py` file changed). Rows 1 and 5 wait for the Sol 6.2 (high) gate.
+
+## Round 3 (same day): fixes for the Sol 6.2 (high) review
+
+The lead's message of 03:58 PST passed on the independent review of head `e7e184856`. That review was a fresh
+Codex read at high effort; its verdict was CHANGES_REQUIRED, with eleven findings F1-F11. Each is dispositioned
+below. Line numbers are this branch's `paper1.md` after round 3 and after merging main.
+
+**Branch update.** Main moved twice: `bbc16b52f` (RUN_STATE 715) and `cf0691f54` (PR #991, BYTES release and
+registration metadata, which touches `paper1.md` and `fill_index.md`). Rebasing would rewrite pushed commits, which
+needs a force push, and the standing rules forbid that. Main was therefore merged into the branch, as PR #988 did.
+`paper1.md` merged without conflict. `fill_index.md` was regenerated, not hand-resolved. RUN_STATE.md, TASK_QUEUE.md
+and `docs/process/CURRENT.json` equal main's bytes. The set of lines this PR changes in `paper1.md` relative to main
+is the set it changed relative to the old base.
+
+| Finding | Disposition | Where (now) |
+| --- | --- | --- |
+| F1 (HIGH), L2 summaries | **Fixed.** §6.5 "What the contrasts license" and the §6.9 contrast bullet no longer restate the result as "used more". Each refers to the pinned branch 5.5.1 sentences and describes the gate's decision on *assigned* energy. Each carries the decision intervals, the boundary label, "one session" and kept of planned quads, copied from Table 5 (RL-4 i, iii, x), plus the D-177 sentence. The pinned sentences are unchanged. | 1242-1255, 1580-1587 |
+| F2 (HIGH), markers | **Fixed.** §4.1, Table 13 (Phase markers row) and Figure 1c now name the markers the reducer pairs. Prefill starts before the stream opens (`mlx_runtime.py:825`). Prefill ends and decode starts as two consecutive stamps at the first yield (`:879`, `:887`, inside `:846`). Decode ends after iterator exit and EOS restoration (`:960`, after `:920`). The pairing is in `reduce.py:625` via `bundle_read.py:576` and in `independent_recompute_b5.py:453`. Panel (a)'s single edge is marked illustrative and shared, and its request-total invariance is stated for a shared edge. | 390-402, 485, Figure 1 |
+| F3, enclosure | **Fixed.** The §6.2 paragraph and placeholder use the registered cell weights (0.2 repeat mean + 0.8 quad mean). The held-average line must reproduce the registered mean. Width = (upper − lower) ÷ the cell's held-average value. Cells with incomplete coverage are refused. This follows PR #1001 `cell_enclosure` (`p1_explore.py:195`) at `12ea4b11d`. | 1105-1125 |
+| F4, floor and drift | **Fixed.** §4.5 and §6.3 now name the floor sessions (ALPHA, BETA), the contrast session (GAMMA), the larger-gate pairing (`independent_recompute_b5.py:1692`) and the contrast session's own allowance. The Table 5 caption keeps the registered model sentence (`analysis_plan_block5.md:379`), adds "they are conditional on that model", and states the time-centroid condition with a pointer to §4.8. §5.2's "a linear drift cancels" gains the same condition. | 564-569, 1153-1159, 1209-1212, 748 |
+| F5, timing terms | **Fixed.** Figure 1b and 1c and Table 13 keep s apart from the clock fit. ±g is labelled a registered sensitivity range (§4.2, Table 12, Table 13, Figure 1). §4.2 and the pulse-fit row state the loss tolerance max(1, 0.05 × best loss) and the commanded-stamp widening (`powermetrics_fiducial.py:858`, `:874-877`, `:1045`). A Record integrity row states the parser's and the recomputation's refusals and that reconstructed supports cannot show an undelivered record. The missing realized width, gap, range and integrity summaries are marked as missing. | 449-451, 469-471, 483-495 |
+| F6, drift replay | **Fixed.** The §6.5 drift paragraph and placeholder describe the replay as the tool runs it. It works one contrast and phase at a time, with each contrast's own origin (its earliest kept phase start). The other contrast's p, D, the floor gate and the kept quads are held fixed. The leave-one-quad-out check is not rerun. The table distinguishes *none* from *refused* and includes the −2c curvature replay (`p1_explore.py:280`, `:351`, `:370`, `:386`, `:396`). §4.8 and Table 12 now say "all else held fixed". | 1270-1293, 707-708, 347 |
+| F7, front matter | **Fixed by the lead's decision** (accuracy narrowing, not authorship). Only these phrases changed, each with the comment "accuracy narrowing, lead 12-04; Ed's adoption of PR #1004 may replace": abstract "every source of timing uncertainty" → "the registered timing terms", and "(the largest difference the instrument produces when nothing differs)" → "(a registered session-specific decision threshold set from runs in which nothing differs)"; §1.2 bullet "the largest energy difference the instrument produces between" → "a registered session-specific decision threshold from"; §7.1 "divided energy between" → "assigned energy to"; conclusion "can divide inference energy between prefill and decode" → "can assign inference energy to prefill and decode". No changed phrase is pinned by `fill_check_b5.py` or `fill_check_b6.py` (searched both), so no pin changes. The S8_NEW strings of `fill_check_b6.py` in the abstract and conclusion are untouched and still occur once. | 32, 36, 91, 1617, 2383 |
+| F8, refusal above 16 units | **Fixed.** Restated in §4.5 ("enumerated exactly; with more than 16 kept units the program refuses the floor rather than approximate it"), from `independent_recompute_b5.py:1407-1427`. D.4 keeps the enumeration, proof and examples. | 595-596 |
+| F9 (LOW), Table 12 | **Fixed in part.** The R and R_cm numerators are given separately (`independent_recompute_b5.py:1438-1448`). Both terms of each rails' share are named: Table S1's above-idle ΔE_rail / ΔE_machine, and the replication's gross per-phase share. The two placeholder captions carry the boundary label. **Deferred:** the paired boundary wording waits for PR #997 to merge. | 344, 352, 1117, 1283 |
+| F10, conflicts | **Recorded; resolved at merge time.** See the merge simulation below. Whichever PR merges second keeps both sides and regenerates `fill_index.md`. | — |
+| F11 (LOW), ledger rows 1 and 5 | **For the lead.** Row 1 needs the independent executing review and row 5 the dispositions in this table. The PR stays a draft until then. | PR body |
+
+**Merge simulation** (file-level three-way merge of `paper1.md` at each open PR head, from the merged branch):
+
+- PR #1005 and PR #997: no conflict. PR #1004 and PR #1001 do not touch `paper1.md`.
+- PR #999 (`abb2ea879`): two textual conflicts, both keep-both resolutions.
+  - §1.2: both PRs append a 4 December clause to the same line.
+  - Above the §6 heading: PR #999 inserts §5.8 next to this PR's retitled heading.
+- PR #995 (`d2c6f144a`): one conflict from this PR. PR #995 rewrites the §7.1 opening and keeps "divided energy between". The resolution takes PR #995's sentence with this PR's narrowing: "Part 1 assigned energy to the reported prefill and decode phases." A second #995 conflict, in §7.2, is with main (PR #991), not with this PR.
+- `fill_index.md` conflicts with every PR that regenerates it. Regenerate it from the merged manuscript and variants.
+
+**Checks (round 3, local, on the merged tree).**
+- `licence_check_b5.py`: the same two findings as main itself (main L748 and L1000; here L928 and L1237); `--self-test` OK.
+- `fill_check_b5.py`: PASS.
+- `check_markdown.py`: 0 hard defects.
+- `build_paper.py` (markdown-it-py 4.2.0): exit 0. Six figures are embedded. Table 12 renders 16 rows and Table 13 11; note (a) has 1 anchor and 2 links; no comment leaks into text.
+- FILL markers: the same multiset as main.
+- `build_fill_index.py`: idempotent, and equal to main modulo `paper1.md:N`.
+- Figure 1: 900×1095. The metric check finds 0 text overflows, and a pairwise check finds 0 overlapping text boxes among 78 texts. The other four SVGs regenerate byte-identically. No renderer was available to view the PNG (Quick Look is sandboxed and there is no rsvg), so the layout was checked by geometry only.
+- `tests.test_d165_rationale_census` and `tests.test_ci_docs_only`: 46 OK. No retired D-165 phrase count changed.
+- `git diff --check`: clean.
+- Comment-stripped diff of the front matter: only the narrowed phrases changed.
+
+**Left, with owners.**
+- §1.1's question "how finely can these sensors divide energy between phases" (P:78) and the title ("Can Resolve") are Ed's. They were not in F7's line list, and §1.1 already calls any split "an allocation" in the sentence before.
+- Appendix A's terms are unchanged.
+- §4.3's "so its drift cancellation is never broken" (quad integrity) is unchanged.
+- PR #997's paired boundary wording comes after #997 merges.
+
+**Blind (round 3).** As in rounds 1 and 2. New sources:
+- the review report;
+- code at the cited lines: the runtime, reducers, powermetrics adapter, fiducial estimator and `independent_recompute_b5.py`;
+- PR #1001's `scripts/p1_explore.py` at `12ea4b11d`;
+- the registered analysis plan's model sentence (`analysis_plan_block5.md:379`);
+- RL-4.
+
+**Disclosure:** the merge-simulation printout of a PR #995 conflict with main showed one §7.2 line of main's `paper1.md` that PR #991 had filled with the BYTES collection cutoff date. That is merged public text, which I did not seek and did not use. No custody, energy, meter, transcript or unreleased value was read.
