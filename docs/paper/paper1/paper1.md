@@ -591,7 +591,7 @@ The registered reconstruction uses m for the common trace shift and also uses s 
 <!-- Round 4 (review of PR #998 round 2, R2; lead 2026-12-04 13:40): m, s and g as the code computes them. The
 replaced text called m the fit's spread and s "the change in wall-minus-monotonic time over the run's sampler
 stream", a separate quantity; in the code m already contains s, and s is a span over the bracketed readings, so
-it can be positive when the first and last offsets are equal. File:line at 1e77a4f71, unchanged at dc3783fd1:
+it can be positive when the first and last offsets are equal. File:line at 1e77a4f71, unchanged at ea68fe4f3:
 joulewise/uncertainty_evidence.py:354 _offset_envelope_s, with :365 raw_lowers.append(stamp.epoch_s -
 stamp.monotonic_after_s), :366 raw_uppers.append(stamp.epoch_s - stamp.monotonic_before_s) and :372
 max(raw_uppers) - min(raw_lowers), the unpadded span s;
@@ -656,7 +656,7 @@ sensitivity range; s is kept apart from the clock fit; the missing realized summ
 Round 4 (review of PR #998 round 2, R2 and R5): the clock, movement and pulse-fit rows take the review's
 definitions (m contains s; s enters both m and g; b combines the two captures' bounds with the bracket allowance);
 the cadence row labels Section 3.1's width as the pre-collection probe; the integrity row states each parser's
-rule for a malformed final frame (joulewise/adapters/powermetrics.py:2066-2076, a plistlib failure on the last
+rule for a malformed final frame (joulewise/adapters/powermetrics.py:2062-2075, a plistlib failure on the last
 nonempty frame after an earlier one parsed is recorded as a drop and every other failure raises; the independent
 parser, scripts/independent_recompute_b5.py:354-380, calls plistlib.loads on every nonempty frame and has no such
 recovery, and :412-448 sets usable False when the placement is missing); the final paragraph's last two sentences
@@ -726,8 +726,8 @@ F8): the floor's session and the contrast's session are named apart, following t
 paragraph and scripts/independent_recompute_b5.py:1692; the refusal above 16 units, moved to Appendix D.4 in round
 1, is restated here because the results use it (RL-47 F-4; corner_max and floor_estimate at
 scripts/independent_recompute_b5.py:1407-1427). Round 4 (review of PR #998 round 2, R4): the gate is compared
-in absolute value, as evaluate_outcome does (scripts/independent_recompute_b5.py:1536, abs(mean) <= floor gives
-not_resolvable) with contrast_floor at :1692-1697 taking the larger side's gate. -->
+in absolute value, as evaluate_outcome does (scripts/independent_recompute_b5.py:1533-1535, abs(mean) <= floor
+gives not_resolvable), with contrast_floor at :1692-1697 taking the larger side's gate. -->
 
 
 - **Absolute form**, from the kept repeats v₁ … v_n: deviations are vᵢ − mean(v); the prediction term is
@@ -1765,8 +1765,8 @@ is reported without a measured instrument phase-accounting check.*
 <!-- M2 (lead's reviewer-fix list, 2026-12-04; simulated measurement review concern 1, systems review concern 1).
 The fixed-edge definition is that of scripts/paper/partial_record_enclosure.py (enclose_phase: records fully
 inside a window give lower_j; records with positive overlap are added for upper_j). Round 3 (review of PR #998,
-F3): the aggregation is the tool's, scripts/p1_explore.py cell_enclosure (:195; width_ratio at :151, unchanged on
-main since PR #1001 merged it at 12ea4b11d): the registered cell estimate applied to the runs' nominal values and
+F3): the aggregation is the tool's, scripts/p1_explore.py cell_enclosure (:198; width_ratio at :154, on main at
+ea68fe4f3; PR #1001 merged them at 12ea4b11d, and PR #1012 added three lines above them): the registered cell estimate applied to the runs' nominal values and
 to each end, a check that the nominal reproduces the registered mean, refusal on incomplete coverage, and
 width_ratio computed on the cell quantities. Round 4 (review of PR #998 round 2, R1): the definition moved here
 from Section 4.1 and the passage from Section 6.2; "always" before "lies between them" is dropped. -->
@@ -1796,13 +1796,15 @@ the kept quads are held fixed, and the leave-one-quad-out check is not rerun. To
 `scripts/p1_explore.py drift` (PR #1001); no value is printed in this draft. Phase attribution is reported without
 a measured instrument phase-accounting check.*
 <!-- M4 (lead's reviewer-fix list, 2026-12-04; simulated statistics review concern 4, measurement review concern
-4). Round 3 (review of PR #998, F6): the replay is described as the tool performs it (scripts/p1_explore.py at
-12ea4b11d, unchanged on main: decision_tipping at :280; drift at :351, with the per-contrast origin at :370, the
--2c replay at :386 and the held-fixed inputs at :396). Round 4 (review of PR #998 round 2, R1 and R6): moved here
-from Section 6.5. The thresholds are boundaries, not equalities: decision_tipping evaluates each candidate
-interval at its midpoint and records the left root (:333-348, "This omits outcomes attained only at an isolated
-equality"), separately per diagnostic and direction. The curvature replay passes deltas of -2 per quad (:386), and
-decisions() subtracts slope × delta (:295), so it adds 2c to each observed difference. -->
+4). Round 3 (review of PR #998, F6): the replay is described as the tool performs it. Line numbers are those of
+scripts/p1_explore.py on main at ea68fe4f3, three lines below PR #1001's 12ea4b11d because PR #1012 added three
+lines near the top: decision_tipping at :283; drift at :354, with the per-contrast origin at :373, the -2c replay
+at :389 and the held-fixed inputs at :399. Round 4 (review of PR #998 round 2, R1 and R6): moved here from
+Section 6.5. The thresholds are boundaries, not equalities: decision_tipping evaluates each interval between
+candidate roots at its midpoint and records the interval's boundary nearer zero (:336-351, "This omits outcomes
+attained only at an isolated equality"), separately per diagnostic and direction. The curvature replay passes
+deltas of -2 per quad (:389), and decisions() subtracts slope × delta (:298-299), so it adds 2c to each observed
+difference. -->
 
 ## 7. Results II, BYTES: what drives decode energy per token?
 
@@ -2541,7 +2543,7 @@ values; "below" refers to the paragraphs of this section.*
 
 | Contract item | What the method needs | This study (M3 Max, MLX, `powermetrics`) | Measured or assumed here | To re-establish on another counter or stack |
 |---|---|---|---|---|
-| **Interval semantics** | Each record states the average power over a known support, so that overlap with a phase can be computed (Section 4.1). | Each record gives the average power of the CPU, GPU and ANE rails over its own span; records are requested every 100 ms and arrive somewhat more slowly (Section 3.1). The interpolation bound is identically zero for these interval-support records; that zero is a property of the registered reduction, not a measured property of the sampler (Section 4.3). | Record widths are measured (Section 3.1). That a record's value is the average over exactly its support is assumed; the sampler's averaging is not documented in this paper's sources and was not characterized (Table 16). | A documented or independently characterized averaging window for each record before overlap applies. A cumulative energy counter can instead be differenced between documented update times, as Hähnel et al. align their reads to counter updates [19]; update times alone give an opaque filtered power output no averaging support. |
+| **Interval semantics** | Each record states the average power over a known support, so that overlap with a phase can be computed (Section 4.1). | Each record gives the average power of the CPU, GPU and ANE rails over its own span; records are requested every 100 ms and arrive somewhat more slowly (Section 3.1). The interpolation bound is identically zero for these interval-support records; that zero is a property of the registered reduction, not a measured property of the sampler (Section 4.3). | Record widths were measured in the pre-collection probe sessions (Section 3.1).<!-- Round 4 (review of PR #998 round 2, R5): Section 3.1's width slot is the pre-collection probe; this read "Record widths are measured (Section 3.1)." --> That a record's value is the average over exactly its support is assumed; the sampler's averaging is not documented in this paper's sources and was not characterized (Table 16). | A documented or independently characterized averaging window for each record before overlap applies. A cumulative energy counter can instead be differenced between documented update times, as Hähnel et al. align their reads to counter updates [19]; update times alone give an opaque filtered power output no averaging support. |
 | **Clock mapping** | A bounded mapping from the counter's timestamps to the clock that stamps the phase edges (Section 4.2). | Records carry whole-second wall-clock labels; each run's events are stamped on the wall clock and the monotonic clock, and a rate-aware fit gives an admissible interval for the first record's end; s is the span of the bracketed wall-minus-monotonic offsets over the stream, and the effective clock bound m is that interval's half-width plus s, the stamp resolution and padding, rounded outward.<!-- Round 4 (review of PR #998 round 2, R2): aligned with Section 4.2's definition; it read "a rate-aware fit gives the clock bound m; s is the change in wall-minus-monotonic time over the stream." --> Network time correction is disabled and a clock step refuses the affected data (Section 4.2). The meter's samples are mapped by a separate fit (Table 16). | m and s are measured per run (Section 4.2). The sign and size of the meter's label error are not identified (Table 16). | The counter's timestamp source and resolution, and a fit and bound for the new pair of clocks. |
 | **Marker semantics** | Phase edges stamped at the event that separates the phases' work (Section 4.1). | The edges are host events written by the runtime adapter. Prefill end and decode start are two events recorded when the streaming iterator first yields an output token. Decode end is recorded after the iterator exits and the adapter restores its end-of-sequence setting, so cleanup after the last token can fall inside the decode window. The phase windows run between these events (Section 4.1). | Assumed: the relation of each host event to the device work it marks was not tested; it is a transfer assumption (Section 4.2; Pulse-to-inference transfer, below). | What host event each edge records on the new runtime, what runs between the last device work and that event, and whether the event precedes or follows the work it marks. |
 | **Calibration stimulus** | A commanded stimulus with known edges, captured before and after each session, that bounds where the counter places an edge (Section 4.2). | 59 commanded one-second GPU matrix-multiplication pulses on a fixed schedule of varied gaps, captured before the first run and after the last; a registered acceptance, derived from earlier captures, refuses a session (Section 4.2). | The fiducial bound b is measured per session: it characterizes the sampler's response to those commanded pulse edges. Its coverage for other edges, including inference edges, is unmeasured (Pulse-to-inference transfer and Calibration coverage, below). | A stimulus on the rails being reduced, and acceptance constants derived from the new counter's own captures. |
