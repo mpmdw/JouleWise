@@ -953,7 +953,8 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(10 * 1024 ** 3, built["low_bytes"])
 
     def test_production_arm_adapter_reads_lane_l1_results_conservatively(self):
-        import types
+        from joulewise.hazards import arm as hazard_arm
+
         seen = {}
 
         class Result:
@@ -976,13 +977,14 @@ class UnitTests(unittest.TestCase):
                                                                       **hazard("battery", "PASS")}},
                                                  refused_at="final"),
         }
-        fake = types.SimpleNamespace(
-            ArmConfig=lambda **kw: seen.setdefault("config", kw) or kw,
-            run=lambda config: documents[seen["case"]])
-        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(
-                sys.modules, {"joulewise.hazards": types.ModuleType("joulewise.hazards"),
-                              "joulewise.hazards.arm": fake}):
-            sys.modules["joulewise.hazards"].arm = fake
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.multiple(
+                hazard_arm,
+                ArmConfig=lambda **kw: seen.setdefault("config", kw) or kw,
+                run=lambda config: documents[seen["case"]],
+            ),
+        ):
             root = Path(directory).resolve()
             plan = self.hazard_plan(root)
             context = b5_driver.ArmContext(
@@ -1010,6 +1012,33 @@ class UnitTests(unittest.TestCase):
             self.assertEqual("PASS", decision["verdicts"]["battery"])
             self.assertEqual("NOT_EVALUATED", decision["verdicts"]["instrument"])
             self.assertEqual("final", decision["refused_at"])
+
+    def test_production_arm_keeps_continuation_refusal_identity(self):
+        # CI loads the next test module in the same worker. Start a fresh
+        # interpreter so the arm test is first to import the continuation code.
+        script = """
+import sys
+import unittest
+
+case = unittest.TestCase()
+module = "joulewise.calibration_epoch_continuation"
+case.assertNotIn(module, sys.modules)
+suite = unittest.defaultTestLoader.loadTestsFromName(
+    "tests.test_b5_driver.UnitTests.test_production_arm_adapter_reads_lane_l1_results_conservatively"
+)
+case.assertTrue(unittest.TextTestRunner().run(suite).wasSuccessful())
+
+from tests import test_epoch_continuation as epoch
+
+case.assertIs(epoch.continuation, sys.modules[module])
+with case.assertRaisesRegex(epoch.continuation.ContinuationRefusal, "synthetic refusal"):
+    epoch.issuer._refuse(True, "synthetic refusal")
+"""
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=REPO_ROOT,
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_the_windows_own_sizing_wins_over_copied_threshold_values(self):
         # Review finding (L2 thresholds): a disk.planned_bytes or clock.t_stream_max_s
