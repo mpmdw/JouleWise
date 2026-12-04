@@ -357,7 +357,7 @@ def following_caption(blocks, i, number):
     return match is not None and match[1] == number
 
 
-def include_bytes_captions(document, source, figure_dir, paper1):
+def include_bytes_captions(document, source, figure_dir, paper1, *, final=False):
     """Place caption sidecars and the DC companion before the text audit."""
     if not paper1:
         return
@@ -366,11 +366,28 @@ def include_bytes_captions(document, source, figure_dir, paper1):
 
     def add_caption(block, image):
         sidecar = image.with_suffix(".caption.md")
-        if sidecar.is_file():
-            content = sidecar.read_text(encoding="utf-8").strip()
-            if content:
-                block["c"].extend([node("Space", None), *words(content)])
+        content = sidecar.read_text(encoding="utf-8").strip() if sidecar.is_file() else ""
+        if final and image.is_file() and not content:
+            raise BuildError(f"final build refused: missing or empty caption sidecar {sidecar.name}")
+        if content:
+            block["c"].extend([node("Space", None), *words(content)])
         return block
+
+    def number_rails(inlines, offset=len("Figure ")):
+        # Insert the panel letter after the digit, preserving inline formatting.
+        for inline in inlines:
+            width = len(plain(inline))
+            if offset >= width:
+                offset -= width
+                continue
+            kind, text = inline["t"], inline["c"]
+            if kind == "Str":
+                inline["c"] = text[:offset + 1] + "a" + text[offset + 1:]
+            elif kind in {"Code", "Math"}:
+                text[1] = text[1][:offset + 1] + "a" + text[1][offset + 1:]
+            else:
+                number_rails(text[1] if kind in {"Link", "Span", "Quoted"} else text, offset)
+            return
 
     output = []
     i = 0
@@ -392,16 +409,28 @@ def include_bytes_captions(document, source, figure_dir, paper1):
             i += 1
         else:
             authored = node("Para", [node("Emph", alt)])
-        output.append(add_caption(authored, image))
-        if image.is_file() and number == "6" and path.name == BYTES_FIGURES["6"] and BYTES_COMPANION not in assets:
+        dc = None
+        if image.is_file() and number in {"6", "6a"} and path.name == BYTES_FIGURES["6"]:
             companion = quote(str(path.with_name(BYTES_COMPANION)))
-            dc = manuscript_image(source, companion, "6b", figure_dir, paper1)
-            if dc.is_file():
-                alt = words("Figure 6b. Held-out energy at the DC input boundary.")
-                output.extend([
-                    node("Para", [node("Image", [["", [], []], alt, [companion, ""]])]),
-                    add_caption(node("Para", [node("Emph", alt)]), dc),
-                ])
+            if BYTES_COMPANION not in assets:
+                candidate = manuscript_image(source, companion, "6b", figure_dir, paper1)
+                if candidate.is_file():
+                    dc = candidate
+            if number == "6" and (dc is not None or BYTES_COMPANION in assets):
+                number_rails(alt)
+                # An implicit caption shares its inlines with the alt text.
+                inlines = authored["c"]
+                if inlines[0]["t"] == "Emph":
+                    inlines = inlines[0]["c"]
+                if inlines is not alt:
+                    number_rails(inlines)
+        output.append(add_caption(authored, image))
+        if dc is not None:
+            alt = words("Figure 6b. Held-out energy at the DC input boundary.")
+            output.extend([
+                node("Para", [node("Image", [["", [], []], alt, [companion, ""]])]),
+                add_caption(node("Para", [node("Emph", alt)]), dc),
+            ])
     document["blocks"] = output
 
 
@@ -510,9 +539,10 @@ def partition(document, source, work, figure_dir, final, env, paper1):
             number = match[1]
             name = label("figure", number)
             image = manuscript_image(source, path, number, figure_dir, paper1)
-            if number in missing_figures and Path(unquote(path)).name != BYTES_FIGURES[number]:
-                raise BuildError(f"Figure {number} must reference {BYTES_FIGURES[number]}")
-            missing_figures.discard(number)
+            required = "6" if paper1 and number == "6a" else number
+            if required in missing_figures and Path(unquote(path)).name != BYTES_FIGURES[required]:
+                raise BuildError(f"Figure {number} must reference {BYTES_FIGURES[required]}")
+            missing_figures.discard(required)
             if image.is_file():
                 filename = name + (".pdf" if image.suffix.lower() == ".svg" else image.suffix.lower())
                 stage_image(image, work / filename, work, env)
@@ -527,7 +557,10 @@ def partition(document, source, work, figure_dir, final, env, paper1):
                 caption_block = blocks[i]
             else:
                 caption_block = node("Para", [node("Emph", alt)])
-            parts[part].extend(figure(name, filename, caption_block))
+            blocks_for_figure = figure(name, filename, caption_block)
+            if paper1 and number == "6a" and Path(unquote(path)).name == BYTES_FIGURES["6"]:
+                blocks_for_figure.insert(2, register(label("figure", "6"), part))
+            parts[part].extend(blocks_for_figure)
         elif match := caption(block, FIGURE_CAPTION):
             number = match[1]
             if final:
@@ -951,7 +984,7 @@ def build(args):
         (args.output_dir / filename).unlink(missing_ok=True)
     original = source.read_bytes()
     document, placeholders, refs, source_tables = read_source(original.decode("utf-8"), args.final)
-    include_bytes_captions(document, source, args.figure_dir, paper1)
+    include_bytes_captions(document, source, args.figure_dir, paper1, final=args.final)
     source_text = source_text_inventory(document["blocks"], placeholders)
     repo, revision, default_epoch, dirty = source_revision(source, original)
     epoch = os.environ.get("SOURCE_DATE_EPOCH", default_epoch)
@@ -1049,7 +1082,7 @@ def main(argv=None):
     parser.add_argument("source", type=Path, nargs="?", default=PAPER)
     parser.add_argument("--layout", choices=("twocolumn", "arxiv"), required=True)
     parser.add_argument("--output-dir", type=Path)
-    parser.add_argument("--figure-dir", type=Path, help="directory with reviewed BYTES figure PDFs")
+    parser.add_argument("--figure-dir", type=Path, help="directory with reviewed BYTES figure PDFs and .caption.md sidecars")
     parser.add_argument("--author", default="", help="optional author line for the title")
     parser.add_argument("--supplement-title", default="", help="approved subtitle for the standalone supplement")
     parser.add_argument("--paper1", action="store_true", help="apply the Paper 1 figure requirements to a renamed copy")

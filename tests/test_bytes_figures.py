@@ -25,7 +25,9 @@ MATPLOTLIB = importlib.util.find_spec("matplotlib") is not None
 BOUNDARIES = ("rails", "DC input", "rest")
 HEADINGS = ("Rails", "DC input", "Rest")
 LINES = {"bytes": "Active-bytes line", "resident": "Resident-size line", "time": "Time line"}
-BOTH_TEXT = "Measured energy per pass lay below what resident size predicts and above what active bytes predict."
+BOTH_TEXT = ("At this boundary the bytes line also underpredicts all three MoE models: "
+             "each measured interval lay wholly below the resident-size envelope and wholly above the bytes envelope, "
+             "so neither line predicts these models within the registered uncertainty.")
 
 
 def _cli(source, output, *options):
@@ -72,6 +74,12 @@ def _within_printed_precision(printed, value):
     number = Decimal(printed)
     unit = Decimal(1).scaleb(number.as_tuple().exponent)
     return abs(Decimal(str(value)) - number) <= unit / 2 + Decimal("1e-15")
+
+
+def _visible_text(fig):
+    from matplotlib.text import Text
+
+    return [text for text in fig.findobj(Text) if text.get_visible() and text.get_text()]
 
 
 class BytesFigureInputsTest(unittest.TestCase):
@@ -130,6 +138,41 @@ class BytesFigureInputsTest(unittest.TestCase):
             (plotted,) = [r for r in panel.held_out if r.model == point["model"]]
             self.assertIsNone(plotted.predictions["bytes"].fit_ratio)
             self.assertEqual(plotted.predictions["bytes"].direction, "overlapping")
+
+    def test_h1_rejects_inconsistent_overlap_flags(self):
+        h1, estimates = _read("h1.json"), _read("model_estimates.json")
+        point = next(row for row in _selected(estimates, "rails") if row["role"] == "heldout")
+        row = _held_out(h1, "rails")[point["model"]]
+        check = row["checks"][0]
+        edge = check["measured_lower"]
+        for upper, flag in ((edge, False), (edge - .01, True)):
+            with self.subTest(upper=upper, consistent=flag):
+                check.update(prediction_lower=upper, predicted=upper, prediction_upper=upper, consistent=flag)
+                with self.assertRaisesRegex(ValueError, "consistency flag disagrees"):
+                    figures._held_out(point, row, {})
+
+    def test_moe_answer_requires_complete_matching_checks_and_misses(self):
+        analysis = figures.load_analysis(FIXTURE, allow_synthetic=True)
+        panel = analysis.panels[0]
+        (record,) = _selected(_read("moe.json"), "rails")
+        moe = [row for row in panel.held_out if row.moe]
+        for n in (0, 1, 2):
+            with self.subTest(points=n):
+                rows = [replace(row, predictions={}) if row in moe[n:] else row for row in panel.held_out]
+                misses = [miss for miss in record["misses"] if miss["model"] in {row.model for row in moe[:n]}]
+                with self.assertRaisesRegex(ValueError, "all three MoE models"):
+                    figures._moe_summary({"answer": "active", "misses": misses}, rows)
+                counts, both = figures._moe_summary({"answer": "missing"}, rows)
+                self.assertFalse(both)
+                self.assertEqual([sum(tally) for tally in counts], [n] * 3)
+                variant = replace(analysis, panels=(replace(panel, moe_answer="missing", both_patterns=both,
+                                                            held_out=tuple(rows), moe_counts=counts), *analysis.panels[1:]))
+                self.assertNotIn(BOTH_TEXT, figures.figure_captions(variant)["bytes-h1"])
+        with self.assertRaisesRegex(ValueError, "resident-first rule"):
+            figures._moe_summary({**record, "answer": "mixed"}, panel.held_out)
+        first, *remaining = record["misses"]
+        with self.assertRaisesRegex(ValueError, "misses disagree"):
+            figures._moe_summary({**record, "misses": [{**first, "resident_above": False}, *remaining]}, panel.held_out)
 
     def test_registered_coefficient_rounding_handles_half_width_carry(self):
         interval = figures.Interval(.21, .1101, .3099)
@@ -212,6 +255,9 @@ class BytesFigureRenderTest(unittest.TestCase):
                 "bytes_figures_sha256": hashlib.sha256(SCRIPT.read_bytes()).hexdigest(),
                 "input_sha256": {name: hashlib.sha256((FIXTURE / name).read_bytes()).hexdigest()
                                  for name in figures.REQUIRED_FILES},
+                "caption_template_sha256": {
+                    name: hashlib.sha256((ROOT / "figures/templates" / name).read_bytes()).hexdigest()
+                    for name in ("bytes-h1.caption.md", "bytes-h2.caption.md")},
             })
 
     def test_h1_draws_boundary_titles_shared_scale_and_exact_intervals(self):
@@ -239,7 +285,8 @@ class BytesFigureRenderTest(unittest.TestCase):
                 checks = {check["hypothesis"]: check for check in row["checks"]}
                 (tick,) = [label.get_text() for label in ax.get_xticklabels()
                            if label.get_text().splitlines()[0] == model_ids[model]]
-                self.assertIn(row["word"], tick.splitlines())
+                self.assertNotIn(row["word"], tick.splitlines())
+                self.assertIn(f"{model_ids[model]} {row['word']}", captions[stem])
                 self.assertIn({1: "1 pass", 2: "2 passes"}[row["n_passes"]], tick.splitlines())
                 arrows = {"overlapping": "↔", "above": "↑", "below": "↓"}
                 ratios = []
@@ -264,11 +311,15 @@ class BytesFigureRenderTest(unittest.TestCase):
                     self.assertEqual(line.get_markerfacecolor() == "white", hollow)
 
     def _trace_moe_heading(self, fig, h1, answer, caption):
-        heading = _artists(fig.texts)["moe-reading"].get_text()
-        self.assertIn(f"registered MoE answer {answer['answer']}", fig.texts[0].get_text())
+        for artist in _visible_text(fig):
+            text = artist.get_text().lower()
+            self.assertNotIn("both patterns", text)
+            self.assertNotIn("moe answer", text)
+            self.assertNotIn("moe counts", text)
+        self.assertIn(f"The registered MoE answer is {answer['answer']}.", caption)
         self.assertIn("The registered answer active means the resident-size line is above the measured interval "
                       "for all three MoEs. The rule checks the resident pattern first.", caption)
-        self.assertIn("(overlap / above / below)", heading)
+        self.assertIn("overlap, above and below in that order", caption)
         models = [miss["model"] for miss in answer["misses"]]
         for hypothesis, initial in zip(LINES, "BRT"):
             directions = [_direction(check) for model in models for check in h1[model]["checks"]
@@ -278,19 +329,20 @@ class BytesFigureRenderTest(unittest.TestCase):
                 self.assertEqual(_direction(check) == "overlapping", check["consistent"])
             wording = "/".join(str(directions.count(direction))
                                for direction in ("overlapping", "above", "below"))
-            self.assertIn(f"{initial} {wording}", heading)
+            self.assertIn(f"{initial} {wording}", caption)
         both = all(m["resident_above"] and m["bytes_below"] for m in answer["misses"])
         self.assertEqual(BOTH_TEXT in caption, both)
-        return heading
 
     def test_moe_readings_cover_both_patterns_bytes_above_resident_and_time_only(self):
         cases = {
-            "precedence": ("active", "below", ("above", "above", "above"), "below", "neither"),
-            "bytesabove": ("active", "above", ("above", "above", "above"), "above", "neither"),
-            "resident": ("resident", "below", ("below", "above", "above"), "below", "neither"),
-            "timeonly": ("active", "below", ("above", "above", "above"), "overlapping", "time"),
+            "precedence": ("active", ("below",) * 3, ("above",) * 3, "below", "neither"),
+            "bytesabove": ("active", ("above",) * 3, ("above",) * 3, "above", "neither"),
+            "resident": ("resident", ("below",) * 3, ("below", "above", "above"), "below", "neither"),
+            "timeonly": ("active", ("below",) * 3, ("above",) * 3, "overlapping", "time"),
+            "bytes_tie": ("active", ("endpoint", "below", "below"), ("above",) * 3, "below", "bytes"),
+            "resident_tie": ("resident", ("below",) * 3, ("endpoint", "above", "above"), "below", "resident"),
         }
-        for scenario, (word, bytes_direction, resident, time_direction, model_word) in cases.items():
+        for scenario, (word, bytes_directions, resident, time_direction, model_word) in cases.items():
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as temp:
                 h1, moe, estimates = _read("h1.json"), _read("moe.json"), _read("model_estimates.json")
                 (answer,) = _selected(moe, "rails")
@@ -300,34 +352,32 @@ class BytesFigureRenderTest(unittest.TestCase):
                 first = answer["misses"][0]["model"]
                 points[first].update(pass_status="one_pass", n_passes=1)
                 source[first].update(pass_status="one_pass", n_passes=1)
-                for miss, resident_direction in zip(answer["misses"], resident):
+                for miss, bytes_direction, resident_direction in zip(answer["misses"], bytes_directions, resident):
                     miss.update(bytes_below=bytes_direction == "below", resident_above=resident_direction == "above")
                     row = source[miss["model"]]
-                    row["word"] = model_word
                     dirs = dict(zip(LINES, (bytes_direction, resident_direction, time_direction)))
+                    matches = [name for name, direction in dirs.items() if direction in {"endpoint", "overlapping"}]
+                    row["word"] = matches[0] if matches else "neither"
                     for check in row["checks"]:
                         direction = dirs[check["hypothesis"]]
                         lo, x, hi = (check[k] for k in ("measured_lower", "measured", "measured_upper"))
                         edges = {"below": (lo * .70, lo * .8, lo * .90), "above": (hi * 1.1, hi * 1.2, hi * 1.3),
-                                 "overlapping": (lo, x, hi)}
+                                 "overlapping": (lo, x, hi), "endpoint": (lo * .8, lo * .9, lo)}
                         low, center, high = edges[direction]
                         check.update(prediction_lower=low, predicted=center, prediction_upper=high,
-                                     consistent=direction == "overlapping", log_ratio=math.log(x / center))
+                                     consistent=direction in {"endpoint", "overlapping"}, log_ratio=math.log(x / center))
                 directory = Path(temp)
                 _fixture_copy(directory, h1=h1, moe=moe, model_estimates=estimates)
                 result = figures.load_analysis(directory, allow_synthetic=True)
                 fig = figures.figure_a(self.plt, result)
                 self.addCleanup(self.plt.close, fig)
                 rail = fig.axes[0]
-                heading = self._trace_moe_heading(fig, source, answer, figures.figure_captions(result)["bytes-h1"])
-                if scenario == "bytesabove":
-                    self.assertIn("B 0/3/0", heading)
-                if scenario == "resident":
-                    self.assertIn("R 0/2/1", heading)
-                if scenario == "timeonly":
-                    self.assertIn("T 3/0/0", heading)
+                caption = figures.figure_captions(result)["bytes-h1"]
+                self._trace_moe_heading(fig, source, answer, caption)
+                model_id = figures._model_ids(result)[first]
+                self.assertIn(f"{model_id} {model_word}", caption)
                 labels = [label.get_text() for label in rail.get_xticklabels()]
-                self.assertEqual(sum(f"{model_word}\n1 pass" in label for label in labels), 1)
+                self.assertEqual(sum(label.startswith(f"{model_id}\n1 pass\n") for label in labels), 1)
                 self.assertEqual(_artists(rail.lines)[f"{first}:measured:centre"].get_markerfacecolor(), "white")
 
     def test_fit_status_is_visible_as_text_inside_and_outside_range(self):
@@ -352,7 +402,10 @@ class BytesFigureRenderTest(unittest.TestCase):
         fig = figures.figure_b(self.plt, self.analysis)
         self.addCleanup(self.plt.close, fig)
         self.assertTrue(any("Descriptive HC3 band" in label.get_text() for label in fig.legends[0].texts))
-        self.assertIn("descriptive pointwise HC3 fitted-mean band", figures.figure_captions(self.analysis)["bytes-h2"])
+        caption = figures.figure_captions(self.analysis)["bytes-h2"]
+        self.assertIn("descriptive pointwise HC3 fitted-mean band", caption)
+        self.assertTrue(any("J per format-derived GB" in label.get_text() for label in fig.texts))
+        self.assertTrue(any("conditional on the mapped meter energies" in label.get_text() for label in fig.texts))
         for ax, boundary, title in zip(fig.axes, BOUNDARIES, HEADINGS):
             self.assertEqual(ax.get_title(loc="left"), title)
             lines = _artists(ax.lines)
@@ -387,8 +440,20 @@ class BytesFigureRenderTest(unittest.TestCase):
                 self.assertIsNotNone(offset, interval)
                 for value, label in zip(epsilon["offset_intervals"], offset.groups()[:2]):
                     self.assertTrue(_within_printed_precision(label, value), (boundary, value, label))
-                self.assertIn(f"HC3: {epsilon['coefficient_decision']}\n", interval)
-                self.assertIn(f"Offset: {epsilon['offset_decision']}", interval)
+                self.assertNotIn("HC3:", interval)
+                self.assertNotIn("Offset:", interval)
+                self.assertIn(f"{title} sign decisions are HC3 {epsilon['coefficient_decision']} "
+                              f"and offset {epsilon['offset_decision']}.", caption)
+
+    def test_h2_refusal_label_stays_above_the_data(self):
+        rail, dc, rest = self.analysis.panels
+        fig = figures.figure_b(self.plt, replace(self.analysis, panels=(replace(rail, band=None), dc, rest)))
+        self.addCleanup(self.plt.close, fig)
+        fig.canvas.draw()
+        ax = fig.axes[0]
+        refused = _artists(ax.texts)["fit-refused"]
+        self.assertEqual(refused.get_text(), "Fit refused")
+        self.assertGreater(refused.get_window_extent().ymin, ax.bbox.ymax)
 
     def test_h2_calls_out_changed_meter_offset_sign(self):
         rail, dc, rest = self.analysis.panels
@@ -399,7 +464,9 @@ class BytesFigureRenderTest(unittest.TestCase):
         self.addCleanup(self.plt.close, fig)
         text = _artists(fig.axes[1].texts)["registered-epsilon"].get_text()
         self.assertIn("Offset [-0.02, 0.25]", text)
-        self.assertIn("Offset: contains zero\nSign decision changes", text)
+        caption = figures.figure_captions(variant)["bytes-h2"]
+        self.assertIn("DC input sign decisions are HC3 positive and offset contains zero. "
+                      "The sign decision changes under meter offset.", caption)
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
         reading = _artists(fig.axes[1].texts)["registered-epsilon"]
@@ -450,6 +517,7 @@ class BytesFigureRenderTest(unittest.TestCase):
         self.assertEqual(edge.get_markerfacecolor(), "white")
         self.assertNotIn(f"{first.model}:resident:interval", _artists(ax.collections))
         self.assertIn("Intervals entirely at or below zero are omitted", figures.figure_captions(variant)["fig-s1-h1-rest"])
+        self.assertTrue(any("Intervals entirely at or below zero are omitted" in label.get_text() for label in fig_a.texts))
         separator = _artists(ax.lines)["floor-separator"].get_ydata()[0]
         self.assertTrue(all(ax.transData.transform((0, tick))[1] >= ax.transAxes.transform((0, separator))[1]
                             for tick in ax.get_yticks(minor=False)))
@@ -473,6 +541,7 @@ class BytesFigureRenderTest(unittest.TestCase):
         renderer = negative_figure.canvas.get_renderer()
         self.assertEqual(label.get_text(), "≤ 0")
         self.assertEqual(len(axis.get_majorticklabels()), 0)
+        self.assertGreaterEqual(axis.label.get_window_extent(renderer).xmin, 0)
         self.assertLess(axis.label.get_window_extent(renderer).xmax, label.get_window_extent(renderer).xmin)
         fig_c = figures.figure_c(self.plt, variant)
         self.addCleanup(self.plt.close, fig_c)
@@ -500,19 +569,18 @@ class BytesFigureRenderTest(unittest.TestCase):
             self.assertEqual(sidecar["fields_not_rebuilt"], flagged["fields_not_rebuilt"])
 
     def test_print_size_marker_legends_and_long_model_labels(self):
-        from matplotlib.text import Text
-
         rail, dc, rest = self.analysis.panels
-        names = {row.model: f"Example-{i}.q4_k_m-30B-A3B-Instruct-2507" for i, row in enumerate(rail.held_out)}
+        names = {row.model: f"Example-{i}.q4_k_m-30B-A3B-Instruct-2507"
+                 for i, row in zip((1, 2, 10, 12, 3, 11, 15), rail.held_out)}
         variant = replace(self.analysis, panels=tuple(
             replace(panel, held_out=tuple(replace(row, model=names[row.model]) for row in panel.held_out),
                     power_points=tuple(replace(point, model=names.get(point.model, point.model))
                                        for point in panel.power_points))
             for panel in (rail, dc, rest)))
         captions = figures.figure_captions(variant)
-        for name in names.values():
-            self.assertIn(name, captions["bytes-h1"])
-            self.assertIn(name, captions["bytes-h2"])
+        for i, name in enumerate(names.values(), 4):
+            self.assertIn(f"M{i} {name}", captions["bytes-h1"])
+            self.assertIn(f"M{i} {name}", captions["bytes-h2"])
         for make, options in ((figures.figure_a, {}), (figures.figure_a, {"boundary": "DC input"}),
                               (figures.figure_a, {"supplement": True}), (figures.figure_b, {}),
                               (figures.figure_c, {})):
@@ -522,7 +590,7 @@ class BytesFigureRenderTest(unittest.TestCase):
             self.assertLessEqual(width, 7.0)
             self.assertLessEqual(height, .48 * (11 - 2 * .85))
             scale = min(.97 * (8.5 - 2 * .85) / width, .48 * (11 - 2 * .85) / height)
-            live = [text for text in fig.findobj(Text) if text.get_visible() and text.get_text()]
+            live = _visible_text(fig)
             self.assertGreaterEqual(min(text.get_fontsize() for text in live) * scale, 7.0)
             markers = [line.get_markersize() for ax in fig.axes for line in ax.lines
                        if line.get_marker() not in (None, "None", "none", "")]
@@ -534,6 +602,9 @@ class BytesFigureRenderTest(unittest.TestCase):
             fig.set_dpi(144)
             fig.canvas.draw()
             renderer = fig.canvas.get_renderer()
+            for text in _visible_text(fig):
+                bbox = text.get_window_extent(renderer)
+                self.assertTrue(all(fig.bbox.contains(x, y) for x, y in bbox.get_points()), text.get_text())
             for ax in fig.axes:
                 bounds = [label.get_window_extent(renderer) for label in ax.get_xticklabels() if label.get_text()]
                 self.assertTrue(all(left.xmax < right.xmin for left, right in zip(bounds, bounds[1:])))

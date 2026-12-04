@@ -39,9 +39,9 @@ The profiles are generic venue layouts. Supply the approved author line with
 `--author` and the approved subtitle of the standalone supplement with
 `--supplement-title` when available. The default draft makes every manuscript FILL slot
 visible. `--final` refuses while any FILL slot, visible editorial branch wrapper
-or missing authored BYTES figure block or asset remains. Final figure
-captions come from the manuscript. The renderer preserves the authored
-reference numbers and labels. It links forms such as
+or missing authored BYTES figure block or asset remains. Every BYTES asset
+included in a final build also requires a nonempty `.caption.md` sidecar.
+The renderer links forms such as
 `Table S1`, `Table V2`, `Section 4.2`, `Appendix D.3`, and `[27]`. A panel
 reference such as `Figure 1b` links to its parent figure when there is
 no separate panel destination. External section
@@ -60,12 +60,13 @@ Tables 8–10 at their FILL slots until the tables and captions appear.
 Use `![Figure N. Caption.](figures/name.svg)` for standalone figures.
 Add authored Figure 6 and Figure 7 blocks referring to `figures/bytes-h1.pdf`
 and `figures/bytes-h2.pdf` at the approved locations. Figure 6 shows rails.
-If `bytes-h1-dc.pdf` is present, the build adds a separate Figure 6b for DC
-input after Figure 6, unless a DC block is already authored. A following
+If `bytes-h1-dc.pdf` is included, rails prints as Figure 6a and DC input as
+Figure 6b. The build inserts the DC panel after rails if the manuscript has
+no DC block. References to Figure 6 still link to rails. A following
 standalone caption paragraph takes precedence over the image's alt text.
-The build appends any adjacent `.caption.md` file for these BYTES assets and
-for the BYTES rest or log-ratio figure when it is authored. Pass `--figure-dir`
-to use the reviewed PDFs and caption sidecars in a different directory. Until
+The build appends the adjacent `.caption.md` sidecar for each included BYTES
+asset, including the rest and log-ratio figures. Pass `--figure-dir` to use
+reviewed PDFs and sidecars in a different directory. Until
 those blocks are authored, drafts show numbered boxes with any authored
 captions. Caption-only figures require image blocks for final output.
 The Paper 1 checks apply to `paper1.md` by default. Pass `--paper1` for a

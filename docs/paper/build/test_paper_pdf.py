@@ -139,6 +139,7 @@ class PaperPdfTest(unittest.TestCase):
                 ["rsvg-convert", "--format=pdf", "--output", figures / filename, svg],
                 check=True, capture_output=True,
             )
+            (figures / filename).with_suffix(".caption.md").write_text("Reviewed sidecar.", encoding="utf-8")
         manuscript = RESOLVED.replace("## References", "## 7.5 Results\n\n## References")
         options = ("--final", "--figure-dir", figures)
         refused = self.render(manuscript, *options, as_paper=True)
@@ -185,12 +186,13 @@ class PaperPdfTest(unittest.TestCase):
                 writer.write(output)
             (figures / f"{stem}.caption.md").write_text(f"Caption supplement for {stem}.", encoding="utf-8")
         dc_block = "![Figure 6b. Explicit DC figure.](figures/bytes-h1-dc.pdf)\n\n"
-        for explicit in (False, True):
-            with self.subTest(explicit_dc=explicit):
+        for rails_number, explicit in (("6", False), ("6", True), ("6a", True)):
+            with self.subTest(rails=rails_number, explicit_dc=explicit):
                 source = RESOLVED.replace(
                     "## References",
-                    "See Figure 6b for the DC panel.\n\n"
-                    "![Figure 6. Authored rails caption.](figures/bytes-h1.pdf)\n\n"
+                    "See Figure 6, Figure 6a and Figure 6b.\n\n"
+                    f"![Figure {rails_number}. Rails alt text.](figures/bytes-h1.pdf)\n\n"
+                    f"*Figure {rails_number}. Authored rails caption.*\n\n"
                     + (dc_block if explicit else "")
                     + "![Figure 7. Authored fit caption.](figures/bytes-h2.pdf)\n\n"
                     "## References",
@@ -198,11 +200,41 @@ class PaperPdfTest(unittest.TestCase):
                 result = self.render(source, "--final", "--figure-dir", figures, as_paper=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 pdf = PdfReader(self.root / "arxiv" / "paper1.pdf")
-                self.assertIn("paper-figure-6b", pdf.named_destinations)
+                for name in ("paper-figure-6", "paper-figure-6a", "paper-figure-6b"):
+                    self.assertIn(name, pdf.named_destinations)
                 body = " ".join(" ".join(page.extract_text().split()) for page in pdf.pages)
-                self.assertIn("Authored rails caption. Caption supplement for bytes-h1.", body)
+                self.assertIn("Figure 6a. Authored rails caption. Caption supplement for bytes-h1.", body)
                 self.assertEqual(body.count("Caption supplement for bytes-h1-dc."), 1)
                 self.assertEqual(body.count("Caption supplement for bytes-h2."), 1)
+
+    def test_final_refuses_missing_and_blank_bytes_sidecars(self):
+        figures = self.root / "approved-assets"
+        figures.mkdir()
+        assets = {
+            "bytes-h1": "6", "bytes-h1-dc": "6b", "bytes-h2": "7",
+            "fig-c-log-ratios": "8", "fig-s1-h1-rest": "S1",
+        }
+        for stem in assets:
+            (figures / f"{stem}.pdf").touch()
+            (figures / f"{stem}.caption.md").write_text("A reviewed caption.", encoding="utf-8")
+        for stem in assets:
+            # Exercise both authored and auto-injected DC figures.
+            for explicit_dc in (False, True) if stem == "bytes-h1-dc" else (False,):
+                source = RESOLVED.replace("## References", "".join(
+                    f"![Figure {number}. Review fixture.](figures/{name}.pdf)\n\n"
+                    for name, number in assets.items() if explicit_dc or name != "bytes-h1-dc"
+                ) + "## References")
+                sidecar = figures / f"{stem}.caption.md"
+                for content in (None, "", " \n\t"):
+                    with self.subTest(asset=stem, explicit_dc=explicit_dc, content=content):
+                        if content is None:
+                            sidecar.unlink()
+                        else:
+                            sidecar.write_text(content, encoding="utf-8")
+                        result = self.render(source, "--final", "--figure-dir", figures, as_paper=True)
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        self.assertIn(f"missing or empty caption sidecar {sidecar.name}", result.stderr)
+                sidecar.write_text("A reviewed caption.", encoding="utf-8")
 
     def test_html_note_preserves_anchor_links_and_script_nodes(self):
         from paper_pdf import elements, read_source
