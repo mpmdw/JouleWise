@@ -1,0 +1,37 @@
+# Paper 1 venue render preparation
+
+2026-12-04 · Sol 6.2 · gap-survey task 10 · agent lane
+
+Build Paper 1 from its existing Markdown with the `pdf` command of
+`docs/paper/build/build_paper.py`. The two-column profile produces a main PDF
+and a one-column supplement. The single-column profile includes the supplement
+after the references. The division moves Tables S1–S9 and Appendices A onward
+into the supplement. Tables 1, 6 and 6a use full-width pages in the two-column edition. The draft displays the existing FILL slots and two
+placeholders for the separately produced BYTES plots.
+
+The render check validates Markdown table structure, records every table row
+that ships to a PDF page, verifies the bibliography and reference targets, and
+reports all page counts. Its sparse CI checkout is limited to the renderer,
+the manuscript and its figure inputs. Synthetic cases cover the split,
+visible FILL slots, final-mode refusal and success, and unresolved references.
+The rendered PDFs and compiler logs stay in the runner's temporary directory.
+
+The existing HTML entry point is preserved. This change edits no manuscript
+prose or markup. The lead can use the existing numbered-caption convention
+when adding Tables 8–10 and pass reviewed BYTES plot PDFs using the interface
+recorded in the build README. The layouts are generic venue previews pending
+an exact venue and author line. A reader pass of the filled submission remains
+with the lead.
+
+Verification uses the focused renderer checks and GitHub CI. The local full
+research suite is outside this blinded tooling run. No hardware, release
+outputs, or measurement fixtures enter the renderer checks.
+
+The focused checks passed with seat-local Pandoc 3.1.3, Tectonic 0.17.0,
+pypdf and a PyMuPDF SVG conversion shim. No system-wide packages were
+installed. The checker counted 22 source tables, and both layouts verified
+279 table rows, 27 bibliography entries and 189 PDF destinations. The local
+page counts were 39 main plus 14 supplement, and 64 for the combined
+single-column PDF. Three synthetic regression cases passed. The local TeX
+logs retained some horizontal overflow advisories, with no missing glyphs or
+oversize floats. The venue class and final page budget are lead choices.

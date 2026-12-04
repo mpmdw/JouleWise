@@ -1,4 +1,51 @@
-# Paper HTML build
+# Paper builds
+
+## Paper 1 PDFs
+
+Run from the repository root with Python 3, Pandoc 3.1.3 or newer, XeLaTeX
+(with TeX Gyre Termes text and math fonts), `rsvg-convert`, and Python
+`pypdf`. The GitHub job uses Ubuntu 24.04 with `pandoc`, `texlive-xetex`,
+`texlive-latex-extra`, the TeX Gyre font packages, `librsvg2-bin`, and
+`python3-pypdf`. A portable
+Tectonic 0.17 executable can also compile the PDFs using `--engine tectonic`.
+
+```sh
+python3 -B docs/paper/build/build_paper.py pdf --layout twocolumn
+python3 -B docs/paper/build/build_paper.py pdf --layout arxiv
+```
+
+- `twocolumn` writes `paper1.pdf` and `paper1-supplement.pdf` under
+  `out/twocolumn/`. Keep the two files together so their named PDF links
+  can resolve. Tables 1, 6 and 6a use full-width pages for their longer ledgers.
+- `arxiv` writes a single `paper1.pdf` under `out/arxiv/`. The supplement
+  follows the bibliography. Tables S1–S9 and the manuscript's appendices
+  go in the supplement in both layouts.
+- Both write `render-report.json` alongside the PDFs. The build checks
+  citations and cross-reference destinations, validates the source table
+  shapes, and checks which table rows reached PDF pages. It reports totals
+  and page counts. `--output-dir` chooses a different directory.
+
+The profiles are generic venue layouts. Supply the approved author line with
+`--author` when available. The default draft makes every manuscript FILL slot
+visible. `--final` refuses while any FILL slot, visible editorial branch wrapper
+or missing BYTES plot remains. Neither mode edits the manuscript. The renderer
+preserves the authored reference numbers and labels. It links forms such as
+`Table S1`, `Section 4.2`, `Appendix D.3`, and `[27]`. External section
+locators written as `§` retain their source wording.
+
+Use the existing trailing standalone caption syntax
+`*Table 8. Approved caption.*` for numbered pipe tables. The draft anchors
+Tables 8–10 at their FILL slots until the tables and captions appear.
+Use `![Figure N. Caption.](figures/name.svg)` for standalone figures.
+For the two BYTES figure slots, pass `--figure-dir` with the reviewed
+`bytes-h1.pdf` and `bytes-h2.pdf` files. The renderer reads those files as
+image inputs. It does not invoke the figure producer.
+
+Run the synthetic regression checks with
+`python3 -B docs/paper/build/test_paper_pdf.py`. Set
+`PAPER_TEST_ENGINE=tectonic` when using the portable engine.
+
+## Legacy HTML build
 
 From the repository root, use the project virtual environment:
 

@@ -1,0 +1,42 @@
+$if(twocolumn)$
+\documentclass[10pt,letterpaper,twocolumn]{article}
+\usepackage[margin=.72in,columnsep=.25in]{geometry}
+$else$
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.85in]{geometry}
+$endif$
+\usepackage{fontspec}
+\setmainfont{texgyretermes-regular.otf}[
+  BoldFont=texgyretermes-bold.otf,
+  ItalicFont=texgyretermes-italic.otf,
+  BoldItalicFont=texgyretermes-bolditalic.otf]
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,xcolor,booktabs,longtable,array,calc,ragged2e}
+\usepackage{unicode-math}
+\setmathfont{texgyretermes-math.otf}
+\usepackage{xurl,newunicodechar}
+\newunicodechar{⟨}{\ensuremath{\langle}}
+\newunicodechar{⟩}{\ensuremath{\rangle}}
+\newunicodechar{∈}{\ensuremath{\in}}
+\usepackage[colorlinks,allcolors=blue!55!black]{hyperref}
+\setcounter{secnumdepth}{-1}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\newcommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\newcommand{\PaperFill}[1]{\textcolor{red!70!black}{\textbf{#1}}}
+\let\PaperFillSlot\PaperFill
+\newcommand{\PaperMissingFigure}[1]{%
+  \fbox{\parbox[c][.85in][c]{.83\linewidth}{\centering\PaperFill{#1}}}}
+\newcommand{\PaperRenderedRow}[2]{}
+\makeatletter
+% A deferred write runs at shipout, so the audit sees rows placed on PDF pages.
+\newcommand{\PaperTableRow}[2]{\write\@auxout{\string\PaperRenderedRow{#1}{#2}}}
+\makeatother
+\title{$title$$if(supplement)$\\[.35em]\large Supplement$endif$}
+\author{$author$}
+\date{$if(draft)$\PaperFill{DRAFT}$endif$}
+\begin{document}
+\maketitle
+$body$
+\end{document}

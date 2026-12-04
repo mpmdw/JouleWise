@@ -1,0 +1,55 @@
+name: paper1-render
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/paper1-render.yml'
+      - 'docs/paper/build/**'
+      - 'docs/paper/paper1/paper1.md'
+      - 'docs/paper/paper1/figures/**'
+      - 'docs/paper/figures/fig4_edge_excursions.svg'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/paper1-render.yml'
+      - 'docs/paper/build/**'
+      - 'docs/paper/paper1/paper1.md'
+      - 'docs/paper/paper1/figures/**'
+      - 'docs/paper/figures/fig4_edge_excursions.svg'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper1-render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/paper/build/
+            /docs/paper/paper1/paper1.md
+            /docs/paper/paper1/figures/
+            /docs/paper/figures/fig4_edge_excursions.svg
+      - name: Install PDF tools on the runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pandoc texlive-xetex texlive-latex-extra fonts-texgyre fonts-texgyre-math \
+            librsvg2-bin python3-pypdf
+      - name: Exercise the renderer on a synthetic manuscript
+        run: /usr/bin/python3 -B docs/paper/build/test_paper_pdf.py
+      - name: Build and check both Paper 1 layouts
+        run: |
+          for layout in twocolumn arxiv; do
+            /usr/bin/python3 -B docs/paper/build/build_paper.py pdf \
+              --layout "$layout" --output-dir "$RUNNER_TEMP/paper1-$layout"
+            cat "$RUNNER_TEMP/paper1-$layout/render-report.json" >> "$GITHUB_STEP_SUMMARY"
+          done
