@@ -27,7 +27,8 @@ FIXED_REFUSALS = frozenset((
     "capture_margin", "measurement_commit_predictions", "kv_capture_not_clear", "kv_os_build",
     "main_activity_gap", "activity_tip_mismatch", "main_artifact_missing_or_changed",
     "main_artifact_changed", "main_introduction_not_witnessed", "ordering_commit_unavailable",
-    "invalid_activity_time", "release_binding", "release_contents", "frozen_fit_points", "oos_session_path", "oos_export_binding",
+    "invalid_activity_time", "release_binding", "release_contents", "frozen_fit_points",
+    "oos_session_path", "oos_export_binding", "capture_receipt_binding",
 ))
 OUTPUT_NAMES = ("oos_analysis_record.json", "oos_analysis_record.sha256", "release-record.json")
 
@@ -67,6 +68,46 @@ def session_inputs(desktop, manifest):
     return captures, sessions, specs
 
 
+def verify_capture_receipts(captures, loop_root, stage_journal):
+    """Bind the ordered capture inventory to native Block-6 session receipts."""
+    loop = Path(loop_root).resolve()
+    session_root = loop.parent / "sessions"
+    paths = [(p, "session") for p in session_root.glob("*/session.json") if oos.OOS_SESSION.fullmatch(p.parent.name)]
+    paths += [(p, "smoke") for p in (loop / "staging").glob("*/smoke/*/session.json")
+              if oos.OOS_SESSION.fullmatch(p.parents[2].name)]
+    native = {}
+    for path, kind in paths:
+        oos.require(path.resolve() == path, "capture_receipt_binding")
+        receipt = oos.read_json(path)
+        sid = receipt["session_id"]
+        pack = receipt["campaign_id"]
+        oos.require(receipt["packs"] == [pack] and Path(receipt["paths"]["loop"]).resolve() == loop
+                    and oos.OOS_SESSION.fullmatch(sid) and pack in sid, "capture_receipt_binding")
+        if kind == "smoke":
+            oos.require(receipt["smoke"] and Path(receipt["smoke"]["smoke_dir"]).resolve() == path.parent,
+                        "capture_receipt_binding")
+        else:
+            oos.require(receipt["smoke"] is None and sid == path.parent.name, "capture_receipt_binding")
+        night = path.parent / "custody/night"
+        oos.require(night.resolve() == night and (night / "chain-stages.jsonl").resolve() == night / "chain-stages.jsonl",
+                    "capture_receipt_binding")
+        stages = stage_journal(night)
+        if not any(row.get("kind") in ("calibration_capture", "campaign_collection") for row in stages):
+            # A lost chain that might have entered its capture command but
+            # never recorded a stage cannot establish a clean ordering proof.
+            oos.require(not (night / "chain.started").exists() or (night / "result.json").is_file(),
+                        "capture_receipt_binding")
+            continue
+        oos.require(sid not in native, "capture_receipt_binding")
+        fields = receipt["inputs"]
+        native[sid] = {"session_id": sid, "pack_id": pack, "kind": kind, "t0_epoch_s": fields["t0_epoch_s"],
+                       "measurement_commit": fields["measurement_head"]}
+    supplied = {row["session_id"]: {k: row[k] for k in (
+        "session_id", "pack_id", "kind", "t0_epoch_s", "measurement_commit")} for row in captures}
+    oos.require(native == supplied, "capture_receipt_binding")
+    return list(native.values())
+
+
 def export_sources(sessions, loop_root):
     """Bind the pack-named exports and relative withheld locators to this loop."""
     loop_root = loop_root.resolve()
@@ -98,7 +139,7 @@ def validate_release(key_dir, main_commit, models, sessions, specs):
     release = oos.read_json(key_dir / "release.json")
     oos.require(release["schema"] == "joulewise.b6_subset_release.v1"
                 and release["blinding_group"] == "bytes" and release["stage"] == "heldout"
-                and release["stage1_commit"] == main_commit, "release_binding")
+                and release["stage1_commit"] == main_commit and "stage1_verification" not in release, "release_binding")
     applied = set().union(*(specs[row["pack_id"]][1] for row in sessions))
     required = {row["config_key"] for row in models if row["model_id"] in applied}
     allowed = {"neg8_reference", *(row["config_key"] for row in models)}
@@ -292,6 +333,9 @@ def main():
         kv = oos.checked_json(args.kv_gap, pins["kv_gap_sha256"])
         desk = oos.read_json(args.desk)
         captures, sessions, specs = session_inputs(desk, manifest)
+        from joulewise.b5.chain import stage_journal
+
+        captures = verify_capture_receipts(captures, args.loop_root, stage_journal)
         main = ordering.first_on_main(oos.read_json(args.activity), prediction_sha,
             ordering.git_lookup(args.analysis_root, oos.PREDICTIONS), through=args.activity_through)
         proof = ordering.check_order(main, captures, prediction_sha,
@@ -308,8 +352,8 @@ def main():
         refusal = str(exc) if str(exc) in FIXED_REFUSALS else "input_refused"
     except storage_errors:
         refusal = "input_or_frozen_estimator_refused"
-    except (OSError, KeyError, ValueError, TypeError, ArithmeticError, ImportError):
-        refusal = "input_or_frozen_estimator_refused"
+    except Exception:
+        refusal = "input_refused"
     if refusal is not None:
         output = None
     public = release_record(prediction=prediction_sha, manifest=manifest_sha, ordering_proof=proof,

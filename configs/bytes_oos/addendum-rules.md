@@ -42,7 +42,9 @@ A failed or refused session retries in the next eligible slot. Two
 runner/environment failures of the first smoke stop the loop for the lead.
 N1 has priority. Keep model files from pass 1 through pass 2 and verify C4
 hashes. Resume only if the smoke/session can clear the 02:00–02:35 PST band.
-After commitment only the clock removes an unstarted session. The exclusive
+The retained-copy disk plan uses the KV-gap downloads through DONE.
+The lead records the disk allowance and C4 runtime pin disposition before
+commitment. After commitment only the clock removes an unstarted session. The exclusive
 last t0 cutoff is 2026-12-11 16:00 PST. A model with one usable pass carries
 the registered *one pass* label.
 
@@ -104,11 +106,11 @@ Before key release, adapter departures from this specification need a ruling.
 | DV3 | The additive builder accepts three more families, uses one Gemma 4 config alias, and uses family-specific names where the frozen classifier refuses. The frozen arithmetic is applied unchanged. |
 | DV4 | A family of 15 per boundary, separate from the registered 21. |
 | DV5 | The adapter uses three substitutions and the desk runs it twice. |
-| DV6 | Sizing uses timed KV and the registered overhead terms. |
-| DV8 | Models are downloaded once per pack at the pinned revision and kept on disk from pass 1 to pass 2. C4 pins check the file hashes. |
+| DV6 | Sizing uses timed KV and the registered overhead terms. The G10 clock bar uses the largest stream allowance across the pack, including its reference. |
+| DV8 | The lead plans one download at the KV gap at each pinned revision and retains the files through both passes. C4 pins check the file hashes. |
 | DV9 | Holds honor 02:00–02:35 local and the December 11 t0 cutoff. |
 | DV10 | The frozen measurement lineage carries OOS configuration and a ledger pin. Disclose any OS or C4 difference. |
-| DV11 | D2 is a second application of the registered rule to new models. D3 is a listing. D6 is description. |
+| DV11 | D2 is a second application of the registered rule to new models, not the registered answer. D3 is a listing. D6 is description. |
 | DV12 | The reserve may substitute only under the precommitment rule above. |
 | DV13 | Each boundary is its own family at 0.05. |
 | DV14 | Inclusion uses the dated main-tree cutoff. |
@@ -120,9 +122,10 @@ Before key release, adapter departures from this specification need a ruling.
 
 The paper places the test in Section 7.6, outside the exploratory block.
 When included, the fixed OOS-ABS sentence follows the registered answer in
-both the abstract and conclusion in every outcome, per Ed's 12:17 PST
-decision on December 4. The abstract names the boundaries in its registered
-sentence. Section 7.4 gets OOS-PTR, or the applicable absence sentence, and
+the abstract and conclusion in every outcome, per Ed's 12:17 PST decision
+on December 4. RL-246 also places it in the page-1 Preview after the
+registered answer and X5-CON. The abstract names the boundaries in its
+registered sentence. Section 7.4 gets OOS-PTR, or the applicable absence sentence, and
 Section 9 gets OOS-LIM when included. Section 5.6 and P1-AVAIL record the
 commitment and release dates. With inclusion, Section 5.5 gains the fixed
 sentence in RL-245 §C.3. Paper fills follow PR #1005.

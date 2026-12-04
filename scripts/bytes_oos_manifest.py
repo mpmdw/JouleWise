@@ -179,6 +179,8 @@ def whole_bytes(value):
 
 def merged_manifest(builder, roster, substitution, evidence, config_keys):
     rows = []
+    fixture_manifest = oos.read_json(oos.ROOT / oos.CONFIG / "oos_header_bytes.json")
+    pinned_fixtures = {row["model_id"]: row["fixture_sha256"] for row in fixture_manifest["models"]}
     for model in oos.selected_roster(roster, substitution):
         model_id = model["model_id"]
         paths = evidence[model_id]
@@ -186,6 +188,8 @@ def merged_manifest(builder, roster, substitution, evidence, config_keys):
         kv = oos.read_json(paths["kv"])
         fixture_path = paths.get("fixture")
         if fixture_path:
+            if model_id in pinned_fixtures:
+                oos.require(oos.sha(Path(fixture_path).read_bytes()) == pinned_fixtures[model_id], "header_fixture_digest")
             replay = fixture_headers(builder, fixture_path)
             oos.require(replay["repo"] == model["repo"] and all(replay[k] == header[k] for k in (
                 "revision", "config_sha256", "W_bytes", "R_bytes", "tensors", "additive_classification")),

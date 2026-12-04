@@ -138,6 +138,7 @@ def render_addendum(predictions, manifest, rules, templates, operational):
     lines += ["## Precommitment records", "",
               f"- Previous MBP loads outside the repository record: {operational['prior_mbp_loads']}",
               f"- Router comparison and ignored configuration keys: {operational['router_findings']}",
+              f"- C4 runtime pins or research lead's disposition: {operational['c4_runtime_disposition']}",
               f"- KV census and timings: `{predictions['sources']['kv_gap_sha256']}`",
               f"- Stage-1 predictions SHA-256: `{predictions['sources']['stage1_sha256']}`", ""]
     return rules.rstrip() + b"\n\n" + ("\n".join(lines) + "\n").encode() + templates
@@ -205,7 +206,7 @@ def main():
                     and kv_row["wall_s"] > 5, "kv_receipt_binding")
     operational = oos.read_json(args.operational_record)
     oos.require(all(isinstance(operational.get(k), str) and operational[k].strip()
-                    for k in ("prior_mbp_loads", "router_findings")), "operational_record")
+                    for k in ("prior_mbp_loads", "router_findings", "c4_runtime_disposition")), "operational_record")
     sources = {"stage1_sha256": stage_sha, "stage1_commit": commit, "manifest_sha256": oos.sha(manifest_raw),
                "estimator_sha256": oos.ESTIMATOR_SHA, "registered_manifest_sha256": oos.REGISTERED_MANIFEST_SHA,
                "wrapper_sha256": oos.sha(Path(__file__).with_name("bytes_oos_manifest.py").read_bytes()),

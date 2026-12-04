@@ -1,7 +1,9 @@
 """Targeted RL-245 tests. Historical git objects supply code only."""
+from contextlib import redirect_stdout
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
+import io
 import json
 import subprocess
 import sys
@@ -160,6 +162,13 @@ class FrozenSources(unittest.TestCase):
         self.assertEqual(cell["per_pass_j"], {"predicted": source["line"][0] + source["line"][1] * b,
                                              "prediction_lower": min(values), "prediction_upper": max(values)})
         self.assertTrue(commitment["D6_reference_fields_present"])
+        self.assertEqual(set(commitment["groups"][0]["models"][name]), {"bytes", "resident"})
+        self.assertEqual(commitment["headline"], {"selection": "primary", "basis": "gross primary",
+                                                    "boundaries": ["rails", "DC input", "rest"]})
+        self.assertEqual(commitment["end_t0_before"], "2026-12-11T16:00:00-08:00")
+        wrong_stage_family = {**frozen, "H1_checks": 15}
+        with self.assertRaisesRegex(oos.Refused, "stage1_identity"):
+            predict.read_lines(wrong_stage_family)
         self.assertFalse(predict.commitment(estimator, stage1(estimator, False), model_manifest,
                                             sources={})["D6_reference_fields_present"])
         for which, reason in (("family", "predictions_family"), ("envelope", "prediction_mismatch"),
@@ -220,7 +229,7 @@ class FrozenSources(unittest.TestCase):
     def test_campaign_counts_and_order(self):
         generator = oos.load_code(self.campaign_file, "fixture_campaign")
         models = oos.selected_roster(ROSTER, None)
-        files = kit.campaign_files(models, generator, {"sampling": {"warmup_seconds": 5}})
+        files = kit.campaign_files(models, generator, {"hardware_target": {}, "sampling": {"warmup_seconds": 5}})
         for model in models:
             directories = kit.config_dirs(model["model_id"], generator.STAGES)
             entries = [entry for d in directories
@@ -231,7 +240,7 @@ class FrozenSources(unittest.TestCase):
                     raw = files[Path(d) / entry["config"]]
                     obj = json.loads(raw)
                     self.assertEqual(oos.sha(raw), entry["config_sha256"])
-                    self.assertEqual(obj["workload_profile"], kit.WORKLOAD)
+                    self.assertEqual(obj["workload_profile"]["output_tokens"], 512)
                     self.assertEqual(obj["quantization"]["bits"], model["bits"])
         schedule = oos.pack_order(None)
         self.assertEqual([oos.pack_id(n, p) for n, p, _ in schedule], [
@@ -240,6 +249,9 @@ class FrozenSources(unittest.TestCase):
         self.assertNotIn(oos.RESERVE, [m["model_id"] for m in models])
         with self.assertRaisesRegex(oos.Refused, "reserve_rule"):
             oos.selected_roster(ROSTER, {"replaces": "glm-4p7-flash", "reason": "smoke_failed",
+                                        "evidence_sha256": SHA})
+        with self.assertRaisesRegex(oos.Refused, "reserve_rule"):
+            oos.selected_roster(ROSTER, {"replaces": "minicpm5-2b-4bit", "reason": "load_or_kv_failed",
                                         "evidence_sha256": SHA})
 
     def test_synthetic_queue_and_blinding_from_frozen_runtime(self):
@@ -278,9 +290,8 @@ class FrozenSources(unittest.TestCase):
         self.assertEqual(withheld, loop_root / "packs/bytes/withheld" / order[0] / "synthetic.runs.csv")
         self.assertFalse(registered_root.exists())
 
-    def test_sizing_disk_budget_matches_frozen_consumer(self):
+    def sizing_consumers(self):
         import ast
-        from fractions import Fraction
         import math
 
         def frozen_function(relative, name, namespace):
@@ -303,6 +314,12 @@ class FrozenSources(unittest.TestCase):
                                          SESSION_WAIT_BUDGET_S=wait)})
         valid_disk_terms = frozen_function("joulewise/b6/plan_inputs.py", "valid_disk_terms",
                                            {"SESSION_WAIT_BUDGET_S": wait})
+        return registered, disk_terms, registration.load_sizing, valid_disk_terms
+
+    def test_sizing_disk_budget_matches_frozen_consumer(self):
+        from fractions import Fraction
+
+        registered, disk_terms, load_sizing, valid_disk_terms = self.sizing_consumers()
         for label, members in (("bytes-s2-p1", ("fixture-a", "fixture-b")),
                                ("bytes-s6-p1", ("fixture-a",))):
             with self.subTest(label=label):
@@ -324,13 +341,116 @@ class FrozenSources(unittest.TestCase):
                 self.assertAlmostEqual(row["programmed_span_s"] - float(work),
                                        baseline["programmed_span_s"] - float(original_work), places=9)
                 self.assertTrue(valid_disk_terms(disk))
+                margin = 1 + Fraction(str(baseline["measured_margin"]))
+                for i, model in enumerate(members):
+                    row_allowance = disk["allowances_by_model"][model]
+                    self.assertEqual(row_allowance["count"], 50)
+                    self.assertEqual(Fraction(**row_allowance["stream_allowance_s"]),
+                                     (120 + i - 5 + 10) * margin)
                 document = {**registered, "packs": {**registered["packs"], "fixture": row}}
                 kit.validate_sizing(oos.json_bytes(document), ["fixture"],
-                                    registration.load_sizing, valid_disk_terms)
+                                    load_sizing, valid_disk_terms)
                 disk["required_free_bytes"] += 1
                 with self.assertRaisesRegex(oos.Refused, "invalid_sizing_disk_terms"):
                     kit.validate_sizing(oos.json_bytes(document), ["fixture"],
-                                        registration.load_sizing, valid_disk_terms)
+                                        load_sizing, valid_disk_terms)
+
+    def test_emitted_pack_literals_and_sizing(self):
+        baseline, disk_terms, load_sizing, valid_disk_terms = self.sizing_consumers()
+        with tempfile.TemporaryDirectory(prefix="bytes-oos-kit-") as scratch:
+            root = Path(scratch)
+            safe = {"capture_free": True, "label_census_sha256": SHA, "process_listing_sha256": SHA}
+            gap_path = root / "gap.json"
+            models = oos.selected_roster(ROSTER, None)
+            gap_path.write_bytes(oos.json_bytes({
+                "models": {m["model_id"]: {"wall_s": 120} for m in models},
+                "before": safe, "after": safe, "os_build": "fixture", "registered_os_build": "fixture",
+                "power_or_meter_capture": False, "filler_or_n1_armed": False,
+            }))
+            sources = {kit.SIZING: baseline, kit.IDENTITY: {"units": {}}, kit.SMOKE: {}, kit.B6 / "loop_bytes.json": {}}
+            template = root / kit.B6 / "registration_template.json"
+            template.parent.mkdir(parents=True)
+            template.write_text("{}")
+            bpt = types.SimpleNamespace(
+                configs=types.SimpleNamespace(raw_json=oos.json_bytes, STAGES=("stage1", "stage2", "stage3")),
+                ESTIMATORS=[{"name": "fixture"}], Registration=lambda data: data, validate=lambda *a, **kw: [],
+                load_catalog=lambda _: types.SimpleNamespace(sha256=SHA, codes={"cell.below_minimum"},
+                                                             entry=lambda _: {"effect": "EXCLUDE"}),
+                tree_files=lambda value, _root: ({Path(value["plan_tree_ref"]): b"synthetic tree"}, {}),
+            )
+            modules = {"joulewise.b6.plan_inputs": types.SimpleNamespace(valid_disk_terms=valid_disk_terms),
+                       "joulewise.b6.registration": types.SimpleNamespace(load_sizing=load_sizing)}
+            inputs = {"registered_sizing_evidence": {"max_non_request_s": 25, "max_stream_non_request_s": 10},
+                      "kv_gap": str(gap_path), "identity": {
+                          m["model_id"]: {"model_source": f"{kit.MODEL_ROOT}/{m['repo']}",
+                                          "model_revision": m["revision"], "model_artifact_sha256": SHA}
+                          for m in models}}
+            with patch.dict(sys.modules, modules), patch.object(oos, "load_code", side_effect=(
+                    bpt, types.SimpleNamespace(disk_terms=disk_terms))), patch.object(
+                        kit, "baseline", side_effect=lambda _root, path: sources[path]), patch.object(
+                            kit, "validate_sizing", wraps=kit.validate_sizing) as validation:
+                kit.build_packs(root, models, None, inputs)
+                self.assertEqual(validation.call_count, 2)
+            loop = oos.read_json(root / kit.LOOP)
+            self.assertEqual(loop["loop_root"], "/Users/edr/night-b6/loop-bytes-oos")
+            self.assertEqual(loop["pack_ids"], loop["base_order"])
+            for number, p, members in oos.pack_order(None):
+                pack = oos.pack_id(number, p)
+                reg = oos.read_json(root / kit.B6 / "packs" / pack / "registration.json")
+                self.assertEqual(reg["blinding_group"], "bytes")
+                self.assertEqual(reg["flag_effects"]["cell.below_minimum"], "DISCLOSE")
+                self.assertEqual(reg["bytes_pass"], p)
+                self.assertEqual(reg["stopping"]["end_t0_before"], "2026-12-11T16:00:00-08:00")
+                sized = oos.read_json(root / kit.SIZING)["packs"][pack]
+                self.assertEqual(sized["source"]["frozen_baseline_pack"],
+                                 "bytes-s2-p1" if len(members) == 2 else "bytes-s6-p1")
+                self.assertEqual(set(sized["disk_derivation"]["allowances_by_model"]), {"reference", *members})
+
+    def test_merge_fixture_bindings_and_gemma_disclosure(self):
+        with tempfile.TemporaryDirectory(prefix="bytes-oos-merge-") as scratch:
+            root = Path(scratch)
+            models = oos.selected_roster(ROSTER, None)
+            evidence = {}
+            for model in models:
+                key = model["model_id"]
+                fixture = FIXTURES / model["fixture"]
+                header = manifest.fixture_headers(self.builder, fixture)
+                tok = {"tokenizer_json_sha256": SHA, "tokenizer_config_sha256": SHA}
+                header.update(schema_version="joulewise.bytes_headers.v1", tokenizer=tok)
+                after = {"cache_bytes": 1024, "layers": []}
+                before = {"cache_bytes": 2048, "layers": []}
+                if key == "gemma4-26b-a4b":
+                    before["layers"] = [{"cache_class": "RotatingKVCache", "cache_bytes": 2048,
+                                         "allocated_capacity": 2048, "occupied_length": 2048}] * 25 + [{"cache_class": "KVCache"}] * 5
+                    after["layers"] = [{"cache_class": "RotatingKVCache", "cache_bytes": 1024,
+                                        "allocated_capacity": 1024, "occupied_length": 2560}] * 25 + [{"cache_class": "KVCache"}] * 5
+                    before["cache_bytes"], after["cache_bytes"] = 2048 * 25, 1024 * 25
+                kv = {**{k: header[k] for k in ("revision", "config_sha256", "tokenizer")},
+                      "schema_version": "joulewise.bytes_kv.v1", **self.builder.kv_record(before, after)}
+                paths = evidence[key] = {"headers": root / (key + ".headers"),
+                                         "kv": root / (key + ".kv"), "fixture": fixture}
+                paths["headers"].write_bytes(oos.json_bytes(header))
+                paths["kv"].write_bytes(oos.json_bytes(kv))
+            keys = {m["model_id"]: m["model_id"] for m in models}
+            result = manifest.merged_manifest(self.builder, ROSTER, None, evidence, keys)
+            gemma = next(r for r in result["models"] if r["model_id"] == "gemma4-26b-a4b")
+            self.assertAlmostEqual(gemma["gemma4_cache"]["excess_percent_of_b"],
+                                   100 * 25 * 1024 * (0.5 - 1 / 512) / gemma["b_bytes"], places=16)
+            self.assertEqual({m["role"] for m in result["models"]}, {"heldout"})
+            item = evidence["gemma4-26b-a4b"]
+            prior = oos.read_json(item["headers"])
+            item["headers"].write_bytes(oos.json_bytes({**prior, "W_bytes": prior["W_bytes"] + 1}))
+            with self.assertRaisesRegex(oos.Refused, "header_fixture_mismatch"):
+                manifest.merged_manifest(self.builder, ROSTER, None, evidence, keys)
+            item["headers"].write_bytes(oos.json_bytes(prior))
+            fixture = item.pop("fixture")
+            with self.assertRaisesRegex(oos.Refused, "fixture_missing"):
+                manifest.merged_manifest(self.builder, ROSTER, None, evidence, keys)
+            altered = root / fixture.name
+            altered.write_bytes(fixture.read_bytes() + b"synthetic appended bytes")
+            item["fixture"] = altered
+            with self.assertRaisesRegex(oos.Refused, "header_fixture_digest"):
+                manifest.merged_manifest(self.builder, ROSTER, None, evidence, keys)
 
     def test_wording_exact_and_draft_regenerates(self):
         rules, part = predict.registration_text()
@@ -414,7 +534,7 @@ class OnceOnlyCommitment(unittest.TestCase):
 
     def test_loop_and_session_state_refuse_all_modes(self):
         self.loop.mkdir()
-        for marker in sorted(oos.LOOP_MARKERS):
+        for marker in ("state.json", "attempts.jsonl", "collection.active", "loop.lock", "packs", "staging", "mail", "wake"):
             path = self.loop / marker
             path.touch()
             with self.subTest(marker=marker):
@@ -427,6 +547,53 @@ class OnceOnlyCommitment(unittest.TestCase):
         alternative.mkdir()
         (alternative / "r2-bytes-s12-p1").mkdir()
         self.check_refusals("postmeasurement_commitment", sessions_root=alternative)
+
+    def test_measurement_lineage_refuses_dirty_or_unauthorized_changes(self):
+        self.run_git("init", "-q")
+        seed = self.root / "seed"
+        seed.write_text("synthetic baseline")
+        self.run_git("add", "-A")
+        commit = ("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+                  "-c", "commit.gpgsign=false", "commit", "-qm")
+        self.run_git(*commit, "synthetic baseline")
+        base = subprocess.check_output(["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True).strip()
+        loop = self.root / kit.LOOP
+        loop.parent.mkdir(parents=True)
+        loop.write_text("{}")
+        self.run_git("add", "-A")
+        self.run_git(*commit, "synthetic OOS loop")
+        with patch.object(oos, "BASE", base):
+            kit.check_lineage(self.root)
+            seed.write_text("synthetic worktree change")
+            with self.assertRaisesRegex(oos.Refused, "measurement_checkout_dirty"):
+                kit.check_lineage(self.root)
+            self.run_git("add", "-A")
+            self.run_git(*commit, "synthetic unauthorized lane edit")
+            with self.assertRaisesRegex(oos.Refused, "measurement_diff_scope"):
+                kit.check_lineage(self.root)
+
+    def test_measurement_kit_checks_commitment_and_refuses_regeneration(self):
+        manifest_data = synthetic_manifest()
+        raw = oos.json_bytes(manifest_data)
+        committed = oos.json_bytes({"sources": {"manifest_sha256": oos.sha(raw)}})
+        oos.emit(self.root, {oos.MANIFEST: raw, oos.PREDICTIONS: committed,
+                            oos.PREDICTIONS.with_suffix(".sha256"): (oos.sha(committed) + "\n").encode()})
+        argv = ["fixture", "--measurement-root", str(self.root), "campaign"]
+        with patch.object(sys, "argv", argv), patch.object(oos, "load_code"):
+            with self.assertRaisesRegex(oos.Refused, "postcommitment_kit_check_only"):
+                kit.main()
+            (self.root / oos.MANIFEST).write_bytes(raw + b" ")
+            with self.assertRaisesRegex(oos.Refused, "digest_mismatch"):
+                kit.main()
+
+    def test_dangling_loop_root_refuses_and_exclusive_writer_preserves_file(self):
+        self.loop.symlink_to(self.missing)
+        self.check_refusals("measurement_state_unavailable")
+        path = self.root / "previous"
+        path.write_bytes(b"previous bytes")
+        with self.assertRaisesRegex(oos.Refused, "commitment_already_exists"):
+            oos.emit(self.root, {Path(path.name): b"changed bytes"}, exclusive=True)
+        self.assertEqual(path.read_bytes(), b"previous bytes")
 
     def test_draft_only_writes_once_and_check_bypasses_state_guard(self):
         self.run_mode("draft")
@@ -522,7 +689,7 @@ class OrderingAndPublicRecord(unittest.TestCase):
 
     def test_read_pack_named_export_and_refuse_cross_loop_locator(self):
         with tempfile.TemporaryDirectory(prefix="bytes-oos-export-") as scratch:
-            root = Path(scratch)
+            root = Path(scratch).resolve()
             loop = root / "oos"
             sid, pack = "synthetic", "bytes-s10-p1"
             base = root / "sessions" / sid
@@ -541,6 +708,116 @@ class OrderingAndPublicRecord(unittest.TestCase):
             sidecar.write_bytes(oos.json_bytes(obj))
             with self.assertRaisesRegex(oos.Refused, "oos_export_binding"):
                 analysis.export_sources([session], loop)
+
+    def test_capture_inventory_is_bound_to_native_smoke_and_session_receipts(self):
+        with tempfile.TemporaryDirectory(prefix="bytes-oos-native-") as scratch:
+            root = Path(scratch).resolve()
+            loop = root / "oos"
+            pack = "bytes-s10-p1"
+            session = "r1-" + pack
+            smoke = session + "-smoke-1"
+            inputs = {"t0_epoch_s": self.start + 3600, "measurement_head": self.later}
+            smoke_dir = loop / "staging" / session / "smoke" / (pack + "-fixture")
+            session_dir = root / "sessions" / session
+            for sid, directory in ((smoke, smoke_dir), (session, session_dir)):
+                directory.mkdir(parents=True)
+                (directory / "session.json").write_bytes(oos.json_bytes({
+                    "session_id": sid, "campaign_id": pack, "packs": [pack], "paths": {"loop": str(loop)},
+                    "smoke": {"smoke_dir": str(smoke_dir)} if sid == smoke else None,
+                    "inputs": {**inputs, "t0_epoch_s": inputs["t0_epoch_s"] + (60 if sid == session else 0)},
+                }))
+            captures = [{**self.smoke, "session_id": smoke},
+                        {**self.smoke, "session_id": session, "kind": "session",
+                         "t0_epoch_s": inputs["t0_epoch_s"] + 60}]
+            stages = lambda _night: [{"kind": "campaign_collection"}]
+            self.assertCountEqual(analysis.verify_capture_receipts(captures, loop, stages), captures)
+            for mutant in (captures[1:], [{**captures[0], "t0_epoch_s": self.start + 6000}, captures[1]],
+                           [{**captures[0], "measurement_commit": self.before}, captures[1]]):
+                with self.assertRaisesRegex(oos.Refused, "capture_receipt_binding"):
+                    analysis.verify_capture_receipts(mutant, loop, stages)
+            desk = {"captures": captures, "sessions": [{"session_id": session, "pack_id": pack, "pass_id": 2}]}
+            with self.assertRaisesRegex(oos.Refused, "session_pass"):
+                analysis.session_inputs(desk, synthetic_manifest())
+
+    def test_release_requires_measurement_lineage_group_commit_and_keys(self):
+        with tempfile.TemporaryDirectory(prefix="bytes-oos-key-fixture-") as scratch:
+            key_dir = Path(scratch)
+            key_filename = lambda key: "fixture-" + key + ".json"
+            fake = types.SimpleNamespace(_config_filename=key_filename)
+            models = synthetic_manifest()["models"]
+            pack = "bytes-s10-p1"
+            specs = {pack: (1, {models[0]["model_id"]})}
+            keys = [models[0]["config_key"], "neg8_reference"]
+            paths = ["pack.json", *map(key_filename, keys)]
+            for leaf in paths:
+                (key_dir / leaf).write_bytes(b"synthetic key bytes")
+            release = {"schema": "joulewise.b6_subset_release.v1", "blinding_group": "bytes", "stage": "heldout",
+                       "stage1_commit": COMMIT, "keys": keys,
+                       "sha256": {leaf: oos.sha((key_dir / leaf).read_bytes()) for leaf in paths}}
+
+            def validate(value):
+                (key_dir / "release.json").write_bytes(oos.json_bytes(value))
+                analysis.validate_release(key_dir, COMMIT, models, [{"pack_id": pack}], specs)
+
+            with patch.dict(sys.modules, {"joulewise.b6.blinding": fake}):
+                validate(release)
+                for mutate, reason in (({"blinding_group": "bytes-oos"}, "release_binding"),
+                                       ({"stage1_commit": self.merge}, "release_binding"),
+                                       ({"stage1_verification": {}}, "release_binding"),
+                                       ({"keys": ["registered"]}, "release_contents")):
+                    with self.subTest(mutate=mutate), self.assertRaisesRegex(oos.Refused, reason):
+                        validate({**release, **mutate})
+
+    def test_main_keeps_internal_exceptions_out_of_the_release_record(self):
+        with tempfile.TemporaryDirectory(prefix="bytes-oos-structured-refusal-") as scratch:
+            root = Path(scratch)
+            manifest_data = synthetic_manifest()
+            predictions = {"sources": {"estimator_sha256": oos.ESTIMATOR_SHA,
+                                        "registered_manifest_sha256": oos.REGISTERED_MANIFEST_SHA,
+                                        "manifest_sha256": SHA, "stage1_sha256": SHA, "kv_gap_sha256": SHA}}
+            argv = ["synthetic", "--activity-through", self.iso(self.start + 6000)]
+            for name in ("analysis-root", "activity", "measurement-git", "predictions", "manifest", "stage1",
+                         "registered-manifest", "registered-moe", "kv-gap", "desk", "loop-root", "key-dir", "out"):
+                argv += ["--" + name, str(root / name)]
+            fake = types.SimpleNamespace(desk_restore=types.SimpleNamespace(StorageStop=type(
+                "StorageStop", (BaseException,), {})))
+            chain = types.SimpleNamespace(stage_journal=lambda _path: [])
+            captured = [self.smoke]
+            with patch.object(sys, "argv", argv), patch.dict(sys.modules, {"joulewise.b5.chain": chain}), \
+                    patch.object(oos, "frozen_estimator", return_value=fake), \
+                    patch.object(oos, "named_digest", return_value=SHA), \
+                    patch.object(oos, "checked_json", side_effect=[predictions, manifest_data, {}, {}, self.kv]), \
+                    patch.object(oos, "read_json", return_value={}), \
+                    patch.object(analysis, "session_inputs", return_value=(captured, [], {})), \
+                    patch.object(analysis, "verify_capture_receipts", return_value=captured), \
+                    patch.object(order, "first_on_main", return_value={"main_commit": COMMIT}), \
+                    patch.object(order, "check_order", return_value=None), \
+                    patch.object(analysis, "validate_release", side_effect=IndexError("synthetic private detail")) as check, \
+                    redirect_stdout(io.TextIOWrapper(io.BytesIO())):
+                self.assertEqual(analysis.main(), 1)
+                check.assert_called_once()
+            data = (root / "out/release-record.json").read_bytes()
+            self.assertEqual(json.loads(data)["refusal"], "input_refused")
+            self.assertNotIn(b"synthetic private detail", data)
+
+    def test_actual_h1_envelope_and_release_vocabulary_refuse(self):
+        group = oos.GROUPS[0]
+        cells = {"predicted": .2, "prediction_lower": .1, "prediction_upper": .3}
+        labels = dict(zip(oos.GROUP_FIELDS, group))
+        committed = {"groups": [{**labels, "models": {"fixture": {"bytes": {"per_pass_j": cells}}}}]}
+        point = {**labels, "model": "fixture", "checks": [{"hypothesis": "bytes", **cells}]}
+        analysis.verify_h1([point], committed)
+        point["checks"][0]["prediction_upper"] = .31
+        with self.assertRaisesRegex(oos.Refused, "prediction_mismatch"):
+            analysis.verify_h1([point], committed)
+        with self.assertRaisesRegex(oos.Refused, "release_status"):
+            analysis.release_record(refusal="synthetic private detail")
+        changed = {**self.trees, self.before: "a" * 63 + "b"}
+        with self.assertRaisesRegex(oos.Refused, "main_artifact_changed"):
+            order.first_on_main(self.activity, SHA, changed.get, through=self.start + 100)
+        replaced = {**self.trees, self.later: None}
+        with self.assertRaisesRegex(oos.Refused, "main_artifact_missing_or_changed"):
+            order.first_on_main(self.activity, SHA, replaced.get, through=self.start + 100)
 
     def test_digest_mismatches_refuse_before_reading_json(self):
         with tempfile.TemporaryDirectory(prefix="bytes-oos-digest-") as scratch:

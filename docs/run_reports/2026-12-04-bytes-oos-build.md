@@ -30,3 +30,12 @@ derivation now consumes the frozen C5 schema and validates the result with
 the frozen loader and disk-budget check. Focused regressions cover the
 writer refusals and both registered sizing row shapes. The lead's MBP
 handoff retains the KV-gap downloads through pass 2.
+
+The Claude-family review arrived during Round 2 and confirmed the
+no-stub kit rehearsal on the frozen measurement lineage. Follow-up adds
+regressions for kit and manifest fields and adapter refusals, binds the
+desk capture inventory to native loop receipts, and recognizes the
+wrong-lineage key-release marker. The lead must record the disk plan and
+resolve C4 runtime pins before commitment. The frozen calculation and
+verbatim B.3 stay in place, with RL-246's Preview placement documented
+outside the template.

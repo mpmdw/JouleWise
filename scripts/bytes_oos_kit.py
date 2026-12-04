@@ -46,6 +46,7 @@ def campaign_files(models, generator, template):
                 config = deepcopy(template)
                 config.update(run_id=run["run_id"], model=model, workload_profile=WORKLOAD,
                               quantization={"name": f"int{bits}", "bits": bits, "group_size": spec["group_size"]})
+                config["hardware_target"]["notes"] = "BYTES prospective model under RL-245"
                 config["run_metadata"] = {"project": "capstone-joulewise", "operator": "lead", "tags": [
                     "bytes-v1", "bytes-oos", "floor-calibration", "launch_lineage_required",
                     f"bytes-model={model_id}", "bytes-phase=decode", "bytes-null-contrast", f"rep{run['rep']}",
@@ -95,6 +96,8 @@ def sizing_row(pack, members, registered_row, evidence, timings, disk_terms):
                        wait_seconds=disk["session_wait_budget_s"])
     return {
         **registered_row, "pack_id": pack, "programmed_span_s": float(seconds["member"] + overhead),
+        "source": {"authority": "RL-245 DV6", "frozen_baseline_commit": oos.BASE,
+                   "frozen_baseline_pack": registered_row["pack_id"], "kv_settle_seconds": 5},
         "T_stream_max_s": float(max(Fraction(**row["stream_allowance_s"]) for row in allowances.values())),
         "disk_derivation": {
             **disk, "allowances_by_model": allowances,
@@ -133,11 +136,17 @@ def identity_pins(base, models, receipts):
         source = f"{MODEL_ROOT}/{model['repo']}"
         oos.require(receipt["model_source"] == source and receipt["model_revision"] == model["revision"],
                     "C4_model_identity")
-        result["units"][model_id] = {
-            "model_source": source, "model_name": model["model"], "model_revision": model["revision"],
-            "model_artifact_sha256": oos.hex_digest(receipt["model_artifact_sha256"]),
-            "stack_identity": {}, "flags": ["runtime_stack_unobserved"],
-        }
+        artifact = oos.hex_digest(receipt["model_artifact_sha256"])
+        pin = {"model_source": source, "model_name": model["model"], "model_revision": model["revision"],
+               "model_artifact_sha256": artifact, "stack_identity": {}, "flags": ["runtime_stack_unobserved"]}
+        if "stack_identity" in receipt:
+            from joulewise.identity_pins import STACK_IDENTITY_FIELDS, stack_identity_sha256
+
+            stack = receipt["stack_identity"]
+            oos.require(set(stack) == set(STACK_IDENTITY_FIELDS) and stack["model_artifact_sha256"] == artifact,
+                        "C4_runtime_identity")
+            pin.update(stack_identity=stack, runtime_identity_sha256=stack_identity_sha256(stack), flags=[])
+        result["units"][model_id] = pin
     return result
 
 
@@ -229,6 +238,8 @@ def check_lineage(root):
         for number, p, _ in oos.pack_order(None)
     ))
     oos.require(bool(names) and all(n in exact or n.startswith(prefixes) for n in names), "measurement_diff_scope")
+    status = oos.git_at(root, "status", "--porcelain")
+    oos.require(status.returncode == 0 and not status.stdout, "measurement_checkout_dirty")
 
 
 def main():
@@ -248,7 +259,10 @@ def main():
     inputs = oos.read_json(args.inputs) if args.inputs else {"substitution": None}
     models = oos.selected_roster(oos.read_json(args.roster)["models"], inputs["substitution"])
     if (root / oos.PREDICTIONS).is_file():
-        committed = oos.read_json(root / oos.MANIFEST)
+        path = root / oos.PREDICTIONS
+        digest = oos.named_digest(path.with_suffix(".sha256"), path.name)
+        predictions = oos.checked_json(path, digest)
+        committed = oos.checked_json(root / oos.MANIFEST, predictions["sources"]["manifest_sha256"])
         oos.validate_manifest(committed)
         oos.require(committed["substitution"] == inputs["substitution"] and
                     [row["revision"] for row in committed["models"]] == [model["revision"] for model in models],
