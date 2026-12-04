@@ -170,7 +170,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^cadence-cl-ctl-01-L0(?:0[1-9]|1[0-2])$"
+              "pattern": "^cadence-cl-ctl-01-[Ll]0(?:0[1-9]|1[0-2])$"
             },
             {
               "type": "null"
