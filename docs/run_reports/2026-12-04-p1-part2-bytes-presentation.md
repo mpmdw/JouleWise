@@ -193,3 +193,94 @@ follows the log's columns and quotes RL-239's disclosure:
   caption, and §7.3 uses "envelope" after it.
 - **Research lead:** the round-1 branch-gloss question is answered by RL-239. The rest-boundary answer still has no
   print site.
+
+## Round 3 (lead's brief, 2026-12-04 10:10 PST)
+
+The lead's brief responds to the Sol review of PR #1005 (`/Volumes/JW-EXT/scratch/sol-review-pr1005-1204/REPORT.md`,
+CHANGES_REQUIRED at `250b354c7`) and gives a decision for each finding. Main `1727763b0` (PRs #1000, #993 and #1004) was
+merged into the branch first, at `c8f22a4ca`, a clean merge that only regenerates the index. The round-3 changes are in
+commit `383f55a04`, and the line numbers below are at that commit.
+
+**Blind status.** No BYTES value was read. Sources:
+- the review;
+- RL-239 (`f331fa3a5`; the same text at `origin/audit/2026-11-10-fable` `2df78df25`, lines 29612-29643);
+- the merged scaffold (`docs/paper/paper1/drafts/intro-conclusion-scaffold.md`, §0 item 2 and C5 rules 4 and 6);
+- code at `8a5496581`: `joulewise/bytes_analysis.py`, the same blob as `f6304fcba`;
+- on main: `scripts/bytes_figures.py`, `figures/templates/*.caption.md` and `docs/paper/build/paper_pdf.py`.
+
+The scaffold's C5 rule 4 says that the fit-line branch "was not reached" in the released analysis. I drafted branch
+6.5.F1 knowing that, because the lead asked for it.
+
+| Finding | Where (`383f55a04`) | Change |
+| --- | --- | --- |
+| 1 HIGH (lead: proxies, not traffic) | 1228, 1232, 1234-1251, 1257-1265 | The §7 title says "predicts" rather than "drives". §7.1 now says that Part 2 compares three predictors and nothing more. It does not test which weights a token reads or what memory traffic occurs, and it attributes no energy to the processor or the memory chips. "Bytes read per pass" becomes "format-derived bytes per pass", and dense and MoE models are described through b against R rather than through reads. §7.2 defines the rest as an arithmetic residual boundary, not a measured component, and BYTES attributes no energy at any boundary to memory. Line 1232 carries PR #998's "assigned energy to". |
+| 2 HIGH (lead: gate the reading) | 1769-1803, Appendix C 2605-2622 | RL-239's precedence sentence and directional reading move into the inline sub-branch **6.5.A1b**. It is kept only when all three MoE rows of the record's `misses` have `resident_above` and `bytes_below` true. This is the same test the figure pipeline's `_moe_summary()` uses for its caption sentence. Otherwise A1 ends at the `P1-BY-AR-MISSES` fill. "What the answer says" describes the condition without printing the reading. Appendix C quotes A1 up to the fill and states A1b's condition. |
+| 3 HIGH (lead: merged numbering) | 1552, 1606-1609, 1643-1657, 1916-1925, 2091-2093, 2711-2734 | The figures follow the merged numbering. Figure 5 is the pipeline again, identical to main. Figure 6 is a live image line, `figures/bytes-h1.pdf` (rails). Figure 6b, the DC input, is placed by the build. Figure 7 is `figures/bytes-h2.pdf`. The rest panel becomes S1 and the log ratios S2, in an unlettered "## Supplementary figures" section after Appendix D. The build places that section in the supplement. The authored captions are short and leave the marker key, arrows, counts and word meanings to the `.caption.md` sidecars. Each S1/S2 image line is a FILL (`P1-BY-FIG-S1`, `P1-BY-FIG-S2`), because a draft build refuses a missing asset other than Figures 6 and 7. |
+| 4 MED (lead: narrow coverage) | 1444-1445, 1536-1539 | Table 15's H1 row now covers false exclusions only: at one boundary, under a null that the line is exact at the models' fixed predictor values. A wrong line can overlap and turn a word into `unresolved` while every cell covers, so no guarantee attaches to a word. The answer row has no separate guarantee. The reading guide says the same. |
+| 5 MED (lead: refusal case and rest slot) | 1622, 1682-1686, 1757-1767, 1822-1836 | New branch **6.5.F1** handles the record reason `H1 requires complete fit cells` and mirrors scaffold C5 rule 4: no H1 word for any model, no answer, the reason verbatim, and computed points as description only. W6 and A4 do not apply there. A new fill **`P1-BY-AR-rest`** prints the rest answer here only, since the abstract and conclusion keep RL-201's rails and DC input scope. The AR comment gives each refusal's fill text. The BY-LABEL-1 comment now separates the pass-status clause from fit availability, and Table 9's caption names F1. |
+| 6 MED (lead: H2 wording) | 1540-1546, 1894-1906, 1927-1950 | At the result sites ε is "a fitted association in J per format-derived GB on this roster, not a measured energy per byte". 6.5.H1 drops "add nothing measurable" and prints the signed ρ interval and the registered positive-slope criterion beside the issued flag. 6.5.H2 reads a positive ρ as an association, not an effect of residence. Both add a new fill, **`P1-BY-H2-RHO-ALT`**: ρ's label-offset interval and decision, or the record's unavailability flag. "How H2 is read" says that a coefficient is not a causal effect. |
+| 7 MED (lead: divisor, refusal, availability) | 1448, 1838-1883, 1961-1964 | Table 10 now covers each of these points: <ul><li>The two-pass line runs whenever a model has no point *or* used the fallback, and repeats the primary fits when no model used it. It reuses the primary line's k rather than counting its own intervals, and both are printed.</li><li>`singular H2 design` also covers collinear regressors.</li><li>P₀ and c print with HC3 and OLS intervals, plus dβ/dδ in W per ms, and are not counted.</li><li>The OLS interval is at the same critical value.</li><li>Where meter response bounds are missing, the label-offset interval and its decision are unavailable, with the record's flag.</li><li>Tier deviations are described separately from coefficients, with their own half-width construction.</li></ul> Table 15's sensitivity row and branch 6.5.P1 say the same. |
+| 8 LOW | 1611-1615; `build_fill_index.py` | `P1-BY-FITRANGE` names its exact source in the generator: `model_estimates.json` rows, primary / `gross primary`, with the full-precision `bytes`, `resident` and `time`. The range is the minimum to maximum of the three fit rows, as `bytes_figures.py` computes it, and the fill prints explicit `unavailable` states. New cases cover `P1-BY-FIG-S1` and `-S2`. |
+| 9 LOW | 1695-1696, 1704-1707, 1731-1735, 1622 | `neither` reads miss directions from the interval endpoints, and a log ratio is "undefined" when either energy is not positive. W5 keeps the ruled text and adds one availability sentence after it. "What the answer says" no longer claims that a single word shows whether a line overlaps; per-line overlap is in Table 9's consistency columns. A model without a point has no literal reading. |
+| 10 LOW | 1329, Appendix C 2597; `drafts/rl239-branch-template.md` | A new template keeps RL-239's five texts byte-identical, copied by script from the ruling lines. It documents the wrap, W5 `(…)` and A2 short-marker substitutions, the A1/A1b split, the W5 addition and how to check them. Appendix C refers to Figure 4 instead of repeating the envelope term. W3 is unchanged. The adjacent literal reading for `time` notes that an affine time line's overlap does not show constant power. |
+| 11 LOW | `DEVIATION-LOG.md` row 2; 1576-1579 | Row 2 now says that each *answer predicate* tests one line's directional miss, while the word rule counts which envelopes overlap. Table 8 carries the issued pass-1 label "request-end OS-window sensitivity (post hoc; not a registered result)". |
+| 12 LOW | process | The index is regenerated, and the merges are reported below. Ledger rows 1, 4 and 5 are left for the lead. |
+| Found here | 1408, 1419, 1844, 1860 | In `P̄_rest` and `P̄_rails` the combining macron makes `_` open emphasis. That broke the Table 10 caption's italics, so a final build could not pair the caption with its table (`unresolved cross-reference paper-table-10`). The underscores are now escaped as `P̄\_`. Round 1 introduced this; draft builds never showed it, because Table 10 is still a FILL. |
+
+**Deviation-log row 3.** Branch texts written before the outcome changed after the release: the A1b condition, the H1
+and H2 rewording, the W5 sentence and the new F1. Row 3 records this, together with RL-239's disclosure that the deciding lead
+had read the outputs. Its authority column reads "Lead's round-3 decisions on PR #1005 (ruling id pending)". Appendix
+C carries a matching sentence. **The lead should confirm the disclosure and assign an RL id.**
+
+**Verification at `383f55a04`.**
+- **Fill tests:** the two working-paper fill tests and `tests.test_paper1_fill_sources` pass (10 tests).
+- **Index:** regenerated, with output "76 57 66 58". The new ids are P1-BY-AR-rest, P1-BY-H2-RHO-ALT, P1-BY-FIG-S1 and P1-BY-FIG-S2. No id is removed or renamed.
+- **Wording lint:** `licence_check_b5.py` still shows the same two Part 1 findings (L748, L1000).
+- **Diff:** `git diff --check` is clean.
+- **`check_markdown.py`: 2 hard defects.** Both are the missing assets of the live Figure 6 and 7 image lines
+  (`figures/bytes-h1.pdf` and `bytes-h2.pdf`), which the lead's decision requires. The merged build tolerates them in
+  draft, CI does not run this check on `paper1.md`, and they clear when the released figures are placed. Before this
+  round the count was 0.
+- **RL-239 check:** a seat script applies the template's §4. A1+A1b, A2, W1, W2 and W5 equal the ruled texts. The
+  directional reading occurs nowhere outside A1b, and the envelope term is spelled out once in printed text.
+- **Structure against the merged build** (seat driver, structure steps only, no LaTeX, pandoc 3.1.3):
+  - Draft (the real paper, as CI builds it) passes: 57 FILLs, 23 tables, figures 1-7 in the main part and B1, S1 and S2 in the supplement.
+  - `--final` passes on a synthetic copy. Every FILL is replaced by synthetic text: S1 and S2 by image lines, and Tables 8-10 by one-row tables. Branch wrappers and comments are removed, and the figure directory holds dummy PDFs with sidecars built from the templates.
+  - Steps run: `read_source`, `include_bytes_captions`, `partition`, the table inventory, `pending_tables`, the bibliography count and `expected_reference_links`.
+  - Result: Figures 5, 6, 6b and 7 in the main part; B1, S1 and S2 in the supplement; 284 reference links resolved. Nothing outside this region failed.
+
+**Merges with the open Paper 1 PRs** (`git merge-tree`, at `383f55a04`). All three now conflict in `paper1.md` as well as
+in the generated index. Each conflict comes from this round's required edits:
+- **PR #997, head `79e8b45ad`** (new since the review): its head now also rewrites the §7.2 Boundaries paragraph. It adds an
+  "allocation by boundary" sentence and keeps "the energy of reading memory is split". Resolve by taking this PR's paragraph,
+  which follows the lead's decision. PR #997's §3.3 sentence is unaffected.
+- **PR #998, head `f303c58a0`:** it adds §6.9 just before §7 and edits line 1232. Resolve by keeping PR #998's §6.9, then this
+  PR's §7 heading and paragraph, which already carry "assigned energy to".
+- **PR #999, head `08735a9b8`:** both PRs append at the end of the file. Keep both, with Appendix E before "Supplementary figures".
+- In every case, regenerate `fill_index.md` after resolving.
+
+**For the lead or the ruling owner.**
+- **§3.3 opening (RL-201 §1.3, ruled):** it still says that "the energy of reading memory is split between the rails and
+  the rest (Section 7.2)". That now contradicts §7.2, and it needs a ruling to change. The introduction's line 116 ("a
+  pre-registered test of what drives decode energy per token") also uses "drives". Both are outside this region; left
+  unchanged.
+- **Figure sidecars:** `figures/templates/bytes-h1.caption.md` spells out "fit-cell endpoint envelope (registered term:
+  prediction interval)". A final build therefore prints the term in Figures 6, 6b and S1 as well as Figure 4. One
+  placement needs either a template edit (PR #1000's lane) or a ruling that sidecars may repeat it.
+- **Lead's wording vs accuracy:** the brief says "three format-derived predictors", but τ is a measured duration. §7.1 says
+  "two predictors are counted from the model files and the third is a measured duration".
+- **Renderer (PR #994):** it needs slots for:
+  - `P1-BY-FITRANGE`, `P1-BY-AR-rest` and `P1-BY-H2-RHO-ALT`;
+  - P₀ and c rows, with intercept offset sensitivities in W per ms;
+  - the OLS interval beside every coefficient;
+  - the A1b condition.
+
+**Disclosures.**
+- While reading RL-201 §1.3 in the rulings file (around lines 24755-24775), I saw the known-bytes stream test's values,
+  and paper lines 1222-1224 hold Part 1 replication numbers. Neither was used.
+- The `git merge-tree` check printed PR #998's §6.9, which repeats Part 1 decision intervals already in the paper. Not
+  used.
+- The structure driver ran a pandoc 3.1.3 binary that an earlier round copied from another seat's scratch into this
+  seat's `tmp/tools`. It reads no data.
+- No custody, stage-1, release, stream or events file was opened, and no SSH was used. `RUN_STATE.md` and `TASK_QUEUE.md`
+  equal main's.
