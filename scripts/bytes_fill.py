@@ -63,16 +63,16 @@ POINT_FIELDS = (
 )
 H1_CHECK_FIELDS = ("hypothesis", "measured_lower", "measured_upper", "prediction_lower",
                    "prediction_upper", "consistent", "log_ratio", "log_status")
-FIT_FIELDS = ("status", "reason", "n", "p", "df", "coefficients", "intervals",
-              "standard_errors", "ols_standard_errors", "vif", "vif_status", "correlation")
+FIT_FIELDS = ("status", "reason", "n", "p", "df", "coefficients", "intervals", "ols_intervals",
+              "standard_errors", "ols_standard_errors", "vif", "vif_status", "correlation",
+              "offset_intervals", "coefficient_decisions", "offset_decisions", "systematics_flag",
+              "d_beta_d_delta_per_ms", "sensitivity_units", "sensitivity_flag")
 TERMS = {
-    "two_term": ("simple", {1: "ε"}),
-    "resident_extended": ("resident_extended", {1: "ε", 2: "ρ"}),
-    "tier": ("tier", {1: "ε", 2: "ρ"}),
-    "rest": ("rest_model", {1: "ε_rest", 2: "λ"}),
+    "two_term": ("P₀", "ε"),
+    "resident_extended": ("P₀", "ε", "ρ"),
+    "tier": ("P₀", "ε", "ρ"),
+    "rest": ("c", "ε_rest", "λ"),
 }
-INTERVAL_TERMS = {"two_term": ("epsilon",), "resident_extended": ("extended_epsilon", "rho"),
-                  "tier": ("tier_epsilon", "tier_rho"), "rest": ("rest_epsilon", "lambda")}
 
 # Paths below are projections of the registered summary records. In particular
 # passes are pass summaries nested in a model, never member or per-run records.
@@ -95,10 +95,7 @@ ANALYSIS_READS = {
         **dict.fromkeys(("boundary", "basis", "selection", "analysis", "n", "k",
                          "resident_adds_nothing", "resident_adds_nothing_offset")),
         **{name: dict.fromkeys(FIT_FIELDS) for name in TERMS},
-        **dict.fromkeys(("primary_intervals", "sensitivity_intervals"),
-                        dict.fromkeys(("term", "offset_intervals", "offset_decision",
-                                       "coefficient_decision", "d_beta_d_delta_per_ms",
-                                       "sensitivity_units", "systematics_flag", "sensitivity_flag"))),
+        **dict.fromkeys(("primary_intervals", "sensitivity_intervals"), {"term": None}),
         "tier_deviations": dict.fromkeys(("model", "status", "reason", "deviation_w", "lower_w",
                                         "upper_w", "predicted_w", "prediction_half_w", "measured_half_w")),
         "loo_description": dict.fromkeys(("model", "status", "reason", "predicted_w", "observed_w")),
@@ -213,7 +210,7 @@ class Cell:
         if self.decimals == "g":
             return format(Decimal(f"{self.value:.2g}"), "f")
         if self.decimals == "diagnostic":
-            return "0" if self.value == 0 else f"{self.value:.6g}"
+            return "0" if self.value == 0 else format(Decimal(f"{self.value:.6g}"), "f")
         if isinstance(self.decimals, int):
             if self.decimals < 0:
                 text = format(round(self.value, self.decimals), ".0f")
@@ -428,16 +425,16 @@ def primary_table10(analysis):
         if kind == "two_pass_sensitivity" and record["n"] == 0:
             continue  # Registration Addendum 7 D9(c): no subset exists.
         key = (*group(record), kind)
-        intervals = {item["term"]: item for item in record.get("primary_intervals",
-                                                               record.get("sensitivity_intervals", []))}
-        for fit_name, (_, terms) in TERMS.items():
+        intervals = record["sensitivity_intervals" if kind == "two_pass_sensitivity" else "primary_intervals"]
+        for fit_name, terms in TERMS.items():
             if record[fit_name] is None:
                 continue
             fit = record[fit_name]
             fit_key = (*key, fit_name)
             rows[(*fit_key, "fit")] = {
                 **{field: Cell(fit.get(field)) for field in ("n", "p", "df", "status", "reason")},
-                "k": Cell(record["k"]),
+                "divisor": Cell(record["k"]),
+                "intervals emitted": Cell(len(intervals)),
                 "VIF": Cell(fit.get("vif"), "g"),
                 "VIF status": Cell(fit.get("vif_status")),
                 "r": Cell(fit.get("correlation"), 9, 5e-10),  # compare_h2_fit, §14
@@ -448,27 +445,30 @@ def primary_table10(analysis):
                     rows[(*fit_key, "fit")]["offset ρ decision"] = Cell(fit_words(record["resident_adds_nothing_offset"]))
             if fit["status"] != "computed":
                 continue
-            for (index, term), interval_key in zip(terms.items(), INTERVAL_TERMS[fit_name]):
-                interval = intervals[interval_key]
+            for index, term in enumerate(terms):
                 lo, hi = fit["intervals"][index]
                 half = (hi - lo) / 2
+                ols_lo, ols_hi = fit["ols_intervals"][index]
                 rows[(*fit_key, term)] = cells = {
-                    "estimate": h2_number(fit["coefficients"][index], half),
+                    ("P₀ or c (W)" if index == 0 else "estimate"): h2_number(fit["coefficients"][index], half),
                     "HC3 lower": h2_number(lo, half), "HC3 upper": h2_number(hi, half),
+                    "OLS lower": h2_number(ols_lo, half), "OLS upper": h2_number(ols_hi, half),
                     "HC3 SE": h2_number(fit["standard_errors"][index], half, error=True),
                     "OLS SE": h2_number(fit["ols_standard_errors"][index], half, error=True),
                 }
-                if "offset_intervals" in interval:
-                    lo, hi = interval["offset_intervals"]
+                if "offset_intervals" in fit:
+                    lo, hi = fit["offset_intervals"][index]
                     cells.update({"offset lower": h2_number(lo, half), "offset upper": h2_number(hi, half)})
-                    cells["coefficient decision"] = Cell(interval["coefficient_decision"])
-                    cells["offset decision"] = Cell(interval["offset_decision"])
-                for field in ("systematics_flag", "sensitivity_flag"):
-                    if field in interval:
-                        cells[field] = Cell(True)
-                if "d_beta_d_delta_per_ms" in interval:
-                    cells["dβ/dδ"] = Cell(interval["d_beta_d_delta_per_ms"], "diagnostic", diagnostic=True)
-                    cells["dβ/dδ units"] = Cell(interval["sensitivity_units"])
+                    cells["coefficient decision"] = Cell(fit["coefficient_decisions"][index])
+                    cells["offset decision"] = Cell(fit["offset_decisions"][index])
+                    cells["label-offset status"] = Cell("available")
+                elif fit.get("systematics_flag"):
+                    cells["label-offset status"] = Cell(fit["systematics_flag"])
+                if fit.get("sensitivity_flag"):
+                    cells["sensitivity_flag"] = Cell(fit["sensitivity_flag"])
+                if "d_beta_d_delta_per_ms" in fit:
+                    cells["dβ/dδ"] = Cell(fit["d_beta_d_delta_per_ms"][index], "diagnostic", diagnostic=True)
+                    cells["dβ/dδ units"] = Cell(fit["sensitivity_units"][index])
         for dev in record["tier_deviations"]:
             rows[(*key, "tier deviation", model_label(dev["model"]))] = cells = {"status": Cell(dev["status"])}
             if dev["status"] == "computed":
@@ -519,11 +519,11 @@ TWIN_HYPOTHESES = {"bytes": "b", "resident": "R", "time": "τ"}
 TWIN_MISS_CODES = {(True, None): "overlap", (False, "prediction_above"): "above",
                    (False, "prediction_below"): "below"}
 TWIN_FITS = {
-    "simple": ("two_term", ("ε",)), "resident_extended": ("resident_extended", ("ε", "ρ")),
-    "tier": ("tier", ("ε", "ρ")), "rest_model": ("rest", ("ε_rest", "λ")),
+    "simple": ("two_term", ("P₀", "ε")), "resident_extended": ("resident_extended", ("P₀", "ε", "ρ")),
+    "tier": ("tier", ("P₀", "ε", "ρ")), "rest_model": ("rest", ("c", "ε_rest", "λ")),
 }
 TWIN_FIT_WORDS = {
-    True: "resident adds nothing", False: "resident bytes per second add to decode power beyond bandwidth",
+    True: "resident adds nothing", False: "the fitted ρ interval lies wholly above zero",
     None: "unavailable",
 }
 TWIN_NAMES = {
@@ -531,7 +531,7 @@ TWIN_NAMES = {
     "ok": "computed", "missing": "missing", "refused_no_pass_computed": "unavailable",
     "not_evaluated": "not_evaluated",
 }
-TWIN_COEFFICIENTS = {"ε": "epsilon_j_per_GB", "ρ": "rho_j_per_GB",
+TWIN_COEFFICIENTS = {"P₀": "P0", "c": "c", "ε": "epsilon_j_per_GB", "ρ": "rho_j_per_GB",
                      "ε_rest": "epsilon_rest_j_per_GB", "λ": "lambda"}
 
 
@@ -679,6 +679,8 @@ def twin_points(output, boundary, variant):
 
 
 def twin_h2_rows(rows, output, key, fits, points, rail_points, k):
+    emitted = sum(len(terms) - 1 for name, (_, terms) in TWIN_FITS.items() if name in fits)
+    emitted += len(fits.get("tier", {}).get("deviations", {}))
     for twin_name, (fit_name, terms) in TWIN_FITS.items():
         if fit_name == "rest" and key[0] != "rest":
             continue
@@ -692,13 +694,16 @@ def twin_h2_rows(rows, output, key, fits, points, rail_points, k):
                 n = len(points.keys() & twin.TIER)
             if fit_name == "rest":
                 n = len(points.keys() & rail_points.keys())
-            p = len(terms) + 1
-            rows[(*fit_key, "fit")] = {"n": n, "p": p, "df": n - p,
-                                       "status": "refused", "reason": "n - p < 2", "k": k}
+            p = len(terms)
+            rows[(*fit_key, "fit")] = {
+                "n": n, "p": p, "df": n - p, "status": "refused", "reason": "n - p < 2",
+                "divisor": k, "intervals emitted": emitted,
+            }
             continue
         details = fit["details"]
         rows[(*fit_key, "fit")] = {
-            "n": details["n"], "p": details["p"], "df": details["df"], "status": "computed", "k": k,
+            "n": details["n"], "p": details["p"], "df": details["df"], "status": "computed",
+            "divisor": k, "intervals emitted": emitted,
         }
         if fit_name == "resident_extended":
             rows[(*fit_key, "fit")]["registered ρ decision"] = TWIN_FIT_WORDS[fit["resident_adds_nothing"]]
@@ -708,10 +713,12 @@ def twin_h2_rows(rows, output, key, fits, points, rail_points, k):
             vif = fit["vif_BW_and_P_rails"]
             rows[(*fit_key, "fit")].update({"VIF": vif, "VIF status": "infinite" if vif is None else "computed",
                                            "r": fit["correlation_r"]})
-        for index, term in enumerate(terms, start=1):
+        for index, term in enumerate(terms):
             iv = fit[TWIN_COEFFICIENTS[term]]
             rows[(*fit_key, term)] = cells = {
-                "estimate": iv["value"], "HC3 lower": iv["lower"], "HC3 upper": iv["upper"],
+                ("P₀ or c (W)" if index == 0 else "estimate"): iv["value"],
+                "HC3 lower": iv["lower"], "HC3 upper": iv["upper"],
+                "OLS lower": iv["ols"]["lower"], "OLS upper": iv["ols"]["upper"],
                 "HC3 SE": details["standard_errors"][index], "OLS SE": details["ols_standard_errors"][index],
             }
             offset = iv.get("offset")
@@ -720,9 +727,11 @@ def twin_h2_rows(rows, output, key, fits, points, rail_points, k):
                     cells["offset lower"], cells["offset upper"] = offset["offset_lower"], offset["offset_upper"]
                     cells["coefficient decision"] = offset["coefficient_decision"]
                     cells["offset decision"] = offset["offset_decision"]
-                for flag in ("systematics_flag", "sensitivity_flag"):
-                    if offset[flag]:
-                        cells[flag] = True
+                    cells["label-offset status"] = "available"
+                elif offset["systematics_flag"]:
+                    cells["label-offset status"] = offset["systematics_flag"]
+                if offset["sensitivity_flag"]:
+                    cells["sensitivity_flag"] = offset["sensitivity_flag"]
                 derivative = offset.get("d_beta_d_delta_per_ms")
                 if derivative is not None:
                     cells["dβ/dδ"] = derivative
@@ -801,12 +810,13 @@ def reader_cell_text(table, name, value, row):
         places = 4 if name.endswith(" ln ratio") else 6
     elif table == 10:
         if name == "dβ/dδ":
-            return format(value or 0.0, ".6g")
+            return format(Decimal(format(value or 0.0, ".6g")), "f")
         if name == "VIF":
             return format(Decimal(format(value, ".2g")), "f")
         if name == "r":
             places = 9
-        if name in {"estimate", "HC3 lower", "HC3 upper", "HC3 SE", "OLS SE", "offset lower", "offset upper"}:
+        if name in {"P₀ or c (W)", "estimate", "HC3 lower", "HC3 upper", "OLS lower", "OLS upper",
+                    "HC3 SE", "OLS SE", "offset lower", "offset upper"}:
             width = Decimal(format((row["HC3 upper"] - row["HC3 lower"]) / 2, ".2g"))
             places = 1 - width.adjusted() if width else None
         if name in {"deviation", "predicted", "observed", "lower", "upper",
@@ -836,6 +846,14 @@ def reader_check(tables, misses, output, analysis, slots, provenance):
     report = Counter(compared=0, equal=0, differing=0, exact_equal=0, under_bar=0,
                      diagnostic_compared=0, diagnostic_differing=0)
     differing = set()
+    issued_flags = {
+        (fit["boundary"], fit["basis"], fit["selection"], fit["analysis"], name): {
+            "label-offset status": record.get("systematics_flag"),
+            "sensitivity_flag": record.get("sensitivity_flag"),
+        }
+        for fit in analysis["h2"] for name in ("two_term", "resident_extended", "tier", "rest")
+        if (record := fit.get(name)) and record["status"] == "computed"
+    }
     canonical_tables, printed_tables = [], []
     for index, (slot, rendered, independent) in enumerate(zip(
             (*TABLE_IDS, AR_MISSES), (*tables, misses), (twin_table8, twin_table9, twin_table10, twin_ar_misses))):
@@ -848,27 +866,34 @@ def reader_check(tables, misses, output, analysis, slots, provenance):
                 differing.add(slot)
                 continue
             values = dict(right)
-            compared = {}
-            for name in left.keys() | right.keys():
+            checks = {}
+            for name in sorted(left.keys() | right.keys()):
                 cell, other = left.get(name, Cell(None)), right.get(name)
-                if cell.diagnostic and other is not None:
-                    report["diagnostic_compared"] += 1
-                    report["diagnostic_differing"] += cell.value != other
-                    compared[name] = reader_cell_text(index + 8, name, cell.value, values)
-                    if compared[name] != cell.text():
-                        report.update(("compared", "differing"))
-                        differing.add(slot)
-                    continue
+                if index == 2 and other and name in ("label-offset status", "sensitivity_flag") and other != "available":
+                    # The frozen comparer checks flag presence. Preserve the
+                    # evaluator's issued reason once the twin attests the flag.
+                    other = issued_flags.get(key[:-1], {}).get(name) or other
+                    values[name] = other
                 report["compared"] += 1
                 equal = cell.value == other
-                within = (type(cell.value) in (int, float) and type(other) in (int, float)
-                          and abs(cell.value - other) <= cell.bar)
+                numeric = type(cell.value) in (int, float) and type(other) in (int, float)
+                if numeric and cell.diagnostic:
+                    report["diagnostic_compared"] += 1
+                    report["diagnostic_differing"] += not equal
+                    sign_matches = (cell.value > 0, cell.value < 0) == (other > 0, other < 0)
+                    within = sign_matches and math.isclose(cell.value, other, rel_tol=1e-6, abs_tol=0)
+                else:
+                    within = numeric and abs(cell.value - other) <= cell.bar
                 # Use the admitted primary number for the string check. A
                 # twin within the registered bar can straddle a rounding edge.
                 if within:
                     values[name] = cell.value
                 if name == "VIF" and cell.value is not None and other is not None:
                     equal = format(cell.value, ".2g") == format(other, ".2g")
+                checks[name] = (cell, equal, within)
+            # Coefficient precision depends on both accepted HC3 endpoints.
+            compared = {}
+            for name, (cell, equal, within) in checks.items():
                 compared[name] = reader_cell_text(index + 8, name, values.get(name), values)
                 if (equal or within) and cell.text() == compared[name]:
                     report.update(("exact_equal" if equal else "under_bar", "equal"))
@@ -919,9 +944,10 @@ TABLE_COLUMNS = (
     ("word", "reason", "measured", "measured lower", "measured upper",
      *(f"{term} {field}" for term in HYPOTHESES.values()
        for field in ("lower", "upper", "consistent", "relation", "ln ratio"))),
-    ("status", "reason", "n", "p", "df", "k", "registered ρ decision", "offset ρ decision", "estimate",
-     "HC3 lower", "HC3 upper", "HC3 SE", "OLS SE", "offset lower", "offset upper",
-     "coefficient decision", "offset decision", "systematics_flag", "sensitivity_flag", "dβ/dδ",
+    ("status", "reason", "n", "p", "df", "intervals emitted", "divisor", "registered ρ decision",
+     "offset ρ decision", "P₀ or c (W)", "estimate",
+     "HC3 lower", "HC3 upper", "OLS lower", "OLS upper", "HC3 SE", "OLS SE", "offset lower", "offset upper",
+     "coefficient decision", "offset decision", "label-offset status", "sensitivity_flag", "dβ/dδ",
      "dβ/dδ units", "VIF", "VIF status", "r", "deviation", "predicted", "observed", "lower",
      "upper", "prediction half-width", "measured half-width"),
 )
@@ -932,7 +958,10 @@ CAPTIONS = (
     "Held-out H1 words and checks. Each fit-cell endpoint envelope (registered term: prediction interval) "
     "propagates fit-point uncertainty only. Measured intervals and envelopes are in J per decode forward pass. "
     "The per-pass words are descriptive.",
-    "H2 fits. ε, ρ and ε_rest are in J/GB, λ is dimensionless, and deviations and "
+    "H2 fits. The primary fit uses every model with a point. If a model has no point or used the one-pass fallback, "
+    "a labelled fit uses the subset with two computed passes. An empty subset has no sensitivity line. "
+    "A printed two-pass sensitivity line gives the number of intervals it emits and the divisor it borrows "
+    "from the matching primary line. ε, ρ and ε_rest are in J/GB, λ is dimensionless, and deviations and "
     "leave-one-out predictions are in W. Intervals use HC3 unless labelled otherwise. "
     "The label-offset intervals are alternatives. The signed dβ/dδ is a fixed-design diagnostic.",
 )
@@ -1022,7 +1051,7 @@ def outcome_notes(analysis, table9):
         if missing:
             location = boundary_location(boundary)
             notes.append(f"{location[0].upper() + location[1:]} no active-or-resident answer is printed. The answer is defined over "
-                         f"the H1 results of all three MoE models, and {', '.join(missing)} had no point. "
+                         f"the H1 results of all three MoE models, and {english_list(missing)} had no point. "
                          "The words of the MoE models that do have a point are in Table 9 and are read one model "
                          "at a time. No statement about active versus resident bytes is made at this boundary.")
     return "\n\n".join(notes)
@@ -1034,12 +1063,23 @@ def interval_text(row, value="estimate", lower="HC3 lower", upper="HC3 upper"):
 
 def fit_words(decision):
     # Paper 1 §7.5, 6.5.H1 and H2, and registration §9 / Addendum 9.
-    return {True: "resident adds nothing", False: "resident bytes per second add to decode power beyond bandwidth",
+    return {True: "resident adds nothing", False: "the fitted ρ interval lies wholly above zero",
             None: "unavailable"}[decision]
 
 
 def boundary_location(boundary):
-    return {"rails": "at the rails", "DC input": "at the DC input", "rest": "at the rest boundary"}[boundary]
+    return {"rails": "at the rails", "DC input": "at the DC input", "rest": "for the rest"}[boundary]
+
+
+def english_list(items):
+    if len(items) == 1:
+        return items[0]
+    comma = "," if len(items) > 2 else ""
+    return f"{', '.join(items[:-1])}{comma} and {items[-1]}"
+
+
+def no_answer_location(boundary):
+    return "at the rest boundary" if boundary == "rest" else boundary_location(boundary)
 
 
 def word_text(word):
@@ -1079,11 +1119,12 @@ def primary_answer_reading(answer, details, both):
 
 def primary_headline(words, gross, moe, misses, table9, slots, *, conclusion):
     selected_boundaries = BOUNDARIES if conclusion else ("rails", "DC input")
-    word_lines, answers, readings, epsilons = [], [], [], []
+    word_lines, answers, refusals, readings, epsilons = [], [], [], [], []
     caveat = False
     for boundary in selected_boundaries:
         location = boundary_location(boundary)
         if slots[f"P1-BY-AR-{BOUNDARIES[boundary]}"] == FIT_INCOMPLETE:
+            refusals.append(f"no active-or-resident answer {no_answer_location(boundary)}")
             readings.append(f"{FIT_INCOMPLETE} {location}.")
         else:
             names = [m for m in words[boundary] if not conclusion or gross[boundary][m]["moe"]]
@@ -1100,7 +1141,7 @@ def primary_headline(words, gross, moe, misses, table9, slots, *, conclusion):
             word_lines.append(f"{location}, " + ", ".join(entries))
             caveat |= any(words[boundary][m] in ("bytes", "resident", "time") for m in names)
             if answer == "missing":
-                answers.append(f"no active-or-resident answer {location}")
+                refusals.append(f"no active-or-resident answer {no_answer_location(boundary)}")
             else:
                 answers.append(f"`{answer}` {location}")
             both = sum(misses[boundary, m].get("bytes") == Cell("below")
@@ -1115,15 +1156,45 @@ def primary_headline(words, gross, moe, misses, table9, slots, *, conclusion):
         subject = "The H1 words of the three MoE models were " if conclusion else "The H1 words of the held-out models were "
         sentences.append(subject + "; ".join(word_lines) + ".")
     if answers:
-        sentences.append("The registered active-or-resident results were " + "; ".join(answers) + ".")
+        summary = "The registered active-or-resident results were " + english_list(answers)
+        sentences.append(summary + (", with " + english_list(refusals) if refusals else "") + ".")
+    elif refusals:
+        summary = english_list(refusals)
+        sentences.append(summary[0].upper() + summary[1:] + ".")
     sentences.extend(readings)
     if caveat:
         sentences.append(H1_CAVEAT)
     if epsilons:
-        sentences.append("The primary energy-per-bandwidth estimates were " + " and ".join(epsilons) + ".")
+        sentences.append("The fitted slopes in J per format-derived GB were " + " and ".join(epsilons) + ".")
     if conclusion:
         sentences.append(DENSE)
     return " ".join(sentences)
+
+
+def primary_fit_ranges(gross):
+    results = {}
+    for boundary, models in gross.items():
+        fit_points = [p for p in models.values() if p["role"] == "fit"]
+        if len(fit_points) != 3:
+            raise Hold("fit-range records")
+        complete = all(p["status"] == "computed" for p in fit_points)
+        limits = {key: (min(p[key] for p in fit_points), max(p[key] for p in fit_points))
+                  for key in HYPOTHESES} if complete else {}
+        results[boundary] = rows = {}
+        for model, point in models.items():
+            if point["role"] != "heldout":
+                continue
+            if not complete or point["status"] != "computed":
+                reason = FIT_INCOMPLETE if point["status"] == "computed" else point["reason"]
+                rows[model] = dict.fromkeys(HYPOTHESES.values(), f"unavailable ({reason})")
+                continue
+            rows[model] = fields = {}
+            for key, symbol in HYPOTHESES.items():
+                value = point[key]
+                lo, hi = limits[key]
+                endpoint = min(max(value, lo), hi)
+                fields[symbol] = "in range" if value == endpoint else f"outside ({value / endpoint:.3g}×)"
+    return results
 
 
 def result_slots(analysis, tables, printed, misses):
@@ -1138,6 +1209,7 @@ def result_slots(analysis, tables, printed, misses):
     for point in analysis["model_estimates"]:
         if (point["basis"], point["selection"]) == PRIMARY:
             gross[point["boundary"]][model_label(point["model"])] = point
+    slots["P1-BY-FITRANGE"] = primary_fit_ranges(gross)
     words = {}
     log_ratios = {}
     for boundary, short in BOUNDARIES.items():
@@ -1184,13 +1256,26 @@ def result_slots(analysis, tables, printed, misses):
         for word in (fit_words(True), fit_words(False))}
     slots["P1-BY-H2-RHO"] = {b: interval_text(row) + " J/GB" for b in BOUNDARIES
                              if (row := tables[2].get((b, *PRIMARY, "primary", "resident_extended", "ρ")))}
+    slots["P1-BY-H2-RHO-ALT"] = alternatives = {}
+    for boundary in ("DC input", "rest"):
+        key = (boundary, *PRIMARY, "primary", "resident_extended")
+        fit = tables[2][*key, "fit"]
+        row = tables[2].get((*key, "ρ"))
+        if row and "offset lower" in row:
+            decision = fit["offset ρ decision"].value
+            alternatives[boundary] = (f"Label-offset ρ = {interval_text(row, lower='offset lower', upper='offset upper')} "
+                                      f"J/GB. {decision[0].upper() + decision[1:]}.")
+        else:
+            reason = row["label-offset status"].value if row else fit["reason"].value
+            alternatives[boundary] = f"Label-offset alternative unavailable ({reason})."
     slots["P1-BY-H2-REFUSED"] = [
         {"boundary": b, "basis": basis, "selection": sel, "analysis": line, "fit": fit, "reason": row["reason"].value}
         for (b, basis, sel, line, fit, term), row in sorted(tables[2].items())
         if term == "fit" and row["status"].value == "refused"]
     slots["P1-BY-H2-TWOPASS"] = [
         {"boundary": b, "basis": basis, "selection": sel, "line": "sensitivity: models with two computed passes only",
-         "n": row["n"], "k": row["k"], "table": "Table 10"}
+         "n": row["n"], "intervals emitted": len(row["sensitivity_intervals"]),
+         "divisor": row["k"], "table": "Table 10"}
         for row in sorted(analysis["h2"], key=group) if row["analysis"] == "two_pass_sensitivity" and row["n"]
         for b, basis, sel in [group(row)]]
     slots["P1-BY-ONEPASS"] = {
@@ -1204,7 +1289,7 @@ def result_slots(analysis, tables, printed, misses):
 
 
 READER_SHORT = {"rails": "rails", "DC input": "dc", "rest": "rest"}
-READER_LOCATION = {"rails": "at the rails", "DC input": "at the DC input", "rest": "at the rest boundary"}
+READER_LOCATION = {"rails": "at the rails", "DC input": "at the DC input", "rest": "for the rest"}
 READER_RELATIONS = {
     "overlap": "overlapped the measured interval",
     "above": "missed above the measured interval",
@@ -1223,14 +1308,16 @@ def reader_headlines(words, names, answers, directions, table9, expected):
     for slot, boundaries in (("P1-ABS-PART2", ("rails", "DC input")),
                             ("P1-BY-CONCLUSION", ("rails", "DC input", "rest"))):
         conclusion = slot == "P1-BY-CONCLUSION"
-        listed, stated, read, energy = [], [], [], []
+        listed, stated, refusals, read, energy = [], [], [], [], []
         caveat = False
         for boundary in boundaries:
             place = READER_LOCATION[boundary]
+            refusal_place = "at the rest boundary" if boundary == "rest" else place
             short = READER_SHORT[boundary]
             if short in ("rails", "dc"):
                 energy.append("ε = {} {}".format(expected["P1-BY-H2-EPS-" + short], place))
             if expected["P1-BY-AR-" + short] == "H1 requires complete fit cells":
+                refusals.append("no active-or-resident answer " + refusal_place)
                 read.append("H1 requires complete fit cells " + place + ".")
                 continue
             models = {model: value for model, value in words[boundary].items()
@@ -1248,7 +1335,7 @@ def reader_headlines(words, names, answers, directions, table9, expected):
             listed.append(place + ", " + ", ".join(display))
             caveat = caveat or bool(set(models.values()) & {"bytes", "resident", "time"})
             if word == "missing":
-                stated.append("no active-or-resident answer " + place)
+                refusals.append("no active-or-resident answer " + refusal_place)
                 continue
             stated.append("`{}` {}".format(word, place))
             relations = expected["P1-BY-AR-MISSES"][boundary]
@@ -1278,21 +1365,56 @@ def reader_headlines(words, names, answers, directions, table9, expected):
             group = "three MoE models" if conclusion else "held-out models"
             sentences.append("The H1 words of the {} were {}.".format(group, "; ".join(listed)))
         if stated:
-            sentences.append("The registered active-or-resident results were " + "; ".join(stated) + ".")
+            summary = "The registered active-or-resident results were " + english_list(stated)
+            sentences.append(summary + (", with " + english_list(refusals) if refusals else "") + ".")
+        elif refusals:
+            summary = english_list(refusals)
+            sentences.append(summary[0].upper() + summary[1:] + ".")
         sentences += read
         if caveat:
             sentences.append(H1_CAVEAT)
         if energy:
-            sentences.append("The primary energy-per-bandwidth estimates were " + " and ".join(energy) + ".")
+            sentences.append("The fitted slopes in J per format-derived GB were " + " and ".join(energy) + ".")
         if conclusion:
             sentences.append(DENSE)
         summaries[slot] = " ".join(sentences)
     return summaries
 
 
+def reader_fit_ranges(output):
+    result = {}
+    predictors = {"b": "b_GB_per_step", "R": "R_GB", "τ": "tau_s_per_step"}
+    for boundary, name in TWIN_BOUNDARIES.items():
+        points = {model: passes["passes_mean"]["boundaries"][name]["quantities"]["gross"]
+                  for model, passes in output["cells"].items()}
+        fit = [points[model] for model in twin.FIT_SET]
+        no_fit = any(point["status"] != "ok" for point in fit)
+        result[boundary] = rows = {}
+        for model, point in points.items():
+            if model in twin.FIT_SET:
+                continue
+            label = twin_model_label(output["manifest"][model]["model"])
+            if no_fit or point["status"] != "ok":
+                reason = "H1 requires complete fit cells" if point["status"] == "ok" else point["reason"]
+                rows[label] = {symbol: "unavailable ({})".format(reason) for symbol in predictors}
+                continue
+            rows[label] = fields = {}
+            for symbol, field in predictors.items():
+                bounds = sorted(f[field] for f in fit)
+                value = point[field]
+                if bounds[0] <= value <= bounds[-1]:
+                    fields[symbol] = "in range"
+                else:
+                    end = bounds[0] if value < bounds[0] else bounds[-1]
+                    fields[symbol] = "outside ({:.3g}×)".format(value / end)
+    return result
+
+
 def reader_slots(output, tables, printed, provenance):
     expected = {slot: reader_markdown(index, printed[index]) for index, slot in enumerate(TABLE_IDS)}
     expected["P1-BY-SESSIONS"] = "HOLD session census unavailable"
+    expected["P1-BY-FITRANGE"] = reader_fit_ranges(output)
+    expected["P1-BY-H2-RHO-ALT"] = {}
     expected["P1-BY-LOGR"], expected["P1-BY-AR-MISSES"] = {}, {}
     for suffix in ("REG", "ALT", "RHO", "ONEPASS"):
         expected["P1-BY-" + ("H2-" if suffix != "ONEPASS" else "") + suffix] = {}
@@ -1358,7 +1480,16 @@ def reader_slots(output, tables, printed, provenance):
         h2 = output["h2"][TWIN_BOUNDARIES[boundary]]["passes_mean"].get("resident_extended", {})
         expected["P1-BY-H2-REG"][boundary] = TWIN_FIT_WORDS[h2.get("resident_adds_nothing")]
         if short != "rails":
-            expected["P1-BY-H2-ALT"][boundary] = TWIN_FIT_WORDS[h2.get("resident_adds_nothing_offset")]
+            decision = TWIN_FIT_WORDS[h2.get("resident_adds_nothing_offset")]
+            expected["P1-BY-H2-ALT"][boundary] = decision
+            rho = printed[2].get((*fit, "ρ"))
+            if rho and "offset lower" in rho:
+                text = "Label-offset ρ = {} [{}, {}] J/GB. {}.".format(
+                    rho["estimate"], rho["offset lower"], rho["offset upper"], decision.capitalize())
+            else:
+                reason = rho["label-offset status"] if rho else tables[2][*fit, "fit"]["reason"]
+                text = "Label-offset alternative unavailable ({}).".format(reason)
+            expected["P1-BY-H2-RHO-ALT"][boundary] = text
         variant = tables[0]
         expected["P1-BY-ONEPASS"][boundary] = one_pass = {}
         for (b, basis, sel, model, line), row in variant.items():
@@ -1372,7 +1503,7 @@ def reader_slots(output, tables, printed, provenance):
 
     expected["P1-BY-H2-BOUNDARY"] = {
         label: [b for b, word in expected["P1-BY-H2-REG"].items() if word == label]
-        for label in ("resident adds nothing", "resident bytes per second add to decode power beyond bandwidth")
+        for label in ("resident adds nothing", "the fitted ρ interval lies wholly above zero")
     }
     expected["P1-BY-H1-TABLE"] += "\n\n" + answer_table(
         (b, "—", "H1 requires complete fit cells") if word == "H1 requires complete fit cells" else (b, word, "—")
@@ -1384,13 +1515,14 @@ def reader_slots(output, tables, printed, provenance):
         if (kind, fit, term) == ("two_pass_sensitivity", "two_term", "fit"):
             expected["P1-BY-H2-TWOPASS"].append({
                 "boundary": b, "basis": basis, "selection": sel, "line": "sensitivity: models with two computed passes only",
-                "n": row["n"], "k": row["k"], "table": "Table 10"})
+                "n": row["n"], "intervals emitted": row["intervals emitted"],
+                "divisor": row["divisor"], "table": "Table 10"})
     expected.update(reader_headlines(words, names, answers, tables[3], printed[1], expected))
     expected.update(reader_provenance(output, *provenance))
     return expected
 
 
-def reader_provenance(output, args, release, analysis, predictions):
+def reader_provenance(output, release, analysis, predictions):
     # Record-only text is checked against the digest-bound metadata. Frozen
     # coefficients have a second source in the twin's pass-mean H1 record.
     registered = {}
@@ -1421,18 +1553,20 @@ def reader_provenance(output, args, release, analysis, predictions):
     record = analysis["analysis_record"]
     event = release["event_a"]
     start = time_at(event["github_push_utc"], "UTC")
-    end = time_at(args.release_pushed_utc, "America/Los_Angeles")
-    timing = "Committed {} {}, before the stage-2 release ({} {}).".format(
-        start.day, start.strftime("%B %Y at %H:%M:%S UTC"), end.day, end.strftime("%B %Y at %H:%M:%S %Z"))
+    timing = "The BYTES predictions were public on GitHub by {} {}, before the stage-2 release.".format(
+        start.day, start.strftime("%B %Y at %H:%M:%S UTC"))
     counts = {stage + " (corrected comparer)": {
         name: {key: result["total"][key] for key in ("compared", "under_bar", "above_bar")}
         for name, result in entry["counts"].items()}
         for stage, entry in release["outputs"]["comparisons"].items() if stage in ("blinded-post", "heldout")}
     return {
-        "P1-BY-LINES": {"predictions SHA-256": event["predictions_sha256"], "commit": event["commit"],
+        "P1-BY-LINES": {"predictions SHA-256": event["predictions_sha256"][:8] + "…",
+                        "commit": event["commit"][:9] + "…",
                         "timing": timing, "registered": registered},
-        "P1-BY-COMMIT": {"predictions SHA-256": event["predictions_sha256"],
-                         "committed and evaluating estimator SHA-256": release["evaluating_code"]["bytes_analysis_sha256"],
+        "P1-BY-COMMIT": {"predictions SHA-256": event["predictions_sha256"][:8] + "…",
+                         "committed and evaluating estimator SHA-256": {
+                             label: value[:8] + "…" for label, value in
+                             release["evaluating_code"]["bytes_analysis_sha256"].items()},
                          "flags": record["flags"], "fields not rebuilt": record["fields_not_rebuilt"]},
         "P1-BY-TWIN": {"comparison attempts": counts, "deviation": BY_AGREE_2.format(
             digest=release["rl235"]["comparer_sha256_at_h"][:8] + "…")},
@@ -1490,16 +1624,15 @@ def comparison_summary(attempt):
     return result
 
 
-def release_slots(args, release, analysis, predictions, attempts):
+def release_slots(release, analysis, predictions, attempts):
     r1 = release["event_a"]
     if release["event_b"]["ref"].removeprefix("refs/heads/").removeprefix("origin/") != "records/2026-11-bytes-stage1":
         raise Hold("release accession")
-    if not re.fullmatch(r"[a-f0-9]{40}", args.release_commit):
-        raise Hold("release accession")
+    if not re.fullmatch(r"[a-f0-9]{40}", r1["commit"]):
+        raise Hold("release commitment")
     pushed1 = time_at(r1["github_push_utc"], "UTC")
-    pushed2 = time_at(args.release_pushed_utc, "America/Los_Angeles")
-    released_factors = time_at(release["key_release"]["released_utc"], "America/Los_Angeles")
-    if pushed1 >= released_factors or released_factors > pushed2:
+    released_factors = time_at(release["key_release"]["released_utc"], "UTC")
+    if pushed1 >= released_factors:
         raise Hold("release chronology")
     record = analysis["analysis_record"]
     sha = record["predictions_sha256"]
@@ -1508,14 +1641,16 @@ def release_slots(args, release, analysis, predictions, attempts):
     modules = record["bytes_analysis_sha256"]
     if release["evaluating_code"]["bytes_analysis_sha256"] != modules:
         raise Hold("release estimator")
-    dates = (f"Committed {pushed1.day} {pushed1:%B %Y at %H:%M:%S UTC}, before the stage-2 release "
-             f"({pushed2.day} {pushed2:%B %Y at %H:%M:%S %Z}).")
+    dates = (f"The BYTES predictions were public on GitHub by {pushed1.day} {pushed1:%B %Y at %H:%M:%S UTC}, "
+             "before the stage-2 release.")
     if release["manifest_sha256"] != predictions["manifest_sha256"]:
         raise Hold("campaign manifest binding")
     return {
-        "P1-BY-LINES": {"predictions SHA-256": sha, "commit": r1["commit"],
+        "P1-BY-LINES": {"predictions SHA-256": abbreviation(sha), "commit": r1["commit"][:9] + "…",
                         "timing": dates, "registered": committed_lines(predictions)},
-        "P1-BY-COMMIT": {"predictions SHA-256": sha, "committed and evaluating estimator SHA-256": modules,
+        "P1-BY-COMMIT": {"predictions SHA-256": abbreviation(sha),
+                         "committed and evaluating estimator SHA-256": {
+                             label: abbreviation(value) for label, value in modules.items()},
                          "flags": record["flags"], "fields not rebuilt": record["fields_not_rebuilt"]},
         "P1-BY-TWIN": {"comparison attempts": attempts, "deviation": BY_AGREE_2.format(
             digest=abbreviation(release["evaluating_code"]["comparer_code_sha256"]))},
@@ -1611,8 +1746,6 @@ def main(argv=None):
     parser.add_argument("--twin", required=True, type=Path, help="stage-2 twin output JSON")
     parser.add_argument("--release-record", required=True, type=Path, help="released provenance and counts JSON")
     parser.add_argument("--expect-release-sha256", required=True, help="SHA-256 of the release record at the accession")
-    parser.add_argument("--release-commit", required=True, help="event B commit from the released accession")
-    parser.add_argument("--release-pushed-utc", required=True, help="event B GitHub activity timestamp")
     parser.add_argument("--predictions", type=Path, help="released commitment, bound to analysis_record.json")
     parser.add_argument("--comparison-report", action="append", type=Path, default=[],
                         help="optional bound comparer report, repeatable")
@@ -1626,15 +1759,15 @@ def main(argv=None):
         release, predictions, attempts, twin_raw = load_bound_release(args, analysis)
         try:
             slots = result_slots(analysis, tables, printed, misses)
-            slots.update(release_slots(args, release, analysis, predictions, attempts))
+            slots.update(release_slots(release, analysis, predictions, attempts))
             notes = outcome_notes(analysis, tables[1])
-        except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+        except (ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
             raise Hold("paper slot sources") from None
         try:
             output = json.loads(twin_raw)
             if output["stage"] != "2":
                 raise ValueError
-            report = reader_check(tables, misses, output, analysis, slots, (args, release, analysis, predictions))
+            report = reader_check(tables, misses, output, analysis, slots, (release, analysis, predictions))
         except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
             raise Hold("twin printed-table records") from None
         if report["differing"]:

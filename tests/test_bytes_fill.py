@@ -1,6 +1,8 @@
 """Paper fill and independent reader tests using a size-bounded synthetic release."""
+from contextlib import redirect_stderr
 import hashlib
 from copy import deepcopy
+from io import StringIO
 import json
 from pathlib import Path
 import re
@@ -9,7 +11,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 from joulewise import bytes_analysis as analysis
@@ -124,7 +125,6 @@ def fill_command(root, record, out):
         "--twin", str(stages / "t-2.json"), "--expect-analysis-sha256",
         fill.digest(stages / "a-held/analysis-output.sha256"), "--release-record", str(record),
         "--expect-release-sha256", fill.digest(record),
-        "--release-commit", "1234567890" * 4, "--release-pushed-utc", "2026-11-05T00:00:00Z",
         "--predictions", str(stages / "a-fit/predictions.json"), "--out", str(out),
     ]
 
@@ -161,7 +161,8 @@ class FillTests(unittest.TestCase):
             ["git", "show", PAPER1_INDEX], cwd=ROOT, text=True)
         expected = set(re.findall(r"^\| `(P1-(?:BY-[^\x60]+|ABS-PART2|RELEASE-BYTES))` \|", index, re.M))
         self.assertTrue(expected)
-        self.assertEqual(expected | {fill.AR_MISSES, "P1-BY-AR-rest"}, slots.keys())
+        self.assertEqual(expected | {fill.AR_MISSES, "P1-BY-AR-rest", "P1-BY-FITRANGE", "P1-BY-H2-RHO-ALT"},
+                         slots.keys())
         self.assertFalse(slots.keys() & MAIN_OWNED)
         self.assertEqual(set(slots[fill.AR_MISSES]), set(fill.BOUNDARIES))
         for prose in slots[fill.AR_MISSES].values():
@@ -182,7 +183,17 @@ class FillTests(unittest.TestCase):
         self.assertEqual(report["unavailable_fit_cells"], 0)
         self.assertEqual(slots["P1-BY-TWIN"]["deviation"], RL235_NOTE)
         self.assertEqual(slots["P1-BY-SESSIONS"], "HOLD session census unavailable")
-        self.assertNotIn("BY-LABEL-1", slots["P1-BY-COMMIT"])
+        self.assertNotIn("BY-LABEL-1", json.dumps(slots["P1-BY-COMMIT"]))
+        self.assertEqual(slots["P1-BY-LINES"]["timing"],
+                         "The BYTES predictions were public on GitHub by 1 November 2026 at 10:01:00 UTC, "
+                         "before the stage-2 release.")
+        event = self.release["event_a"]
+        self.assertEqual(slots["P1-BY-LINES"]["predictions SHA-256"], event["predictions_sha256"][:8] + "…")
+        self.assertEqual(slots["P1-BY-LINES"]["commit"], event["commit"][:9] + "…")
+        self.assertEqual(set(slots["P1-BY-H2-RHO-ALT"]), {"DC input", "rest"})
+        self.assertIn("Label-offset ρ = ", slots["P1-BY-H2-RHO-ALT"]["DC input"])
+        self.assertIn("P₀ or c (W)", slots["P1-BY-H2-TABLE"])
+        self.assertIn("OLS lower", slots["P1-BY-H2-TABLE"])
         self.assertIn(NO_REAL_CASE, markdown)
         self.assertIn(ACTIVE_WORDING, slots["P1-ABS-PART2"])
         self.assertIn(PRECEDENCE, slots["P1-BY-CONCLUSION"])
@@ -191,7 +202,8 @@ class FillTests(unittest.TestCase):
             "A held-out model also differs from the fit set in other ways (kernels, architecture, weight format), "
             "so the word does not identify which physical traffic sets the energy.", slots["P1-BY-CONCLUSION"])
         self.assertTrue(slots["P1-BY-CONCLUSION"].startswith("The H1 words of the three MoE models were "))
-        self.assertIn("at the rest boundary", slots["P1-BY-CONCLUSION"])
+        self.assertIn("for the rest", slots["P1-BY-CONCLUSION"])
+        self.assertIn("The fitted slopes in J per format-derived GB were", slots["P1-BY-CONCLUSION"])
         self.assertIn("| rest |", slots["P1-BY-H1-TABLE"])
 
     def test_inventory_hash_mismatch_holds(self):
@@ -264,6 +276,32 @@ class FillTests(unittest.TestCase):
         word["answer"] = "mixed" if word["answer"] == "active" else "active"
         self.assert_twin_holds("planted-answer", source, "P1-BY-AR-rails")
 
+    def test_twin_only_slot_mismatch_holds(self):
+        independent = fill.reader_slots
+
+        def changed_wording(*args):
+            slots = independent(*args)
+            slots["P1-BY-CONCLUSION"] += " Synthetic change to the reader's wording."
+            return slots
+
+        destination = self.root / "twin-only-wording"
+        stderr = StringIO()
+        with mock.patch.object(fill, "reader_slots", changed_wording), redirect_stderr(stderr):
+            status = fill.main(fill_command(self.root, self.release_path, destination)[2:])
+        self.assertEqual((status, stderr.getvalue()), (1, "HOLD reader check\n"))
+        self.assertEqual({p.name for p in destination.iterdir()}, {"reader-check.json"})
+        check = fill.load_json(destination / "reader-check.json")
+        self.assertEqual((check["differing"], check["differing_slot_ids"]), (1, ["P1-BY-CONCLUSION"]))
+
+    def test_reader_holds_on_derivative_sign_or_relative_difference(self):
+        for change, factor in (("sign", -1), ("relative", 1.000002)):
+            with self.subTest(change=change):
+                source = fill.load_json(self.twin)
+                row = source["h2"]["dc_input"]["passes_mean"]["resident_extended"]["rho_j_per_GB"]["offset"]
+                self.assertNotEqual(row["d_beta_d_delta_per_ms"], 0)
+                row["d_beta_d_delta_per_ms"] *= factor
+                self.assert_twin_holds(f"derivative-{change}", source, "P1-BY-H2-TABLE")
+
     def assert_twin_holds(self, name, source, slot):
         twin = self.root / f"{name}-twin.json"
         write(twin, source)
@@ -315,12 +353,35 @@ class FillTests(unittest.TestCase):
             for point in moe_points(points, "rails"):
                 if point["model"].startswith("Qwen3-Next"):
                     point.update(e=2, lower=0.75, upper=3.25)
+            next(row for row in frozen["rival_lines"] if fill.group(row) == ("rest", *fill.PRIMARY))["lines"] = None
 
         slots, *_ = self.evaluate_case(revise)
         self.assertEqual(slots["P1-BY-AR-rails"], "`mixed`")
         self.assertEqual(slots["P1-BY-AR-dc"], "`active`")
-        self.assertIn("`mixed` at the rails; `active` at the DC input", slots["P1-ABS-PART2"])
+        self.assertIn("`mixed` at the rails and `active` at the DC input", slots["P1-ABS-PART2"])
         self.assertIn("At the rails, the registered answer is `mixed`:", slots["P1-ABS-PART2"])
+        self.assertIn("The registered active-or-resident results were `mixed` at the rails and `active` at the DC input, "
+                      "with no active-or-resident answer at the rest boundary.", slots["P1-BY-CONCLUSION"])
+        self.assertIn("H1 requires complete fit cells for the rest.", slots["P1-BY-CONCLUSION"])
+
+    def test_evaluate_time_only_and_unresolved_keep_the_h1_caveat(self):
+        def revise(points, frozen):
+            for row in frozen["rival_lines"]:
+                if (row["basis"], row["selection"]) == fill.PRIMARY:
+                    row["lines"] = {h: {"line": [e, 0], "corners": [[e, 0]]}
+                                    for h, e in (("bytes", 1), ("resident", 3), ("time", 2))}
+            for point in points:
+                if point["role"] == "heldout" and (point["basis"], point["selection"]) == fill.PRIMARY:
+                    point.update(e=2, lower=1.75, upper=3.25 if point["model"].startswith("Llama") else 2.25)
+
+        slots, _, tables, _, _ = self.evaluate_case(revise)
+        words = {row["word"].value for (_, _, line), row in tables[1].items() if line == "pass mean"}
+        self.assertEqual(words, {"time", "unresolved"})
+        caveat = ("The word is a predictive comparison of three frozen lines fitted on three dense models. "
+                  "A held-out model also differs from the fit set in other ways (kernels, architecture, weight format), "
+                  "so the word does not identify which physical traffic sets the energy.")
+        for slot in ("P1-ABS-PART2", "P1-BY-CONCLUSION"):
+            self.assertIn(caveat, slots[slot])
 
     def test_evaluate_both_patterns_and_touching_endpoints(self):
         def revise(points, frozen):
@@ -354,6 +415,19 @@ class FillTests(unittest.TestCase):
         with self.assertRaisesRegex(fill.Hold, "^unruled no-point pass history$"):
             fill.outcome_notes(projected, tables[1])
 
+    def test_evaluate_two_missing_points_join_a4_with_and(self):
+        def revise(points, frozen):
+            for point in sorted(moe_points(points, "rails"), key=lambda p: p["model"])[:2]:
+                point.update(status="unavailable", reason="all passes refused", pass_status="no_pass", n_passes=0)
+                for item in point["passes"]:
+                    item.update(status="unavailable", reason="fewer than five kept units per stratum")
+
+        slots, projected, tables, _, _ = self.evaluate_case(revise)
+        self.assertIn("Qwen3-30B-A3B (all passes refused) and Qwen3-Next-80B-A3B (all passes refused) had no point.",
+                      fill.outcome_notes(projected, tables[1]))
+        self.assertEqual(slots["P1-BY-FITRANGE"]["rails"]["Qwen3-30B-A3B"],
+                         dict.fromkeys(("b", "R", "τ"), "unavailable (all passes refused)"))
+
     def test_evaluate_missing_fit_cell_measured_only_and_reader_count(self):
         def revise(points, frozen):
             next(row for row in frozen["rival_lines"] if fill.group(row) == ("rails", *fill.PRIMARY))["lines"] = None
@@ -372,12 +446,11 @@ class FillTests(unittest.TestCase):
         block.update(status="refused_fit_set_incomplete", models={},
                      active_or_resident={"answer": "missing", "reason": "H1 requires complete fit cells"})
         block.pop("lines")
-        args = SimpleNamespace(release_commit="a" * 40, release_pushed_utc="2026-11-05T00:00:00Z")
         attempts = {stage + " (corrected comparer)": fill.comparison_summary(entry["counts"])
                     for stage, entry in self.release["outputs"]["comparisons"].items()}
-        slots.update(fill.release_slots(args, self.release, projected, frozen, attempts))
+        slots.update(fill.release_slots(self.release, projected, frozen, attempts))
         result = fill.reader_check(tables, directions, twin_output, projected, slots,
-                                   (args, self.release, projected, frozen))
+                                   (self.release, projected, frozen))
         self.assertEqual(result["unavailable_fit_cells"], 1)
         self.assertEqual(result["differing_slot_ids"], [])
 
@@ -392,6 +465,41 @@ class FillTests(unittest.TestCase):
         self.assertEqual(tables[1]["rails", "Llama-3.3-70B†", "pass mean"]["R ln ratio"].text(), expected)
         self.assertEqual(slots["P1-BY-LOGR"]["rails"]["Llama-3.3-70B†"],
                          f"b: {expected}, R: {expected}, τ: {expected}")
+
+    def test_evaluate_offset_unavailability_uses_issued_reasons(self):
+        def revise(points, frozen):
+            point = next(moe_points(points, "DC input"))
+            point.update(meter_offset_bound_w=None, systematics_flag="synthetic bound unavailable",
+                         sensitivity_flag="synthetic sensitivity unavailable")
+
+        slots, _, tables, _, _ = self.evaluate_case(revise)
+        self.assertEqual(slots["P1-BY-H2-RHO-ALT"]["DC input"],
+                         "Label-offset alternative unavailable (synthetic bound unavailable).")
+        row = tables[2]["DC input", *fill.PRIMARY, "primary", "resident_extended", "P₀"]
+        self.assertEqual(row["label-offset status"].value, "synthetic bound unavailable")
+        self.assertEqual(row["sensitivity_flag"].value, "synthetic sensitivity unavailable")
+        self.assertNotIn("offset lower", row)
+
+    def test_evaluate_two_pass_interval_count_is_distinct_from_borrowed_divisor(self):
+        for retained in (4, 0):
+            with self.subTest(retained=retained):
+                def revise(points, frozen):
+                    eligible = [p for p in points if fill.group(p) == ("DC input", *fill.PRIMARY)]
+                    for i, point in enumerate(eligible):
+                        point.update(n_passes=2 if i < retained else 1)
+
+                slots, projected, tables, _, _ = self.evaluate_case(revise)
+                matching = [r for r in slots["P1-BY-H2-TWOPASS"]
+                            if (r["boundary"], r["basis"], r["selection"]) == ("DC input", *fill.PRIMARY)]
+                if not retained:
+                    self.assertEqual(matching, [])
+                    self.assertNotIn(("DC input", *fill.PRIMARY, "two_pass_sensitivity", "two_term", "fit"), tables[2])
+                    continue
+                primary, sensitivity = [r for r in projected["h2"] if fill.group(r) == ("DC input", *fill.PRIMARY)]
+                self.assertEqual(len(matching), 1)
+                self.assertEqual(matching[0]["intervals emitted"], len(sensitivity["sensitivity_intervals"]))
+                self.assertEqual(matching[0]["divisor"], primary["k"])
+                self.assertNotEqual(matching[0]["divisor"], matching[0]["intervals emitted"])
 
 
 def moe_points(points, boundary):
@@ -478,11 +586,23 @@ class DirectionalTests(unittest.TestCase):
         self.assertEqual(fill.Cell(-0.0000001, 6).text(), "0.000000")
         self.assertEqual(fill.Cell(-1.0, -2).text(), "0")
         self.assertEqual(fill.Cell(3_700_001, "g").text(), "3700000")
+        self.assertEqual(fill.Cell(-0.0000365096, "diagnostic").text(), "-0.0000365096")
         for half in (0, 0.000000000052, 0.00000199, 0.000003, 0.2, 3.5, 999.8):
             self.assertEqual(fill.energy(2, half).bar, agreement.bar_energy(half))
             self.assertEqual(fill.power(2, half).bar, agreement.bar_power(half))
             self.assertEqual(fill.h2_number(2, half).bar, agreement.bar_coefficient(half))
             self.assertEqual(fill.h2_number(2, half, error=True).bar, agreement.bar_h2_printed(half))
+
+    def test_fit_range_uses_full_precision_and_nearest_endpoint(self):
+        fit = {f"fit-{value}": {"role": "fit", "status": "computed",
+                                **dict.fromkeys(("bytes", "resident", "time"), value)} for value in (1, 2, 3)}
+        models = {**fit, "held": {"role": "heldout", "status": "computed",
+                                  "bytes": 0.9999999, "resident": 3, "time": 3.75}}
+        self.assertEqual(fill.primary_fit_ranges({"rails": models})["rails"]["held"],
+                         {"b": "outside (1×)", "R": "in range", "τ": "outside (1.25×)"})
+        fit["fit-3"]["status"] = "unavailable"
+        self.assertEqual(fill.primary_fit_ranges({"rails": models})["rails"]["held"],
+                         dict.fromkeys(("b", "R", "τ"), "unavailable (H1 requires complete fit cells)"))
 
 
 class GoldenCampaignTests(unittest.TestCase):
