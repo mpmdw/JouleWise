@@ -37,6 +37,11 @@ The script reads `h1.json`, `moe.json`, `h2.json` and `model_estimates.json`.
 | Figure inspection | Inspected three synthetic PNGs for model labels, axes and MoE separation |
 | Whole suite | Hosted `ci` runs on the draft PR's merge ref under the repository's analysis-Mac rule |
 
+The initial CI attempt exposed a missing timing registration for the new test
+module. The explicit timing exemption uses the repository's conservative weight
+until there is a hosted timing observation. The shard timing invariant passes
+with this entry.
+
 The PR gate ledger records the hosted result and head. The Opus gate owns
 independent review, cold review and disposition of findings. The next step is
 to run the focused suite and inspect the synthetic figures at the draft PR head.
