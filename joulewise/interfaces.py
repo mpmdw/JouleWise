@@ -16,6 +16,7 @@ from joulewise.axi_decode_config import TargetTokenizerIdentity
 from joulewise.schemas import BenchmarkConfig, FailureReason, IdleBaseline
 
 if TYPE_CHECKING:
+    from joulewise.adapters.n1_timing import PhaseReference
     from joulewise.suite import SuiteManifest
 
 
@@ -170,6 +171,7 @@ class RunContext:
     logs_dir: Path
     outputs_dir: Path
     node_role: str | None = None
+    n1_phase_reference: PhaseReference | None = None
 
     def acknowledge_custody(
         self,

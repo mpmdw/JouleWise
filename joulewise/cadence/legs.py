@@ -37,11 +37,12 @@ import re
 from zoneinfo import ZoneInfo
 
 from joulewise.cadence import kit as kitmod
+from joulewise.cadence import n1_edge
 from joulewise.cadence.desk import DENIED_KEY_RE, LEG_SUMMARY_KEYS, METER_KEYS, RESULT_KEYS
 
 RUNNER_KIND = "cadence-legs-v1"
 # Runner kinds this runner executes: v1 kits, and v1.1 kits (the cell law; design doc section 14).
-RUNNER_KINDS = (RUNNER_KIND, "cadence-legs-v1.1")
+RUNNER_KINDS = (RUNNER_KIND, "cadence-legs-v1.1", n1_edge.RUNNER_KIND)
 LEG_KIND = "cadence-leg"
 LEG_SPEC_SCHEMA = "joulewise.cadence_leg_spec.v1"
 PLAN_SCHEMA = "joulewise.cadence_span_plan.v1"
@@ -112,6 +113,8 @@ def prefill_chars(tokens):
 
 def leg_spec_keys(spec):
     """The closed key set of ``spec``'s schema."""
+    if spec.get("schema") == n1_edge.LEG_SCHEMA:
+        return n1_edge.SPEC_KEYS
     return LEG_SPEC_KEYS_V11 if spec.get("schema") == LEG_SPEC_SCHEMA_V11 else LEG_SPEC_KEYS
 
 
@@ -195,6 +198,10 @@ def leg_specs(kit, leg_ids=None):
         problems.append("roster: legs are not in the kit's seeded order")
     if problems:
         raise PlanError(problems)
+    if kit["runner"]["kind"] == n1_edge.RUNNER_KIND:
+        if ids != order:
+            raise PlanError(["N1 needs the full frozen span roster"])
+        return [n1_edge.validate_spec(by_id[leg_id]) for leg_id in ids]
     specs = []
     for position, leg_id in enumerate(ids):
         leg = by_id[leg_id]
@@ -335,13 +342,16 @@ def plan_span(kit, *, t0_epoch, windows, leg_ids=None, max_span_s=MAX_SPAN_S):
     time model's seconds (LEG_OVERTIME compares a leg's wall time to it); the kit's leg_budget_s must
     cover every leg's budget, and leg_worst_case_s is each leg's process cap."""
     t = kit["span_template"]
+    is_n1 = kit["runner"]["kind"] == n1_edge.RUNNER_KIND
+    if is_n1 and [format_window(window) for window in windows] != [n1_edge.BATCH_WINDOW]:
+        raise PlanError([f"N1 requires --batch-window {n1_edge.BATCH_WINDOW}"])
     specs = leg_specs(kit, leg_ids)
     problems = []
     if len(specs) > t["legs_per_span"]:
         problems.append(f"roster: {len(specs)} legs > legs_per_span {t['legs_per_span']}")
     legs = []
     for spec in specs:
-        budget = math.ceil(leg_expected_s(spec))
+        budget = n1_edge.LEG_BUDGET_S if is_n1 else math.ceil(leg_expected_s(spec))
         if budget > t["leg_budget_s"]:
             problems.append(f"{spec['leg_id']}: modeled {budget} s > kit leg_budget_s {t['leg_budget_s']}")
         legs.append({**spec, "budget_s": budget})
@@ -362,8 +372,9 @@ def plan_span(kit, *, t0_epoch, windows, leg_ids=None, max_span_s=MAX_SPAN_S):
             "blackout_clear": True, "expected_s": expected, "soak_s": t["soak_s"],
             "fixed_overhead_s": t["fixed_overhead_s"], "leg_cap_s": t["leg_worst_case_s"],
             "redo_quota": t["redo_quota"], "batch_windows": [format_window(w) for w in windows],
-            "time_model": {**TIME_MODEL, **({"span_g0_s": SPAN_G0_S} if any(leg.get("g0_role") == "consume"
-                                                                            for leg in legs) else {})},
+            "time_model": ({"request_budget_s": n1_edge.LEG_BUDGET_S, "cooldown_cap_s": n1_edge.COOLDOWN_CAP_S}
+                           if is_n1 else {**TIME_MODEL, **({"span_g0_s": SPAN_G0_S} if any(leg.get("g0_role") == "consume"
+                                                                            for leg in legs) else {})}),
             "legs": legs}
 
 
@@ -458,6 +469,8 @@ def leg_summary(*, spec, budget_s, attempts, accepted, started_epoch_s, ended_ep
     }
     if cell is not None:
         summary.update({k: cell.get(k) for k in ("prefill_tokens", "g0_shape", "g0_role", "span_reference")})
+    if spec.get("schema") == n1_edge.LEG_SCHEMA:
+        summary["admitted"] = not contaminated and result.get("leg_status") == "complete"
     assert set(summary) <= LEG_SUMMARY_KEYS
     return guard_projection(summary, f"legs/{spec['leg_id']}/leg_summary.json")
 

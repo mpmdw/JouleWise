@@ -396,6 +396,12 @@ def load_kit(path, *, batch_window=OS_BATCH_WINDOW):
     except ValueError as error:
         raise KitError([f"{path}: not JSON ({error})"]) from None
     validate = validate_kit
+    if isinstance(kit, dict) and kit.get("schema") == "joulewise.cadence_campaign_kit.n1.v1":
+        from joulewise.cadence import n1_edge
+
+        n1_edge.validate_kit(kit, batch_window=batch_window)
+        n1_edge.check_schedule(kit, Path(path).parent)
+        return kit, hashlib.sha256(raw).hexdigest()
     if isinstance(kit, dict) and kit.get("schema") == "joulewise.cadence_campaign_kit.v1.1":
         from joulewise.cadence import kit_v11   # schema v1.1 (design doc section 14); v1 is unchanged
         validate = kit_v11.validate_kit

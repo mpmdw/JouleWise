@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Run the single kit-bound RL-238 member from the cadence span runner."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from dataclasses import replace
+import json
+import os
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from joulewise import adapters
+from joulewise.cadence import n1_edge as n1
+from joulewise.clock import SystemClock
+from joulewise.controller import run_benchmark, cooldown_gate
+from joulewise.schemas import BenchmarkConfig, CampaignPolicy, RunStatus
+
+
+ROW_NAME = "n1-row.json"
+STAMP_FIELDS = ("epoch_s", "monotonic_before_s", "monotonic_after_s", "wall_resolution_s",
+                "monotonic_resolution_s")
+
+
+def _support_fractions(bundle, timestamp):
+    """Return the final nominal support fraction and conservative anchor endpoints."""
+    extra = json.loads((bundle / "metadata.json").read_text()).get("extra", {})
+    anchor = (extra.get("uncertainty_evidence") or {}).get("clock_anchor") or {}
+    if timestamp is None or anchor.get("status") != "bounded":
+        return None
+    point = anchor["first_sample_end_point_epoch_s"]
+    left = anchor["admissible_lower_epoch_s"] - point
+    right = anchor["admissible_upper_epoch_s"] - point
+    with (bundle / "power_trace.csv").open(newline="") as handle:
+        for item in csv.DictReader(handle):
+            if not item.get("interval_start_s") or not item.get("interval_end_s"):
+                continue
+            start = float(item["interval_start_s"])
+            end = float(item["interval_end_s"])
+            if start <= timestamp < end:
+                width = end - start
+                return {
+                    "fraction": (timestamp - start) / width,
+                    "same_support_lower_fraction": (timestamp - start - right) / width,
+                    "same_support_upper_fraction": (timestamp - start - left) / width,
+                    "support_start_epoch_s": start, "support_end_epoch_s": end,
+                }
+    return None
+
+
+def timing_row(bundle):
+    with (bundle / "events.jsonl").open() as handle:
+        events = [row for line in handle if (row := json.loads(line))["event_type"] == "n1_timing"]
+    timings = {event["phase"]: event["metadata"] for event in events}
+    phase = timings.get("prefill_start")
+    output = timings.get("decode_end", {})
+    return {
+        "timing": {name: {key: stamp[key] for key in STAMP_FIELDS} for name, stamp in timings.items()},
+        "phase_reference": phase["reference"] if phase is not None else None,
+        "start_target_epoch_s": phase["target_epoch_s"] if phase is not None else None,
+        "projected_start_fraction": phase["projected_realized_fraction"] if phase is not None else None,
+        "realized_start_support": _support_fractions(bundle, phase["epoch_s"]) if phase is not None else None,
+        "output_tokens": output.get("output_tokens"),
+        "token_ids_sha256": output.get("token_ids_sha256"),
+    }
+
+
+def validate_workload(config, spec):
+    sampling = config.sampling
+    workload = config.workload_profile
+    target = config.hardware_target
+    if (
+        target.transport.value != "local" or target.runtime_backend.value != "mlx"
+        or target.telemetry_backend.value != "powermetrics"
+        or sampling.power_hz != 10 or sampling.idle_seconds != 57.6 or sampling.warmup_seconds != 5
+        or workload.output_tokens != 512 or not workload.prompt_text or workload.suite_manifest_ref is not None
+        or workload.warmup_runs != 1 or workload.repetitions != 1 or config.schema_extensions
+        or config.quantization.bits != 4 or not config.model.revision
+        or not config.model.tokenizer_json_sha256 or not config.model.chat_template_sha256
+    ):
+        raise ValueError("N1 requires the pinned Part 1 single-request config")
+    if workload.prompt_token_expectation and workload.prompt_token_expectation.token_count != n1.WORKLOADS[spec["workload"]]:
+        raise ValueError("N1 config prompt expectation differs from its workload")
+
+
+def run_leg(args):
+    spec = n1.validate_spec(json.loads(args.leg_spec.read_text()))
+    inputs, _ = n1.read_inputs(args.inputs, args.inputs_sha256)
+    selected = inputs["configs"][f"{spec['model']}/{spec['workload']}"]
+    _, raw = n1.pinned_input(args.inputs.parent, selected)
+    config = BenchmarkConfig.from_mapping(json.loads(raw))
+    validate_workload(config, spec)
+    policy_path, policy_raw = n1.pinned_input(args.inputs.parent, inputs["policy"])
+    policy = CampaignPolicy.from_mapping(json.loads(policy_raw))
+    if (
+        policy.cooldown.cap_s != n1.COOLDOWN_CAP_S or not policy.idle_admission.enabled
+        or not policy.cooldown.require_thermal_nominal or policy.post_window_sampling_dwell_s != 1.0
+    ):
+        raise ValueError("N1 requires Part 1 idle admission, cooldown and post-window dwell")
+    args.output.mkdir()
+    os.environ.update({
+        "JOULEWISE_N1_ARM": spec["arm"],
+        "JOULEWISE_N1_START_PHASE": str(spec["phase_cmd"]),
+        "JOULEWISE_N1_PROMPT_TOKENS": str(n1.WORKLOADS[spec["workload"]]),
+        "JOULEWISE_N1_OBSERVED_ORIGIN": str(args.observed_origin),
+        "JOULEWISE_CAMPAIGN_POLICY_PATH": str(policy_path),
+        "JOULEWISE_CAMPAIGN_POLICY_SHA256": inputs["policy"]["sha256"],
+    })
+    clock = SystemClock()
+    config = replace(config, run_id=f"{spec['campaign_id']}-{spec['leg_id']}")
+    bundle, result = run_benchmark(config, args.output, clock)
+    row = {
+        **{key: spec[key] for key in n1.SPEC_KEYS - {"schema", "start_band"}},
+        "schema": n1.ROW_SCHEMA, "config_sha256": selected["sha256"],
+        "bundle": bundle.name, "run_status": result.status.value,
+        "cooldown": "unavailable", "brackets": False, "e3_status": "not_estimable",
+        **timing_row(bundle),
+    }
+    if result.idle_baseline is not None and result.idle_baseline.idle_window_suspect is False:
+        telemetry, failure = adapters.resolve_telemetry(config, clock)
+        if telemetry is None:
+            raise ValueError(f"N1 cooldown telemetry unavailable ({failure.failure_reason.value})")
+        gate = cooldown_gate(
+            telemetry, result.idle_baseline, config, clock,
+            run_id=f"{config.run_id}-cooldown", policy=policy.cooldown,
+        )
+        row["cooldown"] = gate["result"]
+    row["leg_status"] = (
+        "complete" if result.status is RunStatus.SUCCEEDED and row["output_tokens"] == 512
+        and row["cooldown"] == "recovered" else "unavailable"
+    )
+    with (args.output / ROW_NAME).open("xb") as handle:
+        handle.write(n1.encode(row))
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("inputs", "leg-spec", "output", "observed-origin"):
+        parser.add_argument(f"--{arg}", required=True, type=Path)
+    parser.add_argument("--inputs-sha256", required=True)
+    args = parser.parse_args()
+    try:
+        return run_leg(args)
+    except (OSError, ValueError) as error:
+        # Do not project config contents or run results onto the caller's stdout.
+        print(f"N1 leg refused ({type(error).__name__})", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

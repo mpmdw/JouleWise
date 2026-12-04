@@ -305,20 +305,25 @@ def soak_seconds():
     return float(next(d for name, _kind, d, _c in r1.phase_plan() if name == "idle_soak"))
 
 
-def soak_child(output, inputs):
+def soak_child(output, inputs, *, bound_config=None):
     """RL-94: the night's idle-soak path, verbatim, for this config's gate pair.
 
     Same invocation, contract check, settled-slope refusal and reference
     writer as align_r1_rehearsal's idle_soak; one attempt, no redo.
     """
-    reg.verify_r1_executed_sources(ROOT, {"executed_commit": r1.executed_commit(ROOT)})
+    if bound_config is None:
+        reg.verify_r1_executed_sources(ROOT, {"executed_commit": r1.executed_commit(ROOT)})
+        argv = r1.runtime_argv_from_inputs(inputs)
+    else:
+        # N1 has already checked its own checkout and the kit-bound config.
+        argv = [sys.executable, "-B", str(ROOT / "scripts/align_r1_runtime.py"), "--config", str(bound_config)]
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     def overlaps_batch(_delay):
         raise ValueError("idle soak would overlap the 11:45-13:15 local OS batch window (ruling 8)")
     r1.wait_outside_os_batch(soak_seconds(), sleep=overlaps_batch)
     started = time.time_ns()
-    result = r1._invoke(r1.runtime_argv_from_inputs(inputs), "idle", output / "idle_soak", soak_seconds(),
+    result = r1._invoke(argv, "idle", output / "idle_soak", soak_seconds(),
                         quiet=True, contract_key="idle_soak")
     row = {"name": "idle_soak", "class": "light", "started_ns": started, "ended_ns": time.time_ns(),
            "attempt": 0, "output_dir": str(output / "idle_soak"), "result": result}

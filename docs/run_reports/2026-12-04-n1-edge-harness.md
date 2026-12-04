@@ -1,0 +1,31 @@
+# N1 edge harness
+
+RL-238 assigned this [AGENT] build to Sol with an Opus executing gate.
+Mission M0 used RUN_STATE item 714, the unarmed pointer and the inactive stop
+card. Development used source code, rulings and synthetic inputs. Live smoke
+and collection are magistrate steps.
+
+Main did not contain the cadence executable, launcher, queue parser or
+supporting R1 source. The first commit imports the required source paths at
+pin A `2d347f721` byte-for-byte. The N1 dispatch and timing changes are in
+the subsequent commit. The new kind keeps the existing span process-group
+teardown, fresh soak, feed polling, fence admission and operational desk
+projection. The N1 child uses Part 1 idle admission and cooldown. It does
+not use the legacy R1 workload's CPU-load redo rule.
+
+The sampler callback hooks pinned mlx-lm 0.31.3 before decode lookahead.
+The native stream uses its stock model and sampler path. The N1 timestamp
+row records the live clock-grid forecast, the final realized support
+fraction, paired host stamps and token-sequence digest. The synchronization
+return and decode pre-submission are host witnesses. Release requires the
+Opus executing gate and structure-only smoke.
+
+The registration schema was unavailable at intake. The harness draft is
+`docs/registrations/n1_edge_v1.schema.draft.json`. Brackets are disabled
+under RL-238 decision 5 and all rows flag E3 as not estimable. The operator
+commands and kit timing are in `docs/process/cadence/n1-edge-v1.md`.
+
+Focused local verification uses fake MLX, a fake-clock full span, queue and
+kit determinism, pin-A fence refusals and legacy-path regression checks.
+The full suite runs in hosted CI. Gate evidence belongs on the full-tier
+PR body and the final head/CI record is in the seat report.

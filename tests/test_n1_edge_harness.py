@@ -1,0 +1,169 @@
+"""Synthetic N1 timing, cadence envelope and schedule checks."""
+
+from collections import Counter
+from datetime import date, datetime
+import json
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
+from joulewise.adapters.n1_timing import ARM_ENV, PhaseReference
+from joulewise.cadence import kit, legs, n1_edge as n1, queue
+from joulewise.clock import FakeClock
+from scripts import cadence_legs_runner as runner, launch_cadence_span as launcher, n1_edge_kit
+from tests.test_mlx_runtime import FakeTokenizer, make_config
+
+
+FROZEN = {"commit": "a" * 40, "paths": {"scripts/cadence_legs_runner.py": "b" * 64}}
+WINDOW = [legs.parse_window(n1.BATCH_WINDOW)]
+SOAK_WINDOW = [legs.parse_window(n1.SOAK_WINDOW)]
+DATES = tuple(date(2026, 12, day) for day in (5, 5, 6, 6, 7))
+
+
+def epoch(local):
+    return datetime.fromisoformat(local).replace(tzinfo=legs.LOCAL_ZONE).timestamp()
+
+
+class TimingTests(unittest.TestCase):
+    def execute(self, arm):
+        clock = FakeClock(1000)
+        calls = []
+        stream = object()
+        mx = SimpleNamespace(
+            eval=lambda *arrays: calls.append(("eval", clock.now())),
+            synchronize=lambda selected: calls.append(("synchronize", clock.now(), selected)),
+        )
+
+        def generate(_model, _tokenizer, _prompt, max_tokens, sampler=None):
+            if arm in ("sync0", "syncG"):
+                sampler("prefill")
+                calls.append(("prefill_async_eval", clock.now()))
+                for index in range(max_tokens):
+                    sampler("lookahead")
+                    calls.append(("decode_async_eval", clock.now()))
+                    yield SimpleNamespace(token=index, text=str(index), finish_reason=None)
+            else:
+                self.assertIs(sampler, original_sampler)
+                for index in range(max_tokens):
+                    yield SimpleNamespace(token=index, text=str(index), finish_reason=None)
+
+        original_sampler = lambda logits: f"lazy:{logits}"
+        adapter = MlxRuntimeAdapter(clock)
+        adapter._mlx_lm = SimpleNamespace(__version__="0.31.3", stream_generate=generate)
+        adapter._model = object()
+        adapter._tokenizer = FakeTokenizer()
+        adapter._sampler_for_generation = lambda: (original_sampler, {})
+        reference = PhaseReference(1000, .1, "projected_sampler_map", 999.99, 1000.01)
+        values = {ARM_ENV: arm, "JOULEWISE_N1_START_PHASE": "0.5"} if arm is not None else {}
+        with patch.dict(os.environ, values, clear=True), patch(
+            "joulewise.adapters.mlx_runtime.importlib.import_module",
+            return_value=SimpleNamespace(mx=mx, generation_stream=stream),
+        ):
+            result = adapter.run_workload(make_config(), SimpleNamespace(n1_phase_reference=reference))
+        self.assertEqual(adapter._tokenizer.eos_token_ids, {99})
+        return result, calls, stream
+
+    def test_synchronized_pause_precedes_decode_lookahead(self):
+        for arm, intended in (("sync0", 0), ("syncG", 1)):
+            with self.subTest(arm=arm):
+                result, calls, stream = self.execute(arm)
+                stamps = {e.phase: e for e in result.events if e.event_type == "n1_timing"}
+                self.assertAlmostEqual(stamps["prefill_start"].metadata["projected_realized_fraction"], .5)
+                self.assertEqual([c[0] for c in calls[:4]],
+                                 ["eval", "synchronize", "prefill_async_eval", "decode_async_eval"])
+                self.assertIs(calls[1][2], stream)
+                self.assertAlmostEqual(calls[3][1] - calls[1][1], intended)
+                self.assertLessEqual(stamps["prefill_submit"].timestamp_s, stamps["prefill_complete"].timestamp_s)
+                self.assertLessEqual(stamps["prefill_complete"].timestamp_s, stamps["decode_submit"].timestamp_s)
+                self.assertLessEqual(stamps["decode_submit"].timestamp_s, stamps["host_first_token"].timestamp_s)
+                self.assertEqual(len([c for c in calls if c[0] == "decode_async_eval"]), 3)
+                self.assertEqual(result.output_token_count, 3)
+
+    def test_native_preserves_stock_generation_and_names(self):
+        legacy, calls, _ = self.execute(None)
+        native, native_calls, _ = self.execute("native")
+        self.assertEqual(calls, native_calls)
+        self.assertEqual(legacy.output_artifacts["response.txt"], native.output_artifacts["response.txt"])
+        self.assertEqual(legacy.workload_provenance, native.workload_provenance)
+        self.assertEqual(
+            [(event.event_type, event.phase, event.metadata) for event in legacy.events],
+            [(event.event_type, event.phase, event.metadata) for event in native.events
+             if event.event_type != "n1_timing"],
+        )
+
+
+class KitTests(unittest.TestCase):
+    def test_schedule_balanced_and_seeded(self):
+        actual = [n1.schedule(22, i) for i in range(5)]
+        self.assertEqual(actual, [n1.schedule(22, i) for i in range(5)])
+        self.assertNotEqual(actual, [n1.schedule(23, i) for i in range(5)])
+        self.assertEqual([len(s["legs"]) for s in actual], [12, 72, 72, 72, 72])
+        self.assertEqual({r["arm"] for r in actual[0]["legs"]}, set(n1.ARMS))
+        self.assertEqual({r["phase_cmd"] for r in actual[0]["legs"]}, set(n1.PHASES))
+        counts = Counter(
+            (r["model"], r["workload"], r["arm"], r["phase_cmd"])
+            for s in actual[1:] for r in s["legs"]
+        )
+        self.assertEqual(len(counts), 48)
+        self.assertEqual(set(counts.values()), {6})
+
+    def test_content_addressed_queue_validates_and_refuses_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            kwargs = dict(output=root, frozen=FROZEN, inputs_sha256="c" * 64, seed=22,
+                          dates=DATES, expires_at="2026-12-08T03:00:00-08:00")
+            index = n1_edge_kit.generate(**kwargs)
+            self.assertEqual(index, n1_edge_kit.generate(**kwargs))
+            for path in root.iterdir():
+                self.assertTrue(path.name.endswith(n1.digest(path.read_bytes()) + ".json"))
+            queue_path = root / index["queue"]["path"]
+            frozen_queue = queue.load_queue(queue_path, root)
+            self.assertEqual([len(row["legs"]) for row in frozen_queue["spans"]], [12, 72, 72, 72, 72])
+            path = root / index["kits"]["n1-edge-s1"]["path"]
+            doc, _ = kit.load_kit(path)
+            altered = json.loads(n1.encode(doc))
+            altered["legs"][0]["phase_cmd"] = .125
+            with self.assertRaises(kit.KitError):
+                n1.validate_kit(altered)
+            path.with_name(f"schedule-{doc['schedule_sha256']}.json").unlink()
+            with self.assertRaises(kit.KitError):
+                kit.load_kit(path)
+
+    def test_pin_a_full_fence_and_mock_close(self):
+        doc = n1.make_kit(n1.schedule(22, 1), FROZEN, "c" * 64)
+        phase = epoch("2026-12-05T13:18")
+        plan = legs.plan_span(doc, t0_epoch=phase, windows=WINDOW)
+        self.assertEqual(plan["leg_cap_s"], n1.LEG_CAP_S)
+        self.assertEqual(plan["redo_quota"], 0)
+        self.assertEqual(legs.fence_problems(plan, WINDOW, SOAK_WINDOW), [])
+        with self.assertRaises(legs.PlanError):
+            legs.plan_span(doc, t0_epoch=phase, windows=SOAK_WINDOW)
+        with self.assertRaises(legs.PlanError):
+            legs.plan_span(doc, t0_epoch=phase, windows=WINDOW, leg_ids=["L001"])
+        midday = legs.plan_span(doc, t0_epoch=epoch("2026-12-05T11:00"), windows=WINDOW)
+        self.assertTrue(legs.fence_problems(midday, WINDOW, SOAK_WINDOW))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "synthetic"
+            rc, desk, stops, _ = runner.run_mock(
+                kit=doc, kit_sha256="b" * 64, output=path, t0_epoch=phase, windows=WINDOW,
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(desk["legs"]), 72)
+            self.assertEqual(stops, [])
+            receipt = json.loads((path / runner.RECEIPT_NAME).read_bytes())
+            self.assertFalse(receipt["brackets"])
+            self.assertEqual(receipt["e3_status"], "not_estimable")
+            self.assertNotIn("arm", desk["legs"][0])
+
+    def test_legacy_runner_argv_bytes_unchanged(self):
+        args = SimpleNamespace(python_bin=Path("/bin/python"), repo=Path("/repo"), kit=Path("/kit"),
+                               output=Path("/out"), legs="L001", batch_window=n1.BATCH_WINDOW,
+                               deadline=12345, pmset_bin="/bin/pmset")
+        expected = (b'["/bin/python", "/repo/scripts/cadence_legs_runner.py", "run", "--kit", "/kit", '
+                    b'"--output", "/out", "--legs", "L001", "--batch-window", "02:00-02:35", '
+                    b'"--deadline", "12345", "--pmset-bin", "/bin/pmset"]')
+        self.assertEqual(json.dumps(launcher.runner_argv(args)).encode(), expected)

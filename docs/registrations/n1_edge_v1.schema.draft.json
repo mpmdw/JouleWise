@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Draft RL-238 N1 per-run timing row",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "joulewise.n1_edge.v1"
+    },
+    "campaign_id": {
+      "pattern": "^n1-edge-(smoke|s[1-4])$",
+      "type": "string"
+    },
+    "leg_id": {
+      "pattern": "^L0[0-7][0-9]$",
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "qwen3-1p7b",
+        "qwen3-8b"
+      ]
+    },
+    "workload": {
+      "enum": [
+        "D42",
+        "P2048"
+      ]
+    },
+    "arm": {
+      "enum": [
+        "native",
+        "sync0",
+        "syncG"
+      ]
+    },
+    "phase_cmd": {
+      "enum": [
+        0,
+        0.25,
+        0.5,
+        0.75
+      ]
+    },
+    "gap_ms": {
+      "enum": [
+        0,
+        1000
+      ]
+    },
+    "block": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "round": {
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "config_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "bundle": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+$"
+    },
+    "run_status": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "aborted",
+        "unsupported"
+      ]
+    },
+    "leg_status": {
+      "enum": [
+        "complete",
+        "unavailable"
+      ]
+    },
+    "cooldown": {
+      "enum": [
+        "recovered",
+        "cap_hit",
+        "unavailable"
+      ]
+    },
+    "brackets": {
+      "const": false
+    },
+    "e3_status": {
+      "const": "not_estimable"
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prefill_start": {
+          "$ref": "#/$defs/stamp"
+        },
+        "prefill_submit": {
+          "$ref": "#/$defs/stamp"
+        },
+        "prefill_fence_enter": {
+          "$ref": "#/$defs/stamp"
+        },
+        "prefill_complete": {
+          "$ref": "#/$defs/stamp"
+        },
+        "gap_end": {
+          "$ref": "#/$defs/stamp"
+        },
+        "decode_submit": {
+          "$ref": "#/$defs/stamp"
+        },
+        "host_first_token": {
+          "$ref": "#/$defs/stamp"
+        },
+        "decode_end": {
+          "$ref": "#/$defs/stamp"
+        }
+      }
+    },
+    "phase_reference": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "epoch_s": {
+              "type": "number"
+            },
+            "period_s": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "method": {
+              "enum": [
+                "projected_sampler_map",
+                "first_observed_record"
+              ]
+            },
+            "lower_epoch_s": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "upper_epoch_s": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "epoch_s",
+            "period_s",
+            "method",
+            "lower_epoch_s",
+            "upper_epoch_s"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "start_target_epoch_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "projected_start_fraction": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "realized_start_support": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "fraction": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 1
+            },
+            "same_support_lower_fraction": {
+              "type": "number"
+            },
+            "same_support_upper_fraction": {
+              "type": "number"
+            },
+            "support_start_epoch_s": {
+              "type": "number"
+            },
+            "support_end_epoch_s": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "fraction",
+            "same_support_lower_fraction",
+            "same_support_upper_fraction",
+            "support_start_epoch_s",
+            "support_end_epoch_s"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "output_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "token_ids_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "campaign_id",
+    "leg_id",
+    "model",
+    "workload",
+    "arm",
+    "phase_cmd",
+    "gap_ms",
+    "block",
+    "round",
+    "seed",
+    "config_sha256",
+    "bundle",
+    "run_status",
+    "leg_status",
+    "cooldown",
+    "brackets",
+    "e3_status",
+    "timing",
+    "phase_reference",
+    "start_target_epoch_s",
+    "projected_start_fraction",
+    "realized_start_support",
+    "output_tokens",
+    "token_ids_sha256"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "stamp": {
+      "type": "object",
+      "properties": {
+        "epoch_s": {
+          "type": "number"
+        },
+        "monotonic_before_s": {
+          "type": "number"
+        },
+        "monotonic_after_s": {
+          "type": "number"
+        },
+        "wall_resolution_s": {
+          "type": "number"
+        },
+        "monotonic_resolution_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "epoch_s",
+        "monotonic_before_s",
+        "monotonic_after_s",
+        "wall_resolution_s",
+        "monotonic_resolution_s"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

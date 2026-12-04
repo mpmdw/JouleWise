@@ -25,6 +25,7 @@ agent-free run of ``launch_align_r0.run_until_deadline`` for this runner kind.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 import math
 import os
@@ -81,9 +82,35 @@ def cadence_minimum_seconds(plan: dict) -> float:
 
 def runner_argv(args) -> list[str]:
     legs, window = getattr(args, "legs", None), getattr(args, "batch_window", None)
+    n1_inputs = getattr(args, "n1_inputs", None)
     return [str(args.python_bin), str(args.repo / RUNNER), "run", "--kit", str(args.kit), "--output", str(args.output),
             *(["--legs", legs] if legs else []), *(["--batch-window", window] if window else []),
+            *(["--inputs", str(n1_inputs), "--expected-kit-sha256", args.expected_kit_sha256] if n1_inputs else []),
             "--deadline", str(args.deadline), "--pmset-bin", str(args.pmset_bin)]
+
+
+def verify_n1_queue(args, kit, sha, now):
+    from joulewise.cadence import legs, n1_edge as n1, queue
+
+    if args.queue is None or args.n1_inputs is None:
+        raise ValueError("N1 needs --queue and --n1-inputs")
+    doc = queue.load_queue(args.queue, args.queue.parent)
+    matches = [
+        span for span in doc["spans"]
+        if span["kit"] == {"path": args.kit.name, "sha256": sha}
+    ]
+    date = datetime.fromtimestamp(now, legs.LOCAL_ZONE).date().isoformat()
+    if (
+        doc["halt"] is not None or now >= queue.parse_time(doc["expires_at"])
+        or len(matches) != 1 or date < matches[0]["not_before"]
+        or matches[0]["span_id"] != kit["campaign_id"] or matches[0]["attempt"] != 1
+        or matches[0]["legs"] != [leg["leg_id"] for leg in kit["legs"]]
+    ):
+        raise ValueError("N1 queue does not authorize the complete kit roster at this t0")
+    if args.legs is not None and args.legs.split(",") != matches[0]["legs"]:
+        raise ValueError("N1 launcher roster differs from the queue")
+    n1.read_inputs(args.n1_inputs, kit["inputs_sha256"])
+    args.expected_kit_sha256 = sha
 
 
 def launch(args) -> None:
@@ -101,7 +128,21 @@ def launch(args) -> None:
         raise ValueError("--legs must be comma-separated kit leg ids (L001,L002,...)")
     if args.batch_window is not None and not BATCH_WINDOW_PATTERN.fullmatch(args.batch_window):
         raise ValueError("--batch-window must be HH:MM-HH:MM")
+    if getattr(args, "queue", None) is not None or getattr(args, "n1_inputs", None) is not None:
+        from joulewise.cadence import kit as kitmod, n1_edge as n1
+
+        kit, sha = kitmod.load_kit(args.kit)
+        if kit["runner"]["kind"] != n1.RUNNER_KIND:
+            raise ValueError("--queue and --n1-inputs are available for N1 only")
+        verify_n1_queue(args, kit, sha, time.time())
     plan = cadence_plan(args.kit, args.legs, args.batch_window)
+    if plan["runner_kind"] == "n1-edge-v1":
+        from joulewise.cadence import legs
+
+        if not getattr(args, "expected_kit_sha256", None):
+            raise ValueError("N1 needs --queue and --n1-inputs")
+        if args.deadline > plan["deadline_epoch_s"] + legs.FENCE_TAIL_S:
+            raise ValueError("N1 deadline exceeds its full pin-A fence")
     if args.deadline - time.time() < cadence_minimum_seconds(plan):
         raise ValueError("cadence-legs-v1 deadline cannot fit the span's worst case, work reserve and cleanup grace")
     runner = Path(runner_argv(args)[1])
@@ -205,6 +246,8 @@ def main(argv=None) -> int:
     start.add_argument("--kit", type=Path, required=True, help="the frozen campaign kit (RL-149 section 2)")
     start.add_argument("--legs", help="the queue span's roster, comma-separated kit leg ids")
     start.add_argument("--batch-window", help="HH:MM-HH:MM blackout (RL-149 section 2.9 item 4)")
+    start.add_argument("--queue", type=Path, help="N1's content-addressed queue")
+    start.add_argument("--n1-inputs", type=Path, help="N1's kit-bound inputs manifest")
     start.add_argument("--output", type=Path, required=True)
     start.add_argument("--python-bin", type=Path, required=True)
     start.add_argument("--disk-path", type=Path, required=True)
@@ -222,7 +265,7 @@ def main(argv=None) -> int:
     run.add_argument("--runner-spec", type=Path, required=True)
     run.add_argument("--pmset-bin", default="/usr/bin/pmset")
     args = parser.parse_args(argv)
-    for name in ("repo", "kit", "output", "disk_path", "custody_root"):
+    for name in ("repo", "kit", "output", "disk_path", "custody_root", "queue", "n1_inputs"):
         if getattr(args, name, None) is not None:
             setattr(args, name, getattr(args, name).expanduser().resolve())
     if hasattr(args, "python_bin"):
