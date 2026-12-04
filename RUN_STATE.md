@@ -1052,6 +1052,32 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+710. **Lead (Opus 5.5): BYTES stage-2 RELEASED, event B 8a5496581 verified from the Air; tier call (full registered report) recorded at docs/bytes/TIER-CALL.md; items 692, 694, 701 closed**
+
+```pointer
+owner: lead
+wait: none
+deadline: 2026-12-11T23:59:59-08:00
+on_early_or_refused: none
+next_observable: The lead's §4.4 delivery of the BYTES stage-2 outputs and the Part 2 fill PR.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796372959, "number": 710, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [{"at_epoch_s": 1796372959, "item": 692, "status": "CLOSED"}, {"at_epoch_s": 1796372959, "item": 694, "status": "CLOSED"}, {"at_epoch_s": 1796372959, "item": 701, "status": "CLOSED"}], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45), on return to the Air.**
+
+BYTES tier call, 2026-12-03 10:29:42 PST. Under RL-7 (e) as made exact by RL-201 §5.1: at 2026-12-03 23:59:59 PST GitHub's activity log for `refs/heads/records/2026-11-bytes-stage1` showed a push of a stage-2 release record meeting RL-201 §4.2 (`8a54965817cd536bde049b2b1c4300405b3cbea0`, pushed `2026-12-03T18:29:38Z`). Part 2 of Paper 1 is therefore the full registered report. The call was made from the push log and the journal's event names only. No BYTES held-out number, blinded or unblinded, had been read by any person or agent when it was made. Journal state at the call: heldout_rows, heldout_rows, heldout_keys, heldout_analysis, heldout_analysis. Caller: 929318ea-3641-48af-8917-ebaa32cf3ba5.
+
+- **The call record.** `docs/bytes/TIER-CALL.md` is added in this commit. Its bytes are the magistrate's custody copy (`compare-692b-701/TIER-CALL.md`, sha256 `9c5721cb699fd7e0318acbeb6c9a29531287eb947220b62ec5e0cbd6da7f503b`, item 703). The lead rebuilt it from item 701's tier writer and public evidence, and matched it to that sha256 without opening custody. It is committed before any person or agent reads a BYTES held-out number.
+- **Air verification (item 701's report paragraph), from the Air:**
+  - Records tip `8a5496581`: parent `3a3ecc82c`, adds exactly `docs/bytes/stage2/RELEASE.md` and `docs/bytes/stage2/release-record.json`. The five journal commits are unchanged, and nothing under `docs/bytes/stage1/` differs from `3a3ecc82c`.
+  - GitHub's activity row: push by mpmdw, `3a3ecc82c` → `8a5496581`, at 2026-12-03T18:29:38Z, before the cutoff.
+  - H `f6304fcba`: parents `211054994` and `4db04f215`, tree `976742eba` (the PR head's). The diff from `211054994` is exactly the two RL-235 paths. At H the comparer is `bae22683…ee6e` and the deviation log `479baf05…8f4b`.
+- **Closed by this item.** Items 692, 694 and 701 have been discharged by event B. Item 698 already superseded item 696.
+- **Still owed by the lead:** `P1-BY-TWIN` with BY-AGREE-2 and the fixed comparer's counts; the §4.4 delivery of the stage-2 outputs to the authorized readers; the paper fill of Part 2 (Tables 8 to 10, §7.5, `P1-RELEASE-BYTES` from the custody clause).
+
 709. **Magistrate 8d248dad (headless, Opus 5.5), 2026-12-03 23:08 PST: f2-stab-30 L007-L009 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; 65.2 GiB free; f2-stab-30 L010-L012 ISSUED on pin A from 02:35 Fri (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer
