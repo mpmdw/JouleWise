@@ -519,7 +519,7 @@ def verify_freeze(*, current_revision, committed, working, history, private=None
     if operational:
         vocab = _decode(snapshot["hold_reasons"])
         if (sha256(snapshot["hold_reasons"]).hexdigest()
-                != "f0581ab1b2a357854056015c2641e8161a2706f01cde721ad4f799a95b73c1f7"):
+                != "401eff95342e9a804f5a4de30831d7deacb776d8b3858d4c1eff3e4c798164da"):
             raise ValueError("ctl hold vocabulary pin")
         reasons, whole = frozenset(vocab["leaf_reasons"]), frozenset(vocab["whole_member_reasons"])
     pool = _hold_pool((private if operational else snapshot)["hold"], members, channels, reasons, whole_reasons=whole)
