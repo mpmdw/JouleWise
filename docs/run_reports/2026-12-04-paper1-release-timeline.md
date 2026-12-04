@@ -266,3 +266,75 @@ The Figure 3 title follows the other figures' titles, with no final period.
   changes), and the group row names that log. Table E2 now has 28 dated rows. The drafted RL-239 row follows the
   RL-237 row.
 - CI ran again on the new head; its run and result are in the PR body.
+
+## Round 4 (2026-12-04, after the second Sol 6.2 review and RL-244)
+
+Same branch, PR #999, full tier. Review: `/Volumes/JW-EXT/scratch/sol-review-pr999r2-1204/REPORT.md`
+(CHANGES_REQUIRED, 9 findings). The lead's round-4 order applies RL-243's replacement text (audit `3c04907f3`,
+from RLD:29694) except where RL-244 (audit `7cb3950a8`, RLD:29942-30178) governs the outlook shells. Rulings are
+cited at `7cb3950a8`. Its first 29,940 lines are byte-identical to `3c04907f3`, and its first 29,675 to
+`a3146cc11`, so every earlier `RLD:` line holds. Line numbers below are at the round-4 head.
+
+**Integration (finding 8).** `main` at `dae9e620a` (PR #1004, #1000, #993, #1002, #1009) is merged in by a merge
+commit, not rebased. It merged cleanly, and `fill_index.md` regenerates byte-identical (`67 48 60 52`).
+- PR #1011 ("apply RL-243 amendments on main") is still open. The round-4 order says it is on `main`; it is not.
+- This branch therefore applies #1011's five `paper1.md` hunks byte for byte, with `git apply` of #1011's own diff:
+  introduction :62, §5.6 :743 and footnote :745, Table 7 :1381, and §7.3 :1511. Both sides then make the same
+  change, so they merge cleanly whichever lands first.
+- #1011's deviation-log rows and scaffold edit stay in #1011.
+- `scripts/paper1_rulings_pin.txt` moves to `7cb3950a8` through the checker's `--refresh-rulings-pin`, which checks
+  that the history is append-only. #1011 moves the same line to `3c04907f3`, so whichever lands second has a one-line
+  conflict. Take `7cb3950a8`, which descends from it.
+- `RUN_STATE.md` and `TASK_QUEUE.md` equal `main`'s.
+
+| Finding | What changed |
+|---|---|
+| 1 HIGH, the control-in branch | Followed RL-244, not RL-243, as the lead ordered. RL-244 retires RL-240's state, case H, case E and separate cutoffs (RLD:30122-30124). The control in forces idle noise in (RLD:30082), so no limit is cut: S-5's C5 sentence prints as ruled whenever C5 says so, and the control table keeps its idle-noise columns (shells §2.3, §5). The RL-240 row, its sentence, the S-3 design-only clause and the S-5 cut lists are removed. The later-version sentence of RL-243 (RLD:29840) is kept for a late look, beside RL-230's form for a look read after the print (shells §6). |
+| 2 HIGH, selection | Shells §1 is RL-244 §B.1 verbatim: one test, one cutoff, read once after it with the four commands of RLD:30008-30026, with no NO DECISION state. Also there: the three outputs that go to the research lead; the cutoff-move rule (RLD:30032, building on RL-243 decision 1); and §B.2's removed-record rule, under which no "decided by date" sentence prints. §1.1 is §B.3's five states, with its "to me, with no form" list. §1.2 lists the lawful pairs (RLD:30081-30087) and the text each puts in Section 10, the supplement, Section 9 and the read list. Shells §2.4 gives §B.4's openings and N, L, W and F sentences verbatim, with W's fourth fill, the placement rule, and "collected" with its count check. |
+| 3 HIGH, host phrase | "by its public host label" is gone from S-1, the neither-in opening and `paper1.md` §10 (:2206). They print the lead's marker ⟨HOST: "the same laptop" \| "a laptop of the same model", per the lead's token comparison (RL-243 decision 5)⟩. RL-243 decision 5 is quoted in shells §2.1, and the round-3 fallback paragraph and its sources are removed. `scripts/paper1_consistency.py` gains a `pending-marker` warning for a typed ⟨NAME: …⟩ marker in visible prose; untyped ⟨date⟩ slots and comments are not reported. A new test covers it, and a mutant that disables the rule fails that test. The checker reports the marker at :2206. |
+| 4 MED, N1 | Shells §8 quotes RL-238 item 7 as RL-243 replaces it: the four absent forms, their ending, and how a form is chosen. It also quotes item 11, the label. `paper1.md` §9 (:2095) carries the forms verbatim in a comment shell after the phase-attribution limitation. That site is provisional until the lead and PR #1008 name one (RL-243 puts N1's OUTSIDE sentence in Part 1's limitations, RLD:29888). The parenthesis "(N1: …)" is the registration's as merged on `main`, not copied from the open PR. Item 11's "registered before any N1 run" cannot be said with form (a); that case goes to the research lead. |
+| 5 MED, event A | §5.6 "public on GitHub by 20:00:59 UTC" and the footnote's RL-243 sentences are applied with #1011's hunks. §7.3 (:1537): GitHub recorded the branch's creation with the commitment at 19:59:21 UTC, and the push of its empty child at 20:00:59 UTC. Table E1 (:2513) and Table E2 (:2558) give the review's wording, and E2 keeps 12:00:59 PST. The source comments at FACT T01, FACT T02, P1-RELEASE-BYTES, §7.3 and FACT T04 (19) cite RUN_STATE item 291b, RL-201c item 4 (RLD:29572) and RL-243 (RLD:29735). The commit metadata of `f50e80d16` (parent `569591e53`, 12:00:57 PST, an empty commit pushed so that `record-push` could read a push event) agrees. §7.2's manifest wording comes from #1011's hunk. |
+| 6 MED, three departures and the ledger | §5.6 (:723) and §8.2 item 2 (:1847) each name three departures: the structural read, BY-BLIND-1, and the 3 December stage-1 search breach (Section 5.8); FACT H18 cites RL-235 §6. Table E2 splits r3 (05:49) and r4 (19:12) around the 16:53 audit (:2548-2550), and splits the 00:24 landing from RL-44's acceptance (request 17 at 00:28 PST, RLD:1757; part (c), RLD:1840) (:2554). §5.5 (:703) now says Table E2 gives the dated rows and groups the rest for the fill. Table E2 has 30 dated rows plus the group row, and FACT T04 is renumbered to match (push rows 19 and 29). |
+| 7 MED, Part 2 wording | The intro's "may then depend" and §7.3's RL-237 sentences come in byte-identical with #1011. The E2 RL-237 row (:2569) takes the review's event, rule and impact cells, with the RL-243 batch amendment of 10:20 PST in its record cell. The commented RL-239 row (:2639) now has two rows to print. The first is the five endings of 03:08 PST, its rule cell "The branch endings, written before the outcome (paper draft `037582d69`, 27 October 2026; …)". The second is RL-243's blind withdrawal of W3, at 10:20 PST. Their cells agree with RL-243's §7.5 disclosure and with #1005's deviation row. The branch texts W1, W2, W3, W5, A1 and A2, the §7.5 disclosure and the rest-boundary answer are #1005's lane and are left to it (its head `55ff920bd` still cites RL-239 at `f331fa3a5`). |
+| 8 MED, gate | Integration above; ledger rows 2 and 3 move to the new head after CI. Rows 1 and 5 remain the gate review's. |
+| 9 LOW, AI-use | "The researcher will write the introduction and conclusion for the submitted paper." (:2255). Table 11 (:2054) reads "that the researcher writes the introduction and conclusion". FACT D01 says when the present tense may return. |
+
+**RL-244 §E's disclosure sentences.**
+- §5.6 (:754) prints sentences 1 and 2 after one drafted sentence that names the looks. Sentence 2 prints only if
+  step 4 passes at the lead's inclusion read. Sentence 3 waits in a comment until a read begins.
+- `P1-AVAIL`'s fill-owner checklist (:2273) carries sentence 4 and the read-list rule (every read that began, with
+  its date and one of three statuses).
+- §8.1 (:1810) prints sentence 5 after one drafted sentence that names the code, beside the account of where agents
+  ran. RL-244 places it "with the AI-use declaration in section 8", and §8.1 is the paper's account of how agents did
+  the work. Before print the lead confirms from the A02 launch note that the seat ran under RL-244 §C.
+
+**Drafted, for the research lead.** Each is marked **drafted** in the shells file or its source comment:
+- the assembly of the pairs table, shells §1.2;
+- the reading that the control-out opening does not bring S-6 with it;
+- the read-list wording, shells §4 (RL-243 left "the §5.6 idle-noise read sentence" open);
+- the two naming sentences before the RL-244 §E sentences in §5.6 and §8.1;
+- "the positive control's read" in RL-243's later-version sentence;
+- the N1 site and the label with form (a).
+
+RL-9's pilot wording is still open (RL-243, RLD:29926). RL-244 closes "collected".
+
+**Checks, round 4.**
+- `paper1_consistency.py` at pin `7cb3950a8`: 0 errors and 17 warnings. The warnings are 15 from `main` plus the
+  new `[P1-PACKWIDE]` slot from #1011's text and the HOST marker.
+- `tests.test_paper1_consistency`: 17 tests pass. The new test fails with the rule disabled.
+- `check_markdown.py`: 0 hard defects in both files.
+- `build_paper.py`: exit 0, and the marker renders once.
+- `build_fill_index.py`: `67 48 60 52`. The FILL-ID and branch-marker multisets equal `main`'s, and the index moves
+  only by line numbers.
+- Every blockquote in the shells file, and every RL-244 §E sentence and N1 form in `paper1.md`, is a substring of
+  the ruling text after whitespace normalization. The exceptions are the drafted read list and the two ruled
+  substitutions: S-4 with "collected", and S-8 with RL-241's sentence.
+- `git diff --check`: clean.
+- A slip, corrected before any push. The first local run of `tests.test_paper1_consistency` inherited this seat's
+  exported `GIT_DIR`. Its CLI fixture therefore ran against the seat's private clone:
+  - it committed the round-4 working tree there, as a local commit "Pin synthetic rulings" with the fixture's
+    author;
+  - it set four auto-maintenance keys in that clone's config.
+
+  Nothing else was touched: the branch on GitHub, `main` and the worktree's own `.git` are unchanged. A soft reset
+  undid the commit, the keys were removed, and the tests were rerun with `GIT_DIR` unset.

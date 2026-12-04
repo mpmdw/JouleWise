@@ -98,6 +98,10 @@ OVERCLAIM = re.compile(
     r"always|never fails?|guarantee[sd]?|without (?:exception|uncertainty)|"
     r"universally (?:valid|applicable)|definitive(?:ly)? proof)\b", re.I,
 )
+# A typed pending marker in visible prose, such as ⟨HOST: "…" | "…", per …⟩: a
+# choice the lead still owes before print. Untyped ⟨date⟩-style slots are
+# template placeholders and are not reported.
+PENDING_MARKER = re.compile(r"⟨([A-Z][A-Z0-9_-]*):[^⟩\n]*⟩")
 
 # Unit labels only. RL-52's Paper 1 print table (RLD:2463–2471) specifies
 # joules per request, per-token energies, ratios, shares, p-values and counts.
@@ -669,6 +673,9 @@ def prose_findings(documents, redact_numbers=True, pending_pr_tables=None):
             for match in OVERCLAIM.finditer(cleaned):
                 yield Finding("warning", "overclaim", name, i + 1, match.start() + 1,
                               f"Review the wording {match[0]!r}")
+            for match in PENDING_MARKER.finditer(cleaned):
+                yield Finding("warning", "pending-marker", name, i + 1, match.start() + 1,
+                              f"Pending {match[1]} marker: resolve it before print")
             if (name, i) not in excluded and not HEADING.match(line):
                 numeric[name, i] = quantities
                 if (name, i) not in summaries:
