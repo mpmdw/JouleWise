@@ -150,15 +150,19 @@ Codex read at high effort; its verdict was CHANGES_REQUIRED, with eleven finding
 below. Line numbers are this branch's `paper1.md` after round 3 and after merging main.
 
 **Branch update.** Main moved during the round. Rebasing would rewrite pushed commits, which needs a force push,
-and the standing rules forbid that, so main was merged into the branch twice, as PR #988 did.
+and the standing rules forbid that, so main was merged into the branch three times, as PR #988 did.
 1. Commit `b36f74d` brought `cf0691f54`: RUN_STATE 715 and PR #991 (BYTES release and registration metadata).
    `paper1.md` merged without conflict.
 2. Commit `ce5cea2` brought `559a40bc7`: PR #995, PR #1001, the lm-ctl-01 tally changes and RUN_STATE 716-717.
    The one `paper1.md` conflict was the §7.1 opening, which PR #995 had rewritten. It was resolved as PR #995's
    sentence with this PR's narrowing, "Part 1 assigned energy to the reported prefill and decode phases.", and the
    same source comment.
+3. Commit `3d56f08` brought `81fe7bf35`: PR #1003 (the Paper 1 PDF/HTML build and the `paper1-render` workflow,
+   which renders `paper1.md` on pull requests), PR #986 (lm-inst-01 executor) and RUN_STATE 718-719. Main changed
+   none of this branch's files, so there was no conflict and nothing to regenerate. It was merged so that the new
+   render check runs on this PR's paper changes.
 
-Both times `fill_index.md` was regenerated, not hand-resolved. RUN_STATE.md, TASK_QUEUE.md and
+The first two times `fill_index.md` was regenerated, not hand-resolved. RUN_STATE.md, TASK_QUEUE.md and
 `docs/process/CURRENT.json` equal main's bytes. Apart from that §7.1 line, the set of lines this PR changes in
 `paper1.md` relative to main is the set it changed relative to the old base. Main's `scripts/p1_explore.py` is
 byte-identical to the `12ea4b11d` version that the paper's comments cite.
@@ -178,7 +182,7 @@ byte-identical to the `12ea4b11d` version that the paper's comments cite.
 | F11 (LOW), ledger rows 1 and 5 | **For the lead.** Row 1 needs the independent executing review and row 5 the dispositions in this table. The PR stays a draft until then. | PR body |
 
 **Merge simulation** (file-level three-way merge of `paper1.md` at each open PR head, from the head after the
-second merge of main):
+second merge of main; the third merge did not change `paper1.md`):
 
 - PR #1005 (`ccca7ff18`) and PR #997 (`f44ed5f1d`): no conflict. PR #1004 does not touch `paper1.md`. PR #995 and
   PR #1001 have merged.
@@ -187,7 +191,7 @@ second merge of main):
   - Above the §6 heading: PR #999 inserts §5.8 next to this PR's retitled heading.
 - `fill_index.md` conflicts with every PR that regenerates it. Regenerate it from the merged manuscript and variants.
 
-**Checks (round 3, local, on the merged tree).**
+**Checks (round 3, local, on the tree after the second merge; the third merge changed none of the checked files).**
 - `licence_check_b5.py`: the same two findings as main itself at `559a40bc7` (main L748 and L1000; here L928 and L1237); `--self-test` OK.
 - `fill_check_b5.py`: PASS.
 - `check_markdown.py`: 0 hard defects.
@@ -200,8 +204,11 @@ second merge of main):
 - Comment-stripped diff of the front matter: only the narrowed phrases changed.
 - Hosted CI run 47332285483 on `f073dd3` (before the second merge): shards 2 to 6 passed, and shard 1 was cancelled at
   the 60-minute job limit. Its last activity was `tests.contracts.cadence_looks.test_look_path_followups`, a module
-  this PR does not touch; the same module took 2,490 s in round 2's passing run. The run on the final head
-  supersedes it (PR body, rows 2 and 3).
+  this PR does not touch; the same module took 2,490 s in round 2's passing run.
+- Hosted CI run 47350997972 on `2f7b071` (after the second merge): every check passed; 537 modules, 13,557 tests,
+  0 failures, 0 errors, 213 skipped. `test_look_path_followups` passed in 3,173 s, close to the 60-minute shard
+  limit. The run on the final head, after the third merge, includes `paper1-render` and is recorded in the PR body
+  (rows 2 and 3).
 
 **Left, with owners.**
 - §1.1's question "how finely can these sensors divide energy between phases" (P:78) and the title ("Can Resolve") are Ed's. They were not in F7's line list, and §1.1 already calls any split "an allocation" in the sentence before.
