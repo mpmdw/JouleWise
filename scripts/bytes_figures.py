@@ -37,6 +37,16 @@ HYPOTHESES = ("bytes", "resident", "time")
 DIRECTION = {"above": "↑", "below": "↓", "overlapping": "↔"}
 PASS_LABEL = {"one_pass": "1 pass", "two_pass": "2 passes", "no_pass": "No passes"}
 FIT_COLOR = "#0072B2"
+# The frozen evaluator's reasons for a boundary without an active-or-resident answer, and the caption sentence
+# printed for each (review sol-review-pr1005r2-1204 R4).
+NO_ANSWER = {
+    "H1 requires complete fit cells":
+        "No active-or-resident answer at this boundary (H1 requires complete fit cells).",
+    "active or resident requires all three MoE points":
+        "No active-or-resident answer at this boundary because fewer than three MoE models had a point.",
+}
+# A computed held-out point at a boundary without fit lines has no H1 word.
+WORD_TEXT = {"unavailable": "no H1 word"}
 MOE_SHADE = "#EAEAEA"
 
 
@@ -105,6 +115,7 @@ class Panel:
     both_patterns: bool
     power_points: tuple[PowerPoint, ...]
     band: Band | None
+    moe_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -256,7 +267,23 @@ def _panel(boundary, h1, moe, h2, estimates):
                   for p in sorted(points, key=lambda p: p["model"]) if p["status"] == "computed")
     held_out = tuple(_held_out(p, h1.get(p["model"]), fit_ranges) for p in held)
     counts, both_patterns = _moe_summary(moe[0], held_out)
-    return Panel(boundary, held_out, moe[0]["answer"], counts, both_patterns, power, _power_band(h2[0], power))
+    reason = moe[0].get("reason") if moe[0]["answer"] == "missing" else None
+    if moe[0]["answer"] == "missing" and reason not in NO_ANSWER:
+        raise ValueError(f"unknown reason for the missing MoE answer at {boundary}")
+    return Panel(boundary, held_out, moe[0]["answer"], counts, both_patterns, power, _power_band(h2[0], power),
+                 reason)
+
+
+def _word_text(word):
+    return WORD_TEXT.get(word, word)
+
+
+def _answer_sentence(panel):
+    if panel.moe_answer != "missing":
+        return f"The registered MoE answer is {panel.moe_answer}."
+    if panel.moe_reason not in NO_ANSWER:
+        raise ValueError(f"unknown reason for the missing MoE answer at {panel.boundary}")
+    return NO_ANSWER[panel.moe_reason]
 
 
 def load_analysis(directory, *, allow_synthetic=False):
@@ -569,7 +596,8 @@ def figure_c(plt, analysis):
             if row.moe:
                 ax.axhspan(index - .49, index + .49, facecolor=MOE_SHADE, zorder=0)
             if not row.predictions:
-                ax.text(.04, index, row.word.capitalize(), transform=ax.get_yaxis_transform(),
+                label = _word_text(row.word)
+                ax.text(.04, index, label[:1].upper() + label[1:], transform=ax.get_yaxis_transform(),
                         fontsize=PRINT_FONT, va="center", color="#555555")
             for offset, (name, prediction) in zip((-.24, 0, .24), row.predictions.items()):
                 _, color, marker = STYLES[name]
@@ -614,9 +642,9 @@ def figure_captions(analysis, *, templates=None):
         context = ("The rails and DC input panels share the same scale. "
                    if panel.boundary != "rest" else "This panel shows the rest boundary. ")
         counts = ", ".join(f"{label} {'/'.join(map(str, tally))}" for label, tally in zip("BRT", panel.moe_counts))
-        model_words = ", ".join(f"{model_ids[row.model]} {row.word}" for row in panel.held_out)
+        model_words = ", ".join(f"{model_ids[row.model]} {_word_text(row.word)}" for row in panel.held_out)
         explanation = (f"{context}{h1} MoE counts are {counts}. "
-                       f"The registered MoE answer is {panel.moe_answer}. Held-out readings are {model_words}. ")
+                       f"{_answer_sentence(panel)} Held-out readings are {model_words}. ")
         if panel.both_patterns:
             explanation += both + " "
         captions[stem] = explanation + roster
