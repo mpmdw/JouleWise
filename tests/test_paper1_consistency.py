@@ -146,6 +146,19 @@ class ProseTests(unittest.TestCase):
         ])
         self.assertNotIn("2.15", next(f.message for f in findings if f.code == "summary-number"))
 
+    def test_typed_pending_markers_are_reported_outside_comments(self):
+        line = 'On a second configuration of ⟨HOST: "one" | "another", per a comparison⟩, we collected runs.'
+        paper = md(f"""
+            ## 1. Outlook
+            {line}
+            It was read on ⟨date⟩ and ⟨lowercase: slot⟩.
+            <!-- ⟨HOST: "one" | "another"⟩ in a source note is not printed. -->
+        """)
+        findings = list(checker.prose_findings({"paper1.md": paper}))
+        self.assertEqual([(f.level, f.code, f.line, f.column) for f in findings],
+                         [("warning", "pending-marker", 2, line.index("⟨") + 1)])
+        self.assertIn("HOST", findings[0].message)
+
     def test_numbers_match_table_header_units_and_exclude_other_summaries(self):
         paper = md("""
             ## Abstract
