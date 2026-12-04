@@ -61,9 +61,19 @@ def command(*args, data=None, cwd=None, input_mode=False):
     )
     if result.returncode or (input_mode and result.stderr.strip()):
         # The tool diagnostics can quote manuscript content. Keep CI output structural.
-        location = re.search(r"(?:l\.|line )\s*(\d+)", result.stdout + result.stderr)
+        diagnostic = result.stdout + "\n" + result.stderr
+        location = re.search(r"(?m)^l\.\s*(\d+)", diagnostic)
+        reason = re.search(
+            r"(?m)^! (Package [\w-]+ Error|LaTeX Error: File [`'][\w.-]+' not found"
+            r"|Undefined control sequence|Emergency stop)", diagnostic,
+        )
+        font = re.search(r'The font "([\w .-]+)" cannot be found', diagnostic)
         detail = f" near line {location[1]}" if location else ""
-        raise BuildError(f"{args[0]} failed{detail} in {Path(cwd).name if cwd else 'Markdown conversion'}")
+        if reason:
+            detail += f" ({reason[1]})"
+        if font:
+            detail += f" (missing font {font[1]})"
+        raise BuildError(f"{args[0]} failed{detail}")
     return result.stdout
 
 

@@ -5,8 +5,8 @@
 Run from the repository root with Python 3, Pandoc 3.1.3 or newer, XeLaTeX
 (with TeX Gyre Termes text and math fonts), `rsvg-convert`, and Python
 `pypdf`. The GitHub job uses Ubuntu 24.04 with `pandoc`, `texlive-xetex`,
-`texlive-latex-extra`, the TeX Gyre font packages, `librsvg2-bin`, and
-`python3-pypdf`. A portable
+`texlive-latex-extra`, `texlive-fonts-recommended`, `lmodern`, the TeX Gyre
+font packages, `librsvg2-bin`, and `python3-pypdf`. A portable
 Tectonic 0.17 executable can also compile the PDFs using `--engine tectonic`.
 
 ```sh

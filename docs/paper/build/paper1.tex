@@ -6,14 +6,16 @@ $else$
 \usepackage[margin=.85in]{geometry}
 $endif$
 \usepackage{fontspec}
-\setmainfont{texgyretermes-regular.otf}[
-  BoldFont=texgyretermes-bold.otf,
-  ItalicFont=texgyretermes-italic.otf,
-  BoldItalicFont=texgyretermes-bolditalic.otf]
+\IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{%
+  \setmainfont{texgyretermes-regular.otf}[
+    BoldFont=texgyretermes-bold.otf,
+    ItalicFont=texgyretermes-italic.otf,
+    BoldItalicFont=texgyretermes-bolditalic.otf]}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx,xcolor,booktabs,longtable,array,calc,ragged2e}
 \usepackage{unicode-math}
-\setmathfont{texgyretermes-math.otf}
+\IfFontExistsTF{TeX Gyre Termes Math}{\setmathfont{TeX Gyre Termes Math}}{%
+  \setmathfont{texgyretermes-math.otf}}
 \usepackage{xurl,newunicodechar}
 \newunicodechar{⟨}{\ensuremath{\langle}}
 \newunicodechar{⟩}{\ensuremath{\rangle}}
