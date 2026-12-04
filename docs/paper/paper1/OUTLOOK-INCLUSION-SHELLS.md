@@ -14,9 +14,12 @@ fill-index generator does not scan this file, so the `‹›` slots below are no
 only from the ruling that names that look's numbers (RL-230 §3.5, RLD:28704), never from a look's output directly.
 
 Text marked **ruled** is verbatim from RL-230, RL-231, RL-241, RL-243 or RL-244, except the host phrase of S-1 and
-of the neither-in opening, which prints as a visible pending marker until the lead's token comparison (§2.1). Text
-marked **drafted** is this seat's and returns to the research lead with the section 10 draft before it prints
-(RL-230, "What comes back to me", RLD:29000; RL-244, RLD:30169).
+of the neither-in opening, which prints as a visible pending marker until the lead's token comparison (§2.1). Two
+ruled disclosure sentences print as staged markers that hold their exact text until the lead verifies their evidence
+(§4), and N1's form (a) prints as the lead's marker until the research lead's wording arrives (§8). Text marked
+**drafted** is this seat's and returns to the research lead with the section 10 draft before it prints (RL-230,
+"What comes back to me", RLD:29000; RL-244, RLD:30169). This version applies the round-3 review of PR #999 and the
+lead's decisions of 2026-12-04 13:35.
 
 ## 1. Inclusion (ruled, RL-244 §B.1 and §B.2, RLD:30000-30036)
 
@@ -37,6 +40,19 @@ RL-244 §B.1 writes out the procedure of RL-230 §3.4 item 2; the rule and the d
   may move it by his words in a new RUN_STATE item only before the first executor read of either look begins
   (RL-243, RLD:29910). After that it does not move for this print, and a look that misses it enters a later
   version." (RLD:30032; RL-243 decision 1 amends RL-230 §3.4 item 5, RLD:29910.)
+- **RL-243 decision 1, kept by RL-244** (RLD:30124). It adds two limits that the summary above does not repeat: a
+  reserved look is never moved, and a move made after a read has begun changes what prints. Item 5 now reads (ruled,
+  RLD:29910): "Only by Ed's words in RUN_STATE, only for a look whose reservation has not been made, and only before
+  the first executor read of either look has begun. A look that has run is never moved out. If a cutoff is moved
+  after that first read has begun, the fixed forms that say a look's presence or absence was decided by date do not
+  print for the moved look; the paper states the move, its date and that a look had been read, and the wording comes
+  to the research lead." With one instant for both looks, this seat reads that as: the cutoff moves only while
+  neither look is reserved and no read has begun (**drafted** reading). After a move made too late, no form in §2.4
+  that says "decided by date" prints for the moved look, and its wording comes from the research lead.
+- **Running the commands.** In Bash, the lead uses the guarded lookup of
+  `docs/process/cadence/looks/packets/B23-figures-ruling.md` §1.1 (on `main` since PR #1006) in place of step 1's
+  pipeline: it stops on a failed request or an empty `C`. For a late look, the same section's step 5 prints the PST
+  date on which the look's publication commit first reached main, which is sentence L's second date (§2.4).
 - **A removed record is never "decided by date"** (RLD:30034-30036; RL-243, RLD:29852): "With rewrites and deletion
   refused, a record can leave main only by a new commit, and that commit stays in main's history. Step 3 prints it.
   So the state cannot arise unseen. A record that was removed or changed comes to me with step 3's output. A
@@ -87,20 +103,33 @@ goes to the research lead.
 | Idle noise | Control | Section 10 | Supplement | Section 9 | Read list, Section 5.6 and `P1-AVAIL` (§4) |
 |---|---|---|---|---|---|
 | in | in | S-1, S-3, S-4, S-5, S-6, S-8 | S-1, S-2, S-3 to S-6, S-8 and its companion sentence, both tables | the §3 sentence | both reads, "in this paper" |
-| in | N, L, W or F | S-1, S-3, the control-out opening, the control's sentence | S-1, S-2, S-3, the control-out opening, the control's sentence, the noise table | nothing | idle noise "in this paper"; the control's read if it began: L "read, not in this release", F "read failed" |
+| in | N, L, W or F | S-1, S-3, the control-out opening, the control's sentence (N, L, W or F) | S-1, S-2, S-3, the control-out opening, the control's sentence, S-8 and its companion sentence only if the chair's ruling allows them (below), the noise table | nothing | idle noise "in this paper"; the control's read if it began: L "read, not in this release", F "read failed" |
 | L | N, L, W or F | the neither-in opening, idle noise's L, the control's sentence | none | nothing | idle noise "read, not in this release"; the control's read if it began, as above |
 | F | W, fourth fill | the neither-in opening, idle noise's F, the control's W | none | nothing | idle noise "read failed" |
 | N | N | the neither-in opening and N for both: S-7's first form, which `paper1.md` prints now | none | nothing | nothing: no read began |
 
-S-6 and S-8 print only when the control is in (RLD:28685). The control-out opening borrows S-4's first sentence
-and does not bring S-6 with it (this seat's reading of RLD:28685 and 28750; **drafted**).
+S-6 prints only when the control is in (RLD:28685, 28750). S-8 is "required beside the control and allowed without
+it" (RL-230 §3.7, RLD:28760, kept by RL-244, RLD:30120): with the control in it prints in both places, and with idle
+noise in and the control out it may print in the supplement, with its companion sentence, if the chair's idle-noise
+ruling allows it (B23 §7.2, "Any S-8 text allowed by RLD:28760 ⟨cite and §4.7 check / omitted⟩") and after the same
+check against Section 4.7 (§2.5). Section 10's order names S-8 only with the control (RLD:28685), so the optional
+path does not reach section 10 (this seat's reading; **drafted**). The control-out opening borrows S-4's first
+sentence and does not bring S-6 with it (this seat's reading of RLD:28685 and 28750; **drafted**).
+
+**Included measurements are descriptive.** In every state with a look in, the looks' measurements are description
+and nothing else, as S-1 says: "there is no test, no outcome word and no independent recomputation" (RLD:28733).
+Section 10's pilot paragraph in `paper1.md` therefore ends, in every state: "This paper reports no pilot result and
+no result from the registered agent-auditing tests; any measurement from that study's looks included here is
+descriptive." That sentence is **drafted** (lead's decision of 2026-12-04 13:35, after review of PR #999 round 3,
+finding 2) and goes to the research lead with the section 10 draft.
 
 ## 2. Section 10: the inclusion paragraph
 
 Order (ruled, RL-230 §3.3, RLD:28685): S-1, then S-3, S-4 and S-5 as far as each is in, then S-6 and S-8 when the
 control is in. "An out look's sentence stands where its in sentences would have stood" (RLD:30079). RL-9's pilot
 sentence and design statements about the registered study may stand beside it. No other number. `paper1.md`
-already holds the pilot sentence and the design statements; this paragraph replaces only the S-7 paragraph.
+already holds the pilot sentence and the design statements, with the scoped last sentence of §1.2 ("Included
+measurements are descriptive"); this paragraph replaces only the S-7 paragraph.
 
 ### 2.1 S-1, status (ruled, RLD:28733; host phrase pending, below). First in the supplement and in the section 10 paragraph whenever at least one look is in (RLD:30059)
 
@@ -192,13 +221,23 @@ section and no section 9 sentence."
 **Collection** (RLD:30089): "'Collected' stands in every form: the runs were made and their energy is unread. Before
 print the lead confirms from public RUN_STATE that 36 and twelve runs were made. A different count comes to me."
 
-### 2.5 S-8, the drift brackets (ruled, RLD:28767-28772; fourth sentence as RL-241 rules, below). Prints whenever the control's numbers do
+### 2.5 S-8, the drift brackets (ruled, RLD:28767-28772; fourth sentence as RL-241 rules, below). Required whenever the control's numbers print; allowed without them (RLD:28760)
 
 > A drift check registered with that study's calibration look measured, on development runs with no condition, how much the energy of a token changed within one generation started from that study's reference state. With prompts of 10,000 and 19,458 tokens the change was at most 2 %. With prompts of 2,000 tokens it was a rise of more than 30 % (12, 36 and 12 runs, in that order; only these brackets are public). The check was designed for one planned test and not as a thermal characterization. Whether the large value at the smallest prompt is the machine or the check's estimator at that size has not been examined, and this paper draws no instrument specification from it. This paper's registered analysis has no within-turn drift check; its drift screen compares reference requests across a session (Section 4.7).
 
 Beside it, in the supplement only (ruled, RLD:28770): "One restricted file of that look was read once before its
 data release, by the research lead under a named ruling, as a projection of three cell-level statistics on runs
 with no condition. A sign and a bracket for each cell were then made public."
+
+**Where it prints.** With the control in, S-8 is required in section 10 and in the supplement (RLD:28685, 28764,
+28772). With idle noise in and the control out, it is optional: it prints in the supplement, with its companion
+sentence, only if the chair's idle-noise ruling allows it (B23 §7.2), and only after the Section 4.7 check below
+(§1.2). With neither look in there is no supplement section, and S-8 does not print.
+
+**The three brackets are not drift values.** RL-230 §3.8 bars "any drift value" (RLD:28781). What is public is "a
+sign, an agreement flag and one bracket for each of three cells" and "The values are not public" (RLD:28762). The
+second and third sentences of S-8 state those three ruled public brackets: "at most 2 %" covers the two longer prompts, and "a rise of more than 30 %" covers 2,000
+tokens. They print only inside S-8 as ruled. No other drift value, interval or bound prints anywhere.
 
 **Check of S-8's last sentence against Section 4.7 (RLD:28771), done for this draft.** Section 4.7 of `paper1.md`
 at this commit defines a drift screen on reference requests at the start, midpoint and end of a session and no
@@ -238,19 +277,35 @@ goes with the AI-use declaration in section 8."
 4. "The steps for reading that test were simplified on 4 December 2026, before either look was read. The test and its date did not change."
 5. "Models that built or reviewed this code ran in an operating-system sandbox that denied the directories holding measurement data, and the one reviewer that had to check measurement-side files was given copies of the operational files alone. The sandbox was a list of denied paths and its completeness was not audited."
 
-`paper1.md` prints 1 and 2 in Section 5.6 now, after one **drafted** sentence that names the looks, and holds 3 in a
-comment until a read begins. It prints 5 in Section 8.1, after one **drafted** sentence that names the code, beside
-the account of where agents ran and what separated them from data; before print the lead confirms from the A02 launch
-note that the reviewing seat ran as RL-244 §C describes, and otherwise sentence 5 goes to the research lead. 4 is in
-the fill-owner checklist of `P1-AVAIL`.
+`paper1.md` prints 1 in Section 5.6 now, after one **drafted** sentence that names the looks, and holds 3 in a
+comment until a read begins. 4 is in the fill-owner checklist of `P1-AVAIL`.
+
+Sentences 2 and 5 assert facts whose evidence is not yet recorded. By the lead's decision of 2026-12-04 13:35, they
+stay **staged** as visible pending markers, each holding RL-244's exact text, until the lead verifies that evidence
+(review of PR #999 round 3, finding 3):
+
+- **Sentence 2**, Section 5.6, `⟨STAGED-RULESET: "…" prints only after the lead's step 4 check (RL-244 §B.1 and
+  §E)⟩`. Its second half rests on step 4 of §1, run with the inclusion item after the cutoff. If step 4 prints the
+  ruleset line of RLD:30028 and no row, the lead replaces the whole marker with the quoted sentence. Otherwise the
+  marker is removed and the output goes to the research lead (RLD:30157).
+- **Sentence 5**, Section 8.1, after one **drafted** sentence that names the code, beside the account of where
+  agents ran and what separated them from data: `⟨STAGED-A02: "…" prints only after the lead verifies the A02 launch
+  note (RL-244 §C and §E)⟩`. It states the copy-in and the sandboxed launch in the past tense. The A02 packet on
+  `main` prescribes both, but only the launch note can show that they happened. If the note shows that the reviewing
+  seat ran as RL-244 §C describes, the lead replaces the whole marker with the quoted sentences. Otherwise the marker
+  is removed and sentence 5 goes to the research lead.
+
+`scripts/paper1_consistency.py` reports both markers as `pending-marker`.
 
 ## 5. The supplement section shell (placement ruled, RLD:28684, 30079)
 
 Heading (ruled): **A second configuration: idle noise and a positive control with scripted unlogged work**
 
 The section prints only when at least one look is in; idle noise is then in (RLD:30082). Order: S-1, S-2, then the
-sentences that apply (§1.2 and §2), S-8 and its companion sentence when the control is in, then the tables: the
-noise table (Table ‹S-a›), and the control table (Table ‹S-b›) when the control is in.
+sentences that apply (§1.2 and §2), then S-8 and its companion sentence. These are required when the control is in.
+With the control out they are optional, and print only if the chair's idle-noise ruling allows them, after the
+Section 4.7 check (§2.5). Then the tables: the noise table (Table ‹S-a›), and the control table (Table ‹S-b›) when
+the control is in.
 
 S-2, BYTES (ruled, RLD:28737; supplement only):
 
@@ -305,18 +360,21 @@ research lead with the facts.
   threshold; "tripwire" (none left: §2.5); "sabotage"; "an energy signature"; "detects", "detected", "catches", a
   detection rate, statistical power, H50 or H90; "detection limit" for this configuration; "pre-registered" or
   "blinded" for these looks without "under a separate registration"; any per-leg value of the instrument look; any
-  drift value; any stability figure; the 27B energy per token on a BYTES table or line; the idle noise beside
-  Table 3's detection floors; anything about an adversary, another model or another machine.
+  drift value (S-8's three ruled public brackets are not drift values and print only inside S-8, §2.5); any
+  stability figure; the 27B energy per token on a BYTES table or line; the idle noise beside Table 3's detection
+  floors; anything about an adversary, another model or another machine.
 - **No other number in Section 10** besides the ruled sentences and RL-9's limits (RLD:28685).
-- **The host marker.** No `⟨HOST: …⟩` remains at print; `scripts/paper1_consistency.py` reports any that does
-  (§2.1).
+- **The pending markers.** No `⟨HOST: …⟩` (§2.1), `⟨STAGED-RULESET: …⟩` or `⟨STAGED-A02: …⟩` (§4), or
+  `⟨N1-FORM-A: …⟩` (§8) remains at print; `scripts/paper1_consistency.py` reports any that does.
+- **The optional S-8 path.** With the control out, S-8 prints only on the chair's allowance and after the Section 4.7
+  check (§2.5).
 - **The state of each look** is read from the public record as §1.1's second column says, after the lead's
   inclusion item (§1). Any of §1's three outputs, a state that §1.1 sends to the research lead, or a pair that §1.2
   does not list goes to the research lead before any sentence is chosen.
 - **The count behind "collected"**: 36 idle-noise runs and twelve control runs made, from public RUN_STATE
   (RLD:30089).
 - **The disclosure sentences**: step 4's output for sentence 2; whether a read began, for sentence 3; the A02 launch
-  note, for sentence 5 (§4).
+  note, for sentence 5 (§4). Sentences 2 and 5 stay staged markers until these are verified.
 - **Not Paper 1's** (RLD:28786-28788; RL-223, RLD:27657-27678): K, S or Q outputs, series-member results, the
   deferred lower-dose control, and the `paper1_data_lock` row (RLD:28940).
 - **Still open with the research lead** (RL-243, RLD:29926): RL-9's pilot sentence names the pilot's trajectories
@@ -342,12 +400,19 @@ Forms (c) and (d) end: "That it is absent was decided by date, by a rule fixed b
 
 How these apply here (**drafted**, for the lead and PR #1008):
 
-- **The parenthesis** is copied from the registration as merged on `main`, not from an open PR's text, which can
-  still change.
+- **The parenthesis, forms (b) to (d).** It is copied from the registration as merged on `main`, not from an open
+  PR's text, which can still change.
+- **Form (a).** It is the form that is true now, and it is the one form whose parenthesis has no source: it applies
+  exactly when no registration is on `main`. Its parenthesis and item 11's label (below) go to the research lead
+  together, with a request for an approved source or the complete wording. By the lead's decision of 2026-12-04
+  13:35, `paper1.md` prints the visible marker `⟨N1-FORM-A: wording pending the research lead; moot if the N1
+  registration PR #1008 merges before S0⟩` at the N1 site. No text is drafted for form (a). If PR #1008 merges
+  before N1's smoke span S0 arms (RLD:29896), form (a) cannot apply: the marker is removed, and form (b), (c) or (d)
+  prints with the merged parenthesis.
 - **The site** is not yet named. Until the lead and PR #1008 name the N1 paragraph's site, the shell stands as a
   comment after Section 9's first paragraph, the phase-attribution limitation N1 bears on; RL-243 already places
   N1's OUTSIDE sentence in Part 1's limitations (RLD:29888).
 - **The label with form (a).** Item 11's "registered before any N1 run" cannot be said when the registration is not
-  on `main`; with form (a) the label goes to the research lead.
+  on `main`; with form (a) the label goes to the research lead, with the parenthesis.
 - **The dates** are read from the registration's merge commit (registered), the close commit, and the record
   commit or the magistrate's receipt (analysed), never from a word or number.

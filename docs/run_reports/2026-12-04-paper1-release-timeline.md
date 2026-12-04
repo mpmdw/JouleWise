@@ -347,3 +347,58 @@ RL-9's pilot wording is still open (RL-243, RLD:29926). RL-244 closes "collected
 - The only conflict was the predicted pin line. It keeps `7cb3950a8`, which descends from #1011's `3c04907f3`.
 - The index regenerates byte-identical, and the checker reports 0 errors.
 - CI on the resulting head is in the PR body.
+
+## Round 5 (2026-12-04, after the third Sol 6.2 review and the lead's decisions of 13:35 PST)
+
+A narrow round, under the lead's round-cap exception: MED findings only, converging, and the lead verifies the delta.
+The review is `sol-review-pr999r3-1204` (Sol 6.2, high effort) at head `84b467962`, verdict CHANGES_REQUIRED, eight
+findings. The lead's decisions govern where they differ from the review's suggestions.
+
+**Integration.** `main` at `dc3783fd1` (PRs #997, #1006 and #1013; #1011 was already in) is merged by merge commit
+`5ef255c4a`, not rebased. Only the generated `fill_index.md` conflicted. It is regenerated from the merged
+manuscript, census `67 48 60 52`. `paper1.md` auto-merged.
+
+### Gate review (ledger row 1)
+
+Three independent reviews by a non-author, each with a lens that executes code (focused tests, the index generator,
+the figure build and merge-tree runs), all Sol 6.2 at high effort:
+
+| Review | Head reviewed | Verdict | Findings | Fixed in |
+|---|---|---|---|---|
+| `sol-review-pr999-1204` | `abb2ea879` | CHANGES_REQUIRED | 7 | Round 3 |
+| `sol-review-pr999r2-1204` | `08735a9b8` | CHANGES_REQUIRED | 9 | Round 4 |
+| `sol-review-pr999r3-1204` | `84b467962` | CHANGES_REQUIRED | 8 | Round 5, below |
+
+The reports sit in the seat scratch directories named in the first column. The round-5 delta goes to the lead's own
+check under the round-cap exception; that check is the lead's, and this report does not record its result.
+
+### Dispositions (ledger row 5)
+
+Rounds 3 and 4 above disposition the first two reviews' findings. The third review's:
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | MED: index conflict with current `main`; ledger rows 1 and 5 open | Fixed. `main` merged, the index regenerated, CI and the paper render rerun on the new head, and rows 1 and 5 cite this section |
+| 2 | MED: Outlook routing omits N, overstates "no result", and drops the optional bracket path | Fixed. The §10 comment points to the shells' states table, names the openings, and gives N for an unread control. The pilot paragraph's last sentence is scoped, and says that included look measurements are descriptive; it is **drafted** and goes to the research lead with the section 10 draft. The shells carry RL-230 §3.7's optional S-8 path (chair's allowance, §4.7 check, supplement only), and separate S-8's three ruled public brackets from barred drift values |
+| 3 | MED: draft asserts A02 copy-in and the ruleset record before their checks | Fixed by the lead's decision. Sentences 2 and 5 of RL-244 §E are visible staged markers, `STAGED-RULESET` in §5.6 and `STAGED-A02` in §8.1, each holding RL-244's exact text until the lead verifies step 4 and the A02 launch note |
+| 4 | MED: N1 form (a) has no source for its parenthesis | Fixed by the lead's decision. The lead's visible marker `N1-FORM-A` stands at the N1 site, and no text is drafted. Form (a)'s parenthesis and item 11's label go to the research lead together; forms (b) to (d) keep the merged registration's parenthesis |
+| 5 | LOW: E2 conflates request, ruling, correction and admission times | Fixed. The 10 November row names RL-6 (18:44) and RL-25 on decision request 5 (20:07). D5b reads "before 01:22:52 PST", bounded by the correction commit. The key-release row gives 00:38:54 PST as the admission commit's time. One difference from the review: RLD:9976 is RL-142's own heading, not a decision request, so 14:28 is labelled as the ruling's time |
+| 6 | LOW: §8 opening and E4 overstate their sources | Fixed. §8's opening separates the stale GO, with which the courier sent normally, from the watchdog's parser hold that delayed discovery 2.5 days. E4's BYTES row names both digests and the indirect binding, as §5.6's note does |
+| 7 | LOW: the cutoff shortcut omits RL-243 decision 1's safeguards | Fixed. Shells §1 quotes decision 1's item 5 whole and points to B23 §1.1's guarded lookup and step 5 |
+| 8 | MED: Part 2 overlay deferred to #1005 | Deferred to PR #1005 by the lead's decision. No Part 2 region is edited here. #1005 still owes RL-243's W1 to W3 and A1 wording, the §7.5 disclosure and the rest answer before E2's two commented RL-239 rows are enabled |
+
+No NIT was listed. Check 3's note on RL-241 needs no change: S-8's fourth sentence is RL-241's, byte for byte.
+
+**Checks, round 5.**
+- `paper1_consistency.py` at pin `7cb3950a8`: 0 errors and 28 warnings.
+  - The merged tree has 25: `main`'s 23, less its generator-revision warning and one summary-number warning, plus
+    this branch's HOST marker, its RL-201b warning and two summary-number warnings. `main`'s table-sequence warning
+    becomes "skips 12 before 16" with this PR's Table 11.
+  - The three new ones are the `STAGED-RULESET`, `STAGED-A02` and `N1-FORM-A` markers.
+- `tests.test_paper1_consistency` and `tests.test_paper1_fill_sources`: 25 tests pass, run with `GIT_DIR` unset.
+- `check_markdown.py`: 0 hard defects in both files. `build_paper.py`: exit 0, and each of the four markers renders
+  once.
+- `build_fill_index.py`: `67 48 60 52`. The FILL-ID and branch-marker multisets equal `main`'s.
+- Every ruled quote added this round is a substring of the ruling text after whitespace normalization, and each
+  staged marker holds RL-244's sentence exactly.
+- `git diff --check`: clean. `RUN_STATE.md` and `TASK_QUEUE.md` equal `main`'s.
