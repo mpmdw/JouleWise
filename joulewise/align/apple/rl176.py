@@ -475,16 +475,21 @@ def _side_transfer(groups, field):
 
 def _q_energies(episode, owned, trace, mapping):
     turn0_stamp = episode.turns[0].first_token_ns if episode.turns else None
+    # RL-247 section 2 (Neon N2-1): a turn 0 that logged no completion token produced nothing, so the
+    # member enters Q at outcome 0 whatever stamp it carries. The runtime stamps such a turn too.
+    produced_nothing = bool(episode.turns) and episode.turns[0].decode_tokens == 0
     total = segment_joules(owned) if trace is not None else None
     if turn0_stamp is None:
         return 0.0, total, None
     if trace is None:
-        return None, total, None
+        return 0.0 if produced_nothing else None, total, None
+    turn0_prefill = segment_joules(s for s in owned if s.turn == 0 and s.kind == "prefill")
+    if produced_nothing:
+        return 0.0, total, turn0_prefill
     post_prompt = [s.energy.joules if s.start_ns >= turn0_stamp else
                    trace_energy(trace, turn0_stamp, s.end_ns, mapping=mapping).joules
                    for s in owned if s.end_ns > turn0_stamp]
     q_j = math.fsum(post_prompt) if all(map(finite, post_prompt)) else None
-    turn0_prefill = segment_joules(s for s in owned if s.turn == 0 and s.kind == "prefill")
     return q_j, total, turn0_prefill
 
 
