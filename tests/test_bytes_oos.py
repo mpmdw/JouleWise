@@ -12,6 +12,8 @@ import types
 import unittest
 from unittest.mock import patch
 
+from tests.git_fixture import init_git_fixture
+
 from scripts import bytes_oos_common as oos
 from scripts import bytes_oos_analyze as analysis
 from scripts import bytes_oos_kit as kit
@@ -511,7 +513,7 @@ class OnceOnlyCommitment(unittest.TestCase):
         target.symlink_to(self.missing)
         self.check_refusals("commitment_already_exists", ("merge",))
         # A canonical merge output also identifies the checkout output tree.
-        self.run_git("init", "-q")
+        init_git_fixture(self.root, "-q")
         staged = self.root / oos.PREDICTIONS
         staged.write_bytes(b"synthetic previous predictions")
         with patch.object(sys, "argv", ["fixture", "merge-oos", "--out", str(self.root / oos.MANIFEST),
@@ -520,7 +522,7 @@ class OnceOnlyCommitment(unittest.TestCase):
                 manifest.main()
 
     def test_each_commitment_file_in_head_refuses_even_if_removed_locally(self):
-        self.run_git("init", "-q")
+        init_git_fixture(self.root, "-q")
         for name in oos.COMMITMENT_FILES:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -549,7 +551,7 @@ class OnceOnlyCommitment(unittest.TestCase):
         self.check_refusals("postmeasurement_commitment", sessions_root=alternative)
 
     def test_measurement_lineage_refuses_dirty_or_unauthorized_changes(self):
-        self.run_git("init", "-q")
+        init_git_fixture(self.root, "-q")
         seed = self.root / "seed"
         seed.write_text("synthetic baseline")
         self.run_git("add", "-A")
@@ -611,7 +613,7 @@ class OnceOnlyCommitment(unittest.TestCase):
 
     def test_exact_builder_draft_is_promotable_and_other_session_names_are_ignored(self):
         self.run_mode("draft")
-        self.run_git("init", "-q")
+        init_git_fixture(self.root, "-q")
         self.run_git("add", str(oos.ADDENDUM))
         self.run_git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
                      "-c", "commit.gpgsign=false", "commit", "-qm", "checked-in builder draft")
