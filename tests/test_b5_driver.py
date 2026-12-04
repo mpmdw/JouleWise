@@ -1028,12 +1028,11 @@ suite = unittest.defaultTestLoader.loadTestsFromName(
 )
 case.assertTrue(unittest.TextTestRunner().run(suite).wasSuccessful())
 
-from joulewise import calibration_epoch_continuation as continuation
-from scripts import issue_epoch_continuation as issuer
+from tests import test_epoch_continuation as epoch
 
-case.assertIs(continuation, sys.modules[module])
-with case.assertRaisesRegex(continuation.ContinuationRefusal, "synthetic refusal"):
-    issuer._refuse(True, "synthetic refusal")
+case.assertIs(epoch.continuation, sys.modules[module])
+with case.assertRaisesRegex(epoch.continuation.ContinuationRefusal, "synthetic refusal"):
+    epoch.issuer._refuse(True, "synthetic refusal")
 """
         result = subprocess.run(
             [sys.executable, "-B", "-c", script], cwd=REPO_ROOT,
