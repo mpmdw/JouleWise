@@ -70,7 +70,7 @@ EPISODE_ID_PATTERN = re.compile(rf"cadence-{re.escape(KIT_ID)}-(?P<leg>{_LEG_TEX
 # cadence/ctl.py:265-274 binds the launch to cadence/queue.py:33,83-84,134-140.
 _QUEUE_PLAN_ID = r"cq-[a-z0-9][a-z0-9-]{2,40}-a[1-9]"
 SPAN_ID_PATTERN = re.compile(_QUEUE_PLAN_ID)
-# look_path/suite/make_fixture.py:174 generates the frozen fixture IDs.
+# The main() function in look_path/suite/make_fixture.py generates the frozen fixture IDs.
 _FIXTURE_SPAN_ID = r"ctl-01-s0[12]"
 FIXTURE_SPAN_ID_PATTERN = re.compile(_FIXTURE_SPAN_ID)
 BOUND_SPAN_ID_PATTERN = re.compile(rf"{_QUEUE_PLAN_ID}|{_FIXTURE_SPAN_ID}")

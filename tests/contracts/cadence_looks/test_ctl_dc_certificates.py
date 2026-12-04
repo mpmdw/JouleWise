@@ -466,6 +466,13 @@ class DcCertificateTests(TestCase):
             self.assertGreater(budget, 0)
             self.assertEqual(plan_row, stored_spec)
 
+        self.assert_both_readers_accept_plan(world)
+
+    def test_both_readers_accept_a_plan_row_without_budget(self):
+        world = self.world("legacy-plan", self.rewrite_plan(lambda row: row.pop("budget_s")))
+        self.assert_both_readers_accept_plan(world)
+
+    def assert_both_readers_accept_plan(self, world):
         certify.run(world.pins_argv())
         status, stdout, stderr = world.cli(world.certify_argv())
         self.assertEqual((status, stderr), (0, b""))
@@ -473,7 +480,8 @@ class DcCertificateTests(TestCase):
         self.assertIn(BOUNDED_TALLY.removeprefix(b"RAIL ANCHORS ").rstrip(), stdout)
         self.assertEqual(world.stage1()[:2], (0, b""))
 
-    def assert_plan_refusal(self, name, change, token):
+    @staticmethod
+    def rewrite_plan(change):
         def rewrite(root):
             span, runtime, _ = FROZEN["location"](root, "L001")
             path = runtime.parent / "leg_record.json"
@@ -482,7 +490,10 @@ class DcCertificateTests(TestCase):
             FROZEN["dump"](path, record)
             FROZEN["reanchor"](root, span)
 
-        world = self.world(name, rewrite)
+        return rewrite
+
+    def assert_plan_refusal(self, name, change, token):
+        world = self.world(name, self.rewrite_plan(change))
         certify.run(world.pins_argv())
         with self.subTest(route="desk"):
             self.assertEqual(world.cli(world.certify_argv()), (2, b"", f"REFUSE DC-CERT {token}\n".encode()))

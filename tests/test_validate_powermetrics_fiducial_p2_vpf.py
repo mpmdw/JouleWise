@@ -279,14 +279,18 @@ class SessionCustodyAllowanceTests(unittest.TestCase):
         self.addCleanup(lifecycle._release_writer_lease)
 
     def test_a_slow_session_check_does_not_spend_the_preparation_allowance(self):
-        import time
+        now = 100.0
+        clock = mock.Mock(wraps=writer.time, monotonic=lambda: now)
 
         def slow(_rows, _root, worker_deadline):
-            time.sleep(worker_deadline.remaining() + 0.05)
+            nonlocal now
+            now += worker_deadline.remaining() + 0.25
             worker_deadline.check()
 
-        lifecycle, _deadline = self._lifecycle(0.4)
-        self._begin(lifecycle, bounded_custody_reasons=mock.Mock(side_effect=slow))
+        with mock.patch.object(writer, "time", clock), mock.patch.object(self.ledger, "time", clock):
+            lifecycle, deadline = self._lifecycle(0.5)
+            self._begin(lifecycle, bounded_custody_reasons=mock.Mock(side_effect=slow))
+            self.assertEqual(deadline.remaining(), 0.5)
         self.assertTrue(lifecycle.begun)
         self.assertEqual(lifecycle.session_custody["status"], "unmeasured")
         self.assertIn("calibration_ledger_custody_timeout", lifecycle.session_custody["error"])
