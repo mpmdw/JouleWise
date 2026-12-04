@@ -63,7 +63,10 @@ def build():
     frozen = analysis.frozen_predictions([p for p in points if p["role"] == "fit"], {"models": specs})
     with tempfile.TemporaryDirectory() as directory:
         digest = analysis.write_predictions(directory, frozen)
+    module_digest = frozen["bytes_analysis_sha256"]
     record = {"stage": "all", "synthetic": True, "predictions_sha256": digest,
+              "manifest_sha256": frozen["manifest_sha256"],
+              "bytes_analysis_sha256": {"committed": module_digest, "evaluating": module_digest},
               "flags": [], "fields_not_rebuilt": []}
     (ROOT / "analysis_record.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     result = analysis.evaluate(points, frozen)

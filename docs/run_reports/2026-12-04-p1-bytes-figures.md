@@ -26,9 +26,10 @@ python3 scripts/bytes_figures.py /path/to/heldout-analysis --out /path/to/figure
 ```
 
 Each figure uses the gross-basis primary pass means and produces PDF and PNG.
-The script reads `h1.json`, `moe.json`, `h2.json` and `model_estimates.json`.
+The script reads `h1.json`, `moe.json`, `h2.json`, `model_estimates.json` and
+`analysis_record.json`.
 
-## Verification and handoff
+## Round 1 verification
 
 | Check | Result |
 | --- | --- |
@@ -71,3 +72,29 @@ to run the focused suite and inspect the synthetic figures at the draft PR head.
   the draft PR's verification section beside the ledger. The hosted suite uses
   bare Python and skips the eight Matplotlib artist and rendering tests. All
   thirteen focused tests pass locally with Matplotlib 3.11.2.
+
+## Round 3 · Opus review
+
+- **N1–N3.** A and S1 print the fit-range ratio against each predictor's
+  nearest endpoint, or `in` for predictors inside the range. Their MoE
+  headings give all three overlap and miss-direction counts and the answer
+  key. The precedence sentence is conditional on both registered patterns.
+  A nonpositive centre uses a downward caret with its signed value and can
+  be distinguished from the hollow one-pass circle.
+- **N4–N6.** A and C use the same prediction fill convention. H1 figure
+  dimensions account for the notes and tick labels, with a rendered bounding
+  box test covering the floor notes together. The tests trace the plotted
+  artists and printed words, pass counts, directions, ratios, MoE readings,
+  ε and offset intervals. Each of M11, M14 and M17 fails its trace test.
+- **N7–N8.** Tick labels omit redundant decimal zeros, and the provenance
+  sidecar records the renderer digest and available writer digests. The
+  captions explain the predictive comparison and name ε as a fitted
+  association. The PR ledger records the exact CI merge tree against the
+  current main base.
+
+Round 3 rendered all four figures on the fixture and the seven reviewer
+variants, plus a pinned-analysis time-only-overlap variant. The inspection
+covered all nine sets of PNGs and dedicated crops of the four MoE answer
+scenarios, extrapolation labels, the one-pass marker and the S1 floor and
+notes. Fourteen focused tests run with Matplotlib 3.11.2. The hosted
+standard-library suite skips the nine Matplotlib-dependent tests.

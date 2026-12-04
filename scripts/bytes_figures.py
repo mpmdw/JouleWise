@@ -45,7 +45,7 @@ class Interval:
 class Prediction:
     interval: Interval
     direction: str
-    extrapolated: bool
+    fit_ratio: float | None
     log_ratio: float | None
 
 
@@ -165,33 +165,40 @@ def _held_out(point, row, fit_ranges):
         else:
             raise ValueError(f"H1 miss has no direction for {model} ({hypothesis})")
         low, high = fit_ranges[hypothesis]
+        predictor = _number(point[hypothesis])
+        endpoint = min(max(predictor, low), high)
+        fit_ratio = None if predictor == endpoint else predictor / endpoint
         value = check["log_ratio"]
-        predictions[hypothesis] = Prediction(interval, direction, not low <= _number(point[hypothesis]) <= high,
+        predictions[hypothesis] = Prediction(interval, direction, fit_ratio,
                                              None if value is None else _number(value))
     return HeldOut(model, moe, row["word"], pass_status, measured, predictions)
 
 
 def _moe_reading(row, held_out):
+    available = {model.model: model.predictions for model in held_out if model.moe and model.predictions}
     answer = row["answer"]
-    precedence = "The rule checks the resident pattern first."
-    directions = Counter(model.predictions["time"].direction for model in held_out
-                         if model.moe and model.predictions)
-    n_time = sum(directions.values())
-    time = (f"Time line for available MoEs · {directions['overlapping']}/{n_time} overlapping, "
-            f"{directions['above']}/{n_time} above, {directions['below']}/{n_time} below."
-            if n_time else "Time-line directions unavailable for MoEs.")
-    if answer == "missing":
-        return f"MoE answer · missing   |   Directional patterns unavailable.\n{precedence}\n{time}"
-    misses = _index(row["misses"], "model")
-    resident_above = sum(miss["resident_above"] for miss in misses.values())
-    bytes_below = sum(miss["bytes_below"] for miss in misses.values())
-    n = len(misses)
-    summary = (f"MoE answer · {answer}   |   Resident-size line above the measured interval for {resident_above}/{n} MoEs.\n"
-               f"Active-bytes line below the measured interval for {bytes_below}/{n} MoEs. {precedence}")
-    if n and resident_above == bytes_below == n:
-        summary += ("\nMeasured energy per pass lay below what resident size predicts "
-                    "and above what active bytes predict.")
-    return f"{summary}\n{time}"
+    heading = (f"Registered MoE answer · {answer}   |   Read the overlap counts for line agreement. "
+               "The rule checks the resident pattern first.")
+    if not available:
+        return heading + "\nLine directions unavailable for MoEs."
+    lines = [heading]
+    for name, title in zip(HYPOTHESES, ("Active-bytes line", "Resident-size line", "Time line")):
+        directions = Counter(predictions[name].direction for predictions in available.values())
+        n = len(available)
+        lines.append(f"{title} · {directions['overlapping']}/{n} overlapping, "
+                     f"{directions['above']}/{n} above, {directions['below']}/{n} below")
+    if answer != "missing":
+        misses = _index(row["misses"], "model")
+        if misses.keys() != available.keys() or any(
+            miss["resident_above"] != (available[model]["resident"].direction == "above")
+            or miss["bytes_below"] != (available[model]["bytes"].direction == "below")
+            for model, miss in misses.items()
+        ):
+            raise ValueError("MoE misses disagree with the H1 line directions")
+        if all(miss["resident_above"] and miss["bytes_below"] for miss in misses.values()):
+            lines.append("Measured energy per pass lay below what resident size predicts "
+                         "and above what active bytes predict.")
+    return "\n".join(lines)
 
 
 def _power_band(row, points):
@@ -310,35 +317,53 @@ def _name(name, width):
     return "\n".join(textwrap.wrap(name, width=width, break_long_words=False))
 
 
-def _draw_interval(ax, x, interval, series, gid, *, filled, dashed=False):
+def _draw_interval(ax, x, interval, series, gid, *, filled, stacked_floor_values=False):
+    from matplotlib.markers import CARETDOWN
+
     _, color, marker = STYLES[series]
-    floor = ax.get_ylim()[0]
-    linestyle = "dashed" if dashed else "solid"
+    low, high = ax.get_ylim()
+    nonpositive = interval.center <= 0
     if interval.upper > 0:
-        lower = interval.lower if interval.lower > 0 else floor * 1.025
-        ax.vlines(x, lower, interval.upper, color=color, lw=1.2, linestyle=linestyle,
-                  zorder=3, gid=f"{gid}:interval")
-        caps = [interval.upper]
         if interval.lower > 0:
-            caps.append(interval.lower)
+            lower = interval.lower
+            caps = [lower, interval.upper]
         else:
+            log_span = math.log(high / low)
+            lower = min(interval.upper, low * math.exp((.12 if nonpositive else .035) * log_span))
             ax.plot(x, lower, marker="v", color=color, ms=4, zorder=3)
-        ax.hlines(caps, x - .05, x + .05, color=color, lw=1.1, linestyle=linestyle, zorder=3)
-    center = interval.center
-    if center <= 0:
-        center = floor * 1.09
-        filled = False
-        ax.plot(x, center, marker=r"$\downarrow$", color=color, ms=5,
-                zorder=5, gid=f"{gid}:nonpositive")
-    ax.plot(x, center, marker=marker, color=color, markerfacecolor=color if filled else "white",
+            caps = [interval.upper]
+        ax.vlines(x, lower, interval.upper, color=color, lw=1.2, zorder=3, gid=f"{gid}:interval")
+        ax.hlines(caps, x - .05, x + .05, color=color, lw=1.1, zorder=3)
+    if nonpositive:
+        transform = ax.get_xaxis_transform()
+        ax.plot(x, .035, marker=CARETDOWN, color=color, ms=6, zorder=5,
+                transform=transform, gid=f"{gid}:nonpositive")
+        value = f"{interval.center:.6f}".replace("-", "−")
+        ax.annotate(value, (x, .035), xycoords=transform, xytext=(0, 5),
+                    textcoords="offset points", rotation=90 if stacked_floor_values else 0,
+                    ha="center", va="bottom", fontsize=8, color=color, zorder=6,
+                    bbox={"facecolor": "white", "edgecolor": "none", "pad": .3},
+                    gid=f"{gid}:nonpositive-value")
+        return
+    ax.plot(x, interval.center, marker=marker, color=color, markerfacecolor=color if filled else "white",
             ms=5.7, zorder=4, gid=f"{gid}:centre")
 
 
+def _tick_formatter(decimals):
+    from matplotlib.ticker import FuncFormatter
+
+    def fmt(value, _):
+        label = f"{value:.{decimals}f}".rstrip("0").rstrip(".")
+        return "0" if label in ("0", "-0") else label
+
+    return FuncFormatter(fmt)
+
+
 def _energy_axis(ax, intervals):
-    from matplotlib.ticker import FuncFormatter, LogLocator, MaxNLocator, NullFormatter
+    from matplotlib.ticker import LogLocator, MaxNLocator, NullFormatter
 
     ax.set_yscale("log")
-    ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.6f}".rstrip("0").rstrip(".")))
+    ax.yaxis.set_major_formatter(_tick_formatter(6))
     ax.yaxis.set_minor_formatter(NullFormatter())
     positives = [value for interval in intervals
                  for value in (interval.lower, interval.center, interval.upper) if value > 0]
@@ -347,7 +372,12 @@ def _energy_axis(ax, intervals):
         ax.set_yticks([])
         ax.set_yticks([], minor=True)
         return
-    low, high = min(positives) / 1.35, max(positives) * 1.25
+    min_positive = min(positives)
+    low, high = min_positive / 1.35, max(positives) * 1.25
+    if any(interval.center <= 0 for interval in intervals):
+        # Keep a clear space for floor markers and signed labels. Their y
+        # coordinates are in axes units and do not encode a positive value.
+        low = min(low, min_positive / (high / min_positive) ** .62)
     ax.set_ylim(low, high)
     ticks = [v for v in LogLocator(subs=(1, 2, 5), numticks=10).tick_values(low, high)
              if low <= v <= high]
@@ -359,29 +389,60 @@ def _energy_axis(ax, intervals):
 def _held_out_label(row):
     label = f"{_name(row.model, 17)}\n{row.word}\n{PASS_LABEL[row.pass_status]}"
     if row.predictions:
-        directions = "  ".join(f"{initial}{DIRECTION[row.predictions[name].direction]}"
-                               for initial, name in zip("BRT", HYPOTHESES))
-        label += "\n" + directions
+        directions, ranges = [], []
+        for initial, name in zip("BRT", HYPOTHESES):
+            prediction = row.predictions[name]
+            directions.append(f"{initial}{DIRECTION[prediction.direction]}")
+            ratio = prediction.fit_ratio
+            ranges.append(f"{initial} in" if ratio is None else f"{initial}×{ratio:.2g}")
+        label += "\n" + "  ".join(directions) + "\n" + "  ".join(ranges)
     return label
 
 
 def figure_a(plt, analysis, *, supplement=False):
     panels = analysis.panels[2:] if supplement else analysis.panels[:2]
-    fig, axes = plt.subplots(len(panels), 1, figsize=(11.5, 6.3 if supplement else 10),
-                             sharey=True, squeeze=False)
-    axes = axes[:, 0]
-    fig.subplots_adjust(left=.095, right=.97, top=.69 if supplement else .79,
-                        bottom=.35 if supplement else .225, hspace=1.23)
-    prefix = "S1   Rest · " if supplement else "A   "
-    _title(fig, prefix + "Held-out energy and frozen-line predictions", analysis.record)
-    _series_legend(fig, STYLES, top=.905 if supplement else .92)
-    fig.supylabel("Energy (J per decode forward pass)", x=.02, fontsize=11)
+    labels = [[_held_out_label(row) for row in panel.held_out] for panel in panels]
     intervals = [interval for panel in panels for row in panel.held_out if row.measured is not None
                  for interval in (row.measured, *(p.interval for p in row.predictions.values()))]
+    notes = [
+        "Bars show the measured interval and the fit-cell endpoint envelope (registered term: prediction interval).",
+        "The envelope propagates fit-point uncertainty only. Hollow predictions overlap the measured interval. Filled predictions miss.",
+        "A hollow measured circle indicates one pass. Shading marks MoE models. B = active-bytes, R = resident-size, T = time.",
+        "Arrows show interval direction · ↑ above, ↓ below, ↔ overlapping the measured interval.",
+        "Fit range · ‘in’ means within range. × gives the predictor divided by its nearest fit-range endpoint (outside range).",
+        "MoE answer key · active means the resident-size line is above all three measured intervals (checked first).",
+        "Resident means the active-bytes line is below all three. Mixed means neither pattern holds.",
+        "Word key · bytes, resident and time mean only the named envelope overlaps. Unresolved means multiple envelopes overlap.",
+        "Neither means no registered line predicts within the registered uncertainty.",
+        "The words compare three frozen lines fitted on three dense models. Identifying physical traffic requires separate evidence.",
+    ]
+    if any(interval.lower <= 0 < interval.upper for interval in intervals):
+        notes.append("Downward triangles mark intervals extending to zero or below.")
+    if any(interval.center <= 0 for interval in intervals):
+        notes.append("Downward carets mark nonpositive centres off the log scale. The labels give their signed values.")
+    # Lay out the figure in inches so the heading, notes and multiline ticks
+    # have room at either panel count and when any diagnostic lines appear.
+    heading_lines = max(panel.moe_reading.count("\n") + 1 for panel in panels)
+    label_lines = max(label.count("\n") + 1 for group in labels for label in group)
+    heading_height = (heading_lines * 11.5 + 25) / 72
+    tick_height = (label_lines * 11 + 14) / 72
+    top = 1.02 + heading_height
+    bottom = (len(notes) * 12 + 24) / 72 + tick_height
+    gap = heading_height + tick_height + .17
+    plot = 2.15
+    height = top + bottom + len(panels) * plot + (len(panels) - 1) * gap
+    fig, axes = plt.subplots(len(panels), 1, figsize=(12, height), sharey=True, squeeze=False)
+    axes = axes[:, 0]
+    fig.subplots_adjust(left=.095, right=.97, top=1 - top / height, bottom=bottom / height, hspace=gap / plot)
+    prefix = "S1   " if supplement else "A   "
+    _title(fig, prefix + "Held-out energy and frozen-line predictions", analysis.record)
+    _series_legend(fig, STYLES, top=1 - .63 / height)
+    fig.supylabel("Energy (J per decode forward pass)", x=.02, fontsize=11)
     _energy_axis(axes[0], intervals)
-    for ax, panel in zip(axes, panels):
+    for ax, panel, x_labels in zip(axes, panels, labels):
         _style_axis(ax)
-        ax.set_title(BOUNDARIES[panel.boundary], loc="left", fontweight="bold", fontsize=11, pad=60)
+        ax.set_title(BOUNDARIES[panel.boundary], loc="left", fontweight="bold", fontsize=11,
+                     pad=heading_lines * 11.5 + 7)
         ax.text(0, 1.025, panel.moe_reading, transform=ax.transAxes, fontsize=9.4,
                 va="bottom", color="#333333", gid="moe-reading")
         ax.grid(axis="y", color="#DDDDDD", lw=.65)
@@ -390,32 +451,21 @@ def figure_a(plt, analysis, *, supplement=False):
         for index, row in enumerate(panel.held_out):
             if row.measured is None:
                 continue
+            stacked = sum(i.center <= 0 for i in (row.measured, *(p.interval for p in row.predictions.values()))) > 1
             _draw_interval(ax, index - .27, row.measured, "measured", f"{row.model}:measured",
-                           filled=row.pass_status == "two_pass")
+                           filled=row.pass_status == "two_pass", stacked_floor_values=stacked)
             for offset, (name, prediction) in zip((-.09, .09, .27), row.predictions.items()):
                 _draw_interval(ax, index + offset, prediction.interval, name, f"{row.model}:{name}",
-                               filled=prediction.direction == "overlapping", dashed=prediction.extrapolated)
+                               filled=prediction.direction != "overlapping", stacked_floor_values=stacked)
         ax.set_xlim(-.52, len(panel.held_out) - .48)
-        ax.set_xticks(range(len(panel.held_out)), [_held_out_label(row) for row in panel.held_out])
+        ax.set_xticks(range(len(panel.held_out)), x_labels, fontsize=8.5)
         for index, (row, label) in enumerate(zip(panel.held_out, ax.get_xticklabels())):
             if row.moe:
                 ax.axvspan(index - .49, index + .49, facecolor=MOE_SHADE, zorder=0)
                 label.set_fontweight("bold")
-    notes = [
-        "Bars show the measured interval and the fit-cell endpoint envelope (registered term: prediction interval).",
-        "The envelope propagates fit-point uncertainty only. Dashed bars mark predictors outside the fit-model range (extrapolation).",
-        "Filled predictions overlap the measured interval. Hollow predictions miss. A hollow measured point indicates one pass.",
-        "Shading marks MoE models. B = active-bytes, R = resident-size, T = time. ↑ above, ↓ below, ↔ overlapping the measured interval.",
-        "Word key · Bytes, resident and time each indicate one overlapping envelope. Unresolved indicates multiple overlaps.",
-        "Neither means no registered line predicts within the registered uncertainty.",
-    ]
-    if any(interval.lower <= 0 < interval.upper for interval in intervals):
-        notes.append("Triangles at the floor mark envelopes or measured intervals extending to zero or below.")
-    if any(interval.center <= 0 for interval in intervals):
-        notes.append("An arrow inside a hollow floor marker indicates a centre at or below zero (value in table).")
     for index, note in enumerate(reversed(notes)):
-        y = .025 + index * 12 / (72 * fig.get_figheight())
-        fig.text(.095, y, note, fontsize=8.7, color="#444444")
+        y = (.23 + index * 12 / 72) / height
+        fig.text(.095, y, note, fontsize=8.7, color="#444444", gid=f"h1-note-{index}")
     return fig
 
 
@@ -433,7 +483,8 @@ def _coefficient_text(interval):
 
 def _fit_reading(band, boundary):
     estimate, lower, upper = _coefficient_text(band.epsilon)
-    statistical = f"Registered ε = {estimate} J per format-derived GB\nHC3 interval [{lower}, {upper}]"
+    statistical = (f"Registered ε = {estimate} J per format-derived GB (fitted association)\n"
+                   f"HC3 interval [{lower}, {upper}]")
     if boundary == "rails":
         return statistical
     if band.offset is None:
@@ -447,7 +498,7 @@ def _fit_reading(band, boundary):
 def figure_b(plt, analysis):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    from matplotlib.ticker import FormatStrFormatter, MaxNLocator
+    from matplotlib.ticker import MaxNLocator
 
     fig, axes = plt.subplots(3, 1, figsize=(11.5, 12.5))
     fig.subplots_adjust(left=.105, right=.72, top=.835, bottom=.085, hspace=.72)
@@ -463,9 +514,9 @@ def figure_b(plt, analysis):
         _style_axis(ax)
         ax.set_title(BOUNDARIES[panel.boundary], loc="left", fontweight="bold", fontsize=11, pad=54)
         ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
-        ax.xaxis.set_major_formatter(FormatStrFormatter("%.3f"))
+        ax.xaxis.set_major_formatter(_tick_formatter(3))
         ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
-        ax.yaxis.set_major_formatter(FormatStrFormatter("%.4f"))
+        ax.yaxis.set_major_formatter(_tick_formatter(4))
         ax.grid(axis="y", color="#DDDDDD", lw=.65)
         points = sorted(panel.power_points, key=lambda point: (point.power, point.model))
         if panel.band is not None:
@@ -498,7 +549,7 @@ def figure_b(plt, analysis):
 
 
 def figure_c(plt, analysis):
-    from matplotlib.ticker import FormatStrFormatter, MaxNLocator
+    from matplotlib.ticker import MaxNLocator
 
     panels = analysis.panels
     fig, axes = plt.subplots(1, 3, figsize=(11.5, 6.7), sharex=True, sharey=True)
@@ -516,7 +567,7 @@ def figure_c(plt, analysis):
         ax.axvline(0, color="#555555", lw=.8, zorder=2)
         ax.grid(axis="x", color="#DDDDDD", lw=.65)
         ax.xaxis.set_major_locator(MaxNLocator(nbins=4, min_n_ticks=3))
-        ax.xaxis.set_major_formatter(FormatStrFormatter("%.4f"))
+        ax.xaxis.set_major_formatter(_tick_formatter(4))
         ax.tick_params(axis="y", length=0)
         for index, row in enumerate(panel.held_out):
             if row.moe:
@@ -540,7 +591,7 @@ def figure_c(plt, analysis):
     axes[0].set_yticks(range(len(roster)), [_name(name, 28) for name in roster])
     for row, label in zip(panels[0].held_out, axes[0].get_yticklabels()):
         label.set_fontweight("bold" if row.moe else "normal")
-    fig.text(.225, .04, "Shaded rows indicate MoE models. Hollow symbols overlap the measured interval.",
+    fig.text(.225, .04, "Shading marks MoE models. Hollow symbols overlap the measured interval. Filled symbols miss.",
              fontsize=9, color="#444444")
     if undefined:
         fig.text(.225, .019, "Symbols outside the right axes indicate undefined log ratios.",
@@ -567,9 +618,11 @@ def render(analysis, output):
             finally:
                 plt.close(fig)
     provenance = {key: analysis.record[key] for key in ("stage", "synthetic", "predictions_sha256", "flags")}
-    provenance.update(input_sha256=analysis.input_sha256, matplotlib_version=matplotlib.__version__)
-    if "fields_not_rebuilt" in analysis.record:
-        provenance["fields_not_rebuilt"] = analysis.record["fields_not_rebuilt"]
+    provenance.update(input_sha256=analysis.input_sha256, matplotlib_version=matplotlib.__version__,
+                      bytes_figures_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+    for key in ("fields_not_rebuilt", "manifest_sha256", "bytes_analysis_sha256"):
+        if key in analysis.record:
+            provenance[key] = analysis.record[key]
     (output / PROVENANCE).write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
