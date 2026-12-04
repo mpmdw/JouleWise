@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import itertools
 import json
@@ -49,6 +50,11 @@ def part1_inputs(args, b5):
     output = read_json(args.recompute)
     if args.session and output["schema"] == B6_SCHEMA:
         session = output["sessions"][args.session]
+        acceptance = read_json(args.archive / "derived/b6-acceptance.json")
+        if acceptance["session_id"] != args.session or session["session_id"] != args.session:
+            raise ValueError("archive acceptance and recompute session IDs disagree")
+        if args.exclusions:
+            raise ValueError("Block 6 kept units come from the session recompute")
         pack = session["pack"]
         calibration = session["calibration"]
         contrasts = session.get("contrasts", {})
@@ -57,7 +63,11 @@ def part1_inputs(args, b5):
         pack = args.pack
         calibration = output["windows"][pack]
         contrasts = output["contrasts"] if pack == "GAMMA" else {}
-        exclusions = read_json(args.archive / "derived/exclusions.json")
+        raw = (args.exclusions or args.archive / "derived/exclusions.json").read_bytes()
+        digest = output["inputs"][pack]["exclusions_sha256"]
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError("Block 5 exclusions digest disagrees with the recompute")
+        exclusions = json.loads(raw)
         if exclusions["claim_usable"] is not True:
             raise ValueError("Block 5 exclusions do not mark the window claim-usable")
         kept = {cell["cell_id"]: cell["kept_units"] for cell in exclusions["cells"]}
@@ -414,7 +424,7 @@ def predictor_diagnostics(ba, points):
         inverse = gram_inverse(ba, cols)
         leverage = [dot(row, [dot(line, row) for line in inverse]) for row in zip(*cols)]
         index = max(range(len(leverage)), key=leverage.__getitem__)
-    except (ValueError, statistics.StatisticsError) as exc:
+    except ValueError as exc:
         return {**result, "reason": str(exc)}
     return {**result, "status": "computed",
             "max_leverage": {"model": points[index]["model"], "hat_diagonal": leverage[index]}}
@@ -573,6 +583,7 @@ def parser():
         sub.add_argument("--archive", type=Path, required=True, help="released Part 1 archive with derived roster")
         sub.add_argument("--runs", type=Path, help="run bundle root (default ARCHIVE/sources/claim-runs)")
         sub.add_argument("--recompute", type=Path, required=True, help="released numeric recompute JSON")
+        sub.add_argument("--exclusions", type=Path, help="Block 5 override for ARCHIVE/derived/exclusions.json")
         window = sub.add_mutually_exclusive_group(required=True)
         window.add_argument("--pack", choices=("ALPHA", "BETA", "GAMMA"), help="Block 5 pack")
         window.add_argument("--session", help="Block 6 session ID")

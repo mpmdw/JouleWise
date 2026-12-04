@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -71,10 +72,11 @@ class ExploreTests(unittest.TestCase):
             (run / "raw/powermetrics.plist").write_bytes(b"\0".join(frames))
 
         write_json(self.archive / "derived/roster.json", {"members": members})
-        write_json(self.archive / "derived/exclusions.json", {"claim_usable": True, "cells": [
+        exclusions = write_json(self.archive / "derived/exclusions.json", {"claim_usable": True, "cells": [
             {"cell_id": cell, "kept_units": {"repeat": ["repeat-01", "repeat-02"], "quad": []}}]})
+        digest = hashlib.sha256(exclusions.read_bytes()).hexdigest()
         recompute = write_json(self.root / "b5.json", {"schema": b5.SCHEMA, "mode": "REGISTERED",
-                                                      "windows": {"ALPHA": {"b_op_s": 0.5}}})
+            "windows": {"ALPHA": {"b_op_s": 0.5}}, "inputs": {"ALPHA": {"exclusions_sha256": digest}}})
         args = ("enclosure", "--archive", self.archive, "--recompute", recompute, "--pack", "ALPHA")
         out = self.cli(*args)
         self.assertEqual(out["pack"], "ALPHA")
@@ -90,6 +92,8 @@ class ExploreTests(unittest.TestCase):
         self.assertEqual(missing["runs"][1]["status"], "refused")
         self.assertEqual(missing["pack_phase_run_means"][0]["fixed_status"], "refused")
         self.assertNotIn("nominal_overlap_j", missing["pack_phase_run_means"][0])
+        exclusions.write_bytes(exclusions.read_bytes() + b"\n")
+        self.assertIn("digest disagrees", self.cli(*args, expected=2)["reason"])
 
     def test_enclosure_positive_overlap_and_support_checks(self):
         records = [(0, 1, 9), (1, 2, 2), (2, 3, 7)]
@@ -108,9 +112,10 @@ class ExploreTests(unittest.TestCase):
                 start = EPOCH + 10 * index + offset
                 members.append(self.member(f"{uid}-{position}", cell, "quad", uid, start, start + 1))
         write_json(self.archive / "derived/roster.json", {"members": members[::-1]})
+        write_json(self.archive / "derived/b6-acceptance.json", {"session_id": "gamma-1"})
         contrast = b5.finish_contrast(b5.contrast_stats([9, 10, 11, 10, 10], 0.5), 1.0, 3.0, ids)
         recompute = write_json(self.root / "b6.json", {"schema": p1_explore.B6_SCHEMA, "sessions": {
-            "gamma-1": {"pack": "GAMMA", "calibration": {}, "kept_units": {cell: {"quad": ids}},
+            "gamma-1": {"session_id": "gamma-1", "pack": "GAMMA", "calibration": {}, "kept_units": {cell: {"quad": ids}},
                         "contrasts": {cell: contrast}},
         }})
         out = self.cli("drift", "--archive", self.archive, "--recompute", recompute, "--session", "gamma-1")
