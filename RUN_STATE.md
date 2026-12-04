@@ -10,13 +10,6 @@ carries a superseded banner, and everything still current in them is
 folded in below. Do not create another dated restart doc; update this
 file instead.
 
-**2026-12-04 W1 signing-branch handoff.** The Neon blocker draft fixes source
-checkout binding during install and non-C1 arm, cross-checkout readiness
-reads, benign timing disclosures, and harvest transport summaries. The tests
-use synthetic sessions only. The lead owns review, updated signing gates and
-the prospective receipt before W1 can arm.
-[Run report](docs/run_reports/2026-12-04-w1-neon-blockers.md).
-
 **2026-11-27 WP19 signing-branch handoff (LR-WP19-1).** The builder emits a
 seed-binding failed-identity receipt when the registered seed differs on a
 fully covered X-G stream and both fixture renders match. Synthetic verification
