@@ -1052,6 +1052,29 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+713. **Lead (Opus 5.5): Ed's Paper 1 cutoff for the ALIGN looks recorded (RL-230 §3.4): 2026-12-14 23:59:59 PST**
+
+```pointer
+owner: lead
+wait: none
+deadline: 2026-12-14T23:59:59-08:00
+on_early_or_refused: none
+next_observable: lm-inst-01 PUBLIC.json on main (inclusion read from GitHub activity at the cutoff).
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796374209, "number": 713, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): Ed's Paper 1 cutoff under RL-230 §3.4, recorded before any `lm-inst-01` stage-2 reservation.**
+
+**Cutoff: 2026-12-14 23:59:59 PST** (2026-12-15T07:59:59Z).
+
+- **Ed's words** (2026-12-04 ~00:55 PST, in the lead's session, answering the cutoff question): "just see how the work goes aim for dec 14th but just keep me appraised". The lead reads "aim for dec 14th" as the end of 14 December, Pacific.
+- **The rule** (RL-230 §3.4): a look is in the first print if and only if its `PUBLIC.json` is on main at the cutoff, by GitHub's activity log. Nothing about its numbers enters the test. A look that is in prints whatever it shows. A look that is out prints its design-only sentence.
+- **Moving it.** Only Ed's words in RUN_STATE can move the cutoff, and only for a look whose reservation has not been made (§3.4 item 5). Ed asked to be kept informed. The lead reports each look's status to him, and any move he makes is recorded as a new item before that look's reservation.
+- **The two looks are judged separately** (§3.4 item 6): `lm-inst-01` (the idle-noise read) and the ctl positive control.
+
 712. **Lead (Opus 5.5): RL-233 §2.6 confirmed — no f2-inst offload manifest lists support.json or dc_points.csv (18 manifests, path columns only)**
 
 ```pointer

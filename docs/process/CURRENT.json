@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "RL-234 §8 ctl clock_anchor count from the stamps-only pass.",
+  "next_observable": "lm-inst-01 PUBLIC.json on main (inclusion read from GitHub activity at the cutoff).",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 713,
+      "owner": "lead",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 712,
@@ -323,10 +329,10 @@
   ],
   "owner": "lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "712",
-  "source_item_heading_date": null,
+  "source_item": "713",
+  "source_item_heading_date": "2026-12-14",
   "wait": {
-    "deadline_epoch_s": 1797062399,
+    "deadline_epoch_s": 1797321599,
     "observable": "none",
     "on_early_or_refused": "none"
   }
