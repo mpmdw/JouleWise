@@ -354,7 +354,7 @@ def _draw_interval(ax, x, interval, series, gid, *, filled, floor_strip):
         ax.plot(x, .028, marker=CARETDOWN, color=color, ms=6, zorder=5,
                 transform=transform, gid=f"{gid}:nonpositive")
         value = f"{interval.center:.6f}".replace("-", "−")
-        ax.annotate(value, (x, .028), xycoords=transform, xytext=(0, 3), textcoords="offset points",
+        ax.annotate(value, (x, .028), xycoords=transform, xytext=(0, 6), textcoords="offset points",
                     rotation=90, ha="center", va="bottom", fontsize=PRINT_FONT, color=color, zorder=6,
                     gid=f"{gid}:nonpositive-value")
         return
@@ -429,12 +429,13 @@ def figure_a(plt, analysis, *, boundary="rails", supplement=False):
     (panel,) = [p for p in analysis.panels if p.boundary == boundary]
     labels = _model_ids(analysis)
     fig, ax = plt.subplots(figsize=PRINT_SIZE)
-    fig.subplots_adjust(left=.132, right=.985, bottom=.253, top=.795)
+    fig.subplots_adjust(left=.132, right=.985, bottom=.263, top=.795)
     title = {"rails": "Rails", "DC input": "DC input", "rest": "Rest"}[boundary]
     _print_heading(fig, f"{title} · held-out energy and frozen predictions", analysis.record)
     _series_legend(fig, STYLES, top=.907)
     fig.text(.055, .025, "Prediction envelopes propagate dense fit-point uncertainty only.\n"
-             "The caption gives the registered readings and model IDs.", fontsize=PRINT_FONT, va="bottom")
+             "↑ Above, ↓ below, ↔ overlaps the measured interval. See the caption for readings and model IDs.",
+             fontsize=PRINT_FONT, va="bottom")
     ax.set_ylabel("Energy (J per decode forward pass)", fontsize=8)
     # The two principal figures have the same scale even when printed on
     # separate pages. Rest keeps its own scale because it is a difference.
@@ -502,7 +503,7 @@ def figure_b(plt, analysis):
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, .915),
                ncols=len(handles), fontsize=PRINT_FONT, frameon=False)
     fig.supylabel("Decode power (W)", x=.018, fontsize=8)
-    fig.supxlabel("Format-derived bytes per second (GB/s)", y=.088, fontsize=8)
+    fig.supxlabel("Format-derived bytes per second (GB/s)", y=.098, fontsize=8)
     fig.text(.055, .025, "Fitted association ε (J per format-derived GB). See the caption for model IDs.\n"
              "DC input and rest statistical intervals are conditional on the mapped meter energies.",
              fontsize=PRINT_FONT, va="bottom")

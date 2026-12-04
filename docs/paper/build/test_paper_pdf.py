@@ -1,5 +1,6 @@
 """PDF renderer regression checks using synthetic manuscript content."""
 
+from base64 import b64decode
 from collections import Counter
 from contextlib import redirect_stderr
 import io
@@ -185,15 +186,19 @@ class PaperPdfTest(unittest.TestCase):
             with (figures / f"{stem}.pdf").open("wb") as output:
                 writer.write(output)
             (figures / f"{stem}.caption.md").write_text(f"Caption supplement for {stem}.", encoding="utf-8")
-        dc_block = "![Figure 6b. Explicit DC figure.](figures/bytes-h1-dc.pdf)\n\n"
-        for rails_number, explicit in (("6", False), ("6", True), ("6a", True)):
-            with self.subTest(rails=rails_number, explicit_dc=explicit):
+        (figures / "bytes-h1-dc.png").write_bytes(b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACAQAAAABazTCJAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"
+        ))
+        for rails_number, dc_suffix in (("6", None), ("6", "pdf"), ("6a", "pdf"), ("6", "png")):
+            with self.subTest(rails=rails_number, dc_suffix=dc_suffix):
+                dc_block = (f"![Figure 6b. Explicit DC figure.](figures/bytes-h1-dc.{dc_suffix})\n\n"
+                            if dc_suffix else "")
                 source = RESOLVED.replace(
                     "## References",
                     "See Figure 6, Figure 6a and Figure 6b.\n\n"
                     f"![Figure {rails_number}. Rails alt text.](figures/bytes-h1.pdf)\n\n"
                     f"*Figure {rails_number}. Authored rails caption.*\n\n"
-                    + (dc_block if explicit else "")
+                    + dc_block
                     + "![Figure 7. Authored fit caption.](figures/bytes-h2.pdf)\n\n"
                     "## References",
                 )
@@ -217,16 +222,21 @@ class PaperPdfTest(unittest.TestCase):
         for stem in assets:
             (figures / f"{stem}.pdf").touch()
             (figures / f"{stem}.caption.md").write_text("A reviewed caption.", encoding="utf-8")
+        png_stem = "fig-s1-h1-rest"
+        (figures / f"{png_stem}.png").touch()
         for stem in assets:
             # Exercise both authored and auto-injected DC figures.
-            for explicit_dc in (False, True) if stem == "bytes-h1-dc" else (False,):
+            variants = ((False, "pdf"), (True, "pdf")) if stem == "bytes-h1-dc" else ((False, "pdf"),)
+            if stem == png_stem:
+                variants += ((False, "png"),)
+            for explicit_dc, suffix in variants:
                 source = RESOLVED.replace("## References", "".join(
-                    f"![Figure {number}. Review fixture.](figures/{name}.pdf)\n\n"
+                    f"![Figure {number}. Review fixture.](figures/{name}.{suffix if name == stem else 'pdf'})\n\n"
                     for name, number in assets.items() if explicit_dc or name != "bytes-h1-dc"
                 ) + "## References")
                 sidecar = figures / f"{stem}.caption.md"
                 for content in (None, "", " \n\t"):
-                    with self.subTest(asset=stem, explicit_dc=explicit_dc, content=content):
+                    with self.subTest(asset=stem, suffix=suffix, explicit_dc=explicit_dc, content=content):
                         if content is None:
                             sidecar.unlink()
                         else:

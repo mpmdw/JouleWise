@@ -178,6 +178,15 @@ class BytesFigureInputsTest(unittest.TestCase):
         interval = figures.Interval(.21, .1101, .3099)
         self.assertEqual(figures._coefficient_text(interval), ["0.21", "0.11", "0.31"])
 
+    def test_directional_sentence_follows_each_boundary(self):
+        analysis = figures.load_analysis(FIXTURE, allow_synthetic=True)
+        stems = ("bytes-h1", "bytes-h1-dc", "fig-s1-h1-rest")
+        for boundary, expected in zip(BOUNDARIES, stems):
+            with self.subTest(boundary=boundary):
+                panels = tuple(replace(panel, both_patterns=panel.boundary == boundary) for panel in analysis.panels)
+                captions = figures.figure_captions(replace(analysis, panels=panels))
+                self.assertEqual({stem for stem in stems if BOTH_TEXT in captions[stem]}, {expected})
+
     def test_missing_required_files_refuse_before_creating_output(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "analysis"
@@ -270,6 +279,8 @@ class BytesFigureRenderTest(unittest.TestCase):
             self.addCleanup(self.plt.close, fig)
             self.assertEqual(len(fig.axes), 1)
             self.assertIn("SYNTHETIC", [text.get_text() for text in fig.texts])
+            self.assertIn("Prediction envelopes propagate dense fit-point uncertainty only.",
+                          [line for text in fig.texts for line in text.get_text().splitlines()])
         for fig, boundary, title, stem in zip(plots, BOUNDARIES, HEADINGS,
                                               ("bytes-h1", "bytes-h1-dc", "fig-s1-h1-rest")):
             ax = fig.axes[0]
@@ -471,7 +482,10 @@ class BytesFigureRenderTest(unittest.TestCase):
         renderer = fig.canvas.get_renderer()
         reading = _artists(fig.axes[1].texts)["registered-epsilon"]
         units = next(label for label in fig.texts if "Format-derived bytes per second" in label.get_text())
+        notes = next(label for label in fig.texts if "Fitted association" in label.get_text())
         self.assertGreater(reading.get_window_extent(renderer).ymin, units.get_window_extent(renderer).ymax)
+        self.assertGreaterEqual(units.get_window_extent(renderer).ymin - notes.get_window_extent(renderer).ymax,
+                                fig.dpi / 72)
 
     def test_c_draws_reported_log_ratios_with_direction_and_overlap(self):
         h1 = _read("h1.json")
@@ -504,6 +518,7 @@ class BytesFigureRenderTest(unittest.TestCase):
             fig_a.canvas.draw()
         self.addCleanup(self.plt.close, fig_a)
         ax = fig_a.axes[0]
+        renderer = fig_a.canvas.get_renderer()
         for name, value in (("measured", "−0.002000"), ("resident", "0.000000")):
             lines = _artists(ax.lines)
             mark = lines[f"{first.model}:{name}:nonpositive"]
@@ -512,12 +527,15 @@ class BytesFigureRenderTest(unittest.TestCase):
             label = _artists(ax.texts)[f"{first.model}:{name}:nonpositive-value"]
             self.assertEqual(label.get_text(), value)
             self.assertEqual(label.get_rotation(), 90)
+            self.assertGreater(label.get_window_extent(renderer).ymin, mark.get_window_extent(renderer).ymax)
         edge = _artists(ax.lines)[f"{first.model}:measured:interval-cut"]
         self.assertEqual(edge.get_marker(), "v")
         self.assertEqual(edge.get_markerfacecolor(), "white")
         self.assertNotIn(f"{first.model}:resident:interval", _artists(ax.collections))
         self.assertIn("Intervals entirely at or below zero are omitted", figures.figure_captions(variant)["fig-s1-h1-rest"])
-        self.assertTrue(any("Intervals entirely at or below zero are omitted" in label.get_text() for label in fig_a.texts))
+        note = next(label for label in fig_a.texts if "Intervals entirely at or below zero are omitted" in label.get_text())
+        tick_bottom = min(tick.get_window_extent(renderer).ymin for tick in ax.get_xticklabels())
+        self.assertGreaterEqual(tick_bottom - note.get_window_extent(renderer).ymax, fig_a.dpi / 72)
         separator = _artists(ax.lines)["floor-separator"].get_ydata()[0]
         self.assertTrue(all(ax.transData.transform((0, tick))[1] >= ax.transAxes.transform((0, separator))[1]
                             for tick in ax.get_yticks(minor=False)))

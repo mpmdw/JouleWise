@@ -31,3 +31,27 @@ merged-tree replay and current-head independent and cold reviews are
 owed separately in the gate ledger. All builder inputs were code,
 rulings, process and PR metadata, or synthetic fixtures. RL-243's
 released-data print gate remains lead-owned.
+
+## Round 2
+
+The lead assigned the Claude Opus 5.5 executing review
+`op-review-pr1013-1204` to ledger rows 1 and 4. Its
+`ACCEPT_WITH_NITS` verdict covers head
+`891b5d5571d5d7172ad8878a6fdf276d2c2bff47`. The follow-up delta
+addresses both LOWs and the three layout nits.
+
+- LOW-1. Match BYTES captions by stem, including figure-directory overrides.
+  The supplemental PNG refuses missing and blank sidecars. An explicitly
+  authored DC PNG attaches its caption once and prevents PDF auto-injection.
+- LOW-2. Test the sentence independently at all three boundaries and
+  require the uncertainty qualifier on each standalone H1 figure. The
+  Opus N9 and N12 mutations each triggered assertion failures.
+- NITs. Clear the S1 tick labels and Figure B axis title from their notes.
+  Add an H1 arrow key and give signed nonpositive values space above the
+  caret. The print-size checks cover the note gaps and the caret offset.
+
+The focused builder rerun passed 19 figure tests with Matplotlib 3.11.2
+and 14 synthetic PDF tests with Pandoc and the review's cached Tectonic
+adapter. All six synthetic stress-layout checks passed. The PR records
+the local merged-tree rerun and hosted CI for the final head. The
+released-data print gate remains lead-owned.

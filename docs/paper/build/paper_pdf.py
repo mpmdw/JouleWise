@@ -29,7 +29,9 @@ BRANCH_WRAPPER = re.compile(
 )
 BYTES_FIGURES = {"6": "bytes-h1.pdf", "7": "bytes-h2.pdf"}
 BYTES_COMPANION = "bytes-h1-dc.pdf"
-BYTES_CAPTION_ASSETS = {*BYTES_FIGURES.values(), BYTES_COMPANION, "fig-c-log-ratios.pdf", "fig-s1-h1-rest.pdf"}
+BYTES_COMPANION_STEM = Path(BYTES_COMPANION).stem
+BYTES_CAPTION_STEMS = {*(Path(name).stem for name in BYTES_FIGURES.values()), BYTES_COMPANION_STEM,
+                       "fig-c-log-ratios", "fig-s1-h1-rest"}
 PENDING_TABLES = {"P1-BY-TABLE": "8", "P1-BY-H1-TABLE": "9", "P1-BY-H2-TABLE": "10"}
 NUMBERED_LABEL = r"[A-Z]?\d+[a-z]?"
 IDENTIFIERS = {
@@ -332,7 +334,7 @@ def manuscript_image(source, target, number, figure_dir, paper1):
     if not paper1 and not path.is_relative_to(source.parent):
         raise BuildError("fixture image is outside the source directory")
     if figure_dir is not None and (BYTES_FIGURES.get(number) == path.name
-                                   or (paper1 and path.name in BYTES_CAPTION_ASSETS)):
+                                   or (paper1 and path.stem in BYTES_CAPTION_STEMS)):
         path = figure_dir / path.name
     return path
 
@@ -362,7 +364,8 @@ def include_bytes_captions(document, source, figure_dir, paper1, *, final=False)
     if not paper1:
         return
     blocks = document["blocks"]
-    assets = {Path(unquote(block["c"][0]["c"][2][0])).name for block in blocks if image_block(block)}
+    has_dc = any(Path(unquote(block["c"][0]["c"][2][0])).stem == BYTES_COMPANION_STEM
+                 for block in blocks if image_block(block))
 
     def add_caption(block, image):
         sidecar = image.with_suffix(".caption.md")
@@ -400,7 +403,7 @@ def include_bytes_captions(document, source, figure_dir, paper1, *, final=False)
         _, alt, (target, _) = block["c"][0]["c"]
         match = FIGURE_CAPTION.match(plain(alt))
         path = Path(unquote(target))
-        if not match or path.name not in BYTES_CAPTION_ASSETS:
+        if not match or path.stem not in BYTES_CAPTION_STEMS:
             continue
         number = match[1]
         image = manuscript_image(source, target, number, figure_dir, paper1)
@@ -412,11 +415,11 @@ def include_bytes_captions(document, source, figure_dir, paper1, *, final=False)
         dc = None
         if image.is_file() and number in {"6", "6a"} and path.name == BYTES_FIGURES["6"]:
             companion = quote(str(path.with_name(BYTES_COMPANION)))
-            if BYTES_COMPANION not in assets:
+            if not has_dc:
                 candidate = manuscript_image(source, companion, "6b", figure_dir, paper1)
                 if candidate.is_file():
                     dc = candidate
-            if number == "6" and (dc is not None or BYTES_COMPANION in assets):
+            if number == "6" and (dc is not None or has_dc):
                 number_rails(alt)
                 # An implicit caption shares its inlines with the alt text.
                 inlines = authored["c"]
