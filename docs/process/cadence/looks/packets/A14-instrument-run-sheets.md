@@ -1,6 +1,6 @@
 # A14a and A14b: `lm-inst-01` stage 1, then stage 2 once. Run sheets, go/no-go lines and notices
 
-**Binds:** RL-242 item 2 (RLD:29684). RL-190 §3.4's order tests (RLD:22452-22456) and §3.6 (RLD:22468-22473). RL-193 §5 items 5, 7, 8 and 9
+**Binds:** RL-244 §B.1 (RLD:30006-30032) and §D.2 item 5 (RLD:30135-30139). RL-190 §3.4's order tests (RLD:22452-22456) and §3.6 (RLD:22468-22473). RL-193 §5 items 5, 7, 8 and 9
 (RLD:23182-23186). RL-230 §6.5, never cut (RLD:28943-28952), and §3.4 (RLD:28691-28700). RL-233 §1.6: the lead
 compares stage 1's evidence with #988's projection span by span, and a difference holds stage 2 (RLD:29170).
 RL-236 §1.5: the positions digest is checked against the stamps notice and stated in the line that starts stage 2
@@ -53,7 +53,7 @@ equal the cold ruling's (A13 §2).
 
 **The projection to compare with.** A02's step-4 projection ran on an earlier draft of the record, before row 7
 and the review. So this comparison uses a projection of the **exact record the final manifest pins**
-(`inputs.record`), made with `project` after the review's canary is gone from the copy (A02/04 §3). Record
+(`inputs.record`), made with `project`. Record
 its invocation, because the projection's spans do not carry the record's digest:
 
 | Provenance | Value |
@@ -108,7 +108,7 @@ once more, immediately before the reservation.
 ### 1.5 The typed go/no-go line (the lead posts it as the item that starts stage 2)
 
 ```text
-GO lm-inst-01 stage2 · manifest ⟨sha256⟩ · cold RL-⟨id⟩ · stage1 artifact ⟨commit⟩ sha256 ⟨⟩, evidence sha256 ⟨⟩ · row stage1_committed ⟨commit⟩ · terminal positions 36 (q ⟨⟩, nq ⟨⟩, dropped ⟨⟩) = cold lists · spans 18/18 equal to #988 projection ⟨sha256⟩ (RL-233 §1.6) · positions_sha256 ⟨⟩ = stamps notice ⟨record sha256⟩ (RL-236 §1.5) · freeze 2 at stage 1: main ⟨commit⟩, coefficients ⟨sha256⟩ (rechecked by stage 2 at the reservation) · host ⟨hw1:…⟩ = row · cutoff for lm-inst-01: ⟨controlling item, from A10 row 9⟩ ⟨deadline PST⟩ = ⟨deadline UTC⟩ · main ⟨sha⟩ = ls-remote
+GO lm-inst-01 stage2 · manifest ⟨sha256⟩ · cold RL-⟨id⟩ · stage1 artifact ⟨commit⟩ sha256 ⟨⟩, evidence sha256 ⟨⟩ · row stage1_committed ⟨commit⟩ · terminal positions 36 (q ⟨⟩, nq ⟨⟩, dropped ⟨⟩) = cold lists · spans 18/18 equal to #988 projection ⟨sha256⟩ (RL-233 §1.6) · positions_sha256 ⟨⟩ = stamps notice ⟨record sha256⟩ (RL-236 §1.5) · freeze 2 at stage 1: main ⟨commit⟩, coefficients ⟨sha256⟩ (rechecked by stage 2 at the reservation) · host ⟨hw1:…⟩ = row · shared cutoff: ⟨controlling item, from A10 row 9⟩ ⟨deadline PST⟩ = ⟨deadline UTC⟩ · main ⟨sha⟩ = ls-remote
 ```
 
 ```text
@@ -120,10 +120,8 @@ NO-GO lm-inst-01 stage2 · ⟨the failed check: 1.4(a)/(b)/(c)/(d) or a precondi
 ### 2.1 Preconditions
 
 - [ ] The GO line of §1.5 is on `main`.
-- [ ] The controlling cutoff item for `lm-inst-01` is on `main` before this reservation (RLD:28695), and recorded
-      in A10 row 9: ⟨item⟩, ⟨deadline⟩. RS713 names 2026-12-14 23:59:59 PST. Only Ed's words in RUN_STATE move a
-      cutoff, and only for a look whose reservation has not been made (RLD:28699). So once this reservation is
-      made, this look's cutoff is fixed.
+- [ ] Record the shared cutoff item before the reservation (A10 row 9). RS713 sets 2026-12-14 23:59:59 PST (2026-12-15T07:59:59Z).
+      Ed can move the date in RUN_STATE before reservation and before the first executor read of either look begins (RLD:29910, 30032).
 - [ ] Host state as in §1.1. Nothing else loads the machine for the run (RLD:21024). An interruption spends the id.
 - [ ] No `RESTRICTED/` and no `PUBLIC.json` exists for `lm-inst-01` on this host (RLD:19066).
 
@@ -154,48 +152,37 @@ and it publishes `PUBLIC.json` by one exclusive link (worker docstring; RLD:1906
 
 ## 3. Publish and verify on main
 
-The lead verifies publication immediately. B23 §1 decides the paired first-print inclusion
-after the later controlling cutoff (RLD:28695-28700, 29684). The ON-MAIN notices support the
-execution chain before that deadline.
+The lead verifies publication immediately. B23 §1 checks first-print inclusion
+after the single cutoff. Publication can proceed before that check.
 
 ### 3.1 Publish notice (the lead posts it when stage 2 exits 0)
 
-Commit `PUBLIC.json` alone on `main` at `public/lm-inst-01/PUBLIC.json`. That is the path `cutoff_state.py` fixes
-for this look, after the precedent of `public/lm-interim-01/PUBLIC.json`. Then post:
+Commit `PUBLIC.json` alone on `main` at `public/lm-inst-01/PUBLIC.json`.
+If the registered layout names another path, also commit the same bytes at this path (RLD:30031).
 
 ```text
-PUBLISHED lm-inst-01 · stage2 exit 0 at ⟨local time PST⟩ on host ⟨hw1:…⟩ · PUBLIC.json sha256 ⟨64 hex⟩ · fields: look_id lm-inst-01, commit ⟨40 hex⟩, manifest_sha256 ⟨⟩, stage1_sha256 ⟨⟩, n_legs ⟨⟩, n_interval_ledger_mismatch ⟨⟩ · committed on main as public/lm-inst-01/PUBLIC.json in ⟨commit⟩ · RESTRICTED/ holds exactly hold.json, turn.json, gain.json, edges.json, stdout, stderr (not listed by any seat; the count is the worker's own check)
+PUBLISHED lm-inst-01 · stage2 began ⟨PST⟩ · exit 0 at ⟨local time PST⟩ on host ⟨hw1:…⟩ · PUBLIC.json sha256 ⟨64 hex⟩ · fields: look_id lm-inst-01, commit ⟨40 hex⟩, manifest_sha256 ⟨⟩, stage1_sha256 ⟨⟩, n_legs ⟨⟩, n_interval_ledger_mismatch ⟨⟩ · committed on main as public/lm-inst-01/PUBLIC.json in ⟨commit⟩ · RESTRICTED/ holds exactly hold.json, turn.json, gain.json, edges.json, stdout, stderr (not listed by any seat; the count is the worker's own check)
 ```
 
 `PUBLIC.json` has these keys and no others: the five RL-190 fields `look_id`, `commit`, `manifest_sha256`,
 `stage1_sha256` and `n_legs` (RLD:22487), plus RL-194b's `n_interval_ledger_mismatch` (RLD:23382), as in
 `lm-inst-01.output.schema.json` at `5b0e53dfc`. They are words, hashes and integers, and no float (RLD:18933).
 
-### 3.2 On-main notice: published, checked right after the publish commit
+### 3.2 On-main notice, right after publication
 
-Set `PUBLIC_SHA256`, `PUBLIC_COMMIT` and `APPROVED_PUBLIC_ARTIFACT` from the
-PUBLISHED notice and its exact approved local artifact. The check hashes that artifact and
-compares regular Git blob IDs at the publication commit and the freshly observed main tip.
-It also verifies the publication commit is on main's history.
+Set `look=lm-inst-01` and `APPROVED_PUBLIC_ARTIFACT` to the exact local artifact from the publication notice.
 
 ```sh
-set -euo pipefail
-test "$(git remote get-url origin)" = https://github.com/mpmdw/JouleWise.git
 git fetch origin main
-TIP=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
-taskpolicy -c utility python3 -I -B docs/process/cadence/looks/packets/cutoff_state.py on-main --look lm-inst-01 \
-  --sha256 "$PUBLIC_SHA256" --tip "$TIP" --repo "$PWD" \
-  --published-in "$PUBLIC_COMMIT" --artifact "$APPROVED_PUBLIC_ARTIFACT"
+test "$(git rev-parse origin/main:public/$look/PUBLIC.json)" = "$(git hash-object "$APPROVED_PUBLIC_ARTIFACT")" && git rev-parse origin/main
 ```
 
-| Exit | Line | Next |
-|---|---|---|
-| 0 | `ON MAIN lm-inst-01 · public/lm-inst-01/PUBLIC.json sha256 ⟨⟩ at main ⟨tip⟩ (= ls-remote) · blob ⟨⟩ · publication commit ⟨⟩ · publication only; not a cutoff decision` | Post the notice below. A15 §0.1 and B22 may start |
-| 1 | `NOT ON MAIN … absent at main ⟨tip⟩` | Confirm the publication commit (§3.1), then check again |
-| 4 | `NO DECISION … · to the chair` | `main` moved between fetch and `ls-remote` (fetch again), or the path holds other bytes, is not a regular file, or a digest, publication commit or Git check failed. Send the exact refusal to the chair |
+Post after both commands succeed. Record the artifact's
+SHA-256 from the publish notice, the matched blob ID and the printed main tip.
+If the check fails, confirm the publication and rerun it.
 
 ```text
-ON-MAIN NOTICE lm-inst-01 · "⟨the tool's ON MAIN line verbatim⟩" · publish commit ⟨commit of §3.1⟩ · feeds A15 §0.1 and B22 · not a cutoff decision
+ON-MAIN NOTICE lm-inst-01 · PUBLIC.json sha256 ⟨64 hex⟩ · blob ⟨id⟩ · main ⟨tip⟩ · publish commit ⟨commit⟩ · feeds A15 §0.1 and B22
 ```
 
 ## 4. Spent and refused notices
@@ -203,7 +190,7 @@ ON-MAIN NOTICE lm-inst-01 · "⟨the tool's ON MAIN line verbatim⟩" · publish
 ### 4.1 Spent (exit 1, or an uncertain start)
 
 ```text
-SPENT lm-inst-01 · stage2 ⟨exit 1 with type name ⟨TypeName⟩ / uncertain: ⟨what was observed⟩⟩ at ⟨PST⟩ on ⟨hw1:…⟩ · RESTRICTED/ exists and stays in place; no PUBLIC.json · the id is never reused (RLD:19074) · next: reproduce without custody (the pinned code on the synthetic world, and stage 2's pre-read path on the real roster); if reproduced, a blind fix, its review, and the chair's one-line admission of a successor id; if not reproduced by ⟨lead's time bound⟩, to the chair, who may open RESTRICTED/stderr under a ruling naming that file · Paper 1: RL-230 S-7 form 4 for this look (B23)
+⟨SPENT / SPENT-UNCERTAIN⟩ lm-inst-01 · stage2 began ⟨PST if known⟩ · ⟨exit 1 with type name ⟨TypeName⟩ / uncertain: ⟨what was observed⟩⟩ at ⟨PST⟩ on ⟨hw1:…⟩ · RESTRICTED/ exists and stays in place; no PUBLIC.json · the id is never reused (RLD:19074) · next: reproduce without custody (the pinned code on the synthetic world, and stage 2's pre-read path on the real roster); if reproduced, a blind fix, its review, and the chair's one-line admission of a successor id; if not reproduced by ⟨lead's time bound⟩, to the chair, who may open RESTRICTED/stderr under a ruling naming that file · Paper 1: confirmed failure takes F; an uncertain start returns to the chair (B23 §2)
 ```
 
 ### 4.2 Refused (exit 2, nothing consumed)

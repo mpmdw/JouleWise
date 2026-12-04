@@ -6,7 +6,7 @@ its owner, its inputs, its terminal observable and the ruling lines that bind it
 field that does not exist yet is a placeholder `⟨…⟩`.
 
 Built 2026-12-04 by an Opus 5.5 builder seat from the Sol planning snapshot of the same day (steps A2/A4–6, A10,
-A11–12, A13, A14a/b, A15+B21, B22, B23). That snapshot numbers steps by RL-230 §6.1 (RLD:28886-28916). RL-242 adopts the v2 packet gates.
+A11–12, A13, A14a/b, A15+B21, B22, B23). That snapshot numbers steps by RL-230 §6.1 (RLD:28886-28916). RL-244 governs the v3 packets.
 
 ## Rules for using these files
 
@@ -29,20 +29,14 @@ A11–12, A13, A14a/b, A15+B21, B22, B23). That snapshot numbers steps by RL-230
 
 ## Cites
 
-- `RLD:n` is a line of `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md` on
-  `audit/2026-11-10-fable` at `2df78df25`. The log is append-only: lines 1-29563 are the same at `64a14f5de` (the
-  first round's pin) and lines 1-29667 at `80b0b0b06`. Lines 1-29548 are byte-identical at `492c636b37`, which the
-  planning snapshot cites. RL-236a is at RLD:29550-29563. RL-240, the "control in, idle noise out" state, is at
-  RLD:29657-29667, and RL-241, S-8's fourth sentence, at RLD:29669-29675. The lead ruled both for the research lead
-  on 2026-12-04, and both are pending Mythos 5.2's batch review after 2026-12-07 21:00 PST.
-  RL-242 is at RLD:29677-29692 and carries the same batch review timing.
-- `RS<n>` is RUN_STATE item n on `main` at `1e77a4f71`. RS713 is Ed's Paper 1 cutoff, **2026-12-14 23:59:59 PST**
-  (2026-12-15T07:59:59Z). It is each look's cutoff unless Ed's words in RUN_STATE move it for that look before that
-  look's reservation (RLD:28699). Each look's controlling item is recorded before its own reservation: A10 row 9
-  for the instrument, B22 §1 row 14 for ctl. A look is in if its `PUBLIC.json` is on `main` **at** its deadline,
-  which B23 §1 decides after the later deadline using a paired GitHub receipt (RL-242).
-  A14 and B22 check publication at once with the `on-main` tool. A15 and B22 use the
-  immediate publication evidence.
+- `RLD:n` names a line in `docs/research-audits/2026-11-10-fable/RESEARCH-LEAD-DECISIONS.md`
+  at audit `7cb3950a8`. RL-244 is at RLD:29942-30178. It sets A02's sandboxed copy-in,
+  immediate publication checks and B23's shared cutoff lookup and print forms.
+- `RS<n>` names a public RUN_STATE item. RS713 records the single cutoff **2026-12-14
+  23:59:59 PST (2026-12-15T07:59:59Z)**. Ed may move it by RUN_STATE item only before
+  the first executor read of either look (RLD:29910, 30032). RS721 records main's
+  no-rewrite/no-delete ruleset 28773225, which B23 checks. A14 and B22 verify
+  publication immediately. B23 checks inclusion once after the cutoff.
 - Code on `main` at `1e77a4f71`: `joulewise/cadence_looks/inst01_span_index.py` (PR #988),
   `controls_dc_certificates.py` (PR #985), `controls_run.py` and `scripts/cadence_controls_run.py`. Executor code:
   PR #986 at `5b0e53dfc` (`scripts/cadence_description_run.py`, `joulewise/cadence_looks/description*.py`).
@@ -56,14 +50,14 @@ and before the cold pass.
 
 | Step | Owner | Packet | Binds | Terminal observable |
 |---|---|---|---|---|
-| A2, A4–A6: one input record | Lead assembles, magistrate fills the chain, one fresh Sol 6.2 seat reviews once, one fresh Mythos seat reads once | [`A02-input-record/`](A02-input-record/README.md) | RLD:28892-28896, 28930-28931, 29084-29112, 29150-29171, 29289-29292, 29683 | Reader page ending ACCEPT, with the record's and the page's sha256 |
+| A2, A4–A6: one input record | Lead assembles, magistrate fills the chain, one fresh Sol 6.2 seat reviews once, one fresh Mythos seat reads once | [`A02-input-record/`](A02-input-record/README.md) | RLD:28892-28896, 28930-28931, 29084-29112, 29150-29171, 29289-29292, 30091-30112 | Reader page ending ACCEPT, with the record's and the page's sha256 |
 | A10–A12½: manifest, verifier, rehearsal, stamps-only pass | Lead (detached, named host) | [`A10-A12-prerequisites.md`](A10-A12-prerequisites.md) | RLD:22452-22473, 23337-23348, 29279-29287, 29473-29518 | The pass's notice line, captured verbatim |
 | A13: the cold pass | Chair (fresh seat) | [`A13-cold-pass.md`](A13-cold-pass.md) | RLD:22426-22432, 22463-22466, 28872-28880, 28983, 29479-29482, 29514-29518 | The ruling with its stanza on the audit branch, and `authority/cold.json` |
 | A14a: stage 1 | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §1 | RLD:22452-22456, 23182-23189, 28943-28952, 29168-29171, 29476-29481 | The stage-1 artifact commit, then the `stage1_committed` row commit |
-| A14b: stage 2, once | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §2–§4 | RLD:18933-18935, 19063-19076, 22466, 23370-23382, 28695-28700, 29271-29273, 29479 | `PUBLIC.json` at `public/lm-inst-01/PUBLIC.json` on `main` with its immediate ON-MAIN notice |
+| A14b: stage 2, once | Lead (detached) | [`A14-instrument-run-sheets.md`](A14-instrument-run-sheets.md) §2–§4 | RLD:18933-18935, 19063-19076, 22466, 23370-23382, 28695-28700, 29271-29273, 29479, 30135-30139 | `PUBLIC.json` at `public/lm-inst-01/PUBLIC.json` on `main` with its immediate ON-MAIN notice |
 | A15 + B21: freezing line and ctl bytes | Chair | [`A15-B21-ruling-packet.md`](A15-B21-ruling-packet.md) | RLD:22475-22487, 22513-22533, 23887-23908, 28934, 29303 | One ruling with two separable sections, or a typed `ctl01_withheld` |
-| B22: the ctl look, once | Lead / registered analyst (detached) | [`B22-ctl-run-sheet.md`](B22-ctl-run-sheet.md) | RLD:23869-23874, 23893-23907, 23944-23955, 28695-28700, 28909-28914, 28943-28952 | ctl `PUBLIC.json` at `public/lm-ctl-01/PUBLIC.json` and its `published` event on `main`, with its immediate ON-MAIN notice |
-| B23: the figures ruling | Lead, then chair and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29000-29006, 29657-29689 | Both looks' verdicts in the [paired receipt](B23-cutoff-receipt.md) after the later deadline, then the ruling the case selects: both looks named, the instrument only (no ctl read), ctl only under RL-240 (case H), or no number. A case with no prescribed wording goes to the chair |
+| B22: the ctl look, once | Lead / registered analyst (detached) | [`B22-ctl-run-sheet.md`](B22-ctl-run-sheet.md) | RLD:23869-23874, 23893-23907, 23944-23955, 28695-28700, 28909-28914, 28943-28952, 30135-30139 | ctl `PUBLIC.json` at `public/lm-ctl-01/PUBLIC.json` and its `published` event on `main`, with its immediate ON-MAIN notice |
+| B23: the figures ruling | Lead, then chair and Ed | [`B23-figures-ruling.md`](B23-figures-ruling.md) | RLD:28656-28788, 28914, 29973-30089, 30152-30169 | One RUN_STATE item from the four cutoff checks, then the applicable ruling: both in, idle noise in and control out, or neither in |
 
 The chain's observables, in order: ACCEPT/RETURN page → exact-tree admission → verifier, rehearsal and stamps
 notice → cold ruling → committed stage-1 artifact and evidence → `PUBLIC.json` on main → freezing line and ctl bytes
@@ -71,12 +65,12 @@ ruling (or a typed withhold) → ctl `PUBLIC.json` on main → numbers ruling. W
 deadline, or a step refuses, the lead takes the red branch its packet names. Silence proves nothing, and it gives
 no authority to start again.
 
-## Tools beside the packets
+## Packet tool
 
-| Tool | Used in | Tested in |
-|---|---|---|
-| [`A02-input-record/seat_allowlist.py`](A02-input-record/seat_allowlist.py): the exact executing and reader copy manifests and the typed account check | A02/04 §1, A02/07 | `tests/contracts/cadence_looks/test_align_packet_seat_tools.py` |
-| [`cutoff_state.py`](cutoff_state.py): immediate `on-main` publication verification | A14 §3.2, B22 §5.2 | the same, on disposable Git histories |
+[`seat_allowlist.py`](A02-input-record/seat_allowlist.py) builds the exact A02 copy-in
+allowlist and checks the typed path and digest account. The executing seat uses the
+pinned sandbox profile and `inputs/`. The fresh reader uses the launch materials
+and the final record, with the executing seat's copies cleared.
 
 ## Not in these packets
 

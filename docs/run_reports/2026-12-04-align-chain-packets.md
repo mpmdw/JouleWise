@@ -1,5 +1,8 @@
 # ALIGN chain packets for `lm-inst-01` → `lm-ctl-01` → Paper 1 (no values): handoff
 
+> Historical rounds 1–3. The current packet and verification handoff is the
+> [v3 section of the build report](2026-12-04-align-look-packets-v2.md#v3--rl-244-lean-rebuild).
+
 Builder: Opus 5.5, 2026-12-04 (PST). Plan: the Sol planning snapshot of 2026-12-04, steps A2/A4-6, A10, A11-12,
 A13, A14a/b, A15+B21, B22 and B23. Cites: RLD at audit `64a14f5de`; RUN_STATE and code at `main` `1e77a4f71`; the
 executor at PR #986's round-7 head `5b0e53dfc`, which is not admitted.

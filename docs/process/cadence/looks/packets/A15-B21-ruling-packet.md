@@ -7,7 +7,7 @@ line, what is public and what is private (RLD:22477-22487). RL-190 §3.9's null 
 (RLD:22513-22522). RL-190 §3.10, design and bytes (RLD:22526-22533). RL-197 §2-§3 (RLD:23887-23908) and register row 1
 (RLD:23946). RL-187 §3.7's rules (RLD:21797-21802). RL-234 §8's lag caption (RLD:29303) and the ctl anchor count
 (RLD:29307). RL-202 §1.6, §2 and §3 (RLD:25253-25281). RL-230 §6.3 item 5 (RLD:28935). RL-179 rows 26 and 28
-(RLD:18933, 18935). RL-194b (RLD:23382). RL-242 item 2 (RLD:29684).
+(RLD:18933, 18935). RL-194b (RLD:23382). RL-244 §A guard 2 (RLD:29980).
 
 **One ruling, two sections.** Each section stands alone, so that the split variant (§0.2) needs no rewriting. Section I
 is filled from the chair's one restricted read of `lm-inst-01`. Section II is filled from committed bytes only: it
@@ -19,7 +19,7 @@ needs no energy, and it stays **UNSIGNED** text until ctl's final manifest is co
 
 - [ ] `lm-inst-01`'s `PUBLIC.json` is on `main`, with A14 §3.2's ON-MAIN notice: ⟨item⟩. That notice is checked
       right after publication and binds the public SHA-256, Git blob and publication commit.
-      B23 §1 handles first-print inclusion after the later cutoff.
+      B23 §1 handles first-print inclusion after the shared cutoff.
 - [ ] Freeze 2 is in effect (RS614), so the cold pass's stanza is now effective (RLD:22466).
 - [ ] `n_interval_ledger_mismatch` = ⟨⟩. If it is above zero, the chair rules on it first: no number from the look
       is used until then (RLD:23382).
@@ -31,7 +31,7 @@ needs no energy, and it stays **UNSIGNED** text until ctl's final manifest is co
 | Steps 16-20 (B16-B20) at the instrument read | Form |
 |---|---|
 | Complete: ctl's manifest is committed and the step-18 audit is merged | **One ruling**, Sections I and II, with ctl's stanza (RLD:28934) |
-| Not complete | **Ruling 2a**, Section I alone, now. **Ruling 2b**, Section II alone, when they complete. The B23 date moves (RLD:28934). Section II's text is unchanged except for its header |
+| Not complete | **Ruling 2a**, Section I alone, now. **Ruling 2b**, Section II alone, when they complete. The B23 ruling schedule moves (RLD:28934). The cutoff is governed by RL-244 §B.1. Section II's text is unchanged except for its header |
 | `ctl01_withheld` applies (§I.6) | Section I with the withheld event. **No Section II**, and the control is not read (RLD:23895) |
 
 ## Section I. The freezing line for `lm-inst-01`

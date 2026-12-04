@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Derive the exact GNU SHA-256 copy manifest and bind the typed A02 account (RL-242)."""
+"""Derive the exact GNU SHA-256 copy manifest and bind the typed A02 account (RL-244)."""
 from __future__ import annotations
 
 import argparse
@@ -8,8 +8,7 @@ from pathlib import Path
 import re
 import sys
 
-# In the guest, stage this file and the individually admitted imports at their
-# repository-relative locations under source/. This needs no checkout.
+# Resolve the canonical validator from the repository root.
 REPO = Path(__file__).resolve().parents[6]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
@@ -35,7 +34,7 @@ def validate_paths(paths):
     spellings = {}
     for path in paths:
         if not re.fullmatch(PATH, path) or any(part in (".", "..") for part in path.split("/")):
-            raise Refused("manifest path must use ordinary guest-relative components")
+            raise Refused("manifest path must use ordinary inputs-relative components")
         parts = path.split("/")
         for end in range(1, len(parts) + 1):
             name = "/".join(parts[:end])
@@ -106,9 +105,7 @@ def primary_files(record, dirs):
     return primary
 
 
-def staging_manifest(role, record_raw, dirs_raw, support_raw):
-    if role not in ("executing", "reader"):
-        raise Refused("unknown copy-in role")
+def staging_manifest(record_raw, dirs_raw, support_raw):
     record, dirs = launch_inputs(record_raw, dirs_raw)
     support = load_manifest(support_raw)
     if any(not path.startswith(("meta/", "source/")) for path in support):
@@ -117,10 +114,7 @@ def staging_manifest(role, record_raw, dirs_raw, support_raw):
         raise Refused("support must bind the exact launch record")
     if support.get("meta/span-dirs.json") != digest(dirs_raw):
         raise Refused("support must bind the exact span-directory map")
-    if "meta/absent-roots.txt" not in support:
-        raise Refused("support must name the guest absence-check list")
-    if role == "executing":
-        support.update(primary_files(record, dirs))
+    support.update(primary_files(record, dirs))
     validate_paths(support)
     return record, dirs, manifest_bytes(support)
 
@@ -138,9 +132,9 @@ def _chain_same(launch, final):
 
 
 def check_account(record_raw, dirs_raw, support_raw, allow_raw, manifest_sha, final_raw):
-    launch, dirs, expected = staging_manifest("executing", record_raw, dirs_raw, support_raw)
+    launch, dirs, expected = staging_manifest(record_raw, dirs_raw, support_raw)
     if allow_raw != expected or digest(allow_raw) != manifest_sha:
-        raise Refused("executing manifest differs from the derived set or the launch receipt pin")
+        raise Refused("allowlist differs from the derived set or the sandbox_sha256 pin")
     final = si.load_record(final_raw, final=True)
     for key in si.RECORD_KEYS:
         if key in UNREVIEWED:
@@ -168,10 +162,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     sub = parser.add_subparsers(dest="command", required=True)
     build = sub.add_parser("build", allow_abbrev=False)
-    build.add_argument("--role", required=True, choices=("executing", "reader"))
+    build.add_argument("--role", required=True, choices=("executing",))
     check = sub.add_parser("check", allow_abbrev=False)
     check.add_argument("--allowlist", required=True, type=Path)
-    check.add_argument("--manifest-sha256", required=True, help="executing manifest pin from the verified VM receipt")
+    check.add_argument("--manifest-sha256", required=True, help="sandbox_sha256, the allowlist pin in the final record")
     check.add_argument("--files-opened", required=True, type=Path, metavar="FINAL_RECORD")
     for command in (build, check):
         command.add_argument("--launch-record", required=True, type=Path)
@@ -181,7 +175,7 @@ def main(argv=None):
     try:
         inputs = (args.launch_record.read_bytes(), args.span_dirs.read_bytes(), args.support.read_bytes())
         if args.command == "build":
-            _, _, payload = staging_manifest(args.role, *inputs)
+            _, _, payload = staging_manifest(*inputs)
             sys.stdout.buffer.write(payload)
             print(f"manifest sha256 {digest(payload)}", file=sys.stderr)
         else:

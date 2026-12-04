@@ -1,17 +1,13 @@
-"""Exercise the packet tools with fabricated records, payloads and Git histories."""
+"""Exercise the packet allowlist with fabricated records and payloads."""
 
 from copy import deepcopy
-import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
-import tempfile
 import unittest
 from unittest.mock import patch
 
 from joulewise.cadence_looks import custody_pins, inst01_span_index as si
-from tests.git_fixture import init_git_fixture
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / "docs/process/cadence/looks/packets"
@@ -25,7 +21,6 @@ def _load(path):
 
 
 allowlist_tool = _load(PACKET / "A02-input-record/seat_allowlist.py")
-publication_tool = _load(PACKET / "cutoff_state.py")
 digest = allowlist_tool.digest
 encode = lambda doc: json.dumps(doc, sort_keys=True).encode("utf-8")
 
@@ -103,7 +98,7 @@ def synthetic():
     final["review_record"] = dict(
         header=dict(pin_list_sha256=si.canonical_sha256(launch["pins"]),
                     **{key: "a" * 64 for key in si.SEAT_PINS}, seat_model="gpt-6.2-sol", seat_family="openai",
-                    command="synthetic guest commands", date="synthetic date", files_opened=opened),
+                    command="synthetic seat commands", date="synthetic date", files_opened=opened),
         spans=reviewed,
         receipts=[dict(span_id=row["attempt_id"], verdict="admissible",
                        **{key: {"shape": "synthetic", "writer": "scripts/writer.py:1"} for key in si.F_KEYS})
@@ -125,25 +120,22 @@ class Allowlist(unittest.TestCase):
         self.addCleanup(closed_index.stop)
         self.launch = encode(launch)
         self.dirs = encode(dirs)
-        self.support = {"meta/launch-record.json": digest(self.launch), "meta/span-dirs.json": digest(self.dirs),
-                        "meta/absent-roots.txt": digest(b"/Users/edr\n/Volumes/JW-EXT\n")}
+        self.support = {"meta/launch-record.json": digest(self.launch), "meta/span-dirs.json": digest(self.dirs)}
 
     def inputs(self):
         return self.launch, self.dirs, allowlist_tool.manifest_bytes(self.support)
 
-    def build(self, role="executing"):
-        return allowlist_tool.staging_manifest(role, *self.inputs())[2]
+    def build(self):
+        return allowlist_tool.staging_manifest(*self.inputs())[2]
 
     def check(self, final=None, manifest=None, pin=None):
         manifest = self.build() if manifest is None else manifest
         return allowlist_tool.check_account(*self.inputs(), manifest, pin or digest(manifest),
                                             encode(self.final if final is None else final))
 
-    def test_separate_role_manifests(self):
+    def test_exact_copy_in_allowlist(self):
         executing = allowlist_tool.load_manifest(self.build())
-        reader = allowlist_tool.load_manifest(self.build("reader"))
-        self.assertEqual(reader, self.support)
-        self.assertEqual(executing, reader | {p: digest(raw) for p, raw in self.payload.items()})
+        self.assertEqual(executing, self.support | {p: digest(raw) for p, raw in self.payload.items()})
         self.assertEqual(len([p for p in executing if p.endswith("runner_receipt.json")]), 18)
         self.assertEqual(len([p for p in executing if p.endswith("leg_record.json")]), 36)
 
@@ -151,11 +143,9 @@ class Allowlist(unittest.TestCase):
         self.support["restore/extra"] = "f" * 64
         with self.assertRaises(allowlist_tool.Refused):
             self.build()
-        with self.assertRaises(allowlist_tool.Refused):
-            self.build("reader")
 
     def test_support_binds_the_exact_staged_record_and_map(self):
-        for name in ("meta/launch-record.json", "meta/span-dirs.json", "meta/absent-roots.txt"):
+        for name in ("meta/launch-record.json", "meta/span-dirs.json"):
             with self.subTest(name=name):
                 value = self.support.pop(name)
                 with self.assertRaises(allowlist_tool.Refused):
@@ -176,7 +166,7 @@ class Allowlist(unittest.TestCase):
                 allowlist_tool.launch_inputs(self.launch, dirs)
 
     def test_manifest_format_and_collisions(self):
-        one = self.build("reader")
+        one = allowlist_tool.manifest_bytes(self.support)
         for raw in (b"", one[:-1], one + one, b"\n".join(reversed(one.splitlines())) + b"\n"):
             with self.assertRaises(allowlist_tool.Refused):
                 allowlist_tool.load_manifest(raw)
@@ -196,11 +186,11 @@ class Allowlist(unittest.TestCase):
         with self.assertRaises(si.Refused):
             self.check()
 
-    def test_manifest_must_match_receipt_and_derived_bytes(self):
+    def test_manifest_must_match_launch_pin_and_derived_bytes(self):
         with self.assertRaises(allowlist_tool.Refused):
             self.check(pin="c" * 64)
         with self.assertRaises(allowlist_tool.Refused):
-            self.check(manifest=self.build("reader"))
+            self.check(manifest=allowlist_tool.manifest_bytes(self.support))
 
     def test_final_is_bound_to_original_and_exact_map(self):
         final = deepcopy(self.final)
@@ -214,64 +204,18 @@ class Allowlist(unittest.TestCase):
         with self.assertRaisesRegex(allowlist_tool.Refused, "chain"):
             self.check()
 
-
-class Publication(unittest.TestCase):
-    def setUp(self):
-        scratch = tempfile.TemporaryDirectory()
-        self.addCleanup(scratch.cleanup)
-        self.repo = Path(scratch.name)
-        init_git_fixture(self.repo, "-q")
-        self.look = "lm-inst-01"
-        self.path = self.repo / publication_tool.LOOK_PATHS[self.look]
-        self.artifact = self.repo / "approved.json"
-        self.payload = b'{"synthetic":"original"}\n'
-        self.artifact.write_bytes(self.payload)
-        self.c0 = self.commit()
-        self.path.parent.mkdir(parents=True)
-        self.path.write_bytes(self.payload)
-        self.publication = self.commit()
-
-    def git(self, *args):
-        return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=Synthetic", "-c",
-                               "user.email=synthetic@example.invalid", "-c", "commit.gpgsign=false", *args],
-                              check=True, capture_output=True, text=True).stdout.strip()
-
-    def commit(self):
-        self.git("add", "-A")
-        self.git("commit", "-qm", "synthetic")
-        return self.git("rev-parse", "HEAD")
-
-    def verify(self, tip, *, fetched=None, approved_sha=None, published_in=None):
-        self.git("update-ref", publication_tool.MAIN_REF, fetched or tip)
-        return publication_tool.on_main(look=self.look, sha256=approved_sha or digest(self.payload),
-                                        tip=tip, repo=self.repo, published_in=published_in or self.publication,
-                                        artifact=self.artifact)
-
-    def test_both_look_paths_bind_the_publication_commit_and_blob(self):
-        for self.look in publication_tool.LOOK_PATHS:
-            with self.subTest(look=self.look):
-                self.path = self.repo / publication_tool.LOOK_PATHS[self.look]
-                self.path.parent.mkdir(parents=True, exist_ok=True)
-                self.path.write_bytes(self.payload)
-                self.publication = self.git("rev-parse", "HEAD") if self.look == "lm-inst-01" else self.commit()
-                (self.repo / "later").write_text(self.look)
-                tip = self.commit()
-                code, line = self.verify(tip)
-                self.assertEqual(code, 0, line)
-                self.assertIn(f"blob {self.git('rev-parse', f'{tip}:{self.path.relative_to(self.repo)}')}", line)
-                self.assertIn(f"publication commit {self.publication}", line)
-
-    def test_absence_wrong_type_and_wrong_bytes_are_distinct(self):
-        self.path.unlink()
-        absent = self.commit()
-        self.assertEqual(self.verify(absent)[0], 1)
-        self.path.symlink_to(self.artifact)
-        self.assertEqual(self.verify(self.commit())[0], 4)
-        self.path.unlink()
-        self.path.write_bytes(b"different")
-        self.assertEqual(self.verify(self.commit())[0], 4)
-
-    def test_stale_ref_or_unbound_commit_or_digest_refuses(self):
-        self.assertEqual(self.verify(self.publication, fetched=self.c0)[0], 4)
-        self.assertEqual(self.verify(self.publication, published_in=self.c0)[0], 4)
-        self.assertEqual(self.verify(self.publication, approved_sha="a" * 64)[0], 4)
+    def test_other_valid_receipt_directory_refuses(self):
+        launch = json.loads(self.launch)
+        launch_entry = launch["chain"][0]
+        final_entry = self.final["chain"][0]
+        for entry in (launch_entry, final_entry):
+            entry["original_directory"] = si.GONE
+            entry["witnesses"]["original_directory"]["disposition"] = "unavailable"
+        self.launch = encode(launch)
+        self.support["meta/launch-record.json"] = digest(self.launch)
+        review_span = self.final["review_record"]["spans"][0]
+        review_span["receipt_directory"] = f"{review_span['span_id']}-20261119T051501Z"
+        # The canonical record is still valid. Only the launched directory binding can refuse it.
+        si.load_record(encode(self.final), final=True)
+        with self.assertRaisesRegex(allowlist_tool.Refused, "receipt_directory is not the launched one"):
+            self.check()

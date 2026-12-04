@@ -1,6 +1,6 @@
 # 05. Record skeleton: what is still `TODO_*`, who fills it, and from what
 
-**Binds:** RL-230 §6.3 item 1 (RLD:28930). RL-194's record (RLD:23304-23308). RL-194a §2 (RLD:23356-23357).
+**Binds:** RL-244 §C (RLD:30101-30104). RL-230 §6.3 item 1 (RLD:28930). RL-194's record (RLD:23304-23308). RL-194a §2 (RLD:23356-23357).
 RL-232 §1.1 item 1 (three pins, RLD:29088) and §1.2 (what the code keeps, RLD:29095-29101). RL-232 §3 item 5 (a
 final record refuses on any TODO, hold, missing pin, other seat, changed index or hand table off the sample,
 RLD:29122). RL-193 §6 (RLD:23192-23202). RL-190 §3.3 (RLD:22443-22445). RL-234 §7.2 (RLD:29292).
@@ -21,7 +21,7 @@ record file, never into this page.
 | `marker_enc_sha256` | The marker's encrypted-archive digest field | ⟨64 hex⟩, `MISSING` or `NOT IN MARKER` | Cited |
 | `outer_sha256_lines` | The two lines of `<plan>.outer.sha256`, verbatim | ⟨two lines⟩ or `MISSING` | One line carries `sums_sha256`. Cited only (RL-195 §2.2) |
 | `original_directory` | The raw attempt directory's literal name: attempt ID, `-`, UTC stamp | ⟨name⟩, `GONE` or `MISSING` | Row 1 matches the receipt's directory by this name, so the restore keeps it |
-| `witnesses` | For `marker`, `outer_sha256` and `original_directory`: `{source, disposition}` | ⟨source⟩; `agrees`, `contradicts` or `unavailable` | The validator recomputes the disposition. A contradiction is recorded, never dropped, and holds the record. The `original_directory` witness compares this name with the directory the review seat records. Before the review it can only be `unavailable` (or the whole `witnesses` left `TODO_MAGISTRATE`), and it settles after the review (README step 8). Every other `chain` field stays as launched (04 §7) |
+| `witnesses` | For `marker`, `outer_sha256` and `original_directory`: `{source, disposition}` | ⟨source⟩; `agrees`, `contradicts` or `unavailable` | The validator recomputes the disposition. A contradiction is recorded, never dropped, and holds the record. The `original_directory` witness compares this name with the directory the review seat records. Before the review it can only be `unavailable` (or the whole `witnesses` left `TODO_MAGISTRATE`), and it settles after the review (README step 8). Every other `chain` field stays as launched (07 R4) |
 
 Magistrate item text (posted by the lead as a typed item, then filled in the Check):
 
@@ -39,7 +39,7 @@ Fill `chain[*]` of the `lm-inst-01` input record at ⟨record commit⟩ for the 
 | `row7.sample` | `DRAW_SAMPLE`, in index order: the five spans of RLD:29110 | the five attempt IDs |
 | `row7.records` | `06-row7-seed230-checklist.md`: per index span `{span_id, q1, desk_final, hand_table}`, each a `{path, sha256, selector}` | ⟨18 entries⟩ |
 | `review_record.header.brief_sha256` | sha256 of the brief's launch copy (`03`) | ⟨64 hex⟩ |
-| `review_record.header.sandbox_sha256` | sha256 of the executing offline VM receipt (`04` §4, RLD:29683) | ⟨64 hex⟩ |
+| `review_record.header.sandbox_sha256` | sha256 of the allowlist as launched (`04` item 5, RLD:30101) | ⟨64 hex⟩ |
 | `review_record.header.output_sha256` | sha256 of the seat's output file | ⟨64 hex⟩ |
 | `status` | `final`, last, after every other fill | `final` |
 | `todo` | `[]` | `[]` |

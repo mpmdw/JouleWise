@@ -1,5 +1,8 @@
 # 2026-12-04 ALIGN look packets v2 build
 
+> The v2 build below is historical. RL-244 governs the current packets.
+> See [v3 build and review handoff](#v3--rl-244-lean-rebuild).
+
 4 December 2026 · Sol 6.2 builder · draft PR #1006.
 
 The starting head was `cf97edc50d5b5d2c05e003b9848428b04fd6d68d`. RL-242 at audit
@@ -40,3 +43,36 @@ cutoff bracket. This affects B23.
 Next, the lead dispatches the independent Claude-family executing review under
 RL-242 item 5 on the pushed head and records the review and findings in the
 full-tier gate ledger.
+
+## v3 · RL-244 lean rebuild
+
+4 December 2026 · Sol 6.2 builder · PR #1006. Source is RL-244 at audit
+`7cb3950a816fcf110fbb336186e80567e31f19dc`, RLD:29942-30178. This round
+started from `b2f493b19`.
+
+- The packet's one Python tool builds the exact A02 copy-in allowlist and checks
+  the typed account. Sol 6.2 uses the standard `sol_builder` route under the
+  pinned `mythos-seat.sb`. The fresh Mythos reader checks the final record after
+  the executing seat's copies are cleared.
+- A14 and B22 verify publication with the two ruled commands. B23 uses the
+  shared cutoff, the four lookup steps and three ruling skeletons. Its wording
+  and disclosures follow RL-244 §§B and E.
+- Neon's stale A14 reference and broken A02 references are corrected. The new
+  regression test refuses a different valid stamped directory even when the
+  canonical final record correctly says the original directory is gone.
+
+### Acceptance for the independent executing review
+
+RL-244 §D.2 item 8 calls for five checks on the final PR head:
+
+1. The suite passes.
+2. Search the packets for retired machinery and confirm any mention only records retirement.
+3. Run the four lookup steps against main at a past instant and exercise add/remove/re-add
+   in a disposable Git repository.
+4. Compare the quoted sentences byte for byte with the pinned ruling.
+5. Run allowlist build and check on a fabricated record, then verify refusal of an off-list
+   path, a wrong digest and a swapped valid receipt directory.
+
+The scratch build report at `/Volumes/JW-EXT/scratch/sol-align-v2-build-1204/REPORT.md`
+carries the builder's verification and hosted evidence. The independent Claude-family
+executing review and lead's gate dispositions follow this build.

@@ -1,6 +1,6 @@
 # 03. Once-only review brief: `lm-inst-01`'s input record (one fresh executing Sol 6.2 seat)
 
-**Binds:** RL-242 item 1 (RLD:29683). RL-232 §1.1 items 1-3 (RLD:29088-29090) and §2 (RLD:29108-29112). RL-194 conditions 5 and 6
+**Binds:** RL-244 §C (RLD:30091-30112). RL-232 §1.1 items 1-3 (RLD:29088-29090) and §2 (RLD:29108-29112). RL-194 conditions 5 and 6
 (RLD:23301-23302) and its record (RLD:23304-23308). RL-233 §1.7, which says the brief carries RL-233's table
 (RLD:29171). RL-230 §5.2 (the seat, RLD:28865) and §6.3 item 1 (RLD:28930). RL-190 §4 (d) (a fresh seat has no
 context from earlier rounds, RLD:22548).
@@ -12,79 +12,55 @@ context from earlier rounds, RLD:22548).
   nothing before it: no marker, no blank line, no Markdown fence (`docs/contracts/bridge_protocol.md` §1). Fill
   every `⟨…⟩` and launch the seat with exactly those bytes. `review_record.header.brief_sha256` is their sha256
   (RLD:29088). Change nothing between the verbatim markers. Each block is byte-equal to the cited lines of
-  `RESEARCH-LEAD-DECISIONS.md` at audit `a3146cc11`. Check them with `diff` before launch. To cut the copy:
+  `RESEARCH-LEAD-DECISIONS.md` at audit `7cb3950a8`. Check them with `diff` before launch. To cut the copy:
   `awk 'f; /^=== LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===$/ {f = 1}' 03-review-brief.md > ⟨template copy⟩`,
   then fill it. Check the first line of the filled copy too: `head -n 1 ⟨launch copy⟩` prints `BRIDGE_TASK_V1`.
 - **The seat's last two lines** are the bridge envelope, `BRIDGE_REPORT_V1` and one JSON line (contract §2). A
   missing, duplicated, malformed or non-final envelope is a protocol failure, never a success, whatever the prose
   before it says. Then nothing is copied into the record. Whether a once-only review may be launched again is not
   this packet's to decide: ⟨ruling or lead note, with its cite⟩.
-- **Eligibility: settle this before launch (open).** RL-230 §5.2's seat for the input record (RLD:28865):
-  "**a Sol seat**, if a Claude-family seat built the executor"
-  The record's code admits `gpt-6.2-sol` only, and it refuses the executor builder's family, which it fixes as
-  `anthropic` (`inst01_span_index.py`: `RULED_SEAT_MODELS`, `BUILDER_FAMILY`; RL-232 §3 item 5, RLD:29122). Since
-  then, Sol 6.2 built PR #986's rounds 5 to 7 (RL-236a §5-§6, RLD:29558-29559). RL-194's header asks for
-  "the seat's model and family (not the builder's)" (RLD:23308). With an executor built by two families, does a
-  Sol seat still meet that? The chair or the lead confirms it in writing first: ⟨ruling or lead note, with its
-  cite⟩. This packet does not decide it.
+- **Eligibility.** RL-244 §C names Sol 6.2 for this input record (RLD:30108). The validator
+  admits `gpt-6.2-sol` (RL-232 §3 item 5, RLD:29122).
 - **Fresh, executing, once.** No context from PR #988's rounds, from #986's rounds or from an earlier draft of
   this record (RLD:22548). Effort per `.claude/skills/codex/SKILL.md` §Effort selection. Repository
   `WRITE_SCOPE: []`. The seat writes one output file in its own seat directory.
-- **Before launch (04).** Admit the exact copy-in and offline VM receipt. The synthetic rehearsal must
-  have passed its positive and refusal cases. Confirm the Sol seat's eligibility and guest-only execution
-  route, including lead acceptance if using the serial relay. Fill the brief with the verified preflight
-  lines and the guest-relative paths. Use the task frame and terminal envelope for a bridge turn.
-- **Pins the lead records afterwards.** `sandbox_sha256` is the sha256 of the executing VM receipt's exact
-  bytes. `output_sha256` is the sha256 of the seat's output file. Copy it into `review_record` and fill the
-  three pins (RLD:29088, 29683).
+- **Before launch (04).** Verify the copy-in against the exact allowlist. Launch the ordinary
+  sandboxed Sol seat using the route in 04. Fill the brief with the `inputs/` paths.
+- **Pins the lead records afterwards.** `sandbox_sha256` pins the exact launch allowlist and
+  `output_sha256` pins the seat's output file. Copy the result into `review_record` and fill the
+  three pins (RLD:29088, 30101).
 - **Row 6 in this copy.** Row 6 of RL-230 §1.3 (RLD:28602) and RL-232 §2 item 2 (RLD:29111) each name two spans
   and the window they passed on. The copy gives the seat row 6's rule only, so it is not told a result before it
   checks (review finding 7, round 2). The two spans are in the index like any other.
 
 === LAUNCH COPY: THE NEXT LINE IS ITS FIRST ===
 BRIDGE_TASK_V1
-{"TASK_SHAPE": "bounded", "GENRE": "review", "ROLE": "once-only input review seat for lm-inst-01 (RL-194, RL-232, RL-242)",
+{"TASK_SHAPE": "bounded", "GENRE": "review", "ROLE": "once-only input review seat for lm-inst-01 (RL-194, RL-232, RL-244)",
  "OBJECTIVE": "One review_record for lm-inst-01's input record at ⟨record sha256 under review⟩, in RL-232 section 1.2's typed frame",
- "AUTHORITY": ["RESEARCH-LEAD-DECISIONS.md at audit ⟨audit commit⟩: RL-242, RL-232, RL-233 section 1, RL-230 section 1.3, RL-194, RL-194a section 2, RL-184 section 3.3", "this brief"],
+ "AUTHORITY": ["RESEARCH-LEAD-DECISIONS.md at audit ⟨audit commit⟩: RL-244, RL-232, RL-233 section 1, RL-230 section 1.3, RL-194, RL-194a section 2, RL-184 section 3.3", "this brief"],
  "WRITE_SCOPE": [], "BASE_HEAD": "⟨main commit, 40 hex⟩",
- "ACCEPTANCE": ["the VM receipt's two verbatim preflight lines open header.command: COPY-IN OK with the admitted manifest digest, then RESTRICTED ROOTS ABSENT", "every files_opened path and SHA-256 matches the executing manifest", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
+ "ACCEPTANCE": ["every files_opened path and SHA-256 matches the launch allowlist", "the output parses as the typed frame below", "every verdict cites the writer at 2d347f721 by path:line"],
  "VERIFICATION": ["python3 -B -m joulewise.cadence_looks.inst01_span_index validate on the record with your review_record inserted, as a draft"],
  "EARLY_RETURN": ["NEEDS_RULING", "BLOCKED", "FAILED"], "OUTPUT_PROTOCOL": "bridge-report/v1"}
 END_BRIDGE_TASK_V1
 
 You are the once-only review seat for `lm-inst-01`'s input record. You review it once. Your output is copied
-verbatim into the record, and a different seat later checks your account against your sandbox. Judge by the
+verbatim into the record, and a different seat later checks your account against the allowlist. Judge by the
 criteria below as they are written. Re-decide nothing on seeing the files (RL-194 condition 5).
 
 ### Your inputs
 
 | What | Where |
 |---|---|
-| The launch-time record | `/mnt/align/files/meta/launch-record.json`, sha256 `⟨record sha256 under review⟩` |
-| Restore, inventory and row-7 roots | `/mnt/align/files/restore`, `/mnt/align/files/sums`, `/mnt/align/files/evidence` |
-| Exact span-directory map | `/mnt/align/files/meta/span-dirs.json` |
-| Individually staged writer sources and excerpts | `⟨guest paths and source pins⟩`. Cite the original file and line at the pin |
-| Copy-in manifest | `/mnt/align/SHA256SUMS`, sha256 `⟨manifest sha256⟩` |
-| Operator receipt and guest command account | `⟨sandbox_sha256⟩`, `⟨account and command route⟩` |
-
-### Before your first command
-
-The operator verifies copy-in and root absence before dispatch (04 §3), then supplies these two
-lines from the executing receipt:
-
-```text
-COPY-IN OK ⟨manifest sha256⟩
-RESTRICTED ROOTS ABSENT
-```
-
-Match the digest to the launch pin and copy the two lines verbatim at the start of
-`header.command`. Follow with each command you ran, in order. If either line or its binding
-fails, stop before opening any evidence. Return `NEEDS_RULING` using the four fields and terminal
-envelope below. The command account runs only as guest `align`.
+| The launch-time record | `inputs/meta/launch-record.json`, sha256 `⟨record sha256 under review⟩` |
+| Restore, inventory and row-7 roots | `inputs/restore`, `inputs/sums`, `inputs/evidence` |
+| Exact span-directory map | `inputs/meta/span-dirs.json` |
+| Individually staged writer sources and excerpts | `⟨inputs/ paths and source pins⟩`. Cite the original file and line at the pin |
+| Launch allowlist | `⟨allowlist path⟩`, sha256 `⟨sandbox_sha256⟩` |
 
 ### What you may open
 
-RL-242 item 1 (RLD:29683) supplies the amended boundary. Open only the named inputs from the verified
+RL-244 §C (RLD:30091-30112) supplies the amended boundary. Open only the named inputs from the verified
 read-only image. Under its three evidence roots take only the receipts, rostered leg records,
 inventories and the row-7 files individually listed in the manifest. Never open a stream, other
 bundle member, `power_trace.csv`, `events.jsonl`, `hazards/` or `RESTRICTED/`. Record every evidence
@@ -193,7 +169,7 @@ members. The lead copies it verbatim into the record's `review_record`.
    "pin_list_sha256": "<canonical sha256 of the record's pins: sorted keys, no spaces, UTF-8>",
    "brief_sha256": "TODO_REVIEW_SEAT", "sandbox_sha256": "TODO_REVIEW_SEAT", "output_sha256": "TODO_REVIEW_SEAT",
    "seat_model": "gpt-6.2-sol", "seat_family": "openai",
-   "command": "<the two receipt preflight lines, then each guest command you ran in order>",
+   "command": "<each command you ran, in order>",
    "files_opened": [{"root": "restore|sums|evidence", "path": "<relative>", "sha256": "<64 hex>"}, ...],
    "date": "<date output at the end of your work>"},
  "spans": [ per index span, in index order:
@@ -221,7 +197,7 @@ members. The lead copies it verbatim into the record's `review_record`.
 
 ### Your final report (bridge-report/v1)
 
-One page with the two VM receipt preflight lines; the counts of spans with all rows `pass`, of `admissible`
+One page with the counts of spans with all rows `pass`, of `admissible`
 receipts, of agreeing sources and of agreeing hand tables; each hold as `<span> <what>: <shape>`; your Read /
 Checked myself / Not checked; and your blind status, stating that no file outside the allowlist was opened under
 any root.
@@ -229,10 +205,10 @@ any root.
 When you return `NEEDS_RULING`, the page is instead a ruling request with exactly these four fields
 (`docs/contracts/bridge_protocol.md` §3), each short:
 
-- `Question`: the one decision the lead must make. For a VM hold, name the missing or contradictory receipt evidence.
+- `Question`: the one decision the lead must make.
 - `Options considered`: the material alternatives and what each leads to.
 - `Recommendation`: the option you prefer and why.
-- `Blocked work`: what you did not do. For a VM hold, record that the review stopped before opening evidence.
+- `Blocked work`: what you did not do.
 
 Print no value from any file in these fields either.
 
@@ -244,8 +220,6 @@ repository.
 - **Review finished, output file written:** `status` `DONE`, even when the record holds a hold. A hold is a finding,
   not a failure. `summary` names the output file and its sha256 and the four counts. `verification` lists the
   `validate` run and its result.
-- **VM preflight or receipt hold:** `status` `NEEDS_RULING`, `summary` the failed check,
-  `flags` `["vm_preflight_hold"]`, and the four-field ruling request above.
 - **Something you cannot judge by the criteria as written:** `status` `NEEDS_RULING`, with the four-field ruling
   request above. Write no output file.
 - **A file or tool you need is missing or refused:** `status` `BLOCKED`, with the path's root and shape. Print no

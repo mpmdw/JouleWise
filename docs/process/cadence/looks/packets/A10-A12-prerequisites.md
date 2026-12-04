@@ -21,7 +21,7 @@ report at the admitted head.
 | 6 | `docs/process/cadence/looks/lm-inst-01-DEVIATIONS.md` | RL-234 §8's five rows, plus the piece-1 section, verbatim (RLD:29294-29301, 29508-29512) | ⟨deviations sha256⟩ |
 | 7 | The `committed` ledger row in `LOOKS.json` | `execution_host` is the named host's own `host-id` output, never typed from a note (RLD:21002). The executor requires it from `committed` on | ⟨`hw1:` + 64 hex⟩ |
 | 8 | Copy attestation, `authority/copy.json` | `verified` true; binds `receipt_commit` and `execution_host` (`scoring_sources`) | ⟨attestation sha256⟩ |
-| 9 | Ed's cutoff item, before `lm-inst-01`'s stage-2 reservation (RLD:28695) | RS713 names 2026-12-14 23:59:59 PST. Ed's own words in RUN_STATE may move it for this look only before this look's reservation (RLD:28699). The controlling item is the last such one before the reservation. Record it here before reserving; B23 §1 reads it | ⟨controlling item, its time, and the reservation's time⟩ |
+| 9 | Shared Paper 1 cutoff, recorded before the instrument's stage-2 reservation | RS713 sets 2026-12-14 23:59:59 PST (2026-12-15T07:59:59Z). Ed can move it only by a new RUN_STATE item before reservation and the first executor read of either look begins. B23 §1 uses that single cutoff (RLD:29910, 30032) | ⟨item, cutoff UTC, reservation time⟩ |
 
 The cold packet also carries two lists, kept separate (RLD:22432): **dropped** ⟨ids and reasons from stage 1's
 census, or the census's own line that the list is empty⟩ and **not qualified** ⟨ids and reasons from the ruled
