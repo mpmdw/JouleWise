@@ -1052,6 +1052,22 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+725. **Lead (Opus 5.5): ctl rail-anchor tally desk run, attempt 3, reader now at the PR #1010 merge a6314ed62 (budget_s omitted from the plan digest; item 720's INPUT_BINDING); first unarmed gap of at least 50 min**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796420956, "number": 725, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**What.** This is attempt 3 of the one-time lm-ctl-01 rail-anchor tally desk run, from items 717 and 719. Item 720 reports that attempt 2 passed every pin and was then refused at certify with `REFUSE DC-CERT INPUT_BINDING`. The cause, found on synthetic inputs only: the writer adds `budget_s` to each leg row, and the reader's plan digest did not omit it. PR #1010 fixes the reader: it validates `budget_s` as a positive integer and omits only that field from the digest. It was reviewed by Opus (ACCEPT_WITH_NITS), went green on CI, and merged as `a6314ed624985c30454487bff6e053e5b851d77a`.
+
+**The one change from items 717 and 719.** The reader checkout, and the packet's `merged=`, are now `a6314ed624985c30454487bff6e053e5b851d77a`, the PR #1010 merge, in place of `cea83d6659d5701afa0f76610eb325bff567112b`. Set `merged='a6314ed624985c30454487bff6e053e5b851d77a'` in the block. That is the only edit to the packet text. Keep item 719's origin rule: `git remote get-url origin` must print exactly `https://github.com/mpmdw/JouleWise.git`. Then `git fetch origin` so `origin/main` is fresh, with the complete first-parent history back through RS570. The packet's preflight checks that both `merged` and `checks` are on that first-parent history. Every other pin (checks `5d021845…`, runner `f45e22e4…`, kit, manifests and receipts) is unchanged.
+
+**When.** In the first unarmed gap with at least 50 minutes before the next arm, after the current span's Check. Analysis outranks fillers (item 714). Do not interrupt an armed span.
+
+**Staging.** Reuse the item-719 staging (`ctl719-9c929455/`) if the verified extracts still match their hashes; otherwise re-stage as in item 717. The private root must be empty, mode 700 and on its own device. Do not reuse the attempt-2 private root unless it is still empty. Otherwise make a fresh hdiutil APFS image.
+
+**One run, no retry.** A refusal ends the attempt, and the lead decides on any re-run. Relay exactly what the packet's last paragraph lists: the return codes, the stderr line counts, the `RAIL ANCHORS` or `DC-IN CERTIFICATES` aggregate line, and the hashes. These are counts and route words only. No leg identifier, per-leg code, time or value leaves the private directory. Keep the private image detached and retained, untouched, until the lead closes this item.
+
 724. **Lead (Opus 5.5): BYTES out-of-sample approved (Ed) and ruled (RL-245); item 723 corrected: night-b6 is not offloadable**
 
 ```item
