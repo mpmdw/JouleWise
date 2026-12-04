@@ -53,8 +53,8 @@ A rerun on the same inputs rewrites nothing and refuses if any byte would differ
 counts, route words and digests: no leg identifier, per-leg code or time leaves the private directory. The rail
 anchor tally reads the recorded status from the verified metadata at each dispatched position (RL-234 section 8,
 RL-202 section 1.6). It counts undispatched positions as missing. A missing or invalid status on a dispatched leg
-refuses the tally. If any recorded anchor is unknown, the command prints only the complete aggregate tally on
-stdout and refuses certification. Refusals print one closed token on stderr and exit 2.
+refuses the tally. An unknown anchor refuses certification. Any refusal after the tally completes prints the
+aggregate tally on stdout before the closed token on stderr. Refusals exit 2.
 
 Usage, from a checkout at the look's code commit::
 
@@ -370,14 +370,15 @@ def build_pins(source_fd, spans, run_state_text, runner_commit):
 
 
 def build_certificates(source, kit_raw, pins_raw, run_state_text, runner_commit, private, *, checks_commit=None,
-                       synthetic=False):
+                       synthetic=False, rail_anchor_tally=None):
     """``(certificates, routing)``: each dispatched leg's certificate bytes, exactly as stage 1 derives them, and
     the canonical routing document. Reads custody only through the stage-1 builder."""
     from .controls_inputs import make_inputs
 
     _kit_role(kit_raw)
     pins = _checked_pins(pins_raw, run_state_text)
-    rail_anchor_tally = dict(bounded=0, unknown=0, not_bounded=0, missing=0)
+    if rail_anchor_tally is None:
+        rail_anchor_tally = {}
     inputs = make_inputs(absolute(os.fspath(source)), absolute(os.fspath(private)), kit_raw, pins["spans"],
                          runner_commit, synthetic=synthetic, rail_anchor_tally=rail_anchor_tally)
     spans = sorted(inputs.sources.spans.values(), key=lambda span: span["layout_index"])
@@ -662,7 +663,7 @@ def _span_arguments(rows):
     return spans
 
 
-def run(argv, *, synthetic=False):
+def run(argv, *, synthetic=False, rail_anchor_tally=None):
     arguments = _parser().parse_args(argv)
     spans = _span_arguments(arguments.span) if arguments.operation == "pins" else None
     private = _private_directory(arguments.out)
@@ -684,7 +685,7 @@ def run(argv, *, synthetic=False):
             certificates, routing_raw = build_certificates(arguments.source, kit_raw, pins_raw, run_state,
                                                            arguments.runner_commit, arguments.out,
                                                            checks_commit=arguments.checks_commit,
-                                                           synthetic=synthetic)
+                                                           synthetic=synthetic, rail_anchor_tally=rail_anchor_tally)
             _recheck(arguments.out, arguments.source, private, source)
             write_certificates(private[0], certificates, routing_raw)
             return summary(routing_raw)
@@ -695,29 +696,27 @@ def run(argv, *, synthetic=False):
 
 
 def main(argv=None, *, synthetic=False):
-    """Print the routing summary on success or a closed token and, for unresolved anchors, the tally on refusal."""
-    from .controls_inputs import RailAnchorRefusal
+    """Print the routing summary, or the completed tally if available followed by the closed refusal token."""
     from .controls_manifest import RosterIdentifierError
 
+    tally = {}
     try:
-        line = run(sys.argv[1:] if argv is None else argv, synthetic=synthetic)
-    except RailAnchorRefusal as error:
-        line = "RAIL ANCHORS " + " ".join(_rail_anchor_fields(error.tally)) + "\n"
-        os.write(1, line.encode("ascii"))
-        os.write(2, f"REFUSE DC-CERT {_token(error)}\n".encode("ascii"))
-        return 2
+        line = run(sys.argv[1:] if argv is None else argv, synthetic=synthetic, rail_anchor_tally=tally)
     except GateRefusal as error:
-        os.write(2, f"REFUSE DC-CERT {_token(error)}\n".encode("ascii"))
-        return 2
+        token = _token(error)
     except RosterIdentifierError:
-        os.write(2, b"REFUSE DC-CERT ROSTER_IDENTIFIER\n")
-        return 2
+        token = "ROSTER_IDENTIFIER"
     except Exception:
         # Never echo an exception: its text could quote a custody byte.
-        os.write(2, b"REFUSE DC-CERT INTERNAL\n")
-        return 2
-    os.write(1, line.encode("ascii"))
-    return 0
+        token = "INTERNAL"
+    else:
+        os.write(1, line.encode("ascii"))
+        return 0
+    if tally:
+        line = "RAIL ANCHORS " + " ".join(_rail_anchor_fields(tally)) + "\n"
+        os.write(1, line.encode("ascii"))
+    os.write(2, f"REFUSE DC-CERT {token}\n".encode("ascii"))
+    return 2
 
 
 if __name__ == "__main__":

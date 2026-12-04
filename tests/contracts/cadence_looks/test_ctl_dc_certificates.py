@@ -25,6 +25,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from joulewise.cadence_looks import controls_dc_certificates as certify
+from joulewise.cadence_looks import controls_inputs as inputs
 from joulewise.cadence_looks import controls_reader as reader
 from joulewise.cadence_looks import controls_run as worker
 from joulewise.cadence_looks import controls_time_fields as blind
@@ -59,6 +60,13 @@ STRICT_CLI = ("import sys\n"
 # rule alone; test_the_output_must_sit_on_another_volume runs the strict command.
 CLI = STRICT_CLI.replace("raise SystemExit", "command._volumes = lambda *_: None\nraise SystemExit")
 REAL_VOLUMES = certify._volumes
+BOUNDED_TALLY = (b"RAIL ANCHORS rail_anchor.bounded=12 rail_anchor.unknown=0 "
+                 b"rail_anchor_not_bounded=0 rail_anchor_missing=0\n")
+UNKNOWN_ANCHOR = {
+    "status": "unknown", "method": "powermetrics_native_second_rate_aware_set_membership_v1",
+    "reason": "clock_anchor_unresolved", "detail": "native_exact_inputs_unavailable",
+    "trace_fallback_method": "synthetic_fallback",
+}
 
 
 def digest(raw):
@@ -251,6 +259,31 @@ def fake_inputs(*, codes=None, undispatched=(), dc_unfit=()):
 
 
 class DcRoutingTests(TestCase):
+    def test_anchor_tally_counts_undispatched_position_without_reading_metadata(self):
+        undispatched = "L004"
+
+        def terminal(root, check, close_leg, kit_leg, ordinal, *, synthetic):
+            leg = kit_leg["leg_id"]
+            files = {"metadata": {"path": f"{leg}/metadata.json"}, "config": {"sha256": "c" * 64}}
+            return {"g0_released": leg != undispatched, "run_id": f"run-{leg}", "files": files}, None
+
+        def read_metadata(path, entry):
+            leg = path.parent.name
+            self.assertNotEqual(leg, undispatched)
+            return canonical({"run_id": f"run-{leg}", "config_sha256": "c" * 64,
+                              "uncertainty_evidence": {"clock_anchor": {"status": "bounded"}}})
+
+        spans = tuple((roster, {"span_id": span}, (None, [{}] * len(roster), None))
+                      for roster, span in zip((inputs.PILOT, inputs.REMAINDER), SPANS, strict=True))
+        kit = {leg: {"leg_id": leg} for leg in IDS}
+        tally = {}
+        with patch.object(inputs, "_terminal", terminal), patch.object(inputs, "_read", side_effect=read_metadata) as read:
+            terminals, metadata = inputs._collect_rail_anchors(Path("/synthetic"), spans, kit, tally, synthetic=True)
+        self.assertEqual(tally, dict(bounded=11, unknown=0, not_bounded=0, missing=1))
+        self.assertEqual(set(terminals), set(IDS))
+        self.assertEqual(set(metadata), set(IDS) - {undispatched})
+        self.assertEqual(read.call_count, 11)
+
     def test_an_ok_code_that_admission_keeps_out_of_the_dc_fit_still_counts_against_the_quorum(self):
         # Every certificate is ok, yet the blind admission keeps both 128-token legs out of the DC-in fit: DC-in
         # is then left with two levels, and that goes to Ed with no disposition to ask for.
@@ -485,11 +518,7 @@ class DcCertificateTests(TestCase):
     def test_certify_counts_unresolved_anchors_across_both_spans_and_refuses(self):
         def unresolved(root):
             for leg in ("L001", "L012"):
-                self.replace_rail_anchor(root, leg, {
-                    "status": "unknown", "method": "powermetrics_native_second_rate_aware_set_membership_v1",
-                    "reason": "clock_anchor_unresolved", "detail": "native_exact_inputs_unavailable",
-                    "trace_fallback_method": "synthetic_fallback",
-                })
+                self.replace_rail_anchor(root, leg, UNKNOWN_ANCHOR)
 
         world = self.world("unresolved-anchor", unresolved)
         certify.run(world.pins_argv())
@@ -506,6 +535,32 @@ class DcCertificateTests(TestCase):
                 certify.run(world.pins_argv())
                 self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_CHANNELS\n"))
                 self.assertEqual({path.name for path in world.private.iterdir()}, {certify.PINS})
+
+    def test_unknown_anchor_does_not_mask_foreign_metadata_identity(self):
+        def foreign_run(root):
+            self.replace_rail_anchor(root, "L002", UNKNOWN_ANCHOR)
+            span, _, bundle = FROZEN["location"](root, "L007")
+            path = bundle / "metadata.json"
+            metadata = json.loads(path.read_bytes())
+            metadata["run_id"] += "-other-run"
+            FROZEN["dump"](path, metadata)
+            FROZEN["reanchor"](root, span)
+
+        world = self.world("unknown-foreign-run", foreign_run)
+        certify.run(world.pins_argv())
+        self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertEqual({path.name for path in world.private.iterdir()}, {certify.PINS})
+
+    def test_complete_tally_survives_later_binding_refusal(self):
+        def tamper_rails(root):
+            _, _, bundle = FROZEN["location"](root, "L012")
+            path = bundle / "power_trace.csv"
+            path.write_bytes(path.read_bytes() + b"\n")
+
+        world = self.world("later-binding-refusal", tamper_rails)
+        certify.run(world.pins_argv())
+        self.assertEqual(world.cli(world.certify_argv()), (2, BOUNDED_TALLY, b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertEqual({path.name for path in world.private.iterdir()}, {certify.PINS})
 
     def test_each_code_names_what_the_leg_needs(self):
         # Freeze 2's variants for six codes on L002. Its meter_absent variant leaves other legs' streams sampled,
@@ -736,7 +791,7 @@ class DcCertificateTests(TestCase):
         # A certificate that differs from what the inputs give refuses, and nothing is rewritten.
         target = world.private / certify.CERTIFICATES / "L004.json"
         target.write_bytes(target.read_bytes() + b" ")
-        self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertEqual(world.cli(world.certify_argv()), (2, BOUNDED_TALLY, b"REFUSE DC-CERT INPUT_BINDING\n"))
         self.assertTrue(target.read_bytes().endswith(b" "))
 
         # Usage errors never echo an argument.
@@ -966,7 +1021,7 @@ class DcCertificateTests(TestCase):
         # A routing document that does not match refuses before the certificate directory is made.
         routing.write_bytes(b"prior routing bytes")
         routing.chmod(0o600)
-        self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertEqual(world.cli(world.certify_argv()), (2, BOUNDED_TALLY, b"REFUSE DC-CERT INPUT_BINDING\n"))
         self.assertFalse((world.private / certify.CERTIFICATES).exists())
         self.assertEqual(routing.read_bytes(), b"prior routing bytes")
         routing.unlink()
@@ -980,7 +1035,7 @@ class DcCertificateTests(TestCase):
         certificates = world.certificates()
         # A routing document beside an incomplete set refuses, and the set is not completed under it.
         (world.private / certify.CERTIFICATES / "L012.json").unlink()
-        self.assertEqual(world.cli(world.certify_argv()), (2, b"", b"REFUSE DC-CERT INPUT_BINDING\n"))
+        self.assertEqual(world.cli(world.certify_argv()), (2, BOUNDED_TALLY, b"REFUSE DC-CERT INPUT_BINDING\n"))
         self.assertFalse((world.private / certify.CERTIFICATES / "L012.json").exists())
 
         # A write that fails part way, at the last certificate or at the routing document, leaves nothing at the

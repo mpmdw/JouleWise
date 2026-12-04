@@ -508,17 +508,10 @@ class Inputs:
     sources: SourceBindings
 
 
-class RailAnchorRefusal(GateRefusal):
-    """The complete status tally is available even when rail placement is unresolved."""
-
-    def __init__(self, tally):
-        super().__init__("INPUT_CHANNELS")
-        self.tally = tally
-
-
 def _collect_rail_anchors(source, spans, kit, tally, *, synthetic):
     """Bind each terminal and project the recorded anchor status from its verified metadata."""
     terminals, metadata = {}, {}
+    counts = dict(bounded=0, unknown=0, missing=0)
     for ids, check, (_, close_legs, _) in spans:
         root = source / check["span_id"]
         for ordinal, (leg_id, close_leg) in enumerate(zip(ids, close_legs, strict=True)):
@@ -526,7 +519,7 @@ def _collect_rail_anchors(source, spans, kit, tally, *, synthetic):
             terminals[leg_id] = terminal
             position, _ = terminal
             if not position["g0_released"]:
-                tally["missing"] += 1
+                counts["missing"] += 1
                 continue
             files = position["files"]
             raw = _read(root / files["metadata"]["path"], files["metadata"])
@@ -535,11 +528,11 @@ def _collect_rail_anchors(source, spans, kit, tally, *, synthetic):
                      (position["run_id"], files["config"]["sha256"]))
             status = view.get("uncertainty_evidence", {}).get("clock_anchor", {}).get("status")
             _require(status in ("bounded", "unknown"), "INPUT_CHANNELS")
-            tally[status] += 1
+            counts[status] += 1
             metadata[leg_id] = raw
-    tally["not_bounded"] = tally["unknown"]
-    if tally["not_bounded"]:
-        raise RailAnchorRefusal(tally)
+    # Expose the tally only once every fixed position has been checked.
+    tally.update(counts, not_bounded=counts["unknown"])
+    _require(not counts["unknown"], "INPUT_CHANNELS")
     return terminals, metadata
 
 
