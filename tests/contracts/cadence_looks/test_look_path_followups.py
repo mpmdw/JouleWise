@@ -320,6 +320,7 @@ class LookPathFollowupTests(TestCase):
         cls.base = Path(temporary.name).resolve()
         cls.pristine = cls.base / "pristine"
         FROZEN["unpack"](cls.pristine)
+        cls._refusal_scaffold = None
 
     def prepare(self, name, *, role=None, fault=None, configure=None):
         root = self.base / name
@@ -368,6 +369,14 @@ class LookPathFollowupTests(TestCase):
         self.assertEqual(self.invoke(good_world, good_bench, "preflight"), (0, b"", b""))
         return self.private(good_bench)
 
+    def refusal_scaffold(self):
+        # These callers only copy the committed stage and inputs into fresh
+        # fault worlds. Callers that modify the scaffold still build their own.
+        cls = type(self)
+        if cls._refusal_scaffold is None:
+            cls._refusal_scaffold = self.stage_scaffold("shared-refusal-scaffold")
+        return cls._refusal_scaffold
+
     def assert_refuses_at_blind_gates(self, world, bench, scaffold, *, token=CHANNELS,
                                      driver_fault="require_structural_cause"):
         self.assertEqual(self.invoke(world, bench, "stage1", driver_fault), (2, b"", token))
@@ -381,7 +390,7 @@ class LookPathFollowupTests(TestCase):
         self.assert_fresh(world, bench)
 
     def test_roster_refuses_rebound_source_episode_identifier(self):
-        scaffold = self.stage_scaffold("roster-identifier-control")
+        scaffold = self.refusal_scaffold()
         for label in ("19.8375", "18.625"):
             episode_id = f"calibration-ambient_temp_c={label}.txt"
 
@@ -459,7 +468,7 @@ class LookPathFollowupTests(TestCase):
         self.assert_fresh(world, bench)
 
     def test_structural_faults_refuse_stage1_and_preflight_fresh(self):
-        scaffold = self.stage_scaffold("good")
+        scaffold = self.refusal_scaffold()
 
         faults = (
             ("rate-missing", "stream", lambda h, p: h.pop("rate_idx")),
@@ -516,7 +525,7 @@ class LookPathFollowupTests(TestCase):
                 self.assert_refuses_at_blind_gates(world, bench, scaffold)
 
     def test_stream_wire_prerequisites_at_both_blind_gates(self):
-        scaffold = self.stage_scaffold("valid-meter")
+        scaffold = self.refusal_scaffold()
         faults = (
             ("meter-schema", "stream", lambda h, p: h.update(schema="synthetic.unknown")),
             ("late-header", "stream-order", lambda rows: [rows[1], rows[0], *rows[2:]]),
@@ -536,7 +545,7 @@ class LookPathFollowupTests(TestCase):
                 self.assert_refuses_at_blind_gates(world, bench, scaffold)
 
     def test_bundle_and_work_prerequisites_at_both_blind_gates(self):
-        scaffold = self.stage_scaffold("valid-bundle")
+        scaffold = self.refusal_scaffold()
         faults = (
             ("config-cadence", "config", lambda d: d["sampling"].update(power_hz=0)),
             ("rail-manifest-duplicate", "metadata", lambda d: d["device"]["rail_manifest"].append("cpu_power")),
@@ -574,7 +583,7 @@ class LookPathFollowupTests(TestCase):
         self.assert_refuses_at_blind_gates(world, bench, scaffold)
 
     def test_authentication_and_candidate_refusals_at_both_blind_gates(self):
-        scaffold = self.stage_scaffold("valid-auth")
+        scaffold = self.refusal_scaffold()
         wired_faults = (
             ("run-id-mismatch", "metadata", lambda d: d.update(run_id="synthetic-other"), FREEZE),
             ("config-digest-mismatch", "metadata", lambda d: d.update(config_sha256="0" * 64), FREEZE),
@@ -627,7 +636,7 @@ class LookPathFollowupTests(TestCase):
         self.assert_fresh(world, bench)
 
     def test_round3_structural_faults_refuse_fresh_at_three_entry_points(self):
-        scaffold = self.stage_scaffold("round3-scaffold")
+        scaffold = self.refusal_scaffold()
         cases = (
             ("count-sum", overflowing_counts),
             ("count-shape-only", lambda world: overflowing_counts(world, shape_only=True)),
@@ -664,7 +673,7 @@ class LookPathFollowupTests(TestCase):
             self.assert_fresh(world, bench)
 
     def test_native_script_completion_and_clock_bounds_refuse_fresh(self):
-        scaffold = self.stage_scaffold("completion-clock-scaffold")
+        scaffold = self.refusal_scaffold()
 
         def step_complete(world, leg, kind):
             def change(work):
@@ -706,7 +715,7 @@ class LookPathFollowupTests(TestCase):
         self.assert_fresh(world, bench)
 
     def test_native_admission_and_score_wire_faults_refuse_fresh(self):
-        scaffold = self.stage_scaffold("admission-wire-scaffold")
+        scaffold = self.refusal_scaffold()
         cases = (
             ("incomplete-admitted", inconsistent_admission),
             ("incomplete-runtime-copy-mismatch", lambda world: inconsistent_admission(world, copy_flag=True)),
@@ -736,7 +745,7 @@ class LookPathFollowupTests(TestCase):
         self.assertNotIn(b"91827.375", public.read_bytes())
 
     def test_v9_closed_wire_faults_refuse_at_every_entry_point(self):
-        scaffold = self.stage_scaffold("v9-schema-scaffold")
+        scaffold = self.refusal_scaffold()
         midpoint = 2**1024 - 2**970
 
         def drop_step(kind, field):
@@ -854,7 +863,7 @@ class LookPathFollowupTests(TestCase):
                             blind.project_json(registrar.manifest.canonical({kind: changed}), schema, strict=True)
 
     def test_round6_router_and_request_faults_refuse_fresh(self):
-        scaffold = self.stage_scaffold("r6-scaffold")
+        scaffold = self.refusal_scaffold()
         for name, role, fault in (
             ("wide-expert", "episode", lambda ep: ep.update(router_log=routed_expert(100))),
             ("reversed-fallback-rtt", "stream-order", lambda rows: fallback_meter_requests(rows, -100_000_000)),
@@ -932,7 +941,7 @@ class LookPathFollowupTests(TestCase):
                 self.assert_fresh(world, bench)
 
     def test_v10_metadata_extension_faults_refuse_at_every_entry_point(self):
-        scaffold = self.stage_scaffold("v10-extension-scaffold")
+        scaffold = self.refusal_scaffold()
 
         def adapter(kind, field, value, *, absent=False):
             def change(document):
@@ -1609,7 +1618,7 @@ class LookPathFollowupTests(TestCase):
             rejected(episode, source_work, "leg_record_invalid")
 
     def test_round8_missing_and_reordered_steps_refuse_without_a_claim_or_read(self):
-        scaffold = self.stage_scaffold("round8-order-control")
+        scaffold = self.refusal_scaffold()
         for leg in ("L002", "L003", "L006", "L007"):
             for variant in ("missing", "reordered"):
                 def change(work):
@@ -1655,7 +1664,7 @@ class LookPathFollowupTests(TestCase):
         self.assertEqual(observed, analysis.VALUE_DEPENDENT_REASONS)
 
     def test_closing_completed_calls_and_cpu_work_refuse_fresh(self):
-        scaffold = self.stage_scaffold("closing-admitted-control")
+        scaffold = self.refusal_scaffold()
 
         def update_step(kind, field, value):
             def update(work):
