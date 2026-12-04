@@ -70,7 +70,7 @@ class ProseTests(unittest.TestCase):
             ## Abstract
             Table 1 gives 12.50 J, 1.50 × 10⁻³ J/token and 4 J.
             The value is 7.0 J, the limit is 8 W and there were 3,000 requests.
-            The abstract uses 777 items and cites [99].
+            The abstract uses 777 items and cites [99] and fixture-2026-12-04.md.
             ### Context
             An additional value is .25 s.
             ## 1. Introduction

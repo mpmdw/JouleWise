@@ -61,6 +61,7 @@ EXTERNAL_SECTION = re.compile(
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 FENCE = re.compile(r"^[ ]{0,3}(?P<fence>\x60{3,}|~{3,}).*?\n.*?^[ ]{0,3}(?P=fence)[ \t]*$", re.M | re.S)
 LINK_DEST = re.compile(r"(?<=\])\([^()\n]*\)|https?://[^\s<>)]+")
+FILENAME = re.compile(r"(?<![\w/])[.\w/-]+\.(?:md|json|jsonl|py|svg|tsv|csv|txt|toml|yaml|yml)\b", re.I)
 BRACKET_CITATION = re.compile(r"\[\d+(?:\s*[,–-]\s*\d+)*\]")
 CITATION = re.compile(r"\bRL-(\d+[a-z]?)(?!\w)|\bRLD:(\d+)(?:\s*[-–—]\s*(?:L)?(\d+))?", re.I)
 RULING_HEADING = re.compile(r"^#{1,6}\s+(?:\*{1,2})?RL-(\d+[a-z]?)\b", re.M | re.I)
@@ -324,7 +325,7 @@ def numbers(line):
         line = line[:start] + blank(line[start:end]) + line[end:]
     for _, start, end in reversed(list(commits(line))):
         line = line[:start] + blank(line[start:end]) + line[end:]
-    for pattern in (LINK_DEST, BRACKET_CITATION, MODEL, CITATION):
+    for pattern in (LINK_DEST, FILENAME, BRACKET_CITATION, MODEL, CITATION):
         line = pattern.sub(lambda match: blank(match[0]), line)
     dates = list(DATE.finditer(line))
     line = DATE.sub(lambda match: blank(match[0]), line)
