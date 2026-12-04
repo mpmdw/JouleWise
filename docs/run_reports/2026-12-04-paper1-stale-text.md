@@ -8,6 +8,7 @@ the implementation at `f6304fcba` and PR metadata.
 
 - The draft header, §6 fill handoff, §7.5 fill instructions and historical
   variant notes reflect the full BYTES report selected in RUN_STATE item 710.
+  The Tier B Qwen extension citation identifies RUN_STATE item 151.
 - The manuscript identifies the planned rotation, scopes the registered
   estimate eligibility and Table 6 coverage, and distinguishes the meter-only
   replication line from the BYTES boundaries. The BYTES text names the
