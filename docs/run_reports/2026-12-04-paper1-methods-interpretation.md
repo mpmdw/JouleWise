@@ -278,9 +278,25 @@ decisions in that message. Line numbers are this branch's `paper1.md` at the rou
 8. Commit `91b098c` brought `ea68fe4f3`: PR #1012 (X5 pack-wide divisor tool in `scripts/p1_explore.py`) and PR #1010.
    No conflict. PR #1012 added three lines near the top of `scripts/p1_explore.py`, so the paper's comments now
    cite that file's lines on main at `ea68fe4f3` (commit `7c08f60`).
+9. Commit `28850d0` brought `c48502ded`: PR #999, which merged during the round. This PR therefore merges later and
+   resolves the two conflicts:
+   - §1.2: PR #999's chronology is kept verbatim, including its closing clause, and this PR's 4 December clause
+     sits before PR #999's. A source comment records the resolution.
+   - The §5.8/§6 seam: PR #999's §5.8 is kept whole, under this PR's retitled §6 heading.
+   `fill_index.md` was regenerated, and every SVG regenerates byte for byte, including PR #999's Figure 3. On the
+   merged tree:
+   - `fill_check_b5.py` passes, and `licence_check_b5.py` gives the same two findings as main.
+   - `check_markdown.py` finds 0 hard defects, and `build_paper.py` builds the tree with §5.8 once and no old §6
+     title.
+   - FILL markers match main's (49). S8_NEW strings each occur once, and no S8_GONE string is present.
+   - Against main, the consistency checker adds no error and the same six warnings as before: four pending
+     targets, the Table 12 order and the clause date.
+   - 126 tests OK, from these modules: `tests.test_fill_check_b6_pending`, `tests.test_paper1_consistency`,
+     `tests.test_paper1_fill_sources`, `tests.test_ci_docs_only`, `tests.test_d165_rationale_census` and
+     `tests.test_shard_split`.
 
-RUN_STATE.md and TASK_QUEUE.md equal main's bytes. PR #999 and PR #1005 are still open; their conflicts were not
-pre-resolved (see the merge simulation below).
+RUN_STATE.md and TASK_QUEUE.md equal main's bytes. PR #1005 is still open; its conflicts were not pre-resolved
+(see the merge simulation below).
 
 | Finding | Disposition | Where (now) |
 | --- | --- | --- |
@@ -292,11 +308,12 @@ pre-resolved (see the merge simulation below).
 | R6 (LOW), tipping point and curvature sign | **Fixed** in the moved X2 passage and its caption: boundaries per diagnostic and direction, isolated equalities skipped, and the replay adds 2c (`p1_explore.py:336-351`, `:389`, `:298-299` on main). | 1774-1806 |
 | R7 (LOW), Table 12 denominators | **Fixed** with the review's first two cells: Table S1's idle-subtracted USB-C plus signed battery term, and the replication's gross USB-C meter energy (`independent_recompute_b5.py:2043-2118`). | 484 |
 | R8 (MED), B6 checker | **Fixed** by the lead's decision. `PENDING = {'P1-B6-DISCLOSURES'}`, and the guard tuple adds `P1-RELEASE-BYTES` with `fail(f'{fid} is still a placeholder')`. The same failure exists on main, so merging this PR fixes main. New `tests/test_fill_check_b6_pending.py` checks the source statically (it never imports or runs the checker, which reads a custody path): the pending set, the guard tuple and message, every pending id present as a placeholder, and no guarded id present. It failed 3 of 4 before the fix and passes after. The checker itself was not run. | `fill_check_b6.py:1187-1189`, `:1317-1319` |
-| R9 (MED), companion conflicts | **Left to merge time**, as the lead directed: whichever of PR #999 and PR #1005 merges later resolves them. | — |
+| R9 (MED), companion conflicts | **PR #999:** it merged first, so this PR resolved its conflicts in merge 9. **PR #1005:** left to whichever of the two PRs merges later, as the lead directed. | 99, 1137-1190 |
 | R10 (LOW), ledger rows 1 and 5 | **Fixed** by the evidence above. Both rows name this report. | PR body |
 
 **Merge simulation** (`git merge-tree --name-only` against the round-4 head; PR #1005 read at heading level only):
 - PR #999 (`3bcf7d630`): conflicts in `paper1.md` (§1.2 chronology; the §5.7/§5.8/§6 seam) and `fill_index.md`.
+  PR #999 then merged, and merge 9 resolved them.
 - PR #1005 (`f02870350`): conflicts in `paper1.md` (one hunk from §6.9 through the new block to the §7 heading and
   §7.1) and `fill_index.md`. The round-2 review's §7.3 and deviation-log conflicts no longer occur. PR #1005 names
   its Part 2 block with the same words, not as a heading; RL-243 decision 4 asks for the same heading in both parts.
