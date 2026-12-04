@@ -15,7 +15,7 @@ The native reader now accepts the lowercase bundle suffix for the same uppercase
 
 The replay used writer `f45e22e4e`, the issued kit blob from `4937a7256`, and both public attempt names. It stubbed the host, model, soak, clock, rails and meter. The runner, controller and bundle serializers ran unchanged. The two desk commands used a synthetic Check book and waived separate-device and enforced-ownership checks in the local test harness because the authorized scratch path is on one APFS volume mounted with `noowners`.
 
-The contract test exercises seven identifier mutations with updated input bindings, a changed runtime field in the budgeted plan, and an incorrect origin URL. It also compares the desk and stage-1 certificates and writes both stage-1 files against their schemas. The local run used targeted modules under the task's limits. Hosted CI owns the whole-suite gate for this draft.
+The contract test exercises seven identifier mutations with updated input bindings, a changed runtime field in the budgeted plan, and an incorrect origin URL. It also compares the desk and stage-1 certificates and writes both stage-1 files against their schemas. The local run used targeted modules under the task's limits. Hosted CI owns the whole-suite gate for this draft. Its first quick run identified a missing scheduling weight for the new module. The map now records its measured local runtime.
 
 ## Independent review
 
