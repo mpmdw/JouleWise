@@ -258,3 +258,80 @@ second merge of main; merges 3-5 did not change `paper1.md`, and merge 6 changed
 - RL-4.
 
 **Disclosure:** the merge-simulation printout of a PR #995 conflict with main showed one §7.2 line of main's `paper1.md` that PR #991 had filled with the BYTES collection cutoff date. That is merged public text, which I did not seek and did not use. No custody, energy, meter, transcript or unreleased value was read.
+
+## Round 4 (same day): fixes for the round-2 Sol review, and gate-ledger evidence
+
+The lead's message of 13:40 passed on the second independent review, `sol-review-pr998r2-1204`: a fresh executing
+Codex (gpt-6.1-sol) read of head `8423f00bb`, with findings R1-R10. Each is dispositioned below, under the lead's
+decisions in that message. Line numbers are this branch's `paper1.md` at the round-4 head.
+
+**Gate-ledger evidence (rows 1 and 5).**
+- Row 1, independent executing review: `sol-review-pr998-1204` reviewed head `e7e184856` (F1-F11; dispositions in
+  the round-3 table above). `sol-review-pr998r2-1204` reviewed head `8423f00bb` (R1-R10; dispositions below). The
+  lead's delta check of the round-4 head follows these two reviews and is the lead's to record.
+- Row 5, findings dispositioned: the round-3 table (F1-F11) and the round-4 table below (R1-R10).
+- Rows 2 and 3 name the round-4 head in the PR body.
+
+**Branch update.** Two more merges of main, no rebase and no force push:
+7. Commit `738653e` brought `dc3783fd1`: PR #997 (validity and related work, Tables 14, 16 and 17), PR #1006 and
+   PR #1013. No conflict; `fill_index.md` regenerated.
+8. Commit `91b098c` brought `ea68fe4f3`: PR #1012 (X5 pack-wide divisor tool in `scripts/p1_explore.py`) and PR #1010.
+   No conflict. PR #1012 added three lines near the top of `scripts/p1_explore.py`, so the paper's comments now
+   cite that file's lines on main at `ea68fe4f3` (commit `7c08f60`).
+
+RUN_STATE.md and TASK_QUEUE.md equal main's bytes. PR #999 and PR #1005 are still open; their conflicts were not
+pre-resolved (see the merge simulation below).
+
+| Finding | Disposition | Where (now) |
+| --- | --- | --- |
+| R1 (HIGH), RL-243 decision 4 | **Fixed.** One labelled block sits immediately before §7, headed exactly "Exploratory analyses (added in response to review)", with the review's lead-in. It holds the enclosure (definition moved from §4.1, aggregation from §6.2; "always" dropped) and the drift sensitivity (from §6.5), each with its placeholder table, its "Placeholder; exploratory (post hoc, reviewer response)" label and its source comments. §6.5 ends with the one numberless pointer sentence. Table 12 loses the two exploratory rows and their caption sentences. §4.8 and the Table 5 caption no longer point to the drift table. Figure 1a and Appendix D.1 point to D.1 or the block, not to §4.1. The §1.2 chronology clause (this PR's own) now describes the block. The enclosure is scoped to Table 2 cells. | 1727-1807, 1406, 486, 99, 2843 |
+| R2 (HIGH), timing recipe | **Fixed.** §4.2 now defines s as the span of the bracketed wall-minus-monotonic offsets and m as the half-width of the fit's interval for the first record's end, plus s, the stamp resolution and numerical padding, rounded outward. m sets the common trace shift and s also enters g = b + s. An HTML comment quotes the code: `uncertainty_evidence.py:354-372`, `:1311-1328`, `:1360`; `reduce.py:1810-1811`, `:2220`, `:2225`; `independent_recompute_b5.py:230-236`, `:397-398`. The §4 lead-in, notation note, Table 13 (clock, movement and pulse-fit rows), the pulse-bracket paragraph, Table 17's clock row, Appendix A and Figure 1 (panel b, step 2; panel c notes and caption) follow. Figure 1c draws separate ±g ranges for the two first-yield stamps. | 584-605, 437, 492, 628-630, 645, 2547, 2755 |
+| R3 (MED), estimand framing | **Fixed** (accuracy narrowing, lead 12-04; each site carries that source comment). Applied the review's text to the abstract (keeping the italic *attribution floor*, *detection floor* and *dominance ratios*, which the pinned dominance sentence uses), §1.1's question, §1.2's lead-in and its interval and detection-floor bullets, §6.9's closing two sentences and the conclusion's first sentence. The conclusion's S8_NEW sentence is unchanged and occurs once. **Not applied:** the §7.1 causal-hypothesis replacement, a Part 2 region that PR #1005 rewrites. | 30-36, 75-78, 82-91, 1710, 2639 |
+| R4 (MED), floor magnitude and drift cancellation | **Fixed.** §4.5 compares the estimate with the larger paired gate in absolute value (`independent_recompute_b5.py:1533-1535`, `:1692-1697`). §4.3 says removing a run removes its entire quad and that linear-drift cancellation also needs matching mean observation times. The Table 5 caption follows the review's text, except that the model sentence keeps the registered condition (`analysis_plan_block5.md:379`, "independent draws once linear drift has cancelled"); the next sentence states when the cancellation holds. | 716, 671, 1331-1338 |
+| R5 (MED), parser rules | **Fixed.** Table 13's integrity row is the review's text, with code pointers to the capture parser's last-frame drop (`powermetrics.py:2062-2075`), required-field refusals, the clock-evidence rule and the recomputation's parser and usability rule. The cadence row labels §3.1's width slot as the pre-collection probe. Table 17's interval-semantics row says the same. | 623-625, 2546 |
+| R6 (LOW), tipping point and curvature sign | **Fixed** in the moved X2 passage and its caption: boundaries per diagnostic and direction, isolated equalities skipped, and the replay adds 2c (`p1_explore.py:336-351`, `:389`, `:298-299` on main). | 1774-1806 |
+| R7 (LOW), Table 12 denominators | **Fixed** with the review's first two cells: Table S1's idle-subtracted USB-C plus signed battery term, and the replication's gross USB-C meter energy (`independent_recompute_b5.py:2043-2118`). | 484 |
+| R8 (MED), B6 checker | **Fixed** by the lead's decision. `PENDING = {'P1-B6-DISCLOSURES'}`, and the guard tuple adds `P1-RELEASE-BYTES` with `fail(f'{fid} is still a placeholder')`. The same failure exists on main, so merging this PR fixes main. New `tests/test_fill_check_b6_pending.py` checks the source statically (it never imports or runs the checker, which reads a custody path): the pending set, the guard tuple and message, every pending id present as a placeholder, and no guarded id present. It failed 3 of 4 before the fix and passes after. The checker itself was not run. | `fill_check_b6.py:1187-1189`, `:1317-1319` |
+| R9 (MED), companion conflicts | **Left to merge time**, as the lead directed: whichever of PR #999 and PR #1005 merges later resolves them. | — |
+| R10 (LOW), ledger rows 1 and 5 | **Fixed** by the evidence above. Both rows name this report. | PR body |
+
+**Merge simulation** (`git merge-tree --name-only` against the round-4 head; PR #1005 read at heading level only):
+- PR #999 (`3bcf7d630`): conflicts in `paper1.md` (§1.2 chronology; the §5.7/§5.8/§6 seam) and `fill_index.md`.
+- PR #1005 (`f02870350`): conflicts in `paper1.md` (one hunk from §6.9 through the new block to the §7 heading and
+  §7.1) and `fill_index.md`. The round-2 review's §7.3 and deviation-log conflicts no longer occur. PR #1005 names
+  its Part 2 block with the same words, not as a heading; RL-243 decision 4 asks for the same heading in both parts.
+- In each case regenerate `fill_index.md` from the merged manuscript.
+
+**Checks (round 4, local).**
+- `fill_check_b5.py`: PASS.
+- `licence_check_b5.py`: the same two findings as main at `ea68fe4f3` (main L883 and L1135; here at their moved
+  lines); `--self-test` OK.
+- `check_markdown.py`: 0 hard defects.
+- `build_paper.py` (markdown-it-py): exit 0. Six figures are embedded. Table 12 renders 14 rows and Table 13 11. The
+  block heading appears once, before §7.
+- FILL markers: the same multiset as main (49).
+- `build_fill_index.py`: idempotent, and equal to main modulo `paper1.md:N`.
+- `fill_check_b6.py`'s S8_NEW strings each occur once, and its S8_GONE strings are absent (static check).
+- Figure 1: 0 text overflows and 0 overlapping text boxes among 78 texts; the other four SVGs regenerate
+  byte-identically. No renderer was available to view it.
+- `scripts/paper1_consistency.py`: no finding is new relative to the round-3 head, and six are gone: the "always"
+  overclaim lead and five pending-target warnings, because each placeholder table is now referenced only inside
+  the block (119 findings, against 125 at the round-3 head and 113 on main).
+- Tests: `tests.test_fill_check_b6_pending`, `tests.test_paper1_consistency`, `tests.test_paper1_fill_sources`,
+  `tests.test_ci_docs_only`, `tests.test_d165_rationale_census`: 74 OK.
+- Every cited code line was re-read at the round-4 head. Two citations were corrected: `abs(mean) <= floor` is at
+  `:1533`, and the drop rule is at `powermetrics.py:2062-2075`.
+- `git diff --check`: clean.
+- Comment-stripped paragraph diff against the round-3 head: only the dispositioned sites changed.
+- Hosted CI and the paper render on the round-4 head are recorded in the PR body (rows 2 and 3).
+
+**Left, with owners.**
+- Lead: whether the enclosure table extends to the replication sessions (scoped to Table 2 here), and the
+  numbering of the two exploratory tables.
+- PR #1005: §7.1's causal hypotheticals (R3), and its Part 2 block heading.
+- Ed: the title and any further framing; PR #1004's adoption may replace the narrowed sentences.
+
+**Blind (round 4).** As in rounds 1-3. New sources: the round-2 review report; the RL-243 rulings at pin
+`3c04907f3`; code at the cited lines (`uncertainty_evidence.py`, `reduce.py`, `independent_recompute_b5.py`,
+`adapters/powermetrics.py`, `p1_explore.py`); the source of `fill_check_b6.py`, read but not run; PR #1005's
+heading lines only. No custody, energy, power, meter, transcript or unreleased value was read.
