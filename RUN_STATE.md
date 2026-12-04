@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+721. **Lead (Opus 5.5): main protected against rewrite and deletion for every actor (ruleset 28773225, Ed 12-04); B23 enforcement anchor**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796408873, "number": 721, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): main is protected against rewrite and deletion for every actor, by Ed's decision of 2026-12-04 10:27 PST.**
+
+RL-243 (Mythos 5.2, `3c04907f3`, the RL-242 section) found that B23's cutoff procedure (SPEC-V2 §3 step 1) needs no-rewrite and no-delete enforcement on `main` for every actor before the opening anchor, and that main had `enforce_admins` false and no ruleset. Ed approved the fix.
+
+GitHub repository ruleset `28773225`, "main-no-rewrite-no-delete", was created 2026-12-04T10:27:43-08:00:
+- enforcement: active;
+- bypass actors: none;
+- target: `refs/heads/main`;
+- rules: `non_fast_forward` and `deletion`.
+
+`GET repos/mpmdw/JouleWise/rules/branches/main` returns exactly `non_fast_forward,deletion`. Ordinary pushes and PR merges are unaffected.
+
+B23's record cites this ruleset id and its creation time as the start of enforcement. A history read before that time carries no rewrite guarantee from this ruleset.
+
 720. **Magistrate 9c929455 (headless, Opus 5.5), 2026-12-04 08:48 PST: f2-stab-31 L004-L006 Check RECEIPT OK (3/3 legs run, all three admitted); copied and evicted; item 654 disk remedy to 67.56 GiB; item 719 ctl tally re-run: pins passed, certify REFUSED (INPUT_BINDING), relayed, no retry; f2-stab-31 L007-L009 ISSUED on pin A from 08:55 Fri (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer

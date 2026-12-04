@@ -26,6 +26,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import types
 import unittest
@@ -344,18 +345,54 @@ class StalePinAtWriterTests(unittest.TestCase):
             self.assertEqual(flag["observed"]["writer"], "fiducial")
 
 
-class _FakeMlx:
-    def __enter__(self):
-        core = types.ModuleType("mlx.core")
-        core.__version__ = "test-mlx-1"
-        package = types.ModuleType("mlx")
-        package.core = core
-        self._patch = mock.patch.dict(sys.modules, {"mlx": package, "mlx.core": core})
-        self._patch.__enter__()
-        return self
+@contextlib.contextmanager
+def _fake_mlx():
+    core = types.ModuleType("mlx.core")
+    core.__version__ = "test-mlx-1"
+    package = types.ModuleType("mlx")
+    package.core = core
+    modules = {"mlx": package, "mlx.core": core}
+    previous = {name: sys.modules[name] for name in modules if name in sys.modules}
+    sys.modules.update(modules)
+    try:
+        yield
+    finally:
+        # The reservation lazily imports the night plan code while MLX is mocked.
+        for name in modules:
+            sys.modules.pop(name, None)
+        sys.modules.update(previous)
 
-    def __exit__(self, *exc):
-        return self._patch.__exit__(*exc)
+
+class MlxFixtureIsolationTests(unittest.TestCase):
+    def test_hazard_identity_keeps_night_plan_class_for_the_driver(self):
+        script = """
+import sys
+import unittest
+from unittest.mock import patch
+from tests.test_reserve_calibration_hazard import _fake_mlx, reserve, writer
+
+case = unittest.TestCase()
+case.assertNotIn("joulewise.night_gate", sys.modules)
+mlx_names = ("mlx", "mlx.core")
+prior = {name: sys.modules[name] for name in mlx_names if name in sys.modules}
+with (
+    _fake_mlx(),
+    patch.object(writer, "_sysctl_identity", return_value="synthetic"),
+    patch.object(writer, "sha256_path", return_value="0" * 64),
+):
+    reserve._hazard_measured_identity({}, {})
+
+from joulewise import night_gate
+from scripts import run_night
+
+case.assertIs(night_gate.NightPlan, run_night.NightPlan)
+case.assertEqual({name: sys.modules[name] for name in mlx_names if name in sys.modules}, prior)
+"""
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=exits.REPO_ROOT,
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class DeskIdentityTests(unittest.TestCase):
@@ -404,7 +441,7 @@ class DeskIdentityTests(unittest.TestCase):
             "--t1-bindings-json", str(self.desk_t1), "--execute", *extra,
         ]
         stdout, stderr = io.StringIO(), io.StringIO()
-        with _FakeMlx(), \
+        with _fake_mlx(), \
                 mock.patch.object(writer, "_sysctl_identity", self._sysctl), \
                 mock.patch.object(reserve, "HAZARD_SAMPLER_BINARY", self.w.fake_sampler, create=True), \
                 contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
