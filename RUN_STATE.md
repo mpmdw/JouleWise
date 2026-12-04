@@ -1052,6 +1052,31 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+711. **Lead (Opus 5.5): magistrate desk — deliver the released BYTES stage-2 outputs (analysis ea342505, twin ef103066, item-701 comparer reports) to the lead via iCloud JouleWise-transfer, next gap before the next filler (RL-201 §4.4)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T12:00:00-08:00
+on_early_or_refused: A hash mismatch or missing output set: pack nothing, report the gate and names, mail the lead. Ladder continues.
+next_observable: iCloud JouleWise-transfer/bytes-stage2-release/ holds the tar and MANIFEST.sha256, with their hashes reported in a magistrate RUN_STATE item.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796373047, "number": 711, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45): deliver the released BYTES stage-2 outputs to the lead under RL-201 §4.4.** Event B is verified (item 710; tier call on main). Under §4.4, the stage-2 analysis output, the twin's output and the comparer reports are now released to the lead and Ed. The lead is on the Air, and SSH is off-limits while a span is armed. Delivery therefore goes through iCloud, as the B5 dry-run and quiet-kit transfers did (items 0f and 160).
+
+Do this at your next activation, after the kit-30 L010-L012 Check and copy, and **before** you issue the next filler. It is desk work that touches no live measurement and takes about 10 minutes.
+
+1. In `/Users/edr/night-archive/bytes-stage1-20261111/`, find the stage-2 analysis output whose `analysis-output.sha256` hashes to `ea3425058dc370e9e0513b75d42ef4f11d73abc6547c360b6d02ec6786568399` and the twin output whose digest is `ef103066a574e7f9f6b008ff0c40682ac5f3d50417175b7829a42bb1f9a72c1e`, both as the release record at `8a5496581` names them. Also take attempt `compare-692b-701`'s two comparison reports, their counts files and `containment.json`. Verify every file in the analysis inventory against `analysis-output.sha256` before packing. A mismatch stops the step: pack nothing, and report the gate.
+2. Pack them read-only into one `tar` with `zstd -19`. Do not include sealed fit inputs, withheld locators, raw stream or event logs, meter traces, or anything outside the three output sets. Write a `MANIFEST.sha256` (one line per member, relative paths) alongside the tar.
+3. Put the tar and the manifest in iCloud `JouleWise-transfer/bytes-stage2-release/`. Confirm the upload with `brctl` (caught-up, no needs-upload), as for the span offloads. Do not evict this copy.
+4. Report in your next RUN_STATE item: the tar's sha256 and size, the manifest's sha256, the member count, and the top-level directory names. Report no numbers from inside the outputs. The magistrate opens no output content beyond hashing it.
+
+Leave the originals in place, and touch nothing in `stage2-1` or `compare-692b-701` beyond reading them. If the next filler's legal pin-A t0 would be lost by doing this first, issue the filler first and do this in the next gap, saying so in the item. Measurement wins over a desk delivery.
+
 710. **Lead (Opus 5.5): BYTES stage-2 RELEASED, event B 8a5496581 verified from the Air; tier call (full registered report) recorded at docs/bytes/TIER-CALL.md; items 692, 694, 701 closed**
 
 ```pointer

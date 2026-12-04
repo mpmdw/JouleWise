@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "The lead's §4.4 delivery of the BYTES stage-2 outputs and the Part 2 fill PR.",
+  "next_observable": "iCloud JouleWise-transfer/bytes-stage2-release/ holds the tar and MANIFEST.sha256, with their hashes reported in a magistrate RUN_STATE item.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 711,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 710,
@@ -309,13 +315,13 @@
       "status": "ISSUED"
     }
   ],
-  "owner": "lead",
+  "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "710",
+  "source_item": "711",
   "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1797062399,
+    "deadline_epoch_s": 1796500800,
     "observable": "none",
-    "on_early_or_refused": "none"
+    "on_early_or_refused": "A hash mismatch or missing output set: pack nothing, report the gate and names, mail the lead. Ladder continues."
   }
 }
