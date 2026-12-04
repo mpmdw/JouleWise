@@ -484,6 +484,35 @@ class DecisionScenarioTests(unittest.TestCase):
         text = " ".join(record["sentences"])
         self.assertIn("inside the timing allowance of 2.31 J", text)
         self.assertIn(n1.SENTENCE_SCOPE, text)
+        self.assertEqual(record["counts"]["quiet_cpu_unobserved_kept_by_arm"],
+                         {"native": 0, "sync0": 0, "sync1000": 0})
+        self.assertNotIn("was not observed", text)
+
+    def test_unobserved_contention_is_counted_per_arm_and_disclosed(self) -> None:
+        collection = Collection(self.root / "q", 37, 5.0)
+        sync_ids = [rid for rid, row in collection.runs.items() if row["arm"] == "sync1000"][:3]
+        native_id = next(rid for rid, row in collection.runs.items() if row["arm"] == "native")
+
+        def mutate(row: dict) -> dict:
+            if row["arm"] == "sync0" or row["run_id"] in sync_ids:
+                return {**row, "quiet_cpu_ok": None}
+            if row["run_id"] == native_id:  # unobserved but excluded elsewhere: not counted
+                return {**row, "quiet_cpu_ok": None, "output_token_ids_sha256": "0" * 64}
+            return row
+
+        collection.rewrite(mutate)
+        record = collection.analyse()
+        counts = record["counts"]
+        self.assertEqual(counts["kept"], 287)  # null never excludes; the token mismatch does
+        self.assertEqual(counts["kept_by_arm"], {"native": 95, "sync0": 96, "sync1000": 96})
+        self.assertEqual(counts["quiet_cpu_unobserved_kept_by_arm"],
+                         {"native": 0, "sync0": 96, "sync1000": 3})
+        self.assertNotIn("n1.quiet_cpu", counts["exclusions"])
+        expected = n1.SENTENCE_QUIET_CPU_UNOBSERVED.format(
+            n=99, kept=287, native=0, sync0=96, sync1000=3)
+        self.assertIn(expected, record["sentences"])
+        self.assertLess(record["sentences"].index(n1.SENTENCE_SCOPE),
+                        record["sentences"].index(expected))
 
     def test_outside_case(self) -> None:
         record = Collection(self.root / "o", 32, 300.0).analyse()
@@ -594,7 +623,7 @@ class RegistrationConsistencyTests(unittest.TestCase):
         templates = [
             n1.SENTENCE_E1_LEAD, *n1.SENTENCE_E1_TAIL.values(), n1.SENTENCE_E1_NOT_ESTIMABLE,
             n1.SENTENCE_SCOPE, n1.SENTENCE_A0, n1.SENTENCE_E3, n1.SENTENCE_E3_NOT_ESTIMABLE,
-            n1.SENTENCE_E2_VIOLATED, n1.SENTENCE_OS_BUILD,
+            n1.SENTENCE_E2_VIOLATED, n1.SENTENCE_OS_BUILD, n1.SENTENCE_QUIET_CPU_UNOBSERVED,
         ]
         flat = re.sub(r"\s+", " ", self.text)
         for template in templates:

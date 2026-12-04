@@ -178,6 +178,12 @@ SENTENCE_E2_VIOLATED = (
 SENTENCE_OS_BUILD = (
     "N1 ran on macOS build {n1}; Part 1's sessions ran on build {p1}."
 )
+SENTENCE_QUIET_CPU_UNOBSERVED = (
+    "Outside-process CPU load during the pre-start quiet and the gap was not "
+    "observed for {n} of the {kept} kept N1 runs (native {native}, sync0 "
+    "{sync0}, sync1000 {sync1000}); the contention exclusion could not be "
+    "applied to those runs."
+)
 HEADLINE_E1 = {
     "all_within": (
         "N1 found the first-token allocation error inside the timing allowance "
@@ -1506,6 +1512,13 @@ def analyse(
             "exclusions": dict(sorted(exclusion_counts.items())),
             "phase_fallback": sum(1 for run in all_runs if run.row["phase_fallback"]),
             "battery_assist_kept": sum(1 for run in kept if run.row["battery_assist"] is True),
+            # §5.1 item 13: quiet_cpu_ok null (not observed) cannot exclude;
+            # the kept runs it covers are counted per arm and disclosed (§8.1).
+            "kept_by_arm": {arm: sum(1 for run in kept if run.arm == arm) for arm in ARMS},
+            "quiet_cpu_unobserved_kept_by_arm": {
+                arm: sum(1 for run in kept if run.arm == arm and run.row["quiet_cpu_ok"] is None)
+                for arm in ARMS
+            },
         },
         "E1": e1,
         "E2": e2,
@@ -1578,6 +1591,17 @@ def render_sentences(record: Mapping[str, Any]) -> list[str]:
         sentences.append(text)
     if any(cell["word"] != NOT_ESTIMABLE for cell in record["E1"]):
         sentences.append(SENTENCE_SCOPE)
+    unobserved = record["counts"]["quiet_cpu_unobserved_kept_by_arm"]
+    if sum(unobserved.values()):
+        sentences.append(
+            SENTENCE_QUIET_CPU_UNOBSERVED.format(
+                n=sum(unobserved.values()),
+                kept=record["counts"]["kept"],
+                native=unobserved["native"],
+                sync0=unobserved["sync0"],
+                sync1000=unobserved["sync1000"],
+            )
+        )
     e3 = record["E3"]
     if e3["word"] == NOT_ESTIMABLE:
         sentences.append(SENTENCE_E3_NOT_ESTIMABLE.format(reason=e3["reason"]))

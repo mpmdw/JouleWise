@@ -120,7 +120,8 @@ prefill-duration jitter decouples the first-token edge from the start phase.
   close was not clean and fewer than 36 of its 72 runs completed. The decision
   is made from structure (status counts) by a lead item before any N1 analysis.
   The analysis then reads the re-armed attempt's rows file; the failed
-  attempt's rows are retained and listed as a deviation (§12).
+  attempt's rows are retained and listed as a deviation (§12). (Rule confirmed
+  by the lead, 2026-12-04.)
 - **Runner and bands:** runner kind `n1-edge-v1` on the cadence-legs envelope
   (RL-238 decision 3), N1 pin = the merge of the harness PR, planned with ARG
   02:00-02:35, the full fence test and the midday rule like pin A, reserved by a
@@ -132,7 +133,8 @@ prefill-duration jitter decouples the first-token edge from the start phase.
   spans Sat Dec 5 to Mon Dec 7; frozen analysis Tue Dec 8. A slip moves these
   dates, never the inclusion rule (§11). Collection closes at S4's Check or at
   2026-12-10 23:59:59 PST, whichever is first; spans not run by then are
-  absent and the kept minima decide.
+  absent and the kept minima decide. (Close rule confirmed by the lead,
+  2026-12-04.)
 - **Quiet host:** N1 spans follow `[QUIET-MAC]`: the magistrate arms as its
   last act and no agent session is alive during a span.
 
@@ -192,7 +194,10 @@ record supports and hashes. None reads a power value or an energy.
 13. `quiet_cpu_ok` is false (an outside process above 0.05 CPU-s/s in any 10 s
     interval overlapping the pre-start quiet or the gap): `n1.quiet_cpu`. This
     exclusion is load-correlated, so a labelled line re-admits these runs
-    (§7.5).
+    (§7.5). `quiet_cpu_ok` null means not observed. It does not exclude a run.
+    The record counts the kept runs with null per arm
+    (`quiet_cpu_unobserved_kept_by_arm`), and when any exists the analysis
+    prints the unobserved-contention sentence (§8.1) as a limitation.
 
 `phase_fallback` and `battery_assist` are disclosed only.
 
@@ -311,8 +316,9 @@ request the internal edge only moves energy between the two phases.
 
 h = t(1 − 0.05/8, ν)·√V (two-sided, Bonferroni over the 4 cells: familywise
 0.05 under the run-independence model). I_c = β̂_c ± (h + A_id). Threshold τ_c =
-Part 1's published average first-kind timing bound (paper1.md Table S5;
-RL-238 decision 2):
+Part 1's published average first-kind timing bound (paper1.md Table S5,
+"First-kind timing bound" column, main @ 2d5093213; RL-238 decision 2). The
+lead checked the four values against that table on 2026-12-04:
 
 | Cell | Source | τ_c |
 |---|---|---|
@@ -383,8 +389,10 @@ headline (§8.2).
 - β by measured-edge quadrant (four quarter-record bins), against the
   step model in §6.4.
 - Unstratified β per span.
-- Counts: rostered, kept by pair and arm, every exclusion code, fallback count,
-  kept battery-assisted runs, per-stratum and envelope-matched counts.
+- Counts: rostered, kept by pair and arm, kept by arm, every exclusion code,
+  fallback count, kept battery-assisted runs, kept runs with unobserved
+  contention (`quiet_cpu_ok` null) by arm, per-stratum and envelope-matched
+  counts.
 
 ### 7.5 Labelled lines (E1 recomputed; they decide nothing)
 
@@ -410,6 +418,7 @@ In a separate registered experiment on the same laptop and stack (N1), a device-
 - A0 flag, inserted before the final full stop when flagged: ` (prefill identity flagged: synchronization changed prefill energy by {d} J [{lo}, {hi}])`
 - NOT ESTIMABLE: `Phase attribution for the {cell} cell is reported without a measured phase-edge check; N1 could not estimate it ({reason}).`
 - Scope (printed whenever any cell is estimable): `N1 used the same sampler; it identifies the phase split by design, not by an independent instrument at the rail boundary.`
+- Unobserved contention (a limitation; printed whenever any kept run has `quiet_cpu_ok` null; {kept} is all kept runs, the arm counts are kept runs with null): `Outside-process CPU load during the pre-start quiet and the gap was not observed for {n} of the {kept} kept N1 runs (native {native}, sync0 {sync0}, sync1000 {sync1000}); the contention exclusion could not be applied to those runs.`
 - E3 (WITHIN PULSE BOUND, OUTSIDE PULSE BOUND or INDETERMINATE): `Fitted device-synchronized inference edges fell within the session's pulse-derived timing bound in {within} of {n} cases ({word}).`
 - E3 NOT ESTIMABLE: `N1 did not test whether the pulse-derived timing bound covers inference edges ({reason}).`
 - E2 VIOLATED: `In {k} runs the identified phase energy fell outside the fixed-edge enclosure; the timing domain did not contain these edges.`
@@ -437,7 +446,11 @@ E3 fragment:
 So the sixteen registered headlines are the products of the four E1-family
 fragments (WITHIN, OUTSIDE, INDETERMINATE/mixed, NOT ESTIMABLE) and the four E3
 fragments. The per-cell sentences (§8.1) follow the headline in cell order:
-1.7B decode, 1.7B prefill, 8B decode, 8B prefill.
+1.7B decode, 1.7B prefill, 8B decode, 8B prefill. Then come the scope
+sentence, the unobserved-contention sentence, the E3 sentence, the E2
+VIOLATED sentence and the OS-build sentence, each only when its condition
+holds. The unobserved-contention sentence prints wherever N1 E1 sentences
+print.
 
 What each outcome may not be read as (any outcome): a general physical split of
 phase energy; that the held-average is right inside a record; that the timing
@@ -547,7 +560,7 @@ its effect is printed.
 
 | Item | Path | sha256 |
 |---|---|---|
-| Frozen analysis | `joulewise/n1_edge_analysis.py` | `9a87d9557db32f33e707de56df1cf9e068d16e4ae62e3d75a0cd95603c3d60df` |
+| Frozen analysis | `joulewise/n1_edge_analysis.py` | `9499bba2ffb664c9bc72490e5bc6453d2acc460da209532b408191929bf788c6` |
 | Rows schema | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 | Reused enclosure | `scripts/paper/partial_record_enclosure.py` | `0fe7e2dc3c94f03f635e30d925d0f37cf26518341aadc34f95100f3f31d13aee` |
 | Reused reducer | `joulewise/reduce.py` | `7b9c0d28869040229e113ea2d40ecc69966075fd34052fbb51cfaffbd9ff9fcc` |
@@ -590,3 +603,8 @@ Changes made at registration, before any data, with reasons:
    checked by the analysis.
 5. A roster or span departure is disclosed, never a refusal; only invalid rows
    refuse.
+6. Unobserved contention (lead ruling, 2026-12-04 06:42 PST). The harness
+   emits `quiet_cpu_ok` null where the Part 1 runner does not observe outside
+   CPU load, so `n1.quiet_cpu` may never fire. The record counts kept runs with
+   null per arm, and a registered sentence names it as a limitation (§5.1 item
+   13, §7.4, §8.1).

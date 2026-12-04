@@ -19,9 +19,12 @@ Seat: Opus 5.5 builder `op-n1-reg-1204`, 2026-12-04 (PST). Spec: RL-238
 
 | Item | sha256 |
 |---|---|
-| `joulewise/n1_edge_analysis.py` | `9a87d9557db32f33e707de56df1cf9e068d16e4ae62e3d75a0cd95603c3d60df` |
+| `joulewise/n1_edge_analysis.py` | `9499bba2ffb664c9bc72490e5bc6453d2acc460da209532b408191929bf788c6` |
 | `docs/registrations/n1_edge_v1.schema.json` | `62d8ce4a41d6250b58a3c1b424b99989f5111c27549f5f54262066c6ad28a0f3` |
 
+The analysis hash changed in round 2 (lead, 2026-12-04 06:42), which added
+the unobserved-contention count and sentence. The round-1 analysis hash was
+`9a87d9557db32f33e707de56df1cf9e068d16e4ae62e3d75a0cd95603c3d60df`.
 Every hash in §13 matched its file at this handoff: the two above plus the
 reused enclosure, reducer, bundle reader, pulse fit, distributions, identity
 pins and stack lock. The registration's own sha256 is recorded in the seat
@@ -30,7 +33,7 @@ REPORT.md and the PR body, because a file cannot carry its own hash.
 ## Tests
 
 `taskpolicy -c utility python3 -m unittest tests.test_n1_edge_analysis`
-passed 28 tests in about 6 s on the Air, including the 200-design coverage
+passed 29 tests in about 4 s on the Air, including the 200-design coverage
 check and the registration/code consistency tests.
 `tests.test_docs_freshness` passed 31 tests. Hosted CI runs the full shards;
 the new module is picked up by the shard discovery.
@@ -51,7 +54,9 @@ seat's own interim sub-reviews did not finish and returned nothing.
   E3 and E2 NOT ESTIMABLE; E1 is unaffected (RL-238 decision 5).
 - The harness emits `quiet_cpu_ok` and `battery_assist` as `null` where the
   Part 1 runner does not observe them. `null` neither excludes a run nor
-  counts as assisted.
+  counts as assisted. Since round 2, the record counts kept runs with
+  `quiet_cpu_ok` null per arm and prints the registered unobserved-contention
+  sentence as a limitation.
 
 ## Synthetic power-model check
 
@@ -73,41 +78,29 @@ loops the committed simulator and `beta_for_pair`. CI runs the same check at
   - bypass flags are forbidden.
 - The lead's freeze addendum, before S1 arms: the N1 pin, the kit sha256 and
   the run-config paths with their sha256 (registration §13).
-- τ_c verification against paper1.md Table S5. This seat did not open the
-  paper (blinding rule). The values are 1.69, 2.31, 2.39 and 2.41 J, taken
-  from the Opus design report.
 
-## Open questions for the lead
+## Lead answers (2026-12-04 06:42 PST) and what changed
 
-1. **τ_c values.** Please verify 1.69 / 2.31 / 2.39 / 2.41 J against
-   paper1.md Table S5 before S1 arms (registration §7.1). This seat did not
-   open the paper.
-2. **KM003C is descoped from the registered analysis** (§14 change 2). The
-   meter is not used in A_id or E5, because aligning the meter stream is new
-   estimator code that could not be reviewed today. The feed still runs; any
-   meter analysis is exploratory.
-3. **Native strata.** The native arm uses two measured-edge strata (record
-   centre and ends) instead of four quadrants (§14 change 1). With four
-   quadrants, simulation left a quadrant under 2 runs in up to 2.7% of
-   designs, and in 6% when envelope-matched.
-4. **E3 fits the combined CPU+GPU+ANE rails**, the N1 boundary. Part 1's
-   pulse capture fitted the GPU rail (§14 change 3). An undetected fit is
-   excluded from N and counted; above 10% undetected, E3 is NOT ESTIMABLE.
-5. **Collection close (§3.3).** Collection closes at S4's Check or at
-   2026-12-10 23:59:59 PST, whichever comes first. This date is mine; RL-238
-   sets no close date. Please confirm or replace it before S1.
-6. **Span re-arm (§3.3).** At most one span may be re-armed, with its
-   identical roster, if its close was not clean and fewer than 36 of 72 runs
-   completed. A lead item decides this from status counts. The analysis reads
-   one rows file per span.
-7. **Unobserved contention.** The harness emits `quiet_cpu_ok: null` where it
-   cannot observe contention, so `n1.quiet_cpu` may never fire. The record
-   does not count the unobserved runs separately. If the lead wants that
-   count printed, it is a small change to `counts` before the freeze and
-   needs a new analysis sha256.
-8. **Smoke go/no-go items this registration depends on.** Each N1 bundle's
-   anchor must resolve through `_derive_anchor_context`. Each bundle must pair
-   to exactly one prefill and one decode window whose prefill start and
-   decode end equal the row's stamps within 1 µs. Sync arms need ordering
-   blocks with `decode_submissions_before_fence` 0. Token hashes must agree
-   across arms within a cell.
+1. τ_c: the lead checked 1.69 / 2.31 / 2.39 / 2.41 J against paper1.md
+   Table S5 ("First-kind timing bound" column, main @ 2d5093213); all four
+   match. §7.1 now cites that source.
+2. Freeze addendum: the lead files it after the harness PR merges and the
+   kits are built, before S1.
+3. KM003C exploratory, two native strata, E3 on combined rails: these stand.
+4. Collection close (S4's Check or 2026-12-10 23:59:59 PST, whichever first):
+   confirmed; §3.3 says so.
+5. Span re-arm rule: confirmed; §3.3 says so.
+6. Unobserved contention: done. The record now has
+   `counts.kept_by_arm` and `counts.quiet_cpu_unobserved_kept_by_arm`. When
+   any kept run has `quiet_cpu_ok` null, the analysis prints a registered
+   limitation sentence (§5.1 item 13, §7.4, §8.1, §8.2 order, §14 change 6).
+   New test: `test_unobserved_contention_is_counted_per_arm_and_disclosed`.
+   §13 carries the new analysis hash.
+
+## Smoke go/no-go items this registration depends on
+
+Each N1 bundle's anchor must resolve through `_derive_anchor_context`. Each
+bundle must pair to exactly one prefill and one decode window whose prefill
+start and decode end equal the row's stamps within 1 µs. Sync arms need
+ordering blocks with `decode_submissions_before_fence` 0. Token hashes must
+agree across arms within a cell.
