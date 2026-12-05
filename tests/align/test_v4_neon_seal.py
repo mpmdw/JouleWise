@@ -251,5 +251,42 @@ class W1OutputTests(unittest.TestCase):
             self.assertEqual(member, {k: unsealed[member['id']][k] for k in member})
 
 
+class SealRuleTests(unittest.TestCase):
+    """RL-247 round 3: rules of ``rebased`` that the W1 night property test (real writers, JSON views) cannot
+    reach alone. Each fails if its rule is reverted."""
+    T0 = 50_000 * NS
+
+    def test_tuples_and_named_tuples_are_rebased_like_lists(self):
+        # Neon B4: in-memory spans are tuples, and a stamp left absolute in one prints the night's clock.
+        from collections import namedtuple
+        Span = namedtuple('Span', 'start end')
+        t0 = self.T0
+        out = seal.rebased({'registered_span_ns': (t0 + 1, t0 + 2), 'member_span_ns': Span(t0 + 3, t0 + 4),
+                            'gaps_ns': [(t0 + 5, t0 + 6)], 'at_or_before': (t0 + 7, 0.5),
+                            'battery': {'spans': {'member': (t0 + 8, t0 + 9)}}}, t0)
+        self.assertEqual(out, {'registered_span_ns': (1, 2), 'member_span_ns': (3, 4), 'gaps_ns': [(5, 6)],
+                               'at_or_before': (7, 0.5), 'battery': {'spans': {'member': (8, 9)}}})
+        self.assertIs(type(out['member_span_ns']), tuple)
+
+    def test_a_flag_inside_a_benign_record_keeps_only_what_names_it(self):
+        # Neon B2: flag_id hashes the flag's interval; observed and evidence hold the monitor's reads and stamps.
+        t0 = self.T0
+        flag = {'schema_version': 'joulewise.flag.v1', 'flag_id': 'df7bc93b70f197d60365', 'code': 'battery.assist',
+                'family': 'battery', 'klass': 'DISCLOSE', 'blinding': 'public', 'catalog_sha256': 'c' * 64,
+                'scope': {'run_id': 'b1'}, 'source': 'harvest', 'observed': {'smc_reads_below': 3},
+                'evidence': [{'monotonic_ns': t0 + 5}], 'detail': 'x', 'expected': {'limit_ma': 200.0},
+                'emitted': '2026-12-05T00:00:00Z', 'interval': {'monotonic_ns': [t0 + 1, t0 + 2]}}
+        self.assertEqual(seal.rebased({'detail': {'flags': [flag]}}, t0),
+                         {'detail': {'flags': [{k: flag[k] for k in seal.FLAG_VIEW_KEYS}]}})
+
+    def test_a_benign_battery_assist_keeps_its_code_and_coverage(self):
+        # Its per-phase sums are over the 1 Hz SMC reads, so they carry the member's phase on that grid.
+        assist = {'schema': seal.ASSIST_SCHEMA, 'code': 'battery.assist', 'smc_covered': True,
+                  'phases': {'request': {'discharged_energy_j': 10.962, 'voltage_unread_s': 0.0}}}
+        self.assertEqual(seal.rebased({'battery_discharge': assist}, self.T0),
+                         {'battery_discharge': {'schema': seal.ASSIST_SCHEMA, 'code': 'battery.assist',
+                                                'smc_covered': True}})
+
+
 if __name__ == '__main__':
     unittest.main()

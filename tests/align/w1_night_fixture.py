@@ -33,7 +33,8 @@ Clock families (``FAMILIES``):
   8 s: 8 s of RAW moves REALTIME by 8 s + 1953125 ns exactly (no floor remainder in ``anchor_ns``).
 - ``stepped``: REALTIME does not slew within members; between members it steps by the drift accrued since the
   night began (244 ppm, in 1/512 s quanta), and shifts are any multiple of 1/512 s, so members move against the
-  1 Hz SMC grid as well as the 5 s OS and 60 s gauge grids.
+  1 Hz SMC grid as well as the 5 s OS and 60 s gauge grids. The first sealed member's change is whole seconds and
+  a half, so the benign member after it always moves half a period on the SMC grid.
 
 In both families REALTIME minus MONOTONIC at a shifted benign member differs between the two nights.
 """
@@ -324,6 +325,12 @@ def night_pair(seed):
     plans = []
     while len(plans) < 2:
         stalls, extra = sealed(16 * NS), sealed(40 * NS)
+        if plans and family == 'stepped':
+            # The first sealed member changes by whole seconds and a half, so the benign member after it moves half
+            # a period on the 1 Hz SMC grid: that always changes how many reads fall in its 2.5 s discharge.
+            first, o = plans[0], SEALED[0]
+            moved = stalls[o] + extra[o] - first['stalls_ns'][o] - (first['gaps_ns'][o] - base_gaps[o])
+            extra[o] += (NS // 2 - moved) % NS
         plan = {'family': family, 'clocks': clocks, 'slew_ppm': spec['slew_ppm'], 'stalls_ns': stalls,
                 'gaps_ns': {o: base_gaps[o] + extra.get(o, 0) for o, _ in LAYOUT}}
         if not plans or (plan['stalls_ns'], plan['gaps_ns']) != (plans[0]['stalls_ns'], plans[0]['gaps_ns']):

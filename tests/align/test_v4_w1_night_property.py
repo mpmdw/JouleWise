@@ -90,6 +90,11 @@ class W1NightPropertyTests(unittest.TestCase):
             for r in benign:
                 self.assertIn((r, 'battery.assist'), codes)            # DISCLOSE-only
                 self.assertIn((r, 'contention.unmeasured'), codes)     # R22-1 disclosure
+        if plans[0]['family'] == 'stepped':
+            # A benign member moved half a period on the SMC grid: the full record's assist evidence differs.
+            reads = [{f['scope']['run_id']: f['observed']['phases']['request']['smc_reads_below']
+                      for f in built.flags if f['code'] == 'battery.assist'} for built in (a, b)]
+            self.assertNotEqual(reads[0], reads[1])
         self.assertEqual(set(va), {'desk.stdout', 'desk/PILOT.json', 'desk/desk.json', 'triage.stdout',
                                    'triage-record.json', 'thermal.stdout', 'thermal/PILOT.json',
                                    'thermal/RL145_PRINTS.json', 'thermal/THERMAL.md'})
