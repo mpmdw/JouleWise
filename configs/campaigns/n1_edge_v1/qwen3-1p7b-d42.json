@@ -55,8 +55,7 @@
       "floor-calibration",
       "df-condition=df-ph-decode-qwen3-1p7b",
       "calibration-plan-sha256=be24b58af1bb2c62d5199488771155d88ab567dc70f512d70e505f382d431e24",
-      "rep1",
-      "launch_lineage_required"
+      "rep1"
     ]
   }
 }

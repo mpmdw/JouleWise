@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert each Part 1 decode suite's sole rendered prompt to inline text."""
+"""Derive the four N1 configs from Part 1 and write their pinned manifests."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from joulewise.cadence import n1_edge as n1
 from joulewise.provenance import prompt_token_ids_sha256
 from joulewise.schemas import PROMPT_TOKEN_EXPECTATION_SCHEMA, PROMPT_TOKEN_HASH_DOMAIN
 from joulewise.suite import suite_manifest_sha256
@@ -21,7 +22,14 @@ PART1_DECODE = {
     "qwen3-1p7b": "d117fq31p7-df-ph-decode-abs-r01.json",
     "qwen3-8b": "d117fq38-df-ph-decode-abs-r01.json",
 }
+PART1_PREFILL = {
+    "qwen3-1p7b": "d117fq31p7-df-ph-prefill-p2048-abs-r01.json",
+    "qwen3-8b": "d117fq38-df-ph-prefill-p2048-abs-r01.json",
+}
 OUTPUT_DIR = Path("configs/campaigns/n1_edge_v1")
+INPUTS_PATH = Path("n1-edge-inputs.json")
+DERIVATIONS_PATH = OUTPUT_DIR / "derivation_manifest.json"
+LINEAGE_TAG = "launch_lineage_required"
 PROMPT_TOKENS = 42
 TOKENIZERS_VERSION = "0.22.2"
 
@@ -29,6 +37,11 @@ TOKENIZERS_VERSION = "0.22.2"
 def part1_config_path(model: str) -> Path:
     return (Path("configs/campaigns") / f"d117_floor_{model}_v5"
             / "01_phase_decode_absolute" / PART1_DECODE[model])
+
+
+def part1_prefill_config_path(model: str) -> Path:
+    return (Path("configs/campaigns") / f"d117_floor_{model}_v5"
+            / "04_phase_prefill_p2048_absolute" / PART1_PREFILL[model])
 
 
 def load_tokenizer(path: Path, expected_sha256: str):
@@ -42,6 +55,20 @@ def load_tokenizer(path: Path, expected_sha256: str):
         raise ValueError(f"D42 generation requires tokenizers=={TOKENIZERS_VERSION}, found {__version__}")
 
     return Tokenizer.from_str(raw.decode("utf-8"))
+
+
+def without_launch_lineage(config: dict) -> dict:
+    metadata = config["run_metadata"].copy()
+    tags = metadata["tags"].copy()
+    if tags.count(LINEAGE_TAG) != 1:
+        raise ValueError("Part 1 config must carry exactly one campaign launch lineage tag")
+    tags.remove(LINEAGE_TAG)
+    metadata["tags"] = tags
+    return config | {"run_metadata": metadata}
+
+
+def json_bytes(document: dict, *, sort_keys: bool = False) -> bytes:
+    return (json.dumps(document, indent=2, sort_keys=sort_keys) + "\n").encode("utf-8")
 
 
 def render_config(config: dict, suite: dict, tokenizer) -> bytes:
@@ -66,22 +93,55 @@ def render_config(config: dict, suite: dict, tokenizer) -> bytes:
         "token_count": PROMPT_TOKENS,
         "token_ids_sha256": prompt_token_ids_sha256(token_ids),
     }
-    return (json.dumps(config | {"workload_profile": workload}, indent=2) + "\n").encode("utf-8")
+    return json_bytes(without_launch_lineage(config) | {"workload_profile": workload})
+
+
+def pin(path: Path, raw: bytes) -> dict:
+    return {"path": path.as_posix(), "sha256": sha256(raw).hexdigest()}
 
 
 def generate(output_root: Path, tokenizers_root: Path) -> None:
+    inputs, _ = n1.read_inputs(ROOT / INPUTS_PATH)
     generated = {}
+    derivations = {}
     for model in PART1_DECODE:
-        config = json.loads((ROOT / part1_config_path(model)).read_bytes())
+        decode_path = part1_config_path(model)
+        decode_raw = (ROOT / decode_path).read_bytes()
+        config = json.loads(decode_raw)
         suite = json.loads((ROOT / config["workload_profile"]["suite_manifest_ref"]).read_bytes())
         tokenizer = load_tokenizer(
             tokenizers_root / model / "tokenizer.json", config["model"]["tokenizer_json_sha256"],
         )
-        generated[f"{model}-d42.json"] = render_config(config, suite, tokenizer)
-    output = output_root / OUTPUT_DIR
-    output.mkdir(parents=True, exist_ok=True)
-    for name, raw in generated.items():
-        (output / name).write_bytes(raw)
+        prefill_path = part1_prefill_config_path(model)
+        prefill_raw = (ROOT / prefill_path).read_bytes()
+        prefill = json.loads(prefill_raw)
+        if prefill_raw != json_bytes(prefill):
+            raise ValueError(f"cannot preserve the Part 1 config's byte formatting: {prefill_path}")
+        for workload, source, source_raw, derived in (
+            ("D42", decode_path, decode_raw, render_config(config, suite, tokenizer)),
+            ("P2048", prefill_path, prefill_raw, json_bytes(without_launch_lineage(prefill))),
+        ):
+            path = OUTPUT_DIR / f"{model}-{workload.lower()}.json"
+            key = f"{model}/{workload}"
+            generated[path] = derived
+            inputs["configs"][key] = pin(path, derived)
+            derivations[key] = {
+                "part1_config": pin(source, source_raw),
+                "removed_run_metadata_tags": [LINEAGE_TAG],
+            }
+
+    generated[INPUTS_PATH] = json_bytes(inputs, sort_keys=True)
+    # The runner's input schema is closed. Bind the companion record to its
+    # exact bytes instead of adding provenance fields to the runtime manifest.
+    generated[DERIVATIONS_PATH] = json_bytes({
+        "amendment": "docs/registrations/n1_edge_v1.amendment-A1.md",
+        "inputs": pin(INPUTS_PATH, generated[INPUTS_PATH]),
+        "configs": derivations,
+    }, sort_keys=True)
+    for path, raw in generated.items():
+        output = output_root / path
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(raw)
 
 
 def main() -> None:

@@ -2,19 +2,19 @@
   "configs": {
     "qwen3-1p7b/D42": {
       "path": "configs/campaigns/n1_edge_v1/qwen3-1p7b-d42.json",
-      "sha256": "ef9685b36f3035952df8e9ee45fe9860ef703b13e8a6b2cb855c01820a16fcc4"
+      "sha256": "4e3c4dbbd9176593ad373bdc643d8c0c6ec493d0f97a375bc98b3beec8029f1c"
     },
     "qwen3-1p7b/P2048": {
-      "path": "configs/campaigns/d117_floor_qwen3-1p7b_v5/04_phase_prefill_p2048_absolute/d117fq31p7-df-ph-prefill-p2048-abs-r01.json",
-      "sha256": "a04164b37a661728234ec86940f34aa097fc94601e9e8db512e6deb6334aa975"
+      "path": "configs/campaigns/n1_edge_v1/qwen3-1p7b-p2048.json",
+      "sha256": "0b17d19f63b6f431df5c3954772d3ad75db8b58fda005724e15cade5fcb95161"
     },
     "qwen3-8b/D42": {
       "path": "configs/campaigns/n1_edge_v1/qwen3-8b-d42.json",
-      "sha256": "f4766124e8322ee9341ac648984cbb294e12180abb182aa74d138ea9603dfcaf"
+      "sha256": "c9179def7d8a490bc80a68df2dbaa42db6926a9be8a04bdede70ff661edbc314"
     },
     "qwen3-8b/P2048": {
-      "path": "configs/campaigns/d117_floor_qwen3-8b_v5/04_phase_prefill_p2048_absolute/d117fq38-df-ph-prefill-p2048-abs-r01.json",
-      "sha256": "12460a216a042abac6481ec15aa80577e76d23d91e606857bff2fe1435b436e9"
+      "path": "configs/campaigns/n1_edge_v1/qwen3-8b-p2048.json",
+      "sha256": "389167c147df9fddf800260600bc0377af688973bfcd89fa2ec1e3d90bdd419f"
     }
   },
   "part1_os_build": "25G83",

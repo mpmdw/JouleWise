@@ -1,0 +1,45 @@
+{
+  "amendment": "docs/registrations/n1_edge_v1.amendment-A1.md",
+  "configs": {
+    "qwen3-1p7b/D42": {
+      "part1_config": {
+        "path": "configs/campaigns/d117_floor_qwen3-1p7b_v5/01_phase_decode_absolute/d117fq31p7-df-ph-decode-abs-r01.json",
+        "sha256": "3f27b3472d74fe2ca86d8ae9cf7c03c41aebdd7c22b80017f70e2b3c0ee27dbb"
+      },
+      "removed_run_metadata_tags": [
+        "launch_lineage_required"
+      ]
+    },
+    "qwen3-1p7b/P2048": {
+      "part1_config": {
+        "path": "configs/campaigns/d117_floor_qwen3-1p7b_v5/04_phase_prefill_p2048_absolute/d117fq31p7-df-ph-prefill-p2048-abs-r01.json",
+        "sha256": "a04164b37a661728234ec86940f34aa097fc94601e9e8db512e6deb6334aa975"
+      },
+      "removed_run_metadata_tags": [
+        "launch_lineage_required"
+      ]
+    },
+    "qwen3-8b/D42": {
+      "part1_config": {
+        "path": "configs/campaigns/d117_floor_qwen3-8b_v5/01_phase_decode_absolute/d117fq38-df-ph-decode-abs-r01.json",
+        "sha256": "4b7dd9a7788ec31fdbe35ca70ead3d32b6e97275abc7fb90b9f641996809f682"
+      },
+      "removed_run_metadata_tags": [
+        "launch_lineage_required"
+      ]
+    },
+    "qwen3-8b/P2048": {
+      "part1_config": {
+        "path": "configs/campaigns/d117_floor_qwen3-8b_v5/04_phase_prefill_p2048_absolute/d117fq38-df-ph-prefill-p2048-abs-r01.json",
+        "sha256": "12460a216a042abac6481ec15aa80577e76d23d91e606857bff2fe1435b436e9"
+      },
+      "removed_run_metadata_tags": [
+        "launch_lineage_required"
+      ]
+    }
+  },
+  "inputs": {
+    "path": "n1-edge-inputs.json",
+    "sha256": "07cef06416723b262499a87e904482f670ce272695ca9e52621da851bef12775"
+  }
+}

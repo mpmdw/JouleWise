@@ -58,3 +58,24 @@ to issue S0. The harness remains PROVISIONAL.
 - Live S0 and the independent Opus review are pending. After review and
   merge, the lead can rebind the kit and queue to the approved merge pin
   and issue S0 for a qualifying quiet window.
+
+## Round 3 — bundle creation
+
+The independent Opus review found that the Part 1 campaign lineage tag
+caused the bundle writer to refuse all four inputs. The lead's revised
+A1 disposition authorizes its removal from the two inline D42 configs
+and two N1 copies of the Part 1 P2048 `r01` configs.
+
+- The generator preserves the source bytes apart from that tag and its
+  JSON separator. The D42 comparison uses the existing inline files.
+  The P2048 comparison uses the original Part 1 files. The companion
+  manifest records each Part 1 source and binds the runtime input
+  manifest by digest. [Derivation manifest](../../configs/campaigns/n1_edge_v1/derivation_manifest.json)
+- The real bundle writer created a fixture for each of the four pinned
+  configs under the N1 child argv and refused all four controls with the
+  tag restored. The test stubs Git provenance lookup and uses a fake
+  clock and a temporary output root.
+- Ten targeted tests passed with the pinned tokenizer files. Two
+  config and manifest generations agreed byte for byte. The scratch
+  report and PR body record the old and new input, S0 kit, and queue
+  digests. The lead owns the ledger and quiet S0 issuance.
