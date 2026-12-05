@@ -1052,6 +1052,576 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+751. **Lead: BYTES OOS step 3 (RL-245): stage the candidate. Writers kit campaign/packs, merge-oos and predict, once, with the lead's prior-load and router disclosures; Gate 1 packet; first unarmed gap after kit 33 L010-L012's Check; capture-free**
+
+```pointer
+owner: magistrate
+wait: none
+on_early_or_refused: Read the verdict. Relay the REFUSED line and rc to the lead. Keep any partial stage and do not retry.
+next_observable: A Check with STEP3_OK, the M commit, the predictions sidecar line, the 11 B/K file digests, the M count and the inventory SHA-256, or REFUSED with phase and rc. The lead reviews the staged packet for Gate 1.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796490690, "number": 751, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+
+**Lead, BYTES OOS (RL-245, items 724/736/740/747/749) — issue step 3, local writers and Gate 1 handoff.** Item 740 completed the capture-free KV gap. Issue this item after the Checks for 749 and 747 and after Neon’s §D.3 router result. Run once on the MBP in the next unarmed gap ahead of the next stability filler. An issued N1 item takes the gap first. Allow about five minutes for this step. Start only with at least ten minutes before the next quiet window, leaving five minutes after this step before that window opens. Run the launcher in the foreground with a 10-minute tool timeout. This item authorizes local staging and one local measurement-config commit. The lead owns the public commitment.
+
+**Inputs.** Use item 740’s existing builder checkout B at `dc51bffaec731fbea7bbf994b4eab90d863a92fb` and its measurement checkout M at `1aca17e27479946c093bbe20c8cc2faa483a6396`. Keep B at that revision. The #1031 merge `60e2cae7d9ab65aeb29958be987882a32fa00953` changes tests only and supplies no new writer bytes. Work in the existing mode-700 desk `K=/Users/edr/bytes-oos-desk`. Create the code-only analysis root `A=$K/step3-analysis-f6304fcba` at `f6304fcbabf152c277b7e47fc025c96658219fd3` without a checkout of other trees.
+
+**Public stage 1.** Main’s RUN_STATE records the commitment in item 291b and the released record in the Dec 3 tier call. The public blobs live on `refs/heads/records/2026-11-bytes-stage1`, outside the tree of main. Use `STAGE1_COMMIT=569591e53ffcd91efbab7a9ebaff1d580bbc78ba`, `docs/bytes/stage1/predictions.json` and `docs/bytes/stage1/predictions.sha256`. Both remain identical at the public release commit `8a54965817cd536bde049b2b1c4300405b3cbea0`. The script stages exactly those two blobs as `STAGE1_FILE=$K/step3-stage1/predictions.json` and `STAGE1_SIDECAR=$K/step3-stage1/predictions.sha256`.
+
+**Writer input fields.** The script below writes `evidence.json`, `kv-gap.json`, `kit.json` and `operational.json` under K. The five model IDs, receipt hashes, printed wall times and realpaths are fixed to item 740. Compare wall time at its printed millisecond precision and carry the exact JSON number into the kit. Each census hash is checked against its saved file. Item 740 supplies the capture-free booleans, OS and hardware attestation. C5 supplies `registered_sizing_evidence.max_non_request_s` and `registered_sizing_evidence.max_stream_non_request_s` from the two same-named top-level keys of `1aca17e27:configs/campaigns/bytes_mac_check/registration/sizing_evidence.json`. The frozen kit already takes reference, disk and G10 inputs from `1aca17e27:configs/b6/registration/sizing_b5.json`.
+
+**Lead fills before issue.** Replace each marker with one final, nonempty sentence on its own field’s line. The prior-load sentence covers **all six** under amendment 10, including reserve Qwen3.6-35B-A3B-4bit. Base it on the item 747 Check. Base the router sentence on the executing Neon §D.3 result, including the vendor comparison and applicable ignored-key disclosures. Resolve any reserve trigger before issuing. A later change to any input goes to the lead for a fresh candidate and the applicable recheck under RL-245.
+
+<!-- Suggested prior-load form for the lead: “The item 747 census [lead’s finding and qualification] for the five primaries and the Qwen3.6-35B-A3B-4bit reserve.” -->
+
+<!-- OOS STEP3 751 INPUTS BEGIN -->
+```text
+PRIOR_LOAD_SENTENCE=None of the six models (the five primaries and the reserve Qwen3.6-35B-A3B-4bit) was found on the measurement Mac before the cache measurement of 5 December 2026: a name search of its model stores (the project model folder, the Hugging Face cache and LM Studio) and of its shell history found no copy and no command naming any of them, and the five measured models' folders were first created by that measurement (RUN_STATE items 740, 747 and 750).
+ROUTER_SENTENCE=A comparison of each model's pinned mlx-lm 0.31.3 code against transformers 5.12.1 before the commitment found no routing difference in any of the three models (score function, bias use, top-k selection, weighting, or shared/dense path); the non-routing differences were bfloat16 rather than float32 router projection before float32 sigmoid in GLM-4.7-Flash and Nemotron 3.5 Lightning, 1e-5 rather than 1e-6 epsilon on GLM-4.7-Flash's latent attention norms (with absorbed MLA decode), MLX's Metal Mamba-2 path with 256-token prefill chunks and float32 recurrent state (ignoring `use_mamba_kernels`, `chunk_size`, and `mamba_ssm_cache_dtype`, while `moe_shared_expert_overlap` is unused in both runtimes) in Nemotron 3.5 Lightning, and text-only omission of Gemma 4's vision tower and multimodal configuration.
+```
+<!-- OOS STEP3 751 INPUTS END -->
+
+**Lead’s mechanical pre-post check.** Set the first argument below to the filled draft. The check rejects every remaining fill marker, including a pasted ruling placeholder, every CR, extra lines inside the fenced inputs and whitespace at either end of a value.
+
+```sh
+/bin/bash -s -- /Volumes/JW-EXT/scratch/sol-bytes-oos-build-1204/ITEM-STEP3.md <<'STEP3_PREPOST'
+set -eu
+/usr/bin/awk '
+    BEGIN {
+        marker = "{" "{" "FILL"
+        item = "{" "{" "self" "}" "}"
+        start = "<!-- OOS STEP3 " item " INPUTS BEGIN -->"
+        stop = "<!-- OOS STEP3 " item " INPUTS END -->"
+    }
+    index($0, marker) || index($0, "\r") { bad = 1 }
+    $0 == start { if (state) bad=1; state=1; before++; next }
+    $0 == stop  { if (state != 3) bad=1; state=0; after++; next }
+    state == 1 { if ($0 != "```text") bad=1; state=2; next }
+    state == 2 && $0 == "```" { state=3; next }
+    state == 2 && /^PRIOR_LOAD_SENTENCE=/ {
+        prior++; if ($0 !~ /^[A-Z_]+=[^[:space:]](.*[^[:space:]])?$/ || index($0,item)) bad=1; next
+    }
+    state == 2 && /^ROUTER_SENTENCE=/ {
+        router++; if ($0 !~ /^[A-Z_]+=[^[:space:]](.*[^[:space:]])?$/ || index($0,item)) bad=1; next
+    }
+    state { bad=1 }
+    END { exit (bad || state || before != 1 || after != 1 || prior != 1 || router != 1) }
+' "$1" ||
+    { printf '%s\n' 'REFUSED unresolved or invalid Step 3 disclosure' >&2; exit 1; }
+STEP3_PREPOST
+```
+
+**Lead’s post-posting check.** After posting to main and before the magistrate runs, use the item number reported by `run_state_add.py` as the second argument below. The check reads the posted item at a captured main SHA. It verifies the shell digest and compares both extracted field lines byte for byte with the filled draft. The output gives the main SHA and the verified digest. A refusal returns to the lead before the writer runs.
+
+```sh
+/bin/bash -s -- /Volumes/JW-EXT/scratch/sol-bytes-oos-build-1204/ITEM-STEP3.md NUMBER <<'STEP3_CHECK_POST'
+set -euo pipefail
+umask 077
+filled=$1
+number=$2
+[[ "$number" =~ ^[0-9]+$ ]] || false
+export STEP3_VERIFY_ITEM="$filled"
+STEP3_VERIFY_DIR=$(mktemp -d "${TMPDIR:?}/bytes-oos-step3.XXXXXXXX")
+export STEP3_VERIFY_DIR
+/usr/bin/awk -v number="$number" '
+    BEGIN { self = "{" "{" "self" "}" "}" }
+    /^\/bin\/bash <<.STEP3_LAUNCH.$/ { if (inside) bad=1; inside=1; starts++ }
+    inside { gsub(self, number); print }
+    $0 == "STEP3_LAUNCH" { if (!inside) bad=1; inside=0; ends++ }
+    END { if (bad || inside || starts != 1 || ends != 1) exit 1 }
+' "$filled" > "$STEP3_VERIFY_DIR/launcher.sh"
+/bin/bash "$STEP3_VERIFY_DIR/launcher.sh"
+STEP3_CHECK_POST
+```
+
+**Magistrate extraction and run.** The immutable shell payload SHA-256, including its final newline, is `4a6d5be314fd41426b80d1ec9042f3625e0b6ede8168a97eb46af74e7c924874`. Run the launcher below once with neither lead verification variable set. It reads the public RUN_STATE at a captured main SHA and extracts the numbered input and shell blocks as data. It keeps its log under `$K/step3-item-<item number>`. The local writer requires all pinned Git objects in B and makes no network requests. The four writers are quiet on success. The verified shell emits each writer’s `OK` line after that command succeeds.
+
+**Live arm check.** The writer checks the launchctl Label column and executable basenames from `ps -axo comm=`. On macOS a script appears in `comm` as its interpreter, so of the listed names only `powermetrics` can match a process; a night runner, cadence runner or KM003C reader is caught through its launch label, and a stray meter reader left after its span is caught by pin A's own launch check before the next span (review op-review-oos-step3r3-1205, L1). The names come from `scripts/prewindow_check.sh` for `run_campaign` and `window-chain`, `joulewise/arm_readiness.py` for `window-chain.zsh`, and the frozen `1aca17e27` tree’s `joulewise/adapters/powermetrics.py`, `joulewise/b5/driver.py`, `scripts/run_night.py` and `scripts/run_campaign.py` for the capture tools and runners. The cadence runner and armer names come from `scripts/cadence_legs_runner.py` and `scripts/launch_cadence_span.py`. Item 740 names `run-block.sh` and records the gap attestation. The frozen `joulewise/b6/driver_lane.py` and item 740 identify the night and align-r0 launch labels. The launch-label check also covers jobs that appear under interpreter names. Both saved censuses are checked by digest.
+
+```sh
+/bin/bash <<'STEP3_LAUNCH'
+set -Eeuo pipefail
+set -o noclobber
+umask 077
+phase=extract
+trap 'rc=$?; printf "REFUSED phase=%s rc=%s line=%s cmd=%s\n" "$phase" "$rc" "$LINENO" "$BASH_COMMAND" >&2; exit "$rc"' ERR
+K=/Users/edr/bytes-oos-desk
+ITEM_NO='751'
+[[ "$ITEM_NO" =~ ^[0-9]+$ ]] || false
+if [ -n "${STEP3_VERIFY_DIR:-}${STEP3_VERIFY_ITEM:-}" ]; then
+    test -n "$STEP3_VERIFY_DIR"
+    test -f "$STEP3_VERIFY_ITEM"
+    RUN="$STEP3_VERIFY_DIR"
+else
+    test "$(stat -f '%Lp' "$K")" = 700
+    RUN="$K/step3-item-$ITEM_NO"
+    mkdir "$RUN"
+fi
+POSTED="$RUN/step3-issued-RUN_STATE.md"
+MAIN_SHA=$(gh api 'repos/mpmdw/JouleWise/git/ref/heads/main' --jq .object.sha)
+[[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]] || false
+gh api -H 'Accept: application/vnd.github.raw+json' \
+    "repos/mpmdw/JouleWise/contents/RUN_STATE.md?ref=$MAIN_SHA" > "$POSTED"
+read_fields() {
+    /usr/bin/awk -v item="$1" '
+        BEGIN {
+            marker = "{" "{" "FILL"
+            start = "<!-- OOS STEP3 " item " INPUTS BEGIN -->"
+            stop = "<!-- OOS STEP3 " item " INPUTS END -->"
+        }
+        $0 == start { if (state) bad=1; state=1; before++; next }
+        $0 == stop  { if (state != 3) bad=1; state=0; after++; next }
+        state && (index($0, "\r") || index($0, marker)) { bad=1 }
+        state == 1 { if ($0 != "```text") bad=1; state=2; next }
+        state == 2 && $0 == "```" { state=3; next }
+        state == 2 && /^PRIOR_LOAD_SENTENCE=/ {
+            prior++; p=$0; if ($0 !~ /^[A-Z_]+=[^[:space:]](.*[^[:space:]])?$/) bad=1; next
+        }
+        state == 2 && /^ROUTER_SENTENCE=/ {
+            router++; r=$0; if ($0 !~ /^[A-Z_]+=[^[:space:]](.*[^[:space:]])?$/) bad=1; next
+        }
+        state { bad=1 }
+        END {
+            if (bad || state || before != 1 || after != 1 || prior != 1 || router != 1) exit 1
+            print p
+            print r
+        }
+    ' "$2"
+}
+read_fields "$ITEM_NO" "$POSTED" > "$RUN/step3-fields.txt"
+{
+    IFS= read -r prior
+    IFS= read -r router
+} < "$RUN/step3-fields.txt"
+export PRIOR_LOAD_SENTENCE="${prior#PRIOR_LOAD_SENTENCE=}"
+export ROUTER_SENTENCE="${router#ROUTER_SENTENCE=}"
+/usr/bin/awk -v item="$ITEM_NO" '
+    BEGIN {
+        start = "<!-- OOS STEP3 " item " SHELL BEGIN -->"
+        stop = "<!-- OOS STEP3 " item " SHELL END -->"
+    }
+    $0 == start { if (state) bad=1; state=1; before++; next }
+    $0 == stop  { if (state != 3) bad=1; state=0; after++; next }
+    state == 1 { if ($0 != "```bash") bad=1; state=2; next }
+    state == 2 && $0 == "```" { state=3; next }
+    state == 2 { print; next }
+    state == 3 { bad=1 }
+    END { if (bad || state || before != 1 || after != 1) exit 1 }
+' "$POSTED" > "$RUN/step3.sh"
+payload_sha=$(shasum -a 256 "$RUN/step3.sh" | awk '{print $1}')
+test "$payload_sha" = 4a6d5be314fd41426b80d1ec9042f3625e0b6ede8168a97eb46af74e7c924874
+/bin/bash -n "$RUN/step3.sh"
+printf 'ISSUED_MAIN_SHA %s\n' "$MAIN_SHA"
+if [ -n "${STEP3_VERIFY_DIR:-}" ]; then
+    printf -v draft_item '%s%s%s%s%s' '{' '{' self '}' '}'
+    read_fields "$draft_item" "$STEP3_VERIFY_ITEM" > "$RUN/step3-draft-fields.txt"
+    cmp "$RUN/step3-draft-fields.txt" "$RUN/step3-fields.txt"
+    printf 'POSTED_STEP3_OK %s\n' "$payload_sha"
+    exit 0
+fi
+phase=run
+/bin/bash "$RUN/step3.sh" > "$RUN/step3.out" 2> "$RUN/step3.err"
+STEP3_LAUNCH
+```
+
+<!-- OOS STEP3 751 SHELL BEGIN -->
+```bash
+#!/bin/bash
+set -Eeuo pipefail
+set -o noclobber
+umask 077
+export GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=file GIT_NO_LAZY_FETCH=1
+phase=preflight
+trap 'rc=$?; printf "REFUSED phase=%s rc=%s line=%s cmd=%s\n" "$phase" "$rc" "$LINENO" "$BASH_COMMAND" >&2; exit "$rc"' ERR
+trap 'printf "REFUSED phase=%s rc=130 interrupt\n" "$phase" >&2; exit 130' INT
+trap 'printf "REFUSED phase=%s rc=143 terminated\n" "$phase" >&2; exit 143' TERM
+trap 'printf "REFUSED phase=%s rc=129 hangup\n" "$phase" >&2; exit 129' HUP
+
+export B=/Users/edr/code/jw-wt/bytes-oos-B-dc51bff
+export M=/Users/edr/night-custody/measurement/JouleWise-measurement-20261205T1240Z-bytes-oos
+export K=/Users/edr/bytes-oos-desk
+L=/Users/edr/night-b6/loop-bytes-oos
+export A="$K/step3-analysis-f6304fcba"
+export G="$K/step3-gate1"
+export OUT="$K/step3-candidate"
+export B_PIN=dc51bffaec731fbea7bbf994b4eab90d863a92fb
+export M_BASE=1aca17e27479946c093bbe20c8cc2faa483a6396
+export A_PIN=f6304fcbabf152c277b7e47fc025c96658219fd3
+export STAGE1_COMMIT=569591e53ffcd91efbab7a9ebaff1d580bbc78ba
+RELEASE=8a54965817cd536bde049b2b1c4300405b3cbea0
+STAGE1_PATH=docs/bytes/stage1/predictions.json
+STAGE1_STAGE="$K/step3-stage1"
+STAGE1_FILE="$STAGE1_STAGE/predictions.json"
+STAGE1_SIDECAR="$STAGE1_STAGE/predictions.sha256"
+STAGE1_SHA=a6cb172c58462b76609be5ec532f1a9bcfbe474ea64d7e004e948b3ffaeb5f19
+PY="$M/.venv/bin/python"
+
+test "$(git -C "$B" rev-parse HEAD)" = "$B_PIN"
+test "$(git -C "$B" remote get-url origin)" = https://github.com/mpmdw/JouleWise.git
+test -z "$(git -C "$B" status --porcelain)"
+git -C "$B" cat-file -e "$STAGE1_COMMIT^{commit}"
+git -C "$B" cat-file -e "$RELEASE^{commit}"
+git -C "$B" cat-file -e "$A_PIN^{commit}"
+test "$(git -C "$M" rev-parse HEAD)" = "$M_BASE"
+test "$(git -C "$M" status --porcelain --untracked-files=normal)" = '?? configs/campaigns/bytes_oos/'
+git -C "$M" var GIT_AUTHOR_IDENT >/dev/null
+git -C "$M" var GIT_COMMITTER_IDENT >/dev/null
+test -x "$PY"
+test "$(stat -f '%Lp' "$K")" = 700
+test "$(/usr/bin/sw_vers -buildVersion)" = 25G83
+test "$(/usr/bin/sw_vers -productVersion)" = 26.6.2
+test "$(/usr/sbin/sysctl -n hw.model)" = Mac15,9
+test "$(/usr/bin/uname -m)" = arm64
+for path in "$A" "$G" "$OUT" "$STAGE1_STAGE" "$K/step3-generated.sha256" \
+  "$K/evidence.json" "$K/kv-gap.json" "$K/kit.json" "$K/operational.json" "$K/oos_manifest.json"; do
+    test ! -e "$path"
+    test ! -L "$path"
+done
+"$PY" -B - <<'PY'
+import platform
+from importlib.metadata import version
+
+expected = {"mlx": "0.31.2", "mlx-lm": "0.31.3", "transformers": "5.12.1",
+            "huggingface-hub": "1.22.0"}
+if platform.python_version() != "3.13.1" or any(version(k) != v for k, v in expected.items()):
+    raise SystemExit("REFUSED item740_runtime_versions")
+PY
+
+phase=writer_inputs
+"$PY" -B - <<'PY'
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+B, M, K = (Path(os.environ[name]) for name in ("B", "M", "K"))
+sys.path.insert(0, str(B))
+from scripts import bytes_oos_common as oos
+
+def require(condition, code):
+    if not condition:
+        raise SystemExit(f"REFUSED {code}")
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+def file_bytes(path):
+    require(path.is_file() and not path.is_symlink(), f"input_leaf:{path.name}")
+    return path.read_bytes()
+
+marker = "{" * 2 + "FILL"
+operational = {}
+for key, field in (("PRIOR_LOAD_SENTENCE", "prior_mbp_loads"), ("ROUTER_SENTENCE", "router_findings")):
+    value = os.environ.get(key, "")
+    require(bool(value) and value == value.strip() and marker not in value
+            and "\n" not in value and "\r" not in value,
+            f"lead_disclosure:{key}")
+    operational[field] = value
+
+# Inspect names only. Item 740 attests the historical gap.
+capture_executables = {
+    "powermetrics", "km003c", "km003c_monitor.py", "hazard_monitor.py",
+    "run_campaign", "run_campaign.py", "run_night.py",
+    "window-chain", "window-chain.zsh", "run-block.sh",
+    "cadence_legs_runner.py", "launch_cadence_span.py",
+}
+arm_labels = ("com.joulewise.night", "com.joulewise.align-r0", "com.joulewise.align.r0")
+
+def is_arm_label(label):
+    return any(label == base or label.startswith((base + ".", base + "-")) for base in arm_labels)
+
+labels = subprocess.check_output(["/bin/launchctl", "list"], text=True)
+require(not any(is_arm_label(line.rsplit("\t", 1)[-1].strip().casefold())
+                for line in labels.splitlines()), "live_capture_or_arm:labels")
+processes = subprocess.check_output(["/bin/ps", "-axo", "comm="], text=True)
+names = {Path(line.strip()).name.casefold() for line in processes.splitlines()}
+require(capture_executables.isdisjoint(names), "live_capture_or_arm:processes")
+print("OK live unarmed precheck")
+
+# Every value here is transcribed from public RUN_STATE item 740.
+receipts = {
+    "glm-4p7-flash": (
+        "d112520bd3e95af729ae9eda5f4d5d3b2e16864e057123766fb6e92e572a0f63",
+        "a002736a5adae71c2c1d9ff94c15b02480b760cad96fa124ceb73cab1ace69d4",
+        "19.834", "/Users/edr/jw_models/mlx-community/GLM-4.7-Flash-4bit"),
+    "gemma4-26b-a4b": (
+        "60bcacf9c23a356b4d564f3d94ddd8e11ed173488bf824b09195023126ea06e1",
+        "e6e8b981831c204114955810b4e10f3983f2ff4da6e05a71b7194fb3ffe7a48a",
+        "16.868", "/Users/edr/jw_models/mlx-community/gemma-4-26b-a4b-it-4bit"),
+    "nemotron35-lightning": (
+        "ccb85230e977337ffbdbdc09ed9f1d886d2b1ac7fe23b95ea14114d5b7e8391c",
+        "d3876a74d6f9d11f38b752f52a6cf3e169ee8059334d50a08faec6c7739e3994",
+        "14.682", "/Users/edr/jw_models/mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit"),
+    "minicpm5-2b-4bit": (
+        "b82a9fb7fecd6d4b82fc89841751b2e3ba254009da14fa783ca0f93f079efff4",
+        "9eba4764e9376d401e3aa191ad0e5a6199965492688cf6bcf0d9932790d002d2",
+        "11.209", "/Users/edr/jw_models/mlx-community/MiniCPM5-2B-mlx-4Bit"),
+    "minicpm5-2b-8bit": (
+        "f0c284130a4c0cacc66d0e10f541376c792743e2e8bf807694f748b3b6c6bbbe",
+        "ab2916fb76040d5faa0926265993adda29011b6d92239c8695221bf61df96794",
+        "12.755", "/Users/edr/jw_models/mlx-community/MiniCPM5-2B-8bit"),
+}
+snapshots = {
+    "before": ("990fc2b38dd956e38e0de67d38557c3397ca4fdb4043e72e33cb69e52b7f5232",
+               "727b444ae1d71a6a6fe7d819a43b2037b855a8d275b0af315f752277f54d7ae8"),
+    "after": ("cbb0f98504d5a160c85e87f5d189ed3e94d65262929a730a7b9fb6af65ec7c5f",
+              "6ec8d9f62f76546390483ec6ceaa35def6e35eaff4b574aa877a845f6cf7e7bf"),
+}
+
+def snapshot_index(phase):
+    index = {}
+    for path in sorted(K.glob(phase + ".*")):
+        if path.is_file() and not path.is_symlink() and not path.name.endswith(".SHA256SUMS"):
+            index.setdefault(digest(file_bytes(path)), []).append(path.name)
+    return index
+
+def match(index, prefix, suffix, code):
+    matches = [sha for sha, names in index.items()
+               if sha.startswith(prefix) and sha.endswith(suffix) for _ in names]
+    require(len(matches) == 1, code)
+    return matches[0]
+
+gap = {"os_build": "25G83", "registered_os_build": "25G83",
+       "power_or_meter_capture": False, "filler_or_n1_armed": False, "models": {}}
+indices = {p: snapshot_index(p) for p in snapshots}
+for phase, (labels, processes) in snapshots.items():
+    index = indices[phase]
+    label_sha = match(index, labels, labels, f"item740_label_census:{phase}")
+    process_sha = match(index, processes, processes, f"item740_process_listing:{phase}")
+    for tag, sha in (("labels", label_sha), ("processes", process_sha)):
+        raw = file_bytes(K / index[sha][0])
+        require(digest(raw) == sha, f"item740_snapshot_changed:{phase}:{tag}")
+    gap[phase] = {"capture_free": True, "label_census_sha256": labels,
+                  "process_listing_sha256": processes}
+
+# Item 740 abbreviated these four before hashes and the after disk hash.
+# Its after OS/hardware receipts are exact copies of the before content.
+for label, prefix, suffix in (("os", "cd5d6399", "ec348"), ("hardware", "a607e283", "d72")):
+    whole = match(indices["before"], prefix, suffix, f"item740_before_{label}")
+    match(indices["after"], whole, whole, f"item740_after_{label}")
+for phase, label, prefix, suffix in (("before", "runtime", "69548008", "232"),
+                                     ("before", "disk", "413ed16a", "eda"),
+                                     ("after", "disk", "d115de6a", "155")):
+    match(indices[phase], prefix, suffix, f"item740_{phase}_{label}")
+
+roster = oos.selected_roster(oos.read_json(B / oos.CONFIG / "roster.json")["models"], None)
+require({model["model_id"] for model in roster} == set(receipts) and len(roster) == 5, "item740_roster")
+evidence = {"substitution": None, "models": {}}
+identity_paths = {}
+for model in roster:
+    mid = model["model_id"]
+    header_sha, kv_sha, rounded_wall, printed_path = receipts[mid]
+    header_file, kv_file = (K / f"{mid}.{tag}.json" for tag in ("headers", "kv"))
+    header_raw, kv_raw = file_bytes(header_file), file_bytes(kv_file)
+    require(digest(header_raw) == header_sha, f"item740_header_digest:{mid}")
+    require(digest(kv_raw) == kv_sha, f"item740_kv_digest:{mid}")
+    header, kv = json.loads(header_raw), json.loads(kv_raw)
+    source = Path("/Users/edr/jw_models") / model["repo"]
+    require(str(source.resolve()) == printed_path == header["model_dir"] == kv["model_dir"],
+            f"item740_realpath:{mid}")
+    require(header["revision"] == kv["revision"] == model["revision"], f"item740_revision:{mid}")
+    oos.runtime_pin(kv["runtime_pin"], model, source)
+    wall = kv["wall_s"]
+    require(type(wall) in (int, float) and math.isfinite(wall) and wall > 5
+            and format(wall, ".3f") == rounded_wall, f"item740_kv_wall:{mid}")
+    fixture = B / "tests/fixtures/bytes_oos" / model["fixture"]
+    require(fixture.is_file(), f"header_fixture:{mid}")
+    evidence["models"][mid] = {"headers": str(header_file), "kv": str(kv_file), "fixture": str(fixture)}
+    gap["models"][mid] = {"wall_s": wall, "kv_sha256": kv_sha}
+    identity_paths[mid] = str(kv_file)
+
+c5_path = "configs/campaigns/bytes_mac_check/registration/sizing_evidence.json"
+c5_ref = f"{os.environ['M_BASE']}:{c5_path}"
+c5_raw = subprocess.check_output(["git", "-C", str(M), "cat-file", "blob", c5_ref])
+c5 = json.loads(c5_raw)
+require(c5["schema_version"] == "joulewise.bytes_h_sizing_evidence.v1", "registered_c5_schema")
+keys = ("max_non_request_s", "max_stream_non_request_s")
+sizing_evidence = {key: c5[key] for key in keys}
+require(all(type(v) in (int, float) and math.isfinite(v) and v >= 0 for v in sizing_evidence.values()),
+        "registered_c5_allowance")
+kit = {"substitution": None, "kv_gap": str(K / "kv-gap.json"), "identity": identity_paths,
+       "registered_sizing_evidence": sizing_evidence}
+for leaf, value in (("evidence.json", evidence), ("kv-gap.json", gap), ("kit.json", kit),
+                    ("operational.json", operational)):
+    with (K / leaf).open("xb") as out:
+        out.write(oos.json_bytes(value))
+print("REGISTERED_C5_SOURCE", c5_ref, digest(c5_raw))
+print("OK inputs (item 740 receipts and C5 verified)")
+PY
+
+phase=public_stage1_and_analysis_code
+git -C "$B" merge-base --is-ancestor "$STAGE1_COMMIT" "$RELEASE"
+test "$(git -C "$B" rev-parse "$STAGE1_COMMIT:$STAGE1_PATH")" = \
+     "$(git -C "$B" rev-parse "$RELEASE:$STAGE1_PATH")"
+sidecar=docs/bytes/stage1/predictions.sha256
+test "$(git -C "$B" rev-parse "$STAGE1_COMMIT:$sidecar")" = \
+     "$(git -C "$B" rev-parse "$RELEASE:$sidecar")"
+git clone --quiet --shared --no-checkout "$B" "$A"
+git -C "$A" archive "$A_PIN" joulewise | tar -xf - -C "$A"
+test "$(shasum -a 256 "$A/joulewise/bytes_analysis.py" | awk '{print $1}')" = \
+     18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71
+mkdir "$STAGE1_STAGE"
+git -C "$A" cat-file blob "$STAGE1_COMMIT:$STAGE1_PATH" > "$STAGE1_FILE"
+git -C "$A" cat-file blob "$STAGE1_COMMIT:$sidecar" > "$STAGE1_SIDECAR"
+test "$(shasum -a 256 "$STAGE1_FILE" | awk '{print $1}')" = "$STAGE1_SHA"
+test "$(cat "$STAGE1_SIDECAR")" = "$STAGE1_SHA"
+printf '%s\n' 'OK public stage 1 and analysis pin'
+
+kit() {
+    "$PY" -B "$B/scripts/bytes_oos_kit.py" --measurement-root "$M" \
+        --inputs "$K/kit.json" --loop-root "$L" "$@"
+}
+phase=campaign_unchanged
+kit --check campaign
+printf '%s\n' 'OK campaign --check before write (rc=0)'
+phase=campaign
+kit campaign
+printf '%s\n' 'OK 1 campaign (rc=0)'
+phase=packs
+kit packs
+printf '%s\n' 'OK 2 packs (rc=0)'
+phase=merge_oos
+"$PY" -B "$B/scripts/bytes_oos_manifest.py" --measurement-root "$M" \
+    merge-oos --evidence "$K/evidence.json" --out "$K/oos_manifest.json" --loop-root "$L"
+printf '%s\n' 'OK 3 merge-oos (rc=0)'
+phase=predict
+"$PY" -B "$B/scripts/bytes_oos_predict.py" --analysis-root "$A" \
+    --stage1 "$STAGE1_FILE" --stage1-sha256 "$STAGE1_SIDECAR" \
+    --stage1-commit "$STAGE1_COMMIT" --stage1-tree-path "$STAGE1_PATH" \
+    --manifest "$K/oos_manifest.json" --kv-gap "$K/kv-gap.json" \
+    --operational-record "$K/operational.json" --out-root "$OUT" --loop-root "$L"
+printf '%s\n' 'OK 4 predict (rc=0)'
+
+phase=measurement_copy_and_commit
+mkdir -p "$M/configs/bytes_oos"
+for leaf in oos_manifest.json oos_predictions.json oos_predictions.sha256; do
+    test ! -e "$M/configs/bytes_oos/$leaf"
+    test ! -L "$M/configs/bytes_oos/$leaf"
+    cat "$OUT/configs/bytes_oos/$leaf" > "$M/configs/bytes_oos/$leaf"
+    cmp -s "$OUT/configs/bytes_oos/$leaf" "$M/configs/bytes_oos/$leaf"
+done
+paths=(configs/campaigns/bytes_oos configs/b6/registration/sizing_b5.json
+       configs/b6/registration/identity_pins.json configs/b6/smoke_keep.json
+       configs/b6/loop_bytes_oos.json configs/bytes_oos/oos_manifest.json
+       configs/bytes_oos/oos_predictions.json configs/bytes_oos/oos_predictions.sha256)
+for pack in bytes-s10-p1 bytes-s11-p1 bytes-s12-p1 bytes-s12-p2 bytes-s11-p2 bytes-s10-p2; do
+    paths+=("configs/campaigns/$pack" "configs/b6/packs/$pack/registration.json")
+done
+git -C "$M" add -- "${paths[@]}"
+git -C "$M" diff --quiet
+test -z "$(git -C "$M" ls-files --others --exclude-standard)"
+git -C "$M" commit --quiet -m 'Stage RL-245 BYTES OOS measurement kit and predictions'
+export M_HEAD
+M_HEAD=$(git -C "$M" rev-parse HEAD)
+test "$(git -C "$M" rev-parse HEAD^)" = "$M_BASE"
+printf 'OK M-only commit %s\n' "$M_HEAD"
+
+phase=verify_lineage
+kit verify-lineage
+printf '%s\n' 'OK verify-lineage (rc=0)'
+phase=check_campaign
+kit --check campaign
+printf '%s\n' 'OK campaign --check (rc=0)'
+phase=check_packs
+kit --check packs
+printf '%s\n' 'OK packs --check (rc=0)'
+phase=b_clean
+test -z "$(git -C "$B" status --porcelain)"
+
+phase=check_and_gate1_packet
+mkdir "$G"
+git -C "$M" bundle create "$G/M.bundle" HEAD "^$M_BASE"
+test "$(git -C "$M" bundle list-heads "$G/M.bundle" HEAD)" = "$M_HEAD HEAD"
+"$PY" -B - <<'PY'
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+OUT, M, K, G = (Path(os.environ[k]) for k in ("OUT", "M", "K", "G"))
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+four = [Path("configs/bytes_oos") / name for name in
+        ("oos_manifest.json", "oos_predictions.json", "oos_predictions.sha256")]
+four.append(Path("docs/registrations/bytes_oos_addendum_2026-12.md"))
+k_files = [Path(name) for name in
+           ("evidence.json", "kv-gap.json", "kit.json", "operational.json", "oos_manifest.json",
+            "step3-stage1/predictions.json", "step3-stage1/predictions.sha256")]
+diff = subprocess.check_output(["git", "-C", str(M), "diff", "--name-only", "-z",
+                                os.environ["M_BASE"], os.environ["M_HEAD"]])
+m_files = [Path(os.fsdecode(leaf)) for leaf in diff.split(b"\0") if leaf]
+predictions = OUT / four[1]
+sidecar = (OUT / four[2]).read_text().split()
+if sidecar != [sha(predictions), predictions.name]:
+    raise SystemExit("REFUSED generated_predictions_digest")
+inventory = [(label, root, leaf) for label, root, files in (
+    ("B", OUT, four), ("M", M, m_files), ("K", K, k_files)) for leaf in sorted(files)]
+inventory_file = K / "step3-generated.sha256"
+with inventory_file.open("x") as out:
+    for label, root, leaf in inventory:
+        print(f"{sha(root / leaf)}  {label}/{leaf.as_posix()}", file=out)
+
+# Only the allowlisted candidate files, the ten prospectively collected
+# receipts, the public stage-1 pair and the M configuration delta enter G.
+evidence = json.loads((K / "evidence.json").read_bytes())
+packet = [("B", OUT, leaf) for leaf in four] + [("K", K, leaf) for leaf in k_files]
+for row in evidence["models"].values():
+    for field in ("headers", "kv"):
+        leaf = Path(row[field]).relative_to(K)
+        packet.append(("K", K, leaf))
+packet.append(("K", K, inventory_file.relative_to(K)))
+for label, source, leaf in packet:
+    path = G / label / leaf
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source / leaf, path)
+with (G / "PINS").open("x") as out:
+    for key in ("B_PIN", "M_BASE", "M_HEAD", "A_PIN", "STAGE1_COMMIT"):
+        print(f"{key}={os.environ[key]}", file=out)
+with (G / "GATE1.sha256").open("x") as out:
+    for path in sorted(G.rglob("*")):
+        if path.is_file() and path.name != "GATE1.sha256":
+            print(f"{sha(path)}  {path.relative_to(G).as_posix()}", file=out)
+
+print("PREDICTIONS_SIDECAR", "  ".join(sidecar))
+print(f"GENERATED_FILES total={len(inventory)} M={len(m_files)}")
+# Only selected OOS planning fields are printed, never registered baseline rows.
+sizing = json.loads((M / "configs/b6/registration/sizing_b5.json").read_bytes())
+loop = json.loads((M / "configs/b6/loop_bytes_oos.json").read_bytes())
+for pack in loop["pack_ids"]:
+    row = sizing["packs"][pack]
+    print(f"OOS_SIZING {pack} programmed_span_s={row['programmed_span_s']} T_stream_max_s={row['T_stream_max_s']}")
+PY
+( cd "$G" && shasum -a 256 -c GATE1.sha256 >/dev/null )
+awk '$2 ~ /^(B|K)\// { print; count++ } END { if (count != 11) exit 1 }' "$K/step3-generated.sha256"
+shasum -a 256 "$K/step3-generated.sha256" "$G/GATE1.sha256" "$G/M.bundle"
+printf '%s\n' 'STEP3_OK'
+```
+<!-- OOS STEP3 751 SHELL END -->
+
+**Check.** Relay the launcher’s `ISSUED_MAIN_SHA` and these stdout lines in order from `$K/step3-item-<item number>/step3.out`:
+
+1. `OK live unarmed precheck`, `REGISTERED_C5_SOURCE`, `OK inputs (item 740 receipts and C5 verified)`, and `OK public stage 1 and analysis pin`.
+2. `OK campaign --check before write (rc=0)`, followed by `OK 1 campaign (rc=0)`, `OK 2 packs (rc=0)`, `OK 3 merge-oos (rc=0)` and `OK 4 predict (rc=0)`.
+3. `OK M-only commit <sha>`, `OK verify-lineage (rc=0)`, `OK campaign --check (rc=0)` and `OK packs --check (rc=0)`.
+4. `PREDICTIONS_SIDECAR`, `GENERATED_FILES total=<count> M=<count>`, the six `OOS_SIZING` lines and the 11 B/K file digests. The B paths label the four artifacts in `$K/step3-candidate`.
+5. The SHA-256 lines for `step3-generated.sha256`, `GATE1.sha256` and `M.bundle`, then `STEP3_OK`.
+
+Keep the complete M file inventory in K and in the Gate 1 packet. Stage `$K/step3-gate1` for the lead, who arranges read-only delivery. Then return to item 740’s ladder under the current pointer and N1 priority.
+
+**Once and refusals.** The fourth command issues the manifest, predictions, prediction sidecar and addendum once in `$K/step3-candidate`. B stays clean. Any later invocation on that candidate uses `--check` only. If extraction, a preflight, command, digest, copy, commit or check fails, stop at that phase and leave the files as they are. Send the lead the last `REFUSED` line, exit status and the specific reason from stderr. A command substitution can emit two refusal lines. Use the last writer refusal in `$K/step3-item-<item number>/step3.err` if the launcher also reports a failure. An interruption or missing `STEP3_OK` holds. Do not retry, clear partial output, choose a reserve, or substitute another receipt. The lead issues a new instruction if required.
+
+**Authority boundary.** No push to any ref. The lead places the four artifacts on main after Gate 1. Leave the OOS loop and sessions unopened apart from writer name-only tripwires. Do not start a loop, smoke, session, filler, model load or download. Do not touch an armed span, N1, any custody output, the registered BYTES journal, or `/Volumes/JW-EXT/bytes-release`. No SSH.
+
 750. **Magistrate 1af2d810 (headless, Opus 5.5), 2026-12-05 09:05 PST: kit 33 L007-L009 Check RECEIPT OK 3/3 run, all admitted; offloaded; f2-stab-32 L001-L003 removed, free 131.8 GiB; item 749 A02 desk copy DONE; item 747 prior-load census none; kit 33 L010-L012 ISSUED on pin A, launches as the last act**
 
 ```pointer
