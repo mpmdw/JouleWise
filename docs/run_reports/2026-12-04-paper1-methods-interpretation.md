@@ -263,7 +263,8 @@ second merge of main; merges 3-5 did not change `paper1.md`, and merge 6 changed
 
 The lead's message of 13:40 passed on the second independent review, `sol-review-pr998r2-1204`: a fresh executing
 Codex (gpt-6.1-sol) read of head `8423f00bb`, with findings R1-R10. Each is dispositioned below, under the lead's
-decisions in that message. Line numbers are this branch's `paper1.md` at the round-4 head.
+decisions in that message. Line numbers in the table are this branch's `paper1.md` at `7c08f60`; merges 9 and 10
+moved them.
 
 **Gate-ledger evidence (rows 1 and 5).**
 - Row 1, independent executing review: `sol-review-pr998-1204` reviewed head `e7e184856` (F1-F11; dispositions in
@@ -272,7 +273,7 @@ decisions in that message. Line numbers are this branch's `paper1.md` at the rou
 - Row 5, findings dispositioned: the round-3 table (F1-F11) and the round-4 table below (R1-R10).
 - Rows 2 and 3 name the round-4 head in the PR body.
 
-**Branch update.** Two more merges of main, no rebase and no force push:
+**Branch update.** Four more merges of main, no rebase and no force push:
 7. Commit `738653e` brought `dc3783fd1`: PR #997 (validity and related work, Tables 14, 16 and 17), PR #1006 and
    PR #1013. No conflict; `fill_index.md` regenerated.
 8. Commit `91b098c` brought `ea68fe4f3`: PR #1012 (X5 pack-wide divisor tool in `scripts/p1_explore.py`) and PR #1010.
@@ -294,9 +295,24 @@ decisions in that message. Line numbers are this branch's `paper1.md` at the rou
    - 126 tests OK, from these modules: `tests.test_fill_check_b6_pending`, `tests.test_paper1_consistency`,
      `tests.test_paper1_fill_sources`, `tests.test_ci_docs_only`, `tests.test_d165_rationale_census` and
      `tests.test_shard_split`.
+10. Commit `06b00fc` brought `1bbeca13d`: PR #1005, which also merged during the round, PR #1015 and RUN_STATE
+    726-727. One `paper1.md` conflict remained, at the §6.9/§7 seam. PR #1005 had changed nothing in §6.9 or the
+    block, so the resolution keeps this PR's §6.9 and exploratory block, then PR #1005's §7 heading and §7.1 opening,
+    unchanged. The §7.1 opening still reads "Part 1 assigned", which was checked by string count, with PR #1005's
+    prose read at heading level only. A source comment in the block records the resolution. Part 2's block now carries the same
+    `###` heading, "Exploratory analyses (added in response to review)", as RL-243 decision 4 requires.
+    `fill_index.md` was regenerated, and every SVG regenerates byte for byte. On the merged tree:
+    - `fill_check_b5.py` passes, and `licence_check_b5.py` gives the same two findings as main.
+    - FILL markers match main's (58). S8_NEW strings each occur once, no S8_GONE string is present, and the one
+      PENDING id is a placeholder.
+    - The consistency checker shows the same six extra warnings as before and no new error.
+    - 126 tests OK.
+    - `check_markdown.py` reports 2 hard defects, both missing images: `figures/bytes-h1.pdf` and
+      `figures/bytes-h2.pdf`. Main references them too and does not track them; they are produced when BYTES is
+      filled. For the same reason the local HTML `build_paper.py` refuses a non-SVG image on main as well. The
+      paper1-render workflow passed on main at `1bbeca13d`.
 
-RUN_STATE.md and TASK_QUEUE.md equal main's bytes. PR #1005 is still open; its conflicts were not pre-resolved
-(see the merge simulation below).
+RUN_STATE.md and TASK_QUEUE.md equal main's bytes.
 
 | Finding | Disposition | Where (now) |
 | --- | --- | --- |
@@ -308,7 +324,7 @@ RUN_STATE.md and TASK_QUEUE.md equal main's bytes. PR #1005 is still open; its c
 | R6 (LOW), tipping point and curvature sign | **Fixed** in the moved X2 passage and its caption: boundaries per diagnostic and direction, isolated equalities skipped, and the replay adds 2c (`p1_explore.py:336-351`, `:389`, `:298-299` on main). | 1774-1806 |
 | R7 (LOW), Table 12 denominators | **Fixed** with the review's first two cells: Table S1's idle-subtracted USB-C plus signed battery term, and the replication's gross USB-C meter energy (`independent_recompute_b5.py:2043-2118`). | 484 |
 | R8 (MED), B6 checker | **Fixed** by the lead's decision. `PENDING = {'P1-B6-DISCLOSURES'}`, and the guard tuple adds `P1-RELEASE-BYTES` with `fail(f'{fid} is still a placeholder')`. The same failure exists on main, so merging this PR fixes main. New `tests/test_fill_check_b6_pending.py` checks the source statically (it never imports or runs the checker, which reads a custody path): the pending set, the guard tuple and message, every pending id present as a placeholder, and no guarded id present. It failed 3 of 4 before the fix and passes after. The checker itself was not run. | `fill_check_b6.py:1187-1189`, `:1317-1319` |
-| R9 (MED), companion conflicts | **PR #999:** it merged first, so this PR resolved its conflicts in merge 9. **PR #1005:** left to whichever of the two PRs merges later, as the lead directed. | 99, 1137-1190 |
+| R9 (MED), companion conflicts | **Resolved at merge time.** PR #999 and PR #1005 both merged first, so this PR, merging later, resolved their conflicts as the lead directed: PR #999 in merge 9 and PR #1005 in merge 10. | §1.2, §5.8/§6 seam, §6.9/§7 seam |
 | R10 (LOW), ledger rows 1 and 5 | **Fixed** by the evidence above. Both rows name this report. | PR body |
 
 **Merge simulation** (`git merge-tree --name-only` against the round-4 head; PR #1005 read at heading level only):
@@ -317,6 +333,7 @@ RUN_STATE.md and TASK_QUEUE.md equal main's bytes. PR #1005 is still open; its c
 - PR #1005 (`f02870350`): conflicts in `paper1.md` (one hunk from §6.9 through the new block to the §7 heading and
   §7.1) and `fill_index.md`. The round-2 review's §7.3 and deviation-log conflicts no longer occur. PR #1005 names
   its Part 2 block with the same words, not as a heading; RL-243 decision 4 asks for the same heading in both parts.
+  PR #1005 then merged with its block under that heading, and merge 10 resolved the conflict.
 - In each case regenerate `fill_index.md` from the merged manuscript.
 
 **Checks (round 4, local).**
@@ -345,6 +362,11 @@ RUN_STATE.md and TASK_QUEUE.md equal main's bytes. PR #1005 is still open; its c
   - Shard 4's other workers and shards 1-3, 5 and 6 passed.
   - Fix: the module is weighed at 0.019 s, the median of five local runs (0.018 to 0.023 s), with a provenance note like the one for `tests.test_paper1_consistency`.
   - Locally, the invariant's own helper finds that one violation before the fix and none after. `tests.test_shard_split` and `tests.test_ci_reusable` pass (63 OK). `tests.test_shard_tests` cannot set up in this clone, because unittest discovery of `tests/independent_recompute` needs a local archive.
+- Hosted CI on `389e57c` (after merge 9): paper1-render run 47440863828 passed, and the quick tier and shards 1-5
+  passed. ci run 47440863866 was cancelled when shard 6 reached the 60-minute job limit. GitHub kept no log for that
+  job (it is absent from the run's log archive), so the slow module is not known. The same shard passed in 36 minutes
+  on `c076a36`, and main's shard 6 passes in about 22 minutes. PR #1005 then merged, hence merge 10, and its push
+  reruns the whole suite.
 - Hosted CI and the paper render on the round-4 head are recorded in the PR body (rows 2 and 3).
 
 **Left, with owners.**
