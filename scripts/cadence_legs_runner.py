@@ -14,7 +14,9 @@ LaunchAgent, the desk fence, Spotlight paused). One span, agent-free:
 1. preflight: the kit validates; HEAD is the kit's frozen commit and every frozen path's
    working-tree bytes hash as the kit says; no night agent loaded; AC power; condition-13
    sources at HEAD; the agent census, KM003C and volume feeds start (the R1 smoke's own feeds);
-   AC powermode 0 read back; display sleep and dwell;
+   AC powermode 0 read back; display sleep and dwell; for N1, Part 1's campaign environment
+   preflight (``run_campaign.campaign_environment_preflight``) under the manifest's policy, written
+   once to ``n1-environment-preflight.json`` and passed to every leg child as Part 1 passes it;
 2. the plan adapter sizes the span from the kit and the roster (``joulewise.cadence.legs.plan_span``)
    and must fit before ``--deadline``;
 3. ONE fresh soak (the night's idle_soak path, verbatim, via ``run_align_r1_smoke.soak_child``);
@@ -66,6 +68,7 @@ LEG_RECORD_SCHEMA = "joulewise.cadence_leg_record.v1"
 LEG_RUNTIME = "scripts/cadence_leg_runtime.py"
 RECEIPT_NAME = "runner_receipt.json"
 PLAN_NAME = "span_plan.json"
+N1_PREFLIGHT_NAME = "n1-environment-preflight.json"
 DESK_BUNDLE = "desk-bundle"
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 POLL_S = 0.25
@@ -143,11 +146,14 @@ class Deps:
     mock: bool = False
     max_span_s: float | None = None                     # None: the launcher's ceiling less its reserves
     n1_builds: tuple[str, str] | None = None
+    # N1 only: () -> the Part 1 campaign environment preflight record (run_campaign's).
+    environment_preflight: Callable | None = None
 
 
-def run_child(*, name, argv, cap_s, log_dir, feeds, work_remaining, cap_error=SpanRefusal):
+def run_child(*, name, argv, cap_s, log_dir, feeds, work_remaining, cap_error=SpanRefusal, env=None):
     """One child process group, bounded by ``cap_s`` and the work deadline, feeds polled meanwhile
-    (``run_align_r1_smoke.part`` generalized: the same deadline enforcer and group teardown)."""
+    (``run_align_r1_smoke.part`` generalized: the same deadline enforcer and group teardown).
+    ``env`` replaces the inherited environment when given."""
     from scripts import run_align_r1_smoke as smoke, run_night as night
     if work_remaining() < cap_s:
         raise SpanRefusal(f"{name} not started: its {cap_s:g} s cap cannot fit before the work deadline", 3)
@@ -158,7 +164,7 @@ def run_child(*, name, argv, cap_s, log_dir, feeds, work_remaining, cap_error=Sp
         with (log_dir / f"{name}.stdout.log").open("ab") as out, (log_dir / f"{name}.stderr.log").open("ab") as err:
             with smoke.register_child_before_interrupt():
                 child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
-                                         start_new_session=True, close_fds=True)
+                                         start_new_session=True, close_fds=True, env=env)
                 deadline_dir = log_dir / "deadlines" / name
                 deadline_dir.mkdir(parents=True)
                 deadline = smoke.PartDeadline(child, pgid=child.pid, night_dir=deadline_dir, plan=None,
@@ -303,17 +309,37 @@ def production_deps(*, inputs, pmset_bin, output, n1_kit=None, n1_os_build=None)
             raise SpanRefusal("the fresh soak wrote no soak reference")
         return reference
 
-    def run_leg(attempt_dir, spec_path, soak_reference, cap_s, feeds, work_remaining, span_reference=None):
+    def environment_preflight():
+        # Part 1's campaign environment preflight (run_campaign.py, once per
+        # campaign after the lock and before member 1), once per span here,
+        # under the policy the inputs manifest binds by digest.
+        from scripts import run_campaign as part1
+        manifest, _ = n1.read_inputs(inputs, n1_kit["inputs_sha256"])
+        path, _raw = n1.pinned_input(Path(inputs).parent, manifest["policy"])
+        binding = part1.load_campaign_policy(str(path))
+        if binding.sha256 != manifest["policy"]["sha256"]:
+            raise SpanRefusal("the campaign policy does not match the inputs manifest digest")
+        return part1.campaign_environment_preflight(binding, arm_quiet_mode=False, arm_countdown_s=0,
+                                                    override_path=None)
+
+    def run_leg(attempt_dir, spec_path, soak_reference, cap_s, feeds, work_remaining, span_reference=None,
+                environment_preflight=None):
+        env = None
         if n1_kit is None:
             argv = [*leg_argv, "--leg-spec", str(spec_path), "--r1-kind", legsmod.LEG_KIND,
                     "--output", str(attempt_dir), "--soak-reference", str(soak_reference),
                     *(["--span-reference", str(span_reference)] if span_reference is not None else [])]
         else:
             argv = [*leg_argv, "--leg-spec", str(spec_path), "--output", str(attempt_dir)]
+            from joulewise.controller import CAMPAIGN_PREFLIGHT_JSON_ENV
+            if environment_preflight is None:
+                raise LegRuntimeError(f"{Path(attempt_dir).parent.name}: no campaign environment preflight")
+            # Part 1 passes its preflight to each member the same way (run_campaign child_environment).
+            env = {**os.environ, CAMPAIGN_PREFLIGHT_JSON_ENV: environment_preflight}
         leg_dir = Path(attempt_dir).parent
         attempt = 1 + sum(1 for p in leg_dir.iterdir() if p.name.startswith(Path(attempt_dir).name + ".rejected"))
         result = run_child(name=f"{leg_dir.name}.a{attempt}", argv=argv, cap_s=cap_s, log_dir=leg_dir,
-                           feeds=feeds, work_remaining=work_remaining,
+                           feeds=feeds, work_remaining=work_remaining, env=env,
                            **({"cap_error": N1SlotCap} if n1_kit is not None else {}))
         if result["rc"]:
             raise LegRuntimeError(f"{Path(attempt_dir).parent.name}: leg runtime exit {result['rc']}")
@@ -350,7 +376,7 @@ def production_deps(*, inputs, pmset_bin, output, n1_kit=None, n1_os_build=None)
     return Deps(clock=RealClock(), feeds=feeds, host=ProductionHost(pmset_bin, n1_kit), run_soak=run_soak,
                 run_leg=run_leg, verify_frozen=verify_frozen_production, load_verdict=load_verdict,
                 soak_cap_s=smoke.r1_soak_cap_s(), soak_windows=[r1.OS_BATCH_WINDOW_LOCAL],
-                n1_builds=builds)
+                n1_builds=builds, environment_preflight=environment_preflight if n1_kit is not None else None)
 
 
 # --------------------------------------------------------------------------
@@ -368,7 +394,8 @@ def run_span(*, kit, kit_sha256, output, deadline, windows, deps, leg_ids=None):
               "roster": list(leg_ids) if leg_ids is not None else [leg["leg_id"] for leg in kit["legs"]],
               "batch_windows": [legsmod.format_window(w) for w in windows], "steps": [], "legs": [],
               "feeds": {}, "rc": 0}
-    state = {"power_read": False, "plan": None, "summaries": [], "finished": 0, "fault": False, "redos": 0}
+    state = {"power_read": False, "plan": None, "summaries": [], "finished": 0, "fault": False, "redos": 0,
+             "environment_preflight": None}
     kit_legs = {leg["leg_id"]: leg for leg in kit["legs"]}
     is_n1 = kit["runner"]["kind"] == n1.RUNNER_KIND
     if is_n1:
@@ -431,7 +458,7 @@ def run_span(*, kit, kit_sha256, output, deadline, windows, deps, leg_ids=None):
                                         sort_keys=True) + "\n")
         # A span-reference consumer reads the span's reference from the span's first leg's accepted
         # attempt (RL-150 R1 part 2; design doc section 14.5). The runtime verifies it with W1's verifier.
-        span_kw = {}
+        span_kw = {"environment_preflight": state["environment_preflight"]} if is_n1 else {}
         if spec.get("g0_role") == "consume":
             first = state["plan"]["legs"][0]["leg_id"]
             span_kw["span_reference"] = output / "legs" / first / "runtime"
@@ -523,6 +550,27 @@ def run_span(*, kit, kit_sha256, output, deadline, windows, deps, leg_ids=None):
         step("read_power", read_power)
         step("display", deps.host.display, fatal=False)
         step("dwell", lambda: {"rc": 0, "dwell_s": wait(deps.host.dwell_s())})
+
+        def environment_preflight():
+            # Part 1 runs this once per campaign after the lock and before member 1; the controller
+            # needs it for idle admission and every cooldown anchor. Not admitted: the span stops.
+            if deps.environment_preflight is None:
+                raise SpanRefusal("N1 span has no campaign environment preflight")
+            value = deps.environment_preflight()
+            text = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            with (output / N1_PREFLIGHT_NAME).open("x") as handle:
+                handle.write(text)
+            evaluation = value.get("evaluation") if isinstance(value.get("evaluation"), dict) else {}
+            admitted = value.get("admitted") is True
+            if admitted:
+                state["environment_preflight"] = text
+            return {"rc": 0 if admitted else 1, "path": N1_PREFLIGHT_NAME,
+                    "sha256": hashlib.sha256(text.encode()).hexdigest(), "admitted": value.get("admitted"),
+                    "policy_sha256": value.get("policy_sha256"), "snapshot_sha256": evaluation.get("snapshot_sha256"),
+                    "not_passed": sorted(str(row.get("field")) for row in evaluation.get("findings") or ()
+                                         if row.get("status") != "pass")}
+        if is_n1:
+            step("environment_preflight", environment_preflight)
 
         def plan():
             # The plan is the span's, from its start (the launcher sized --deadline from the same kit
@@ -809,6 +857,7 @@ class FakeLegRuntime:
         self.contaminate_attempts = contaminate_attempts
         self.calls = []
         self.span_references = []
+        self.environment_preflights = []
 
     def soak(self, soak_dir, cap_s, feeds, work_remaining):
         Path(soak_dir).mkdir(parents=True)
@@ -817,11 +866,15 @@ class FakeLegRuntime:
         path.write_text(json.dumps({"schema": "joulewise.align.r1_soak_reference.v1", "mock": True}) + "\n")
         return path
 
-    def leg(self, attempt_dir, spec_path, soak_reference, cap_s, feeds, work_remaining, span_reference=None):
+    def leg(self, attempt_dir, spec_path, soak_reference, cap_s, feeds, work_remaining, span_reference=None,
+            environment_preflight=None):
         from joulewise.align.apple import cadence_r1_runtime as rt
         spec = json.loads(Path(spec_path).read_text())
         if spec.get("schema") == n1.LEG_SCHEMA:
             spec = n1.validate_spec(spec)
+            if environment_preflight is None:
+                raise LegRuntimeError(f"{spec['leg_id']}: no campaign environment preflight")
+            self.environment_preflights.append(environment_preflight)
             Path(attempt_dir).mkdir(parents=True)
             self.clock.sleep(n1.LEG_BUDGET_S)
             row = n1.run_row(spec, "completed")
@@ -875,13 +928,20 @@ def mock_load_verdict(name, result, wall_s):
     return r1.os_load_verdict(name, result, wall_s=wall_s)
 
 
+def mock_environment_preflight():
+    """The mock span's stand-in for Part 1's preflight. It reaches only FakeLegRuntime, never a controller."""
+    return {"schema_version": "joulewise.campaign_environment_preflight.v1", "mock": True, "admitted": True,
+            "policy_sha256": None, "evaluation": {"eligible": True, "snapshot_sha256": None, "findings": []}}
+
+
 def mock_deps(output, clock, *, contaminate=(), g0_timeout=()):
     fake = FakeLegRuntime(clock, contaminate=contaminate, g0_timeout=g0_timeout)
     feeds = [FakeFeed("agents", output, clock), FakeFeed("meter", output, clock, meter=True),
              FakeFeed("volumes", output, clock)]
     deps = Deps(clock=clock, feeds=feeds, host=FakeHost(), run_soak=fake.soak, run_leg=fake.leg,
                 verify_frozen=lambda kit: {"rc": 0, "skipped": "mock (no measurement checkout)"},
-                load_verdict=mock_load_verdict, soak_cap_s=1950.0, mock=True)
+                load_verdict=mock_load_verdict, soak_cap_s=1950.0, mock=True,
+                environment_preflight=mock_environment_preflight)
     deps.fake = fake
     return deps
 
