@@ -841,7 +841,7 @@ def reader_markdown(index, rows):
     return "\n".join(lines)
 
 
-def reader_check(tables, misses, output, analysis, slots, provenance):
+def reader_check(tables, misses, output, analysis, slots, provenance, notes):
     """Compare primary fields and every slot with an independent twin projection."""
     report = Counter(compared=0, equal=0, differing=0, exact_equal=0, under_bar=0,
                      diagnostic_compared=0, diagnostic_differing=0)
@@ -926,6 +926,12 @@ def reader_check(tables, misses, output, analysis, slots, provenance):
             else:
                 report["differing"] += 1
                 differing.add(name)
+        report["compared"] += 1
+        if Counter(notes.split("\n\n") if notes else ()) == Counter(reader_outcome_notes(output, canonical_tables[0])):
+            report.update(("equal", "exact_equal"))
+        else:
+            report["differing"] += 1
+            differing.add("P1-BY-H1-TABLE")
     return {**report, "differing_slot_ids": sorted(differing),
             "unavailable_fit_cells": sum(row["reason"] == "H1 requires complete fit cells"
                                          for row in analysis["unavailable"])}
@@ -1002,7 +1008,7 @@ def pass_cause(point, pass_id):
     return match.get("reason") or match["status"]
 
 
-def outcome_notes(analysis, table9):
+def outcome_notes(analysis):
     """RL-201 §2.1–2.3 template branches selected by recorded statuses."""
     notes = []
     incomplete = incomplete_h1(analysis)
@@ -1017,7 +1023,7 @@ def outcome_notes(analysis, table9):
         wrote_w6 = True
         model = model_label(point["model"])
         missing = {p["pass_id"]: p["withheld_row_count"] for p in point["passes"] if p["status"] == "missing"}
-        prefix = f"{model} has no point and no H1 word {boundary_location(boundary)}: "
+        prefix = f"{model} has no point and no H1 word {no_answer_location(boundary)}: "
         if len(missing) == 2:
             notes.append(prefix + "the withheld rows of both of its passes were missing "
                          f"(flag `bytes.withheld_missing`; {missing[1]} and {missing[2]} withheld rows "
@@ -1046,15 +1052,76 @@ def outcome_notes(analysis, table9):
         boundary, basis, selection = group(record)
         if (basis, selection) != PRIMARY or record["answer"] != "missing" or boundary in incomplete:
             continue
-        missing = [f"{model_label(p['model'])} ({p['reason']})" for p in analysis["model_estimates"]
-                   if group(p) == group(record) and p["moe"] and p["status"] != "computed"]
+        missing = sorted(f"{model_label(p['model'])} ({p['reason']})" for p in analysis["model_estimates"]
+                         if group(p) == group(record) and p["moe"] and p["status"] != "computed")
         if missing:
-            location = boundary_location(boundary)
+            location = no_answer_location(boundary)
             notes.append(f"{location[0].upper() + location[1:]} no active-or-resident answer is printed. The answer is defined over "
                          f"the H1 results of all three MoE models, and {english_list(missing)} had no point. "
                          "The words of the MoE models that do have a point are in Table 9 and are read one model "
                          "at a time. No statement about active versus resident bytes is made at this boundary.")
     return "\n\n".join(notes)
+
+
+def reader_outcome_notes(output, passes):
+    """Rebuild the W6 and A4 paragraphs from the twin's verified pass summaries."""
+    notes = []
+    locations = {"rails": "at the rails", "DC input": "at the DC input", "rest": "at the rest boundary"}
+    heldout = {twin_model_label(output["manifest"][model]["model"]): details["kind"]
+               for model, details in output["roster"].items() if model not in twin.FIT_SET}
+    no_pass = {(b, basis, selection, model) for (b, basis, selection, model, line), row in passes.items()
+               if line == "pass mean" and model in heldout and row["pass status"] == "no pass"}
+    for boundary, twin_boundary in TWIN_BOUNDARIES.items():
+        block = output["h1"][twin_boundary]["passes_mean"]
+        if block.get("status") == "refused_fit_set_incomplete":
+            continue
+        for b, basis, selection, model in sorted(no_pass):
+            if (b, basis, selection) != (boundary, "gross primary", "primary"):
+                continue
+            first = passes[b, basis, selection, model, "pass 1"]
+            second = passes[b, basis, selection, model, "pass 2"]
+            prefix = "{} has no point and no H1 word {}: ".format(model, locations[b])
+            withheld = [row["status"] == "missing" for row in (first, second)]
+            if all(withheld):
+                notes.append(prefix + ("the withheld rows of both of its passes were missing "
+                             "(flag `bytes.withheld_missing`; {} and {} withheld rows recorded in the export sidecars). "
+                             "The model prints `missing`.").format(first["withheld rows"], second["withheld rows"]))
+            elif any(withheld):
+                i = withheld.index(True) + 1
+                refused = (first, second)[2 - i]
+                notes.append(prefix + ("the withheld rows of pass {} were missing (flag `bytes.withheld_missing`) "
+                             "and pass {} was refused ({}). The model is not labelled `missing`, because that label "
+                             "is reserved for a model both of whose passes are missing. Its row in Table 9 carries "
+                             "the status `missing`, which in that table means only that there is no H1 word "
+                             "(deviation BY-LABEL-1).").format(i, 3 - i, refused["reason"] or refused["status"]))
+            else:
+                notes.append(prefix + ("both of its passes were refused (pass 1: {}; pass 2: {}). "
+                             "The model is not labelled `missing`. Its row in Table 9 carries the status `missing`, "
+                             "which in that table means only that there is no H1 word (deviation BY-LABEL-1).").format(
+                                 first["reason"] or first["status"], second["reason"] or second["status"]))
+    if notes:
+        notes.append("The registered family size, {} checks per boundary, is unchanged.".format(
+            output["multiplicity"]["H1"]["family_size"]))
+    elif not no_pass:
+        notes.append("Every held-out model had at least one computed pass at every boundary, so the labelling rule of "
+                     "deviation BY-LABEL-1 applied to no real model.")
+    for boundary, twin_boundary in TWIN_BOUNDARIES.items():
+        block = output["h1"][twin_boundary]["passes_mean"]
+        if block.get("status") == "refused_fit_set_incomplete" or block["active_or_resident"]["answer"] != "missing":
+            continue
+        missing = []
+        for model, kind in sorted(heldout.items()):
+            row = passes[boundary, "gross primary", "primary", model, "pass mean"]
+            if kind == "moe" and row["status"] != "computed":
+                missing.append("{} ({})".format(model, row["reason"]))
+        if missing:
+            place = locations[boundary]
+            notes.append(("{} no active-or-resident answer is printed. The answer is defined over the H1 results "
+                          "of all three MoE models, and {} had no point. The words of the MoE models that do have "
+                          "a point are in Table 9 and are read one model at a time. No statement about active versus "
+                          "resident bytes is made at this boundary.").format(place[0].upper() + place[1:],
+                                                                            english_list(missing)))
+    return notes
 
 
 def interval_text(row, value="estimate", lower="HC3 lower", upper="HC3 upper"):
@@ -1074,8 +1141,21 @@ def boundary_location(boundary):
 def english_list(items):
     if len(items) == 1:
         return items[0]
-    comma = "," if len(items) > 2 else ""
-    return f"{', '.join(items[:-1])}{comma} and {items[-1]}"
+    return f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def answer_sentence(results):
+    words = [text for text, _ in results]
+    refused = [no_answer for _, no_answer in results]
+    if all(refused):
+        text = english_list(words)
+        return text[0].upper() + text[1:] + "."
+    prefix = "The registered active-or-resident results were "
+    if any(refused):
+        first = refused.index(True)
+        if first and all(refused[first:]):
+            return prefix + english_list(words[:first]) + ", with " + english_list(words[first:]) + "."
+    return prefix + english_list(words) + "."
 
 
 def no_answer_location(boundary):
@@ -1088,7 +1168,7 @@ def word_text(word):
 
 def active_resident_text(record, models):
     if record.get("reason") == FIT_INCOMPLETE:
-        return FIT_INCOMPLETE
+        return f"no answer ({FIT_INCOMPLETE})"
     if record["answer"] == "missing":
         count = sum(p["moe"] and p["status"] == "computed" for p in models.values())
         return f"no answer ({count} of the three MoE models had a point)"
@@ -1119,12 +1199,12 @@ def primary_answer_reading(answer, details, both):
 
 def primary_headline(words, gross, moe, misses, table9, slots, *, conclusion):
     selected_boundaries = BOUNDARIES if conclusion else ("rails", "DC input")
-    word_lines, answers, refusals, readings, epsilons = [], [], [], [], []
+    word_lines, answers, readings, epsilons = [], [], [], []
     caveat = False
     for boundary in selected_boundaries:
         location = boundary_location(boundary)
-        if slots[f"P1-BY-AR-{BOUNDARIES[boundary]}"] == FIT_INCOMPLETE:
-            refusals.append(f"no active-or-resident answer {no_answer_location(boundary)}")
+        if moe[boundary].get("reason") == FIT_INCOMPLETE:
+            answers.append((f"no active-or-resident answer {no_answer_location(boundary)}", True))
             readings.append(f"{FIT_INCOMPLETE} {location}.")
         else:
             names = [m for m in words[boundary] if not conclusion or gross[boundary][m]["moe"]]
@@ -1141,9 +1221,9 @@ def primary_headline(words, gross, moe, misses, table9, slots, *, conclusion):
             word_lines.append(f"{location}, " + ", ".join(entries))
             caveat |= any(words[boundary][m] in ("bytes", "resident", "time") for m in names)
             if answer == "missing":
-                refusals.append(f"no active-or-resident answer {no_answer_location(boundary)}")
+                answers.append((f"no active-or-resident answer {no_answer_location(boundary)}", True))
             else:
-                answers.append(f"`{answer}` {location}")
+                answers.append((f"`{answer}` {location}", False))
             both = sum(misses[boundary, m].get("bytes") == Cell("below")
                        for m, point in gross[boundary].items() if point["moe"]) == 3
             reading = primary_answer_reading(answer, slots[AR_MISSES][boundary], both)
@@ -1155,12 +1235,7 @@ def primary_headline(words, gross, moe, misses, table9, slots, *, conclusion):
     if word_lines:
         subject = "The H1 words of the three MoE models were " if conclusion else "The H1 words of the held-out models were "
         sentences.append(subject + "; ".join(word_lines) + ".")
-    if answers:
-        summary = "The registered active-or-resident results were " + english_list(answers)
-        sentences.append(summary + (", with " + english_list(refusals) if refusals else "") + ".")
-    elif refusals:
-        summary = english_list(refusals)
-        sentences.append(summary[0].upper() + summary[1:] + ".")
+    sentences.append(answer_sentence(answers))
     sentences.extend(readings)
     if caveat:
         sentences.append(H1_CAVEAT)
@@ -1169,6 +1244,13 @@ def primary_headline(words, gross, moe, misses, table9, slots, *, conclusion):
     if conclusion:
         sentences.append(DENSE)
     return " ".join(sentences)
+
+
+def outside_range_text(ratio):
+    text = format(ratio, ".3g")
+    if text == "1":
+        text = str(ratio)
+    return f"outside ({text}×)"
 
 
 def primary_fit_ranges(gross):
@@ -1193,7 +1275,7 @@ def primary_fit_ranges(gross):
                 value = point[key]
                 lo, hi = limits[key]
                 endpoint = min(max(value, lo), hi)
-                fields[symbol] = "in range" if value == endpoint else f"outside ({value / endpoint:.3g}×)"
+                fields[symbol] = "in range" if value == endpoint else outside_range_text(value / endpoint)
     return results
 
 
@@ -1303,12 +1385,12 @@ def reader_word(word):
     return "`{}`".format(word)
 
 
-def reader_headlines(words, names, answers, directions, table9, expected):
+def reader_headlines(words, names, answers, directions, table9, expected, incomplete):
     summaries = {}
     for slot, boundaries in (("P1-ABS-PART2", ("rails", "DC input")),
                             ("P1-BY-CONCLUSION", ("rails", "DC input", "rest"))):
         conclusion = slot == "P1-BY-CONCLUSION"
-        listed, stated, refusals, read, energy = [], [], [], [], []
+        listed, stated, read, energy = [], [], [], []
         caveat = False
         for boundary in boundaries:
             place = READER_LOCATION[boundary]
@@ -1316,8 +1398,8 @@ def reader_headlines(words, names, answers, directions, table9, expected):
             short = READER_SHORT[boundary]
             if short in ("rails", "dc"):
                 energy.append("ε = {} {}".format(expected["P1-BY-H2-EPS-" + short], place))
-            if expected["P1-BY-AR-" + short] == "H1 requires complete fit cells":
-                refusals.append("no active-or-resident answer " + refusal_place)
+            if boundary in incomplete:
+                stated.append(("no active-or-resident answer " + refusal_place, True))
                 read.append("H1 requires complete fit cells " + place + ".")
                 continue
             models = {model: value for model, value in words[boundary].items()
@@ -1335,9 +1417,9 @@ def reader_headlines(words, names, answers, directions, table9, expected):
             listed.append(place + ", " + ", ".join(display))
             caveat = caveat or bool(set(models.values()) & {"bytes", "resident", "time"})
             if word == "missing":
-                refusals.append("no active-or-resident answer " + refusal_place)
+                stated.append(("no active-or-resident answer " + refusal_place, True))
                 continue
-            stated.append("`{}` {}".format(word, place))
+            stated.append(("`{}` {}".format(word, place), False))
             relations = expected["P1-BY-AR-MISSES"][boundary]
             prefix = place[:1].upper() + place[1:] + ", "
             if word == "active":
@@ -1364,12 +1446,7 @@ def reader_headlines(words, names, answers, directions, table9, expected):
         if listed:
             group = "three MoE models" if conclusion else "held-out models"
             sentences.append("The H1 words of the {} were {}.".format(group, "; ".join(listed)))
-        if stated:
-            summary = "The registered active-or-resident results were " + english_list(stated)
-            sentences.append(summary + (", with " + english_list(refusals) if refusals else "") + ".")
-        elif refusals:
-            summary = english_list(refusals)
-            sentences.append(summary[0].upper() + summary[1:] + ".")
+        sentences.append(answer_sentence(stated))
         sentences += read
         if caveat:
             sentences.append(H1_CAVEAT)
@@ -1406,7 +1483,7 @@ def reader_fit_ranges(output):
                     fields[symbol] = "in range"
                 else:
                     end = bounds[0] if value < bounds[0] else bounds[-1]
-                    fields[symbol] = "outside ({:.3g}×)".format(value / end)
+                    fields[symbol] = outside_range_text(value / end)
     return result
 
 
@@ -1421,7 +1498,7 @@ def reader_slots(output, tables, printed, provenance):
     expected["P1-BY-H2-REFUSED"], expected["P1-BY-H2-TWOPASS"] = [], []
     names = {twin_model_label(output["manifest"][m]["model"]) for m, model in output["roster"].items()
              if model["kind"] == "moe"}
-    words, answers = {}, {}
+    words, answers, incomplete = {}, {}, set()
     for boundary, short in READER_SHORT.items():
         block = output["h1"][TWIN_BOUNDARIES[boundary]]["passes_mean"]
         answer = block["active_or_resident"]["answer"]
@@ -1430,8 +1507,10 @@ def reader_slots(output, tables, printed, provenance):
                  if b == boundary and line == "pass mean" for cell, value in row.items()}
         words[boundary] = {m: word for (m, label), word in group.items() if label == "word"}
         if block.get("status") == "refused_fit_set_incomplete":
-            for tag in ("H1-WORDS", "H1-OTHER6", "AR"):
+            incomplete.add(boundary)
+            for tag in ("H1-WORDS", "H1-OTHER6"):
                 expected[f"P1-BY-{tag}-{short}"] = "H1 requires complete fit cells"
+            expected[f"P1-BY-AR-{short}"] = "no answer (H1 requires complete fit cells)"
             expected["P1-BY-AR-MISSES"][boundary] = "H1 requires complete fit cells"
         else:
             rendered_words = {model: reader_word(word) for model, word in words[boundary].items()}
@@ -1506,8 +1585,8 @@ def reader_slots(output, tables, printed, provenance):
         for label in ("resident adds nothing", "the fitted ρ interval lies wholly above zero")
     }
     expected["P1-BY-H1-TABLE"] += "\n\n" + answer_table(
-        (b, "—", "H1 requires complete fit cells") if word == "H1 requires complete fit cells" else (b, word, "—")
-        for b, short in READER_SHORT.items() for word in [expected[f"P1-BY-AR-{short}"]])
+        (b, "—", "H1 requires complete fit cells") if b in incomplete else (b, expected[f"P1-BY-AR-{short}"], "—")
+        for b, short in READER_SHORT.items())
     for (b, basis, sel, kind, fit, term), row in sorted(tables[2].items()):
         if term == "fit" and row["status"] == "refused":
             expected["P1-BY-H2-REFUSED"].append({
@@ -1517,7 +1596,7 @@ def reader_slots(output, tables, printed, provenance):
                 "boundary": b, "basis": basis, "selection": sel, "line": "sensitivity: models with two computed passes only",
                 "n": row["n"], "intervals emitted": row["intervals emitted"],
                 "divisor": row["divisor"], "table": "Table 10"})
-    expected.update(reader_headlines(words, names, answers, tables[3], printed[1], expected))
+    expected.update(reader_headlines(words, names, answers, tables[3], printed[1], expected, incomplete))
     expected.update(reader_provenance(output, *provenance))
     return expected
 
@@ -1561,7 +1640,7 @@ def reader_provenance(output, release, analysis, predictions):
         for stage, entry in release["outputs"]["comparisons"].items() if stage in ("blinded-post", "heldout")}
     return {
         "P1-BY-LINES": {"predictions SHA-256": event["predictions_sha256"][:8] + "…",
-                        "commit": event["commit"][:9] + "…",
+                        "commit": event["commit"][:8] + "…",
                         "timing": timing, "registered": registered},
         "P1-BY-COMMIT": {"predictions SHA-256": event["predictions_sha256"][:8] + "…",
                          "committed and evaluating estimator SHA-256": {
@@ -1646,7 +1725,7 @@ def release_slots(release, analysis, predictions, attempts):
     if release["manifest_sha256"] != predictions["manifest_sha256"]:
         raise Hold("campaign manifest binding")
     return {
-        "P1-BY-LINES": {"predictions SHA-256": abbreviation(sha), "commit": r1["commit"][:9] + "…",
+        "P1-BY-LINES": {"predictions SHA-256": abbreviation(sha), "commit": r1["commit"][:8] + "…",
                         "timing": dates, "registered": committed_lines(predictions)},
         "P1-BY-COMMIT": {"predictions SHA-256": abbreviation(sha),
                          "committed and evaluating estimator SHA-256": {
@@ -1760,14 +1839,14 @@ def main(argv=None):
         try:
             slots = result_slots(analysis, tables, printed, misses)
             slots.update(release_slots(release, analysis, predictions, attempts))
-            notes = outcome_notes(analysis, tables[1])
+            notes = outcome_notes(analysis)
         except (ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
             raise Hold("paper slot sources") from None
         try:
             output = json.loads(twin_raw)
             if output["stage"] != "2":
                 raise ValueError
-            report = reader_check(tables, misses, output, analysis, slots, (release, analysis, predictions))
+            report = reader_check(tables, misses, output, analysis, slots, (release, analysis, predictions), notes)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
             raise Hold("twin printed-table records") from None
         if report["differing"]:

@@ -24,6 +24,11 @@ PAPER1_INDEX = "64f1bfe57:docs/paper/paper1/fill_index.md"
 MAIN_OWNED = {"P1-BY-END", "P1-BY-MANIFEST", "P1-RELEASE-BYTES"}
 NO_REAL_CASE = ("Every held-out model had at least one computed pass at every boundary, so the labelling rule of "
                 "deviation BY-LABEL-1 applied to no real model.")
+CAPTION_WORDING = (
+    "† Per-request decode durations of this model's pass-1 session were read and published "
+    "before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. "
+    "The model stays in the registered families."
+)
 ACTIVE_WORDING = (
     "The registered answer is therefore `active`. The answer records the resident-size line's "
     "overprediction on all three MoE models. It does not by itself show that the bytes line succeeded:"
@@ -173,9 +178,12 @@ class FillTests(unittest.TestCase):
         self.assertIn("without assisted members", slots["P1-BY-TABLE"])
         self.assertTrue(slots["P1-BY-ONEPASS"]["rails"])
         self.assertTrue(slots["P1-BY-H2-TWOPASS"])
+        self.assertEqual({row["line"] for row in slots["P1-BY-H2-TWOPASS"]},
+                         {"sensitivity: models with two computed passes only"})
         markdown = (destination / "tables.md").read_text()
         for slot in fill.TABLE_IDS:
             self.assertIn(slots[slot], markdown)
+            self.assertIn(CAPTION_WORDING, slots[slot])
         report = fill.load_json(destination / "reader-check.json")
         self.assertGreater(report["compared"], 0)
         self.assertEqual(report["equal"], report["compared"])
@@ -189,12 +197,13 @@ class FillTests(unittest.TestCase):
                          "before the stage-2 release.")
         event = self.release["event_a"]
         self.assertEqual(slots["P1-BY-LINES"]["predictions SHA-256"], event["predictions_sha256"][:8] + "…")
-        self.assertEqual(slots["P1-BY-LINES"]["commit"], event["commit"][:9] + "…")
+        self.assertEqual(slots["P1-BY-LINES"]["commit"], event["commit"][:8] + "…")
         self.assertEqual(set(slots["P1-BY-H2-RHO-ALT"]), {"DC input", "rest"})
         self.assertIn("Label-offset ρ = ", slots["P1-BY-H2-RHO-ALT"]["DC input"])
         self.assertIn("P₀ or c (W)", slots["P1-BY-H2-TABLE"])
         self.assertIn("OLS lower", slots["P1-BY-H2-TABLE"])
         self.assertIn(NO_REAL_CASE, markdown)
+        self.assertTrue(slots["P1-ABS-PART2"].startswith("The H1 words of the held-out models were "))
         self.assertIn(ACTIVE_WORDING, slots["P1-ABS-PART2"])
         self.assertIn(PRECEDENCE, slots["P1-BY-CONCLUSION"])
         self.assertIn(
@@ -202,7 +211,11 @@ class FillTests(unittest.TestCase):
             "A held-out model also differs from the fit set in other ways (kernels, architecture, weight format), "
             "so the word does not identify which physical traffic sets the energy.", slots["P1-BY-CONCLUSION"])
         self.assertTrue(slots["P1-BY-CONCLUSION"].startswith("The H1 words of the three MoE models were "))
-        self.assertIn("for the rest", slots["P1-BY-CONCLUSION"])
+        self.assertIn("The registered active-or-resident results were `active` at the rails, "
+                      "`active` at the DC input and `active` for the rest.", slots["P1-BY-CONCLUSION"])
+        self.assertTrue(slots["P1-BY-CONCLUSION"].endswith(
+            "Dense held-out models test linearity over the format-derived bytes range; "
+            "their small rival splits do not identify the hypothesis."))
         self.assertIn("The fitted slopes in J per format-derived GB were", slots["P1-BY-CONCLUSION"])
         self.assertIn("| rest |", slots["P1-BY-H1-TABLE"])
 
@@ -242,6 +255,28 @@ class FillTests(unittest.TestCase):
         write(path, record)
         result, destination = self.run_fill("rl235-mismatch", release_record=path)
         self.assertEqual((result.returncode, result.stderr), (1, "HOLD RL-235 attribution\n"))
+        self.assertFalse(destination.exists())
+
+    def test_release_chronology_holds(self):
+        record = deepcopy(self.release)
+        record["event_a"]["github_push_utc"] = record["key_release"]["released_utc"]
+        self.assert_release_holds("chronology", record, "release chronology")
+
+    def test_second_commitment_holds(self):
+        record = deepcopy(self.release)
+        record["second_commitment"] = {"predictions_sha256": "b" * 64}
+        self.assert_release_holds("second-commitment", record, "post-agreement alternative inputs")
+
+    def test_unequal_rl235_comparer_digests_hold_at_attribution_gate(self):
+        record = deepcopy(self.release)
+        record["rl235"]["comparer_sha256_at_h"] = "b" * 64
+        self.assert_release_holds("comparer-contradiction", record, "RL-235 attribution")
+
+    def assert_release_holds(self, name, record, gate):
+        path = self.root / f"{name}-release.json"
+        write(path, record)
+        result, destination = self.run_fill(name, release_record=path)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", f"HOLD {gate}\n"))
         self.assertFalse(destination.exists())
 
     def test_per_run_only_inventory_refused(self):
@@ -292,6 +327,21 @@ class FillTests(unittest.TestCase):
         self.assertEqual({p.name for p in destination.iterdir()}, {"reader-check.json"})
         check = fill.load_json(destination / "reader-check.json")
         self.assertEqual((check["differing"], check["differing_slot_ids"]), (1, ["P1-BY-CONCLUSION"]))
+
+    def test_reader_only_note_mismatch_holds(self):
+        independent = fill.reader_outcome_notes
+
+        def changed_note(*args):
+            return independent(*args) + ["Extra sentence in the reader's Table 9 notes."]
+
+        destination = self.root / "twin-only-note"
+        stderr = StringIO()
+        with mock.patch.object(fill, "reader_outcome_notes", changed_note), redirect_stderr(stderr):
+            status = fill.main(fill_command(self.root, self.release_path, destination)[2:])
+        self.assertEqual((status, stderr.getvalue()), (1, "HOLD reader check\n"))
+        self.assertEqual({p.name for p in destination.iterdir()}, {"reader-check.json"})
+        check = fill.load_json(destination / "reader-check.json")
+        self.assertEqual((check["differing"], check["differing_slot_ids"]), (1, ["P1-BY-H1-TABLE"]))
 
     def test_reader_holds_on_derivative_sign_or_relative_difference(self):
         for change, factor in (("sign", -1), ("relative", 1.000002)):
@@ -406,14 +456,14 @@ class FillTests(unittest.TestCase):
             for item in point["passes"]:
                 item.update(status="unavailable", reason="fewer than five kept units per stratum")
 
-        slots, projected, tables, _, _ = self.evaluate_case(revise)
+        slots, projected, *_ = self.evaluate_case(revise)
         self.assertEqual(slots["P1-BY-AR-rails"], "no answer (2 of the three MoE models had a point)")
         self.assertIn("no active-or-resident answer at the rails", slots["P1-ABS-PART2"])
-        self.assertIn("At the rails no active-or-resident answer is printed.", fill.outcome_notes(projected, tables[1]))
+        self.assertIn("At the rails no active-or-resident answer is printed.", fill.outcome_notes(projected))
         refused = next(p for p in moe_points(projected["model_estimates"], "rails") if p["pass_status"] == "no_pass")
         refused["passes"].pop()
         with self.assertRaisesRegex(fill.Hold, "^unruled no-point pass history$"):
-            fill.outcome_notes(projected, tables[1])
+            fill.outcome_notes(projected)
 
     def test_evaluate_two_missing_points_join_a4_with_and(self):
         def revise(points, frozen):
@@ -422,9 +472,9 @@ class FillTests(unittest.TestCase):
                 for item in point["passes"]:
                     item.update(status="unavailable", reason="fewer than five kept units per stratum")
 
-        slots, projected, tables, _, _ = self.evaluate_case(revise)
+        slots, projected, *_ = self.evaluate_case(revise)
         self.assertIn("Qwen3-30B-A3B (all passes refused) and Qwen3-Next-80B-A3B (all passes refused) had no point.",
-                      fill.outcome_notes(projected, tables[1]))
+                      fill.outcome_notes(projected))
         self.assertEqual(slots["P1-BY-FITRANGE"]["rails"]["Qwen3-30B-A3B"],
                          dict.fromkeys(("b", "R", "τ"), "unavailable (all passes refused)"))
 
@@ -433,10 +483,13 @@ class FillTests(unittest.TestCase):
             next(row for row in frozen["rival_lines"] if fill.group(row) == ("rails", *fill.PRIMARY))["lines"] = None
 
         slots, projected, tables, directions, frozen = self.evaluate_case(revise)
-        self.assertEqual(slots["P1-BY-AR-rails"], "H1 requires complete fit cells")
+        self.assertEqual(slots["P1-BY-AR-rails"], "no answer (H1 requires complete fit cells)")
         self.assertEqual(slots["P1-BY-H1-WORDS-rails"], "H1 requires complete fit cells")
         self.assertNotIn("rails", slots["P1-BY-LOGR"])
-        self.assertNotIn("At the rails no active-or-resident answer is printed.", fill.outcome_notes(projected, tables[1]))
+        self.assertNotIn("At the rails no active-or-resident answer is printed.", fill.outcome_notes(projected))
+        self.assertIn("The registered active-or-resident results were no active-or-resident answer at the rails, "
+                      "`active` at the DC input and `active` for the rest.", slots["P1-BY-CONCLUSION"])
+        self.assertIn("H1 requires complete fit cells at the rails.", slots["P1-BY-CONCLUSION"])
         for (boundary, _, _), row in tables[1].items():
             if boundary == "rails":
                 self.assertEqual(set(row), {"reason", "measured", "measured lower", "measured upper"})
@@ -446,13 +499,16 @@ class FillTests(unittest.TestCase):
         block.update(status="refused_fit_set_incomplete", models={},
                      active_or_resident={"answer": "missing", "reason": "H1 requires complete fit cells"})
         block.pop("lines")
+        result = self.check_reader(slots, projected, tables, directions, frozen, twin_output)
+        self.assertEqual(result["unavailable_fit_cells"], 1)
+        self.assertEqual(result["differing_slot_ids"], [])
+
+    def check_reader(self, slots, projected, tables, directions, frozen, twin_output):
         attempts = {stage + " (corrected comparer)": fill.comparison_summary(entry["counts"])
                     for stage, entry in self.release["outputs"]["comparisons"].items()}
         slots.update(fill.release_slots(self.release, projected, frozen, attempts))
-        result = fill.reader_check(tables, directions, twin_output, projected, slots,
-                                   (self.release, projected, frozen))
-        self.assertEqual(result["unavailable_fit_cells"], 1)
-        self.assertEqual(result["differing_slot_ids"], [])
+        return fill.reader_check(tables, directions, twin_output, projected, slots,
+                                 (self.release, projected, frozen), fill.outcome_notes(projected))
 
     def test_undefined_log_prints_status(self):
         def revise(points, frozen):
@@ -468,17 +524,45 @@ class FillTests(unittest.TestCase):
 
     def test_evaluate_offset_unavailability_uses_issued_reasons(self):
         def revise(points, frozen):
-            point = next(moe_points(points, "DC input"))
+            point = next(p for p in points if fill.group(p) == ("DC input", *fill.PRIMARY) and p["n_passes"] == 1)
             point.update(meter_offset_bound_w=None, systematics_flag="synthetic bound unavailable",
                          sensitivity_flag="synthetic sensitivity unavailable")
 
-        slots, _, tables, _, _ = self.evaluate_case(revise)
+        slots, projected, tables, directions, frozen = self.evaluate_case(revise)
         self.assertEqual(slots["P1-BY-H2-RHO-ALT"]["DC input"],
                          "Label-offset alternative unavailable (synthetic bound unavailable).")
         row = tables[2]["DC input", *fill.PRIMARY, "primary", "resident_extended", "P₀"]
         self.assertEqual(row["label-offset status"].value, "synthetic bound unavailable")
         self.assertEqual(row["sensitivity_flag"].value, "synthetic sensitivity unavailable")
         self.assertNotIn("offset lower", row)
+
+        twin_output = fill.load_json(self.twin)
+        point = next(p for p in projected["model_estimates"]
+                     if fill.group(p) == ("DC input", *fill.PRIMARY) and p["pass_status"] == "one_pass")
+        model = fill.twin.canon(point["model"])
+        quantities = twin_output["cells"][model]["passes_mean"]["boundaries"]["dc_input"]["quantities"]["gross"]
+        quantities.update(meter_offset_bound_w=None, meter_offset_bound_flag="twin synthetic bound reason",
+                          meter_offset_sensitivity_flag="twin synthetic sensitivity reason")
+        alpha = twin_output["multiplicity"]["H2"]["dc_input"]["passes_mean"]["alpha_per_interval"]
+        twin_fits = fill.twin.h2_fits(fill.twin_points(twin_output, "dc_input", "gross"), alpha, offset_terms_apply=True)
+        twin_output["h2"]["dc_input"]["passes_mean"].update(twin_fits)
+        result = self.check_reader(slots, projected, tables, directions, frozen, twin_output)
+        self.assertEqual(result["differing_slot_ids"], [])
+
+    def test_evaluate_rho_alternative_uses_the_offset_decision(self):
+        def revise(points, frozen):
+            primary = [p for p in points if fill.group(p) == ("DC input", *fill.PRIMARY)]
+            for i, point in enumerate(primary):
+                point.update(power=100 + 2 * point["BW"] + 4 * point["resident"] / point["time"] + 0.01 * (i % 3),
+                             meter_offset_bound_w=1e6)
+
+        slots, projected, *_ = self.evaluate_case(revise)
+        row = next(r for r in projected["h2"]
+                   if (fill.group(r), r["analysis"]) == (("DC input", *fill.PRIMARY), "primary"))
+        self.assertIs(row["resident_adds_nothing"], False)
+        self.assertIs(row["resident_adds_nothing_offset"], True)
+        self.assertEqual(slots["P1-BY-H2-REG"]["DC input"], "the fitted ρ interval lies wholly above zero")
+        self.assertTrue(slots["P1-BY-H2-RHO-ALT"]["DC input"].endswith(" J/GB. Resident adds nothing."))
 
     def test_evaluate_two_pass_interval_count_is_distinct_from_borrowed_divisor(self):
         for retained in (4, 0):
@@ -597,9 +681,9 @@ class DirectionalTests(unittest.TestCase):
         fit = {f"fit-{value}": {"role": "fit", "status": "computed",
                                 **dict.fromkeys(("bytes", "resident", "time"), value)} for value in (1, 2, 3)}
         models = {**fit, "held": {"role": "heldout", "status": "computed",
-                                  "bytes": 0.9999999, "resident": 3, "time": 3.75}}
+                                  "bytes": 0.9999999, "resident": 3, "time": 3.76}}
         self.assertEqual(fill.primary_fit_ranges({"rails": models})["rails"]["held"],
-                         {"b": "outside (1×)", "R": "in range", "τ": "outside (1.25×)"})
+                         {"b": "outside (0.9999999×)", "R": "in range", "τ": "outside (1.25×)"})
         fit["fit-3"]["status"] = "unavailable"
         self.assertEqual(fill.primary_fit_ranges({"rails": models})["rails"]["held"],
                          dict.fromkeys(("b", "R", "τ"), "unavailable (H1 requires complete fit cells)"))
@@ -626,25 +710,36 @@ class GoldenCampaignTests(unittest.TestCase):
     def test_refused_and_mixed_withholding_campaign(self):
         markdown, slots = self.render("no_point_labels")
         self.assertEqual(slots["P1-BY-AR-rails"], "no answer (2 of the three MoE models had a point)")
-        self.assertIn(
-            "Qwen3-32B has no point and no H1 word at the rails: both of its passes were refused "
-            "(pass 1: fewer than five kept units per stratum; pass 2: fewer than five kept units per stratum). "
-            "The model is not labelled `missing`. Its row in Table 9 carries the status `missing`, which in that "
-            "table means only that there is no H1 word (deviation BY-LABEL-1).", markdown)
-        self.assertIn(
-            "Llama-3.3-70B† has no point and no H1 word at the rails: the withheld rows of pass 1 were missing "
-            "(flag `bytes.withheld_missing`) and pass 2 was refused (fewer than five kept units per stratum).", markdown)
+        for location in ("at the rails", "at the rest boundary"):
+            self.assertIn(
+                f"Qwen3-32B has no point and no H1 word {location}: both of its passes were refused "
+                "(pass 1: fewer than five kept units per stratum; pass 2: fewer than five kept units per stratum). "
+                "The model is not labelled `missing`. Its row in Table 9 carries the status `missing`, which in that "
+                "table means only that there is no H1 word (deviation BY-LABEL-1).", markdown)
+            self.assertIn(
+                f"Llama-3.3-70B† has no point and no H1 word {location}: the withheld rows of pass 1 were missing "
+                "(flag `bytes.withheld_missing`) and pass 2 was refused (fewer than five kept units per stratum).",
+                markdown)
         self.assertIn("Qwen3-Next-80B-A3B (all passes refused) had no point.", markdown)
+        self.assertIn("The registered family size, 21 checks per boundary, is unchanged.", markdown)
+        self.assertIn("no H1 word; the reason column says whether the model's rows were withheld-missing "
+                      "or its passes refused.", slots["P1-BY-H1-TABLE"])
         self.assertNotIn(NO_REAL_CASE, markdown)
         self.assertIn("no word", slots["P1-BY-H1-OTHER6-rails"])
         self.assertNotIn("`no word`", slots["P1-BY-H1-OTHER6-rails"])
 
     def test_withheld_campaign(self):
         markdown, slots = self.render("withheld")
+        for location in ("at the rails", "at the rest boundary"):
+            self.assertIn(
+                f"Qwen3.5-122B-A10B has no point and no H1 word {location}: the withheld rows of both of its "
+                "passes were missing (flag `bytes.withheld_missing`; 50 and 50 withheld rows recorded in the export "
+                "sidecars). The model prints `missing`.", markdown)
         self.assertIn(
-            "Qwen3.5-122B-A10B has no point and no H1 word at the rails: the withheld rows of both of its "
-            "passes were missing (flag `bytes.withheld_missing`; 50 and 50 withheld rows recorded in the export "
-            "sidecars). The model prints `missing`.", markdown)
+            "At the rest boundary no active-or-resident answer is printed. The answer is defined over "
+            "the H1 results of all three MoE models, and Qwen3.5-122B-A10B (withheld rows missing) had no point. "
+            "The words of the MoE models that do have a point are in Table 9 and are read one model at a time. "
+            "No statement about active versus resident bytes is made at this boundary.", markdown)
         self.assertEqual(slots["P1-BY-ONEPASS"]["rails"]["Qwen3-30B-A3B"]["pass 2"], "withheld rows missing")
         self.assertEqual(slots["P1-BY-AR-rest"], "no answer (2 of the three MoE models had a point)")
 
