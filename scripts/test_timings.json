@@ -18,6 +18,7 @@
   "_local_observation_2026_12_04_paper1_consistency": "Round 2 tests.test_paper1_consistency uses the median of five local Python 3.13 unittest runs (1.197 to 1.273 s). All 16 tests use synthetic inputs. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_fill_check_b6_pending": "tests.test_fill_check_b6_pending (PR #998 round 4) uses the median of five local Python 3.13 unittest runs (0.018 to 0.023 s). Its four tests parse the checker's source and the manuscript; nothing else is read. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_ctl_writer_contract": "One local Python 3.13 unittest run on the MacBook Air under utility task policy. Five synthetic tests took 49.879 s. This is a shard scheduling hint.",
+  "_hosted_observation_2026_12_05_n1_edge_inputs": "GitHub-hosted Python 3.13 observed 0.008 s for tests.test_n1_edge_inputs in CI run 47515867793, job 145675838863. The measured module weight replaces the temporary exemption.",
   "exclusive_modules": {
     "tests.test_calibration_exits": {
       "seconds": 820.019,
@@ -702,6 +703,7 @@
     "tests.test_neg8_corpus_cap": 88.474,
     "tests.test_neg8_survivors": 156.38,
     "tests.test_n1_edge_harness": 1.5,
+    "tests.test_n1_edge_inputs": 0.008,
     "tests.test_network_time_off": 0.272,
     "tests.test_night_agent_install": 568.336,
     "tests.test_night_gate": 0.624,
