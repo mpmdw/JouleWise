@@ -1209,11 +1209,9 @@ absolute and comparative floors, dominance, contrast, NEG-8, attribution, Holm, 
 ("Independent synthetic inputs ... no repository estimator imports"); imports of scripts/independent_recompute_b5.py
 are standard-library modules only. Run on 2026-12-04 at this PR's base: "Ran 30 tests ... OK". -->
 
-The 30 cases are the worked examples E1 to E19 and S1 to S11, one test each, as the test module's docstring lists them ("Every E1-E19 and S1-S11 worked arithmetic acceptance case").
-<!-- Round 3 on PR #1030, gate item 2 (gate §6, head line 1182: no inventory for the 30 cases). Source: the FACT A01
-comment above, which prints the docstring and the run's "Ran 30 tests ... OK" of 4 December 2026;
-docs/run_reports/2026-12-04-paper1-release-timeline.md, T2. The writer re-ran the module at this head (round-3 run
-report). -->
+The 30 cases are listed in Appendix D.
+<!-- Round 5 on PR #1030 (lead, from the Sol delta gate): the round-3 sentence listing the 30 cases moved to Appendix D,
+after its opening paragraph; this pointer replaces it. -->
 
 
 ## References
@@ -1400,6 +1398,14 @@ in docs/paper/paper1/drafts/rl239-branch-template.md. -->
 
 The worked examples, derivations and design rationale for Section 4, subsection by subsection. Every example is
 synthetic and is not a result; the definitions they illustrate are in Section 4.
+
+The 30 cases of the minimal replay (Evidence and code availability) are the worked examples E1 to E19 and S1 to S11, one test each, as the test module's docstring lists them ("Every E1-E19 and S1-S11 worked arithmetic acceptance case").
+<!-- Round 3 on PR #1030, gate item 2 (gate §6, head line 1182: no inventory for the 30 cases). Source: the FACT A01
+comment in Evidence and code availability, which prints the docstring and the run's "Ran 30 tests ... OK" of
+4 December 2026; docs/run_reports/2026-12-04-paper1-release-timeline.md, T2. The writer re-ran the module at the
+round-3 head (round-3 run report). Round 5 on PR #1030 (lead, from the Sol delta gate): moved here from Evidence and
+code availability, which keeps a pointer; the move changed "The 30 cases" to "The 30 cases of the minimal replay
+(Evidence and code availability)", because the paragraph that introduces the 30 cases stays there. -->
 
 ### D.1 Overlap example and historical minimum record support
 
@@ -2688,7 +2694,7 @@ The second side has limits that are fixed by design. The cell and floor estimato
 
 ## Appendix H. Part 1 in full: collection, disclosure tables, labelled lines, agreement and replication
 
-This appendix holds, byte for byte and in their original order, the parts of Section 6 that the condensation moved out of the main text (Appendix E.0): what was collected, the registered disclosure tables, the labelled lines, the agreement tables, the replication in full, the six statements of what Part 1 establishes (H.9, numbered 6.9 before the condensation gave that number to N1) and the exploratory tables of Part 1. Each subsection names the main-text section it continues. Where a moved block added after the primary release printed the fixed phase-attribution sentence, it now carries the label instead; the registered captions and sites keep the sentence. Table S10, the derived figures, closes the appendix.
+This appendix holds, byte for byte and in their original order, the parts of Section 6 that the condensation moved out of the main text (Appendix E.0): what was collected, the registered disclosure tables, the labelled lines, the agreement tables, the replication in full, the six statements of what Part 1 establishes (H.9, numbered 6.9 before condensation) and the exploratory tables of Part 1. Each subsection names the main-text section it continues. Where a moved block added after the primary release printed the fixed phase-attribution sentence, it now carries the label instead; the registered captions and sites keep the sentence. Table S10, the derived figures, closes the appendix.
 
 ### H.1 The estimand and what was collected in full (Sections 6 and 6.1)
 
