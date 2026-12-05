@@ -1052,6 +1052,38 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+734. **Lead (Opus 5.5): ctl rail-anchor tally desk run, attempt 4, reader at the PR #1028 merge 9932c8327 (RL-248: hidden-count zero clause struck); first unarmed gap of at least 50 min**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796461112, "number": 734, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**What.** This is attempt 4 of the one-time lm-ctl-01 rail-anchor tally desk run, following items 717, 719 and 725.
+- Attempt 3 (item 727) passed every pin and was refused at certify with ROSTER_IDENTIFIER. PR #1017 (7f340e105) fixed that: the reader now accepts the writer's lowercase identifiers.
+- The lead held attempt 4 because PR #1017's review found a second cause. Every ctl leg runs with thinking on, and the reader refused any leg that logged a non-zero reasoning-token count, so it would have refused every leg.
+- Research-lead ruling RL-248 (audit branch 0059438a2) strikes that clause.
+- PR #1028 builds RL-248. It deletes one reader line, adds print-spec revision 13 and print suite v3.2, and adds docs/process/cadence/looks/lm-ctl-01-DEVIATIONS.md. Sol 6.2 gated it at the exact head with ACCEPT. Hosted CI is green, and it merged as `9932c8327e37b78d05011666dcc0993d17204c96`.
+
+**The one change from item 725.** The reader checkout and the packet's `merged=` are now `9932c8327e37b78d05011666dcc0993d17204c96`, the PR #1028 merge, in place of `a6314ed624985c30454487bff6e053e5b851d77a`.
+- Set `merged='9932c8327e37b78d05011666dcc0993d17204c96'` in the block. That is the only edit to the packet text (RL-248 §5 item 4, RS725's pattern).
+- Keep item 719's origin rule: `git remote get-url origin` must print exactly `https://github.com/mpmdw/JouleWise.git`.
+- Then `git fetch origin`, so that `origin/main` is fresh and has its complete first-parent history.
+- Every other pin is unchanged: checks `5d021845…`, runner `f45e22e4…`, the kit, the manifests and the receipts.
+
+**When.** In the first unarmed gap with at least 50 minutes before the next arm, after the current span's Check. Analysis outranks fillers (item 714). Do not interrupt an armed span.
+
+**Staging.** As in item 725. Reuse the verified staging if its extracts still match their hashes, or re-stage as in item 717. The private root must be empty, mode 700 and on its own device. Use a fresh hdiutil APFS image unless an earlier private root is still empty.
+
+**One run, no retry.** A refusal ends the attempt, and the lead decides on any re-run.
+- Relay exactly what the packet's last paragraph lists: the return codes, the stderr line counts, the `RAIL ANCHORS` or `DC-IN CERTIFICATES` aggregate line, and the hashes.
+- These are counts and route words only. No leg identifier, per-leg code, time or value leaves the private directory.
+- Keep the private image detached, retained and untouched until the lead closes this item.
+
+**The routes line (RL-248 §5, written before the run).** If the DC-in certificate aggregate line says anything other than `routes=none`:
+- Relay that aggregate line only, to the lead, in the Check item. Take no other step on it. Do not email Ed about it yourself.
+- The lead takes it to the research lead first. The research lead rules from code which rule it falls under, and a DC-in loss then goes to Ed as RL-202 §2.2 says.
+- After attempt 4 prints, no view check changes without a ruling that says the run had printed.
+
 733. **Lead: W1 re-sign under RL-247: three PRs, builders, Neon gate**
 
 ```item
