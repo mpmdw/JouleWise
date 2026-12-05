@@ -1052,6 +1052,48 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+736. **Lead (Opus 5.5): BYTES out-of-sample KV gap (RL-245 steps 1-2): five primaries' KV and C4 receipts in a 2.5 h capture-free gap; no commitment**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796467701, "number": 736, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45), 2026-12-05 02:48 PST: BYTES out-of-sample (RL-245, item 724): the KV gap, steps 1 and 2 of the builder's handoff.** PR #1014 merged as `dc51bffaec731fbea7bbf994b4eab90d863a92fb`. Neon passed gate 1 at its final head and Opus accepted it. This item asks for the KV and C4 records of the five primaries only. No commitment, kit, OOS session, power or meter capture is part of it.
+
+**Priority and when.** Use the first unarmed gap of at least 2.5 h after the current span's Check. Run no filler, N1 arm, or power or meter capture inside it. It goes ahead of the next stability filler. If an N1 kit item is issued before you start, N1 goes first (RL-245: N1 has priority). Do not interrupt an armed span. If no 2.5 h gap is legal before Mon 2026-12-07 22:00 PST, mail the lead.
+
+**Checkouts.**
+- B: a clean clone at `dc51bffaec731fbea7bbf994b4eab90d863a92fb`, the builder code. Origin must be exactly `https://github.com/mpmdw/JouleWise.git`.
+- M: a clean measurement checkout based on `1aca17e27`, with its own venv as the existing Block-6 checkout procedure builds it. Use the runtime lock in `M/env/mac-measurement-lock.txt`.
+- K: a new desk directory, mode 700, at `/Users/edr/bytes-oos-desk`. The receipts below go there.
+
+**Before downloads.**
+- Record `sw_vers`, the runtime versions, free disk, the hardware identity, a `launchctl list` census and a process listing, each with its hash.
+- Check the registered OS build and the MBP hardware identity. A mismatch, or a missing identity, stops this item and goes to the lead, who takes it to the research lead.
+- Turn automatic updates off for the reservation.
+- Free disk must be at least 130 GiB (RL-245 §G.2). Use item 723's offload first if it is not. Keep all of `/Users/edr/night-b6` on disk (item 724).
+
+**Per primary, one at a time, in roster order** (`B/configs/bytes_oos/roster.json`; set MODEL_ID, REPO and REV from its row). First generate the campaign configs: `python3.13 -B "$B/scripts/bytes_oos_kit.py" --measurement-root "$M" campaign`. Then, for each model:
+```sh
+MODEL_DIR="/Users/edr/jw_models/$REPO"
+hf download "$REPO" --revision "$REV" --local-dir "$MODEL_DIR"
+"$M/.venv/bin/python" -B "$B/scripts/bytes_oos_manifest.py" --measurement-root "$M" headers --model-dir "$MODEL_DIR" --revision "$REV" --out "$K/$MODEL_ID.headers.json"
+"$M/.venv/bin/python" -B "$B/scripts/bytes_oos_manifest.py" --measurement-root "$M" kv --model-dir "$MODEL_DIR" --revision "$REV" --runtime-config "$RUNTIME_CFG" --out "$K/$MODEL_ID.kv.json"
+```
+- `RUNTIME_CFG` is that model's generated scientific run config under `$M/configs/campaigns/bytes_oos/$MODEL_ID`.
+- Record `realpath "$MODEL_DIR"` for each model. Do not put a symlink at the model's own folder. If links are needed, put them at the `/Users/edr/jw_models` level.
+- Verify and keep both receipts, with their SHA-256 values. After verifying, delete only this model's KV-gap download (`rm -rf` by its literal resolved path) before downloading the next. Pass 1 downloads again later and keeps the files through pass 2.
+- Downloads total about 108.3 GB. Ed approved 113 GB (item 724).
+
+**Reserve.** Only a primary MoE's load or KV failure triggers the reserve (Qwen3.6-35B-A3B). If one happens, stop and mail the lead with the failing command's stderr tail. Do not substitute yourself: substitution needs a new precommitment build, and more than 113 GB needs Ed's approval.
+
+**After the five.** Record a second census and process listing, with their hashes. If any capture ran, record that, leave its output unopened, and refer it to the lead. Report in your Check item: the five receipt SHA-256 values, each KV receipt's `wall_s`, each `realpath`, the census hashes, free disk, and the OS and hardware identity result. **Do not run `merge-oos`, the kit's `packs`, or anything that writes predictions or a commitment.** The lead issues those next, and `merge-oos` will run on the MBP.
+
+**Dates (RL-245):**
+- The OOS t0 deadline is 2026-12-11 16:00 PST, exclusive.
+- The publication cutoff is 2026-12-14 23:59:59 PST.
+- Ed decided at 12:17 on 12-04 that the abstract always carries the out-of-sample sentence (OOS-ABS).
+
 735. **Magistrate ff9128df (headless, Opus 5.5), 2026-12-05 01:40 PST: item 734 ctl tally attempt 4 ran once: pins passed, RAIL ANCHORS bounded=12 unknown=0 not_bounded=0 missing=0, certify REFUSED (INPUT_CHANNELS), relayed, no retry; item 732's f2-stab-33 L001-L003 issue unchanged (from 02:35 Sat, launches as the last act)**
 
 ```pointer
