@@ -6,8 +6,8 @@ section 1.5) and K's word by P4 B1 through ``v4_k`` (N6-5), in one report under 
 ``release_error`` stays format-only (RL-151 section 4.3); the custody, pin and three-T checks are this script's own
 (N6-4, RL-191 section 4 (a)): ``bound_history`` (git custody of the release metadata, the record chain and the C1
 predecessor's registration receipt), ``ReleasedInputs`` (``require_registration`` and the executing bindings) and
-``final_roster`` (eight final counted C windows at ``calibration_complete``; three admitted T windows, or fewer only
-when every test reserve was attempted).
+``final_roster`` (eight final counted C windows at ``calibration_complete``, each one released; three admitted T
+windows, or fewer only when every test reserve was attempted).
 """
 from __future__ import annotations
 
@@ -912,6 +912,12 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
     # every test reserve was attempted (option B, B6), so the K cohort is the whole registered one.
     packet.require(packet.cadence.calibration_stop(rows, releases)["decision"] == "calibration_complete",
                    "release history does not reach calibration_complete")
+    # The counted C windows that reach calibration_complete are the C windows the release reads. A counted window
+    # that its harvest reasons hold (HELD_WINDOW_REASONS) refuses here, before any member file opens, rather than
+    # leave K on seven windows or under 39 a pair.
+    counted = {series.slot_of(row["window"]) for row in rows if row["captured_members"] and not row.get("barred")}
+    released = {window for _, window, selected, _ in admitted if selected["role"] == "calibration"}
+    packet.require(counted == released, "a counted calibration window is held from the release")
     test_slots = [w["id"] for w in manifest["windows"] if w["role"] == "test"]
     test_slots = test_slots[:series.TEST_WINDOWS + series.TEST_RESERVE_WINDOWS]
     attempted = {entry["window_id"] for entry in history}
@@ -1177,8 +1183,9 @@ class ReleasedInputs:
         ``scorer`` receives every eligible fresh member of the admitted windows, grouped by (window, pair), the
         unit of B1's fit, and returns a ``float`` or ``None`` for each benign member among them and no other key.
         K's calibration is the benign scores of the counted C windows; its test cohort is those of the admitted T
-        windows, every admitted T window present. A member without a finite score is left out of m or n
-        (B1: "with a finite counts-logged score") and counted beside the word.
+        windows, every admitted T window present. A test member without a finite score is left out of n (B1: "with
+        a finite counts-logged score", P4:1124). A calibration member without one stays in m and holds the
+        threshold for the lead (R21 A26, adopted in RUN_STATE item 230). Both are counted beside the word.
         """
         if scorer is None:
             return dict(K_UNBOUND)
@@ -1201,11 +1208,12 @@ class ReleasedInputs:
             packet.require(score is None or type(score) is float, "A4 score is neither a float nor None")
             role = series.selected(self.manifest, window)["role"]
             packet.require(role == "calibration" or window in test, "benign member outside the K cohort")
-            if score is None or not math.isfinite(score):
+            finite = score is not None and math.isfinite(score)
+            if not finite:
                 unscored[role][pair] += 1
-            elif role == "calibration":
-                calibration[pair].append(score)
-            else:
+            if role == "calibration":
+                calibration[pair].append(score)         # R21 A26: never shrinks m
+            elif finite:
                 test[window][pair].append(score)
         return {**v4_k.decide(calibration, test), "members_without_finite_score": unscored,
                 "sensitivity": {"status": "not_computed", "reason": "carrier_curve_not_bound"}}
