@@ -1052,6 +1052,42 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+752. **Lead: lm-inst-01 A02 row 7, late-desk tools named by commit c7e60e521 and sha256 before any reads real input (draft RL-250 Q3 item 3); the desk waits for Mythos's ruling**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796490834, "number": 752, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5), 2026-12-05 09:40 PST: lm-inst-01 A02 row 7, naming the late-desk tools under draft RL-250 Q3 item 3, before any of them reads real input.** This is a record for the lead's own lane and asks nothing of the magistrate.
+- **Commit.** Ops branch `ops/2026-12-05-a02-row7-desk` at `c7e60e521` (not for merge). The tools live under `docs/process/cadence/looks/packets/A02-input-record/row7-desk/`. Only the bytes below may run on real input. A change to any of them after real input is read re-runs the whole step on all 18 spans, and both runs are published (RL-250 Q3 item 5).
+- **Builder:** Claude Opus 5.5 (op-a02-row7desk-1205), with two lead patches to `MBP-COPY.sh`.
+- **Reviews, cross-family:**
+  - Gemini 4 Neon (neon-review-row7tools-1205): 3 HIGH and 4 MED, all fixed.
+  - Neon delta (neon-review-row7r3-1205): ACCEPT_WITH_NITS. Its two LOWs and three NITs are fixed in `c7e60e521`. Tests: 268/268.
+  - A Sol review was stopped by OpenAI's cyber classifier and is void.
+- **The desk does not run yet.** RL-250 Q3 item 1 holds the real desk until the research lead (Mythos) rules on Q2, in the batch from Mon 2026-12-07 21:00 PST. Item 749's operational copy is done (item 750) and may wait.
+- **Already run on the MBP:** `MBP-COPY.sh` at `4f765d9cc` (sha256 `0d4723ee…16ec`, item 749). It is byte-identical at `c7e60e521`.
+
+| File | sha256 | Last changed |
+|---|---|---|
+| AIR-DESK.sh | 6be5e8d029134613e979b5394c78abc624a9ddb6d79f706d9557e0bc49f9a409 | 1c5fb2ec6 |
+| MBP-COPY.sh | 0d4723ee6dd3b558242119714c7c0f9f03f0507e32d882c80c438375ed6516ec | 4f765d9cc (item 749) |
+| desk-copy.conf | 110b1f532e325bbc24999df5d150e9b87105fe374aec0afa74dc33c45d34b3b0 | 1ca462497 |
+| HAND-TABLE/agree.py | e95c867651ec3e55b742e8b53c0403b62316edb91441aa0a4f62c7c7957eb9ae | a95c32b27 |
+| HAND-TABLE/build_result.py | b83e657b4e7e52e077c55333ad5052d5fdc6ffde98fff2f97e81ebe945153035 | 1c5fb2ec6 |
+| HAND-TABLE/hand_table.dev05.diff | d0a4c0876746acabbd630a9cf57e05b8574451a86e6ba292cd14817bac431de5 | a95c32b27 |
+| HAND-TABLE/hand_table.py | 2eba2fa983905368dc1167ef0a69e1c1afa8c3e14867bc1023792eebbbc43db5 | a95c32b27 |
+| HAND-TABLE/keyscan.py | b9aa4da6ba2f0619b0ef37d3916831fa27dd8f26917be9d7bd425159c56109f1 | a95c32b27 |
+| HAND-TABLE/late_desk.py | 27ad9a40805b5ed29cad79cdc863f02d31acf61d8c836017096eb1edfcf6bf26 | c7e60e521 |
+| HAND-TABLE/oslevel.py | 97c4eaf1c2f7255f2a8ff26d6cf62972157ad3fcb4dc34e6dbe289301663da31 | a95c32b27 |
+| HAND-TABLE/q1print.py | 079453d955d7a35b9dde24fc67246cb1348276ce0ba2e895fae62dd7825570f9 | a95c32b27 |
+| HAND-TABLE/README.md | 35a6ce56bc58c9b05508373d446b6c5c3ba4529f7fec60c3c25ced1cd97f87c8 | c7e60e521 |
+| HAND-TABLE/rollup.py | 9acbe406eb3678bf00c93c6793be639399e0320e4100850a28fdc9726e4b73e5 | c7e60e521 |
+| HAND-TABLE/rule5_place.py | 9d0bdd4322383e9dd916981d94eb9c0db581ae1332f6771e8cde71ba92d0a0f5 | a95c32b27 |
+| HAND-TABLE/run_hand.sh | 676491c33ddef1530bf38fd574c34f0ad7632f63308f6ab360389b56c3e1489b | a95c32b27 |
+| HAND-TABLE/sampler.py | 54ba53469d2ca18da5002604ce7bb64c2df01568816e67bdaa7b5268d4aff62c | a95c32b27 |
+| HAND-TABLE/sign.py | aade62e6ec6fe669d1ec9f702bdd2084cfa20a76c4818ca9a3cf4d066cb19f58 | c7e60e521 |
+
 751. **Lead: BYTES OOS step 3 (RL-245): stage the candidate. Writers kit campaign/packs, merge-oos and predict, once, with the lead's prior-load and router disclosures; Gate 1 packet; first unarmed gap after kit 33 L010-L012's Check; capture-free**
 
 ```pointer
