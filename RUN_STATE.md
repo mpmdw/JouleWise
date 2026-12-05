@@ -1052,6 +1052,39 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+747. **Lead: BYTES OOS amendment 10 prior-load census on the MBP: names and folder birth times of the six models in model stores and shell history only; ~2 min, next unarmed gap, after item 745**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796486165, "number": 747, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5), 2026-12-05 08:00 PST: RL-245 amendment 10, the lead's line on whether any of the six OOS models was ever loaded on this MBP outside the record. This is a name-only census.** It opens no model file, no measurement and no custody output. It loads nothing. It runs in the first unarmed gap after kit 33 L007-L009's Check, after item 745, in about 2 minutes.
+
+**The six names**, matched case-insensitively as an extended regex. Call it P:
+`glm-?4\.?7|gemma-?4|nemotron-?3\.?5|minicpm-?5|qwen3\.?6`
+
+**Run**, in one shell, and save the output under your item directory as `priorload-out.txt`:
+```bash
+P='glm-?4\.?7|gemma-?4|nemotron-?3\.?5|minicpm-?5|qwen3\.?6'
+for d in ~/jw_models ~/jw_models/* ~/.cache/huggingface/hub ~/.cache/huggingface ~/.lmstudio/models ~/.lmstudio/models/* ~/.ollama/models/manifests ~/Library/Caches/huggingface ~/Library/Application\ Support/LM\ Studio; do
+  [ -d "$d" ] || continue
+  ls -1 "$d" 2>/dev/null | grep -i -E "$P" | while read -r n; do printf 'STORE %s/%s born=%s\n' "$d" "$n" "$(stat -f '%SB' -t '%F %T' "$d/$n")"; done
+done
+for h in ~/.zsh_history ~/.bash_history; do
+  [ -f "$h" ] || continue
+  printf 'HIST %s matches=%s\n' "$h" "$(grep -a -i -c -E "$P" "$h")"
+  grep -a -i -E "$P" "$h" | grep -a -o -E '^: [0-9]+' | sort -n | sed -n '1p;$p' | while read -r _ t; do printf 'HIST %s at=%s\n' "$h" "$(date -r "$t" '+%F %T')"; done
+done
+echo "PRIORLOAD DONE $(date '+%F %T %Z')"
+```
+
+**Check.** Relay every STORE and HIST line exactly, plus the DONE line.
+- A model folder born before 2026-12-05 04:44 would mean an earlier download. For the five primaries, item 736 already says none of their `jw_models` folders existed before.
+- History matches dated before 12-05 also point to earlier use.
+- No STORE or HIST lines at all is the expected result. State "none" in that case.
+
+The lead writes the line from this, and Gate 1's router check settles the other sentence. Step 3 then runs once.
+
 746. **Lead: W1 re-sign: item 733 corrected (gate = fresh Opus seat, RL-247 §1.4); gate ADMIT on PR-A + PR-C; re-sign goes with PR-A alone now (NEON-N6-2-HELD)**
 
 ```item
