@@ -37,10 +37,9 @@ def labels(row):
     return tuple(row[k] for k in oos.GROUP_FIELDS)
 
 
-def session_inputs(desktop, manifest):
+def session_inputs(desktop, manifest, captures):
     specs = {oos.pack_id(number, p): (p, set(members))
              for number, p, members in oos.pack_order(manifest["substitution"])}
-    captures = desktop["captures"]
     ids = set()
     for cap in captures:
         identity = cap["session_id"]
@@ -65,11 +64,11 @@ def session_inputs(desktop, manifest):
     listed = desktop.get("missing_reasons", {})
     names = {row["model"] for row in manifest["models"]}
     oos.require(set(listed) <= names and all(code in MISSING_REASONS for code in listed.values()), "missing_reason")
-    return captures, sessions, specs
+    return sessions, specs
 
 
-def verify_capture_receipts(captures, loop_root, stage_journal):
-    """Bind the ordered capture inventory to native Block-6 session receipts."""
+def capture_receipts(loop_root, stage_journal):
+    """Read capture times and measurement commits from the native receipts."""
     loop = Path(loop_root).resolve()
     session_root = loop.parent / "sessions"
     paths = [(p, "session") for p in session_root.glob("*/session.json") if oos.OOS_SESSION.fullmatch(p.parent.name)]
@@ -82,9 +81,13 @@ def verify_capture_receipts(captures, loop_root, stage_journal):
         sid = receipt["session_id"]
         pack = receipt["campaign_id"]
         oos.require(receipt["packs"] == [pack] and Path(receipt["paths"]["loop"]).resolve() == loop
-                    and oos.OOS_SESSION.fullmatch(sid) and pack in sid, "capture_receipt_binding")
+                    and re.fullmatch(r"r\d+-" + re.escape(pack) +
+                                     r"(?:-n\d+)?(?:-a\d+)?(?:-smoke-\d+(?:-n\d+)?)?", sid),
+                    "capture_receipt_binding")
         if kind == "smoke":
-            oos.require(receipt["smoke"] and Path(receipt["smoke"]["smoke_dir"]).resolve() == path.parent,
+            oos.require(receipt["smoke"] and re.fullmatch(
+                re.escape(path.parents[2].name) + r"(?:-a\d+)?-smoke-\d+(?:-n\d+)?", sid)
+                        and Path(receipt["smoke"]["smoke_dir"]).resolve() == path.parent,
                         "capture_receipt_binding")
         else:
             oos.require(receipt["smoke"] is None and sid == path.parent.name, "capture_receipt_binding")
@@ -102,9 +105,6 @@ def verify_capture_receipts(captures, loop_root, stage_journal):
         fields = receipt["inputs"]
         native[sid] = {"session_id": sid, "pack_id": pack, "kind": kind, "t0_epoch_s": fields["t0_epoch_s"],
                        "measurement_commit": fields["measurement_head"]}
-    supplied = {row["session_id"]: {k: row[k] for k in (
-        "session_id", "pack_id", "kind", "t0_epoch_s", "measurement_commit")} for row in captures}
-    oos.require(native == supplied, "capture_receipt_binding")
     return list(native.values())
 
 
@@ -326,16 +326,16 @@ def main():
         pins = committed["sources"]
         oos.require(pins["estimator_sha256"] == oos.ESTIMATOR_SHA
                     and pins["registered_manifest_sha256"] == oos.REGISTERED_MANIFEST_SHA, "source_pins")
-        manifest_sha = pins["manifest_sha256"]
+        manifest_sha = oos.hex_digest(pins["manifest_sha256"])
         manifest = oos.checked_json(args.manifest, manifest_sha)
         frozen = oos.checked_json(args.stage1, pins["stage1_sha256"])
         registered = oos.checked_json(args.registered_manifest, oos.REGISTERED_MANIFEST_SHA)
         kv = oos.checked_json(args.kv_gap, pins["kv_gap_sha256"])
         desk = oos.read_json(args.desk)
-        captures, sessions, specs = session_inputs(desk, manifest)
         from joulewise.b5.chain import stage_journal
 
-        captures = verify_capture_receipts(captures, args.loop_root, stage_journal)
+        captures = capture_receipts(args.loop_root, stage_journal)
+        sessions, specs = session_inputs(desk, manifest, captures)
         main = ordering.first_on_main(oos.read_json(args.activity), prediction_sha,
             ordering.git_lookup(args.analysis_root, oos.PREDICTIONS), through=args.activity_through)
         proof = ordering.check_order(main, captures, prediction_sha,
@@ -348,16 +348,16 @@ def main():
         output["ordering"] = proof
         output["session_coverage"] = desk.get("pass_reasons", {})
         raw = oos.json_bytes(output)
+        public = release_record(prediction=prediction_sha, manifest=manifest_sha, ordering_proof=proof, output=output)
     except oos.Refused as exc:
         refusal = str(exc) if str(exc) in FIXED_REFUSALS else "input_refused"
     except storage_errors:
         refusal = "input_or_frozen_estimator_refused"
-    except Exception:
+    except BaseException:
         refusal = "input_refused"
     if refusal is not None:
         output = None
-    public = release_record(prediction=prediction_sha, manifest=manifest_sha, ordering_proof=proof,
-                            output=output, refusal=refusal)
+        public = release_record(prediction=prediction_sha, manifest=manifest_sha, ordering_proof=proof, refusal=refusal)
     files = {Path(OUTPUT_NAMES[2]): oos.json_bytes(public)}
     if output is not None:
         files[Path(OUTPUT_NAMES[0])] = raw

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from copy import deepcopy
 from fractions import Fraction
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -98,7 +99,7 @@ def sizing_row(pack, members, registered_row, evidence, timings, disk_terms):
         **registered_row, "pack_id": pack, "programmed_span_s": float(seconds["member"] + overhead),
         "source": {"authority": "RL-245 DV6", "frozen_baseline_commit": oos.BASE,
                    "frozen_baseline_pack": registered_row["pack_id"], "kv_settle_seconds": 5},
-        "T_stream_max_s": float(max(Fraction(**row["stream_allowance_s"]) for row in allowances.values())),
+        "T_stream_max_s": registered_row["T_stream_max_s"],
         "disk_derivation": {
             **disk, "allowances_by_model": allowances,
             "stream_seconds": ratio(seconds["stream"]), "wall_seconds": ratio(seconds["member"]),
@@ -128,31 +129,21 @@ def loop_config(base, order, loop_root=LOOP_ROOT):
     return {**base, "loop_root": loop_root, "pack_ids": order, "base_order": order}
 
 
-def identity_pins(base, models, receipts):
+def identity_pins(base, models, receipts, gap_models):
     result = deepcopy(base)
     for model in models:
         model_id = model["model_id"]
-        receipt = receipts[model_id]
+        raw = Path(receipts[model_id]).read_bytes()
+        receipt = json.loads(raw)
+        gap = gap_models[model_id]
+        oos.require(gap["kv_sha256"] == oos.sha(raw) and gap["wall_s"] == receipt["wall_s"],
+                    "kv_receipt_binding")
         source = f"{MODEL_ROOT}/{model['repo']}"
-        oos.require(receipt["model_source"] == source and receipt["model_revision"] == model["revision"],
-                    "C4_model_identity")
-        artifact = oos.hex_digest(receipt["model_artifact_sha256"])
-        pin = {"model_source": source, "model_name": model["model"], "model_revision": model["revision"],
-               "model_artifact_sha256": artifact, "stack_identity": {}, "flags": ["runtime_stack_unobserved"]}
-        if "stack_identity" in receipt:
-            from joulewise.identity_pins import STACK_IDENTITY_FIELDS, stack_identity_sha256
-
-            stack = receipt["stack_identity"]
-            oos.require(set(stack) == set(STACK_IDENTITY_FIELDS) and stack["model_artifact_sha256"] == artifact,
-                        "C4_runtime_identity")
-            pin.update(stack_identity=stack, runtime_identity_sha256=stack_identity_sha256(stack), flags=[])
-        result["units"][model_id] = pin
+        result["units"][model_id] = oos.runtime_pin(receipt["runtime_pin"], model, source)
     return result
 
 
 def baseline(root, path):
-    import json
-
     return json.loads(git_blob(root, oos.BASE, path))
 
 
@@ -167,6 +158,7 @@ def build_packs(root, models, substitution, inputs, *, check=False):
     gap = oos.read_json(inputs["kv_gap"])
     validate_kv_gap(gap)
     timings = {model["model_id"]: gap["models"][model["model_id"]]["wall_s"] for model in models}
+    identity = identity_pins(baseline(root, IDENTITY), models, inputs["identity"], gap["models"])
     base_sizing = baseline(root, SIZING)
     validate_sizing(oos.json_bytes(base_sizing), ("bytes-s2-p1", "bytes-s6-p1"), load_sizing, valid_disk_terms)
     sizing_document = deepcopy(base_sizing)
@@ -223,7 +215,7 @@ def build_packs(root, models, substitution, inputs, *, check=False):
         files[B6 / "packs" / pack / "registration.json"] = bpt.configs.raw_json(reg)
     files[SMOKE] = bpt.configs.raw_json(smoke)
     files[LOOP] = oos.json_bytes(loop_config(baseline(root, B6 / "loop_bytes.json"), pack_ids))
-    files[IDENTITY] = oos.json_bytes(identity_pins(baseline(root, IDENTITY), models, inputs["identity"]))
+    files[IDENTITY] = oos.json_bytes(identity)
     oos.emit(root, files, check=check)
 
 
@@ -246,7 +238,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--measurement-root", required=True, type=Path)
     parser.add_argument("--roster", type=Path, default=oos.ROOT / oos.CONFIG / "roster.json")
-    parser.add_argument("--inputs", type=Path, help="substitution, C4 file identity, registered sizing terms and KV timing")
+    parser.add_argument("--inputs", type=Path, help="substitution, KV receipts with C4 pins, and registered sizing terms")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("command", choices=("campaign", "packs", "verify-lineage"))
     args = parser.parse_args()

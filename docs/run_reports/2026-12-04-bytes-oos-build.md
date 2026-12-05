@@ -28,8 +28,7 @@ commitment on disk or in HEAD and existing OOS loop or session state. The
 production writer can promote the exact builder draft once. The kit
 derivation now consumes the frozen C5 schema and validates the result with
 the frozen loader and disk-budget check. Focused regressions cover the
-writer refusals and both registered sizing row shapes. The lead's MBP
-handoff retains the KV-gap downloads through pass 2.
+writer refusals and both registered sizing row shapes.
 
 The Claude-family review arrived during Round 2 and confirmed the
 no-stub kit rehearsal on the frozen measurement lineage. Follow-up adds
@@ -39,3 +38,23 @@ wrong-lineage key-release marker. The lead must record the disk plan and
 resolve C4 runtime pins before commitment. The frozen calculation and
 verbatim B.3 stay in place, with RL-246's Preview placement documented
 outside the template.
+
+## Round 3
+
+The MBP handoff follows RL-245 §G.2. Delete each KV-gap download after
+verifying its receipts. Download the pinned models for pass 1 and retain
+them through pass 2. The five primaries use about 108.3 GB of transfer and
+128.2 GiB of peak free disk. The generated kit carries forward the frozen
+G10 clock parameter from the matching sizing row.
+
+The KV command pins the runtime stack and model file hash from the single
+frozen runtime load. The kit binds the receipt and timing to the gap record.
+A synthetic test executes the frozen harvest comparison with a matching
+pin and a changed runtime hash. The adapter takes capture times and commits
+from the native loop receipts and writes a value-free refusal for unexpected
+errors. It checks the release lineage before reading exports.
+
+The focused regressions and mutation replay exercised the commitment,
+kit and release paths with synthetic inputs. Neon reruns Gate 1 on the
+final head before the commitment. The lead still owns the live KV gap,
+the public commitment and the Gate 2 review before first key release.

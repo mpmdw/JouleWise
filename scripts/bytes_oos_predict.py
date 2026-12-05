@@ -138,7 +138,7 @@ def render_addendum(predictions, manifest, rules, templates, operational):
     lines += ["## Precommitment records", "",
               f"- Previous MBP loads outside the repository record: {operational['prior_mbp_loads']}",
               f"- Router comparison and ignored configuration keys: {operational['router_findings']}",
-              f"- C4 runtime pins or research lead's disposition: {operational['c4_runtime_disposition']}",
+              "- C4 file and runtime identity digests are pinned in the OOS manifest from the KV-gap receipts.",
               f"- KV census and timings: `{predictions['sources']['kv_gap_sha256']}`",
               f"- Stage-1 predictions SHA-256: `{predictions['sources']['stage1_sha256']}`", ""]
     return rules.rstrip() + b"\n\n" + ("\n".join(lines) + "\n").encode() + templates
@@ -168,7 +168,9 @@ def main():
         oos.add_commitment_options(parser)
         args = parser.parse_args()
         oos.guard_commitment(args.out_root, args)
-        oos.emit(args.out_root, {oos.ADDENDUM: draft_text(*registration_text())}, check=args.check, exclusive=True)
+        raw = draft_text(*registration_text())
+        oos.guard_commitment(args.out_root, args)
+        oos.emit(args.out_root, {oos.ADDENDUM: raw}, check=args.check, exclusive=True)
         return
     parser.add_argument("--analysis-root", required=True, type=Path)
     parser.add_argument("--stage1", required=True, type=Path)
@@ -204,9 +206,11 @@ def main():
         kv_row = kv_gap["models"][row["model_id"]]
         oos.require(kv_row["kv_sha256"] == row["kv_sha256"] and oos.finite(kv_row["wall_s"])
                     and kv_row["wall_s"] > 5, "kv_receipt_binding")
+        oos.hex_digest(row["model_artifact_sha256"])
+        oos.hex_digest(row["runtime_identity_sha256"])
     operational = oos.read_json(args.operational_record)
     oos.require(all(isinstance(operational.get(k), str) and operational[k].strip()
-                    for k in ("prior_mbp_loads", "router_findings", "c4_runtime_disposition")), "operational_record")
+                    for k in ("prior_mbp_loads", "router_findings")), "operational_record")
     sources = {"stage1_sha256": stage_sha, "stage1_commit": commit, "manifest_sha256": oos.sha(manifest_raw),
                "estimator_sha256": oos.ESTIMATOR_SHA, "registered_manifest_sha256": oos.REGISTERED_MANIFEST_SHA,
                "wrapper_sha256": oos.sha(Path(__file__).with_name("bytes_oos_manifest.py").read_bytes()),
@@ -215,11 +219,12 @@ def main():
                "operational_sha256": oos.sha(args.operational_record.read_bytes())}
     predictions = commitment(oos.frozen_estimator(args.analysis_root), stage1, manifest, sources=sources)
     raw = oos.json_bytes(predictions)
+    addendum = render_addendum(predictions, manifest, rules, templates, operational)
     oos.guard_commitment(args.out_root, args, draft=draft)
     oos.emit(args.out_root, {
         oos.PREDICTIONS: raw, oos.MANIFEST: manifest_raw,
         oos.PREDICTIONS.with_suffix(".sha256"): f"{oos.sha(raw)}  {oos.PREDICTIONS.name}\n".encode(),
-        oos.ADDENDUM: render_addendum(predictions, manifest, rules, templates, operational),
+        oos.ADDENDUM: addendum,
     }, check=args.check, exclusive=True, draft=draft)
 
 

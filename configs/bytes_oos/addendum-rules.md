@@ -31,9 +31,13 @@ Run the cache step without power or meter capture, fillers or N1. Record
 macOS build, runtime versions, labels, and process listings before and after
 the step. Record each load/KV wall time for kit sizing. Stop for a discrepant
 OS build, a capture found during KV, or differing/missing hardware identity.
+Collect the file and runtime identity pins on the same load as the frozen
+KV command. Bind the pins and sizing time to that KV receipt.
 Use the frozen cache rule, including that Gemma 4's second sliding-layer
 snapshot has occupied length greater than allocated capacity. The commitment
-reports the excess fraction of b without deriving a second predictor.
+reports the excess fraction of b using the 511-pass convention in RL-245
+§D.2. The pinned rotating cache trims to capacity on its first single-token
+update before attention, so the convention differs by one pass out of 512.
 
 All packs have group `bytes`, stage `heldout`, and their own loop root.
 Three pass-1 packs precede pass 2. Pass 2 reverses both sub-pack and module
@@ -42,9 +46,10 @@ A failed or refused session retries in the next eligible slot. Two
 runner/environment failures of the first smoke stop the loop for the lead.
 N1 has priority. Keep model files from pass 1 through pass 2 and verify C4
 hashes. Resume only if the smoke/session can clear the 02:00–02:35 PST band.
-The retained-copy disk plan uses the KV-gap downloads through DONE.
-The lead records the disk allowance and C4 runtime pin disposition before
-commitment. After commitment only the clock removes an unstarted session. The exclusive
+Delete each KV-gap copy after its receipts, then download again for pass 1.
+RL-245 §G.2 budgets 108.3 GB transferred and 128.2 GiB peak free disk for
+the five primaries. The lead records the disk allowance before commitment.
+After commitment only the clock removes an unstarted session. The exclusive
 last t0 cutoff is 2026-12-11 16:00 PST. A model with one usable pass carries
 the registered *one pass* label.
 
@@ -106,12 +111,12 @@ Before key release, adapter departures from this specification need a ruling.
 | DV3 | The additive builder accepts three more families, uses one Gemma 4 config alias, and uses family-specific names where the frozen classifier refuses. The frozen arithmetic is applied unchanged. |
 | DV4 | A family of 15 per boundary, separate from the registered 21. |
 | DV5 | The adapter uses three substitutions and the desk runs it twice. |
-| DV6 | Sizing uses timed KV and the registered overhead terms. The G10 clock bar uses the largest stream allowance across the pack, including its reference. |
-| DV8 | The lead plans one download at the KV gap at each pinned revision and retains the files through both passes. C4 pins check the file hashes. |
+| DV6 | Sizing uses timed KV and the registered overhead terms. The G10 clock bar carries forward the frozen `T_stream_max_s` from the matching registered sizing row. |
+| DV8 | Models are downloaded once per pack at the pinned revision and kept on disk from pass 1 to pass 2; C4 pins check the file hashes. |
 | DV9 | Holds honor 02:00–02:35 local and the December 11 t0 cutoff. |
 | DV10 | The frozen measurement lineage carries OOS configuration and a ledger pin. Disclose any OS or C4 difference. |
 | DV11 | D2 is a second application of the registered rule to new models, not the registered answer. D3 is a listing. D6 is description. |
-| DV12 | The reserve may substitute only under the precommitment rule above. |
+| DV12 | **Reserve rule.** Qwen3.6-35B-A3B-4bit replaces a primary MoE only before the commitment, and only for one of two reasons, recorded with the KV record or the gate report: the model does not load or does not complete the frozen `kv` command on the pinned stack, or gate 1 finds that the pinned runtime's routing for it differs from its vendor's reference. The reserve's files are downloaded and its `kv` run only then. After the commitment nothing is substituted. A committed model that cannot be measured stays in the roster as a missing point, the family stays 15, and D2 prints no answer (OOS-A4) if the model is an MoE. A second primary MoE failing before the commitment comes to the research lead. No drop or substitution reads a duration or an energy. |
 | DV13 | Each boundary is its own family at 0.05. |
 | DV14 | Inclusion uses the dated main-tree cutoff. |
 | DV15 | LFM2.5-8B-A1B, the design's first choice at the highest ratio, was set aside before the commitment because the pinned `lfm2_moe` router differs from the vendor's (mlx-lm #1354). GLM-4.7-Flash took its place. The change was offered by the blind design seat, preferred by the lead, who had read the registered outputs, and ruled by the research lead, who had not. |
@@ -122,8 +127,8 @@ Before key release, adapter departures from this specification need a ruling.
 
 The paper places the test in Section 7.6, outside the exploratory block.
 When included, the fixed OOS-ABS sentence follows the registered answer in
-the abstract and conclusion in every outcome, per Ed's 12:17 PST decision
-on December 4. RL-246 also places it in the page-1 Preview after the
+the abstract and conclusion in every outcome, per Ed's December 4 decision
+as relayed by the lead for the OOS RUN_STATE item. RL-246 also places it in the page-1 Preview after the
 registered answer and X5-CON. The abstract names the boundaries in its
 registered sentence. Section 7.4 gets OOS-PTR, or the applicable absence sentence, and
 Section 9 gets OOS-LIM when included. Section 5.6 and P1-AVAIL record the

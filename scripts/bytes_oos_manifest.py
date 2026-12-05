@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import builtins
+from dataclasses import asdict
 import gzip
 import io
 import json
+import platform
 import re
 import struct
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -62,6 +66,51 @@ def with_globals(function, **changes):
 
 def frozen_builder(root):
     return oos.load_code(Path(root) / "scripts/bytes_manifest.py", "_rl245_builder", oos.BUILDER_SHA)
+
+
+def kv_with_runtime_pin(builder, directory, revision, raw_config):
+    """Run the frozen KV command on the one model loaded by the frozen runtime."""
+    oos.require(platform.system() == "Darwin", "kv_requires_mac_mlx")
+    from joulewise.adapters import resolve_runtime, resolve_telemetry
+    from joulewise.clock import SystemClock
+    from joulewise.identity_pins import derive_model_runtime_config_from_metadata
+    from joulewise.schemas import BenchmarkConfig
+
+    config = BenchmarkConfig.from_mapping(raw_config)
+    oos.require(config.model.source == str(directory) and config.model.revision == revision
+                and config.workload_profile.prompt_tokens == 2048
+                and config.workload_profile.output_tokens == 512, "kv_runtime_config")
+    clock = SystemClock()
+    runtime, _ = resolve_runtime(config, clock)
+    telemetry, _ = resolve_telemetry(config, clock)
+    oos.require(runtime is not None and runtime.name == "mlx" and telemetry is not None, "kv_adapters")
+    prepared = runtime.prepare(config)
+    oos.require(prepared.ok, "kv_model_load_failed")
+    try:
+        def import_for_kv(name, globals=None, locals=None, fromlist=(), level=0):
+            # Limit the reuse to the frozen function's load import.
+            if name == "mlx_lm" and fromlist == ("load",):
+                return types.SimpleNamespace(load=lambda _: (runtime._model, runtime._tokenizer))
+            return builtins.__import__(name, globals, locals, fromlist, level)
+
+        run = with_globals(builder.kv, __builtins__={**vars(builtins), "__import__": import_for_kv})
+        started = time.monotonic()
+        result = run(directory, revision)
+        wall_s = prepared.metadata["load_wall_time_s"] + (time.monotonic() - started)
+        metadata = {
+            "platform": platform.platform(), "machine": platform.machine(),
+            "device": telemetry.device_metadata(config), "quantization": asdict(config.quantization),
+            "adapters": {"runtime": {"name": runtime.name, "prepare_metadata": prepared.metadata},
+                         "telemetry": {"name": telemetry.name}},
+            "workload_provenance": runtime.identity_projection_metadata(config),
+        }
+        stack, triple = derive_model_runtime_config_from_metadata(raw_config, metadata)
+        result["runtime_pin"] = {"model_source": str(directory), "model_revision": revision,
+                                 "stack_identity": stack, **triple}
+        result["wall_s"] = wall_s
+    finally:
+        oos.require(runtime.cleanup(config).ok, "kv_runtime_cleanup")
+    return result
 
 
 def headers(builder, directory, revision=None, *, overrides=None):
@@ -206,6 +255,9 @@ def merged_manifest(builder, roster, substitution, evidence, config_keys):
             oos.hex_digest(digest)
         expected_kv = builder.kv_record(kv["after_prefill"], kv["after_last_token"])
         oos.require(all(kv[k] == value for k, value in expected_kv.items()), "kv_arithmetic")
+        pin = oos.runtime_pin(kv["runtime_pin"], model, kv["model_dir"])
+        oos.require(kv["runtime_pin"]["model_source"] == f"/Users/edr/jw_models/{model['repo']}",
+                    "C4_model_identity")
         w = whole_bytes(header["W_bytes"])
         r, cache = whole_bytes(header["R_bytes"]), whole_bytes(kv["KV_bytes"])
         added = header["additive_classification"]
@@ -217,6 +269,8 @@ def merged_manifest(builder, roster, substitution, evidence, config_keys):
                "W_bytes": w, "R_bytes": r, "KV_bytes": cache, "b_bytes": w + cache,
                "W_over_R": w / r,
                "classification": {**added, "W_share": added["W_bytes"] / w, "R_share": added["R_bytes"] / r},
+               "model_artifact_sha256": pin["model_artifact_sha256"],
+               "runtime_identity_sha256": pin["runtime_identity_sha256"],
                "kv_sha256": oos.sha(Path(paths["kv"]).read_bytes()),
                "headers_sha256": oos.sha(Path(paths["headers"]).read_bytes()),
                "fixture_sha256": oos.sha(Path(fixture_path).read_bytes()) if fixture_path else None}
@@ -233,11 +287,13 @@ def merged_manifest(builder, roster, substitution, evidence, config_keys):
 def gemma_disclosure(kv, b):
     start, end = (kv[k]["layers"] for k in ("after_prefill", "after_last_token"))
     sliding = [(a, z) for a, z in zip(start, end) if a["cache_class"] == "RotatingKVCache"]
-    oos.require(len(start) == 30 and len(sliding) == 25 and all(
+    oos.require(len(start) == len(end) == 30 and len(sliding) == 25
+                and sum(z["cache_class"] == "RotatingKVCache" for z in end) == 25 and all(
         a["allocated_capacity"] == 2048 and z["cache_class"] == "RotatingKVCache"
         and z["allocated_capacity"] == 1024 and z["occupied_length"] > z["allocated_capacity"]
         for a, z in sliding), "gemma4_cache_shape")
-    # Describe the extra counted share on these layers. No alternate b or x.
+    # RL-245 D.2 uses 511 trimmed passes for this disclosure. The pinned cache
+    # implementation trims on the first single-token update, before attention.
     excess = sum((a["cache_bytes"] - z["cache_bytes"]) * (0.5 - 1 / 512) for a, z in sliding)
     return {"sliding_layers": len(sliding), "total_layers": len(start),
             "KV_bytes_by_rule": kv["KV_bytes"], "excess_percent_of_b": 100 * excess / b,
@@ -272,6 +328,8 @@ def main():
         p.add_argument("--model-dir", type=Path, required=True)
         p.add_argument("--revision", required=True)
         p.add_argument("--out", type=Path, required=True)
+        if command == "kv":
+            p.add_argument("--runtime-config", type=Path, required=True)
     p = sub.add_parser("fixture-bytes")
     p.add_argument("--fixture-root", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -282,6 +340,7 @@ def main():
     p.add_argument("--out-root", type=Path, help="commitment tree to guard; defaults to the target's Git checkout or output root")
     oos.add_commitment_options(p)
     args = parser.parse_args()
+    sys.path.insert(0, str(args.measurement_root.resolve()))
     if args.command == "merge-oos":
         resolved = args.out.resolve()
         oos.require(not any(parts == ("configs", "bytes") for parts in zip(resolved.parts, resolved.parts[1:])),
@@ -302,15 +361,15 @@ def main():
     elif args.command == "merge-oos":
         roster = oos.read_json(args.roster)["models"]
         evidence = oos.read_json(args.evidence)
-        if str(args.measurement_root) not in sys.path:
-            sys.path.insert(0, str(args.measurement_root))
         selected = oos.selected_roster(roster, evidence["substitution"])
         result = merged_manifest(builder, roster, evidence["substitution"], evidence["models"],
                                  configuration_keys(args.measurement_root, selected))
     else:
         oos.hex_digest(args.revision, 40)
-        run = headers if args.command == "headers" else lambda b, *a: b.kv(*a)
-        result = run(builder, args.model_dir, args.revision)
+        if args.command == "headers":
+            result = headers(builder, args.model_dir, args.revision)
+        else:
+            result = kv_with_runtime_pin(builder, args.model_dir, args.revision, oos.read_json(args.runtime_config))
     raw = oos.json_bytes(result)
     if args.command == "merge-oos":
         oos.guard_commitment(root, args, targets=(target,))

@@ -116,6 +116,21 @@ def predictors(row):
     return (row["W_bytes"] + row["KV_bytes"]) / 1e9, row["R_bytes"] / 1e9
 
 
+def runtime_pin(receipt, model, source):
+    from joulewise.identity_pins import STACK_IDENTITY_FIELDS, stack_identity_sha256
+
+    require(receipt["model_source"] == str(source) and receipt["model_revision"] == model["revision"],
+            "C4_model_identity")
+    artifact = hex_digest(receipt["model_artifact_sha256"])
+    runtime = hex_digest(receipt["runtime_identity_sha256"])
+    stack = receipt["stack_identity"]
+    require(set(stack) == set(STACK_IDENTITY_FIELDS) and stack["model_artifact_sha256"] == artifact
+            and stack_identity_sha256(stack) == runtime, "C4_runtime_identity")
+    return {"model_source": str(source), "model_name": model["model"], "model_revision": model["revision"],
+            "model_artifact_sha256": artifact, "runtime_identity_sha256": runtime,
+            "stack_identity": stack, "flags": []}
+
+
 def validate_manifest(manifest, roster=None):
     require(manifest["schema"] == MANIFEST_SCHEMA, "manifest_schema")
     rows = manifest["models"]
