@@ -273,7 +273,7 @@ moved them.
 - Row 5, findings dispositioned: the round-3 table (F1-F11) and the round-4 table below (R1-R10).
 - Rows 2 and 3 name the round-4 head in the PR body.
 
-**Branch update.** Four more merges of main, no rebase and no force push:
+**Branch update.** Five more merges of main, no rebase and no force push:
 7. Commit `738653e` brought `dc3783fd1`: PR #997 (validity and related work, Tables 14, 16 and 17), PR #1006 and
    PR #1013. No conflict; `fill_index.md` regenerated.
 8. Commit `91b098c` brought `ea68fe4f3`: PR #1012 (X5 pack-wide divisor tool in `scripts/p1_explore.py`) and PR #1010.
@@ -311,6 +311,10 @@ moved them.
       `figures/bytes-h2.pdf`. Main references them too and does not track them; they are produced when BYTES is
       filled. For the same reason the local HTML `build_paper.py` refuses a non-SVG image on main as well. The
       paper1-render workflow passed on main at `1bbeca13d`.
+11. Commit `f29721a` brought `9bd065233`: PR #1007, PR #1008, PR #1017 and RUN_STATE 728. No Paper 1 file changed.
+    The one conflict was `scripts/test_timings.json`, where both sides added a local-observation note in the same
+    place. Both notes and weights are kept. The completeness invariant finds no violation among 560 modules, and
+    `tests.test_shard_split`, `tests.test_ci_reusable` and `tests.test_fill_check_b6_pending` pass.
 
 RUN_STATE.md and TASK_QUEUE.md equal main's bytes.
 
@@ -367,6 +371,9 @@ RUN_STATE.md and TASK_QUEUE.md equal main's bytes.
   job (it is absent from the run's log archive), so the slow module is not known. The same shard passed in 36 minutes
   on `c076a36`, and main's shard 6 passes in about 22 minutes. PR #1005 then merged, hence merge 10, and its push
   reruns the whole suite.
+- On `0f23cb4` (after merge 10): ci run 47451581407 passed every check (575 modules, 27,679 tests, 0 failures,
+  0 errors, 224 skipped; shard 6 in 21 m 40 s), and paper1-render run 47451581451 passed. Main then gained PR #1017,
+  whose timing note conflicted with this branch's, hence merge 11.
 - Hosted CI and the paper render on the round-4 head are recorded in the PR body (rows 2 and 3).
 
 **Left, with owners.**
