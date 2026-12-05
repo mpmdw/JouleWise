@@ -1,0 +1,46 @@
+{
+  "analysis_commit": "48ad76d32e282a52a66b2e9b451130085933fe51",
+  "configs": {
+    "qwen3-1p7b/D42": {
+      "path": "configs/campaigns/n1_edge_v1/qwen3-1p7b-d42.json",
+      "sha256": "4e3c4dbbd9176593ad373bdc643d8c0c6ec493d0f97a375bc98b3beec8029f1c"
+    },
+    "qwen3-1p7b/P2048": {
+      "path": "configs/campaigns/n1_edge_v1/qwen3-1p7b-p2048.json",
+      "sha256": "0b17d19f63b6f431df5c3954772d3ad75db8b58fda005724e15cade5fcb95161"
+    },
+    "qwen3-8b/D42": {
+      "path": "configs/campaigns/n1_edge_v1/qwen3-8b-d42.json",
+      "sha256": "c9179def7d8a490bc80a68df2dbaa42db6926a9be8a04bdede70ff661edbc314"
+    },
+    "qwen3-8b/P2048": {
+      "path": "configs/campaigns/n1_edge_v1/qwen3-8b-p2048.json",
+      "sha256": "389167c147df9fddf800260600bc0377af688973bfcd89fa2ec1e3d90bdd419f"
+    }
+  },
+  "kits": {
+    "S0": {
+      "path": "kits/n1-edge-smoke-b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2.json",
+      "sha256": "b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2"
+    },
+    "S1": {
+      "path": "kits/n1-edge-s1-d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb.json",
+      "sha256": "d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb"
+    },
+    "S2": {
+      "path": "kits/n1-edge-s2-35dcc4a34bf1abb99802bfb68d118223e1f92069163f31b96cfce75dca3414dc.json",
+      "sha256": "35dcc4a34bf1abb99802bfb68d118223e1f92069163f31b96cfce75dca3414dc"
+    },
+    "S3": {
+      "path": "kits/n1-edge-s3-3a7119d2fb9238b6cc4a47e556d5cf722b056a4bcb11c0c4bbea64848e586acf.json",
+      "sha256": "3a7119d2fb9238b6cc4a47e556d5cf722b056a4bcb11c0c4bbea64848e586acf"
+    },
+    "S4": {
+      "path": "kits/n1-edge-s4-9d4bf5bb0544f0ff5606ad484452b77c12c50cef63e9216c1c951344c0811788.json",
+      "sha256": "9d4bf5bb0544f0ff5606ad484452b77c12c50cef63e9216c1c951344c0811788"
+    }
+  },
+  "n1_pin": "48ad76d32e282a52a66b2e9b451130085933fe51",
+  "part1_os_build": "25G83",
+  "schema": "n1-edge-v1/freeze/1"
+}
