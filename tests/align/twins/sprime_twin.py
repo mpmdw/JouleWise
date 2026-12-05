@@ -10,7 +10,7 @@ as J · 48/49 against J_b, so a tie at the margin stays a tie.
 
 from fractions import Fraction
 from itertools import product
-from math import exp, lcm, log
+from math import exp, isfinite, lcm, log
 
 NS = 1_000_000_000
 
@@ -18,6 +18,8 @@ NS = 1_000_000_000
 def row(episode, n_chunk, watts):
     """``(y, None)`` or ``(None, reason)``; ``watts[k]`` is the power over second [k - 1, k)."""
     joules, reason = row_energy(episode, watts)
+    # After the finite-row rule a total is finite and positive, so its score is finite (the scorer's second
+    # check on y cannot fire); a total that underflows J / N to zero raises in both.
     return (None, reason) if joules is None else (log(joules / n_chunk), None)
 
 
@@ -41,7 +43,7 @@ def row_energy(episode, watts):
     if not starts:
         return None, 'turn0_ended_before_hold'
     joules = sum(watts[t // NS + 1] for t in range(first, starts[0], NS))
-    if joules <= 0:
+    if not isfinite(joules) or joules <= 0:          # B11's finite-row rule, as the scorer applies it
         return None, 'energy_not_finite'
     return joules, None
 
