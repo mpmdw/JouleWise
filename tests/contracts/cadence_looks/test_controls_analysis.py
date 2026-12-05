@@ -373,10 +373,30 @@ class TestEnvelopeDisclosure(unittest.TestCase):
         kernel.phases.phase_table.assert_not_called()
         kernel.phases.qualify_ctl01.assert_called_once_with([])
 
+    def assert_admitted_without(self, row, count):
+        # RL-248: the visible calls' logged reasoning count is admitted and reaches no output.
+        def scalars(node):
+            if isinstance(node, dict):
+                for key, child in node.items():
+                    yield key
+                    yield from scalars(child)
+            elif isinstance(node, (list, tuple)):
+                for child in node:
+                    yield from scalars(child)
+            else:
+                yield node
+
+        self.assertEqual(row["disposition"], "admitted")
+        self.assertEqual([value for value in scalars(row)
+                          if (type(value) in (int, float) and value == count) or value == str(count)], [])
+
     def test_in_memory_hidden_token_reproductions_refuse(self):
-        for value in (37, "detected", "K_outcome", "S_score"):
+        for value in ("detected", "K_outcome", "S_score"):
             with self.subTest(value=value):
                 self.assert_refused(Turn(hidden_tokens=value))
+        episode = Episode(turns=(Turn(hidden_tokens=37),))
+        row = calculate(synthetic_cpu_kernel(), leg(episode, "L010", "cpu", cpu_steps()))["legs"][9]
+        self.assert_admitted_without(row, 37)
 
     def test_envelope_counts_require_exact_integers(self):
         for fields in ({"hidden_tokens": False}, {"hidden_tokens": 0.0},
@@ -392,7 +412,7 @@ class TestEnvelopeDisclosure(unittest.TestCase):
         self.assertEqual(row["disposition"], "admitted")
         self.assertEqual(row["envelope"], {"prompt_tokens": 4000, "decode_tokens": 1024})
 
-    def test_native_round_trip_hidden_token_reproduction_refuses(self):
+    def test_native_round_trip_hidden_token_count_is_admitted(self):
         kernel = native_kernel()
         from joulewise.align.records import Episode, from_json, to_json
 
@@ -401,8 +421,4 @@ class TestEnvelopeDisclosure(unittest.TestCase):
         round_tripped = from_json(Episode, to_json(native))
         cpu = leg(round_tripped, "L010", "cpu", cpu_steps())
         row = calculate(kernel, cpu)["legs"][9]
-        self.assertEqual(row["disposition"], "not_evaluable")
-        self.assertEqual(row, {
-            "leg_id": "L010", "kind": "cpu", "disposition": "not_evaluable",
-            "reason": "envelope_counts",
-        })
+        self.assert_admitted_without(row, 37)

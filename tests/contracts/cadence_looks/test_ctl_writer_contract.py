@@ -12,7 +12,7 @@ from unittest.mock import patch
 from joulewise.cadence_looks import controls_dc_certificates as desk
 from joulewise.cadence_looks import controls_layout, controls_run, custody_pins
 from joulewise.cadence_looks.controls_book import ORIGIN
-from joulewise.cadence_looks.controls_inputs import make_inputs
+from joulewise.cadence_looks.controls_inputs import apply_disposition, make_inputs
 from tests.contracts.cadence_looks import look_path_driver as registrar
 from tests.git_fixture import init_git_fixture
 
@@ -112,9 +112,14 @@ class CtlWriterContractTests(TestCase):
         summary = desk.run(world.certify_args())
         self.assertIn("code.ok=12", summary)
         self.assertIn("rail_anchor.bounded=12 rail_anchor.unknown=0", summary)
+        self.assertIn(" dc_in_quorum=yes routes=none ", summary)
 
         pins = custody_pins.load_pin_list((world.private / desk.PINS).read_bytes())
-        sources = make_inputs(world.source, world.private, world.kit.read_bytes(), pins["spans"], RUNNER).sources
+        inputs = make_inputs(world.source, world.private, world.kit.read_bytes(), pins["spans"], RUNNER)
+        # RL-248 §1.5: the writer's twelve legs are admitted, and stage 1's disposition passes.
+        self.assertEqual([admission.disposition for admission in inputs.admissions.values()], ["admitted"] * 12)
+        apply_disposition(inputs, None)
+        sources = inputs.sources
         self.assertEqual(len(sources.certificates), 12)
         for leg, raw in sources.certificates.items():
             self.assertEqual((world.private / desk.CERTIFICATES / f"{leg}.json").read_bytes(), raw)
