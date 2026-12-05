@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import hashlib
 import importlib
 import itertools
@@ -12,6 +13,7 @@ from pathlib import Path
 import re
 import statistics
 import sys
+from types import SimpleNamespace
 from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,11 @@ BASES = ("gross primary", "idle-subtracted secondary")
 PACKWIDE_TABLE = "Table [P1-PACKWIDE]"
 PACKWIDE_REFUSAL = ("Exact reproduction of the registered words, answers and primary intervals failed, "
                     "so Table [P1-PACKWIDE] is unavailable.")
+FLOOR_MODELS = {"ALPHA": "qwen3-1p7b", "BETA": "qwen3-8b"}
+PHASE_CAPTION = ("Post hoc, descriptive, specified after review; second implementation only; not registered; "
+                 "durations and the quantities computed from them are single-source and support no claim word. "
+                 "(Appendix C, Phase attribution.)")
+PHASE_REFUSAL = "Table 18 is unavailable because its inputs or output paths did not match the requirements."
 
 
 def read_json(path):
@@ -509,6 +516,156 @@ def unique_index(rows, key):
     return indexed
 
 
+def primary_floor_cohorts(b5, archive, pack, phases):
+    """Read the structure-only primary floor roster and registered exclusions."""
+    roster = read_json(archive / "derived/roster.json")
+    raw = (archive / "derived/exclusions.json").read_bytes()
+    exclusions = json.loads(raw)
+    model_tag = FLOOR_MODELS[pack]
+    if (roster["pack_id"] not in (pack, f"d117_floor_{model_tag}_v5")
+            or exclusions["claim_usable"] is not True
+            or roster.get("plan_id") != exclusions.get("plan_id")
+            or roster.get("attempt", exclusions["attempt"]) != exclusions["attempt"]):
+        raise ValueError("primary floor identity or admission mismatch")
+
+    cells = unique_index(exclusions["cells"], lambda row: row["cell_id"])
+    # Harvest preserves the plan's science order in the L4 roster. L4's
+    # position indexes are zero-based indexes into this same member list.
+    members = unique_index(roster["members"], lambda row: basename(row["run_id"]))
+    positions = {run_id: index for index, run_id in enumerate(members)}
+    excluded = {basename(row["run_id"]) for row in exclusions["members_excluded"]}
+    units = {}
+    for run_id, member in members.items():
+        if member["kind"] == "science":
+            for unit in member["units"]:
+                key = (unit["cell_id"], unit["stratum"], unit["unit_id"])
+                units.setdefault(key, []).append(run_id)
+
+    cohorts = {}
+    for phase in phases:
+        arm = "decode" if phase == "decode" else "prefill-p2048"
+        cell_id = f"df-ph-{arm}-{model_tag}"
+        cell = cells[cell_id]
+        if cell["target"] is not True:
+            raise ValueError("expected a primary floor cell")
+        kept = cell["kept_units"]
+        if set(kept) != {"repeat", "quad"}:
+            raise ValueError("unexpected floor strata")
+        retained = {stratum: {} for stratum in kept}
+        for stratum, ids in kept.items():
+            declared = set(ids)
+            expected = {uid for (cid, kind, uid), runs in units.items()
+                        if (cid, kind) == (cell_id, stratum) and excluded.isdisjoint(runs)}
+            if not isinstance(ids, list) or not ids or len(ids) != len(declared) or declared != expected:
+                raise ValueError("kept units differ from the registered roster and exclusions")
+            for uid in ids:
+                runs = unit_members(b5, units, cell_id, stratum, uid)
+                index = b5.unit_order(basename(uid))[0]
+                if index == 1000000 or (stratum == "repeat" and runs != [uid]) or (
+                        stratum == "quad" and any(b5.unit_order(rid.rsplit("-", 1)[0])[0] != index
+                                                  for rid in runs)):
+                    raise ValueError("run and registered unit identities disagree")
+                retained[stratum][uid] = runs
+        run_ids = [rid for stratum in retained.values() for runs in stratum.values() for rid in runs]
+        if len(run_ids) != len(set(run_ids)):
+            raise ValueError("a run feeds more than one unit in a floor cell")
+        cohorts[phase] = (cell_id, retained)
+    return cohorts, positions, hashlib.sha256(raw).hexdigest()
+
+
+def phase_descriptives(args):
+    b5 = block5()
+    output = read_json(args.recompute)
+    if output["schema"] != b5.SCHEMA or output["mode"] != "REGISTERED":
+        raise ValueError("need the registered Block 5 recompute")
+    cells = []
+    for pack, archive in (("ALPHA", args.alpha), ("BETA", args.beta)):
+        cohorts, _, digest = primary_floor_cohorts(b5, archive, pack, ("decode", "prefill"))
+        source = output["inputs"][pack]
+        if source["claim_usable"] is not True or source["exclusions_sha256"] != digest:
+            raise ValueError("registered exclusions digest differs from the recompute")
+        runs = getattr(args, pack.lower() + "_runs") or archive / "sources/claim-runs"
+        flags = []
+        reader = b5.Reader(pack, flags)
+        for phase, (cell_id, kept) in cohorts.items():
+            registered = output["reported_cells"][cell_id]
+            timing = output["disclosures"]["scaled_allowance"]["reported_cells"][cell_id]
+            model = b5.MODELS[pack]
+            run_ids = sorted(rid for stratum in kept.values() for unit in stratum.values() for rid in unit)
+            counts = (len(kept["repeat"]), len(kept["quad"]), len(run_ids))
+            for row in (registered, timing):
+                if (row["model"] != model or row["phase"] != phase
+                        or (row["n_r"], row["n_b"], row["n_bundles"]) != counts
+                        or set(row["kept_units"]) != set(kept)
+                        or any(len(row["kept_units"][s]) != len(kept[s])
+                               or set(row["kept_units"][s]) != set(kept[s]) for s in kept)):
+                    raise ValueError("kept cohort disagrees between registered cells and phase durations")
+            duration = number(timing["T_s"], "phase duration", positive=True)
+            gross = number(registered["mean_j"], "registered phase energy", nonnegative=True)
+            if registered["status"] != "computed" or timing["E_j"] != gross:
+                raise ValueError("registered cell energy disagrees with the duration source")
+
+            idle_powers, energies = [], {}
+            tokens = 512 if phase == "decode" else 2048
+            for run_id in run_ids:
+                detail = output["members"][pack][run_id]
+                bundle = runs / run_id
+                metadata = read_json(bundle / "metadata.json")
+                if (detail["selected"] is not True or detail["role"] != "science"
+                        or detail["model"] != model or detail["tokens"][phase] != tokens
+                        or metadata["model"]["name"] != model or metadata["run_id"] != run_id):
+                    raise ValueError("kept bundle differs from the registered member detail")
+                energies[run_id] = number(detail["E_j"][phase], "member energy", nonnegative=True)
+                idle = b5.rail_idle_power(SimpleNamespace(path=bundle, reader=reader,
+                                                         run_id=run_id, metadata=metadata))
+                idle_powers.append(number(idle, "idle rail power", nonnegative=True))
+            ordered = sorted(run_ids, key=lambda rid: (b5.ordinal(rid), rid))
+            reproduced = b5.reported_estimate(
+                [energies[rid] for (rid,) in kept["repeat"].values()],
+                [statistics.fmean(energies[rid] for rid in quad) for quad in kept["quad"].values()],
+                ordered_energies=[energies[rid] for rid in ordered],
+            )["mean_j"]
+            if flags or not b5.agrees(reproduced, gross):
+                raise ValueError("kept runs do not reproduce the registered phase energy or idle input")
+            idle_power = statistics.fmean(idle_powers)
+            cells.append({"pack": pack, "cell_id": cell_id, "model": model, "phase": phase,
+                          "kept_run_ids": run_ids, "mean_phase_duration_s": duration,
+                          "gross_rail_energy_j": gross, "mean_rail_power_w": gross / duration,
+                          "decode_tokens_per_s": tokens / duration if phase == "decode" else None,
+                          "mean_idle_rail_power_w": idle_power,
+                          "idle_subtracted_rail_energy_j": gross - idle_power * duration})
+    return {"table": "Table 18", "caption": PHASE_CAPTION, "cells": cells}
+
+
+def phase_descriptives_markdown(result):
+    lines = ["Table 18. " + result["caption"], "",
+             "| Model | Phase | Mean phase duration (s) | Mean rail power (W) | Decode throughput (tokens/s) "
+             "| Idle-subtracted rail energy (J) |",
+             "| --- | --- | ---: | ---: | ---: | ---: |"]
+    for row in result["cells"]:
+        speed = row["decode_tokens_per_s"]
+        phase = "Decode" if speed is not None else "2,048-token prefill"
+        throughput = f"{speed:.6g}" if speed is not None else "—"
+        lines.append(f"| {row['model']} | {phase} | {row['mean_phase_duration_s']:.6g} "
+                     f"| {row['mean_rail_power_w']:.6g} | {throughput} | {row['idle_subtracted_rail_energy_j']:.6g} |")
+    return "\n".join(lines) + "\n"
+
+
+def write_new_outputs(*outputs):
+    """Reserve every destination before writing and roll back files made here on error."""
+    created = []
+    try:
+        with ExitStack() as stack:
+            for path, _ in outputs:
+                created.append((path, stack.enter_context(path.open("x", encoding="utf-8"))))
+            for (_, stream), (_, contents) in zip(created, outputs):
+                stream.write(contents)
+    except (OSError, UnicodeError):
+        for path, _ in created:
+            path.unlink(missing_ok=True)
+        raise
+
+
 def subpack_groups(manifest, points):
     sessions = unique_index(manifest["sessions"], lambda row: row["session_id"])
     groups = {}
@@ -768,6 +925,14 @@ def parser():
         window.add_argument("--pack", choices=("ALPHA", "BETA", "GAMMA"), help="Block 5 pack")
         window.add_argument("--session", help="Block 6 session ID")
         sub.set_defaults(handler=handler)
+    sub = subcommands.add_parser("phase-descriptives")
+    for pack in ("alpha", "beta"):
+        sub.add_argument(f"--{pack}", type=Path, required=True, help=f"released primary {pack.upper()} floor archive")
+        sub.add_argument(f"--{pack}-runs", type=Path, help="override ARCHIVE/sources/claim-runs")
+    sub.add_argument("--recompute", type=Path, required=True, help="registered Block 5 JSON with --member-detail")
+    sub.add_argument("--out", type=Path, required=True, help="new JSON output path")
+    sub.add_argument("--markdown", type=Path, required=True, help="new Markdown output path")
+    sub.set_defaults(handler=phase_descriptives)
     for name, handler in (("h2-sens", h2_sens), ("quant-pair", quant_pair), ("x5-packwide", x5_packwide)):
         sub = subcommands.add_parser(name)
         sub.add_argument("analysis_dir", type=Path, help="released BYTES analysis output directory")
@@ -786,6 +951,16 @@ def parser():
 def main(argv=None):
     args = parser().parse_args(argv)
     header = {"label": LABEL, "analysis": args.command}
+    if args.handler is phase_descriptives:
+        try:
+            result = phase_descriptives(args)
+            payload = json.dumps({**header, **result}, indent=2, allow_nan=False)
+            write_new_outputs((args.out, payload + "\n"), (args.markdown, phase_descriptives_markdown(result)))
+        except (OSError, ImportError, KeyError, TypeError, ValueError, ArithmeticError, AttributeError):
+            print(PHASE_REFUSAL)
+            return 2
+        print(PHASE_CAPTION)
+        return 0
     try:
         result = args.handler(args)
         payload = json.dumps({**header, **result}, indent=2, allow_nan=False)

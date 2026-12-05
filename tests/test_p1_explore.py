@@ -7,15 +7,18 @@ import io
 import json
 import math
 from pathlib import Path
+import re
 import statistics
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from xml.etree import ElementTree
 
 from scripts import independent_recompute_b5 as b5, p1_explore
 from tests.independent_recompute import support
+from tests.independent_recompute.test_meter import stream_file
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/p1_explore.py"
@@ -603,6 +606,311 @@ packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True', release_sha
                 self.assertFalse(self.markdown.exists())
                 path.write_text(before)
 
+
+FIGURE_SCRIPT = ROOT / "docs/paper/paper1/figures/build_trace_figure.py"
+FIGURE_REFUSAL = "Figure 8 is unavailable because its inputs or output path did not match the requirements."
+TABLE_CAPTION = ("Post hoc, descriptive, specified after review; second implementation only; not registered; "
+                 "durations and the quantities computed from them are single-source and support no claim word. "
+                 "(Appendix C, Phase attribution.)")
+FIGURE_CAPTION = ("One run per model, chosen by position before any trace was drawn. The figure shows how the records "
+                  "and the phase edges lie; it is not evidence that the assignment is right. "
+                  "(Appendix C, Phase attribution.)")
+
+
+class DeskToolsTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.archives = {pack: support.full_pack(self.root, pack, n=6) for pack in ("ALPHA", "BETA", "GAMMA")}
+        self.primary_args = ["--alpha", self.archives["ALPHA"], "--beta", self.archives["BETA"]]
+
+    def cli(self, script, *args):
+        return subprocess.run([sys.executable, "-B", str(script), *map(str, args)],
+                              cwd=self.root, capture_output=True, text=True)
+
+    def runs(self, pack):
+        return self.archives[pack] / "sources/claim-runs"
+
+    def table_fixture(self):
+        excluded = "fixture-decode-b03-b2"
+        support.remove_member(self.archives["ALPHA"], excluded)
+        support.bundle(self.runs("ALPHA"), "fixture-decode-r01", 10.1, prompt=42,
+                       edges={"request": (1., 3.), "prefill": (1., 1.03125), "decode": (1.75, 3.)})
+        for pack, power, end in (("ALPHA", 10.1, 2.375), ("BETA", 12.1, 2.5)):
+            support.bundle(self.runs(pack), "fixture-prefill-p2048-r01", power, model=b5.MODELS[pack],
+                           edges={"request": (1., 3.5), "prefill": (1., end), "decode": (end, 3.5)})
+        for pack in ("ALPHA", "BETA"):
+            for run in self.runs(pack).glob("fixture-*"):
+                if pack == "ALPHA" and run.name == excluded:
+                    continue
+                metadata = p1_explore.read_json(run / "metadata.json")
+                metadata["environment_admission"] = {"attempts": [{"attempt": 1}, {"attempt": 2}]}
+                support.dump(run / "metadata.json", metadata)
+                (run / "rich_telemetry_idle.jsonl").write_text("{}\n")
+                # The first retained repeat has weighted idle 4 W. Others have 2 W.
+                samples = [{"elapsed_ns": 1, "rail_sum_power_w": 1},
+                           {"elapsed_ns": 3, "rail_sum_power_w": 5}] if run.name.endswith("-r01") else [
+                               {"elapsed_ns": 1, "rail_sum_power_w": 2}]
+                (run / "rich_telemetry_idle_attempt_2.jsonl").write_text(
+                    "".join(json.dumps(sample) + "\n" for sample in samples))
+        recompute = self.root / "recompute.json"
+        status, recorded, _ = support.run_cli(self.archives, recompute, ("--member-detail",))
+        self.assertEqual(status, 0)
+        return recompute, recorded
+
+    def test_table_uses_exact_registered_cohorts_durations_and_retained_idle_attempt(self):
+        recompute, recorded = self.table_fixture()
+        out, markdown = self.root / "table.json", self.root / "table.md"
+        result = self.cli(SCRIPT, "phase-descriptives", *self.primary_args,
+                          "--recompute", recompute, "--out", out, "--markdown", markdown)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, TABLE_CAPTION + "\n", ""))
+        table = p1_explore.read_json(out)
+        self.assertEqual(table["caption"], TABLE_CAPTION)
+        self.assertIn(TABLE_CAPTION, markdown.read_text())
+        self.assertEqual(len(table["cells"]), 4)
+        for cell in table["cells"]:
+            registered = recorded["reported_cells"][cell["cell_id"]]
+            repeats = registered["kept_units"]["repeat"]
+            quads = [f"{uid}-{position}" for uid in registered["kept_units"]["quad"]
+                     for position in ("a1", "b1", "b2", "a2")]
+            self.assertEqual(set(cell["kept_run_ids"]), set(repeats + quads))
+            n = len(repeats + quads)
+            extra_duration = {("ALPHA", "decode"): .25, ("ALPHA", "prefill"): .375, ("BETA", "prefill"): .5}
+            duration = 1 + extra_duration.get((cell["pack"], cell["phase"]), 0) / n
+            idle = statistics.fmean([4.] + [2.] * (n - 1))
+            gross = registered["mean_j"]
+            self.assertAlmostEqual(cell["mean_phase_duration_s"], duration)
+            self.assertAlmostEqual(cell["mean_rail_power_w"], gross / duration)
+            self.assertAlmostEqual(cell["idle_subtracted_rail_energy_j"], gross - idle * duration)
+            if cell["phase"] == "decode":
+                self.assertAlmostEqual(cell["decode_tokens_per_s"], 512 / duration)
+            else:
+                self.assertIsNone(cell["decode_tokens_per_s"])
+
+    def test_table_refuses_changed_duration_cohort_and_keeps_existing_outputs(self):
+        recompute, recorded = self.table_fixture()
+        out, markdown = self.root / "table.json", self.root / "table.md"
+        args = ["phase-descriptives", *self.primary_args, "--recompute", recompute,
+                "--out", out, "--markdown", markdown]
+        markdown.write_text("existing")
+        result = self.cli(SCRIPT, *args)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (2, p1_explore.PHASE_REFUSAL + "\n", ""))
+        self.assertFalse(out.exists())
+        self.assertEqual(markdown.read_text(), "existing")
+        markdown.unlink()
+        timing = recorded["disclosures"]["scaled_allowance"]["reported_cells"]["df-ph-decode-qwen3-1p7b"]
+        timing["kept_units"]["repeat"][0] = "unexpected-r01"
+        support.dump(recompute, recorded)
+        result = self.cli(SCRIPT, *args)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (2, p1_explore.PHASE_REFUSAL + "\n", ""))
+        self.assertFalse(out.exists())
+        self.assertFalse(markdown.exists())
+
+    def assert_table_refuses(self, recompute):
+        out, markdown = self.root / "table.json", self.root / "table.md"
+        result = self.cli(SCRIPT, "phase-descriptives", *self.primary_args, "--recompute", recompute,
+                          "--out", out, "--markdown", markdown)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (2, p1_explore.PHASE_REFUSAL + "\n", ""))
+        self.assertFalse(out.exists())
+        self.assertFalse(markdown.exists())
+
+    def test_table_refuses_consistent_recompute_when_exclusions_omit_an_unexcluded_repeat(self):
+        recompute, recorded = self.table_fixture()
+        path = self.archives["ALPHA"] / "derived/exclusions.json"
+        exclusions = p1_explore.read_json(path)
+        cell_id = "df-ph-decode-qwen3-1p7b"
+        cell = next(row for row in exclusions["cells"] if row["cell_id"] == cell_id)
+        units = cell["kept_units"]
+        omitted = units["repeat"].pop(0)
+        self.assertNotIn(omitted, {row["run_id"] for row in exclusions["members_excluded"]})
+        support.dump(path, exclusions)
+        recorded["inputs"]["ALPHA"]["exclusions_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+
+        energies = {rid: row["E_j"]["decode"] for rid, row in recorded["members"]["ALPHA"].items()
+                    if "decode" in row["E_j"]}
+        repeat_mean = statistics.fmean(energies[uid] for uid in units["repeat"])
+        quad_mean = statistics.fmean(energies[f"{uid}-{position}"] for uid in units["quad"] for position in b5.POSITIONS)
+        gross = .2 * repeat_mean + .8 * quad_mean
+        n_r, n_b = len(units["repeat"]), len(units["quad"])
+        timing = recorded["disclosures"]["scaled_allowance"]["reported_cells"][cell_id]
+        for row in (recorded["reported_cells"][cell_id], timing):
+            row.update(kept_units=units, n_r=n_r, n_b=n_b, n_bundles=n_r + 4 * n_b, mean_j=gross)
+        timing.update(T_s=1., E_j=gross)
+        support.dump(recompute, recorded)
+        # The registered rows and digest agree. Only the roster derivation sees
+        # that the omitted repeat was never excluded.
+        self.assert_table_refuses(recompute)
+
+    def test_table_refuses_when_kept_member_energy_does_not_reproduce_the_registered_mean(self):
+        recompute, recorded = self.table_fixture()
+        recorded["members"]["ALPHA"]["fixture-decode-r01"]["E_j"]["decode"] += 1
+        support.dump(recompute, recorded)
+        self.assert_table_refuses(recompute)
+
+    def figure_fixture(self):
+        args = list(self.primary_args)
+        first = "fixture-prefill-p2048-r01"
+        recompute = {"schema": b5.SCHEMA, "mode": "REGISTERED", "inputs": {}, "windows": {}}
+        expected = {}
+        for pack in ("ALPHA", "BETA"):
+            selected = "fixture-prefill-p2048-r02" if pack == "ALPHA" else first
+            # Verify selection follows L4 roster positions, not lexicographic
+            # run IDs or the order of unit IDs in the exclusions.
+            if pack == "BETA":
+                path = self.archives[pack] / "derived/roster.json"
+                roster = p1_explore.read_json(path)
+                selected = "fixture-prefill-p2048-r03"
+                members = roster["members"]
+                a, b = [next(i for i, row in enumerate(members) if row["run_id"] == rid) for rid in (first, selected)]
+                members[a], members[b] = members[b], members[a]
+                support.dump(path, roster)
+            association = {f"fixture-prefill-p2048-r{i:02}": "stream-001.jsonl" for i in range(1, 7)}
+            if pack == "ALPHA":
+                association[first] = None
+                (self.runs(pack) / first / "power_trace.csv").unlink()
+            index = self.root / f"{pack}-meter-index.json"
+            support.dump(index, association)
+            # Native placement uses cumulative elapsed time to get each end,
+            # then subtracts that record's elapsed time to get its start.
+            # At epoch scale, touching records can differ by one float ulp.
+            records = []
+            elapsed = 0.
+            for i in range(37):
+                length = (61_300_000 + 17_700_000 * ((7 * i) % 11)) / 1e9
+                if records:
+                    elapsed += length
+                if pack == "BETA" and i == 16:
+                    elapsed += .025  # A real gap must remain a separate subpath.
+                end = EPOCH - .375 + elapsed
+                records.append((end - length, end, 5. + ((5 * i) % 13)))
+            edges = {"prefill": (EPOCH, EPOCH + .875), "decode": (EPOCH + .94, EPOCH + 3.125)}
+            run = support.bundle(self.runs(pack), selected, model=b5.MODELS[pack], records=records,
+                                 edges={**edges, "request": (EPOCH, EPOCH + 3.125)}, bop=.035)
+            meter = self.root / f"{pack}-meter"
+            meter_path = meter / "stream-001.jsonl"
+            count = 330
+            raw = stream_file(meter_path, lambda time: 22. if time < 2. else 31., count=count)
+            offset = 125_000_000 if pack == "ALPHA" else -250_000_000
+            rows = [json.loads(line) for line in meter_path.read_text().splitlines()]
+            rows[0]["start_mono_ns"] -= offset
+            rows[-1]["end_mono_ns"] -= offset
+            meter_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            # First sample is 0.625 s before prefill on the epoch clock.
+            wall = EPOCH - .625 - (raw - offset) / 1e9
+            span = .0009765625 if pack == "ALPHA" else .001953125
+            m = .0021 if pack == "ALPHA" else .0033
+            path = run / "metadata.json"
+            metadata = p1_explore.read_json(path)
+            metadata["uncertainty_evidence"]["clock_anchor"].update(
+                wall_minus_monotonic_lower_s=wall - span / 2, wall_minus_monotonic_upper_s=wall + span / 2,
+                wall_minus_monotonic_span_s=span, effective_clock_anchor_bound_s=m)
+            support.dump(path, metadata)
+            b_op = .045 if pack == "ALPHA" else .062
+            exclusions = self.archives[pack] / "derived/exclusions.json"
+            recompute["inputs"][pack] = {"claim_usable": True,
+                                         "exclusions_sha256": hashlib.sha256(exclusions.read_bytes()).hexdigest()}
+            recompute["windows"][pack] = {"b_op_s": b_op}
+            rails = [(a - EPOCH, b - EPOCH, p) for a, b, p in records]
+            dots = [float(Fraction(i, 50) - Fraction(5, 8)) for i in range(count)]
+            expected[pack] = {"rails": rails, "intervals": [edge - EPOCH for pair in edges.values() for edge in pair],
+                              "g": b_op + span, "m": m,
+                              "dots": [t for t in dots if rails[0][0] <= t <= rails[-1][1]]}
+            args.extend((f"--{pack.lower()}-meter-index", index, f"--{pack.lower()}-meter-dir", meter))
+        recompute_path = self.root / "figure-recompute.json"
+        support.dump(recompute_path, recompute)
+        return args, recompute_path, expected
+
+    def test_select_only_and_render_share_choices_and_verbatim_caption(self):
+        args, recompute, _ = self.figure_fixture()
+        result = self.cli(FIGURE_SCRIPT, *args, "--recompute", self.root / "absent.json", "--select-only")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertIn("Qwen3-1.7B-4bit: fixture-prefill-p2048-r02 (position 31, stream-001.jsonl)", result.stdout)
+        self.assertIn("Qwen3-8B-4bit: fixture-prefill-p2048-r03 (position 30, stream-001.jsonl)", result.stdout)
+        out = self.root / "figure.svg"
+        rendered = self.cli(FIGURE_SCRIPT, *args, "--recompute", recompute, "--out", out)
+        self.assertEqual((rendered.returncode, rendered.stderr), (0, ""))
+        self.assertTrue(rendered.stdout.startswith(result.stdout + FIGURE_CAPTION))
+        self.assertIn("fixture-prefill-p2048-r01 had no meter stream.", rendered.stdout)
+        svg = ElementTree.parse(out).getroot()
+        self.assertIn(FIGURE_CAPTION, svg.find("{http://www.w3.org/2000/svg}desc").text)
+
+    def test_figure_draws_clock_aligned_steps_and_distinct_timing_bounds(self):
+        args, recompute, expected = self.figure_fixture()
+        out = self.root / "figure.svg"
+        result = self.cli(FIGURE_SCRIPT, *args, "--recompute", recompute, "--out", out)
+        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        svg = ElementTree.parse(out).getroot()
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        x_min = min(panel["rails"][0][0] for panel in expected.values())
+        x_max = max(panel["rails"][-1][1] for panel in expected.values())
+        seconds_per_pixel = (x_max - x_min) / (742 - 78)
+
+        def time_of(x):
+            return x_min + (float(x) - 78) * seconds_per_pixel
+
+        paths = svg.findall("s:path[@class='rail']", ns)[1:]  # Omit the legend.
+        self.assertEqual(len(paths), 2)
+        for i, (pack, witness) in enumerate(expected.items()):
+            with self.subTest(pack=pack):
+                top, bottom = 100 + 278 * i, 288 + 278 * i
+                rail_max = max(power for _, _, power in witness["rails"])
+                commands = re.findall(r"([A-Za-z])([^A-Za-z]*)", paths[i].get("d"))
+                self.assertTrue(all(command in "MVH" for command, _ in commands), commands)
+                starts = sum(command == "M" for command, _ in commands)
+                self.assertEqual(starts, 1 if pack == "ALPHA" else 2)
+                self.assertEqual(sum(command == "V" for command, _ in commands), len(witness["rails"]) - starts)
+                segments = []
+                for command, operands in commands:
+                    if command == "M":
+                        x, y = map(float, operands.split())
+                    elif command == "V":
+                        y = float(operands)
+                    else:
+                        end = float(operands)
+                        segments.append((time_of(x), time_of(end), (bottom - y) * rail_max / (bottom - top)))
+                        x = end
+                self.assertTrue(any(a != b and abs(a - b) <= math.ulp(EPOCH)
+                                    for (_, a, _), (b, _, _) in zip(witness["rails"], witness["rails"][1:])))
+                for actual, expected_rail in zip(segments, witness["rails"], strict=True):
+                    for measured, target, delta in zip(actual, expected_rail, (2e-6, 2e-6, 1e-3), strict=True):
+                        self.assertAlmostEqual(measured, target, delta=delta)
+
+                dots = [time_of(e.get("cx")) for e in svg.findall("s:circle[@class='meter']", ns)
+                        if top <= float(e.get("cy")) <= bottom]
+                for actual, expected_dot in zip(dots, witness["dots"], strict=True):
+                    self.assertAlmostEqual(actual, expected_dot, delta=2e-6)
+
+                bands = [e for e in svg.findall("s:rect[@class='g']", ns) if e.get("y") == str(top)]
+                brackets = [match for e in svg.findall("s:path[@class='m']", ns)
+                            if (match := re.fullmatch(r"M([\d.]+) (\d+)v8H([\d.]+)v-8", e.get("d")))
+                            and int(match[2]) == bottom + 4]
+                for edge, band, bracket in zip(witness["intervals"], bands, brackets, strict=True):
+                    width = float(band.get("width"))
+                    self.assertAlmostEqual(width * seconds_per_pixel / 2, witness["g"], delta=1e-6)
+                    self.assertAlmostEqual(time_of(float(band.get("x")) + width / 2), edge, delta=2e-6)
+                    lo, hi = time_of(bracket[1]), time_of(bracket[3])
+                    self.assertAlmostEqual((hi - lo) / 2, witness["m"], delta=1e-6)
+                    self.assertAlmostEqual((hi + lo) / 2, edge, delta=2e-6)
+
+    def test_figure_refuses_an_unbound_recompute(self):
+        args, recompute, _ = self.figure_fixture()
+        old = p1_explore.read_json(recompute)
+        old["inputs"]["BETA"]["exclusions_sha256"] = "wrong"
+        support.dump(recompute, old)
+        out = self.root / "figure.svg"
+        result = self.cli(FIGURE_SCRIPT, *args, "--recompute", recompute, "--out", out)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (2, FIGURE_REFUSAL + "\n", ""))
+        self.assertFalse(out.exists())
+
+    def test_selected_trace_mismatch_refuses_without_retrying_another_repeat(self):
+        args, recompute, _ = self.figure_fixture()
+        (self.runs("ALPHA") / "fixture-prefill-p2048-r02" / "power_trace.csv").unlink()
+        out = self.root / "figure.svg"
+        result = self.cli(FIGURE_SCRIPT, *args, "--recompute", recompute, "--out", out)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (2, FIGURE_REFUSAL + "\n", ""))
+        self.assertFalse(out.exists())
+        self.assertEqual(self.cli(FIGURE_SCRIPT, *args, "--select-only").returncode, 0)
 
 if __name__ == "__main__":
     unittest.main()
