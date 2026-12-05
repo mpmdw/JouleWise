@@ -1,0 +1,435 @@
+"""A synthetic W1 night from the real writers, and its public views (RL-247 PR-B round 3).
+
+The night is written by production code end to end: each member runs the real native workload (registry,
+prepare, warmup, generation, controller, reducer, writer) under the real ``ThermalSession`` G0/G1/H gates and
+deadman; the real L1 hazard monitor journals the whole night (SMC battery current, OS battery, contention,
+clock); the real harvest monitor-join stage and ``FlagLedger`` write ``flags.jsonl`` (battery, thermal,
+contention and clock member flags, among them the DISCLOSE-only ``battery.assist``); the real session desk,
+``align_v4_harvest_off triage`` and the standalone ``align_v4_thermal_desk`` print the public views through the
+real seal.
+
+What is not production: the mock model and telemetry adapters (``tests.align.test_apple_endpoint``), the SMC and
+OS sources (``tests.hazards`` fakes on the night's clocks), and one augmentation: the mock telemetry records no
+controller clock stamps, which the powermetrics path writes around its sampler, so ``run_member`` adds the
+night's own stamps at those points in the serializer's form (``uncertainty_evidence.clock_anchor``). Only
+registration constants are stubbed (``registration_seams``); W1 harvest thresholds are the public B5 test
+literal, never the registration values.
+
+Clocks. The night runs on ``tests.hazards.fakes.FakeClocks`` (RAW; MONOTONIC at a fixed offset; REALTIME on its
+own epoch, drifting). Two nights of a pair differ in the sealed members, which moves every later benign member
+by a shift ``d``; the views must not change. The writers form floats from both clocks (seconds, and nanoseconds
+back from float seconds), so the shift must be exact in every float they form, or their last bits move with it:
+that is the float encoding, not the seal. Two choices make it exact, so any difference is a real leak:
+
+- every shift is a multiple of 1/512 s (1953125 ns), which is a dyadic number of seconds;
+- REALTIME's epoch sits early in 1970 (2**22 to 2**23 s), where float seconds resolve 2**-30 s and float
+  nanoseconds resolve 1 ns. At a 2026 epoch one ulp is 2**-22 s (238 ns) in seconds and 256 ns in nanoseconds,
+  and the benign rows' wall-time durations and energies move in their last bits with any shift that is not a
+  multiple of 0.5 s (the round-3 report lists them).
+
+Clock families (``FAMILIES``):
+
+- ``continuous``: REALTIME drifts at 5**6 * 2**10 ntp_adjtime units (244.140625 ppm) and shifts are multiples of
+  8 s: 8 s of RAW moves REALTIME by 8 s + 1953125 ns exactly (no floor remainder in ``anchor_ns``).
+- ``stepped``: REALTIME does not slew within members; between members it steps by the drift accrued since the
+  night began (244 ppm, in 1/512 s quanta), and shifts are any multiple of 1/512 s, so members move against the
+  1 Hz SMC grid as well as the 5 s OS and 60 s gauge grids.
+
+In both families REALTIME minus MONOTONIC at a shifted benign member differs between the two nights.
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import random
+import re
+import shutil
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from joulewise.align.apple import v4_desk_seal as seal
+from joulewise.align.apple.smc_reader import Reader
+from joulewise.align.apple.thermal_gates import ThermalSession
+from joulewise.b5 import harvest as h
+from joulewise.clock import ClockStamp, FakeClock
+from joulewise.hazards import base, contention, monitor
+from joulewise.uncertainty_evidence import stamp_to_dict
+from scripts import align_v4_harvest_off as off, align_v4_kit as kit, align_v4_session as session
+from scripts import align_v4_thermal_desk as v4_thermal
+import tests.align.test_apple_endpoint as endpoint
+from tests.align.test_thermal_gate import Transport, policy as thermal_policy
+from tests.align.v4_registration_fixtures import battery_policy
+from tests.hazards.fakes import FakeClocks, FakeProcessTable, FakeSmc, FrequencyReader
+from tests.hazards.test_monitor import DRIVER, FakeMac
+from tests.test_harvest_b5_window import REGISTERED_HARVEST_THRESHOLDS
+
+NS = 10**9
+QUANTUM_NS = 1_953_125                     # 1/512 s
+FAMILIES = {
+    'continuous': {'drift_word': 5**6 * 2**10, 'quantum_ns': 8 * NS, 'slew_ppm': 0},
+    'stepped': {'drift_word': 0, 'quantum_ns': QUANTUM_NS, 'slew_ppm': 244},
+}
+LAYOUT = ((10, 'benign'), (11, 'sabotage'), (12, 'benign'), (13, 'sabotage'), (14, 'benign'))
+SEALED = tuple(o for o, c in LAYOUT if c != 'benign')
+ROLL_S = 400                                # idle before the first and after the last member
+
+
+def night_clocks(*, mono_s, wall_s, drift_word, steps=()):
+    clocks = FakeClocks(wall_s=wall_s, drift_word=drift_word, read_cost_ns=0)
+    clocks.mono_offset_ns = mono_s * NS - clocks.raw_ns
+    clocks.steps = list(steps)
+    return clocks
+
+
+class NightClock(FakeClock):
+    """The night's clocks behind ``joulewise.clock``'s interface, as ``SystemClock`` reads them: ``now`` is
+    REALTIME and ``stamp`` brackets it with MONOTONIC. While a member's ThermalSession runs, its sidecar samples
+    once a monotonic second (``NativeIntegrationTests.held_run``)."""
+
+    def __init__(self, *, mono_s, wall_s, drift_word):
+        super().__init__(wall_s)
+        self.fc = night_clocks(mono_s=mono_s, wall_s=wall_s, drift_word=drift_word)
+        self.sidecar = self.next_tick = None
+        self._first = self.stamp()
+
+    def mono_ns(self):
+        return self.fc.raw_ns + self.fc.mono_offset_ns
+
+    def wall_ns(self):
+        return self.fc.raw_ns + self.fc.anchor_ns(self.fc.raw_ns)
+
+    def now(self):
+        return self.wall_ns() / NS
+
+    def stamp(self):
+        mono = self.mono_ns() / NS
+        return ClockStamp(epoch_s=self.wall_ns() / NS, monotonic_before_s=mono, monotonic_after_s=mono,
+                          wall_resolution_s=1e-6, monotonic_resolution_s=1e-9)
+
+    def info(self):
+        end = self.stamp()
+        return {'kind': 'system', 'monotonic_minus_wall_s': end.monotonic_after_s - end.epoch_s,
+                'wall_resolution_s': 1e-6, 'monotonic_resolution_s': 1e-9,
+                'wall_minus_monotonic_start_s': self._first.epoch_s - self._first.monotonic_after_s,
+                'wall_minus_monotonic_end_s': end.epoch_s - end.monotonic_after_s}
+
+    def sleep(self, seconds):
+        self.sleep_ns(round(seconds * NS))
+
+    def sleep_ns(self, ns):
+        end = self.mono_ns() + ns
+        while self.sidecar is not None and self.next_tick <= end:
+            self.fc.raw_ns += max(0, self.next_tick - self.mono_ns())
+            self.sidecar.sample()
+            self.next_tick += NS
+        self.fc.raw_ns += max(0, end - self.mono_ns())
+
+    def step(self, step_ns):
+        """REALTIME steps now (a slew applied between members)."""
+        self.fc.steps.append((self.fc.raw_ns, step_ns))
+
+
+def run_member(work, clock, *, run_id, condition, stall_ns=0):
+    """One member through the real workload and the real ThermalSession gates on the night's clocks
+    (``NativeIntegrationTests.held_run``); ``stall_ns`` holds its first decode chunk that long."""
+    original_init, original_start = ThermalSession.__init__, ThermalSession.start
+
+    def init(obj, p, c, context=None, **kwargs):
+        original_init(obj, p, c, context, reader=Reader(Transport(c)),
+                      status_reader=lambda: {'os_level': 0, 'pm_state': 'Nominal', 'pm_observed_ns': c.mono_ns()})
+
+    def start(obj):
+        if not isinstance(obj.clock, FakeClock):
+            return
+        original_start(obj)
+        for _ in range(60):
+            obj.clock.sleep(1)
+            obj.sample()
+        obj.clock.sidecar, obj.clock.next_tick = obj, obj.clock.mono_ns() + NS
+    stall = {'ns': stall_ns}
+
+    def drain(stream):
+        clock.sleep(.09)
+        ns, stall['ns'] = stall['ns'], 0
+        clock.sleep_ns(ns)
+    benchmark = endpoint.run_benchmark
+
+    def tagged(config, runs, c):
+        # align_v4_kit's stored pack tag for a W1 member (what the standalone thermal desk scopes by)
+        return benchmark(replace(config, run_id=run_id, run_metadata=replace(config.run_metadata, tags=[kit.PACK_ID])),
+                         runs, c)
+    stamps = {'pre_spawn': clock.stamp()}
+    clock.sleep(0.25)
+    stamps['first_parse'] = clock.stamp()
+    clock.sleep(0.25)
+    stamps['sampling_started'] = clock.stamp()
+    with patch.object(ThermalSession, '__init__', init), patch.object(ThermalSession, 'start', start), \
+            patch('joulewise.align.apple.thermal_gates.drain_decode', drain), \
+            patch.object(endpoint, 'run_benchmark', tagged):
+        bundle, status, _ = endpoint.run_native_review(work, 'think', clock, spec_updates={
+            'thermal': thermal_policy(heavy=True), 'warmup_condition': 'benign', 'condition': condition,
+            'max_episode_decode_tokens': 181, 'deadman_s': 1000})
+    clock.sidecar = None
+    stamps['sampling_stopped'] = clock.stamp()
+    clock.sleep(0.25)
+    stamps['post_parse'] = clock.stamp()
+    if status.status.value != 'succeeded':
+        raise AssertionError(f'{run_id}: {status}')
+    # The one augmentation (module docstring): the controller's clock stamps, in its serializer's form.
+    metadata = json.loads((bundle / 'metadata.json').read_text())
+    evidence = metadata.setdefault('uncertainty_evidence', {})
+    evidence['clock_anchor'] = {**(evidence.get('clock_anchor') or {}),
+                                'clock_stamps': {k: stamp_to_dict(v) for k, v in stamps.items()}}
+    (bundle / 'metadata.json').write_text(json.dumps(metadata, indent=2, sort_keys=True) + '\n')
+    return bundle
+
+
+def night_monitor(custody, clocks_params, steps, start_mono_ns, end_mono_ns, current, ps_fails):
+    """The real L1 monitor over the night on the night's clocks (a replay of the same timeline). ``current``
+    gives the SMC battery current and ``ps_fails`` the contention probe's failures, by MONOTONIC ns."""
+    clocks = night_clocks(**clocks_params, steps=steps)
+    clocks.raw_ns += start_mono_ns - (clocks.raw_ns + clocks.mono_offset_ns)
+    mac = FakeMac(custody)
+    mac.clocks = clocks
+    mac.table = FakeProcessTable(clocks, driver_pid=DRIVER)
+
+    def ps(argv):
+        if ps_fails(clocks.raw_ns + clocks.mono_offset_ns):
+            return base.Completed(tuple(argv), 1, b'', b'ps: injected failure')
+        return mac.table.ps(argv)
+    mac.runner.handlers[contention.PS_ARGV] = ps
+    mac.first_publication = int(clocks.wall_s) - 30
+    origin = clocks.raw_ns + clocks.mono_offset_ns
+    mac.smc = FakeSmc(clocks, current=lambda t: current(origin + round(t * NS)))
+    config = monitor.build_config(custody_dir=custody, tree_roots=[DRIVER],
+                                  disk_targets=[{'path': '/runs', 'copies': 1}], cadence={})
+    instance = monitor.Monitor(config, ctx=base.Context(run=mac.runner, clocks=clocks),
+                               frequency_reader=FrequencyReader(clocks), statvfs=mac.statvfs, stat=mac.stat,
+                               host_reader=mac.table.host_cpu, battery_reader=mac.registry, smc_reader=mac.smc)
+    instance.open_session(['w1-night'])
+    instance.run(max_seconds=(end_mono_ns - start_mono_ns) / NS)
+    instance.close_session('night end')
+
+
+def night_harvest(archive, custody, roster, runs, clock):
+    """The real harvest monitor-join stage and flag ledger over the night's journals and bundles."""
+    harvest = object.__new__(h._Harvest)
+    harvest.inputs = SimpleNamespace(monitor_dir=monitor.monitor_dir(custody),
+                                     thresholds=dict(REGISTERED_HARVEST_THRESHOLDS))
+    harvest.flags = h.FlagLedger(plan_id='align-v4-w1', attempt=1, catalog=h.Catalog.load(None),
+                                 boot_session_uuid='night-boot', now=clock.now, monotonic_ns=clock.mono_ns)
+    harvest.roster = {'members': [{'run_id': r['run_id'], 'stage_id': r.get('stage_id')} for r in roster]}
+    harvest.spans = {}
+    for row in roster:
+        bundle = runs / row['run_id']
+        metadata = json.loads((bundle / 'metadata.json').read_text())
+        events = [json.loads(line) for line in (bundle / 'events.jsonl').read_text().splitlines() if line.strip()]
+        harvest.spans[row['run_id']] = h.member_spans(metadata, events)
+    harvest.withheld, harvest.derived = archive / 'withheld', archive / 'derived'
+    harvest.battery_assist = {'members': {}, 'captures': {}}
+    harvest.pair_missing, harvest.pair_current_only, harvest.capture_assessments = {}, {}, {}
+    harvest.bytes_pass_two, harvest.hazards = False, {}
+    harvest.collector_errors, harvest.error_details, harvest.faults = [], [], []
+    harvest.monitor_joins()
+    flags = sorted(harvest.flags.records, key=lambda row: (row['scope']['level'], row['scope'].get('run_id') or '',
+                                                           row['code'], row['flag_id']))
+    h.write_jsonl_once(archive / 'derived/flags.jsonl', flags)
+    return flags
+
+
+def build_night(root, plan):
+    """plan: ``clocks`` (mono_s, wall_s, drift_word), ``slew_ppm``, ``gaps_ns`` and ``stalls_ns`` per ordinal."""
+    root.mkdir(parents=True)
+    clock = NightClock(**plan['clocks'])
+    night_start, slewed = clock.mono_ns(), 0
+    clock.sleep(ROLL_S)
+    runs, work = root / 'runs', root / 'work'
+    roster, offsets = [], {}
+    for ordinal, condition in LAYOUT:
+        if plan['slew_ppm']:
+            accrued = (clock.mono_ns() - night_start) * plan['slew_ppm'] // 10**6
+            target = accrued - accrued % QUANTUM_NS
+            if target != slewed:
+                clock.step(target - slewed)
+                slewed = target
+        clock.sleep_ns(plan['gaps_ns'][ordinal])
+        run_id = f'synthetic-e{ordinal}'
+        offsets[run_id] = clock.wall_ns() - clock.mono_ns()
+        bundle = run_member(work / run_id, clock, run_id=run_id, condition=condition,
+                            stall_ns=plan['stalls_ns'].get(ordinal, 0))
+        shutil.copytree(bundle, runs / run_id)
+        roster.append({'run_id': run_id, 'ordinal': ordinal, 'condition': condition, 'role': 'D', 'repeat': 1,
+                       'task_pair': 'spam_filter_update', 'model_id': 'tiny', 'block': 'A', 'pool_role': 'calibration'})
+    clock.sleep(ROLL_S)
+    night_end = clock.mono_ns()
+    spans = {}
+    for row in roster:
+        metadata = json.loads((runs / row['run_id'] / 'metadata.json').read_text())
+        spans[row['run_id']] = h.member_spans(metadata, [])
+    benign = [spans[r['run_id']]['request'] for r in roster if r['condition'] == 'benign']
+
+    def current(mono_ns):
+        # DISCLOSE-only battery assist: a 2.5 s discharge inside each benign member's request, so the number of
+        # 1 Hz SMC reads below the limit (and their sums) depends on the member's phase on the SMC grid
+        return -300 if any(lo + 2_500_000_000 <= mono_ns < lo + 5 * NS for lo, _hi in benign) else 0
+
+    def ps_fails(mono_ns):
+        # R22-1: the contention probe (10 s cadence) fails for 10.5 s inside each benign request, so every
+        # benign member has an unmeasured gap whose edges sit on the probe's grid
+        return any(lo + 6_250_000_000 <= mono_ns < lo + 16_750_000_000 for lo, _hi in benign)
+    custody = root / 'custody'
+    night_monitor(custody, plan['clocks'], clock.fc.steps, night_start, night_end, current, ps_fails)
+    measurement = root / 'measurement'
+    registration = measurement / kit.KIT / 'registration'
+    registration.mkdir(parents=True)
+    (registration.parent / 'collection_plan.json').write_text(json.dumps({'members': roster}))
+    (registration / 'battery_window_policy.json').write_text(json.dumps(battery_policy()))
+    (registration / 'inputs.json').write_text(json.dumps({'R1': {'thermal_policy': {}}}))
+    (custody / 'night').mkdir(parents=True, exist_ok=True)
+    (custody / 'night/result.json').write_text('{}')
+    (root / 'plan.json').write_text(json.dumps({'custody_root': str(custody)}))
+    sroot = root / 'session'
+    archive = sroot / 'archive'
+    flags = night_harvest(archive, custody, roster, runs, clock)
+    (archive / 'derived/exclusions.json').write_text(json.dumps({'members_excluded': []}))
+    state = {'session_id': 'align-v4-w1', 'plan_path': str(root / 'plan.json'),
+             'measurement_root': str(measurement), 'source_measurement_root': str(measurement),
+             'registration_dir': str(registration), 'runs_roots': {'claim': str(runs)},
+             'inputs': {'custody_root': str(custody)}}
+    (sroot / 'session.json').write_text(json.dumps(state))
+    (root / 'thermal-manifest.json').write_text(json.dumps({
+        'battery_journal': 'custody/hazards/monitor/battery.jsonl',
+        'members': [{'bundle': f'runs/{r["run_id"]}', 'ordinal': r['ordinal'], 'role': r['role'], 'window': 'W1'}
+                    for r in roster]}))
+    return SimpleNamespace(root=root, sroot=sroot, roster=roster, flags=flags, runs=runs, custody=custody,
+                           registration=registration, offsets=offsets, spans=spans)
+
+
+def night_pair(seed):
+    """Two plans that differ only in the sealed members' durations (a decode stall) and start times (the idle
+    gap before each), on one origin and clock family; every difference a multiple of the family's quantum."""
+    rng = random.Random(seed)
+    family = ('continuous', 'stepped')[seed % 2]
+    spec = FAMILIES[family]
+    quantum = spec['quantum_ns']
+    clocks = {'mono_s': rng.randrange(33_000, 60_000), 'wall_s': rng.randrange(4_300_000, 8_200_000),
+              'drift_word': spec['drift_word']}
+    base_gaps = {o: rng.randrange(5 * NS, 40 * NS) for o, _ in LAYOUT}
+
+    def sealed(limit_ns):
+        return {o: rng.randrange(0, limit_ns // quantum + 1) * quantum for o in SEALED}
+    plans = []
+    while len(plans) < 2:
+        stalls, extra = sealed(16 * NS), sealed(40 * NS)
+        plan = {'family': family, 'clocks': clocks, 'slew_ppm': spec['slew_ppm'], 'stalls_ns': stalls,
+                'gaps_ns': {o: base_gaps[o] + extra.get(o, 0) for o, _ in LAYOUT}}
+        if not plans or (plan['stalls_ns'], plan['gaps_ns']) != (plans[0]['stalls_ns'], plans[0]['gaps_ns']):
+            plans.append(plan)
+    return plans
+
+
+@contextlib.contextmanager
+def registration_seams():
+    """Registration constants only (no night data): the U3 bar, WP19, R1 soak, the kit's inputs, AC powermode."""
+    with patch.object(v4_thermal, 'registration_evidence', return_value=({'policy': {}}, {})), \
+            patch.object(v4_thermal, 'r1_soak_c', return_value={}), \
+            patch.object(v4_thermal, 'contrast_predeclaration', return_value=None), \
+            patch.object(kit, 'read_inputs', return_value={}), \
+            patch.object(session, 'bundle_ac_powermode', return_value=0):
+        yield
+
+
+@contextlib.contextmanager
+def deterministic_commitments():
+    """The seal's fresh nonces and desk key, made reproducible so two nights' commitments compare."""
+    counter = {'n': 0}
+
+    def token_hex(n=16):
+        counter['n'] += 1
+        return f'{counter["n"]:0{2 * n}x}'
+    with patch.object(seal.secrets, 'token_hex', token_hex), \
+            patch.object(seal.secrets, 'token_bytes', lambda n=32: b'k' * n), \
+            patch.dict(seal._KEY, {'ephemeral': b'e' * 32}):
+        yield
+
+
+def public_views(night):
+    """Every public view of the night: the session desk (stdout with the seal_w1_line rows, PILOT.json,
+    desk.json), ``align_v4_harvest_off triage`` (stdout, triage-record.json) and the standalone thermal desk
+    (stdout and its released files); the withheld archives stay out."""
+    views = {}
+    with deterministic_commitments(), registration_seams():
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            status = session.desk(night.sroot, harvest=False)
+        output = Path(status['pilot']).parent
+        views['desk.stdout'] = (stdout.getvalue(), output)
+        for path in sorted(output.iterdir()):
+            if path.is_file():
+                views[f'desk/{path.name}'] = (path.read_text(), output)
+        triage = night.root / 'triage-record.json'
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = off.main(['triage', '--session-root', str(night.sroot), '--window-id', 'W1', '--out', str(triage)])
+        if code != 0:
+            raise AssertionError(stderr.getvalue())
+        views['triage.stdout'] = (stdout.getvalue(), None)
+        views['triage-record.json'] = (triage.read_text(), None)
+    with deterministic_commitments():
+        thermal = night.root / 'thermal-desk'
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout), patch.object(
+                v4_thermal, 'registration_evidence', return_value=({'policy': {}}, {})):
+            v4_thermal.main(['--manifest', str(night.root / 'thermal-manifest.json'), '--output', str(thermal),
+                             '--registration-dir', str(night.registration)])
+        views['thermal.stdout'] = (stdout.getvalue(), thermal)
+        for path in sorted(thermal.iterdir()):
+            if path.is_file():
+                views[f'thermal/{path.name}'] = (path.read_text(), thermal)
+    return {name: text.replace(str(out), '<OUTPUT>') if out else text for name, (text, out) in views.items()}
+
+
+# Commitments to withheld content: a keyed HMAC (fresh desk key and nonce) or the digest of the whole withheld
+# file. They differ exactly when the withheld content differs, which the sealed members' differences require.
+COMMITMENT = re.compile(r'("(?:sealed_)?hmac_sha256": "|hmac_sha256=|"withheld_pilot_sha256": "|'
+                        r'"withheld_sha256": "|"full_sha256": ")[0-9a-f]{64}')
+
+
+def normalized(night, views):
+    return {name: COMMITMENT.sub(lambda m: m.group(1) + '<COMMITMENT>', text.replace(str(night.root), '<NIGHT>'))
+            for name, text in views.items()}
+
+
+def json_paths(value, path=''):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield from json_paths(v, f'{path}.{k}')
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from json_paths(v, f'{path}[{i}]')
+    else:
+        yield path, value
+
+
+def differences(a, b):
+    """(view, path or line, a, b) for every difference between two nights' normalized views."""
+    out = []
+    for name in sorted(set(a) | set(b)):
+        x, y = a.get(name), b.get(name)
+        if x == y:
+            continue
+        if x is None or y is None:
+            out.append((name, 'view', x is not None, y is not None))
+        elif name.endswith('.json'):
+            pa, pb = dict(json_paths(json.loads(x))), dict(json_paths(json.loads(y)))
+            out.extend((name, k, pa.get(k, '<absent>'), pb.get(k, '<absent>'))
+                       for k in sorted(set(pa) | set(pb)) if pa.get(k, '<absent>') != pb.get(k, '<absent>'))
+        else:
+            la, lb = x.splitlines(), y.splitlines()
+            out.extend((name, f'line {i}', p, q) for i, (p, q) in enumerate(zip(la, lb)) if p != q)
+            if len(la) != len(lb):
+                out.append((name, 'line count', len(la), len(lb)))
+    return out

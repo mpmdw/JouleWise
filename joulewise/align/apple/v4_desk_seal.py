@@ -782,7 +782,8 @@ def _seal_extra_w1(extra, plan_members, withhold):
                     if m.get('id') in nonbenign:
                         return withheld(m)
                     # Neon N6-2 (RL-247 section 1.3 hunk 4): a benign row's spans are on the night's clock.
-                    return {k: v for k, v in m.items() if k != 'spans'} if withhold else m
+                    # RL-247 round 3: with no origin, ``rebased`` drops them with the gauge series and the digests.
+                    return rebased(m, None) if withhold else m
 
                 row = {**row, 'members': [member(m) for m in row.get('members') or ()]}
                 sensitivity = row.get('no_assist_sensitivity')
@@ -872,7 +873,8 @@ def _seal_pilot_w1(pilot, plan_members, withhold):
     out['members'] = [(seal_member(m, rows.get(m.get('run_id'))) if withhold else minimum(m))
                       if m.get('run_id') in nonbenign else
                       (rebased if withhold else (lambda x, _o: x))(       # F3: rebased to the member's own start
-                          {**m, 'harvest_flags': _untimed(m['harvest_flags'])} if isinstance(m.get('harvest_flags'), list) else m,
+                          {**m, 'harvest_flags': (_flag_view if withhold else _untimed)(m['harvest_flags'])}
+                          if isinstance(m.get('harvest_flags'), list) else m,
                           member_origin(m))
                       for m in members]
     if 'session_harvest_flags' in pilot:
@@ -989,52 +991,95 @@ FLAG_TIMING_KEYS = ('emitted', 'interval')
 # with no origin known the stamp is dropped. Durations (duration_ns, elapsed_ns, used_ns, active_ns, ...) are kept.
 ABS_STAMP_KEYS = frozenset({
     'episode_start_ns', 'episode_end_ns', 'turn_starts_ns', 'turn_start_ns', 'start_ns', 'end_ns',
-    'meter_start_ns', 'meter_end_ns', 'monotonic_ns', 'monotonic_before_ns', 'monotonic_after_ns',
+    'monotonic_ns', 'monotonic_before_ns', 'monotonic_after_ns',
     'sample_ns', 'exit_sample_ns',
-    'epoch_ns', 'first_nonzero_ns', 'first_in_episode_nonzero_ns', 'paired_clock_stamps_ns',
+    'first_nonzero_ns', 'first_in_episode_nonzero_ns', 'paired_clock_stamps_ns',
     'interval_monotonic_ns', 'holes_monotonic_ns', 'registered_span_ns', 'window_ns', 'member_span_ns',
-    'baseline_span_ns', 'unmeasured_gaps',
+    'baseline_span_ns',
     # thermal coverage: [start, end] of each temperature-sample gap (thermal.Coverage.report)
-    'gaps_ns'})
+    'gaps_ns',
+    # Neon B1 (RL-247 round 3): the episode deadman's deadline (workload token_budget; budget.EpisodeDeadman)
+    'deadline_ns'})
 # [stamp, value] pairs (or lists of them): only the stamp is rebased (diagnostics.thermal_onset's bracketing samples).
 PAIR_STAMP_KEYS = frozenset({'at_or_before', 'at_or_after', 'previous_sample', 'first_nonzero_sample',
                              'readings_monotonic_ns_level'})
+# Neon B3 (RL-247 round 3): ``epoch_ns`` is a REALTIME stamp (sampler.stamp_record, thermal_gates), and an
+# exclusion interval's ``meter_start_ns``/``meter_end_ns`` are on the meter trace's domain, which is wall time.
+# Rebased by a MONOTONIC origin they keep REALTIME minus MONOTONIC at the member, which drifts over the night.
 WALL_KEYS = frozenset({'wall_s', 'epoch_s', 'entry_epoch_s', 'exit_epoch_s',
-                       'utc', 'wall_time', 'wall_ns', 'emitted', 'interval'})
+                       'utc', 'wall_time', 'wall_ns', 'emitted', 'interval',
+                       'epoch_ns', 'meter_start_ns', 'meter_end_ns'})
 # Neon N6-2 (RL-247 section 1.3 hunk 3): a window reference is shared by several members, and each hold
 # interval carries a copy. Rebasing its span in each row would expose the differences between their starts.
 SHARED_STAMP_KEYS = frozenset({'span_ns'})
+# RL-247 round 3 (the W1 night property test): values the L1 monitor measured on its own sampling grid, which
+# runs on the night's clock (the SMC and contention reads each second, the OS battery poll, the gauge's
+# publications). A rebased grid stamp keeps its phase on the grid, and a count, sum or per-read series over a
+# member's span changes with that phase, so two benign rows give the sealed member's time modulo the grid.
+# The battery gauge series, the contention journal's CPU sum and its unmeasured gaps leave the view.
+MONITOR_KEYS = frozenset({'charger_w', 'soc_pct', 'outside_cpu_s', 'unmeasured_gaps', 'max_unmeasured_gap_s'})
+# Unkeyed digests of files that hold shared-clock stamps: the bundle's events.jsonl and metadata.json, the
+# night's battery and contention journals. A reader with a candidate file confirms its stamps.
+DIGEST_KEYS = frozenset({'events_sha256', 'metadata_sha256', 'source_sha256'})
+# A printed benign harvest flag (joulewise.flag.v1) keeps what names it. ``flag_id`` hashes the flag's interval
+# (Neon B2); ``observed``, ``evidence``, ``detail`` and ``expected`` carry the monitor's reads, their stamps and
+# their counts; and once they are gone, two flags with one code are equal, so their order says nothing.
+FLAG_VIEW_KEYS = frozenset({'schema_version', 'code', 'family', 'klass', 'blinding', 'catalog_sha256', 'scope',
+                            'source'})
+# A benign battery-assist record (joulewise.b5_battery_assist.v1) keeps its code and SMC coverage; its per-phase
+# discharged energy and unread-voltage time are sums over the SMC reads.
+ASSIST_SCHEMA = 'joulewise.b5_battery_assist.v1'
+ASSIST_VIEW_KEYS = frozenset({'schema', 'code', 'smc_covered'})
 
 
 def _span_origin(span):
     return span[0] if isinstance(span, (list, tuple)) and len(span) == 2 and type(span[0]) is int else None
 
 
+def _same(value, items):
+    """A list stays a list; any tuple (a named one included) becomes a plain tuple, which prints alike."""
+    return list(items) if isinstance(value, list) else tuple(items)
+
+
 def _shift(value, origin):
+    # Neon B4: tuples (in-memory spans) and mappings of stamps shift like lists.
     if isinstance(value, bool):
         return value
     if isinstance(value, int):
         return value - origin
-    if isinstance(value, list):
-        return [_shift(v, origin) for v in value]
+    if isinstance(value, (list, tuple)):
+        return _same(value, (_shift(v, origin) for v in value))
+    if isinstance(value, dict):
+        return {k: _shift(v, origin) for k, v in value.items()}
     return value
 
 
 def _shift_pairs(value, origin):
-    if isinstance(value, list) and len(value) == 2 and isinstance(value[0], int) and not isinstance(value[0], bool):
-        return [value[0] - origin, value[1]]
-    if isinstance(value, list):
-        return [_shift_pairs(v, origin) for v in value]
+    if (isinstance(value, (list, tuple)) and len(value) == 2 and isinstance(value[0], int)
+            and not isinstance(value[0], bool)):
+        return _same(value, (value[0] - origin, value[1]))
+    if isinstance(value, (list, tuple)):
+        return _same(value, (_shift_pairs(v, origin) for v in value))
+    if isinstance(value, dict):
+        return {k: _shift_pairs(v, origin) for k, v in value.items()}
     return value
 
 
+def _is_flag(value):
+    return 'flag_id' in value and 'code' in value
+
+
 def rebased(value, origin):
-    """``value`` with every absolute stamp rebased to ``origin`` (dropped when ``origin`` is None) and wall-clock
-    fields dropped, recursively (PR #774 final seat F3)."""
+    """``value`` with every absolute stamp rebased to ``origin`` (dropped when ``origin`` is None), and wall-clock
+    fields, monitor-grid values, stamped-file digests and flag evidence dropped, recursively (PR #774 final seat
+    F3; RL-247 round 3)."""
     if isinstance(value, dict):
+        keep = (FLAG_VIEW_KEYS if _is_flag(value) else
+                ASSIST_VIEW_KEYS if value.get('schema') == ASSIST_SCHEMA else None)
         out = {}
         for k, v in value.items():
-            if k in WALL_KEYS or k in SHARED_STAMP_KEYS:
+            if (k in WALL_KEYS or k in SHARED_STAMP_KEYS or k in MONITOR_KEYS or k in DIGEST_KEYS
+                    or (keep is not None and k not in keep)):
                 continue
             if k == 'spans' and isinstance(v, dict):
                 # Battery evidence contains two intervals on the controller clock.
@@ -1047,8 +1092,8 @@ def rebased(value, origin):
             else:
                 out[k] = rebased(v, origin)
         return out
-    if isinstance(value, list):
-        return [rebased(v, origin) for v in value]
+    if isinstance(value, (list, tuple)):
+        return _same(value, (rebased(v, origin) for v in value))
     return value
 
 
@@ -1067,11 +1112,19 @@ def _untimed(flags):
     return [{k: v for k, v in f.items() if k not in FLAG_TIMING_KEYS} if isinstance(f, dict) else f for f in flags]
 
 
+def _flag_view(flags):
+    """RL-247 round 3: a printed benign harvest flag keeps what names it (:data:`FLAG_VIEW_KEYS`), whatever its
+    shape; ``rebased`` also reduces any ``joulewise.flag.v1`` row it meets."""
+    if not isinstance(flags, list):
+        return flags
+    return [{k: v for k, v in f.items() if k in FLAG_VIEW_KEYS} if isinstance(f, dict) else f for f in flags]
+
+
 def seal_w1_line(run_id, record, nonbenign, withhold, origin=None):
     if run_id not in nonbenign:
         flags = record.get('harvest_flags')
         if isinstance(flags, dict) and isinstance(flags.get('flags'), list):
-            record = {**record, 'harvest_flags': {**flags, 'flags': _untimed(flags['flags'])}}
+            record = {**record, 'harvest_flags': {**flags, 'flags': (_flag_view if withhold else _untimed)(flags['flags'])}}
         return rebased(record, origin) if withhold else record          # F3
     if withhold:
         return seal_line(run_id, record)

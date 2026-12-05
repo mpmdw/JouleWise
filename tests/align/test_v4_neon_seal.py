@@ -223,7 +223,10 @@ class W1OutputTests(unittest.TestCase):
                 self.assertEqual(row['coverage'][0]['gaps_ns'], own(source['coverage'][0]['gaps_ns']))
                 self.assertEqual(row['battery']['spans'], dict(zip(('member', 'request'), own(
                     source['battery']['spans'][k] for k in ('member', 'request')))))
-                self.assertEqual(row['contention']['unmeasured_gaps'], own(source['contention']['unmeasured_gaps']))
+                # RL-247 round 3: the contention gaps' edges sit on the probe's 10 s grid, so rebased they still
+                # carry the member's phase on it; they leave the view with the CPU sum over the same grid.
+                self.assertFalse({'unmeasured_gaps', 'max_unmeasured_gap_s', 'outside_cpu_s', 'source_sha256'}
+                                 & set(row['contention']))
                 self.assertNotIn('span_ns', row['window_reference'])
                 for interval, unsealed in zip(row['intervals'], source['intervals']):
                     self.assertNotIn('span_ns', interval['reference'])

@@ -1226,11 +1226,15 @@ class RL162Tests(unittest.TestCase):
                 'interval': {'start_ns': 1, 'end_ns': 2}}
         plan = [{'run_id': 'b1', 'condition': 'benign'}, {'run_id': 's1', 'condition': 'sabotage'}]
         for withhold in (True, False):
+            # RL-247 round 3: with the switch on (ruled), a benign flag keeps only what names it; its observed
+            # readings are the monitor's stamps and grid counts (tests.align.test_v4_w1_night_property).
+            kept = [{'code': 'battery.smc_unavailable'}] if withhold else [
+                {'code': 'battery.smc_unavailable', 'observed': {'n': 1}}]
             line = seal.seal_w1_line('b1', {'harvest_flags': {'flags': [flag]}, 'detail': {}},
                                      seal.NotBenign({'b1'}), withhold)
-            self.assertEqual(line['harvest_flags']['flags'], [{'code': 'battery.smc_unavailable', 'observed': {'n': 1}}])
+            self.assertEqual(line['harvest_flags']['flags'], kept)
             out = seal._seal_pilot_w1({'members': [{'run_id': 'b1', 'harvest_flags': [flag]}]}, plan, withhold)
-            self.assertEqual(out['members'][0]['harvest_flags'], [{'code': 'battery.smc_unavailable', 'observed': {'n': 1}}])
+            self.assertEqual(out['members'][0]['harvest_flags'], kept)
 
     def test_f3_w1_thermal_benign_records_are_rebased_to_their_own_start(self):
         t0 = 500_000 * NS
