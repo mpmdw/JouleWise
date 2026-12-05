@@ -51,11 +51,10 @@ desk_verdict = desk_final["verdict"]
 if desk_verdict not in ("HAND OWED", "HOLD R2", "HELD"):
     raise SystemExit(f"RESULT.json desk_final.verdict is {desk_verdict!r}: not a sampled desk awaiting its hand table")
 held = list(desk_final.get("held_reasons") or [])
-if desk_verdict == "HELD":
-    verdict = "HELD"
-elif agreement["verdict"] == "DISAGREE":
-    verdict = "HELD"
+if agreement["verdict"] == "DISAGREE":   # recorded whether or not the desk had already held the span
     held.append("hand DISAGREE (hand/agreement.json; F-3(b), RL-250 Q2 item 5)")
+if desk_verdict == "HELD" or agreement["verdict"] == "DISAGREE":
+    verdict = "HELD"
 else:
     verdict = {"AGREE": "FINAL", "HOLD": "HOLD R2"}[agreement["verdict"]]
 out["comparison"] = {
@@ -169,7 +168,7 @@ rest = rest.replace(hand_line[0], (
     f"{len(ht['diffs'])} span-level values differ; {n_incl}/{n} included = {n_adm}/{n} admitted"
     f"{' (' + ', '.join(l['leg_id'] + ' ' + '/'.join(l['excluded_by']) for l in legs if not l['included']) + ')' if n_incl < n else ''}; "
     f"hand stops {agreement['stops_by_hand']}; agreement {agreement['verdict']} (hand/agreement.json)."))
-if verdict == "HELD" and desk_verdict != "HELD":   # the hand made it HELD: say so on the stop line
+if agreement["verdict"] == "DISAGREE":   # the hand holds it (too): the stop line names every reason
     stop_line = [l for l in rest.splitlines() if l.startswith("5. ")]
     if len(stop_line) != 1:
         raise SystemExit("REPORT.md: not one stop line (5.)")

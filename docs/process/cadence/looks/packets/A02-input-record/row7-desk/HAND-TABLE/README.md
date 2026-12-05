@@ -7,13 +7,20 @@ ROW7-PLAN.md sections 1.2, 1.3 and 6. Round 2 adds RL-250, the late-desk ruling 
 
 - **No real desk runs before Mythos has ruled on RL-250 Q2** (Q3 item 1). Every tool below must also be named by
   commit and sha256 in a RUN_STATE item before it reads real input (Q3 item 3).
+- **A DRAFT ruling text is for test worlds only.** AIR-DESK.sh, sign.py and rollup.py refuse a text whose `# RL-n (`
+  heading says DRAFT unless they are given `--synthetic`. Without it the text must carry exactly one `# RL-n (` heading.
 - **The lines are taken from the ruling text by program.** `late_desk.py` finds Q1 item 4's line and Q1 item 5's line
-  in the text `--r1` names: the draft now, RESEARCH-LEAD-DECISIONS.md once Mythos rules. `--ruling` (default
-  `RL-250`) is the number. A renumbering is that one word. On the draft text only the ruling's two self-references
-  change. A non-draft text that carries another number is refused.
+  in the text `--r1` names: RESEARCH-LEAD-DECISIONS.md once Mythos rules (the draft in test worlds). `--ruling`
+  (default `RL-250`) is the number. A renumbering is that one word. On the draft text only the ruling's two
+  self-references change. A non-draft text that carries another number is refused.
+- **One ruling throughout.** AIR-DESK.sh records the ruling, the text's sha256 and the mode in DESK-RUN.json and in each
+  RESULT.json (`late_desk`). sign.py refuses any `--r1`, `--ruling` or mode that differs from the desk's record.
+  rollup.py refuses any difference among DESK-RUN.json, the RESULT.json records and the signatures (`signed_with`).
 - **Every signature carries Q1 item 4's line verbatim.**
 - **Disposed (Q2 item 4).** `auto/stops.json` holds only LEG_OVERTIME and/or CONTAMINATED_REDOS, and the receipt shows
   restore lines read back and feeds proven stopped (`late_desk.receipt_proof`; the pin-A lines are in its docstring).
+  The close steps must be exactly restore, stop-volumes, stop-meter, stop-agents and close-volumes, each once. Every
+  stop step must be proven. Every rc, exit_code and observed must be an int 0; a JSON false does not count.
   - The desk slot reads `admissible`.
   - `sign.py` adds Q1 item 5's line. Its codes and detail are copied from `auto/stops.json` by program and must equal
     AIR-DESK.sh's recorded line.
@@ -25,11 +32,28 @@ ROW7-PLAN.md sections 1.2, 1.3 and 6. Round 2 adds RL-250, the late-desk ruling 
   - an identity check that is false;
   - a hand DISAGREE.
 
-  AIR-DESK.sh runs all 18 spans in one run and never stops mid-run. It publishes every verdict in DESK-RUN.json and
-  exits 3 after the run if any span is HELD.
+  AIR-DESK.sh runs all 18 spans in one run. It publishes every verdict in DESK-RUN.json and exits 3 after the run if
+  any span is HELD.
+- **The one stop is the quiet lock.** If a desk cannot take AIR-QUIET.lock (rc 4), that span and every later one are
+  NOT RUN.
+  - Each NOT RUN span gets a full row in DESK-RUN.json, with the same keys as every other row.
+  - The lock-hit span's desk directory was made by this run, and it is removed.
+  - The exit is 4.
+  - rollup.py publishes the NOT RUN spans as not run and exits 3.
+  - A lock held at the start is refused before `--work` is made.
 - **The Q1 print gates nothing (Q3 item 6).** `late_desk.decide` takes no Q1 input, and AIR-DESK.sh calls it before
-  the print runs. `sign.py` checks only that the print exists. The tests show that moving every Q1 temperature by
-  +5 °C changes no verdict, no desk output and no signature byte.
+  the print runs.
+  - Any print failure is recorded in `q1/q1print.err` and in DESK-RUN.json's `q1_print_failed`, and the verdict
+    stands. Failures include a non-zero exit, unparsable output and a missing field.
+  - `sign.py` checks only that the print exists.
+  - The tests show that moving every Q1 temperature by +5 °C changes no verdict, no desk output and no signature byte.
+- **What sign.py also requires.**
+  - Every identity check is true.
+  - The slot reads `admissible`.
+  - `--r2` is given only on a HOLD R2 span.
+  - `--signer` and `--r2` are each one line.
+  - A sampled span has its hand table built in (`hand_table_supplied`), with `hand/agreement.json` for this span:
+    inclusion and stops agree, AGREE on FINAL, HOLD on HOLD R2.
 
 ## Order
 
@@ -44,8 +68,8 @@ ROW7-PLAN.md sections 1.2, 1.3 and 6. Round 2 adds RL-250, the late-desk ruling 
    5. `build_result.py`: the desk verdict combined with the agreement. A DISAGREE is HELD.
 
    It appends the hand's opens to OPENED.txt.
-3. `sign.py <desk> <evid> --signer … --r1 <ruling text> [--ruling RL-n] [--r2 …]` runs on each of the 18 spans. It
-   refuses HELD spans.
+3. `sign.py <desk> <evid> --signer … --r1 <ruling text> [--ruling RL-n] [--r2 …]` runs on each of the 18 spans, with
+   the same `--r1` and `--ruling` as AIR-DESK.sh. It refuses HELD spans.
 4. `rollup.py <evid> <work>/DESK-RUN.json <out> --r1 <ruling text> --ruling-commit <audit sha>` writes
    `DESK-RUN.final.json` (every final verdict) and `DEVIATIONS-section.md` (RL-250 Q1 item 6). The section holds the
    line verbatim and the ids of disposed and HELD spans, with code names and shapes only and no value. The lead

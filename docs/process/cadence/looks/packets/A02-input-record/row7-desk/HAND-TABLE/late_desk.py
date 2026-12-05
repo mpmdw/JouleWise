@@ -3,8 +3,12 @@
 AIR-DESK.sh and sign.py both import this file, so both compose the same bytes. It reads no data file: the ruling
 text, a parsed runner_receipt.json and a parsed auto/stops.json are passed in.
 
-  lines(text, ruling)       Q1 item 4's line, VERBATIM, and Q1 item 5's line with its two slots, both taken from the
-                            ruling text by program. If the text is the draft and carries another number than
+  lines(text, ruling, allow_draft=False)
+                            Q1 item 4's line, VERBATIM, and Q1 item 5's line with its two slots, both taken from the
+                            ruling text by program. A text whose "# RL-n (" heading says DRAFT is refused unless
+                            allow_draft (the tools' --synthetic, test worlds only): RL-250 Q3 item 1, no real desk
+                            runs before Mythos has ruled. Without allow_draft the text must carry exactly one
+                            "# RL-n (" heading (the ruling log's form). If a draft carries another number than
                             `ruling`, only the ruling's own number is replaced, in its two self-references
                             ("Late desk (RL-n)" and "(RL-n Q2)"): RL-250 Q1 item 4, "if the number changes, the line
                             carries the final one". A non-draft text with another number is refused.
@@ -12,23 +16,35 @@ text, a parsed runner_receipt.json and a parsed auto/stops.json are passed in.
                             auto/stops.json, never typed.
   codes_in_line(line, t)    the codes a disposal line names (to check them against auto/stops.json).
   receipt_proof(receipt)    RL-250 Q2 item 4's "restore lines read back and feeds proven stopped", in pin-A terms:
-    restore_read_back           the close step "restore" has rc 0 and its result ok true, exit_code 0, observed 0:
-                                powermode.restore_automatic runs the restore and READS BACK AC powermode, ok only if
-                                exit 0 and the read-back is 0 (joulewise/align/apple/powermode.py:519-534);
-                                run_align_r1_smoke.restore_power returns it with rc 0 only if ok
-                                (scripts/run_align_r1_smoke.py:105-117); the runner's close records it as step
-                                "restore" (scripts/cadence_legs_runner.py:512, the step recorder :345-363)
-    restore_lines_rc_0          every close step ("restore", "stop-*", "close-*") has rc 0: the restore lines, as
-                                public RUN_STATE item 394 names them ("The receipt also carries the runner's own close
-                                steps (`restore`, `stop-*`, `close-*`); report them as the restore lines")
+    restore_read_back           exactly one close step "restore", with rc 0, no error, and its result a dict with ok
+                                true, exit_code 0, observed 0: powermode.restore_automatic runs the restore and READS
+                                BACK AC powermode, ok only if exit 0 and the read-back is 0
+                                (joulewise/align/apple/powermode.py:519-534); run_align_r1_smoke.restore_power returns
+                                it with rc 0 only if ok (scripts/run_align_r1_smoke.py:105-117); the runner's close
+                                records it as step "restore" (scripts/cadence_legs_runner.py:512, the step recorder
+                                :345-363)
+    restore_lines_rc_0          the close steps are exactly the ones the pin-A runner writes, each once, each rc 0 with
+                                no error: the restore lines, as public RUN_STATE item 394 names them ("The receipt also
+                                carries the runner's own close steps (`restore`, `stop-*`, `close-*`); report them as
+                                the restore lines"). _close (cadence_legs_runner.py:511-527) records "restore" and
+                                "stop-<feed>" once each (:512-521), then "close-<feed>" for each feed with a close
+                                method (:522-527). The production feeds (:303) are AgentFeed, MeterFeed and VolumeFeed,
+                                and only VolumeFeed has close (run_align_r1_smoke.py:201-205; CensusFeed :122-157 and
+                                MeterFeed :217ff have none), so every receipt of these kits holds restore, stop-volumes,
+                                stop-meter, stop-agents and close-volumes, as the public f2-inst Checks print them
+                                ("including restore, stop-volumes, stop-meter, stop-agents, close-volumes"). The
+                                recorder appends each row before the step runs (:346-347), so a step that raised is
+                                still there, with an error (:357-360). (The bare mock's FakeFeed, :617-652, has no
+                                close; the test worlds add close-volumes to their receipts, as the real ones have it.)
     feeds_are_the_runner_feeds  the receipt's feeds and its stop-* steps are exactly agents, meter, volumes
                                 (cadence_legs_runner.py:303; the mock's are the same names, :720-721)
     every_feed_proven_stopped   each feed's stop record (receipt "feeds"/<name>/"stop", written at
-                                cadence_legs_runner.py:518) and its stop-<name> step result have rc 0 and
-                                proven_stopped true (CensusFeed.stop run_align_r1_smoke.py:149-152; MeterFeed.stop
+                                cadence_legs_runner.py:518) and EVERY stop-<name> step (row rc and result) have rc 0
+                                and proven_stopped true (CensusFeed.stop run_align_r1_smoke.py:149-152; MeterFeed.stop
                                 :253-269, which proves the KM003C process group gone)
     meter_proven_stopped        the receipt's meter health has proven_stopped true (legs.meter_health,
                                 joulewise/cadence/legs.py:471)
+  Every rc, exit_code and observed must be an int 0 (a JSON false is not 0), and proven_stopped and ok must be true.
   The desk itself sees only the meter's proof (desk.py:278 feeds_proven_stopped = meter.proven_stopped), so the
   agents and volumes feeds are checked here, from the receipt.
 """
@@ -37,6 +53,7 @@ import re
 RULING = "RL-250"   # the default ruling number: a renumbering is this one word, or --ruling on the command line
 DISPOSABLE = ("LEG_OVERTIME", "CONTAMINATED_REDOS")   # RL-250 Q2 item 4; every other code is HELD (Q2 item 5)
 FEEDS = ("agents", "meter", "volumes")
+CLOSE_STEPS = ("restore", "stop-volumes", "stop-meter", "stop-agents", "close-volumes")   # each once (pin-A _close)
 CODES_SLOT = "<the codes in auto/stops.json>"
 DETAIL_SLOT = "<the stop's detail string from auto/stops.json>"
 # Q1 items 4 and 5, found by their fixed lead-in words; each must occur exactly once in the text
@@ -50,8 +67,8 @@ class LateDeskError(ValueError):
     pass
 
 
-def lines(text, ruling=RULING):
-    """Return (line1, line2_template, source_number) from the ruling text."""
+def lines(text, ruling=RULING, *, allow_draft=False):
+    """Return (line1, line2_template, source_number) from the ruling text. A DRAFT text only with allow_draft."""
     if not re.fullmatch(r"RL-\d+[a-z]?", ruling):
         raise LateDeskError(f"--ruling {ruling!r} is not a ruling number (RL-n)")
     m4, m5 = ITEM4.findall(text), ITEM5.findall(text)
@@ -64,8 +81,15 @@ def lines(text, ruling=RULING):
         raise LateDeskError("Q1 item 5's line does not have its two slots and one self-reference")
     if template.index(CODES_SLOT) > template.index(DETAIL_SLOT):
         raise LateDeskError("Q1 item 5's line names the detail before the codes")
+    heads = re.findall(rf"^# {re.escape(src)} \(([^)\n]*)", text, re.M)
+    draft = any(re.search(r"\bDRAFT\b", head) for head in heads)
+    if draft and not allow_draft:
+        raise LateDeskError(f"the ruling text is {src}'s DRAFT: no real desk runs or signs before Mythos has ruled "
+                            "(RL-250 Q3 item 1); a draft is for test worlds only (--synthetic)")
+    if not allow_draft and len(heads) != 1:
+        raise LateDeskError(f"the ruling text has {len(heads)} '# {src} (' headings, not one: it is not the ruling's text")
     if src != ruling:
-        if not re.search(rf"^# {re.escape(src)} \(DRAFT", text, re.M):
+        if not draft:
             raise LateDeskError(f"the ruling text carries {src}, not {ruling}, and is not the draft")
         line1 = f"Late desk ({ruling}): " + line1[len(self1):]
         template = template.replace(self5, f"({ruling} Q2)")
@@ -102,25 +126,38 @@ def codes_in_line(line, template):
 
 def receipt_proof(receipt):
     """RL-250 Q2 item 4's receipt proof, each check named (see the module text for the pin-A lines)."""
-    steps = receipt.get("steps") if isinstance(receipt.get("steps"), list) else []
-    names = [s.get("name") if isinstance(s, dict) else None for s in steps]
-    restore = [s for s in steps if isinstance(s, dict) and s.get("name") == "restore"]
-    result = (restore[0].get("result") or {}) if len(restore) == 1 else {}
-    close = [s for s, n in zip(steps, names) if isinstance(n, str) and (n == "restore" or n.startswith(("stop-", "close-")))]
-    stop_steps = {n[5:]: s for s, n in zip(steps, names) if isinstance(n, str) and n.startswith("stop-")}
+    receipt = receipt if isinstance(receipt, dict) else {}
+    rows = [s if isinstance(s, dict) else {} for s in receipt.get("steps")] if isinstance(receipt.get("steps"), list) else []
+    close = [s for s in rows if isinstance(s.get("name"), str)
+             and (s["name"] == "restore" or s["name"].startswith(("stop-", "close-")))]
+    restore = [s for s in close if s["name"] == "restore"]
+    result = restore[0].get("result") if len(restore) == 1 else None
+    result = result if isinstance(result, dict) else {}
+    stops = [(s["name"][5:], s) for s in close if s["name"].startswith("stop-")]
     feeds = receipt.get("feeds") if isinstance(receipt.get("feeds"), dict) else {}
+    meter = receipt.get("meter") if isinstance(receipt.get("meter"), dict) else {}
+
+    def zero(value):   # an int 0: a JSON false (Python False == 0) is not a zero exit
+        return type(value) is int and value == 0
 
     def proven(record):
-        return isinstance(record, dict) and record.get("rc") == 0 and record.get("proven_stopped") is True
+        return isinstance(record, dict) and zero(record.get("rc")) and record.get("proven_stopped") is True
+
+    def feed_stopped(feed):
+        record = feeds.get(feed)
+        rows_of = [s for name, s in stops if name == feed]
+        return (isinstance(record, dict) and proven(record.get("stop")) and bool(rows_of)
+                and all(zero(s.get("rc")) and "error" not in s and proven(s.get("result")) for s in rows_of))
 
     return {
-        "restore_read_back": (len(restore) == 1 and restore[0].get("rc") == 0 and result.get("ok") is True
-                              and result.get("exit_code") == 0 and result.get("observed") == 0),
-        "restore_lines_rc_0": len(close) >= 1 + len(FEEDS) and all(s.get("rc") == 0 and "error" not in s for s in close),
-        "feeds_are_the_runner_feeds": sorted(feeds) == sorted(FEEDS) == sorted(stop_steps),
-        "every_feed_proven_stopped": all(proven((feeds.get(f) or {}).get("stop")) and
-                                         proven((stop_steps.get(f) or {}).get("result")) for f in FEEDS),
-        "meter_proven_stopped": (receipt.get("meter") or {}).get("proven_stopped") is True,
+        "restore_read_back": (len(restore) == 1 and zero(restore[0].get("rc")) and "error" not in restore[0]
+                              and result.get("ok") is True and zero(result.get("exit_code"))
+                              and zero(result.get("observed"))),
+        "restore_lines_rc_0": (sorted(s["name"] for s in close) == sorted(CLOSE_STEPS)
+                               and all(zero(s.get("rc")) and "error" not in s for s in close)),
+        "feeds_are_the_runner_feeds": sorted(feeds) == sorted(FEEDS) == sorted({name for name, _ in stops}),
+        "every_feed_proven_stopped": all(feed_stopped(f) for f in FEEDS),
+        "meter_proven_stopped": meter.get("proven_stopped") is True,
     }
 
 

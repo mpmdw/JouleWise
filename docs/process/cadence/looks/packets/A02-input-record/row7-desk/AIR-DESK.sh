@@ -19,7 +19,8 @@
 #   --r1                the late-desk ruling's text (RL-250: the draft now, RESEARCH-LEAD-DECISIONS.md once Mythos rules);
 #                       Q1 item 5's disposal line is composed from it by HAND-TABLE/late_desk.py, as sign.py does
 #   --ruling            the ruling's number (default late_desk.RULING, "RL-250"); a renumbering is this one word
-#   --synthetic         test worlds only: mock receipts accepted, chain digests not compared with the printed ones
+#   --synthetic         test worlds only: mock receipts accepted, chain digests not compared with the printed ones, and
+#                       a DRAFT ruling text accepted (without it a draft is refused: RL-250 Q3 item 1)
 #
 # RL-250 Q3 item 1: no real desk runs before Mythos's batch has ruled on RL-250 Q2. Q3 item 4: all 18 spans run in
 # one run, in index order; no span is run, skipped or re-run on its own, and every verdict is in DESK-RUN.json.
@@ -39,7 +40,9 @@
 #     proof and the verdict (late_desk.decide), THEN the Q1 print (HAND-TABLE/q1print.py) into q1/, and OPENED.txt,
 #     RESULT.json and REPORT.md (PROPOSED). A span that fails is HELD and the run goes on: it never stops mid-run
 #   6 DESK-RUN.json in --work (all 18 verdicts, held spans included); the pin is clean again; one line per span.
-#     Exit 0, or 3 when any span is HELD or a Q1 print failed (after the whole run), 2 if the pin changed
+#     Exit 0, or 3 when any span is HELD or a Q1 print failed (after the whole run), 2 if the pin changed.
+#     The one stop: if a desk cannot take the quiet lock (rc 4), that span and every later one are NOT RUN (each a full
+#     row in DESK-RUN.json; the lock-hit span's desk directory, made by this run, is removed), and the exit is 4
 #
 # Desk-final verdict per span (RESULT.json desk_final; RL-218 section 4.1 as RL-250 Q2 item 4 reads it):
 #   FINAL       built, identity checks true, no hold, and stops.json [] or disposed (non-sampled spans)
@@ -152,6 +155,45 @@ def span_names(attempt):
     return m.group(1), int(m.group(2))
 
 
+def base_row(s, verdict, held_reasons, desk_rc=None):
+    """Every DESK-RUN.json row has these keys, whether the span ran, failed or did not run (RL-250 Q3 item 4)."""
+    return {"attempt": s["attempt"], "kit": s["kit"], "legs": s["legs"], "sampled": s["sampled"], "desk_rc": desk_rc,
+            "desk_dir": None, "stops": None, "disposition": None, "disposal_line": None, "receipt_proof": None,
+            "receipt_proof_false": None, "admitted": None, "identity": None, "identity_line": None, "q1_print": None,
+            "verdict": verdict, "hold": None, "held_reasons": held_reasons}
+
+
+def q1_parse(stdout, legs):
+    """q1print.py's lines: the soak reference line and one JSON object per leg. Raises on anything else."""
+    got = {}
+    for line in stdout.splitlines():
+        if line.startswith("soak_reference"):
+            got["soak_reference_line"] = line
+        elif line.strip():
+            key, _, value = line.partition(" ")
+            got[key] = json.loads(value)
+    if "soak_reference_line" not in got or not all(isinstance(got.get(l), dict) for l in legs):
+        raise ValueError("the print does not hold the soak reference line and one object per leg")
+    return got
+
+
+def q1_record(q1, legs, att):
+    """RESULT.json RL158_Q1 from the parsed print. Raises on a missing field; the caller records a failed print."""
+    return {
+        "print": "q1/q1print.out: the soak reference, each leg's own capture, each leg's G0 release reading and "
+                 "G0 wait (thermal sensor readings only; own-shaped legs, no consumer)",
+        "gates": "nothing (RL-250 Q3 item 6): no verdict or signature reads these values",
+        "soak_reference_line": q1["soak_reference_line"],
+        "own_captures": {l: q1[l].get("own_reference") for l in legs},
+        "release_readings": {l: (q1[l].get("g0") or {}).get("release") for l in legs},
+        "g0_wait_s": {l: (round(q1[l]["g0"]["duration_s"], 1) if q1[l].get("g0") else None) for l in legs},
+        "g0_reference_equals_own_capture": {l: q1[l].get("g0_reference_equals_own_capture") for l in legs},
+        "marks": "none: every leg is own-shaped (g0_shape own, q600); no span reference is consumed, so no "
+                 "'reference from a redo' or 'reference from an excluded leg' mark",
+        "completion_record_draft": f"cadence-standing/q1/{att}.json (joulewise.cadence_q1_record.v1; written by "
+                                   "HAND-TABLE/sign.py at signature)"}
+
+
 def main():
     ap = argparse.ArgumentParser()
     for name in ("tar", "tar-sha256", "conf", "clone", "pin", "evid", "work"):
@@ -170,11 +212,12 @@ def main():
         f"q1print.py sha256 {fsha(HAND / 'q1print.py')}; late_desk.py sha256 {fsha(HAND / 'late_desk.py')}")
     try:
         r1_path = Path(a.r1).resolve(strict=True)
-        line1, template, source_number = late.lines(r1_path.read_text(encoding="utf-8"), a.ruling)
-    except (OSError, late.LateDeskError) as error:
+        r1_bytes = r1_path.read_bytes()
+        line1, template, source_number = late.lines(r1_bytes.decode("utf-8"), a.ruling, allow_draft=a.synthetic)
+    except (OSError, UnicodeDecodeError, late.LateDeskError) as error:
         stop("r1", f"the ruling text gives no late-desk lines ({error})")
-    ruling = {"number": a.ruling, "text": str(r1_path), "text_sha256": fsha(r1_path), "source_number": source_number,
-              "q1_item4_line": line1, "q1_item5_template": template}
+    ruling = {"number": a.ruling, "text": str(r1_path), "text_sha256": sha(r1_bytes), "source_number": source_number,
+              "synthetic": a.synthetic, "q1_item4_line": line1, "q1_item5_template": template}
     say(f"0 ruling {a.ruling} text sha256 {ruling['text_sha256']} ({r1_path.name}"
         + (f"; draft number {source_number} replaced" if source_number != a.ruling else "") + "); Q1 item 4 line sha256 "
         f"{sha(line1.encode())}")
@@ -196,6 +239,8 @@ def main():
     if not m:
         stop("lock", "desk.QUIET_LOCK not found at the pin")
     lock = Path(a.lock).resolve() if a.lock else Path(m.group(1))
+    if lock.exists():   # before anything is written: a held lock leaves --work unmade, so the same command can re-run
+        stop("lock", f"{lock} exists (held or stale); the lead clears it with identity evidence")
     work.mkdir(parents=True, mode=0o700)
     with tarfile.open(tar) as t:
         members = t.getmembers()
@@ -318,25 +363,24 @@ def main():
     table, lock_busy = [], None
     for s in spans:
         if lock_busy:
-            table.append({"attempt": s["attempt"], "kit": s["kit"], "legs": s["legs"], "sampled": s["sampled"],
-                          "desk_rc": None, "verdict": "NOT RUN",
-                          "held_reasons": [f"not run: the quiet lock was taken at {lock_busy}"]})
+            table.append(base_row(s, "NOT RUN", [f"not run: the quiet lock was taken at {lock_busy}"]))
             continue
         try:
             row = span_run(s, src=src, camp=camp, kits=kits, holds=holds, lock=lock, pin=pin, work=work, tar=tar, a=a,
                            started=started, main_commit=main_commit, ruling=ruling)
         except Exception as error:   # a tool fault on one span (RL-250 Q3 item 5: fixed, then all 18 re-run)
             text = f"AIR-DESK error on this span: {type(error).__name__}: {error}"[:400]
+            row = base_row(s, "HELD", [text])
             desk = camp / f"desk-{s['attempt']}"
-            if desk.is_dir():
+            if desk.is_dir():   # marked: this partial desk is no desk-final
                 (desk / "AIR-DESK-ERROR.txt").write_text(text + "\n")
-            row = {"attempt": s["attempt"], "kit": s["kit"], "legs": s["legs"], "sampled": s["sampled"], "desk_rc": None,
-                   "verdict": "HELD", "disposition": None, "held_reasons": [text]}
-        if row.pop("lock", False):
-            lock_busy = row["attempt"]
-            say(f"REFUSED lock: {row['attempt']}: the desk could not take the quiet lock ({row.pop('detail')}); no "
-                "further desk runs; DESK-RUN.json records the run as incomplete")
-            row.update(verdict="NOT RUN", held_reasons=["the desk could not take the quiet lock"])
+                row["desk_dir"] = desk.name
+        if row.get("lock"):
+            lock_busy = s["attempt"]
+            say(f"REFUSED lock: {s['attempt']}: the desk could not take the quiet lock ({row['detail']}); its desk "
+                "directory is removed; no further desk runs; DESK-RUN.json records the run as incomplete")
+            row = base_row(s, "NOT RUN", [f"not run: the desk could not take the quiet lock (rc 4; {row['detail']}); "
+                                          "its desk directory, made by this run, was removed"], desk_rc=4)
         table.append(row)
         if row["verdict"] != "NOT RUN":
             say(f"5 {row['attempt']:<30} desk rc {row['desk_rc']} stops {row.get('stops')} admitted {row.get('admitted')} "
@@ -354,13 +398,15 @@ def main():
     verdicts = ("FINAL", "HAND OWED", "HOLD R2", "HELD", "NOT RUN")
     counts = {v: sum(1 for r in table if r["verdict"] == v) for v in verdicts}
     held = [r["attempt"] for r in table if r["verdict"] == "HELD"]
+    not_run = [r["attempt"] for r in table if r["verdict"] == "NOT RUN"]
     disposed = [r["attempt"] for r in table if r.get("disposition") == "disposed"]
-    q1_failed = [r["attempt"] for r in table if r["verdict"] != "NOT RUN" and not r.get("q1_print")]
+    q1_failed = [r["attempt"] for r in table if r["verdict"] != "NOT RUN" and r.get("q1_print") is False]
     doc = {"schema": "joulewise.a02_row7_air_desk_run.v2", "started": started.isoformat(timespec="seconds"),
            "ended": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "tar": str(tar),
            "tar_sha256": a.tar_sha256, "conf_sha256": fsha(conf), "main": main_commit, "pin": FROZEN,
            "synthetic": a.synthetic, "ruling": ruling, "complete": lock_busy is None, "pin_clean_after": pin_ok,
-           "counts": counts, "held": held, "disposed": disposed, "q1_print_failed": q1_failed,
+           "counts": counts, "held": held, "not_run": not_run, "lock_taken_at": lock_busy, "disposed": disposed,
+           "q1_print_failed": q1_failed,
            "rule": "RL-250 Q3 item 4: all 18 spans in one run, in index order; every verdict published, stopped and "
                    "held spans included. Q3 item 6: the Q1 print gates nothing (verdicts are decided before it runs)",
            "spans": table}
@@ -399,8 +445,11 @@ def span_run(s, *, src, camp, kits, holds, lock, pin, work, tar, a, started, mai
     run = subprocess.run(argv, cwd=pin, env=env, capture_output=True, text=True, timeout=600)
     (desk / "desk.stdout").write_text(run.stdout + (("STDERR " + run.stderr) if run.stderr.strip() else ""))
     rc = run.returncode
-    if rc == 4:
-        return {"lock": True, "attempt": att, "detail": run.stdout.strip()[:160]}
+    if rc == 4:   # the desk could not take the quiet lock. This desk directory was made by this run a moment ago (step 1
+        # refuses an existing one) and holds only AIR-DESK's own copies: removed, so no partial desk is left
+        detail = run.stdout.strip()[:160]
+        shutil.rmtree(desk)
+        return {"lock": True, "detail": detail}
     built = rc in (0, 3) and all((desk / "auto" / n).is_file() for n in ("desk_summary.json", "stops.json"))
     auto = {}
     if built:
@@ -423,8 +472,10 @@ def span_run(s, *, src, camp, kits, holds, lock, pin, work, tar, a, started, mai
                                     and auto["summary"].get("adapter") == kit["desk"]["adapter"] == "leg-summary-v1",
         "desk_legs_are_the_roster": built and [l["leg_id"] for l in auto["summary"]["legs"]] == s["legs"],
         "desk_result_is_the_receipt_result": built and auto["summary"].get("result") == rec.get("span_result"),
-        "desk_meter_is_the_receipt_meter": built and {k: auto["summary"]["meter"].get(k) for k in rec.get("meter", {})}
-                                           == rec.get("meter"),
+        "desk_meter_is_the_receipt_meter": (built and isinstance(rec.get("meter"), dict) and bool(rec["meter"])
+                                            and isinstance(auto["summary"].get("meter"), dict)
+                                            and {k: auto["summary"]["meter"].get(k) for k in rec["meter"]}
+                                            == rec["meter"]),
         "desk_unadmitted_are_the_record_lost_positions": built and sorted(
             l["leg_id"] for l in auto["summary"]["legs"] if not l.get("admitted")) == s["lost"],
     }
@@ -439,36 +490,36 @@ def span_run(s, *, src, camp, kits, holds, lock, pin, work, tar, a, started, mai
         held[0] = (f"the desk did not build (rc {rc}: {why})" if rc == 1 and run.stdout.startswith("REFUSE ") else
                    f"the desk did not build (rc {rc} without a REFUSE line: a crash, not a desk verdict; desk.stdout)")
     line2 = late.disposal_line(stops, ruling["q1_item5_template"]) if disposition == "disposed" else None
-    # Q1 print (every span), after the verdict: nothing it prints is read by any verdict or signature
+    # Q1 print (every span), after the verdict: nothing it prints is read by any verdict or signature, and nothing
+    # it does can change one (RL-250 Q3 item 6): any failure, a non-zero exit, unparsable output or a missing field,
+    # is recorded as a failed print (q1/q1print.err, DESK-RUN.json q1_print_failed) and the verdict stands
     (desk / "q1").mkdir()
-    shutil.copyfile(HAND / "q1print.py", desk / "q1" / "q1print.py")
-    q1 = subprocess.run(["python3.13", "-I", "-B", str(HAND / "q1print.py"), str(src / att)], capture_output=True,
-                        text=True, timeout=300, env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TMPDIR": str(tmp)})
-    (desk / "q1" / "q1print.out").write_text(q1.stdout)
-    if q1.returncode:
-        (desk / "q1" / "q1print.err").write_text(q1.stderr[-4000:])
-    q1_lines = {}
-    for line in q1.stdout.splitlines():
-        if line.startswith("soak_reference"):
-            q1_lines["soak_reference_line"] = line
-        elif line.strip():
-            k, _, v = line.partition(" ")
-            q1_lines[k] = json.loads(v)
-    q1_ok = q1.returncode == 0 and "soak_reference_line" in q1_lines and all(l in q1_lines for l in s["legs"])
+    q1_result = None
+    try:
+        shutil.copyfile(HAND / "q1print.py", desk / "q1" / "q1print.py")
+        q1 = subprocess.run(["python3.13", "-I", "-B", str(HAND / "q1print.py"), str(src / att)], capture_output=True,
+                            text=True, timeout=300, env={"PATH": os.environ["PATH"], "LC_ALL": "C", "TMPDIR": str(tmp)})
+        (desk / "q1" / "q1print.out").write_text(q1.stdout)
+        if q1.returncode:
+            raise RuntimeError(f"q1print.py exit {q1.returncode}; stderr: {q1.stderr[-4000:]}")
+        q1_result = q1_record(q1_parse(q1.stdout, s["legs"]), s["legs"], att)
+    except Exception as error:
+        (desk / "q1" / "q1print.err").write_text(f"Q1 print FAILED (gates nothing): {type(error).__name__}: {error}\n")
     stops_sha = fsha(desk / "auto" / "stops.json") if built else None
     write_span(desk, s, att, span_id, attempt_no, rc, auto, ident, verdict, disposition, held, proof, line2,
-               stops_sha, holds.get(att), admitted, q1_lines, q1_ok, kit, rec, main_commit, tar, a, started, ruling)
-    return {"attempt": att, "kit": s["kit"], "legs": s["legs"], "sampled": s["sampled"], "desk_rc": rc,
-            "stops": [x["code"] for x in stops] if stops else ([] if built else None),
-            "disposition": disposition, "disposal_line": line2,
-            "receipt_proof": all(proof.values()), "receipt_proof_false": [k for k, v in proof.items() if not v],
-            "admitted": f"{len(admitted)}/{len(s['legs'])}", "identity": all(ident.values()),
-            "identity_line": "ok" if all(ident.values()) else [k for k, v in ident.items() if not v],
-            "q1_print": q1_ok, "verdict": verdict, "hold": holds.get(att), "held_reasons": held}
+               stops_sha, holds.get(att), admitted, q1_result, kit, rec, main_commit, tar, a, started, ruling)
+    row = base_row(s, verdict, held, desk_rc=rc)
+    row.update(desk_dir=desk.name, stops=[x["code"] for x in stops] if stops else ([] if built else None),
+               disposition=disposition, disposal_line=line2,
+               receipt_proof=all(proof.values()), receipt_proof_false=[k for k, v in proof.items() if not v],
+               admitted=f"{len(admitted)}/{len(s['legs'])}", identity=all(ident.values()),
+               identity_line="ok" if all(ident.values()) else [k for k, v in ident.items() if not v],
+               q1_print=q1_result is not None, hold=holds.get(att))
+    return row
 
 
 def write_span(desk, s, att, span_id, attempt_no, rc, auto, ident, verdict, disposition, held, proof, line2,
-               stops_sha, hold, admitted, q1, q1_ok, kit, rec, main_commit, tar, a, started, ruling):
+               stops_sha, hold, admitted, q1_result, kit, rec, main_commit, tar, a, started, ruling):
     now = datetime.datetime.now().astimezone()
     stops = auto.get("stops")
     legs = s["legs"]
@@ -500,21 +551,6 @@ def write_span(desk, s, att, span_id, attempt_no, rc, auto, ident, verdict, disp
     lines += [f"{f['sha256']}  {f['path']}  inventory=OK" for f in sorted(opened, key=lambda f: f["path"])]
     (desk / "OPENED.txt").write_text("\n".join(lines) + "\n")
     summary = auto.get("summary") or {}
-    q1_result = None
-    if q1_ok:
-        q1_result = {
-            "print": "q1/q1print.out: the soak reference, each leg's own capture, each leg's G0 release reading and "
-                     "G0 wait (thermal sensor readings only; own-shaped legs, no consumer)",
-            "gates": "nothing (RL-250 Q3 item 6): no verdict or signature reads these values",
-            "soak_reference_line": q1["soak_reference_line"],
-            "own_captures": {l: q1[l].get("own_reference") for l in legs},
-            "release_readings": {l: (q1[l].get("g0") or {}).get("release") for l in legs},
-            "g0_wait_s": {l: (round(q1[l]["g0"]["duration_s"], 1) if q1[l].get("g0") else None) for l in legs},
-            "g0_reference_equals_own_capture": {l: q1[l].get("g0_reference_equals_own_capture") for l in legs},
-            "marks": "none: every leg is own-shaped (g0_shape own, q600); no span reference is consumed, so no "
-                     "'reference from a redo' or 'reference from an excluded leg' mark",
-            "completion_record_draft": f"cadence-standing/q1/{att}.json (joulewise.cadence_q1_record.v1; written by "
-                                       "HAND-TABLE/sign.py at signature)"}
     codes = [x["code"] for x in stops] if stops else []
     final_basis = (f"desk rc {rc}; stops.json {stops}; {len(admitted)} of {len(legs)} admitted "
                    f"({', '.join(l for l in legs if l not in admitted) or 'none'} not admitted); identity "
@@ -555,7 +591,8 @@ def write_span(desk, s, att, span_id, attempt_no, rc, auto, ident, verdict, disp
                                     "admissible, signed with Q1 item 5's line (codes and detail copied from "
                                     "auto/stops.json by HAND-TABLE/late_desk.py); Q2 item 5: anything else HELD")}},
         "late_desk": {"ruling": ruling["number"], "text_sha256": ruling["text_sha256"],
-                      "source_number": ruling["source_number"]},
+                      "source_number": ruling["source_number"], "synthetic": ruling["synthetic"],
+                      "rule": "sign.py and rollup.py refuse a --r1 or --ruling that is not this record's"},
         "LEG_OVERTIME": "yes" if "LEG_OVERTIME" in codes else "no",
         "RL158_Q1": q1_result or {"print": "FAILED (q1/q1print.err)"},
         "hand_sample": {"law": "lm-inst-01.row7-draw.v1", "seed": 230, "ruling": "RL-232 section 2.1",

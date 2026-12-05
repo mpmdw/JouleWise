@@ -11,10 +11,16 @@ also carries Q1 item 5's line, composed here from auto/stops.json (codes and det
 equal the line AIR-DESK.sh recorded, and the codes that line names must equal auto/stops.json's.
 
 It refuses unless:
-  - RESULT.json desk_final.verdict is FINAL (a sampled span: hand/agreement.json AGREE and hand_table.json diffs []),
-    or HOLD R2 and --r2 names the ruling that admits the staged inventory for this span; a HELD span never signs
-    (RL-250 Q2 item 5: a REFUSAL, an INSTRUMENT_FAULT, any other code, a disposable code without the receipt proof,
-    a desk build or identity failure, a hand DISAGREE);
+  - --r1's bytes (sha256) and --ruling are the ones AIR-DESK.sh built this desk with (RESULT.json late_desk), and the
+    desk was built in the same mode (--synthetic or not). A DRAFT ruling text is refused without --synthetic
+    (RL-250 Q3 item 1: test worlds only);
+  - RESULT.json desk_final.verdict is FINAL, or HOLD R2 and --r2 names the ruling that admits the staged inventory for
+    this span (--r2 on any other verdict is refused); a HELD span never signs (RL-250 Q2 item 5: a REFUSAL, an
+    INSTRUMENT_FAULT, any other code, a disposable code without the receipt proof, a desk build or identity failure,
+    a hand DISAGREE); every identity check is true and the desk slot reads admissible;
+  - a sampled span has its hand table built in (build_result.py ran: hand_sample.hand_table_supplied true) and
+    hand/agreement.json is this span's, with inclusion and stops agreeing and identity all true: AGREE on a FINAL
+    span, HOLD on a HOLD R2 span; hand_table.json has no diff;
   - auto/stops.json is [] with no disposition recorded, or it holds only LEG_OVERTIME and/or CONTAMINATED_REDOS,
     RESULT.json records it disposed with every receipt-proof check true, the file is byte-equal to the one AIR-DESK.sh
     read (sha256), and the disposal line is the composed one;
@@ -24,7 +30,7 @@ It refuses unless:
 The Q1 record is checked with joulewise.cadence.desk_final.validate_q1_record's rules (PR #799 branch, copied here:
 closed keys, schema, plan/span/attempt, signer, ISO 8601 with offset, print_ref, no denied word).
 Usage: python3.13 -I -B sign.py DESK_DIR EVID_ROOT --signer "Laptop lead (interactive, <model>, Air session <id>)"
-                                --r1 RULING_TEXT [--ruling RL-250] [--r2 TEXT] [--at ISO8601]
+                                --r1 RULING_TEXT [--ruling RL-250] [--r2 TEXT] [--at ISO8601] [--synthetic]
 """
 import argparse
 import datetime
@@ -95,10 +101,11 @@ def disposal(att, desk, stops, disp, template):
         refuse(f"{att}: auto/stops.json is not the file AIR-DESK.sh read (sha256)")
     if disp.get("codes") != codes or disp.get("details") != [s.get("detail") for s in stops]:
         refuse(f"{att}: RESULT.json's stop codes or details are not auto/stops.json's")
-    proof = disp.get("receipt_proof") or {}
-    if tuple(proof) != PROOF_KEYS or not all(v is True for v in proof.values()):
+    proof = disp.get("receipt_proof")
+    if not isinstance(proof, dict) or set(proof) != set(PROOF_KEYS) or not all(proof[k] is True for k in PROOF_KEYS):
+        false = [k for k in PROOF_KEYS if not isinstance(proof, dict) or proof.get(k) is not True]
         refuse(f"{att}: the receipt does not show restore lines read back and feeds proven stopped "
-               f"({[k for k in PROOF_KEYS if proof.get(k) is not True]})")
+               f"(false or missing: {false}; keys {sorted(proof) if isinstance(proof, dict) else type(proof).__name__})")
     try:
         line = late.disposal_line(stops, template)
     except late.LateDeskError as error:
@@ -125,19 +132,32 @@ def main():
     ap.add_argument("--ruling", default=late.RULING)
     ap.add_argument("--r2")
     ap.add_argument("--at")
+    ap.add_argument("--synthetic", action="store_true", help="test worlds only: a DRAFT ruling text is accepted")
     a = ap.parse_args()
     desk, evid = Path(a.desk).resolve(), Path(a.evid).resolve()
+    for name, text in (("--signer", a.signer), ("--r2", a.r2 or "")):
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+            refuse(f"{name} holds a line break or another control character; it is one line of the signature")
     try:
-        r1_text = Path(a.r1).read_text(encoding="utf-8")
-        line1, template, source_number = late.lines(r1_text, a.ruling)
+        r1_bytes = Path(a.r1).read_bytes()
+        line1, template, source_number = late.lines(r1_bytes.decode("utf-8"), a.ruling, allow_draft=a.synthetic)
     except (OSError, UnicodeDecodeError, late.LateDeskError) as error:
         refuse(f"--r1 {a.r1!r} gives no late-desk lines ({error}); it names the ruling text, never a typed line")
+    r1_sha = hashlib.sha256(r1_bytes).hexdigest()
     if not (desk / "RESULT.json").is_file():
         refuse(f"{desk.name}: no RESULT.json (AIR-DESK.sh did not finish this span; it is HELD)")
     result = json.loads((desk / "RESULT.json").read_text())
     att, span_id, attempt = result["plan_id"], result["span"], result["attempt"]
     if f"cq-{span_id}-a{attempt}" != att or desk.name != f"desk-{att}":
         refuse(f"{desk.name}: plan_id, span and attempt do not name this desk")
+    built_with = result.get("late_desk") if isinstance(result.get("late_desk"), dict) else {}
+    if (built_with.get("ruling"), built_with.get("text_sha256")) != (a.ruling, r1_sha):
+        refuse(f"{att}: --r1/--ruling ({a.ruling}, text sha256 {r1_sha[:12]}…) are not the ruling AIR-DESK.sh built this "
+               f"desk with ({built_with.get('ruling')}, text sha256 {str(built_with.get('text_sha256'))[:12]}…; "
+               "RESULT.json late_desk)")
+    if built_with.get("synthetic") is not a.synthetic:
+        refuse(f"{att}: the desk was built {'with' if built_with.get('synthetic') else 'without'} --synthetic and this "
+               f"signature is {'with' if a.synthetic else 'without'} it")
     df = result["desk_final"]
     verdict, hold = df["verdict"], df.get("hold")
     if verdict == "HELD":
@@ -146,13 +166,29 @@ def main():
         refuse(f"{att}: HOLD R2 is open ({hold}); --r2 must name the ruling")
     if verdict not in ("FINAL", "HOLD R2"):
         refuse(f"{att}: desk-final verdict is {verdict}, not FINAL")
+    if a.r2 and verdict != "HOLD R2":
+        refuse(f"{att}: --r2 is given but the verdict is {verdict}, not HOLD R2")
+    identity = result.get("identity")
+    if not (isinstance(identity, dict) and identity and all(v is True for v in identity.values())):
+        refuse(f"{att}: an identity check is not true")
+    if df.get("desk_slot") != "admissible":
+        refuse(f"{att}: the desk slot reads {df.get('desk_slot')!r}, not admissible")
     stops = json.loads((desk / "auto" / "stops.json").read_text())
     line2 = disposal(att, desk, stops, df.get("stop_disposition") or {}, template)
     if result["hand_sample"]["selected"]:
-        agreement = json.loads((desk / "hand" / "agreement.json").read_text())
-        ht = json.loads((desk / "hand" / "hand_table.json").read_text())
-        if agreement["verdict"] not in ("AGREE", "HOLD") or ht["diffs"] or agreement["per_leg_values_differing"]:
-            refuse(f"{att}: sampled span and the hand table does not agree with the desk")
+        if result["hand_sample"].get("hand_table_supplied") is not True:
+            refuse(f"{att}: sampled span and its hand table is not built in (run_hand.sh with build_result.py)")
+        files = [desk / "hand" / n for n in ("agreement.json", "hand_table.json")]
+        if not all(p.is_file() for p in files):
+            refuse(f"{att}: sampled span without hand/agreement.json and hand/hand_table.json")
+        agreement, ht = (json.loads(p.read_text()) for p in files)
+        want = {"FINAL": "AGREE", "HOLD R2": "HOLD"}[verdict]
+        if (agreement.get("plan_id") != att or agreement.get("verdict") != want or ht.get("diffs") != []
+                or agreement.get("per_leg_values_differing") != 0 or agreement.get("inclusion_agree") is not True
+                or agreement.get("stops_agree") is not True or agreement.get("identity_all_true") is not True
+                or df.get("agreement") != "hand/agreement.json"):
+            refuse(f"{att}: sampled span and the hand table does not agree with the desk (hand/agreement.json: plan "
+                   f"{agreement.get('plan_id')}, verdict {agreement.get('verdict')}, want {want})")
     # presence of the Q1 print only; no Q1 value is read (RL-250 Q3 item 6: the Q1 print gates nothing)
     q1_print = desk / "q1" / "q1print.out"
     if not q1_print.is_file() or not q1_print.stat().st_size or "soak_reference_line" not in result.get("RL158_Q1", {}):
@@ -196,8 +232,8 @@ def main():
         handle.write(json.dumps(q1, indent=1) + "\n")
     (desk / "REPORT.md").write_text(signed)
     df["status"] = f"SIGNED FINAL ({a.signer}, {iso})"
-    df["signed_with"] = {"ruling": a.ruling, "ruling_text_sha256": hashlib.sha256(Path(a.r1).read_bytes()).hexdigest(),
-                         "ruling_text_number": source_number,
+    df["signed_with"] = {"ruling": a.ruling, "ruling_text_sha256": r1_sha, "ruling_text_number": source_number,
+                         "synthetic": a.synthetic,
                          "q1_item4_line_sha256": hashlib.sha256(line1.encode("utf-8")).hexdigest(),
                          "q1_item5_line": line2}
     if a.r2:
