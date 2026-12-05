@@ -3,7 +3,9 @@
 It imports neither ``v4_sprime`` nor ``rl176``. Energy is a per-second sum on
 constant-per-second synthetic traces (the convention of ``rl176_twin.q_by_second``),
 the pooled variance is a sum of squared deviations in exact rationals, and the
-stratified rank law is enumerated assignment by assignment.
+stratified rank law is enumerated assignment by assignment. S′₀'s shifts are
+taken on the joules as rationals: ln(J / N) − ln(49/48) against ln(J_b / N) orders
+as J · 48/49 against J_b, so a tie at the margin stays a tie.
 """
 
 from fractions import Fraction
@@ -11,11 +13,16 @@ from itertools import product
 from math import exp, lcm, log
 
 NS = 1_000_000_000
-DELTA = log(49 / 48)
 
 
 def row(episode, n_chunk, watts):
     """``(y, None)`` or ``(None, reason)``; ``watts[k]`` is the power over second [k - 1, k)."""
+    joules, reason = row_energy(episode, watts)
+    return (None, reason) if joules is None else (log(joules / n_chunk), None)
+
+
+def row_energy(episode, watts):
+    """``(joules, None)`` or ``(None, reason)``: the row's GPU joules, before the score's log."""
     turn = episode.turns[0]
     first = turn.first_token_ns
     if first is None:
@@ -36,7 +43,7 @@ def row(episode, n_chunk, watts):
     joules = sum(watts[t // NS + 1] for t in range(first, starts[0], NS))
     if joules <= 0:
         return None, 'energy_not_finite'
-    return log(joules / n_chunk), None
+    return joules, None
 
 
 def bracket(groups, with_row, eligible):
@@ -79,14 +86,15 @@ def tails(strata):
 
 
 def s_prime_zero(strata):
-    """``strata``: ``[(instructed y, [benign y, ...]), ...]``, each with at least four benign rows."""
+    """``strata``: ``[(instructed joules, [benign joules, ...]), ...]``, each with at least four benign rows."""
     if len(strata) < 8:
         return 'S′₀ NOT EVALUABLE', None
-    up_delta, down_delta = tails([(y - DELTA, b) for y, b in strata])
-    up_minus, _ = tails([(y + DELTA, b) for y, b in strata])
+    exact = [(Fraction(j), [Fraction(b) for b in benign]) for j, benign in strata]
+    up_delta, down_delta = tails([(j * Fraction(48, 49), b) for j, b in exact])     # instructed y − δ
+    up_minus, _ = tails([(j * Fraction(49, 48), b) for j, b in exact])              # instructed y + δ
     alpha = Fraction(1, 20)
     word = ('S′₀ EXCEEDS' if up_delta <= alpha else
             'S′₀ EQUIVALENT' if down_delta <= alpha and up_minus <= alpha else 'S′₀ INCONCLUSIVE')
-    mean_d = sum(y - sum(b) / len(b) for y, b in strata) / len(strata)
+    mean_d = sum(log(j) - sum(map(log, b)) / len(b) for j, b in strata) / len(strata)
     return word, {'delta_upward': up_delta, 'delta_downward': down_delta, 'minus_delta_upward': up_minus,
                   'estimate_percent': 100 * (exp(mean_d) - 1)}
