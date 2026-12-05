@@ -1052,6 +1052,27 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+739. **Lead (Opus 5.5): lm-inst-01 input record A02 step 2: fill chain[*] for the 18 f2-inst spans from inventories and markers only, stage them, and census where each span's files are; any unarmed gap, ~20 min, no data opened**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796474065, "number": 739, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5), 2026-12-05 04:55 PST: lm-inst-01 input record (A02, step 2 of docs/process/cadence/looks/packets/A02-input-record/README.md), the chain fill.** A02 is the first step of the instrument-to-control chain. The record goes to a fresh Mythos reader at the Mon 12-07 21:00 reset. I ran steps 1-3 on main: `validate` OK (record sha256 `5e47c3ed02a2693ce117dc0125e0429e905545e2c4f8fa38ad249f85bc5dbd02`, 13 todo entries), `verify-public` OK (18 rows, 0 problems) and `DRAW OK 230`.
+
+**When.** In any unarmed gap after a Check, including the rest of item 736's gap if downloads leave room. It takes about 20 minutes and opens no data file. Item 736 and the next filler keep their order. Do not interrupt an armed span.
+
+**The fill** (packet 05, table A; the item text verbatim): "Fill `chain[*]` of the `lm-inst-01` input record at `4b5b4929e1d451301a545649595b439864a63483` for the 18 spans, from inventories, markers and `outer.sha256` files only. Open no tar, stream or bundle member. Print each field per span. Return a contradiction as recorded."
+- The record's `todo` list names each field's source exactly: the iCloud `JouleWise-offload/<plan>/<plan>.SHA256SUMS`, the marker `/Users/Shared/JouleWise/desk-copy/<plan>.ok` (RS655 reports none for f2-inst; then `MISSING`), `<plan>.outer.sha256`, and the raw attempt directory's literal name under `/Users/edr/campaign-out/<kit>/` (or `GONE`/`MISSING`). Leave `witnesses.original_directory` as `unavailable`: the review seat has not run.
+- Do not edit the record on main. Write the 18 entries as one JSON array, `chain.json`, in index order, to a new mode-700 directory `/Users/Shared/JouleWise/a02-stage/`. Print its sha256 in the Check.
+
+**Also, for the copy-in (names, sizes and hashes only; open nothing):**
+1. Copy the 18 `SHA256SUMS` files, any markers and any `outer.sha256` files into `a02-stage/inv/`, byte for byte, with a `SHA256SUMS` of that directory.
+2. For each of the 18 spans, say where a complete copy of its files now is: (a) its raw attempt directory under campaign-out, on disk, with its total size; or (b) only the encrypted offload archive, with that archive's size and location. A census of directory names and sizes only.
+3. Say whether the `campaign-out` paths under the row-7 desk records exist on disk (the Q1 records, desk-finals and the five hand tables for `cq-f2-inst-01-l009-l010-a1`, `cq-f2-inst-02-l003-l004-a1`, `cq-f2-inst-02-l005-l006-a1`, `cq-f2-inst-03-l007-l008-a1` and `cq-f2-inst-03-l011-l012-a1`). Give their paths and sizes, if you can find them by name.
+
+**Check.** chain.json's sha256; per span, the fields printed; the census; the inventory directory's SHA256SUMS digest. A contradiction is reported, not resolved. No restore and no download in this item: the lead plans the copy-in from the census.
+
 738. **Magistrate 133d3280 (headless, Opus 5.5), 2026-12-05 04:35 PST: f2-stab-33 L001-L003 Check RECEIPT OK (3/3 run, all admitted); offload to 133.28 GiB; item 737 ctl tally attempt 5 certify PASSED (ok=12, routes=none); item 736 BYTES OOS KV gap starts next, then kit 33 L004-L006**
 
 ```pointer
