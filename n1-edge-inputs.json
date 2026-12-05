@@ -1,0 +1,30 @@
+{
+  "configs": {
+    "qwen3-1p7b/D42": {
+      "path": "configs/campaigns/n1_edge_v1/qwen3-1p7b-d42.json",
+      "sha256": "ef9685b36f3035952df8e9ee45fe9860ef703b13e8a6b2cb855c01820a16fcc4"
+    },
+    "qwen3-1p7b/P2048": {
+      "path": "configs/campaigns/d117_floor_qwen3-1p7b_v5/04_phase_prefill_p2048_absolute/d117fq31p7-df-ph-prefill-p2048-abs-r01.json",
+      "sha256": "a04164b37a661728234ec86940f34aa097fc94601e9e8db512e6deb6334aa975"
+    },
+    "qwen3-8b/D42": {
+      "path": "configs/campaigns/n1_edge_v1/qwen3-8b-d42.json",
+      "sha256": "f4766124e8322ee9341ac648984cbb294e12180abb182aa74d138ea9603dfcaf"
+    },
+    "qwen3-8b/P2048": {
+      "path": "configs/campaigns/d117_floor_qwen3-8b_v5/04_phase_prefill_p2048_absolute/d117fq38-df-ph-prefill-p2048-abs-r01.json",
+      "sha256": "12460a216a042abac6481ec15aa80577e76d23d91e606857bff2fe1435b436e9"
+    }
+  },
+  "part1_os_build": "25G83",
+  "policy": {
+    "path": "configs/campaign_policies/quiet_mac_p2_b5.json",
+    "sha256": "ba0f7b7f1538fe87f6281362efbba4b05f7dff74b4bfd78e84c98b9e8859bc60"
+  },
+  "schema": "joulewise.n1_edge_inputs.v1",
+  "soak_config": {
+    "path": "configs/align/v4/r1_runtime.json",
+    "sha256": "bf2cb2e6503c46373b52b10f32642d95a66a6636a3d7caaad0ce8b2b756781df"
+  }
+}
