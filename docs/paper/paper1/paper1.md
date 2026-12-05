@@ -84,7 +84,8 @@ PR #1030, gate item 1). Tables 2 (±1.6% to ±11%), 3 and 2 (5% to 31%), 5 and 3
 ⟨R-N1⟩ ⟨R-P2⟩
 <!-- RL-246 §2.2, the two markers, which are instructions and not fill sites. ⟨R-N1⟩: only if N1's record is on
 main by the cutoff, one sentence taken from N1's registration §8 wording, with the label RL-243 item 11 requires
-(RLD:29800), ending "(Section 6.9)"; otherwise nothing prints here and the absent form prints once, in Section 9.
+(RLD:29800), ending "(Section 6.9)"; otherwise nothing prints here and the absent form prints in Section 9 and,
+the same sentences, in Table 14's pulse-to-inference cell (Appendix K; lead exception, round 4 on PR #1030).
 ⟨R-P2⟩: written after the fill by the seat that applies it, from the filled Section 7.5 and P1-BY-CONCLUSION: one
 sentence that gives the registered answer at all three boundaries in the registered words, then the X5-CON
 sentence of Section 11 and, when the out-of-sample test is in, OOS-ABS, both verbatim. Delete this paragraph's
@@ -106,15 +107,18 @@ clause to Appendix E.0, not here. -->
    floor with timing-widened corners, an attribution floor, a dominance ratio, a drift allowance from
    reference requests with a labelled scaled sensitivity line, and a whole-machine cross-check at the laptop's
    power input (Sections 3 and 4; Appendix D).
-2. **A pre-registered, blinded measurement with a registered replication**: reported phase energies for two models, two
+2. **A pre-registered, blinded measurement with a registered replication** and a second implementation of the core arithmetic: reported phase energies for two models, two
    primary model contrasts under a multiplicity correction and a claims ladder that caps what each result may
    say, and a replication in further sessions whose agreement word was defined before replication collection (Sections 5
    and 6). The replication's results are reported beside the primary block's (Section 6.8). <!-- FACT H04: paper-audit C-10/C-11; RL-5 item 5; RL-147 §8; RUN_STATE item 312. -->
 3. **BYTES, a pre-registered comparison of three predictors of decode energy per forward pass** (a byte count per pass calculated from the model files, resident size, decode time), fitted on three dense models and compared with seven held-out models, three of them mixture-of-experts, with the lines committed before any held-out energy was unblinded (Section 7).
 
-Sections 2 to 5 give earlier work, the instrument, method and design; Sections 6 and 7 the results; Section 8 how AI agents ran the work and where its controls failed; Sections 9 to 11 the limitations, an outlook and the conclusion.
+Sections 2 to 5: background, instrument, method and design; Sections 6 and 7: results; Section 8: how AI agents ran the work and where controls failed; Sections 9 to 11: limitations, outlook and conclusion.
 <!-- RL-246 §3, Section 1: former contribution 4 (the account of research run by AI agents) becomes this roadmap's
-clause on Section 8; contribution 3 is RL-246 §4.3 (c)'s text, verbatim. -->
+clause on Section 8; contribution 3 is RL-246 §4.3 (c)'s text, verbatim. Contribution 2 carries RL-246 §4.3 (f)'s
+"a second implementation of the core arithmetic" after its bold header, which b6 pins (fill_check_b6.py S8_NEW);
+Section 1 named the second program nowhere else, and the preview (§2.2) does not name it. The roadmap was
+shortened by eight words to keep Section 1 within its cap (round 4 on PR #1030, lead's item 1). -->
 
 ### 1.4 What this paper does not claim
 
@@ -1009,7 +1013,9 @@ and the checks: OUTLOOK-INCLUSION-SHELLS.md §8. -->
 "⟨N1-FORM-A: …⟩" that stood here is removed. Public RUN_STATE (main a60ce9317, 2026-12-05) records that N1's S0
 smoke and spans have not run, so form (b) is the one true now; it prints in the next paragraph with item 11's label,
 both in the registration's wording (docs/registrations/n1_edge_v1.md §8.1 and §8.4). The writer re-checks the form
-when N1's spans run; the lead re-checks it at print. -->
+when N1's spans run; the lead re-checks it at print. Table 14's pulse-to-inference cell (Appendix K) prints the same
+sentences (lead exception, round 4 on PR #1030); when the form changes here it changes there, and
+scripts/paper1_consistency.py reports n1-form as an error if the two differ. -->
 
 **Pulse-to-inference transfer is untested.** The timing bound comes from long, square GPU pulses. Inference has a
 different sequence of work at the prefill-to-decode transition, which could make the bound too narrow or
@@ -4264,7 +4270,12 @@ someone read the record.
 
 ## Appendix K. Validity and instrumentation tables, and the limitations in full
 
-This appendix holds, byte for byte and in their original order, the parts of Section 9 that the condensation moved out of the main text (Appendix E.0). In Tables 14 and 17, "below" refers to the paragraphs of Section 9 and of this appendix.
+This appendix holds, byte for byte and in their original order, the parts of Section 9 that the condensation moved out of the main text (Appendix E.0). In Tables 14 and 17, "below" refers to the paragraphs of Section 9 and of this appendix. One cell of Table 14, what cannot be tested about the pulse-to-inference transfer, prints Section 9's sentences on the phase-edge check in place of a statement that the check's registration made untrue.
+<!-- LEAD EXCEPTION (lead, round 4 on PR #1030), extending RL-246 §4.3 (k) to Table 14, for the research lead's batch:
+the cell said the inserted-gap experiment "was not run", the obsolete text that (k) replaced in Section 9 (RLD:30936);
+it now prints the same sentences as Section 9, N1's absent form (b) with RL-243 item 11's label (RLD:29800). Neither place uses a
+BRANCH set or a FILL slot: the form that is true is chosen from public state and re-checked at print, and
+scripts/paper1_consistency.py (n1-form) fails if the cell and Section 9's paragraph print different N1 sentences. -->
 
 Table 14 lists seven threats to validity, the boundaries each affects, and what the registered controls and
 labelled sensitivities can and cannot test about each. The boundaries are those of Section 3.2 and Table 16: the
@@ -4281,7 +4292,7 @@ The paragraphs after the tables give each limitation in full.
 |---|---|---|---|
 | **Rail gain** (rails; the rest, which subtracts the rails) | Rail energies are on the sampler's own scale (Section 3.1). | The Part 1 descriptive screen at the DC input (meter-only where battery readings are missing) lists any run outside the hard plausibility band and describes the spread of ρ within each model (Sections 3.2 and 3.4). | The gain itself. No external instrument sits at the rail boundary, and a descriptive screen at a wider boundary validates neither the gain nor the phase split (Counter gain, below). No study-specific comparison of the meter with a calibrated reference is reported either (Table 16). |
 | **Within-record phase allocation** (rails) | Power is constant within a record that straddles a phase edge (the held-average reconstruction), and a phase needs three records with positive overlap (Section 4.1). | The attribution floor states how far the assigned energy moves when the edges move within the registered timing domain (Section 4.4). The replication's single-step diagnostic prints each floor-session cell with the power inside a straddling record stepping once instead of being shared by time, from the independent recomputation (Section 6.8). | The physical energy of a phase under arbitrary variation inside a record. No independent instrument measured where energy falls within a record or at a phase edge (Appendix C, Phase attribution). The three-record minimum is a cutoff, not a proof of precision (Section 4.1). |
-| **Pulse-to-inference transfer** (rails; in Part 2 also the rest, through its rail timing term) | The edge bound fitted on commanded one-second GPU pulses before and after each session applies to the prefill-to-decode edge of inference, which the runtime marks with host events (Section 4.2; Table 17, Marker semantics). | Calibration acceptance refuses a session whose opening capture exceeds a screen or whose two captures differ by more than an allowed drift (Section 4.2). | Whether inference edges behave like pulse edges. The inserted-gap experiment that would compare independently stamped edges with the power record was not run, and the pulse maximum's coverage was not established (Pulse-to-inference transfer and Calibration coverage, below). |
+| **Pulse-to-inference transfer** (rails; in Part 2 also the rest, through its rail timing term) | The edge bound fitted on commanded one-second GPU pulses before and after each session applies to the prefill-to-decode edge of inference, which the runtime marks with host events (Section 4.2; Table 17, Marker semantics). | Calibration acceptance refuses a session whose opening capture exceeds a screen or whose two captures differ by more than an allowed drift (Section 4.2). | Whether inference edges behave like pulse edges. A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack) was registered on 4 December 2026 and had not been run when this paper was printed. The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's own average first-kind timing bounds from Table S5, borrowed as a yardstick. N1 was registered before any N1 run. The pulse maximum's coverage was not established (Pulse-to-inference transfer and Calibration coverage, below). |
 | **Meter label offset** (DC input and rest; the meter-only per-phase line) | The registered sensitivity model: a coherent constant displacement of the meter's labels that moves every model's DC-input decode window in the same direction. It is an assumption; the sign and size of the physical label error are not identified (Section 7.3; Table 16). | Beside every H2 coefficient at DC input and rest a labelled alternative interval adds a term that propagates the edge powers and battery edge terms through the fit, and every zero or sign statement there prints under both intervals (Section 7.3). Beside each interval of the replication's per-phase line, the edge-shift sensitivity moves each edge by ±(the session's timing bound plus the meter stream's largest clock-fit residual), in the four sign combinations, and prints the largest change of the cell's mean over those four corner shifts (Section 6.8). | The sign and size of the label error, which were not measured: the clock fit does not separate a constant delay from its intercept and can label a sample early or late (Table 16). The edge-shift sensitivity is the maximum over the four tested corner shifts; an interior shift can change the mean by more. H2's registered coefficient intervals do not carry the offset (Section 7.3; BYTES, below). |
 | **Meter sample membership** (DC input and rest; the meter-only per-phase line) | A window's energy is the mean of the samples whose mapped times fall in it, times its length (Table 16). In Part 2 the registered edge allowance u budgets timing error at the decode edges (Section 7.3). | In Part 2, u, summed over both decode edges, enters each run's bound B, and the largest u + v over a cell's kept runs prints as its meter attribution floor (Section 7.3). The replication line has the edge-shift sensitivity (Meter label offset, above). | Whether u covers a shift's effect on which samples fall in the window; u does not guarantee coverage. On a 20 ms grid with 10 W samples at 40 and 60 ms and zero elsewhere, and a clock fit with r_max = 0, the window [1, 91) ms gives 0.45 J and [11, 101) ms gives 0.36 J, although every sample the edge rule selects has zero power, so u is zero. The H2 alternative propagates the registered edge terms through the fit, so it does not establish coverage of this effect either (Section 7.3; BYTES, below). |
 | **Temporal dependence** (all boundaries) | Repeats and quads are independent units. A quad's A, B, B, A order cancels an additive drift that is linear in elapsed time only when the A runs' and the B runs' time centroids coincide; unequal run lengths or cooldowns can separate them. Contrast quads ran in a fixed order. Each Part 1 interval covers variation within one session (Section 4.3; Statistical model, below). | The drift screen excludes a session whose start and end references differ by more than its bound, and half the drift allowance, the larger of that bound and the references' spread, enters each run's B (Section 4.7). The scaled drift line shows the results if drift scaled with energy or duration (Appendix D.6; replication values in Section 6.8). The replication's cross-session lines show where sessions differ by more than their statistical half-widths (Section 6.8). | Whether consecutive units are independent, whether each quad's time centroids coincide, a curved drift within a quad, and which drift scaling holds. No drift-transfer test passed, so Part 2 scales its allowance by a registered rule (Section 7.3). The cause of the between-session differences was not tested (Section 6.8). |

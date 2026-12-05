@@ -438,6 +438,49 @@ class TableS10Tests(unittest.TestCase):
         self.assertIn("Table S5 is missing", found[0][1])
 
 
+N1_FORM = ("A phase-edge check (N1: a 1 s pause) was registered on 4 December 2026 and had not been run when this "
+           "paper was printed. The N1 check was added on 4 December 2026. N1 was registered before any N1 run.")
+N1_PAPER = f"""## 9. Limitations
+
+**Pulse-to-inference transfer is untested.** The bound comes from pulses. It could be too narrow.
+{N1_FORM}
+<!-- a comment that names N1 is not printed -->
+
+## Appendix K
+
+| Threat | What it cannot test |
+|---|---|
+| **Rail gain** | The gain. |
+| **Pulse-to-inference transfer** (rails) | Whether inference edges behave like pulse edges. {N1_FORM} The coverage was not established. |
+"""
+
+
+class N1FormTests(unittest.TestCase):
+    def findings(self, paper):
+        return [(f.code, f.line, f.message) for f in checker.n1_form_findings("paper1.md", paper)]
+
+    def test_the_same_n1_sentences_in_section_9_and_table_14_pass(self):
+        self.assertEqual(self.findings(N1_PAPER), [])
+        self.assertEqual(self.findings(N1_PAPER.replace("| **Pulse-to-inference transfer** (rails)", "| **Other**")), [])
+
+    def test_a_different_form_or_a_stale_cell_is_an_error_on_the_row(self):
+        row = N1_PAPER.splitlines().index(next(l for l in N1_PAPER.splitlines() if l.startswith("| **Pulse-to"))) + 1
+        changed = {
+            "form in the cell": N1_PAPER.replace(
+                "edges. A phase-edge check (N1: a 1 s pause) was registered on 4 December 2026 and had not been run",
+                "edges. A phase-edge check (N1: a 1 s pause) was designed but not run for this print and had not been run"),
+            "stale cell": N1_PAPER.replace(
+                f"edges. {N1_FORM}", "edges. The inserted-gap experiment was not run."),
+            "label dropped in Section 9": N1_PAPER.replace(
+                f"narrow.\n{N1_FORM}", "narrow.\n" + N1_FORM.replace(" N1 was registered before any N1 run.", "")),
+        }
+        for case, paper in changed.items():
+            with self.subTest(case=case):
+                self.assertNotEqual(paper, N1_PAPER)
+                found = self.findings(paper)
+                self.assertEqual([(code, line) for code, line, _ in found], [("n1-form", row)], found)
+
+
 class FillTests(unittest.TestCase):
     def test_generated_index_covers_variants_supplements_and_repeated_sites(self):
         names = build_fill_index.input_names(

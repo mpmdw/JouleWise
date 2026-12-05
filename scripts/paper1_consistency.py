@@ -896,6 +896,45 @@ def table_s10_findings(name, text):
                     yield fail(f"Table S10 row {quantity!r}: Table 18's rails' shares are not its Values")
 
 
+N1_LABEL_END = "N1 was registered before any N1 run."
+N1_SECTION9 = "**Pulse-to-inference transfer is untested.**"
+N1_TABLE14 = "| **Pulse-to-inference transfer**"
+
+
+def n1_passage(text):
+    """From the start of the first sentence that names N1 through the end of the label's last sentence."""
+    named = re.search(r"\bN1\b", text)
+    if named is None:
+        return None
+    end = text.find(N1_LABEL_END, named.start())
+    if end < 0:
+        return None
+    start = text.rfind(". ", 0, named.start())
+    return text[start + 2 if start >= 0 else 0:end + len(N1_LABEL_END)]
+
+
+def n1_form_findings(name, text):
+    """Section 9's pulse-to-inference paragraph and Table 14's pulse-to-inference cell print the same N1 sentences.
+
+    Neither place is a BRANCH set or a FILL slot: the N1 form that is true is chosen at print (RL-246 §4.3 (k); the
+    lead's exception extending it to Table 14, round 4 on PR #1030), so this check keeps the two from disagreeing.
+    """
+    lines = visible(text).splitlines()
+    para = next((i for i, line in enumerate(lines) if line.startswith(N1_SECTION9)), None)
+    row = next((i for i, line in enumerate(lines) if line.startswith(N1_TABLE14)), None)
+    if para is None or row is None:
+        return
+    end = para
+    while end < len(lines) and lines[end].strip():
+        end += 1
+    section9 = n1_passage(" ".join(" ".join(lines[para:end]).split()))
+    cell = n1_passage(" ".join(table_row(lines[row])[-1].split()))
+    if section9 != cell:
+        yield Finding("error", "n1-form", name, row + 1, 1,
+                      "Table 14's pulse-to-inference cell and Section 9's pulse-to-inference paragraph print different "
+                      f"N1 sentences: {cell!r} against {section9!r}")
+
+
 def git(root, *args, binary=False):
     return subprocess.run(["git", "--no-replace-objects", *args], cwd=root, text=not binary,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
@@ -1028,6 +1067,7 @@ def collect(root, revision, redact_numbers, pin, ruling_text, pr_numbers=()):
                            later_ruling_lookup(root, pin, ruling_text)),
         *prose_findings(manuscript, redact_numbers, upcoming_tables(root, pr_numbers)),
         *(table_s10_findings(MANUSCRIPT, documents[MANUSCRIPT]) if MANUSCRIPT in documents else ()),
+        *(n1_form_findings(MANUSCRIPT, documents[MANUSCRIPT]) if MANUSCRIPT in documents else ()),
     ]
 
 
