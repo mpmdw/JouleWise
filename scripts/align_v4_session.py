@@ -48,6 +48,16 @@ def series_ac_powermode(measurement_root, kit_path=kit.KIT):
     return value
 
 
+def kit_root_notice(source):
+    """RL-247 section 1.1: Neon N1-15 is left for v4, so the kit still reads seven values from its own
+    checkout. Each v4 prepare and install records whether this script's resolved path lies in the session's
+    source checkout ``source``, that is, whether the two are one directory."""
+    source = str(source)
+    script = Path(os.path.realpath(__file__))
+    return {'session_script': str(script), 'source_measurement_root': source,
+            'in_source_checkout': script.is_relative_to(os.path.realpath(source))}
+
+
 def prepare(measurement_root, session_root, *, power_runner=None, window_id=None, extra_sentinels=0,
             frequency_reader=None, frequency_runner=None, frequency_preflight=None, weight_identity_fn=None,
             runtime_runner=None, runtime_reader=None, c1_public_inputs=None, **kwargs):
@@ -103,6 +113,7 @@ def prepare(measurement_root, session_root, *, power_runner=None, window_id=None
         pilot.h.write(session / 'session.json', state)
         raise ValueError(_prepare_refusal_text(state, weights['reasons'])) from exc
     state['host_state_preflight'] = preflight
+    state['prepare_kit_root'] = kit_root_notice(state.get('source_measurement_root') or measurement_root)
     privileges = (host_privilege_preflight(runner=power_runner) if powermode.host_state_override() is None
                   else {'ok': True, 'skipped': 'host-state test override', 'reasons': []})
     state['host_privilege_preflight'] = privileges
@@ -1551,7 +1562,7 @@ def arm_checks(measurement_root, plan, *, runner=None, volume_runner=None, lock=
                now=None, next_arm_triage=None, commit_check=None, record_check=None,
                packet_builder=None, meter_probe=None, dwell_start=None, series_bind=None, pre_dwell=None,
                watchdog_plist=None, watchdog_check=None, watchdog_plan=None, watchdog_plan_path=None,
-               held_window_ruling=None, c1_kit_root=None, c1_handoff=None):
+               held_window_ruling=None, c1_kit_root=None, c1_handoff=None, artifact_root=None):
     """W1/D arm evidence: ruling 7 AC powermode and ruling 20 volumes.
 
     R17 review F7: every Git check (record commit, record binding) and the frozen-series binding
@@ -1646,7 +1657,7 @@ def arm_checks(measurement_root, plan, *, runner=None, volume_runner=None, lock=
                             'record_commit_exists': True, 'record_bound': True}
             else:
                 supplied, packet_file_sha256 = _read_packet(next_arm_triage)
-                current_digest = v4_registration.artifact_set_digest(measurement_root)
+                current_digest = v4_registration.artifact_set_digest(artifact_root or measurement_root)
                 if packet_builder is None:
                     from scripts import align_v4_next_arm_packet as builder
                     packet_builder = builder.rebuild_and_compare
@@ -1916,10 +1927,11 @@ def install(session_root, *, runner=None, volume_runner=None, now=None, w1_disk_
         measurement_root = state['measurement_root']
         if (state.get('v4_series') or {}).get('window_id') == C1_WINDOW:
             raise PacketKitMismatch('an explicit committed C1 handoff is required')
-        source_root = state['source_measurement_root'] if state.get('v4_series') else measurement_root
+        source_root = state.get('source_measurement_root') or measurement_root
         kit.generate(source_root, check=True, source_root=source_root)
         plan = (validate_series_state(state) if state.get('v4_series') else
                 json.loads((Path(measurement_root) / kit.KIT / 'collection_plan.json').read_bytes()))
+    state['install_kit_root'] = kit_root_notice(state.get('source_measurement_root') or measurement_root)
     from joulewise.align.apple import powermode
     high = None
     # Lead ruling R6-7: the High Power marker is host-level, so every later
@@ -2229,7 +2241,7 @@ def _arm_and_install(session, state, measurement_root, plan, high, *, runner, vo
                         dwell_start=dwell_start, series_bind=series_bind, pre_dwell=pre_dwell,
                         watchdog_plist=watchdog_plist, watchdog_check=watchdog_check,
                         held_window_ruling=held_window_ruling,
-                        c1_handoff=c1_handoff,
+                        c1_handoff=c1_handoff, artifact_root=binding_root,
                         watchdog_plan=pilot.h.read(state['plan_path']), watchdog_plan_path=state['plan_path'])
     if not record['admitted'] and 'quiet_dwell' not in record:
         raise PacketKitMismatch(record['packet_kit']['detail'])
