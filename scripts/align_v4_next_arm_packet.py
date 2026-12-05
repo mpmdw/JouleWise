@@ -616,26 +616,71 @@ def effective_desk(desk, exclusions):
     return fixed
 
 
-def desk_passes(desk):
+def desk_u_statuses(pilot):
+    """``{desk check name: U1-U3 status}`` from the thermal desk report in the PILOT.json the desk wrote.
+
+    The desk records each U1-U3 verdict as a boolean, ``v4_<model/window>_U<k>`` = ``status == 'pass'``
+    (``light_triage.u_checks``), so the boolean alone cannot tell an INCONCLUSIVE from a FAIL. The status is read
+    from the report those booleans were written from: ``extra_checks.thermal.model_windows``, which the desk seal
+    keeps. A name the report does not give a status for is absent, and its check stays failing.
+    """
+    try:
+        reports = pilot['extra_checks']['thermal']['model_windows']
+    except (KeyError, TypeError):
+        return {}
+    statuses = {}
+    for model, report in (reports.items() if isinstance(reports, dict) else ()):
+        for k in (1, 2, 3):
+            entry = report.get(f'U{k}') if isinstance(report, dict) else None
+            status = entry.get('status') if isinstance(entry, dict) else None
+            if isinstance(status, str):
+                statuses[f'v4_{model}_U{k}'] = status
+    return statuses
+
+
+def u_inconclusive_checks(checks, u_statuses):
+    """The desk's false U1-U3 checks whose committed status is INCONCLUSIVE: the checks the full desk gate excuses.
+
+    LEAD DECISION (a), 2026-12-05, under RL-227 §4 ("An INCONCLUSIVE uses its slot, enters the pool and bars
+    nothing") and RL-20 V4-05 (only FAIL bars), for Mythos to confirm: on the arm path an INCONCLUSIVE U1-U3 does
+    not fail the full desk. A FAIL, a false check with no readable status, and any other false check still do.
+    """
+    if not isinstance(checks, dict) or not u_statuses:
+        return frozenset()
+    return frozenset(name for name, value in checks.items()
+                     if value is False and u_statuses.get(name) == 'inconclusive')
+
+
+def desk_passes(desk, u_statuses=None):
     """Whether a native desk.json counts as a passing full desk.
 
     Lead ruling 9 (W1-BLOCKERS): a false v4_B_bar alone does not fail the full desk (the triage row
     battery_window governs it). The native desk writes its own evidence-aware verdict
     (``full_desk_gate.pass``, charging-only exclusions removed); without it the recorded checks
     stand, minus the exempt B bar.
+
+    ``u_statuses`` (``desk_u_statuses`` of the PILOT.json bound with this desk) excuses a false U1-U3 check whose
+    status is INCONCLUSIVE (``u_inconclusive_checks``). The desk's own verdict is then re-derived as the desk derives
+    it, every recorded check except ``v4_B_bar`` true, with only the excused checks counted as not failing. With
+    ``harvest_status: ok`` no member is excluded, so the desk's evidence-aware verdict is exactly that conjunction.
     """
     if not isinstance(desk, dict) or desk.get('harvest_status') != 'ok':
         return False
+    checks = desk.get('checks')
+    excused = u_inconclusive_checks(checks, u_statuses)
     gate = desk.get('full_desk_gate')
     if isinstance(gate, dict) and isinstance(gate.get('pass'), bool):
-        return gate['pass']
-    checks = desk.get('checks')
+        if gate['pass'] or not excused:
+            return gate['pass']
+        gated = {k: v for k, v in checks.items() if k not in FULL_DESK_GATE_EXEMPT}
+        return bool(gated) and all(v is True or k in excused for k, v in gated.items())
     if not isinstance(checks, dict):
         return False
     gated = {k: v for k, v in checks.items() if k not in FULL_DESK_GATE_EXEMPT}
     only_exempt_failed = any(checks.get(k) is False for k in FULL_DESK_GATE_EXEMPT)
-    return (bool(gated) and all(v is True for v in gated.values())
-            and (desk.get('pilot_status') == 'instrument_ok' or only_exempt_failed))
+    return (bool(gated) and all(v is True or k in excused for k, v in gated.items())
+            and (desk.get('pilot_status') == 'instrument_ok' or only_exempt_failed
+                 or (bool(excused) and desk.get('pilot_status') in DESK_ADJUDICATIONS)))
 
 
 def frozen_sentinel_ids(manifest, plan, *, needs_supplemental):
@@ -839,7 +884,8 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
         require(last_record.is_final(), 'last desk-passed record has no final adjudication: '
                 + str(last_record.final_evidence()))
         last = effective_desk(last_record.source('desk'), last_record.source('exclusions'))
-        require(desk_passes(last),
+        # The PILOT.json of the same final sources gives the U1-U3 statuses behind the desk's booleans.
+        require(desk_passes(last, desk_u_statuses(last_record.source('pilot'))),
                 'last desk-passed state has no passing desk')
         code_commit = evidence.commit(last_record.record.get('code_commit', last_record.commit))
         return last_record, committed_artifact_set_digest(evidence, code_commit)
@@ -976,7 +1022,9 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
         # R17: a provisional window carries no harvest (no exclusions source yet); its desk is the off-MBP stub.
         desk = effective_desk(previous.source('desk'),
                               previous.source('exclusions') if previous.has_final_sources() else None)
-        passing = desk_passes(desk)
+        # LEAD DECISION (a): the U1-U3 statuses behind the desk's booleans, from the PILOT.json of the same sources.
+        u_statuses = desk_u_statuses(previous.source('pilot')) if previous.has_final_sources() else {}
+        passing = desk_passes(desk, u_statuses)
         if desk.get('status') == 'running_off_mbp' and not required:
             return {'status': 'deferred', 'basis': 'unchanged later window; full desk running off MBP'}
         require(required is False or passing,
@@ -986,6 +1034,10 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
         require(last_digest == current_artifact_set_sha256 or not required,
                 'full desk passed on a different code/config state than the arm will run')
         result = {'basis': 'full desk completed and passing for the current code/config state'}
+        excused = u_inconclusive_checks(desk.get('checks'), u_statuses)
+        if passing and excused:
+            # Disclosed, not gating: the checks the gate read as INCONCLUSIVE rather than failing.
+            result['u1_u3_inconclusive_not_failing'] = sorted(excused)
         if previous.window == 'W1':
             # The artifact digest must come from the same committed record as the W1 desk.
             require((last_record.commit, last_record.path, last_record.sha256)
