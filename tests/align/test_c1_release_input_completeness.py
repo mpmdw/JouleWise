@@ -468,7 +468,8 @@ class C1ReleaseCompleteness(unittest.TestCase):
                                     f"contributors={len(members)}/{len(expected)}, "
                                     f"missing={sorted(expected.keys() - members.keys())}")
                 if mutation == "control":
-                    self.assertEqual(score["words"], ["S INCONCLUSIVE"])
+                    self.assertEqual(score["words"], [])      # RL-223: S prints no word; 101 of 154 is
+                    self.assertGreater(score["p_sup"], score["superiority_alpha"])   # not p_sup <= .0125
                     self.assertEqual(score["windows"], 11)
                     self.assertAlmostEqual(154 * score["theta"], 101, places=11)
                 else:
