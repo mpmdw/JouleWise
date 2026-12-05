@@ -22,6 +22,12 @@ from scripts import bytes_twin as twin
 
 
 BOUNDARIES = {"rails": "rails", "DC input": "dc", "rest": "rest"}
+# RL-246 §4.2 item 4 leaves S1 and S2 to the figure workflow. Its
+# §§2.1 and 2.3 leave X5's three pack-wide answers to the lead.
+LEAD_FILLED = frozenset(
+    [f"P1-BY-FIG-S{number}" for number in (1, 2)] +
+    [f"P1-BY-X5-AR-{boundary}" for boundary in BOUNDARIES.values()]
+)
 PRIMARY = ("gross primary", "primary")
 HYPOTHESES = {"bytes": "b", "resident": "R", "time": "τ"}
 MODEL_MARK = "Llama-3.3-70B"
@@ -105,6 +111,7 @@ ANALYSIS_READS = {
 # Inventory members are hashed as opaque bytes, including any non-table members.
 HEX = re.compile(r"[0-9a-f]{64}")
 INVENTORY_LINE = re.compile(r"([0-9a-f]{64}) [ *](?:\./)?([A-Za-z0-9_.-]+)")
+FILL_INDEX_ROW = re.compile(r"^\|[ \t]*`(P1-(?:BY-[^`|\r\n]+|ABS-PART2|RELEASE-BYTES))`[ \t]*\|", re.M)
 BY_AGREE_2 = (
     "The first stage-2 comparison stopped: 4 of 268,086 fields were above the bar, all of them the meter "
     "attribution floor of one held-out model's first pass on its flagged-inclusive lines, at DC input and at rest. "
@@ -132,6 +139,17 @@ def read_file(path):
     if path.is_symlink() or not path.is_file():
         raise ValueError
     return path.read_bytes()
+
+
+def verify_fill_index(path, slots):
+    """Compare the index's BYTES rows with the fills and the ruled lead-owned rows."""
+    try:
+        rows = FILL_INDEX_ROW.findall(read_file(path).decode("utf-8"))
+    except (OSError, ValueError):
+        raise Hold("fill index") from None
+    indexed = set(rows)
+    if len(indexed) != len(rows) or indexed != slots.keys() | LEAD_FILLED or slots.keys() & LEAD_FILLED:
+        raise Hold("fill index")
 
 
 def verify_inventory(root, expected):
@@ -1820,6 +1838,7 @@ def stage2_tables(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fill-index", required=True, type=Path, help="current Paper 1 fill_index.md")
     parser.add_argument("--analysis", required=True, type=Path, help="stage-2 analysis output directory")
     parser.add_argument("--expect-analysis-sha256", required=True, help="SHA-256 of analysis-output.sha256")
     parser.add_argument("--twin", required=True, type=Path, help="stage-2 twin output JSON")
@@ -1839,6 +1858,7 @@ def main(argv=None):
         try:
             slots = result_slots(analysis, tables, printed, misses)
             slots.update(release_slots(release, analysis, predictions, attempts))
+            verify_fill_index(args.fill_index, slots)
             notes = outcome_notes(analysis)
         except (ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
             raise Hold("paper slot sources") from None

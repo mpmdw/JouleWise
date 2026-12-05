@@ -20,8 +20,12 @@ from tests.test_bytes_agreement import archive_campaign, compare_campaign, run_b
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PAPER1_INDEX = "64f1bfe57:docs/paper/paper1/fill_index.md"
+PAPER1_INDEX = "6ee4cbd2f:docs/paper/paper1/fill_index.md"
 MAIN_OWNED = {"P1-BY-END", "P1-BY-MANIFEST", "P1-RELEASE-BYTES"}
+LEAD_FILLED = {
+    "P1-BY-FIG-S1", "P1-BY-FIG-S2",
+    "P1-BY-X5-AR-rails", "P1-BY-X5-AR-dc", "P1-BY-X5-AR-rest",
+}
 NO_REAL_CASE = ("Every held-out model had at least one computed pass at every boundary, so the labelling rule of "
                 "deviation BY-LABEL-1 applied to no real model.")
 CAPTION_WORDING = (
@@ -123,10 +127,17 @@ def release_fixture(root, comparison):
     return release, release_path, reports, containment_path
 
 
+def write_paper_index(root):
+    path = root / "fill_index.md"
+    path.write_bytes(subprocess.check_output(["git", "show", PAPER1_INDEX], cwd=ROOT))
+    return path
+
+
 def fill_command(root, record, out):
     stages = root / "out"
     return [
-        sys.executable, str(ROOT / "scripts/bytes_fill.py"), "--analysis", str(stages / "a-held"),
+        sys.executable, str(ROOT / "scripts/bytes_fill.py"), "--fill-index", str(root / "fill_index.md"),
+        "--analysis", str(stages / "a-held"),
         "--twin", str(stages / "t-2.json"), "--expect-analysis-sha256",
         fill.digest(stages / "a-held/analysis-output.sha256"), "--release-record", str(record),
         "--expect-release-sha256", fill.digest(record),
@@ -142,6 +153,7 @@ class FillTests(unittest.TestCase):
         cls.root = Path(temporary.name)
         cls.analysis = cls.root / "out/a-held"
         cls.twin = cls.root / "out/t-2.json"
+        cls.index = write_paper_index(cls.root)
         cls.release, cls.release_path, cls.reports, cls.containment = release_fixture(cls.root, build(cls.root))
 
     def run_fill(self, name, **arguments):
@@ -162,13 +174,10 @@ class FillTests(unittest.TestCase):
                                             containment=self.containment)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         slots = fill.load_json(destination / "slots.json")
-        index = subprocess.check_output(
-            ["git", "show", PAPER1_INDEX], cwd=ROOT, text=True)
+        index = self.index.read_text(encoding="utf-8")
         expected = set(re.findall(r"^\| `(P1-(?:BY-[^\x60]+|ABS-PART2|RELEASE-BYTES))` \|", index, re.M))
-        self.assertTrue(expected)
-        self.assertEqual(expected | {fill.AR_MISSES, "P1-BY-AR-rest", "P1-BY-FITRANGE", "P1-BY-H2-RHO-ALT"},
-                         slots.keys())
-        self.assertFalse(slots.keys() & MAIN_OWNED)
+        self.assertEqual(expected, slots.keys() | LEAD_FILLED)
+        self.assertFalse(slots.keys() & (MAIN_OWNED | LEAD_FILLED))
         self.assertEqual(set(slots[fill.AR_MISSES]), set(fill.BOUNDARIES))
         for prose in slots[fill.AR_MISSES].values():
             self.assertEqual(prose.count("bytes envelope"), 3)
@@ -218,6 +227,25 @@ class FillTests(unittest.TestCase):
             "their small rival splits do not identify the hypothesis."))
         self.assertIn("The fitted slopes in J per format-derived GB were", slots["P1-BY-CONCLUSION"])
         self.assertIn("| rest |", slots["P1-BY-H1-TABLE"])
+
+    def test_stale_fill_index_holds(self):
+        text = self.index.read_text(encoding="utf-8")
+        rows = text.splitlines(keepends=True)
+        fit_range = next(row for row in rows if row.startswith("| `P1-BY-FITRANGE` |"))
+        x5_rest = next(row for row in rows if row.startswith("| `P1-BY-X5-AR-rest` |"))
+        stale_indexes = {
+            "missing-renderer-slot": text.replace(fit_range, ""),
+            "missing-lead-slot": text.replace(x5_rest, ""),
+            "unexpected-slot": text + fit_range.replace("`P1-BY-FITRANGE`", "`P1-BY-UNREVIEWED`", 1),
+            "duplicate-id": text + fit_range,
+        }
+        for name, stale in stale_indexes.items():
+            with self.subTest(name=name):
+                path = self.root / f"{name}.md"
+                path.write_text(stale, encoding="utf-8")
+                result, destination = self.run_fill(name, fill_index=path)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", "HOLD fill index\n"))
+                self.assertFalse(destination.exists())
 
     def test_inventory_hash_mismatch_holds(self):
         result, destination = self.run_fill("bad-digest", expect_analysis_sha256="0" * 64)
@@ -701,6 +729,7 @@ class GoldenCampaignTests(unittest.TestCase):
             comparison = compare_campaign(root)
             self.assertFalse(comparison.above())
             _, release, _, _ = release_fixture(root, comparison)
+            write_paper_index(root)
             out = root / "fill"
             result = subprocess.run(fill_command(root, release, out), cwd=ROOT, capture_output=True, text=True)
             report = fill.load_json(out / "reader-check.json") if (out / "reader-check.json").exists() else None
@@ -742,6 +771,10 @@ class GoldenCampaignTests(unittest.TestCase):
             "No statement about active versus resident bytes is made at this boundary.", markdown)
         self.assertEqual(slots["P1-BY-ONEPASS"]["rails"]["Qwen3-30B-A3B"]["pass 2"], "withheld rows missing")
         self.assertEqual(slots["P1-BY-AR-rest"], "no answer (2 of the three MoE models had a point)")
+        self.assertIn("No active-or-resident answer at the rails and no active-or-resident answer at the DC input.",
+                      slots["P1-ABS-PART2"])
+        self.assertIn("No active-or-resident answer at the rails, no active-or-resident answer at the DC input "
+                      "and no active-or-resident answer at the rest boundary.", slots["P1-BY-CONCLUSION"])
 
     def test_resident_campaign(self):
         markdown, slots = self.render("resident")
