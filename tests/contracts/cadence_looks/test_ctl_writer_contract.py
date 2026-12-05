@@ -10,9 +10,10 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from joulewise.cadence_looks import controls_dc_certificates as desk
-from joulewise.cadence_looks import controls_layout, controls_run, custody_pins
+from joulewise.cadence_looks import controls_layout, controls_reader, controls_run, custody_pins
 from joulewise.cadence_looks.controls_book import ORIGIN
 from joulewise.cadence_looks.controls_inputs import apply_disposition, make_inputs
+from joulewise.cadence_looks.controls_time_fields import TimeFieldError, project_json
 from tests.contracts.cadence_looks import look_path_driver as registrar
 from tests.git_fixture import init_git_fixture
 
@@ -141,6 +142,52 @@ class CtlWriterContractTests(TestCase):
             self.assertEqual(row["identity"][4], leg_id)
             self.assertEqual(row["episode_id"], expected)
             self.assertEqual(inventory["positions"][leg_id]["run_id"], expected)
+
+    def test_writer_fixture_carries_issued_template_and_capture_device_fields(self):
+        # Attempt 4 refused INPUT_CHANNELS on these writer fields. The archive must keep them, so the certify
+        # test above runs the reader's schemas over the issued template's keys and the adapter's capture header.
+        world = self.world()
+        metadata = sorted(world.source.glob("cq-ctl-01-s*/legs/L*/runtime/runs/*/metadata.json"))
+        self.assertEqual(len(metadata), 12)
+        for path in metadata:
+            with self.subTest(leg=path.parents[3].name):
+                record = json.loads(path.read_bytes())
+                policy = record["workload_provenance"]["sampler"]["execution_policy"]
+                self.assertEqual(policy["chat_template_kwargs"], {"reasoning_effort": "medium"})
+                spec = json.loads(json.loads((path.parent / "config.json").read_bytes())
+                                  ["workload_profile"]["prompt_text"])
+                self.assertEqual(spec["chat_template_kwargs"], {"reasoning_effort": "medium"})
+                device = record["device"]
+                self.assertEqual({key: type(device[key]) for key in (
+                    "hw_model", "kern_osversion", "kern_bootargs", "kern_boottime", "parse_diagnostics")},
+                    {"hw_model": str, "kern_osversion": str, "kern_bootargs": str, "kern_boottime": int,
+                     "parse_diagnostics": list})
+                self.assertEqual([sorted(entry) for entry in device["parse_diagnostics"]], [[
+                    "action", "adapter", "artifact", "byte_count", "capture", "error", "frame_index", "sha256"]])
+
+    def test_native_metadata_accepts_degraded_writer_device_records(self):
+        # The generator builds these with the pinned reaping powermetrics adapter and bundle quarantine pass.
+        world = self.world()
+        records = json.loads((world.base / "degraded-device-records.json").read_bytes())
+        self.assertEqual(sorted(records["device"]), [
+            "capability_precheck_failed", "capture_reap_absent", "capture_reap_unproven", "rich_telemetry_errors"])
+        metadata = json.loads(next(world.runtime.glob("runs/*/metadata.json")).read_bytes())
+
+        def project(**members):
+            raw = json.dumps({**metadata, **members}, sort_keys=True)
+            return project_json(raw, controls_reader.PRODUCER_METADATA_FIELDS, strict=True)
+
+        for name, device in records["device"].items():
+            with self.subTest(device=name):
+                project(device=device, serialization_quarantine=records["serialization_quarantine"])
+        self.assertEqual(sorted(row["reason"] for row in records["serialization_quarantine"]),
+                         ["cycle", "non_finite_number", "non_string_key", "unsupported_type"])
+        errors = records["device"]["rich_telemetry_errors"]
+        # Deliberate refusals: idle attempt 3 needs a hazard runs root, which a ctl leg never has, and no
+        # other undeclared device member is admitted.
+        for key in ("rich_telemetry_idle_attempt_3_error", "undeclared"):
+            with self.subTest(key=key), self.assertRaises(TimeFieldError):
+                project(device={**errors, key: "OSError: synthetic"})
 
     def test_pins_refuse_wrong_origin_on_writer_world(self):
         world = self.world()

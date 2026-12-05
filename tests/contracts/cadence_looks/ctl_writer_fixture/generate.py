@@ -8,12 +8,16 @@ from hashlib import sha256
 from io import StringIO
 import json
 from math import ceil
+import os
 from pathlib import Path
+import plistlib
 from struct import Struct
+import subprocess
 import tarfile
 from unittest.mock import patch
 
-from joulewise import controller
+from joulewise import bundle, controller
+from joulewise.adapters import powermetrics as pm, powermetrics_reap as reap
 from joulewise.align.apple import cadence_ctl, r1_runtime as rt
 from joulewise.align.apple.thermal_gates import G0_CAP_DEFAULT_S
 from joulewise.cadence import ctl, legs
@@ -24,6 +28,8 @@ from tests.align import r1_synthetic as fake
 
 RUNNER = "f45e22e4efa6b48dd05f099f39eb62246e324177"
 KIT_SHA = "1d7d6f5fe8531b74401fb8d6e60b8fa17f068849e59ec3c241caaa6f523ff2bf"
+# A ctl leg reads only the d_spam template (cadence_leg.k_cadence_leg); the kit freezes this path.
+D_SPAM_TEMPLATE = "configs/campaigns/align_v4/stages/episodes-a/align-v4-episodes-a-e05.json"
 RAILS = ("gpu_power", "cpu_power", "ane_power")
 READER_MEMBERS = frozenset((
     "runner_receipt.json", "leg_spec.json", "leg_record.json", "runtime_result.json", "runtime_custody.json",
@@ -37,17 +43,16 @@ def write(path, value):
     return path
 
 
-def runtime_config(root):
+def runtime_config(root, prompt_text):
+    # The episode spec is the kit's d_spam prompt text, byte for byte, so r1_runtime.step_spec
+    # keeps the issued template's values. Everything else in this config is synthetic.
     template = write(root / "template.json", {
         "schema_version": "0.1",
         "model": {"name": "fixture", "family": "qwen3_5", "context_window": 32768},
         "quantization": {"name": "none"},
         "hardware_target": {"id": "fixture", "transport": "local", "runtime_backend": "mlx",
                             "telemetry_backend": "mock"},
-        "workload_profile": {"name": "align_episode", "prompt_text": json.dumps({
-            "schema": "joulewise.align.apple.episode_spec.v1",
-            "temperature": 0, "enable_thinking": True, "chat_template_kwargs": {"enable_thinking": True},
-        })},
+        "workload_profile": {"name": "align_episode", "prompt_text": prompt_text},
         "interconnect": {"name": "local"},
         "sampling": {"power_hz": 10.0, "idle_seconds": 70.0, "warmup_seconds": 90.0},
         "run_metadata": {"project": "synthetic ctl fixture"},
@@ -70,9 +75,108 @@ class StubBackend(fake.SyntheticBackend):
         self.clock._start = self.clock._now = start
 
 
+class PlistClock:
+    def now(self):
+        return float(EPISODE_CLOCK_START_S)
+
+    def sleep(self, seconds):
+        pass
+
+
+def powermetrics_capture_fields():
+    """Device members the pinned powermetrics adapter adds when it parses a capture.
+
+    The adapter's own parser reads an invented plist stream that carries powermetrics' header keys and ends
+    in a truncated frame. The adapter then records the header and the dropped-frame diagnostic, as on the
+    idle-baseline and measured-run paths.
+    """
+    frames = [plistlib.dumps({
+        "is_delta": True, "elapsed_ns": 100_000_000, "timestamp": datetime(2026, 11, 27, 3, 0, index),
+        "hw_model": "Synthetic1,1", "kern_osversion": "00A000", "kern_bootargs": "",
+        "kern_boottime": 1_764_000_000,
+        "processor": {"cpu_power": 1000.0, "gpu_power": 2000.0, "ane_power": 0.0,
+                      "cpu_energy": 100, "gpu_energy": 200, "ane_energy": 0},
+    }) for index in range(3)]
+    stream = b"\x00".join(frames) + b"\x00" + frames[0][:40]
+    adapter = pm.PowermetricsTelemetryAdapter(PlistClock())
+    records, diagnostic = pm._parse_powermetrics_records(stream)
+    assert diagnostic is not None
+    adapter._record_parse_diagnostic(diagnostic, artifact=f"raw/{pm.RAW_SAMPLES_NAME}", capture="measured_run")
+    adapter._remember_records(records, timestamp_anchor_s=records[0].timestamp_s - 0.25)
+    device = adapter.device_metadata(None)
+    return {key: device[key] for key in (
+        "hw_model", "kern_osversion", "kern_bootargs", "kern_boottime", "parse_diagnostics", "plist_anchor_offset_s",
+    )}
+
+
+SAMPLER_PID = 424242
+DEGRADED_RECORDS = "degraded-device-records.json"
+
+
+def degraded_device_records(root):
+    """Records the pinned writer emits only on degraded capture paths, built by its own code.
+
+    Each device record comes from the reaping powermetrics adapter that ctl resolves. Its process runs are
+    stubbed, so nothing is spawned. The error-key names are the literal arguments of the adapter's
+    _write_rich_artifact call sites; attempt 2 is the last idle attempt off a hazard runs root.
+    """
+    capture = Path("/tmp/joulewise-powermetrics-fixture.plist")  # never created
+
+    def adapter(census, kill=lambda argv: subprocess.CompletedProcess(argv, 0)):
+        ticks = iter(range(10**6))
+
+        def run(argv, timeout_s):
+            if tuple(argv) == reap.CENSUS_ARGV:
+                rows = [f"{os.getpid()} python3 generate.py"]
+                rows += [f"{SAMPLER_PID} powermetrics -o {capture}"] * census()
+                return subprocess.CompletedProcess(argv, 0, stdout="\n".join(rows) + "\n")
+            return kill(argv)
+        return reap.ReapingPowermetricsTelemetryAdapter(
+            PlistClock(), executable="powermetrics", reap_run=run, reap_sleep=lambda _: None,
+            reap_monotonic=lambda: float(next(ticks)))
+
+    def device(telemetry):
+        return json.loads(json.dumps(telemetry.device_metadata(None)))
+
+    records = {}
+    running = iter((True, False))
+    telemetry = adapter(lambda: next(running, False))
+    telemetry._reap_capture(capture, artifact=pm.RAW_IDLE_POST_NAME, trigger="TimeoutExpired")
+    records["capture_reap_absent"] = device(telemetry)
+
+    def kill(argv):
+        if f"-{reap.REAP_SIGNALS[1][0]}" in argv:
+            raise subprocess.TimeoutExpired(argv, reap.SIGNAL_TIMEOUT_S)
+        return subprocess.CompletedProcess(argv, 1)
+    telemetry = adapter(lambda: True, kill)
+    telemetry._reap_capture(capture, artifact=pm.RAW_IDLE_POST_NAME, trigger="CalledProcessError")
+    reap.UNPROVEN_REAPS.clear()
+    records["capture_reap_unproven"] = device(telemetry)
+
+    telemetry = adapter(lambda: False)
+    with (patch.object(pm.subprocess, "run", lambda argv, **_: subprocess.CompletedProcess(argv, 1, b"", b"")),
+          patch.object(pm.getpass, "getuser", lambda: "synthetic")):
+        assert not telemetry._probe_capability().ok
+    records["capability_precheck_failed"] = device(telemetry)
+
+    telemetry = adapter(lambda: False)
+    with patch.object(pm, "write_derived_artifact", side_effect=OSError("synthetic derived-artifact failure")):
+        for key in ("rich_telemetry_error", "rich_telemetry_idle_error", "rich_telemetry_idle_attempt_2_error",
+                    "rich_telemetry_idle_post_error"):
+            telemetry._write_rich_artifact(context=None, name=pm.RICH_TELEMETRY_NAME, data="", error_key=key)
+    records["rich_telemetry_errors"] = device(telemetry)
+
+    cycle = []
+    cycle.append(cycle)
+    _, quarantine = bundle._quarantine_metadata({"non_finite": float("nan"), "cycle": cycle, "bytes": b"",
+                                                 "keys": {1: 0, 2: 0, "kept": 0}})
+    return write(root / DEGRADED_RECORDS, {"device": records, "serialization_quarantine": quarantine})
+
+
 class StubRails(fake.syn.SyntheticGpuTelemetry):
     def device_metadata(self, config, context=None):
-        return {**super().device_metadata(config, context), "rail_manifest": list(RAILS)}
+        return {**super().device_metadata(config, context), "rail_manifest": list(RAILS),
+                **powermetrics_capture_fields()}
 
     def stop_sampling(self, config, context=None):
         return [replace(sample, rail=rail) for sample in super().stop_sampling(config, context)
@@ -120,13 +224,15 @@ class StubMeter(runner.FakeFeed):
         return {"rc": 0, "proven_stopped": True}
 
 
-def generate(root, kit_raw):
+def generate(root, kit_raw, template_raw):
     assert sha256(kit_raw).hexdigest() == KIT_SHA
     kit = ctl.validate_kit(json.loads(kit_raw))
     ctl.require_issued(kit)
     assert kit["frozen"]["commit"] == RUNNER
+    assert sha256(template_raw).hexdigest() == kit["frozen"]["paths"][D_SPAM_TEMPLATE]
     root.mkdir()
-    cfg = runtime_config(root)
+    degraded_device_records(root)
+    cfg = runtime_config(root, json.loads(template_raw)["workload_profile"]["prompt_text"])
 
     def soak(directory, *_):
         directory.mkdir()
@@ -196,15 +302,17 @@ def archive_inputs(root, kit, output):
                 if path.is_file() and path.name in READER_MEMBERS and "synthetic" not in relative.parts:
                     add(path, Path("spans") / relative)
         add(kit, "cl-ctl-01.issued.json")
+        add(root / DEGRADED_RECORDS, DEGRADED_RECORDS)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="create both span directories here")
     parser.add_argument("kit", type=Path, help="the pinned issued cl-ctl-01 kit")
+    parser.add_argument("template", type=Path, help=f"the kit's frozen d_spam template, {D_SPAM_TEMPLATE}")
     parser.add_argument("--archive", type=Path, help="write the desk's regression inputs to a new tar.xz")
     args = parser.parse_args()
     output = args.output.resolve()
-    generate(output, args.kit.read_bytes())
+    generate(output, args.kit.read_bytes(), args.template.read_bytes())
     if args.archive:
         archive_inputs(output, args.kit, args.archive)
