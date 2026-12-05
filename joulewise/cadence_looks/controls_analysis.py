@@ -396,7 +396,6 @@ def physical_call_view(leg: LegInput, *, projected_work=None, steps=None):
     visible = tuple(step for step in steps if step.kind == "turn")
     if (not all(map(_nonnegative_int, (envelope.prefill_tokens, envelope.context_tokens,
                                       envelope.decode_tokens, envelope.hidden_tokens)))
-            or envelope.hidden_tokens != 0
             or sum(step.context_tokens for step in visible) != envelope.prefill_tokens + envelope.context_tokens
             or sum(step.delivered_tokens for step in visible) != envelope.decode_tokens):
         raise ViewError("envelope_counts")

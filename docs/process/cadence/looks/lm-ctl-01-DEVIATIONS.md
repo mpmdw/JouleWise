@@ -1,0 +1,7 @@
+# lm-ctl-01: deviations
+
+The deviations file of the description look `lm-ctl-01`. It holds dated lines and ruling cites, and no value.
+
+## 2026-12-04: RL-248
+
+The controls print refused, with reason `envelope_counts`, any leg whose logged envelope carried a non-zero `hidden_tokens`. That field is the count of reasoning tokens in the leg's visible calls. The planted hidden call is in no logged count (RL-149 §2.5, RL-186 §2.3). The issued kit runs every call with thinking enabled, so the clause was expected, from code, to refuse the legs for running as issued. No ruling stated the clause. It entered through print-spec v2 §1 and the v2 print suite as a guard against a leak found in audit, and RL-197 let those bytes stand without weighing it. RL-248 strikes it. RL-187 §3.1's four view checks are unchanged. The count must still be an exact non-negative integer, and it reaches no output. Suite v3.2 replaces v3.1 as acceptance, with 26 expectations changed by name. No dose, window, floor, quorum, closure bound or word changes. The clause was struck before the certificate stage had run on the real legs: three desk attempts had been refused earlier and printed no admission (RS718, RS720, RS727). The look had not run: `LOOKS.json` held no `lm-ctl-01` row, and ctl energy was sealed (RL-197 §2). The cause was found on a synthetic writer fixture (PR #1017) and the kit's pinned template. The change is expected to admit legs that the clause would have refused. That is its purpose, and it is why it is recorded here.
