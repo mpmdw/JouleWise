@@ -992,15 +992,17 @@ def d_u_pass(thermal, records):
 
     Neon N6-3, RL-247 section 2: ``thermal_desk.window_report`` keys ``model_windows`` as
     ``'<model>/<window>'``, so the D report is the one named by the D members' own model and window.
-    The kit's model tag is not such a key. A C or T desk with no D report refuses.
+    The kit's model tag is not such a key. Missing evidence is neither pass nor fail: with no gated D
+    member, or a D report the desk did not write, the row stays provisional (None), as before N6-3,
+    and the final adjudication decides. A fail in any D report that exists still bars.
     """
     reports = thermal.get('model_windows') or {}
     keys = sorted({f"{r.get('model')}/{r.get('window', 'current')}" for r in records
                    if r.get('role') == 'D' and r.get('gated')})
-    if not keys or any(key not in reports for key in keys):
-        raise ValueError('series desk row: no thermal report for the D model window')
-    statuses = [(reports[key].get(f'U{n}') or {}).get('status') for key in keys for n in (1, 2, 3)]
-    return True if all(status == 'pass' for status in statuses) else False if 'fail' in statuses else None
+    statuses = [((reports.get(key) or {}).get(f'U{n}') or {}).get('status') for key in keys for n in (1, 2, 3)]
+    if 'fail' in statuses:
+        return False
+    return True if statuses and all(status == 'pass' for status in statuses) else None
 
 
 def powermode_desk_check(*, state, members, runs_root, kit_path, window_harvest_flags=()):
