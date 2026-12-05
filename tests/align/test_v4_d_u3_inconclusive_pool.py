@@ -17,7 +17,9 @@ production desk writes it: ``light_triage.u_checks`` records ``v4_<model>/<windo
 D's registered U3 is a false check, and ``session.full_desk_gate_pass`` fails on it. LEAD DECISION (a) (2026-12-05,
 under RL-227 §4 and RL-20 V4-05; Mythos confirms): the builder reads the U status behind each false check from the
 committed thermal report and excuses only an INCONCLUSIVE. A FAIL, a false check with no readable status and any
-other false check still refuse. Synthetic Git records only: no custody, measurement or registered value.
+other false check still refuse. ``BoundStatusTests`` (round 3, Sol review of PR #1039) binds that status to the desk run
+that consumed it and keeps the recorded verdict honest. Synthetic Git records only: no custody, measurement or
+registered value.
 """
 from collections import Counter
 import copy
@@ -89,20 +91,37 @@ def registered(scenario, u):
 GATE_RULE = 'all desk checks except v4_B_bar; charging-only exclusions removed (ruling 9)'
 
 
-def production_desk(scenario, **other_checks):
-    """Write ``scenario``'s desk and PILOT checks as ``align_v4_session.desk`` writes them.
+def light_triage_source(scenario):
+    """The record's own light triage as ``Scenario.finish`` writes it for an R17 record: the same thermal section."""
+    thermal = copy.deepcopy(scenario.thermal)
+    for m in thermal['members']:
+        m['excluded'] = bool(m['calibration_exclusions'])
+    return {'schema': builder.LIGHT_TRIAGE_SCHEMA, 'window': scenario.window, 'thermal': thermal,
+            'checks': {'v4_B_bar': scenario.sources['desk']['checks']['v4_B_bar']},
+            'km003c': scenario.sources['pilot']['extra_checks']['km003c'],
+            'series_desk_row': scenario.sources['pilot']['extra_checks'].get('series_desk_row')}
+
+
+def production_desk(scenario, *, light=True, **other_checks):
+    """Write ``scenario``'s desk and PILOT as ``align_v4_session.desk`` writes them, and its light triage.
 
     The common desk's checks (the harness's, plus ``other_checks``), the production ``light_triage.u_checks`` of the
-    window's own thermal report, PILOT ``status`` by ``align_pilot_session``'s rule, and ``full_desk_gate`` by the
-    production ``session.full_desk_gate_pass`` (no member is excluded, so the recorded checks stand). Call it after
-    the thermal report is final and before ``finish``, so an R17 record's final sources carry it.
+    window's own thermal report, PILOT ``status`` by ``align_pilot_session``'s rule, the desk's copies of the PILOT's
+    exclusion record, and ``full_desk_gate`` by the production ``session.full_desk_gate_pass`` (no member is excluded,
+    so the recorded checks stand). ``light``: the record also carries its own light triage (the MBP runs it for every
+    window; an R17 record always carries it, and ``Scenario.finish`` rewrites it there). Call it after the thermal
+    report is final and before ``finish``, so an R17 record's final sources carry it.
     """
     checks = {**scenario.sources['desk']['checks'], **other_checks, **light_triage.u_checks(scenario.thermal)}
     status = 'instrument_ok' if all(v is True for v in checks.values()) else 'instrument_incomplete'
-    scenario.sources['pilot'].update(checks=dict(checks), status=status)
-    scenario.sources['desk'].update(checks=dict(checks), pilot_status=status, full_desk_gate={
-        'pass': session.full_desk_gate_pass(checks), 'charging_only_members_removed': [],
-        'contention_disclosed_members': [], 'rule': GATE_RULE})
+    recorded = {'members_excluded': [], 'members_disclosure_only': {}}
+    scenario.sources['pilot'].update(checks=dict(checks), status=status, **copy.deepcopy(recorded))
+    scenario.sources['desk'].update(checks=dict(checks), pilot_status=status, **copy.deepcopy(recorded),
+                                    full_desk_gate={'pass': session.full_desk_gate_pass(checks),
+                                                    'charging_only_members_removed': [],
+                                                    'contention_disclosed_members': [], 'rule': GATE_RULE})
+    if light:
+        scenario.sources['light_triage'] = light_triage_source(scenario)
     return scenario
 
 
@@ -218,8 +237,8 @@ class RegisteredDU3(Base):
         self.assertEqual(packet['calibration_decision']['eligible_by_pair'], ZERO)
 
 
-class ProductionDeskGateTests(Base):
-    """Arms after desks written as the production desk writes them (LEAD DECISION (a))."""
+class ProductionDeskBase(Base):
+    """Committed records whose desks are written as the production desk writes them."""
 
     def root(self):
         temp = tempfile.TemporaryDirectory(prefix='jw-d-u3-desk-')
@@ -238,6 +257,21 @@ class ProductionDeskGateTests(Base):
 
     def window(self, root, window, previous, u=REGISTERED, **kwargs):
         return production_desk(registered(Scenario(root, window, previous=previous, **kwargs), u))
+
+    def assert_refused(self, packet, judged, *, unbound=None):
+        # The refused desk is the last desk-passed state's own (the previous window is not provisional).
+        full = packet['checks']['full_desk_gate']
+        self.assertEqual(full['status'], 'fail', full)
+        self.assertIn('last desk-passed state has no passing desk', full['basis'])
+        if unbound is not None:
+            self.assertIn('U1-U3 INCONCLUSIVE not excused: ' + unbound, full['basis'])
+        self.assertNotIn('u1_u3_inconclusive_not_failing', full)
+        self.assertFalse(judged['admitted'])
+        self.assertIn('triage full_desk_gate failed', judged['reasons'])
+
+
+class ProductionDeskGateTests(ProductionDeskBase):
+    """Arms after desks written as the production desk writes them (LEAD DECISION (a))."""
 
     def test_production_desks_admit_every_arm_from_w1_to_t1(self):
         root = self.root()
@@ -279,15 +313,6 @@ class ProductionDeskGateTests(Base):
         self.assertEqual([row['status'] for row in packet['calibration_windows']], ['final', 'provisional'])
         self.assertTrue(judged['admitted'], judged['reasons'])
 
-    def assert_refused(self, packet, judged):
-        # The refused desk is the last desk-passed state's own (the previous window is not provisional).
-        full = packet['checks']['full_desk_gate']
-        self.assertEqual(full['status'], 'fail', full)
-        self.assertIn('last desk-passed state has no passing desk', full['basis'])
-        self.assertNotIn('u1_u3_inconclusive_not_failing', full)
-        self.assertFalse(judged['admitted'])
-        self.assertIn('triage full_desk_gate failed', judged['reasons'])
-
     def test_a_u_fail_still_fails_the_full_desk(self):
         root = self.root()
         w1 = w1_with_u3(root)
@@ -316,6 +341,233 @@ class ProductionDeskGateTests(Base):
             w1.sources[source]['checks'][u_check('other', 'W1')] = False
         packet, judged = self.arm(w1.finish(), 'C1')
         self.assert_refused(packet, judged)
+
+
+def with_descriptor_digest(scenario, suffix, value):
+    """``scenario`` writes its source descriptors ending in ``suffix`` with ``sha256`` = ``value`` (Sol's probe)."""
+    write = scenario.write
+
+    def writer(path, content):
+        descriptor = write(path, content)
+        return {**descriptor, 'sha256': value} if str(path).endswith(suffix) else descriptor
+    scenario.write = writer
+    return scenario
+
+
+class BoundStatusTests(ProductionDeskBase):
+    """Round 3 (Sol review of PR #1039, CHANGES_REQUIRED): the excuse reads only a status bound to the desk.
+
+    HIGH-1: the status must be the one the desk consumed, by every committed binding (finality, one desk run, window
+    and roster, the record's own light triage, the newest final along the chain). MED-2: a source descriptor without
+    a digest refuses. MED-3: a recorded pass beside a false check refuses. LOW-5: the light triage reads U1-U3 as the
+    arm does. Each refusal has its admitted (or differently refused) control beside it.
+    """
+
+    WITNESS = "final PILOT.json U1-U3 statuses differ from the record's own light triage"
+    NO_LIGHT = 'the record carries no light triage to witness its U1-U3 statuses'
+
+    def substituted(self, swapped):
+        """Sol's R17 chain: C1's light triage and desk say U3 FAIL; C2 carries C1's finals; the ledger arms C3 on C1."""
+        root = self.root()
+        w1 = production_desk(w1_with_u3(root)).finish()
+        c1 = self.window(root, 'C1', w1, u={**REGISTERED, 'U3': 'fail'}, provisional=True).finish()
+        key = f"{d_model('C1')}/C1"
+        self.assertEqual(c1.sources['light_triage']['thermal']['model_windows'][key]['U3']['status'], 'fail')
+        if swapped:
+            # An earlier same-plan C1 desk run whose U3 read INCONCLUSIVE: the same plan, check names and booleans.
+            stale = self.window(root, 'C1', w1)
+            c1.final_sources['pilot'] = stale.sources['pilot']
+            self.assertEqual(c1.final_sources['desk']['checks'], c1.final_sources['pilot']['checks'])
+            self.assertEqual(c1.final_sources['desk']['pilot_status'], c1.final_sources['pilot']['status'])
+            self.assertEqual(c1.final_sources['pilot']['plan_id'], c1.sources['plan']['plan_id'])
+        c2 = self.window(root, 'C2', c1, provisional=True, previous_final=True).finish()
+        c2.series['last_passed_record'] = dict(c1.passed_ref)
+        packet, judged = self.arm(c2, 'C3')
+        # C1 as the history reads it: its final sources bound from C2's previous_final.
+        evidence = builder.GitEvidence(root)
+        record = builder.WindowRecord(evidence, c1.record_commit, c1.record_path)
+        record.bind_final(builder.WindowRecord(evidence, c2.record_commit, c2.record_path))
+        return packet, judged, record
+
+    def test_a_stale_same_plan_pilot_cannot_excuse_a_fail(self):
+        packet, judged, c1 = self.substituted(swapped=False)
+        self.assert_refused(packet, judged)                   # the bound FAIL is read and not excused
+        self.assertNotIn('not excused', packet['checks']['full_desk_gate']['basis'])
+        self.assertEqual(c1.structural_bar(c1.counted_captures()), 'u1_u3_fail')
+        self.assertEqual(c1.eligibility()['eligible_benign'], ZERO)
+        self.assertIn('R17: final eligibility of C2', packet['calibration_error'])
+        packet, judged, c1 = self.substituted(swapped=True)
+        self.assert_refused(packet, judged, unbound=self.WITNESS)
+        # The same witness guards the other readers of C1's final statuses: its bar and counts cannot drop.
+        self.assertEqual(packet['calibration_error'], self.WITNESS)
+        for reader in (lambda: c1.structural_bar(c1.counted_captures()), c1.eligibility, c1.thermal):
+            with self.assertRaisesRegex(ValueError, self.WITNESS):
+                reader()
+
+    def test_an_excuse_needs_the_records_own_light_triage(self):
+        packet, judged = self.arm(production_desk(w1_with_u3(self.root()), light=False).finish(), 'C1')
+        self.assert_refused(packet, judged, unbound=self.NO_LIGHT)
+        # The previous window's own full desk read: a co-committed C1 desk after the ledger's last pass on W1.
+        for light, admitted in ((True, True), (False, False)):
+            with self.subTest(light=light):
+                w1 = production_desk(w1_with_u3(self.root())).finish()
+                c1 = production_desk(registered(Scenario(w1.root, 'C1', previous=w1), REGISTERED), light=light).finish()
+                c1.series['last_passed_record'] = dict(w1.passed_ref)
+                packet, judged = self.arm(c1, 'C2')
+                full = packet['checks']['full_desk_gate']
+                self.assertIs(judged['admitted'], admitted, judged['reasons'])
+                if admitted:
+                    self.assertEqual(full['u1_u3_inconclusive_not_failing'], [u_check(d_model('C1'), 'C1')])
+                else:
+                    self.assertEqual(full['status'], 'fail', full)
+                    self.assertIn('full desk has not passed (U1-U3 INCONCLUSIVE not excused: ' + self.NO_LIGHT,
+                                  full['basis'])
+
+    def test_a_light_triage_that_disagrees_refuses_every_reader(self):
+        w1 = production_desk(w1_with_u3(self.root()))
+        w1.sources['light_triage']['thermal']['model_windows']['tiny/W1']['U3'] = {'status': 'fail'}
+        packet, judged = self.arm(w1.finish(), 'C1')
+        self.assert_refused(packet, judged, unbound=self.WITNESS)
+        self.assertEqual(packet['checks']['thermal_escalation']['status'], 'fail')
+        self.assertIn(self.WITNESS, packet['checks']['thermal_escalation']['basis'])
+
+    def test_desk_and_pilot_of_different_desk_runs_refuse(self):
+        def run(edit):
+            s = production_desk(w1_with_u3(self.root()))
+            edit(s)
+            return self.arm(s.finish(), 'C1')
+        packet, judged = run(lambda s: None)
+        self.assertTrue(judged['admitted'], judged['reasons'])                  # control
+        name = u_check('tiny', 'W1')
+
+        def sol_contradiction(s):
+            # Sol's probe: the desk read U3 FAIL; the PILOT says INCONCLUSIVE and its own U3 check is true.
+            s.sources['pilot']['extra_checks']['thermal']['model_windows']['tiny/W1']['U3']['status'] = 'inconclusive'
+            s.sources['pilot']['checks'][name] = True
+        cases = (
+            ('PILOT checks', lambda s: s.sources['pilot']['checks'].update(synthetic_check=False),
+             'desk.json checks is not the PILOT.json checks'),
+            ('PILOT status', lambda s: s.sources['pilot'].update(status='instrument_ok'),
+             'desk.json pilot_status is not the PILOT.json status'),
+            ('disclosure record', lambda s: s.sources['desk'].pop('members_disclosure_only'),
+             'desk.json members_disclosure_only is not the PILOT.json members_disclosure_only'),
+            ('Sol contradiction', sol_contradiction, 'desk.json checks is not the PILOT.json checks'))
+        for label, edit, why in cases:
+            with self.subTest(label):
+                if label == 'Sol contradiction':
+                    s = w1_with_u3(self.root(), 'fail')
+                    production_desk(s)
+                    edit(s)
+                    packet, judged = self.arm(s.finish(), 'C1')
+                else:
+                    packet, judged = run(edit)
+                self.assert_refused(packet, judged, unbound=why)
+
+    def test_an_excuse_needs_a_final_adjudication(self):
+        # The previous window's own desk read: a PILOT.json of another plan is no final adjudication of this window,
+        # and its statuses excuse nothing (the ledger's last pass stays on W1).
+        for plan, admitted in ((None, True), ('synthetic-another-plan', False)):
+            with self.subTest(pilot_plan=plan):
+                w1 = production_desk(w1_with_u3(self.root())).finish()
+                c1 = production_desk(registered(Scenario(w1.root, 'C1', previous=w1), REGISTERED))
+                if plan is not None:
+                    c1.sources['pilot']['plan_id'] = plan
+                c1.finish()
+                c1.series['last_passed_record'] = dict(w1.passed_ref)
+                packet, judged = self.arm(c1, 'C2')
+                self.assertIs(judged['admitted'], admitted, judged['reasons'])
+                if not admitted:
+                    self.assertIn("full desk has not passed (U1-U3 INCONCLUSIVE not excused: no final adjudication: "
+                                  "the desk and PILOT.json are not bound to this window's plan",
+                                  packet['checks']['full_desk_gate']['basis'])
+
+    def test_the_desks_u_checks_must_be_the_pilots_statuses(self):
+        s = w1_with_u3(self.root())
+        s.thermal['model_windows']['tiny/W1']['U1'] = {'status': 'fail'}
+        production_desk(s)
+        for source in ('pilot', 'desk'):
+            s.sources[source]['checks'][u_check('tiny', 'W1', 1)] = True        # booleans that hide U1's FAIL
+        packet, judged = self.arm(s.finish(), 'C1')
+        self.assert_refused(packet, judged, unbound="the desk's U1-U3 checks are not the PILOT.json statuses")
+
+    def test_the_final_read_must_be_the_newest_along_the_chain(self):
+        root = self.root()
+        w1 = production_desk(w1_with_u3(root)).finish()
+        c1 = self.window(root, 'C1', w1, provisional=True).finish()
+        aside = self.window(root, 'C2', c1, provisional=True, previous_final=True).finish()    # never linked
+        c2 = self.window(root, 'C2', c1, provisional=True, previous_final=True).finish()
+        off_chain = self.window(root, 'C1', w1).finish()                                       # never linked
+        self.assertNotEqual((aside.link['commit'], aside.link['sha256']), (c2.link['commit'], c2.link['sha256']))
+        cases = (('the chain successor', {**c1.link, 'final_record': dict(c2.link)}, None),
+                 ('an off-chain successor', {**c1.link, 'final_record': dict(aside.link)},
+                  'the final sources read for C1 are not its newest committed final along the hash chain (in C2)'),
+                 ('an off-chain record', dict(off_chain.link),
+                  'the last desk-passed record is not on the hash chain of the previous record'))
+        for label, last_passed, why in cases:
+            with self.subTest(label):
+                c2.series['last_passed_record'] = last_passed
+                packet, judged = self.arm(c2, 'C3')
+                if why is None:
+                    self.assertEqual(packet['checks']['full_desk_gate']['status'], 'deferred')
+                    self.assertTrue(judged['admitted'], judged['reasons'])
+                else:
+                    self.assert_refused(packet, judged, unbound=why)
+
+    def test_a_source_descriptor_needs_a_digest(self):
+        w1 = production_desk(w1_with_u3(self.root())).finish()
+        good = builder.decode(builder.GitEvidence(w1.root).read(w1.record_commit, w1.record_path))['sources']['pilot']
+        self.assertEqual(builder.GitEvidence(w1.root).source(w1.record_commit, good)['plan_id'],
+                         w1.sources['plan']['plan_id'])
+        for bad in (None, '', good['sha256'].upper(), good['sha256'][:-1], good['sha256'] + '0', 0):
+            with self.subTest(sha256=bad), self.assertRaisesRegex(
+                    ValueError, 'source sha256 must be a lowercase SHA-256 digest: w-W1/evidence/pilot.json'):
+                builder.GitEvidence(w1.root).source(w1.record_commit, {**good, 'sha256': bad})
+        # Sol's null PILOT digest, on the record's own sources: refused (the same desk with its digest is admitted).
+        w1 = with_descriptor_digest(production_desk(w1_with_u3(self.root())), '/evidence/pilot.json', None)
+        packet, judged = self.arm(w1.finish(), 'C1')
+        self.assertFalse(judged['admitted'])
+        self.assertIn('source sha256 must be a lowercase SHA-256 digest', packet['checks']['full_desk_gate']['basis'])
+        self.assertEqual(packet['checks']['record_committed']['status'], 'fail')
+        # ... and in a successor's previous_final (the R17 route).
+        root = self.root()
+        w1 = production_desk(w1_with_u3(root)).finish()
+        c1 = self.window(root, 'C1', w1, provisional=True).finish()
+        c2 = with_descriptor_digest(self.window(root, 'C2', c1, provisional=True, previous_final=True),
+                                    '/previous-final/pilot.json', None).finish()
+        c2.series['last_passed_record'] = dict(c1.passed_ref)
+        packet, judged = self.arm(c2, 'C3')
+        self.assertFalse(judged['admitted'])
+        self.assertIn('final sources unreadable: source sha256 must be a lowercase SHA-256 digest',
+                      packet['checks']['full_desk_gate']['basis'])
+
+    def test_a_recorded_pass_beside_a_false_check_refuses(self):
+        # Sol's probe: the native verdict says pass, its own checks say otherwise.
+        for label, status, other in (('U3 FAIL', 'fail', {}), ('another check', 'inconclusive', {'synthetic_check': False}),
+                                     ('U3 INCONCLUSIVE', 'inconclusive', {})):
+            with self.subTest(label):
+                s = production_desk(w1_with_u3(self.root(), status), **other)
+                s.sources['desk']['full_desk_gate']['pass'] = True
+                packet, judged = self.arm(s.finish(), 'C1')
+                self.assert_refused(packet, judged)
+
+    def test_the_light_triage_reads_u1_u3_as_the_arm_does(self):
+        s = production_desk(w1_with_u3(self.root()))
+        light = light_triage.thermal_escalation(s.thermal)
+        self.assertEqual((light['status'], light['escalation_required'], light['failed_model_windows']),
+                         ('pass', False, []))
+        self.assertEqual(light['non_pass_model_windows'], ['tiny/W1'])          # disclosed, gating nothing
+        self.assertEqual(light['checks'], light_triage.u_checks(s.thermal))     # the desk booleans are unchanged
+        packet, judged = self.arm(s.finish(), 'C1')
+        self.assertEqual(packet['checks']['thermal_escalation']['status'], 'pass')
+        self.assertTrue(judged['admitted'], judged['reasons'])
+        for k in (1, 2, 3):
+            failed = copy.deepcopy(s.thermal)
+            failed['model_windows']['tiny/W1'][f'U{k}'] = {'status': 'fail'}
+            with self.subTest(fail=f'U{k}'):
+                row = light_triage.thermal_escalation(failed)
+                self.assertEqual((row['status'], row['escalation_required'], row['failed_model_windows']),
+                                 ('fail', True, ['tiny/W1']))
+                self.assertEqual(light_triage.thermal_escalation(failed, ladder_recorded=True)['status'], 'pass')
 
 
 class DeskGateUnitTests(unittest.TestCase):
@@ -403,6 +655,38 @@ class DeskGateUnitTests(unittest.TestCase):
         self.assertFalse(builder.desk_passes({**desk, 'pilot_status': None}, self.statuses()))
         other = {k: v for k, v in self.desk(chain_eligibility=False).items() if k != 'full_desk_gate'}
         self.assertFalse(builder.desk_passes(other, self.statuses()))
+
+    def test_a_recorded_pass_stands_only_with_its_checks(self):
+        # MED-3 (Sol review of PR #1039): the native verdict is reconciled with its components.
+        name = u_check('synthetic', 'W1')
+        passing = self.desk(**{name: True})
+        self.assertTrue(passing['full_desk_gate']['pass'])
+        self.assertTrue(builder.desk_passes(passing))
+        b_only = self.desk(**{name: True, 'v4_B_bar': False})                   # ruling 9: B stays exempt
+        self.assertTrue(b_only['full_desk_gate']['pass'])
+        self.assertTrue(builder.desk_passes(b_only))
+        for other in ({'chain_eligibility': False}, {'no_member_exclusions': False}, {name: False},
+                      {'I4_replay_identity': 'not_evaluated'}):
+            with self.subTest(other=other):
+                forged = self.desk(**{name: True, **other})
+                forged['full_desk_gate']['pass'] = True
+                self.assertFalse(builder.desk_passes(forged, self.statuses()))
+        self.assertFalse(builder.desk_passes({**passing, 'checks': None}))
+        self.assertFalse(builder.desk_passes({**passing, 'checks': {'v4_B_bar': True}}))
+        # A recorded fail with nothing excused stands, even beside all-true checks (the desk also fails on an
+        # unreadable member list, which desk.json does not record: the LOW-4 residual).
+        unread = {**passing, 'full_desk_gate': {**passing['full_desk_gate'], 'pass': False}}
+        self.assertFalse(builder.desk_passes(unread, self.statuses()))
+        # The accounted exclusions, exactly as before: an old contention-only desk whose evidence-aware verdict
+        # passed refuses on its harvest status until effective_desk reconciles it, and then passes.
+        contention = [{'run_id': 'a', 'codes': ['contention.request_overlap']}]
+        old = {**self.desk(**{name: True, 'no_member_exclusions': False, 'chain_eligibility': False}),
+               'harvest_status': 'members_excluded', 'members_excluded': contention}
+        old['full_desk_gate'] = {**old['full_desk_gate'], 'pass': True}
+        self.assertFalse(builder.desk_passes(old))
+        effective = builder.effective_desk(old, {'members_excluded': contention})
+        self.assertEqual(effective['harvest_status'], 'ok')
+        self.assertTrue(builder.desk_passes(effective))
 
     def test_a_contention_only_desk_with_the_inconclusive_u3_is_reconciled_and_passes(self):
         contention = [{'run_id': 'a', 'codes': ['contention.request_overlap']}]

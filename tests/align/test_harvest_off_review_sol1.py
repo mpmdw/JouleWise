@@ -374,10 +374,28 @@ class ThermalWitnesses(unittest.TestCase):
                     self.assertEqual(lt.thermal_escalation(a), lt.thermal_escalation(b))
                     self.assertEqual(lt.u_checks(a), lt.u_checks(b))
 
-    def test_inconclusive_thermal_must_not_be_reported_as_pass(self):
-        # F6: the arm correctly rejects this; the CLI's status currently says pass.
-        thermal = {'model_windows': {'tiny/C1': {f'U{k}': {'status': 'inconclusive'} for k in (1, 2, 3)}}}
-        self.assertNotEqual(lt.thermal_escalation(thermal)['status'], 'pass')
+    def test_light_status_reads_u1_u3_as_the_arm_does(self):
+        """F6: the light triage's status must say what the arm decides.
+
+        Formerly ``test_inconclusive_thermal_must_not_be_reported_as_pass`` (HARVEST-OFF-MERGED.md, F6), written when an
+        INCONCLUSIVE owed the ladder. The arm reads U1-U3 FAIL-only under RL-20 V4-05 ("An INCONCLUSIVE U1, U2 or U3 uses
+        its slot, enters the pool and triggers nothing"), so the light status now does too (PR #1039 round 3, Sol LOW-5).
+        """
+        from scripts import align_v4_next_arm_packet as builder
+        inconclusive = {'model_windows': {'tiny/C1': {f'U{k}': {'status': 'inconclusive'} for k in (1, 2, 3)}}}
+        for k in (1, 2, 3):
+            failed = deepcopy(inconclusive)
+            failed['model_windows']['tiny/C1'][f'U{k}'] = {'status': 'fail'}
+            with self.subTest(fail=f'U{k}'):
+                self.assertTrue(builder.u1_u3_fail(failed['model_windows']['tiny/C1']))
+                self.assertEqual(lt.thermal_escalation(failed)['status'], 'fail')
+                self.assertTrue(lt.thermal_escalation(failed)['escalation_required'])
+                self.assertEqual(lt.thermal_escalation(failed, ladder_recorded=True)['status'], 'pass')
+        self.assertFalse(builder.u1_u3_fail(inconclusive['model_windows']['tiny/C1']))
+        light = lt.thermal_escalation(inconclusive)
+        self.assertEqual((light['status'], light['escalation_required'], light['failed_model_windows']),
+                         ('pass', False, []))
+        self.assertEqual(light['non_pass_model_windows'], ['tiny/C1'])        # disclosed, gating nothing
 
 
 class DwellWitnesses(ReviewBase):

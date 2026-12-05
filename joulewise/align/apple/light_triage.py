@@ -54,20 +54,24 @@ def u_checks(thermal_report):
 def thermal_escalation(thermal_report, *, ladder_recorded=False):
     """U1-U3 verdict per model/window and whether the registered ladder is owed.
 
-    ``status`` is the triage status: ``pass`` when every U1-U3 passed, or when one did
-    not and the escalation ladder step is already recorded for the next plan (applied
-    before use, never in place); otherwise ``fail``. A status that is not ``pass``
-    (``fail`` or ``inconclusive``) owes the registered consequence, exactly as the
-    packet builder's ``thermal_escalation`` check reads it (R17 review F6).
+    Only a FAIL owes the registered consequence, exactly as the packet builder's
+    ``thermal_escalation`` check reads it (R17 review F6; ``u1_u3_fail``). RL-20 V4-05:
+    "Only FAIL bars. ... An INCONCLUSIVE U1, U2 or U3 uses its slot, enters the pool and
+    triggers nothing"; RL-227 §4 gives D's registered U3 INCONCLUSIVE in every C and T window.
+    ``status`` is ``pass`` when no U1-U3 failed, or when one did and the escalation ladder
+    step is already recorded for the next plan (applied before use, never in place);
+    otherwise ``fail``. ``non_pass_model_windows`` still lists every model window with a
+    U1-U3 that is not ``pass`` (an INCONCLUSIVE included), as a disclosure that gates nothing.
+    ``checks`` stays the desk's ``u_checks`` booleans.
     """
     models = {key: {f'U{n}': result[f'U{n}']['status'] for n in (1, 2, 3)}
               for key, result in sorted(thermal_report['model_windows'].items())}
     failed = sorted(key for key, row in models.items() if 'fail' in row.values())
     non_pass = sorted(key for key, row in models.items() if any(v != 'pass' for v in row.values()))
     return {'schema': SCHEMA, 'check': 'thermal_escalation', 'models': models,
-            'escalation_required': bool(non_pass), 'failed_model_windows': failed,
+            'escalation_required': bool(failed), 'failed_model_windows': failed,
             'non_pass_model_windows': non_pass, 'checks': u_checks(thermal_report),
-            'status': 'pass' if not non_pass or ladder_recorded is True else 'fail'}
+            'status': 'pass' if not failed or ladder_recorded is True else 'fail'}
 
 
 def _eligible(record):
