@@ -143,7 +143,7 @@ def cli_witness(script, root, output, config, witness):
         data = frame.f_locals
         if name == "_entering_members":
             if event == "return" and value is not None and any(
-                    f.f_code.co_name == "splits" and f.f_locals.get("decide")
+                    f.f_code.co_name == "splits" and f.f_locals.get("registered")   # RL-223: was decide
                     for f in frames(frame.f_back)):
                 first, others = value
                 groups.append([m.episode.episode_id for m, _ in [first, *others]])
@@ -166,7 +166,7 @@ def cli_witness(script, root, output, config, witness):
             detail = Path(data["root"]).name
             validators.append([detail, digest(data["closure"])])
             deferrals[detail] = sorted(os.path.relpath(path, root) for path in data["transported"])
-        elif name == "_s_rank" and data["decide"]:
+        elif name == "_s_rank" and data["registered"]:                 # RL-223: was decide
             record("decisive_rank")
         elif name == "bind_bundle":
             if data["name"] != DC:
@@ -353,7 +353,7 @@ def run_rl191_probe(script, root, output, witness, target, fault):
                     f = f.f_back
                 first, others = value
                 ids = [m.episode.episode_id for m, _ in [first, *others]]
-                if any(f.f_code.co_name == "splits" and f.f_locals.get("decide") for f in parents):
+                if any(f.f_code.co_name == "splits" and f.f_locals.get("registered") for f in parents):
                     groups.append(ids)
                 elif any(f.f_code.co_name == "_comparison"
                          and "q_j" in f.f_locals["outcome"].__code__.co_names
@@ -891,7 +891,8 @@ class FinalizedClosureAndAttrition(unittest.TestCase):
                     self.assertEqual([(r["episode_id"], r["included"], r["reason"]) for r in affected],
                                      [(target, False, "s_score_undefined")])
         else:
-            self.assertEqual(score["words"], ["S SIGNATURE"])
+            self.assertEqual(score["words"], [])            # RL-223: S prints no word; read p_sup <= .0125
+            self.assertLessEqual(score["p_sup"], score["superiority_alpha"])
             self.assertEqual((score["windows"], score["theta"], score["p_sup"]),
                              (11, float(Fraction(102,154)), float(tail([8]*22,[7]*14+[0]*7+[4]))))
 

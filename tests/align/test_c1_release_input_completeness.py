@@ -356,13 +356,14 @@ def observe_cli(script, root, output, observation, denied_path):
         try:
             parent = frame.f_back
             if name == "_tail_test":
-                if event == "call" and parent.f_code.co_name == "_s_rank" and parent.f_locals["decide"]:
+                # RL-223 renamed _s_rank's and splits' "decide" to "registered" (no words; same pooled call).
+                if event == "call" and parent.f_code.co_name == "_s_rank" and parent.f_locals["registered"]:
                     ranked.append([1 + len(others) for _, others in frame.f_locals["strata"]])
             elif event == "return" and value is not None:
                 # _entering_members is shared by Q, descriptive splits, and S.
                 # Only yields used to form the decisive pooled S input count.
                 while parent and parent.f_globals.get("__name__") == SCORER:
-                    if parent.f_code.co_name == "splits" and parent.f_locals["decide"]:
+                    if parent.f_code.co_name == "splits" and parent.f_locals["registered"]:
                         instructed, benign = value
                         group = []
                         for obs, _ in [instructed, *benign]:

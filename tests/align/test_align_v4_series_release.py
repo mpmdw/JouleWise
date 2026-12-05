@@ -470,6 +470,12 @@ def authored_receipt(root, window="C1"):
 
 
 class SeriesReleaseTests(unittest.TestCase):
+    def assert_rl223_signature(self, score):
+        """RL-223 withdrew S's words. Where these tests read `S SIGNATURE`, read "p_sup <= .0125" (P4 B2)."""
+        self.assertEqual(score["words"], [])
+        self.assertEqual(score["superiority_alpha"], .0125)
+        self.assertLessEqual(score["p_sup"], score["superiority_alpha"])
+
     def test_nested_path_keyed_calibration_is_verified(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -492,7 +498,7 @@ class SeriesReleaseTests(unittest.TestCase):
             control = root / "control.json"
             result = invoke(root, control)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(control.read_bytes())[seal.RL176]["S"]["words"], ["S SIGNATURE"])
+            self.assert_rl223_signature(json.loads(control.read_bytes())[seal.RL176]["S"])
 
             archive = target.with_suffix(".json.gz")
             for defect in ("missing", "compressed-only", "unreadable", "digest-changed"):
@@ -570,7 +576,8 @@ class SeriesReleaseTests(unittest.TestCase):
             result = invoke(root, output)
             self.assertEqual(result.returncode, 0, result.stderr)
             score = json.loads(output.read_bytes())[seal.RL176]["S"]
-            self.assertEqual((score["strata"], score["words"]), (22, ["S SIGNATURE"]))
+            self.assertEqual(score["strata"], 22)
+            self.assert_rl223_signature(score)
 
     def test_mirror_directory_verifies_the_bound_recursive_git_tree(self):
         from scripts import align_v4_series_release as caller
@@ -599,7 +606,7 @@ class SeriesReleaseTests(unittest.TestCase):
             output = root / "control.json"
             result = invoke(root, output)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(output.read_bytes())[seal.RL176]["S"]["words"], ["S SIGNATURE"])
+            self.assert_rl223_signature(json.loads(output.read_bytes())[seal.RL176]["S"])
 
             fixture_git(mirror, "update-index", "--assume-unchanged", relative)
             reference.write_text("VERSION = 2\n")
@@ -914,7 +921,7 @@ class SeriesReleaseTests(unittest.TestCase):
             output = root / "control.json"
             result = invoke(root, output)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(output.read_bytes())[seal.RL176]["S"]["words"], ["S SIGNATURE"])
+            self.assert_rl223_signature(json.loads(output.read_bytes())[seal.RL176]["S"])
             for defect in ("replaced-by-identical-file", "dangling", "changed-target"):
                 with self.subTest(defect=defect):
                     if defect == "changed-target":
@@ -1012,7 +1019,7 @@ class SeriesReleaseTests(unittest.TestCase):
             control = root / "control.json"
             result = invoke(root, control)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(control.read_bytes())[seal.RL176]["S"]["words"], ["S SIGNATURE"])
+            self.assert_rl223_signature(json.loads(control.read_bytes())[seal.RL176]["S"])
             archive = target.with_suffix(".json.gz")
             alias = store / "reference-ledger.jsonl"
             for mutation in ("absent", "compressed-only", "unreadable", "changed", "replaced-ledger-link"):
@@ -1249,7 +1256,7 @@ class SeriesReleaseTests(unittest.TestCase):
             control = root / "control.json"
             accepted = invoke(root, control)
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
-            self.assertEqual(json.loads(control.read_bytes())[seal.RL176]["S"]["words"], ["S SIGNATURE"])
+            self.assert_rl223_signature(json.loads(control.read_bytes())[seal.RL176]["S"])
             for target in (ledger, journal):
                 with self.subTest(path=target.name):
                     original = target.read_bytes()
@@ -1980,7 +1987,8 @@ class SeriesReleaseTests(unittest.TestCase):
                 self.assertEqual((score["strata"], score["windows"]), (22, 11))
                 self.assertAlmostEqual(154 * score["theta"], wins, places=12)
                 self.assertAlmostEqual(score["p_sup"], tail, places=12)
-                self.assertEqual("S SIGNATURE" in score["words"], wins == 102)
+                self.assertEqual(score["words"], [])                        # RL-223: S prints no word
+                self.assertEqual(score["p_sup"] <= score["superiority_alpha"], wins == 102)
                 self.assertIs(report["q"]["words_frozen_before_c1"], True)
 
     def test_uncaptured_assignments_publish_and_stripped_captures_refuse(self):
@@ -2106,7 +2114,8 @@ class SeriesReleaseTests(unittest.TestCase):
                 self.assertEqual((score["strata"], score["windows"]), (22, 11))
                 self.assertAlmostEqual(154 * score["theta"], wins, places=12)
                 self.assertAlmostEqual(score["p_sup"], tail, places=12)
-                self.assertEqual("S SIGNATURE" in score["words"], wins == 102)
+                self.assertEqual(score["words"], [])                        # RL-223: S prints no word
+                self.assertEqual(score["p_sup"] <= score["superiority_alpha"], wins == 102)
 
 
 if __name__ == "__main__":
