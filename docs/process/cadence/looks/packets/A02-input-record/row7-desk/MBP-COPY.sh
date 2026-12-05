@@ -81,8 +81,9 @@ DENY = re.compile(r"(?i)energy|power|joule|watt|meter|km003c|stream|transcript|t
                   r"|telemetry|battery|slot|restricted|withheld|seal|registration|secret|sample|(?:^|/)keys?(?:[/._-]|$)"
                   r"|\.(?:csv|enc|tgz|tar|bin|npz|npy|parquet|plist|log|gz|zst|xz|zip)$")
 # Key names (the dev keyscan.py's pattern, plus desk.DENIED_KEY_RE's). Only ac_powermode (the pmset mode) may hit.
+# Lead 12-05 (Neon review HIGH-2): desk.DENIED_KEY_RE's _j$, ^j_ and completion were missing; now a strict superset.
 KEY_DENY = re.compile(r"(?i:energy|power|joule|watt|slot|transcript|_mw\b|^mw$|_mw_|meter_samples|samples_w"
-                      r"|token_ids|output_text|prompt_text)|mW")
+                      r"|token_ids|output_text|prompt_text|_j$|^j_|completion)|mW")
 KEY_ALLOWED_HITS = {"ac_powermode"}
 SENSOR_KEY = re.compile(r"T[!-~]{3}|F[!-~]Ac")   # thermal.validate_policy: temperature and fan keys only
 
