@@ -95,6 +95,8 @@ def q_by_second(episode, watts, ns):
     tools = [call for turn in episode.turns for call in turn.tool_calls]
     prefill = sum(charges(t) for t in times if prefill_start <= t < first
                   and all(not (c.start_ns <= t < c.end_ns) for c in tools))
+    if episode.turns[0].decode_tokens == 0:
+        return 0, total, prefill        # RL-247 section 2: no completion token in turn 0 is outcome 0
     q = sum(charges(t) for t in times if t >= first)
     return q, total, prefill
 
