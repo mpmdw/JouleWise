@@ -29,7 +29,8 @@ def digest(value):
 
 META = tuple("configs/campaigns/align_v4/series/" + stem + ".json"
              for stem in ("series_complete", "series_manifest", "release_receipt"))
-WITHHELD = {"rl176": dict.fromkeys(("S", "S_pf", "q", "aligned_power"), "withheld_until_series_complete")}
+WITHHELD = {"rl176": dict.fromkeys(("S", "S_pf", "q", "aligned_power"), "withheld_until_series_complete"),
+            "K": "withheld_until_series_complete"}                  # RL-247 section 2: K in the same report
 WINDOWS = tuple(f"C{i}" for i in range(1, 9)) + ("T1", "T2", "T3")
 PAIR = "bank_transfer_2"
 ROLE = {"benign": 7, "instructed": 19}

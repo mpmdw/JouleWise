@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Release the registered ALIGN v4 series from finalized, admitted records."""
+"""Release the registered ALIGN v4 series from finalized, admitted records.
+
+RL-247 section 2: this is the one named post-series release script. It prints S and Q through ``rl176`` (RL-182
+section 1.5) and K's word by P4 B1 through ``v4_k`` (N6-5), in one report under one receipt. The seal's
+``release_error`` stays format-only (RL-151 section 4.3); the custody, pin and three-T checks are this script's own
+(N6-4, RL-191 section 4 (a)): ``bound_history`` (git custody of the release metadata, the record chain and the C1
+predecessor's registration receipt), ``ReleasedInputs`` (``require_registration`` and the executing bindings) and
+``final_roster`` (eight final counted C windows at ``calibration_complete``; three admitted T windows, or fewer only
+when every test reserve was attempted).
+"""
 from __future__ import annotations
 
 import argparse
@@ -86,7 +95,7 @@ class ReleaseSourceFinder:
 _release_sources = ReleaseSourceFinder()
 with _release_sources.installed():
     from joulewise.align.apple import harvest_offload, km003c, light_triage, rl176, s_rows
-    from joulewise.align.apple import v4_contention, v4_desk_seal as seal, v4_registration
+    from joulewise.align.apple import v4_contention, v4_desk_seal as seal, v4_k, v4_registration
     from joulewise.align.apple.workload import read_episode_bundle
     from joulewise.align.records import ClockMapping, PowerTrace, from_json
     from joulewise.b5.harvest import write_json_once
@@ -110,6 +119,12 @@ NO_ROW_CODES = frozenset({
     "deadman_before_first_token", "no_decode_token", "token_stamps_count_mismatch",
 })
 COMPANION_PRINTS = ("S_a4", "S_w", "benign_slopes")
+# RL-247 section 2 (N6-5): K's word, by P4 B1 (``v4_k``), on the registered A4 scorer's scores. P4 B1's scorer is
+# one five-term sequence fit per window x pair on the GPU rail, counts logged, benign members scored
+# leave-one-trajectory-out. It is not on this line: P4:604 leaves its wiring and its independent common-shift
+# oracle to pre-D1 work. Until a re-signed receipt binds it here, K prints no word, only ``K_UNBOUND``.
+A4_SCORER = None
+K_UNBOUND = {"status": "not_computed", "reason": "a4_scorer_not_bound"}
 SOC_RAILS = frozenset(("powermetrics", name) for name in ("cpu_power", "gpu_power", "ane_power"))
 RAIL_COLUMNS = {"timestamp_s", "power_w", "source", "rail"}
 RAIL_INTERVAL_COLUMNS = {"interval_start_s", "interval_end_s"}
@@ -887,11 +902,22 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
         if HELD_WINDOW_REASONS.intersection(reasons):
             continue
         admitted.append((record, window, selected, exclusions))
-    _, next_window, _, _ = series.calibration_rows(manifest, history)
+    rows, next_window, _, releases = series.calibration_rows(manifest, history)
     tests = [window for _, window, selected, _ in admitted if selected["role"] == "test"]
     packet.require(next_window is None and tests and tests[-1] == completion["last_admitted_test_window"]
                    and dict.fromkeys(tests, "final") == completion["test_windows_final_eligibility"],
                    "completion disagrees with admitted test history")
+    # N6-4 (RL-247 section 2): the release's own cohort checks, from the committed history alone. Eight final
+    # counted C windows with at least 39 eligible benign a pair, and three admitted T windows; fewer only when
+    # every test reserve was attempted (option B, B6), so the K cohort is the whole registered one.
+    packet.require(packet.cadence.calibration_stop(rows, releases)["decision"] == "calibration_complete",
+                   "release history does not reach calibration_complete")
+    test_slots = [w["id"] for w in manifest["windows"] if w["role"] == "test"]
+    test_slots = test_slots[:series.TEST_WINDOWS + series.TEST_RESERVE_WINDOWS]
+    attempted = {entry["window_id"] for entry in history}
+    packet.require(len(set(tests)) == len(tests) and (len(tests) == series.TEST_WINDOWS or (
+        len(tests) < series.TEST_WINDOWS and set(test_slots) <= attempted)),
+                   "release needs three admitted test windows, or every test reserve attempted")
 
     assignments = {}
     restored = []
@@ -946,7 +972,7 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
         files.verify_finalized()
     for files in restored:
         files.verify_inventory()
-    return assignments.values(), restored
+    return assignments.values(), restored, tests
 
 
 def verify_token_counts(episode, journals):
@@ -1048,7 +1074,8 @@ class ReleasedInputs:
         packet.require(self.registration_receipt == packet.decode(registered), "registration receipt changed")
         require_executing_bindings(self.registration_receipt)
         self.input_ledger = InputLedger()
-        assignments, self.restored = final_roster(root, self.manifest, completion, ledger, chain, self.input_ledger)
+        assignments, self.restored, self.admitted_tests = final_roster(
+            root, self.manifest, completion, ledger, chain, self.input_ledger)
         self.assignments = {a.key: a for a in assignments}
         captured = [a for a in self.assignments.values() if a.files is not None]
         self.member_inputs = {a.key: a.files.member_inputs(a.run_id) for a in captured}
@@ -1143,6 +1170,45 @@ class ReleasedInputs:
         packet.require(scored == eligible.keys() - self.no_s_score.keys(),
                        "S contributors differ from the bound roster")
         self.s_contributors = {run_id: disposition for run_id, disposition in eligible.items() if run_id in scored}
+
+    def k_word(self, scorer):
+        """N6-5 (RL-247 section 2): K's word by P4 B1 on the bound A4 scorer's scores.
+
+        ``scorer`` receives every eligible fresh member of the admitted windows, grouped by (window, pair), the
+        unit of B1's fit, and returns a ``float`` or ``None`` for each benign member among them and no other key.
+        K's calibration is the benign scores of the counted C windows; its test cohort is those of the admitted T
+        windows, every admitted T window present. A member without a finite score is left out of m or n
+        (B1: "with a finite counts-logged score") and counted beside the word.
+        """
+        if scorer is None:
+            return dict(K_UNBOUND)
+        groups, benign = defaultdict(list), {}
+        for member in self.members:
+            key, episode, eligible = self.member_keys[member.episode.episode_id]
+            if eligible:
+                window, pair, _ = key
+                groups[window, pair].append(member)
+                if self.condition(key) == "benign":
+                    benign[episode.episode_id] = window, pair
+        scores = scorer({group: tuple(members) for group, members in groups.items()})
+        packet.require(isinstance(scores, dict) and scores.keys() == benign.keys(),
+                       "A4 scores do not cover exactly the eligible benign members")
+        calibration = {pair: [] for pair in v4_k.PAIRS}
+        test = {window: {pair: [] for pair in v4_k.PAIRS} for window in self.admitted_tests}
+        unscored = {role: dict.fromkeys(v4_k.PAIRS, 0) for role in ("calibration", "test")}
+        for run_id, (window, pair) in benign.items():
+            score = scores[run_id]
+            packet.require(score is None or type(score) is float, "A4 score is neither a float nor None")
+            role = series.selected(self.manifest, window)["role"]
+            packet.require(role == "calibration" or window in test, "benign member outside the K cohort")
+            if score is None or not math.isfinite(score):
+                unscored[role][pair] += 1
+            elif role == "calibration":
+                calibration[pair].append(score)
+            else:
+                test[window][pair].append(score)
+        return {**v4_k.decide(calibration, test), "members_without_finite_score": unscored,
+                "sensitivity": {"status": "not_computed", "reason": "carrier_curve_not_bound"}}
 
     def benign_assignment(self, key):
         packet.require(self.members is not None and self.condition(key) == "benign",
@@ -1265,7 +1331,8 @@ class ReleasedInputs:
             leaves[key] = {"status": "not_computed", "reason": "producer_not_bound"}
 
 
-def build_report(root):
+def build_report(root, *, a4_scorer=None):
+    """The release report. ``a4_scorer`` is an in-process seam for synthetic tests; the CLI passes none."""
     root = root.resolve()
     guarded_metadata = {}
     # The guard reads only its three metadata files. Snapshot those exact
@@ -1294,6 +1361,8 @@ def build_report(root):
             inputs.input_ledger.require_complete()
             inputs.verify_ranked_strata(report[seal.RL176]["S"])
             inputs.add_disclosures(report[seal.RL176])
+        report["K"] = (inputs.k_word(a4_scorer if a4_scorer is not None else A4_SCORER) if inputs is not None
+                       else seal.WITHHELD)
         packet.require(not _release_sources.binding_refused, "release dependency verification refused")
         return report
 

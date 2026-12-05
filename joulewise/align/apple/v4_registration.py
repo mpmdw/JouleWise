@@ -370,6 +370,7 @@ SERIES_RELEASE_ARTIFACTS = (
     'joulewise/align/apple/rl176.py',
     'joulewise/align/apple/rl176_phases.py',
     'joulewise/align/apple/harvest_offload.py',
+    'joulewise/align/apple/v4_k.py',               # RL-247 section 2 (N6-5): K's word
 )
 
 # Two tiers (Opus cold review MED-1; delta2 inverted the default; delta3 emptied the allowlist).

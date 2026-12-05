@@ -661,7 +661,7 @@ class SeriesReleaseTests(unittest.TestCase):
                         self.assertFalse(output.exists())
                     else:
                         self.assertEqual(json.loads(output.read_bytes()), {
-                            seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD),
+                            seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD,
                         })
 
     def test_declared_mirror_missing_without_links_refuses_release(self):
@@ -2045,7 +2045,7 @@ class SeriesReleaseTests(unittest.TestCase):
         self.assertIs(keyword.value.value, True)
 
     def test_unreleased_or_invalid_series_opens_no_loader_and_writes_no_outcome(self):
-        withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD)}
+        withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD}
         cases = {
             "missing completion": (seal.SERIES_COMPLETE, None),
             "stale completion": (seal.SERIES_COMPLETE, {"record_commit": "b" * 40}),
@@ -2087,7 +2087,7 @@ class SeriesReleaseTests(unittest.TestCase):
             output = Path(tmp) / "report.json"
             created = invoke(root, output)
             self.assertEqual(created.returncode, 0, created.stderr)
-            withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD)}
+            withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD}
             self.assertEqual(json.loads(output.read_bytes()), withheld)
             original = output.read_bytes()
             refused = invoke(root, output)
