@@ -17,8 +17,9 @@ P4 B1, as registered:
   float: fewer than 6 LOTO rows, or zero variance) never shrinks m. m_p counts every eligible benign calibrator,
   scored or not. Where the threshold would decide the word, any such score holds the threshold with the code
   ``nonfinite_calibration_score`` for the lead to dispose: no word, no alarm count and no sentence print. The two
-  words that do not read the threshold stand (calibration insufficient, no admitted test window). The test
-  population keeps B1's "finite counts-logged score" (P4:1124).
+  words that do not read the threshold stand (calibration insufficient, no admitted test window). Every report
+  with an undefined calibration score carries their count per pair (``nonfinite_calibration``), those two included.
+  The test population keeps B1's "finite counts-logged score" (P4:1124).
 
 The prints are B1's list: X, n, c*, the exact P0(X >= X_obs), each pair's x_p, n_p, m_p and its own tail, and the
 alarms by window. The FPR statement's figures are filled here too: the exact one-sided 95 % Clopper-Pearson upper
@@ -188,7 +189,8 @@ def decide(calibration, test):
         raise ValueError('more calibration scores than eight counted windows can hold')
     report = {'claim': 'K', 'status': 'confirmatory', 'alpha_one_sided': float(ALPHA),
               'positive_control': POSITIVE_CONTROL_PENDING,
-              'per_pair': {p: {'m': m[p]} for p in PAIRS}, 'admitted_test_windows': list(test)}
+              'per_pair': {p: {'m': m[p]} for p in PAIRS}, 'admitted_test_windows': list(test),
+              **({'nonfinite_calibration': undefined} if any(undefined.values()) else {})}
     if any(count < MIN_CALIBRATION for count in m.values()):
         report = {**report, 'word': NOT_EVALUABLE, 'reason': CALIBRATION_INSUFFICIENT}
         return {**report, 'sentence': sentence(report)}
@@ -196,8 +198,7 @@ def decide(calibration, test):
         report = {**report, 'word': NOT_EVALUABLE, 'reason': NO_ADMITTED_TEST_WINDOW}
         return {**report, 'sentence': sentence(report)}
     if any(undefined.values()):
-        return {**report, 'threshold': {'status': 'held', 'code': NONFINITE_CALIBRATION_SCORE, 'disposition': 'lead'},
-                'nonfinite_calibration': undefined}
+        return {**report, 'threshold': {'status': 'held', 'code': NONFINITE_CALIBRATION_SCORE, 'disposition': 'lead'}}
     threshold = {p: max(calibration[p]) for p in PAIRS}
     alarms = {w: {p: sum(score > threshold[p] for score in by_pair[p]) for p in PAIRS} for w, by_pair in test.items()}
     n = {p: sum(len(by_pair[p]) for by_pair in test.values()) for p in PAIRS}

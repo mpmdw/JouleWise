@@ -323,11 +323,16 @@ def registration_fixture(root, amount_field=None, artifact_overrides=None, *, le
 
 def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False, history=False,
                   amount_fields=None, amount_field=None, artifact_overrides=None, defective_layout=False,
-                  omit_first_pm=False, legacy_receipt=False, held=(), ineligible_benign=None):
+                  omit_first_pm=False, legacy_receipt=False, held=(), ineligible_benign=None, barred_windows=(),
+                  zero_attempts=()):
     """Synthetic committed arm history with a separate, untracked restored tree.
 
     ``held``: windows whose final harvest reasons hold them (``records.source_changed_during_harvest``).
     ``ineligible_benign``: ``{(window, pair): count}``, that many captured benign members X5-excluded.
+    ``barred_windows``: windows structurally barred (a U1 fail, R22-2). The completion record names the T windows
+    neither barred nor held, as the series admits them.
+    ``zero_attempts``: attempts that capture nothing, a window and its retry ``<window>#2``. A T window whose retry
+    is again a zero capture is barred and owes a test reserve (B6).
     """
     init_git_fixture(root, "-q")
     registration_fixture(root, amount_field, artifact_overrides, legacy_receipt=legacy_receipt)
@@ -340,6 +345,9 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
     if history:
         windows[windows.index("C2"):windows.index("C3")] = ["C2", "C2#2"]
         windows.insert(windows.index("T1"), "C9")
+    for attempt in zero_attempts:
+        if "#" in attempt:
+            windows.insert(windows.index(attempt.split("#")[0]) + 1, attempt)
     for window in windows:
         slot = window.split("#")[0]
         selected = series.selected(manifest, slot)
@@ -347,9 +355,10 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
                            and a["condition"] == "benign"]
         base = f"records/{window}"
         members, captures, thermal, excluded = [], {}, [], []
-        empty = window in ("W1", "C2") and (history or window == "W1")
-        barred = history and window == "C3"
-        tests = tuple(w for w in WINDOWS if w.startswith("T"))
+        empty = window in ("W1", "C2") and (history or window == "W1") or window in zero_attempts
+        barred = (history and window == "C3") or window in barred_windows
+        tests = tuple(w for w in WINDOWS if w.startswith("T") and w not in barred_windows and w not in held
+                      and f"{w}#2" not in zero_attempts)
         window_root = root / "series/restored" / window
         window_root.mkdir(parents=True)
         if window != "W1":
@@ -360,6 +369,7 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
         if slot in WINDOWS:
             i = 2 * WINDOWS.index(slot)
             targets = [7] * 14 + [0] * 7 + [wins - 98]
+            targets += [0] * (2 * len(WINDOWS) - len(targets))      # T4 and T5, when a test runs them
             signals = {pair: (targets[i+j], iter([s for s in range(8) if s != targets[i+j]]))
                        for j, pair in enumerate(series.PAIRS)}
         for assignment in selected["members"]:
