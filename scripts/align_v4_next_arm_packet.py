@@ -198,6 +198,19 @@ def watchdog_latch_check(record, plan):
             'watchdog empty-process terminal latch missing or for another result')
 
 
+def u1_u3_fail(report):
+    """Whether a model window's U1, U2 or U3 is FAIL: this builder's one U1-U3 predicate.
+
+    RL-20 V4-05 (R21 A23; DEVIATIONS row V4-05-A23-alignment): "Only FAIL bars. ... An INCONCLUSIVE U1, U2 or U3
+    uses its slot, enters the pool and triggers nothing." RL-218 §11.1 and RL-219 §1 sign D's U3 INCONCLUSIVE on a
+    record-side reason, and RL-227 §4 gives the cost: "D's U3 is INCONCLUSIVE in W1 and in every C and T window
+    ... An INCONCLUSIVE uses its slot, enters the pool and bars nothing. K, Q, S's prints and eligibility do not
+    change." P4 B7 print 8 lists those windows and gates nothing. So a FAIL bars the window (R22-2) and its
+    members' pool entry; a PASS or an INCONCLUSIVE does neither.
+    """
+    return any(report[f'U{k}']['status'] == 'fail' for k in (1, 2, 3))
+
+
 class WindowRecord:
     def __init__(self, evidence, commit, path):
         self.evidence, self.commit, self.path = evidence, evidence.commit(commit), path
@@ -350,7 +363,7 @@ class WindowRecord:
         if not captured:
             return None
         reports = self.thermal()['model_windows']
-        if any(r[f'U{k}']['status'] == 'fail' for r in reports.values() for k in (1, 2, 3)):
+        if any(u1_u3_fail(r) for r in reports.values()):
             return 'u1_u3_fail'
         result = self.source('result')
         if result.get('verdict') != 'GO' or result.get('chain_exit_code') != 0:
@@ -456,7 +469,8 @@ class WindowRecord:
                         for f in member['flags']), 'identity X5 unresolved')
                 require(not desk_codes, 'calibration exclusion unresolved')
                 model_report = thermal['model_windows'].get(f"{member.get('model')}/{self.window}")
-                pool_ok = model_report and all(model_report[f'U{k}']['status'] == 'pass' for k in (1, 2, 3))
+                # RL-20 V4-05, RL-227 §4: only a U1-U3 FAIL keeps the member out of m; an INCONCLUSIVE counts.
+                pool_ok = model_report and not u1_u3_fail(model_report)
                 # Only the frozen CALIBRATION pool counts: ordinary and supplemental sentinels, anchors,
                 # known-H and test members never enter m. A roster without pool metadata (the W1 kit)
                 # keeps the older benign-D reading.
@@ -845,7 +859,7 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
 
     def thermal():
         reports = previous.thermal()['model_windows']
-        failed = [model for model, r in reports.items() if any(r[f'U{k}']['status'] == 'fail' for k in (1, 2, 3))]
+        failed = [model for model, r in reports.items() if u1_u3_fail(r)]
         plan = next_plan()
         prior = previous.source('collection_plan')['thermal_policy']
         after = plan['thermal_policy']
@@ -912,7 +926,7 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
         require(isinstance(pool, list) and len(pool) == len(set(pool)), 'pool roster missing or duplicated')
         ids = {m['id'] for m in members}
         require(set(pool) <= ids, 'pool members outside previous D roster')
-        if any(r[f'U{k}']['status'] == 'fail' for r in table['model_windows'].values() for k in (1, 2, 3)):
+        if any(u1_u3_fail(r) for r in table['model_windows'].values()):
             require(not pool, 'U1-U3 failure bars pool entry')
         eligible = previous.eligibility(allow_provisional=provisional_allowed())
         # One shared structural-bar predicate for history, pool admission and calibration (R22-2): a barred
