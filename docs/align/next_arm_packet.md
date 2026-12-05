@@ -118,6 +118,19 @@ do not enter triage pass/fail values or eligible totals in the index:
   (it needs `sources.light_triage`), and every window of the hash chain other than
   the previous one, test windows included, must be final (R17: k final before
   the arm of k+2), or `member_eligibility` fails.
+* **An INCONCLUSIVE U1-U3 desk check** (LEAD DECISION (a), PR #1039). The desk
+  writes each U1-U3 verdict as `status == 'pass'`, so an INCONCLUSIVE is a false
+  check. The builder excuses it at both full-desk reads only when the status is
+  bound to that desk. The record must be final. desk.json's `checks`,
+  `pilot_status`, `members_excluded` and `members_disclosure_only` must equal
+  the PILOT's. The PILOT's thermal section must cover the attempt's gated model
+  windows, with the desk's U booleans equal to its statuses. The record's own
+  `sources.light_triage` must witness every U1-U3 status. For the last
+  desk-passed state, the final sources must also be the newest committed final
+  along the hash chain. A final PILOT whose U1-U3 statuses differ from the
+  record's own light triage refuses every reader. A FAIL is never excused. A
+  recorded `full_desk_gate.pass: true` beside a false check other than
+  `v4_B_bar` refuses.
 * `finalized_manifest` (required after R1, RL-163): the lowercase SHA-256 string
   of the canonical tree manifest. `unpack --finalized-sha256` verifies that digest
   over the body and binds the restore namespace, tree and finite external-input

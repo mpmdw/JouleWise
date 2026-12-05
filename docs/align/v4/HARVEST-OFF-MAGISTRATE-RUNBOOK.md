@@ -182,7 +182,7 @@ Record k is the index `records/$K/record.json` (schema `joulewise.align_v4.windo
 - Commit the receipt from 2a byte for byte as `sources.unpack_receipt` → `records/$K/evidence/unpack_receipt.json`. Its window, plan and verified digest must match record k. R1 is exempt. A zero-capture record stays final by light triage without a receipt, and any receipt supplied for that record must still match.
 - These count as final only if `desk.harvest_status` is `ok` or `members_excluded`, and the desk's and PILOT's `plan_id` are this window's.
 - A completed desk that did not pass is still final. It just is not a desk pass.
-- `light_triage` is optional in that case.
+- Commit `sources.light_triage` (the file from 2b) in this case too, W1 included. The arm excuses a desk check that is false only because its U1-U3 status is INCONCLUSIVE only when the record's own light triage witnesses that status (LEAD DECISION (a), PR #1039 round 3). D's U3 is INCONCLUSIVE in every window (RL-227 §4), so without it the arm after this window refuses at `full_desk_gate`.
 
 Then build the packet as today:
 
