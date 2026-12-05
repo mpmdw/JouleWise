@@ -11,8 +11,8 @@ from . import controls_analysis as analysis
 from .controls_analysis import NS, ViewError, has_dose_quorum, script_steps
 from .controls_layout import GateRefusal, open_file, require_private, write_exclusive
 from .controls_manifest import (
-    FIXTURE_SPAN_ID_PATTERN, ISSUED_SETTINGS, SPAN_ID_PATTERN, STAGE1_SCHEMA, RosterIdentifierError, canonical,
-    require_episode_identifier, require_identifier,
+    EPISODE_ID_PATTERN, FIXTURE_SPAN_ID_PATTERN, ISSUED_SETTINGS, NATIVE_EPISODE_ID_PATTERN,
+    SPAN_ID_PATTERN, STAGE1_SCHEMA, RosterIdentifierError, canonical, require_episode_identifier, require_identifier,
 )
 from .controls_print import CHANNELS, KIT_ID, MASTER_SEED, PILOT, REMAINDER, _hex_pin
 from .controls_reader import (
@@ -386,7 +386,8 @@ def _terminal(root, check, close_leg, kit_leg, ordinal, *, synthetic):
     member_files["script-work.json"] = None
     custody = project_json(terminal_raw, {"files": member_files}, strict=True)
     run_id = bundle.split("/")[1]
-    require_episode_identifier(run_id, leg_id)
+    pattern = EPISODE_ID_PATTERN if synthetic else NATIVE_EPISODE_ID_PATTERN
+    require_episode_identifier(run_id, leg_id, pattern=pattern)
     files = {"leg_record": leg_record, "leg_spec": leg_spec, "terminal_map": terminal, "result": result_entry}
     hidden_delivered = work = None
     if dispatched:
@@ -600,7 +601,7 @@ def _make_inputs(source, private, kit_raw, checks, runner_commit, *, synthetic, 
                 )
                 if timing.episode_id in episode_ids:
                     raise TimeFieldError("duplicate native episode identity")
-                require_episode_identifier(timing.episode_id, leg_id)
+                _require(timing.episode_id == position["run_id"], "ROSTER_IDENTIFIER")
                 episode_ids.add(timing.episode_id)
                 rail = rail_timing(payloads["rails"], timing, period, evidence)
                 dc = select_dc(timing, stream_views)

@@ -12,6 +12,156 @@
     "seam": "privilege_prefix/executable parameters; patch module subprocess.Popen for capture"
   },
   {
+    "file": "joulewise/align/apple/cadence_r1_runtime.py",
+    "locator": "<module>:541443a289d468bd",
+    "command": "pmset",
+    "seam": "BatteryJournal.runner / backend.run_cmd; parse_pmset_batt and battery_summary are text-only"
+  },
+  {
+    "file": "joulewise/align/apple/cadence_r1_runtime.py",
+    "locator": "parse_pmset_batt:869203f84a1a96ba",
+    "command": "pmset",
+    "seam": "BatteryJournal.runner / backend.run_cmd; parse_pmset_batt and battery_summary are text-only"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:136f44584c694de1",
+    "command": "sudo",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:2b868a2f3773f0e8",
+    "command": "sudo",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:4c8df13ddef8c85a",
+    "command": "sudo",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:5d4a9c4047529e4e",
+    "command": "sudo",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:9e95f2f544d41af9",
+    "command": "sudo",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:a50dbe7d9b4ffa57",
+    "command": "defaults",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:a50dbe7d9b4ffa57",
+    "command": "sudo",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/external_volume.py",
+    "locator": "prepare_plan:eee93aa4b0c6fd45",
+    "command": "sudo",
+    "seam": "none"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "<module>:24e5e1c2bbef5653",
+    "command": "sudo",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "<module>:3a778b0d07e1da60",
+    "command": "pmset",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "<module>:3a778b0d07e1da60",
+    "command": "sudo",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "<module>:541443a289d468bd",
+    "command": "pmset",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "<module>:559db711a9b0c2ad",
+    "command": "pmset",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "<module>:559db711a9b0c2ad",
+    "command": "sudo",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "admit_ac_powermode:b427feea4ddc1e26",
+    "command": "sudo",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "enter_high_power:6f605eba9a4a7f11",
+    "command": "sudo",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "observe_ac_powermode:533ead8587438c3e",
+    "command": "pmset",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/apple/powermode.py",
+    "locator": "restore_automatic:b802952a6d324fff",
+    "command": "sudo",
+    "seam": "runner parameter on observe/read/admit/enter/restore; module constants consumed through runner"
+  },
+  {
+    "file": "joulewise/align/r0_host.py",
+    "locator": "QuietGuard.check:502ee0a584ce0b0b",
+    "command": "launchctl",
+    "seam": "host_snapshot(run=...) / display_census(run=...)"
+  },
+  {
+    "file": "joulewise/align/r0_host.py",
+    "locator": "QuietGuard.check:ae17b9a737bf75ad",
+    "command": "launchctl",
+    "seam": "host_snapshot(run=...) / display_census(run=...)"
+  },
+  {
+    "file": "joulewise/align/r0_host.py",
+    "locator": "display_census:541443a289d468bd",
+    "command": "pmset",
+    "seam": "host_snapshot(run=...) / display_census(run=...)"
+  },
+  {
+    "file": "joulewise/align/r0_host.py",
+    "locator": "display_census:acb647b6f1798283",
+    "command": "pmset",
+    "seam": "host_snapshot(run=...) / display_census(run=...)"
+  },
+  {
+    "file": "joulewise/align/r0_host.py",
+    "locator": "host_snapshot:541443a289d468bd",
+    "command": "pmset",
+    "seam": "host_snapshot(run=...) / display_census(run=...)"
+  },
+  {
     "file": "joulewise/arm_readiness.py",
     "locator": "_histsem_rederive_pack_authentication:e1fd7f56a393b489",
     "command": "python-isolated",
@@ -172,6 +322,24 @@
     "locator": "run_bounded:7b1e179a988e46dd",
     "command": "kill",
     "seam": "make_probes / probes.run; popen parameter for child launch"
+  },
+  {
+    "file": "joulewise/cadence/kit.py",
+    "locator": "<module>:15487cb0637ddfa1",
+    "command": "pmset",
+    "seam": "CHECK_KINDS description string ('pmset powermode 0'); text for the checklist printout, never executed"
+  },
+  {
+    "file": "joulewise/cadence/kit.py",
+    "locator": "<module>:27e798274d67f50f",
+    "command": "kill",
+    "seam": "CHECK_KINDS description string ('sudo -n -l /bin/kill rc 0'); text only, the magistrate observes the rc"
+  },
+  {
+    "file": "joulewise/cadence/kit.py",
+    "locator": "<module>:27e798274d67f50f",
+    "command": "sudo",
+    "seam": "CHECK_KINDS description string ('sudo -n -l /bin/kill rc 0'); text only, the magistrate observes the rc"
   },
   {
     "file": "joulewise/cadence_looks/controls_metadata.py",
@@ -816,6 +984,72 @@
     "seam": "none"
   },
   {
+    "file": "scripts/cadence_legs_runner.py",
+    "locator": "main:541443a289d468bd",
+    "command": "pmset",
+    "seam": "parser default only; ProductionHost.display passes the configured bin to run_align_r1_smoke.display; mock and synthetic tests use FakeHost"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard.__enter__:a58036966e11acd8",
+    "command": "pmset",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard.__enter__:a85fa83ad08d332a",
+    "command": "pmset",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard:24e5e1c2bbef5653",
+    "command": "sudo",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard:31e7061a20797f91",
+    "command": "sudo",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard:3a778b0d07e1da60",
+    "command": "pmset",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard:3a778b0d07e1da60",
+    "command": "sudo",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard:541443a289d468bd",
+    "command": "pmset",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard:559db711a9b0c2ad",
+    "command": "pmset",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "PowerModeGuard:559db711a9b0c2ad",
+    "command": "sudo",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
+    "file": "scripts/cadence_r1_rehearsal.py",
+    "locator": "_terminate:24f91a0623bfec28",
+    "command": "sudo",
+    "seam": "PowerModeGuard(runner=...); patch module subprocess.run for _terminate"
+  },
+  {
     "file": "scripts/capture_t0_step.py",
     "locator": "_command_for_step:07935a92b5068149",
     "command": "sudo",
@@ -1056,6 +1290,24 @@
     "seam": "none"
   },
   {
+    "file": "scripts/launch_cadence_span.py",
+    "locator": "main:0ad70fd971de1688",
+    "command": "kill",
+    "seam": "parser default only (the desk launcher's own --kill-bin default); launch() passes it to the LaunchAgent wrapper; tests patch subprocess.run and never bootstrap"
+  },
+  {
+    "file": "scripts/launch_cadence_span.py",
+    "locator": "main:502ee0a584ce0b0b",
+    "command": "launchctl",
+    "seam": "parser default only (the desk launcher's own --launchctl-bin default); launch() passes it to the LaunchAgent wrapper; tests patch subprocess.run and never bootstrap"
+  },
+  {
+    "file": "scripts/launch_cadence_span.py",
+    "locator": "main:541443a289d468bd",
+    "command": "pmset",
+    "seam": "parser default only (the desk launcher's own --pmset-bin default); launch() passes it to the LaunchAgent wrapper; tests patch subprocess.run and never bootstrap"
+  },
+  {
     "file": "scripts/magistrate_watchdog.py",
     "locator": "reap_handoff:2bda9b4dfbabfdb1",
     "command": "kill",
@@ -1144,6 +1396,24 @@
     "locator": "<module>:e49f8318abcc4dc7",
     "command": "sudo",
     "seam": "none"
+  },
+  {
+    "file": "scripts/run_align_r1_smoke.py",
+    "locator": "ac_power:541443a289d468bd",
+    "command": "pmset",
+    "seam": "host_run is patched; production argv is the read-only -g batt getter"
+  },
+  {
+    "file": "scripts/run_align_r1_smoke.py",
+    "locator": "main:541443a289d468bd",
+    "command": "pmset",
+    "seam": "parser default only; display passes the configured bin to launcher.sleep_display; synthetic tests patch that helper"
+  },
+  {
+    "file": "scripts/run_align_r1_smoke.py",
+    "locator": "night_agents:502ee0a584ce0b0b",
+    "command": "launchctl",
+    "seam": "host_run is patched; production argv is the read-only launchctl list census"
   },
   {
     "file": "scripts/run_campaign.py",

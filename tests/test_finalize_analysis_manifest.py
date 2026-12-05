@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import multiprocessing
 import subprocess
 import sys
 import tempfile
@@ -257,6 +258,29 @@ if __name__ == "__main__":
 
 
 class Block5FinalizerContinuationTests(unittest.TestCase):
+    @unittest.skipUnless("fork" in multiprocessing.get_all_start_methods(), "requires multiprocessing fork")
+    def test_cached_finalization_fixture_survives_a_fork_worker(self):
+        # The fresh interpreter gives the fork only these two test caches.
+        script = """
+import multiprocessing
+from tests.b5_analysis import fixtures_s5 as fx
+
+def no_op():
+    pass
+
+roots = [fx.finalization_base()["root"], fx._finalization_case()["root"]]
+worker = multiprocessing.get_context("fork").Process(target=no_op)
+worker.start()
+worker.join(10)
+assert worker.exitcode == 0, worker.exitcode
+assert all(root.is_dir() for root in roots), roots
+"""
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=ROOT, capture_output=True,
+            text=True, check=False, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def argv(self, fixture, *, sidecar=False, indexed=False):
         values = [('prospective-manifest', fixture['prospective_path']), ('plan-tree', fixture['plan_tree_path']),
                   ('custody-root', fixture['root']), ('runs-root', fixture['runs_root']),

@@ -62,11 +62,16 @@ WITHHELD = ("no_dc_in_floor", "no_prefill_size", "dose_under_floor_at_k2")
 ISSUED_SETTINGS = {"hidden_tokens": (128, 256, 512), "recovery_s": 600, "gap_s": 60, "prefill_tokens": 2000}
 
 # Pinned writer 043b972f9. cadence/kit.py:173-175 generates the leg ID.
-# align/apple/cadence_leg.py:185-186 sets the run ID and
-# align/apple/workload.py:454-455 uses it for the episode and its clock.
-_LEG_TEXT = r"L0(?:0[1-9]|1[0-2])"
+# align/apple/cadence_leg.py:185-186 sets the configured run ID.
+# bundle.py:306-326 lowercases it for the bundle and run context.
+# align/apple/workload.py:454-455 uses the context ID for the episode and its clock.
+_LEG_NUMBER = r"0(?:0[1-9]|1[0-2])"
+_LEG_TEXT = rf"L{_LEG_NUMBER}"
 LEG_ID_PATTERN = re.compile(_LEG_TEXT)
-EPISODE_ID_PATTERN = re.compile(rf"cadence-{re.escape(KIT_ID)}-(?P<leg>{_LEG_TEXT})")
+_EPISODE_PREFIX = rf"cadence-{re.escape(KIT_ID)}-"
+NATIVE_EPISODE_ID_PATTERN = re.compile(rf"{_EPISODE_PREFIX}(?P<leg>l{_LEG_NUMBER})")
+# The frozen synthetic roster and episode records use uppercase leg suffixes.
+EPISODE_ID_PATTERN = re.compile(rf"{_EPISODE_PREFIX}(?P<leg>[Ll]{_LEG_NUMBER})")
 # cadence/ctl.py:265-274 binds the launch to cadence/queue.py:33,83-84,134-140.
 _QUEUE_PLAN_ID = r"cq-[a-z0-9][a-z0-9-]{2,40}-a[1-9]"
 SPAN_ID_PATTERN = re.compile(_QUEUE_PLAN_ID)
@@ -98,7 +103,7 @@ def require_identifier(value, pattern):
 
 def require_episode_identifier(value, leg_id=None, *, pattern=EPISODE_ID_PATTERN):
     match = require_identifier(value, pattern)
-    if leg_id is not None and match["leg"] != leg_id:
+    if leg_id is not None and match["leg"].upper() != leg_id:
         raise RosterIdentifierError("ROSTER_IDENTIFIER")
 
 
