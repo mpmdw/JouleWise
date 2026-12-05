@@ -72,9 +72,14 @@ do not return; the motivation keeps the ruling's two replacement sentences, verb
 moved to Appendix F.1 byte for byte. -->
 
 For the two phases of a request, the answer on this laptop has three parts and one caution. First, between sessions the result moved little. Over the primary session and three replication sessions the two model contrasts came to 146.63 to 147.38 J in decode and 101.67 to 102.05 J in prefill, a standard deviation of 0.25% and 0.16% of the mean, and each of the four phase energies had a between-session standard deviation under 0.2% of its mean (single-source in the replication block; Table 6). Second, the interval we report is much wider than that: ±1.6% to ±11% of a phase energy, because it carries recorded bounds on where a phase edge may lie within a power record and on drift, and those bounds are 19 to 29 times the statistical half-width (Tables 2 and S5). A difference between two models is reported as a direction only above a registered detection floor, which was 5% to 31% of the phase energy in the primary sessions. Each published floor was set by the clock-anchor timing bound and not by run-to-run repeatability; the repeatability-only floors were 0.591 to 0.945 J (Section 6.3). The 8B model's floors were 1.69 to 3.23 J lower in the replication sessions, a difference the registered rule does not explain (single-source; Section 6.8). The registered condition for the stronger statement, that timing attribution dominates the detection floor, needed twelve ratios of at least 2; three were below 2, and we make neither that statement nor its opposite (Section 6.4). Third, the rails are the smaller part of what the laptop draws: in a registered descriptive cross-check they held 0.36 to 0.38 of the energy a request added at the DC input plus the battery term (Section 3.4). The caution is that the one comparison registered for the phases was an easy one. The 8B model's phase energy exceeded the 1.7B model's by 14.4 times the floor in decode and 11.5 times in prefill, so the registered rule was never exercised near its threshold, and no independent instrument checked the phase split (Section 9; Appendix C, Phase attribution).
-<!-- RL-246 §2.2, verbatim. The derived figures (±1.6% to ±11%, 19 to 29 times, 5% to 31%, 0.25% and 0.16%,
-under 0.2%, 14.4 and 11.5) are rows of Table S10 (Appendix H); the quoted ranges are listed under it with their
-sources. The preview repeats no b5 or b6 site verbatim (scaffold item P). -->
+(Derived from Tables 2, 3, 5, 6 and S5; Table S10.)
+<!-- RL-246 §2.2, verbatim, on the line above that one. The derived figures (±1.6% to ±11%, 19 to 29 times, 5% to 31%,
+0.25% and 0.16%, under 0.2%, 14.4 and 11.5) are rows of Table S10 (Appendix H); the quoted ranges are listed under
+it with their sources. The preview repeats no b5 or b6 site verbatim (scaffold item P). The line after the preview,
+in the same paragraph, is RL-246 §1.5 (b)'s first-use label, "(derived from Tables …; Table S10)" (RLD:30754): the
+preview is the body's first use of those figures, and its fixed text cannot carry the label inside it (round 3 on
+PR #1030, gate item 1). Tables 2 (±1.6% to ±11%), 3 and 2 (5% to 31%), 5 and 3 (14.4 and 11.5), 6 (0.25% and
+0.16%; under 0.2%) and S5 (19 to 29 times), as the rows of Table S10 name them. -->
 
 ⟨R-N1⟩ ⟨R-P2⟩
 <!-- RL-246 §2.2, the two markers, which are instructions and not fill sites. ⟨R-N1⟩: only if N1's record is on
@@ -489,7 +494,9 @@ computed). Line numbers are of docs/paper/paper1/paper1.md at the condensation b
 (d) Registered outside-processor rule, second replication contrast session, decode: Source: line 1776, r2-gamma decode.
 (d) Registered outside-processor rule, second replication contrast session, prefill (2,048): Source: line 1776, r2-gamma 2,048-token prefill.
 (d) Registered outside-processor rule, third replication contrast session, decode: Source: line 1776, r3-gamma decode.
-(d) Registered outside-processor rule, third replication contrast session, prefill (2,048): Source: line 1776, r3-gamma 2,048-token prefill: "not computed (below registered minimum; n = 0)". -->
+(d) Registered outside-processor rule, third replication contrast session, prefill (2,048): Source: line 1776, r3-gamma 2,048-token prefill: "not computed (below registered minimum; n = 0)".
+The sentence under the table: its "within 0.1 J" is the tolerance RL-246 §7.1 fixes in that sentence (RLD:30969), not a
+computed value; Appendix H.11 says so in print (round 3 on PR #1030, gate item 2). -->
 
 *Table 19. The two contrasts, Qwen3-8B minus Qwen3-1.7B gross phase energy per request, M3 Max / MLX / powermetrics SoC rails, under four exclusion regimes, one session per row; every value is copied from where this paper prints it. (a) The registered primary analysis (Table 5). (b) The primary session with the load-correlated exclusions not applied: the registered pipeline refused this line, and the second implementation's value may stand only beside that refusal statement and rows (a); it is uncompared and carries no word. (c) The three counting replication contrast sessions under the replication's rules (Tables 6 and 6a). (d) The registered outside-processor rule applied to the replication sessions, as in that labelled line of Appendix H.8; no registered word exists under it. (Appendix C, Phase attribution.)*
 <!-- RL-246 §7.1, built from printed values only; nothing was computed. Each row cites its source line at the
@@ -549,6 +556,10 @@ The replication words were "replicated" for decode and
 **What the replication shows.** *Between sessions.* In 7 of the 12 cross-session comparisons the contrast session and its paired floor session differ by more than their statistical half-widths. All six comparisons for the 8B model do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary block: −0.422 J for decode, which differed, and −0.261 J for prefill, which agreed); one of the six for the 1.7B model does (+0.372 J). The sign is the same in every 8B comparison of both blocks. Pack, position in the round and session are confounded in these comparisons, so we report the consistent sign and do not attribute it; we did not test a cause. The 8B differences are 0.2% to 0.4% of the phase energy and the 1.7B one 1.4%; all are far inside every decision interval, and the two separately collected cells are not differenced into any claim.
 
 *Floors.* The replication's 8B absolute floors (6.95 to 7.79 J for decode, 6.75 to 7.14 J for prefill) are 1.69 to 3.23 J below the primary block's (10.18 and 8.83 J in Table 6, where floors round to nearest). The calibration-acceptance difference between the blocks accounts for at most 0.175 J of that. The rest is a difference between sessions that the registered rule does not explain, and it is the reason the between-session summary is printed for the replication sessions alone as well.
+(Appendix C, Phase attribution.)
+<!-- RL-246 §1.2 label for the replication paragraph that §4.3 (j) edited (round 3 on PR #1030, gate item 1). It
+follows the whole b6-rendered text P1-B6-SHOWS, which runs from "**What the replication shows.**" through the end of
+the *Floors.* paragraph (fill_check_b6.py fill_shows), so that text still occurs once, unchanged. -->
 
 In every replication pairing the dominance branch was B, and which components failed changed from session to session (Appendix H.8).
 
@@ -1192,6 +1203,12 @@ absolute and comparative floors, dominance, contrast, NEG-8, attribution, Holm, 
 ("Independent synthetic inputs ... no repository estimator imports"); imports of scripts/independent_recompute_b5.py
 are standard-library modules only. Run on 2026-12-04 at this PR's base: "Ran 30 tests ... OK". -->
 
+The 30 cases are the worked examples E1 to E19 and S1 to S11, one test each, as the test module's docstring lists them ("Every E1-E19 and S1-S11 worked arithmetic acceptance case").
+<!-- Round 3 on PR #1030, gate item 2 (gate §6, head line 1182: no inventory for the 30 cases). Source: the FACT A01
+comment above, which prints the docstring and the run's "Ran 30 tests ... OK" of 4 December 2026;
+docs/run_reports/2026-12-04-paper1-release-timeline.md, T2. The writer re-ran the module at this head (round-3 run
+report). -->
+
 
 ## References
 
@@ -1820,6 +1837,15 @@ windows"); paper-audit C-7 dates the agent's ownership of arming from item 181. 
 ## Appendix F. Instrument and method in full
 
 This appendix holds, byte for byte and in their original order, the parts of Sections 1.1, 3 and 4 that the condensation moved out of the main text (Appendix E.0). Each subsection names the main-text section it continues. Worked synthetic examples, derivations and design rationale remain in Appendix D.
+
+**Hardware entry (Section 3.1).** One Apple M3 Max laptop, model identifier Mac15,9, with 128 GB of unified memory, on its 140 W mains adapter, as Section 3.1 describes it; this entry adds no value to that section.
+<!-- Round 3 on PR #1030, gate item 2: the Sol 6.2 gate found no supplement hardware entry for "128 GB of unified
+memory" (gate §6, head line 151). Every value here is Section 3.1's, inherited unchanged from the condensation base
+(acc7498e4 line 281). Prints outside this manuscript: RL-155 F1, "which only the 128 GB machine can close" of the
+measurement laptop (RLD:14266); docs/registrations/difficulty_pack_v2.md §2, "One Apple M3 Max laptop with 128 GB of
+memory"; docs/paper/protocol/first-use-audit-ledger.md, row "Apple M3 Max / 128 GB unified memory". The writer
+opened no session record or identity pin (custody); the lead can compare this entry with a session's identity pin when
+filling P1-ID-OS. -->
 
 ### F.1 The two phases and the sampler (Section 1.1)
 
@@ -2615,6 +2641,15 @@ committed to that branch before anyone opened its numbers." (RLD:30158). No read
 30159). Every read that began is then listed after these sentences, with its date and status
 (OUTLOOK-INCLUSION-SHELLS.md §4). -->
 
+**Design counts of the second configuration (Section 10).** The counts that Section 10 gives are the design of the separately registered study, as the research lead's rulings fixed them: 36 planned idle-noise runs (RL-181; RL-243, amending RL-240); a positive control of twelve runs (RL-197); hidden decoding of 128, 256 and 512 tokens (RL-151, held by RL-197); and a single-core burn of 10, 30 and 90 s (RL-149 §2.5). RL-230 §3.6 fixes the Section 10 sentence that prints them.
+<!-- Round 3 on PR #1030, gate item 2 (gate §6, head line 1062: no same-study support for 36, 12, 128/256/512 and
+10/30/90 s). Sources, each a print of the research lead's log: 36 planned positions, RL-181 (RLD:19434), and "36
+planned runs with the model loaded and the machine idle for 600 s", RL-243 amending RL-240 (RLD:29830); twelve
+conditionless legs with 128, 256 and 512 hidden tokens and a 10, 30 and 90 s burn, RL-197's fixed text (RLD:23816,
+23919); doses 128, 256 and 512, two legs each, RL-151 (RLD:13438); one core for 10, 30 and 90 s, RL-149 §2.5
+(RLD:12541); the absent form S-7 that Section 10 prints, RL-230 §3.6 (RLD:28753). These are design counts; that the
+runs were collected is the lead's check of public RUN_STATE before print (Section 10's comment). -->
+
 ### G.7 The second implementation in full (Section 5.7)
 
 The primary block's **independent recomputation** checks core arithmetic from raw power records using separate
@@ -3268,6 +3303,16 @@ Table S10 gives every figure in this paper that is arithmetic on values the pape
 from the operands it names in this file and reports a mismatch as an error. -->
 
 Ranges quoted in the abstract, the introduction, Section 9 and the conclusion without arithmetic, with their sources: 26.25 to 198.36 J per request, the smallest and largest of the four cell means of Table 2; 5.77 to 10.18 J, the smallest and largest of the four floor gates of Table 3; 0.591 to 0.945 J, the smallest and largest of the four absolute point floors printed under Table 3 (Appendix H.3); 0.36 to 0.38, the smallest and largest of the four medians of Table S1 for the two measured models, at two decimals; 146.63 to 147.38 J and 101.67 to 102.05 J, the four sessions' decode and prefill contrasts of Table 6; and 1.69 to 3.23 J, the differences between the replication's and the primary block's 8B floors that Section 6.8 prints from Table 6.
+
+Three other figures in the main text are neither rows of Table S10 nor ranges quoted from a table. *0.59 to 1.01 J* (Section 6.3): the four absolute-form repeatability-only floors, the denominators of Table 4, with the small-sample guard of Appendix D.4 applied and before the drift allowance; the sentence is RL-70's, its two ends are rendered from ledger rows, and this paper does not print the four guarded values. *0.2% to 0.4% and 1.4%* (Section 6.8): for the six 8B comparisons and the one 1.7B comparison that differs, |G − F| ÷ F × 100 to one decimal, rounded to nearest, where G − F is the difference that the cross-session consistency line of Appendix H.8 prints and F is the paired floor session's reported phase energy (Table 6); they are rendered with the rest of that paragraph from the unrounded session values. *Within 0.1 J* (the sentence under Table 19): a tolerance that RL-246 §7.1 fixed in that sentence before the table was built, not a computed value; the estimates it compares are Table 19's rows (c) and (d). (Appendix C, Phase attribution.)
+<!-- Round 3 on PR #1030, gate item 2 (Sol 6.2 gate of 35bd39d07, §6). No value here is new; each is printed where
+named. 0.59 to 1.01 J: RL-70 (2) fixes the sentence (RLD:3714-3718); fill_check_b5.py FLOOR_CLASS renders the two ends
+from ledger rows r284 (lo) and r285 (hi); Table 3's values add the drift allowance, so they are not these. 0.2% to 0.4%
+and 1.4%: fill_check_b6.py fill_shows (P1-B6-SHOWS) computes |delta_j| / F_j x 100, one decimal, ROUND_HALF_UP, over
+the GAMMA sessions' cross_session quantities; F_j is the floor-side reported mean_j and delta_j = G - F
+(scripts/independent_recompute_b5.py cross_window). They are a b6 site, not arithmetic on printed values, so they are
+not S10 rows (RL-246 §1.5, last sentence: a quantity not computed from printed values needs a ledger row and a site).
+0.1 J: RL-246 §7.1 (RLD:30969). -->
 
 ## Appendix I. BYTES in full
 
@@ -4263,6 +4308,13 @@ what another counter or stack would have to re-establish. "Below" refers to the 
 **Calibration coverage is a design rationale.** The 59-pulse maximum is a 95/95 bound only if pulse displacements
 are independent and identically distributed; pulses of one capture are not, and empirical coverage was not
 established.
+
+**The phase-edge check N1 (design entry for Section 9).** N1 is a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack. Its registration, `docs/registrations/n1_edge_v1.md`, reached the project's main branch on 4 December 2026, and its §8 fixes the parenthesis, the absent forms and the label that Section 9 prints. The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's own average first-kind timing bounds from Table S5, borrowed as a yardstick. N1 was registered before any N1 run.
+<!-- Round 3 on PR #1030, gate item 2 (gate §6: no N1 design entry for the 1 s pause and the 4 December 2026 date).
+Sources: the parenthesis is docs/registrations/n1_edge_v1.md §8.4 verbatim; the last three sentences are its §8.1
+label lines, which RL-238 item 11 requires wherever N1 is named (RLD:29800; RL-246 §1.3 item 11). PR #1008 merged the
+registration at 2026-12-05T00:25:22Z, 16:25 PST on 4 December 2026 (merge f353da586; public PR metadata). No N1 state
+is stated here; Section 9's absent form carries it and is re-checked at print. -->
 
 **Counter gain.** The rail energies are on the sampler's own scale, whose gain was not checked against an external
 instrument at the rail boundary. The Part 1 cross-check, the meter's energy plus the battery term (the meter's
