@@ -185,6 +185,9 @@ def blank(text):
     return re.sub(r"[^\n]", " ", text)
 
 
+SECTION_ANCHOR = re.compile(r"""<a\s+id\s*=\s*(["'])paper-section-(\d+(?:\.\d+)*)\1\s*>\s*</a>""")
+
+
 def visible(text):
     for pattern in (COMMENT, FENCE, build_fill_index.PAT):
         text = pattern.sub(lambda match: blank(match[0]), text)
@@ -637,7 +640,8 @@ def prose_findings(documents, redact_numbers=True, pending_pr_tables=None):
     excluded = set()
     pending = {**(pending_pr_tables or {}), **fill_tables(documents)}
     for name, lines in sources.items():
-        for start, stop, title in sections(lines):
+        spans = list(sections(lines))
+        for start, stop, title in spans:
             if name == MANUSCRIPT and re.match(
                     r"^(?:(?:\d+\.?\s+)?(?:abstract|introduction|conclusions?))(?:$|[ :–—])", title, re.I):
                 summaries.update((name, i) for i in range(start + 1, stop))
@@ -645,6 +649,14 @@ def prose_findings(documents, redact_numbers=True, pending_pr_tables=None):
                 excluded.update((name, i) for i in range(start + 1, stop))
             if ident := section_id(title):
                 targets["section", ident].append((name, start, range(start + 1, stop)))
+        # An empty anchor the PDF builder links "Section N" to (docs/paper/build/paper_pdf.py, HTML_ANCHOR and
+        # label("section", N)) is that section's target here too, inside the section that holds it. RL-246 §1.0 item
+        # 3 moves #998's Section 6.9 into Appendix H and keeps E.0's dated clause naming it byte for byte; the anchor
+        # keeps that clause's reference live, and a later heading with the same number is a duplicate, as in the build.
+        for i, line in enumerate(lines):
+            if match := SECTION_ANCHOR.fullmatch(line.strip()):
+                start, stop = max(((a, b) for a, b, _ in spans if a < i < b), default=(i, i + 1))
+                targets["section", match[2]].append((name, i, range(start + 1, stop)))
         assigned = set()
         for i, kind, ident in captions(lines):
             rows = table_lines(lines, i, assigned) if kind == "table" else range(0)
@@ -709,6 +721,179 @@ def prose_findings(documents, redact_numbers=True, pending_pr_tables=None):
                 source = "the cited table or section" if scoped else "the body or supplement"
                 yield Finding("warning", "summary-number", name, i + 1, column,
                               f"{shown} has no same-precision match with the same units in {source}")
+
+
+# Table S10 (RL-246 §1.5): arithmetic on printed values. One recipe per row, keyed by its Quantity cell; each reads
+# the operands from the tables the row names, as printed, and the row's Values must equal the result at the precision
+# each value prints. The cells run 1.7B decode, 1.7B prefill, 8B decode, 8B prefill.
+S10_CELLS = (("Qwen3-1.7B", "decode"), ("Qwen3-1.7B", "prefill (2,048)"),
+             ("Qwen3-8B", "decode"), ("Qwen3-8B", "prefill (2,048)"))
+SUBTABLE = re.compile(r"^\*\*[A-Z]+ \((?P<label>[^()]*)\)\.\*\*\s*$")
+DECIMAL = re.compile(r"[-+−]?\d+(?:\.\d+)?")
+
+
+def caption_tables(lines, ident):
+    """Rows above the caption of Table ident, as header-keyed dicts, with the label of any bold sub-table head."""
+    caption = next((i for i, kind, found in captions(lines) if kind == "table" and found == ident), None)
+    if caption is None:
+        return None
+    start = caption
+    while start > 0 and (not lines[start - 1].strip() or lines[start - 1].lstrip().startswith("|")
+                         or SUBTABLE.match(lines[start - 1])):
+        start -= 1
+    found, label, block = [], "", []
+    for line in [*lines[start:caption], ""]:
+        if line.lstrip().startswith("|"):
+            block.append(table_row(line))
+            continue
+        if block:
+            header, *body = block
+            found.extend((label, dict(zip(header, cells))) for cells in body
+                         if not set("".join(cells)) <= set("-: "))
+            block = []
+        if match := SUBTABLE.match(line):
+            label = match["label"]
+    return found, caption
+
+
+def decimals(text):
+    return [(float(token.replace("−", "-")), len(token.partition(".")[2])) for token in DECIMAL.findall(text)]
+
+
+def agrees(value, printed, places):
+    return abs(value - printed) <= 0.5 * 10 ** -places + 1e-9
+
+
+def table_s10_findings(name, text):
+    lines = visible(text).splitlines()
+    s10 = caption_tables(lines, "S10")
+    if s10 is None:
+        return
+    rows, caption = s10
+
+    def fail(message):
+        return Finding("error", "table-s10", name, caption + 1, 1, message)
+
+    def by_cell(ident, *columns):
+        table = caption_tables(lines, ident)
+        if table is None:
+            raise LookupError(f"Table {ident} is missing")
+        found = {(row.get("Model"), row.get("Phase")): row for _, row in table[0]}
+        values = []
+        for cell in S10_CELLS:
+            row = found.get(cell)
+            if row is None:
+                raise LookupError(f"Table {ident} has no row for {' '.join(cell)}")
+            values.append(tuple(row[column] for column in columns))
+        return values
+
+    def table6(sub, quantity, column):
+        table = caption_tables(lines, "6")
+        if table is None:
+            raise LookupError("Table 6 is missing")
+        for label, row in table[0]:
+            if label.startswith(sub) and row.get("Quantity") == quantity:
+                key = next((k for k in row if k.startswith(column)), None)
+                if key:
+                    return row[key]
+        raise LookupError(f"Table 6 has no {quantity} row under {sub}")
+
+    def summary(sub, quantity):
+        mean, sd = decimals(table6(sub, quantity, "Between-session summary").partition(":")[2])[:2]
+        return mean[0], sd[0]
+
+    def number(text):
+        return decimals(text)[0][0]
+
+    def interval_over_mean():
+        return [(number(hi_lo.split(",")[1]) - number(hi_lo.split(",")[0])) / 2 / number(m) * 100
+                for m, hi_lo in by_cell("2", "Mean energy (J)", "Interval (J)")]
+
+    def bounds_over_h():
+        return [number(b) / number(h) for h, b in by_cell("S5", "h (J)", "B (J)")]
+
+    def floor_over_mean():
+        gates = by_cell("3", "Floor gate (J)")
+        means = by_cell("2", "Mean energy (J)")
+        return [number(g) / number(m) * 100 for (g,), (m,) in zip(gates, means)]
+
+    def contrast_sd_over_mean():
+        return [sd / mean * 100 for mean, sd in (summary("contrast", f"d̄, {phase} (J)")
+                                                  for phase in ("decode", "prefill (2,048)"))]
+
+    def phase_sd_over_mean():
+        return [sd / mean * 100 for mean, sd in (summary(model, f"Mean energy, {phase} (J)")
+                                                  for model, phase in S10_CELLS)]
+
+    def contrast_over_gate():
+        table = caption_tables(lines, "5")
+        if table is None:
+            raise LookupError("Table 5 is missing")
+        contrasts = {row.get("Contrast (8B − 1.7B)"): number(row["d̄ (J)"]) for _, row in table[0]}
+        gates = dict(zip(S10_CELLS, (number(g) for (g,) in by_cell("3", "Floor gate (J)"))))
+        return [contrasts[phase] / max(gates["Qwen3-1.7B", phase], gates["Qwen3-8B", phase])
+                for phase in ("decode", "prefill (2,048)")]
+
+    def rails_over_dc():
+        means = [number(m) for (m,) in by_cell("2", "Mean energy (J)")]
+        whole = [number(table6(model, f"Whole-machine energy per phase, {phase} (J)", "Primary"))
+                 for model, phase in S10_CELLS]
+        return [m / w for m, w in zip(means, whole)]
+
+    recipes = {
+        "Interval half-width over the mean": interval_over_mean,
+        "Recorded bounds over statistical half-width": bounds_over_h,
+        "Detection floor over the mean": floor_over_mean,
+        "Between-session standard deviation of a contrast over its mean": contrast_sd_over_mean,
+        "Between-session standard deviation of a phase energy over its mean": phase_sd_over_mean,
+        "Contrast over its floor gate": contrast_over_gate,
+        "Rails over DC input, gross, per phase, primary block": rails_over_dc,
+    }
+    if not rows:
+        yield fail("Table S10 has no rows")
+    for _, row in rows:
+        quantity = row.get("Quantity", "")
+        recipe = recipes.get(quantity)
+        if recipe is None:
+            yield fail(f"Table S10 row {quantity!r} has no recompute recipe")
+            continue
+        try:
+            computed = recipe()
+        except (LookupError, ValueError, IndexError, ZeroDivisionError) as exc:
+            yield fail(f"Table S10 row {quantity!r} cannot read its operands: {exc}")
+            continue
+        printed = decimals(re.sub(r"\([^()]*\)", " ", row.get("Values", "")))
+        if len(printed) != len(computed) or not all(
+                agrees(value, shown, places) for value, (shown, places) in zip(computed, printed)):
+            yield fail(f"Table S10 row {quantity!r}: Values do not equal the arithmetic on the operands it names")
+            continue
+        if quantity.startswith("Between-session standard deviation of a contrast"):
+            pairs = re.findall(r"(\d+(?:\.\d+)?)\s*÷\s*(\d+(?:\.\d+)?)", row.get("Formula and operands", ""))
+            named = [(f"{sd:g}", f"{mean:g}") for mean, sd in (summary("contrast", f"d̄, {phase} (J)")
+                                                               for phase in ("decode", "prefill (2,048)"))]
+            if [(f"{float(a):g}", f"{float(b):g}") for a, b in pairs] != named:
+                yield fail(f"Table S10 row {quantity!r}: the operands it prints are not Table 6's")
+        quoted = row.get("Quoted as", "")
+        shown = decimals(quoted)
+        values = [value for value, _ in printed]
+        if " to " in quoted and len(shown) == 2:
+            ends = (min(values), max(values))
+            if not all(agrees(end, value, places) for end, (value, places) in zip(ends, shown)):
+                yield fail(f"Table S10 row {quantity!r}: the quoted range is not the range of its Values")
+        elif " and " in quoted and len(shown) == len(values):
+            if not all(agrees(value, quote, places) for value, (quote, places) in zip(values, shown)):
+                yield fail(f"Table S10 row {quantity!r}: the quoted values are not its Values")
+        elif "under" in quoted and len(shown) == 1:
+            if not max(values) < shown[0][0]:
+                yield fail(f"Table S10 row {quantity!r}: a Value is not under the quoted bound")
+        if quantity.startswith("Rails over DC input"):
+            try:
+                shares = [share for (share,) in by_cell("18", "Rails' share")]
+            except LookupError as exc:
+                yield fail(f"Table S10 row {quantity!r}: {exc}")
+            else:
+                if [number(share) for share in shares] != values:
+                    yield fail(f"Table S10 row {quantity!r}: Table 18's rails' shares are not its Values")
 
 
 def git(root, *args, binary=False):
@@ -842,6 +1027,7 @@ def collect(root, revision, redact_numbers, pin, ruling_text, pr_numbers=()):
         *citation_findings({**manuscript, INDEX: checked}, ruling_text.decode("utf-8"), is_commit,
                            later_ruling_lookup(root, pin, ruling_text)),
         *prose_findings(manuscript, redact_numbers, upcoming_tables(root, pr_numbers)),
+        *(table_s10_findings(MANUSCRIPT, documents[MANUSCRIPT]) if MANUSCRIPT in documents else ()),
     ]
 
 

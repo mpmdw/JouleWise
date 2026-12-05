@@ -268,6 +268,176 @@ class ProseTests(unittest.TestCase):
         )
 
 
+S10_PAPER = md("""
+    ## 6. Results
+
+    | Model | Phase | Mean energy (J) | Interval (J) |
+    |---|---|---|---|
+    | Qwen3-1.7B | decode | 10.00 | [9.00, 11.00] |
+    | Qwen3-1.7B | prefill (2,048) | 20.00 | [19.00, 21.00] |
+    | Qwen3-8B | decode | 40.00 | [39.00, 41.00] |
+    | Qwen3-8B | prefill (2,048) | 50.00 | [49.00, 51.00] |
+
+    *Table 2. Synthetic phase energies.*
+
+    | Model | Phase | Floor gate (J) |
+    |---|---|---|
+    | Qwen3-1.7B | decode | 1.00 |
+    | Qwen3-1.7B | prefill (2,048) | 2.00 |
+    | Qwen3-8B | decode | 2.00 |
+    | Qwen3-8B | prefill (2,048) | 4.00 |
+
+    *Table 3. Synthetic floors.*
+
+    | Contrast (8B − 1.7B) | d̄ (J) |
+    |---|---|
+    | decode | 30.00 |
+    | prefill (2,048) | 30.00 |
+
+    *Table 5. Synthetic contrasts.*
+
+    | Model | Phase | Rails' share |
+    |---|---|---|
+    | Qwen3-1.7B | decode | 0.50 |
+    | Qwen3-1.7B | prefill (2,048) | 0.50 |
+    | Qwen3-8B | decode | 0.50 |
+    | Qwen3-8B | prefill (2,048) | 0.50 |
+    <!-- a comment between a table and its caption is masked -->
+
+    *Table 18. Synthetic shares.*
+
+    ## Appendix H. Supplement
+
+    **ALPHA (Qwen3-1.7B).**
+
+    | Quantity | Primary | Between-session summary (n sessions): mean, standard deviation |
+    |---|---|---|
+    | Mean energy, decode (J) | 10.00 | 4 sessions: 10.00, 0.010 |
+    | Mean energy, prefill (2,048) (J) | 20.00 | 4 sessions: 20.00, 0.020 |
+    | Whole-machine energy per phase, decode (J) | 20.00 | 4 sessions: 20.01, 0.010 |
+    | Whole-machine energy per phase, prefill (2,048) (J) | 40.00 | 4 sessions: 40.01, 0.010 |
+
+    **BETA (Qwen3-8B).**
+
+    | Quantity | Primary | Between-session summary (n sessions): mean, standard deviation |
+    |---|---|---|
+    | Mean energy, decode (J) | 40.00 | 4 sessions: 40.00, 0.040 |
+    | Mean energy, prefill (2,048) (J) | 50.00 | 4 sessions: 50.00, 0.100 |
+    | Whole-machine energy per phase, decode (J) | 80.00 | 4 sessions: 80.01, 0.010 |
+    | Whole-machine energy per phase, prefill (2,048) (J) | 100.00 | 4 sessions: 100.01, 0.010 |
+
+    **GAMMA (contrast, Qwen3-8B − Qwen3-1.7B).**
+
+    | Quantity | Primary | Between-session summary (n sessions): mean, standard deviation |
+    |---|---|---|
+    | d̄, decode (J) | 30.00 | 4 sessions: 30.00, 0.300 |
+    | d̄, prefill (2,048) (J) | 30.00 | 4 sessions: 30.00, 0.600 |
+
+    *Table 6. Synthetic sessions.*
+
+    | Model | Phase | h (J) | B (J) |
+    |---|---|---|---|
+    | Qwen3-1.7B | decode | 0.10 | 2.00 |
+    | Qwen3-1.7B | prefill (2,048) | 0.20 | 3.00 |
+    | Qwen3-8B | decode | 0.40 | 4.00 |
+    | Qwen3-8B | prefill (2,048) | 0.50 | 6.00 |
+
+    *Table S5. Synthetic interval components.*
+
+    | Quantity | Formula and operands | Values | Quoted as |
+    |---|---|---|---|
+    | Interval half-width over the mean | (upper − lower) ÷ 2 ÷ m, Table 2 | 10%, 5.0%, 2.5%, 2.0% | ±2.0% to ±10% |
+    | Recorded bounds over statistical half-width | B ÷ h, Table S5 | 20.0, 15.0, 10.0, 12.0 | 10 to 20 times |
+    | Detection floor over the mean | floor gate ÷ m, Tables 3 and 2 | 10%, 10%, 5.0%, 8.0% | 5% to 10% |
+    | Between-session standard deviation of a contrast over its mean | Table 6, four sessions: 0.300 ÷ 30.00, 0.600 ÷ 30.00 (computed and compared) | 1.0% (decode), 2.0% (prefill) | 1.0% and 2.0% |
+    | Between-session standard deviation of a phase energy over its mean | Table 6, four sessions (single-source) | 0.10%, 0.10%, 0.10%, 0.20% | "under 0.3%", with the label |
+    | Contrast over its floor gate | d̄ ÷ the larger floor gate of its two sides, Tables 5 and 3 | 15.0 (decode), 7.50 (prefill) | 15.0 and 7.50 times |
+    | Rails over DC input, gross, per phase, primary block | m ÷ whole-machine energy, Tables 2 and 6 | 0.50, 0.50, 0.50, 0.50 | Table 18 only |
+
+    *Table S10. Synthetic derived figures.*
+""")
+
+
+class SectionAnchorTests(unittest.TestCase):
+    PAPER = """
+        ## 6. Results
+        ### 6.8 Replication
+
+        ## Appendix E. Timeline
+        ### E.0 Changes to this manuscript after the primary release
+        On 1 December a new Section 6.9 was added.
+
+        ## Appendix H. Part 1 in full
+        ### H.9 What Part 1 establishes
+        %s
+        Six statements.
+    """
+
+    def found(self, anchor, extra=""):
+        paper = md(self.PAPER % anchor + extra)
+        return [(f.level, f.code, f.line) for f in checker.prose_findings({"paper1.md": paper})]
+
+    def test_builder_anchor_is_the_section_target(self):
+        found = self.found('<a id="paper-section-6.9"></a>')
+        self.assertNotIn("unresolved-reference", [code for _, code, _ in found])
+        self.assertEqual([f for f in found if f[2] == 10], [])  # the anchor itself is in sequence after 6.8
+
+    def test_without_the_anchor_the_reference_is_unresolved(self):
+        self.assertIn(("error", "unresolved-reference", 6), self.found(""))
+
+    def test_a_heading_with_the_anchored_number_is_a_duplicate(self):
+        found = self.found('<a id="paper-section-6.9"></a>', "\n### 6.9 N1\n")
+        self.assertIn("section-duplicate", [code for _, code, _ in found])
+
+    def test_only_an_empty_section_anchor_counts(self):
+        found = self.found('<a id="paper-table-6.9"></a>')
+        self.assertIn(("error", "unresolved-reference", 6), found)
+
+
+class TableS10Tests(unittest.TestCase):
+    def findings(self, paper):
+        return [(f.code, f.message) for f in checker.table_s10_findings("paper1.md", paper)]
+
+    def test_rows_recompute_from_the_tables_they_name(self):
+        self.assertEqual(self.findings(S10_PAPER), [])
+        self.assertEqual(self.findings(S10_PAPER.replace("*Table S10.", "*Table S11.")), [])
+
+    def test_each_mismatch_is_an_error_on_its_row(self):
+        cases = {
+            "| 10%, 5.0%, 2.5%, 2.0% |": ("| 10%, 5.0%, 2.6%, 2.0% |", "Interval half-width over the mean", "Values"),
+            "| Qwen3-8B | prefill (2,048) | 0.50 | 6.00 |": (
+                "| Qwen3-8B | prefill (2,048) | 0.50 | 6.10 |", "Recorded bounds", "Values"),
+            "| ±2.0% to ±10% |": ("| ±2.0% to ±11% |", "Interval half-width over the mean", "quoted range"),
+            "0.300 ÷ 30.00, 0.600": ("0.310 ÷ 30.00, 0.600", "contrast over its mean", "operands it prints"),
+            "| 30.00 | 4 sessions: 30.00, 0.600 |": (
+                "| 30.00 | 4 sessions: 30.00, 0.700 |", "contrast over its mean", "Values"),
+            "4 sessions: 50.00, 0.100": ("4 sessions: 50.00, 0.110", "phase energy over its mean", "Values"),
+            '"under 0.3%"': ('"under 0.2%"', "phase energy over its mean", "not under"),
+            "| 15.0 and 7.50 times |": ("| 15.0 and 7.40 times |", "Contrast over its floor gate", "quoted values"),
+            "| Qwen3-8B | prefill (2,048) | 0.50 |\n": (
+                "| Qwen3-8B | prefill (2,048) | 0.51 |\n", "Rails over DC input", "Table 18"),
+            "| Whole-machine energy per phase, decode (J) | 80.00 |": (
+                "| Whole-machine energy per phase, decode (J) | 81.00 |", "Rails over DC input", "Values"),
+        }
+        for old, (new, row, words) in cases.items():
+            with self.subTest(old=old):
+                self.assertEqual(S10_PAPER.count(old), 1)
+                found = self.findings(S10_PAPER.replace(old, new))
+                self.assertEqual(len(found), 1, found)
+                self.assertEqual(found[0][0], "table-s10")
+                self.assertIn(row, found[0][1])
+                self.assertIn(words, found[0][1])
+
+    def test_unknown_rows_and_missing_operand_tables_fail(self):
+        unknown = S10_PAPER.replace("| Contrast over its floor gate |", "| Contrast over its gate |")
+        self.assertEqual([code for code, _ in self.findings(unknown)], ["table-s10"])
+        self.assertIn("no recompute recipe", self.findings(unknown)[0][1])
+        missing = S10_PAPER.replace("*Table S5. Synthetic interval components.*", "Interval components.")
+        found = self.findings(missing)
+        self.assertEqual(len(found), 1)
+        self.assertIn("Table S5 is missing", found[0][1])
+
+
 class FillTests(unittest.TestCase):
     def test_generated_index_covers_variants_supplements_and_repeated_sites(self):
         names = build_fill_index.input_names(
