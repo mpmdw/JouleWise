@@ -17,6 +17,7 @@
   "_inst01_hosted_observation_2026_12_01": "tests.contracts.description_looks.test_inst01_*: one hosted observation each, MODULE PASS or FAIL seconds from PR 986 ci run 46632034566 (ubuntu-latest, Python 3.13). The frozen PR 868 description suite is cut to its lm-inst-01 cases and the two large modules into hash-stable parts. test_inst01_builder is 40.0 s by estimate: it gained cases after that run (13.2 s for 34 of them). test_inst01_registered (fix round 1, 2026-12-01) is 90.0 s by estimate from a 65 s local run of its 47 cases, raised to 100.0 s in build round 4 (2026-12-03: 76 cases, 85 s locally, each world now with native run bundles). test_inst01_native (build round 4) is 90.0 s by estimate from a 44 s local run of its 53 cases, two of which stop early in that seat. Scheduling hints; replace with hosted medians at the next harvest.",
   "_local_observation_2026_12_04_paper1_consistency": "Round 2 tests.test_paper1_consistency uses the median of five local Python 3.13 unittest runs (1.197 to 1.273 s). All 16 tests use synthetic inputs. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_ctl_writer_contract": "One local Python 3.13 unittest run on the MacBook Air under utility task policy. Five synthetic tests took 49.879 s. This is a shard scheduling hint.",
+  "_hosted_observation_2026_12_05_n1_edge_inputs": "GitHub-hosted Python 3.13 observed 0.008 s for tests.test_n1_edge_inputs in CI run 47515867793, job 145675838863. The measured module weight replaces the temporary exemption.",
   "exclusive_modules": {
     "tests.test_calibration_exits": {
       "seconds": 820.019,
@@ -700,6 +701,7 @@
     "tests.test_neg8_corpus_cap": 88.474,
     "tests.test_neg8_survivors": 156.38,
     "tests.test_n1_edge_harness": 1.5,
+    "tests.test_n1_edge_inputs": 0.008,
     "tests.test_network_time_off": 0.272,
     "tests.test_night_agent_install": 568.336,
     "tests.test_night_gate": 0.624,
@@ -886,7 +888,6 @@
     "tests.b5_analysis.test_reported_parallel": "Added on main after the 2026-11-06 harvest; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s).",
     "tests.b5_analysis.test_resume": "Added on main after the 2026-11-06 harvest; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s).",
     "tests.test_n1_edge_analysis": "N1 registration analysis (PR #1008, RL-238), synthetic tests pending hosted timing. Packed at the conservative unknown weight until the next harvest.",
-    "tests.test_n1_edge_inputs": "N1 smoke input pin and generator tests pending hosted timing. Packed at the conservative unknown weight until the next harvest.",
     "tests.b5_analysis.test_resume_correctness": "Added on main after the 2026-11-06 harvest; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s).",
     "tests.b5_analysis.test_sensitivity_parallel": "Added on main after the 2026-11-06 harvest; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s).",
     "tests.b5_analysis.test_speed_plan": "Added on main after the 2026-11-06 harvest; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s).",

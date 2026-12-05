@@ -51,9 +51,10 @@ to issue S0. The harness remains PROVISIONAL.
   seeded scheduling, queue validation, and the S1 disk threshold. The
   full suite runs in PR CI under the local targeted-test constraint.
 - The first hosted quick run caught the missing shard timing declaration
-  for the new test module. The timing overlay records its temporary
-  exemption pending a hosted observation. The full suite still includes
-  the module at the conservative default weight.
+  for the new test module. Its temporary default weight changed the
+  packing of the collector fixture shard, which reported subprocess
+  timeouts twice. The overlay now uses the observed hosted weight of
+  0.008 s from CI run 47515867793, job 145675838863.
 - Live S0 and the independent Opus review are pending. After review and
   merge, the lead can rebind the kit and queue to the approved merge pin
   and issue S0 for a qualifying quiet window.
