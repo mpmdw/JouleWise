@@ -528,6 +528,7 @@
     "tests.test_bytes_h_session": 1601.667,
     "tests.test_bytes_mac_kit": 0.181,
     "tests.test_bytes_manifest": 0.277,
+    "tests.test_bytes_oos": 15.965,
     "tests.test_bytes_plan_trees": 2.068,
     "tests.test_bytes_roster_drop": 62.761,
     "tests.test_bytes_twin": 145.061,
