@@ -50,6 +50,10 @@ to issue S0. The harness remains PROVISIONAL.
   refusal of a changed token sequence. The three existing tests cover
   seeded scheduling, queue validation, and the S1 disk threshold. The
   full suite runs in PR CI under the local targeted-test constraint.
+- The first hosted quick run caught the missing shard timing declaration
+  for the new test module. The timing overlay records its temporary
+  exemption pending a hosted observation. The full suite still includes
+  the module at the conservative default weight.
 - Live S0 and the independent Opus review are pending. After review and
   merge, the lead can rebind the kit and queue to the approved merge pin
   and issue S0 for a qualifying quiet window.
