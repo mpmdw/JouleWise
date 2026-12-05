@@ -72,13 +72,19 @@ class S0BlockedEnumerationTests(unittest.TestCase):
                             )
                         )
 
-        # Admitted W1 witnesses only: 0b2d4d9b2 retains the ruled-wrong
+        # Admitted witnesses only. W1's: 0b2d4d9b2 retains the ruled-wrong
         # raise-in-hook form under D8 (HARVEST-OFF-MERGED.md §9); 0d998b6bc
         # records WP22 F3's accepted fail-fast collector-death divergence.
+        # PR #1022 round 3 (the lead's note, 2026-12-05) adds the two S' twin
+        # parity cases OPEN FOR THE RESEARCH LEAD (row dispositions); the
+        # ruling that settles each flips its test.
         # Exact identities keep additions, removals and renames visible.
         self.assertEqual(expected_failures, [
             "test_hoff_delta_sol1.py:"
             "test_a_forbidden_open_audit_event_must_fail_the_test_not_only_log",
+            "test_v4_sprime.py:"
+            "test_open_for_the_research_lead_legacy_released_g0_with_two_recorded_sensors",
+            "test_v4_sprime.py:test_open_for_the_research_lead_first_hold_at_the_wrong_count",
             "test_v4_w1_synthetic.py:test_collector_death_is_x4_and_episode_continues",
         ])
         counts = Counter(

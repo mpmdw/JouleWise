@@ -198,6 +198,11 @@ def watchdog_latch_check(record, plan):
             'watchdog empty-process terminal latch missing or for another result')
 
 
+def all_u_pass(model_report):
+    """The arm's pool rule: U1, U2 and U3 of the member's model window all pass (``WindowRecord.eligibility``)."""
+    return all(model_report[f'U{k}']['status'] == 'pass' for k in (1, 2, 3))
+
+
 class WindowRecord:
     def __init__(self, evidence, commit, path):
         self.evidence, self.commit, self.path = evidence, evidence.commit(commit), path
@@ -395,6 +400,19 @@ class WindowRecord:
 
     def eligibility(self, *, allow_provisional=False):
         """Final counts from the full desk; provisional ones from the light triage only when allowed (R17)."""
+        status, counted, members = self._eligible_benign(allow_provisional)
+        return {'window': self.window, 'status': status, 'captured_members': len(counted),
+                'eligible_benign': {pair: len(ids) for pair, ids in members.items()}}
+
+    def eligible_benign_members(self, *, allow_provisional=False, pool_rule=None):
+        """The run ids behind ``eligibility``'s counts, by pair: one predicate gives both (B11's size cohort).
+
+        ``pool_rule``: the caller's own rule on the member's model-window report, in place of ``all_u_pass``
+        (B11's size run passes RL-227 §4's). ``eligibility`` and every other caller keep ``all_u_pass``.
+        """
+        return self._eligible_benign(allow_provisional, pool_rule)[2]
+
+    def _eligible_benign(self, allow_provisional, pool_rule=None):
         why = self.final_evidence()
         if why is None:
             status = 'final'
@@ -413,7 +431,7 @@ class WindowRecord:
         excluded = {r['run_id']: v4_contention.split_codes(r['codes'])[0] for r in exclusions['members_excluded']}
         require(set(excluded) <= {m['id'] for m in thermal['members']}, 'exclusions outside roster')
         require(len(excluded) == len(exclusions['members_excluded']), 'duplicate exclusions')
-        counts = dict.fromkeys(cadence.CAL_PAIRS, 0)
+        members = {pair: [] for pair in cadence.CAL_PAIRS}
         captured = self.captures()           # every capture is authenticated, supplemental ones included
         # R20: supplemental diagnostics (ordinals 23/24) count toward nothing, not even captured_members.
         supplemental = {m['run_id'] for m in self.roster() if m.get('supplemental')}
@@ -456,7 +474,7 @@ class WindowRecord:
                         for f in member['flags']), 'identity X5 unresolved')
                 require(not desk_codes, 'calibration exclusion unresolved')
                 model_report = thermal['model_windows'].get(f"{member.get('model')}/{self.window}")
-                pool_ok = model_report and all(model_report[f'U{k}']['status'] == 'pass' for k in (1, 2, 3))
+                pool_ok = model_report and (pool_rule or all_u_pass)(model_report)
                 # Only the frozen CALIBRATION pool counts: ordinary and supplemental sentinels, anchors,
                 # known-H and test members never enter m. A roster without pool metadata (the W1 kit)
                 # keeps the older benign-D reading.
@@ -465,10 +483,9 @@ class WindowRecord:
                 if (pool_ok and in_pool and not planned.get('supplemental') and planned.get('role') == 'D'
                         and planned.get('condition') == 'benign'):
                     pair = PAIR_NAMES.get(planned.get('task_pair'))
-                    require(pair in counts, 'unknown benign task pair')
-                    counts[pair] += 1
-        return {'window': self.window, 'status': status,
-                'captured_members': len(counted), 'eligible_benign': counts}
+                    require(pair in members, 'unknown benign task pair')
+                    members[pair].append(member['id'])
+        return status, counted, members
 
 
 def template():
@@ -525,6 +542,33 @@ def rebuild_and_compare(repo, supplied, *, now_epoch_s, current_artifact_set_sha
 def committed_artifact_set_digest(evidence, commit):
     """``v4_registration.artifact_set_digest`` computed from the committed bytes at ``commit``."""
     return registration.artifact_set_digest_at(evidence.repo, commit)
+
+
+def history_chain(evidence, tail):
+    """The hash-linked series history (ruling 3) from ``tail`` back to the first v4 record, oldest first.
+
+    Each link's digest and ancestry are checked, so an omitted attempt cannot be skipped: it is the link. Each
+    successor's ``previous_final`` sources are bound to the record they name (R17).
+    """
+    chain, record, seen = [], tail, set()
+    while True:
+        require(record.commit + ':' + record.path not in seen, 'series history loops')
+        seen.add(record.commit + ':' + record.path)
+        chain.append(record)
+        link = record.previous_link
+        if link is None:
+            break
+        commit = evidence.commit(link['commit'])
+        parent = WindowRecord(evidence, commit, link['path'])
+        require(parent.sha256 == link['sha256'], 'series history link digest mismatch')
+        evidence.git('merge-base', '--is-ancestor', parent.commit, record.commit)
+        require(parent.commit != record.commit, 'series history link does not precede the record')
+        record = parent
+    chain.reverse()
+    require(chain[0].window in ('R1', 'W1'), 'series history does not reach the first v4 record')
+    for older, newer in zip(chain, chain[1:]):
+        older.bind_final(newer)
+    return chain
 
 
 def attempts(chain):
@@ -1009,24 +1053,7 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
     try:
         # Hash-linked series history (ruling 3): walk previous_record links from the previous record
         # back to the first record; an omitted attempt cannot be skipped because it is the link.
-        chain, record, seen = [], previous, set()
-        while True:
-            require(record.commit + ':' + record.path not in seen, 'series history loops')
-            seen.add(record.commit + ':' + record.path)
-            chain.append(record)
-            link = record.previous_link
-            if link is None:
-                break
-            commit = evidence.commit(link['commit'])
-            parent = WindowRecord(evidence, commit, link['path'])
-            require(parent.sha256 == link['sha256'], 'series history link digest mismatch')
-            evidence.git('merge-base', '--is-ancestor', parent.commit, record.commit)
-            require(parent.commit != record.commit, 'series history link does not precede the record')
-            record = parent
-        chain.reverse()
-        require(chain[0].window in ('R1', 'W1'), 'series history does not reach the first v4 record')
-        for older, newer in zip(chain, chain[1:]):
-            older.bind_final(newer)
+        chain = history_chain(evidence, previous)
         # R17 (review F3): window k's final eligibility is due before the arm of k+2 for EVERY window in
         # the hash chain, test windows included (they still contribute zero calibration). Only the
         # previous window may be unfinished; a calibration window also refuses in the history below.
