@@ -1052,6 +1052,570 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+755. **Lead (Opus 5.5): N1 edge v1 issued at pin 48ad76d32 (PR #1032 merge): S0 smoke from T0 13:15 Sat 12-05 (arm by 22:37:10), ahead of kit 34 L001-L003 unless it has armed, then after its Check; S1 at the first legal band T0 on or after Sun 12-06 after S0's GO and Check and the freeze check (planned 02:35 Sun, arm by 10:40); queue to Thu 12-10 11:00; kit index 03c01e04; ahead of the filler ladder (RL-238 d10, RL-245 §4)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T22:37:10-08:00
+on_early_or_refused: Read the verdict first. Any N1_STOP line, campaign launch refused or LAUNCH_RC not 0, digest mismatch, S0_NO_GO, a receipt that is not rc 0 and non-mock, RECEIPT_ABSENT or ROWS_ABSENT: relay the exact lines and _RC, launch nothing further for N1, keep every N1 file under /Users/edr/campaign-out/n1-edge-v1 and the clone, mail Ed and the lead; one S0 retry only after a dated lead disposition (registration section 10). An arm stop at plan or operational-cutoff for the band alone, or at T0-older-than-600s, armed nothing: re-census and rerun the arm in a legal window. SPAN_RUNNING: wait. If S0 cannot arm by 22:37:10 Sat, its next window is T0 from 02:35:00 Sun, arm by 10:40:00. S1 goes at the first legal band T0 on or after 2026-12-06 after S0's GO, S0's Check and the freeze check (FREEZE_OK). If kit 34 L001-L003 (item 753) has not armed, do not arm it: S0 takes 13:15 and kit 34 follows after S0's Check; if it has armed, S0 takes the first unarmed gap after its Check. Item 754 keeps its timing but yields to N1 for a shared gap; the filler ladder waits behind N1 (RL-238 decision 10, RL-245 section 4).
+next_observable: /Users/edr/campaign-out/n1-edge-v1/cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 at or after 13:15:00 Sat, armed by 22:37:10 and within 600 s of T0; kit b48fa81e; worst close T0+9,510 s, fence T0+10,970 s). After the fence pid is gone: the S0 Check record with ARMED_AT < RECEIPT_AT < CHECKED_AT, the gate output, S0_GO or S0_NO_GO, and CHECK_DONE. On S0_GO and FREEZE_OK: S1 at the first legal band T0 on or after Sun 12-06 (planned 02:35, arm by 10:40:00; kit d7cb41c9; worst close T0+41,310 s, fence T0+42,770 s), then its Check record.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796499713, "number": 755, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5), 2026-12-05: N1 edge v1 (RL-238) is issued. This item covers S0, the quiet smoke, and then S1, the first counted span.** It reserves the MBP for N1 ahead of the filler ladder (RL-238 decision 10). N1 keeps priority over every BYTES OOS session (RL-245 §4). The pin is `48ad76d32e282a52a66b2e9b451130085933fe51`, the merge of PR #1032 (the four tagless configs and amendment A1). It carries the PR #1007 harness unchanged: the runner, launcher, leg runtime, N1 cadence module, timing adapter, queue and frozen analysis are byte-identical to the #1007 merge `dc2675e9b`. The harness stays PROVISIONAL through S0. No byte of `docs/registrations/n1_edge_v1.md` changes after S0 arms. Amendment A1 (`docs/registrations/n1_edge_v1.amendment-A1.md`) applies. Item 729's "Not issued, so do not run" entry for the N1 S0 smoke and spans is superseded by this item.
+
+**Pins (registration §10, recorded before the arms).**
+- N1 pin `48ad76d32e282a52a66b2e9b451130085933fe51`.
+- Inputs manifest `n1-edge-inputs.json` (repo root at the pin): `07cef06416723b262499a87e904482f670ce272695ca9e52621da851bef12775`.
+- Schedule seed `n1-edge-v1/2026-12-04`.
+- Queue dates S0 2026-12-05, S1 2026-12-06, S2 2026-12-06, S3 2026-12-07, S4 2026-12-07 (each is a not-before date). The queue expires `2026-12-10T11:00:00-08:00`.
+- Kit index `03c01e04f3d3f71d757138a548399d2b0699a64b1c8f6ad06f00b909321531a3`. Queue `0efd1bd3092c5a2d72ead3150577302833603121651d92cae71bf3b522670ea8`.
+- Kits:
+  - S0 `b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2`
+  - S1 `d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb`
+  - S2 `35dcc4a34bf1abb99802bfb68d118223e1f92069163f31b96cfce75dca3414dc`
+  - S3 `3a7119d2fb9238b6cc4a47e556d5cf722b056a4bcb11c0c4bbea64848e586acf`
+  - S4 `9d4bf5bb0544f0ff5606ad484452b77c12c50cef63e9216c1c951344c0811788`
+- The four N1-derived run configs (A1 item 3; these, not the Part 1 sources):
+  - `configs/campaigns/n1_edge_v1/qwen3-1p7b-d42.json` `4e3c4dbbd9176593ad373bdc643d8c0c6ec493d0f97a375bc98b3beec8029f1c`
+  - `configs/campaigns/n1_edge_v1/qwen3-1p7b-p2048.json` `0b17d19f63b6f431df5c3954772d3ad75db8b58fda005724e15cade5fcb95161`
+  - `configs/campaigns/n1_edge_v1/qwen3-8b-d42.json` `c9179def7d8a490bc80a68df2dbaa42db6926a9be8a04bdede70ff661edbc314`
+  - `configs/campaigns/n1_edge_v1/qwen3-8b-p2048.json` `389167c147df9fddf800260600bc0377af688973bfcd89fa2ec1e3d90bdd419f`
+- Part 1 OS build `25G83`.
+- The freeze `docs/registrations/n1_edge_v1.freeze.json`, from PR #1038: sha256 `b597c117297db4827c9e94b3cdd8309e97cd597cd8e8fa8150a2bc42f2029639` (the reviewed bytes).
+
+These kit and queue digests replace the ones in PR #1032's body (`2727f916…`, `f721649f…`). Those were bound to `00fbf3826` and the runbook's dates (review op-review-pr1032r3-1205, note N1).
+
+**Publisher (registration §11).** The publisher is the lead, Claude Opus 5.5 (joulewise-45). The first complete output of the frozen analysis, including a structured refusal, will be committed to main at `docs/registrations/n1_edge_v1.record.json` on receipt, unopened.
+
+**When.** T0 is the epoch of a qualifying census (three quiet minutes). The arm time is the arm block's `ARMED_AT` stamp, taken just before the launcher starts.
+
+| | Operational: use these | Theoretical: planning only |
+|---|---|---|
+| S0, afternoon band | T0 from 13:15:00, arm by **22:37:10** | 22:47:10 |
+| Any span, morning band | T0 from 02:35:00, arm by **10:40:00** | 10:50:00 |
+| S1 to S4, afternoon band | T0 from 13:15:00, arm by **13:47:10** | 13:57:10 |
+| From T0 to the arm | **600 s** at most | the launcher refuses after 900 s |
+
+**Why the operational cutoffs come 10 minutes early.** The runner re-plans from its own start, with the full fence (the `plan` step of `cadence_legs_runner.py`). A runner that starts past the band refuses after the arm, which spends the attempt.
+
+Several steps lie between the launcher's check and the runner's start. Together they take at most about 260 s:
+- the launchctl bootstrap (30 s cap);
+- the fence claim (30 s cap);
+- the session exit (180 s exit wait);
+- the wrapper preflight (15 s pmset cap);
+- the Spotlight census;
+- four interpreter starts.
+
+The arm block enforces the cutoff itself: it plans the span at `ARMED_AT + 600` and stops if that plan refuses.
+
+**S0, today.**
+- Kit 33 is complete (item 753). Item 753 also issued kit 34 L001-L003 on pin A from 13:15, as that activation's last act. N1 goes ahead of the filler ladder (RL-238 decision 10):
+  - If kit 34 L001-L003 has not armed when this item is read, do not arm it. S0 takes T0 from 13:15:00. Kit 34 L001-L003 follows the ladder after S0's Check, with a fence that ends before the next N1 band.
+  - If kit 34 L001-L003 has armed, S0 takes the first unarmed gap after its Check. T0 comes from the census after that Check, and the arm is by 22:37:10. S0's T0 is then about 15:35 if kit 34 closes when expected, or about 17:05 if it runs to its fence end.
+- Item 754 (BYTES OOS step 3, which supersedes 751) keeps its own timing. When it and an N1 span wait for the same gap, N1 goes first (RL-245 §4).
+- S0's worst case is 9,510 s and its fence is 10,970 s. At T0 13:15:00:
+
+  | Event | Time |
+  |---|---|
+  | Expected close | about 14:47 |
+  | Worst-case close | 15:53:30 |
+  | Fence end | 16:17:50 |
+
+- If S0 cannot arm by 22:37:10 Sat, its next window is T0 from 02:35:00 Sun, arm by 10:40:00.
+
+**S1.**
+- S1 goes at the first legal band T0, on or after 2026-12-06, that comes after S0's GO, S0's Check and the freeze check.
+- Planned: a census from 02:35:00 Sun, so T0 is about 02:38. A full span's worst case is 41,310 s and its fence is 42,770 s. At T0 02:38:
+
+  | Event | Time |
+  |---|---|
+  | Expected close | about 07:30 |
+  | Worst-case close | 14:06:30 |
+  | Fence end | 14:30:50 |
+
+- If S0 slips to a Sunday morning, S1 may take the same Sunday band or a later one, once those three steps are done.
+
+**Between S0 and S1.** The ladder may run there. A pin-A fence ends by 01:50, so it cannot delay S1.
+
+Do not interrupt an armed span.
+
+**How to run the blocks.**
+- Each block is one subshell. Run each one whole and as written, under bash or zsh.
+- Edit only these lines:
+  - the CAPS placeholders `CENSUS_EPOCH` and `CLAUDE_PID`;
+  - the `SPAN` and `ATTEMPT` lines, where this item says so.
+- Every command is checked. The first failure prints `N1_STOP <step> rc=<n>`, adds that line to the block's record file and ends the block. The block's last line is always `<BLOCK>_RC=<n>`.
+- A nonzero `_RC` stops this item at that point. Relay the `N1_STOP` line, the output above it and the record file, and launch nothing further for N1. The exceptions are listed under Refusals.
+- Setup writes `/Users/edr/campaign-out/n1-edge-v1/n1.env` once, and every later block reads it.
+
+**Setup (once, capture-free, before the census).**
+- Before running it, set `PY` in the calling shell to the existing pinned measurement-venv interpreter. That is the `--python-bin` of the pin-A launches. Do not resolve the symlink.
+- If the block stops at `clone`, `git clone` has already removed its partial directory, so rerun the block once. Relay any other stop.
+```sh
+RC=0; (
+set -u
+REC=/dev/null
+stop() { printf 'N1_STOP %s rc=%s\n' "$1" "$2" | tee -a "$REC"; exit "$2"; }
+PIN=48ad76d32e282a52a66b2e9b451130085933fe51
+ORIGIN=https://github.com/mpmdw/JouleWise.git
+REPO=/Users/edr/code/jw-wt/n1-edge-48ad76d3
+N1_BASE=/Users/edr/campaign-out/n1-edge-v1
+FENCE_ROOT="${MAGISTRATE_WATCHDOG_CUSTODY_ROOT:-/Users/edr/night-custody/magistrate}"
+test -n "${PY:-}" || stop PY-unset 2
+test -x "$PY" || stop PY-not-executable 2
+test ! -e "$REPO" || stop repo-exists 2
+test ! -e "$N1_BASE" || stop n1-base-exists 2
+test -d "${N1_BASE%/*}" || stop campaign-out-missing 2
+git clone --quiet --filter=blob:none --no-checkout "$ORIGIN" "$REPO" || stop clone $?
+git -C "$REPO" checkout --quiet --detach "$PIN" || stop checkout $?
+mkdir "$N1_BASE" || stop mkdir-n1-base $?
+REC="$N1_BASE/setup.txt"
+HEAD_NOW="$(git -C "$REPO" rev-parse HEAD)" || stop rev-parse $?
+test "$HEAD_NOW" = "$PIN" || stop head-not-pin 2
+URL_NOW="$(git -C "$REPO" remote get-url origin)" || stop remote $?
+test "$URL_NOW" = "$ORIGIN" || stop origin-not-exact 2
+PORCELAIN="$(git -C "$REPO" status --porcelain)" || stop status $?
+test -z "$PORCELAIN" || stop checkout-not-clean 2
+PY_VERSION="$("$PY" -V 2>&1)" || stop PY-version $?
+printf "%s='%s'\n" REPO "$REPO" N1_BASE "$N1_BASE" N1_KITS "$N1_BASE/kits-48ad76d3" \
+  N1_INPUTS "$REPO/n1-edge-inputs.json" PY "$PY" FENCE_ROOT "$FENCE_ROOT" > "$N1_BASE/n1.env" || stop env-file $?
+printf '%s\n' "HEAD=$HEAD_NOW" "ORIGIN=$URL_NOW" "PORCELAIN_LINES=0" "PY=$PY" "PY_VERSION=$PY_VERSION" \
+  "FENCE_ROOT=$FENCE_ROOT" SETUP_OK | tee -a "$REC"
+) || RC=$?; echo "SETUP_RC=$RC"
+```
+**Success:** the block prints, in order:
+- the pin;
+- the exact origin;
+- `PORCELAIN_LINES=0`;
+- `PY` and its version;
+- the fence root;
+- `SETUP_OK`;
+- `SETUP_RC=0`.
+
+**Kits: regenerate with the runbook command (once, capture-free, in the unarmed gap before S0).**
+- The command is the runbook's, with this item's dates and expiry.
+- The block seals the files only after the generator and both digest lists pass.
+- The lead's two runs and one fresh-clone run at the pin produced these digests byte for byte.
+```sh
+RC=0; (
+set -u
+. /Users/edr/campaign-out/n1-edge-v1/n1.env || { echo 'N1_STOP env rc=2'; exit 2; }
+REC="$N1_BASE/kits.txt"
+stop() { printf 'N1_STOP %s rc=%s\n' "$1" "$2" | tee -a "$REC"; exit "$2"; }
+test ! -e "$N1_KITS" || stop kits-exist 2
+test ! -e "$N1_KITS.index.json" || stop index-exists 2
+cd "$REPO" || stop cd-repo $?
+"$PY" -B scripts/n1_edge_kit.py --commit 48ad76d32e282a52a66b2e9b451130085933fe51 \
+  --inputs "$N1_INPUTS" --seed n1-edge-v1/2026-12-04 --output "$N1_KITS" \
+  --dates 2026-12-05 2026-12-06 2026-12-06 2026-12-07 2026-12-07 \
+  --expires-at 2026-12-10T11:00:00-08:00 > "$N1_KITS.index.json" || stop generator $?
+shasum -a 256 -c <<EOF || stop checksum-index-inputs $?
+03c01e04f3d3f71d757138a548399d2b0699a64b1c8f6ad06f00b909321531a3  $N1_KITS.index.json
+07cef06416723b262499a87e904482f670ce272695ca9e52621da851bef12775  $N1_INPUTS
+EOF
+cd "$N1_KITS" || stop cd-kits $?
+shasum -a 256 -c <<'EOF' || stop checksum-kits $?
+b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2  n1-edge-smoke-b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2.json
+d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb  n1-edge-s1-d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb.json
+35dcc4a34bf1abb99802bfb68d118223e1f92069163f31b96cfce75dca3414dc  n1-edge-s2-35dcc4a34bf1abb99802bfb68d118223e1f92069163f31b96cfce75dca3414dc.json
+3a7119d2fb9238b6cc4a47e556d5cf722b056a4bcb11c0c4bbea64848e586acf  n1-edge-s3-3a7119d2fb9238b6cc4a47e556d5cf722b056a4bcb11c0c4bbea64848e586acf.json
+9d4bf5bb0544f0ff5606ad484452b77c12c50cef63e9216c1c951344c0811788  n1-edge-s4-9d4bf5bb0544f0ff5606ad484452b77c12c50cef63e9216c1c951344c0811788.json
+0efd1bd3092c5a2d72ead3150577302833603121651d92cae71bf3b522670ea8  queue-0efd1bd3092c5a2d72ead3150577302833603121651d92cae71bf3b522670ea8.json
+39feed208fecee6aa34604bb03bce2df8b5cf8786210f2aa9d49b0d73a365b49  schedule-39feed208fecee6aa34604bb03bce2df8b5cf8786210f2aa9d49b0d73a365b49.json
+40ec45faa1625b0e0ec4700b5572208c6a43eb91f76c82691d2429fdb8fbb813  schedule-40ec45faa1625b0e0ec4700b5572208c6a43eb91f76c82691d2429fdb8fbb813.json
+634da77f0b33570d0a9a82861b6675ea1ab8956a6b2fd16a81e9ea967f744de7  schedule-634da77f0b33570d0a9a82861b6675ea1ab8956a6b2fd16a81e9ea967f744de7.json
+d87dc4d7397dbf48a424ae660ca2595f11b7e72231ff22d6373206673290e227  schedule-d87dc4d7397dbf48a424ae660ca2595f11b7e72231ff22d6373206673290e227.json
+e03fc048fcca27c3f834b13eb7b35c27c350d5f5dec7976da00537a2f51d29a4  schedule-e03fc048fcca27c3f834b13eb7b35c27c350d5f5dec7976da00537a2f51d29a4.json
+EOF
+COUNT="$(ls -A | wc -l | tr -d ' ')" || stop count $?
+test "$COUNT" = 11 || stop kit-file-count-not-11 2
+chmod a-w ./*.json "$N1_KITS.index.json" || stop seal $?
+echo KITS_OK | tee -a "$REC"
+) || RC=$?; echo "KITS_RC=$RC"
+```
+**Success:** 13 `OK` lines, then `KITS_OK` and `KITS_RC=0`.
+- **On a mismatch, an extra file or a generator error,** the files stay unsealed. Relay the stop and launch nothing for N1.
+- **The fallback is a copy, not a fix:**
+  - The lead puts the 12 staged files from seat `op-n1-s0-item-1205` (`tmp/stage/kits-a` and its index) on an ops commit, not for merge, and names the commit in a new line.
+  - Copy them with `git show <commit>:<path>` into a fresh `N1_KITS` and run the same digest lists. The digests must match.
+- Never edit a kit, queue or index.
+
+**Preflight (read-only and capture-free; run it before each census).**
+- Set `SPAN` and `ATTEMPT` as given for the span.
+- It checks the exact clean checkout, the index digest, `validate-queue` and `validate-kit`. `validate-kit` checks the kit's 489 frozen file digests against the pin's Git blobs.
+- For S1, it also requires S0's `S0_GO` record.
+```sh
+RC=0; (
+set -u
+. /Users/edr/campaign-out/n1-edge-v1/n1.env || { echo 'N1_STOP env rc=2'; exit 2; }
+SPAN=n1-edge-smoke            # S1: n1-edge-s1
+ATTEMPT=cq-n1-edge-smoke-a1   # S1: cq-n1-edge-s1-a1
+OUT="$N1_BASE/$ATTEMPT"
+REC="$OUT.preflight.txt"
+printf 'PREFLIGHT_BEGIN %s %s\n' "$ATTEMPT" "$(date +%s)" >> "$REC" || { echo 'N1_STOP preflight-record rc=2'; exit 2; }
+stop() { printf 'N1_STOP %s rc=%s\n' "$1" "$2" | tee -a "$REC"; exit "$2"; }
+step() { s_name=$1; s_out=$2; shift 2; "$@" > "$s_out" || { s_rc=$?; cat "$s_out"; stop "$s_name" "$s_rc"; }; cat "$s_out"; }
+case "$SPAN" in
+  n1-edge-smoke) KIT_SHA=b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2; LEGS=12 ;;
+  n1-edge-s1) KIT_SHA=d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb; LEGS=72
+    S0_CHECK="$N1_BASE/cq-n1-edge-smoke-a1.check.txt"   # a dated S0-retry disposition names the retry's Check record here
+    grep -qx S0_GO "$S0_CHECK" || stop s0-go-not-recorded 2 ;;
+  *) stop span-not-issued-by-this-item 2 ;;
+esac
+test ! -e "$OUT" || stop output-exists 2
+cd "$REPO" || stop cd-repo $?
+HEAD_NOW="$(git rev-parse HEAD)" || stop rev-parse $?
+test "$HEAD_NOW" = 48ad76d32e282a52a66b2e9b451130085933fe51 || stop head-not-pin 2
+URL_NOW="$(git remote get-url origin)" || stop remote $?
+test "$URL_NOW" = https://github.com/mpmdw/JouleWise.git || stop origin-not-exact 2
+PORCELAIN="$(git status --porcelain)" || stop status $?
+test -z "$PORCELAIN" || stop checkout-not-clean 2
+shasum -a 256 -c <<EOF || stop checksum-index $?
+03c01e04f3d3f71d757138a548399d2b0699a64b1c8f6ad06f00b909321531a3  $N1_KITS.index.json
+EOF
+QUEUE="$N1_KITS/$(jq -er '.queue.path' "$N1_KITS.index.json")" || stop index-queue $?
+KIT="$N1_KITS/$(jq -er --arg span "$SPAN" '.kits[$span].path' "$N1_KITS.index.json")" || stop index-kit $?
+step validate-queue "$OUT.validate-queue.json" "$PY" -B scripts/cadence_queue.py validate-queue "$QUEUE" --kits-root "$N1_KITS"
+jq -e '.ok == true and .spans == 5 and .plan_ids == ["cq-n1-edge-smoke-a1", "cq-n1-edge-s1-a1", "cq-n1-edge-s2-a1", "cq-n1-edge-s3-a1", "cq-n1-edge-s4-a1"]' \
+  "$OUT.validate-queue.json" > /dev/null || stop validate-queue-content 2
+step validate-kit "$OUT.validate-kit.json" "$PY" -B scripts/cadence_queue.py validate-kit "$KIT" --repo "$REPO" --batch-window 02:00-02:35
+jq -e --arg sha "$KIT_SHA" --arg span "$SPAN" --argjson legs "$LEGS" '.ok == true and .frozen_paths_verified == true
+  and .frozen_commit == "48ad76d32e282a52a66b2e9b451130085933fe51" and .kit_sha256 == $sha and .campaign_id == $span and .legs == $legs' \
+  "$OUT.validate-kit.json" > /dev/null || stop validate-kit-content 2
+echo "PREFLIGHT_OK $ATTEMPT" | tee -a "$REC"
+) || RC=$?; echo "PREFLIGHT_RC=$RC"
+```
+**Success:** the block prints, in order:
+- one `OK` line;
+- the queue line, with `"ok": true` and 5 spans;
+- the kit line, with `"frozen_paths_verified": true` and 12 or 72 legs;
+- `PREFLIGHT_OK <attempt>`;
+- `PREFLIGHT_RC=0`.
+
+**The freeze check (S1 only).** PR #1038 put the freeze on main: commit `7f0459309`, merged as `41e15fde5` at 11:10:30 Sat. Run this block after S0's Check and before S1's census. In order, it:
+1. stamps `PRE_CENSUS_AT`;
+2. fetches main, and stops if the fetch fails;
+3. reads the freeze from the freshly fetched `origin/main` and requires PR #1038's reviewed bytes;
+4. requires a full commit SHA, and an integer committer time strictly earlier than `PRE_CENSUS_AT`;
+5. checks the exact clean checkout.
+
+It prints its success lines only after every check passes. If it stops because the freeze is not on main yet, rerun it later. The S1 arm uses the last successful run.
+```sh
+RC=0; (
+set -u
+. /Users/edr/campaign-out/n1-edge-v1/n1.env || { echo 'N1_STOP env rc=2'; exit 2; }
+OUT="$N1_BASE/cq-n1-edge-s1-a1"
+REC="$OUT.freeze.txt"
+stop() { printf 'N1_STOP %s rc=%s\n' "$1" "$2" | tee -a "$REC"; exit "$2"; }
+PRE_CENSUS_AT="$(date +%s)" || stop clock $?
+printf '%s\n' "$PRE_CENSUS_AT" | grep -Eqx '[0-9]+' || stop clock-not-integer 2
+cd "$REPO" || stop cd-repo $?
+URL_NOW="$(git remote get-url origin)" || stop remote $?
+test "$URL_NOW" = https://github.com/mpmdw/JouleWise.git || stop origin-not-exact 2
+git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main || stop fetch $?
+FREEZE_COMMIT="$(git log -1 --format=%H refs/remotes/origin/main -- docs/registrations/n1_edge_v1.freeze.json)" || stop freeze-log $?
+printf '%s\n' "$FREEZE_COMMIT" | grep -Eqx '[0-9a-f]{40}' || stop freeze-not-on-main 2
+FREEZE_COPY="$N1_BASE/freeze-$FREEZE_COMMIT.json"
+git show refs/remotes/origin/main:docs/registrations/n1_edge_v1.freeze.json > "$FREEZE_COPY" || stop freeze-read $?
+shasum -a 256 -c <<EOF || stop freeze-digest $?
+b597c117297db4827c9e94b3cdd8309e97cd597cd8e8fa8150a2bc42f2029639  $FREEZE_COPY
+EOF
+FREEZE_AT="$(git show -s --format=%ct "$FREEZE_COMMIT")" || stop freeze-time $?
+printf '%s\n' "$FREEZE_AT" | grep -Eqx '[0-9]+' || stop freeze-time-not-integer 2
+test "$FREEZE_AT" -lt "$PRE_CENSUS_AT" || stop freeze-not-before-pre-census 2
+HEAD_NOW="$(git rev-parse HEAD)" || stop rev-parse $?
+test "$HEAD_NOW" = 48ad76d32e282a52a66b2e9b451130085933fe51 || stop head-not-pin 2
+PORCELAIN="$(git status --porcelain)" || stop status $?
+test -z "$PORCELAIN" || stop checkout-not-clean 2
+printf '%s\n' "FREEZE_COMMIT=$FREEZE_COMMIT" "FREEZE_AT=$FREEZE_AT" "PRE_CENSUS_AT=$PRE_CENSUS_AT" FREEZE_OK | tee -a "$REC"
+) || RC=$?; echo "FREEZE_RC=$RC"
+```
+**Success:** the block prints, in order:
+- one `OK` line;
+- `FREEZE_COMMIT=` with a full SHA;
+- `FREEZE_AT=`;
+- `PRE_CENSUS_AT=`;
+- `FREEZE_OK`;
+- `FREEZE_RC=0`.
+
+Every counted attempt must arm after the freeze commit's committer time. For that reason the S1 arm requires `T0 > PRE_CENSUS_AT`.
+
+**The arm (the activation's last act, after the census).**
+- First post your RUN_STATE item.
+- Then run this block within 600 s of T0, inside the operational window.
+- Set `T0` to the census epoch, in integer seconds, and `MAGISTRATE_PID` to this session's claude pid. The `ps` line must show the claude process, not a tool shell.
+
+In order, the block:
+1. checks the preflight record and, for S1, the freeze record;
+2. plans at T0 and checks every plan field;
+3. stamps `ARMED_AT`;
+4. plans at `ARMED_AT + 600`, the operational cutoff;
+5. checks the exact clean checkout again;
+6. launches.
+
+It records `LAUNCH_RC` whether the launch succeeds or is refused.
+```sh
+RC=0; (
+set -u
+. /Users/edr/campaign-out/n1-edge-v1/n1.env || { echo 'N1_STOP env rc=2'; exit 2; }
+SPAN=n1-edge-smoke            # S1: n1-edge-s1
+ATTEMPT=cq-n1-edge-smoke-a1   # S1: cq-n1-edge-s1-a1
+T0=CENSUS_EPOCH
+MAGISTRATE_PID=CLAUDE_PID
+OUT="$N1_BASE/$ATTEMPT"
+REC="$OUT.arm.txt"
+stop() { printf 'N1_STOP %s rc=%s\n' "$1" "$2" | tee -a "$REC"; exit "$2"; }
+step() { s_name=$1; s_out=$2; shift 2; "$@" > "$s_out" || { s_rc=$?; cat "$s_out"; stop "$s_name" "$s_rc"; }; cat "$s_out"; }
+printf '%s\n' "$T0" | grep -Eqx '[0-9]+' || stop T0-not-integer 2
+printf '%s\n' "$MAGISTRATE_PID" | grep -Eqx '[0-9]+' || stop MAGISTRATE_PID-not-integer 2
+ps -o pid=,comm= -p "$MAGISTRATE_PID" || stop magistrate-pid-not-alive $?
+if grep -qx 'LAUNCH_RC=0' "$REC" 2>/dev/null; then stop already-armed 2; fi
+test ! -e "$OUT" || stop output-exists 2
+test -f "$OUT.preflight.txt" || stop preflight-not-recorded 2
+test "$(tail -n 1 "$OUT.preflight.txt")" = "PREFLIGHT_OK $ATTEMPT" || stop preflight-latest-not-ok 2
+case "$SPAN" in
+  n1-edge-smoke) KIT_SHA=b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2; LEGS=12; EXPECTED=5550; WORST=9510; FENCE=10970 ;;
+  n1-edge-s1) KIT_SHA=d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb; LEGS=72; EXPECTED=17550; WORST=41310; FENCE=42770
+    LAST="$(tail -n 1 "$OUT.freeze.txt")" || stop freeze-record $?
+    test "$LAST" = FREEZE_OK || stop freeze-not-ok 2
+    PRE_CENSUS_AT="$(sed -n 's/^PRE_CENSUS_AT=//p' "$OUT.freeze.txt" | tail -n 1)"
+    printf '%s\n' "$PRE_CENSUS_AT" | grep -Eqx '[0-9]+' || stop pre-census-not-integer 2
+    test "$T0" -gt "$PRE_CENSUS_AT" || stop T0-not-after-freeze-check 2 ;;
+  *) stop span-not-issued-by-this-item 2 ;;
+esac
+cd "$REPO" || stop cd-repo $?
+shasum -a 256 -c <<EOF || stop checksum-index $?
+03c01e04f3d3f71d757138a548399d2b0699a64b1c8f6ad06f00b909321531a3  $N1_KITS.index.json
+EOF
+QUEUE="$N1_KITS/$(jq -er '.queue.path' "$N1_KITS.index.json")" || stop index-queue $?
+KIT="$N1_KITS/$(jq -er --arg span "$SPAN" '.kits[$span].path' "$N1_KITS.index.json")" || stop index-kit $?
+step plan "$OUT.plan.json" "$PY" -B scripts/cadence_legs_runner.py plan --kit "$KIT" --batch-window 02:00-02:35 --t0 "$T0"
+jq -e --arg sha "$KIT_SHA" --arg span "$SPAN" --argjson t0 "$T0" --argjson legs "$LEGS" --argjson exp "$EXPECTED" \
+  --argjson worst "$WORST" --argjson fence "$FENCE" '.kit_sha256 == $sha and .campaign_id == $span and .t0_epoch_s == $t0
+  and .expected_s == $exp and .worst_case_s == $worst and .fence_end_epoch_s == $t0 + $fence and (.legs|length) == $legs
+  and .batch_windows == ["02:00-02:35"] and .blackout_clear == true' "$OUT.plan.json" > /dev/null || stop plan-content 2
+DEADLINE="$(jq -er '.fence_end_epoch_s' "$OUT.plan.json")" || stop deadline $?
+ARMED_AT="$(date +%s)" || stop clock $?
+printf '%s\n' "$ARMED_AT" | grep -Eqx '[0-9]+' || stop clock-not-integer 2
+test "$ARMED_AT" -ge "$T0" || stop arm-before-T0 2
+test "$((ARMED_AT - T0))" -le 600 || stop T0-older-than-600s 2
+step operational-cutoff "$OUT.cutoff.json" "$PY" -B scripts/cadence_legs_runner.py plan --kit "$KIT" --batch-window 02:00-02:35 --t0 "$((ARMED_AT + 600))"
+HEAD_NOW="$(git rev-parse HEAD)" || stop rev-parse $?
+test "$HEAD_NOW" = 48ad76d32e282a52a66b2e9b451130085933fe51 || stop head-not-pin 2
+URL_NOW="$(git remote get-url origin)" || stop remote $?
+test "$URL_NOW" = https://github.com/mpmdw/JouleWise.git || stop origin-not-exact 2
+PORCELAIN="$(git status --porcelain)" || stop status $?
+test -z "$PORCELAIN" || stop checkout-not-clean 2
+printf '%s\n' "SPAN=$SPAN" "T0=$T0" "DEADLINE=$DEADLINE" "ARMED_AT=$ARMED_AT" >> "$REC" || stop record $?
+LAUNCH_RC=0
+"$PY" -B scripts/launch_cadence_span.py launch --repo "$REPO" --python-bin "$PY" \
+  --kit "$KIT" --queue "$QUEUE" --n1-inputs "$N1_INPUTS" --batch-window 02:00-02:35 \
+  --output "$OUT" --disk-path "$REPO" --custody-root "$FENCE_ROOT" \
+  --magistrate-pid "$MAGISTRATE_PID" --deadline "$DEADLINE" > "$OUT.launch.json" 2> "$OUT.launch.err" || LAUNCH_RC=$?
+printf '%s\n' "LAUNCH_RC=$LAUNCH_RC" >> "$REC"
+if test "$LAUNCH_RC" -eq 0; then
+  FENCE_PID="$(jq -er '.fence.pid' "$OUT.launch.json")" || FENCE_PID=unread
+  printf '%s\n' "FENCE_PID=$FENCE_PID" >> "$REC"
+fi
+cat "$OUT.launch.err" "$OUT.launch.json" "$REC"
+exit "$LAUNCH_RC"
+) || RC=$?; echo "ARM_RC=$RC"
+```
+**Success:** the block prints:
+- the plan line, with:
+  - the pinned kit and the span;
+  - expected 5550 or 17550;
+  - worst 9510 or 41310;
+  - fence end at T0 + 10970 or T0 + 42770;
+  - 12 or 72 legs;
+  - `["02:00-02:35"]` and blackout clear;
+- the cutoff plan line;
+- the launcher's JSON line, with `"next": "exit the magistrate session now"`;
+- the record, with `ARMED_AT`, `LAUNCH_RC=0` and `FENCE_PID`;
+- `ARM_RC=0`.
+
+Then exit at once, inside the launcher's 180 s exit wait, under [QUIET-MAC]. No agent session may be alive during an N1 span. The record `<attempt>.arm.txt` is this item's observable, and the next activation relays it.
+
+**Check (S0 and S1; in the next activation, after the fence pid is gone).**
+- Set the span's `SPAN` and `ATTEMPT`. Read only what the block prints.
+- Two results are not Checks:
+  - `SPAN_RUNNING` (`CHECK_RC=4`): the fence pid is alive. Wait and rerun.
+  - `RECEIPT_ABSENT` (`CHECK_RC=5`): the fence pid is gone and there is no receipt. The close record then has no `receipt_at` and no `checked_at`. Relay and hold.
+- For S0, the block also runs the smoke gate and ends with `S0_GO` or `S0_NO_GO`. `S0_GO` needs all three of:
+  - the gate printed exactly the single line `GATE_RC=0`;
+  - the receipt's `rc` is 0;
+  - `mock` is false.
+- Do not open:
+  - `n1-smoke-checks.json`, `legs/*/runtime/n1-timing.json`, `n1-cooldown/`, any bundle, the soak, meter or hazard streams, or the desk tables;
+  - the pin-A `check.sh` or `spans.py`, which are not for N1 spans.
+- The recorder keeps the timing sidecars. The usual post-close host checks are fine.
+```sh
+RC=0; (
+set -u
+. /Users/edr/campaign-out/n1-edge-v1/n1.env || { echo 'N1_STOP env rc=2'; exit 2; }
+SPAN=n1-edge-smoke            # S1: n1-edge-s1
+ATTEMPT=cq-n1-edge-smoke-a1   # S1: cq-n1-edge-s1-a1
+OUT="$N1_BASE/$ATTEMPT"
+REC="$OUT.check.txt"
+stop() { printf 'N1_STOP %s rc=%s\n' "$1" "$2" | tee -a "$REC"; exit "$2"; }
+say() { printf '%s\n' "$@" | tee -a "$REC"; }
+counts() { if test -n "$1"; then printf '%s\n' "$1" | sort | uniq -c; else echo '   0 none'; fi; }
+test ! -e "$REC" || { echo 'N1_STOP check-already-recorded rc=2'; exit 2; }
+grep -qx 'LAUNCH_RC=0' "$OUT.arm.txt" || { echo 'N1_STOP not-armed rc=2'; exit 2; }
+ARMED_AT="$(sed -n 's/^ARMED_AT=//p' "$OUT.arm.txt" | tail -n 1)"
+FENCE_PID="$(sed -n 's/^FENCE_PID=//p' "$OUT.arm.txt" | tail -n 1)"
+printf '%s\n' "$ARMED_AT" | grep -Eqx '[0-9]+' || { echo 'N1_STOP armed-at-not-integer rc=2'; exit 2; }
+printf '%s\n' "$FENCE_PID" | grep -Eqx '[0-9]+' || { echo 'N1_STOP fence-pid-unread rc=2'; exit 2; }
+if kill -0 "$FENCE_PID" 2>/dev/null; then echo "SPAN_RUNNING fence_pid=$FENCE_PID"; exit 4; fi
+if test ! -f "$OUT/runner_receipt.json"; then
+  say "ATTEMPT=$ATTEMPT" "ARMED_AT=$ARMED_AT" "OBSERVED_AT=$(date +%s)" RECEIPT_ABSENT; exit 5
+fi
+cd "$REPO" || stop cd-repo $?
+RECEIPT_AT="$(stat -f '%m' "$OUT/runner_receipt.json")" || stop receipt-stat $?
+printf '%s\n' "$RECEIPT_AT" | grep -Eqx '[0-9]+' || stop receipt-at-not-integer 2
+RECEIPT_SHA="$(shasum -a 256 "$OUT/runner_receipt.json")" || stop receipt-hash $?
+RECEIPT_LINE="$(jq -c '{rc, mock, runner_kind, kit, batch_windows, legs_planned, legs_finished, result: .span_result,
+  meter: (.meter|{present, proven_stopped, polls, bad_polls, usb_errors}),
+  feeds_stopped: ((.feeds // {})|map_values(.stop.proven_stopped)),
+  steps_rc_nonzero: [(.steps // [])[]|select(.rc != 0)|.name], started: .started.epoch_s, ended: .ended.epoch_s,
+  e3_status, brackets}' "$OUT/runner_receipt.json")" || stop receipt-read $?
+RECEIPT_CLEAN="$(jq -r 'if .rc == 0 and .mock == false then "yes" else "no" end' "$OUT/runner_receipt.json")" || stop receipt-read $?
+say "ATTEMPT=$ATTEMPT" "$RECEIPT_SHA" "RECEIPT $RECEIPT_LINE" "RECEIPT_RC0_NONMOCK=$RECEIPT_CLEAN"
+if test -f "$OUT/n1_rows.jsonl"; then
+  ROWS_SHA="$(shasum -a 256 "$OUT/n1_rows.jsonl")" || stop rows-hash $?
+  SPAN_ROW="$(jq -c 'select(.kind == "span")|{span_id, counted, close_status, span_exclusion, kit_sha256, n1_pin, os_build,
+    part1_os_build, bracket: .bracket.status}' "$OUT/n1_rows.jsonl")" || stop rows-read $?
+  RUN_STATUS="$(jq -r 'select(.kind == "run")|.status' "$OUT/n1_rows.jsonl")" || stop rows-read $?
+  RUN_EXCLUSIONS="$(jq -r 'select(.kind == "run")|.part1_exclusions[]' "$OUT/n1_rows.jsonl")" || stop rows-read $?
+  say "$ROWS_SHA" "SPAN_ROW $SPAN_ROW" RUN_STATUS_COUNTS "$(counts "$RUN_STATUS")" EXCLUSION_COUNTS "$(counts "$RUN_EXCLUSIONS")"
+else
+  say ROWS_ABSENT
+fi
+if test "$SPAN" = n1-edge-smoke; then
+  KIT="$N1_KITS/$(jq -er --arg span "$SPAN" '.kits[$span].path' "$N1_KITS.index.json")" || stop index-kit $?
+  GATE_RC=0
+  if test -f "$OUT/n1_rows.jsonl"; then
+    "$PY" -B -m joulewise.n1_edge_analysis --smoke "$OUT/n1_rows.jsonl" --smoke-kit "$KIT" \
+      --production-root "$N1_BASE" > "$OUT.gate.txt" 2>&1 || GATE_RC=$?
+  else
+    echo rows_absent > "$OUT.gate.txt"; GATE_RC=1
+  fi
+  echo "GATE_RC=$GATE_RC" >> "$OUT.gate.txt"
+  say GATE_OUTPUT "$(cat "$OUT.gate.txt")"
+fi
+CHECKED_AT="$(date +%s)" || stop clock $?
+test "$RECEIPT_AT" -le "$CHECKED_AT" || stop receipt-after-clock 2
+if test "$RECEIPT_AT" -eq "$CHECKED_AT"; then sleep 1; CHECKED_AT="$(date +%s)" || stop clock $?; fi
+test "$ARMED_AT" -lt "$RECEIPT_AT" || stop armed-at-not-before-receipt 2
+test "$RECEIPT_AT" -lt "$CHECKED_AT" || stop receipt-not-before-check 2
+say "ARMED_AT=$ARMED_AT" "RECEIPT_AT=$RECEIPT_AT" "CHECKED_AT=$CHECKED_AT"
+if test "$SPAN" = n1-edge-smoke; then
+  if test "$(cat "$OUT.gate.txt")" = GATE_RC=0 && test "$RECEIPT_CLEAN" = yes; then say S0_GO; else say S0_NO_GO; fi
+fi
+say CHECK_DONE
+) || RC=$?; echo "CHECK_RC=$RC"
+```
+**Relay every line it prints.**
+- The receipt and rows digests, the receipt line, the span row, and the status and exclusion counts are structure only.
+- For S0, the gate output is either the single line `GATE_RC=0` (GO) or a code such as `smoke_no_go` followed by `GATE_RC=1` (NO-GO). The gate prints no values: the booleans stay inside it (registration §10).
+- `ARMED_AT < RECEIPT_AT < CHECKED_AT` are the close record's integers for this attempt.
+
+**S1, the first counted span.** This item authorizes S1 only when all of these hold:
+- S0's Check record holds `S0_GO`;
+- the freeze check printed `FREEZE_OK`;
+- T0 comes after the freeze check's `PRE_CENSUS_AT`;
+- the date is 2026-12-06 or later (the queue refuses earlier dates);
+- no newer lead item holds N1.
+
+The S1 preflight and the S1 arm check the first three of these themselves.
+
+Then, in a typed item:
+1. Run Preflight with `SPAN=n1-edge-s1` and `ATTEMPT=cq-n1-edge-s1-a1`. It prints kit `d7cb41c9…` and 72 legs.
+2. Run the freeze check.
+3. Take the census.
+4. Run the arm at the first legal band T0, inside the operational window. The plan is a census from 02:35:00 Sun and an arm by 10:40:00. The alternative is T0 from 13:15:00 and an arm by 13:47:10.
+
+The launcher also refuses S1 if the output volume has less than 25 GB free.
+
+**S1 Check.** Once the fence pid is gone, run the Check block with S1's `SPAN` and `ATTEMPT`. It has no gate. Relay every line.
+- From these lines the lead records the Check (registration §3.3): the terminal receipt time, clean or not clean, the counted `completed` rows and the exclusions.
+- Individual runs are never rerun.
+- The single re-arm slot is the lead's to grant, after a Check.
+
+**The close record (what the lead takes from these files).** For each armed attempt:
+
+| Field | Source |
+|---|---|
+| `id` | the attempt name |
+| `armed_at` | `ARMED_AT` from `<attempt>.arm.txt`, where `LAUNCH_RC=0` |
+| `receipt_at` | `RECEIPT_AT`, the integer mtime of the create-once `runner_receipt.json` |
+| `checked_at` | `CHECKED_AT` from `<attempt>.check.txt` |
+| `rows` | `<attempt>/n1_rows.jsonl` and its digest |
+
+- `RECEIPT_ABSENT` leaves `receipt_at` and `checked_at` empty.
+- A launcher refusal (`LAUNCH_RC` other than 0) arms nothing.
+- The freeze record gives `FREEZE_AT < PRE_CENSUS_AT < T0 <= ARMED_AT`.
+
+**After S1.** This item issues nothing more.
+- S2 to S4 are staged and pinned above. Each waits for a lead item.
+- The queue allows S2 from 13:15:00 Sun. S2 must arm by 13:47:10, so S1 must be Checked by about 13:40.
+- Until the S2 item arrives, the ladder resumes after S1's Check only with a fence that ends before the next N1 band (13:15:00 or 02:35:00).
+
+**Refusals.**
+- **Each stop or refusal.** This applies to:
+  - any `N1_STOP` line;
+  - a `campaign launch refused:` line, or `LAUNCH_RC` other than 0;
+  - a digest mismatch;
+  - `S0_NO_GO`;
+  - a receipt whose `rc` is not 0, or that is a mock;
+  - `RECEIPT_ABSENT` or `ROWS_ABSENT`.
+
+  For each:
+  - relay the exact lines and the `_RC`;
+  - launch nothing further for N1;
+  - keep every N1 file;
+  - mail Ed and the lead.
+- **The clock, not a fault.** In these cases nothing was armed. Take a new census in the same or the next legal window, and rerun the arm.
+  - The arm stopped at `plan` or `operational-cutoff`, for the band alone: the midday rule, the fence end or the blackout.
+  - The arm stopped at `T0-older-than-600s`.
+  - The launcher refused with "deadline cannot fit".
+- **`SPAN_RUNNING`** means wait.
+- **An S0 NO-GO** stops N1 until the lead decides.
+  - Registration §10 allows one fresh S0 retry. It needs a dated lead disposition of an operational fault, and it uses the same pin, kit and gates.
+  - The retry uses `ATTEMPT=cq-n1-edge-smoke-a1-retry1` in the preflight, arm and Check blocks. The queue row stays attempt 1.
+  - The lead's disposition names the retry's Check record for S1's preflight. It gives the one replacement line `S0_CHECK="$N1_BASE/cq-n1-edge-smoke-a1-retry1.check.txt"` in the S1 Preflight block. That is the only allowed edit to that block beyond the normal `SPAN` and `ATTEMPT` substitutions.
+  - A second failure, or any needed change, goes back to the lead for a prospective amendment.
+- **Never** edit a kit, queue, input, config or record file, or rerun a run.
+
+**Keep.** Keep the following untouched, for the lead's collection root and for the independent blind review of the smoke decision:
+- `$REPO`;
+- everything in `$N1_BASE`:
+  - the env file, the kits and the index;
+  - every record (`*.preflight.txt`, `*.freeze.txt`, `*.arm.txt`, `*.check.txt`);
+  - the plans, the launcher output and the gate output;
+  - the freeze copies and both span directories;
+- the launcher job directories under the fence root.
+
+Never offload, move or remove an N1 directory until a lead item plans it. Item 723's disk offload skips `$N1_BASE`. Item 750's keep list stands.
+
+**Mail.**
+- **To whom and when.** Send plain short emails to Ed, copying the lead. Send one only for:
+  - the S0 Check result;
+  - any stop, refusal, NO-GO or hold;
+  - S1's Check.
+- **Subject:** the outcome, such as `N1 S0: GO`, `N1 S0: NO-GO smoke_no_go`, `N1 S1 Check: 72 of 72 completed` or `N1 HOLD: kit digest mismatch`.
+- **Body:** plain text, 8 lines or fewer, with no attachments or tables. Say:
+  - what ran, and when (PST);
+  - the outcome line;
+  - what happens next;
+  - this item's number.
+- **Leave out** any energy, power, timing or phase value. Use only counts, codes, times of day and 8-hex digest prefixes.
+
 754. **Lead: BYTES OOS step 3 re-issued (item 751 refused on item 740's mistyped runtime-hash suffix; the full hash is now pinned, nothing else changes); runs in the first unarmed gap after kit 34 L001-L003's Check**
 
 ```pointer
