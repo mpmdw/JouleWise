@@ -15,6 +15,12 @@ commits. The lead closed PR #998 with a pointer to this PR on 5 December 2026.
 this file, and Section 7 was brought within its cap by moving its non-registered paragraphs to Appendix I. The
 sections below describe the head after round 2; "Round 2" near the end lists what changed and why.
 
+**Round 3 (lead, 2026-12-05 04:30).** The Sol 6.2 gate on `35bd39d07` asked for two changes, and the lead asked for
+those two only: RL-246 §1.5's derived-figure label where the body first prints the derived figures, the §1.2 label on
+the (j) paragraph, and supplement notes giving a printed source for seven values the gate's provenance scan could not
+match. "Round 3" near the end lists them; the census, the byte-identity proof and the checks below are at the
+round-3 head.
+
 ## What I read
 
 RL-246 in full (RLD:30578-30995), and the rulings it cites where a rule needed its source (RL-47 A-1, RL-50, RL-147
@@ -61,11 +67,11 @@ seat's scratch lists each with its reason.
   x5-packwide`, not `bytes_fill.py`). The closing sentence on the agents is RL-246's.
 - §2.2, the introduction's preview: head line 74, with the ⟨R-N1⟩ and ⟨R-P2⟩ markers left as instructions (N1's record
   is not on main: RUN_STATE at `a60ce9317` shows the registration merged and no span run).
-- §2.3, the conclusion's first paragraph: head line 1079, keeping b6's pinned clause verbatim; the following
+- §2.3, the conclusion's first paragraph: head line 1090, keeping b6's pinned clause verbatim; the following
   "Here, phase energy means …" sentence is deleted (item 2); X5-CON follows P1-BY-CONCLUSION with the three X5 slots
   (item 3); the counter paragraph is RL-246's two sentences (item 4); the automation sentence is (l) (item 5).
-- §2.4, the exploratory head: head line 895 in the six-analysis form, with the five-analysis form in a comment
-  beside it (see flag 6). Part 1's block opens with RL-246's sentence (head line 557).
+- §2.4, the exploratory head: head line 906 in the six-analysis form, with the five-analysis form in a comment
+  beside it (see flag 6). Part 1's block opens with RL-246's sentence (head line 568).
 - §6, the title: "What a Laptop's Power Counters Can Resolve: Pre-registered, Blinded Measurements of LLM Inference
   Energy on One Apple M3 Max Laptop" (head line 20).
 
@@ -74,7 +80,7 @@ seat's scratch lists each with its reason.
 Each new wording occurs once in the file and each old wording nowhere in visible text (script check in the seat).
 
 - (a) Section 1.1: the two sentences do not return; the motivation sentence is RL-246's.
-- (b) Section 1.4 (head line 122): the per-token sentence replaced by RL-246's two sentences.
+- (b) Section 1.4 (head line 127): the per-token sentence replaced by RL-246's two sentences.
 - (c) Contribution 3 is RL-246's; "What drives" is gone.
 - (d) The "second case … follows the bytes" passage is replaced by the abstract's Part 2 paragraph.
 - (e) Both targets were already replaced on main by PR #1005; the new wording is present once (Section 3.3).
@@ -96,14 +102,14 @@ Each new wording occurs once in the file and each old wording nowhere in visible
 
 ## Desk items (RL-246 §7)
 
-- §7.1 Table 19 (head line 494, Section 6.5): every value copied from where the paper prints it, with a source comment
+- §7.1 Table 19 (head line 501, Section 6.5): every value copied from where the paper prints it, with a source comment
   per row under the table; RL-246's under-table sentence; rows (a) and (b) are four new b5 sites rendered from the
   ledger rows that render Table 5 and the load-correlated line. Rows (c) and (d) are for the gate to compare with the
   b6-rendered text they copy.
-- §7.3 Table 18's two DC-input columns (head line 589): Table 6's Primary whole-machine values and the rails' share
+- §7.3 Table 18's two DC-input columns (head line 600): Table 6's Primary whole-machine values and the rails' share
   (Table S10's row), with RL-246's caption text. The four §7.2 columns print "pending" until the lead's run.
-- §7.2 and §7.5: placeholders as RL-246 says (Table 18's four columns; Figure 8's caption, head line 239).
-- §7.4: Appendix L, built in PR #1018, is in this file from round 2 (head lines 4325-5278).
+- §7.2 and §7.5: placeholders as RL-246 says (Table 18's four columns; Figure 8's caption, head line 244).
+- §7.4: Appendix L, built in PR #1018, is in this file from round 2 (head lines 4377-5330).
 
 ## Cold read of the main text
 
@@ -186,23 +192,23 @@ for the gate and the venue pass:
 | Section | Words by RL-246 §3 (tables excluded, comments stripped, slot markers as printed) | Slot-marker words | Pre-fill estimate (slot markers removed, each BRANCH set once at its longest) | Budget | Cap (+5%) | Pre-fill within cap |
 |---|---|---|---|---|---|---|
 | Abstract | 524 | 81 | 443 | 540 | 567 | yes |
-| 1 | 1038 | 0 | 1038 | 1000 | 1050 | yes |
+| 1 | 1049 | 0 | 1049 | 1000 | 1050 | yes |
 | 2 | 496 | 0 | 496 | 700 | 735 | yes |
 | 3 | 764 | 40 | 724 | 750 | 788 | yes |
 | 4 | 1574 | 0 | 1574 | 1500 | 1575 | yes |
 | 5 | 945 | 0 | 945 | 900 | 945 | yes |
-| 6 | 2819 | 0 | 2819 | 2700 | 2835 | yes |
+| 6 | 2823 | 0 | 2823 | 2700 | 2835 | yes |
 | 7 | 3186 | 258 | 2285 | 2200 | 2310 | yes |
 | 8 | 509 | 0 | 509 | 600 | 630 | yes |
 | 9 | 688 | 0 | 688 | 700 | 735 | yes |
 | 10 | 346 | 0 | 346 | 340 | 357 | yes |
 | 11 | 680 | 100 | 580 | 700 | 735 | yes |
-| Total | 13569 | | 12447 | 12630 | | |
+| Total | 13584 | | 12462 | 12630 | | |
 
 The pre-fill estimate is what the counting rule gives before the fill: a slot counts at its filled length, unknown
 here, so the column removes the slot markers, and each BRANCH set counts once at its longest member. Total pre-fill:
-12,447 against RL-246's 12,630, before the Part 2 fill text and Section 7's slots; every section is within its
-cap.
+12,462 against RL-246's 12,630, before the Part 2 fill text and Section 7's slots; every section is within its
+cap. Round 3 added 11 words to Section 1 (1,049 of 1,050) and 4 to Section 6 (2,823 of 2,835).
 
 **Section 7.** In round 1 it was 2,611 pre-fill words against a cap of 2,310. In round 2 (lead's item 2) every
 paragraph of Section 7 that is not registered text, and that RL-246 §3's Section 7 row does not keep there, moved
@@ -223,7 +229,7 @@ the models and how each was measured." (7.2), and "The reading of the words," at
 pointer to Appendix I.5. Each moved paragraph occurs once in the file, verbatim. The writer's four round-1 summaries
 now stand at the head of the appendix text they summarise; the cut is the venue pass's to make. What stays in
 Section 7 that is not registered text is what RL-246 §3 keeps there: the three predictors and the registered
-question (7.1), Table 7 with its caption (7.2), the fit and the bound (7.3, head line 651), the extension models'
+question (7.1), Table 7 with its caption (7.2), the fit and the bound (7.3, head line 662), the extension models'
 sentence (7.4), the pointer to Appendix I.5 and the exploratory block's sentences for X3, X4 and X5.
 
 Section 7 now counts 2,285 pre-fill words against its cap of 2,310. Round 2 also added nine words to it: the §2.4
@@ -236,17 +242,17 @@ registered branch takes it past 2,300 words.
 `tools/verify.py` locates each block in the head and compares sha256 before and after, checks that every base line is
 copied exactly once or listed with a reason, and counts the fixed sentence.
 
-159 blocks copied from the base by the assembler; 151 have the same sha256 before and after; 8 differ, each by one ruled edit named in the Edit column and nowhere else.
+160 blocks copied from the base by the assembler; 152 have the same sha256 before and after; 8 differ, each by one ruled edit named in the Edit column and nowhere else.
 
 Verifier output at the head:
 
 ```
-blocks: 159; identical 151; edited 8 (edits: ['b', 'contrasts_license', 'explore', 'floors_mean', 'h', 'j', 'k', 'six'])
-base lines 4023: covered 3813, disposed 210
+blocks: 160; identical 152; edited 8 (edits: ['b', 'contrasts_license', 'explore', 'floors_mean', 'h', 'j', 'k', 'six'])
+base lines 4023: covered 3812, disposed 211
 fixed sentence: main 7 file 16 (with comments: file 16 )
 hex digests in main visible text: []
 internal names in main visible text: {('seat', 'table'): 1, ('RL-243', 'prose'): 1}
-numbers in main prose found nowhere else: ['0.1', '0.59', '1.3', '128,', '15,', '18,', '90']
+numbers in main prose found nowhere else: ['1.3', '15,', '18,']
 OK
 ```
 
@@ -254,9 +260,9 @@ The eight edits are the ruled ones: `b` (§4.3 (b)), `j` ((j)), `k` ((k)), `h` (
 six verbatim printings #998 added taking the label), and `floors_mean`, `contrasts_license` and `explore` (the other
 four of those printings taking the label; RL-246 §1.2, "Nowhere else", RLD:30700). The fixed phase-attribution sentence prints 7 times in the main
 text and 16 in the file (RL-246 §1.2). The internal names left in main visible text are a Table 11 cell ("seat") and
-Section 10's kept ⟨HOST⟩ marker ("RL-243"), both kept bytes. Numbers in main prose found in no table, appendix or
-Table S10 are in kept blocks: 0.59 (Section 6.3's kept paragraph), 90 and 128 (Sections 9 and 10's kept text), and
-0.1 (a ruling's quoted wording); the rest the script lists are headings and table numbers.
+Section 10's kept ⟨HOST⟩ marker ("RL-243"), both kept bytes. Numbers in main prose found in no table or appendix:
+1.3, 15 and 18, a citation and reference metadata. Before round 3 the script also listed 0.59, 0.1, 90 and 128;
+round 3's supplement notes now print each with its source.
 
 **Appendix L (round 2).** `tools/assemble.py`'s `@@file` directive copies the drafts file whole and gives each heading
 line one more `#`; `tools/check_files.py` reads the head at the logged lines, checks their sha256, undoes the one
@@ -264,7 +270,7 @@ transform and compares the result with the file as committed on main, byte for b
 
 | Source file (at origin/main) | Lines | Heading lines shifted | Lines in head | sha256 before (source) | sha256 after (in head) | sha256 after, heading shift undone | Result |
 |---|---|---|---|---|---|---|---|
-| `docs/paper/paper1/drafts/appendix-L-operating-characteristics.md` | 954 | 27 | 4325-5278 | `27e2fd116f1f7294659ac75f93506a66fb5c6f76a5249247c197498c0d1c8a1f` | `c2280015af4f8307d08d57df52c04f9800209a62fe22e5eea3bd89cc41554fe9` | `27e2fd116f1f7294659ac75f93506a66fb5c6f76a5249247c197498c0d1c8a1f` | identical except the heading shift |
+| `docs/paper/paper1/drafts/appendix-L-operating-characteristics.md` | 954 | 27 | 4377-5330 | `27e2fd116f1f7294659ac75f93506a66fb5c6f76a5249247c197498c0d1c8a1f` | `c2280015af4f8307d08d57df52c04f9800209a62fe22e5eea3bd89cc41554fe9` | `27e2fd116f1f7294659ac75f93506a66fb5c6f76a5249247c197498c0d1c8a1f` | identical except the heading shift |
 
 The six Section 7 paragraphs that moved in round 2 are one base block (the Models paragraph, in the per-block table
 below as base lines 1962-1968) and five paragraphs of round-1 prose. Each occurs once in the head, verbatim, under
@@ -278,187 +284,193 @@ Per-block table (base lines, destination stream, kind, edit, head lines, sha256 
 | 21-23 | main | keep | — | 23-25 | `745a7afc34ba782458355fef11eaf1a87d3ef269e6212af4f05e260bb8f47316` | `745a7afc34ba782458355fef11eaf1a87d3ef269e6212af4f05e260bb8f47316` | identical |
 | 53-60 | main | keep | — | 53-60 | `8b1e6a29427961879544c2c6ef1db24a6e6ee23d0dddfd806eb1e4b7b0b1f06e` | `8b1e6a29427961879544c2c6ef1db24a6e6ee23d0dddfd806eb1e4b7b0b1f06e` | identical |
 | 61-65 | main | keep | — | 63-67 | `56eeec5977c21553ec1d248dc5bd328b547528531b4291fbeb11c3bfa14a613b` | `56eeec5977c21553ec1d248dc5bd328b547528531b4291fbeb11c3bfa14a613b` | identical |
-| 68-75 | F | move | — | 1826-1833 | `f99a5a3fee13ac84a277ceea6bb73347d4466cfddbc4576b8ffbef39cce269db` | `f99a5a3fee13ac84a277ceea6bb73347d4466cfddbc4576b8ffbef39cce269db` | identical |
-| 76-84 | F | move | — | 1834-1842 | `9dafebd58b77c104cb8a78152ab26ae895abc20541923a743a8e0323b77a3f17` | `9dafebd58b77c104cb8a78152ab26ae895abc20541923a743a8e0323b77a3f17` | identical |
-| 85-86 | main | keep | — | 88-89 | `95bc8c85b96ef17a87d5c2e75a5edcbbde1a1dda130a1bd778fdf54a48c4271c` | `95bc8c85b96ef17a87d5c2e75a5edcbbde1a1dda130a1bd778fdf54a48c4271c` | identical |
-| 101-124 | E | move | — | 1498-1521 | `0ce3ae4db8e0f08c75aacde74e006e9b816ebc008b6fc960ac7d7198084b4c0c` | `0ce3ae4db8e0f08c75aacde74e006e9b816ebc008b6fc960ac7d7198084b4c0c` | identical |
-| 125-126 | main | keep | — | 97-98 | `e29925be2ce8a3cb659b261d1fe831205314a71af8ae2845543eddb53bc9acd8` | `e29925be2ce8a3cb659b261d1fe831205314a71af8ae2845543eddb53bc9acd8` | identical |
-| 127-135 | main | keep | — | 99-107 | `007fe6db6e6498c045a109d7b4e86cd8ef7f806feb9e28ca1f20adcd686337d5` | `007fe6db6e6498c045a109d7b4e86cd8ef7f806feb9e28ca1f20adcd686337d5` | identical |
-| 143-150 | main | keep | — | 114-121 | `3f1bcba52abd3593d976bb5a556a6d2d6762a6f0c483a39f04b2a0ec07f0ac59` | `3f1bcba52abd3593d976bb5a556a6d2d6762a6f0c483a39f04b2a0ec07f0ac59` | identical |
-| 151-152 | main | edit | b | 122-123 | `34d46ac7026582bb7ff971496d5ce7a5f4780d96754b4d28dd1b1b441f735a46` | `266ed96ee7dde5fe5b2b13dece116ff61c02f6d1017b0ed5f50e40bf9db80fa0` | edited |
-| 153-154 | main | keep | — | 129-130 | `212be55d40790b91f6532d121ad50157c99e86b8fe46f6d7a2cbd35b93081ce1` | `212be55d40790b91f6532d121ad50157c99e86b8fe46f6d7a2cbd35b93081ce1` | identical |
-| 171-176 | main | keep | — | 140-145 | `782e0daede621e233a900b972d29af2c2daa1ef26eff786c2285571cc5bcae48` | `782e0daede621e233a900b972d29af2c2daa1ef26eff786c2285571cc5bcae48` | identical |
-| 277-299 | main | keep | — | 147-169 | `92987fbb1044fbb9f57a83885d4e2412bc634fe042e0e86778891ae598beff70` | `92987fbb1044fbb9f57a83885d4e2412bc634fe042e0e86778891ae598beff70` | identical |
-| 300-301 | main | keep | — | 170-171 | `1a76cddca58bfec6d849017a9ece95e78f5ded0be3a9b7eee1d9ba93ed9c8a32` | `1a76cddca58bfec6d849017a9ece95e78f5ded0be3a9b7eee1d9ba93ed9c8a32` | identical |
-| 302-382 | F | move | — | 1845-1925 | `2e02bc9608bf7bd248dd6b353c484eb754c4b61063ea7d562644866cd404a796` | `2e02bc9608bf7bd248dd6b353c484eb754c4b61063ea7d562644866cd404a796` | identical |
-| 383-384 | main | keep | — | 174-175 | `201046e4fd6af398d1ac565b9fbe605ee16452e21168c3dd35c2921ab7989359` | `201046e4fd6af398d1ac565b9fbe605ee16452e21168c3dd35c2921ab7989359` | identical |
-| 385-420 | F | move | — | 1928-1963 | `3d81092faabcc6846aea99932ee9c84afb3f931ada0136c9bdf122fe75037221` | `3d81092faabcc6846aea99932ee9c84afb3f931ada0136c9bdf122fe75037221` | identical |
-| 421-422 | main | keep | — | 181-182 | `bd55b8120d2a68602feea5297d4f27f0aee80a8aa4d5881c58cf8187320c3a35` | `bd55b8120d2a68602feea5297d4f27f0aee80a8aa4d5881c58cf8187320c3a35` | identical |
-| 423-436 | F | move | — | 1966-1979 | `42667cf5b8c14c242f70f4e3ca78091f0644d2a8a4d9ed1a63521edfbaa1b5c4` | `42667cf5b8c14c242f70f4e3ca78091f0644d2a8a4d9ed1a63521edfbaa1b5c4` | identical |
-| 437-440 | main | keep | — | 185-188 | `0eba0c498535692e9b10f7554bf93f3b94c26ec13eb052182b714409b4510f1c` | `0eba0c498535692e9b10f7554bf93f3b94c26ec13eb052182b714409b4510f1c` | identical |
-| 441-442 | main | keep | — | 189-190 | `d1c3ee2b2dfd9d16a883df5cf33092f9b2acf43634d50dafa172d890370cdf3c` | `d1c3ee2b2dfd9d16a883df5cf33092f9b2acf43634d50dafa172d890370cdf3c` | identical |
-| 443-458 | F | move | — | 1982-1997 | `4cf39c72f26f4292bc04b60445019325a39508bef563a27625ca186ebbc150c7` | `4cf39c72f26f4292bc04b60445019325a39508bef563a27625ca186ebbc150c7` | identical |
-| 459-478 | main | keep | — | 193-212 | `f476116a7788f0a59e911debc8c0a570c0652a47474ee12a8e3547e61d41d211` | `f476116a7788f0a59e911debc8c0a570c0652a47474ee12a8e3547e61d41d211` | identical |
-| 479-495 | F | move | — | 1998-2014 | `fa6a942bd804efaecba8b30163871378a1083dcfbf83e46b70d41d26924f81f1` | `fa6a942bd804efaecba8b30163871378a1083dcfbf83e46b70d41d26924f81f1` | identical |
-| 496-501 | main | keep | — | 229-234 | `469a06726588166e9af3addf5ef922b559cf6a13d20dfaae7520c7540ef708d6` | `469a06726588166e9af3addf5ef922b559cf6a13d20dfaae7520c7540ef708d6` | identical |
-| 502-526 | F | move | — | 2015-2039 | `d4a4c04304a41511dc6e9cbe9593ee2728b968ef5801a5fb5ed9acd37ae0c48f` | `d4a4c04304a41511dc6e9cbe9593ee2728b968ef5801a5fb5ed9acd37ae0c48f` | identical |
-| 527-528 | main | keep | — | 235-236 | `d2e4794a01456bbe8237b8af7e55b90e617c228312a2f2161c7b0de4433ee806` | `d2e4794a01456bbe8237b8af7e55b90e617c228312a2f2161c7b0de4433ee806` | identical |
-| 529-569 | F | move | — | 2042-2082 | `501a4d359070262f046748db2e130012028d50d4e63523ff6d6b2a11278bf7c8` | `501a4d359070262f046748db2e130012028d50d4e63523ff6d6b2a11278bf7c8` | identical |
-| 570-571 | main | keep | — | 247-248 | `086d71692d2d710df391fb697fd4b525b2bee0c58f2c38a8c53f894ebf725266` | `086d71692d2d710df391fb697fd4b525b2bee0c58f2c38a8c53f894ebf725266` | identical |
-| 572-630 | F | move | — | 2085-2143 | `598e501b5006319f82264496408e5bd1a045af6c32c6bda9e0e8cdb5b22cc557` | `598e501b5006319f82264496408e5bd1a045af6c32c6bda9e0e8cdb5b22cc557` | identical |
-| 631-644 | F | move | — | 2144-2157 | `644f82c11d0c007483aa86152888f68055793ee88ee645985af40b7d58f523dd` | `644f82c11d0c007483aa86152888f68055793ee88ee645985af40b7d58f523dd` | identical |
-| 645-647 | F | move | — | 2160-2162 | `bbc14c6c3ff21948969da57bcc9cce0fd187158b7e63155f42205be985832d3f` | `bbc14c6c3ff21948969da57bcc9cce0fd187158b7e63155f42205be985832d3f` | identical |
-| 649-674 | F | move | — | 2165-2190 | `bec0c05153066209b1c8185733c18b2f6d9cb225137be0637f6f8868c873bd15` | `bec0c05153066209b1c8185733c18b2f6d9cb225137be0637f6f8868c873bd15` | identical |
-| 675-676 | main | keep | — | 270-271 | `75f67951c761a24034a1e849df3eb45006cb3a46e3ebd410c64cf5891daeb937` | `75f67951c761a24034a1e849df3eb45006cb3a46e3ebd410c64cf5891daeb937` | identical |
-| 677-711 | F | move | — | 2193-2227 | `539f7292ee5349cfb4e784d6df3ba66630eb7b3e436df08ae689c109e5ee5bb8` | `539f7292ee5349cfb4e784d6df3ba66630eb7b3e436df08ae689c109e5ee5bb8` | identical |
-| 712-713 | main | keep | — | 274-275 | `79defa50bbbd28589f461e7fcbd73d4916fad4ddcf925bb3db53b5434a95a402` | `79defa50bbbd28589f461e7fcbd73d4916fad4ddcf925bb3db53b5434a95a402` | identical |
-| 714-721 | F | move | — | 2230-2237 | `4a9e6d41fe3d0832eff4499fb552dedc71836e1d61e5d26fcee1cf732dc86a82` | `4a9e6d41fe3d0832eff4499fb552dedc71836e1d61e5d26fcee1cf732dc86a82` | identical |
-| 722-723 | main | keep | — | 278-279 | `f59645999178397c2d052dc8b1a8872acbaa200bd02919205ba343592ce0766a` | `f59645999178397c2d052dc8b1a8872acbaa200bd02919205ba343592ce0766a` | identical |
-| 724-775 | F | move | — | 2241-2292 | `4cda5c6b648c7382ff8c9cd32dd4fea9dbbd730d5c921e36f2ac82150e001e4a` | `4cda5c6b648c7382ff8c9cd32dd4fea9dbbd730d5c921e36f2ac82150e001e4a` | identical |
-| 776-777 | main | keep | — | 282-283 | `5895fb8ccbaf9a9430d6d2258c8f3190cd720fdb36d141c4999ded9302745922` | `5895fb8ccbaf9a9430d6d2258c8f3190cd720fdb36d141c4999ded9302745922` | identical |
-| 778-799 | F | move | — | 2295-2316 | `1aa79c97e610a2ba4331fafbddd49aed5f6b4f535f0b743c01b851189ccc4694` | `1aa79c97e610a2ba4331fafbddd49aed5f6b4f535f0b743c01b851189ccc4694` | identical |
-| 800-801 | main | keep | — | 286-287 | `e62ff64baca72eff93acb11fb165a3eb8737a21dc1d06e0ab0dcaf81437fc4b4` | `e62ff64baca72eff93acb11fb165a3eb8737a21dc1d06e0ab0dcaf81437fc4b4` | identical |
-| 802-822 | F | move | — | 2319-2339 | `f76c0bd5983e2129736f3037b05500d65c85efcd0f9f640748e3202bd5aa1c96` | `f76c0bd5983e2129736f3037b05500d65c85efcd0f9f640748e3202bd5aa1c96` | identical |
-| 823-824 | main | keep | — | 290-291 | `bb8a6a57026a07e41d34985b16e9b9716b85a05e54dad575b659f7d3d38cb9ec` | `bb8a6a57026a07e41d34985b16e9b9716b85a05e54dad575b659f7d3d38cb9ec` | identical |
-| 825-874 | F | move | — | 2342-2391 | `76b3b5dd30b5c5ff6d93a371527fce2f1a79593fc706afe0c3694c435109ac7c` | `76b3b5dd30b5c5ff6d93a371527fce2f1a79593fc706afe0c3694c435109ac7c` | identical |
-| 875-878 | main | keep | — | 294-297 | `e40b1e5f4dbed44b7751b24a7a30dfcec124e5a4f2add714d2a64fd37b9ad3ab` | `e40b1e5f4dbed44b7751b24a7a30dfcec124e5a4f2add714d2a64fd37b9ad3ab` | identical |
-| 879-892 | G | move | — | 2398-2411 | `560f2a92cd3a16d7a4745dc5449bda6a864d87763266175a0a6a1c3171e71ea7` | `560f2a92cd3a16d7a4745dc5449bda6a864d87763266175a0a6a1c3171e71ea7` | identical |
-| 893-895 | main | keep | — | 300-302 | `09284a6e7119ed5fd657706dda0400b48a019109e7b2d866a94a67fb8fd85ace` | `09284a6e7119ed5fd657706dda0400b48a019109e7b2d866a94a67fb8fd85ace` | identical |
-| 896-897 | main | keep | — | 303-304 | `dc4eed96011773ce7f566adbae8e27ec0ff946fa9154521a31ad59fd9d54be27` | `dc4eed96011773ce7f566adbae8e27ec0ff946fa9154521a31ad59fd9d54be27` | identical |
-| 898-918 | G | move | — | 2414-2434 | `ceaa45382591f43865b6ee0d65f17cd004f5cc5467e75354c70979e38d829114` | `ceaa45382591f43865b6ee0d65f17cd004f5cc5467e75354c70979e38d829114` | identical |
-| 919-920 | main | keep | — | 307-308 | `93d5f654af2352dd75eb0f5f522e5a1f4839170e1b50b8bd044de2cc45881e48` | `93d5f654af2352dd75eb0f5f522e5a1f4839170e1b50b8bd044de2cc45881e48` | identical |
-| 921-945 | G | move | — | 2437-2461 | `f76ade5703f5fd9378d4f68014a7e4b282736e9b874fa701dbaeca8e6b4427e8` | `f76ade5703f5fd9378d4f68014a7e4b282736e9b874fa701dbaeca8e6b4427e8` | identical |
-| 946-947 | main | keep | — | 311-312 | `f7417c5367594c8966d7e689e28871652f9d436e42c1528b867801cc4ec145e0` | `f7417c5367594c8966d7e689e28871652f9d436e42c1528b867801cc4ec145e0` | identical |
-| 948-995 | G | move | — | 2464-2511 | `9b196d9a12090c88b2b5606b7789c9e372446297c852665d156412d06e55ca91` | `9b196d9a12090c88b2b5606b7789c9e372446297c852665d156412d06e55ca91` | identical |
-| 996-997 | main | keep | — | 316-317 | `9ace504890ee514cecb876e07a47e23eaf5a41b15548e5a919ef814d1b8d7011` | `9ace504890ee514cecb876e07a47e23eaf5a41b15548e5a919ef814d1b8d7011` | identical |
-| 998-1054 | G | move | — | 2514-2570 | `53af345fb047cd2591316a0388606db5ecb87af3cd025de10feec3f8f215d023` | `53af345fb047cd2591316a0388606db5ecb87af3cd025de10feec3f8f215d023` | identical |
-| 1055-1056 | main | keep | — | 320-321 | `5bd339c537793ec8ae7ffc0e5d8e8a810ca2f2379971e9e5c1d70e54557e4b94` | `5bd339c537793ec8ae7ffc0e5d8e8a810ca2f2379971e9e5c1d70e54557e4b94` | identical |
-| 1057-1062 | main | keep | — | 322-327 | `a50a2553b5433f066ea671c16f283deed1c3d0334b7e0a17c0c0fc4c0c44807d` | `a50a2553b5433f066ea671c16f283deed1c3d0334b7e0a17c0c0fc4c0c44807d` | identical |
-| 1063-1107 | G | move | — | 2573-2617 | `54da3c96b1544de3718fda1b9f6b58ad19c1ab0bf65f472466dee542c48a9c65` | `54da3c96b1544de3718fda1b9f6b58ad19c1ab0bf65f472466dee542c48a9c65` | identical |
-| 1110-1137 | G | move | — | 2620-2647 | `5af1adac0a8ef900adb473967fe0f917253b4168591590ad89dfc80826c88f2f` | `5af1adac0a8ef900adb473967fe0f917253b4168591590ad89dfc80826c88f2f` | identical |
-| 1138-1139 | main | keep | — | 336-337 | `ee384346f9a225e597a7c4532fef7b4e1120343729f38de2033737b0e2227cc2` | `ee384346f9a225e597a7c4532fef7b4e1120343729f38de2033737b0e2227cc2` | identical |
-| 1140-1189 | E | move | — | 1531-1580 | `2ab70efd36a9a40281b4c7aef34ea4db07b53d5547a2f20957d93dc9fbd6e71a` | `2ab70efd36a9a40281b4c7aef34ea4db07b53d5547a2f20957d93dc9fbd6e71a` | identical |
-| 1190-1199 | main | keep | — | 338-347 | `81aac31db18310474fa1af37fca0a9ad3f1b7bf286c2c5a5aa79c3ceb00a249e` | `81aac31db18310474fa1af37fca0a9ad3f1b7bf286c2c5a5aa79c3ceb00a249e` | identical |
-| 1200-1204 | main | keep | — | 350-354 | `9c268bdd9dbd2f0c04d303a838a2064690786afa08d39da7f777e800b42e064d` | `9c268bdd9dbd2f0c04d303a838a2064690786afa08d39da7f777e800b42e064d` | identical |
-| 1205-1213 | H | move | — | 2654-2662 | `c7a1b6c7b77f6fab4e8120948c64afd617e45cc9cc5d6e8147a6eeabeefab396` | `c7a1b6c7b77f6fab4e8120948c64afd617e45cc9cc5d6e8147a6eeabeefab396` | identical |
-| 1214-1215 | main | keep | — | 355-356 | `903ec8ff462fab8b7465f14666506a727654a857f4298248fab73c542437d27c` | `903ec8ff462fab8b7465f14666506a727654a857f4298248fab73c542437d27c` | identical |
-| 1216-1328 | H | move | — | 2663-2775 | `1b6fe87ee3d148dbfd3557e91d97358f89bbb6340e9f9c19604ab51f2e8428fc` | `1b6fe87ee3d148dbfd3557e91d97358f89bbb6340e9f9c19604ab51f2e8428fc` | identical |
-| 1329-1345 | main | keep | — | 359-375 | `93bd10c06334693e9f1ce9d8c6501a2803e7a9d703bf72e077c652ec8f468859` | `93bd10c06334693e9f1ce9d8c6501a2803e7a9d703bf72e077c652ec8f468859` | identical |
-| 1346-1365 | H | move | — | 2778-2797 | `382d81ac03bc337fb885f00915d12746d5518ea23e3ffc7d3b92f61e0c9e47c8` | `382d81ac03bc337fb885f00915d12746d5518ea23e3ffc7d3b92f61e0c9e47c8` | identical |
-| 1366-1384 | main | keep | — | 378-396 | `7d87eccc16fd3f1d40635142de263e81dc2d23bc2aa08762f8005908fd26b4f8` | `7d87eccc16fd3f1d40635142de263e81dc2d23bc2aa08762f8005908fd26b4f8` | identical |
-| 1385-1398 | H | edit | floors_mean | 2800-2813 | `aee10345ecabc1263e248c36e10d7116bf35dd5cf664c8b3a49026597078fe15` | `2913b459becb7daf7c5a3400439aa567086e15ec50319180764e398092a2f8a8` | edited |
-| 1399-1400 | main | keep | — | 397-398 | `4d7636e6395bf8c945110004e9ca459a232b478cccafa4c336193cabeeff15b3` | `4d7636e6395bf8c945110004e9ca459a232b478cccafa4c336193cabeeff15b3` | identical |
-| 1401-1409 | H | move | — | 2816-2824 | `0d8d36191730825f2cf1d36e23cf90893407b56139b239edcca4b137c8939afb` | `0d8d36191730825f2cf1d36e23cf90893407b56139b239edcca4b137c8939afb` | identical |
-| 1410-1423 | main | keep | — | 401-414 | `aaaa45cb10e57c9eddd47753a7a006caa63bd8a926fbb87ceff6178aec3d3ea7` | `aaaa45cb10e57c9eddd47753a7a006caa63bd8a926fbb87ceff6178aec3d3ea7` | identical |
-| 1424-1428 | H | move | — | 2825-2829 | `5db96f423f619c472d3cb4c7414bd8df51624df6bc184b37e481f969d3b09ef6` | `5db96f423f619c472d3cb4c7414bd8df51624df6bc184b37e481f969d3b09ef6` | identical |
-| 1429-1432 | main | keep | — | 415-418 | `f311f7b5c2318d0fccd2f141532baab407d32767f9af5ef636f08aac4de0cabb` | `f311f7b5c2318d0fccd2f141532baab407d32767f9af5ef636f08aac4de0cabb` | identical |
-| 1433-1470 | main | keep | — | 419-456 | `bc702179ccf7802f8290cef6e77d06e1e9d287fe7a951a7ce1662276ce8e93be` | `bc702179ccf7802f8290cef6e77d06e1e9d287fe7a951a7ce1662276ce8e93be` | identical |
-| 1471-1479 | H | move | — | 2832-2840 | `234df741c30c9d900275aedda17062e69a51b8a31901ae26d031daf71677131b` | `234df741c30c9d900275aedda17062e69a51b8a31901ae26d031daf71677131b` | identical |
-| 1480-1497 | H | edit | contrasts_license | 2841-2858 | `fdc12c68dd11ce9a28913f87bc8a31adf6e3d0e073fa326516fad79aeb19e3be` | `ae7346a00acc140e5e28facd166e12a9b91339b35edcf4bb53a2d09433014ce9` | edited |
-| 1498-1511 | H | move | — | 2859-2872 | `d1c5f827a140d7167c70c140dd0e7b7e7809317c10e3a76b425378afd2d4f37b` | `d1c5f827a140d7167c70c140dd0e7b7e7809317c10e3a76b425378afd2d4f37b` | identical |
-| 1512-1517 | main | keep | — | 504-509 | `9a76d80f5636009b6d629acf6de829e1f05b374b667d20d4751827c43d6ef901` | `9a76d80f5636009b6d629acf6de829e1f05b374b667d20d4751827c43d6ef901` | identical |
-| 1518-1519 | main | keep | — | 510-511 | `f18384104afb13c459df48af5d41ce8a9cda9623f65bfa5c34af65a1f3d2c0a2` | `f18384104afb13c459df48af5d41ce8a9cda9623f65bfa5c34af65a1f3d2c0a2` | identical |
-| 1520-1555 | H | move | — | 2875-2910 | `3bab99d6eed1dbd021d8d4083bdcdba3481d49b7a527989dc9aa3cb1d47d34f6` | `3bab99d6eed1dbd021d8d4083bdcdba3481d49b7a527989dc9aa3cb1d47d34f6` | identical |
-| 1558-1620 | H | move | — | 2913-2975 | `c4eec16f42dfdc2978aca9c207ada918a8de64bb847eddd63fe583fbdb729dc3` | `c4eec16f42dfdc2978aca9c207ada918a8de64bb847eddd63fe583fbdb729dc3` | identical |
-| 1621-1622 | main | keep | — | 518-519 | `fc3d25ebd8f543d8014a94089df82db38f9b59f5f3aa04cee34a5cd319030a72` | `fc3d25ebd8f543d8014a94089df82db38f9b59f5f3aa04cee34a5cd319030a72` | identical |
-| 1623-1732 | H | move | — | 2978-3087 | `696275a94c731a551fd28912da59c7b9f1fb85fe9506d9c09928b1050a4f8d53` | `696275a94c731a551fd28912da59c7b9f1fb85fe9506d9c09928b1050a4f8d53` | identical |
-| 1733-1743 | main | keep | — | 538-548 | `2fb9c4ac2879becb8188f433bbe926aeb0ca2746c654f51c344fae7f6ac94d43` | `2fb9c4ac2879becb8188f433bbe926aeb0ca2746c654f51c344fae7f6ac94d43` | identical |
-| 1744-1754 | H | move | — | 3088-3098 | `0ceac8cf3b19069df53675feb98062be9de566cd4e07ff164b0a6ff2fb1db291` | `0ceac8cf3b19069df53675feb98062be9de566cd4e07ff164b0a6ff2fb1db291` | identical |
-| 1755-1756 | main | edit | j | 549-550 | `86133b0dae545d61795b826575d5a20fd50a8683610344bf936607310e16940b` | `c37f3e0459c438d84f5eff0491f83a08ccc9918d25b64515839ed20b492f0f26` | edited |
-| 1757-1758 | main | keep | — | 551-552 | `0fe2d725b2e0e134a9d76dc490919552a8f491c0ac7f4654bafa553784a4d39a` | `0fe2d725b2e0e134a9d76dc490919552a8f491c0ac7f4654bafa553784a4d39a` | identical |
-| 1759-1781 | H | move | — | 3099-3121 | `3e773d75ddc0ac2c95f3f0a8c5403970156419add200efda465fda82b74b1238` | `3e773d75ddc0ac2c95f3f0a8c5403970156419add200efda465fda82b74b1238` | identical |
-| 1783-1783 | H | move | — | 3131-3131 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | identical |
-| 1784-1835 | H | edit | six | 3132-3182 | `4efb292b3168e116d5a5193a22f14a044341b23959e4d5e6ed4cc34aecec9f2b` | `c00807d1cc0bc95ffa710fb87c33a2651fbb10c42d9b55d5463e2e1ae9e04fd1` | edited |
-| 1836-1837 | main | keep | — | 555-556 | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | identical |
-| 1840-1849 | main | keep | — | 558-567 | `a5c33d74198c22adb4f0c14f8de76fd604ee4ec9f7c145110d8adef0c6750531` | `a5c33d74198c22adb4f0c14f8de76fd604ee4ec9f7c145110d8adef0c6750531` | identical |
-| 1850-1918 | H | edit | explore | 3185-3251 | `2944e630b2ff31f58560c1d6234b2c69c8ca8be64adfeb06e9a5e6a806bc5263` | `12f3209a57a44fc1a2a294242d6cc996aa20fd070740365ab8cdd8d5825d9198` | edited |
-| 1919-1922 | main | keep | — | 593-596 | `325a777a268d3401fa1245ece1b256b15547320901f8f63e4b1e3620a150e7e8` | `325a777a268d3401fa1245ece1b256b15547320901f8f63e4b1e3620a150e7e8` | identical |
-| 1923-1924 | I | move | — | 3282-3283 | `92a87662b9e7fe7f41836c1d59734ad36133edff47e8e7a25797d4f4d0616460` | `92a87662b9e7fe7f41836c1d59734ad36133edff47e8e7a25797d4f4d0616460` | identical |
-| 1925-1931 | main | keep | — | 597-603 | `07dd48ca8c397599a5b337f47f91e9374d4db3d3aed03a73cc340bf668371a91` | `07dd48ca8c397599a5b337f47f91e9374d4db3d3aed03a73cc340bf668371a91` | identical |
-| 1932-1941 | I | move | — | 3284-3293 | `fb14e5595d7044c9ae6bbac334fc78b232ad67501bfd068e9b3904ef633431ba` | `fb14e5595d7044c9ae6bbac334fc78b232ad67501bfd068e9b3904ef633431ba` | identical |
-| 1942-1943 | main | keep | — | 607-608 | `e8c97e464eb079931eb9e4f477c437fb5cfd05a802d0d944f9cfc74a45003491` | `e8c97e464eb079931eb9e4f477c437fb5cfd05a802d0d944f9cfc74a45003491` | identical |
-| 1944-1961 | I | move | — | 3300-3317 | `c7148d885a33b613455b6726f183f72b222e17469956449b31d0009c983f339f` | `c7148d885a33b613455b6726f183f72b222e17469956449b31d0009c983f339f` | identical |
-| 1962-1968 | I | move | — | 3318-3324 | `6f7a6a98cbf4ab56e5014b5660ee60e45dc65811cd30e75be3c12612b8cac607` | `6f7a6a98cbf4ab56e5014b5660ee60e45dc65811cd30e75be3c12612b8cac607` | identical |
-| 1969-1981 | main | keep | — | 611-623 | `652c5a391be16ca7f71fb40c4f6a604242faabe8eb27b50f4f24c072f55b803c` | `652c5a391be16ca7f71fb40c4f6a604242faabe8eb27b50f4f24c072f55b803c` | identical |
-| 1982-1990 | I | move | — | 3328-3336 | `57a5e3fb5f7f9e5715ec9163d21266840140b0c621204db35c36869ca0a31ee2` | `57a5e3fb5f7f9e5715ec9163d21266840140b0c621204db35c36869ca0a31ee2` | identical |
-| 1991-1992 | main | keep | — | 635-636 | `83484764d816382d2a3705736e805a4aaa3f02dbcf86be7eb9115ed7e629c046` | `83484764d816382d2a3705736e805a4aaa3f02dbcf86be7eb9115ed7e629c046` | identical |
-| 1993-2028 | I | move | — | 3339-3374 | `95028e1e4c324ee723013f4cfdd402f8faf983440737e3115ccdd4c41ee0b856` | `95028e1e4c324ee723013f4cfdd402f8faf983440737e3115ccdd4c41ee0b856` | identical |
-| 2029-2042 | main | keep | — | 637-650 | `ab5bf820bf419ec50195321d1b691a9173807ddcaa682622dfee5565ab40743a` | `ab5bf820bf419ec50195321d1b691a9173807ddcaa682622dfee5565ab40743a` | identical |
-| 2043-2149 | I | move | — | 3377-3483 | `c5a65c036971e507dc81a149498b28455dab5d5aa8063972aff77f02d5cc27c0` | `c5a65c036971e507dc81a149498b28455dab5d5aa8063972aff77f02d5cc27c0` | identical |
-| 2150-2154 | main | keep | — | 653-657 | `868c8b435867b5ed38b842e3ca4086ff7fcaa97f4c03b732602d8bd1a89b92e5` | `868c8b435867b5ed38b842e3ca4086ff7fcaa97f4c03b732602d8bd1a89b92e5` | identical |
-| 2155-2234 | I | move | — | 3484-3563 | `b510e8881b49fe68ee89dca9b015d98699bf133cba78d18b7c08e48dc17eff9a` | `b510e8881b49fe68ee89dca9b015d98699bf133cba78d18b7c08e48dc17eff9a` | identical |
-| 2235-2236 | main | keep | — | 658-659 | `4d5667e11a1e9503c2686dc30011c9b97a8ac65110401d0e2d4040ce55295843` | `4d5667e11a1e9503c2686dc30011c9b97a8ac65110401d0e2d4040ce55295843` | identical |
-| 2237-2241 | I | move | — | 3566-3570 | `ad03a95bc8cdb64bd76a1f7efe27de917853bbef4b5922dd68c1719aa1a5694d` | `ad03a95bc8cdb64bd76a1f7efe27de917853bbef4b5922dd68c1719aa1a5694d` | identical |
-| 2242-2247 | main | keep | — | 662-667 | `9ad9813d15da1323a000ab41e12c4fb7b42d6f195352a5e60179b39925f69b05` | `9ad9813d15da1323a000ab41e12c4fb7b42d6f195352a5e60179b39925f69b05` | identical |
-| 2248-2274 | I | move | — | 3575-3601 | `93be886c2f74f5bd9a371a6e1c4ec45e3866155ad88f7b08958bc93d2e253a23` | `93be886c2f74f5bd9a371a6e1c4ec45e3866155ad88f7b08958bc93d2e253a23` | identical |
-| 2275-2280 | main | keep | — | 668-673 | `d10babb8178ef4ef7b62968040b43b649acb63e0dc972e8772e168b1cbe6879f` | `d10babb8178ef4ef7b62968040b43b649acb63e0dc972e8772e168b1cbe6879f` | identical |
-| 2281-2333 | I | move | — | 3602-3654 | `f85b69c189986f7fba0cf91e9270f06ce2266ccfd17596d2e4c8488ac121fcc4` | `f85b69c189986f7fba0cf91e9270f06ce2266ccfd17596d2e4c8488ac121fcc4` | identical |
-| 2334-2485 | main | keep | — | 674-825 | `8f41ab65b8a26fbc37c784d06ff41b3f7d198b29db38adcdb0bdda403247a048` | `8f41ab65b8a26fbc37c784d06ff41b3f7d198b29db38adcdb0bdda403247a048` | identical |
-| 2486-2511 | I | move | — | 3655-3680 | `d7904c566185fc5f9c5e74d630f4b61b8e2fa8e01983c6a73e28d958a3d02c0a` | `d7904c566185fc5f9c5e74d630f4b61b8e2fa8e01983c6a73e28d958a3d02c0a` | identical |
-| 2512-2561 | main | keep | — | 826-875 | `e858035f855bd49cb8adea707b4f9a6d01ce2861fc5ead8aaf4c8821cdf65bae` | `e858035f855bd49cb8adea707b4f9a6d01ce2861fc5ead8aaf4c8821cdf65bae` | identical |
-| 2562-2641 | I | move | — | 3681-3760 | `bfceef518a709ec60ceaccbab524ece0e459fc7c84542f9bb1095b1ccea39dd5` | `bfceef518a709ec60ceaccbab524ece0e459fc7c84542f9bb1095b1ccea39dd5` | identical |
-| 2642-2656 | main | keep | — | 876-890 | `47994a864143e6a8f1303544fec46c5e835503f13fe6e76dfef7f29cfcd3a3f3` | `47994a864143e6a8f1303544fec46c5e835503f13fe6e76dfef7f29cfcd3a3f3` | identical |
-| 2657-2712 | I | move | — | 3761-3816 | `863b3515d73506ef4182e9d33c296af7d31c1cc152a7da0cee717ae56b518cc5` | `863b3515d73506ef4182e9d33c296af7d31c1cc152a7da0cee717ae56b518cc5` | identical |
-| 2713-2714 | main | keep | — | 893-894 | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | identical |
-| 2719-2725 | main | keep | — | 896-902 | `0a492e1bfbf790ab1a6c5cc01cdc770217d1ca1fba60196b6e03912489b84b22` | `0a492e1bfbf790ab1a6c5cc01cdc770217d1ca1fba60196b6e03912489b84b22` | identical |
-| 2726-2788 | I | move | — | 3819-3881 | `d636b044d22723e9c697f2d5516983cca5e72be5c1161f280fef1c4c1f4be96c` | `d636b044d22723e9c697f2d5516983cca5e72be5c1161f280fef1c4c1f4be96c` | identical |
-| 2789-2790 | main | keep | — | 917-918 | `7b8c695245b1322db658d74bb39f18363415fbc21283d6efe741becd1d1d8c6f` | `7b8c695245b1322db658d74bb39f18363415fbc21283d6efe741becd1d1d8c6f` | identical |
-| 2791-2809 | J | move | — | 3886-3904 | `8395be14f83abd120c9c1b1700dfcfd917d136a079b91abd16ff0dfba4b59396` | `8395be14f83abd120c9c1b1700dfcfd917d136a079b91abd16ff0dfba4b59396` | identical |
-| 2810-2948 | J | move | — | 3905-4043 | `959b055b806b2bd48d4a2a7f8ae40629a8a28c412a2f2959a67a6fffbe99cb41` | `959b055b806b2bd48d4a2a7f8ae40629a8a28c412a2f2959a67a6fffbe99cb41` | identical |
-| 2949-2950 | main | keep | — | 954-955 | `dcaab5a1bffbd34ea90fe707264c4fa9971a5343c0fff1bfd3d5d4b21a9dc086` | `dcaab5a1bffbd34ea90fe707264c4fa9971a5343c0fff1bfd3d5d4b21a9dc086` | identical |
-| 2951-3109 | J | move | — | 4046-4204 | `9c233540c463ffeed9f7d6e17f5f94ae2d968a45bc780043138997718c22b050` | `9c233540c463ffeed9f7d6e17f5f94ae2d968a45bc780043138997718c22b050` | identical |
-| 3110-3111 | J | move | — | 4205-4206 | `630b4a664f3b04889f359f6d31c58e0cc0a957f9d2a71c41f39816001e79770c` | `630b4a664f3b04889f359f6d31c58e0cc0a957f9d2a71c41f39816001e79770c` | identical |
-| 3112-3115 | main | keep | — | 921-924 | `50b9e5f613b18f9fa41ad87244e19be085a50c00ff108f873472b18d04e0de9d` | `50b9e5f613b18f9fa41ad87244e19be085a50c00ff108f873472b18d04e0de9d` | identical |
-| 3116-3117 | main | keep | — | 927-928 | `e569a0bbec4643c0f2e1a421199ac0f7cceee656cd36d8b003fbd3d64e293ee5` | `e569a0bbec4643c0f2e1a421199ac0f7cceee656cd36d8b003fbd3d64e293ee5` | identical |
-| 3118-3123 | J | move | — | 4209-4214 | `e83db7e7e39f3acb092c1d0ba9daa52c53e7bca9ab00710b7b4ffb0b9e84240f` | `e83db7e7e39f3acb092c1d0ba9daa52c53e7bca9ab00710b7b4ffb0b9e84240f` | identical |
-| 3124-3128 | main | keep | — | 929-933 | `a84cb2010b18f46a567b56088071d150fc8902a0605c27c02cc8e9117d4bf8d2` | `a84cb2010b18f46a567b56088071d150fc8902a0605c27c02cc8e9117d4bf8d2` | identical |
-| 3129-3129 | J | move | — | 4215-4215 | `cd66a96bac604adc8327e44d297b7e1082cd4715c1253e99c3428c4d978b09ea` | `cd66a96bac604adc8327e44d297b7e1082cd4715c1253e99c3428c4d978b09ea` | identical |
-| 3130-3130 | main | keep | — | 934-934 | `653c98b40ce2c69f465cb1ce90048254a3b3806c573ab09aa9ca77526dde4f75` | `653c98b40ce2c69f465cb1ce90048254a3b3806c573ab09aa9ca77526dde4f75` | identical |
-| 3131-3131 | J | move | — | 4216-4216 | `fb634dc34cfa7ee782f75ee38c245915b25dc47cc689fa537c7b4487dbf10856` | `fb634dc34cfa7ee782f75ee38c245915b25dc47cc689fa537c7b4487dbf10856` | identical |
-| 3132-3150 | main | keep | — | 935-953 | `ada553a129c55e1e5c24b76b38d931e482b6808377176f7c602e2942bbe5306e` | `ada553a129c55e1e5c24b76b38d931e482b6808377176f7c602e2942bbe5306e` | identical |
-| 3151-3152 | main | keep | — | 964-965 | `73ad80657c8d16ed92e7c571c6ecff3b4e59e876b22160205e54a3f02027dc4f` | `73ad80657c8d16ed92e7c571c6ecff3b4e59e876b22160205e54a3f02027dc4f` | identical |
-| 3153-3191 | K | move | — | 4224-4262 | `9814e3fc7a2260771df9f798ec291e4f47d4be0a6a10bfa8f6b892c35d2203b7` | `9814e3fc7a2260771df9f798ec291e4f47d4be0a6a10bfa8f6b892c35d2203b7` | identical |
-| 3192-3222 | main | keep | — | 966-996 | `b6e124c199bf4c795fe7f8dfc2195eff317099d0ab67959eb18520041a470270` | `b6e124c199bf4c795fe7f8dfc2195eff317099d0ab67959eb18520041a470270` | identical |
-| 3225-3231 | main | edit | k | 1003-1007 | `6741ce6ca2483fceb1f776a42e36692f44ad49148d2996d3b756c0237ec5d7b9` | `866cb1dde4425646d0e813a08c2ae757980fb2cc9cc60da1c935b37eb35d34f8` | edited |
-| 3232-3235 | K | move | — | 4263-4266 | `76a42238c4f5c74f3342802ce643f432171c8c0f3769d8b61ddbe5496367377e` | `76a42238c4f5c74f3342802ce643f432171c8c0f3769d8b61ddbe5496367377e` | identical |
-| 3236-3240 | main | keep | — | 1012-1016 | `b732e76bb15172de83f268a3d12c82419f824b4d0fd15539baf6feeb8beb45cb` | `b732e76bb15172de83f268a3d12c82419f824b4d0fd15539baf6feeb8beb45cb` | identical |
-| 3241-3298 | K | move | — | 4267-4324 | `02660bd1ed0526dc828945c8b3369e0056a4cd5b307ed0ede2d91a930f4e6c60` | `02660bd1ed0526dc828945c8b3369e0056a4cd5b307ed0ede2d91a930f4e6c60` | identical |
-| 3299-3346 | main | edit | h | 1029-1076 | `cba13a4a1b7ecb1de83cfed443877b985226a6ee20aa154480b32bc3bac3164e` | `5b2ca202ac580c451bbf6690dab0d5ed0fb71e8c0edd472d9ce6493e71315c95` | edited |
-| 3347-3348 | main | keep | — | 1077-1078 | `85668132468a83b603ddb893f3d633c3d310797d8e715962bb28e0de7b8d0fc5` | `85668132468a83b603ddb893f3d633c3d310797d8e715962bb28e0de7b8d0fc5` | identical |
-| 3365-3375 | main | keep | — | 1085-1095 | `81c26d3e478fff967ca0a8ab714e04e6cfc76599e4ff6aebcdcd4cbf32b6a058` | `81c26d3e478fff967ca0a8ab714e04e6cfc76599e4ff6aebcdcd4cbf32b6a058` | identical |
-| 3377-3406 | main | keep | — | 1096-1125 | `313385a1d4b1d99e0ed3623b052c47e79ae80727445609a7358f9fdc6bbcd250` | `313385a1d4b1d99e0ed3623b052c47e79ae80727445609a7358f9fdc6bbcd250` | identical |
-| 3414-3417 | main | keep | — | 1136-1139 | `a2d334a677b60137ef508e8c1dea6a90d5e893dcce1516fd15cda0e2dbf4de75` | `a2d334a677b60137ef508e8c1dea6a90d5e893dcce1516fd15cda0e2dbf4de75` | identical |
-| 3421-3500 | main | keep | — | 1147-1226 | `610baee3938425b7083323af9079481e0693c840d96b0957d137b8d1f2e77031` | `610baee3938425b7083323af9079481e0693c840d96b0957d137b8d1f2e77031` | identical |
-| 3501-3753 | A | move | — | 1227-1479 | `18cac2421ebc7b3aa411f02a3af0e313bc26b26b7426927514e34b8d716a024b` | `18cac2421ebc7b3aa411f02a3af0e313bc26b26b7426927514e34b8d716a024b` | identical |
-| 3754-3762 | E | move | — | 1480-1488 | `85ece7ac2c7542a6131c9c60c0b24a059f45c9e86a14efc872d77b98225a0c0b` | `85ece7ac2c7542a6131c9c60c0b24a059f45c9e86a14efc872d77b98225a0c0b` | identical |
-| 3763-4001 | E | move | — | 1581-1819 | `1b7a945107aff22761505690a73eff02fba13a29e6070c5bedb163c6ca04885b` | `1b7a945107aff22761505690a73eff02fba13a29e6070c5bedb163c6ca04885b` | identical |
-| 4002-4023 | SUPFIG | move | — | 5287-5308 | `49f03c779b6d57b4e8f39612b5a4af14eab69701bbd6a0ddd961bde226e5b8ee` | `49f03c779b6d57b4e8f39612b5a4af14eab69701bbd6a0ddd961bde226e5b8ee` | identical |
+| 68-75 | F | move | — | 1852-1859 | `f99a5a3fee13ac84a277ceea6bb73347d4466cfddbc4576b8ffbef39cce269db` | `f99a5a3fee13ac84a277ceea6bb73347d4466cfddbc4576b8ffbef39cce269db` | identical |
+| 76-84 | F | move | — | 1860-1868 | `9dafebd58b77c104cb8a78152ab26ae895abc20541923a743a8e0323b77a3f17` | `9dafebd58b77c104cb8a78152ab26ae895abc20541923a743a8e0323b77a3f17` | identical |
+| 85-86 | main | keep | — | 93-94 | `95bc8c85b96ef17a87d5c2e75a5edcbbde1a1dda130a1bd778fdf54a48c4271c` | `95bc8c85b96ef17a87d5c2e75a5edcbbde1a1dda130a1bd778fdf54a48c4271c` | identical |
+| 101-124 | E | move | — | 1515-1538 | `0ce3ae4db8e0f08c75aacde74e006e9b816ebc008b6fc960ac7d7198084b4c0c` | `0ce3ae4db8e0f08c75aacde74e006e9b816ebc008b6fc960ac7d7198084b4c0c` | identical |
+| 125-126 | main | keep | — | 102-103 | `e29925be2ce8a3cb659b261d1fe831205314a71af8ae2845543eddb53bc9acd8` | `e29925be2ce8a3cb659b261d1fe831205314a71af8ae2845543eddb53bc9acd8` | identical |
+| 127-135 | main | keep | — | 104-112 | `007fe6db6e6498c045a109d7b4e86cd8ef7f806feb9e28ca1f20adcd686337d5` | `007fe6db6e6498c045a109d7b4e86cd8ef7f806feb9e28ca1f20adcd686337d5` | identical |
+| 143-150 | main | keep | — | 119-126 | `3f1bcba52abd3593d976bb5a556a6d2d6762a6f0c483a39f04b2a0ec07f0ac59` | `3f1bcba52abd3593d976bb5a556a6d2d6762a6f0c483a39f04b2a0ec07f0ac59` | identical |
+| 151-152 | main | edit | b | 127-128 | `34d46ac7026582bb7ff971496d5ce7a5f4780d96754b4d28dd1b1b441f735a46` | `266ed96ee7dde5fe5b2b13dece116ff61c02f6d1017b0ed5f50e40bf9db80fa0` | edited |
+| 153-154 | main | keep | — | 134-135 | `212be55d40790b91f6532d121ad50157c99e86b8fe46f6d7a2cbd35b93081ce1` | `212be55d40790b91f6532d121ad50157c99e86b8fe46f6d7a2cbd35b93081ce1` | identical |
+| 171-176 | main | keep | — | 145-150 | `782e0daede621e233a900b972d29af2c2daa1ef26eff786c2285571cc5bcae48` | `782e0daede621e233a900b972d29af2c2daa1ef26eff786c2285571cc5bcae48` | identical |
+| 277-299 | main | keep | — | 152-174 | `92987fbb1044fbb9f57a83885d4e2412bc634fe042e0e86778891ae598beff70` | `92987fbb1044fbb9f57a83885d4e2412bc634fe042e0e86778891ae598beff70` | identical |
+| 300-301 | main | keep | — | 175-176 | `1a76cddca58bfec6d849017a9ece95e78f5ded0be3a9b7eee1d9ba93ed9c8a32` | `1a76cddca58bfec6d849017a9ece95e78f5ded0be3a9b7eee1d9ba93ed9c8a32` | identical |
+| 302-382 | F | move | — | 1871-1951 | `2e02bc9608bf7bd248dd6b353c484eb754c4b61063ea7d562644866cd404a796` | `2e02bc9608bf7bd248dd6b353c484eb754c4b61063ea7d562644866cd404a796` | identical |
+| 383-384 | main | keep | — | 179-180 | `201046e4fd6af398d1ac565b9fbe605ee16452e21168c3dd35c2921ab7989359` | `201046e4fd6af398d1ac565b9fbe605ee16452e21168c3dd35c2921ab7989359` | identical |
+| 385-420 | F | move | — | 1954-1989 | `3d81092faabcc6846aea99932ee9c84afb3f931ada0136c9bdf122fe75037221` | `3d81092faabcc6846aea99932ee9c84afb3f931ada0136c9bdf122fe75037221` | identical |
+| 421-422 | main | keep | — | 186-187 | `bd55b8120d2a68602feea5297d4f27f0aee80a8aa4d5881c58cf8187320c3a35` | `bd55b8120d2a68602feea5297d4f27f0aee80a8aa4d5881c58cf8187320c3a35` | identical |
+| 423-436 | F | move | — | 1992-2005 | `42667cf5b8c14c242f70f4e3ca78091f0644d2a8a4d9ed1a63521edfbaa1b5c4` | `42667cf5b8c14c242f70f4e3ca78091f0644d2a8a4d9ed1a63521edfbaa1b5c4` | identical |
+| 437-440 | main | keep | — | 190-193 | `0eba0c498535692e9b10f7554bf93f3b94c26ec13eb052182b714409b4510f1c` | `0eba0c498535692e9b10f7554bf93f3b94c26ec13eb052182b714409b4510f1c` | identical |
+| 441-442 | main | keep | — | 194-195 | `d1c3ee2b2dfd9d16a883df5cf33092f9b2acf43634d50dafa172d890370cdf3c` | `d1c3ee2b2dfd9d16a883df5cf33092f9b2acf43634d50dafa172d890370cdf3c` | identical |
+| 443-458 | F | move | — | 2008-2023 | `4cf39c72f26f4292bc04b60445019325a39508bef563a27625ca186ebbc150c7` | `4cf39c72f26f4292bc04b60445019325a39508bef563a27625ca186ebbc150c7` | identical |
+| 459-478 | main | keep | — | 198-217 | `f476116a7788f0a59e911debc8c0a570c0652a47474ee12a8e3547e61d41d211` | `f476116a7788f0a59e911debc8c0a570c0652a47474ee12a8e3547e61d41d211` | identical |
+| 479-495 | F | move | — | 2024-2040 | `fa6a942bd804efaecba8b30163871378a1083dcfbf83e46b70d41d26924f81f1` | `fa6a942bd804efaecba8b30163871378a1083dcfbf83e46b70d41d26924f81f1` | identical |
+| 496-501 | main | keep | — | 234-239 | `469a06726588166e9af3addf5ef922b559cf6a13d20dfaae7520c7540ef708d6` | `469a06726588166e9af3addf5ef922b559cf6a13d20dfaae7520c7540ef708d6` | identical |
+| 502-526 | F | move | — | 2041-2065 | `d4a4c04304a41511dc6e9cbe9593ee2728b968ef5801a5fb5ed9acd37ae0c48f` | `d4a4c04304a41511dc6e9cbe9593ee2728b968ef5801a5fb5ed9acd37ae0c48f` | identical |
+| 527-528 | main | keep | — | 240-241 | `d2e4794a01456bbe8237b8af7e55b90e617c228312a2f2161c7b0de4433ee806` | `d2e4794a01456bbe8237b8af7e55b90e617c228312a2f2161c7b0de4433ee806` | identical |
+| 529-569 | F | move | — | 2068-2108 | `501a4d359070262f046748db2e130012028d50d4e63523ff6d6b2a11278bf7c8` | `501a4d359070262f046748db2e130012028d50d4e63523ff6d6b2a11278bf7c8` | identical |
+| 570-571 | main | keep | — | 252-253 | `086d71692d2d710df391fb697fd4b525b2bee0c58f2c38a8c53f894ebf725266` | `086d71692d2d710df391fb697fd4b525b2bee0c58f2c38a8c53f894ebf725266` | identical |
+| 572-630 | F | move | — | 2111-2169 | `598e501b5006319f82264496408e5bd1a045af6c32c6bda9e0e8cdb5b22cc557` | `598e501b5006319f82264496408e5bd1a045af6c32c6bda9e0e8cdb5b22cc557` | identical |
+| 631-644 | F | move | — | 2170-2183 | `644f82c11d0c007483aa86152888f68055793ee88ee645985af40b7d58f523dd` | `644f82c11d0c007483aa86152888f68055793ee88ee645985af40b7d58f523dd` | identical |
+| 645-647 | F | move | — | 2186-2188 | `bbc14c6c3ff21948969da57bcc9cce0fd187158b7e63155f42205be985832d3f` | `bbc14c6c3ff21948969da57bcc9cce0fd187158b7e63155f42205be985832d3f` | identical |
+| 649-674 | F | move | — | 2191-2216 | `bec0c05153066209b1c8185733c18b2f6d9cb225137be0637f6f8868c873bd15` | `bec0c05153066209b1c8185733c18b2f6d9cb225137be0637f6f8868c873bd15` | identical |
+| 675-676 | main | keep | — | 275-276 | `75f67951c761a24034a1e849df3eb45006cb3a46e3ebd410c64cf5891daeb937` | `75f67951c761a24034a1e849df3eb45006cb3a46e3ebd410c64cf5891daeb937` | identical |
+| 677-711 | F | move | — | 2219-2253 | `539f7292ee5349cfb4e784d6df3ba66630eb7b3e436df08ae689c109e5ee5bb8` | `539f7292ee5349cfb4e784d6df3ba66630eb7b3e436df08ae689c109e5ee5bb8` | identical |
+| 712-713 | main | keep | — | 279-280 | `79defa50bbbd28589f461e7fcbd73d4916fad4ddcf925bb3db53b5434a95a402` | `79defa50bbbd28589f461e7fcbd73d4916fad4ddcf925bb3db53b5434a95a402` | identical |
+| 714-721 | F | move | — | 2256-2263 | `4a9e6d41fe3d0832eff4499fb552dedc71836e1d61e5d26fcee1cf732dc86a82` | `4a9e6d41fe3d0832eff4499fb552dedc71836e1d61e5d26fcee1cf732dc86a82` | identical |
+| 722-723 | main | keep | — | 283-284 | `f59645999178397c2d052dc8b1a8872acbaa200bd02919205ba343592ce0766a` | `f59645999178397c2d052dc8b1a8872acbaa200bd02919205ba343592ce0766a` | identical |
+| 724-775 | F | move | — | 2267-2318 | `4cda5c6b648c7382ff8c9cd32dd4fea9dbbd730d5c921e36f2ac82150e001e4a` | `4cda5c6b648c7382ff8c9cd32dd4fea9dbbd730d5c921e36f2ac82150e001e4a` | identical |
+| 776-777 | main | keep | — | 287-288 | `5895fb8ccbaf9a9430d6d2258c8f3190cd720fdb36d141c4999ded9302745922` | `5895fb8ccbaf9a9430d6d2258c8f3190cd720fdb36d141c4999ded9302745922` | identical |
+| 778-799 | F | move | — | 2321-2342 | `1aa79c97e610a2ba4331fafbddd49aed5f6b4f535f0b743c01b851189ccc4694` | `1aa79c97e610a2ba4331fafbddd49aed5f6b4f535f0b743c01b851189ccc4694` | identical |
+| 800-801 | main | keep | — | 291-292 | `e62ff64baca72eff93acb11fb165a3eb8737a21dc1d06e0ab0dcaf81437fc4b4` | `e62ff64baca72eff93acb11fb165a3eb8737a21dc1d06e0ab0dcaf81437fc4b4` | identical |
+| 802-822 | F | move | — | 2345-2365 | `f76c0bd5983e2129736f3037b05500d65c85efcd0f9f640748e3202bd5aa1c96` | `f76c0bd5983e2129736f3037b05500d65c85efcd0f9f640748e3202bd5aa1c96` | identical |
+| 823-824 | main | keep | — | 295-296 | `bb8a6a57026a07e41d34985b16e9b9716b85a05e54dad575b659f7d3d38cb9ec` | `bb8a6a57026a07e41d34985b16e9b9716b85a05e54dad575b659f7d3d38cb9ec` | identical |
+| 825-874 | F | move | — | 2368-2417 | `76b3b5dd30b5c5ff6d93a371527fce2f1a79593fc706afe0c3694c435109ac7c` | `76b3b5dd30b5c5ff6d93a371527fce2f1a79593fc706afe0c3694c435109ac7c` | identical |
+| 875-878 | main | keep | — | 299-302 | `e40b1e5f4dbed44b7751b24a7a30dfcec124e5a4f2add714d2a64fd37b9ad3ab` | `e40b1e5f4dbed44b7751b24a7a30dfcec124e5a4f2add714d2a64fd37b9ad3ab` | identical |
+| 879-892 | G | move | — | 2424-2437 | `560f2a92cd3a16d7a4745dc5449bda6a864d87763266175a0a6a1c3171e71ea7` | `560f2a92cd3a16d7a4745dc5449bda6a864d87763266175a0a6a1c3171e71ea7` | identical |
+| 893-895 | main | keep | — | 305-307 | `09284a6e7119ed5fd657706dda0400b48a019109e7b2d866a94a67fb8fd85ace` | `09284a6e7119ed5fd657706dda0400b48a019109e7b2d866a94a67fb8fd85ace` | identical |
+| 896-897 | main | keep | — | 308-309 | `dc4eed96011773ce7f566adbae8e27ec0ff946fa9154521a31ad59fd9d54be27` | `dc4eed96011773ce7f566adbae8e27ec0ff946fa9154521a31ad59fd9d54be27` | identical |
+| 898-918 | G | move | — | 2440-2460 | `ceaa45382591f43865b6ee0d65f17cd004f5cc5467e75354c70979e38d829114` | `ceaa45382591f43865b6ee0d65f17cd004f5cc5467e75354c70979e38d829114` | identical |
+| 919-920 | main | keep | — | 312-313 | `93d5f654af2352dd75eb0f5f522e5a1f4839170e1b50b8bd044de2cc45881e48` | `93d5f654af2352dd75eb0f5f522e5a1f4839170e1b50b8bd044de2cc45881e48` | identical |
+| 921-945 | G | move | — | 2463-2487 | `f76ade5703f5fd9378d4f68014a7e4b282736e9b874fa701dbaeca8e6b4427e8` | `f76ade5703f5fd9378d4f68014a7e4b282736e9b874fa701dbaeca8e6b4427e8` | identical |
+| 946-947 | main | keep | — | 316-317 | `f7417c5367594c8966d7e689e28871652f9d436e42c1528b867801cc4ec145e0` | `f7417c5367594c8966d7e689e28871652f9d436e42c1528b867801cc4ec145e0` | identical |
+| 948-995 | G | move | — | 2490-2537 | `9b196d9a12090c88b2b5606b7789c9e372446297c852665d156412d06e55ca91` | `9b196d9a12090c88b2b5606b7789c9e372446297c852665d156412d06e55ca91` | identical |
+| 996-997 | main | keep | — | 321-322 | `9ace504890ee514cecb876e07a47e23eaf5a41b15548e5a919ef814d1b8d7011` | `9ace504890ee514cecb876e07a47e23eaf5a41b15548e5a919ef814d1b8d7011` | identical |
+| 998-1054 | G | move | — | 2540-2596 | `53af345fb047cd2591316a0388606db5ecb87af3cd025de10feec3f8f215d023` | `53af345fb047cd2591316a0388606db5ecb87af3cd025de10feec3f8f215d023` | identical |
+| 1055-1056 | main | keep | — | 325-326 | `5bd339c537793ec8ae7ffc0e5d8e8a810ca2f2379971e9e5c1d70e54557e4b94` | `5bd339c537793ec8ae7ffc0e5d8e8a810ca2f2379971e9e5c1d70e54557e4b94` | identical |
+| 1057-1062 | main | keep | — | 327-332 | `a50a2553b5433f066ea671c16f283deed1c3d0334b7e0a17c0c0fc4c0c44807d` | `a50a2553b5433f066ea671c16f283deed1c3d0334b7e0a17c0c0fc4c0c44807d` | identical |
+| 1063-1107 | G | move | — | 2599-2643 | `54da3c96b1544de3718fda1b9f6b58ad19c1ab0bf65f472466dee542c48a9c65` | `54da3c96b1544de3718fda1b9f6b58ad19c1ab0bf65f472466dee542c48a9c65` | identical |
+| 1110-1137 | G | move | — | 2655-2682 | `5af1adac0a8ef900adb473967fe0f917253b4168591590ad89dfc80826c88f2f` | `5af1adac0a8ef900adb473967fe0f917253b4168591590ad89dfc80826c88f2f` | identical |
+| 1138-1139 | main | keep | — | 341-342 | `ee384346f9a225e597a7c4532fef7b4e1120343729f38de2033737b0e2227cc2` | `ee384346f9a225e597a7c4532fef7b4e1120343729f38de2033737b0e2227cc2` | identical |
+| 1140-1189 | E | move | — | 1548-1597 | `2ab70efd36a9a40281b4c7aef34ea4db07b53d5547a2f20957d93dc9fbd6e71a` | `2ab70efd36a9a40281b4c7aef34ea4db07b53d5547a2f20957d93dc9fbd6e71a` | identical |
+| 1190-1199 | main | keep | — | 343-352 | `81aac31db18310474fa1af37fca0a9ad3f1b7bf286c2c5a5aa79c3ceb00a249e` | `81aac31db18310474fa1af37fca0a9ad3f1b7bf286c2c5a5aa79c3ceb00a249e` | identical |
+| 1200-1204 | main | keep | — | 355-359 | `9c268bdd9dbd2f0c04d303a838a2064690786afa08d39da7f777e800b42e064d` | `9c268bdd9dbd2f0c04d303a838a2064690786afa08d39da7f777e800b42e064d` | identical |
+| 1205-1213 | H | move | — | 2689-2697 | `c7a1b6c7b77f6fab4e8120948c64afd617e45cc9cc5d6e8147a6eeabeefab396` | `c7a1b6c7b77f6fab4e8120948c64afd617e45cc9cc5d6e8147a6eeabeefab396` | identical |
+| 1214-1215 | main | keep | — | 360-361 | `903ec8ff462fab8b7465f14666506a727654a857f4298248fab73c542437d27c` | `903ec8ff462fab8b7465f14666506a727654a857f4298248fab73c542437d27c` | identical |
+| 1216-1328 | H | move | — | 2698-2810 | `1b6fe87ee3d148dbfd3557e91d97358f89bbb6340e9f9c19604ab51f2e8428fc` | `1b6fe87ee3d148dbfd3557e91d97358f89bbb6340e9f9c19604ab51f2e8428fc` | identical |
+| 1329-1345 | main | keep | — | 364-380 | `93bd10c06334693e9f1ce9d8c6501a2803e7a9d703bf72e077c652ec8f468859` | `93bd10c06334693e9f1ce9d8c6501a2803e7a9d703bf72e077c652ec8f468859` | identical |
+| 1346-1365 | H | move | — | 2813-2832 | `382d81ac03bc337fb885f00915d12746d5518ea23e3ffc7d3b92f61e0c9e47c8` | `382d81ac03bc337fb885f00915d12746d5518ea23e3ffc7d3b92f61e0c9e47c8` | identical |
+| 1366-1384 | main | keep | — | 383-401 | `7d87eccc16fd3f1d40635142de263e81dc2d23bc2aa08762f8005908fd26b4f8` | `7d87eccc16fd3f1d40635142de263e81dc2d23bc2aa08762f8005908fd26b4f8` | identical |
+| 1385-1398 | H | edit | floors_mean | 2835-2848 | `aee10345ecabc1263e248c36e10d7116bf35dd5cf664c8b3a49026597078fe15` | `2913b459becb7daf7c5a3400439aa567086e15ec50319180764e398092a2f8a8` | edited |
+| 1399-1400 | main | keep | — | 402-403 | `4d7636e6395bf8c945110004e9ca459a232b478cccafa4c336193cabeeff15b3` | `4d7636e6395bf8c945110004e9ca459a232b478cccafa4c336193cabeeff15b3` | identical |
+| 1401-1409 | H | move | — | 2851-2859 | `0d8d36191730825f2cf1d36e23cf90893407b56139b239edcca4b137c8939afb` | `0d8d36191730825f2cf1d36e23cf90893407b56139b239edcca4b137c8939afb` | identical |
+| 1410-1423 | main | keep | — | 406-419 | `aaaa45cb10e57c9eddd47753a7a006caa63bd8a926fbb87ceff6178aec3d3ea7` | `aaaa45cb10e57c9eddd47753a7a006caa63bd8a926fbb87ceff6178aec3d3ea7` | identical |
+| 1424-1428 | H | move | — | 2860-2864 | `5db96f423f619c472d3cb4c7414bd8df51624df6bc184b37e481f969d3b09ef6` | `5db96f423f619c472d3cb4c7414bd8df51624df6bc184b37e481f969d3b09ef6` | identical |
+| 1429-1432 | main | keep | — | 420-423 | `f311f7b5c2318d0fccd2f141532baab407d32767f9af5ef636f08aac4de0cabb` | `f311f7b5c2318d0fccd2f141532baab407d32767f9af5ef636f08aac4de0cabb` | identical |
+| 1433-1470 | main | keep | — | 424-461 | `bc702179ccf7802f8290cef6e77d06e1e9d287fe7a951a7ce1662276ce8e93be` | `bc702179ccf7802f8290cef6e77d06e1e9d287fe7a951a7ce1662276ce8e93be` | identical |
+| 1471-1479 | H | move | — | 2867-2875 | `234df741c30c9d900275aedda17062e69a51b8a31901ae26d031daf71677131b` | `234df741c30c9d900275aedda17062e69a51b8a31901ae26d031daf71677131b` | identical |
+| 1480-1497 | H | edit | contrasts_license | 2876-2893 | `fdc12c68dd11ce9a28913f87bc8a31adf6e3d0e073fa326516fad79aeb19e3be` | `ae7346a00acc140e5e28facd166e12a9b91339b35edcf4bb53a2d09433014ce9` | edited |
+| 1498-1511 | H | move | — | 2894-2907 | `d1c5f827a140d7167c70c140dd0e7b7e7809317c10e3a76b425378afd2d4f37b` | `d1c5f827a140d7167c70c140dd0e7b7e7809317c10e3a76b425378afd2d4f37b` | identical |
+| 1512-1517 | main | keep | — | 511-516 | `9a76d80f5636009b6d629acf6de829e1f05b374b667d20d4751827c43d6ef901` | `9a76d80f5636009b6d629acf6de829e1f05b374b667d20d4751827c43d6ef901` | identical |
+| 1518-1519 | main | keep | — | 517-518 | `f18384104afb13c459df48af5d41ce8a9cda9623f65bfa5c34af65a1f3d2c0a2` | `f18384104afb13c459df48af5d41ce8a9cda9623f65bfa5c34af65a1f3d2c0a2` | identical |
+| 1520-1555 | H | move | — | 2910-2945 | `3bab99d6eed1dbd021d8d4083bdcdba3481d49b7a527989dc9aa3cb1d47d34f6` | `3bab99d6eed1dbd021d8d4083bdcdba3481d49b7a527989dc9aa3cb1d47d34f6` | identical |
+| 1558-1620 | H | move | — | 2948-3010 | `c4eec16f42dfdc2978aca9c207ada918a8de64bb847eddd63fe583fbdb729dc3` | `c4eec16f42dfdc2978aca9c207ada918a8de64bb847eddd63fe583fbdb729dc3` | identical |
+| 1621-1622 | main | keep | — | 525-526 | `fc3d25ebd8f543d8014a94089df82db38f9b59f5f3aa04cee34a5cd319030a72` | `fc3d25ebd8f543d8014a94089df82db38f9b59f5f3aa04cee34a5cd319030a72` | identical |
+| 1623-1732 | H | move | — | 3013-3122 | `696275a94c731a551fd28912da59c7b9f1fb85fe9506d9c09928b1050a4f8d53` | `696275a94c731a551fd28912da59c7b9f1fb85fe9506d9c09928b1050a4f8d53` | identical |
+| 1733-1743 | main | keep | — | 545-555 | `2fb9c4ac2879becb8188f433bbe926aeb0ca2746c654f51c344fae7f6ac94d43` | `2fb9c4ac2879becb8188f433bbe926aeb0ca2746c654f51c344fae7f6ac94d43` | identical |
+| 1744-1754 | H | move | — | 3123-3133 | `0ceac8cf3b19069df53675feb98062be9de566cd4e07ff164b0a6ff2fb1db291` | `0ceac8cf3b19069df53675feb98062be9de566cd4e07ff164b0a6ff2fb1db291` | identical |
+| 1755-1756 | main | edit | j | 556-557 | `86133b0dae545d61795b826575d5a20fd50a8683610344bf936607310e16940b` | `c37f3e0459c438d84f5eff0491f83a08ccc9918d25b64515839ed20b492f0f26` | edited |
+| 1757-1757 | main | keep | — | 558-558 | `3f4865369b43365366402f48c40c00427e41b67104d284954dde727e4be12081` | `3f4865369b43365366402f48c40c00427e41b67104d284954dde727e4be12081` | identical |
+| 1759-1781 | H | move | — | 3134-3156 | `3e773d75ddc0ac2c95f3f0a8c5403970156419add200efda465fda82b74b1238` | `3e773d75ddc0ac2c95f3f0a8c5403970156419add200efda465fda82b74b1238` | identical |
+| 1783-1783 | H | move | — | 3166-3166 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | identical |
+| 1784-1835 | H | edit | six | 3167-3217 | `4efb292b3168e116d5a5193a22f14a044341b23959e4d5e6ed4cc34aecec9f2b` | `c00807d1cc0bc95ffa710fb87c33a2651fbb10c42d9b55d5463e2e1ae9e04fd1` | edited |
+| 1836-1837 | main | keep | — | 566-567 | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | identical |
+| 1840-1849 | main | keep | — | 569-578 | `a5c33d74198c22adb4f0c14f8de76fd604ee4ec9f7c145110d8adef0c6750531` | `a5c33d74198c22adb4f0c14f8de76fd604ee4ec9f7c145110d8adef0c6750531` | identical |
+| 1850-1918 | H | edit | explore | 3220-3286 | `2944e630b2ff31f58560c1d6234b2c69c8ca8be64adfeb06e9a5e6a806bc5263` | `12f3209a57a44fc1a2a294242d6cc996aa20fd070740365ab8cdd8d5825d9198` | edited |
+| 1919-1922 | main | keep | — | 604-607 | `325a777a268d3401fa1245ece1b256b15547320901f8f63e4b1e3620a150e7e8` | `325a777a268d3401fa1245ece1b256b15547320901f8f63e4b1e3620a150e7e8` | identical |
+| 1923-1924 | I | move | — | 3327-3328 | `92a87662b9e7fe7f41836c1d59734ad36133edff47e8e7a25797d4f4d0616460` | `92a87662b9e7fe7f41836c1d59734ad36133edff47e8e7a25797d4f4d0616460` | identical |
+| 1925-1931 | main | keep | — | 608-614 | `07dd48ca8c397599a5b337f47f91e9374d4db3d3aed03a73cc340bf668371a91` | `07dd48ca8c397599a5b337f47f91e9374d4db3d3aed03a73cc340bf668371a91` | identical |
+| 1932-1941 | I | move | — | 3329-3338 | `fb14e5595d7044c9ae6bbac334fc78b232ad67501bfd068e9b3904ef633431ba` | `fb14e5595d7044c9ae6bbac334fc78b232ad67501bfd068e9b3904ef633431ba` | identical |
+| 1942-1943 | main | keep | — | 618-619 | `e8c97e464eb079931eb9e4f477c437fb5cfd05a802d0d944f9cfc74a45003491` | `e8c97e464eb079931eb9e4f477c437fb5cfd05a802d0d944f9cfc74a45003491` | identical |
+| 1944-1961 | I | move | — | 3345-3362 | `c7148d885a33b613455b6726f183f72b222e17469956449b31d0009c983f339f` | `c7148d885a33b613455b6726f183f72b222e17469956449b31d0009c983f339f` | identical |
+| 1962-1968 | I | move | — | 3363-3369 | `6f7a6a98cbf4ab56e5014b5660ee60e45dc65811cd30e75be3c12612b8cac607` | `6f7a6a98cbf4ab56e5014b5660ee60e45dc65811cd30e75be3c12612b8cac607` | identical |
+| 1969-1981 | main | keep | — | 622-634 | `652c5a391be16ca7f71fb40c4f6a604242faabe8eb27b50f4f24c072f55b803c` | `652c5a391be16ca7f71fb40c4f6a604242faabe8eb27b50f4f24c072f55b803c` | identical |
+| 1982-1990 | I | move | — | 3373-3381 | `57a5e3fb5f7f9e5715ec9163d21266840140b0c621204db35c36869ca0a31ee2` | `57a5e3fb5f7f9e5715ec9163d21266840140b0c621204db35c36869ca0a31ee2` | identical |
+| 1991-1992 | main | keep | — | 646-647 | `83484764d816382d2a3705736e805a4aaa3f02dbcf86be7eb9115ed7e629c046` | `83484764d816382d2a3705736e805a4aaa3f02dbcf86be7eb9115ed7e629c046` | identical |
+| 1993-2028 | I | move | — | 3384-3419 | `95028e1e4c324ee723013f4cfdd402f8faf983440737e3115ccdd4c41ee0b856` | `95028e1e4c324ee723013f4cfdd402f8faf983440737e3115ccdd4c41ee0b856` | identical |
+| 2029-2042 | main | keep | — | 648-661 | `ab5bf820bf419ec50195321d1b691a9173807ddcaa682622dfee5565ab40743a` | `ab5bf820bf419ec50195321d1b691a9173807ddcaa682622dfee5565ab40743a` | identical |
+| 2043-2149 | I | move | — | 3422-3528 | `c5a65c036971e507dc81a149498b28455dab5d5aa8063972aff77f02d5cc27c0` | `c5a65c036971e507dc81a149498b28455dab5d5aa8063972aff77f02d5cc27c0` | identical |
+| 2150-2154 | main | keep | — | 664-668 | `868c8b435867b5ed38b842e3ca4086ff7fcaa97f4c03b732602d8bd1a89b92e5` | `868c8b435867b5ed38b842e3ca4086ff7fcaa97f4c03b732602d8bd1a89b92e5` | identical |
+| 2155-2234 | I | move | — | 3529-3608 | `b510e8881b49fe68ee89dca9b015d98699bf133cba78d18b7c08e48dc17eff9a` | `b510e8881b49fe68ee89dca9b015d98699bf133cba78d18b7c08e48dc17eff9a` | identical |
+| 2235-2236 | main | keep | — | 669-670 | `4d5667e11a1e9503c2686dc30011c9b97a8ac65110401d0e2d4040ce55295843` | `4d5667e11a1e9503c2686dc30011c9b97a8ac65110401d0e2d4040ce55295843` | identical |
+| 2237-2241 | I | move | — | 3611-3615 | `ad03a95bc8cdb64bd76a1f7efe27de917853bbef4b5922dd68c1719aa1a5694d` | `ad03a95bc8cdb64bd76a1f7efe27de917853bbef4b5922dd68c1719aa1a5694d` | identical |
+| 2242-2247 | main | keep | — | 673-678 | `9ad9813d15da1323a000ab41e12c4fb7b42d6f195352a5e60179b39925f69b05` | `9ad9813d15da1323a000ab41e12c4fb7b42d6f195352a5e60179b39925f69b05` | identical |
+| 2248-2274 | I | move | — | 3620-3646 | `93be886c2f74f5bd9a371a6e1c4ec45e3866155ad88f7b08958bc93d2e253a23` | `93be886c2f74f5bd9a371a6e1c4ec45e3866155ad88f7b08958bc93d2e253a23` | identical |
+| 2275-2280 | main | keep | — | 679-684 | `d10babb8178ef4ef7b62968040b43b649acb63e0dc972e8772e168b1cbe6879f` | `d10babb8178ef4ef7b62968040b43b649acb63e0dc972e8772e168b1cbe6879f` | identical |
+| 2281-2333 | I | move | — | 3647-3699 | `f85b69c189986f7fba0cf91e9270f06ce2266ccfd17596d2e4c8488ac121fcc4` | `f85b69c189986f7fba0cf91e9270f06ce2266ccfd17596d2e4c8488ac121fcc4` | identical |
+| 2334-2485 | main | keep | — | 685-836 | `8f41ab65b8a26fbc37c784d06ff41b3f7d198b29db38adcdb0bdda403247a048` | `8f41ab65b8a26fbc37c784d06ff41b3f7d198b29db38adcdb0bdda403247a048` | identical |
+| 2486-2511 | I | move | — | 3700-3725 | `d7904c566185fc5f9c5e74d630f4b61b8e2fa8e01983c6a73e28d958a3d02c0a` | `d7904c566185fc5f9c5e74d630f4b61b8e2fa8e01983c6a73e28d958a3d02c0a` | identical |
+| 2512-2561 | main | keep | — | 837-886 | `e858035f855bd49cb8adea707b4f9a6d01ce2861fc5ead8aaf4c8821cdf65bae` | `e858035f855bd49cb8adea707b4f9a6d01ce2861fc5ead8aaf4c8821cdf65bae` | identical |
+| 2562-2641 | I | move | — | 3726-3805 | `bfceef518a709ec60ceaccbab524ece0e459fc7c84542f9bb1095b1ccea39dd5` | `bfceef518a709ec60ceaccbab524ece0e459fc7c84542f9bb1095b1ccea39dd5` | identical |
+| 2642-2656 | main | keep | — | 887-901 | `47994a864143e6a8f1303544fec46c5e835503f13fe6e76dfef7f29cfcd3a3f3` | `47994a864143e6a8f1303544fec46c5e835503f13fe6e76dfef7f29cfcd3a3f3` | identical |
+| 2657-2712 | I | move | — | 3806-3861 | `863b3515d73506ef4182e9d33c296af7d31c1cc152a7da0cee717ae56b518cc5` | `863b3515d73506ef4182e9d33c296af7d31c1cc152a7da0cee717ae56b518cc5` | identical |
+| 2713-2714 | main | keep | — | 904-905 | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | `6645e7d5452618257bc4d1c4206cc06e66ca65e2f79c0cffdb85406b8487970c` | identical |
+| 2719-2725 | main | keep | — | 907-913 | `0a492e1bfbf790ab1a6c5cc01cdc770217d1ca1fba60196b6e03912489b84b22` | `0a492e1bfbf790ab1a6c5cc01cdc770217d1ca1fba60196b6e03912489b84b22` | identical |
+| 2726-2788 | I | move | — | 3864-3926 | `d636b044d22723e9c697f2d5516983cca5e72be5c1161f280fef1c4c1f4be96c` | `d636b044d22723e9c697f2d5516983cca5e72be5c1161f280fef1c4c1f4be96c` | identical |
+| 2789-2790 | main | keep | — | 928-929 | `7b8c695245b1322db658d74bb39f18363415fbc21283d6efe741becd1d1d8c6f` | `7b8c695245b1322db658d74bb39f18363415fbc21283d6efe741becd1d1d8c6f` | identical |
+| 2791-2809 | J | move | — | 3931-3949 | `8395be14f83abd120c9c1b1700dfcfd917d136a079b91abd16ff0dfba4b59396` | `8395be14f83abd120c9c1b1700dfcfd917d136a079b91abd16ff0dfba4b59396` | identical |
+| 2810-2948 | J | move | — | 3950-4088 | `959b055b806b2bd48d4a2a7f8ae40629a8a28c412a2f2959a67a6fffbe99cb41` | `959b055b806b2bd48d4a2a7f8ae40629a8a28c412a2f2959a67a6fffbe99cb41` | identical |
+| 2949-2950 | main | keep | — | 965-966 | `dcaab5a1bffbd34ea90fe707264c4fa9971a5343c0fff1bfd3d5d4b21a9dc086` | `dcaab5a1bffbd34ea90fe707264c4fa9971a5343c0fff1bfd3d5d4b21a9dc086` | identical |
+| 2951-3109 | J | move | — | 4091-4249 | `9c233540c463ffeed9f7d6e17f5f94ae2d968a45bc780043138997718c22b050` | `9c233540c463ffeed9f7d6e17f5f94ae2d968a45bc780043138997718c22b050` | identical |
+| 3110-3111 | J | move | — | 4250-4251 | `630b4a664f3b04889f359f6d31c58e0cc0a957f9d2a71c41f39816001e79770c` | `630b4a664f3b04889f359f6d31c58e0cc0a957f9d2a71c41f39816001e79770c` | identical |
+| 3112-3115 | main | keep | — | 932-935 | `50b9e5f613b18f9fa41ad87244e19be085a50c00ff108f873472b18d04e0de9d` | `50b9e5f613b18f9fa41ad87244e19be085a50c00ff108f873472b18d04e0de9d` | identical |
+| 3116-3117 | main | keep | — | 938-939 | `e569a0bbec4643c0f2e1a421199ac0f7cceee656cd36d8b003fbd3d64e293ee5` | `e569a0bbec4643c0f2e1a421199ac0f7cceee656cd36d8b003fbd3d64e293ee5` | identical |
+| 3118-3123 | J | move | — | 4254-4259 | `e83db7e7e39f3acb092c1d0ba9daa52c53e7bca9ab00710b7b4ffb0b9e84240f` | `e83db7e7e39f3acb092c1d0ba9daa52c53e7bca9ab00710b7b4ffb0b9e84240f` | identical |
+| 3124-3128 | main | keep | — | 940-944 | `a84cb2010b18f46a567b56088071d150fc8902a0605c27c02cc8e9117d4bf8d2` | `a84cb2010b18f46a567b56088071d150fc8902a0605c27c02cc8e9117d4bf8d2` | identical |
+| 3129-3129 | J | move | — | 4260-4260 | `cd66a96bac604adc8327e44d297b7e1082cd4715c1253e99c3428c4d978b09ea` | `cd66a96bac604adc8327e44d297b7e1082cd4715c1253e99c3428c4d978b09ea` | identical |
+| 3130-3130 | main | keep | — | 945-945 | `653c98b40ce2c69f465cb1ce90048254a3b3806c573ab09aa9ca77526dde4f75` | `653c98b40ce2c69f465cb1ce90048254a3b3806c573ab09aa9ca77526dde4f75` | identical |
+| 3131-3131 | J | move | — | 4261-4261 | `fb634dc34cfa7ee782f75ee38c245915b25dc47cc689fa537c7b4487dbf10856` | `fb634dc34cfa7ee782f75ee38c245915b25dc47cc689fa537c7b4487dbf10856` | identical |
+| 3132-3150 | main | keep | — | 946-964 | `ada553a129c55e1e5c24b76b38d931e482b6808377176f7c602e2942bbe5306e` | `ada553a129c55e1e5c24b76b38d931e482b6808377176f7c602e2942bbe5306e` | identical |
+| 3151-3152 | main | keep | — | 975-976 | `73ad80657c8d16ed92e7c571c6ecff3b4e59e876b22160205e54a3f02027dc4f` | `73ad80657c8d16ed92e7c571c6ecff3b4e59e876b22160205e54a3f02027dc4f` | identical |
+| 3153-3191 | K | move | — | 4269-4307 | `9814e3fc7a2260771df9f798ec291e4f47d4be0a6a10bfa8f6b892c35d2203b7` | `9814e3fc7a2260771df9f798ec291e4f47d4be0a6a10bfa8f6b892c35d2203b7` | identical |
+| 3192-3222 | main | keep | — | 977-1007 | `b6e124c199bf4c795fe7f8dfc2195eff317099d0ab67959eb18520041a470270` | `b6e124c199bf4c795fe7f8dfc2195eff317099d0ab67959eb18520041a470270` | identical |
+| 3225-3231 | main | edit | k | 1014-1018 | `6741ce6ca2483fceb1f776a42e36692f44ad49148d2996d3b756c0237ec5d7b9` | `866cb1dde4425646d0e813a08c2ae757980fb2cc9cc60da1c935b37eb35d34f8` | edited |
+| 3232-3235 | K | move | — | 4308-4311 | `76a42238c4f5c74f3342802ce643f432171c8c0f3769d8b61ddbe5496367377e` | `76a42238c4f5c74f3342802ce643f432171c8c0f3769d8b61ddbe5496367377e` | identical |
+| 3236-3240 | main | keep | — | 1023-1027 | `b732e76bb15172de83f268a3d12c82419f824b4d0fd15539baf6feeb8beb45cb` | `b732e76bb15172de83f268a3d12c82419f824b4d0fd15539baf6feeb8beb45cb` | identical |
+| 3241-3298 | K | move | — | 4319-4376 | `02660bd1ed0526dc828945c8b3369e0056a4cd5b307ed0ede2d91a930f4e6c60` | `02660bd1ed0526dc828945c8b3369e0056a4cd5b307ed0ede2d91a930f4e6c60` | identical |
+| 3299-3346 | main | edit | h | 1040-1087 | `cba13a4a1b7ecb1de83cfed443877b985226a6ee20aa154480b32bc3bac3164e` | `5b2ca202ac580c451bbf6690dab0d5ed0fb71e8c0edd472d9ce6493e71315c95` | edited |
+| 3347-3348 | main | keep | — | 1088-1089 | `85668132468a83b603ddb893f3d633c3d310797d8e715962bb28e0de7b8d0fc5` | `85668132468a83b603ddb893f3d633c3d310797d8e715962bb28e0de7b8d0fc5` | identical |
+| 3365-3375 | main | keep | — | 1096-1106 | `81c26d3e478fff967ca0a8ab714e04e6cfc76599e4ff6aebcdcd4cbf32b6a058` | `81c26d3e478fff967ca0a8ab714e04e6cfc76599e4ff6aebcdcd4cbf32b6a058` | identical |
+| 3377-3406 | main | keep | — | 1107-1136 | `313385a1d4b1d99e0ed3623b052c47e79ae80727445609a7358f9fdc6bbcd250` | `313385a1d4b1d99e0ed3623b052c47e79ae80727445609a7358f9fdc6bbcd250` | identical |
+| 3414-3417 | main | keep | — | 1147-1150 | `a2d334a677b60137ef508e8c1dea6a90d5e893dcce1516fd15cda0e2dbf4de75` | `a2d334a677b60137ef508e8c1dea6a90d5e893dcce1516fd15cda0e2dbf4de75` | identical |
+| 3421-3467 | main | keep | — | 1158-1204 | `5249eb47f86db4d956d7cbad3a2bb863c6056edcafc4e3e425ee9dfe64e1eea2` | `5249eb47f86db4d956d7cbad3a2bb863c6056edcafc4e3e425ee9dfe64e1eea2` | identical |
+| 3468-3500 | main | keep | — | 1211-1243 | `8edced44a501061684682b636b91ea603737d9aa802664aaf5746ac46fa91175` | `8edced44a501061684682b636b91ea603737d9aa802664aaf5746ac46fa91175` | identical |
+| 3501-3753 | A | move | — | 1244-1496 | `18cac2421ebc7b3aa411f02a3af0e313bc26b26b7426927514e34b8d716a024b` | `18cac2421ebc7b3aa411f02a3af0e313bc26b26b7426927514e34b8d716a024b` | identical |
+| 3754-3762 | E | move | — | 1497-1505 | `85ece7ac2c7542a6131c9c60c0b24a059f45c9e86a14efc872d77b98225a0c0b` | `85ece7ac2c7542a6131c9c60c0b24a059f45c9e86a14efc872d77b98225a0c0b` | identical |
+| 3763-4001 | E | move | — | 1598-1836 | `1b7a945107aff22761505690a73eff02fba13a29e6070c5bedb163c6ca04885b` | `1b7a945107aff22761505690a73eff02fba13a29e6070c5bedb163c6ca04885b` | identical |
+| 4002-4023 | SUPFIG | move | — | 5339-5360 | `49f03c779b6d57b4e8f39612b5a4af14eab69701bbd6a0ddd961bde226e5b8ee` | `49f03c779b6d57b4e8f39612b5a4af14eab69701bbd6a0ddd961bde226e5b8ee` | identical |
 
 ## Checks run, with results
 
 All local runs used `taskpolicy -c utility` and a private TMPDIR.
 
+Rows marked "round 2" were run at `35bd39d07` and not re-run in round 3, because round 3 changed only
+`paper1.md`'s text and `fill_index.md`'s line numbers.
+
 | Check | Result at this head | At base `acc7498e4` |
 |---|---|---|
-| `fill_check_b5.py` | PASS: 67 sites, 1,090 ledger rows cited, 162 stated comparisons; PASS under eight hash seeds | PASS: 58 sites |
-| `fill_check_b6.py` | NOT RUN: reads custody (`/Volumes/JW-EXT/b6-custody-run`). Static proxy in the seat: every b6 rendered text recoverable from the fill commits, the RL-147 §8 strings, the abstract clause, the replication-word sentence and the gone markers occur the same number of times at base and head (27 rows, 0 differ); the edited (j) template matches the head once | not run |
-| `licence_check_b5.py` | FAIL, 2 violations: the same two as at base (a p-value in G.7's kept paragraph; the load-sensitivity line in H.5) | FAIL, 2 |
-| `licence_check_b5.py --self-test` | OK, 4 tests | OK, 3 |
+| `fill_check_b5.py` | Round 3: not run in the seat (the lead runs it at this head; the gate's item 3). Its blind-safe parts, run by the seat's `b5_blind.py` with no ledger loaded: no placeholder of a filled, deleted or dropped id, every selection record present, no digit in any site's literal text; with every value slot a wildcard, 64 of the 67 site templates occur exactly their stated count, and the other 3 over-match (the two slot-only `({c:…})` templates, and the Table 3 8B-prefill row, whose wildcard shape also matches Table 2's 8B-prefill row), identically at `35bd39d07`, where the lead's full run passed. Round 2: PASS, 67 sites, 1,090 ledger rows cited, 162 stated comparisons, under eight hash seeds | PASS: 58 sites |
+| `fill_check_b6.py` | NOT RUN: reads custody (`/Volumes/JW-EXT/b6-custody-run`); the lead runs it. Static proxy in the seat: every b6 rendered text recoverable from the fill commits, the RL-147 §8 strings, the abstract clause, the replication-word sentence and the gone markers occur the same number of times at base and head (27 rows, 0 differ); P1-B6-SHOWS as printed at `35bd39d07` (where the lead's b6 passed) occurs once at this head, followed by the round-3 label | not run |
+| `licence_check_b5.py` (round 2) | FAIL, 2 violations: the same two as at base (a p-value in G.7's kept paragraph; the load-sensitivity line in H.5) | FAIL, 2 |
+| `licence_check_b5.py --self-test` (round 2) | OK, 4 tests | OK, 3 |
 | `docs/paper/build/check_markdown.py` | 2 hard defects, the same as base: the BYTES figures not yet placed, and the P1-ABS-PART2 instruction's three `*` | 2 |
-| `build_paper.py pdf --layout twocolumn` | both PDFs build: paper1.pdf 28 pages, supplement 149 pages, 63 tables, 11 figures, 62 fills | 71 and 29 pages |
+| `build_paper.py pdf --layout twocolumn` | both PDFs build: paper1.pdf 28 pages, supplement 149 pages, 63 tables, 11 figures, 62 fills; the preview's label and the (j) label print in paper1.pdf, the five notes in the supplement and the availability section | 71 and 29 pages |
 | `build_paper.py pdf --layout arxiv` | builds, 178 pages | |
-| `build_fill_index.py` | 62 slots in paper1.md, 69 ids; FILL multiset = main's plus the five X5 slots (rails ×2, dc ×2, rest ×1); nothing removed | |
-| `scripts/paper1_consistency.py` | 0 errors, 60 warnings (base 41). Two are Appendix L's "always" (overclaim lint, moved bytes). The other 17: 7 summary-number (number words such as "ten models" in Section 1.1's new text, and the fixed preview's numbers, matched against sections whose tables moved), 5 pending-target (the keyed tables now named in main text), 3 caption-order and 3 section-order (numbers are keys until the venue pass; kept headings 5.8, 8.1, 8.2 and 8.4 inside Appendices E and J), less the N1 pending marker | 0 errors, 41 warnings |
+| `build_fill_index.py` | 62 slots in paper1.md, 69 ids; FILL multiset = main's plus the five X5 slots (rails ×2, dc ×2, rest ×1); nothing removed; round 3 moved only line numbers | |
+| `scripts/paper1_consistency.py` | 0 errors, 60 warnings, the same messages as at `35bd39d07` (base 41). Two are Appendix L's "always" (overclaim lint, moved bytes). The other 17: 7 summary-number (number words such as "ten models" in Section 1.1's new text, and the fixed preview's numbers, matched against sections whose tables moved), 5 pending-target (the keyed tables now named in main text), 3 caption-order and 3 section-order (numbers are keys until the venue pass; kept headings 5.8, 8.1, 8.2 and 8.4 inside Appendices E and J), less the N1 pending marker | 0 errors, 41 warnings |
 | `tests.test_paper1_consistency` | 24 tests OK | |
 | `tests.test_paper1_fill_sources` | 9 tests OK | |
 | `tests.test_fill_check_b6_pending`, `tests.test_paper_build` | OK (2 skipped: markdown-it-py not installed) | |
-| `docs/paper/build/test_paper_pdf.py` | 15 tests OK (one added in round 2), run from `docs/paper/build` with the seat's pandoc, tectonic (xelatex adapter) and pypdf on PATH | |
-| `tests.test_p1_operating_characteristics` (PR #1018's, on the merged tree) | 14 tests OK | |
-| `tests.b5_analysis.test_hand_check_phase2` | 71 of 72 OK; the other errors with the seat sandbox's refusal to create a directory named `restricted`, identically at base | same error |
+| `tests.independent_recompute.test_examples` (round 3, for the availability inventory) | Ran 30 tests, OK | |
+| `docs/paper/build/test_paper_pdf.py` (round 2) | 15 tests OK (one added in round 2), run from `docs/paper/build` with the seat's pandoc, tectonic (xelatex adapter) and pypdf on PATH | |
+| `tests.test_p1_operating_characteristics` (round 2; PR #1018's, on the merged tree) | 14 tests OK | |
+| `tests.b5_analysis.test_hand_check_phase2` (round 2) | 71 of 72 OK; the other errors with the seat sandbox's refusal to create a directory named `restricted`, identically at base | same error |
 
 ## What I did not run
 
 - `fill_check_b6.py`: it opens custody paths; the static proxy above stands in for it, and the lead runs it.
+- `fill_check_b5.py` in full, in round 3: the lead runs it at this head; the seat ran the blind-safe parts above.
 - The full test tree and hosted-CI-only suites; hosted CI runs them on the PR.
 - `test_hand_check_phase2`'s `restricted`-directory case (seat sandbox), and `test_paper_build`'s two
   markdown-it cases (not installed).
@@ -530,6 +542,54 @@ All local runs used `taskpolicy -c utility` and a private TMPDIR.
    because the bold heading font has no "₁" (twelve "energy shift E₁" headings gave twelve TeX "Missing character"
    errors); (b) the reader adds pandoc's `ascii_identifiers`, because a heading id with "ρ" or "₁" did not match its
    PDF destination. Only Appendix L's 15 headings have non-ASCII ids, and nothing links to a heading id.
+
+## Round 3 (lead, 2026-12-05 04:30)
+
+The Sol 6.2 gate on `35bd39d07` (CHANGES_REQUIRED) passed the budget, the move check (151 identical + 8 ruled),
+Appendix C, §4.3 and the templates, and asked for three things: (1) the §1.5 label where the body first prints the
+derived figures, and the §1.2 label on the (j) paragraph; (2) a printed source in the supplement for seven values
+its provenance scan could not match; (3) a full b5 run at the exact head, which is the lead's. The lead asked for
+(1) and (2) only, with pinned wording kept byte for byte, notes outside the cap, and no value that a printed or
+ruled source does not already give.
+
+1. **§1.5's label at first use.** The fixed preview (RL-246 §2.2) is the body's first print of the derived figures;
+   its text cannot carry the label inside it, so the next line, in the same paragraph, reads "(Derived from Tables 2,
+   3, 5, 6 and S5; Table S10.)", RL-246 §1.5 (b)'s form (RLD:30754). It names the tables of the rows of Table S10
+   behind each figure: 2 (±1.6% to ±11%), 3 and 2 (5% to 31%), 5 and 3 (14.4 and 11.5), 6 (0.25% and 0.16%, under
+   0.2%) and S5 (19 to 29 times). The preview's line is unchanged. Eleven words: Section 1 is 1,049 of its 1,050.
+2. **§1.2's label on the (j) paragraph.** b6's rendered text for P1-B6-SHOWS is "**What the replication shows.** "
+   plus the (j) paragraph, a blank line and the *Floors.* paragraph (`fill_check_b6.py` `fill_shows`), and b6 asks
+   that it occur once. A label between the two paragraphs would break that, so "(Appendix C, Phase attribution.)"
+   follows the *Floors.* paragraph's last sentence, on the next line. That span as printed at `35bd39d07` (235
+   words) occurs once at the new head. Four words: Section 6 is 2,823 of its 2,835.
+3. **Provenance notes**, each in the supplement or after Section 11. No note changes a pinned sentence, and no number
+   in them is new: each was already printed in the manuscript or in a ruling, as cited.
+
+| Value (gate §6) | Note, and where | Its source |
+|---|---|---|
+| 128 GB of unified memory (Section 3.1) | "Hardware entry (Section 3.1)", the first paragraph of Appendix F: the machine as Section 3.1 gives it | Section 3.1 (base line 281); in its comment, RL-155 F1's "the 128 GB machine" (RLD:14266), the DIFFICULTY v2 registration §2 ("One Apple M3 Max laptop with 128 GB of memory") and the first-use audit ledger's row |
+| 0.59 to 1.01 J (Section 6.3) | Under Table S10 (Appendix H.11): the four absolute-form repeatability-only floors of Table 4 with the small-sample guard of Appendix D.4 and before the drift allowance; the sentence is RL-70's, its ends are rendered from ledger rows, and the four guarded values are printed nowhere | RL-70 (2) (RLD:3714-3718); `fill_check_b5.py` `FLOOR_CLASS`, rows 284 and 285 (in the comment) |
+| "within 0.1 J" (the sentence under Table 19) | Under Table S10, and in Table 19's source comment: a tolerance RL-246 §7.1 fixed in that sentence, not a computed value | RL-246 §7.1 (RLD:30969) |
+| 0.2% to 0.4% and 1.4% (Section 6.8) | Under Table S10: \|G − F\| ÷ F × 100 to one decimal, rounded to nearest, for the six 8B comparisons and the one 1.7B comparison that differs; G − F as Appendix H.8's cross-session consistency line prints it, F the paired floor session's reported phase energy (Table 6); rendered with the paragraph from the unrounded session values | `fill_check_b6.py` `fill_shows` (P1-B6-SHOWS); `scripts/independent_recompute_b5.py` `cross_window` |
+| N1's 1 s pause and 4 December 2026 (Section 9) | "The phase-edge check N1 (design entry for Section 9)", Appendix K after the calibration-coverage paragraph, with RL-238 item 11's label | `docs/registrations/n1_edge_v1.md` §8.4 (the parenthesis) and §8.1 (the label); RL-238 item 11 (RLD:29800); PR #1008 merged at 2026-12-05T00:25:22Z, 16:25 PST on 4 December |
+| 36 idle-noise runs, twelve control runs, 128/256/512 tokens, 10/30/90 s (Section 10) | "Design counts of the second configuration (Section 10)", Appendix G.6 after the paragraph on the two looks (the RL-230 placement's home in this file) | RL-181 (RLD:19434) and RL-243 amending RL-240 (RLD:29830) for 36; RL-197 (RLD:23816, 23919) for twelve, the doses and the burns; RL-151 (RLD:13438) for the doses; RL-149 §2.5 (RLD:12541) for the burns; RL-230 §3.6 S-7 (RLD:28753) for the sentence |
+| 30 synthetic replay cases (Evidence and code availability) | After the replay paragraph's FACT A01 comment: "The 30 cases are the worked examples E1 to E19 and S1 to S11, one test each, as the test module's docstring lists them" | The docstring (which FACT A01 prints) and the module's 30 test methods, E1-E19 and S1-S11; re-run at this head, "Ran 30 tests … OK" |
+
+   The gate's "an H.8 or S10 row" for the replication percentages became a note under Table S10, not a row. b6
+   computes them from unrounded session values, so they are a site's values, not arithmetic on printed ones (RL-246
+   §1.5, last sentence), and an S10 row would have needed the seat to recompute seven percentages from rounded
+   prints.
+4. **Values with no printed source.** None of the seven. One qualification: 128 GB has no record-level source the
+   seat could open (the identity pins are custody); its printed sources are Section 3.1 itself, one ruling (RL-155)
+   and two repository documents. The lead can compare it with a session's identity pin when filling P1-ID-OS.
+5. **Move check.** 160 blocks: 152 identical and the same 8 ruled edits. One more identical block than round 2,
+   because the availability range (base 3421-3500) splits at the end of the FACT A01 comment for the inventory line.
+   Base line 1758, the blank line after the *Floors.* paragraph, is now a listed disposition: the label and its
+   comment end that paragraph, and a new blank line follows. Appendix L's file check is unchanged
+   (origin/main `60e2cae7d`).
+6. **Not done.** The gate's §5 (f) also notes that Section 1 lacks the phrase "a second implementation of the core
+   arithmetic" (the abstract's controlling text omits it). It is not gate item 1 or 2, so it is left for the lead's
+   decision, with one word of room left in Section 1.
 
 ## Lead decisions recorded
 
