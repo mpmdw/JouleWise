@@ -71,6 +71,8 @@ TIER_RULES = {
 }
 TIER_RE = {t: [re.compile(p) for p in ps] for t, ps in TIER_RULES.items()}
 METER_PATH = "desk-bundle/span/meter.json"
+RESULT_PATH = "desk-bundle/span/result.json"
+RESULT_KEYS = {"chain_exit_code", "chain_outcome", "fault", "outcome", "verdict"}               # desk.RESULT_KEYS (2d347f721 :53)
 METER_KEYS = {"present", "proven_stopped", "bad_polls", "usb_errors", "elapsed_s", "polls"}   # desk.METER_KEYS
 LEG_SUMMARY_KEYS = {"leg_id", "seed", "start_band", "band_reached", "g0_s", "g0_outcome", "wall_s", "budget_s",
                     "attempts", "contaminated_redos", "redo_reasons", "os_level_max", "pm_nominal",
@@ -179,7 +181,8 @@ def inventories(c):
     entries = {}
     for line in listing.decode("utf-8").splitlines():
         m = re.fullmatch(r"([0-9a-f]{64}) [ *](?:\./)?(\S+)", line)
-        if not m or not SAFE.fullmatch(m.group(2)) or m.group(2) in entries:
+        if (not m or not SAFE.fullmatch(m.group(2)) or ".." in m.group(2).split("/")   # Neon LOW-2
+                or m.group(2) in entries):
             stop("inv", "inv/SHA256SUMS is not '<sha256>  <relative path>' lines, each path once")
         entries[m.group(2)] = m.group(1)
     for rel, digest in entries.items():   # every staged file, as MBP-STEP.sh's inventory() checks them
@@ -273,33 +276,34 @@ def is_policy_block(v):
             and isinstance(v["r0_sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", v["r0_sha256"]) is not None)
 
 
-def keys_of(node, out, sensors):
+def keys_of(node, out, sensors, policy_ok=False):
     if isinstance(node, dict):
         for k, v in node.items():
             out.add(str(k))
             if k in ("sensors", "sensors_c") and isinstance(v, dict):
-                if k == "sensors" and is_policy_block(v):
+                if policy_ok and k == "sensors" and is_policy_block(v):   # Neon NIT-1: window reference only
                     continue   # key names and a hash only; nothing below it is a reading
                 sensors.update(str(x) for x in v)
-            keys_of(v, out, sensors)
+            keys_of(v, out, sensors, policy_ok)
     elif isinstance(node, list):
         for v in node:
-            keys_of(v, out, sensors)
+            keys_of(v, out, sensors, policy_ok)
 
 
 def keyscan(rel, data, attempt):
     """Key names only. Refuses a denied key name, a sensor key that is not a temperature or fan key, and a meter.json
     or leg_summary.json outside the desk's key sets. Never prints a value."""
     keys, sensors = set(), set()
+    pol = rel.endswith("/align_window_reference.json")
     try:
         text = data.decode("utf-8")
         if rel.endswith(".jsonl"):
             for line in text.splitlines():
                 if line.strip():
-                    keys_of(json.loads(line), keys, sensors)
+                    keys_of(json.loads(line), keys, sensors, pol)
         else:
             doc = json.loads(text)
-            keys_of(doc, keys, sensors)
+            keys_of(doc, keys, sensors, pol)
     except (UnicodeDecodeError, ValueError):
         stop("keys", f"{attempt}: {rel} is not UTF-8 JSON or JSON lines")
     hits = sorted(k for k in keys if KEY_DENY.search(k))
@@ -314,6 +318,8 @@ def keyscan(rel, data, attempt):
         if not (isinstance(doc, dict) and set(doc) <= METER_KEYS
                 and all(v is None or isinstance(v, (bool, int, float)) for v in doc.values())):
             stop("keys", f"{attempt}: {METER_PATH} is not the KM003C health projection (desk.METER_KEYS, scalars)")
+    if rel == RESULT_PATH and not (isinstance(doc, dict) and set(doc) <= RESULT_KEYS):   # Neon HIGH-2 item 2
+        stop("keys", f"{attempt}: {RESULT_PATH} carries keys outside desk.RESULT_KEYS {sorted(set(doc) - RESULT_KEYS)[:8] if isinstance(doc, dict) else 'not an object'}")
     if rel.startswith("desk-bundle/legs/") and not (isinstance(doc, dict) and set(doc) <= LEG_SUMMARY_KEYS):
         stop("keys", f"{attempt}: {rel} carries keys outside desk.LEG_SUMMARY_KEYS")
     return len(keys), hits
