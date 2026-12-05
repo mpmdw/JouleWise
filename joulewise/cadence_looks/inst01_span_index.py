@@ -21,9 +21,9 @@ Row   Test
       Checks printed as ``13:14-13:15`` pass on that window and are listed by name in the record (RL-232 section
       2.2; RL-192b, RLD:23045).
 7     The sha256 of the receipt bytes is that file's entry (``./runner_receipt.json``) in the span's offload
-      manifest, the manifest's own sha256 matches the Check item's printed digest in every printed character
-      (RL-194 condition 2, RL-194a section 2), and the manifest has as many lines as the Check printed files
-      (RL-232 section 2.3, RLD:25823).
+      manifest. The manifest's sha256 matches the Check's print in every printed character (RL-194 condition 2,
+      RL-194a section 2), or binds under ``MISPRINT_BOUND`` through the pinned inventory digest, close marker
+      and both outer lines. The manifest has as many lines as the Check printed files (RL-232 section 2.3, RLD:25823).
 ====  =====================================================================================================
 
 One to one: 18 index rows, 18 receipts, and each of the 36 leg IDs has a leg row in exactly one receipt.
@@ -156,14 +156,14 @@ ROWS = (1, 2, 3, 4, 5, 6, 7)
 # (canonical_sha256: sorted keys, no spaces, UTF-8) is refused.
 INDEX_SHA256 = "089434c2fecd9948421336e3e0a20b042f92c1085b3ca757e97feac9734bb62e"
 
-# RL-249 (draft, acting research lead 2026-12-05; Mythos confirms)
+MISPRINT_RULING = "RL-249"  # (draft, acting research lead 2026-12-05; Mythos confirms)
 MISPRINT_BOUND = (
     {"attempt_id": "cq-f2-inst-02-l007-l008-a1", "check_item": 469, "printed": "b6506ac9…e026",
      "sums_sha256": "b6506ac928f25c9f4bc9a5620232ed3a76dbcbc11ebe472c15f68a9cdf26e025",
-     "enc_printed": "d149507d…0f9f", "ruling": "RL-249"},
+     "enc_printed": "d149507d…0f9f", "ruling": MISPRINT_RULING},
     {"attempt_id": "cq-f2-inst-03-l007-l008-a1", "check_item": 479, "printed": "ad362205…7c97",
      "sums_sha256": "ad3622057e9cbb4b92b459ba3a8990bcec3f93365fe90c888460c17c40c97534",
-     "enc_printed": "aabea6df…04a4", "ruling": "RL-249"},
+     "enc_printed": "aabea6df…04a4", "ruling": MISPRINT_RULING},
 )
 
 RECORD_KEYS = ("schema", "look_id", "status", "rulings", "sources", "span_index", "arg_named_spans", "chain", "pins",
@@ -1474,9 +1474,9 @@ def _refusal(span, row, shape):
 
 
 def _chain_failure(row, candidate, chain_entry):
-    """Row 7, first: the inventory is the one the Check printed, with as many lines as the Check printed files (RL-232
-    section 2.3), and the receipt bytes are its entry. Returns a shape on the first failure, else None. Nothing of the
-    receipt is parsed here."""
+    """Row 7, first: the Check's print or the ``MISPRINT_BOUND`` close-marker exception binds the inventory.
+    The inventory has as many lines as the Check printed files (RL-232 section 2.3), and the receipt bytes match
+    its entry. Returns a shape on the first failure, else None. Nothing of the receipt is parsed here."""
     if candidate.offload_manifest_bytes is None:
         return "the span's SHA256SUMS is missing, a symlink or not a regular file"
     if candidate.receipt_bytes is None:

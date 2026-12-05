@@ -1939,6 +1939,20 @@ class TestManifestBinding(unittest.TestCase):
             code = si.main(["validate", str(self.record)])
         return code, output.getvalue()
 
+    def assert_misprint_refused(self, doc, exceptions):
+        with mock.patch.object(si, "MISPRINT_BOUND", exceptions):
+            code, output = self.validate(doc)
+            self.assertEqual(code, 2, output)
+            self.assertIn(f"chain[{self.position}].sums_sha256: differs from the Check's printed digest", output)
+            self.assertIn("pins.spans[0]: its offload manifest does not match the Check's printed digest",
+                          si._pins_problems(doc, doc["span_index"], final=False))
+            projection, refusals = si.project(doc, self.manifest, self.candidates)
+            self.assertIsNone(projection)
+            self.assertEqual(refusals, [{
+                "span": self.attempt, "row": 7,
+                "shape": "the offload manifest's sha256 differs from the Check's printed digest",
+            }])
+
     def test_ruled_synthetic_misprint_passes_validate_pins_and_row_seven(self):
         with mock.patch.object(si, "MISPRINT_BOUND", (self.exception,)):
             code, output = self.validate(self.doc)
@@ -1980,21 +1994,69 @@ class TestManifestBinding(unittest.TestCase):
                                                     "outer_sha256_lines": [changed_prefix + outer_enc[64:], outer_sums]}, {}),
         )
         for name, row_changes, chain_changes, exception_changes in cases:
-            with self.subTest(change=name), mock.patch.object(si, "MISPRINT_BOUND", (self.exception | exception_changes,)):
+            with self.subTest(change=name):
                 doc = deepcopy(self.doc)
                 doc["span_index"][self.position].update(row_changes)
                 doc["chain"][self.position].update(chain_changes)
-                code, output = self.validate(doc)
-                self.assertEqual(code, 2, output)
-                self.assertIn(f"chain[{self.position}].sums_sha256: differs from the Check's printed digest", output)
-                self.assertIn("pins.spans[0]: its offload manifest does not match the Check's printed digest",
-                              si._pins_problems(doc, doc["span_index"], final=False))
-                projection, refusals = si.project(doc, self.manifest, self.candidates)
-                self.assertIsNone(projection)
-                self.assertEqual(refusals, [{
-                    "span": self.attempt, "row": 7,
-                    "shape": "the offload manifest's sha256 differs from the Check's printed digest",
-                }])
+                self.assert_misprint_refused(doc, (self.exception | exception_changes,))
+
+    def test_marker_and_outer_archive_must_equal_each_other_even_when_both_match_the_print(self):
+        outer_enc, outer_sums = self.doc["chain"][self.position]["outer_sha256_lines"]
+        other_enc = different_last_character(self.enc[:21]) + self.enc[21:]
+        self.assertTrue(si.printed_matches(self.exception["enc_printed"], self.enc))
+        self.assertTrue(si.printed_matches(self.exception["enc_printed"], other_enc))
+        for changed, changes in (
+                ("marker", {"marker_enc_sha256": other_enc}),
+                ("outer", {"outer_sha256_lines": [other_enc + outer_enc[64:], outer_sums]})):
+            with self.subTest(changed=changed):
+                doc = deepcopy(self.doc)
+                doc["chain"][self.position].update(changes)
+                self.assert_misprint_refused(doc, (self.exception,))
+
+    def test_row_identity_and_archive_print_must_match_the_same_exception(self):
+        other = self.doc["span_index"][0]
+        other_enc = hashlib.sha256(b"another synthetic archive").hexdigest()
+        own_entry = self.exception | {"enc_printed": f"{other_enc[:8]}…{other_enc[-4:]}"}
+        other_entry = self.exception | {"attempt_id": other["attempt_id"], "check_item": other["check_item"]["number"],
+                                        "printed": other["offload_manifest_sha256_printed"], "sums_sha256": "f" * 64}
+        for entries in ((own_entry, other_entry), (other_entry, own_entry)):
+            with self.subTest(first=entries[0]["attempt_id"]):
+                self.assert_misprint_refused(self.doc, entries)
+
+    def test_chain_attempt_cannot_supply_the_outer_basenames(self):
+        doc = deepcopy(self.doc)
+        other = doc["span_index"][0]["attempt_id"]
+        digest = self.exception["sums_sha256"]
+        doc["chain"][self.position].update(attempt_id=other, outer_sha256_lines=[f"{self.enc}  {other}.tgz.enc",
+                                                                               f"{digest}  {other}.SHA256SUMS"])
+        self.assert_misprint_refused(doc, (self.exception,))
+
+    def test_outer_lines_require_exact_basenames_and_complete_line_format(self):
+        outer_enc, outer_sums = self.doc["chain"][self.position]["outer_sha256_lines"]
+        for case, lines in (
+                ("basename prefix", [f"{self.enc}  /synthetic/x{self.attempt}.tgz.enc",
+                                     f"{self.exception['sums_sha256']}  x{self.attempt}.SHA256SUMS"]),
+                ("binary mode", [f"{self.enc} *{self.attempt}.tgz.enc", outer_sums]),
+                ("tab", [f"{self.enc}\t{self.attempt}.tgz.enc", outer_sums]),
+                ("trailing newline", [outer_enc + "\n", outer_sums])):
+            with self.subTest(case=case):
+                doc = deepcopy(self.doc)
+                doc["chain"][self.position]["outer_sha256_lines"] = lines
+                self.assert_misprint_refused(doc, (self.exception,))
+
+    def test_uppercase_archive_digest_in_marker_and_outer_is_refused(self):
+        doc = deepcopy(self.doc)
+        outer_enc, outer_sums = doc["chain"][self.position]["outer_sha256_lines"]
+        enc = self.enc.upper()
+        doc["chain"][self.position].update(marker_enc_sha256=enc, outer_sha256_lines=[enc + outer_enc[64:], outer_sums])
+        self.assert_misprint_refused(doc, (self.exception,))
+
+    def test_absent_or_malformed_chain_entry_refuses_without_raising(self):
+        row = self.doc["span_index"][self.position]
+        with mock.patch.object(si, "MISPRINT_BOUND", (self.exception,)):
+            for chain_entry in (None, [], si.TODO_MAGISTRATE):
+                with self.subTest(chain_entry=chain_entry):
+                    self.assertFalse(si.manifest_bound(row, self.exception["sums_sha256"], chain_entry))
 
 
 class TestRuledMisprints(unittest.TestCase):
@@ -2004,10 +2066,14 @@ class TestRuledMisprints(unittest.TestCase):
                 self.assertFalse(si.printed_matches(entry["printed"], entry["sums_sha256"]))
 
     def test_exactly_the_two_draft_rows_are_listed(self):
-        # Draft span_index[9] and span_index[15], cross-checked with the public Checks and their archive prints.
-        self.assertEqual([(e["attempt_id"], e["check_item"], e["printed"], e["enc_printed"]) for e in si.MISPRINT_BOUND],
-                         [("cq-f2-inst-02-l007-l008-a1", 469, "b6506ac9…e026", "d149507d…0f9f"),
-                          ("cq-f2-inst-03-l007-l008-a1", 479, "ad362205…7c97", "aabea6df…04a4")])
+        rows = [COMMITTED["span_index"][index] for index in (9, 15)]
+        self.assertEqual([(e["attempt_id"], e["check_item"], e["printed"]) for e in si.MISPRINT_BOUND],
+                         [(r["attempt_id"], r["check_item"]["number"], r["offload_manifest_sha256_printed"]) for r in rows])
+        run_state = RUN_STATE.read_text(encoding="utf-8")
+        for entry in si.MISPRINT_BOUND:
+            with self.subTest(item=entry["check_item"]):
+                check = custody_pins.run_state_item(run_state, entry["check_item"])
+                self.assertIn(f"enc sha256 `{entry['enc_printed']}`", check or "")
 
 
 if __name__ == "__main__":
