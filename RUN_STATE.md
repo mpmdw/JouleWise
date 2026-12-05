@@ -1052,6 +1052,37 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+737. **Lead (Opus 5.5): ctl rail-anchor tally desk run, attempt 5, reader at the PR #1029 merge f7e2323e3 (schemas accept the pinned writer's fields; item 735's INPUT_CHANNELS); first unarmed gap of at least 50 min**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796470111, "number": 737, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**What.** This is attempt 5 of the one-time lm-ctl-01 rail-anchor tally desk run, following items 717, 719, 725 and 734.
+- Attempt 4 (item 735) passed every pin and printed `RAIL ANCHORS bounded=12 unknown=0 not_bounded=0 missing=0`, then certify refused with `INPUT_CHANNELS`.
+- The cause, found from code and writer-made synthetic spans only: the reader's schemas (`controls_reader.py:519`) rejected fields the pinned writer really emits under the issued kit. These are `reasoning_effort` in the template kwargs and the powermetrics device-header fields.
+- PR #1029 widens the schemas to every field the writer and its adapters can emit. It refuses four classes on purpose. It changes no view check, admission, dose, quorum, floor or printed word, and the frozen v3, v3.1 and v3.2 suites are unchanged. Sol 6.2 gated it with ACCEPT_WITH_NITS, hosted CI is green, and it merged as `f7e2323e36d319b76b1cd4dbdda58c0c682a4e81`.
+
+**The one change from item 734.** The reader checkout and the packet's `merged=` are now `f7e2323e36d319b76b1cd4dbdda58c0c682a4e81`, the PR #1029 merge, in place of `9932c8327e37b78d05011666dcc0993d17204c96`.
+- Set `merged='f7e2323e36d319b76b1cd4dbdda58c0c682a4e81'` in the block. That is the only edit to the packet text (RS725's pattern).
+- Keep item 719's origin rule: `git remote get-url origin` must print exactly `https://github.com/mpmdw/JouleWise.git`.
+- Then `git fetch origin`, so that `origin/main` is fresh and has its complete first-parent history.
+- Every other pin is unchanged: checks `5d021845…`, runner `f45e22e4…`, the kit, the manifests and the receipts.
+
+**When.** In the first unarmed gap with at least 50 minutes before the next arm, after the current span's Check. It takes about 3 minutes. If item 736's KV gap falls in the same gap, run this first, then start the KV gap; record the order. Analysis outranks fillers (item 714). Do not interrupt an armed span.
+
+**Staging.** As in item 734 (`ctl734-ff9128df/stage.sh`, then the one-level move). Reuse the verified staging if its extracts still match their hashes, or re-stage as in item 717. The private root must be empty, mode 700 and on its own device. Use a fresh hdiutil APFS image unless an earlier private root is still empty.
+
+**One run, no retry.** A refusal ends the attempt, and the lead decides on any re-run.
+- Relay exactly what the packet's last paragraph lists: the return codes, the stderr line counts, the `RAIL ANCHORS` or `DC-IN CERTIFICATES` aggregate line, and the hashes.
+- These are counts and route words only. No leg identifier, per-leg code, time or value leaves the private directory.
+- Keep the private image detached, retained and untouched until the lead closes this item.
+
+**The routes line (RL-248 §5, written before the run).** If the DC-in certificate aggregate line says anything other than `routes=none`:
+- Relay that aggregate line only, to the lead, in the Check item. Take no other step on it. Do not email Ed about it yourself.
+- The lead takes it to the research lead first. The research lead rules from code which rule it falls under, and a DC-in loss then goes to Ed as RL-202 §2.2 says.
+- After attempt 4 prints, no view check changes without a ruling that says the run had printed.
+
 736. **Lead (Opus 5.5): BYTES out-of-sample KV gap (RL-245 steps 1-2): five primaries' KV and C4 receipts in a 2.5 h capture-free gap; no commitment**
 
 ```item
