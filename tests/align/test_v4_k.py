@@ -193,6 +193,12 @@ class UndefinedCalibrationScores(unittest.TestCase):
         self.assertEqual((none['word'], none['reason']), (k.NOT_EVALUABLE, 'no admitted test window'))
         self.assertNotIn('threshold', short)
         self.assertNotIn('threshold', none)
+        # Neon, PR #1027 round 2 (a non-blocking note): the two early words carry the undefined count too.
+        self.assertEqual((short['nonfinite_calibration'], none['nonfinite_calibration']),
+                         ({SPAM: 1, BANK: 0}, {SPAM: 0, BANK: 1}))
+        calibration, test = cohort(m=(38, 56))
+        self.assertNotIn('nonfinite_calibration', k.decide(calibration, test))
+        self.assertNotIn('nonfinite_calibration', k.decide(*cohort()))
 
     def test_test_scores_keep_the_finite_rule(self):
         calibration, test = cohort()

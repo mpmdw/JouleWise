@@ -927,6 +927,13 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
     packet.require(len(set(tests)) == len(tests) and (len(tests) == series.TEST_WINDOWS or (
         len(tests) < series.TEST_WINDOWS and set(test_slots) <= attempted)),
                    "release needs three admitted test windows, or every test reserve attempted")
+    # The same for T: only a structural bar removes a T window (B6). Once both test reserves ran, the check above
+    # passes with fewer than three, so a captured, unbarred T window that its harvest reasons hold would otherwise
+    # leave K on a reduced n. T5, the last window, has no next arm to hold it (Neon, PR #1027 round 2, MED-1).
+    counted_tests = {entry["window_id"] for entry in history
+                     if series.selected(manifest, entry["window_id"])["role"] == "test"
+                     and entry["captured_members"] and not entry["barred"]}
+    packet.require(counted_tests == set(tests), "a counted test window is held from the release")
 
     assignments = {}
     restored = []

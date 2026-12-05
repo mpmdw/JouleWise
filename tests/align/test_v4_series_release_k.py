@@ -247,6 +247,39 @@ class ReleaseCohortChecks(unittest.TestCase):
                 self.assertTrue(caller.HELD_WINDOW_REASONS.issuperset(HELD))
                 self.assert_refused_before_members(caller, root, 'a counted calibration window is held from the release')
 
+    FIVE_T = [*(f'C{i}' for i in range(1, 9)), *(f'T{i}' for i in range(1, 6))]
+
+    def test_a_held_counted_test_window_refuses_release_once_both_reserves_ran(self):
+        # Neon, PR #1027 round 2 (MED-1), Cases 16-18. Two T windows are structurally barred, so T4 and T5 both ran
+        # and the three-T check passes with fewer than three. A captured, unbarred T window that its harvest reasons
+        # hold was dropped, and K ran on a reduced n. T5, the last window, has no next arm to hold it.
+        cases = {'16: T5 held, T3 and T4 barred': (('T3', 'T4'), ('T5',)),
+                 '17: T1 held, T2 and T3 barred': (('T2', 'T3'), ('T1',)),
+                 '18: T1 and T2 held, T3 and T4 barred': (('T3', 'T4'), ('T1', 'T2'))}
+        for name, (barred, held) in cases.items():
+            with self.subTest(name), \
+                    self.released_world(self.FIVE_T, barred_windows=barred, held=held) as (root, caller):
+                for window in held:
+                    record = json.loads((root / f'records/{window}/exclusions.json').read_bytes())
+                    self.assertEqual((record['reasons'], record['claim_usable']), (list(HELD), False))
+                self.assert_refused_before_members(caller, root, 'a counted test window is held from the release')
+
+    def test_structurally_barred_test_windows_still_release(self):
+        # The control: T3 and T4 barred, T5 admitted, nothing held. K runs on the three admitted T windows.
+        with self.released_world(self.FIVE_T, barred_windows=('T3', 'T4')) as (root, caller):
+            report = caller.build_report(root, a4_scorer=PlantedScorer())
+        self.assertEqual((report['K']['admitted_test_windows'], report['K']['n']), (['T1', 'T2', 'T5'], 42))
+        self.assertIn('word', report['K'])
+
+    def test_a_test_window_barred_by_a_second_zero_capture_still_releases(self):
+        # The other control: T1 and its retry capture nothing, so T1 is barred and T4 runs (B6). A zero-capture
+        # attempt counts no T window, so K runs on T2-T4.
+        windows = self.FIVE_T[:-1]
+        with self.released_world(windows, zero_attempts=('T1', 'T1#2')) as (root, caller):
+            report = caller.build_report(root, a4_scorer=PlantedScorer())
+        self.assertEqual((report['K']['admitted_test_windows'], report['K']['n']), (['T2', 'T3', 'T4'], 42))
+        self.assertIn('word', report['K'])
+
     def test_real_history_under_39_a_pair_refuses_release(self):
         four_a_window = {(f'C{i}', pair): 3 for i in range(1, 9) for pair in series.PAIRS}
         with self.released_world(ineligible_benign=four_a_window) as (root, caller):
