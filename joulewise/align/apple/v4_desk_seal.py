@@ -555,7 +555,7 @@ def _sealed_block(value, pooled):
 
 # --- the v4 extra report ---------------------------------------------------------------------------
 
-def _seal_dc_rows(dc, run_ids):
+def _seal_dc_rows(dc, run_ids, *, rebase_benign=False):
     """km003c rows of ``run_ids`` sealed (status and flags kept); MED-4-sealed rows stay as they are."""
     members = {}
     for rid, row in (dc.get('members') or {}).items():
@@ -567,6 +567,8 @@ def _seal_dc_rows(dc, run_ids):
                    'sealed_until': 'series_complete'}
         elif rid in run_ids and isinstance(row, dict):          # MED-4-sealed: meter codes only (RL-151 C1(a), Sol F3)
             row = {**row, 'flags': _meter_codes(row.get('flags'))}
+        elif rebase_benign and isinstance(row, dict):
+            row = rebased(row, _span_origin(row.get('member_span_ns')))
         members[rid] = row
     return {**dc, 'members': members}
 
@@ -760,7 +762,7 @@ def _seal_extra_w1(extra, plan_members, withhold):
             out['d_member_x2'] = _seal_x2(extra['d_member_x2'], nonbenign)
     if isinstance(extra.get('km003c'), dict):
         # MED-4 already seals non-benign DC rows; re-apply so the guard never depends on the caller.
-        out['km003c'] = _seal_dc_rows(extra['km003c'], nonbenign)
+        out['km003c'] = _seal_dc_rows(extra['km003c'], nonbenign, rebase_benign=withhold)
     thermal = extra.get('thermal')
     if isinstance(thermal, dict):
         if withhold:
@@ -776,7 +778,13 @@ def _seal_extra_w1(extra, plan_members, withhold):
             def battery_row(row):
                 if withhold:
                     row = benign_assist_counts(row, nonbenign)
-                row = {**row, 'members': [withheld(m) if m.get('id') in nonbenign else m for m in row.get('members') or ()]}
+                def member(m):
+                    if m.get('id') in nonbenign:
+                        return withheld(m)
+                    # Neon N6-2 (RL-247 section 1.3 hunk 4): a benign row's spans are on the night's clock.
+                    return {k: v for k, v in m.items() if k != 'spans'} if withhold else m
+
+                row = {**row, 'members': [member(m) for m in row.get('members') or ()]}
                 sensitivity = row.get('no_assist_sensitivity')
                 if withhold and isinstance(sensitivity, dict):
                     # Sol F5: the no-assist list would name which non-benign members were (not) assisted.
@@ -981,14 +989,25 @@ FLAG_TIMING_KEYS = ('emitted', 'interval')
 # with no origin known the stamp is dropped. Durations (duration_ns, elapsed_ns, used_ns, active_ns, ...) are kept.
 ABS_STAMP_KEYS = frozenset({
     'episode_start_ns', 'episode_end_ns', 'turn_starts_ns', 'turn_start_ns', 'start_ns', 'end_ns',
-    'meter_start_ns', 'meter_end_ns', 'monotonic_ns', 'monotonic_after_ns', 'sample_ns', 'exit_sample_ns',
+    'meter_start_ns', 'meter_end_ns', 'monotonic_ns', 'monotonic_before_ns', 'monotonic_after_ns',
+    'sample_ns', 'exit_sample_ns',
     'epoch_ns', 'first_nonzero_ns', 'first_in_episode_nonzero_ns', 'paired_clock_stamps_ns',
     'interval_monotonic_ns', 'holes_monotonic_ns', 'registered_span_ns', 'window_ns', 'member_span_ns',
-    'baseline_span_ns'})
+    'baseline_span_ns', 'unmeasured_gaps',
+    # thermal coverage: [start, end] of each temperature-sample gap (thermal.Coverage.report)
+    'gaps_ns'})
 # [stamp, value] pairs (or lists of them): only the stamp is rebased (diagnostics.thermal_onset's bracketing samples).
 PAIR_STAMP_KEYS = frozenset({'at_or_before', 'at_or_after', 'previous_sample', 'first_nonzero_sample',
                              'readings_monotonic_ns_level'})
-WALL_KEYS = frozenset({'wall_s', 'epoch_s', 'utc', 'wall_time', 'wall_ns', 'emitted', 'interval'})
+WALL_KEYS = frozenset({'wall_s', 'epoch_s', 'entry_epoch_s', 'exit_epoch_s',
+                       'utc', 'wall_time', 'wall_ns', 'emitted', 'interval'})
+# Neon N6-2 (RL-247 section 1.3 hunk 3): a window reference is shared by several members, and each hold
+# interval carries a copy. Rebasing its span in each row would expose the differences between their starts.
+SHARED_STAMP_KEYS = frozenset({'span_ns'})
+
+
+def _span_origin(span):
+    return span[0] if isinstance(span, (list, tuple)) and len(span) == 2 and type(span[0]) is int else None
 
 
 def _shift(value, origin):
@@ -1015,9 +1034,13 @@ def rebased(value, origin):
     if isinstance(value, dict):
         out = {}
         for k, v in value.items():
-            if k in WALL_KEYS:
+            if k in WALL_KEYS or k in SHARED_STAMP_KEYS:
                 continue
-            if k in ABS_STAMP_KEYS or k in PAIR_STAMP_KEYS:
+            if k == 'spans' and isinstance(v, dict):
+                # Battery evidence contains two intervals on the controller clock.
+                if isinstance(origin, int):
+                    out[k] = {name: _shift(span, origin) for name, span in v.items()}
+            elif k in ABS_STAMP_KEYS or k in PAIR_STAMP_KEYS:
                 if origin is None or not isinstance(origin, int):
                     continue
                 out[k] = _shift(v, origin) if k in ABS_STAMP_KEYS else _shift_pairs(v, origin)
