@@ -50,7 +50,12 @@ D177 = 'phase attribution is reported without a measured instrument phase-accoun
 # comparator differences. Tables 1, S1-S4, S6, S7 and S8 (comparator differences) are therefore not listed.
 D177_CAPTIONS = ('2', '3', '4', '5', 'S5')
 # RL-66 J01: the ruled sentences name the dominance statement only to say when it is licensed and that it is not met.
-META_DOMINANCE = r'(?:statement that|for stating that|licenses the sentence that)\s*$'
+# RL-246 §2.2's preview names it as "the stronger statement, that timing attribution dominates …, was not met".
+META_DOMINANCE = r'(?:statement,? that|for stating that|licenses the sentence that)\s*$'
+# RL-246 §1.0 moves a section's full text into an appendix subsection whose heading ends "(Section N.N)" (or
+# "(Sections M and N.N)"). Its blocks keep that home section, so every section-keyed rule reads the moved text as it
+# read it before the condensation, and BYTES text moved to Appendix I stays out of Part 1's scope.
+APPENDIX_HOME = re.compile(r'^[A-M](?:\.\d+)+\s.*\(Sections?\s+(?:[\d.]+\s+and\s+)?(\d+(?:\.\d+)*)\)\s*$')
 
 
 def norm(text: str) -> str:
@@ -88,6 +93,8 @@ def blocks(text: str) -> list[Block]:
         if value.startswith('#'):
             flush()
             section = value.lstrip('# ').strip()
+            if home := APPENDIX_HOME.match(section):
+                section = f'{home.group(1)} {section}'
         elif not value.strip():
             flush()
         elif value.startswith('|'):
@@ -421,6 +428,18 @@ def self_test() -> bool:
                         self.assertTrue(any(f.code == code for f in added), added)
                         if name == 'caption':
                             self.assertTrue(any(f.code == code and f.line == table2_line for f in added), added)
+
+        def test_moved_text_keeps_its_home_section(self) -> None:
+            moved = '### F.12 Rules in full (Section 4.8)\n\nText.\n\n### I.5 Results in full (Section 7.5)\n\nMore.\n'
+            self.assertEqual([b.section.split()[0] for b in blocks(moved)], ['4.8', '7.5'])
+            self.assertFalse(part1(blocks(moved)[1]))
+            both = '### H.1 What was collected in full (Sections 6 and 6.1)\n\nText.\n'
+            self.assertEqual(blocks(both)[0].section.split()[0], '6.1')
+            self.assertEqual(blocks('### H.10 Derived figures (Table S10)\n\nText.\n')[0].section.split()[0], 'H.10')
+            # The ruled comma form names the statement only to say it is not met.
+            plain = 'The registered condition for the stronger statement, that timing attribution dominates the detection floor, was not met.'
+            self.assertEqual(check('## 9. Discussion\n\n' + plain + '\n', ledger, fixed),
+                             check('## 9. Discussion\n\nText.\n', ledger, fixed))
 
         def test_comments_and_templates_are_not_results(self) -> None:
             extra = '\n<!-- Timing uncertainty dominates. -->\n{{FILL: pending | p = 0.001}}\n'
