@@ -428,6 +428,13 @@ STANDIN = textwrap.dedent('''
                 spec.loader.exec_module(module)
                 return
     _chain()
+    if sys.argv[1:2] == ["soak-child"] and os.path.basename(sys.argv[0]) == "cadence_legs_runner.py":
+        # The soak child refuses a soak that would overlap the OS batch window. Pin its local clock.
+        from datetime import datetime
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0]))))
+        from scripts import cadence_r1_rehearsal
+        moment = datetime.fromisoformat(os.environ["N1_SOAK_TEST_LOCAL"])
+        cadence_r1_rehearsal._now_local = lambda: moment
     if sys.argv and os.path.basename(sys.argv[0]) == "cadence_r1_runtime.py":
         root = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0])))
         sys.path.insert(0, root)
@@ -483,33 +490,46 @@ STANDIN_BACKEND = textwrap.dedent('''
 
 class SoakChildProcessTests(unittest.TestCase):
     """The step-1 drive as processes: soak-child process -> real _run -> runtime grandchild process.
-    Only the grandchild's hardware is stood in (sitecustomize on PYTHONPATH). Fails at 9cc876b53
-    with the S0 traceback."""
+    Stood in (sitecustomize on PYTHONPATH): the grandchild's hardware and the soak child's local
+    clock, pinned so the run never depends on the host's time of day. Fails at 9cc876b53 with the
+    S0 traceback."""
+
+    # Afternoon after the 11:45-13:15 window (out) and inside it (the child's own refusal).
+    OUT_OF_WINDOW = "2026-12-05T15:00:00-08:00"
+    IN_WINDOW = "2026-12-05T12:00:00-08:00"
+
+    def soak_child(self, root, local):
+        _, sha = n1.read_inputs(INPUTS)
+        env = {**os.environ, "N1_SOAK_TEST_DIR": str(root), "N1_SOAK_TEST_LOCAL": local,
+               "PYTHONPATH": os.pathsep.join([str(root), *filter(None, [os.environ.get("PYTHONPATH")])])}
+        return subprocess.run(
+            [sys.executable, "-B", str(ROOT / "scripts/cadence_legs_runner.py"), "soak-child",
+             "--output", str(root / "soak"), "--inputs", str(INPUTS), "--n1-inputs-sha256", sha],
+            cwd=root, env=env, capture_output=True, text=True, timeout=300)
+
+    def fixture(self, directory):
+        root = Path(directory)
+        (root / "sitecustomize.py").write_text(STANDIN)
+        (root / "standin_backend.py").write_text(STANDIN_BACKEND)
+        return root
 
     def test_soak_child_process_chain(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "sitecustomize.py").write_text(STANDIN)
-            (root / "standin_backend.py").write_text(STANDIN_BACKEND)
-            _, sha = n1.read_inputs(INPUTS)
-            env = {**os.environ, "N1_SOAK_TEST_DIR": str(root),
-                   "PYTHONPATH": os.pathsep.join([str(root), *filter(None, [os.environ.get("PYTHONPATH")])])}
-            moment = rehearsal._now_local()
-            start = moment.timestamp()
-            if any(start < end and start + smoke.r1_soak_cap_s() > begin
-                   for begin, end in rehearsal._batch_windows(moment)):
-                self.skipTest("the host clock is near the R1 OS batch window; the child refuses by design")
-            proc = subprocess.run(
-                [sys.executable, "-B", str(ROOT / "scripts/cadence_legs_runner.py"), "soak-child",
-                 "--output", str(root / "soak"), "--inputs", str(INPUTS), "--n1-inputs-sha256", sha],
-                cwd=root, env=env, capture_output=True, text=True, timeout=300)
-            if "overlap the 11:45-13:15" in proc.stderr:
-                self.skipTest("the host clock is inside the R1 OS batch window; the child refuses by design")
+            root = self.fixture(directory)
+            proc = self.soak_child(root, self.OUT_OF_WINDOW)
             self.assertNotIn("ModuleNotFoundError", proc.stderr)
             self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
             self.assertTrue((root / "soak/soak_reference.json").is_file())
             custody = json.loads((root / "soak/idle_soak/runtime_custody.json").read_text())
             self.assertEqual(custody["status"], "complete")
+
+    def test_pinned_clock_reaches_the_window_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(directory)
+            proc = self.soak_child(root, self.IN_WINDOW)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("overlap the 11:45-13:15", proc.stderr)
+            self.assertFalse((root / "soak/soak_reference.json").exists())
 
 
 if __name__ == "__main__":
