@@ -2,10 +2,12 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from joulewise.cadence import n1_edge as n1
 from joulewise.provenance import prompt_token_ids_sha256
@@ -51,8 +53,7 @@ class N1EdgeInputTests(unittest.TestCase):
                 self.assertEqual(workload["prompt_token_expectation"]["token_ids_sha256"],
                                  prompt_token_ids_sha256(token_ids))
 
-                # Stub the tokenizer boundary for CI. The pinned HF tokenizer
-                # files are checked separately when regenerating the configs.
+                # Exercise deterministic rendering without external files.
                 tokenizer = Mock()
                 tokenizer.decode.return_value = workload["prompt_text"]
                 tokenizer.encode.return_value = SimpleNamespace(ids=token_ids)
@@ -63,6 +64,35 @@ class N1EdgeInputTests(unittest.TestCase):
                 tokenizer.encode.return_value = SimpleNamespace(ids=token_ids[::-1])
                 with self.assertRaisesRegex(ValueError, "does not reproduce"):
                     generator.render_config(source, suite, tokenizer)
+
+    def test_inline_d42_prompt_encodes_to_part1_ids(self):
+        tokenizers_root = os.environ.get("JOULEWISE_N1_TOKENIZERS_ROOT")
+        if not tokenizers_root:
+            self.skipTest("Pinned HF tokenizer files unavailable. Set JOULEWISE_N1_TOKENIZERS_ROOT.")
+
+        for model in generator.PART1_DECODE:
+            with self.subTest(model=model):
+                tokenizer_path = Path(tokenizers_root) / model / "tokenizer.json"
+                if not tokenizer_path.is_file():
+                    self.skipTest(f"Pinned HF tokenizer file unavailable for {model}.")
+                source = json.loads((ROOT / generator.part1_config_path(model)).read_bytes())
+                suite = json.loads((ROOT / source["workload_profile"]["suite_manifest_ref"]).read_bytes())
+                _, raw = n1.pinned_input(ROOT, self.inputs["configs"][f"{model}/D42"])
+                prompt = json.loads(raw)["workload_profile"]["prompt_text"]
+                tokenizer = generator.load_tokenizer(tokenizer_path, source["model"]["tokenizer_json_sha256"])
+                token_ids = tokenizer.encode(prompt, add_special_tokens=True).ids
+                self.assertEqual(len(token_ids), 42)
+                self.assertEqual(token_ids, suite["items"][0]["source"]["prompt_token_ids"])
+
+    def test_generator_refuses_a_different_tokenizers_version(self):
+        path = Mock(spec=Path)
+        path.read_bytes.return_value = b"{}"
+        tokenizer = Mock()
+        module = SimpleNamespace(Tokenizer=tokenizer, __version__="0.22.1")
+        with patch.dict(sys.modules, {"tokenizers": module}):
+            with self.assertRaisesRegex(ValueError, r"requires tokenizers==0\.22\.2, found 0\.22\.1"):
+                generator.load_tokenizer(path, sha256(b"{}").hexdigest())
+        tokenizer.from_str.assert_not_called()
 
     def test_soak_config_matches_pin_a(self):
         path, raw = n1.pinned_input(ROOT, self.inputs["soak_config"])

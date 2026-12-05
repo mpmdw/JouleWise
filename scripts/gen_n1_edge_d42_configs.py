@@ -23,6 +23,7 @@ PART1_DECODE = {
 }
 OUTPUT_DIR = Path("configs/campaigns/n1_edge_v1")
 PROMPT_TOKENS = 42
+TOKENIZERS_VERSION = "0.22.2"
 
 
 def part1_config_path(model: str) -> Path:
@@ -35,7 +36,10 @@ def load_tokenizer(path: Path, expected_sha256: str):
     if sha256(raw).hexdigest() != expected_sha256:
         raise ValueError(f"tokenizer does not match the Part 1 pin: {path}")
 
-    from tokenizers import Tokenizer
+    from tokenizers import Tokenizer, __version__
+
+    if __version__ != TOKENIZERS_VERSION:
+        raise ValueError(f"D42 generation requires tokenizers=={TOKENIZERS_VERSION}, found {__version__}")
 
     return Tokenizer.from_str(raw.decode("utf-8"))
 
