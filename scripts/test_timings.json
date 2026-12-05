@@ -708,7 +708,7 @@
     "tests.test_node_worker_subprocess": 11.86,
     "tests.test_nvidia_node_integration": 14.842,
     "tests.test_nvidia_smi": 0.013,
-    "tests.test_p1_operating_characteristics": 13.040,
+    "tests.test_p1_operating_characteristics": 14.736,
     "tests.test_p2038_production_path": 493.167,
     "tests.test_p2_ctl_auxiliary": 0.95,
     "tests.test_p2_ctl_calibration": 83.071,

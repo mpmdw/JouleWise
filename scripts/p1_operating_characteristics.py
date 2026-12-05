@@ -53,12 +53,16 @@ EFFECTS = (0.0, 0.5, 1.0, 1.5, 2.0, 4.0)
 PHASES = ("decode", "prefill")
 WORDS = ("not_estimable", "not_resolvable", "unresolved", "direction_supported")
 PLANNED = 10
+LOCAL_SHARES = (0.0, 0.5, 1.0)
+CALIBRATION_SEED = 24641
+CALIBRATION_DRAWS = 512
+CALIBRATION_TOLERANCE_J = 0.002
 
 
 @dataclass(frozen=True)
 class Cell:
     # Table 2: location. Table 3: A, reference counts and gates.
-    # Table S5: h, g in joule-equivalent units, interpolation and the B drift term.
+    # Table S5: h, the first-kind bound, interpolation and the B drift term.
     model: str
     phase: str
     mean: float
@@ -68,21 +72,15 @@ class Cell:
     reference_repeats: int
     reference_quads: int
     h: float
-    g: float
+    first_kind_bound: float
     interpolation: float
     drift_term: float
+    null_width: float
 
     @cached_property
     def sigma(self):
         nr, nq = self.reference_repeats, self.reference_quads
         return self.h / (T975[min(nr, nq) - 1] * math.sqrt(0.04 / nr + 0.16 / nq))
-
-    @cached_property
-    def shared_width(self):
-        n = self.reference_quads
-        repeatability = round(T975[n - 1], 3) * self.sigma * math.sqrt(1 + 1 / n)
-        return max(0.0, (self.cmp_gate - self.allowance) / small_sample_guard_factor(n)
-                   - repeatability)
 
     @property
     def printed_gate(self):
@@ -90,12 +88,39 @@ class Cell:
 
 
 CELLS = (
-    Cell("1.7B", "decode", 51.21, 5.77, 2.97, 0.973, 10, 8, 0.0980, 1.69, 0.0, 0.486),
-    Cell("1.7B", "prefill", 26.25, 8.22, 3.41, 0.973, 9, 8, 0.132, 2.31, 0.0, 0.486),
-    Cell("8B", "decode", 198.36, 10.18, 3.80, 1.17, 7, 7, 0.153, 2.39, 0.0, 0.581),
-    Cell("8B", "prefill", 128.28, 8.84, 4.39, 1.17, 9, 6, 0.102, 2.41, 0.0, 0.581),
+    Cell("1.7B", "decode", 51.21, 5.77, 2.97, 0.973, 10, 8, 0.0980, 1.69, 0.0, 0.486, 0.38754),
+    Cell("1.7B", "prefill", 26.25, 8.22, 3.41, 0.973, 9, 8, 0.132, 2.31, 0.0, 0.486, 0.46017),
+    Cell("8B", "decode", 198.36, 10.18, 3.80, 1.17, 7, 7, 0.153, 2.39, 0.0, 0.581, 0.40687),
+    Cell("8B", "prefill", 128.28, 8.84, 4.39, 1.17, 9, 6, 0.102, 2.41, 0.0, 0.581, 0.57452),
 )
 CONTRAST_ALLOWANCE = max(cell.allowance for cell in CELLS)
+
+
+def calibrate_null_width(cell, seed):
+    """Bisect the total null-quad width against the frozen guarded floor."""
+    rng = random.Random(seed)
+    n = cell.reference_quads
+    nulls = [[rng.gauss(0, cell.sigma) for _ in range(n)] for _ in range(CALIBRATION_DRAWS)]
+
+    def median_floor(width):
+        return statistics.median(
+            comparative_false_effect_floor(deltas, admissible_half_widths_j=[width] * n)
+            .guarded_floor_j + cell.allowance for deltas in nulls)
+
+    lower, upper = 0.0, 1.0
+    if not median_floor(lower) < cell.cmp_gate < median_floor(upper):
+        raise ArithmeticError("Table 3 comparative floor is outside the calibration bracket")
+    for _ in range(16):
+        midpoint = (lower + upper) / 2
+        if median_floor(midpoint) < cell.cmp_gate:
+            lower = midpoint
+        else:
+            upper = midpoint
+    width = round((lower + upper) / 2, 5)
+    median = median_floor(width)
+    if abs(median - cell.cmp_gate) > CALIBRATION_TOLERANCE_J:
+        raise ArithmeticError("frozen comparative median missed the Table 3 target")
+    return width, median
 
 
 def drift_profile(kind, t):
@@ -106,19 +131,31 @@ def drift_profile(kind, t):
     return 0.0
 
 
-def run_errors(rng, correlation, drift, sigmas, allowance):
+def run_errors(rng, correlation, drift, sigmas, allowance, *, heavy_tail=False):
     """One stationary standardized noise stream through both halves of a pack."""
+    def noise():
+        value = rng.gauss(0, 1)
+        if heavy_tail:
+            return value * math.sqrt(3 / rng.gammavariate(2.5, 2))
+        return value
+
     innovation = math.sqrt(1 - correlation ** 2)
-    standardized = rng.gauss(0, 1)
+    standardized = noise()
+    if heavy_tail and correlation:
+        for _ in range(32):
+            standardized = correlation * standardized + innovation * noise()
     last = len(sigmas) - 1
     errors = []
     for position, sigma in enumerate(sigmas):
         errors.append(sigma * standardized + allowance * drift_profile(drift, position / last))
-        standardized = correlation * standardized + innovation * rng.gauss(0, 1)
+        standardized = correlation * standardized + innovation * noise()
     return errors
 
 
-def keep_indices(rng, n):
+def keep_indices(rng, n, scores=None):
+    if scores is not None:
+        center = statistics.median(scores)
+        return tuple(sorted(sorted(range(PLANNED), key=lambda i: abs(scores[i] - center))[:n]))
     return tuple(sorted(rng.sample(range(PLANNED), n)))
 
 
@@ -129,6 +166,11 @@ def retained_quads(values, indices):
 def quad_sides(quad):
     a1, b1, b2, a2 = quad
     return (a1 + a2) / 2, (b1 + b2) / 2
+
+
+def quad_difference(quad):
+    a, b = quad_sides(quad)
+    return b - a
 
 
 def reported_cell(cell, values, repeats, quads):
@@ -146,7 +188,7 @@ def reported_cell(cell, values, repeats, quads):
     tokens = {"source": "runtime_observed", "output": 512, "total": prompt + 512,
               "prompt_realized": prompt, "tokenize_end": prompt, "prefill_start": prompt,
               "tokenizer_sha256": "0" * 64, "output_policy_sha256": "0" * 64}
-    bounds = dict(zip(BOUND_KINDS, (cell.g, cell.interpolation, cell.drift_term), strict=True))
+    bounds = dict(zip(BOUND_KINDS, (cell.first_kind_bound, cell.interpolation, cell.drift_term), strict=True))
     rows = [{"member": {"ordinal": ordinal, "bundle_id": f"synthetic-{ordinal}"},
              "energy_j": values[ordinal - 1], "bounds_j": bounds, "phase": cell.phase,
              "tokens": tokens}
@@ -154,39 +196,58 @@ def reported_cell(cell, values, repeats, quads):
     return estimate_reported_cell(rows, kept)
 
 
-def common_mode_numerator(deltas, width):
-    # With zero local width, the twin's enumeration visits only two distinct
-    # vertices. Evaluate each with its own point kernel.
-    return max(point_floor([delta + sign * width for delta in deltas], "comparative")[
-        "point_unguarded_floor_j"] for sign in (-1, 1))
+def common_mode_numerator(deltas, shared, local):
+    ordered = sorted(deltas)
+    n = len(ordered)
+    shared_offsets = (-shared, shared) if shared else (0.0,)
+    split_indices = range(n + 1) if local else (0,)
+    # At a fixed count of positive local signs the mean is fixed. Assign the
+    # positive signs to the largest deltas to maximize the sample variance.
+    # The two uniform local signs include the largest absolute delta.
+    return max(
+        point_floor([delta + offset + (-local if i < split else local)
+                     for i, delta in enumerate(ordered)], "comparative")["point_unguarded_floor_j"]
+        for offset in shared_offsets for split in split_indices
+    )
 
 
 def floor_results(cell, values, repeats, quads, *, check_replay=False):
     abs_values = [values[i] for i in repeats]
-    deltas = [b - a for a, b in map(quad_sides, retained_quads(values[PLANNED:], quads))]
-    shared = cell.shared_width
-    widths = [shared] * len(quads)
-    absolute = absolute_false_effect_floor(abs_values, admissible_half_widths_j=[cell.g] * len(repeats))
+    deltas = list(map(quad_difference, retained_quads(values[PLANNED:], quads)))
+    widths = [cell.null_width] * len(quads)
+    absolute = absolute_false_effect_floor(
+        abs_values, admissible_half_widths_j=[cell.first_kind_bound] * len(repeats))
     comparative = comparative_false_effect_floor(deltas, admissible_half_widths_j=widths)
-    common = common_mode_numerator(deltas, shared)
-    if check_replay:
-        local = [0.0] * len(quads)
-        replay = floor_estimate(deltas, widths, "comparative", shared=widths, local=local)
-        shifted = [[delta + sign * shared for delta in deltas] for sign in (-1, 1)]
-        enumerated = max(corner_max(values, local, "comparative") for values in shifted)
-        if common != replay["common_mode_numerator_j"] or common != enumerated:
-            raise ArithmeticError("common-mode two-vertex calculation disagrees with twin")
     point_cmp = max(comparative.max_abs_deviation_j, comparative.prediction_component_j)
     point_abs = max(absolute.max_abs_deviation_j, absolute.prediction_component_j)
-    twin_point = point_floor(deltas, "comparative")["point_unguarded_floor_j"]
-    ratios = ((absolute.corner_widened_unguarded_floor_j, point_abs),
-              (comparative.corner_widened_unguarded_floor_j, point_cmp),
-              (common, twin_point))
-    passes = [dominance_ratio(corner_widened_unguarded_floor_j=num,
-                             point_unguarded_floor_j=den)["passes"] for num, den in ratios]
+    independent_passes = all(dominance_passes(num, den) for num, den in (
+        (absolute.corner_widened_unguarded_floor_j, point_abs),
+        (comparative.corner_widened_unguarded_floor_j, point_cmp),
+    ))
     floors = [result.unguarded_floor_j * small_sample_guard_factor(result.n) + cell.allowance
               for result in (absolute, comparative)]
-    return (*floors, max(floors)), all(passes)
+    passes = []
+    if not independent_passes and not check_replay:
+        return (*floors, max(floors)), (False,) * len(LOCAL_SHARES)
+    replay_point = point_floor(deltas, "comparative")["point_unguarded_floor_j"]
+    for local_share in LOCAL_SHARES:
+        shared, local = (1 - local_share) * cell.null_width, local_share * cell.null_width
+        numerator = common_mode_numerator(deltas, shared, local)
+        if check_replay:
+            shared_widths, local_widths = [shared] * len(quads), [local] * len(quads)
+            replay = floor_estimate(deltas, widths, "comparative", shared=shared_widths, local=local_widths)
+            shifted = [[delta + sign * shared for delta in deltas] for sign in (-1, 1)]
+            enumerated = max(corner_max(values, local_widths, "comparative") for values in shifted)
+            if not all(math.isclose(numerator, candidate, abs_tol=1e-12, rel_tol=0)
+                       for candidate in (replay["common_mode_numerator_j"], enumerated)):
+                raise ArithmeticError("common-mode vertices disagree with the second implementation")
+        passes.append(independent_passes and dominance_passes(numerator, replay_point))
+    return (*floors, max(floors)), tuple(passes)
+
+
+def dominance_passes(numerator, point):
+    return dominance_ratio(corner_widened_unguarded_floor_j=numerator,
+                           point_unguarded_floor_j=point)["passes"]
 
 
 def contrast_inputs(low, high, quads, offset, multiplier):
@@ -194,12 +255,13 @@ def contrast_inputs(low, high, quads, offset, multiplier):
     midpoint = (low.mean + high.mean) / 2
     truth_a, truth_b = midpoint - difference / 2, midpoint + difference / 2
     bounds = (
-        DeterministicBoundTerm(BOUND_KINDS[0], low.g, high.g),
+        DeterministicBoundTerm(BOUND_KINDS[0], low.first_kind_bound, high.first_kind_bound),
         DeterministicBoundTerm(BOUND_KINDS[1], low.interpolation, high.interpolation),
         DeterministicBoundTerm(BOUND_KINDS[2], CONTRAST_ALLOWANCE / 2, CONTRAST_ALLOWANCE / 2),
     )
     return [PairedObservation(
-        f"synthetic-quad-{i}", truth_a + a + offset * low.g, truth_b + b + offset * high.g,
+        f"synthetic-quad-{i}", truth_a + a + offset * low.first_kind_bound,
+        truth_b + b + offset * high.first_kind_bound,
         deterministic_terms=bounds,
     ) for i, (a, b) in enumerate(map(quad_sides, quads))]
 
@@ -217,22 +279,35 @@ def contrast_words(observations, gates):
             floor_gate_j=gate,
             adjusted_rejected=rejected,
         )["outcome"]
-        twin = contrast_stats(estimate.paired_values, estimate.deterministic_bound_total)
-        if word != evaluate_outcome(twin, gate, rejected):
-            raise ArithmeticError("contrast word disagrees with twin")
+        second = contrast_stats(estimate.paired_values, estimate.deterministic_bound_total)
+        if word != evaluate_outcome(second, gate, rejected):
+            raise ArithmeticError("contrast word disagrees with the second implementation")
         words.append(word)
     return words
 
 
-def nuisance_world(task):
+def branch_counts(draws):
+    by_split = list(zip(*draws, strict=True))
+    return (
+        [sum(branches) for branches in by_split],
+        [sum(left != right for left, right in zip(branches[::2], branches[1::2], strict=True))
+         for branches in by_split],
+    )
+
+
+def add_coverage(counts, error, h, bound):
+    counts[0] += error <= h
+    counts[1] += error <= h + bound
+
+
+def nuisance_world(task, *, offsets=OFFSETS, effects=EFFECTS, heavy_tail=False, screened=False):
     index, correlation, drift, n, draws = task
     rng = random.Random(SEED + index)
-    coverage = {offset: [[0, 0] for _ in CELLS] for offset in OFFSETS}
+    coverage = {offset: [[0, 0] for _ in CELLS] for offset in offsets}
     outcomes = {(offset, effect): [Counter(), Counter()]
-                for offset, effect in itertools.product(OFFSETS, EFFECTS)}
+                for offset, effect in itertools.product(offsets, effects)}
     floor_draws = [[[], [], []] for _ in CELLS]
-    branch_a = branch_changes = 0
-    prior_branch = None
+    branch_draws = []
     contrasts = list(zip(CELLS[:2], CELLS[2:], strict=True))
     contrast_sigmas = [sigma for low, high in contrasts
                        for sigma in (low.sigma, high.sigma, high.sigma, low.sigma) * PLANNED]
@@ -242,31 +317,33 @@ def nuisance_world(task):
         for model_index in (0, 2):
             halves = CELLS[model_index:model_index + 2]
             errors = run_errors(rng, correlation, drift, [c.sigma for c in halves for _ in range(50)],
-                                halves[0].allowance)
+                                halves[0].allowance, heavy_tail=heavy_tail)
             for half, cell in enumerate(halves):
-                repeats, quads = keep_indices(rng, n), keep_indices(rng, n)
                 values = [cell.mean + error for error in errors[half * 50:half * 50 + 50]]
+                repeats = keep_indices(rng, n, values[:PLANNED] if screened else None)
+                quads = keep_indices(rng, n, list(map(quad_difference, retained_quads(
+                    values[PLANNED:], range(PLANNED)))) if screened else None)
                 estimate = reported_cell(cell, values, repeats, quads)
                 floors, cell_passes = floor_results(cell, values, repeats, quads, check_replay=draw == 0)
                 cell_index = model_index + half
-                for offset in OFFSETS:
+                for offset in offsets:
                     # A common translation shifts m alone and cancels from both floor forms.
-                    error = abs(estimate.mean_j + offset * cell.g - cell.mean)
-                    coverage[offset][cell_index][0] += error <= estimate.h_j
-                    coverage[offset][cell_index][1] += error <= estimate.h_j + estimate.B_j
+                    error = abs(estimate.mean_j + offset * cell.first_kind_bound - cell.mean)
+                    add_coverage(coverage[offset][cell_index], error, estimate.h_j, estimate.B_j)
                 for series, value in zip(floor_draws[cell_index], floors, strict=True):
                     series.append(value)
                 floors_by_cell.append(floors[-1])
                 passes.append(cell_passes)
-        branch = all(passes)
-        branch_a += branch
-        if draw % 2:
-            branch_changes += branch != prior_branch
-        prior_branch = branch
+        branch_draws.append(tuple(all(cells_pass) for cells_pass in zip(*passes, strict=True)))
 
-        errors = run_errors(rng, correlation, drift, contrast_sigmas, CONTRAST_ALLOWANCE)
-        quads = [retained_quads(errors[half * 40:half * 40 + 40], keep_indices(rng, n))
-                 for half in range(2)]
+        errors = run_errors(rng, correlation, drift, contrast_sigmas, CONTRAST_ALLOWANCE,
+                            heavy_tail=heavy_tail)
+        quads = []
+        for half in range(2):
+            values = errors[half * 40:half * 40 + 40]
+            indices = keep_indices(rng, n, list(map(quad_difference, retained_quads(
+                values, range(PLANNED)))) if screened else None)
+            quads.append(retained_quads(values, indices))
         gates = [max(a, b) for a, b in zip(floors_by_cell[:2], floors_by_cell[2:], strict=True)]
         for (offset, effect), counts in outcomes.items():
             observations = [contrast_inputs(low, high, kept, offset, effect)
@@ -278,6 +355,7 @@ def nuisance_world(task):
         ordered = sorted(values)
         return [ordered[math.ceil(p * draws) - 1] for p in (0.05, 0.5, 0.95)]
 
+    branch_a, branch_changes = branch_counts(branch_draws)
     return {
         "correlation": correlation, "drift": drift, "kept": n, "sessions": draws,
         "branch_a": branch_a, "branch_changes": branch_changes,
@@ -302,6 +380,23 @@ def simulate(*, draws=DRAWS, workers=1):
         return list(pool.map(nuisance_world, tasks))
 
 
+def probe_world(task):
+    index, correlation, variant = task
+    result = nuisance_world((30001 + index, correlation, "none", 8, DRAWS),
+                            offsets=(0.0,), effects=(1.0,),
+                            heavy_tail=variant == "t5", screened=variant == "screen")
+    return {"variant": variant, **result}
+
+
+def simulate_probes(workers):
+    tasks = [(index, correlation, variant) for index, (correlation, variant) in
+             enumerate(itertools.product(CORRELATIONS, ("t5", "screen")))]
+    if workers == 1:
+        return list(map(probe_world, tasks))
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(probe_world, tasks))
+
+
 def markdown_table(headers, rows):
     def row(cells):
         return "| " + " | ".join(map(str, cells)) + " |"
@@ -313,7 +408,99 @@ def noise_label(correlation):
     return "Independent" if correlation == 0 else "AR(1), ρ = 0.5"
 
 
-def render_markdown(results):
+def percentage(count, sessions):
+    return f"{100 * count / sessions:.2f}"
+
+
+def percentage_range(counts, sessions):
+    return f"{percentage(min(counts), sessions)}–{percentage(max(counts), sessions)}"
+
+
+def sensitivity_paragraph(results, probes):
+    def at_one_gate(result, offset=0.0):
+        return next(w for w in result["worlds"] if w["offset"] == offset and w["effect"] == 1)
+
+    baseline = [r for r in results if r["drift"] == "none" and r["kept"] == 8]
+    variants = {(p["correlation"], p["variant"]): p for p in probes}
+
+    def prefill_support(result):
+        return percentage(at_one_gate(result)["outcomes"][1][3], result["sessions"])
+
+    def probe_rates(variant):
+        return " and ".join(prefill_support(variants[r["correlation"], variant]) + "%" for r in baseline)
+
+    def all_local_rates(settings):
+        return " and ".join(percentage(r["branch_a"][-1], r["sessions"]) + "%" for r in settings)
+
+    def coverage_span(fractions):
+        lower, upper = f"{100 * min(fractions):.2f}", f"{100 * max(fractions):.2f}"
+        return f"{lower}%" if lower == upper else f"{lower}–{upper}%"
+
+    def coverage_changes(variant):
+        return [
+            100 * (new[0] / probe["sessions"] - old[0] / r["sessions"])
+            for r in baseline
+            for probe in (variants[r["correlation"], variant],)
+            for old, new in zip(at_one_gate(r)["coverage"], at_one_gate(probe)["coverage"], strict=True)
+        ]
+
+    def gate_changes(variant):
+        return [
+            changed[2][1] - original[2][1]
+            for r in baseline
+            for original, changed in zip(
+                r["floor_percentiles"], variants[r["correlation"], variant]["floor_percentiles"], strict=True
+            )
+        ]
+
+    tails = coverage_changes("t5")
+    screen = coverage_changes("screen")
+    screen_gates = gate_changes("screen")
+    no_offset = [count[0] / r["sessions"] for r in baseline for count in at_one_gate(r)["coverage"]]
+    full_offset = [count[0] / r["sessions"] for r in baseline for count in at_one_gate(r, 1.0)["coverage"]]
+    baseline_rates = " and ".join(prefill_support(r) + "%" for r in baseline)
+    screened = [variants[r["correlation"], "screen"] for r in baseline]
+    absolute_ratios = [
+        next(r for r in results if r["correlation"] == 0 and r["drift"] == "none"
+             and r["kept"] == cell.reference_repeats)["floor_percentiles"][index][0][1] / cell.printed_gate
+        for index, cell in enumerate(CELLS)
+    ]
+    sentences = [
+        "We probed each assumption with eight kept units and no drift.",
+        "Each noise and selection probe used a separate seed and 2,000 draws at zero offset.",
+        "Variance-matched Student-t innovations with five degrees of freedom changed m ± h coverage "
+        f"by at most {max(map(abs, tails)):.2f} percentage points across the four cells and both correlation settings.",
+        "Those innovations changed the cell gate medians by at most "
+        f"{max(map(abs, gate_changes('t5'))):.2f} J.",
+        "The value-dependent screen dropped the two repeats farthest from their stratum median in energy.",
+        "It also dropped the two quads farthest from their stratum median in quad difference.",
+        f"The screen changed m ± h coverage by {min(screen):+.2f} to {max(screen):+.2f} points.",
+        f"It changed the cell gate medians by {min(screen_gates):+.2f} to {max(screen_gates):+.2f} J.",
+        f"In the all-local case the screen changed Branch A from {all_local_rates(baseline)} to "
+        f"{all_local_rates(screened)} for independent and AR(1) noise, respectively.",
+        "At the Table 3 repeat counts, the reference simulated absolute-floor medians were "
+        f"{min(absolute_ratios):.2f}–{max(absolute_ratios):.2f} times the corresponding printed gates.",
+        "At a true difference equal to the printed gate, the registered rule compares the estimated "
+        "difference with a simulated gate that varies across draws.",
+        f"At that difference, prefill gave *direction supported* in {baseline_rates} of the "
+        "normal, uniform-selection draws with independent and AR(1) noise, respectively.",
+        f"The corresponding rates were {probe_rates('t5')} with Student-t innovations.",
+        f"They were {probe_rates('screen')} with the value-dependent screen.",
+    ]
+    for r, label in zip(baseline, ("independent noise", "AR(1) noise"), strict=True):
+        shared, _, local = r["branch_a"]
+        sentences.append(f"With {label}, moving from all shared to all local changed Branch A from "
+                         f"{percentage(shared, r['sessions'])}% to {percentage(local, r['sessions'])}%.")
+    sentences.extend((
+        f"Taking the offset all the way to E₁ changed m ± h coverage from "
+        f"{coverage_span(no_offset)} to {coverage_span(full_offset)} across these cells and correlation settings.",
+        "The full-offset setting assumes a common timing displacement attains the first-kind energy bound.",
+        "It gives the low end of coverage in these offset simulations.",
+    ))
+    return " ".join(sentences)
+
+
+def render_markdown(results, probes=()):
     parts = [
         "# Appendix L. The registered rules on simulated sessions",
         "Simulated sessions test the rules’ arithmetic under the stated assumptions "
@@ -322,83 +509,84 @@ def render_markdown(results):
         "Each draw generated two floor packs and one contrast pack. Each floor pack had a decode "
         "half and a 2,048-token prefill half, each with ten repeats followed by ten null quads "
         "of four runs on the same model. Each half of the contrast pack had ten quads in "
-        "1.7B, 8B, 8B, 1.7B order. We drew the same number of kept units in every stratum and "
-        "half, sampling positions uniformly without replacement independently of the run values. "
+        "1.7B, 8B, 8B, 1.7B order. We drew the same number of kept units in every stratum and half. "
+        "We sampled positions uniformly without replacement independently of the run values. "
         "A quad was always kept or dropped whole.",
-        "The four floor-cell means are the Table 2 means. All quantities in the next table except "
-        "the kept counts are in joules. The printed floor inputs and reference kept counts come "
-        "from Table 3. The interval components and timing scale come from Table S5.",
+        "The four floor-cell means are the Table 2 means. The printed floor inputs and reference "
+        "kept counts come from Table 3. The interval components come from Table S5.",
         markdown_table(
-            ("Model", "Phase", "Mean", "Printed absolute floor", "Printed comparative floor",
-             "Printed gate", "Whole drift allowance A", "Reference n (repeat / quad)",
-             "Printed h", "Timing scale g", "Interpolation", "Drift term in B", "Run σ",
-             "Null-quad shared width"),
+            ("Model", "Phase", "Mean (J)", "Printed absolute floor (J)", "Printed comparative floor (J)",
+             "Printed gate (J)", "Whole drift allowance A (J)", "Reference n (repeat / quad)",
+             "Printed h (J)", "First-kind bound E₁ (J)", "Interpolation (J)", "Drift term in B (J)",
+             "Run σ (J)", "Total null-quad half-width (J)"),
             ((c.model, c.phase, f"{c.mean:.2f}", f"{c.abs_gate:.2f}", f"{c.cmp_gate:.2f}",
               f"{c.printed_gate:.2f}", f"{c.allowance:g}",
               f"{c.reference_repeats} / {c.reference_quads}", f"{c.h:.3f}",
-              f"{c.g:.2f}", f"{c.interpolation:.2f}", f"{c.drift_term:.3f}",
-              f"{c.sigma:.4f}", f"{c.shared_width:.4f}") for c in CELLS),
+              f"{c.first_kind_bound:.2f}", f"{c.interpolation:.2f}", f"{c.drift_term:.3f}",
+              f"{c.sigma:.4f}", f"{c.null_width:.5f}") for c in CELLS),
         ),
-        "**Noise.** We assumed normal run noise. For each cell we chose the marginal standard "
-        "deviation σ so the independent-run variance of the stratified mean, "
-        "σ² × (0.04/nᵣ + 0.16/nᵦ), gives the printed h at the reference counts after "
-        "multiplication of the standard error by Student's t at min(nᵣ, nᵦ) − 1 degrees of "
-        "freedom. The term 0.16 includes averaging four runs in a quad. Each pack used its own "
-        "independent stream. The standardized errors were either independent or stationary AR(1) "
-        "with lag-one correlation 0.5, carried through both halves of a pack. We scaled each run "
-        "by its model and phase σ.",
+        "**Noise.** We assumed normal run noise. The independent-run variance of the stratified mean "
+        "is σ² × (0.04/n_r + 0.16/n_b). The term 0.16 includes averaging four runs in a quad. "
+        "We chose σ in each cell to reproduce the printed h at the reference counts. The Student "
+        "t multiplier uses min(n_r, n_b) − 1 degrees of freedom. Each pack used its own noise stream. "
+        "We used independent standardized errors or a stationary AR(1) stream with lag-one correlation 0.5. "
+        "The stream continued through both halves of a pack. We scaled each run by its model and phase σ.",
         "**Drift.** We spaced member runs equally across each pack on a time coordinate t from "
         "0 to 1. The three additive drifts were zero, A × (t − 0.5), and "
         "A × (0.5 − 4(t − 0.5)²). The linear and curved profiles both have range A. "
-        "Each floor pack used its own printed A and the contrast pack used the larger allowance, "
-        "1.17 J. The recorded allowances stayed fixed in all three worlds. For the reported-cell "
-        "intervals we used the separately rounded Table S5 drift term. Reference-run screens and "
-        "load-correlated exclusions were outside this simulation.",
-        "**Timing.** We moved every edge in a pack by the same fraction of the allowed movement "
-        "in a world. We modelled the resulting per-run energy shift as 0, g/2 or g, with g equal "
-        "to the cell's printed first-kind average. The absolute floor used g as each run's timing "
-        "half-width. In a null quad we assumed that the two positions could respond differently "
-        "to separate movements of the onset and offset. Their responses to moving both edges "
-        "together were equal, so the injected offset cancelled from the null difference. For the "
-        "shared null-quad width, we took the printed comparative floor, removed A and divided by "
-        "the guard at its reference count, then subtracted the zero-mean normal prediction term "
-        "at that count and σ, with zero as a lower limit. This sets the width under an additive "
-        "prediction model. We set the local width to zero. The contrast's recorded timing allowance "
-        "was the sum of the two sides' g values and its recorded drift allowance was 1.17 J.",
+        "Each floor pack used its own printed A. The contrast pack used the larger allowance, 1.17 J. "
+        "The recorded allowances stayed fixed in all three drift settings. The reported-cell intervals "
+        "used the separately rounded Table S5 drift term.",
+        "**Timing.** We modelled one common timing offset per pack. "
+        "We used 0, E₁/2 or E₁ as the resulting per-run energy shift. E₁ is the cell's first-kind "
+        "average in Table S5. The absolute floor used E₁ as each run's timing half-width. "
+        "The two sides of each null quad received the same injected shift. Their difference therefore "
+        "cancels the shift. The contrast's recorded timing allowance was the sum of the two sides' "
+        "E₁ values. Its recorded drift allowance was 1.17 J.",
+        "**Null-quad widths.** We bisected the total half-width in each cell against the frozen comparative "
+        "floor. The target was the median guarded floor plus A at the Table 3 quad count. We used "
+        "512 draws of independent normal null differences with standard deviation σ in each cell. "
+        "We held the draws fixed during bisection. "
+        f"The frozen medians match the four printed comparative floors within {CALIBRATION_TOLERANCE_J:g} J on these draws. "
+        "The printed tables give no shared and local split, so the branch rates give the range across "
+        "all shared, half local and all local. The split leaves the floor gates, outcome words and coverage unchanged.",
         "**True differences.** We centred each pair of contrast means on the midpoint of its two "
         "Table 2 means. The true 8B minus 1.7B difference was the stated multiple of the larger "
         "printed Table 3 gate for that phase, 10.18 J in decode and 8.84 J in prefill. Each "
         "contrast decision used the gate estimated from that draw's simulated floor packs. "
         "The two phases always formed one Holm family of directional contrasts at α = 0.05. "
-        "Section 4.8 specifies four outcome words for this family, which has no equivalence margin.",
+        "Section 4.8 specifies four outcome words for this family. The family has no equivalence margin.",
         "**Arithmetic.** We used the frozen reported-cell, absolute and comparative floor, guard, "
-        "paired estimator, Holm, claim and dominance-ratio functions. The common-mode replay "
-        "used the plain arithmetic in the independent Block 5 recomputation because the primary "
-        "replay requires an authenticated calibration bracket. With zero local width the two "
-        "shared signs give the only distinct vertices. The twin point-floor function evaluates "
-        "both. We checked those results against its full floor and corner enumerations on the "
-        "first draw of every noise, drift and kept-count setting for all four cells. The twin "
-        "contrast statistics and outcome word were also evaluated in every draw.",
-        f"**Draws.** We used {results[0]['sessions']:,} independent draws in each of the "
-        "648 worlds, with base seed 24604. The offset and true-difference settings reused the "
-        "same draws within each noise, drift and kept-count setting. Within a world, consecutive "
+        "paired estimator, Holm, claim and dominance-ratio functions. The primary common-mode replay "
+        "requires an authenticated calibration bracket. We used the second implementation of the core "
+        "arithmetic for that replay. We checked the equal-width corner calculation against its full "
+        "enumeration on the first draw of every noise, drift and kept-count setting for all four cells "
+        "and all three splits. The outcome words agreed with the second implementation in every draw.",
+        f"**Draws.** We used {results[0]['sessions']:,} independent draws in each of the 36 noise, "
+        "drift and kept-count settings. The base seed was 24604. Each setting reused its draws "
+        "across its 18 offset and true-difference worlds. Within a world, consecutive "
         "disjoint pairs of draws estimated how often the dominance branch changed. Branch A "
         "required all eight independently widened ratios and all four common-mode ratios to "
         "reach two. Branch B covered the other draws.",
-        "## Spread of the simulated floors",
-        "Each entry gives the 5th, 50th and 95th percentiles in J, including the "
-        "small-sample guard and whole drift allowance. The gate is the larger of the two "
-        "forms in each draw. The distributions are shared by all offsets and true differences "
-        "for the same noise, drift and kept count. The common shift cancels from the null "
-        "differences and the centred repeat deviations. The true contrast difference enters "
-        "only the contrast pack.",
+        "Monte Carlo standard errors are at most 1.12 percentage points for rates from 2,000 draws "
+        "and 1.59 points for branch-change rates from 1,000 pairs. The standard error of a difference "
+        "between two independent 2,000-draw rates is at most 1.59 points. The bound is 2.24 points "
+        "when the rates share draws.",
     ]
+    if probes:
+        parts.extend(("## Sensitivity to assumptions", sensitivity_paragraph(results, probes)))
+    parts.extend((
+        "## Spread of the simulated floors",
+        "Each entry gives the 5th, 50th and 95th percentiles. The floors include the small-sample "
+        "guard and whole drift allowance. The gate is the larger of the two forms in each draw. "
+        "The distributions apply to every offset and true difference at the same noise, drift and kept count.",
+    ))
     cell_labels = [f"{c.model} {c.phase}" for c in CELLS]
     for form, title in enumerate(("Absolute floor", "Comparative floor", "Floor gate")):
         parts.extend((
             f"### {title}",
             markdown_table(
-                ("Noise", "Drift", "Kept", *cell_labels),
+                ("Noise", "Drift", "Kept", *(f"{label} (J)" for label in cell_labels)),
                 ((noise_label(r["correlation"]), r["drift"], r["kept"],
                   *(" / ".join(f"{q:.2f}" for q in cell[form]) for cell in r["floor_percentiles"]))
                  for r in results),
@@ -406,20 +594,30 @@ def render_markdown(results):
         ))
 
     parts.extend((
-        "## Coverage, outcome words and branch changes",
-        "All rates are percentages. Each coverage entry gives coverage of m ± h and "
+        "## Dominance branches",
+        "Branch A is its share of draws. Branch change is the share of disjoint draw pairs with "
+        "different branches. The rates apply to every offset and true difference at the same noise, "
+        "drift and kept count.",
+        markdown_table(
+            ("Noise", "Drift", "Kept", "Branch A range (%)", "Branch change range (%)"),
+            ((noise_label(r["correlation"]), r["drift"], r["kept"],
+              percentage_range(r["branch_a"], r["sessions"]),
+              percentage_range(r["branch_changes"], r["sessions"] // 2)) for r in results),
+        ),
+        "## Coverage and outcome words",
+        "Each coverage entry gives coverage of m ± h and "
         "m ± (h + B), in that order, against the corresponding assumed floor-cell mean. "
         "Each contrast entry gives the rates of *not estimable*, *not resolvable*, "
         "*unresolved* and *direction supported*, in that order. The true difference column "
-        "is a multiple of the printed gate for each phase. Branch A is its share of "
-        "draws. Branch change is the share of disjoint draw pairs with different branches.",
+        "is a multiple of the printed gate for each phase.",
     ))
-
-    def percentages(counts, denominator):
-        return " / ".join(f"{100 * count / denominator:.2f}" for count in counts)
+    if probes and all(counts[0] == counts[2] == 0 for result in results
+                      for world in result["worlds"] for counts in world["outcomes"]):
+        parts.append("The grid gave only *not resolvable* and *direction supported*.")
 
     for correlation, drift, offset in itertools.product(CORRELATIONS, DRIFTS, OFFSETS):
-        offset_label = dict(zip(OFFSETS, ("0", "g/2", "g"), strict=True))[offset]
+        offset_label = dict(zip(OFFSETS, ("0", "E₁/2", "E₁"), strict=True))[offset]
+        drift_label = "no drift" if drift == "none" else f"{drift} drift"
         rows = []
         for result in results:
             if (result["correlation"], result["drift"]) != (correlation, drift):
@@ -430,14 +628,13 @@ def render_markdown(results):
                     continue
                 rows.append((
                     result["kept"], f"{world['effect']:g}",
-                    *(percentages(counts, sessions) for counts in world["coverage"] + world["outcomes"]),
-                    percentages([result["branch_a"]], sessions),
-                    percentages([result["branch_changes"]], sessions // 2),
+                    *(" / ".join(percentage(count, sessions) for count in counts)
+                      for counts in world["coverage"] + world["outcomes"]),
                 ))
         parts.extend((
-            f"### {noise_label(correlation)}, {drift} drift, offset {offset_label}",
-            markdown_table(("Kept", "True difference", *cell_labels, "Decode words",
-                            "Prefill words", "Branch A", "Branch change"), rows),
+            f"### {noise_label(correlation)}, {drift_label}, energy shift {offset_label}",
+            markdown_table(("Kept", "True difference", *(f"{label} coverage (%)" for label in cell_labels),
+                            "Decode words (%)", "Prefill words (%)"), rows),
         ))
     return "\n\n".join(parts) + "\n"
 
@@ -446,12 +643,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-j", "--workers", type=int, choices=(1, 2), default=1)
     parser.add_argument("--format", choices=("json", "markdown"), default="json")
+    parser.add_argument("--calibrate", action="store_true", help="recompute the four total null-quad widths")
     args = parser.parse_args()
+    if args.calibrate:
+        print(json.dumps([calibrate_null_width(cell, CALIBRATION_SEED + index)
+                          for index, cell in enumerate(CELLS)]))
+        return
     results = simulate(workers=args.workers)
+    probes = simulate_probes(args.workers)
     if args.format == "markdown":
-        print(render_markdown(results), end="")
+        print(render_markdown(results, probes), end="")
     else:
-        print(json.dumps(results, indent=2, allow_nan=False))
+        print(json.dumps({"results": results, "probes": probes}, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

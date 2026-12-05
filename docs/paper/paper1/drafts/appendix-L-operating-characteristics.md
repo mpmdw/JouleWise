@@ -4,36 +4,44 @@ Simulated sessions test the rules’ arithmetic under the stated assumptions and
 
 ## Assumptions
 
-Each draw generated two floor packs and one contrast pack. Each floor pack had a decode half and a 2,048-token prefill half, each with ten repeats followed by ten null quads of four runs on the same model. Each half of the contrast pack had ten quads in 1.7B, 8B, 8B, 1.7B order. We drew the same number of kept units in every stratum and half, sampling positions uniformly without replacement independently of the run values. A quad was always kept or dropped whole.
+Each draw generated two floor packs and one contrast pack. Each floor pack had a decode half and a 2,048-token prefill half, each with ten repeats followed by ten null quads of four runs on the same model. Each half of the contrast pack had ten quads in 1.7B, 8B, 8B, 1.7B order. We drew the same number of kept units in every stratum and half. We sampled positions uniformly without replacement independently of the run values. A quad was always kept or dropped whole.
 
-The four floor-cell means are the Table 2 means. All quantities in the next table except the kept counts are in joules. The printed floor inputs and reference kept counts come from Table 3. The interval components and timing scale come from Table S5.
+The four floor-cell means are the Table 2 means. The printed floor inputs and reference kept counts come from Table 3. The interval components come from Table S5.
 
-| Model | Phase | Mean | Printed absolute floor | Printed comparative floor | Printed gate | Whole drift allowance A | Reference n (repeat / quad) | Printed h | Timing scale g | Interpolation | Drift term in B | Run σ | Null-quad shared width |
+| Model | Phase | Mean (J) | Printed absolute floor (J) | Printed comparative floor (J) | Printed gate (J) | Whole drift allowance A (J) | Reference n (repeat / quad) | Printed h (J) | First-kind bound E₁ (J) | Interpolation (J) | Drift term in B (J) | Run σ (J) | Total null-quad half-width (J) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1.7B | decode | 51.21 | 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 | 0.098 | 1.69 | 0.00 | 0.486 | 0.2675 | 1.0901 |
-| 1.7B | prefill | 26.25 | 8.22 | 3.41 | 8.22 | 0.973 | 9 / 8 | 0.132 | 2.31 | 0.00 | 0.486 | 0.3570 | 1.2536 |
-| 8B | decode | 198.36 | 10.18 | 3.80 | 10.18 | 1.17 | 7 / 7 | 0.153 | 2.39 | 0.00 | 0.581 | 0.3699 | 1.1797 |
-| 8B | prefill | 128.28 | 8.84 | 4.39 | 8.84 | 1.17 | 9 / 6 | 0.102 | 2.41 | 0.00 | 0.581 | 0.2250 | 1.7753 |
+| 1.7B | decode | 51.21 | 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 | 0.098 | 1.69 | 0.00 | 0.486 | 0.2675 | 0.38754 |
+| 1.7B | prefill | 26.25 | 8.22 | 3.41 | 8.22 | 0.973 | 9 / 8 | 0.132 | 2.31 | 0.00 | 0.486 | 0.3570 | 0.46017 |
+| 8B | decode | 198.36 | 10.18 | 3.80 | 10.18 | 1.17 | 7 / 7 | 0.153 | 2.39 | 0.00 | 0.581 | 0.3699 | 0.40687 |
+| 8B | prefill | 128.28 | 8.84 | 4.39 | 8.84 | 1.17 | 9 / 6 | 0.102 | 2.41 | 0.00 | 0.581 | 0.2250 | 0.57452 |
 
-**Noise.** We assumed normal run noise. For each cell we chose the marginal standard deviation σ so the independent-run variance of the stratified mean, σ² × (0.04/nᵣ + 0.16/nᵦ), gives the printed h at the reference counts after multiplication of the standard error by Student's t at min(nᵣ, nᵦ) − 1 degrees of freedom. The term 0.16 includes averaging four runs in a quad. Each pack used its own independent stream. The standardized errors were either independent or stationary AR(1) with lag-one correlation 0.5, carried through both halves of a pack. We scaled each run by its model and phase σ.
+**Noise.** We assumed normal run noise. The independent-run variance of the stratified mean is σ² × (0.04/n_r + 0.16/n_b). The term 0.16 includes averaging four runs in a quad. We chose σ in each cell to reproduce the printed h at the reference counts. The Student t multiplier uses min(n_r, n_b) − 1 degrees of freedom. Each pack used its own noise stream. We used independent standardized errors or a stationary AR(1) stream with lag-one correlation 0.5. The stream continued through both halves of a pack. We scaled each run by its model and phase σ.
 
-**Drift.** We spaced member runs equally across each pack on a time coordinate t from 0 to 1. The three additive drifts were zero, A × (t − 0.5), and A × (0.5 − 4(t − 0.5)²). The linear and curved profiles both have range A. Each floor pack used its own printed A and the contrast pack used the larger allowance, 1.17 J. The recorded allowances stayed fixed in all three worlds. For the reported-cell intervals we used the separately rounded Table S5 drift term. Reference-run screens and load-correlated exclusions were outside this simulation.
+**Drift.** We spaced member runs equally across each pack on a time coordinate t from 0 to 1. The three additive drifts were zero, A × (t − 0.5), and A × (0.5 − 4(t − 0.5)²). The linear and curved profiles both have range A. Each floor pack used its own printed A. The contrast pack used the larger allowance, 1.17 J. The recorded allowances stayed fixed in all three drift settings. The reported-cell intervals used the separately rounded Table S5 drift term.
 
-**Timing.** We moved every edge in a pack by the same fraction of the allowed movement in a world. We modelled the resulting per-run energy shift as 0, g/2 or g, with g equal to the cell's printed first-kind average. The absolute floor used g as each run's timing half-width. In a null quad we assumed that the two positions could respond differently to separate movements of the onset and offset. Their responses to moving both edges together were equal, so the injected offset cancelled from the null difference. For the shared null-quad width, we took the printed comparative floor, removed A and divided by the guard at its reference count, then subtracted the zero-mean normal prediction term at that count and σ, with zero as a lower limit. This sets the width under an additive prediction model. We set the local width to zero. The contrast's recorded timing allowance was the sum of the two sides' g values and its recorded drift allowance was 1.17 J.
+**Timing.** We modelled one common timing offset per pack. We used 0, E₁/2 or E₁ as the resulting per-run energy shift. E₁ is the cell's first-kind average in Table S5. The absolute floor used E₁ as each run's timing half-width. The two sides of each null quad received the same injected shift. Their difference therefore cancels the shift. The contrast's recorded timing allowance was the sum of the two sides' E₁ values. Its recorded drift allowance was 1.17 J.
 
-**True differences.** We centred each pair of contrast means on the midpoint of its two Table 2 means. The true 8B minus 1.7B difference was the stated multiple of the larger printed Table 3 gate for that phase, 10.18 J in decode and 8.84 J in prefill. Each contrast decision used the gate estimated from that draw's simulated floor packs. The two phases always formed one Holm family of directional contrasts at α = 0.05. Section 4.8 specifies four outcome words for this family, which has no equivalence margin.
+**Null-quad widths.** We bisected the total half-width in each cell against the frozen comparative floor. The target was the median guarded floor plus A at the Table 3 quad count. We used 512 draws of independent normal null differences with standard deviation σ in each cell. We held the draws fixed during bisection. The frozen medians match the four printed comparative floors within 0.002 J on these draws. The printed tables give no shared and local split, so the branch rates give the range across all shared, half local and all local. The split leaves the floor gates, outcome words and coverage unchanged.
 
-**Arithmetic.** We used the frozen reported-cell, absolute and comparative floor, guard, paired estimator, Holm, claim and dominance-ratio functions. The common-mode replay used the plain arithmetic in the independent Block 5 recomputation because the primary replay requires an authenticated calibration bracket. With zero local width the two shared signs give the only distinct vertices. The twin point-floor function evaluates both. We checked those results against its full floor and corner enumerations on the first draw of every noise, drift and kept-count setting for all four cells. The twin contrast statistics and outcome word were also evaluated in every draw.
+**True differences.** We centred each pair of contrast means on the midpoint of its two Table 2 means. The true 8B minus 1.7B difference was the stated multiple of the larger printed Table 3 gate for that phase, 10.18 J in decode and 8.84 J in prefill. Each contrast decision used the gate estimated from that draw's simulated floor packs. The two phases always formed one Holm family of directional contrasts at α = 0.05. Section 4.8 specifies four outcome words for this family. The family has no equivalence margin.
 
-**Draws.** We used 2,000 independent draws in each of the 648 worlds, with base seed 24604. The offset and true-difference settings reused the same draws within each noise, drift and kept-count setting. Within a world, consecutive disjoint pairs of draws estimated how often the dominance branch changed. Branch A required all eight independently widened ratios and all four common-mode ratios to reach two. Branch B covered the other draws.
+**Arithmetic.** We used the frozen reported-cell, absolute and comparative floor, guard, paired estimator, Holm, claim and dominance-ratio functions. The primary common-mode replay requires an authenticated calibration bracket. We used the second implementation of the core arithmetic for that replay. We checked the equal-width corner calculation against its full enumeration on the first draw of every noise, drift and kept-count setting for all four cells and all three splits. The outcome words agreed with the second implementation in every draw.
+
+**Draws.** We used 2,000 independent draws in each of the 36 noise, drift and kept-count settings. The base seed was 24604. Each setting reused its draws across its 18 offset and true-difference worlds. Within a world, consecutive disjoint pairs of draws estimated how often the dominance branch changed. Branch A required all eight independently widened ratios and all four common-mode ratios to reach two. Branch B covered the other draws.
+
+Monte Carlo standard errors are at most 1.12 percentage points for rates from 2,000 draws and 1.59 points for branch-change rates from 1,000 pairs. The standard error of a difference between two independent 2,000-draw rates is at most 1.59 points. The bound is 2.24 points when the rates share draws.
+
+## Sensitivity to assumptions
+
+We probed each assumption with eight kept units and no drift. Each noise and selection probe used a separate seed and 2,000 draws at zero offset. Variance-matched Student-t innovations with five degrees of freedom changed m ± h coverage by at most 0.90 percentage points across the four cells and both correlation settings. Those innovations changed the cell gate medians by at most 0.07 J. The value-dependent screen dropped the two repeats farthest from their stratum median in energy. It also dropped the two quads farthest from their stratum median in quad difference. The screen changed m ± h coverage by -2.80 to -0.70 points. It changed the cell gate medians by -0.27 to -0.14 J. In the all-local case the screen changed Branch A from 46.00% and 93.30% to 92.75% and 99.85% for independent and AR(1) noise, respectively. At the Table 3 repeat counts, the reference simulated absolute-floor medians were 0.92–1.01 times the corresponding printed gates. At a true difference equal to the printed gate, the registered rule compares the estimated difference with a simulated gate that varies across draws. At that difference, prefill gave *direction supported* in 11.95% and 19.05% of the normal, uniform-selection draws with independent and AR(1) noise, respectively. The corresponding rates were 19.20% and 27.60% with Student-t innovations. They were 47.85% and 56.75% with the value-dependent screen. With independent noise, moving from all shared to all local changed Branch A from 0.00% to 46.00%. With AR(1) noise, moving from all shared to all local changed Branch A from 0.05% to 93.30%. Taking the offset all the way to E₁ changed m ± h coverage from 90.35–96.40% to 0.00% across these cells and correlation settings. The full-offset setting assumes a common timing displacement attains the first-kind energy bound. It gives the low end of coverage in these offset simulations.
 
 ## Spread of the simulated floors
 
-Each entry gives the 5th, 50th and 95th percentiles in J, including the small-sample guard and whole drift allowance. The gate is the larger of the two forms in each draw. The distributions are shared by all offsets and true differences for the same noise, drift and kept count. The common shift cancels from the null differences and the centred repeat deviations. The true contrast difference enters only the contrast pack.
+Each entry gives the 5th, 50th and 95th percentiles. The floors include the small-sample guard and whole drift allowance. The gate is the larger of the two forms in each draw. The distributions apply to every offset and true difference at the same noise, drift and kept count.
 
 ### Absolute floor
 
-| Noise | Drift | Kept | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill |
+| Noise | Drift | Kept | 1.7B decode (J) | 1.7B prefill (J) | 8B decode (J) | 8B prefill (J) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Independent | none | 5 | 9.85 / 10.40 / 11.10 | 13.09 / 13.81 / 14.72 | 13.71 / 14.47 / 15.48 | 13.59 / 14.03 / 14.60 |
 | Independent | none | 6 | 8.25 / 8.63 / 9.15 | 10.89 / 11.43 / 12.13 | 11.45 / 11.99 / 12.69 | 11.33 / 11.65 / 12.06 |
@@ -74,48 +82,48 @@ Each entry gives the 5th, 50th and 95th percentiles in J, including the small-sa
 
 ### Comparative floor
 
-| Noise | Drift | Kept | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill |
+| Noise | Drift | Kept | 1.7B decode (J) | 1.7B prefill (J) | 8B decode (J) | 8B prefill (J) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Independent | none | 5 | 7.28 / 7.83 / 8.60 | 8.33 / 9.06 / 10.06 | 8.15 / 8.89 / 9.91 | 11.02 / 11.46 / 12.04 |
-| Independent | none | 6 | 6.14 / 6.55 / 7.08 | 6.97 / 7.53 / 8.24 | 6.90 / 7.47 / 8.22 | 9.20 / 9.54 / 9.95 |
-| Independent | none | 7 | 5.38 / 5.72 / 6.15 | 6.10 / 6.58 / 7.14 | 6.07 / 6.54 / 7.16 | 8.01 / 8.27 / 8.60 |
-| Independent | none | 8 | 4.89 / 5.18 / 5.51 | 5.57 / 5.94 / 6.39 | 5.55 / 5.94 / 6.42 | 7.23 / 7.47 / 7.75 |
-| Independent | none | 9 | 4.54 / 4.78 / 5.10 | 5.16 / 5.47 / 5.83 | 5.16 / 5.49 / 5.87 | 6.68 / 6.88 / 7.13 |
-| Independent | none | 10 | 4.26 / 4.46 / 4.74 | 4.82 / 5.10 / 5.46 | 4.85 / 5.13 / 5.48 | 6.24 / 6.41 / 6.62 |
-| Independent | linear | 5 | 7.28 / 7.83 / 8.55 | 8.33 / 9.07 / 9.96 | 8.17 / 8.92 / 9.92 | 11.01 / 11.47 / 12.05 |
-| Independent | linear | 6 | 6.15 / 6.54 / 7.08 | 6.98 / 7.54 / 8.28 | 6.90 / 7.47 / 8.19 | 9.18 / 9.52 / 9.96 |
-| Independent | linear | 7 | 5.38 / 5.71 / 6.13 | 6.13 / 6.58 / 7.16 | 6.07 / 6.57 / 7.14 | 8.01 / 8.28 / 8.62 |
-| Independent | linear | 8 | 4.88 / 5.17 / 5.52 | 5.57 / 5.94 / 6.40 | 5.55 / 5.94 / 6.44 | 7.23 / 7.46 / 7.75 |
-| Independent | linear | 9 | 4.55 / 4.79 / 5.07 | 5.16 / 5.47 / 5.87 | 5.15 / 5.48 / 5.89 | 6.69 / 6.88 / 7.12 |
-| Independent | linear | 10 | 4.26 / 4.47 / 4.72 | 4.81 / 5.11 / 5.44 | 4.83 / 5.14 / 5.48 | 6.25 / 6.41 / 6.62 |
-| Independent | curved | 5 | 7.30 / 7.86 / 8.58 | 8.32 / 9.07 / 10.07 | 8.14 / 8.91 / 9.90 | 11.02 / 11.48 / 12.07 |
-| Independent | curved | 6 | 6.13 / 6.55 / 7.09 | 7.00 / 7.54 / 8.25 | 6.90 / 7.47 / 8.17 | 9.18 / 9.53 / 9.95 |
-| Independent | curved | 7 | 5.39 / 5.72 / 6.14 | 6.13 / 6.58 / 7.14 | 6.09 / 6.55 / 7.16 | 8.00 / 8.27 / 8.60 |
-| Independent | curved | 8 | 4.90 / 5.19 / 5.52 | 5.58 / 5.95 / 6.41 | 5.53 / 5.93 / 6.41 | 7.23 / 7.47 / 7.75 |
-| Independent | curved | 9 | 4.53 / 4.78 / 5.08 | 5.16 / 5.48 / 5.87 | 5.16 / 5.48 / 5.89 | 6.69 / 6.88 / 7.12 |
-| Independent | curved | 10 | 4.27 / 4.47 / 4.71 | 4.82 / 5.10 / 5.45 | 4.84 / 5.13 / 5.49 | 6.25 / 6.41 / 6.61 |
-| AR(1), ρ = 0.5 | none | 5 | 7.17 / 7.56 / 8.09 | 8.14 / 8.69 / 9.43 | 7.97 / 8.55 / 9.31 | 10.90 / 11.24 / 11.69 |
-| AR(1), ρ = 0.5 | none | 6 | 6.01 / 6.31 / 6.69 | 6.83 / 7.25 / 7.76 | 6.72 / 7.16 / 7.70 | 9.09 / 9.34 / 9.66 |
-| AR(1), ρ = 0.5 | none | 7 | 5.27 / 5.52 / 5.82 | 5.97 / 6.30 / 6.70 | 5.92 / 6.26 / 6.69 | 7.91 / 8.11 / 8.37 |
-| AR(1), ρ = 0.5 | none | 8 | 4.79 / 5.00 / 5.26 | 5.43 / 5.71 / 6.06 | 5.40 / 5.69 / 6.02 | 7.15 / 7.32 / 7.53 |
-| AR(1), ρ = 0.5 | none | 9 | 4.45 / 4.63 / 4.85 | 5.02 / 5.26 / 5.55 | 5.03 / 5.28 / 5.56 | 6.61 / 6.76 / 6.92 |
-| AR(1), ρ = 0.5 | none | 10 | 4.17 / 4.32 / 4.51 | 4.71 / 4.91 / 5.16 | 4.72 / 4.93 / 5.18 | 6.16 / 6.29 / 6.45 |
-| AR(1), ρ = 0.5 | linear | 5 | 7.14 / 7.55 / 8.10 | 8.14 / 8.70 / 9.41 | 7.97 / 8.53 / 9.29 | 10.91 / 11.24 / 11.67 |
-| AR(1), ρ = 0.5 | linear | 6 | 6.01 / 6.30 / 6.70 | 6.82 / 7.24 / 7.74 | 6.72 / 7.14 / 7.68 | 9.08 / 9.35 / 9.68 |
-| AR(1), ρ = 0.5 | linear | 7 | 5.27 / 5.52 / 5.82 | 5.98 / 6.30 / 6.73 | 5.93 / 6.26 / 6.70 | 7.92 / 8.12 / 8.37 |
-| AR(1), ρ = 0.5 | linear | 8 | 4.80 / 5.00 / 5.28 | 5.43 / 5.70 / 6.04 | 5.41 / 5.69 / 6.04 | 7.15 / 7.32 / 7.53 |
-| AR(1), ρ = 0.5 | linear | 9 | 4.44 / 4.63 / 4.84 | 5.02 / 5.26 / 5.55 | 5.02 / 5.27 / 5.56 | 6.61 / 6.76 / 6.93 |
-| AR(1), ρ = 0.5 | linear | 10 | 4.18 / 4.33 / 4.50 | 4.70 / 4.90 / 5.15 | 4.70 / 4.92 / 5.17 | 6.17 / 6.29 / 6.44 |
-| AR(1), ρ = 0.5 | curved | 5 | 7.15 / 7.54 / 8.11 | 8.14 / 8.70 / 9.43 | 7.97 / 8.55 / 9.32 | 10.91 / 11.24 / 11.68 |
-| AR(1), ρ = 0.5 | curved | 6 | 6.01 / 6.32 / 6.70 | 6.82 / 7.23 / 7.74 | 6.70 / 7.13 / 7.68 | 9.09 / 9.34 / 9.68 |
-| AR(1), ρ = 0.5 | curved | 7 | 5.27 / 5.52 / 5.81 | 5.99 / 6.32 / 6.74 | 5.92 / 6.27 / 6.69 | 7.91 / 8.11 / 8.37 |
-| AR(1), ρ = 0.5 | curved | 8 | 4.80 / 5.00 / 5.26 | 5.43 / 5.70 / 6.04 | 5.39 / 5.68 / 6.03 | 7.15 / 7.32 / 7.53 |
-| AR(1), ρ = 0.5 | curved | 9 | 4.45 / 4.63 / 4.85 | 5.02 / 5.26 / 5.55 | 5.02 / 5.27 / 5.57 | 6.61 / 6.76 / 6.94 |
-| AR(1), ρ = 0.5 | curved | 10 | 4.17 / 4.32 / 4.51 | 4.71 / 4.92 / 5.16 | 4.71 / 4.93 / 5.18 | 6.17 / 6.30 / 6.44 |
+| Independent | none | 5 | 3.57 / 4.15 / 4.94 | 4.15 / 4.91 / 5.96 | 4.09 / 4.86 / 5.94 | 4.67 / 5.13 / 5.73 |
+| Independent | none | 6 | 3.14 / 3.58 / 4.12 | 3.59 / 4.18 / 4.93 | 3.61 / 4.22 / 5.00 | 4.05 / 4.40 / 4.84 |
+| Independent | none | 7 | 2.83 / 3.20 / 3.64 | 3.23 / 3.74 / 4.33 | 3.29 / 3.78 / 4.42 | 3.64 / 3.92 / 4.26 |
+| Independent | none | 8 | 2.63 / 2.95 / 3.29 | 3.03 / 3.42 / 3.90 | 3.09 / 3.49 / 4.00 | 3.37 / 3.61 / 3.90 |
+| Independent | none | 9 | 2.49 / 2.76 / 3.08 | 2.86 / 3.19 / 3.58 | 2.92 / 3.27 / 3.68 | 3.17 / 3.38 / 3.63 |
+| Independent | none | 10 | 2.39 / 2.61 / 2.89 | 2.71 / 3.00 / 3.38 | 2.80 / 3.10 / 3.46 | 3.02 / 3.20 / 3.42 |
+| Independent | linear | 5 | 3.58 / 4.16 / 4.91 | 4.15 / 4.92 / 5.87 | 4.10 / 4.90 / 5.95 | 4.65 / 5.13 / 5.74 |
+| Independent | linear | 6 | 3.14 / 3.56 / 4.13 | 3.60 / 4.20 / 4.95 | 3.60 / 4.22 / 4.99 | 4.03 / 4.39 / 4.85 |
+| Independent | linear | 7 | 2.84 / 3.19 / 3.62 | 3.27 / 3.74 / 4.34 | 3.29 / 3.81 / 4.40 | 3.64 / 3.93 / 4.29 |
+| Independent | linear | 8 | 2.63 / 2.94 / 3.31 | 3.04 / 3.42 / 3.90 | 3.08 / 3.50 / 4.01 | 3.36 / 3.61 / 3.91 |
+| Independent | linear | 9 | 2.50 / 2.76 / 3.06 | 2.86 / 3.20 / 3.61 | 2.91 / 3.26 / 3.70 | 3.18 / 3.38 / 3.62 |
+| Independent | linear | 10 | 2.39 / 2.61 / 2.87 | 2.70 / 3.02 / 3.36 | 2.78 / 3.11 / 3.47 | 3.03 / 3.20 / 3.42 |
+| Independent | curved | 5 | 3.59 / 4.18 / 4.93 | 4.15 / 4.93 / 5.97 | 4.07 / 4.88 / 5.90 | 4.67 / 5.15 / 5.76 |
+| Independent | curved | 6 | 3.12 / 3.58 / 4.15 | 3.62 / 4.19 / 4.91 | 3.62 / 4.22 / 4.96 | 4.03 / 4.40 / 4.84 |
+| Independent | curved | 7 | 2.85 / 3.20 / 3.64 | 3.28 / 3.75 / 4.31 | 3.30 / 3.80 / 4.42 | 3.63 / 3.93 / 4.28 |
+| Independent | curved | 8 | 2.64 / 2.95 / 3.29 | 3.05 / 3.43 / 3.90 | 3.07 / 3.49 / 3.98 | 3.37 / 3.62 / 3.91 |
+| Independent | curved | 9 | 2.49 / 2.76 / 3.07 | 2.86 / 3.20 / 3.61 | 2.92 / 3.26 / 3.69 | 3.18 / 3.38 / 3.63 |
+| Independent | curved | 10 | 2.40 / 2.61 / 2.87 | 2.71 / 3.01 / 3.38 | 2.79 / 3.10 / 3.47 | 3.03 / 3.20 / 3.41 |
+| AR(1), ρ = 0.5 | none | 5 | 3.46 / 3.87 / 4.42 | 3.95 / 4.53 / 5.28 | 3.89 / 4.49 / 5.27 | 4.54 / 4.89 / 5.36 |
+| AR(1), ρ = 0.5 | none | 6 | 3.00 / 3.32 / 3.73 | 3.43 / 3.88 / 4.44 | 3.42 / 3.88 / 4.46 | 3.94 / 4.20 / 4.53 |
+| AR(1), ρ = 0.5 | none | 7 | 2.72 / 2.98 / 3.30 | 3.10 / 3.45 / 3.87 | 3.12 / 3.49 / 3.93 | 3.54 / 3.75 / 4.02 |
+| AR(1), ρ = 0.5 | none | 8 | 2.54 / 2.76 / 3.02 | 2.88 / 3.17 / 3.54 | 2.93 / 3.23 / 3.58 | 3.28 / 3.46 / 3.68 |
+| AR(1), ρ = 0.5 | none | 9 | 2.40 / 2.59 / 2.82 | 2.71 / 2.96 / 3.26 | 2.78 / 3.05 / 3.34 | 3.09 / 3.25 / 3.42 |
+| AR(1), ρ = 0.5 | none | 10 | 2.29 / 2.46 / 2.65 | 2.59 / 2.80 / 3.08 | 2.66 / 2.88 / 3.15 | 2.94 / 3.07 / 3.24 |
+| AR(1), ρ = 0.5 | linear | 5 | 3.42 / 3.86 / 4.42 | 3.95 / 4.54 / 5.27 | 3.89 / 4.48 / 5.28 | 4.55 / 4.89 / 5.34 |
+| AR(1), ρ = 0.5 | linear | 6 | 3.00 / 3.31 / 3.72 | 3.42 / 3.87 / 4.40 | 3.42 / 3.87 / 4.44 | 3.93 / 4.20 / 4.55 |
+| AR(1), ρ = 0.5 | linear | 7 | 2.72 / 2.98 / 3.30 | 3.10 / 3.44 / 3.89 | 3.14 / 3.49 / 3.94 | 3.55 / 3.75 / 4.02 |
+| AR(1), ρ = 0.5 | linear | 8 | 2.54 / 2.76 / 3.04 | 2.88 / 3.17 / 3.52 | 2.93 / 3.23 / 3.59 | 3.28 / 3.46 / 3.68 |
+| AR(1), ρ = 0.5 | linear | 9 | 2.39 / 2.58 / 2.81 | 2.71 / 2.97 / 3.27 | 2.77 / 3.04 / 3.34 | 3.09 / 3.25 / 3.43 |
+| AR(1), ρ = 0.5 | linear | 10 | 2.30 / 2.45 / 2.65 | 2.58 / 2.79 / 3.05 | 2.64 / 2.88 / 3.14 | 2.94 / 3.08 / 3.23 |
+| AR(1), ρ = 0.5 | curved | 5 | 3.44 / 3.85 / 4.44 | 3.95 / 4.54 / 5.31 | 3.89 / 4.51 / 5.31 | 4.55 / 4.90 / 5.35 |
+| AR(1), ρ = 0.5 | curved | 6 | 3.00 / 3.33 / 3.72 | 3.43 / 3.86 / 4.38 | 3.40 / 3.85 / 4.43 | 3.93 / 4.20 / 4.54 |
+| AR(1), ρ = 0.5 | curved | 7 | 2.72 / 2.98 / 3.28 | 3.12 / 3.47 / 3.89 | 3.12 / 3.49 / 3.93 | 3.54 / 3.75 / 4.03 |
+| AR(1), ρ = 0.5 | curved | 8 | 2.54 / 2.75 / 3.03 | 2.88 / 3.17 / 3.52 | 2.91 / 3.22 / 3.58 | 3.28 / 3.46 / 3.68 |
+| AR(1), ρ = 0.5 | curved | 9 | 2.40 / 2.59 / 2.82 | 2.71 / 2.97 / 3.27 | 2.77 / 3.03 / 3.36 | 3.09 / 3.25 / 3.44 |
+| AR(1), ρ = 0.5 | curved | 10 | 2.29 / 2.45 / 2.65 | 2.59 / 2.81 / 3.07 | 2.65 / 2.88 / 3.14 | 2.94 / 3.07 / 3.23 |
 
 ### Floor gate
 
-| Noise | Drift | Kept | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill |
+| Noise | Drift | Kept | 1.7B decode (J) | 1.7B prefill (J) | 8B decode (J) | 8B prefill (J) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Independent | none | 5 | 9.85 / 10.40 / 11.10 | 13.09 / 13.81 / 14.72 | 13.71 / 14.47 / 15.48 | 13.59 / 14.03 / 14.60 |
 | Independent | none | 6 | 8.25 / 8.63 / 9.15 | 10.89 / 11.43 / 12.13 | 11.45 / 11.99 / 12.69 | 11.33 / 11.65 / 12.06 |
@@ -154,744 +162,789 @@ Each entry gives the 5th, 50th and 95th percentiles in J, including the small-sa
 | AR(1), ρ = 0.5 | curved | 9 | 5.86 / 6.10 / 6.47 | 7.63 / 7.91 / 8.31 | 8.07 / 8.39 / 8.87 | 7.95 / 8.12 / 8.38 |
 | AR(1), ρ = 0.5 | curved | 10 | 5.48 / 5.69 / 5.99 | 7.10 / 7.34 / 7.68 | 7.53 / 7.80 / 8.23 | 7.41 / 7.57 / 7.80 |
 
-## Coverage, outcome words and branch changes
+## Dominance branches
 
-All rates are percentages. Each coverage entry gives coverage of m ± h and m ± (h + B), in that order, against the corresponding assumed floor-cell mean. Each contrast entry gives the rates of *not estimable*, *not resolvable*, *unresolved* and *direction supported*, in that order. The true difference column is a multiple of the printed gate for each phase. Branch A is its share of draws. Branch change is the share of disjoint draw pairs with different branches.
+Branch A is its share of draws. Branch change is the share of disjoint draw pairs with different branches. The rates apply to every offset and true difference at the same noise, drift and kept count.
 
-### Independent, none drift, offset 0
+| Noise | Drift | Kept | Branch A range (%) | Branch change range (%) |
+| --- | --- | --- | --- | --- |
+| Independent | none | 5 | 0.00–49.00 | 0.00–51.20 |
+| Independent | none | 6 | 0.00–45.90 | 0.00–48.20 |
+| Independent | none | 7 | 0.00–46.55 | 0.00–48.50 |
+| Independent | none | 8 | 0.00–46.00 | 0.00–48.60 |
+| Independent | none | 9 | 0.00–48.85 | 0.00–50.50 |
+| Independent | none | 10 | 0.00–44.70 | 0.00–51.00 |
+| Independent | linear | 5 | 0.00–49.25 | 0.00–49.90 |
+| Independent | linear | 6 | 0.00–45.05 | 0.00–51.70 |
+| Independent | linear | 7 | 0.00–43.30 | 0.00–50.20 |
+| Independent | linear | 8 | 0.00–45.25 | 0.00–52.10 |
+| Independent | linear | 9 | 0.00–46.90 | 0.00–51.40 |
+| Independent | linear | 10 | 0.00–46.55 | 0.00–48.90 |
+| Independent | curved | 5 | 0.00–46.80 | 0.00–47.20 |
+| Independent | curved | 6 | 0.00–43.70 | 0.00–48.60 |
+| Independent | curved | 7 | 0.00–46.10 | 0.00–48.60 |
+| Independent | curved | 8 | 0.00–45.90 | 0.00–48.00 |
+| Independent | curved | 9 | 0.00–45.80 | 0.00–49.60 |
+| Independent | curved | 10 | 0.00–46.85 | 0.00–50.90 |
+| AR(1), ρ = 0.5 | none | 5 | 0.00–88.50 | 0.00–38.00 |
+| AR(1), ρ = 0.5 | none | 6 | 0.00–89.05 | 0.00–39.90 |
+| AR(1), ρ = 0.5 | none | 7 | 0.05–91.75 | 0.10–39.90 |
+| AR(1), ρ = 0.5 | none | 8 | 0.05–93.30 | 0.10–41.80 |
+| AR(1), ρ = 0.5 | none | 9 | 0.00–93.10 | 0.00–38.80 |
+| AR(1), ρ = 0.5 | none | 10 | 0.00–94.55 | 0.00–43.00 |
+| AR(1), ρ = 0.5 | linear | 5 | 0.00–88.60 | 0.00–37.90 |
+| AR(1), ρ = 0.5 | linear | 6 | 0.05–90.25 | 0.10–38.20 |
+| AR(1), ρ = 0.5 | linear | 7 | 0.05–91.10 | 0.10–39.70 |
+| AR(1), ρ = 0.5 | linear | 8 | 0.00–92.65 | 0.00–39.20 |
+| AR(1), ρ = 0.5 | linear | 9 | 0.00–93.60 | 0.00–38.60 |
+| AR(1), ρ = 0.5 | linear | 10 | 0.05–94.85 | 0.10–41.20 |
+| AR(1), ρ = 0.5 | curved | 5 | 0.05–87.40 | 0.10–37.70 |
+| AR(1), ρ = 0.5 | curved | 6 | 0.05–91.30 | 0.10–41.30 |
+| AR(1), ρ = 0.5 | curved | 7 | 0.00–91.05 | 0.00–39.10 |
+| AR(1), ρ = 0.5 | curved | 8 | 0.05–92.65 | 0.10–44.40 |
+| AR(1), ρ = 0.5 | curved | 9 | 0.00–92.55 | 0.00–42.90 |
+| AR(1), ρ = 0.5 | curved | 10 | 0.05–94.70 | 0.10–43.80 |
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 0.5 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 1 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 1.5 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 11.00 / 0.00 / 89.00 | 0.00 / 99.90 / 0.00 / 0.10 | 27.35 | 40.90 |
-| 5 | 2 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 27.35 | 40.90 |
-| 5 | 4 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 27.35 | 40.90 |
-| 6 | 0 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 0.5 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 1 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 1.5 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 39.35 | 46.90 |
-| 6 | 2 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.35 | 46.90 |
-| 6 | 4 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.35 | 46.90 |
-| 7 | 0 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 0.5 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 1 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 64.55 / 0.00 / 35.45 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 1.5 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 7 | 2 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 7 | 4 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 8 | 0 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 65.15 | 44.30 |
-| 8 | 0.5 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 65.15 | 44.30 |
-| 8 | 1 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.15 / 0.00 / 99.85 | 0.00 / 88.05 / 0.00 / 11.95 | 65.15 | 44.30 |
-| 8 | 1.5 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 8 | 2 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 8 | 4 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 9 | 0 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.70 | 37.00 |
-| 9 | 0.5 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.70 | 37.00 |
-| 9 | 1 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 1.5 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 2 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 4 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 10 | 0 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.55 | 32.70 |
-| 10 | 0.5 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.55 | 32.70 |
-| 10 | 1 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 1.5 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 2 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 4 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
+## Coverage and outcome words
 
-### Independent, none drift, offset g/2
+Each coverage entry gives coverage of m ± h and m ± (h + B), in that order, against the corresponding assumed floor-cell mean. Each contrast entry gives the rates of *not estimable*, *not resolvable*, *unresolved* and *direction supported*, in that order. The true difference column is a multiple of the printed gate for each phase.
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 3.20 / 0.00 / 96.80 | 0.00 / 99.80 / 0.00 / 0.20 | 27.35 | 40.90 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 27.35 | 40.90 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 27.35 | 40.90 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 39.35 | 46.90 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.35 | 46.90 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.35 | 46.90 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 25.45 / 0.00 / 74.55 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 65.15 | 44.30 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 65.15 | 44.30 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 0.00 / 80.60 / 0.00 / 19.40 | 65.15 | 44.30 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.70 | 37.00 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.70 | 37.00 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.55 | 32.70 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.55 | 32.70 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
+The grid gave only *not resolvable* and *direction supported*.
 
-### Independent, none drift, offset g
+### Independent, no drift, energy shift 0
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 27.35 | 40.90 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 1.10 / 0.00 / 98.90 | 0.00 / 99.75 / 0.00 / 0.25 | 27.35 | 40.90 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 27.35 | 40.90 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 27.35 | 40.90 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 99.95 / 0.00 / 0.05 | 0.00 / 100.00 / 0.00 / 0.00 | 39.35 | 46.90 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.35 | 46.90 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.35 | 46.90 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.35 | 46.90 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 5.45 / 0.00 / 94.55 | 0.00 / 100.00 / 0.00 / 0.00 | 54.25 | 49.70 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 54.25 | 49.70 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 65.15 | 44.30 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 65.15 | 44.30 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.00 / 0.00 / 29.00 | 65.15 | 44.30 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 65.15 | 44.30 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.70 | 37.00 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.70 | 37.00 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.70 | 37.00 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.55 | 32.70 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.55 | 32.70 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.55 | 32.70 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 11.00 / 0.00 / 89.00 | 0.00 / 99.90 / 0.00 / 0.10 |
+| 5 | 2 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 97.20 / 100.00 | 96.75 / 100.00 | 97.05 / 100.00 | 96.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 |
+| 6 | 2 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 96.35 / 100.00 | 96.65 / 100.00 | 97.25 / 100.00 | 97.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 64.55 / 0.00 / 35.45 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 95.95 / 100.00 | 96.25 / 100.00 | 96.55 / 100.00 | 97.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.15 / 0.00 / 99.85 | 0.00 / 88.05 / 0.00 / 11.95 |
+| 8 | 1.5 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 96.15 / 100.00 | 96.40 / 100.00 | 96.15 / 100.00 | 96.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 96.10 / 100.00 | 96.45 / 100.00 | 96.15 / 100.00 | 95.90 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 95.95 / 100.00 | 95.40 / 100.00 | 95.00 / 100.00 | 96.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### Independent, linear drift, offset 0
+### Independent, no drift, energy shift E₁/2
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 0.5 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 1 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 1.5 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 10.30 / 0.00 / 89.70 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 2 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 24.90 | 37.40 |
-| 5 | 4 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 24.90 | 37.40 |
-| 6 | 0 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 0.5 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 1 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 1.5 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 6 | 2 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 6 | 4 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 7 | 0 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 0.5 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 1 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 65.10 / 0.00 / 34.90 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 1.5 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 7 | 2 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 7 | 4 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 8 | 0 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 63.55 | 47.10 |
-| 8 | 0.5 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 63.55 | 47.10 |
-| 8 | 1 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.20 / 0.00 / 99.80 | 0.00 / 87.45 / 0.00 / 12.55 | 63.55 | 47.10 |
-| 8 | 1.5 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 8 | 2 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 8 | 4 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 9 | 0 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.30 | 37.60 |
-| 9 | 0.5 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.30 | 37.60 |
-| 9 | 1 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 74.30 | 37.60 |
-| 9 | 1.5 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 2 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 4 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 10 | 0 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.50 | 32.80 |
-| 10 | 0.5 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.50 | 32.80 |
-| 10 | 1 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 1.5 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 2 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 4 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 3.20 / 0.00 / 96.80 | 0.00 / 99.80 / 0.00 / 0.20 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 25.45 / 0.00 / 74.55 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 0.00 / 80.60 / 0.00 / 19.40 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### Independent, linear drift, offset g/2
+### Independent, no drift, energy shift E₁
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 3.25 / 0.00 / 96.75 | 0.00 / 99.95 / 0.00 / 0.05 | 24.90 | 37.40 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 24.90 | 37.40 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 24.90 | 37.40 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 26.65 / 0.00 / 73.35 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 63.55 | 47.10 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 63.55 | 47.10 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 80.35 / 0.00 / 19.65 | 63.55 | 47.10 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.30 | 37.60 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.30 | 37.60 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.50 | 32.80 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.50 | 32.80 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 1.10 / 0.00 / 98.90 | 0.00 / 99.75 / 0.00 / 0.25 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 99.95 / 0.00 / 0.05 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 5.45 / 0.00 / 94.55 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.00 / 0.00 / 29.00 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### Independent, linear drift, offset g
+### Independent, linear drift, energy shift 0
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 24.90 | 37.40 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.65 / 0.00 / 99.35 | 0.00 / 99.90 / 0.00 / 0.10 | 24.90 | 37.40 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 24.90 | 37.40 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 24.90 | 37.40 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 39.15 | 50.90 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 39.15 | 50.90 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 5.80 / 0.00 / 94.20 | 0.00 / 100.00 / 0.00 / 0.00 | 51.60 | 51.00 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 51.60 | 51.00 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 63.55 | 47.10 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 63.55 | 47.10 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.05 / 0.00 / 28.95 | 63.55 | 47.10 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 63.55 | 47.10 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.30 | 37.60 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 74.30 | 37.60 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 74.30 | 37.60 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.50 | 32.80 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.50 | 32.80 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.50 | 32.80 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 10.30 / 0.00 / 89.70 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 2 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 22.65 / 100.00 | 39.70 / 100.00 | 29.70 / 100.00 | 6.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 8.50 / 100.00 | 24.55 / 100.00 | 18.10 / 100.00 | 1.40 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 65.10 / 0.00 / 34.90 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 3.95 / 100.00 | 15.05 / 100.00 | 7.10 / 100.00 | 0.15 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.20 / 0.00 / 99.80 | 0.00 / 87.45 / 0.00 / 12.55 |
+| 8 | 1.5 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 1.30 / 100.00 | 8.75 / 100.00 | 3.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 |
+| 9 | 1.5 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.40 / 100.00 | 3.55 / 100.00 | 1.45 / 100.00 | 0.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.05 / 100.00 | 1.65 / 100.00 | 0.60 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### Independent, curved drift, offset 0
+### Independent, linear drift, energy shift E₁/2
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 0.5 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 1 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 1.5 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 11.20 / 0.00 / 88.80 | 0.00 / 99.90 / 0.00 / 0.10 | 25.45 | 35.50 |
-| 5 | 2 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 25.45 | 35.50 |
-| 5 | 4 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 25.45 | 35.50 |
-| 6 | 0 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 0.5 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 1 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 1.5 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 6 | 2 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 6 | 4 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 7 | 0 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 0.5 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 1 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 72.80 / 0.00 / 27.20 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 1.5 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 7 | 2 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 7 | 4 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 8 | 0 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 66.50 | 45.40 |
-| 8 | 0.5 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 66.50 | 45.40 |
-| 8 | 1 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.25 / 0.00 / 99.75 | 0.00 / 87.60 / 0.00 / 12.40 | 66.50 | 45.40 |
-| 8 | 1.5 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 8 | 2 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 8 | 4 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 9 | 0 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.35 | 37.10 |
-| 9 | 0.5 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.35 | 37.10 |
-| 9 | 1 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.10 / 0.00 / 99.90 | 73.35 | 37.10 |
-| 9 | 1.5 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 9 | 2 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 9 | 4 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 10 | 0 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.20 | 34.00 |
-| 10 | 0.5 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.20 | 34.00 |
-| 10 | 1 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 1.5 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 2 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 4 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 3.25 / 0.00 / 96.75 | 0.00 / 99.95 / 0.00 / 0.05 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 26.65 / 0.00 / 73.35 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 80.35 / 0.00 / 19.65 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### Independent, curved drift, offset g/2
+### Independent, linear drift, energy shift E₁
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 4.50 / 0.00 / 95.50 | 0.00 / 99.85 / 0.00 / 0.15 | 25.45 | 35.50 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 25.45 | 35.50 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 25.45 | 35.50 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 32.60 / 0.00 / 67.40 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 66.50 | 45.40 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 66.50 | 45.40 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 80.30 / 0.00 / 19.70 | 66.50 | 45.40 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.35 | 37.10 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.35 | 37.10 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.10 / 0.00 / 99.90 | 73.35 | 37.10 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.20 | 34.00 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.20 | 34.00 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.65 / 0.00 / 99.35 | 0.00 / 99.90 / 0.00 / 0.10 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 5.80 / 0.00 / 94.20 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.05 / 0.00 / 28.95 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### Independent, curved drift, offset g
+### Independent, curved drift, energy shift 0
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 25.45 | 35.50 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 2.00 / 0.00 / 98.00 | 0.00 / 99.70 / 0.00 / 0.30 | 25.45 | 35.50 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 25.45 | 35.50 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 25.45 | 35.50 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 38.90 | 48.60 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 38.90 | 48.60 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 8.75 / 0.00 / 91.25 | 0.00 / 100.00 / 0.00 / 0.00 | 52.80 | 49.20 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 52.80 | 49.20 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 66.50 | 45.40 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 66.50 | 45.40 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.60 / 0.00 / 28.40 | 66.50 | 45.40 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 66.50 | 45.40 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.35 | 37.10 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.35 | 37.10 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 73.35 | 37.10 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.35 | 37.10 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.20 | 34.00 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 79.20 | 34.00 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 79.20 | 34.00 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 11.20 / 0.00 / 88.80 | 0.00 / 99.90 / 0.00 / 0.10 |
+| 5 | 2 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 77.95 / 100.00 | 88.00 / 100.00 | 78.10 / 100.00 | 85.50 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 70.70 / 100.00 | 86.65 / 100.00 | 73.20 / 100.00 | 83.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 72.80 / 0.00 / 27.20 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 65.00 / 100.00 | 84.25 / 100.00 | 65.75 / 100.00 | 82.35 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.25 / 0.00 / 99.75 | 0.00 / 87.60 / 0.00 / 12.40 |
+| 8 | 1.5 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 57.05 / 100.00 | 81.90 / 100.00 | 58.60 / 100.00 | 80.05 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.10 / 0.00 / 99.90 |
+| 9 | 1.5 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 46.70 / 100.00 | 79.90 / 100.00 | 52.65 / 100.00 | 78.45 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 37.85 / 100.00 | 76.20 / 100.00 | 43.70 / 100.00 | 74.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, none drift, offset 0
+### Independent, curved drift, energy shift E₁/2
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 0.5 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 1 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 1.5 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 5.70 / 0.00 / 94.30 | 0.00 / 99.95 / 0.00 / 0.05 | 73.75 | 39.50 |
-| 5 | 2 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.75 | 39.50 |
-| 5 | 4 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.75 | 39.50 |
-| 6 | 0 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 0.5 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 1 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 1.5 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 6 | 2 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 6 | 4 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 7 | 0 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 0.5 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 1 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 53.35 / 0.00 / 46.65 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 1.5 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 7 | 2 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 7 | 4 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 8 | 0 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.20 | 3.60 |
-| 8 | 0.5 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.20 | 3.60 |
-| 8 | 1 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.30 / 0.00 / 99.70 | 0.00 / 80.95 / 0.00 / 19.05 | 98.20 | 3.60 |
-| 8 | 1.5 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 8 | 2 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 8 | 4 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 9 | 0 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.10 | 1.80 |
-| 9 | 0.5 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.10 | 1.80 |
-| 9 | 1 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.10 / 0.00 / 99.90 | 99.10 | 1.80 |
-| 9 | 1.5 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 9 | 2 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 9 | 4 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 10 | 0 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.35 | 1.30 |
-| 10 | 0.5 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.35 | 1.30 |
-| 10 | 1 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 1.5 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 2 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 4 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 4.50 / 0.00 / 95.50 | 0.00 / 99.85 / 0.00 / 0.15 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 32.60 / 0.00 / 67.40 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 80.30 / 0.00 / 19.70 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.10 / 0.00 / 99.90 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, none drift, offset g/2
+### Independent, curved drift, energy shift E₁
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 1.85 / 0.00 / 98.15 | 0.00 / 99.90 / 0.00 / 0.10 | 73.75 | 39.50 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.75 | 39.50 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.75 | 39.50 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 16.90 / 0.00 / 83.10 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.20 | 3.60 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.20 | 3.60 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 70.00 / 0.00 / 30.00 | 98.20 | 3.60 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.10 | 1.80 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.10 | 1.80 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 99.10 | 1.80 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.35 | 1.30 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.35 | 1.30 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 2.00 / 0.00 / 98.00 | 0.00 / 99.70 / 0.00 / 0.30 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 8.75 / 0.00 / 91.25 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.60 / 0.00 / 28.40 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, none drift, offset g
+### AR(1), ρ = 0.5, no drift, energy shift 0
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.75 | 39.50 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.75 / 0.00 / 99.25 | 0.00 / 99.70 / 0.00 / 0.30 | 73.75 | 39.50 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.75 | 39.50 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.75 | 39.50 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 99.95 / 0.00 / 0.05 | 0.00 / 100.00 / 0.00 / 0.00 | 86.70 | 21.80 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 86.70 | 21.80 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 2.85 / 0.00 / 97.15 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 8.80 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 8.80 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.20 | 3.60 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.20 | 3.60 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 59.10 / 0.00 / 40.90 | 98.20 | 3.60 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.20 | 3.60 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.10 | 1.80 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.10 | 1.80 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.10 | 1.80 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.35 | 1.30 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.35 | 1.30 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.35 | 1.30 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 5.70 / 0.00 / 94.30 | 0.00 / 99.95 / 0.00 / 0.05 |
+| 5 | 2 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 94.50 / 100.00 | 93.10 / 100.00 | 94.60 / 100.00 | 93.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 92.85 / 100.00 | 92.15 / 100.00 | 92.80 / 100.00 | 92.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 53.35 / 0.00 / 46.65 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 92.10 / 100.00 | 91.25 / 100.00 | 91.35 / 100.00 | 91.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.30 / 0.00 / 99.70 | 0.00 / 80.95 / 0.00 / 19.05 |
+| 8 | 1.5 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 90.55 / 100.00 | 90.35 / 100.00 | 90.60 / 100.00 | 91.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.10 / 0.00 / 99.90 |
+| 9 | 1.5 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 89.60 / 100.00 | 88.80 / 100.00 | 89.50 / 100.00 | 89.75 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 89.05 / 100.00 | 88.30 / 100.00 | 88.60 / 100.00 | 89.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, linear drift, offset 0
+### AR(1), ρ = 0.5, no drift, energy shift E₁/2
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 0.5 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 1 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 1.5 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 6.50 / 0.00 / 93.50 | 0.00 / 99.95 / 0.00 / 0.05 | 73.15 | 39.90 |
-| 5 | 2 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.15 | 39.90 |
-| 5 | 4 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.15 | 39.90 |
-| 6 | 0 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 0.5 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 1 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 1.5 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 6 | 2 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 6 | 4 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 7 | 0 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 0.5 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 1 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 53.25 / 0.00 / 46.75 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 1.5 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 7 | 2 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 7 | 4 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 8 | 0 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.60 | 4.60 |
-| 8 | 0.5 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.60 | 4.60 |
-| 8 | 1 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.30 / 0.00 / 99.70 | 0.00 / 80.90 / 0.00 / 19.10 | 97.60 | 4.60 |
-| 8 | 1.5 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 8 | 2 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 8 | 4 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 9 | 0 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.90 | 2.20 |
-| 9 | 0.5 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.90 | 2.20 |
-| 9 | 1 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 98.90 | 2.20 |
-| 9 | 1.5 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 2 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 4 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 10 | 0 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.70 | 0.60 |
-| 10 | 0.5 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.70 | 0.60 |
-| 10 | 1 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 1.5 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 2 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 4 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 1.85 / 0.00 / 98.15 | 0.00 / 99.90 / 0.00 / 0.10 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 16.90 / 0.00 / 83.10 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 70.00 / 0.00 / 30.00 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, linear drift, offset g/2
+### AR(1), ρ = 0.5, no drift, energy shift E₁
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 0.5 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 1 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 1.5 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 2.35 / 0.00 / 97.65 | 0.00 / 99.85 / 0.00 / 0.15 | 73.15 | 39.90 |
-| 5 | 2 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.15 | 39.90 |
-| 5 | 4 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.15 | 39.90 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 16.60 / 0.00 / 83.40 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.60 | 4.60 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.60 | 4.60 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.65 / 0.00 / 28.35 | 97.60 | 4.60 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.90 | 2.20 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.90 | 2.20 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.70 | 0.60 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.70 | 0.60 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.75 / 0.00 / 99.25 | 0.00 / 99.70 / 0.00 / 0.30 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 99.95 / 0.00 / 0.05 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 2.85 / 0.00 / 97.15 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 59.10 / 0.00 / 40.90 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, linear drift, offset g
+### AR(1), ρ = 0.5, linear drift, energy shift 0
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 73.15 | 39.90 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.90 / 0.00 / 99.10 | 0.00 / 99.70 / 0.00 / 0.30 | 73.15 | 39.90 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.15 | 39.90 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 73.15 | 39.90 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 88.20 | 20.40 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 88.20 | 20.40 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 3.95 / 0.00 / 96.05 | 0.00 / 100.00 / 0.00 / 0.00 | 94.50 | 10.20 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 94.50 | 10.20 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.60 | 4.60 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.60 | 4.60 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 59.85 / 0.00 / 40.15 | 97.60 | 4.60 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.60 | 4.60 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.90 | 2.20 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.90 | 2.20 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.90 | 2.20 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.70 | 0.60 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.70 | 0.60 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.70 | 0.60 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 6.50 / 0.00 / 93.50 | 0.00 / 99.95 / 0.00 / 0.05 |
+| 5 | 2 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 37.80 / 100.00 | 57.50 / 100.00 | 50.20 / 100.00 | 19.85 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 25.80 / 100.00 | 45.90 / 100.00 | 34.00 / 100.00 | 8.80 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 53.25 / 0.00 / 46.75 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 17.60 / 100.00 | 35.95 / 100.00 | 26.25 / 100.00 | 3.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.30 / 0.00 / 99.70 | 0.00 / 80.90 / 0.00 / 19.10 |
+| 8 | 1.5 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 12.00 / 100.00 | 27.40 / 100.00 | 19.40 / 100.00 | 1.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 |
+| 9 | 1.5 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 7.05 / 100.00 | 22.15 / 100.00 | 14.65 / 100.00 | 0.55 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 5.10 / 100.00 | 18.20 / 100.00 | 10.05 / 100.00 | 0.25 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, curved drift, offset 0
+### AR(1), ρ = 0.5, linear drift, energy shift E₁/2
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 0.5 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 1 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 1.5 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 10.10 / 0.00 / 89.90 | 0.00 / 99.90 / 0.00 / 0.10 | 71.10 | 40.60 |
-| 5 | 2 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 71.10 | 40.60 |
-| 5 | 4 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 71.10 | 40.60 |
-| 6 | 0 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 0.5 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 1 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 1.5 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 6 | 2 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 6 | 4 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 7 | 0 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 0.5 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 1 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 58.50 / 0.00 / 41.50 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 1.5 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 7 | 2 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 7 | 4 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 8 | 0 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.90 | 4.00 |
-| 8 | 0.5 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.90 | 4.00 |
-| 8 | 1 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.35 / 0.00 / 99.65 | 0.00 / 80.50 / 0.00 / 19.50 | 97.90 | 4.00 |
-| 8 | 1.5 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 8 | 2 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 8 | 4 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 9 | 0 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.80 | 2.40 |
-| 9 | 0.5 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.80 | 2.40 |
-| 9 | 1 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 | 98.80 | 2.40 |
-| 9 | 1.5 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 2 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 4 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 10 | 0 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.65 | 0.70 |
-| 10 | 0.5 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.65 | 0.70 |
-| 10 | 1 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 1.5 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 2 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 4 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 2.35 / 0.00 / 97.65 | 0.00 / 99.85 / 0.00 / 0.15 |
+| 5 | 2 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.05 / 100.00 | 0.00 / 100.00 | 0.05 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 16.60 / 0.00 / 83.40 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 71.65 / 0.00 / 28.35 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, curved drift, offset g/2
+### AR(1), ρ = 0.5, linear drift, energy shift E₁
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 4.10 / 0.00 / 95.90 | 0.00 / 99.80 / 0.00 / 0.20 | 71.10 | 40.60 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 71.10 | 40.60 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 71.10 | 40.60 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 23.50 / 0.00 / 76.50 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.90 | 4.00 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.90 | 4.00 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.15 / 0.00 / 99.85 | 0.00 / 71.25 / 0.00 / 28.75 | 97.90 | 4.00 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.80 | 2.40 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.80 | 2.40 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.65 | 0.70 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.65 | 0.70 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.90 / 0.00 / 99.10 | 0.00 / 99.70 / 0.00 / 0.30 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 3.95 / 0.00 / 96.05 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 59.85 / 0.00 / 40.15 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
 
-### AR(1), ρ = 0.5, curved drift, offset g
+### AR(1), ρ = 0.5, curved drift, energy shift 0
 
-| Kept | True difference | 1.7B decode | 1.7B prefill | 8B decode | 8B prefill | Decode words | Prefill words | Branch A | Branch change |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 71.10 | 40.60 |
-| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 1.45 / 0.00 / 98.55 | 0.00 / 99.65 / 0.00 / 0.35 | 71.10 | 40.60 |
-| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 71.10 | 40.60 |
-| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 71.10 | 40.60 |
-| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 89.10 | 17.80 |
-| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 89.10 | 17.80 |
-| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 6.30 / 0.00 / 93.70 | 0.00 / 100.00 / 0.00 / 0.00 | 95.20 | 9.40 |
-| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 95.20 | 9.40 |
-| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.90 | 4.00 |
-| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 97.90 | 4.00 |
-| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 59.80 / 0.00 / 40.20 | 97.90 | 4.00 |
-| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 97.90 | 4.00 |
-| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.80 | 2.40 |
-| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 98.80 | 2.40 |
-| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 98.80 | 2.40 |
-| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.65 | 0.70 |
-| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 | 99.65 | 0.70 |
-| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
-| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 99.65 | 0.70 |
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 10.10 / 0.00 / 89.90 | 0.00 / 99.90 / 0.00 / 0.10 |
+| 5 | 2 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 78.80 / 100.00 | 86.85 / 100.00 | 79.75 / 100.00 | 85.60 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 71.65 / 100.00 | 85.00 / 100.00 | 76.45 / 100.00 | 83.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 58.50 / 0.00 / 41.50 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 67.60 / 100.00 | 84.90 / 100.00 | 70.40 / 100.00 | 81.30 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.35 / 0.00 / 99.65 | 0.00 / 80.50 / 0.00 / 19.50 |
+| 8 | 1.5 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 63.45 / 100.00 | 78.35 / 100.00 | 65.85 / 100.00 | 76.65 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.05 / 0.00 / 99.95 |
+| 9 | 1.5 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 57.20 / 100.00 | 78.05 / 100.00 | 61.85 / 100.00 | 75.20 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 48.55 / 100.00 | 74.50 / 100.00 | 55.10 / 100.00 | 70.10 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+
+### AR(1), ρ = 0.5, curved drift, energy shift E₁/2
+
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 4.10 / 0.00 / 95.90 | 0.00 / 99.80 / 0.00 / 0.20 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 23.50 / 0.00 / 76.50 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.15 / 0.00 / 99.85 | 0.00 / 71.25 / 0.00 / 28.75 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+
+### AR(1), ρ = 0.5, curved drift, energy shift E₁
+
+| Kept | True difference | 1.7B decode coverage (%) | 1.7B prefill coverage (%) | 8B decode coverage (%) | 8B prefill coverage (%) | Decode words (%) | Prefill words (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 5 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 1.45 / 0.00 / 98.55 | 0.00 / 99.65 / 0.00 / 0.35 |
+| 5 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 5 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 6 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 6 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 6.30 / 0.00 / 93.70 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 7 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 7 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 8 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 59.80 / 0.00 / 40.20 |
+| 8 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 8 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 9 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 9 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 0 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 0.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 / 0.00 / 0.00 | 0.00 / 100.00 / 0.00 / 0.00 |
+| 10 | 1 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 1.5 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 2 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |
+| 10 | 4 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 | 0.00 / 0.00 / 0.00 / 100.00 |

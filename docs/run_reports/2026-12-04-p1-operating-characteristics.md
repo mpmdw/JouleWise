@@ -16,3 +16,15 @@ The read-only non-author Codex review checked the pinned ruling, the three print
 The reviewer made one wording finding. The appendix now states that the directional family has no equivalence margin and uses the four outcomes specified in Section 4.8. The review found no blocking defects.
 
 The first GitHub Actions run failed the shard census because the new test module had no scheduling weight. The timing map now records the 13.040-second local Python 3.13 observation for the six synthetic tests.
+
+## Round 2
+
+The Opus 5.5 executing review of `fbf173790` required changes to the null-quad calibration, sensitivity disclosure, notation and rate tests. The corrected half-widths are 0.38754, 0.46017, 0.40687 and 0.57452 J in table order. Bisection against the frozen comparative floor matched the four Table 3 medians within 0.002 J on the fixed calibration draws. A test checks the frozen estimator against literal Table 3 targets. The separate full-grid draws gave reference-count medians of 2.94544, 3.42091, 3.78120 and 4.40202 J.
+
+The dominance table gives the extrema over all-shared, half-local and all-local allocations. The shared/local split enters only the dominance replay. The second implementation's full corner calculation checks the equal-width shortcut for all three splits on the first draw of every setting. In the eight-unit no-drift probe, Branch A went from 0.00% to 46.00% with independent noise and from 0.05% to 93.30% with AR(1) noise. The appendix reports the heavier-tail, value-dependent screening and full first-kind shift results with Monte Carlo error bounds.
+
+The rerun covered 648 worlds at 2,000 sessions each and four separate 2,000-draw sensitivity probes. Its coverage counts and outcome counts agree across all 648 worlds with round 1. All 144 cell-gate percentile entries agree as well. The full-grid validator checked denominators, the comparative medians on separate draws, and byte equality with the standalone appendix.
+
+The fresh code-only non-author reviewer checked the calibration, replay and F1–F4 disposition. I added the reviewer's suggested rate assertion for an interior maximum in the branch-change range. The review execution passed all 12 focused tests in 15.116 seconds. My execution passed all 12 in 14.736 seconds, which is the updated scheduling weight. The focused tests killed all 16 of the Opus review's mutations and a seventeenth that dropped the midpoint when computing the range.
+
+An earlier reviewer overread adjacent manuscript material. I stopped that review and recorded the overread in the handoff. The gate uses the fresh code-only review.
