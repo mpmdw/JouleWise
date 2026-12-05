@@ -101,7 +101,9 @@ def rearmed_member_bound_s(step_deadman_s):
     ``ABA_LEG_I_D_BOUND_S``, since step-d's own I_D is what step-d measures),
     plus 1.13544 x the re-armed step deadman, plus the margin for the deadman
     tail and process start-up -- the A-B-A leg law (round-3 LOW-1)."""
-    from scripts.align_v4_kit import DEADMAN_FACTOR
+    # Pin A 2d347f721 read this from scripts/align_v4_kit.py, which is not on main.
+    # The runtime's constant has the same value (tests/test_n1_soak_imports.py).
+    from joulewise.align.apple.cadence_r1_runtime import DEADMAN_FACTOR
     return ABA_LEG_I_D_BOUND_S + DEADMAN_FACTOR * step_deadman_s + LEG_BOUND_MARGIN_S
 
 
