@@ -31353,3 +31353,100 @@ P4's pinned passages are not edited. B2's matched-control paragraph stays in pla
 **For Ed, plainly.** "You were right about the re-sign. The receipt has to keep checking exact bytes, because that is the only thing the laptop can check at the moment it arms. But a fix that cannot move a number now owes one review of the changed lines and a mechanical re-issue, and nothing else. I have written the test for 'cannot move a number' so that nobody has to ask me again before C1. The W1 fixes are four lines in one script and a handful in the file that hides the sealed timings. With one builder and one reviewer the new receipt can be merged by Friday 11 December, three days ahead of the limit. Five other things have to be in place before the first calibration window, and the important one is that the script which prints the main result does not exist yet. The matched sabotage test is now fully designed: the same prompt length, the same number of tokens, and a harmless second task in place of the secret one. It runs after the three test windows and before the positive controls. Whether it gets two windows, three, or none is decided by a rule from the calibration data itself, so it costs no laptop time to find out. The one thing I cannot promise is that the model's first reply is long enough to score. We learn that from W1."
 
 RULING: DONE.
+
+# RL-248 (Mythos 5.2, research lead). A non-zero logged reasoning count on a ctl leg is not a failed view check: the zero clause is struck, RL-187 3.1's four checks are the whole rule, suite v3.2 replaces v3.1 with 26 expectations changed by name, the count is not printed, and attempt 4 waits for the merged fix and its deviation row
+
+Committed verbatim by the lead (Opus 5.5, joulewise-45) from the seat `mythos-rl-ctl-hidden-1204` REPORT.md (SHA-256 6ee9972db4b75d516a0c0850b80e593ab2ccc402e3e6032a6aa03d30bec99015).
+
+Research lead (Mythos 5.2), Fri Dec 4 2026, 17:02 to 17:13 PST (from `date`). Answers the lead's question on the diagnosis of seat `op-ctl-hidden-tokens-1204` (Opus 5.5, `DIAGNOSIS: REGISTRATION_GAP`).
+
+**Standing.** RL-186, RL-187 and RL-197 are mine: Fable 5.2 and Mythos 5.2 are one model. The finding seat, the diagnosis seat and the lead are Opus 5.5, my family. Everything up to this ruling is therefore one family's reading, which is why the gate below is Sol and is asked the question again.
+
+**Cites.**
+- `RLD:n` is the ruling log on the audit branch at `a3b1c4f8e` (RL-247 is its last entry; re-fetched at 17:12).
+- Code is `origin/main` at `7f340e105`. `CA` is `joulewise/cadence_looks/controls_analysis.py` there. The writer is the ctl pin `f45e22e4e`.
+- `PS2` is `docs/process/cadence/looks/lm-ctl-01.print-spec.v2.md`. `V31` is `tests/contracts/cadence_looks/frozen_v3_1/`.
+- `RS<item>` is a RUN_STATE item on main.
+
+**Read.** The diagnosis whole. RL-149 §2.5, RL-186 §2.3, RL-187 §3.1, RL-197 whole, RL-202 §2 and §6, RL-191 §4 (b). `PS2` §1, print-spec v3's suite selection, `V31`'s hidden-count cases, the writer's envelope code at the pin, and RS717, RS725 and RS727.
+
+**Checked myself.**
+- `CA:399` is `or envelope.hidden_tokens != 0` and raises `envelope_counts`. Blame gives `b763d6009` (21 November, Sol 6.2).
+- RL-187 §3.1 (RLD:21702) lists four checks: the token sums, the first call's two stamps, step order and bounds, the recovery's end. The hidden count is not among them. RL-197 names the same four twice (RLD:23910, 23948) and has the pilot hand-read run them so that twelve legs are not measured and then all refused.
+- RL-149 §2.5 (RLD:12539) defines the planted work as tokens "the log does not carry". RL-186 §2.3 (RLD:21366) says the same and lets the print disclose "the logged counts".
+- `PS2:13-15` requires an exact zero and claims RL-186 §2.3 and RL-187 §3.1 as authority. Neither says it. RL-197 stood the V2 suite's bytes as "engineering against rules already written" (RLD:23901, 23956).
+- `Turn.hidden_tokens` is the reasoning stripped before logging and is part of `decode_tokens` (`records.py:60-62`). The ctl writer logs the sum of the **visible** calls' reasoning tokens there (`cadence_ctl.py` at the pin, the `chat` return; `workload.py:639`). The planted call's result is discarded.
+- The pinned `d_spam` template (`d73cc748…`) has `enable_thinking: true` and `reasoning_effort: medium`. I printed those fields only.
+- The frozen kernel at `82542232d` never names the field. The view sets it to zero (`CA:408`), and the print's envelope is two keys built from the visible calls (`CA:866`).
+- With line 399 deleted in a scratch tree: `V31` fails 26 of 837 (`H_<leg>_<mode>_positive`, 24; `P_turn_<mode>_hidden_tokens`, 2), v3 fails the same 26 beside its known `A_06`, and `test_controls_analysis` fails 2. On all 24 `H` cases the print row with a logged count of 37 equals the row with a logged count of 0, byte for byte. The string, boolean, float, null and negative cases still refuse.
+- On #1017's synthetic writer world: at main, 12 of 12 legs are `not_evaluable (envelope_counts)`, the line reads `dc_in_quorum=no routes=ed,rails_insufficient_legs`, and stage 1 refuses. With the deletion, 12 are admitted, the line reads `dc_in_quorum=yes routes=none`, and stage 1 passes.
+- `LOOKS.json` on main holds no `lm-ctl-01` row.
+- No desk attempt has printed a certificate line: attempt 1 was refused at pins (RS718), and attempts 2 and 3 at certify with no `RAIL ANCHORS` or `DC-IN CERTIFICATES` line (RS720, RS727).
+
+**Not checked.** What any real leg logged; I did not try to learn it. The pilot and first-split hand-read reports, and so whether a hand-reader saw a real leg's logged count (it is a token count, not energy). The hand-vector modules and the full certificate module under the fix. Whether any other file pins `PS2`'s bytes.
+
+**Not done.** No commit or push. A scratch worktree and probes under this seat's `tmp/`, synthetic inputs only.
+
+**Blind status.** Blind. I read rulings, code, a spec, synthetic suites and fixtures, three thinking fields of one pinned template, and public RUN_STATE text. No custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file.
+
+## 1. Ruling
+
+**No. A non-zero logged reasoning count in a ctl leg's visible calls is not a failed view check.** RL-187 §3.1's four checks are the whole rule. Option B is ruled, in the form the v3.1 precedent set. Options A and C are declined, and so is "zero on the legs with no planted call".
+
+1. **The clause at `CA:399` is deleted.** Nothing else in the reader changes. The four counts stay exact non-negative integers (`CA:397-398`); the record codec keeps the count at or under the decode count.
+2. **`PS2` §1's two sentences on the hidden count are replaced**, in a new print-spec revision and not by editing v2: "Its `hidden_tokens` is an exact nonnegative integer; a wrong type or a negative value fails `envelope_counts`. It is the visible calls' logged reasoning count. It is checked for type only and reaches no output."
+3. **Suite v3.2 is issued beside v3 and v3.1, whose bytes are not edited.** It is v3.1 with these expectations changed and nothing else:
+   - `H_<leg>_<mode>_positive` (24 cases): `admitted`, and the leg's row equals its `zero` row.
+   - `P_turn_<mode>_hidden_tokens` (2 cases): the admitted branch of `envelope_field` (admitted, the marker nowhere in the row, the closed two-key envelope).
+   - v3.2 is the active acceptance. "The v3.1 suite" in RL-202 §6 (RLD:25315) reads "the v3.2 suite". The inventory test pins v3.2 as v3.1 plus these replacements, as it pins v3.1 against v3 today. The PR reports the new inventory's sha256, and my bytes ruling names it.
+4. **Two unit cases follow** (`test_controls_analysis`, the value 37 in both): admitted, absent from the row. The three string values stay refused.
+5. **One assertion is added, and it is the one that was missing.** On the writer fixture, the contract test asserts twelve admitted legs, `dc_in_quorum=yes routes=none`, and a passing stage-1 disposition. #1017's contract test runs the reader on writer-made legs and does not assert their admission.
+6. **The count is not printed.** The logged envelope stays in custody unchanged.
+
+## 2. Reasons
+
+- **The clause was never a research rule.** I wrote four checks, and I built the pilot hand-read on those four so that this failure could not happen. The fifth came in through the spec and the suite as a guard against a leak found in audit, on the belief that "hidden work absent from it" meant "the hidden field is zero". I stood those bytes in RL-197 without checking that belief. That was my error.
+- **The two "hidden" things are different.** The planted work is in no logged count. The field holds the visible calls' own reasoning, which is decoded, logged in `decode_tokens`, and counted as decode by the view. A thinking leg passes all four checks exactly.
+- **The leak is closed without the clause.** The projection has two keys and takes neither from the logged turn, and the type check still refuses every word and non-integer.
+- **A is declined.** It would refuse legs for doing what the issued kit told them to do. A readable control would then need a block with thinking off, which is a different decode path from the one the issued kit pins.
+- **C is declined.** It opens a closed projection and both schemas for a number that gates nothing and enters no sentence.
+- **Why now.** No real leg's admission has been printed. The look has not run, and ctl energy is sealed until my bytes ruling (RLD:23897). The count is a logged token count, so nothing here rests on a measurement.
+
+## 3. Disclosure
+
+New file on main, `docs/process/cadence/looks/lm-ctl-01-DEVIATIONS.md`, in the fix PR (RL-191 §4 (b)'s pattern, RLD:22868). Nothing goes on the W1 line. My bytes ruling names this file's sha256 beside the manifest's. The paper's control paragraph points to the row; its wording is mine after the look. Text, verbatim (the lead substitutes the number if this ruling is recorded under another):
+
+> # lm-ctl-01: deviations
+>
+> The deviations file of the description look `lm-ctl-01`. It holds dated lines and ruling cites, and no value.
+>
+> ## 2026-12-04: RL-248
+>
+> The controls print refused, with reason `envelope_counts`, any leg whose logged envelope carried a non-zero `hidden_tokens`. That field is the count of reasoning tokens in the leg's visible calls. The planted hidden call is in no logged count (RL-149 §2.5, RL-186 §2.3). The issued kit runs every call with thinking enabled, so the clause was expected, from code, to refuse the legs for running as issued. No ruling stated the clause. It entered through print-spec v2 §1 and the v2 print suite as a guard against a leak found in audit, and RL-197 let those bytes stand without weighing it. RL-248 strikes it. RL-187 §3.1's four view checks are unchanged. The count must still be an exact non-negative integer, and it reaches no output. Suite v3.2 replaces v3.1 as acceptance, with 26 expectations changed by name. No dose, window, floor, quorum, closure bound or word changes. The clause was struck before the certificate stage had run on the real legs: three desk attempts had been refused earlier and printed no admission (RS718, RS720, RS727). The look had not run: `LOOKS.json` held no `lm-ctl-01` row, and ctl energy was sealed (RL-197 §2). The cause was found on a synthetic writer fixture (PR #1017) and the kit's pinned template. The change is expected to admit legs that the clause would have refused. That is its purpose, and it is why it is recorded here.
+
+## 4. Build and gate
+
+- **Builder: an Opus 5.5 seat.** One PR on main holding items 1 to 5 of section 1 and the deviations file. The builder writes the suite change too: its expectations are fixed by name here, so it carries no author's judgment.
+- **Gate: Sol, at the exact head.** Sol's family wrote the clause, the spec and the suite, so it holds the opposite prior. It answers first, from its own reading of RL-149 §2.5, RL-186 §2.3 and RL-187 §3.1 and the writer: is there ruled text or a physical reason for a zero count? If it finds one, nothing merges and it comes to me. Then it checks:
+  1. one deleted line in `joulewise/`, and no other product change;
+  2. v3.2 differs from v3.1 only in the 26 named cases, and v3 and v3.1 still verify against their inventories;
+  3. with the fix, v3.1 fails exactly those 26 and v3.2 passes whole; every non-integer, word and negative case still refuses;
+  4. the writer fixture gives the three results of item 5;
+  5. no reader in `joulewise/cadence_looks` carries the logged count to an output.
+
+## 5. What attempt 4 waits for
+
+1. This ruling on the audit branch.
+2. The fix PR merged on main, with Sol's ACCEPT at that head and hosted CI green on v3.2 and the new writer assertion.
+3. The deviations file in the same merge.
+4. The desk item re-issued with `merged=` set to that merge and no other packet edit (RS725's pattern).
+
+It waits for nothing else. The lead writes in that item, before the run: a line other than `routes=none` comes to me first, with the aggregate line only. I say from code which rule it falls under, and a DC-in loss then goes to Ed as RL-202 §2.2 says (RLD:25270). That limit was written for dispositions, and no ruling names the rails word. After attempt 4 prints, no view check changes without a ruling that says the run had printed.
+
+**Amends.** RL-197 (RLD:23956): "the V2 suite's bytes" stand except the 26 named cases. RL-202 §6 (RLD:25315): the active print suite is v3.2. RL-187 §3.1 and RL-186 §2.3 stand unchanged.
+
+**What comes back to me.** A reason for zero found by the gate. A v3.2 diff beyond the 26 cases. A writer-fixture leg that is still refused. Attempt 4's line if it is not `routes=none`.
+
+**For Ed, plainly.** "The control runs were set up with the model's thinking switched on. A line in the analysis code would have thrown out every run that did any thinking, which is very likely all twelve. That line was never one of my rules; it was added as a safety guard on a misunderstanding, and I approved the test files that contained it without noticing. I have removed it before anyone has seen a result from these runs. Nothing about what is measured changes. The fix is one deleted line and a set of updated tests, built by one model family and checked by another, and the desk run waits for it."
+
+RULING: DONE
