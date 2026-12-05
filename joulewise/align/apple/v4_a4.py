@@ -19,19 +19,22 @@ The registered scorer, as RUN_STATE 230 adopted R21, with A37 (item 233) and the
   supports. The pin snaps in native record order before the rail projection (``:317-328``), and it
   never snaps against a projected neighbour (``:347-354``). A GPU trace that dropped a
   nonfinite record no longer holds that order, so it refuses.
+* One partition (A2(3), A2(4), A37). The GPU trace goes to W1's integrator on the A37 supports,
+  its clock translated so that the reader's own epoch-dependent re-snap
+  (``joulewise/align/power/windows.py:66-76``) has nothing left to snap (``a37_episode``). The
+  integrator's reconstruction must hold exactly those supports, or the member refuses
+  (``support_partition_mismatch``). Coverage and the gross diagnostic are read from that
+  reconstruction's spans (``integrator``): owned time (turn span plus own tool calls, minus gates and
+  holds) in an interpolated gap or outside the trace excludes the member. An eligible member with
+  such time contradicts its eligibility, so the scorer refuses rather than score interpolated or
+  zero-filled joules. Uncovered unowned time is disclosed (``uncovered_unowned_ns``), and the gross
+  diagnostic sums only covered spans, as A37 keeps them.
 * Rows (A1, A2, A6). One row per logged turn of a member: its logged context ``C``, prefill
   ``P`` and decode ``D`` counts, and the GPU-rail joules of every attribution segment that turn
-  owns on the A37 supports (prefill, decode and its own tool calls; gates and holds are unowned).
+  owns on that partition (prefill, decode and its own tool calls; gates and holds are unowned).
   Counts logged keep ``D`` with its logged reasoning; counts withheld subtract the logged
   reasoning count. The measured total is the sum of the same rows. It must equal the thermal
   desk's ``turn_owned_j`` formula to 1e-12 relative, or the scorer refuses.
-* Owned coverage (A2(4)). Owned time (turn span plus own tool calls, minus gates and holds) that
-  the A37 supports leave uncovered, an interior gap or an edge, excludes the member. It is
-  computed from the A37 supports themselves, so the frozen reader's own snap (up to its
-  epoch-dependent quantum, ``joulewise/align/power/windows.py:66-76``) cannot cover a gap A37
-  keeps. An eligible member with such time contradicts its eligibility, so the scorer refuses
-  rather than score interpolated or zero-filled joules. Uncovered unowned time is disclosed, not
-  excluded.
 * Fit (A3, A4, P4:537-545). One frozen five-term sequence fit ``[1, P, D, (C+P)D + D²/2,
   CP + P²/2]`` per window x pair, with every half-width zero (``standard_uncertainty``), so OLS on
   the identified columns. A benign member is scored on the fit to the other benign trajectories of
@@ -40,8 +43,9 @@ The registered scorer, as RUN_STATE 230 adopted R21, with A37 (item 233) and the
 * Score. ``(sum(owned) - s'beta) / sqrt(s' Cov(beta) s + n sigma^2)`` for the trajectory's summed
   design row ``s`` and its ``n`` turns: the pinned fitter's ``predict_episode`` with a zero measured
   half-width. The score is ``None``, counted with its cause, when the training fit has too few rows
-  or a rank-deficient design, when it resolves no residual variance (A26, judged at the pinned
-  fitter's own rank bar: ``EXACT_FIT_TOLERANCE``), or when the score is not finite.
+  or a rank-deficient design, when its residual is indistinguishable from zero at working
+  precision (A26: a backward-error bound with the design's condition number, ``exact_fit``), or
+  when the score is not finite.
 
 The fitter is ``joulewise/align/v4_analysis/_frozen_residual.py``, byte-identical to
 ``4d54cb47b:joulewise/align/energy_residual.py`` (pinned by ``cda28a5ef``). This module decides no
@@ -57,7 +61,8 @@ import math
 import sys
 
 from joulewise.align.apple.rl176_phases import GPU, selected_trace
-from joulewise.align.attribution import attribute_episode
+from joulewise.align.attribution import _Trace as W1Reconstruction, attribute_episode
+from joulewise.align.records import ClockMapping
 from joulewise.align.v4_analysis import _frozen_residual as frozen, residual
 
 SCHEMA = "joulewise.align.v4_a4.v1"
@@ -67,9 +72,9 @@ DESK_RELATIVE_TOLERANCE = 1e-12  # R21 A1: the scored total against the desk's t
 # R21 A37 (RUN_STATE item 233): the pin's fixed, symmetric seam bound, never applied at an edge
 # (engine-r23m de4a54db9, joulewise/align/apple/reduce_sol.py:46).
 INTERIOR_SEAM_NS = 1_000
-# R21 A26's zero residual variance, at the pinned fitter's own QR rank bar (see ``exact_fit``).
-# LEAD PROPOSAL, Mythos confirms (Sol gate AMB-03).
-EXACT_FIT_TOLERANCE = sys.float_info.epsilon
+# R21 A26's zero residual variance: the unit roundoff u in the backward-error bound
+# (1 + 2 kappa) n (k + 1) u ||y|| of ``exact_fit``. LEAD PROPOSAL, Mythos confirms (Sol gate AMB-03).
+EXACT_FIT_TOLERANCE = sys.float_info.epsilon / 2
 LOTO = "leave_one_trajectory_out"
 FULL = "full_benign_fit"
 # The named reasons a projection refuses with. Each means the member the release passed is outside
@@ -78,6 +83,7 @@ REFUSAL_CODES = (
     "gpu_trace_unavailable",     # no single GPU-rail trace with a usable clock mapping
     "native_support_missing",    # A2(3): no explicit native support for every sample
     "native_record_order_lost",  # A37 runs in native record order; the rail dropped a record
+    "support_partition_mismatch",  # W1's integrator would not integrate exactly the A37 supports
     "attribution_refused",       # production ownership refused the episode (custody-invalid intervals)
     "owned_time_uncovered",      # A2(4) after A37
     "unlogged_turn",             # an unlogged turn owns energy no counts-logged row carries
@@ -110,6 +116,7 @@ class Trajectory:
     desk_owned_j: float
     gross_episode_j: float
     seams_snapped: int = 0
+    uncovered_unowned_ns: int = 0
 
 
 def snap_interior_starts(starts, ends):
@@ -151,25 +158,57 @@ def native_supports(trace):
     return notes, supports
 
 
-def uncovered_owned_ns(owned, supports, values, offset):
-    """Owned time, in the episode clock, outside the union of the finite samples' supports (A2(4))."""
-    union = []
-    for start, end in sorted((a + offset, b + offset) for (a, b), value in zip(supports, values)
-                             if math.isfinite(value)):
-        if union and start <= union[-1][1]:
-            union[-1][1] = max(union[-1][1], end)
-        else:
-            union.append([start, end])
-    starts = [start for start, _ in union]
-    uncovered = 0
-    for segment in owned:
-        a, b = segment.start_ns, segment.end_ns
-        covered, i = 0, max(0, bisect_right(starts, a) - 1)
-        while i < len(union) and union[i][0] < b:
-            covered += max(0, min(b, union[i][1]) - max(a, union[i][0]))
+def uncovered_ns(intervals, covered):
+    """Nanoseconds of ``intervals`` outside ``covered`` (sorted, disjoint ``(start, end)`` spans)."""
+    starts = [start for start, _ in covered]
+    missing = 0
+    for a, b in intervals:
+        hit, i = 0, max(0, bisect_right(starts, a) - 1)
+        while i < len(covered) and covered[i][0] < b:
+            hit += max(0, min(b, covered[i][1]) - max(a, covered[i][0]))
             i += 1
-        uncovered += (b - a) - covered
-    return uncovered
+        missing += (b - a) - hit
+    return missing
+
+
+def a37_episode(episode, trace, mapping, supports, notes):
+    """The episode with its GPU trace on the A37 ``supports``, translated into a clock of its own.
+
+    W1's reader re-snaps support seams within a float quantum that grows with the trace clock's
+    magnitude (``joulewise/align/power/windows.py:11-27`` and ``:66-76``): 494 ns at 2026 epochs,
+    2,931 ns at 9e9 s. A37 fixes the bound at 1000 ns, and the pin bypasses the reader
+    (``reduce_sol.py:347-363``). Translating the trace clock by the first A37 start is an exact
+    integer shift, and the mapping offset moves by the same amount. It brings the quantum to about
+    1 ns, below every seam A37 keeps, so the reader returns A37's partition. ``integrator``
+    checks that it does. Returns the episode, the translated trace, its supports and its mapping.
+    """
+    shift = supports[0][0]
+    domain = f"{trace.clock_domain}#a37"
+    moved = [[start - shift, end - shift] for start, end in supports]
+    translated = replace(trace, clock_domain=domain, t_ns=tuple(t - shift for t in trace.t_ns),
+                         notes=json.dumps({**notes, "sample_support_ns": moved}, sort_keys=True))
+    link = ClockMapping(domain, episode.clock_domain, (mapping.offset_ns if mapping is not None else 0) + shift,
+                        mapping.uncertainty_ns if mapping is not None else 0,
+                        mapping.method if mapping is not None else "a37_translation")
+    traces = tuple(translated if t is trace else t for t in episode.power_traces)
+    return (replace(episode, power_traces=traces, clock_mappings=(*episode.clock_mappings, link)),
+            translated, moved, link)
+
+
+def integrator(trace, mapping, episode_domain, supports):
+    """W1's own reconstruction of ``trace``, or ``None`` if it does not integrate exactly ``supports``.
+
+    ``attribution._Trace`` (``joulewise/align/attribution.py:133-300``) is what ``attribute_episode``
+    integrates: the reader's supports of the finite samples, mapped into the episode clock, then
+    spans in record order. A later start is clipped to the previous end (the earlier-ending window
+    owns shared time), and a gap becomes an interpolated span marked uncovered. Coverage and the
+    gross diagnostic are read from these spans, never from a separate union.
+    """
+    reconstruction = W1Reconstruction(trace, mapping, episode_domain)
+    offset = mapping.offset_ns if mapping is not None else 0
+    expected = tuple((start + offset, end + offset) for (start, end), value in zip(supports, trace.values)
+                     if math.isfinite(value))
+    return reconstruction if tuple(reconstruction.windows) == expected else None
 
 
 def _project(member, convention):
@@ -191,18 +230,26 @@ def _project(member, convention):
                                            "native record order")
     starts, ends = [start for start, _ in supports], [end for _, end in supports]
     snapped = snap_interior_starts(starts, ends)
-    a37 = [[start, end] for start, end in zip(starts, ends)]
-    snapped_trace = replace(trace, notes=json.dumps({**notes, "sample_support_ns": a37}, sort_keys=True))
-    on_a37 = replace(episode, power_traces=tuple(snapped_trace if t is trace else t for t in episode.power_traces))
+    on_a37, moved, shifted, link = a37_episode(episode, trace, mapping, list(zip(starts, ends)), notes)
+    reconstruction = integrator(moved, link, episode.clock_domain, shifted)
+    if reconstruction is None:
+        refuse("support_partition_mismatch", "W1's integrator would not integrate exactly the A37 supports")
     try:
         attribution = attribute_episode(on_a37, source=GPU[0], channel=GPU[1])
     except ValueError as error:
         raise Refusal("attribution_refused", name, f"GPU-rail attribution refused: {error}") from error
+    covered = [(span.start, span.end) for span in reconstruction.spans if not span.uncovered]
     owned = [segment for segment in attribution.segments if segment.turn is not None]
-    uncovered = uncovered_owned_ns(owned, a37, trace.values, mapping.offset_ns if mapping is not None else 0)
+    uncovered = uncovered_ns([(segment.start_ns, segment.end_ns) for segment in owned], covered)
     if uncovered:
         refuse("owned_time_uncovered", f"{uncovered} ns of owned time is uncovered after A37, which excludes "
                                        "the member (R21 A2(4)), but it is eligible")
+    # Owned time is covered, so the episode's uncovered time is unowned: disclosed, not excluded.
+    unowned_gap = uncovered_ns([(episode.start_ns, episode.end_ns)], covered)
+    # A2(3)'s estimator over the episode on exactly the integrated partition: no interpolated gap.
+    gross = math.fsum(span.integral(max(span.start, episode.start_ns), min(span.end, episode.end_ns))
+                      for span in reconstruction.spans
+                      if not span.uncovered and span.start < episode.end_ns and span.end > episode.start_ns)
     if len(episode.logged_turns()) != len(episode.turns):
         refuse("unlogged_turn", "an unlogged turn owns energy that no counts-logged row carries")
     energy = frozen.turn_energy_from_attribution(attribution)
@@ -227,7 +274,7 @@ def _project(member, convention):
     desk = sum(segment.energy.joules for segment in owned)
     if not math.isclose(measured, desk, rel_tol=DESK_RELATIVE_TOLERANCE, abs_tol=0.0):
         refuse("desk_formula_mismatch", "turn-owned row sum differs from the desk's turn_owned_j")
-    return Trajectory(name, episode.condition, tuple(rows), measured, desk, attribution.total.joules, snapped)
+    return Trajectory(name, episode.condition, tuple(rows), measured, desk, gross, snapped, unowned_gap)
 
 
 def project(member, *, convention="counts_logged"):
@@ -248,32 +295,95 @@ def screen(member, *, convention="counts_logged"):
     return None
 
 
-def exact_fit(model, rows):
-    """R21 A26: whether the fit resolves no residual variance, at the pinned fitter's own rank bar.
+def _householder_r(columns):
+    """The R factor of a Householder QR of ``columns`` (each a list over rows), in column order.
 
-    The fitter keeps a column only when its scaled QR remainder exceeds
-    ``eps * max(n, p) * the largest scaled column norm`` ("a column remainder at O(n*epsilon*||A||)
-    is information the floating-point fit cannot resolve", ``_frozen_residual.py:325-327`` and
-    ``:356-358``). The same bar on the energy column appended to the identified design: the fit is
-    exact when ``||y - X b|| <= EXACT_FIT_TOLERANCE * max(n, k + 1) * M * max|y|``, with ``M`` the
-    largest norm of the columns of ``[X_k | y]``, each scaled by its largest magnitude. A literal
-    zero residual is the special case. An exact fit's variance is roundoff, so its score is not a
-    measurement (Sol gate AMB-03: integer energies ``P + 2D`` fit exactly yet left a variance near
-    1e-27 and a finite score near -1e15).
+    The pinned fitter's own reflection step (``_frozen_residual.py:360-375``): a normalized
+    Householder vector and ``fsum`` projections. A zero column leaves a zero diagonal.
+    """
+    a = [list(column) for column in columns]
+    p = len(a)
+    r = [[0.0] * p for _ in range(p)]
+    for k in range(p):
+        v = a[k][k:]
+        norm = math.sqrt(frozen._dot(v, v))
+        if norm == 0.0:
+            continue
+        diagonal = -math.copysign(norm, v[0])
+        v[0] -= diagonal
+        vnorm = math.sqrt(frozen._dot(v, v))
+        v = [value / vnorm for value in v]
+        r[k][k] = diagonal
+        for j in range(k + 1, p):
+            projection = 2 * math.fsum(u * w for u, w in zip(v, a[j][k:]))
+            a[j][k:] = [w - projection * u for u, w in zip(v, a[j][k:])]
+            r[k][j] = a[j][k]
+    return r
+
+
+def condition_bound(r):
+    """``||R||_F ||R^-1||_F`` for an upper-triangular ``R``: kappa_2(R) <= this <= k kappa_2(R).
+
+    ``inf`` when a diagonal is zero.
+    """
+    k = len(r)
+    if any(r[i][i] == 0.0 for i in range(k)):
+        return math.inf
+    inverse = []
+    for column in range(k):
+        z = [0.0] * k
+        for i in reversed(range(k)):
+            z[i] = (float(i == column) - math.fsum(r[i][j] * z[j] for j in range(i + 1, k))) / r[i][i]
+        inverse.append(z)
+    return (math.sqrt(math.fsum(value * value for line in r for value in line))
+            * math.sqrt(math.fsum(value * value for z in inverse for value in z)))
+
+
+def exact_fit(model, rows):
+    """R21 A26: whether the fit's residual is indistinguishable from zero at working precision.
+
+    LEAD PROPOSAL, Mythos confirms (Sol gate AMB-03 and its round-2 near-collinear witness). Let
+    ``X`` be the identified design columns of the training rows and ``y`` their energies, each
+    column and ``y`` scaled by its largest magnitude, as the fitter scales them; ``n`` rows, ``k``
+    columns. Then:
+
+    1. The pinned fitter solves by Householder QR, which is backward stable: its solution is the
+       exact least-squares solution for data perturbed columnwise by at most
+       ``gamma = n (k + 1) u``, with ``u = EXACT_FIT_TOLERANCE``, the unit roundoff (Higham,
+       *Accuracy and Stability of Numerical Algorithms*, 2nd ed., Thm 19.4 and Section 20.2).
+    2. A relative perturbation ``gamma`` of ``X`` and ``y`` moves the least-squares residual by at
+       most ``(1 + 2 kappa) gamma ||y||``, with ``kappa`` the condition number of ``X`` (Higham
+       Thm 20.1; Wedin). For an exact fit (residual zero) the computed residual is therefore
+       bounded by that quantity. So is the error in reconstructing ``y - X b`` from
+       near-collinear coefficients, because ``||X|| ||b|| <= kappa ||y||`` there.
+    3. Hence a residual within ``(1 + 2 kappa) n (k + 1) u ||y||`` cannot be told from zero.
+       The data are consistent with an exact fit, and any variance the fitter reports is
+       roundoff (Sol's 24-row ``y = 100 + D - P`` fit: exact rational RSS 0, a variance near
+       3e-24, and a score near 3e13).
+
+    The residual tested is the orthogonal remainder of ``y`` after the same Householder
+    reflections as ``X``: ``|R[k][k]|`` of the augmented ``[X | y]``, which is stable. ``kappa`` is
+    bounded above by ``||R||_F ||R^-1||_F`` from the same ``R`` (``condition_bound``). The bound
+    errs toward an exact fit, so toward a held score and never a spurious finite one. A literal
+    zero residual is the special case. On that witness, round 2's bar (the fitter's rank bar,
+    without ``kappa``: ``2.6e-14``) sat below the ``6.1e-14`` residual it reconstructed from
+    ``y - X b``, so the witness scored. This bar is ``7.7e-10`` there, and the remainder is
+    ``2.2e-14``.
     """
     names, flags = model["names"], set(model["flags"])
     kept = [j for j, name in enumerate(names) if f"unidentified_column:{name}" not in flags]
     designs = [residual.design_row(row) for row in rows]
-    energy = [row["energy_j"] for row in rows]
-    remainder = [y - frozen._dot(x, model["coef"]) for x, y in zip(designs, energy)]
-    norms = []
-    for column in [[x[j] for x in designs] for j in kept] + [energy]:
+    columns = [[x[j] for x in designs] for j in kept] + [[row["energy_j"] for row in rows]]
+    scaled = []
+    for column in columns:
         scale = max((abs(value) for value in column), default=0.0)
-        if scale:
-            scaled = [value / scale for value in column]
-            norms.append(math.sqrt(frozen._dot(scaled, scaled)))
-    bar = EXACT_FIT_TOLERANCE * max(len(rows), len(kept) + 1) * max(norms, default=0.0)
-    return math.sqrt(frozen._dot(remainder, remainder)) <= bar * max((abs(y) for y in energy), default=0.0)
+        scaled.append([value / scale for value in column] if scale else list(column))
+    r = _householder_r(scaled)
+    k = len(kept)
+    kappa = condition_bound([line[:k] for line in r[:k]])
+    remainder = abs(r[k][k])
+    bar = EXACT_FIT_TOLERANCE * len(rows) * (k + 1) * (1 + 2 * kappa) * math.sqrt(frozen._dot(scaled[k], scaled[k]))
+    return remainder <= bar
 
 
 def _undefined_cause(model, prediction, rows):
@@ -325,7 +435,7 @@ def score_group(trajectories):
             "cause": cause,
             "raw_score": score, "measured_j": target.measured_j, "desk_owned_j": target.desk_owned_j,
             "gross_episode_j": target.gross_episode_j, "turns": len(target.rows),
-            "seams_snapped": target.seams_snapped,
+            "seams_snapped": target.seams_snapped, "uncovered_unowned_ns": target.uncovered_unowned_ns,
             "diagnostic_half_widths_j": [row["diagnostic_half_width_j"] for row in target.rows],
             "model": model, **{key: prediction[key] for key in (
                 "predicted_j", "prediction_sd_j", "residual_j", "denominator_j",
@@ -410,5 +520,5 @@ a4_scores.screen = screen_groups
 
 
 __all__ = ["SCHEMA", "EXACT_FIT_TOLERANCE", "INTERIOR_SEAM_NS", "REFUSAL_CODES", "Refusal", "Trajectory",
-           "a4_scores", "exact_fit", "native_supports", "project", "score_group", "score_groups", "screen",
-           "screen_groups", "snap_interior_starts", "uncovered_owned_ns"]
+           "a37_episode", "a4_scores", "condition_bound", "exact_fit", "integrator", "native_supports", "project",
+           "score_group", "score_groups", "screen", "screen_groups", "snap_interior_starts", "uncovered_ns"]

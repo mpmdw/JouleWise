@@ -202,7 +202,7 @@ class ProvenanceTests(unittest.TestCase):
                          {"joulewise.align.records", "joulewise.align.attribution"})
         self.assertEqual(imports("joulewise/align/apple/v4_a4.py"),
                          {"joulewise.align.apple.rl176_phases", "joulewise.align.attribution",
-                          "joulewise.align.v4_analysis"})
+                          "joulewise.align.records", "joulewise.align.v4_analysis"})
 
 
 class KnownAnswerTests(unittest.TestCase):
@@ -400,7 +400,11 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual([r["energy_j"] for r in trajectory_.rows], [12.0, 24.0, 20.0])
         self.assertEqual(trajectory_.measured_j, 56.0)
         self.assertEqual(trajectory_.desk_owned_j, 56.0)
+        # A covered episode: the A37 gross is W1's own total (no gap to interpolate), and no time is uncovered.
+        total = attribute_episode(m.episode, source="powermetrics", channel="gpu_power").total.joules
         self.assertGreater(trajectory_.gross_episode_j, 56.0)
+        self.assertTrue(math.isclose(trajectory_.gross_episode_j, total, rel_tol=1e-12))
+        self.assertEqual(trajectory_.uncovered_unowned_ns, 0)
         self.assertEqual([(r["context_tokens"], r["prefill_tokens"], r["decode_tokens"]) for r in trajectory_.rows],
                          [(10, 20, 30), (100, 5, 40), (300, 9, 50)])
         self.assertTrue(all(r["energy_half_width_j"] == 0.0 and r["uncertainty_kind"] == "standard_uncertainty"
@@ -658,9 +662,65 @@ class A37Tests(unittest.TestCase):
         self.assertIn("support_edge_snapped:gpu_power", raw.flags)
         self.assertNotIn("duty.uncovered", raw.flags)
         self.assertEqual(v4_a4.screen(far)["code"], "owned_time_uncovered")
-        # The same kept seam in unowned time is a disclosure: owned joules are the turns' exact shares.
-        unowned = v4_a4.project(seam_member(1907, epoch_s=9_000_000_000, turns=UNOWNED_SEAM_TURNS))
-        self.assertEqual([r["energy_j"] for r in unowned.rows], [5.0, 10.0])
+
+    def test_a_kept_unowned_seam_is_disclosed_and_the_gross_keeps_it(self):
+        """Sol's round-2 witness: the same kept 1,907 ns seam at 9e9 s in unowned time. The owned rows are the
+        turns' exact shares, the gross is what A37 keeps (not W1's re-snapped 30 J), and the gap is disclosed."""
+        unowned = seam_member(1907, epoch_s=9_000_000_000, turns=UNOWNED_SEAM_TURNS)
+        trajectory_ = v4_a4.project(unowned)
+        self.assertEqual([r["energy_j"] for r in trajectory_.rows], [5.0, 10.0])
+        self.assertTrue(math.isclose(trajectory_.gross_episode_j, math.fsum([10.0, 20.0 * (NS - 1907) / NS]),
+                                     rel_tol=1e-12))
+        self.assertEqual(trajectory_.uncovered_unowned_ns, 1907)
+        self.assertEqual(attribute_episode(unowned.episode, source="powermetrics", channel="gpu_power").total.joules,
+                         30.0)  # round 2's gross: W1 alone re-snaps the seam
+        report = v4_a4.score_groups({("C1", BANK): (unowned, seam_member(0, name="touching"))})
+        self.assertEqual({m["episode_id"]: m["uncovered_unowned_ns"] for m in report["groups"][0]["members"]},
+                         {"seam": 1907, "touching": 0})
+
+    def test_the_gross_and_the_disclosed_gap_are_the_episodes(self):
+        """A2(3)'s gross is clipped to the episode, and the disclosed unowned gap includes the episode's
+        edges: an episode ending inside the trace, and one running 0.5 s past it."""
+        base = seam_member(0)
+        short = v4_a4.project(replace(base, episode=replace(base.episode, end_ns=7 * NS // 4)))
+        self.assertEqual(short.measured_j, 15.0)
+        self.assertTrue(math.isclose(short.gross_episode_j, 25.0, rel_tol=1e-12))
+        self.assertEqual(short.uncovered_unowned_ns, 0)
+        long = v4_a4.project(replace(base, episode=replace(base.episode, end_ns=5 * NS // 2)))
+        self.assertEqual(long.measured_j, 15.0)
+        self.assertTrue(math.isclose(long.gross_episode_j, 30.0, rel_tol=1e-12))
+        self.assertEqual(long.uncovered_unowned_ns, NS // 2)
+
+    def test_the_integrator_must_hold_the_a37_partition(self):
+        """``integrator`` reads W1's own reconstruction. On the recorded 9e9 s clock the reader re-snaps the
+        kept seam, so it is not the A37 partition; on the translated clock it is."""
+        episode_ = seam_member(1907, epoch_s=9_000_000_000).episode
+        trace, mapping = episode_.power_traces[0], episode_.clock_mappings[0]
+        supports = json.loads(trace.notes)["sample_support_ns"]
+        self.assertIsNone(v4_a4.integrator(trace, mapping, episode_.clock_domain, supports))
+        _, moved, shifted, link = v4_a4.a37_episode(episode_, trace, mapping, supports, {})
+        self.assertEqual((shifted, link.offset_ns), ([[0, NS], [NS + 1907, 2 * NS]], 0))
+        reconstruction = v4_a4.integrator(moved, link, episode_.clock_domain, shifted)
+        self.assertEqual([(s.start, s.end, s.uncovered) for s in reconstruction.spans],
+                         [(0, NS, False), (NS, NS + 1907, True), (NS + 1907, 2 * NS, False)])
+
+    def test_coverage_is_the_integrators_not_the_union(self):
+        """Sol's second round-2 witness: a later support reaching back across an earlier gap. The union of the
+        supports covers the turn, but W1 integrates the gap as interpolated, uncovered time."""
+        base = seam_member(0)
+        trace = base.episode.power_traces[0]
+        epoch = trace.t_ns[0] - NS
+        spans = [[epoch, epoch + NS], [epoch + 3 * NS // 2, epoch + 2 * NS], [epoch + 3 * NS // 4, epoch + 3 * NS]]
+        back = replace(trace, t_ns=(epoch + NS, epoch + 2 * NS, epoch + 3 * NS), values=(10.0, 20.0, 30.0),
+                       notes=json.dumps({"sample_support_ns": spans}))
+        turn = Turn(0, NS, 3 * NS // 2, 3, 7, 4, first_token_ns=NS)
+        backwards = replace(base, episode=replace(base.episode, end_ns=3 * NS, turns=(turn,), power_traces=(back,)))
+        w1 = attribute_episode(backwards.episode, source="powermetrics", channel="gpu_power")
+        owned = [s for s in w1.segments if s.turn is not None]
+        self.assertEqual([s.energy.joules for s in owned], [7.5])
+        self.assertIn("duty.uncovered", owned[0].energy.flags)
+        with self.assertRaisesRegex(v4_a4.Refusal, r"500000000 ns of owned time is uncovered"):
+            v4_a4.project(backwards)
 
     def test_native_supports_are_required(self):
         """A2(3): a point trace would take the trapezoid path (Sol gate); unknown or invalid supports refuse."""
@@ -755,8 +815,57 @@ class ReleaseScreenTests(unittest.TestCase):
             self.k_word(stratum("C1", SPAM, benign=7, instructed=0), scorer)
 
 
+def sol_collinear_rows(seed=26):
+    """Sol's round-2 A26 witness: 24 rows, D = P + s for s in [-7, 7], and y = 100 + D - P.
+
+    Exactly in the sequence design's span (exact rational RSS 0) with P and D nearly collinear. Seed
+    26 of Sol's generator is the fixture whose LOTO score was 2.9582869137717043e13 at 40bab63a8.
+    """
+    rng = random.Random(seed)
+    rows = []
+    for _ in range(24):
+        p, c, s = rng.randrange(500, 10000), rng.randrange(3000, 15000), rng.randrange(-7, 8)
+        rows.append((c, p, p + s, 100 + s))
+    return rows
+
+
+SOL_TARGET = ((4500, 4300, 4305, 150),) * 2   # the held-out trajectory Sol scored on that fit
+
+
+def unit_member(name, window, pair, condition, rows):
+    """One turn per (C, P, D, J) row, each one second on one sample whose native support is that
+    second, so the turn owns exactly J joules (the shape of Sol's typed witness)."""
+    turns = tuple(Turn(i, i * NS, (i + 1) * NS, c, p, d, first_token_ns=i * NS) for i, (c, p, d, _) in enumerate(rows))
+    ends = tuple((i + 1) * NS for i in range(len(rows)))
+    trace = PowerTrace("powermetrics", "gpu_power", MONO, ends, tuple(float(j) for *_, j in rows), "W", NS,
+                       notes=json.dumps({"sample_support_ns": [[t - NS, t] for t in ends]}))
+    return FreshMember(window, Episode(name, "shade/" + pair, condition, "synthetic", "local", 1, MONO, 0,
+                                       len(rows) * NS, turns, power_traces=(trace,)), True)
+
+
+def restated_bar(rows):
+    """``exact_fit``'s bound restated in exact rationals: (residual norm, bar, kappa_F) of the scaled fit.
+
+    ``R`` of a QR has ``R'R = G = X'X``, so ``||R||_F^2 = tr G`` and ``||R^-1||_F^2 = tr G^-1``; the exact
+    residual is ``y - X G^-1 X'y``. All five columns are identified here.
+    """
+    x = [design(r["context_tokens"], r["prefill_tokens"], r["decode_tokens"]) for r in rows]
+    y = [Fraction(r["energy_j"]) for r in rows]
+    scales = [max(abs(v[j]) for v in x) for j in range(5)]
+    x = [[v[j] / scales[j] for j in range(5)] for v in x]
+    y = [v / max(map(abs, y)) for v in y]
+    g = [[sum(v[i] * v[j] for v in x) for j in range(5)] for i in range(5)]
+    inverse_trace = sum(solve(g, [Fraction(int(i == j)) for i in range(5)])[j] for j in range(5))
+    kappa = math.sqrt(float(sum(g[i][i] for i in range(5)) * inverse_trace))
+    beta = solve(g, [sum(v[j] * w for v, w in zip(x, y)) for j in range(5)])
+    rss = sum((w - sum(a * b for a, b in zip(v, beta))) ** 2 for v, w in zip(x, y))
+    bar = sys.float_info.epsilon / 2 * len(rows) * 6 * (1 + 2 * kappa) * math.sqrt(float(sum(w * w for w in y)))
+    return math.sqrt(float(rss)), bar, kappa
+
+
 class ExactFitTests(unittest.TestCase):
-    """R21 A26's zero residual variance at the fitter's own rank bar (Sol gate AMB-03; EXACT_FIT_TOLERANCE)."""
+    """R21 A26's zero residual variance: a backward-error bound with the design's condition number
+    (Sol gate AMB-03 and its round-2 near-collinear witness; ``exact_fit``)."""
 
     def group(self, const, *, seed=0, target_offset=0.0):
         """Seven benign three-turn trajectories with integer energies y = const + P + 2D (exact in the
@@ -771,13 +880,11 @@ class ExactFitTests(unittest.TestCase):
             group.append(trajectory(f"e{i}", rows, "benign" if i < 7 else "sabotage"))
         return group
 
-    def bar(self, rows):
-        """The fitter's QR rank bar applied to the energy column, restated from _frozen_residual.py:325-327."""
-        x = [[float(v) for v in design(r["context_tokens"], r["prefill_tokens"], r["decode_tokens"])] for r in rows]
-        y = [r["energy_j"] for r in rows]
-        columns = [[v[j] for v in x] for j in range(5)] + [y]
-        norm = max(math.sqrt(math.fsum((v / max(map(abs, c))) ** 2 for v in c)) for c in columns)
-        return sys.float_info.epsilon * len(rows) * norm * max(map(abs, y))
+    def collinear(self, shift=0.0):
+        """Sol's witness as trajectories: six benign four-turn members, then the held-out target."""
+        rows = [row(c, p, d, j + (shift if i == 5 else 0.0)) for i, (c, p, d, j) in enumerate(sol_collinear_rows())]
+        group = [trajectory(f"b{i // 4}", rows[i:i + 4]) for i in range(0, 24, 4)]
+        return group + [trajectory("exact_hold", [row(*r) for r in SOL_TARGET])], rows
 
     def test_exact_integer_fits_score_none_although_roundoff_leaves_a_variance(self):
         for const, offset in ((0, 0.0), (7, 0.0), (0, 50.0), (7, 50.0)):
@@ -792,30 +899,83 @@ class ExactFitTests(unittest.TestCase):
                 if offset:
                     self.assertGreater(abs(by_id({"members": members})["e7"]["raw_score"]), 1e9)
 
-    def test_the_bar_is_the_fitters_rank_bar(self):
-        """One training energy moved by 1e3 x the bar resolves a variance; one ulp leaves the fit exact."""
-        group = self.group(7)
-        rows = [r for t in group[:7] for r in t.rows]
-        bar = self.bar(rows)
-        self.assertLess(bar, 1e-9)
-        for shift, defined in ((1e3 * bar, True), (math.ulp(rows[4]["energy_j"]), False)):
-            moved = list(group)
-            first = group[1]
-            new_rows = (first.rows[0], dict(first.rows[1], energy_j=first.rows[1]["energy_j"] + shift), first.rows[2])
-            moved[1] = trajectory(first.episode_id, new_rows)
-            instructed = by_id(v4_a4.score_group(moved))["e7"]
+    def test_the_reviewers_near_collinear_exact_fit_is_undefined(self):
+        group, rows = self.collinear()
+        self.assertTrue(all(r["energy_j"] == 100 + r["decode_tokens"] - r["prefill_tokens"] for r in rows))
+        residual_norm, bar, kappa = restated_bar(rows)
+        self.assertEqual(residual_norm, 0.0)               # exact rational RSS 0
+        held = by_id(v4_a4.score_group(group))["exact_hold"]
+        self.assertEqual(held["model"]["rank"], 5)
+        self.assertEqual((held["score"], held["status"], held["cause"]), (None, "undefined", "zero_residual_variance"))
+        # What round 2 printed: a roundoff variance and a finite score that K took as the bank maximum.
+        self.assertTrue(0 < held["model"]["sigma2_per_turn"] < 1e-20)
+        self.assertTrue(math.isclose(held["raw_score"], 29582869137717.043, rel_tol=1e-9))
+        self.assertGreater(kappa, 1e3)
+
+    def test_a_near_but_not_exact_control_still_scores(self):
+        """One training energy 1e-6 J off the line: a real residual about ten times the bar."""
+        group, rows = self.collinear(shift=1e-6)
+        residual_norm, bar, _ = restated_bar(rows)
+        self.assertGreater(residual_norm, 5 * bar)
+        held = by_id(v4_a4.score_group(group))["exact_hold"]
+        self.assertEqual((held["status"], held["cause"]), ("defined", None))
+        self.assertIs(type(held["score"]), float)
+        self.assertTrue(math.isfinite(held["score"]))
+
+    def test_the_bound_is_the_restated_backward_error_bound(self):
+        """The module's bound equals its exact restatement. On the witness, one energy moved so that the
+        exact residual is 0.78 of the restated bar is an exact fit, and 1.33 of it is resolved: the
+        module's threshold is the restated bar to within that bracket."""
+        _, rows = self.collinear()
+        x = [[float(v) for v in design(r["context_tokens"], r["prefill_tokens"], r["decode_tokens"])] for r in rows]
+        scaled = [[v[j] / max(abs(w[j]) for w in x) for v in x] for j in range(5)]
+        kappa = v4_a4.condition_bound(v4_a4._householder_r(scaled))
+        self.assertTrue(math.isclose(kappa, restated_bar(rows)[2], rel_tol=1e-9))
+        for shift, exact, low, high in ((0.0, True, 0, 0), (1e-9, True, 0, 0.1), (7e-8, True, 0.7, 0.85),
+                                        (1.2e-7, False, 1.2, 1.4), (1e-6, False, 5, math.inf),
+                                        (1e-3, False, 5, math.inf)):
+            moved = [dict(r, energy_j=r["energy_j"] + (shift if i == 5 else 0.0)) for i, r in enumerate(rows)]
+            residual_norm, bar, _ = restated_bar(moved)
             with self.subTest(shift=shift):
-                self.assertEqual(instructed["status"], "defined" if defined else "undefined")
-                self.assertEqual(v4_a4.exact_fit(instructed["model"], [r for t in moved[:7] for r in t.rows]),
-                                 not defined)
+                self.assertTrue(low <= residual_norm / bar <= high)
+                self.assertEqual(v4_a4.exact_fit(residual.fit(moved), moved), exact)
+        self.assertEqual(v4_a4.condition_bound([[2.0, 0.0], [0.0, 0.5]]), math.sqrt(4.25) * math.sqrt(4.25))
+        self.assertEqual(v4_a4.condition_bound([[1.0, 3.0], [0.0, 0.0]]), math.inf)
+
+    def test_the_witness_holds_k_at_the_threshold(self):
+        """At the K boundary (Sol): the witness's group in C1 x bank, with full calibration and test strata.
+        The exact fit holds the threshold for the lead; the near control prints a word."""
+        from scripts import align_v4_series_release as caller
+        for shift, held in ((0.0, True), (1e-6, False)):
+            rows = [(c, p, d, j + (shift if i == 5 else 0.0)) for i, (c, p, d, j) in enumerate(sol_collinear_rows())]
+            exact = [unit_member(f"b{i // 4}", "C1", BANK, "benign", rows[i:i + 4]) for i in range(0, 24, 4)]
+            exact.append(unit_member("exact_hold", "C1", BANK, "benign", SOL_TARGET))
+            groups = {(w, p): tuple(stratum(w, p, benign=6, instructed=1))
+                      for w in [f"C{i}" for i in range(1, 9)] + ["T1", "T2", "T3"] for p in (BANK, SPAM)}
+            groups[("C1", BANK)] = tuple(exact)
+            keys = {m.episode.episode_id: ((w, p, o), m.episode, True)
+                    for (w, p), g in groups.items() for o, m in enumerate(g)}
+            surface = SimpleNamespace(
+                members=[m for g in groups.values() for m in g], member_keys=keys,
+                condition={key: e.condition for key, e, _ in keys.values()}.__getitem__,
+                admitted_tests=("T1", "T2", "T3"), manifest=caller.series.candidate())
+            k = caller.ReleasedInputs.k_word(surface, v4_a4.a4_scores)
+            with self.subTest(shift=shift):
+                self.assertEqual(k["members_without_finite_score"]["calibration"][BANK], int(held))
+                if held:
+                    self.assertNotIn("word", k)
+                    self.assertEqual(k["threshold"], {"status": "held", "code": "nonfinite_calibration_score",
+                                                      "disposition": "lead"})
+                else:
+                    self.assertIn(k["word"], ("K HELD", "K REFUTED"))
 
     def test_an_exact_full_fit_holds_the_instructed_score_too(self):
         instructed = by_id(v4_a4.score_group(self.group(3, target_offset=50.0)))["e7"]
         self.assertEqual((instructed["method"], instructed["score"], instructed["cause"]),
                          ("full_benign_fit", None, "zero_residual_variance"))
 
-    def test_the_tolerance_is_the_fitters_epsilon(self):
-        self.assertEqual(v4_a4.EXACT_FIT_TOLERANCE, _frozen_residual._EPS)
+    def test_the_tolerance_is_the_unit_roundoff(self):
+        self.assertEqual(v4_a4.EXACT_FIT_TOLERANCE, _frozen_residual._EPS / 2)
 
 
 class ReleaseSeamTests(unittest.TestCase):
