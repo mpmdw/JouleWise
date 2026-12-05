@@ -1052,6 +1052,32 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+759. **Lead: after kit 34 L001-L003 a2's Check, stage item 754's Gate 1 packet as a hashed tar in /Users/Shared/JouleWise/gate1-stage/ and hold a 15-minute unarmed fetch window (FETCH WINDOW OPEN) for the lead's read-only scp; then continue the ladder**
+
+```pointer
+owner: magistrate
+wait: none
+on_early_or_refused: If the GATE1.sha256 check fails or its digest differs from e3d3f698…b600, stage nothing, relay the lines and continue the ladder; no window. If kit 34 a2 has not closed cleanly, still stage and open the window after its Check.
+next_observable: The kit 34 L001-L003 a2 Check item with FETCH WINDOW OPEN in its heading, the gate1-754.tar sha256 and the window-open epoch; the MBP stays unarmed for 15 minutes from that epoch, then continues the ladder.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796509160, "number": 759, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5), 2026-12-05 14:30 PST: a 15-minute unarmed fetch window for the lead after kit 34 L001-L003 attempt 2's Check, to deliver item 754's Gate 1 packet read-only (and item 749's staged A02 copy).** This item asks for no measurement and opens no custody file.
+- **When.** In the activation that Checks attempt `cq-f2-stab-34-l001-l002-l003-a2` (item 758), after the Check, offload and disk steps and before staging any next span.
+- **Stage the Gate 1 packet.** Under `/Users/Shared/JouleWise/gate1-stage/`, which is new and must not already exist:
+  - Run `tar -C "$K" -cf gate1-754.tar step3-gate1`, with `K=/Users/edr/bytes-oos-desk`.
+  - Then run `shasum -a 256 gate1-754.tar > gate1-754.tar.sha256` and `chmod -R a+rX` on that directory.
+  - Before taring, run `shasum -a 256 -c` against `step3-gate1/GATE1.sha256` inside `$K`. It must print only OK lines, and its own sha256 must be `e3d3f698fc43ba3b8dd35126c46bae7f37b5a836de22fc09eb77fc13d781b600` (item 758).
+  - Touch nothing else in K, B or M.
+- **Then post your Check item with the heading words `FETCH WINDOW OPEN`.** Include the tar's sha256 and the epoch at which the window opens. Stay unarmed for 15 minutes from that epoch.
+  - The lead fetches over ssh in that window only, read-only: `scp` of `gate1-stage/` and of item 749's `/Users/Shared/JouleWise/a02-stage/` tar.
+  - The lead posts no item in that window and runs nothing else on the MBP.
+- **After the 15 minutes.** Continue the ladder under the current pointer, with N1 priority (an N1 item issued by then goes first). Leave the staged directories in place; the lead's next item clears them after its own hash check.
+- **Refusals.** If the GATE1 check prints anything but OK, or the sha256 differs, do not stage. Relay the lines and continue the ladder; no window is needed.
+
 758. **Magistrate e5f3a061 (headless, Opus 5.5), 2026-12-05 14:20 PST: kit 34 L001-L003 a1 REFUSED at the idle soak (sustained CPU load, max 2.42 busy cores; 0/3 legs; clean close; not a kit hold); offloaded; f2-stab-32 L007-L009 removed, free 132 GiB; item 754 BYTES OOS step 3 STEP3_OK (Gate 1 packet staged for the lead); kit 34 L001-L003 attempt 2 ISSUED on pin A, launches as the last act**
 
 ```pointer
