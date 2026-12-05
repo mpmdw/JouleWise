@@ -1,0 +1,183 @@
+"""Exercise the desk and stage-1 readers with records from the pinned ctl writer."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import tarfile
+from unittest import TestCase
+from unittest.mock import patch
+
+from joulewise.cadence_looks import controls_dc_certificates as desk
+from joulewise.cadence_looks import controls_layout, controls_run, custody_pins
+from joulewise.cadence_looks.controls_book import ORIGIN
+from joulewise.cadence_looks.controls_inputs import make_inputs
+from tests.contracts.cadence_looks import look_path_driver as registrar
+from tests.git_fixture import init_git_fixture
+
+
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURE = Path(__file__).with_name("ctl_writer_fixture") / "inputs.tar.xz"
+SCHEMAS = ROOT / "docs/process/cadence/looks"
+RUNNER = "f45e22e4efa6b48dd05f099f39eb62246e324177"
+SPANS = (("cq-ctl-01-s01-a1", "563", "565"), ("cq-ctl-01-s02-a1", "568", "570"))
+LEG = "L001"
+RUN_ID = "cadence-cl-ctl-01-l001"
+
+
+def digest(raw):
+    return sha256(raw).hexdigest()
+
+
+def write(path, fields):
+    raw = (json.dumps(fields, indent=2, sort_keys=True) + "\n").encode()
+    path.write_bytes(raw)
+    return digest(raw)
+
+
+class WriterWorld:
+    def __init__(self, base):
+        self.base = base
+        with tarfile.open(FIXTURE) as fixture:
+            fixture.extractall(base, filter="data")
+        self.source = base / "spans"
+        self.private = base / "private"
+        self.private.mkdir(mode=0o700)
+        self.kit = base / "cl-ctl-01.issued.json"
+        self.book = base / "book"
+        self.book.mkdir()
+        init_git_fixture(self.book, "--quiet")
+        registrar.git(self.book, "remote", "add", "origin", ORIGIN)
+        self.leg = self.source / SPANS[0][0] / "legs" / LEG
+        self.runtime = self.leg / "runtime"
+
+    def pin(self):
+        text = []
+        span_args = []
+        for span, close, check in SPANS:
+            directory = self.source / span
+            manifest = self.base / (span + ".SHA256SUMS")
+            raw = "".join(f"{digest(path.read_bytes())}  ./{path.relative_to(directory).as_posix()}\n"
+                          for path in sorted(directory.rglob("*")) if path.is_file()).encode()
+            manifest.write_bytes(raw)
+            text.extend((f"{close}. **Synthetic close {span}**",
+                         f"{check}. **Synthetic Check {span} {digest(raw)}**"))
+            span_args.extend(("--span", span, close, check, str(manifest)))
+        self.history = "\n\n".join(text) + "\n"
+        (self.book / "RUN_STATE.md").write_text(self.history)
+        revision = registrar.commit(self.book, "Synthetic Checks")
+        self.common = ["--source", str(self.source), "--book", str(self.book), "--checks-commit", revision,
+                       "--runner-commit", RUNNER, "--out", str(self.private)]
+        return desk.run(["pins", *self.common, *span_args])
+
+    def certify_args(self):
+        pins = self.private / desk.PINS
+        return ["certify", *self.common, "--kit", str(self.kit), "--kit-sha256", digest(self.kit.read_bytes()),
+                "--pins", str(pins), "--pins-sha256", digest(pins.read_bytes())]
+
+    def update_runtime_member(self, member, fields):
+        updated_sha = write(self.runtime / member, fields)
+        terminal_path = self.runtime / "runtime_custody.json"
+        terminal = json.loads(terminal_path.read_bytes())
+        terminal["files"][member] = updated_sha
+        write(terminal_path, terminal)
+
+    def change_bundle(self, bundle):
+        record_path = self.leg / "leg_record.json"
+        record = json.loads(record_path.read_bytes())
+        record["result"]["bundle"] = bundle
+        write(record_path, record)
+        result = json.loads((self.runtime / "runtime_result.json").read_bytes())
+        result["bundle"] = bundle
+        self.update_runtime_member("runtime_result.json", result)
+
+
+class CtlWriterContractTests(TestCase):
+    def setUp(self):
+        # A test gets one temporary filesystem. Keep the path, ownership,
+        # mode and ACL checks and waive just the production device distinction.
+        volumes = patch.object(desk, "_volumes", lambda *_: None)
+        volumes.start()
+        self.addCleanup(volumes.stop)
+
+    def world(self):
+        scratch = TemporaryDirectory(prefix="ctl-writer-contract-")
+        self.addCleanup(scratch.cleanup)
+        return WriterWorld(Path(scratch.name).resolve())
+
+    def test_writer_spans_certify_and_build_stage1(self):
+        world = self.world()
+        self.assertRegex(world.pin(), r"^INPUT PINS spans=2 input_pins_sha256=[0-9a-f]{64}\n$")
+        summary = desk.run(world.certify_args())
+        self.assertIn("code.ok=12", summary)
+        self.assertIn("rail_anchor.bounded=12 rail_anchor.unknown=0", summary)
+
+        pins = custody_pins.load_pin_list((world.private / desk.PINS).read_bytes())
+        sources = make_inputs(world.source, world.private, world.kit.read_bytes(), pins["spans"], RUNNER).sources
+        self.assertEqual(len(sources.certificates), 12)
+        for leg, raw in sources.certificates.items():
+            self.assertEqual((world.private / desk.CERTIFICATES / f"{leg}.json").read_bytes(), raw)
+
+        snapshot = {role: (SCHEMAS / f"lm-ctl-01.{name}.schema.json").read_bytes()
+                    for role, name in (("stage1_schema", "stage1"), ("inventory_schema", "inputs"))}
+        fd, _ = controls_layout.open_directory(world.private)
+        try:
+            controls_run._build_stage(fd, sources, {"current_revision": "test", "committed": {"test": snapshot}})
+        finally:
+            os.close(fd)
+        stage = json.loads((world.private / "stage1.json").read_bytes())
+        inventory_raw = (world.private / "inputs.v1.json").read_bytes()
+        inventory = json.loads(inventory_raw)
+        self.assertEqual(stage["input_inventory_sha256"], digest(inventory_raw))
+        self.assertEqual(len(stage["legs"]), 12)
+        for leg_id, row in stage["legs"].items():
+            expected = f"cadence-cl-ctl-01-{leg_id.lower()}"
+            self.assertEqual(row["identity"][4], leg_id)
+            self.assertEqual(row["episode_id"], expected)
+            self.assertEqual(inventory["positions"][leg_id]["run_id"], expected)
+
+    def test_pins_refuse_wrong_origin_on_writer_world(self):
+        world = self.world()
+        registrar.git(world.book, "remote", "set-url", "origin", ORIGIN.removesuffix(".git"))
+        with self.assertRaisesRegex(controls_layout.GateRefusal, "INPUT_BINDING"):
+            world.pin()
+        self.assertFalse((world.private / desk.PINS).exists())
+
+    def test_certify_still_binds_budgeted_plan_to_runtime_spec(self):
+        world = self.world()
+        path = world.leg / "leg_record.json"
+        record = json.loads(path.read_bytes())
+        self.assertGreater(record["spec"]["budget_s"], 0)
+        record["spec"]["quiet_s"] += 1
+        write(path, record)
+        world.pin()
+        with self.assertRaisesRegex(controls_layout.GateRefusal, "INPUT_BINDING"):
+            desk.run(world.certify_args())
+
+    def test_certify_refuses_bound_malformed_bundle_names(self):
+        for run_id in (
+            "cadence-cl-ctl-01-L001",
+            "cadence-cl-ctl-01-l002",
+            "cadence-cl-ctl-01-l000",
+            "cadence-cl-ctl-01-l013",
+            "cadence-CL-ctl-01-l001",
+            "cadence-cl-ctl-01-l001-extra",
+        ):
+            with self.subTest(run_id=run_id):
+                world = self.world()
+                world.change_bundle("runs/" + run_id)
+                world.pin()
+                with self.assertRaisesRegex(controls_layout.GateRefusal, "ROSTER_IDENTIFIER"):
+                    desk.run(world.certify_args())
+
+    def test_certify_refuses_episode_case_alias_of_bound_bundle(self):
+        world = self.world()
+        member = f"runs/{RUN_ID}/outputs/align_episode.json"
+        episode = json.loads((world.runtime / member).read_bytes())
+        alias = "cadence-cl-ctl-01-L001"
+        episode.update(episode_id=alias, clock_domain=f"joulewise.monotonic:{alias}")
+        world.update_runtime_member(member, episode)
+        world.pin()
+        with self.assertRaisesRegex(controls_layout.GateRefusal, "ROSTER_IDENTIFIER"):
+            desk.run(world.certify_args())
