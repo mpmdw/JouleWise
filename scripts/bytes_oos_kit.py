@@ -239,7 +239,7 @@ def main():
     parser.add_argument("--measurement-root", required=True, type=Path)
     parser.add_argument("--roster", type=Path, default=oos.ROOT / oos.CONFIG / "roster.json")
     parser.add_argument("--inputs", type=Path, help="substitution, KV receipts with C4 pins, and registered sizing terms")
-    parser.add_argument("--check", action="store_true")
+    oos.add_commitment_options(parser)
     parser.add_argument("command", choices=("campaign", "packs", "verify-lineage"))
     args = parser.parse_args()
     root = args.measurement_root.resolve()
@@ -260,6 +260,8 @@ def main():
                     [row["revision"] for row in committed["models"]] == [model["revision"] for model in models],
                     "postcommitment_roster_change")
         oos.require(args.check, "postcommitment_kit_check_only")
+    elif not args.check:
+        oos.require_no_measurement(args.loop_root, args.sessions_root)
     if args.command == "campaign":
         oos.emit(root, campaign_files(models, generator, oos.read_json(root / generator.TEMPLATE)), check=args.check)
     else:

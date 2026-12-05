@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import bytes_oos_common as oos
 
 LEAF = r"(?:weight|bias|scales|biases)"
+MODEL_ROOT = Path("/Users/edr/jw_models")
 PREFIXES = ("backbone.", "model.language_model.", "language_model.model.", "language_model.", "model.")
 MODEL_LISTS = {
     "nemotron_h": (
@@ -255,9 +256,9 @@ def merged_manifest(builder, roster, substitution, evidence, config_keys):
             oos.hex_digest(digest)
         expected_kv = builder.kv_record(kv["after_prefill"], kv["after_last_token"])
         oos.require(all(kv[k] == value for k, value in expected_kv.items()), "kv_arithmetic")
-        pin = oos.runtime_pin(kv["runtime_pin"], model, kv["model_dir"])
-        oos.require(kv["runtime_pin"]["model_source"] == f"/Users/edr/jw_models/{model['repo']}",
-                    "C4_model_identity")
+        source = MODEL_ROOT / model["repo"]
+        pin = oos.runtime_pin(kv["runtime_pin"], model, source)
+        oos.require(kv["model_dir"] == str(source.resolve()), "C4_model_identity")
         w = whole_bytes(header["W_bytes"])
         r, cache = whole_bytes(header["R_bytes"]), whole_bytes(kv["KV_bytes"])
         added = header["additive_classification"]

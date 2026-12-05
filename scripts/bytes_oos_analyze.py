@@ -85,8 +85,8 @@ def capture_receipts(loop_root, stage_journal):
                                      r"(?:-n\d+)?(?:-a\d+)?(?:-smoke-\d+(?:-n\d+)?)?", sid),
                     "capture_receipt_binding")
         if kind == "smoke":
-            oos.require(receipt["smoke"] and re.fullmatch(
-                re.escape(path.parents[2].name) + r"(?:-a\d+)?-smoke-\d+(?:-n\d+)?", sid)
+            oos.require(receipt["smoke"] and sid == path.parents[2].name and re.fullmatch(
+                r"r\d+-" + re.escape(pack) + r"(?:-n\d+)?(?:-a\d+)?-smoke-\d+(?:-n\d+)?", sid)
                         and Path(receipt["smoke"]["smoke_dir"]).resolve() == path.parent,
                         "capture_receipt_binding")
         else:
@@ -353,6 +353,8 @@ def main():
         refusal = str(exc) if str(exc) in FIXED_REFUSALS else "input_refused"
     except storage_errors:
         refusal = "input_or_frozen_estimator_refused"
+    except KeyboardInterrupt:
+        raise
     except BaseException:
         refusal = "input_refused"
     if refusal is not None:
