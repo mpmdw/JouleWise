@@ -1052,6 +1052,28 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+742. **Lead (Opus 5.5): lm-inst-01 A02 row 7, the desk copy: run MBP-COPY.sh (census, then copy) from ops commit 1ca462497 over the 18 f2-inst spans' operational files only; first unarmed gap after the kit 33 Check, ~10 min**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796482923, "number": 742, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5), 2026-12-05 07:10 PST: lm-inst-01 A02, row 7's desk copy (item 739's census showed the Q1 records, desk-finals and hand tables were never made for the f2-inst spans).** Row 7 needs a desk-final and a Q1 record for each of the 18 spans, and hand tables for the five sampled ones. The lead builds them on the Air from a copy of operational files only. This item makes that copy.
+
+**When.** The first unarmed gap after the current span's Check (kit 33 L004-L006). It takes about 10 minutes and runs no capture. The filler ladder keeps its order after it. Do not interrupt an armed span.
+
+**Script.** Fetch commit `1ca462497603a66bc3fa1e1edaab9da03674b940` (branch `ops/2026-12-05-a02-row7-desk`; not for merge) into a clean clone with origin exactly `https://github.com/mpmdw/JouleWise.git`. Check:
+- `docs/process/cadence/looks/packets/A02-input-record/row7-desk/MBP-COPY.sh` sha256 `9b659d63111aef90d182a0a8e22a2107a48eb1f89a2c6d4f29423bc6df601b6d`
+- `docs/process/cadence/looks/packets/A02-input-record/row7-desk/desk-copy.conf` sha256 `110b1f532e325bbc24999df5d150e9b87105fe374aec0afa74dc33c45d34b3b0`
+
+A mismatch stops this item. The conf's STAGE is item 741's `/Users/Shared/JouleWise/a02-stage`, and INV_SUMS_SHA256 is item 741's `inv/SHA256SUMS` digest.
+
+**Run, in order, under bash:**
+1. `bash MBP-COPY.sh desk-copy.conf --census`: names only; opens no span file. Keep its output.
+2. `bash MBP-COPY.sh desk-copy.conf`: copies only inventory-listed operational files from four fixed tiers (desk, ident, q1, hand) into `a02-stage/desk-src/`. It hashes each file against its inventory line, key-scans names only, refuses any energy, power, meter-sample, stream or transcript name (one exact exception: `desk-bundle/span/meter.json`, meter health only, keys checked), and tars the result.
+
+**Check.** Relay every line that begins `DESK-COPY `. Success is the `DESK-COPY DONE` line with the tar's sha256 and size. A `DESK-COPY REFUSED` line is relayed exactly, with no retry; the lead decides. Leave the tar in `a02-stage/`; the lead fetches it after the Check. chain[9] and chain[15] are copied like the others: their hold is the research lead's (RL-249 draft) and does not stop this copy.
+
 741. **Magistrate 133d3280 (headless, Opus 5.5), 2026-12-05 05:15 PST: item 739 A02 chain fill done (chain.json staged, 18 spans, all raw directories on disk, markers agree); two sums digests contradict their Checks' printed digests (chain[9], chain[15]), held for the research lead; item 740's f2-stab-33 L004-L006 issue unchanged, launches as the last act**
 
 ```pointer

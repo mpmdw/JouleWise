@@ -4,6 +4,12 @@
   "open_items": [
     {
       "expires_epoch_s": null,
+      "item": 742,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": null,
       "item": 741,
       "owner": "magistrate",
       "status": "ISSUED"
