@@ -1,4 +1,8 @@
-"""Regenerate the frozen synthetic tree with runner f45e22e4e on PYTHONPATH."""
+"""Regenerate the frozen synthetic tree with runner f45e22e4e on PYTHONPATH.
+
+The runner modules legs.py, ctl.py and scripts/cadence_legs_runner.py are
+byte-identical at f45e22e4e and the recorded RUNNER, 043b972f9.
+"""
 import hashlib
 import json
 import math

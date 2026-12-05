@@ -25,6 +25,10 @@ MATPLOTLIB = importlib.util.find_spec("matplotlib") is not None
 BOUNDARIES = ("rails", "DC input", "rest")
 HEADINGS = ("Rails", "DC input", "Rest")
 LINES = {"bytes": "Active-bytes line", "resident": "Resident-size line", "time": "Time line"}
+FIT_REASON = "H1 requires complete fit cells"
+MOE_POINTS_REASON = "active or resident requires all three MoE points"
+NO_ANSWER_FIT = "No active-or-resident answer at this boundary (H1 requires complete fit cells)."
+NO_ANSWER_POINTS = "No active-or-resident answer at this boundary because fewer than three MoE models had a point."
 BOTH_TEXT = ("At this boundary the bytes line also underpredicts all three MoE models: "
              "each measured interval lay wholly below the resident-size envelope and wholly above the bytes envelope, "
              "so neither line predicts these models within the registered uncertainty.")
@@ -166,13 +170,54 @@ class BytesFigureInputsTest(unittest.TestCase):
                 self.assertFalse(both)
                 self.assertEqual([sum(tally) for tally in counts], [n] * 3)
                 variant = replace(analysis, panels=(replace(panel, moe_answer="missing", both_patterns=both,
-                                                            held_out=tuple(rows), moe_counts=counts), *analysis.panels[1:]))
-                self.assertNotIn(BOTH_TEXT, figures.figure_captions(variant)["bytes-h1"])
+                                                            held_out=tuple(rows), moe_counts=counts,
+                                                            moe_reason=MOE_POINTS_REASON), *analysis.panels[1:]))
+                caption = figures.figure_captions(variant)["bytes-h1"]
+                self.assertNotIn(BOTH_TEXT, caption)
+                self.assertIn(NO_ANSWER_POINTS, caption)
         with self.assertRaisesRegex(ValueError, "resident-first rule"):
             figures._moe_summary({**record, "answer": "mixed"}, panel.held_out)
         first, *remaining = record["misses"]
         with self.assertRaisesRegex(ValueError, "misses disagree"):
             figures._moe_summary({**record, "misses": [{**first, "resident_above": False}, *remaining]}, panel.held_out)
+
+    def test_missing_answer_prints_the_issued_reason(self):
+        # Review sol-review-pr1005r2-1204 R4: a boundary without an answer prints why, never "missing".
+        analysis = figures.load_analysis(FIXTURE, allow_synthetic=True)
+        rails, *others = analysis.panels
+        unworded = tuple(replace(row, word="unavailable", predictions={}) for row in rails.held_out)
+        cases = {
+            FIT_REASON: (replace(rails, moe_answer="missing", moe_reason=FIT_REASON, held_out=unworded,
+                                 both_patterns=False), NO_ANSWER_FIT),
+            MOE_POINTS_REASON: (replace(rails, moe_answer="missing", moe_reason=MOE_POINTS_REASON,
+                                        both_patterns=False), NO_ANSWER_POINTS),
+        }
+        for reason, (panel, sentence) in cases.items():
+            with self.subTest(reason=reason):
+                caption = figures.figure_captions(replace(analysis, panels=(panel, *others)))["bytes-h1"]
+                self.assertIn(sentence, caption)
+                self.assertNotIn("The registered MoE answer is missing", caption)
+                self.assertNotIn(BOTH_TEXT, caption)
+                if reason == FIT_REASON:
+                    self.assertIn("no H1 word", caption)
+                    self.assertNotIn("unavailable", caption.split("Held-out readings are ", 1)[1])
+        with self.assertRaisesRegex(ValueError, "unknown reason"):
+            figures.figure_captions(replace(analysis, panels=(replace(rails, moe_answer="missing"), *others)))
+        # The reason is read from the analysis output's MoE row.
+        for reason, sentence in ((MOE_POINTS_REASON, NO_ANSWER_POINTS), ("not an issued reason", None)):
+            with self.subTest(loaded=reason), tempfile.TemporaryDirectory() as temp:
+                moe = _read("moe.json")
+                (row,) = _selected(moe, "rails")
+                row.update(answer="missing", status="missing", reason=reason)
+                row.pop("misses", None)
+                _fixture_copy(Path(temp), moe=moe)
+                if sentence is None:
+                    with self.assertRaisesRegex(ValueError, "unknown reason"):
+                        figures.load_analysis(Path(temp), allow_synthetic=True)
+                    continue
+                loaded = figures.load_analysis(Path(temp), allow_synthetic=True)
+                self.assertEqual(loaded.panels[0].moe_reason, reason)
+                self.assertIn(sentence, figures.figure_captions(loaded)["bytes-h1"])
 
     def test_registered_coefficient_rounding_handles_half_width_carry(self):
         interval = figures.Interval(.21, .1101, .3099)

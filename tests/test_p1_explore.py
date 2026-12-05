@@ -46,7 +46,11 @@ def frozen_source(root, case):
     return source
 
 
-def packwide_fixture(root, shortfall=False):
+def primary_gross_rows(rows):
+    return [row for row in rows if (row["selection"], row["basis"]) == ("primary", "gross primary")]
+
+
+def packwide_fixture(root, shortfall=False, release_shaped=False):
     """Run in a subprocess with the frozen branch on the import path."""
     from joulewise import bytes_analysis as ba
 
@@ -56,14 +60,21 @@ def packwide_fixture(root, shortfall=False):
     ]
     manifest = {"models": model_specs, "synthetic": True}
     drift = {"test7_passed": True, "boundaries": {
-        boundary: {"families": {"gross": {"allowance_j": 0.1}}} for boundary in ba.BOUNDARIES}}
+        boundary: {"families": {"gross": {"allowance_j": 0.1}, "idle_subtracted": {"allowance_j": 0.12}}}
+        for boundary in ba.BOUNDARIES}}
+    groups = [("primary", "gross primary")]
+    if release_shaped:
+        groups += [("primary", "idle-subtracted secondary"), ("flagged-inclusive", "gross primary"),
+                   ("flagged-inclusive", "idle-subtracted secondary")]
 
     def pass_cells(divisor):
         rows = []
         for i, model in enumerate(model_specs):
             duration = 512 * (1, 2, 4, 8, 6, 5, 7, 11, 9, 3)[i]
             resident = (1, 3, 4, 12, 7, 11, 15, 17, 14.1, 17)[i]
-            scatter = 0 if i < 3 else 3 if i in (3, 8) else 0.8
+            scatter = 3 if i in (3, 8) else 0.8
+            if i < 3:
+                scatter = 3 if release_shaped else 0
             for pass_id in (1, 2):
                 center = 100 + 40 * (i + 1) + (11.5 if i == 3 else i % 3 if i > 3 else 0) + pass_id
                 records = []
@@ -74,37 +85,59 @@ def packwide_fixture(root, shortfall=False):
                             rest = 60 + 17 * i + i % 4 + (unit - 4.5) * scatter
                             records.append({
                                 "run_id": f"{stratum}-{unit}-{member}", "stratum": stratum, "unit_id": unit,
-                                "duration_s": duration, "rails_j": rails, "rails_anchor_j": 0.05,
+                                "duration_s": duration, "rails_j": rails, "rails_secondary_j": rails - 20,
+                                "rails_anchor_j": 0.05,
                                 "rails_interpolation_j": 0.07, "flags": [], "operative": {},
                                 "neg8_inputs": drift,
-                                "meter": {"gross_j": rails + rest, "phase_edge_j": 0.06,
-                                          "battery_gross_j": 0.0, "battery_phase_edge_j": 0.0,
+                                "meter": {"gross_j": rails + rest, "secondary_j": rails + rest - 45,
+                                          "phase_edge_j": 0.06, "battery_gross_j": 0.0,
+                                          "battery_secondary_j": 0.0, "battery_phase_edge_j": 0.0,
                                           "offset_bound_j": 0.01, "offset_sensitivity_w": 0.03},
                             })
-                for boundary in ba.BOUNDARIES:
-                    base = {**model, "pass_id": pass_id, "session_id": f"synthetic-pass-{pass_id}",
-                            "boundary": boundary, "basis": "gross primary", "selection": "primary",
-                            "bytes": i + 1, "resident": resident}
-                    if shortfall and i == 8 and boundary == "rest" and pass_id == 2:
-                        rows.append({**base, "status": "unavailable", "reason": "synthetic pass refusal"})
-                    else:
-                        rows.append({**base, **ba._phase_cell(records, [], records, boundary, False,
-                                                               h1_family=divisor)})
+                for selection, basis in groups:
+                    secondary = basis == "idle-subtracted secondary"
+                    for boundary in ba.BOUNDARIES:
+                        base = {**model, "pass_id": pass_id, "session_id": f"synthetic-pass-{pass_id}",
+                                "boundary": boundary, "basis": basis, "selection": selection,
+                                "bytes": i + 1, "resident": resident}
+                        if shortfall and (i, pass_id, boundary) == (8, 2, "rest"):
+                            cell = {"status": "unavailable", "reason": "synthetic pass refusal"}
+                        elif release_shaped and (i == 9 or (i, pass_id, boundary) == (5, 2, "DC input")):
+                            cell = {"status": "missing", "reason": "withheld rows missing",
+                                    "unavailable_runs": [], "flags": ["bytes.withheld_missing"]}
+                        else:
+                            cell = ba._phase_cell(records, [], records, boundary, secondary, h1_family=divisor)
+                        rows.append({**base, **cell})
         return rows
 
-    def evaluate(divisor):
+    def evaluate(divisor, predictions_dir=None):
         points = ba.combine_passes(pass_cells(divisor))
-        frozen = ba.frozen_predictions([p for p in points if p["role"] == "fit"], manifest)
+        fit = [p for p in points if p["role"] == "fit"]
+        heldout = [p for p in points if p["role"] == "heldout"]
+        frozen = ba.frozen_predictions(fit, manifest)
+        if predictions_dir is not None:
+            ba.write_predictions(predictions_dir, frozen)
+            frozen, _ = ba.read_predictions(predictions_dir / "predictions.json", manifest)
+        # The heldout writer carries pass flags and labels fully missing points.
+        for point in heldout:
+            missing = [row for row in point["passes"] if row["status"] == "missing"]
+            if missing:
+                point["flags"] = ["bytes.withheld_missing"]
+                if len(missing) == len(point["passes"]):
+                    point.update(status="missing", reason="withheld rows missing")
+        points = frozen["fit_points"] + heldout
         return points, ba.evaluate(points, frozen)
 
     h1_size = ba.h1_checks(manifest)
-    points, registered = evaluate(h1_size)
+    points, registered = evaluate(h1_size, root / "predictions" if release_shaped else None)
     families = [{k: row[k] for k in ("selection", "basis", "boundary", "n", "k")}
                 for row in registered["h2"] if row["analysis"] == "primary"]
-    divisor = sum(h1_size + row["k"] for row in families)
+    divisor = 3 * h1_size + sum(row["k"] for row in primary_gross_rows(families))
+    # Rebuild from the synthetic run rows at the wider divisor as the oracle.
     widened_points, widened = evaluate(divisor)
-    rails = {p["model"]: p["power"] for p in widened_points if p["boundary"] == "rails"}
-    widened["h2"] = {boundary: ba.h2([p for p in widened_points if p["boundary"] == boundary],
+    available = [p for p in primary_gross_rows(widened_points) if p["status"] == "computed"]
+    rails = {p["model"]: p["power"] for p in available if p["boundary"] == "rails"}
+    widened["h2"] = {boundary: ba.h2([p for p in available if p["boundary"] == boundary],
                                       rails, boundary=boundary, family_size=divisor)["primary_intervals"]
                      for boundary in ba.BOUNDARIES}
     write_json(root / "manifest.json", manifest)
@@ -458,14 +491,14 @@ class PackwideTests(unittest.TestCase):
         self.source = frozen_source(self.root, self)
         self.markdown = self.root / "table.md"
 
-    def fixture(self, shortfall=False):
+    def fixture(self, shortfall=False, release_shaped=False):
         subprocess.run([sys.executable, "-B", "-c", """
 from pathlib import Path
 import sys
 sys.path[:0] = sys.argv[1:3]
 from tests.test_p1_explore import packwide_fixture
-packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True')
-""", str(self.source), str(ROOT), str(self.root), str(shortfall)], cwd=self.root, check=True)
+packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True', release_shaped=sys.argv[5] == 'True')
+""", str(self.source), str(ROOT), str(self.root), str(shortfall), str(release_shaped)], cwd=self.root, check=True)
 
     def cli(self):
         return subprocess.run([sys.executable, "-B", str(SCRIPT), "x5-packwide", str(self.root),
@@ -484,6 +517,10 @@ packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True')
         registered = {name: json.loads((self.root / f"{name}.json").read_text())
                       for name in ("h1", "moe", "h2")}
         widened = json.loads((self.root / "expected_packwide.json").read_text())
+        for rows in (registered, widened):
+            for name in ("h1", "moe"):
+                rows[name] = primary_gross_rows(rows[name])
+        registered["h2"] = primary_gross_rows(registered["h2"])
         markdown = self.markdown.read_text()
         self.assertIn("Table [P1-PACKWIDE]", markdown)
         self.assertIn(f"Pack-wide divisor = {divisor}", markdown)
@@ -527,6 +564,16 @@ packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True')
     def test_shortfall_recomputes_the_divisor(self):
         self.fixture(shortfall=True)
         self.assert_frozen_table(80)
+
+    def test_release_shaped_points_replay_and_widen(self):
+        self.fixture(release_shaped=True)
+        output = self.assert_frozen_table(89)
+        self.assertEqual([row["registered_h2_divisor"] for row in output["boundaries"]], [8, 8, 10])
+        fit_sensitive, = [word for word in output["boundaries"][0]["heldout_words"] if word["model"] == "synthetic-3"]
+        self.assertEqual(fit_sensitive["packwide"], "unresolved")
+        for row in output["boundaries"]:
+            missing, = [word for word in row["heldout_words"] if word["model"] == "synthetic-9"]
+            self.assertEqual((missing["registered"], missing["packwide"]), ("missing", "missing"))
 
     def test_mismatches_refuse_with_only_the_sentence(self):
         self.fixture()
