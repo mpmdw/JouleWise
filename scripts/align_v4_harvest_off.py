@@ -620,6 +620,9 @@ def printed(command, result):
                 'sizes': SIZE_WITHHELD}
     if command == 'reduce':
         return {k: v for k, v in result.items() if k not in ('raw_bytes', 'reduced_bytes')} | {'sizes': SIZE_WITHHELD}
+    if command in ('pack', 'unpack'):
+        # Neon N6-6 (RL-247 section 1.1): the byte totals carry the sealed members' raw sizes.
+        return {k: v for k, v in result.items() if k not in ('bytes', 'payload_bytes')} | {'sizes': SIZE_WITHHELD}
     return result
 
 
