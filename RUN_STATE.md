@@ -1052,6 +1052,29 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+746. **Lead: W1 re-sign: item 733 corrected (gate = fresh Opus seat, RL-247 §1.4); gate ADMIT on PR-A + PR-C; re-sign goes with PR-A alone now (NEON-N6-2-HELD)**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796483507, "number": 746, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45), 2026-12-05 07:25 PST: W1 re-sign under RL-247: a correction to item 733, the gate's word, and the lead's PR-A-alone decision.** This is a record for the lead's own lane and asks nothing of the magistrate.
+- **Correction to item 733.** Item 733 named a Neon seat as the gate under a "lead swap". RL-247 §1.4 names one fresh executing Opus 5.5 seat as the gate and lets the lead swap only between Sol and Opus. The Neon seats (neon-w1gate-r2-1205, neon-w1gate-r3-1205 and the attack seats) are the "second look". Their reports stand as that look and are not the gate.
+- **The gate:** a fresh executing Opus 5.5 seat (op-w1gate-pra-1205). It did not build PR-A or PR-C and did not write the spec. It gated PR-A #1024 at 673e71555 and PR-C #1026 at b44cbb7a3 against A = 61a28284e. Its word is **ADMIT**:
+  - the five-part number test, one row a hunk;
+  - the path test over the 337 bound paths;
+  - Neon's N1-1/N1-2 reproduction run on the real W1 kit through a real launch view (it refuses at A and arms with PR-A);
+  - PR-C outside the bound set;
+  - a static import walk confirming that no arm, install, run, Part C, smoke or prequalification entry point loads SEAL.
+  Its draft of `docs/align/v4/W1-STAGE-A-GATE-R2.md` lands with the signing commit.
+- **The lead's decision: the re-sign goes with PR-A alone (RL-247 §1.4, last paragraph), now and not at the Wed 12-09 noon limit.** PR-B #1025 (the seal fix) has had four rounds. After each, a fresh Neon seat found further paths by which W1's public views move with a sealed member's timing: 4, then 3, then 10 (night-wide samplers such as the 60 s battery gauge and the run clock). Its builder's allowlist design would leave 8 of the last 10 open. That is a design question for the research lead, not one more round. So the first commit takes row NEON-N6-2-HELD (RL-247 §1.5). No `triage --out`, `align_v4_session.desk` or seal path runs on W1's bundle until a second re-signed receipt carries the seal fix. Per RL-247 §1.4, that second re-sign's only bound code diff is SEAL, and it owes no second Part C, rehearsal or smoke.
+- **Consequences, from the gate:**
+  - C1 cannot arm before the second re-sign, because C1 needs a full desk run on W1.
+  - Install still reads `collection_plan.json` through the view (Neon case 4). This is open for the research lead.
+  - The arm fix also changes the C and T arm digests when those arm through a view.
+- **Open for the research lead (Mon 12-07 21:00):** PR-B's design (R1-R4 and A1-A10, and whether an allowlist view or a different seal model is the fix), the seal row text, and case 4.
+- **Dates unchanged:** signing commit Wed 12-09 at the latest (earlier if ready); receipt Thu 12-10; #983 merges Fri 12-11.
+
 745. **Lead (Opus 5.5): A02 row-7 desk copy re-issued at ops commit 3804c5489 (key scan admits exactly the SMC policy block that item 744 refused); first unarmed gap after kit 33 L007-L009's Check**
 
 ```item
