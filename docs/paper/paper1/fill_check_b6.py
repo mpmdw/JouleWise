@@ -772,13 +772,16 @@ def fill_shows(R: Src, X: dict) -> str:
                for g in sessions_of(R, 'GAMMA') for ph, _, _ in CONTRASTS)
     if max(abs(r[4]) for r in rows) >= half:
         fail('a cross-session difference is not inside every decision interval')
+    # RL-246 §4.3 (j): the sentence after "The sign is the same in every 8B comparison of both blocks." no longer
+    # names a cause; the condensation PR changed this template with the text, code-only (b6 reads custody).
     a_text = (f'*Between sessions.* In {n_diff} of the {len(rows)} cross-session comparisons the contrast session and its '
               f'paired floor session differ by more than their statistical half-widths. All {words[len(b8)]} comparisons '
               f'for the 8B model do, and in each the contrast session reads lower, by {lo8} to {hi8} J (primary block: '
               f'{b5["decode"][0]} J for decode, which {b5["decode"][1]}, and {b5["prefill-p2048"][0]} J for prefill, which '
               f'{b5["prefill-p2048"][1]}); {words[1]} of the {words[len(a17)]} for the 1.7B model does ({a_val} J). The sign '
-              'is the same in every 8B comparison of both blocks, so this is a systematic difference between a model '
-              'measured alone and the same model measured in alternation, not scatter; we did not test a cause. The 8B '
+              'is the same in every 8B comparison of both blocks. Pack, position in the round and session are confounded '
+              'in these comparisons, so we report the consistent sign and do not attribute it; we did not test a cause. '
+              'The 8B '
               f'differences are {p8lo}% to {p8hi}% of the phase energy and the 1.7B one {p17}%; all are far inside every '
               'decision interval, and the two separately collected cells are not differenced into any claim.')
     # (b) floors
@@ -1184,7 +1187,9 @@ def fill_summary_b6(R: Src, S: Src, X: dict) -> str:
 
 # ---------------------------------------------------------------- assembly
 
-PENDING = {'P1-RELEASE-BYTES', 'P1-B6-DISCLOSURES'}
+# P1-RELEASE-BYTES was filled by PR #991 and is guarded below against reintroduction (review of PR #998 round 2,
+# R8; tests/test_fill_check_b6_pending.py).
+PENDING = {'P1-B6-DISCLOSURES'}
 
 # RL-147 §8: the research lead's text for the stale "blinded" sentences, P1-RECOMPUTE and the abstract's replication
 # clause. Each new text must be present once and each old one gone. The Block 5 numbers of P1-ABS-PART1 are
@@ -1312,9 +1317,9 @@ def check(paper: str, fills: dict[str, str], branch: str) -> None:
     for fid in sorted(i for i in ids if i.startswith('P1-B6-')):
         if fid not in PENDING:
             fail(f'{fid} is a placeholder but neither filled nor pending')
-    for fid in ('P1-ABS-PART1', 'P1-RECOMPUTE'):
+    for fid in ('P1-ABS-PART1', 'P1-RECOMPUTE', 'P1-RELEASE-BYTES'):
         if fid in ids:
-            fail(f'{fid} is still a placeholder (RL-147 §8)')
+            fail(f'{fid} is still a placeholder')
     for t in S8_NEW + [fills['P1-ABS-PART1-CLAUSE']]:
         if flat.count(norm(t)) != 1:
             fail(f'RL-147 §8 text not in paper1.md once: {t[:70]!r}')

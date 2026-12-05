@@ -127,6 +127,13 @@ def source(fid):
             '`fig-s1-h1-rest.pdf` (S1) or `fig-c-log-ratios.pdf` (S2) with its `.caption.md` sidecar, '
             'placed in `figures/`; the fill is the image line'
         )
+    if fid.startswith('P1-BY-X5-AR-'):
+        return (
+            'filled by the lead from the output of `scripts/p1_explore.py x5-packwide` (PR #1012): the answer in the '
+            'pack-wide column of Table [P1-PACKWIDE] for this boundary (`active`, `resident`, `mixed` or "no answer"), '
+            'not by `scripts/bytes_fill.py` (RL-246 §2.1). If the tool refuses, the abstract drops X5-ABS and the '
+            'conclusion prints the refusal sentence of RL-246 §2.3'
+        )
     if fid.startswith('P1-BY-') or fid == 'P1-ABS-PART2':
         return BY_ACCESSION
     # FACT S9-12 (RL-24 seat 9): per-id sources for the Section 7 automation fills, through 10 November 2026.

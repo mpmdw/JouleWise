@@ -277,6 +277,17 @@ class PaperPdfTest(unittest.TestCase):
         self.assertEqual(sum(action.get("/S") == "/GoToR" and action.get("/D") == "note-x"
                              for action in actions), 2)
 
+    def test_unicode_scripts_in_a_heading_are_typeset(self):
+        from pypdf import PdfReader
+
+        source = RESOLVED.replace("## Appendix A. Details\n",
+                                  "## Appendix A. Details\n\n### Energy shift E₁/2 and x²\n")
+        result = self.render(source, layout="twocolumn")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        supplement = "".join(page.extract_text() for page in
+                             PdfReader(self.root / "twocolumn" / "paper1-supplement.pdf").pages)
+        self.assertIn("Energy shift E", supplement)
+
     def test_unsupported_html_refuses(self):
         result = self.render(RESOLVED.replace("A draft marker resolved.", "<kbd>Example</kbd>"))
         self.assertNotEqual(result.returncode, 0)

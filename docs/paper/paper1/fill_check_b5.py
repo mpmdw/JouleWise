@@ -986,17 +986,39 @@ TABLE_S8 = '\n'.join([
 ])
 
 # --- Section 11: branch 9.D (CP-X02-conclusion), branch B sentence with the failing components named
-# RL-147 §8: P1-ABS-PART1, assembled from the issued outcome rows. The replication clause that follows it is Block 6's
-# and is checked by fill_check_b6.py. No p-value (RL-4 (ii)); decision intervals are in Table 5, not the abstract.
-ABSTRACT_PART1 = (
-    'On M3 Max / MLX / powermetrics SoC rails, from one session per model, the reported gross energy per request was '
-    '{r133:e} J [{r134:lo}, {r135:hi}] for Qwen3-1.7B decode, {r142:e} J [{r143:lo}, {r144:hi}] for its 2,048-token '
-    'prefill, {r151:e} J [{r152:lo}, {r153:hi}] for Qwen3-8B decode and {r160:e} J [{r161:lo}, {r162:hi}] for its '
-    '2,048-token prefill, each an instrument result (L1) whose phase attribution was not checked by an independent '
-    'instrument. Timing movement did not at least double every detection floor (dominance branch {r863:id}). The '
-    'decode and 2,048-token prefill contrasts were both *{r530:w}*, in the registered direction (the 8B '
-    'model used more phase energy than the 1.7B model), with {r11:n} of '
-    '{r12:n} and {r13:n} of {r14:n} planned quads kept in one session.')
+# RL-246 §1.4 replaces RL-147 §8's P1-ABS-PART1 site by six fragment sites of the new abstract (RL-246 §2.1), each
+# rendered from rows the old site or a table site already used and none carrying a digit of its own. A1, A2, A4 and
+# A6 print the smallest and largest of four printed values (checked in check_abstract_ranges); A3 is literal and
+# selected by the dominance branch row (B); A5 carries the old site's contrast rows. The derived figures between the
+# sites (±1.6% to ±11%, 5% to 31%, 14.4 and 11.5, 0.25% and 0.16%) are Table S10's, checked by
+# scripts/paper1_consistency.py (RL-246 §1.5). The replication sentence between A5 and the derived figures is Block
+# 6's and is checked by fill_check_b6.py. No p-value (RL-4 (ii)).
+ABSTRACT_SITES = [
+    ('Abstract A1, phase energies (RL-246 §1.4)', ['P1-ABS-PART1'],
+     'On M3 Max / MLX / powermetrics SoC rails, from one session per model, the four reported gross phase energies '
+     'were {r142:e} to {r151:e} J per request'),
+    ('Abstract A2, detection floors (RL-246 §1.4)', [],
+     'The registered detection floors, below which a contrast is not reported as a direction, were {r53:up} to '
+     '{r54:up} J'),
+    ('Abstract A3, dominance branch B (RL-246 §1.4)', [],
+     'Timing movement did not at least double every detection floor, so the registered statement that timing '
+     'attribution dominates the detection floor is not made.'),
+    ('Abstract A4, whole-machine cross-check (RL-246 §1.4)', [],
+     'the rails held a median {r767:sh2} to {r731:sh2} of the energy a request added at the laptop\'s DC input plus '
+     'the battery term'),
+    ('Abstract A5, contrasts (RL-246 §1.4)', [],
+     'The decode and 2,048-token prefill contrasts, 8B minus 1.7B, were both *{r530:w}* in one session, at {r15:e} J '
+     '(decision interval [{r48:lo}, {r49:hi}] J; {r11:n} of {r12:n} planned quads kept) and {r16:e} J '
+     '([{r50:lo}, {r51:hi}] J; {r13:n} of {r14:n})'),
+    ('Abstract A6, repeatability-only floors (RL-246 §1.4)', [],
+     '(repeatability-only floors: {r542:e} to {r558:e} J)'),
+]
+# A1, A2, A4, A6: (site, the four rows whose smallest and largest it prints, smallest row, largest row, its format)
+ABSTRACT_RANGES = [('A1', (133, 142, 151, 160), 142, 151, 'e'), ('A2', (53, 54, 56, 57), 53, 54, 'up'),
+                   ('A4', (731, 749, 767, 776), 767, 731, 'sh2'), ('A6', (542, 558, 574, 590), 542, 558, 'e')]
+# A4 prints two of Table S1's medians at two decimals in running text, beside Table S1's four (RL-52's share rule:
+# four decimals in tables, two in running text); these two rows alone may carry both formats.
+RUNNING_TEXT_SHARES = {731: {'sh4', 'sh2'}, 767: {'sh4', 'sh2'}}
 CONCLUSION_9D = ('Allowing each value to move within its registered timing uncertainty at least doubled the detection '
                  'floor in all eight independent-corner ratios, and did not in three of the four shared-sign replays '
                  '(1.7B decode, 1.7B prefill, 8B decode). The registered condition for stating that timing attribution '
@@ -1075,6 +1097,23 @@ PROSE = [
      'prefill.', ['from the collection record', LBL_RJ]),
 ]
 
+# --- RL-246 §7.1: Table 19, exclusion regimes. Rows (a) and (b) are rendered from the ledger rows that already render
+# Table 5 and the load-correlated line of Section 6.5, in the same formats; rows (c) and (d) copy Block 6 values and
+# are the gate's to compare with the b6-rendered text. The rows' source citations are in the comment under the
+# table.
+_T19_A = '| (a) Registered primary analysis | {phase} | {{r{d}:e}} | metrology [{{r{ml}:lo}}, {{r{mh}:hi}}]; decision ' \
+         '[{{r{dl}:lo}}, {{r{dh}:hi}}] | {{r{k}:n}} of {{r{p}:n}} quads | {{r{w}:w}} | registered result, as in Table 5 |'
+_T19_B = '| (b) Primary session, load-correlated exclusions not applied | {phase} | {{r{d}:e}} | metrology [{{r{ml}:lo}}, ' \
+         '{{r{mh}:hi}}] | {{r{k}:n}} quads, {{r{r}:n}} restored | — | refused by the registered pipeline; second ' \
+         'implementation only; not compared |'
+TABLE19 = [
+    ('Table 19, (a) decode', _T19_A.format(phase='decode', d=15, ml=36, mh=37, dl=48, dh=49, k=11, p=12, w=530)),
+    ('Table 19, (a) prefill', _T19_A.format(phase='prefill (2,048)', d=16, ml=38, mh=39, dl=50, dh=51, k=13, p=14,
+                                            w=533)),
+    ('Table 19, (b) decode', _T19_B.format(phase='decode', d=376, ml=377, mh=378, k=379, r=380)),
+    ('Table 19, (b) prefill', _T19_B.format(phase='prefill (2,048)', d=381, ml=382, mh=383, k=384, r=385)),
+]
+
 # --- the sites: (name, ids, template, expected count, labels for print-labelled rows)
 SITES: list[tuple[str, list[str], str, int, list[str]]] = []
 SITES.append(('Section 3.4, whole-machine cross-check, Table S1', ['P1-B5-METER'], METER, 1, []))
@@ -1098,6 +1137,7 @@ SITES += [(n, ids, t, 1, []) for n, ids, t in TABLE3 + TABLE4]
 SITES.append(('Section 6.4, branch 5.4.B failed components', ['P1-B5-DOM-FAILED'], DOM_FAILED, 1, []))
 SITES += [(n, ids, t, 1, LABEL_T5) for n, ids, t in TABLE5]
 SITES += [(n, ids, t, 1, lab) for n, ids, t, lab in PROSE]
+SITES += [(n, [], t, 1, []) for n, t in TABLE19]
 SITES.append(('Section 6.6, across sessions (RL-55)', ['P1-B5-XWIN'], XWIN, 1, []))
 SITES.append(('Section 6.6, reference drift', ['P1-B5-NEG8'], NEG8_TEXT, 1, []))
 SITES.append(('Table S6, drift screen', [], TABLE_S6, 1, []))
@@ -1111,7 +1151,7 @@ SITES.append(('Section 5.1, identities (RL-60 (5))', ['CP-X01-identity'], '({c:i
 SITES.append(('Section 5.1, prefill length record (RL-60 (5))', ['CP-X01-length'], '({c:length})', 1, []))
 SITES.append(('Section 6.3, floor class (RL-66 F07)', [], FLOOR_CLASS, 1, []))
 SITES.append(('Table 3 caption (RL-60 (4))', [], TABLE3_CAPTION, 1, []))
-SITES.append(('Abstract, Part 1 summary (RL-147 §8)', ['P1-ABS-PART1'], ABSTRACT_PART1, 1, []))
+SITES += [(n, ids, t, 1, []) for n, ids, t in ABSTRACT_SITES]
 SITES.append(('Section 5.7, recompute pointer (RL-147 §8)', ['P1-RECOMPUTE'],
               'The bars, the counts and the agreement are given per family for the primary block in Table S8 and per '
               'class for the replication block in Table S9 (Section 6.7), with the quantities not covered and their '
@@ -1158,7 +1198,7 @@ def check_formats() -> None:
         if n not in L:
             fail(f'row {n} does not exist')
             continue
-        if len(fmts) != 1:
+        if len(fmts) != 1 and fmts != RUNNING_TEXT_SHARES.get(n):
             fail(f'row {n} is printed with more than one format: {sorted(map(str, fmts))}')
         cls = row_class(n)
         for f in fmts:
@@ -1229,6 +1269,20 @@ def check_sites(paper: str) -> None:
         found = npaper.count(norm(text))
         if found != count:
             fail(f'{name}: expected {count} occurrence(s) of the ledger-rendered text, found {found}:\n    {text}')
+
+
+def check_abstract_ranges() -> None:
+    """RL-246 §1.4: A1, A2, A4 and A6 print the smallest and largest of four rows; A3 prints branch B's sentence."""
+    for site, rows, low, high, fmt in ABSTRACT_RANGES:
+        if min(rows, key=dec) != low or max(rows, key=dec) != high:
+            fail(f'abstract {site}: rows {low} and {high} are not the smallest and largest of rows {rows}')
+        shown = {n: printed_decimal(n, fmt) for n in rows}
+        if not all(shown[low] <= shown[n] <= shown[high] for n in rows):
+            fail(f'abstract {site}: at the printed precision a row of {rows} falls outside the printed range')
+        if f'{{r{low}:{fmt}}}' not in ''.join(t for n, _, t, _, _ in SITES if n.startswith(f'Abstract {site},')):
+            fail(f'abstract {site}: the site does not print row {low} with format {fmt!r}')
+    if val(863) != 'B':
+        fail('abstract A3: the dominance branch row 863 is not B, so the A3 sentence is not selected')
 
 
 def check_f4_pairing() -> None:
@@ -1357,7 +1411,9 @@ def check_comparisons() -> None:
     fmts = site_formats()
 
     def printed(n: int) -> Decimal:
-        return printed_decimal(n, next(iter(fmts.get(n, {None}))))
+        # Table S1's comparisons are stated at its four decimals; A4's two-decimal copies are checked in
+        # check_abstract_ranges.
+        return printed_decimal(n, 'sh4' if n in RUNNING_TEXT_SHARES else next(iter(fmts.get(n, {None}))))
     for label, ok in comparisons(dec):
         if not ok:
             fail(f'stated comparison false on the ledger values: {label}')
@@ -1577,6 +1633,7 @@ def main(argv=()) -> int:
         check_appendix_c(paper)
     check_formats()
     check_f4_pairing()
+    check_abstract_ranges()
     verify_allowed_literals()
     check_comparisons()
     check_floor_roles()

@@ -23,6 +23,7 @@ class Paper1FillSourceTests(unittest.TestCase):
         ids = (
             "P1-BY-KB", "P1-BY-END", "P1-BY-MANIFEST", "P1-RELEASE-BYTES",
             "P1-BY-AR-MISSES", "P1-BYX-STATUS", "P1-BY-TWIN", "P1-ABS-PART2",
+            "P1-BY-X5-AR-rails", "P1-BY-X5-AR-dc", "P1-BY-X5-AR-rest",
         )
         (paper / "paper1.md").write_text(
             "\n".join(f"{{{{FILL: {fid} | synthetic marker}}}}" for fid in ids),
@@ -89,3 +90,13 @@ class Paper1FillSourceTests(unittest.TestCase):
         self.assertIn(RELEASE_RECORD, source)
         self.assertIn("Fixed comparer counts from `outputs.comparisons`", source)
         self.assertIn("RL-235 §4.2", source)
+
+    def test_pack_wide_answers_are_the_leads_fill_from_the_x5_tool(self):
+        for fid in ("P1-BY-X5-AR-rails", "P1-BY-X5-AR-dc", "P1-BY-X5-AR-rest"):
+            with self.subTest(fid=fid):
+                source = self.sources[fid]
+                self.assertIn("filled by the lead", source)
+                self.assertIn("scripts/p1_explore.py x5-packwide", source)
+                self.assertIn("not by `scripts/bytes_fill.py`", source)
+                self.assertIn("RL-246 §2.1", source)
+                self.assertNotIn(RELEASE_RECORD, source)

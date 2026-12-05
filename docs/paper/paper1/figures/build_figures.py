@@ -21,8 +21,10 @@ def T(x,y,t,c='s',a='start'): return f'<text x="{x}" y="{y}" class="{c}" text-an
 def R(x,y,w,h,c='box',rx=4): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" class="{c}" rx="{rx}"/>'
 def L(x1,y1,x2,y2,c='line'): return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" class="{c}"/>'
 
-# Fig 1 phase split
-b=[T(20,26,'Phase split by time overlap, and the energy moved when an edge moves','t')]
+# Fig 1: (a) phase split by overlap; (b) the method chain of Section 4, from records to the claim gate;
+# (c) the timing terms that place the phase markers (gap survey 2026-12-04 task 2; reviewer-fix M2 and M3;
+# review of PR #998 round 2, R1 and R2; every element restates a Section 4 definition, no measured data).
+b=[T(20,26,'(a) Phase split by time overlap, and the energy moved when an edge moves','t')]
 x0,y0=80,300  # axis origin
 b.append(L(x0,y0,860,y0)); b.append(L(x0,y0,x0,60))
 b.append(T(880,y0+4,'time','s','end')); b.append(f'<text x="30" y="180" class="s" transform="rotate(-90 30 180)" text-anchor="middle">average power</text>')
@@ -32,15 +34,66 @@ for a,c,hgt,lab in recs:
 edge=430; g=40
 b.append(f'<rect x="{edge-g}" y="{y0-200}" width="{g}" height="200" fill="url(#hatch)" opacity="0.8"/>')
 b.append(L(edge,70,edge,y0)); b.append(L(edge-g,90,edge-g,y0,'dash'))
-b.append(T(edge+6,84,'recorded edge (first output token)','xs')); b.append(T(edge-g-8,150,'edge moved by g','xs','end'))
+b.append(T(edge+6,84,'illustrative shared edge (first yield)','xs')); b.append(T(edge-g-8,150,'edge moved by g','xs','end'))
 b.append(T(250,60,'PREFILL','s','middle')); b.append(T(640,60,'DECODE','s','middle'))
 b.append(f'<path d="M{edge-g} 118 L{edge} 118" class="arrow"/>'); b.append(T(edge-g/2,132,'g','xs','middle'))
-b.append(R(560,330,320,64,'box')); b.append(T(570,350,'Each record shares its energy between phases','xs'))
+b.append(R(560,330,320,80,'box')); b.append(T(570,350,'Each record shares its energy between phases','xs'))
 b.append(T(570,366,'in proportion to its time overlap with each.','xs'))
 b.append(T(570,382,'Hatched: energy reassigned if the edge moves by g.','xs'))
-b.append(R(80,330,450,64,'box')); b.append(T(90,350,'Assigned prefill energy = sum over records of power × overlap.','xs'))
-b.append(T(90,366,'Moving an edge moves energy between phases; the request','xs')); b.append(T(90,382,'total is unchanged. Power within a record is unknown.','xs'))
-svg('fig_p1_phase_split.svg',900,420,'\n'.join(b),'Phase split by overlap, schematic')
+b.append(T(570,398,'Enclosure of decode: records 4–5 to records 3–5.','xs'))
+b.append(R(80,330,450,80,'box')); b.append(T(90,350,'Assigned prefill energy = sum over records of power × overlap.','xs'))
+b.append(T(90,366,'Moving a shared edge moves energy between the phases; their','xs')); b.append(T(90,382,'sum is unchanged. Power within a record is unknown; the','xs'))
+b.append(T(90,398,'enclosure (Appendix D.1) needs no model of it.','xs'))
+b.append(T(20,448,'(b) From power records to a claim: what each step adds, and what decides','t'))
+steps=[('1 · Records → phase energy','blue',['Each record\'s energy is shared between','phases by time overlap (panel a); gross;','a phase needs at least three records.'],'Section 4.1'),
+       ('2 · Marker timing','blue',['Pulse captures and bracket allowance give b.','The effective clock bound m includes the','offset span s. Trace shift ±m; each marker','±g, g = b + s, a registered range. First-kind','bound: the most a run\'s energy moves.'],'Section 4.2 · Table 13'),
+       ('3 · Kept units → reported cell','blue',['10 repeats and 10 null quads; at least','five kept units per stratum. Interval','m ± (h + B): scatter h plus averaged bounds','B. Attribution floor printed beside it.'],'Sections 4.3, 4.4 · Table 2'),
+       ('4 · Null runs → floor gate','blue',['Point floor, widened over the timing','corners, small-sample guard, plus the','drift allowance. R = corner ÷ point','decides only the dominance branch.'],'Sections 4.5–4.7 · Tables 3, 4'),
+       ('5 · Contrast quads → outcome word','orange',['d̄ over at least five kept quads;','metrology interval; decision interval','adds D; Holm over the two contrasts;','|d̄| compared with the floor gate.'],'Section 4.8 · Table 5'),
+       ('6 · Claim gate','orange',['L2 only if direction supported, in the','registered direction, not verdict-','influential and confirmatory;','otherwise the result is stated at L1.'],'Section 4.8 · Table 5')]
+bx=[20,315,610]; by=[466,616]; bw,bh=280,112
+for i,(head,c,lines,foot) in enumerate(steps):
+    x,y=bx[i%3],by[i//3]
+    b.append(R(x,y,bw,bh,c))
+    b.append(f'<text x="{x+10}" y="{y+18}" class="s" text-anchor="start" style="font-weight:bold">{head}</text>')
+    for k,ln in enumerate(lines): b.append(T(x+10,y+36+k*14,ln,'xs'))
+    b.append(T(x+bw-10,y+bh-8,foot,'note','end'))
+    if i%3<2: b.append(f'<path d="M{x+bw} {y+bh/2} L{x+bw+15} {y+bh/2}" class="arrow"/>')
+b.append(f'<path d="M{bx[2]+bw/2} {by[0]+bh} L{bx[2]+bw/2} {by[0]+bh+19} L{bx[0]+bw/2} {by[0]+bh+19} L{bx[0]+bw/2} {by[1]}" class="arrow"/>')
+b.append(T(20,756,'Steps 1 to 4 estimate (blue); steps 5 and 6 decide (orange). The attribution floor and the dominance ratios are printed','xs'))
+b.append(T(20,772,'beside the results and decide no contrast. Table 12 lists, for each printed quantity, its inputs, its table and what it decides.','xs'))
+# (c) timing diagram (reviewer-fix M3, 2026-12-04): restates Section 4.2 and Table 13; no measured data.
+b.append(T(20,812,'(c) Where the phase markers sit: three aligned lanes and the timing terms','t'))
+b.append(T(20,862,'session','s')); b.append(L(110,860,860,860))
+for i in range(5):
+    b.append(R(120+i*16,846,8,14,'blue',0)); b.append(R(780+i*16,846,8,14,'blue',0))
+b.append(T(156,840,'opening capture → b','xs','middle')); b.append(T(816,840,'closing capture → b','xs','middle'))
+for i in range(8):
+    b.append(R(240+i*62,848,50,12,'orange' if i==3 else 'grey',0))
+b.append(T(486,840,'measured runs: the bracket does not observe them','xs','middle'))
+b.append(L(426,862,110,900,'dash')); b.append(L(476,862,860,900,'dash'))
+b.append(T(20,918,'sampler','s')); b.append(T(20,932,'records','s'))
+for i in range(10):
+    b.append(R(110+i*75,902,75,30,'grey',0))
+b.append(T(20,966,'program','s')); b.append(T(20,980,'markers','s'))
+b.append(L(110,962,860,962))
+# Markers the reduction pairs (joulewise/adapters/mlx_runtime.py:825, :879, :887, :960): prefill start before the
+# stream opens; prefill end and decode start, two consecutive stamps at the first yield; decode end after the
+# stream is exhausted and the end-of-sequence setting restored. Each marker may shift independently within ±g, so
+# the two first-yield stamps carry separate ranges (drawn above and below the lane; review of PR #998 round 2, R2).
+def rng(cx,y): return [L(cx-30,y,cx+30,y), L(cx-30,y-5,cx-30,y+5), L(cx+30,y-5,cx+30,y+5)]
+for ex,ticks,lab in ((190,(190,),'prefill start'),(430,(427,433),'first yield: prefill end, decode start'),(790,(790,),'decode end, after clean-up')):
+    for tx in ticks: b.append(L(tx,944,tx,976))
+    if len(ticks) == 1: b.extend(rng(ex,962))
+    else: b.extend(rng(ticks[0],953)); b.extend(rng(ticks[1],971))
+    b.append(L(ex,932,ex,944,'dash')); b.append(T(ex,990,lab,'xs','middle'))
+b.append(L(740,956,740,968,'dash')); b.append(T(740,948,'last token','xs','middle'))
+b.append(T(310,954,'prefill','xs','middle')); b.append(T(605,954,'decode','xs','middle'))
+b.append(T(20,1016,"s: the span of the bracketed wall-minus-monotonic offsets over the stream's clock readings; it enters both m and g.",'xs'))
+b.append(T(20,1031,"m: the half-width of the fit's interval for the first record's end, plus s, stamp resolution and padding; the whole trace may shift within ±m.",'xs'))
+b.append(T(20,1046,'Each marker may shift independently within ±g, g = b + s: a registered sensitivity range, not an observed edge (Section 4.2, Table 13).','xs'))
+b.append(T(20,1061,"The bracket checks long square GPU pulses at the session's two ends; it does not observe the runs or their markers.",'xs'))
+svg('fig_p1_phase_split.svg',900,1095,'\n'.join(b),'Phase split by overlap, the method chain from records to the claim gate, and the timing of a phase edge, schematic')
 
 # Fig 2 session shape
 b=[T(20,26,'Shape of one measurement session (identical in every pack)','t')]
