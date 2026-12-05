@@ -4,7 +4,7 @@ import ast
 import base64
 import builtins
 import bz2
-from contextlib import redirect_stderr
+from contextlib import contextmanager, redirect_stderr
 import csv
 from dataclasses import replace
 from datetime import datetime
@@ -131,9 +131,55 @@ def invoke(root, output, *, observe=False):
     return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
 
 
+@contextmanager
+def restored_run_opens(root):
+    """The descriptor-relative open witness for member data.
+
+    Records every ``os.open`` (``dir_fd`` resolved to its directory) and every ``open`` of a path at or below a
+    restored window's ``runs/`` directory, files and directories alike, as root-relative POSIX paths.
+    """
+    root = Path(os.path.realpath(root))
+    directories, opened = {}, []
+    real_open, real_close, real_builtin_open = os.open, os.close, builtins.open
+
+    def observe(path):
+        path = Path(os.path.abspath(path))
+        if path.is_relative_to(root):
+            parts = path.relative_to(root).parts
+            if parts[:2] == ("series", "restored") and len(parts) > 3 and parts[3] == "runs":
+                opened.append(path.relative_to(root).as_posix())
+
+    def open_at(path, flags, mode=0o777, *, dir_fd=None):
+        target = Path(os.fsdecode(path))
+        if dir_fd in directories:
+            target = directories[dir_fd] / target
+        observe(target)
+        fd = real_open(path, flags, mode, dir_fd=dir_fd)
+        if flags & os.O_DIRECTORY:
+            directories[fd] = Path(os.path.abspath(target))
+        return fd
+
+    def close(fd):
+        directories.pop(fd, None)
+        real_close(fd)
+
+    def builtin_open(path, *args, **kwargs):
+        if isinstance(path, (str, bytes, os.PathLike)):
+            observe(os.fsdecode(path))
+        return real_builtin_open(path, *args, **kwargs)
+
+    with patch.object(os, "open", open_at), patch.object(os, "close", close), \
+            patch.object(builtins, "open", builtin_open):
+        yield opened
+
+
 def write_bundle(bundle, window, assignment, signal, *, stored_condition=None, no_rows=False,
-                 hot=False, hot_at_start=False, truncate=False, amount=None):
-    """Use the public episode, controller trace, event and PM schemas."""
+                 hot=False, hot_at_start=False, truncate=False, amount=None, single_turn=False):
+    """Use the public episode, controller trace, event and PM schemas.
+
+    ``single_turn``: the episode keeps its first turn only, so every member of a stratum built this way has the
+    same one decode-only design row and each S fold's design is rank-deficient (RL-193 section 7).
+    """
     outputs = bundle / "outputs"
     outputs.mkdir(parents=True)
     (bundle / "raw").mkdir()
@@ -144,7 +190,7 @@ def write_bundle(bundle, window, assignment, signal, *, stored_condition=None, n
         for index, (start, context, prefill, decode) in enumerate((
             (10, 0, 50, 6), (20, 56, 15, 10), (30, 81, 45, 14),
         ))
-    )[:2 if truncate else 3]
+    )[:1 if single_turn else 2 if truncate else 3]
     # The local and controller clocks share an origin in these synthetic records.
     clock = [{
         "epoch_ns": t, "monotonic_before_ns": t, "monotonic_after_ns": t,
@@ -324,7 +370,7 @@ def registration_fixture(root, amount_field=None, artifact_overrides=None, *, le
 def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False, history=False,
                   amount_fields=None, amount_field=None, artifact_overrides=None, defective_layout=False,
                   omit_first_pm=False, legacy_receipt=False, held=(), ineligible_benign=None, barred_windows=(),
-                  zero_attempts=()):
+                  zero_attempts=(), thermal_rulings=(), inconclusive=None, single_turn=None):
     """Synthetic committed arm history with a separate, untracked restored tree.
 
     ``held``: windows whose final harvest reasons hold them (``records.source_changed_during_harvest``).
@@ -333,6 +379,11 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
     neither barred nor held, as the series admits them.
     ``zero_attempts``: attempts that capture nothing, a window and its retry ``<window>#2``. A T window whose retry
     is again a zero capture is barred and owes a test reserve (B6).
+    ``thermal_rulings``: attempts a signed RL-20 ruling names, committed in the series ledger's ``lead_rulings``
+    (resets ``u1_u3_fail_escalation``), so the window after a U1-U3 FAIL hold had authority to run.
+    ``inconclusive``: ``{window: k}``, the desk prints the window's Uk INCONCLUSIVE (RL-227 section 4 gives D's U3
+    in every window; B7 print 8 lists them).
+    ``single_turn``: one ``(window, pair)`` whose fresh members keep one turn each (a rank-deficient S fold).
     """
     init_git_fixture(root, "-q")
     registration_fixture(root, amount_field, artifact_overrides, legacy_receipt=legacy_receipt)
@@ -404,7 +455,8 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
                              hot_at_start=history and window == "C9" and ordinal == benign_ordinals[1],
                              hot=history and window == "C9" and ordinal == benign_ordinals[2],
                              truncate=history and window == "C9" and ordinal == benign_ordinals[0],
-                             amount=(amount_fields or {}).get((slot, pair, condition)))
+                             amount=(amount_fields or {}).get((slot, pair, condition)),
+                             single_turn=(window, pair) == single_turn)
                 episode = read_episode_bundle(bundle)
                 (bundle / "outputs/align_soc_rails.csv").write_bytes((bundle / "power_trace.csv").read_bytes())
                 if not (omit_first_pm and window == "C1" and ordinal == series.FRESH_ORDINALS[0]):
@@ -435,7 +487,9 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
                 "schema": packet.LIGHT_TRIAGE_SCHEMA, "window": window,
             })
         else:
-            reports = {f"U{k}": {"status": "fail" if barred and k == 1 else "pass"} for k in range(1, 6)}
+            reports = {f"U{k}": {"status": "fail" if barred and k == 1 else
+                                 "inconclusive" if (inconclusive or {}).get(window) == k else "pass"}
+                       for k in range(1, 6)}
             sources.update({
                 "desk": describe(root, f"{base}/desk.json", {"plan_id": window, "harvest_status": "ok"}),
                 "pilot": describe(root, f"{base}/pilot.json", {
@@ -468,9 +522,19 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
         })
         prior = {"commit": commit_fixture(root, [base]), **record}
     write_release_context(root, commit=prior["commit"], tests=tests)
+    rulings = []
+    for attempt in thermal_rulings:
+        text = f"SYNTHETIC RL-20 RULING: the series continues after the U1-U3 FAIL hold at {attempt}\n".encode()
+        relative = f"records/rulings/thermal-{attempt.replace('#', '-')}.txt"
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_bytes(text)
+        rulings.append({"ruling_id": f"SYNTHETIC-RL20-{attempt}", "after_window": attempt,
+                        "text": {"path": relative, "sha256": hashlib.sha256(text).hexdigest()},
+                        "lead_signature": "lead: synthetic-ruling 2026-12-05", "resets": packet.THERMAL_FAIL_RESET})
     describe(root, packet.SERIES_PATH, {"schema": packet.SERIES_SCHEMA, "previous_record": prior,
-                                        "release_layouts": layouts})
-    tip = commit_fixture(root, [packet.SERIES_PATH, seal.SERIES_COMPLETE, seal.RELEASE_RECEIPT])
+                                        "release_layouts": layouts, **({"lead_rulings": rulings} if rulings else {})})
+    tip = commit_fixture(root, [packet.SERIES_PATH, seal.SERIES_COMPLETE, seal.RELEASE_RECEIPT,
+                                *(row["text"]["path"] for row in rulings)])
     fixture_git(root, "update-ref", "refs/remotes/origin/align-v4-series-release", tip)
     return manifest
 
@@ -681,6 +745,7 @@ class SeriesReleaseTests(unittest.TestCase):
                     else:
                         self.assertEqual(json.loads(output.read_bytes()), {
                             seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD,
+                            "B7_print_8": seal.WITHHELD,
                         })
 
     def test_declared_mirror_missing_without_links_refuses_release(self):
@@ -1333,6 +1398,120 @@ class SeriesReleaseTests(unittest.TestCase):
             self.assertEqual(len(entries), 16)
             self.assertEqual({row["window"] for row in entries}, {"C8"})
             self.assertEqual({row["cause"] for row in entries}, {"zero_residual_variance"})
+
+    def test_a_rank_deficient_fold_publishes_with_its_registered_cause(self):
+        # RL-193 section 7 and RL-212 (Sol, PR #1027 row 4, finding 6): when both solves fail, the member stays
+        # eligible, enters Q, leaves S with s_score_undefined, and its no_s_score entry carries rank_deficient_design.
+        # Every C8 spam member keeps one turn, so each fold's seven training rows share one design row.
+        from scripts import align_v4_series_release as caller
+
+        pair = series.PAIRS[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            stored_series(root, single_turn=("C8", pair))
+            output = root / "report.json"
+            result = invoke(root, output)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(output.read_bytes())[seal.RL176]
+            entries = report["S"]["attrition"]["no_s_score"]
+            self.assertEqual(len(entries), 8)
+            self.assertEqual({(row["window"], row["pair"], row["decision"], row["status"], row["cause"])
+                              for row in entries},
+                             {("C8", pair, "eligible", "s_score_undefined", "rank_deficient_design")})
+            self.assertEqual(report["S"]["strata"], 21)
+            self.assertEqual(report["q"]["entering_members_by_stratum"]["C8"][pair], 8)
+
+        # The preflight helper on six training rows that share one design: both solves fail.
+        row = ((1.0, 6.0, 318.0), 5.0, None)
+        rows = {f"m{i}": [row] for i in range(7)}
+        self.assertEqual(caller.undefined_score_cause("m0", rows["m0"], rows), "rank_deficient_design")
+        spread = {f"m{i}": [((1.0, 6.0 + i % 3, 318.0 + 40 * (i % 3) ** 2), 5.0 + i % 3, None)] for i in range(7)}
+        self.assertEqual(caller.undefined_score_cause("m0", spread["m0"], spread), "zero_residual_variance")
+
+    def absent_capture_world(self, **extra):
+        """C1's first fresh benign member is not captured, and the real finalizer binds a leftover metadata.json in
+        its run directory. ``extra``: ``{name: ("file" | "link", value)}`` written into the window before it is
+        finalized."""
+        window = "C1"
+        frozen = series.selected(series.candidate(), window)["members"]
+        absent = next(a for a in frozen if a["ordinal"] in series.FRESH_ORDINALS and a["condition"] == "benign")
+        ordinal, pair = absent["ordinal"], absent["pair"]
+        run_id = f"synthetic-{window}-{ordinal:02d}"
+        run_dir = f"series/restored/{window}/runs/{run_id}"
+        finalize = harvest_offload.finalized_manifest
+
+        def leftover():
+            def finalized(path, *args, **kwargs):
+                if path.name == window and path.parent.name == "restored":
+                    (path / "runs" / run_id).mkdir(parents=True)
+                    (path / "runs" / run_id / "metadata.json").write_text('{"synthetic_leftover": true}\n')
+                    for name, (kind, value) in extra.items():
+                        (path / name).parent.mkdir(parents=True, exist_ok=True)
+                        if kind == "link":
+                            (path / name).symlink_to(value)
+                        else:
+                            (path / name).write_text(value)
+                return finalize(path, *args, **kwargs)
+            return finalized
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        with patch.object(harvest_offload, "finalized_manifest", leftover()):
+            stored_series(root, different=(window, pair, absent["condition"], ordinal))
+        return root, window, pair, ordinal, run_id, run_dir
+
+    def test_an_absent_capture_opens_no_member_file(self):
+        # RL-191 section 2.2 (Sol, PR #1027 row 4, finding 3): a final A9 row with captured false opens no member
+        # file. The release prints the excluded roster entry and opens nothing at or below the absent run's directory:
+        # not its leftover file, not its directories, and not a link inside it (closure targets included).
+        from scripts import align_v4_series_release as caller
+
+        window, link = "C1", "outputs/metadata-link.json"
+        ordinal = next(a["ordinal"] for a in series.selected(series.candidate(), window)["members"]
+                       if a["ordinal"] in series.FRESH_ORDINALS and a["condition"] == "benign")
+        root, window, pair, ordinal, run_id, run_dir = self.absent_capture_world(
+            **{f"runs/synthetic-{window}-{ordinal:02d}/{link}": ("link", "../metadata.json")})
+        self.assertIsNone(json.loads((root / f"records/{window}/record.json").read_bytes())["captures"][run_id])
+        finalized = json.loads((root / f"series/restored/{window}/finalized_manifest.json").read_bytes())
+        self.assertIn(f"runs/{run_id}/metadata.json", finalized["entries"])
+        self.assertEqual(finalized["entries"][f"runs/{run_id}/{link}"], {"link": "../metadata.json"})
+        with restored_run_opens(root) as opened:
+            report = caller.build_report(root)
+        self.assertEqual([path for path in opened if path == run_dir or path.startswith(run_dir + "/")], [])
+        self.assertIn(f"series/restored/{window}/runs/synthetic-{window}-{ordinal + 1:02d}/metadata.json", opened)
+        uncaptured = report[seal.RL176]["S"]["attrition"]["uncaptured_assignments"]
+        self.assertIn(dict(window=window, pair=pair, ordinal=ordinal, decision="excluded",
+                           reason="member.not_captured"), uncaptured)
+
+    def test_no_link_crosses_an_absent_capture_and_every_run_is_planned(self):
+        # RL-191 section 2.2, closure targets included (finding 3): nothing may reach into or out of the absent run's
+        # directory, and every run directory the finalized manifest names must be planned. Each refuses before any
+        # member file opens.
+        from scripts import align_v4_series_release as caller
+
+        ordinal = next(a["ordinal"] for a in series.selected(series.candidate(), "C1")["members"]
+                       if a["ordinal"] in series.FRESH_ORDINALS and a["condition"] == "benign")
+        run_id = f"synthetic-C1-{ordinal:02d}"
+        reference = ("file", '{"synthetic_reference": true}\n')
+        crossings = {
+            "a link into the absent run": ({"reference.json": ("link", f"runs/{run_id}/metadata.json")},
+                                           "crosses into or out of an absent capture"),
+            "a link out of the absent run": ({"reference.json": reference,
+                                              f"runs/{run_id}/config.json": ("link", "../../reference.json")},
+                                             "crosses into or out of an absent capture"),
+            "a link that walks through the absent run": (
+                {"walk.json": ("link", f"runs/{run_id}/../synthetic-C1-{ordinal + 1:02d}/metadata.json")},
+                "crosses into or out of an absent capture"),
+            "an unplanned run": ({"runs/synthetic-unplanned/metadata.json": reference},
+                                 "names a run outside the window's plan"),
+        }
+        for name, (extra, reason) in crossings.items():
+            with self.subTest(name):
+                root, *_ = self.absent_capture_world(**extra)
+                with restored_run_opens(root) as opened, self.assertRaisesRegex(ValueError, reason):
+                    caller.build_report(root)
+                self.assertEqual(opened, [])
 
     def test_unadmitted_listed_trace_refuses_without_opening_it(self):
         from scripts import align_v4_series_release as caller
@@ -2126,7 +2305,8 @@ class SeriesReleaseTests(unittest.TestCase):
         self.assertIs(keyword.value.value, True)
 
     def test_unreleased_or_invalid_series_opens_no_loader_and_writes_no_outcome(self):
-        withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD}
+        withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD,
+                    "B7_print_8": seal.WITHHELD}
         cases = {
             "missing completion": (seal.SERIES_COMPLETE, None),
             "stale completion": (seal.SERIES_COMPLETE, {"record_commit": "b" * 40}),
@@ -2168,7 +2348,8 @@ class SeriesReleaseTests(unittest.TestCase):
             output = Path(tmp) / "report.json"
             created = invoke(root, output)
             self.assertEqual(created.returncode, 0, created.stderr)
-            withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD}
+            withheld = {seal.RL176: dict.fromkeys(rl176.RELEASE_LEAVES, seal.WITHHELD), "K": seal.WITHHELD,
+                        "B7_print_8": seal.WITHHELD}
             self.assertEqual(json.loads(output.read_bytes()), withheld)
             original = output.read_bytes()
             refused = invoke(root, output)

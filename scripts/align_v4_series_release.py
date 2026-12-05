@@ -125,6 +125,7 @@ COMPANION_PRINTS = ("S_a4", "S_w", "benign_slopes")
 # oracle to pre-D1 work. Until a re-signed receipt binds it here, K prints no word, only ``K_UNBOUND``.
 A4_SCORER = None
 K_UNBOUND = {"status": "not_computed", "reason": "a4_scorer_not_bound"}
+PRINT_8 = "B7_print_8"    # RL-19's inconclusive-window sensitivity (P4:1447-1449; RL-227 section 4)
 SOC_RAILS = frozenset(("powermetrics", name) for name in ("cpu_power", "gpu_power", "ane_power"))
 RAIL_COLUMNS = {"timestamp_s", "power_w", "source", "rail"}
 RAIL_INTERVAL_COLUMNS = {"interval_start_s", "interval_end_s"}
@@ -282,7 +283,53 @@ def bound_history(root, guarded_metadata):
                    "registration receipt differs from C1 predecessor")
     registered_commit = evidence.commit(packet.decode(registration_bytes)["commit"])
     evidence.git("merge-base", "--is-ancestor", registered_commit, predecessor)
-    return completion, ledger, reversed(chain), registration_bytes
+    chain.reverse()
+    require_thermal_continuations(evidence, tip, ledger, chain)
+    return completion, ledger, chain, registration_bytes
+
+
+def require_thermal_continuations(evidence, tip, ledger, chain):
+    """RL-20 (V4-04), replayed over the committed chain as the next-arm builder checks it before each arm.
+
+    Two consecutive attempted C or T windows barred by a U1-U3 FAIL, or the third such bar since the last ruling,
+    hold the series: the next window runs only on a signed ruling (``lead_rulings`` row, resets
+    ``u1_u3_fail_escalation``) that names the attempt triggering the hold. A zero-capture attempt neither counts
+    nor resets the streak (RL-22). A hold at the series' last attempt armed nothing, so it needs no ruling (Sol,
+    PR #1027 row 4, finding 4). Zero-capture escalation releases are not read here: the release's series history
+    carries none, so ``calibration_rows`` refuses an escalated series.
+    """
+    rulings = {}
+    for row in ledger.get("lead_rulings", []):
+        packet.require(isinstance(row, dict), "lead ruling row malformed")
+        if row.get("resets") != packet.THERMAL_FAIL_RESET:
+            continue
+        packet.require(set(row) == {"ruling_id", "after_window", "text", "lead_signature", "resets"}
+                       and isinstance(row["ruling_id"], str) and row["ruling_id"].strip()
+                       and series.w1.valid_lead_signature(row["lead_signature"])
+                       and row["after_window"] not in rulings, "thermal fail ruling identity or signature invalid")
+        packet.require(bool(evidence.source(tip, row["text"], json_value=False).strip()),
+                       "thermal fail ruling text empty")
+        rulings[row["after_window"]] = row
+    attempts = [record for record in chain if record.record.get("role") in ("calibration", "test")]
+    packet.require(rulings.keys() <= {record.window for record in attempts},
+                   "thermal fail ruling must name a C or T attempt")
+    total = consecutive = 0
+    for record in attempts:
+        captured = record.counted_captures()
+        if not captured:
+            continue
+        if record.structural_bar(captured) == "u1_u3_fail":
+            total += 1
+            consecutive += 1
+        else:
+            consecutive = 0
+        held = consecutive >= 2 or total >= 3
+        if record.window in rulings:
+            packet.require(held, "thermal fail ruling must name the window triggering the hold")
+            total = consecutive = 0
+        elif held:
+            packet.require(record is chain[-1], "a window ran after an RL-20 U1-U3 FAIL hold without a signed "
+                                                "ruling naming " + record.window)
 
 
 @dataclass(frozen=True)
@@ -511,6 +558,7 @@ class InputLedger:
         self.entries = {}
         self.verified = set()
         self.protected = set()
+        self.withheld = set()    # RL-191 section 2.2: an absent capture's files, never opened (``withhold_absent``)
 
     def add_manifest(self, files, links, directories):
         for path, bound in files.items():
@@ -554,7 +602,9 @@ class InputLedger:
             parent.as_posix() in self.protected for parent in Path(path).parents)
 
     def require_complete(self):
-        packet.require(self.entries.keys() == self.verified, "finalized release inputs remain unverified")
+        packet.require(not self.verified & self.withheld, "an absent capture's file was verified")
+        packet.require(self.entries.keys() == self.verified | self.withheld,
+                       "finalized release inputs remain unverified")
 
 
 def bound_bytes(root, bound):
@@ -652,6 +702,38 @@ class RestoredFiles:
     def is_protected(self, path):
         return self.ledger.is_protected(path)
 
+    def withhold_absent(self, planned, captured):
+        """RL-191 section 2.2: an absent capture (final A9 ``captured`` false) opens no member file.
+
+        Runs before any byte open. Every run directory the finalized manifest names must be one of the window's
+        planned runs. A planned run without a capture is withheld whole: its listed files, directories and links
+        are never opened or verified, and no link may cross into or out of its directory (closure targets
+        included). The release still prints its excluded roster entry (``add_disclosures``).
+        """
+        runs = f"{self.prefix}/runs/"
+
+        def run_of(path):
+            return path[len(runs):].partition("/")[0] if path.startswith(runs) else None
+
+        absent = set(planned) - set(captured)
+        named = {*self.listed, *(binding.path for binding in self.directories)}
+        for link in self.links:
+            ends = {*(path for path, _ in link.hops), link.target}
+            named |= ends | set(link.directories)
+            # Its hops, its target and every run directory it walks through must share one run. The parents above
+            # every run (the window and its runs/ directory) belong to none and cross nothing.
+            owners = {run_of(path) for path in ends} | set(filter(None, map(run_of, link.directories)))
+            packet.require(not owners & absent or len(owners) == 1,
+                           "a finalized link crosses into or out of an absent capture")
+        packet.require(all(run_of(path) is None or run_of(path) in planned for path in named),
+                       "finalized manifest names a run outside the window's plan")
+        withheld = {path for path in named if run_of(path) in absent}
+        packet.require(withheld <= self.ledger.entries.keys(), "an absent capture's path lacks a manifest binding")
+        self.ledger.withheld |= withheld
+
+    def is_withheld(self, path):
+        return path in self.ledger.withheld
+
     def inspect_closure_path(self, path):
         relative = manifest_path(self.root, self.prefix, str(path))
         packet.require(not self.is_protected(relative), "finalized closure is outside the authorized release scope")
@@ -665,10 +747,14 @@ class RestoredFiles:
     def verify_finalized(self):
         # The validator gets the original record-bound closure. It checks
         # links and identity first, and the authorized provider owns protected bytes.
+        # An absent capture's closure links and files are withheld (RL-191 section 2.2, ``withhold_absent``).
         deferred = frozenset(name for group in ("files", "ignored") for name in self.closure[group]
-                             if self.is_protected(manifest_path(self.root, self.prefix, name)))
+                             if self.is_protected(path := manifest_path(self.root, self.prefix, name))
+                             or self.is_withheld(path))
+        closure = {**self.closure, "links": {name: row for name, row in self.closure["links"].items()
+                                             if not self.is_withheld(manifest_path(self.root, self.prefix, name))}}
         harvest_offload._verify_closure(
-            self.closure, self.root / self.prefix, where="series release",
+            closure, self.root / self.prefix, where="series release",
             mirror_identity=self.checkout_mirror_identity, transported=deferred,
             inspect_path=self.inspect_closure_path, file_matches=self.closure_file_matches,
         )
@@ -712,7 +798,7 @@ class RestoredFiles:
         # Compare names in real, manifest-listed directories. File bytes are
         # verified under their own bindings, with protected inputs left to the provider.
         for binding in self.directories:
-            if self.is_protected(binding.path):
+            if self.is_protected(binding.path) or self.is_withheld(binding.path):
                 continue
             self.verify_directory(binding)
             self.ledger.verified.add(binding.path)
@@ -740,6 +826,7 @@ class RestoredFiles:
     def read_bound(self, bound):
         relative = f"{self.prefix}/{bound.path}"
         packet.require(not self.is_protected(relative), "protected input requires the authorized benign provider")
+        packet.require(not self.is_withheld(relative), "an absent capture's file cannot be opened")
         packet.require(relative in self.listed, "member input lacks a manifest binding")
         listed = self.ledger.entries[relative]
         raw = bound_bytes(self.root, listed)
@@ -845,11 +932,12 @@ class RestoredFiles:
 
     def verify_listed_inputs(self, *, member_paths=()):
         for link in self.links:
-            if self.is_protected(link.hops[0][0]):
+            if self.is_protected(link.hops[0][0]) or self.is_withheld(link.hops[0][0]):
                 continue
             self.verify_link(link)
         for path in self.listed:
-            if not self.is_protected(path) and path not in self.ledger.verified and path not in member_paths:
+            if (not self.is_protected(path) and not self.is_withheld(path)
+                    and path not in self.ledger.verified and path not in member_paths):
                 verify_ancillary_input(self.root, self.ledger.entries[path])
                 self.ledger.verified.add(path)
 
@@ -890,6 +978,10 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
         counted = (record.eligibility(allow_provisional=False) if captured else
                    {"eligible_benign": dict.fromkeys(packet.cadence.CAL_PAIRS, 0), "status": "final"})
         barred = record.structural_bar(captured)
+        if barred:
+            # R22-2, as the arm builds its history (``align_v4_next_arm_packet``): a structurally barred window
+            # enters no pool and counts nothing, whatever its members' eligibility (Sol, PR #1027 row 4, finding 4).
+            counted = {**counted, "eligible_benign": dict.fromkeys(packet.cadence.CAL_PAIRS, 0)}
         history.append({"window_id": window, "attempt_id": record.window, "status": counted["status"],
                         "captured_members": captured, "eligible_benign": counted["eligible_benign"],
                         "barred": barred})
@@ -935,6 +1027,7 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
     assignments = {}
     restored = []
     run_ids = set()
+    inconclusive = []    # B7 print 8 (RL-19): admitted windows whose U1, U2 or U3 is INCONCLUSIVE
     for record, window, selected, exclusions in admitted:
         plan = record.roster()
         by_ordinal = {}
@@ -952,7 +1045,11 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
         final = light_triage.member_eligibility(record.thermal()["members"], plan, captured=captured, final=True)
         harvest_codes = v4_contention.exclusion_map(exclusions["members_excluded"])
         files = RestoredFiles(root, record, layouts[record.window], input_ledger)
+        files.withhold_absent({planned["run_id"] for planned in plan}, captured)
         restored.append(files)
+        model_windows = record.thermal()["model_windows"]
+        if any(report[f"U{k}"]["status"] == "inconclusive" for report in model_windows.values() for k in (1, 2, 3)):
+            inconclusive.append(window)
         for frozen in selected["members"]:
             ordinal = frozen["ordinal"]
             if ordinal not in series.FRESH_ORDINALS:
@@ -985,7 +1082,7 @@ def final_roster(root, manifest, completion, ledger, chain, input_ledger):
         files.verify_finalized()
     for files in restored:
         files.verify_inventory()
-    return assignments.values(), restored, tests
+    return assignments.values(), restored, tests, inconclusive
 
 
 def verify_token_counts(episode, journals):
@@ -1070,11 +1167,51 @@ def undefined_score_cause(member_id, rows, member_rows):
     fit = rl176._ols(design, energy, min_relative_rss=rl176.S_ZERO_VARIANCE_RELATIVE_RSS)
     if fit is not None and fit[2] > 0:
         return None
-    # A failed fit needs a registered cause. A singular design does not
-    # establish zero residual variance.
-    packet.require(fit is not None or rl176._ols(design, energy) is not None,
-                   "undefined S fold has no registered cause")
+    # RL-193 section 7 (RL-212, E2 as amended): the two solves tell the causes apart. The first fails and the
+    # solve without the zero-residual cutoff succeeds: zero residual variance. Both fail: the design is
+    # rank-deficient. Either way the member stays eligible, enters Q and leaves S; neither refuses.
+    if fit is None and rl176._ols(design, energy) is None:
+        return "rank_deficient_design"
     return "zero_residual_variance"
+
+
+def pooled_calibration(calibration, windows):
+    """K's calibration ``{pair: [score, ...]}`` over ``windows`` from ``{window: {pair: [score, ...]}}``."""
+    return {pair: [score for window in windows for score in calibration[window][pair]] for pair in v4_k.PAIRS}
+
+
+def inconclusive_window_print(inconclusive, calibration_windows, test_windows, scores=None):
+    """B7 print 8 (RL-19; P4:1447-1449): the inconclusive-window sensitivity. It gates nothing.
+
+    Lists every counted C and admitted T window whose U1, U2 or U3 is INCONCLUSIVE, and recomputes the thresholds,
+    m, the benign test alarm count and the T rule without them. ``scores`` is ``(calibration, test)`` as
+    ``ReleasedInputs.k_word`` builds them, by window; with no bound A4 scorer there is nothing to recompute.
+    RL-227 section 4: under the registered D-U3 disposition every window is listed, so no window is left. The
+    release says so in words and does not fail on the empty set.
+    """
+    listed = [window for window in (*calibration_windows, *test_windows) if window in inconclusive]
+    left = {"calibration": [window for window in calibration_windows if window not in inconclusive],
+            "test": [window for window in test_windows if window not in inconclusive]}
+    report = {"print": PRINT_8, "gates": "nothing", "inconclusive_windows": listed, "windows_left": left}
+    emptied = [{"calibration": "counted calibration window", "test": "admitted test window"}[role]
+               for role, windows in left.items() if not windows]
+    if emptied:
+        which = " and every ".join(emptied)
+        return {**report, "status": "no_window_left",
+                "sentence": f"Print 8 recomputes nothing: every {which} has a U1, U2 or U3 INCONCLUSIVE, so no "
+                            "window is left without them for the thresholds, m, the benign test alarm count and "
+                            "the T rule. The print gates nothing, and K, S and eligibility do not change."}
+    if scores is None:
+        return {**report, "status": "not_computed", "reason": K_UNBOUND["reason"]}
+    calibration, test = scores
+    pooled = pooled_calibration(calibration, left["calibration"])
+    recomputed = v4_k.decide(pooled, {window: test[window] for window in left["test"]})
+    thresholds = ({pair: max(pooled[pair]) for pair in v4_k.PAIRS} if "X" in recomputed
+                  else recomputed.get("threshold"))
+    return {**report, "status": "computed", "thresholds": thresholds,
+            "m": {pair: recomputed["per_pair"][pair]["m"] for pair in v4_k.PAIRS},
+            "test_alarm_count": recomputed.get("X"), "n": recomputed.get("n"),
+            "t_rule": {"word": recomputed.get("word"), "reason": recomputed.get("reason")}}
 
 
 class ReleasedInputs:
@@ -1087,9 +1224,13 @@ class ReleasedInputs:
         packet.require(self.registration_receipt == packet.decode(registered), "registration receipt changed")
         require_executing_bindings(self.registration_receipt)
         self.input_ledger = InputLedger()
-        assignments, self.restored, self.admitted_tests = final_roster(
+        assignments, self.restored, self.admitted_tests, self.inconclusive_windows = final_roster(
             root, self.manifest, completion, ledger, chain, self.input_ledger)
         self.assignments = {a.key: a for a in assignments}
+        order = [window["id"] for window in self.manifest["windows"]]
+        self.calibration_windows = sorted({a.window for a in self.assignments.values()
+                                           if series.selected(self.manifest, a.window)["role"] == "calibration"},
+                                          key=order.index)
         captured = [a for a in self.assignments.values() if a.files is not None]
         self.member_inputs = {a.key: a.files.member_inputs(a.run_id) for a in captured}
         self.expected_members = {
@@ -1103,6 +1244,7 @@ class ReleasedInputs:
         self.s_contributors = {}
         self.dc_inputs = None
         self.dc_results = None
+        self.print_8 = None
 
     def condition(self, key):
         window, pair, ordinal = key
@@ -1195,6 +1337,8 @@ class ReleasedInputs:
         threshold for the lead (R21 A26, adopted in RUN_STATE item 230). Both are counted beside the word.
         """
         if scorer is None:
+            self.print_8 = inconclusive_window_print(self.inconclusive_windows, self.calibration_windows,
+                                                     self.admitted_tests)
             return dict(K_UNBOUND)
         groups, benign = defaultdict(list), {}
         for member in self.members:
@@ -1207,22 +1351,26 @@ class ReleasedInputs:
         scores = scorer({group: tuple(members) for group, members in groups.items()})
         packet.require(isinstance(scores, dict) and scores.keys() == benign.keys(),
                        "A4 scores do not cover exactly the eligible benign members")
-        calibration = {pair: [] for pair in v4_k.PAIRS}
+        calibration = {window: {pair: [] for pair in v4_k.PAIRS} for window in self.calibration_windows}
         test = {window: {pair: [] for pair in v4_k.PAIRS} for window in self.admitted_tests}
         unscored = {role: dict.fromkeys(v4_k.PAIRS, 0) for role in ("calibration", "test")}
         for run_id, (window, pair) in benign.items():
             score = scores[run_id]
             packet.require(score is None or type(score) is float, "A4 score is neither a float nor None")
             role = series.selected(self.manifest, window)["role"]
-            packet.require(role == "calibration" or window in test, "benign member outside the K cohort")
+            packet.require(window in (calibration if role == "calibration" else test),
+                           "benign member outside the K cohort")
             finite = score is not None and math.isfinite(score)
             if not finite:
                 unscored[role][pair] += 1
             if role == "calibration":
-                calibration[pair].append(score)         # R21 A26: never shrinks m
+                calibration[window][pair].append(score)         # R21 A26: never shrinks m
             elif finite:
                 test[window][pair].append(score)
-        return {**v4_k.decide(calibration, test), "members_without_finite_score": unscored,
+        self.print_8 = inconclusive_window_print(self.inconclusive_windows, self.calibration_windows,
+                                                 self.admitted_tests, (calibration, test))
+        return {**v4_k.decide(pooled_calibration(calibration, self.calibration_windows), test),
+                "members_without_finite_score": unscored,
                 "sensitivity": {"status": "not_computed", "reason": "carrier_curve_not_bound"}}
 
     def benign_assignment(self, key):
@@ -1378,6 +1526,7 @@ def build_report(root, *, a4_scorer=None):
             inputs.add_disclosures(report[seal.RL176])
         report["K"] = (inputs.k_word(a4_scorer if a4_scorer is not None else A4_SCORER) if inputs is not None
                        else seal.WITHHELD)
+        report[PRINT_8] = inputs.print_8 if inputs is not None else seal.WITHHELD
         packet.require(not _release_sources.binding_refused, "release dependency verification refused")
         return report
 
