@@ -185,14 +185,14 @@ The lead widened the scope to "N1 S0 runs clean end to end on the Air". Sol's re
 ### End-to-end S0 on the Air (`/Volumes/JW-EXT/scratch/op-n1-soakfix-1205/tmp/r2-drive`)
 
 `drive_r2.py` ran from a source-only worktree at `a7361e187`: the 489 frozen paths, the inputs manifest
-and its seven configs. It generated the five kits and the queue with `n1_edge_kit.generate` at that HEAD
-(S0 kit `70972c40…`). It ran the magistrate's N1 checks (`verify_n1_queue`, `require_s1_disk`,
-`os_build`) and wrote `runner.json` as `launch()` writes it. It then started `scripts/launch_cadence_span.py
-run --runner-spec` as a subprocess. That is the LaunchAgent wrapper's last step, and it Popens the runner
+and the six files it pins (soak config, policy, four leg configs), plus the schema. It generated the five
+kits and the queue with `n1_edge_kit.generate` at that HEAD (S0 kit `70972c40…`). It ran the magistrate's
+N1 checks (`verify_n1_queue`, `require_s1_disk`, `os_build`) and wrote `runner.json` as `launch()` writes
+it. It then started `scripts/launch_cadence_span.py run --runner-spec` as a subprocess. That is the LaunchAgent wrapper's last step, and it Popens the runner
 with `launcher.runner_argv` in the LaunchAgent environment (`PATH`, `LC_ALL`), plus `HOME`, `TMPDIR` and
 the stand-in plumbing. Then it ran the registered gate `python -B -m joulewise.n1_edge_analysis --smoke
-span/n1_rows.jsonl --smoke-kit KIT --production-root RUN`. The span used the real wall clock (start about
-15:40 local), the real 300 s dwell and the real frozen-tree checks.
+span/n1_rows.jsonl --smoke-kit KIT --production-root RUN`. The span used the real wall clock (15:35-15:41
+local), the real 300 s dwell and the real frozen-tree checks.
 
 **Stand-ins, exactly.** An audit hook in every process refused `sudo`, `pmset`, `powermetrics`, `ssh`,
 `launchctl`, `ioreg`, `caffeinate` and `mdutil`, and every custody-like path.
@@ -234,7 +234,7 @@ the runner, the soak child, the runtime grandchild, 12 leg children and the gate
     - `JOULEWISE_G2A_PRE_BRACKET_PLAN` (`controller.py:333`). It is set only by
       `scripts/gen_g2_phase_d.py` for G2-a calibration campaigns, and N1's brackets are `not_wired`.
     - `JOULEWISE_R0_TEST_DISPLAY_DWELL_S` (`launch_align_r0.display_dwell_seconds`). A test seam; unset
-      gives the registered 300 s.
+      gives the launcher's 300 s.
     - Python internals (`COLUMNS`, `LINES`, `TEMP`, `TMP`, `LANGUAGE`, `PYTHONUSERBASE`, `ARCHFLAGS` and
       `_PYTHON_*`).
   - None is an N1 gap.
