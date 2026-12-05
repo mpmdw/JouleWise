@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "f2stab34a-acf40380/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 13:15 Sat, ~13:18; expected close t0+7,442 s (~15:22), worst case t0+11,250 s (~16:25), fence t0+12,710 s (~16:50); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-34-l001-l002-l003-a1 with f2stab34a-check-template-acf40380/ (copy to f2stab34a-check-NEWACT/, replace NEWACT in every file; already set for kit f2-stab-34, sha ed9360d9...7daa, legs L001-L003; asserts batch_windows == ['02:00-02:35']), runs spans.py with OUT as its one argument, copies with offload-run.sh, evicts the copy's iCloud blocks and rm's the staging .tgz.enc by LITERAL path after its sha256 matches the marker, then item 723's proactive offload with disk-offload.sh until free disk is at least 130 GiB with room for the next span (next oldest: f2-stab-32 L007-L009). Then the ladder: kit 34 L004-L006 (fillers-w3 queues-3leg/f2-stab-34-l004-l005-l006.json; README line 1068 expected (kit-34 lines step by 3 from 1065); read its seq and sha from the README) at the next legal pin-A t0 (02:35:00-10:50:00, or 13:15:00-22:28:00 with the fence ending before 02:00), unless a lead item reserves the MBP. For L004-L006 copy f2stab34a-acf40380/ and sed legs, seq, queue, queue sha, PID and times; the kit and its sha are unchanged within kit 34.",
+  "next_observable": "A Check with STEP3_OK, the M commit, the predictions sidecar line, the 11 B/K file digests, the M count and the inventory SHA-256, or REFUSED with phase and rc. The lead reviews the staged packet for Gate 1.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 754,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 753,
@@ -419,11 +425,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "753",
-  "source_item_heading_date": "2026-12-05",
+  "source_item": "754",
+  "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1796538480,
+    "deadline_epoch_s": null,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first. If f2stab34a-acf40380/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 22:24 Sat, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 34 L001-L003 stays unrun; re-issue it with this item's inputs (f2stab34a-acf40380/, queue campaign-out/queues/f2-stab-34-l001-l002-l003.fillers-w3-8f3366c75.json sha e1b25a6e...1e66, seq 1, kit campaign-out/kits/f2-stab-34.v1.1-8f3366c75.json sha ed9360d9...7daa), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s), pin-A t0 in 02:35:00-10:50:00 or 13:15:00-22:28:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-34 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). Item 751 (BYTES OOS step 3) REFUSED item740_before_runtime and is closed here: do not re-run it; the desk K=/Users/edr/bytes-oos-desk (now with step3-item-751/), checkout B and checkout M stay untouched until the lead issues a new step-3 item, which takes the next unarmed gap ahead of the filler. A02 (items 739, 749, 752): keep /Users/Shared/JouleWise/a02-stage and the 18 f2-inst raw attempt directories under campaign-out/f2-inst-0[123] untouched (never offload them). Never offload /Users/edr/night-b6 (item 724). Keep stage2-1 and compare-692b-701 untouched; never offload f2-stab-02 span directories (item 649). Keep the ctl images 717, 719, 725, 734, 737 detached and untouched until the lead closes those items. If the lead issues an RL-238 N1 kit item or a BYTES OOS item, it takes the next gap ahead of the filler (items 714, 736)."
+    "on_early_or_refused": "Read the verdict. Relay the REFUSED line and rc to the lead. Keep any partial stage and do not retry."
   }
 }
