@@ -10,6 +10,7 @@ from pathlib import Path
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -593,6 +594,19 @@ class FrozenSources(unittest.TestCase):
                     self.assertEqual(pins[model_id]["runtime_identity_sha256"],
                                      oos.read_json(receipts[model_id])["runtime_pin"]["runtime_identity_sha256"])
 
+    def test_kit_refuses_runtime_pin_from_another_model_root(self):
+        model = oos.selected_roster(ROSTER, None)[0]
+        model_id = model["model_id"]
+        with tempfile.TemporaryDirectory(prefix="bytes-oos-kit-source-") as scratch:
+            root = Path(scratch)
+            receipt = root / "kv.json"
+            raw = oos.json_bytes({"runtime_pin": synthetic_runtime_pin(model, model_root=root / "elsewhere"),
+                                  "wall_s": 120})
+            receipt.write_bytes(raw)
+            gap = {model_id: {"wall_s": 120, "kv_sha256": oos.sha(raw)}}
+            with self.assertRaisesRegex(oos.Refused, "C4_model_identity"):
+                kit.identity_pins({"units": {}}, [model], {model_id: receipt}, gap)
+
     def test_merge_fixture_bindings_and_gemma_disclosure(self):
         from joulewise.identity_pins import stack_identity_sha256
 
@@ -684,9 +698,18 @@ class FrozenSources(unittest.TestCase):
                 reason = "C4_runtime_identity" if field == "model_artifact_sha256" else "C4_model_identity"
                 with self.subTest(field=field), self.assertRaisesRegex(oos.Refused, reason):
                     manifest.merged_manifest(self.builder, ROSTER, None, evidence, keys)
-            item["kv"].write_bytes(oos.json_bytes({**gemma_kv, "model_dir": str(root / "unrelated")}))
-            with self.assertRaisesRegex(oos.Refused, "C4_model_identity"):
-                manifest.merged_manifest(self.builder, ROSTER, None, evidence, keys)
+            other = root.resolve() / "elsewhere" / gemma["repo"]
+            shutil.copytree(manifest.MODEL_ROOT / gemma["repo"], other)
+            identity = self.builder.identity(other, {}, gemma["revision"])
+            for defect, receipt in (
+                ("wrong resolved directory", {**gemma_kv, "model_dir": identity["model_dir"]}),
+                ("self-consistent alternate source", {**gemma_kv, **identity, "runtime_pin": {
+                    **gemma_kv["runtime_pin"], "model_source": str(other),
+                }}),
+            ):
+                item["kv"].write_bytes(oos.json_bytes(receipt))
+                with self.subTest(defect=defect), self.assertRaisesRegex(oos.Refused, "C4_model_identity"):
+                    manifest.merged_manifest(self.builder, ROSTER, None, evidence, keys)
             item["kv"].write_bytes(oos.json_bytes(gemma_kv))
             prior = oos.read_json(item["headers"])
             item["headers"].write_bytes(oos.json_bytes({**prior, "W_bytes": prior["W_bytes"] + 1}))
