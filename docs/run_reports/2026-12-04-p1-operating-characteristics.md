@@ -19,7 +19,7 @@ The first GitHub Actions run failed the shard census because the new test module
 
 ## Round 2
 
-The Opus 5.5 executing review of `fbf173790` required changes to the null-quad calibration, sensitivity disclosure, notation and rate tests. The corrected half-widths are 0.38754, 0.46017, 0.40687 and 0.57452 J in table order. Bisection against the frozen comparative floor matched the four Table 3 medians within 0.002 J on the fixed calibration draws. A test checks the frozen estimator against literal Table 3 targets. The separate full-grid draws gave reference-count medians of 2.94544, 3.42091, 3.78120 and 4.40202 J.
+The Opus 5.5 executing review of `fbf173790` required changes to the null-quad calibration, sensitivity disclosure, notation and rate tests. The corrected half-widths are 0.38754, 0.46017, 0.40687 and 0.57452 J in table order. On the fixed calibration draws, the frozen medians matched the four comparative floors printed in Table 3 within 0.002 J. A test checks the frozen estimator against literal Table 3 targets. The separate full-grid draws gave reference-count medians of 2.94544, 3.42091, 3.78120 and 4.40202 J.
 
 The dominance table gives the extrema over all-shared, half-local and all-local allocations. The shared/local split enters only the dominance replay. The second implementation's full corner calculation checks the equal-width shortcut for all three splits on the first draw of every setting. In the eight-unit no-drift probe, Branch A went from 0.00% to 46.00% with independent noise and from 0.05% to 93.30% with AR(1) noise. The appendix reports the heavier-tail, value-dependent screening and full first-kind shift results with Monte Carlo error bounds.
 
@@ -28,3 +28,11 @@ The rerun covered 648 worlds at 2,000 sessions each and four separate 2,000-draw
 The fresh code-only non-author reviewer checked the calibration, replay and F1–F4 disposition. I added the reviewer's suggested rate assertion for an interior maximum in the branch-change range. The review execution passed all 12 focused tests in 15.116 seconds. My execution passed all 12 in 14.736 seconds, which is the updated scheduling weight. The focused tests killed all 16 of the Opus review's mutations and a seventeenth that dropped the midpoint when computing the range.
 
 An earlier reviewer overread adjacent manuscript material. I stopped that review and recorded the overread in the handoff. The gate uses the fresh code-only review.
+
+## Round 3, 2026-12-05
+
+Opus 5.5 returned ACCEPT_WITH_NITS on `f9da0cae6`. The appendix now states the fresh-draw median errors and the two 1.7B intervals that exclude their Table 3 floors. It identifies the three-split scope of the branch-change range, the AR(1) crossover, both zero-coverage energy shifts, and the calibration and probe seeds.
+
+The frozen floor reproduced the review's four medians and approximate 95% intervals on 4,000 draws per cell at seeds 99001–99004. I rendered the appendix from the verified Round 2 synthetic grid and compared every table row with `f9da0cae6`. All rows match.
+
+All 14 focused tests passed in 16.515 seconds. The 8B prefill calibration call caught C1, C4 and C5. The known-answer sensitivity test caught S1 through S6. The preceding Opus review supplies the independent review evidence. The lead owns the final delta check.

@@ -79,6 +79,11 @@ class OperatingCharacteristicsTests(unittest.TestCase):
                     ).guarded_floor_j + cell.allowance for _ in range(512))
                 self.assertAlmostEqual(observed, printed, delta=0.002)
 
+    def test_prefill_calibration_known_answer(self):
+        width, median = op.calibrate_null_width(op.CELLS[3], 24644)
+        self.assertEqual(width, 0.57452)
+        self.assertAlmostEqual(median, 4.389988077307738, delta=1e-9)
+
     def test_holm_uses_both_phases_and_true_effect_uses_the_printed_gate(self):
         quads = [[0.0, 0.0, 0.0, 0.0]] * 5
         pairs = ((op.CELLS[0], op.CELLS[2]), (op.CELLS[1], op.CELLS[3]))
@@ -145,6 +150,60 @@ class OperatingCharacteristicsTests(unittest.TestCase):
         self.assertIn("Decode words (%) | Prefill words (%)", rendered)
         self.assertIn("| 6.25 / 12.50 / 18.75 / 62.50 | 25.00 / 31.25 / 37.50 / 6.25 |",
                       rendered)
+
+    def test_sensitivity_paragraph_known_answer(self):
+        def world(offset, narrow, prefill):
+            return {"offset": offset, "effect": 1.0,
+                    "coverage": [[count, 100] for count in narrow],
+                    "outcomes": [[0, 93, 0, 7], [0, 100 - prefill, 0, prefill]]}
+
+        def setting(rho, gates, narrow, prefill, branches, *, variant=None):
+            floors = [
+                [[2.0, 3.0, 4.0], [1.0, 1.5, 2.0], [gate - 1, gate, gate + 1]]
+                for gate in gates
+            ]
+            if variant:
+                # Move the fifth percentile separately from the median.
+                for cell in floors:
+                    cell[2][0] -= 0.4
+            return {"correlation": rho, "drift": "none", "kept": 8, "sessions": 100,
+                    "floor_percentiles": floors, "branch_a": branches, "variant": variant,
+                    "worlds": [world(0.0, narrow, prefill), world(0.5, [4] * 4, prefill),
+                               world(1.0, [0] * 4, prefill)]}
+
+        results = [
+            setting(0.0, (8, 9, 10, 11), (80, 82, 84, 86), 40, [1, 12, 37]),
+            setting(0.5, (9, 10, 11, 12), (70, 72, 74, 76), 50, [3, 25, 80]),
+        ]
+        for kept, medians in (
+            (6, (2, 2, 2, 2)), (7, (2, 2, 10.18, 2)),
+            (9, (2, 7.398, 2, 9.724)), (10, (4.616, 2, 2, 2)),
+        ):
+            results.append({"correlation": 0.0, "drift": "none", "kept": kept,
+                            "floor_percentiles": [[[m - 1, m, m + 1]] for m in medians]})
+        probes = [
+            setting(0.0, (8.08, 9.08, 10.08, 11.08), (82, 84, 86, 89), 44, [2, 13, 38], variant="t5"),
+            setting(0.5, (9.03, 10.03, 11.03, 12.03), (68, 73, 74, 77), 53, [4, 26, 81], variant="t5"),
+            setting(0.0, (7.8, 8.85, 9.9, 10.95), (76, 79, 82, 85), 60, [4, 18, 65], variant="screen"),
+            setting(0.5, (8.7, 9.75, 10.88, 11.92), (64, 68, 70, 74), 68, [5, 30, 94], variant="screen"),
+        ]
+
+        paragraph = op.sensitivity_paragraph(results, probes)
+        for phrase in (
+            "by at most 3.00 percentage points",
+            "cell gate medians by at most 0.08 J",
+            "m ± h coverage by −6.00 to −1.00 points",
+            "cell gate medians by −0.30 to −0.05 J",
+            "medians were 0.80–1.10 times the printed gates",
+            "With independent noise, the prefill rate was 44.00% under Student-t innovations.",
+            "With AR(1) noise, the prefill rate was 68.00% under the value-dependent screen.",
+            "With independent noise, the screen changed all-local Branch A from 37.00% to 65.00%.",
+            "With AR(1) noise, moving from all shared to all local changed Branch A from 3.00% to 80.00%.",
+            "At zero energy shift, m ± h coverage was 70.00–86.00%",
+            "At either E₁/2 or E₁, m ± h coverage was 0.00–4.00%.",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, paragraph)
 
     def test_every_world_is_printed_with_complete_probability_denominators(self):
         results = op.simulate(draws=2)

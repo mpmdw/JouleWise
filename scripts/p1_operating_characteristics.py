@@ -54,6 +54,7 @@ PHASES = ("decode", "prefill")
 WORDS = ("not_estimable", "not_resolvable", "unresolved", "direction_supported")
 PLANNED = 10
 LOCAL_SHARES = (0.0, 0.5, 1.0)
+PROBE_SEED_OFFSET = 30001
 CALIBRATION_SEED = 24641
 CALIBRATION_DRAWS = 512
 CALIBRATION_TOLERANCE_J = 0.002
@@ -382,7 +383,7 @@ def simulate(*, draws=DRAWS, workers=1):
 
 def probe_world(task):
     index, correlation, variant = task
-    result = nuisance_world((30001 + index, correlation, "none", 8, DRAWS),
+    result = nuisance_world((PROBE_SEED_OFFSET + index, correlation, "none", 8, DRAWS),
                             offsets=(0.0,), effects=(1.0,),
                             heavy_tail=variant == "t5", screened=variant == "screen")
     return {"variant": variant, **result}
@@ -426,15 +427,15 @@ def sensitivity_paragraph(results, probes):
     def prefill_support(result):
         return percentage(at_one_gate(result)["outcomes"][1][3], result["sessions"])
 
-    def probe_rates(variant):
-        return " and ".join(prefill_support(variants[r["correlation"], variant]) + "%" for r in baseline)
-
-    def all_local_rates(settings):
-        return " and ".join(percentage(r["branch_a"][-1], r["sessions"]) + "%" for r in settings)
+    def all_local_rate(r):
+        return percentage(r["branch_a"][-1], r["sessions"])
 
     def coverage_span(fractions):
         lower, upper = f"{100 * min(fractions):.2f}", f"{100 * max(fractions):.2f}"
         return f"{lower}%" if lower == upper else f"{lower}–{upper}%"
+
+    def signed_change(value):
+        return f"{value:+.2f}".replace("-", "−")
 
     def coverage_changes(variant):
         return [
@@ -457,45 +458,54 @@ def sensitivity_paragraph(results, probes):
     screen = coverage_changes("screen")
     screen_gates = gate_changes("screen")
     no_offset = [count[0] / r["sessions"] for r in baseline for count in at_one_gate(r)["coverage"]]
-    full_offset = [count[0] / r["sessions"] for r in baseline for count in at_one_gate(r, 1.0)["coverage"]]
-    baseline_rates = " and ".join(prefill_support(r) + "%" for r in baseline)
-    screened = [variants[r["correlation"], "screen"] for r in baseline]
+    shifted = [count[0] / r["sessions"] for r in baseline for offset in (0.5, 1.0)
+               for count in at_one_gate(r, offset)["coverage"]]
     absolute_ratios = [
         next(r for r in results if r["correlation"] == 0 and r["drift"] == "none"
              and r["kept"] == cell.reference_repeats)["floor_percentiles"][index][0][1] / cell.printed_gate
         for index, cell in enumerate(CELLS)
     ]
+    first_probe_seed = SEED + PROBE_SEED_OFFSET
     sentences = [
         "We probed each assumption with eight kept units and no drift.",
-        "Each noise and selection probe used a separate seed and 2,000 draws at zero offset.",
+        f"Each noise and selection probe used {probes[0]['sessions']:,} draws at zero offset.",
+        f"The independent-noise probes used seed {first_probe_seed} for Student-t innovations and "
+        f"{first_probe_seed + 1} for screening.",
+        f"The AR(1) probes used seed {first_probe_seed + 2} for Student-t innovations and "
+        f"{first_probe_seed + 3} for screening.",
         "Variance-matched Student-t innovations with five degrees of freedom changed m ± h coverage "
         f"by at most {max(map(abs, tails)):.2f} percentage points across the four cells and both correlation settings.",
         "Those innovations changed the cell gate medians by at most "
         f"{max(map(abs, gate_changes('t5'))):.2f} J.",
         "The value-dependent screen dropped the two repeats farthest from their stratum median in energy.",
         "It also dropped the two quads farthest from their stratum median in quad difference.",
-        f"The screen changed m ± h coverage by {min(screen):+.2f} to {max(screen):+.2f} points.",
-        f"It changed the cell gate medians by {min(screen_gates):+.2f} to {max(screen_gates):+.2f} J.",
-        f"In the all-local case the screen changed Branch A from {all_local_rates(baseline)} to "
-        f"{all_local_rates(screened)} for independent and AR(1) noise, respectively.",
-        "At the Table 3 repeat counts, the reference simulated absolute-floor medians were "
-        f"{min(absolute_ratios):.2f}–{max(absolute_ratios):.2f} times the corresponding printed gates.",
+        f"The screen changed m ± h coverage by {signed_change(min(screen))} to {signed_change(max(screen))} points.",
+        f"It changed the cell gate medians by {signed_change(min(screen_gates))} "
+        f"to {signed_change(max(screen_gates))} J.",
+        "With independent noise and no drift at the Table 3 repeat counts, the simulated absolute-floor "
+        f"medians were {min(absolute_ratios):.2f}–{max(absolute_ratios):.2f} times the printed gates.",
         "At a true difference equal to the printed gate, the registered rule compares the estimated "
         "difference with a simulated gate that varies across draws.",
-        f"At that difference, prefill gave *direction supported* in {baseline_rates} of the "
-        "normal, uniform-selection draws with independent and AR(1) noise, respectively.",
-        f"The corresponding rates were {probe_rates('t5')} with Student-t innovations.",
-        f"They were {probe_rates('screen')} with the value-dependent screen.",
     ]
     for r, label in zip(baseline, ("independent noise", "AR(1) noise"), strict=True):
+        t5 = variants[r["correlation"], "t5"]
+        screen = variants[r["correlation"], "screen"]
         shared, _, local = r["branch_a"]
-        sentences.append(f"With {label}, moving from all shared to all local changed Branch A from "
-                         f"{percentage(shared, r['sessions'])}% to {percentage(local, r['sessions'])}%.")
+        sentences.extend((
+            f"At that difference with {label}, prefill gave *direction supported* in "
+            f"{prefill_support(r)}% of the normal, uniform-selection draws.",
+            f"With {label}, the prefill rate was {prefill_support(t5)}% under Student-t innovations.",
+            f"With {label}, the prefill rate was {prefill_support(screen)}% under the value-dependent screen.",
+            f"With {label}, the screen changed all-local Branch A from "
+            f"{all_local_rate(r)}% to {all_local_rate(screen)}%.",
+            f"With {label}, moving from all shared to all local changed Branch A from "
+            f"{percentage(shared, r['sessions'])}% to {percentage(local, r['sessions'])}%.",
+        ))
     sentences.extend((
-        f"Taking the offset all the way to E₁ changed m ± h coverage from "
-        f"{coverage_span(no_offset)} to {coverage_span(full_offset)} across these cells and correlation settings.",
-        "The full-offset setting assumes a common timing displacement attains the first-kind energy bound.",
-        "It gives the low end of coverage in these offset simulations.",
+        f"At zero energy shift, m ± h coverage was {coverage_span(no_offset)} across these cells and settings.",
+        f"At either E₁/2 or E₁, m ± h coverage was {coverage_span(shifted)}.",
+        "The E₁ shift assumes a common timing displacement attains the first-kind energy bound.",
+        "A real common timing displacement may shift energy by much less than E₁.",
     ))
     return " ".join(sentences)
 
@@ -543,13 +553,22 @@ def render_markdown(results, probes=()):
         "The two sides of each null quad received the same injected shift. Their difference therefore "
         "cancels the shift. The contrast's recorded timing allowance was the sum of the two sides' "
         "E₁ values. Its recorded drift allowance was 1.17 J.",
-        "**Null-quad widths.** We bisected the total half-width in each cell against the frozen comparative "
-        "floor. The target was the median guarded floor plus A at the Table 3 quad count. We used "
-        "512 draws of independent normal null differences with standard deviation σ in each cell. "
+        "**Null-quad widths.** Each target was the printed Table 3 comparative floor. We bisected "
+        "the total half-width to match the median frozen guarded floor plus A to that target. "
+        "Each calibration used the Table 3 quad count. "
+        f"We used {CALIBRATION_DRAWS:,} draws of independent normal null differences with standard deviation σ in each cell. "
+        f"The cell seeds were {CALIBRATION_SEED}–{CALIBRATION_SEED + len(CELLS) - 1} in table order. "
         "We held the draws fixed during bisection. "
-        f"The frozen medians match the four printed comparative floors within {CALIBRATION_TOLERANCE_J:g} J on these draws. "
-        "The printed tables give no shared and local split, so the branch rates give the range across "
-        "all shared, half local and all local. The split leaves the floor gates, outcome words and coverage unchanged.",
+        f"The frozen medians matched the printed floors within {CALIBRATION_TOLERANCE_J:g} J on those draws.",
+        # Fresh-draw values come from the Opus delta review of f9da0cae6, §4.
+        "On the independent, no-drift grid at the Table 3 quad counts, the comparative medians were "
+        "2.95, 3.42, 3.78 and 4.40 J in table order. In a separate check with 4,000 fresh draws per cell, "
+        "the medians differed from the printed floors by −0.027, +0.017, −0.012 and −0.001 J. "
+        "That check used seeds 99001–99004 in table order. For 1.7B decode, the approximate 95% interval "
+        "for the median was 2.935–2.952 J. It excludes the 2.97 J target. For 1.7B prefill, the interval "
+        "was 3.417–3.437 J. It excludes the 3.41 J target.",
+        "The printed tables give no shared/local split. The branch rates show the range across all shared, "
+        "half local and all local. The split leaves the floor gates, outcome words and coverage unchanged.",
         "**True differences.** We centred each pair of contrast means on the midpoint of its two "
         "Table 2 means. The true 8B minus 1.7B difference was the stated multiple of the larger "
         "printed Table 3 gate for that phase, 10.18 J in decode and 8.84 J in prefill. Each "
@@ -563,7 +582,7 @@ def render_markdown(results, probes=()):
         "enumeration on the first draw of every noise, drift and kept-count setting for all four cells "
         "and all three splits. The outcome words agreed with the second implementation in every draw.",
         f"**Draws.** We used {results[0]['sessions']:,} independent draws in each of the 36 noise, "
-        "drift and kept-count settings. The base seed was 24604. Each setting reused its draws "
+        f"drift and kept-count settings. The base seed was {SEED}. Each setting reused its draws "
         "across its 18 offset and true-difference worlds. Within a world, consecutive "
         "disjoint pairs of draws estimated how often the dominance branch changed. Branch A "
         "required all eight independently widened ratios and all four common-mode ratios to "
@@ -595,9 +614,10 @@ def render_markdown(results, probes=()):
 
     parts.extend((
         "## Dominance branches",
-        "Branch A is its share of draws. Branch change is the share of disjoint draw pairs with "
+        "The Branch A column gives the share of draws in branch A. Branch change gives the share of disjoint draw pairs with "
         "different branches. The rates apply to every offset and true difference at the same noise, "
-        "drift and kept count.",
+        "drift and kept count. The branch-change range covers only the three tested splits, and under "
+        "AR(1) Branch A crosses 50% between the half-local and all-local splits.",
         markdown_table(
             ("Noise", "Drift", "Kept", "Branch A range (%)", "Branch change range (%)"),
             ((noise_label(r["correlation"]), r["drift"], r["kept"],
