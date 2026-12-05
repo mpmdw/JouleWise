@@ -28,6 +28,7 @@ class Choice:
     position: int
     stream: str
     skipped: tuple[str, ...]
+    exclusions_sha256: str
 
     @property
     def model(self):
@@ -36,7 +37,7 @@ class Choice:
 
 def select_run(pack, archive, index_path):
     """Choose by registered roster position and recorded stream association alone."""
-    cohorts, positions, _ = explore.primary_floor_cohorts(b5, archive, pack, ("prefill",))
+    cohorts, positions, digest = explore.primary_floor_cohorts(b5, archive, pack, ("prefill",))
     _, kept = cohorts["prefill"]
     index = explore.read_json(index_path)
     repeats = sorted(kept["repeat"], key=positions.__getitem__)
@@ -46,7 +47,7 @@ def select_run(pack, archive, index_path):
             raise ValueError("invalid meter stream association")
     for offset, run_id in enumerate(repeats):
         if index[run_id] is not None:
-            return Choice(pack, run_id, positions[run_id], index[run_id], tuple(repeats[:offset]))
+            return Choice(pack, run_id, positions[run_id], index[run_id], tuple(repeats[:offset]), digest)
     raise ValueError("no kept prefill repeat has a meter stream")
 
 
@@ -83,6 +84,7 @@ def meter_points(path, anchor, journal_path, phase_span, domain):
 @dataclass(frozen=True)
 class Panel:
     choice: Choice
+    epoch_origin: float
     rails: list[tuple[float, float, float]]
     meter: list[tuple[float, float]]
     phases: dict[str, tuple[float, float]]
@@ -90,7 +92,7 @@ class Panel:
     m: float
 
 
-def load_panel(choice, runs, meter_dir, journal_path):
+def load_panel(choice, runs, meter_dir, journal_path, b_op):
     run = runs / choice.run_id
     metadata = explore.read_json(run / "metadata.json")
     if (metadata["run_id"] != choice.run_id or metadata["model"]["name"] != choice.model
@@ -99,9 +101,8 @@ def load_panel(choice, runs, meter_dir, journal_path):
     anchor = metadata["uncertainty_evidence"]["clock_anchor"]
     if anchor["status"] != "bounded":
         raise ValueError("selected repeat needs a bounded clock anchor")
-    b = explore.number(metadata["instrument_calibration"]["b_fiducial_s"], "run fiducial", nonnegative=True)
     span = explore.number(anchor["wall_minus_monotonic_span_s"], "run clock span", nonnegative=True)
-    g = explore.number(b + span, "phase edge half-width", nonnegative=True)
+    g = explore.number(b_op + span, "phase edge half-width", nonnegative=True)
     m = explore.number(anchor["effective_clock_anchor_bound_s"], "anchor half-width", nonnegative=True)
 
     prefill = explore.phase_edges(run, "prefill")
@@ -118,7 +119,7 @@ def load_panel(choice, runs, meter_dir, journal_path):
     phases = {"Prefill": (0.0, prefill[1] - origin), "Decode": (decode[0] - origin, decode[1] - origin)}
     meter = meter_points(meter_dir / choice.stream, anchor, journal_path, (origin, decode[1]),
                          (rails[0][0], rails[-1][1]))
-    return Panel(choice, rails, meter, phases, g, m)
+    return Panel(choice, origin, rails, meter, phases, g, m)
 
 
 def fallback_note(choices):
@@ -188,7 +189,9 @@ def render(panels, caption):
         previous_end = None
         for start, end, power in panel.rails:
             yy = y(power, 0, rail_max)
-            if start == previous_end:
+            # Record placement rounds in epoch seconds, before we subtract
+            # the panel origin. Allow one ulp at that original scale.
+            if previous_end is not None and abs(start - previous_end) <= math.ulp(panel.epoch_origin + previous_end):
                 moves.append(f'V{yy:.3f}H{x(end):.5f}')
             else:
                 moves.append(f'M{x(start):.5f} {yy:.3f}H{x(end):.5f}')
@@ -218,6 +221,7 @@ def main(argv=None):
         parser.add_argument(f"--{pack}-runs", type=Path, help="override ARCHIVE/sources/claim-runs")
         parser.add_argument(f"--{pack}-meter-dir", type=Path, help="directory of released session meter streams")
         parser.add_argument(f"--{pack}-clock-journal", type=Path, help="released session clock journal, if needed for RAW offset")
+    parser.add_argument("--recompute", type=Path, help="registered Block 5 JSON with the operative bounds (required to render)")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--select-only", action="store_true", help="print selected runs using only metadata")
     mode.add_argument("--out", type=Path, help="new SVG file")
@@ -227,6 +231,18 @@ def main(argv=None):
                    for pack in ("alpha", "beta")]
         caption = " ".join(filter(None, (CAPTION, fallback_note(choices))))
         if not args.select_only:
+            if args.recompute is None:
+                raise ValueError("rendering requires the registered Block 5 recompute")
+            recompute = explore.read_json(args.recompute)
+            if recompute["schema"] != b5.SCHEMA or recompute["mode"] != "REGISTERED":
+                raise ValueError("need the registered Block 5 recompute")
+            bounds = {}
+            for choice in choices:
+                source = recompute["inputs"][choice.pack]
+                if source["claim_usable"] is not True or source["exclusions_sha256"] != choice.exclusions_sha256:
+                    raise ValueError("registered exclusions digest differs from the recompute")
+                bounds[choice.pack] = explore.number(recompute["windows"][choice.pack]["b_op_s"],
+                                                     "session operative bound", nonnegative=True)
             panels = []
             for choice in choices:
                 pack = choice.pack.lower()
@@ -234,7 +250,8 @@ def main(argv=None):
                 meter_dir = getattr(args, f"{pack}_meter_dir")
                 if meter_dir is None:
                     raise ValueError("specify both released meter directories")
-                panels.append(load_panel(choice, runs, meter_dir, getattr(args, f"{pack}_clock_journal")))
+                panels.append(load_panel(choice, runs, meter_dir, getattr(args, f"{pack}_clock_journal"),
+                                         bounds[choice.pack]))
             explore.write_new_outputs((args.out, render(panels, caption)))
     except (OSError, KeyError, TypeError, ValueError, ArithmeticError, AttributeError, csv.Error):
         print(REFUSAL)
