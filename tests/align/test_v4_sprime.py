@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from joulewise.align.apple import rl176, v4_sprime as sp
 from joulewise.align.records import ClockMapping, Episode, PowerTrace, Turn
+from scripts import align_v4_next_arm_packet as packet
 from tests.align.twins import sprime_twin as twin
 
 NS = 1_000_000_000
@@ -556,6 +557,91 @@ class SizeFromRecordsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'R17: final eligibility of C9'):
             self.size(self.admitted(), 'C9')
 
+
+
+class SizeSeriesAndU3Tests(unittest.TestCase):
+    """Round 4 (Sol's review of PR #1022, round 3): RL-227 §4's U3 disposition and the frozen series validator.
+
+    Each case commits W1 and its windows with the arm packet's ``Scenario``, changing each record before it is
+    committed, and sizes from the last record. Sol's fixtures, from that review's ``sprime_round3_review.py``.
+    """
+
+    def committed(self, windows, change):
+        from tests.align.test_v4_next_arm_packet import Scenario
+
+        finish = Scenario.finish
+
+        def changed(scenario, *args, **kwargs):
+            change(scenario)
+            return finish(scenario, *args, **kwargs)
+
+        temp = tempfile.TemporaryDirectory(prefix='jw-sprime-r4-')
+        self.addCleanup(temp.cleanup)
+        with patch.object(Scenario, 'finish', changed):
+            return temp.name, committed_series(temp.name, windows)
+
+    @staticmethod
+    def size(repo, record):
+        return sp.size_run_from_records(repo, SizeTests().size_members(0.004), N_CHUNK,
+                                        record_commit=record.record_commit, record_path=record.record_path)
+
+    def test_the_size_pool_rule_is_rl227_s4s_and_the_arms_rule_is_unchanged(self):
+        def report(u1='pass', u2='pass', u3='pass'):
+            return {'U1': {'status': u1}, 'U2': {'status': u2}, 'U3': {'status': u3},
+                    'U4': {'status': 'inconclusive'}, 'U5': {'status': 'inconclusive'}}
+
+        self.assertEqual(sp.SIZE_POOL_RULE, 'rl227_d_u3_inconclusive_keeps_eligibility')
+        self.assertTrue(sp.size_pool_ok(report()))
+        self.assertTrue(sp.size_pool_ok(report(u3='inconclusive')))
+        for case in ({'u3': 'fail'}, {'u1': 'inconclusive'}, {'u2': 'inconclusive'}, {'u1': 'fail'}, {'u2': 'fail'}):
+            with self.subTest(**case):
+                self.assertFalse(sp.size_pool_ok(report(**case)))
+        self.assertTrue(packet.all_u_pass(report()))
+        self.assertFalse(packet.all_u_pass(report(u3='inconclusive')))
+
+    def test_registered_d_u3_inconclusive_keeps_all_eight_windows_and_their_calibrators(self):
+        # RL-227 §4: "D's U3 is INCONCLUSIVE in W1 and in every C and T window ... An INCONCLUSIVE uses its slot,
+        # enters the pool and bars nothing. K, Q, S's prints and eligibility do not change." Sol's eight windows:
+        # U1 and U2 pass, D's U3 inconclusive, no exclusion and no bar.
+        def registered_u3(scenario):
+            if scenario.window.startswith('C'):
+                scenario.thermal['model_windows'][f'tiny/{scenario.window}']['U3'] = {
+                    'status': 'inconclusive', 'reason': 'synthetic missing D screen'}
+
+        repo, records = self.committed(COUNTED, registered_u3)
+        tail = records['C8']
+        # The arm's shared rule is not changed here: it still counts no calibrator in these windows.
+        evidence = packet.GitEvidence(repo)
+        self.assertEqual([packet.WindowRecord(evidence, records[w].record_commit, records[w].record_path)
+                          .eligibility()['eligible_benign'] for w in COUNTED], [{'spam': 0, 'bank': 0}] * 8)
+        rows, cohort = sp.committed_calibration(repo, record_commit=tail.record_commit, record_path=tail.record_path)
+        self.assertEqual([(row['window'], row['captured_members'] > 0, row.get('barred'), row['eligible_benign'])
+                          for row in rows], [(w, True, None, {'spam': 7, 'bank': 7}) for w in COUNTED])
+        self.assertEqual(sp.cadence.calibration_stop(rows)['decision'], 'calibration_complete')
+        self.assertEqual(sorted(cohort), list(COUNTED))
+        self.assertEqual(self.size(repo, tail),
+                         {'bracket': 'at_or_under_1_percent', 'c': {'with_row': 112, 'eligible': 112}, 'windows': 2})
+
+    def test_a_history_the_series_validator_refuses_is_refused(self):
+        def lower_c1_desk(scenario):
+            if scenario.window == 'C1':
+                scenario.sources['pilot']['extra_checks']['series_desk_row']['desk_eligible_benign']['spam'] = 6
+
+        cases = {
+            # C1's desk ceiling is six eligible spam members; the final adjudication reports seven.
+            'eligibility rising during final adjudication': (
+                COUNTED, lower_c1_desk, 'final adjudication may lower the desk counts, never raise them'),
+            # A committed T1 between C1 and C2.
+            'T1 before calibration completes': (
+                ('C1', 'T1', *COUNTED[1:]), lambda scenario: None, 'history skips/reorders a frozen window'),
+        }
+        for name, (windows, change, message) in cases.items():
+            with self.subTest(name):
+                repo, records = self.committed(windows, change)
+                with self.assertRaises(sp.Refused) as caught:
+                    self.size(repo, records['C8'])
+                self.assertEqual(caught.exception.code, sp.SERIES_REFUSED)
+                self.assertIn(message, str(caught.exception))
 
 class SPrimeZeroTests(unittest.TestCase):
     def assert_word(self, members, word):

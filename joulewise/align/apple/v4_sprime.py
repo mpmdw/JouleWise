@@ -10,11 +10,13 @@ One new module that imports ``rl176``'s frozen functions and changes none
 * :func:`size_run_from_records`, B11 *Size*: the bracket of the pooled
   within-window, within-pair SD of y over the eligible benign fresh members of
   the eight counted C windows, c as a count, and the number of M windows. It
-  reads the committed window records (:func:`committed_calibration`) and
-  refuses unless their calibration rows read ``calibration_complete`` and the
-  members' run ids are exactly the counted attempts' eligible benign members,
-  window by window and pair by pair: a same-count substitution is refused
-  (``cohort_differs``). Before C1 no calibration record exists and it refuses
+  reads the committed window records (:func:`committed_calibration`), with
+  RL-227 §4's disposition of D's U3 (``SIZE_POOL_RULE``: an INCONCLUSIVE U3
+  keeps eligibility), and runs the frozen series validator on the same history
+  (``series_history_refused``). It refuses unless the calibration rows read
+  ``calibration_complete`` and the members' run ids are exactly the counted
+  attempts' eligible benign members, window by window and pair by pair: a
+  same-count substitution is refused (``cohort_differs``). Before C1 no calibration record exists and it refuses
   (``calibration_records_absent``). Its return value is the bracket, c and the
   number of windows: nothing else (RL-247 §3.2 "The run publishes the bracket,
   c as a count and the number of windows").
@@ -88,6 +90,8 @@ RECORDS_ABSENT = 'calibration_records_absent'     # no committed calibration rec
 NOT_COMPLETE = 'calibration_not_complete'         # the cadence does not read calibration_complete
 COHORT_DIFFERS = 'cohort_differs'                 # the members are not the committed eligible benign run ids
 ESTIMAND_OPEN = 'estimand_open_RL'                # §3.5's ‹x›: the estimand and interval are with the research lead
+SERIES_REFUSED = 'series_history_refused'        # align_v4_series.calibration_rows refuses the committed history
+SIZE_POOL_RULE = 'rl227_d_u3_inconclusive_keeps_eligibility'   # the size run's own pool rule: size_pool_ok
 
 
 class Refused(ValueError):
@@ -228,36 +232,76 @@ def _counted_windows(calibration, lead_rulings):
     return counted
 
 
-def committed_calibration(repo, *, record_commit, record_path):
+def size_pool_ok(model_report):
+    """The size run's own pool rule (``SIZE_POOL_RULE``): U1 and U2 pass, and U3 passes or is INCONCLUSIVE.
+
+    RL-227 §4 (LR-U3-1, RLD:28205): "D's U3 is INCONCLUSIVE in W1 and in every C and T window, and B7 print 8
+    lists them (P4:1447-1449). An INCONCLUSIVE uses its slot, enters the pool and bars nothing. K, Q, S's prints
+    and eligibility do not change." The arm packet's rule (``all_u_pass``) needs all three to pass, so under that
+    disposition it counts no calibrator (Sol's review of PR #1022, round 3). It also gives the arm's own counts and
+    the release's roster, so it is not changed here; the size run passes this rule in its place. Only benign D
+    members of the calibration pool are read, so the U3 read here is D's. A U fail is R22-2's structural bar, which
+    zeroes the window before its members are read.
+    """
+    return (all(model_report[f'U{k}']['status'] == 'pass' for k in (1, 2))
+            and model_report['U3']['status'] in ('pass', 'inconclusive'))
+
+
+def committed_calibration(repo, *, record_commit, record_path, lead_rulings=()):
     """The committed calibration rows and the counted attempts' eligible benign run ids, from the window records.
 
     Walks the hash-linked history from the named record back to the first v4 record (the arm packet's
-    ``history_chain``), and for each calibration attempt reads its final adjudication: ``eligibility``'s row and
-    the run ids its one predicate counts (``eligible_benign_members``), its R22-2 structural bar, and the frozen
-    attempt order (``attempts``), as the arm's packet does. Returns ``(rows, cohort)``: the rows in frozen order
-    for ``v4_cadence.calibration_stop``, and ``{slot: {pair: frozenset(run ids)}}`` for each counted attempt
+    ``history_chain``). For each calibration attempt it reads the final adjudication: the run ids that
+    ``eligible_benign_members`` counts under ``size_pool_ok`` (RL-227 §4), the desk's committed ceiling, the R22-2
+    structural bar and the frozen attempt order (``attempts``). It then builds the series history the arm's packet
+    builds (F/T attempts and ``lead_rulings``' releases included) and runs the frozen series validator,
+    ``align_v4_series.calibration_rows``, on it and the committed manifest; a history it refuses is refused
+    (``series_history_refused``). Returns ``(rows, cohort)``: the validator's calibration rows in frozen order, for
+    ``v4_cadence.calibration_stop``, and ``{slot: {pair: frozenset(run ids)}}`` for each counted attempt
     (captured, unbarred). Committed Git blobs only.
     """
-    from scripts import align_v4_next_arm_packet as packet
+    from scripts import align_v4_next_arm_packet as packet, align_v4_series as series
 
     evidence = packet.GitEvidence(repo)
     chain = packet.history_chain(evidence, packet.WindowRecord(evidence, record_commit, record_path))
-    rows, order, cohort = [], [], {}
+    order, cohort, history = [], {}, []
     for record in chain:
-        if record.record.get('role') != 'calibration':
+        if record.window in ('R1', 'W1'):
             continue
-        record.verify_raw()
-        row, members = record.eligibility(), record.eligible_benign_members()
-        bar = record.structural_bar(row['captured_members'])
-        if bar:
-            row = {**row, 'eligible_benign': dict.fromkeys(cadence.CAL_PAIRS, 0), 'barred': bar}
-        elif row['captured_members']:
-            cohort[cadence.slot_of(record.window)] = {pair: frozenset(ids) for pair, ids in members.items()}
-        order.append((record, row['captured_members'], bar))
-        rows.append(row)
-    if not rows:
+        role = record.record.get('role')
+        if role == 'calibration':
+            record.verify_raw()
+            row = record.eligibility()           # final evidence (R17), captures, status; its counts are the arm's rule
+            captured, members = row['captured_members'], record.eligible_benign_members(pool_rule=size_pool_ok)
+            bar = record.structural_bar(captured)
+            attempt = {'captured_members': captured, 'status': row['status'],
+                       'eligible_benign': ({pair: len(ids) for pair, ids in members.items()} if not bar
+                                           else dict.fromkeys(cadence.CAL_PAIRS, 0)),
+                       'desk_eligible_benign': record.desk_ceiling()}
+            if bar:
+                attempt['barred'] = bar
+            elif captured:
+                cohort[cadence.slot_of(record.window)] = {pair: frozenset(ids) for pair, ids in members.items()}
+            order.append((record, captured, bar))
+        else:
+            # As the arm's packet builds its series history: F/T attempts count nothing; a T window can be barred.
+            attempt = {'captured_members': record.counted_captures(),
+                       'status': 'final' if record.is_final() else 'provisional',
+                       'eligible_benign': dict.fromkeys(cadence.CAL_PAIRS, 0)}
+            bar = record.structural_bar(attempt['captured_members']) if role == 'test' else None
+            if bar:
+                attempt['barred'] = bar
+        history.append({'window_id': cadence.slot_of(record.window), 'attempt_id': record.window, **attempt})
+        history += [{'lead_release': dict(ruling)} for ruling in lead_rulings
+                    if ruling.get('after_window') == record.window]
+    if not order:
         raise Refused(RECORDS_ABSENT, f'the committed history to {chain[-1].window} holds no calibration record')
     packet.attempts(order)
+    manifest = series.validate(packet.decode(evidence.read(record_commit, packet.MANIFEST_PATH)))
+    try:
+        rows = series.calibration_rows(manifest, history)[0]
+    except ValueError as exc:
+        raise Refused(SERIES_REFUSED, str(exc)) from exc
     return rows, cohort
 
 
@@ -270,7 +314,8 @@ def size_run_from_records(repo, members, n_chunk, *, record_commit, record_path,
     ``eligible``) must be exactly the counted attempts' eligible benign members from those records. Which M windows
     to arm, and when, stays with the caller.
     """
-    calibration, cohort = committed_calibration(repo, record_commit=record_commit, record_path=record_path)
+    calibration, cohort = committed_calibration(repo, record_commit=record_commit, record_path=record_path,
+                                                lead_rulings=lead_rulings)
     return _size_run(members, n_chunk, calibration=calibration, cohort=cohort, lead_rulings=lead_rulings)
 
 

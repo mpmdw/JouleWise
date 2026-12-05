@@ -198,6 +198,11 @@ def watchdog_latch_check(record, plan):
             'watchdog empty-process terminal latch missing or for another result')
 
 
+def all_u_pass(model_report):
+    """The arm's pool rule: U1, U2 and U3 of the member's model window all pass (``WindowRecord.eligibility``)."""
+    return all(model_report[f'U{k}']['status'] == 'pass' for k in (1, 2, 3))
+
+
 class WindowRecord:
     def __init__(self, evidence, commit, path):
         self.evidence, self.commit, self.path = evidence, evidence.commit(commit), path
@@ -399,11 +404,15 @@ class WindowRecord:
         return {'window': self.window, 'status': status, 'captured_members': len(counted),
                 'eligible_benign': {pair: len(ids) for pair, ids in members.items()}}
 
-    def eligible_benign_members(self, *, allow_provisional=False):
-        """The run ids behind ``eligibility``'s counts, by pair: one predicate gives both (B11's size cohort)."""
-        return self._eligible_benign(allow_provisional)[2]
+    def eligible_benign_members(self, *, allow_provisional=False, pool_rule=None):
+        """The run ids behind ``eligibility``'s counts, by pair: one predicate gives both (B11's size cohort).
 
-    def _eligible_benign(self, allow_provisional):
+        ``pool_rule``: the caller's own rule on the member's model-window report, in place of ``all_u_pass``
+        (B11's size run passes RL-227 §4's). ``eligibility`` and every other caller keep ``all_u_pass``.
+        """
+        return self._eligible_benign(allow_provisional, pool_rule)[2]
+
+    def _eligible_benign(self, allow_provisional, pool_rule=None):
         why = self.final_evidence()
         if why is None:
             status = 'final'
@@ -465,7 +474,7 @@ class WindowRecord:
                         for f in member['flags']), 'identity X5 unresolved')
                 require(not desk_codes, 'calibration exclusion unresolved')
                 model_report = thermal['model_windows'].get(f"{member.get('model')}/{self.window}")
-                pool_ok = model_report and all(model_report[f'U{k}']['status'] == 'pass' for k in (1, 2, 3))
+                pool_ok = model_report and (pool_rule or all_u_pass)(model_report)
                 # Only the frozen CALIBRATION pool counts: ordinary and supplemental sentinels, anchors,
                 # known-H and test members never enter m. A roster without pool metadata (the W1 kit)
                 # keeps the older benign-D reading.
