@@ -19,7 +19,10 @@ from check_markdown import _table_defects
 
 BUILD = Path(__file__).resolve().parent
 PAPER = BUILD.parent / "paper1" / "paper1.md"
-READER = "markdown+tex_math_single_backslash-raw_tex-implicit_figures-simple_tables-multiline_tables-grid_tables"
+# ascii_identifiers: a heading with a Greek letter or a Unicode subscript (Appendix L) gets an ASCII id, so its PDF
+# destination name is plain ASCII and the destination check finds it.
+READER = ("markdown+tex_math_single_backslash+ascii_identifiers-raw_tex-implicit_figures-simple_tables"
+          "-multiline_tables-grid_tables")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 FILL = re.compile(r"\{\{FILL:\s*([\w-]+)\s*(?:\\?\|\s*(.*?))?\}\}", re.S)
 FILL_START = re.compile(r"\{\{\s*FILL\b", re.I)
@@ -749,6 +752,22 @@ def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, 
             output.extend(words(chunk))
         return [*output, raw("}", inline=True)]
 
+    def heading_scripts(inlines):
+        output = []
+        for item in inlines:
+            if item["t"] == "Str" and SCRIPT_RUN.search(item["c"]):
+                for i, chunk in enumerate(SCRIPT_RUN.split(item["c"])):
+                    if i % 2:
+                        kind = next(kind for kind, mapping in SCRIPT_CHARACTERS.items() if ord(chunk[0]) in mapping)
+                        output.append(node(kind, [node("Str", chunk.translate(SCRIPT_CHARACTERS[kind]))]))
+                    elif chunk:
+                        output.append(node("Str", chunk))
+            elif item["t"] in {"Emph", "Strong"}:
+                output.append(node(item["t"], heading_scripts(item["c"])))
+            else:
+                output.append(item)
+        return output
+
     def walk(item, in_table=False):
         if isinstance(item, dict):
             kind, content = item["t"], item.get("c")
@@ -770,6 +789,10 @@ def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, 
                         url += "#" + target.partition("#")[2]
                     content[2][0] = url
                 return item
+            if kind == "Header":
+                # Headings are not linked, but their Unicode sub- and superscripts are typeset as in
+                # running text: the bold heading font has no glyphs for them (Appendix L's "E₁" headings).
+                return node(kind, [*content[:2], heading_scripts(content[2])])
             if kind in REFERENCE_OPAQUE:
                 return item
             return node(kind, walk(content, in_table or kind == "Table")) if "c" in item else item
