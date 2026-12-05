@@ -26,7 +26,8 @@ It refuses unless:
     read (sha256), and the disposal line is the composed one;
   - the Q1 print exists (q1/q1print.out and RESULT.json RL158_Q1): presence only, no Q1 value is read here, so the Q1
     print gates nothing (RL-250 Q3 item 6);
-  - REPORT.md is still PROPOSED and the Q1 record does not exist yet.
+  - REPORT.md is still PROPOSED and the Q1 record does not exist yet;
+  - --signer, and --r2 when given, are each one line that is not empty or white space only.
 The Q1 record is checked with joulewise.cadence.desk_final.validate_q1_record's rules (PR #799 branch, copied here:
 closed keys, schema, plan/span/attempt, signer, ISO 8601 with offset, print_ref, no denied word).
 Usage: python3.13 -I -B sign.py DESK_DIR EVID_ROOT --signer "Laptop lead (interactive, <model>, Air session <id>)"
@@ -135,7 +136,11 @@ def main():
     ap.add_argument("--synthetic", action="store_true", help="test worlds only: a DRAFT ruling text is accepted")
     a = ap.parse_args()
     desk, evid = Path(a.desk).resolve(), Path(a.evid).resolve()
-    for name, text in (("--signer", a.signer), ("--r2", a.r2 or "")):
+    for name, text in (("--signer", a.signer), ("--r2", a.r2)):
+        if text is None:
+            continue
+        if not text.strip():
+            refuse(f"{name} is empty or only white space; it names {'the signer' if name == '--signer' else 'the R2 ruling'}")
         if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
             refuse(f"{name} holds a line break or another control character; it is one line of the signature")
     try:
@@ -184,6 +189,7 @@ def main():
         agreement, ht = (json.loads(p.read_text()) for p in files)
         want = {"FINAL": "AGREE", "HOLD R2": "HOLD"}[verdict]
         if (agreement.get("plan_id") != att or agreement.get("verdict") != want or ht.get("diffs") != []
+                or type(agreement.get("per_leg_values_differing")) is not int   # a JSON false is not 0
                 or agreement.get("per_leg_values_differing") != 0 or agreement.get("inclusion_agree") is not True
                 or agreement.get("stops_agree") is not True or agreement.get("identity_all_true") is not True
                 or df.get("agreement") != "hand/agreement.json"):

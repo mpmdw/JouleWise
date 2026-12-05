@@ -8,7 +8,8 @@ ROW7-PLAN.md sections 1.2, 1.3 and 6. Round 2 adds RL-250, the late-desk ruling 
 - **No real desk runs before Mythos has ruled on RL-250 Q2** (Q3 item 1). Every tool below must also be named by
   commit and sha256 in a RUN_STATE item before it reads real input (Q3 item 3).
 - **A DRAFT ruling text is for test worlds only.** AIR-DESK.sh, sign.py and rollup.py refuse a text whose `# RL-n (`
-  heading says DRAFT unless they are given `--synthetic`. Without it the text must carry exactly one `# RL-n (` heading.
+  heading line holds the word draft, in any case, inside or after the parentheses, unless they are given
+  `--synthetic`. Without it the text must carry exactly one `# RL-n (` heading.
 - **The lines are taken from the ruling text by program.** `late_desk.py` finds Q1 item 4's line and Q1 item 5's line
   in the text `--r1` names: RESEARCH-LEAD-DECISIONS.md once Mythos rules (the draft in test worlds). `--ruling`
   (default `RL-250`) is the number. A renumbering is that one word. On the draft text only the ruling's two
@@ -20,7 +21,8 @@ ROW7-PLAN.md sections 1.2, 1.3 and 6. Round 2 adds RL-250, the late-desk ruling 
 - **Disposed (Q2 item 4).** `auto/stops.json` holds only LEG_OVERTIME and/or CONTAMINATED_REDOS, and the receipt shows
   restore lines read back and feeds proven stopped (`late_desk.receipt_proof`; the pin-A lines are in its docstring).
   The close steps must be exactly restore, stop-volumes, stop-meter, stop-agents and close-volumes, each once. Every
-  stop step must be proven. Every rc, exit_code and observed must be an int 0; a JSON false does not count.
+  stop step must be proven. Every rc (a close step's and its result's), exit_code and observed must be an int 0; a
+  JSON false does not count.
   - The desk slot reads `admissible`.
   - `sign.py` adds Q1 item 5's line. Its codes and detail are copied from `auto/stops.json` by program and must equal
     AIR-DESK.sh's recorded line.
@@ -51,7 +53,7 @@ ROW7-PLAN.md sections 1.2, 1.3 and 6. Round 2 adds RL-250, the late-desk ruling 
   - Every identity check is true.
   - The slot reads `admissible`.
   - `--r2` is given only on a HOLD R2 span.
-  - `--signer` and `--r2` are each one line.
+  - `--signer` and `--r2` are each one line, and neither is empty or white space only.
   - A sampled span has its hand table built in (`hand_table_supplied`), with `hand/agreement.json` for this span:
     inclusion and stops agree, AGREE on FINAL, HOLD on HOLD R2.
 
@@ -71,7 +73,9 @@ ROW7-PLAN.md sections 1.2, 1.3 and 6. Round 2 adds RL-250, the late-desk ruling 
 3. `sign.py <desk> <evid> --signer … --r1 <ruling text> [--ruling RL-n] [--r2 …]` runs on each of the 18 spans, with
    the same `--r1` and `--ruling` as AIR-DESK.sh. It refuses HELD spans.
 4. `rollup.py <evid> <work>/DESK-RUN.json <out> --r1 <ruling text> --ruling-commit <audit sha>` writes
-   `DESK-RUN.final.json` (every final verdict) and `DEVIATIONS-section.md` (RL-250 Q1 item 6). The section holds the
+   `DESK-RUN.final.json` (every final verdict) and `DEVIATIONS-section.md` (RL-250 Q1 item 6). It refuses a missing
+   RESULT.json on any span DESK-RUN.json does not call HELD, and a SIGNED FINAL span whose verdict is not FINAL or
+   HOLD R2. The section holds the
    line verbatim and the ids of disposed and HELD spans, with code names and shapes only and no value. The lead
    commits it.
 

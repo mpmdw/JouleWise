@@ -15,7 +15,9 @@ It reads RESULT.json, hand/agreement.json and REPORT.md's first line per desk, D
 One ruling throughout: --r1's bytes (sha256), --ruling and the mode (--synthetic or not) must be DESK-RUN.json's, every
 RESULT.json late_desk record's and every signature's (desk_final.signed_with); anything mixed is refused. A DRAFT
 ruling text is refused without --synthetic (RL-250 Q3 item 1). A run stopped by the quiet lock (DESK-RUN.json complete
-false) is rolled up as it is: its NOT RUN spans are published as not run, never as signed or held.
+false) is rolled up as it is: its NOT RUN spans are published as not run, never as signed or held. A missing
+RESULT.json is accepted only for a span DESK-RUN.json calls HELD; a span that reads SIGNED FINAL must have the verdict
+FINAL or HOLD R2 (sign.py signs no other).
 Usage: python3.13 -I -B rollup.py EVID DESK_RUN_JSON OUT_DIR --r1 RULING_TEXT [--ruling RL-250] --ruling-commit SHA
                                   [--date YYYY-MM-DD] [--synthetic]
 Exit 0: all 18 signed. 3: a span is HELD or NOT RUN (published; each comes to the chair, and an incomplete run is
@@ -98,6 +100,9 @@ def main():
             row.update(verdict="NOT RUN", signed=False, held_reasons=span.get("held_reasons") or ["not run"],
                        hand=None)
         elif not result_path.is_file():   # AIR-DESK.sh could not finish the span: HELD as DESK-RUN.json says
+            if span["verdict"] != "HELD":   # a wrong EVID or a lost RESULT.json is never published as HELD
+                refuse(f"{att}: DESK-RUN.json says {span['verdict']} but {desk.name}/RESULT.json is missing "
+                       "(is EVID the desk's evidence root?)")
             row.update(verdict="HELD", signed=False, held_reasons=span.get("held_reasons") or ["no RESULT.json"],
                        hand=None)
         else:
@@ -112,6 +117,8 @@ def main():
             disp = df.get("stop_disposition") or {}
             head = (desk / "REPORT.md").read_text().partition("\n")[0]
             signed = head.endswith(": SIGNED FINAL") and str(df.get("status", "")).startswith("SIGNED FINAL")
+            if signed and df.get("verdict") not in ("FINAL", "HOLD R2"):   # sign.py signs only these two
+                refuse(f"{att}: RESULT.json's verdict is {df.get('verdict')} but the span reads SIGNED FINAL")
             if signed:
                 sw = df.get("signed_with") if isinstance(df.get("signed_with"), dict) else {}
                 if (sw.get("ruling"), sw.get("ruling_text_sha256"), sw.get("synthetic")) != one:

@@ -5,7 +5,8 @@ text, a parsed runner_receipt.json and a parsed auto/stops.json are passed in.
 
   lines(text, ruling, allow_draft=False)
                             Q1 item 4's line, VERBATIM, and Q1 item 5's line with its two slots, both taken from the
-                            ruling text by program. A text whose "# RL-n (" heading says DRAFT is refused unless
+                            ruling text by program. A text whose "# RL-n (" heading line holds the word draft (any
+                            case, inside or after the parentheses) is refused unless
                             allow_draft (the tools' --synthetic, test worlds only): RL-250 Q3 item 1, no real desk
                             runs before Mythos has ruled. Without allow_draft the text must carry exactly one
                             "# RL-n (" heading (the ruling log's form). If a draft carries another number than
@@ -24,7 +25,9 @@ text, a parsed runner_receipt.json and a parsed auto/stops.json are passed in.
                                 records it as step "restore" (scripts/cadence_legs_runner.py:512, the step recorder
                                 :345-363)
     restore_lines_rc_0          the close steps are exactly the ones the pin-A runner writes, each once, each rc 0 with
-                                no error: the restore lines, as public RUN_STATE item 394 names them ("The receipt also
+                                no error and a result whose rc, if it has one, is 0 (the recorder sets the row's rc
+                                from it, :352, so on a real receipt the two agree): the restore lines, as public
+                                RUN_STATE item 394 names them ("The receipt also
                                 carries the runner's own close steps (`restore`, `stop-*`, `close-*`); report them as
                                 the restore lines"). _close (cadence_legs_runner.py:511-527) records "restore" and
                                 "stop-<feed>" once each (:512-521), then "close-<feed>" for each feed with a close
@@ -81,8 +84,8 @@ def lines(text, ruling=RULING, *, allow_draft=False):
         raise LateDeskError("Q1 item 5's line does not have its two slots and one self-reference")
     if template.index(CODES_SLOT) > template.index(DETAIL_SLOT):
         raise LateDeskError("Q1 item 5's line names the detail before the codes")
-    heads = re.findall(rf"^# {re.escape(src)} \(([^)\n]*)", text, re.M)
-    draft = any(re.search(r"\bDRAFT\b", head) for head in heads)
+    heads = re.findall(rf"^# {re.escape(src)} \(([^\n]*)", text, re.M)   # the whole heading line after "# RL-n ("
+    draft = any(re.search(r"\bdraft\b", head, re.I) for head in heads)    # the word, any case, anywhere in it
     if draft and not allow_draft:
         raise LateDeskError(f"the ruling text is {src}'s DRAFT: no real desk runs or signs before Mythos has ruled "
                             "(RL-250 Q3 item 1); a draft is for test worlds only (--synthetic)")
@@ -154,7 +157,8 @@ def receipt_proof(receipt):
                               and result.get("ok") is True and zero(result.get("exit_code"))
                               and zero(result.get("observed"))),
         "restore_lines_rc_0": (sorted(s["name"] for s in close) == sorted(CLOSE_STEPS)
-                               and all(zero(s.get("rc")) and "error" not in s for s in close)),
+                               and all(zero(s.get("rc")) and "error" not in s and isinstance(s.get("result"), dict)
+                                       and zero(s["result"].get("rc", 0)) for s in close)),
         "feeds_are_the_runner_feeds": sorted(feeds) == sorted(FEEDS) == sorted({name for name, _ in stops}),
         "every_feed_proven_stopped": all(feed_stopped(f) for f in FEEDS),
         "meter_proven_stopped": meter.get("proven_stopped") is True,
