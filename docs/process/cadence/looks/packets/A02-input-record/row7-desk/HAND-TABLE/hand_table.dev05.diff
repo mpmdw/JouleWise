@@ -1,0 +1,47 @@
+1,6c1,13
+< """Hand table for dev-05 cq-dev-05-s01-a2 (L001-L006, kit cl-dev-05.v1.1), copied from desk-cq-dev-04-s01-a1
+< (itself desk-cq-dev-03-s02-a1's, comparison code unchanged). Comparison code and rule thresholds unchanged.
+< Receipt roster determines legs; kit shape and first-leg rule determine roles (L001 captures this span reference).
+< Every attempt is checked, including runtime.rejected<N> (s01: L004.a1, the cpu_load redo).
+< Opens only the key-scanned paths logged in OPENED.txt; no joulewise.cadence.desk import.
+< Usage: python3.13 -I -B hand_table.py DATA AUTO_DIR OUT_JSON KIT
+---
+> """Hand table for one SAMPLED f2-inst span (lm-inst-01 row 7; kits f2-inst-0N.v1.1, every leg own-shaped, q600,
+> redo_quota 0), copied from desk-cq-dev-05-s01-a2's hand/hand_table.py (itself dev-04-s01's and dev-03-s02's).
+> Comparison code and rule thresholds unchanged except the four F2 adaptations marked "F2-n" below; the first two
+> are the magistrate's RS444 adaptations for an own-shaped q600 F2 leg (f2-stab-15-l001: 0 of 19 differ):
+>   F2-1 band: q600 waits quiet_s after the G0 release, so band_reached is 0 <= release_to_turn - quiet_s < 5 (RS444)
+>   F2-2 no consumer: the desk writes no span-level span_reference; the hand table checks its ABSENCE (RS444 skipped it)
+>   F2-3 redo_quota 0: a contaminated attempt is not redone, so the hand redo list is the reasons of every
+>        contaminated attempt (legs.leg_summary's redo_reasons), and rule 5 excludes the leg (no earlier attempt)
+>   F2-4 deadlines: the copy holds no deadlines/ file; the list comes from the span's staged inventory (names only)
+> Receipt roster determines legs; every leg captures its own reference (g0_shape own). Every attempt is checked,
+> including runtime.rejected<N> if one exists (none expected under redo_quota 0).
+> Opens only the copy's hand-tier and q1-tier paths (OPENED.txt); no joulewise.cadence.desk import.
+> Usage: python3.13 -I -B hand_table.py DATA AUTO_DIR OUT_JSON KIT INVENTORY
+102c109,111
+<         "redo": [a.get("redo_reason") for a in lr["attempts"] if a.get("redone")],
+---
+>         # F2-3: every contaminated attempt's reason, redone or not (redo_quota 0 redoes none)
+>         "redo": [a.get("redo_reason") for a in lr["attempts"] if a.get("contaminated")],
+>         "redone": [a.get("redo_reason") for a in lr["attempts"] if a.get("redone")],
+106c115,116
+<         "band_reached": bool(r2 and res["quiet_s"] == 0 and release_to_turn_s is not None and 0 <= release_to_turn_s < 5),
+---
+>         # F2-1 (RS444): q600 turns start quiet_s after the release
+>         "band_reached": bool(r2 and release_to_turn_s is not None and 0 <= release_to_turn_s - res["quiet_s"] < 5),
+187c197,199
+<     "deadlines_files": sorted(str(p.relative_to(root)) for p in root.rglob("deadlines/**/*") if p.is_file()),
+---
+>     # F2-4: names from the staged inventory (the copy holds no deadlines/ file)
+>     "deadlines_files": sorted(l.split("  ./", 1)[1] for l in Path(sys.argv[5]).read_text().splitlines()
+>                               if l.split("  ./", 1)[1].startswith("deadlines/")),
+216,217c228,232
+< if {k: ds["span_reference"].get(k) for k in hand_ref} != hand_ref:
+<     diffs.append(f"span_reference: hand={hand_ref} desk={ds['span_reference']}")
+---
+> if hand_ref["consumers"] == 0:   # F2-2: no consumer, so the desk writes no span-level span_reference
+>     if "span_reference" in ds:
+>         diffs.append(f"span_reference: hand=absent (0 consumers) desk={ds['span_reference']}")
+> elif {k: (ds.get("span_reference") or {}).get(k) for k in hand_ref} != hand_ref:
+>     diffs.append(f"span_reference: hand={hand_ref} desk={ds.get('span_reference')}")
