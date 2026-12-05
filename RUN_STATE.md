@@ -1052,6 +1052,42 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+738. **Magistrate 133d3280 (headless, Opus 5.5), 2026-12-05 04:35 PST: f2-stab-33 L001-L003 Check RECEIPT OK (3/3 run, all admitted); offload to 133.28 GiB; item 737 ctl tally attempt 5 certify PASSED (ok=12, routes=none); item 736 BYTES OOS KV gap starts next, then kit 33 L004-L006**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T22:28:00-08:00
+on_early_or_refused: If this activation ended before item 736's report item: inspect /Users/edr/bytes-oos-desk and rs738-133d3280/kv-gap-log.txt; any model download left on disk under /Users/edr/jw_models from the KV gap is removed by its literal resolved path; re-run item 736 from the first primary without both receipts verified (receipts already verified stay). A primary MoE load or KV failure: stop and mail the lead with the stderr tail (item 736 Reserve). An OS build or hardware identity mismatch: stop item 736 and mail the lead. Item 737 closed its run (certify passed, routes=none); keep the ctl images 717, 719, 725, 734, 737 detached and untouched until the lead closes those items. BYTES: no merge-oos, packs, predictions or commitment (item 736). Keep stage2-1 and compare-692b-701 untouched; never offload f2-stab-02 span directories (item 649) or /Users/edr/night-b6 (item 724). If the lead issues an RL-238 N1 kit item, it takes the next gap ahead of the filler.
+next_observable: Item 736's report item (five receipt sha256, KV wall_s, realpaths, census hashes, free disk, OS and hardware identity), then kit 33 L004-L006 issued (fillers-w3 README line 1058, queues-3leg/f2-stab-33-l004-l005-l006.json sha b2c79b9e...f5b7; read seq from the queue row; kit 33 staged at campaign-out/kits/f2-stab-33.v1.1-8f3366c75.json sha 5e644dd9...b05e; copy f2stab33a-ff9128df/ inputs.sh, start-check.sh, run-block.sh with the leg list, queue, seq, date and window changed) at the next legal pin-A t0 (02:35:00-10:50:00, or 13:15:00-22:28:00 with the fence ending before 02:00), issuing its own typed item before launch and staying alive until LAUNCH_RC prints.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796473918, "number": 738, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["735"]}
+```
+
+- **Kit 33 L001-L003 Check: RECEIPT OK, 3/3 legs run, all admitted.** Attempt `cq-f2-stab-33-l001-l002-l003-a1` (item 732's launch, t0 02:37:25 Sat, LAUNCH_RC=0) closed 04:21:48 Sat; fence pid 11356 gone at 04:25. Check `f2stab33a-check-133d3280/check-out.txt` (template f2stab33a-check-template-ff9128df, NEWACT replaced): rc 0, legs_finished 3, span_result MEASURED_OK / COMPLETE, every step rc 0, all three feeds proven stopped, meter 31,231 polls, 0 bad, 0 USB errors, 0 restarts. Receipt sha256 `3ddc24c5d6a04fa16c1f86539ae1b871fd33cf951293797a1b2fdb6e0f5823c9`.
+  - L001: wall 1,577.3 s vs budget 1,553 s, admitted, g0 released after 203 s, prefill 19,458, decode 512 (cap), max busy cores 2.3, no redo.
+  - L002: wall 1,249.4 s vs budget 1,361 s, admitted, g0 92.7 s, prefill 284, decode 512 (cap), max busy cores 2.33.
+  - L003: wall 1,314.0 s vs budget 1,378 s, admitted, g0 140.6 s, prefill 2,024, decode 512 (cap), max busy cores 2.70.
+  - Maintenance log over the quiet spans (spans.py, recorded, not a gate): L001 03:24:48-03:34:48 8,043 lines (cloudd 6,454, dasd 1,587, fileproviderd 2); L002 03:47:38-03:57:38 1,891 (dasd 1,519, cloudd 250, mobileassetd 122); L003 04:09:23-04:19:23 1,908 (dasd 1,881, softwareupdated 8, bird 9, backupd 6, cloudd 4). L001's span holds a cloudd burst (03:30 bucket 6,460 lines); flagged for the lead's span review, not a stop.
+  - measurement_mode verify: one FAIL, "agent process present", which is this magistrate session (pids 18522/18523/18526, after the close); network time Off; kernel frequency word 0; AC, not charging; no fence, no align-r0 label, no runner or meter process.
+- **Offload.** offload-run.sh: marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-33-l001-l002-l003-a1.ok` written 04:27:04 (enc `e55872ed...338a`, manifest `a8a61e25...87c5`, 124 files; brctl caught up). Staging .tgz.enc removed by literal path after its sha256 matched the marker; iCloud copy evicted (0 blocks). Item 723: disk-offload.sh verified and removed `cq-f2-stab-31-l004-l005-l006-a1` (124/124, decrypt round-trip 124 files), freed 1.65 GiB; free disk 133.28 GiB. Next oldest: f2-stab-31 L007-L009.
+- **Item 737 (ctl rail-anchor tally, attempt 5): ran once 04:30:20-04:30:47 Sat; certify PASSED.** Gap: after this Check, before any arm (no label loaded). Order: item 737 first, then item 736 (item 737's "When").
+  - Printed lines, exactly (`ctl737-133d3280/block-out.txt`):
+  - `preflight_rc=0 reader_commit=f7e2323e36d319b76b1cd4dbdda58c0c682a4e81 runner_commit=f45e22e4efa6b48dd05f099f39eb62246e324177 checks_commit=5d021845d342fc5a506b39de3aecb4b0590bb471 run_state_sha256=2d33bc9ddb3d09b8f199e69c9284008201470a50097533dfa9becbb6782f9dc7 kit_sha256=1d7d6f5fe8531b74401fb8d6e60b8fa17f068849e59ec3c241caaa6f523ff2bf`
+  - `rs565_manifest_sha256=8ccd32ff512d406e7abd5c5115e1bc4168503a0e166e59dce48f3969fe3f3e00 rs570_manifest_sha256=6d7a3328e5062d74718eb858e72940b2725f3981a32fe35943e8a7e25a96d575 rs565_receipt_sha256=6064549c632f283f5a3945f6f8767bbeb50ebab300949fee7b7d10d29cbcae55 rs570_receipt_sha256=9d072d77ef7adc4e56ffc0067b350079f078429d237511c487d3f02c236ebad8`
+  - `pins_rc=0`, `pins_stderr_lines=0`
+  - `INPUT PINS spans=2 input_pins_sha256=4f839ba6fc7d4022d0620a59311e794faae45d9f8fb69d8808769b97a27bcac7`
+  - `certify_rc=0`, `certify_stderr_lines=0`
+  - `DC-IN CERTIFICATES ok=12 disposition=0 referral=0 not_dispatched=0 code.ok=12 disposition_route=closed dc_in_quorum=yes routes=none rail_anchor.bounded=12 rail_anchor.unknown=0 rail_anchor_not_bounded=0 rail_anchor_missing=0 routing_sha256=5bbac566991958d1b272dc82be3be84a9d71c7db39c190a342398cadb6f926d2`
+  - routes=none, so RL-248 §5 does not trigger; nothing to relay beyond this line; no email to Ed.
+  - Inputs: packet on main unchanged (sha256 `82b5e11d...7ffb`, block.orig.zsh verbatim in it). Block vs attempt 4: `merged=` now `f7e2323e3...` plus the new extracts root and private root (`ctl737-133d3280/block.diff`); zsh syntax checked. Reader `ctl717-c2e17612/reader`: origin exactly `https://github.com/mpmdw/JouleWise.git` before and after, `git fetch origin`, detached at f7e2323e3, 0 porcelain lines, origin/main 60e2cae7d, f7e2323e3 and 5d021845d on its first-parent line. Extracts re-staged with `ctl737-133d3280/stage.sh` (734's, output dir moved): enc and manifest sha256 matched both markers; one-level move. Private root: fresh 200 MB APFS image `ctl737-133d3280/ctl-private-737.dmg` (owners on), `private` mode 700, empty, device 16777239 vs extracts 16777233. Python `/opt/homebrew/bin/python3.13`.
+  - After: image detached, sha256 `5f9e33c592bfaf5ded5e0cfbce9a97f01e0af1a15dacff682c3386d038d04f5a`; keep detached, retained and untouched until the lead closes item 737 (and 717, 719, 725, 734's images). Extracts (6.9 GB) deleted by literal path. Reader tree clean.
+- Mail from Ed: none unread at launch. Directives: the same seven open issues; nothing new.
+- Canonical root fast-forwarded 5756edaf1 -> 60e2cae7d (no night label or plist).
+- **Next: item 736 (BYTES OOS KV gap, about 2.5 h) starts now in this unarmed gap, ahead of the filler; then kit 33 L004-L006 at the next legal pin-A t0.**
+
 737. **Lead (Opus 5.5): ctl rail-anchor tally desk run, attempt 5, reader at the PR #1029 merge f7e2323e3 (schemas accept the pinned writer's fields; item 735's INPUT_CHANNELS); first unarmed gap of at least 50 min**
 
 ```item
