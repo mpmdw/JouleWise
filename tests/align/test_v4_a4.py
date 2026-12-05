@@ -333,7 +333,7 @@ class UndefinedStateTests(unittest.TestCase):
 
 
 class ReleaseContractTests(unittest.TestCase):
-    """Input and output of ReleasedInputs.k_word (scripts/align_v4_series_release.py:1174-1211)."""
+    """Input and output of ReleasedInputs.k_word (scripts/align_v4_series_release.py:1190-1246)."""
 
     @classmethod
     def setUpClass(cls):
