@@ -193,6 +193,8 @@ class FillTests(unittest.TestCase):
         for slot in fill.TABLE_IDS:
             self.assertIn(slots[slot], markdown)
             self.assertIn(CAPTION_WORDING, slots[slot])
+        self.assertIn("Each fit-cell endpoint envelope (registered term: prediction interval) "
+                      "propagates fit-point uncertainty only.", slots["P1-BY-H1-TABLE"])
         report = fill.load_json(destination / "reader-check.json")
         self.assertGreater(report["compared"], 0)
         self.assertEqual(report["equal"], report["compared"])
@@ -246,6 +248,34 @@ class FillTests(unittest.TestCase):
                 result, destination = self.run_fill(name, fill_index=path)
                 self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", "HOLD fill index\n"))
                 self.assertFalse(destination.exists())
+        with self.subTest(name="missing-flag"):
+            destination = self.root / "missing-index-flag"
+            command = fill_command(self.root, self.release_path, destination)
+            flag = command.index("--fill-index")
+            del command[flag:flag + 2]
+            result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("required: --fill-index", result.stderr)
+            self.assertFalse(destination.exists())
+
+    def test_fill_index_digest_pins_complete_bytes_rows_only(self):
+        text = self.index.read_text(encoding="utf-8")
+        rows = [line for line in text.splitlines()
+                if re.match(r"^\| `P1-(?:BY-|ABS-PART2`|RELEASE-BYTES`)", line)]
+        expected = hashlib.sha256(("\n".join(rows) + "\n").encode("utf-8")).hexdigest()
+        result, _ = self.run_fill("pinned-index", fill_index_sha=expected)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+        edited = self.root / "edited-index.md"
+        edited.write_bytes(("An unrelated line\n" + text).replace("\n", "\r\n").encode("utf-8"))
+        result, _ = self.run_fill("pinned-index-unrelated-edit", fill_index=edited, fill_index_sha=expected)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+        row = next(line for line in rows if line.startswith("| `P1-BY-AR-rest` |"))
+        edited.write_text(text.replace(row, row.replace("` | ", "` | Edited instruction. ", 1)), encoding="utf-8")
+        result, destination = self.run_fill("stale-index-digest", fill_index=edited, fill_index_sha=expected)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", "HOLD fill index digest\n"))
+        self.assertFalse(destination.exists())
 
     def test_inventory_hash_mismatch_holds(self):
         result, destination = self.run_fill("bad-digest", expect_analysis_sha256="0" * 64)
@@ -284,6 +314,21 @@ class FillTests(unittest.TestCase):
         result, destination = self.run_fill("rl235-mismatch", release_record=path)
         self.assertEqual((result.returncode, result.stderr), (1, "HOLD RL-235 attribution\n"))
         self.assertFalse(destination.exists())
+
+    def test_zero_comparisons_hold(self):
+        for stage in ("blinded-post", "heldout"):
+            with self.subTest(stage=stage):
+                record = deepcopy(self.release)
+                counts = record["outputs"]["comparisons"][stage]["counts"][stage]["total"]
+                counts.update(dict.fromkeys(counts, 0))
+                self.assert_release_holds(f"zero-compared-{stage}", record, "release record binding")
+
+    def test_above_bar_release_comparisons_hold(self):
+        record = deepcopy(self.release)
+        counts = record["outputs"]["comparisons"]["heldout"]["counts"]["heldout"]["total"]
+        counts["above_bar"] = 1
+        counts["equal"] -= 1
+        self.assert_release_holds("above-bar-release", record, "release agreement")
 
     def test_release_chronology_holds(self):
         record = deepcopy(self.release)
@@ -324,6 +369,56 @@ class FillTests(unittest.TestCase):
         point = source["cells"][model]["passes_mean"]["boundaries"]["rails"]["quantities"]["gross"]
         point["E_dec_j"] += 1
         self.assert_twin_holds("planted", source, "P1-BY-TABLE")
+
+    def test_reader_ignores_a_renderer_supplied_energy_bar(self):
+        class WideBarCell(fill.Cell):
+            bar = 1e9
+
+        slots, projected, tables, directions, frozen = self.evaluate_case(lambda points, frozen: None)
+        output = fill.load_json(self.twin)
+        model = next(iter(output["cells"]))
+        point = output["cells"][model]["passes_mean"]["boundaries"]["rails"]["quantities"]["gross"]
+        label = fill.twin_model_label(output["manifest"][model]["model"])
+        row = tables[0]["rails", *fill.PRIMARY, label, "pass mean"]
+        cell = row["m"]
+        row["m"] = WideBarCell(cell.value, cell.decimals)
+        point["E_dec_j"] += 50
+        check = self.check_reader(slots, projected, tables, directions, frozen, output)
+        self.assertEqual((check["differing"], check["differing_slot_ids"]), (1, ["P1-BY-TABLE"]))
+
+    def test_fit_range_uses_admitted_tau_at_the_fit_endpoint(self):
+        output = fill.load_json(self.twin)
+        model = next(model for model in output["cells"] if model not in fill.twin.FIT_SET)
+        name = output["manifest"][model]["model"]
+        points = fill.load_json(self.analysis / "model_estimates.json")
+        rails = [p for p in points if fill.group(p) == ("rails", *fill.PRIMARY)]
+        endpoint = min(p["time"] for p in rails if p["role"] == "fit")
+        target = next(p for p in rails if p["model"] == name)
+        target["time"] = endpoint
+        twin_point = output["cells"][model]["passes_mean"]["boundaries"]["rails"]["quantities"]["gross"]
+        twin_point["tau_s_per_step"] = endpoint - 1e-12  # Neon's sub-bar endpoint probe.
+
+        with tempfile.TemporaryDirectory(dir=self.root) as tmp:
+            edge = Path(tmp)
+            analysis_path = edge / "analysis"
+            analysis_path.mkdir()
+            for member in self.analysis.glob("*.json"):
+                if member.name != "model_estimates.json":
+                    (analysis_path / member.name).hardlink_to(member)
+            write(analysis_path / "model_estimates.json", points)
+            twin_path = edge / "twin.json"
+            write(twin_path, output)
+            record = deepcopy(self.release)
+            record["outputs"].update(analysis_sha256=inventory(analysis_path), twin_sha256=fill.digest(twin_path))
+            release_path = edge / "release.json"
+            write(release_path, record)
+            result, destination = self.run_fill("fit-range-endpoint", analysis=analysis_path, twin=twin_path,
+                                                expect_analysis_sha256=record["outputs"]["analysis_sha256"],
+                                                release_record=release_path)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        slots = fill.load_json(destination / "slots.json")
+        self.assertEqual(slots["P1-BY-FITRANGE"]["rails"][fill.model_label(name)]["τ"], "in range")
+        self.assertEqual(fill.load_json(destination / "reader-check.json")["differing"], 0)
 
     def test_reader_flags_a_bound_moe_direction_difference(self):
         source = fill.load_json(self.twin)
@@ -531,6 +626,17 @@ class FillTests(unittest.TestCase):
         self.assertEqual(result["unavailable_fit_cells"], 1)
         self.assertEqual(result["differing_slot_ids"], [])
 
+    def test_incomplete_fit_suppresses_no_real_case_when_a_pass_is_missing(self):
+        def revise(points, frozen):
+            next(r for r in frozen["rival_lines"] if fill.group(r) == ("rails", *fill.PRIMARY))["lines"] = None
+            point = next(p for p in points if p["role"] == "heldout" and fill.group(p) == ("rails", *fill.PRIMARY))
+            point.update(status="unavailable", reason="all passes refused", pass_status="no_pass", n_passes=0)
+            for item in point["passes"]:
+                item.update(status="unavailable", reason="fewer than five kept units per stratum")
+
+        _, projected, *_ = self.evaluate_case(revise)
+        self.assertEqual(fill.outcome_notes(projected), "")
+
     def check_reader(self, slots, projected, tables, directions, frozen, twin_output):
         attempts = {stage + " (corrected comparer)": fill.comparison_summary(entry["counts"])
                     for stage, entry in self.release["outputs"]["comparisons"].items()}
@@ -591,6 +697,30 @@ class FillTests(unittest.TestCase):
         self.assertIs(row["resident_adds_nothing_offset"], True)
         self.assertEqual(slots["P1-BY-H2-REG"]["DC input"], "the fitted ρ interval lies wholly above zero")
         self.assertTrue(slots["P1-BY-H2-RHO-ALT"]["DC input"].endswith(" J/GB. Resident adds nothing."))
+
+    def test_twin_rest_refit_handles_a_missing_rails_predictor(self):
+        output = fill.load_json(self.twin)
+        model = next(iter(output["cells"]))
+        output["cells"][model]["passes_mean"]["boundaries"]["rails"]["quantities"]["idle_subtracted"]["status"] = "missing"
+        fit = ("rest", "idle-subtracted secondary", "primary", "primary", "rest", "fit")
+        self.assertEqual(fill.twin_table10(output)[fit]["status"], "refused")
+
+    def test_committed_lines_use_unsigned_zero_in_both_paths(self):
+        frozen = fill.load_json(self.root / "out/a-fit/predictions.json")
+        row = next(r for r in frozen["rival_lines"] if fill.group(r) == ("rails", *fill.PRIMARY))
+        row["lines"]["bytes"] = {"line": [-1e-9, -1e-9], "corners": [[-1e-9, -1e-9], [-1e-8, -1e-8]]}
+        output = fill.load_json(self.twin)
+        output["h1"]["rails"]["passes_mean"]["lines"]["bytes"] = {
+            "central": {"a": -1e-9, "s": -1e-9},
+            "corners": [{"a": -1e-9, "s": -1e-9}, {"a": -1e-8, "s": -1e-8}],
+        }
+        record = {"analysis_record": fill.load_json(self.analysis / "analysis_record.json")}
+        primary = fill.committed_lines(frozen)["rails"]["b"]
+        reader = fill.reader_provenance(output, self.release, record, frozen)["P1-BY-LINES"]["registered"]["rails"]["b"]
+        expected = {"intercept": "0.000000", "slope": "0.000000",
+                    "intercept range": ["0.000000"] * 2, "slope range": ["0.000000"] * 2}
+        self.assertEqual(primary, expected)
+        self.assertEqual(reader, expected)
 
     def test_evaluate_two_pass_interval_count_is_distinct_from_borrowed_divisor(self):
         for retained in (4, 0):
@@ -700,10 +830,15 @@ class DirectionalTests(unittest.TestCase):
         self.assertEqual(fill.Cell(3_700_001, "g").text(), "3700000")
         self.assertEqual(fill.Cell(-0.0000365096, "diagnostic").text(), "-0.0000365096")
         for half in (0, 0.000000000052, 0.00000199, 0.000003, 0.2, 3.5, 999.8):
-            self.assertEqual(fill.energy(2, half).bar, agreement.bar_energy(half))
-            self.assertEqual(fill.power(2, half).bar, agreement.bar_power(half))
-            self.assertEqual(fill.h2_number(2, half).bar, agreement.bar_coefficient(half))
-            self.assertEqual(fill.h2_number(2, half, error=True).bar, agreement.bar_h2_printed(half))
+            row = {"h": half, "B": 0, "P̄ half-width": half}
+            key = ("rails", *fill.PRIMARY, "synthetic model", "pass mean")
+            self.assertEqual(fill.reader_cell_bar(8, key, "m", row, {}), agreement.bar_energy(half))
+            self.assertEqual(fill.reader_cell_bar(8, key, "e", row, {}), agreement.bar_energy(half / fill.twin.DECODE_STEPS))
+            self.assertEqual(fill.reader_cell_bar(8, key, "P̄", row, {}), agreement.bar_power(half))
+            self.assertEqual(fill.reader_cell_bar(8, key, "τ", row, {}), agreement.bar_no_half_width(2, 2, "time"))
+            interval = {"HC3 lower": -half, "HC3 upper": half}
+            self.assertEqual(fill.reader_cell_bar(10, (), "estimate", interval, {}), agreement.bar_coefficient(half))
+            self.assertEqual(fill.reader_cell_bar(10, (), "HC3 SE", interval, {}), agreement.bar_h2_printed(half))
 
     def test_fit_range_uses_full_precision_and_nearest_endpoint(self):
         fit = {f"fit-{value}": {"role": "fit", "status": "computed",
@@ -721,7 +856,14 @@ class GoldenCampaignTests(unittest.TestCase):
     def render(self, case):
         with tempfile.TemporaryDirectory(prefix=f"bytes-fill-{case}-") as directory:
             root = Path(directory) / case
-            with mock.patch.object(agreement, "PASS_SCALES", (.18, .24)):
+            world, seed, defects, knobs, missing_stores = agreement.CAMPAIGNS[case]
+            if case == "resident":
+                # Use the ordered sub-packs to exercise a real blinded-post
+                # comparison as well as the resident outcome in stage 2.
+                knobs = {**knobs, "subpack_sessions": True}
+            campaign = (world, seed, defects, knobs, missing_stores)
+            with mock.patch.object(agreement, "PASS_SCALES", (.18, .24)), mock.patch.dict(
+                    agreement.CAMPAIGNS, {case: campaign}):
                 manifest = agreement.build(root, case)
             run_both(root, manifest)
             size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())

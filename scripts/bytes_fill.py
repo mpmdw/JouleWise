@@ -141,15 +141,29 @@ def read_file(path):
     return path.read_bytes()
 
 
-def verify_fill_index(path, slots):
+def fill_index_rows(path):
+    """Return the ID and full text of each BYTES row in index order."""
+    text = read_file(path).decode("utf-8").replace("\r\n", "\n")
+    return [(match[1], line) for line in text.split("\n")
+            if (match := FILL_INDEX_ROW.match(line))]
+
+
+def fill_index_sha256(rows):
+    """Hash complete UTF-8 BYTES rows, each terminated by one LF."""
+    return sha256("".join(line + "\n" for _, line in rows).encode("utf-8")).hexdigest()
+
+
+def verify_fill_index(path, slots, expected_sha=None):
     """Compare the index's BYTES rows with the fills and the ruled lead-owned rows."""
     try:
-        rows = FILL_INDEX_ROW.findall(read_file(path).decode("utf-8"))
+        rows = fill_index_rows(path)
     except (OSError, ValueError):
         raise Hold("fill index") from None
-    indexed = set(rows)
+    indexed = {slot for slot, _ in rows}
     if len(indexed) != len(rows) or indexed != slots.keys() | LEAD_FILLED or slots.keys() & LEAD_FILLED:
         raise Hold("fill index")
+    if expected_sha is not None and expected_sha != fill_index_sha256(rows):
+        raise Hold("fill index digest")
 
 
 def verify_inventory(root, expected):
@@ -209,16 +223,14 @@ def group(record):
     return record["boundary"], record["basis"], record["selection"]
 
 
-def half_energy(row):
-    return (row.get("h_j") or 0) + (row.get("B_j") or 0)
+def unsigned_zero(text):
+    return text[1:] if text.startswith("-") and Decimal(text).is_zero() else text
 
 
 @dataclass(frozen=True)
 class Cell:
     value: object
     decimals: int | str | None = None
-    bar: float = 0.0
-    diagnostic: bool = False
 
     def text(self):
         if self.value is None:
@@ -234,21 +246,16 @@ class Cell:
                 text = format(round(self.value, self.decimals), ".0f")
             else:
                 text = f"{self.value:.{self.decimals}f}"
-            return text.lstrip("-") if float(text) == 0 else text
+            return unsigned_zero(text)
         return str(self.value)
 
 
-def energy(value, half, *, per_step=False):
-    return Cell(value, 6 if per_step else 3, 0.01 * half)  # Addendum 8.1
+def energy(value, *, per_step=False):
+    return Cell(value, 6 if per_step else 3)
 
 
-def power(value, half):
-    return Cell(value, 4, 0.01 * half)  # Addendum 8.5
-
-
-def precision(value, decimals, key):
-    # The comparer uses §14's half-digit bars for these fields.
-    return Cell(value, decimals, 0.0000005 if key in ("drift_scale", "time") else 0.0005)
+def power(value):
+    return Cell(value, 4)
 
 
 def render_cell(row, name):
@@ -261,8 +268,8 @@ def primary_pass(record):
         cells["withheld rows"] = Cell(record["withheld_row_count"])
     if record.get("status") == "computed" or record.get("mean_j") is not None:
         for field, name in PASS_ENERGIES.items():
-            cells[name] = energy(record.get(field), half_energy(record))
-        cells["drift scale"] = precision(record.get("drift_scale"), 6, "drift_scale")
+            cells[name] = energy(record.get(field))
+        cells["drift scale"] = Cell(record.get("drift_scale"), 6)
         for field, name in CELL_COUNTS.items():
             cells[name] = Cell(record.get(field))
     return cells
@@ -293,16 +300,15 @@ def primary_table8(points):
             "pass status": Cell(PASS_STATUS[point["pass_status"]]),
         }
         if point["status"] == "computed":
-            half = half_energy(point)
             for field, name in MEAN_ENERGIES.items():
-                cells[name] = energy(point.get(field), half)
+                cells[name] = energy(point.get(field))
             for field, (name, decimals) in MEAN_FIELDS.items():
                 if field in ("e", "lower", "upper"):
-                    cells[name] = energy(point[field], half / twin.DECODE_STEPS, per_step=True)
+                    cells[name] = energy(point[field], per_step=True)
                 elif field in ("power", "power_half_w"):
-                    cells[name] = power(point[field], point["power_half_w"])
+                    cells[name] = power(point[field])
                 else:
-                    cells[name] = precision(point[field], decimals, field)
+                    cells[name] = Cell(point[field], decimals)
             cells["nonzero battery runs"] = Cell(point.get("battery_nonzero_run_count"))
         for record in point["passes"]:
             line = f"pass {record['pass_id']}"
@@ -314,9 +320,9 @@ def primary_table8(points):
         if "without_assisted" in point:
             record = point["without_assisted"]
             rows[(*key, "pass mean without assisted members")] = {
-                "m": energy(record.get("mean_j"), half_energy(record)),
-                "m lower": energy(record.get("lower_j"), half_energy(record)),
-                "m upper": energy(record.get("upper_j"), half_energy(record)),
+                "m": energy(record.get("mean_j")),
+                "m lower": energy(record.get("lower_j")),
+                "m upper": energy(record.get("upper_j")),
                 "below registered minimum": Cell(record.get("below_minimum", False)),
             }
     return rows
@@ -340,26 +346,24 @@ def primary_table9(analysis):
         rows[(*key, "pass mean")] = cells = {"word": Cell(record["word"])}
         for check in record["checks"]:
             lo, hi = check["measured_lower"], check["measured_upper"]
-            half = (hi - lo) / 2
-            cells["measured lower"] = energy(lo, half, per_step=True)
-            cells["measured upper"] = energy(hi, half, per_step=True)
+            cells["measured lower"] = energy(lo, per_step=True)
+            cells["measured upper"] = energy(hi, per_step=True)
             term = HYPOTHESES[check["hypothesis"]]
             for endpoint in ("lower", "upper"):
-                cells[f"{term} {endpoint}"] = energy(check[f"prediction_{endpoint}"], half, per_step=True)
+                cells[f"{term} {endpoint}"] = energy(check[f"prediction_{endpoint}"], per_step=True)
             cells[f"{term} consistent"] = Cell(check["consistent"])
             cells[f"{term} relation"] = Cell(AR_RELATIONS[h1_relation(check)])
             cells[f"{term} ln ratio"] = (Cell("null (status `undefined_nonpositive`)")
                 if check["log_status"] == "undefined_nonpositive" else
-                Cell(check["log_ratio"], 4, 0.00005))  # compare_h1, §14
+                Cell(check["log_ratio"], 4))
     for point in analysis["model_estimates"]:
         if point["role"] == "heldout" and (point["basis"], point["selection"]) == PRIMARY:
             key = (point["boundary"], model_label(point["model"]), "pass mean")
             if point["boundary"] in incomplete:
                 rows[key] = cells = {"reason": Cell(FIT_INCOMPLETE)}
                 if point["status"] == "computed":
-                    half = (point["upper"] - point["lower"]) / 2
                     for label, key in (("measured", "e"), ("measured lower", "lower"), ("measured upper", "upper")):
-                        cells[label] = energy(point[key], half, per_step=True)
+                        cells[label] = energy(point[key], per_step=True)
             elif key not in rows:
                 raise Hold("analysis printed-table records")
     return rows
@@ -422,22 +426,19 @@ def primary_ar_misses(analysis):
     return rows
 
 
-def h2_number(value, half, *, error=False):
+def h2_number(value, half):
     rounded = float(f"{abs(half):.2g}")
     decimals = 1 - math.floor(math.log10(rounded)) if rounded else None
-    printed_bar = 0.5 * 10 ** (-decimals) if decimals is not None else 0.0
-    return Cell(value, decimals, printed_bar if error else 0.01 * half)  # §§12, 14
+    return Cell(value, decimals)
 
 
-def measure_deviation(row, half):
+def measure_deviation(row):
     fields = {"deviation": "deviation_w", "predicted": "predicted_w", "lower": "lower_w", "upper": "upper_w"}
-    return {label: power(row[field], half) for label, field in fields.items()}
+    return {label: power(row[field]) for label, field in fields.items()}
 
 
 def primary_table10(analysis):
     rows = {}
-    own_half = {(*group(p), p["model"]): p["power_half_w"] for p in analysis["model_estimates"]
-                if p["status"] == "computed"}
     for record in analysis["h2"]:
         kind = record["analysis"]
         if kind == "two_pass_sensitivity" and record["n"] == 0:
@@ -455,7 +456,7 @@ def primary_table10(analysis):
                 "intervals emitted": Cell(len(intervals)),
                 "VIF": Cell(fit.get("vif"), "g"),
                 "VIF status": Cell(fit.get("vif_status")),
-                "r": Cell(fit.get("correlation"), 9, 5e-10),  # compare_h2_fit, §14
+                "r": Cell(fit.get("correlation"), 9),
             }
             if fit_name == "resident_extended" and fit["status"] == "computed":
                 rows[(*fit_key, "fit")]["registered ρ decision"] = Cell(fit_words(record["resident_adds_nothing"]))
@@ -471,8 +472,8 @@ def primary_table10(analysis):
                     ("P₀ or c (W)" if index == 0 else "estimate"): h2_number(fit["coefficients"][index], half),
                     "HC3 lower": h2_number(lo, half), "HC3 upper": h2_number(hi, half),
                     "OLS lower": h2_number(ols_lo, half), "OLS upper": h2_number(ols_hi, half),
-                    "HC3 SE": h2_number(fit["standard_errors"][index], half, error=True),
-                    "OLS SE": h2_number(fit["ols_standard_errors"][index], half, error=True),
+                    "HC3 SE": h2_number(fit["standard_errors"][index], half),
+                    "OLS SE": h2_number(fit["ols_standard_errors"][index], half),
                 }
                 if "offset_intervals" in fit:
                     lo, hi = fit["offset_intervals"][index]
@@ -485,25 +486,24 @@ def primary_table10(analysis):
                 if fit.get("sensitivity_flag"):
                     cells["sensitivity_flag"] = Cell(fit["sensitivity_flag"])
                 if "d_beta_d_delta_per_ms" in fit:
-                    cells["dβ/dδ"] = Cell(fit["d_beta_d_delta_per_ms"][index], "diagnostic", diagnostic=True)
+                    cells["dβ/dδ"] = Cell(fit["d_beta_d_delta_per_ms"][index], "diagnostic")
                     cells["dβ/dδ units"] = Cell(fit["sensitivity_units"][index])
         for dev in record["tier_deviations"]:
             rows[(*key, "tier deviation", model_label(dev["model"]))] = cells = {"status": Cell(dev["status"])}
             if dev["status"] == "computed":
-                half = dev["prediction_half_w"] + dev["measured_half_w"]
-                cells.update(measure_deviation(dev, half))
+                cells.update(measure_deviation(dev))
                 for label in ("prediction", "measured"):
                     value = dev[f"{label}_half_w"]
-                    cells[f"{label} half-width"] = power(value, value)
+                    cells[f"{label} half-width"] = power(value)
             else:
                 cells["reason"] = Cell(dev["reason"])
         for loo in record["loo_description"]:
             rows[(*key, "leave-one-out (description)", model_label(loo["model"]))] = cells = {
                 "status": Cell(loo["status"]),
-                "observed": power(loo["observed_w"], own_half[(*key[:3], loo["model"])]),
+                "observed": power(loo["observed_w"]),
             }
             if loo["status"] == "computed":
-                cells["predicted"] = power(loo["predicted_w"], own_half[(*key[:3], loo["model"])])
+                cells["predicted"] = power(loo["predicted_w"])
             else:
                 cells["reason"] = Cell(loo["reason"])
     return rows
@@ -779,6 +779,7 @@ def twin_table10(output):
         rails_power = {model: point["P"] for model, point in rails.items()}
         for boundary, tb in TWIN_BOUNDARIES.items():
             points = twin_points(output, tb, variant)
+            rest_rails = {model: rails_power.get(model) for model in points} if tb == "rest" else None
             key = (boundary, basis, selection)
             if variant == "gross":
                 fits = output["h2"][tb]["passes_mean"]
@@ -791,7 +792,7 @@ def twin_table10(output):
                 if tb == "rest" and len(count_points) < 5 <= len(points):
                     k -= 2
                 alpha = twin.ALPHA / k if k else twin.ALPHA
-                fits = twin.h2_fits(points, alpha, rails_power=rails_power if tb == "rest" else None,
+                fits = twin.h2_fits(points, alpha, rails_power=rest_rails,
                                     offset_terms_apply=tb != "rails")
             twin_h2_rows(rows, output, (*key, "primary"), fits, points, rails, k)
             available = {m: p for m, p in points.items() if p["passes"] == 2}
@@ -801,10 +802,55 @@ def twin_table10(output):
                     sensitivity = fits["two_pass_sensitivity"]
                 else:
                     sensitivity = twin.h2_fits(available, alpha,
-                                               rails_power=rails_power if tb == "rest" else None,
+                                               rails_power=rest_rails,
                                                offset_terms_apply=tb != "rails")
                 twin_h2_rows(rows, output, (*key, "two_pass_sensitivity"), sensitivity, available, rails, k)
     return rows
+
+
+def reader_coefficient_places(half):
+    width = Decimal(format(half, ".2g"))
+    return 1 - width.adjusted() if width else None
+
+
+def reader_cell_bar(table, key, name, row, model_rows):
+    """Use the registered bars and the twin's unadmitted widths."""
+    if table == 8:
+        if name in ("τ", "drift scale"):
+            return 5e-7  # §14
+        if name in ("BW", "b", "R"):
+            return 5e-4  # §14
+        if name in ("P̄", "P̄ half-width"):
+            return 0.01 * row["P̄ half-width"]  # Addendum 8.5
+        if name in ("m", "m lower", "m upper", "h", "B", "pass 2 minus pass 1", "e", "e lower", "e upper",
+                    "rail floor", "meter floor", "battery mean", "battery max", "largest v"):
+            if key[-1] == "pass mean without assisted members":
+                half = (row["m upper"] - row["m lower"]) / 2
+            else:
+                half = (row.get("h") or 0) + (row.get("B") or 0)
+            if name in ("e", "e lower", "e upper"):
+                half /= twin.DECODE_STEPS
+            return 0.01 * half  # Addendum 8.1
+    if table == 9:
+        if name.endswith(" ln ratio"):
+            return 5e-5  # §14
+        return 0.01 * (row["measured upper"] - row["measured lower"]) / 2
+    if table == 10:
+        if name == "r":
+            return 5e-10  # §14
+        if "HC3 lower" in row:
+            half = (row["HC3 upper"] - row["HC3 lower"]) / 2
+            if name in ("HC3 SE", "OLS SE"):
+                places = reader_coefficient_places(half)
+                return 0.5 * 10 ** (-places) if places is not None else 0.0  # §14
+            return 0.01 * half  # §12
+        if key[-2] == "tier deviation" and row["status"] == "computed":
+            if name in ("prediction half-width", "measured half-width"):
+                return 0.01 * row[name]
+            return 0.01 * (row["prediction half-width"] + row["measured half-width"])
+        if key[-2] == "leave-one-out (description)":
+            return 0.01 * model_rows[(*key[:3], key[-1], "pass mean")]["P̄ half-width"]
+    return 0.0
 
 
 def reader_cell_text(table, name, value, row):
@@ -835,15 +881,14 @@ def reader_cell_text(table, name, value, row):
             places = 9
         if name in {"P₀ or c (W)", "estimate", "HC3 lower", "HC3 upper", "OLS lower", "OLS upper",
                     "HC3 SE", "OLS SE", "offset lower", "offset upper"}:
-            width = Decimal(format((row["HC3 upper"] - row["HC3 lower"]) / 2, ".2g"))
-            places = 1 - width.adjusted() if width else None
+            places = reader_coefficient_places((row["HC3 upper"] - row["HC3 lower"]) / 2)
         if name in {"deviation", "predicted", "observed", "lower", "upper",
                     "prediction half-width", "measured half-width"}:
             places = 4
     if places is None:
         return str(value)
     text = format(round(value, places), ".0f") if places < 0 else format(value, f".{places}f")
-    return text[1:] if text.startswith("-") and Decimal(text).is_zero() else text
+    return unsigned_zero(text)
 
 
 def reader_markdown(index, rows):
@@ -873,9 +918,12 @@ def reader_check(tables, misses, output, analysis, slots, provenance, notes):
         if (record := fit.get(name)) and record["status"] == "computed"
     }
     canonical_tables, printed_tables = [], []
+    model_rows = {}
     for index, (slot, rendered, independent) in enumerate(zip(
             (*TABLE_IDS, AR_MISSES), (*tables, misses), (twin_table8, twin_table9, twin_table10, twin_ar_misses))):
         expected = independent(output)
+        if index == 0:
+            model_rows = expected
         canonical, printed = {}, {}
         for key in rendered.keys() | expected.keys():
             left, right = rendered.get(key), expected.get(key)
@@ -895,13 +943,14 @@ def reader_check(tables, misses, output, analysis, slots, provenance, notes):
                 report["compared"] += 1
                 equal = cell.value == other
                 numeric = type(cell.value) in (int, float) and type(other) in (int, float)
-                if numeric and cell.diagnostic:
+                if numeric and index == 2 and name == "dβ/dδ":
                     report["diagnostic_compared"] += 1
                     report["diagnostic_differing"] += not equal
                     sign_matches = (cell.value > 0, cell.value < 0) == (other > 0, other < 0)
                     within = sign_matches and math.isclose(cell.value, other, rel_tol=1e-6, abs_tol=0)
                 else:
-                    within = numeric and abs(cell.value - other) <= cell.bar
+                    within = numeric and abs(cell.value - other) <= reader_cell_bar(
+                        index + 8, key, name, right, model_rows)
                 # Use the admitted primary number for the string check. A
                 # twin within the registered bar can straddle a rounding edge.
                 if within:
@@ -1476,27 +1525,27 @@ def reader_headlines(words, names, answers, directions, table9, expected, incomp
     return summaries
 
 
-def reader_fit_ranges(output):
+def reader_fit_ranges(output, model_rows):
     result = {}
-    predictors = {"b": "b_GB_per_step", "R": "R_GB", "τ": "tau_s_per_step"}
-    for boundary, name in TWIN_BOUNDARIES.items():
-        points = {model: passes["passes_mean"]["boundaries"][name]["quantities"]["gross"]
-                  for model, passes in output["cells"].items()}
-        fit = [points[model] for model in twin.FIT_SET]
-        no_fit = any(point["status"] != "ok" for point in fit)
+    predictors = ("b", "R", "τ")
+    fit_models = {twin_model_label(output["manifest"][model]["model"]) for model in twin.FIT_SET}
+    for boundary in TWIN_BOUNDARIES:
+        points = {model: row for (b, basis, selection, model, line), row in model_rows.items()
+                  if (b, basis, selection, line) == (boundary, "gross primary", "primary", "pass mean")}
+        fit = [points[model] for model in fit_models]
+        no_fit = any(point["status"] != "computed" for point in fit)
         result[boundary] = rows = {}
         for model, point in points.items():
-            if model in twin.FIT_SET:
+            if model in fit_models:
                 continue
-            label = twin_model_label(output["manifest"][model]["model"])
-            if no_fit or point["status"] != "ok":
-                reason = "H1 requires complete fit cells" if point["status"] == "ok" else point["reason"]
-                rows[label] = {symbol: "unavailable ({})".format(reason) for symbol in predictors}
+            if no_fit or point["status"] != "computed":
+                reason = "H1 requires complete fit cells" if point["status"] == "computed" else point["reason"]
+                rows[model] = {symbol: "unavailable ({})".format(reason) for symbol in predictors}
                 continue
-            rows[label] = fields = {}
-            for symbol, field in predictors.items():
-                bounds = sorted(f[field] for f in fit)
-                value = point[field]
+            rows[model] = fields = {}
+            for symbol in predictors:
+                bounds = sorted(f[symbol] for f in fit)
+                value = point[symbol]
                 if bounds[0] <= value <= bounds[-1]:
                     fields[symbol] = "in range"
                 else:
@@ -1508,7 +1557,7 @@ def reader_fit_ranges(output):
 def reader_slots(output, tables, printed, provenance):
     expected = {slot: reader_markdown(index, printed[index]) for index, slot in enumerate(TABLE_IDS)}
     expected["P1-BY-SESSIONS"] = "HOLD session census unavailable"
-    expected["P1-BY-FITRANGE"] = reader_fit_ranges(output)
+    expected["P1-BY-FITRANGE"] = reader_fit_ranges(output, tables[0])
     expected["P1-BY-H2-RHO-ALT"] = {}
     expected["P1-BY-LOGR"], expected["P1-BY-AR-MISSES"] = {}, {}
     for suffix in ("REG", "ALT", "RHO", "ONEPASS"):
@@ -1641,10 +1690,10 @@ def reader_provenance(output, release, analysis, predictions):
             for number, (term, twin_key) in enumerate((("intercept", "a"), ("slope", "s"))):
                 first = committed["line"][number]
                 second = independent["central"][twin_key]
-                spec[term] = f"{first:.6f}" if abs(first - second) <= 0.0000005 else None
+                spec[term] = unsigned_zero(f"{first:.6f}") if abs(first - second) <= 0.0000005 else None
                 corners = [corner[number] for corner in committed["corners"]]
                 twin_corners = [corner[twin_key] for corner in independent["corners"]]
-                spec[term + " range"] = [f"{fn(corners):.6f}" if abs(fn(corners) - fn(twin_corners)) <= 0.0000005
+                spec[term + " range"] = [unsigned_zero(f"{fn(corners):.6f}") if abs(fn(corners) - fn(twin_corners)) <= 0.0000005
                                         else None for fn in (min, max)]
             result[symbol] = spec
     record = analysis["analysis_record"]
@@ -1685,9 +1734,9 @@ def committed_lines(predictions):
         lines = row["lines"]
         result[row["boundary"]] = {
             HYPOTHESES[hyp]: {
-                "intercept": f"{line['line'][0]:.6f}", "slope": f"{line['line'][1]:.6f}",
-                "intercept range": [f"{fn(c[0] for c in line['corners']):.6f}" for fn in (min, max)],
-                "slope range": [f"{fn(c[1] for c in line['corners']):.6f}" for fn in (min, max)],
+                "intercept": unsigned_zero(f"{line['line'][0]:.6f}"), "slope": unsigned_zero(f"{line['line'][1]:.6f}"),
+                "intercept range": [unsigned_zero(f"{fn(c[0] for c in line['corners']):.6f}") for fn in (min, max)],
+                "slope range": [unsigned_zero(f"{fn(c[1] for c in line['corners']):.6f}") for fn in (min, max)],
             } for hyp, line in lines.items()
         } if lines is not None else "unavailable (H1 requires complete fit cells)"
     return result
@@ -1714,7 +1763,7 @@ def comparison_summary(attempt):
         result[stage] = {k: counts[k] for k in ("compared", "under_bar", "above_bar")}
         if any(type(n) is not int or n < 0 for n in result[stage].values()):
             raise ValueError
-        if counts["under_bar"] + counts["above_bar"] > counts["compared"]:
+        if not counts["compared"] or counts["under_bar"] + counts["above_bar"] > counts["compared"]:
             raise ValueError
     if not result:
         raise ValueError
@@ -1839,6 +1888,7 @@ def stage2_tables(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fill-index", required=True, type=Path, help="current Paper 1 fill_index.md")
+    parser.add_argument("--fill-index-sha", help="SHA-256 of the complete BYTES rows in index order with LF endings")
     parser.add_argument("--analysis", required=True, type=Path, help="stage-2 analysis output directory")
     parser.add_argument("--expect-analysis-sha256", required=True, help="SHA-256 of analysis-output.sha256")
     parser.add_argument("--twin", required=True, type=Path, help="stage-2 twin output JSON")
@@ -1858,7 +1908,7 @@ def main(argv=None):
         try:
             slots = result_slots(analysis, tables, printed, misses)
             slots.update(release_slots(release, analysis, predictions, attempts))
-            verify_fill_index(args.fill_index, slots)
+            verify_fill_index(args.fill_index, slots, args.fill_index_sha)
             notes = outcome_notes(analysis)
         except (ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
             raise Hold("paper slot sources") from None
