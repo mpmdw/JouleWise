@@ -255,11 +255,30 @@ def select(c, s, rows):
     return chosen
 
 
+# The SMC temperature POLICY block (thermal.validate_policy at 2d347f721, thermal.py:22-45) is also stored under a
+# "sensors" key, in align_window_reference.json. Its keys are role names and its values are SMC key NAMES and one
+# hash, never readings. It is admitted only in exactly that shape; anything else under "sensors" is a sensor map.
+POLICY_FIELDS = {"s_fast", "s_slow", "fan_keys", "r0_sha256"}
+TEMP_KEY = re.compile(r"T[!-~]{3}")
+FAN_KEY = re.compile(r"F[!-~]Ac")
+
+
+def is_policy_block(v):
+    if not (isinstance(v, dict) and POLICY_FIELDS <= set(v) and set(v) <= POLICY_FIELDS | {"record_keys"}):
+        return False
+    names = lambda xs, rx: isinstance(xs, list) and all(isinstance(x, str) and rx.fullmatch(x) for x in xs)
+    return (all(isinstance(v[r], str) and TEMP_KEY.fullmatch(v[r]) for r in ("s_fast", "s_slow"))
+            and names(v["fan_keys"], FAN_KEY) and names(v.get("record_keys", []), TEMP_KEY)
+            and isinstance(v["r0_sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", v["r0_sha256"]) is not None)
+
+
 def keys_of(node, out, sensors):
     if isinstance(node, dict):
         for k, v in node.items():
             out.add(str(k))
             if k in ("sensors", "sensors_c") and isinstance(v, dict):
+                if k == "sensors" and is_policy_block(v):
+                    continue   # key names and a hash only; nothing below it is a reading
                 sensors.update(str(x) for x in v)
             keys_of(v, out, sensors)
     elif isinstance(node, list):
