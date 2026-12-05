@@ -125,6 +125,9 @@ COMPANION_PRINTS = ("S_a4", "S_w", "benign_slopes")
 # oracle to pre-D1 work. Until a re-signed receipt binds it here, K prints no word, only ``K_UNBOUND``.
 A4_SCORER = None
 K_UNBOUND = {"status": "not_computed", "reason": "a4_scorer_not_bound"}
+# A finalized-eligible member that the scorer's own screen refuses (R21 A2(4) after A37 and the rest of its
+# projection policy): K prints no word, and the lead re-adjudicates the member before freeze.
+K_A4_REFUSED = {"status": "not_computed", "reason": "a4_input_refused", "disposition": "lead"}
 SOC_RAILS = frozenset(("powermetrics", name) for name in ("cpu_power", "gpu_power", "ane_power"))
 RAIL_COLUMNS = {"timestamp_s", "power_w", "source", "rail"}
 RAIL_INTERVAL_COLUMNS = {"interval_start_s", "interval_end_s"}
@@ -1186,6 +1189,13 @@ class ReleasedInputs:
         windows, every admitted T window present. A test member without a finite score is left out of n (B1: "with
         a finite counts-logged score", P4:1124). A calibration member without one stays in m and holds the
         threshold for the lead (R21 A26, adopted in RUN_STATE item 230). Both are counted beside the word.
+
+        A scorer may carry ``screen``: its own projection policy run as a check, returning every member it would
+        refuse with a named reason (``v4_a4.a4_scores.screen``). It runs first. The finalized roster's eligibility
+        comes from the frozen W1 desk, which does not apply R21 A2(4) after A37, so a member can be eligible yet
+        outside the scorer's registered input. Then K is not computed (``K_A4_REFUSED``, with each refused
+        member) and the scorer never runs. The release does not re-adjudicate eligibility, and a refused member
+        does not make it raise; only a malformed screen output (a caller defect) does.
         """
         if scorer is None:
             return dict(K_UNBOUND)
@@ -1197,7 +1207,17 @@ class ReleasedInputs:
                 groups[window, pair].append(member)
                 if self.condition(key) == "benign":
                     benign[episode.episode_id] = window, pair
-        scores = scorer({group: tuple(members) for group, members in groups.items()})
+        groups = {group: tuple(members) for group, members in groups.items()}
+        screen = getattr(scorer, "screen", None)
+        if screen is not None:
+            refused = screen(groups)
+            grouped = {member.episode.episode_id for members in groups.values() for member in members}
+            packet.require(isinstance(refused, list) and all(
+                isinstance(entry, dict) and entry.get("episode_id") in grouped and type(entry.get("code")) is str
+                for entry in refused), "A4 screen output is malformed")
+            if refused:
+                return {**K_A4_REFUSED, "refused_members": refused}
+        scores = scorer(groups)
         packet.require(isinstance(scores, dict) and scores.keys() == benign.keys(),
                        "A4 scores do not cover exactly the eligible benign members")
         calibration = {pair: [] for pair in v4_k.PAIRS}

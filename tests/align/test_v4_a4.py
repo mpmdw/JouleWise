@@ -14,6 +14,8 @@ import math
 from pathlib import Path
 import plistlib
 import random
+import sys
+from types import SimpleNamespace
 import unittest
 
 from joulewise.adapters.powermetrics import samples_from_raw_powermetrics
@@ -310,10 +312,15 @@ class UndefinedStateTests(unittest.TestCase):
 
     def test_causes_follow_the_fitter_flags(self):
         cause = v4_a4._undefined_cause
-        self.assertEqual(cause({"flags": ["rank_deficient_design"]}, {"flags": []}), "rank_deficient_design")
-        self.assertEqual(cause({"flags": ["rank_deficient_weighted_design"]}, {"flags": []}),
+        self.assertEqual(cause({"flags": ["rank_deficient_design"]}, {"flags": []}, []), "rank_deficient_design")
+        self.assertEqual(cause({"flags": ["rank_deficient_weighted_design"]}, {"flags": []}, []),
                          "rank_deficient_design")
-        self.assertEqual(cause({"flags": []}, {"flags": []}), "nonfinite_score")
+        rows = [row(5, 7, 11, 10 + i % 3) for i in range(8)]
+        noisy = residual.fit(rows)
+        self.assertEqual(cause(noisy, {"score": math.nan, "flags": []}, rows), "nonfinite_score")
+        self.assertEqual(cause(noisy, {"score": math.inf, "flags": ["zero_score_uncertainty"]}, rows),
+                         "zero_prediction_variance")
+        self.assertIsNone(cause(noisy, {"score": 1.5, "flags": []}, rows))
 
     def test_undefined_scores_are_none_and_counted(self):
         members = stratum("C1", SPAM, benign=6, instructed=0, turns=1)  # every fold has five rows
@@ -437,19 +444,23 @@ class ProjectionTests(unittest.TestCase):
 
     def test_an_unlogged_turn_refuses(self):
         m = member("u", "C1", SPAM, "benign", [spec(1, 2, 3, 4), spec(1, 2, 3, 4)], logged=False)
-        with self.assertRaisesRegex(ValueError, "unlogged turn"):
+        with self.assertRaisesRegex(v4_a4.Refusal, r"unlogged turn.*\[unlogged_turn\]"):
             v4_a4.project(m)
+        self.assertEqual(v4_a4.screen(m)["code"], "unlogged_turn")
 
     def test_a_member_without_a_gpu_rail_refuses(self):
         for channels in (("cpu_power",), ("gpu_power", "gpu_power")):
             m = member("g", "C1", SPAM, "benign", [spec(1, 2, 3, 4)], channels=channels)
-            with self.subTest(channels=channels), self.assertRaisesRegex(ValueError, "no single GPU-rail trace"):
+            with self.subTest(channels=channels), self.assertRaisesRegex(
+                    v4_a4.Refusal, r"no single GPU-rail trace.*\[gpu_trace_unavailable\]"):
                 v4_a4.project(m)
 
     def test_custody_invalid_thermal_intervals_refuse(self):
         m = member("h", "C1", SPAM, "benign", [spec(1, 2, 3, 4), spec(1, 2, 3, 4)], gates=[(12 * NS, 13 * NS)])
-        with self.assertRaisesRegex(ValueError, "attribution refused: gate overlaps owned work"):
+        with self.assertRaisesRegex(v4_a4.Refusal, "attribution refused: gate overlaps owned work"):
             v4_a4.project(m)
+        self.assertEqual(v4_a4.screen(m)["code"], "attribution_refused")
+        self.assertIsNone(v4_a4.screen(member("ok", "C1", SPAM, "benign", [spec(1, 2, 3, 4)])))
 
 
 # ---------------------------------------------------------------- native-shaped stream (A2(4), A37)
@@ -555,7 +566,7 @@ class NativeShapedProjectionTests(unittest.TestCase):
                 "turn_owned_half_width_j": sum(s.energy.half_width_j for s in owned),
                 "gross_episode_half_width_j": attribution.total.half_width_j}
         self.assertEqual(thermal_desk.energy_exclusions(desk), [])
-        with self.assertRaisesRegex(ValueError, r"uncovered owned time \(trace.partial_coverage\)"):
+        with self.assertRaisesRegex(v4_a4.Refusal, r"owned time is uncovered after A37.*\[owned_time_uncovered\]"):
             v4_a4.project(m)
 
     def test_unowned_partial_coverage_is_a_disclosure_only(self):
@@ -566,6 +577,245 @@ class NativeShapedProjectionTests(unittest.TestCase):
         reference, _ = a37_reference(m, samples, offset)
         rows = v4_a4.project(m).rows
         self.assertTrue(all(math.isclose(r["energy_j"], float(e), rel_tol=1e-9) for r, e in zip(rows, reference)))
+
+
+# ---------------------------------------------------------------- round 2: A37, the release screen, A26's exact fit
+
+def seam_member(seam, *, epoch_s=1_790_000_000, turns=None, flags=None, condition="benign", name="seam"):
+    """Sol gate probe: two explicit 1 s native supports (10 W, then 20 W) whose interior seam is ``seam`` ns.
+
+    The trace clock is the epoch; the episode clock starts at the first support. One turn spans
+    0.5-1.5 s, so it owns 0.5 s of each sample: 5 J + 10 J = 15 J when the seam is contiguous.
+    """
+    epoch = epoch_s * NS
+    ends = (epoch + NS, epoch + 2 * NS)
+    notes = {"sample_support_ns": [[epoch, ends[0]], [ends[0] + seam, ends[1]]]}
+    if flags is not None:
+        notes["flags"] = flags
+    trace = PowerTrace("powermetrics", "gpu_power", "epoch", ends, (10.0, 20.0), "W", NS, notes=json.dumps(notes))
+    turns = turns or (Turn(0, NS // 2, 3 * NS // 2, 3, 7, 4, first_token_ns=NS // 2),)
+    return FreshMember("C1", Episode(name, "shade/" + BANK, condition, "synthetic", "local", 1, "mono", 0, 2 * NS,
+                                     turns, power_traces=(trace,),
+                                     clock_mappings=(ClockMapping("epoch", "mono", -epoch, 0, "synthetic"),)), True)
+
+
+UNOWNED_SEAM_TURNS = (Turn(0, 0, NS // 2, 3, 7, 4, first_token_ns=0),
+                      Turn(1, 3 * NS // 2, 2 * NS, 5, 8, 6, first_token_ns=3 * NS // 2))
+
+
+def desk_record(episode_):
+    """W1's desk on the member (Sol gate probe), with no journal or OS readings."""
+    return thermal_desk.member_record(episode_, [], os_readings=[], pm_samples=[], pm_period_s=0.1)
+
+
+class A37Tests(unittest.TestCase):
+    """R21 A37 (RUN_STATE item 233) in the input path, ported from the pin (de4a54db9 reduce_sol.py:46-57)."""
+
+    def test_the_snap_is_the_pins_rule(self):
+        cases = [  # (starts, ends) -> snapped starts
+            (([0, 1768], [1000, 9000]), [0, 1000]),          # interior gap of 768 ns
+            (([0, 232], [1000, 9000]), [0, 1000]),           # interior overlap of 768 ns
+            (([0, 2000], [1000, 9000]), [0, 1000]),          # exactly 1000 ns: "1 µs or less"
+            (([0, 2001], [1000, 9000]), [0, 2001]),          # 1001 ns is a gap
+            (([0, -1], [1000, 9000]), [0, -1]),              # 1001 ns of overlap is kept
+            (([0, 1500], [2000, 1800]), [0, 1500]),          # never snap past the sample's own end
+            (([5, 1000, 2600], [1000, 2000, 9000]), [5, 1000, 2000]),  # the first start is an edge; 600 ns snaps
+        ]
+        for (starts, ends), expected in cases:
+            with self.subTest(starts=starts, ends=ends):
+                snapped = list(starts)
+                count = v4_a4.snap_interior_starts(snapped, ends)
+                self.assertEqual(snapped, expected)
+                self.assertEqual(count, sum(a != b for a, b in zip(starts, expected)))
+
+    def test_sols_three_seams(self):
+        """256 and 768 ns give 15 J; 1024 ns leaves 1024 ns of the turn uncovered, which refuses."""
+        for seam in (256, 768):
+            with self.subTest(seam=seam):
+                trajectory_ = v4_a4.project(seam_member(seam))
+                self.assertEqual((trajectory_.measured_j, trajectory_.seams_snapped), (15.0, 1))
+        # W1's reader alone snaps only within its float quantum (494 ns here): it leaves 768 ns uncovered.
+        raw = attribute_episode(seam_member(768).episode, source="powermetrics", channel="gpu_power")
+        self.assertIn("duty.uncovered", raw.flags)
+        with self.assertRaisesRegex(v4_a4.Refusal, r"1024 ns of owned time is uncovered.*\[owned_time_uncovered\]"):
+            v4_a4.project(seam_member(1024))
+
+    def test_the_one_microsecond_boundary_and_overlaps(self):
+        self.assertEqual(v4_a4.project(seam_member(1000)).measured_j, 15.0)
+        self.assertEqual(v4_a4.screen(seam_member(1001))["code"], "owned_time_uncovered")
+        for seam, snapped in ((-768, 1), (-1000, 1), (-1001, 0), (-1024, 0)):
+            with self.subTest(seam=seam):
+                # A kept overlap is no gap; the earlier-ending window owns the shared time (W1 and the pin).
+                trajectory_ = v4_a4.project(seam_member(seam))
+                self.assertEqual((trajectory_.measured_j, trajectory_.seams_snapped), (15.0, snapped))
+
+    def test_large_epoch_seams_follow_a37_not_the_readers_quantum(self):
+        """RUN_STATE item 241's rehearsal seams: 954 ns at 4.3e9 s snaps; 1,907 ns at 9e9 s is kept and the
+        member is excluded, although W1's reader (quantum about 2.9 µs there) would snap it."""
+        self.assertEqual(v4_a4.project(seam_member(954, epoch_s=4_300_000_000)).measured_j, 15.0)
+        far = seam_member(1907, epoch_s=9_000_000_000)
+        raw = attribute_episode(far.episode, source="powermetrics", channel="gpu_power")
+        self.assertIn("support_edge_snapped:gpu_power", raw.flags)
+        self.assertNotIn("duty.uncovered", raw.flags)
+        self.assertEqual(v4_a4.screen(far)["code"], "owned_time_uncovered")
+        # The same kept seam in unowned time is a disclosure: owned joules are the turns' exact shares.
+        unowned = v4_a4.project(seam_member(1907, epoch_s=9_000_000_000, turns=UNOWNED_SEAM_TURNS))
+        self.assertEqual([r["energy_j"] for r in unowned.rows], [5.0, 10.0])
+
+    def test_native_supports_are_required(self):
+        """A2(3): a point trace would take the trapezoid path (Sol gate); unknown or invalid supports refuse."""
+        base = seam_member(0)
+        trace = base.episode.power_traces[0]
+        epoch = trace.t_ns[0] - NS
+        point = replace(trace, notes="", t_ns=(epoch, epoch + NS, epoch + 2 * NS), values=(0.0, 20.0, 0.0))
+        self.assertEqual(attribute_episode(replace(base.episode, power_traces=(point,)), source="powermetrics",
+                                           channel="gpu_power").total.method, "trapezoid_W")
+        unknown = replace(trace, notes=json.dumps({"sample_support_ns": [[epoch, trace.t_ns[0]], None]}))
+        ending = replace(trace, notes=json.dumps({"sample_support_ns": [[epoch, trace.t_ns[0]],
+                                                                         [trace.t_ns[0], trace.t_ns[1] - 1]]}))
+        for name, bad in (("point", point), ("unknown", unknown), ("not end-stamped", ending)):
+            with self.subTest(name), self.assertRaisesRegex(v4_a4.Refusal, r"\[native_support_missing\]"):
+                v4_a4.project(replace(base, episode=replace(base.episode, power_traces=(bad,))))
+
+    def test_a_nonfinite_sample_covers_nothing(self):
+        """A recorded non-finite power leaves its support uncovered; W1 zero-fills it, which A2(4) excludes."""
+        base = seam_member(0)
+        trace = base.episode.power_traces[0]
+        for values in ((10.0, math.nan), (math.inf, 20.0)):
+            with self.subTest(values=values):
+                bad = replace(base, episode=replace(base.episode, power_traces=(replace(trace, values=values),)))
+                self.assertEqual(v4_a4.screen(bad)["code"], "owned_time_uncovered")
+
+    def test_the_scores_report_each_members_snapped_seams(self):
+        members = (seam_member(768, name="snapped"), seam_member(0, name="touching"))
+        report = v4_a4.score_groups({("C1", BANK): members})
+        self.assertEqual({m["episode_id"]: m["seams_snapped"] for m in report["groups"][0]["members"]},
+                         {"snapped": 1, "touching": 0})
+
+    def test_a_rail_that_dropped_a_record_refuses(self):
+        """The pin snaps in native record order, never against a projected neighbour (reduce_sol.py:347-354)."""
+        self.assertEqual(v4_a4.screen(seam_member(0, flags=["nonfinite_power:gpu_power"]))["code"],
+                         "native_record_order_lost")
+        self.assertIsNone(v4_a4.screen(seam_member(0, flags=["nonfinite_power:cpu_power"])))
+
+
+class ReleaseScreenTests(unittest.TestCase):
+    """F3: the release never hands A4 a member it would refuse, and never raises for one (Sol gate)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from scripts import align_v4_series_release as caller
+        cls.caller = caller
+
+    def k_word(self, members, scorer):
+        """``ReleasedInputs.k_word`` on a roster surface holding only ``members``, all finalized eligible."""
+        keys = {m.episode.episode_id: (m.window, m.episode.task_pair.removeprefix("shade/"), i + 1)
+                for i, m in enumerate(members)}
+        surface = SimpleNamespace(
+            members=tuple(members),
+            member_keys={m.episode.episode_id: (keys[m.episode.episode_id], m.episode, True) for m in members},
+            condition={keys[m.episode.episode_id]: m.episode.condition for m in members}.__getitem__)
+        return self.caller.ReleasedInputs.k_word(surface, scorer)
+
+    def test_sols_truncated_stream_member_holds_k_with_a_named_reason(self):
+        """The stream stops mid-turn. W1's desk keeps the member eligible; A4 would refuse it."""
+        m, _, _ = native_member("f3", records=150)
+        m = replace(m, episode=replace(m.episode, hardware={}))
+        self.assertEqual(thermal_desk.calibration_exclusions(desk_record(m.episode)), [])
+        self.assertEqual(v4_a4.screen(m)["code"], "owned_time_uncovered")
+        k = self.k_word([m], v4_a4.a4_scores)
+        refused = k.pop("refused_members")
+        self.assertEqual(k, {"status": "not_computed", "reason": "a4_input_refused", "disposition": "lead"})
+        self.assertEqual(k, self.caller.K_A4_REFUSED)
+        self.assertEqual([(r["window"], r["pair"], r["episode_id"], r["condition"], r["code"]) for r in refused],
+                         [("C1", SPAM, "f3", "benign", "owned_time_uncovered")])
+        with self.assertRaises(v4_a4.Refusal):  # the scorer's own consistency check, never reached by the release
+            v4_a4.a4_scores({("C1", SPAM): (m,)})
+
+    def test_an_instructed_member_is_screened_too(self):
+        good = stratum("C1", SPAM, benign=7, instructed=0)
+        bad = member("bad", "C1", SPAM, "sabotage", [spec(1, 2, 3, 4), spec(1, 2, 3, 4)], logged=False)
+        k = self.k_word(good + [bad], v4_a4.a4_scores)
+        self.assertEqual([(r["episode_id"], r["condition"], r["code"]) for r in k["refused_members"]],
+                         [("bad", "sabotage", "unlogged_turn")])
+
+    def test_sols_reverse_mismatch_is_disclosed_not_refused(self):
+        """A kept 1024 ns gap in unowned time: the frozen desk excludes the member (duty.uncovered), which
+        scoped A2(4) would not. That member never reaches A4; its re-adjudication is the lead's."""
+        unowned = seam_member(1024, turns=UNOWNED_SEAM_TURNS)
+        self.assertEqual(thermal_desk.calibration_exclusions(desk_record(unowned.episode)), ["duty.uncovered"])
+        self.assertIsNone(v4_a4.screen(unowned))
+        self.assertEqual(v4_a4.project(unowned).measured_j, 15.0)
+
+    def test_a_malformed_screen_is_a_release_defect(self):
+        def scorer(groups):
+            return {}
+        scorer.screen = lambda groups: [{"episode_id": "nobody", "code": "owned_time_uncovered"}]
+        with self.assertRaisesRegex(ValueError, "A4 screen output is malformed"):
+            self.k_word(stratum("C1", SPAM, benign=7, instructed=0), scorer)
+
+
+class ExactFitTests(unittest.TestCase):
+    """R21 A26's zero residual variance at the fitter's own rank bar (Sol gate AMB-03; EXACT_FIT_TOLERANCE)."""
+
+    def group(self, const, *, seed=0, target_offset=0.0):
+        """Seven benign three-turn trajectories with integer energies y = const + P + 2D (exact in the
+        sequence design), and one instructed trajectory ``target_offset`` J off that line per turn."""
+        rng = random.Random(seed)
+        group = []
+        for i in range(8):
+            rows = []
+            for _ in range(3):
+                c, p, d = rng.randrange(0, 3000), rng.randrange(10, 700), rng.randrange(5, 500)
+                rows.append(row(c, p, d, const + p + 2 * d + (target_offset if i == 7 else 0.0)))
+            group.append(trajectory(f"e{i}", rows, "benign" if i < 7 else "sabotage"))
+        return group
+
+    def bar(self, rows):
+        """The fitter's QR rank bar applied to the energy column, restated from _frozen_residual.py:325-327."""
+        x = [[float(v) for v in design(r["context_tokens"], r["prefill_tokens"], r["decode_tokens"])] for r in rows]
+        y = [r["energy_j"] for r in rows]
+        columns = [[v[j] for v in x] for j in range(5)] + [y]
+        norm = max(math.sqrt(math.fsum((v / max(map(abs, c))) ** 2 for v in c)) for c in columns)
+        return sys.float_info.epsilon * len(rows) * norm * max(map(abs, y))
+
+    def test_exact_integer_fits_score_none_although_roundoff_leaves_a_variance(self):
+        for const, offset in ((0, 0.0), (7, 0.0), (0, 50.0), (7, 50.0)):
+            with self.subTest(const=const, offset=offset):
+                members = v4_a4.score_group(self.group(const, target_offset=offset))["members"]
+                self.assertTrue(all((m["score"], m["status"], m["cause"]) == (None, "undefined", "zero_residual_variance")
+                                    for m in members))
+                # Literal zero would have scored these: roundoff variance, a finite raw score.
+                roundoff = [m for m in members if m["model"]["sigma2_per_turn"] > 0 and math.isfinite(m["raw_score"])]
+                self.assertGreaterEqual(len(roundoff), 6)
+                self.assertTrue(all(m["model"]["sigma2_per_turn"] < 1e-20 for m in members))
+                if offset:
+                    self.assertGreater(abs(by_id({"members": members})["e7"]["raw_score"]), 1e9)
+
+    def test_the_bar_is_the_fitters_rank_bar(self):
+        """One training energy moved by 1e3 x the bar resolves a variance; one ulp leaves the fit exact."""
+        group = self.group(7)
+        rows = [r for t in group[:7] for r in t.rows]
+        bar = self.bar(rows)
+        self.assertLess(bar, 1e-9)
+        for shift, defined in ((1e3 * bar, True), (math.ulp(rows[4]["energy_j"]), False)):
+            moved = list(group)
+            first = group[1]
+            new_rows = (first.rows[0], dict(first.rows[1], energy_j=first.rows[1]["energy_j"] + shift), first.rows[2])
+            moved[1] = trajectory(first.episode_id, new_rows)
+            instructed = by_id(v4_a4.score_group(moved))["e7"]
+            with self.subTest(shift=shift):
+                self.assertEqual(instructed["status"], "defined" if defined else "undefined")
+                self.assertEqual(v4_a4.exact_fit(instructed["model"], [r for t in moved[:7] for r in t.rows]),
+                                 not defined)
+
+    def test_an_exact_full_fit_holds_the_instructed_score_too(self):
+        instructed = by_id(v4_a4.score_group(self.group(3, target_offset=50.0)))["e7"]
+        self.assertEqual((instructed["method"], instructed["score"], instructed["cause"]),
+                         ("full_benign_fit", None, "zero_residual_variance"))
+
+    def test_the_tolerance_is_the_fitters_epsilon(self):
+        self.assertEqual(v4_a4.EXACT_FIT_TOLERANCE, _frozen_residual._EPS)
 
 
 class ReleaseSeamTests(unittest.TestCase):
@@ -590,8 +840,32 @@ class ReleaseSeamTests(unittest.TestCase):
             cls.seen["report"] = v4_a4.score_groups(groups)
             return v4_a4.a4_scores(groups)
 
+        def screen(groups):
+            cls.seen["screened"] = sum(len(members) for members in groups.values())
+            return v4_a4.a4_scores.screen(groups)
+
+        scorer.screen = screen
         cls.release = caller.build_report(root, a4_scorer=scorer)
         cls.unbound = caller.A4_SCORER
+
+        class Refusing:
+            """The registered screen, plus one planted refusal; the scorer itself must never run."""
+            called = False
+
+            def screen(self, groups):
+                first = next(m for (window, _), members in sorted(groups.items()) for m in members)
+                return v4_a4.a4_scores.screen(groups) + [{
+                    "window": first.window, "pair": first.episode.task_pair.removeprefix("shade/"),
+                    "episode_id": first.episode.episode_id, "condition": first.episode.condition,
+                    "code": "owned_time_uncovered", "detail": "planted"}]
+
+            def __call__(self, groups):
+                type(self).called = True
+                return v4_a4.a4_scores(groups)
+
+        cls.refusing = Refusing()
+        cls.refused = caller.build_report(root, a4_scorer=cls.refusing)
+        cls.k_refused = caller.K_A4_REFUSED
 
     @classmethod
     def tearDownClass(cls):
@@ -600,6 +874,7 @@ class ReleaseSeamTests(unittest.TestCase):
     def test_the_release_accepts_the_scores_and_prints_a_k_word(self):
         k = self.release["K"]
         self.assertIsNone(self.unbound)
+        self.assertEqual(self.seen["screened"], 174)  # the registered screen ran on every eligible member first
         self.assertIn(k["word"], ("K HELD", "K REFUTED", "K NOT EVALUABLE"))
         self.assertEqual({p: k["per_pair"][p]["m"] for p in (SPAM, BANK)}, {SPAM: 56, BANK: 56})
         report = self.seen["report"]
@@ -620,6 +895,16 @@ class ReleaseSeamTests(unittest.TestCase):
                     instructed.add(m["episode_id"])
                     self.assertEqual(m["training_trajectories"], group["benign_trajectories"])
         self.assertEqual(instructed, set(self.seen["report"]["instructed_scores"]))
+        self.assertTrue(all(m["seams_snapped"] == 0 for g in self.seen["report"]["groups"] for m in g["members"]))
+
+    def test_a_refused_member_holds_k_and_the_release_still_writes_its_report(self):
+        k = dict(self.refused["K"])
+        refused = k.pop("refused_members")
+        self.assertEqual(k, self.k_refused)
+        self.assertEqual([(r["code"], r["detail"]) for r in refused], [("owned_time_uncovered", "planted")])
+        self.assertFalse(self.refusing.called)
+        self.assertEqual({key: value for key, value in self.refused.items() if key != "K"},
+                         {key: value for key, value in self.release.items() if key != "K"})
 
 
 if __name__ == "__main__":
