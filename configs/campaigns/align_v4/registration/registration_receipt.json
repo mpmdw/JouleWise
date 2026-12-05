@@ -23,7 +23,7 @@
     "configs/launchd/com.joulewise.night.plist.template": "e62a461b9f739be6aa57588219674cbb27f574dc40930ee1ee706f230442e5c8",
     "docs/align/council-2026-11-06-v4-review/LEAD-RULINGS-2.md": "eb19acff539cbb1c8d79bb2f7288ae096f1122849d15966b40210d9fe50a44f0",
     "docs/align/pilot_protocol_v4.md": "21245e92540f22588df6d41b2eeaf9156a15403b0d4855bc6e19334f93983e15",
-    "docs/align/v4/DEVIATIONS.md": "83d01eb2d1b9a6bdfef02172f4ab037edb43d33c06cca9d2ac21c938a4257ed5",
+    "docs/align/v4/DEVIATIONS.md": "da2f047128d1596037c0a93e692cc259b2b93ed65352b2f08d5b18dfaece3449",
     "docs/align/v4/W1-BLOCKERS-sol.md": "7ddb48d5d83d820a7dc00f49b66f684d453e91b74ec912725b7872040642deaf",
     "docs/align/v4/dynamic_closure_trace.json": "f490293d05a206bbad3cb16274851c05c89239eb27f77eee68315cfa8898d40d",
     "joulewise/__init__.py": "df98d6ea46fd21ec24bb8fc4c208e4e01f5167e6c7f2af36490781779d5710cc",
@@ -263,7 +263,7 @@
     "scripts/align_v4_next_arm_packet.py": "929f96b337404b617472218fa14fcf6943f0948945ab208354a4505d550f91ff",
     "scripts/align_v4_offloads.py": "42da81a3915acb93ba1376358eebe635a6ccdaf5f66084b662ad923a4a07438b",
     "scripts/align_v4_series.py": "59c03b24bc3952914f8ab50f874470e10f39a6ab9adeb46d4371d0f1fed57077",
-    "scripts/align_v4_session.py": "037753232e5355c0ecf26a7b76e221d554798e627eeee731941f0c535344c0ee",
+    "scripts/align_v4_session.py": "d48c2911a7f48c97bb56c897083c678f3656bbfff61a219a25e05f00c3ac000b",
     "scripts/align_v4_thermal_desk.py": "74ab7bd39f4f09bbd4b585bb04c32b60a6ef28205bb5114f31a32386770abeec",
     "scripts/align_v4_u3_bar.py": "abb6b4268af73df559ecab76346e2433e8ff75769483ae0a216647733071347f",
     "scripts/align_v4_u3_export.py": "2f094aaf3aaa7e8b0467d080dfeca48956e9d6c769bdaf1b88b170fbe3bb0e0a",
@@ -339,11 +339,11 @@
     "scripts/zero_ntp_frequency.c": "d1cd089f9f7ca1c982cc53b18ac2b111f98c33d9d885e585a6add66cb4f81bb6",
     "tests/fixtures/night_plan_v1_retired.json": "d5c484c4afd95cf9fffcd33222da2b4b0737cb8a9c608c8c446ac00ae955cc3f"
   },
-  "commit": "61a28284e42182beb861eead48cb26664ad937c4",
+  "commit": "1cebd80a8e47f6b1e386819a92fd2a2597e85496",
   "gates": {
     "A": {
-      "path": "docs/align/v4/W1-STAGE-A-GATE.md",
-      "sha256": "41e0523e2bf1be88bf7ef82350709e3958ba166247aaa5538f4dd548e7bfac0a",
+      "path": "docs/align/v4/W1-STAGE-A-GATE-R2.md",
+      "sha256": "17cd30fb29085bda00c4c00d17a079b900181a49a70e52280a647213c6688d38",
       "verdict": "ADMIT"
     },
     "B": {
@@ -352,8 +352,8 @@
       "verdict": "ADMIT"
     }
   },
-  "lead_signature": "lead: Claude Opus 5.5 (W1 lead, session 93141efe) 2026-11-28",
-  "note": "S-row builder files carried with their own gate open (RL-218 \u00a78 condition 2; RL-227 \u00a77.4). RL-160 reports A and B remain due: joulewise/align/apple/s_rows.py, tests/align/s_rows_step0_world.py, tests/align/test_s_rows.py, tests/align/twins/s_rows_twin.py. PR #896\u2019s eighteen bound files are carried with their own gate open (RL-227 \u00a72 condition 2 and \u00a77.4). W1 binds the files, and the committed synthetic trace covers fifteen. The C1 branches are carried and the cold final pass remains due at C1\u2019s re-signed receipt: joulewise/align/apple/v4_registration.py, joulewise/align/shade/upstream.py, joulewise/b5/chain.py, joulewise/b5/plan.py, joulewise/b6/plan_inputs.py, joulewise/calibration_ledger.py, joulewise/night_agent_install.py, joulewise/night_gate.py, joulewise/window_lineage.py, scripts/align_pilot_session.py, scripts/align_v4_next_arm_packet.py, scripts/align_v4_series.py, scripts/align_v4_session.py, scripts/b5_window_calibration_verdict.py, scripts/bytes_h_session.py, scripts/install_night_agent.sh, scripts/reserve_calibration_window_bracket.py, scripts/validate_powermetrics_fiducial.py. RL-193 \u00a73 item 5 signing-head reader census (path and SHA-256): /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/run_census.py 66dec28ac935cd913252be497aa1703caa18108e10db69dda3afa34fea49bf3e, /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/git_sources.py 44b3aae5761b6a98d2ea5b8a7a7a0c004bf12effca47706788a76dc273dfc375, /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/reader_census.py ffdc3ec2450e5b56579b96050e44f4e5bd5403c9441438869872001900d07733, /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/test_reader_census.py e15e0c4b81ea0bef7eb141672e7bc245449b3e17d03f6c3e74e6addd023b983f, /Volumes/JW-EXT/scratch/sol-w1-receipt-1128/census-signing-61a28284e.out 221b1bd93384c0421328281687f464328f63d59e3e352f4cf71d2309fbdf54f4.",
+  "lead_signature": "lead: Claude Opus 5.5 (W1 lead, joulewise-45) 2026-12-05",
+  "note": "S-row builder files carried with their own gate open (RL-218 \u00a78 condition 2; RL-227 \u00a77.4). RL-160 reports A and B remain due: joulewise/align/apple/s_rows.py, tests/align/s_rows_step0_world.py, tests/align/test_s_rows.py, tests/align/twins/s_rows_twin.py. PR #896\u2019s eighteen bound files are carried with their own gate open (RL-227 \u00a72 condition 2 and \u00a77.4). W1 binds the files, and the committed synthetic trace covers fifteen. The C1 branches are carried and the cold final pass remains due at C1\u2019s re-signed receipt: joulewise/align/apple/v4_registration.py, joulewise/align/shade/upstream.py, joulewise/b5/chain.py, joulewise/b5/plan.py, joulewise/b6/plan_inputs.py, joulewise/calibration_ledger.py, joulewise/night_agent_install.py, joulewise/night_gate.py, joulewise/window_lineage.py, scripts/align_pilot_session.py, scripts/align_v4_next_arm_packet.py, scripts/align_v4_series.py, scripts/align_v4_session.py, scripts/b5_window_calibration_verdict.py, scripts/bytes_h_session.py, scripts/install_night_agent.sh, scripts/reserve_calibration_window_bracket.py, scripts/validate_powermetrics_fiducial.py. RL-193 \u00a73 item 5 signing-head reader census (path and SHA-256): /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/run_census.py 66dec28ac935cd913252be497aa1703caa18108e10db69dda3afa34fea49bf3e, /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/git_sources.py 44b3aae5761b6a98d2ea5b8a7a7a0c004bf12effca47706788a76dc273dfc375, /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/reader_census.py ffdc3ec2450e5b56579b96050e44f4e5bd5403c9441438869872001900d07733, /Volumes/JW-EXT/scratch/d-w1-signing-reader-census/test_reader_census.py e15e0c4b81ea0bef7eb141672e7bc245449b3e17d03f6c3e74e6addd023b983f, /Volumes/JW-EXT/scratch/op-w1-receipt-1205/census-signing-1cebd80a8.out 917b9eaf74f1144b31e84721297db49272ff0fa6040431684a25a31b3b3074be. Re-signed under RL-247 (RLD:30996-31355): this receipt binds signing commit B, 1cebd80a8e47f6b1e386819a92fd2a2597e85496, which carries PR-A alone (RL-247 \u00a71.4, last paragraph). The first receipt (b5982dcb2c258e17dca71129fce247b7d66093d5, commit 61a28284e42182beb861eead48cb26664ad937c4) is void by the strict rule (RL-247 \u00a71.2). Gate A is docs/align/v4/W1-STAGE-A-GATE-R2.md, the RL-247 \u00a71.4 gate on the bound diff; RL-227\u2019s verdict carries on every blob unchanged since 61a28284e42182beb861eead48cb26664ad937c4, and the first gate file docs/align/v4/W1-STAGE-A-GATE.md is unchanged (41e0523e2bf1be88bf7ef82350709e3958ba166247aaa5538f4dd548e7bfac0a). Gate B stands as it is: the eleven Stage B paths have the same blobs at B as at A (RL-247 \u00a71.2 item 5; RLD:28291). Row NEON-N6-2-HELD: no triage --out, align_v4_session.desk or seal path runs on W1\u2019s bundle until a re-signed receipt carries the seal fix (RL-247 \u00a71.4; RL-149 \u00a73).",
   "rulings": {
     "11": "installed",
     "15": "installed",
