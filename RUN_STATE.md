@@ -1052,6 +1052,24 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+749. **Lead (Opus 5.5): A02 row-7 desk copy re-issued at ops commit 4f765d9cc (closed result.json keys, '..' refusal, scoped policy exemption; Neon review); supersedes 748; first unarmed gap after kit 33 L007-L009's Check**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796489181, "number": 749, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["748"]}
+```
+
+**Lead (Opus 5.5), 2026-12-05 08:50 PST: items 745 and 748 re-issued at a new commit, before either ran. The final Neon fixes to the copy are in: `span/result.json` must hold only `desk.RESULT_KEYS` (the pinned writer asserts the same, `legs.py:503-511`), `..` is refused in `inv/`, and the policy-block exemption applies only to `align_window_reference.json`. A Neon review (neon-review-row7tools-1205, HIGH-2) found that the copy key scan lacked three of the desk's denied-key forms (`_j$`, `^j_`, `completion`), and they are now added. Everything else in item 745 stands, including its own fix for item 744's refusal.** Item 744 refused `align_window_reference.json` because its `sensors` member held key names, not readings. The magistrate's reading was right. That member is the pinned SMC temperature policy (`thermal_gates.py:209-229` and `thermal.py:22-45` at `2d347f721`): two temperature-key names, fan and record key names, and the R0 hash. The script now admits a `sensors` dict only in exactly that shape, and checks every other `sensors` map as readings, as before. Nothing else changed.
+
+**When.** The first unarmed gap after kit 33 L007-L009's Check. About 10 minutes, with no capture. Do not interrupt an armed span.
+
+**Script.** Fetch commit `4f765d9ccbbbb4366c8cd6e533cbc3c5053bb785` (branch `ops/2026-12-05-a02-row7-desk`; not for merge) as before, into a fresh clean clone. Check:
+- `docs/process/cadence/looks/packets/A02-input-record/row7-desk/MBP-COPY.sh` sha256 `0d4723ee6dd3b558242119714c7c0f9f03f0507e32d882c80c438375ed6516ec`
+- `docs/process/cadence/looks/packets/A02-input-record/row7-desk/desk-copy.conf` sha256 `110b1f532e325bbc24999df5d150e9b87105fe374aec0afa74dc33c45d34b3b0` (unchanged)
+
+**Before running.** Move item 744's partial `a02-stage/desk-src/` (7 files) and its `desk-copy-20261205T150603Z-jcbWxL/` log aside, to `a02-stage/aborted-744/`, by literal paths. Keep them; delete nothing. The script refuses to write over an existing desk-src.
+
+**Run** as item 742 says: `--census`, then the copy. **Check:** relay every `DESK-COPY ` line. Success is `DESK-COPY DONE` with the tar's sha256 and size. A refusal is relayed exactly, with no retry. Items 742, 745 and 748 are superseded by this item.
+
 748. **Lead (Opus 5.5): A02 row-7 desk copy re-issued at ops commit 4f36db7f5 (key deny widened to the desk's full pattern, Neon HIGH-2); supersedes 745; first unarmed gap after kit 33 L007-L009's Check**
 
 ```item
