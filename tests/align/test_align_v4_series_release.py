@@ -323,8 +323,12 @@ def registration_fixture(root, amount_field=None, artifact_overrides=None, *, le
 
 def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False, history=False,
                   amount_fields=None, amount_field=None, artifact_overrides=None, defective_layout=False,
-                  omit_first_pm=False, legacy_receipt=False):
-    """Synthetic committed arm history with a separate, untracked restored tree."""
+                  omit_first_pm=False, legacy_receipt=False, held=(), ineligible_benign=None):
+    """Synthetic committed arm history with a separate, untracked restored tree.
+
+    ``held``: windows whose final harvest reasons hold them (``records.source_changed_during_harvest``).
+    ``ineligible_benign``: ``{(window, pair): count}``, that many captured benign members X5-excluded.
+    """
     init_git_fixture(root, "-q")
     registration_fixture(root, amount_field, artifact_overrides, legacy_receipt=legacy_receipt)
     manifest = series.candidate()
@@ -351,6 +355,7 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
         if window != "W1":
             layout = "mixed" if defective_layout and window == "T3" else "powermetrics-rails-v1"
             layouts[window] = {"trace_layout": layout, "hazard_journal": None}
+        dropped = dict.fromkeys(series.PAIRS, 0)
         signals = {}
         if slot in WINDOWS:
             i = 2 * WINDOWS.index(slot)
@@ -369,6 +374,8 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
                     "expected_episode_seed": assignment.get("episode_seed")}
             members.append(plan)
             ineligible = history and window == "C9" and ordinal == selected["sabotage_ordinals"][pair] if fresh else False
+            if captured and condition == "benign" and dropped[pair] < (ineligible_benign or {}).get((window, pair), 0):
+                ineligible, dropped[pair] = True, dropped[pair] + 1
             codes = ["X5"] if ineligible else [] if captured else ["member.not_captured"]
             thermal.append({"id": run_id, "model": "synthetic", "gated": True, "excluded": bool(codes),
                             "calibration_exclusions": codes,
@@ -428,7 +435,9 @@ def stored_series(root, *, wins=102, different=None, no_rows=False, spoof=False,
                     }},
                 }),
                 "exclusions": describe(root, f"{base}/exclusions.json", {
-                    "members_excluded": excluded, "reasons": [], "claim_usable": True,
+                    "members_excluded": excluded,
+                    "reasons": ["records.source_changed_during_harvest"] if window in held else [],
+                    "claim_usable": window not in held,
                 }),
                 "unpack_receipt": describe(root, f"{base}/unpack.json", {
                     "schema": "joulewise.align_v4.unpack_receipt.v1", "window": window,
@@ -1470,6 +1479,68 @@ class SeriesReleaseTests(unittest.TestCase):
                         caller.require_executing_bindings(validated)
                     (root / path).write_bytes(original)
                     commit_fixture(root, [path])
+
+    def test_one_c1_receipt_arms_installs_and_releases(self):
+        # Neon, PR #1027 round 2 (blocker 1): bound_history keeps the C1 predecessor's receipt through release, so
+        # the kit check, prepare and install (series_release=False) and the release (True) take the same receipt.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_git_fixture(root, "-q")
+            registration_fixture(root)
+            c1 = registration.require_registration(root)
+            self.assertEqual(set(c1["artifacts"]), set(registration.ARTIFACTS) | set(registration.SERIES_RELEASE_ARTIFACTS))
+            self.assertEqual(registration.require_registration(root, series_release=True), c1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_git_fixture(root, "-q")
+            registration_fixture(root, legacy_receipt=True)
+            w1 = registration.require_registration(root)
+            self.assertEqual(set(w1["artifacts"]), set(registration.ARTIFACTS))
+            with self.assertRaisesRegex(ValueError, "artifact set incomplete"):
+                registration.require_registration(root, series_release=True)
+
+    def test_no_path_accepts_a_partial_or_an_extra_artifact_set(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_git_fixture(root, "-q")
+            registration_fixture(root)
+            receipt = registration.require_registration(root)
+            release_only = sorted(set(registration.SERIES_RELEASE_ARTIFACTS) - set(registration.ARTIFACTS))
+            self.assertEqual(release_only, sorted([
+                RELEASE_PATHS[0], "joulewise/align/apple/s_rows.py", "joulewise/align/apple/harvest_offload.py",
+                "joulewise/align/apple/v4_k.py",
+            ]))
+            extra = "scripts/test_c1_receipt_extra_source.py"
+            (root / extra).write_bytes(b"value = 1\n")
+            commit = commit_fixture(root, [extra])
+            artifacts = receipt["artifacts"]
+            sets = {f"without {path}": {k: v for k, v in artifacts.items() if k != path} for path in release_only}
+            sets["W1's set and one release file"] = {k: v for k, v in artifacts.items()
+                                                     if k in registration.ARTIFACTS or k == release_only[0]}
+            sets["C1's set and a committed extra file"] = {**artifacts, extra: registration.digest(b"value = 1\n")}
+            sets["W1's set and a committed extra file"] = {
+                **{k: v for k, v in artifacts.items() if k in registration.ARTIFACTS},
+                extra: registration.digest(b"value = 1\n")}
+            for name, partial in sets.items():
+                for series_release in (False, True):
+                    with self.subTest(name, series_release=series_release), \
+                            self.assertRaisesRegex(ValueError, "artifact set incomplete"):
+                        registration.validate_receipt({**receipt, "commit": commit, "artifacts": partial}, root,
+                                                      series_release=series_release)
+
+    def test_c1_receipt_release_files_are_digest_checked_on_every_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_git_fixture(root, "-q")
+            registration_fixture(root)
+            for path in sorted(set(registration.SERIES_RELEASE_ARTIFACTS) - set(registration.ARTIFACTS)):
+                original = (root / path).read_bytes()
+                (root / path).write_bytes(original + b"\n# Synthetic drift after signing.\n")
+                for series_release in (False, True):
+                    with self.subTest(path=path, series_release=series_release), \
+                            self.assertRaisesRegex(ValueError, "digest drift: " + path):
+                        registration.require_registration(root, series_release=series_release)
+                (root / path).write_bytes(original)
 
     def test_release_source_loader_uses_source_even_with_stale_timestamp_bytecode(self):
         from scripts import align_v4_series_release as caller

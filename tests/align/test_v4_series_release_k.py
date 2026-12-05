@@ -6,21 +6,44 @@ registration receipt. It runs through ``build_report``: custody, pins, the final
 loaders, then K. The registered A4 scorer is not on this line (P4:604), so these tests bind a synthetic scorer
 through the in-process seam and plant its scores. The scorer is not under test; the release's grouping, K's
 cohort and B1's rule are.
+
+This module never imports ``v4_k`` itself: the release loads it, as under the CLI (``release_caller``).
 """
 from contextlib import contextmanager
+from importlib import import_module
 from pathlib import Path
 import json
 import os
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from joulewise.align.apple import v4_desk_seal as seal, v4_k
+from joulewise.align.apple import v4_desk_seal as seal
+from joulewise.align.apple import v4_registration as registration
 from scripts import align_v4_series as series
 from tests.align import test_align_v4_series_release as world
 
-SPAM, BANK = v4_k.PAIRS
+SPAM, BANK = series.PAIRS
 TESTS = ('T1', 'T2', 'T3')
+V4_K = 'joulewise.align.apple.v4_k'
+HELD = ('records.source_changed_during_harvest',)
+
+
+def release_caller():
+    """The release, with ``v4_k`` executing from the release's own ``ReleaseSourceLoader``, as under the CLI.
+
+    ``require_executing_bindings`` passes over project modules an in-process harness imported with the ordinary
+    loader that the receipt does not bind. A ``v4_k`` imported that way (by this module, or by
+    tests/align/test_v4_k.py earlier in the same process) would hide an unbound ``v4_k`` (Neon's M12). Here it is
+    imported again through the release's finder and bound into the release.
+    """
+    from scripts import align_v4_series_release as caller
+    if not isinstance(getattr(sys.modules.get(V4_K), '__loader__', None), caller.ReleaseSourceLoader):
+        sys.modules.pop(V4_K, None)
+        with caller._release_sources.installed():
+            caller.v4_k = import_module(V4_K)
+    return caller
 
 
 def run_window(run_id):
@@ -70,8 +93,7 @@ class ReleaseKTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.root = Path(cls.tmp.name)
         world.stored_series(cls.root, history=True)
-        from scripts import align_v4_series_release as caller
-        cls.caller = caller
+        cls.caller = caller = release_caller()
         report = caller.build_report(cls.root, a4_scorer=(probe := PlantedScorer()))
         cls.groups = probe.groups
         cls.benign = {run_id: (window, pair) for (window, pair), members in probe.groups.items()
@@ -105,7 +127,7 @@ class ReleaseKTests(unittest.TestCase):
     def test_k_held_on_the_registered_shape(self):
         k = self.baseline['K']
         self.assertEqual((k['word'], k['reason'], k['X'], k['n'], k['c_star']), ('K HELD', None, 0, 42, 4))
-        self.assertEqual({p: (k['per_pair'][p]['m'], k['per_pair'][p]['n']) for p in v4_k.PAIRS},
+        self.assertEqual({p: (k['per_pair'][p]['m'], k['per_pair'][p]['n']) for p in self.caller.v4_k.PAIRS},
                          {SPAM: (56, 21), BANK: (56, 21)})
         self.assertEqual(k['admitted_test_windows'], list(TESTS))
         self.assertTrue(k['sentence'].startswith('K HELD: the carried thresholds were not refuted by the held-out '
@@ -137,13 +159,26 @@ class ReleaseKTests(unittest.TestCase):
         test = self.members('test', SPAM)
         report = self.release(PlantedScorer(undefined=test[:8], alarms=test[8:11]))['K']
         self.assertEqual((report['word'], report['X'], report['per_pair'][SPAM]['n']), ('K REFUTED', 3, 13))
-        self.assertEqual(report['c_star'], v4_k.critical_count([(13, 56), (21, 56)]))
+        self.assertEqual(report['c_star'], self.caller.v4_k.critical_count([(13, 56), (21, 56)]))
 
-    def test_k_not_evaluable_when_calibration_falls_under_39(self):
-        report = self.release(PlantedScorer(undefined=self.members('calibration', BANK)[:18]))['K']
-        self.assertEqual((report['word'], report['reason']), ('K NOT EVALUABLE', 'calibration insufficient'))
-        self.assertEqual(report['per_pair'][BANK]['m'], 38)
-        self.assertEqual(report['members_without_finite_score']['calibration'], {SPAM: 0, BANK: 18})
+    def test_an_undefined_calibration_score_holds_the_threshold(self):
+        # R21 A26 (RUN_STATE item 230): an eligible calibrator without a score never shrinks m; the threshold holds.
+        hold = {'status': 'held', 'code': 'nonfinite_calibration_score', 'disposition': 'lead'}
+        calibration, test = self.members('calibration', BANK), self.members('test', SPAM)
+        cases = {'18 None': PlantedScorer(undefined=calibration[:18]),
+                 'one NaN': PlantedScorer(nan=calibration[:1]),
+                 'one None beside four test alarms': PlantedScorer(undefined=calibration[:1], alarms=test[:4])}
+        for name, scorer in cases.items():
+            with self.subTest(name):
+                report = self.release(scorer)['K']
+                undefined = 18 if name == '18 None' else 1
+                self.assertEqual(report['threshold'], hold)
+                self.assertEqual({p: report['per_pair'][p]['m'] for p in (SPAM, BANK)}, {SPAM: 56, BANK: 56})
+                self.assertEqual(report['nonfinite_calibration'], {SPAM: 0, BANK: undefined})
+                self.assertEqual(report['members_without_finite_score']['calibration'], {SPAM: 0, BANK: undefined})
+                for printed in ('word', 'reason', 'sentence', 'X', 'n', 'c_star', 'alarms_by_window'):
+                    self.assertNotIn(printed, report)
+        # B1's test rule is unchanged: an undefined test score leaves n (test_k_not_evaluable_when_a_pair_...).
 
     def test_scores_must_cover_exactly_the_eligible_benign_members_as_floats(self):
         for scorer, reason in ((PlantedScorer(extra=True), 'A4 scores do not cover exactly'),
@@ -151,6 +186,16 @@ class ReleaseKTests(unittest.TestCase):
                                (PlantedScorer(integer=True), 'A4 score is neither a float nor None')):
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                 self.release(scorer)
+
+    def test_v4_k_runs_from_the_release_loader_and_must_be_bound(self):
+        self.assertIsInstance(sys.modules[V4_K].__loader__, self.caller.ReleaseSourceLoader)
+        self.assertIs(sys.modules[V4_K], self.caller.v4_k)
+        receipt = registration.require_registration(self.root, series_release=True)
+        unbound = {path: digest for path, digest in receipt['artifacts'].items()
+                   if path != 'joulewise/align/apple/v4_k.py'}
+        with self.assertRaisesRegex(ValueError, 'loaded release module is not bound'):
+            self.caller.require_executing_bindings({**receipt, 'artifacts': unbound})
+        self.caller.require_executing_bindings(receipt)
 
     def test_an_unbound_scorer_prints_no_k_word(self):
         report = self.caller.build_report(self.root)
@@ -163,12 +208,11 @@ class ReleaseCohortChecks(unittest.TestCase):
     """N6-4: the script's own calibration and three-T checks refuse before any member is opened."""
 
     @contextmanager
-    def released_world(self, windows=None):
+    def released_world(self, windows=None, **series_options):
         with tempfile.TemporaryDirectory() as tmp, patch.object(world, 'WINDOWS', windows or world.WINDOWS):
             root = Path(tmp)
-            world.stored_series(root)
-            from scripts import align_v4_series_release as caller
-            yield root, caller
+            world.stored_series(root, **series_options)
+            yield root, release_caller()
 
     def assert_refused_before_members(self, caller, root, reason):
         with patch.object(caller.ReleasedInputs, 'load_members', side_effect=AssertionError('members opened')), \
@@ -190,6 +234,23 @@ class ReleaseCohortChecks(unittest.TestCase):
 
         with self.released_world(windows) as (root, caller), patch.object(caller.series, 'calibration_rows', complete):
             self.assert_refused_before_members(caller, root, 'three admitted test windows')
+
+    def test_a_held_counted_calibration_window_refuses_release(self):
+        # Neon, PR #1027 round 2: a captured, unbarred C window held by its harvest reasons counts toward
+        # calibration_complete. The release refuses before any member opens, whether the other seven windows hold
+        # 49 eligible benign a pair, or 35 (five a window), which only the held window's 7 lifts to 42.
+        five_a_window = {(f'C{i}', pair): 2 for i in range(1, 8) for pair in series.PAIRS}
+        for name, options in (('seven full windows', {}), ('35 a pair without C8', {'ineligible_benign': five_a_window})):
+            with self.subTest(name), self.released_world(held=('C8',), **options) as (root, caller):
+                record = json.loads((root / 'records/C8/exclusions.json').read_bytes())
+                self.assertEqual((record['reasons'], record['claim_usable']), (list(HELD), False))
+                self.assertTrue(caller.HELD_WINDOW_REASONS.issuperset(HELD))
+                self.assert_refused_before_members(caller, root, 'a counted calibration window is held from the release')
+
+    def test_real_history_under_39_a_pair_refuses_release(self):
+        four_a_window = {(f'C{i}', pair): 3 for i in range(1, 9) for pair in series.PAIRS}
+        with self.released_world(ineligible_benign=four_a_window) as (root, caller):
+            self.assert_refused_before_members(caller, root, 'does not reach calibration_complete')
 
     def test_the_cli_writes_k_beside_s_and_q(self):
         with self.released_world() as (root, caller):

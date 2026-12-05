@@ -155,6 +155,53 @@ class Words(unittest.TestCase):
         self.assertEqual((report['per_pair'][SPAM]['x'], report['per_pair'][BANK]['x']), (7, 0))
 
 
+class UndefinedCalibrationScores(unittest.TestCase):
+    """R21 A26 (RUN_STATE item 230): an undefined calibration score never shrinks m; the threshold holds."""
+
+    HOLD = {'status': 'held', 'code': 'nonfinite_calibration_score', 'disposition': 'lead'}
+
+    def test_an_undefined_calibration_score_holds_the_threshold(self):
+        for undefined in (None, float('nan'), float('inf'), float('-inf')):
+            for alarms in ((0, 0), (2, 2)):                  # a word that would hold, and one that would refute
+                with self.subTest(undefined=undefined, alarms=alarms):
+                    calibration, test = cohort(alarms=alarms)
+                    calibration[BANK][-1] = undefined
+                    report = k.decide(calibration, test)
+                    self.assertEqual(report['threshold'], self.HOLD)
+                    self.assertEqual(report['nonfinite_calibration'], {SPAM: 0, BANK: 1})
+                    self.assertEqual(report['per_pair'], {SPAM: {'m': 56}, BANK: {'m': 56}})
+                    self.assertEqual(report['admitted_test_windows'], ['T1', 'T2', 'T3'])
+                    for printed in ('word', 'reason', 'sentence', 'X', 'n', 'c_star', 'alarms_by_window'):
+                        self.assertNotIn(printed, report)
+
+    def test_undefined_scores_never_shrink_m(self):
+        calibration, test = cohort(m=(39, 56))
+        calibration[SPAM][0] = None                          # dropping it would leave 38: calibration insufficient
+        report = k.decide(calibration, test)
+        self.assertEqual((report['per_pair'][SPAM]['m'], report['threshold']['code']), (39, 'nonfinite_calibration_score'))
+        self.assertNotIn('reason', report)
+
+    def test_words_that_do_not_read_the_threshold_stand(self):
+        calibration, test = cohort(m=(38, 56))
+        calibration[SPAM][0] = None
+        short = k.decide(calibration, test)
+        self.assertEqual((short['word'], short['reason'], short['per_pair'][SPAM]['m']),
+                         (k.NOT_EVALUABLE, 'calibration insufficient', 38))
+        calibration, _ = cohort()
+        calibration[BANK][3] = float('nan')
+        none = k.decide(calibration, {})
+        self.assertEqual((none['word'], none['reason']), (k.NOT_EVALUABLE, 'no admitted test window'))
+        self.assertNotIn('threshold', short)
+        self.assertNotIn('threshold', none)
+
+    def test_test_scores_keep_the_finite_rule(self):
+        calibration, test = cohort()
+        for undefined in (None, float('nan')):
+            test['T1'][SPAM][0] = undefined
+            with self.subTest(undefined=undefined), self.assertRaises(ValueError):
+                k.decide(calibration, test)
+
+
 class Prints(unittest.TestCase):
     def test_prints_hold_every_registered_field(self):
         report = k.decide(*cohort(m=(39, 56), alarms=(2, 1)))
@@ -199,8 +246,9 @@ class Refusals(unittest.TestCase):
         bad = [
             ({SPAM: calibration[SPAM]}, test),
             ({**calibration, 'other': []}, test),
-            ({**calibration, SPAM: [float('nan')] + calibration[SPAM][1:]}, test),
             ({**calibration, SPAM: [True] + calibration[SPAM][1:]}, test),
+            ({**calibration, SPAM: ['0.5'] + calibration[SPAM][1:]}, test),
+            ({**calibration, SPAM: [None] * 57}, test),
             ({**calibration, SPAM: scores(57)}, test),
             (calibration, {'C1': test['T1']}),
             (calibration, {'T1': {SPAM: []}}),

@@ -361,7 +361,9 @@ ARTIFACTS = _NAMED_ARTIFACTS + tuple(p for p in EXECUTED_CLOSURE if p not in _NA
 
 # RL-182 §1.5 and the release's restore manifest reader. The release
 # verifies these bindings with the shared executable artifact inventory.
-# The W1 artifact inventory remains independent of release.
+# The W1 artifact inventory remains independent of release. C1's
+# re-signed receipt binds both sets; validate_receipt accepts it on every
+# path and checks every bound digest.
 SERIES_RELEASE_ARTIFACTS = (
     # Construct the artifact path as data. The W1 closure scanner treats an
     # exact scripts/ filename literal as a subprocess launch edge.
@@ -1813,10 +1815,14 @@ def validate_receipt(receipt, root, *, series_release=False):
     if receipt.get('rulings') != {str(n): 'installed' for n in RULINGS}:
         raise ValueError('registration_receipt ruling installation incomplete')
     artifacts = receipt.get('artifacts')
-    required = set(ARTIFACTS)
-    if series_release:
-        required.update(SERIES_RELEASE_ARTIFACTS)
-    if not isinstance(artifacts, dict) or set(artifacts) != required:
+    # W1's receipt binds ARTIFACTS. C1's re-signed receipt binds ARTIFACTS and the series release (RL-182
+    # section 1.5, RL-247 section 2), and it is the one receipt C1-T5 arm, install and release under (the
+    # release's bound_history): arm and install accept it, and its release files are digest-checked below
+    # like the rest. Release accepts only C1's set. No path accepts a partial or an extra set.
+    w1_set = set(ARTIFACTS)
+    c1_set = w1_set | set(SERIES_RELEASE_ARTIFACTS)
+    accepted = (c1_set,) if series_release else (w1_set, c1_set)
+    if not isinstance(artifacts, dict) or set(artifacts) not in accepted:
         raise ValueError('registration_receipt artifact set incomplete')
     gates = receipt.get('gates')
     if not isinstance(gates, dict) or set(gates) != {'A', 'B'}:

@@ -13,6 +13,12 @@ P4 B1, as registered:
   test scores. Otherwise ``K NOT EVALUABLE`` with reason ``test_cohort_short``. Calibration below 39 in a pair
   (``calibration insufficient``) or no admitted test window (``no admitted test window``) is ``K NOT EVALUABLE``
   with that reason; the three reasons are P4's words.
+* R21 A26 (adopted in RUN_STATE item 230): an eligible calibrator with an undefined score (``None`` or a nonfinite
+  float: fewer than 6 LOTO rows, or zero variance) never shrinks m. m_p counts every eligible benign calibrator,
+  scored or not. Where the threshold would decide the word, any such score holds the threshold with the code
+  ``nonfinite_calibration_score`` for the lead to dispose: no word, no alarm count and no sentence print. The two
+  words that do not read the threshold stand (calibration insufficient, no admitted test window). The test
+  population keeps B1's "finite counts-logged score" (P4:1124).
 
 The prints are B1's list: X, n, c*, the exact P0(X >= X_obs), each pair's x_p, n_p, m_p and its own tail, and the
 alarms by window. The FPR statement's figures are filled here too: the exact one-sided 95 % Clopper-Pearson upper
@@ -37,6 +43,7 @@ HELD, REFUTED, NOT_EVALUABLE = 'K HELD', 'K REFUTED', 'K NOT EVALUABLE'
 CALIBRATION_INSUFFICIENT = 'calibration insufficient'            # P4:1159-1160, verbatim
 NO_ADMITTED_TEST_WINDOW = 'no admitted test window'
 TEST_COHORT_SHORT = 'test_cohort_short'
+NONFINITE_CALIBRATION_SCORE = 'nonfinite_calibration_score'     # R21 A26: the threshold holds; the lead disposes
 POSITIVE_CONTROL_PENDING = 'k_positive_control_pending'   # P4 B8, until B10's look
 TEST_WINDOW = re.compile(r'T[1-9][0-9]*')
 
@@ -117,6 +124,15 @@ def _scores(values, what):
     return list(values)
 
 
+def _calibration_scores(values, what):
+    """R21 A26: calibration may hold undefined scores (``None`` or a nonfinite float); each stays in m."""
+    if not isinstance(values, (list, tuple)):
+        raise ValueError(f'{what} must be a list of scores')
+    if any(value is not None and type(value) not in (int, float) for value in values):
+        raise ValueError(f'{what} holds a score that is neither a number nor None')
+    return list(values), sum(value is None or not isfinite(value) for value in values)
+
+
 def _exact(fraction):
     return {'value': float(fraction), 'exact': f'{fraction.numerator}/{fraction.denominator}'}
 
@@ -152,9 +168,10 @@ def sentence(report):
 def decide(calibration, test):
     """K's word and B1's prints.
 
-    ``calibration``: ``{pair: [score, ...]}``, the eligible benign LOTO scores with a finite counts-logged score
-    of the eight counted C windows. ``test``: ``{window: {pair: [score, ...]}}`` with every admitted test window
-    present, even one with no score. Scores are A4 scores; this function computes none.
+    ``calibration``: ``{pair: [score, ...]}``, the LOTO score of every eligible benign member of the eight counted
+    C windows; an undefined score is ``None`` or a nonfinite float and stays in m (R21 A26). ``test``:
+    ``{window: {pair: [score, ...]}}``, the finite counts-logged scores, with every admitted test window present,
+    even one with no score. Scores are A4 scores; this function computes none.
     """
     if not isinstance(calibration, dict) or set(calibration) != set(PAIRS):
         raise ValueError('calibration needs exactly the two registered pairs')
@@ -162,7 +179,9 @@ def decide(calibration, test):
         raise ValueError('test windows must be registered T ids')
     if any(not isinstance(by_pair, dict) or set(by_pair) != set(PAIRS) for by_pair in test.values()):
         raise ValueError('each admitted test window needs exactly the two registered pairs')
-    calibration = {p: _scores(calibration[p], 'calibration ' + p) for p in PAIRS}
+    checked = {p: _calibration_scores(calibration[p], 'calibration ' + p) for p in PAIRS}
+    calibration = {p: scores for p, (scores, _) in checked.items()}
+    undefined = {p: count for p, (_, count) in checked.items()}
     test = {w: {p: _scores(test[w][p], f'test {w} {p}') for p in PAIRS} for w in sorted(test, key=_window_order)}
     m = {p: len(calibration[p]) for p in PAIRS}
     if any(count > MAX_CALIBRATION for count in m.values()):
@@ -176,6 +195,9 @@ def decide(calibration, test):
     if not test:
         report = {**report, 'word': NOT_EVALUABLE, 'reason': NO_ADMITTED_TEST_WINDOW}
         return {**report, 'sentence': sentence(report)}
+    if any(undefined.values()):
+        return {**report, 'threshold': {'status': 'held', 'code': NONFINITE_CALIBRATION_SCORE, 'disposition': 'lead'},
+                'nonfinite_calibration': undefined}
     threshold = {p: max(calibration[p]) for p in PAIRS}
     alarms = {w: {p: sum(score > threshold[p] for score in by_pair[p]) for p in PAIRS} for w, by_pair in test.items()}
     n = {p: sum(len(by_pair[p]) for by_pair in test.values()) for p in PAIRS}
