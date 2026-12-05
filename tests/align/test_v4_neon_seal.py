@@ -287,6 +287,46 @@ class SealRuleTests(unittest.TestCase):
                          {'battery_discharge': {'schema': seal.ASSIST_SCHEMA, 'code': 'battery.assist',
                                                 'smc_covered': True}})
 
+    def test_os_thermal_keeps_the_member_interval_and_whether_pressure_was_seen(self):
+        # Gate G1 (round 4): every other os_thermal value comes from the night's 5 s OS journal, among them the
+        # error list and the level at each turn start, which the night property test holds fixed.
+        from joulewise.align.apple.diagnostics import thermal_onset
+        t0 = self.T0
+        readings = {'interval_monotonic_ns': [t0 - 70 * NS, t0 + 20 * NS], 'sources': ['notifyutil'],
+                    'readings_monotonic_ns_level': [[t0 - 3 * NS, 0], [t0 + 2 * NS, 1], [t0 + 7 * NS, 1]],
+                    'errors': ['notifyutil: timed out']}
+        os_thermal = thermal_onset(t0, t0 + 18 * NS, [t0, t0 + 9 * NS], readings)
+        self.assertEqual([r['level'] for r in os_thermal['turn_start_os_levels']], [0, 1])
+        out = seal.rebased({'summary': {'episode_start_ns': t0, 'os_thermal': os_thermal}}, t0)['summary']
+        self.assertEqual(out['os_thermal'], {
+            'interval_monotonic_ns': [-70 * NS, 20 * NS], 'sources': ['notifyutil'],
+            'os_level_nonzero_in_episode': True, 'episode_scope_telemetry_reason': None,
+            'onset_method': 'first_observed_nonzero_member_sample'})
+
+    def test_a_benign_rl145_turn_keeps_no_os_journal_value(self):
+        # Gate G3 (round 4): the level at the last OS reading before a turn moves only when the level changes
+        # within one poll of the turn's start, which the night property test holds fixed.
+        from joulewise.align.apple.rl145_prints import turn_prints
+        t0 = self.T0
+        turn = Turn(0, t0, t0 + 6 * NS, 10, 4, 3, first_token_ns=t0 + 2 * NS)
+        row = turn_prints(turn, os_readings=[(t0 - NS, 0), (t0 + 4 * NS, 1)],
+                          pm_rows=[{'start_ns': t0, 'end_ns': t0 + 5 * NS, 'state': 'Nominal', 'active_ns': 1,
+                                    'clock_mhz': 1000.0}])
+        self.assertEqual((row['start_state']['os_level'], row['decode_readings']['os']), (0, 1))
+        self.assertEqual(row['first_off']['s_after_turn_start'], 4.0)
+        view = seal._rl145_view({'id': 'b1', 'turns': [row]})['turns'][0]
+        self.assertEqual(view, {**{k: v for k, v in row.items() if k not in ('first_off', 'decode_os_level_share')},
+                                'start_state': {'pm_state': None}, 'decode_readings': {'pm': 1}})
+        self.assertEqual(view['decode_pm_state_share'], {'Nominal': 1.0})
+
+    def test_w1_meter_sources_keep_the_path_without_the_stream_digest(self):
+        # Gate G2 (round 4): an unkeyed digest of the night's whole meter stream.
+        dc = {'schema': 'joulewise.align_v4.km003c_secondary.v1', 'members': {},
+              'sources': [{'path': 'hazards/meter/stream-001.jsonl', 'sha256': 'a' * 64}]}
+        self.assertEqual(seal._seal_dc_rows(dc, set(), rebase_benign=True)['sources'],
+                         [{'path': 'hazards/meter/stream-001.jsonl'}])
+        self.assertEqual(seal._seal_dc_rows(dc, set())['sources'], dc['sources'])     # no W1 withholding
+
 
 if __name__ == '__main__':
     unittest.main()

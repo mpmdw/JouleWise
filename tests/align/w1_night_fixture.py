@@ -1,19 +1,23 @@
-"""A synthetic W1 night from the real writers, and its public views (RL-247 PR-B round 3).
+"""A synthetic W1 night from the real writers, and its public views (RL-247 PR-B rounds 3 and 4).
 
 The night is written by production code end to end: each member runs the real native workload (registry,
 prepare, warmup, generation, controller, reducer, writer) under the real ``ThermalSession`` G0/G1/H gates and
-deadman; the real L1 hazard monitor journals the whole night (SMC battery current, OS battery, contention,
-clock); the real harvest monitor-join stage and ``FlagLedger`` write ``flags.jsonl`` (battery, thermal,
-contention and clock member flags, among them the DISCLOSE-only ``battery.assist``); the real session desk,
-``align_v4_harvest_off triage`` and the standalone ``align_v4_thermal_desk`` print the public views through the
-real seal.
+deadman, between the two ``collection/run_clock.jsonl`` rows ``run_campaign`` writes around every member; the
+real L1 hazard monitor journals the whole night (SMC battery current, OS battery, OS thermal pressure,
+contention, clock); a KM003C stream covers the night under the supervisor's custody record
+(``night/hazard_result.json``); the real harvest monitor-join stage and ``FlagLedger`` write ``flags.jsonl``
+(battery, thermal, contention and clock member flags, among them the DISCLOSE-only ``battery.assist``); the real
+session desk, ``align_v4_harvest_off triage`` and the standalone ``align_v4_thermal_desk`` (each member with the
+night's OS journal) print the public views through the real seal. Round 4 added the run clock, the meter stream,
+the OS journal and OS pressure, the three things every real night has that the round-3 fixture lacked (the gate's
+G1-G3).
 
-What is not production: the mock model and telemetry adapters (``tests.align.test_apple_endpoint``), the SMC and
-OS sources (``tests.hazards`` fakes on the night's clocks), and one augmentation: the mock telemetry records no
-controller clock stamps, which the powermetrics path writes around its sampler, so ``run_member`` adds the
-night's own stamps at those points in the serializer's form (``uncertainty_evidence.clock_anchor``). Only
-registration constants are stubbed (``registration_seams``); W1 harvest thresholds are the public B5 test
-literal, never the registration values.
+What is not production: the mock model and telemetry adapters (``tests.align.test_apple_endpoint``), the SMC, OS
+and meter devices (``tests.hazards`` fakes on the night's clocks, and the meter stream written in
+``km003c_monitor``'s line format), and one augmentation: the mock telemetry records no controller clock stamps,
+which the powermetrics path writes around its sampler, so ``run_member`` adds the night's own stamps at those
+points in the serializer's form (``uncertainty_evidence.clock_anchor``). Only registration constants are stubbed
+(``registration_seams``); W1 harvest thresholds are the public B5 test literal, never the registration values.
 
 Clocks. The night runs on ``tests.hazards.fakes.FakeClocks`` (RAW; MONOTONIC at a fixed offset; REALTIME on its
 own epoch, drifting). Two nights of a pair differ in the sealed members, which moves every later benign member
@@ -54,16 +58,18 @@ from unittest.mock import patch
 from joulewise.align.apple import v4_desk_seal as seal
 from joulewise.align.apple.smc_reader import Reader
 from joulewise.align.apple.thermal_gates import ThermalSession
-from joulewise.b5 import harvest as h
+from joulewise.b5 import driver as b5_driver, harvest as h
+from joulewise.b6 import sleep_guard
 from joulewise.clock import ClockStamp, FakeClock
-from joulewise.hazards import base, contention, monitor
+from joulewise.external import km003c_parse as kp
+from joulewise.hazards import base, contention, monitor, thermal as os_thermal
 from joulewise.uncertainty_evidence import stamp_to_dict
 from scripts import align_v4_harvest_off as off, align_v4_kit as kit, align_v4_session as session
-from scripts import align_v4_thermal_desk as v4_thermal
+from scripts import align_v4_thermal_desk as v4_thermal, run_campaign
 import tests.align.test_apple_endpoint as endpoint
 from tests.align.test_thermal_gate import Transport, policy as thermal_policy
 from tests.align.v4_registration_fixtures import battery_policy
-from tests.hazards.fakes import FakeClocks, FakeProcessTable, FakeSmc, FrequencyReader
+from tests.hazards.fakes import FakeClocks, FakeProcessTable, FakeSmc, FrequencyReader, completed
 from tests.hazards.test_monitor import DRIVER, FakeMac
 from tests.test_harvest_b5_window import REGISTERED_HARVEST_THRESHOLDS
 
@@ -76,6 +82,7 @@ FAMILIES = {
 LAYOUT = ((10, 'benign'), (11, 'sabotage'), (12, 'benign'), (13, 'sabotage'), (14, 'benign'))
 SEALED = tuple(o for o, c in LAYOUT if c != 'benign')
 ROLL_S = 400                                # idle before the first and after the last member
+OS_PRESSURE_ORDINAL = 12                    # the benign member under OS thermal pressure (build_night)
 
 
 def night_clocks(*, mono_s, wall_s, drift_word, steps=()):
@@ -188,9 +195,55 @@ def run_member(work, clock, *, run_id, condition, stall_ns=0):
     return bundle
 
 
-def night_monitor(custody, clocks_params, steps, start_mono_ns, end_mono_ns, current, ps_fails):
+def run_clock(custody, clock, event, run_id):
+    """One ``collection/run_clock.jsonl`` row through ``run_campaign``'s writer, as every W1 night records each
+    member's start and end; ``joulewise.b6.sleep_guard`` reads the night's clocks (no sleep: UPTIME_RAW is RAW)."""
+    def gettime(clock_id):
+        return clock.fc.raw_ns
+    night_time = SimpleNamespace(CLOCK_UPTIME_RAW='uptime_raw', CLOCK_MONOTONIC_RAW='monotonic_raw',
+                                 clock_gettime_ns=gettime, monotonic_ns=clock.mono_ns, time=clock.now)
+    with patch.object(sleep_guard, 'time', night_time), \
+            patch.object(sleep_guard.read_sleep_offset, '__defaults__', (gettime,)):
+        run_campaign._hazard_run_clock(SimpleNamespace(custody_root=custody), event, [Path(run_id)],
+                                       stage_dir=Path('stages') / run_id, unit_key=None, unit_run_ids=None)
+
+
+METER_STEP_NS, METER_BATCH = 20_000_000, 5          # 50 SPS (rate index 2), five samples a 100 ms poll
+
+
+def night_meter(custody, fc, start_mono_ns, end_mono_ns, amps):
+    """The night's KM003C stream, in ``scripts/km003c_monitor.py``'s line format on the night's RAW clock (the
+    device is not production), and the supervisor's custody record of it (``joulewise.b5.driver.meter_streams``,
+    as ``night/hazard_result.json`` lists it). ``amps`` gives the bus current at 28 V by MONOTONIC ns."""
+    raw0 = start_mono_ns - fc.mono_offset_ns
+    lines = [json.dumps({'k': 'h', 'schema': 'joulewise.km003c_stream.v1', 'status': 'streaming', 'reason': None,
+                         'rate_idx': 2, 'sps': 50, 'poll_s': 0.1, 'start_raw_ns': raw0,
+                         'start_mono_ns': start_mono_ns, 'start_real_ns': raw0 + fc.anchor_ns(raw0)}, sort_keys=True)]
+    count = (end_mono_ns - start_mono_ns) // METER_STEP_NS // METER_BATCH * METER_BATCH
+    for first in range(0, count, METER_BATCH):
+        payload = b''.join(kp.SAMPLE.pack(k * METER_STEP_NS // 10**6 % kp.WRAP, 0, 28_000_000,
+                                          amps(start_mono_ns + k * METER_STEP_NS) * 1_000_000, 0, 0, 0, 0)
+                           for k in range(first, first + METER_BATCH))
+        rx = raw0 + (first + METER_BATCH - 1) * METER_STEP_NS
+        lines.append('{"k":"b","tx":%d,"rx":%d,"rt":%d,"n":%d,"p":"%s","smc":{"B0AC":0,"B0AV":12000}}'
+                     % (rx - 1_000_000, rx, rx + fc.anchor_ns(rx), METER_BATCH, payload.hex()))
+    end_raw = raw0 + count * METER_STEP_NS
+    lines.append(json.dumps({'k': 't', 'polls': count // METER_BATCH, 'empties': 0, 'bad': 0, 'usb_errors': 0,
+                             'end_raw_ns': end_raw, 'end_mono_ns': end_raw + fc.mono_offset_ns,
+                             'stop_reason': 'signal 15'}, sort_keys=True))
+    stream = custody.joinpath(*b5_driver.METER_STREAM_DIR, 'stream-001.jsonl')
+    stream.parent.mkdir(parents=True, exist_ok=True)
+    stream.write_text('\n'.join(lines) + '\n')
+    (custody / 'night').mkdir(parents=True, exist_ok=True)
+    (custody / 'night/hazard_result.json').write_text(json.dumps(
+        {'meter': {'streams': b5_driver.meter_streams(custody, digests=True)}}))
+
+
+def night_monitor(custody, clocks_params, steps, start_mono_ns, end_mono_ns, current, ps_fails,
+                  os_level=lambda mono_ns: 0):
     """The real L1 monitor over the night on the night's clocks (a replay of the same timeline). ``current``
-    gives the SMC battery current and ``ps_fails`` the contention probe's failures, by MONOTONIC ns."""
+    gives the SMC battery current, ``ps_fails`` the contention probe's failures and ``os_level`` the OS thermal
+    pressure level, by MONOTONIC ns."""
     clocks = night_clocks(**clocks_params, steps=steps)
     clocks.raw_ns += start_mono_ns - (clocks.raw_ns + clocks.mono_offset_ns)
     mac = FakeMac(custody)
@@ -202,6 +255,8 @@ def night_monitor(custody, clocks_params, steps, start_mono_ns, end_mono_ns, cur
             return base.Completed(tuple(argv), 1, b'', b'ps: injected failure')
         return mac.table.ps(argv)
     mac.runner.handlers[contention.PS_ARGV] = ps
+    mac.runner.handlers[os_thermal.NOTIFYUTIL_ARGV] = lambda argv: completed(argv, (
+        f'com.apple.system.thermalpressurelevel {os_level(clocks.raw_ns + clocks.mono_offset_ns)}\n').encode())
     mac.first_publication = int(clocks.wall_s) - 30
     origin = clocks.raw_ns + clocks.mono_offset_ns
     mac.smc = FakeSmc(clocks, current=lambda t: current(origin + round(t * NS)))
@@ -247,7 +302,7 @@ def build_night(root, plan):
     clock = NightClock(**plan['clocks'])
     night_start, slewed = clock.mono_ns(), 0
     clock.sleep(ROLL_S)
-    runs, work = root / 'runs', root / 'work'
+    runs, work, custody = root / 'runs', root / 'work', root / 'custody'
     roster, offsets = [], {}
     for ordinal, condition in LAYOUT:
         if plan['slew_ppm']:
@@ -259,8 +314,10 @@ def build_night(root, plan):
         clock.sleep_ns(plan['gaps_ns'][ordinal])
         run_id = f'synthetic-e{ordinal}'
         offsets[run_id] = clock.wall_ns() - clock.mono_ns()
+        run_clock(custody, clock, 'start', run_id)
         bundle = run_member(work / run_id, clock, run_id=run_id, condition=condition,
                             stall_ns=plan['stalls_ns'].get(ordinal, 0))
+        run_clock(custody, clock, 'end', run_id)
         shutil.copytree(bundle, runs / run_id)
         roster.append({'run_id': run_id, 'ordinal': ordinal, 'condition': condition, 'role': 'D', 'repeat': 1,
                        'task_pair': 'spam_filter_update', 'model_id': 'tiny', 'block': 'A', 'pool_role': 'calibration'})
@@ -281,8 +338,28 @@ def build_night(root, plan):
         # R22-1: the contention probe (10 s cadence) fails for 10.5 s inside each benign request, so every
         # benign member has an unmeasured gap whose edges sit on the probe's grid
         return any(lo + 6_250_000_000 <= mono_ns < lo + 16_750_000_000 for lo, _hi in benign)
-    custody = root / 'custody'
-    night_monitor(custody, plan['clocks'], clock.fc.steps, night_start, night_end, current, ps_fails)
+
+    pressured = spans[f'synthetic-e{OS_PRESSURE_ORDINAL}']['request'][0]
+
+    def os_level(mono_ns):
+        # OS thermal pressure 1 over most of one benign member, from its ThermalSession soak into its last turn's
+        # decode: every OS-grid value of that member (turn levels, first off, shares, counts) is then exercised,
+        # while each edge is far from the member's own boundaries, so which flags it raises stays fixed
+        return 1 if pressured + 20 * NS <= mono_ns < pressured + 87_500_000_000 else 0
+    sealed_spans = []
+    for row in roster:
+        if row['condition'] != 'benign':
+            bundle = runs / row['run_id']
+            events = [json.loads(line) for line in (bundle / 'events.jsonl').read_text().splitlines() if line.strip()]
+            sealed_spans.append(h.member_spans(json.loads((bundle / 'metadata.json').read_text()), events)['member'])
+
+    def amps(mono_ns):
+        # 28 W, and 56 W over each sealed member: the stream's bytes depend on the sealed members, while every
+        # sample in a benign member's windows reads 28 W, so its energies are exact (the meter's own grid phase
+        # inside a benign window is residual R4)
+        return 2 if any(lo <= mono_ns <= hi for lo, hi in sealed_spans) else 1
+    night_monitor(custody, plan['clocks'], clock.fc.steps, night_start, night_end, current, ps_fails, os_level)
+    night_meter(custody, clock.fc, night_start, night_end, amps)
     measurement = root / 'measurement'
     registration = measurement / kit.KIT / 'registration'
     registration.mkdir(parents=True)
@@ -301,10 +378,11 @@ def build_night(root, plan):
              'registration_dir': str(registration), 'runs_roots': {'claim': str(runs)},
              'inputs': {'custody_root': str(custody)}}
     (sroot / 'session.json').write_text(json.dumps(state))
+    journals = monitor.monitor_dir(custody).relative_to(root)
     (root / 'thermal-manifest.json').write_text(json.dumps({
-        'battery_journal': 'custody/hazards/monitor/battery.jsonl',
-        'members': [{'bundle': f'runs/{r["run_id"]}', 'ordinal': r['ordinal'], 'role': r['role'], 'window': 'W1'}
-                    for r in roster]}))
+        'battery_journal': str(journals / 'battery.jsonl'),
+        'members': [{'bundle': f'runs/{r["run_id"]}', 'ordinal': r['ordinal'], 'role': r['role'], 'window': 'W1',
+                     'os_journal': str(journals / 'thermal.jsonl')} for r in roster]}))
     return SimpleNamespace(root=root, sroot=sroot, roster=roster, flags=flags, runs=runs, custody=custody,
                            registration=registration, offsets=offsets, spans=spans)
 
@@ -336,6 +414,20 @@ def night_pair(seed):
         if not plans or (plan['stalls_ns'], plan['gaps_ns']) != (plans[0]['stalls_ns'], plans[0]['gaps_ns']):
             plans.append(plan)
     return plans
+
+
+# The executing gate's pairs (RL-247 round 3 gate, its tmp/gate_r3_own_nights.py): every gap 10 s and the two
+# sealed members' stalls swapped, so the night's ends stay fixed and only the middle benign member moves (8 s).
+GATE_STALLS_NS = {'stepped': (2_500_000_000, 10_500_000_000), 'continuous': (0, 8 * NS)}
+
+
+def gate_pair(family):
+    spec = FAMILIES[family]
+    clocks = {'mono_s': 45_000, 'wall_s': 5_000_000, 'drift_word': spec['drift_word']}
+    first, second = GATE_STALLS_NS[family]
+    return [{'family': family, 'clocks': clocks, 'slew_ppm': spec['slew_ppm'],
+             'stalls_ns': dict(zip(SEALED, stalls)), 'gaps_ns': {o: 10 * NS for o, _ in LAYOUT}}
+            for stalls in ((first, second), (second, first))]
 
 
 @contextlib.contextmanager

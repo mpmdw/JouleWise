@@ -556,7 +556,8 @@ def _sealed_block(value, pooled):
 # --- the v4 extra report ---------------------------------------------------------------------------
 
 def _seal_dc_rows(dc, run_ids, *, rebase_benign=False):
-    """km003c rows of ``run_ids`` sealed (status and flags kept); MED-4-sealed rows stay as they are."""
+    """km003c rows of ``run_ids`` sealed (status and flags kept); MED-4-sealed rows stay as they are. With
+    ``rebase_benign`` (the W1 withholding view) the other rows are rebased and the sources lose their digests."""
     members = {}
     for rid, row in (dc.get('members') or {}).items():
         if rid in run_ids and isinstance(row, dict) and not row.get('sealed'):
@@ -570,7 +571,13 @@ def _seal_dc_rows(dc, run_ids, *, rebase_benign=False):
         elif rebase_benign and isinstance(row, dict):
             row = rebased(row, _span_origin(row.get('member_span_ns')))
         members[rid] = row
-    return {**dc, 'members': members}
+    out = {**dc, 'members': members}
+    if rebase_benign and isinstance(dc.get('sources'), list):
+        # RL-247 round 4 (gate G2): ``sources[].sha256`` is an unkeyed digest of the night's whole meter stream,
+        # which holds every sealed member's samples and times; a reader with a candidate stream confirms it.
+        out['sources'] = [{k: v for k, v in s.items() if k != 'sha256'} if isinstance(s, dict) else s
+                          for s in dc['sources']]
+    return out
 
 
 def seal_dc(dc, plan_members):
@@ -1030,6 +1037,13 @@ FLAG_VIEW_KEYS = frozenset({'schema_version', 'code', 'family', 'klass', 'blindi
 # discharged energy and unread-voltage time are sums over the SMC reads.
 ASSIST_SCHEMA = 'joulewise.b5_battery_assist.v1'
 ASSIST_VIEW_KEYS = frozenset({'schema', 'code', 'smc_covered'})
+# RL-247 round 4 (gate G1): a PILOT member's ``os_thermal`` (``diagnostics.thermal_onset`` over the L1 monitor's OS
+# thermal journal, which polls every 5 s on the night's clock, between the member's two run_clock.jsonl rows) keeps
+# the member's own run-clock interval and whether pressure was seen. Its readings, bracketing samples, onset stamps
+# and offsets, throttled fraction, turn-start sample stamps and ages, and error list move with the member's phase
+# on that grid.
+OS_THERMAL_VIEW_KEYS = frozenset({'interval_monotonic_ns', 'sources', 'os_level_nonzero_in_episode',
+                                  'episode_scope_telemetry_reason', 'onset_method'})
 
 
 def _span_origin(span):
@@ -1071,8 +1085,8 @@ def _is_flag(value):
 
 def rebased(value, origin):
     """``value`` with every absolute stamp rebased to ``origin`` (dropped when ``origin`` is None), and wall-clock
-    fields, monitor-grid values, stamped-file digests and flag evidence dropped, recursively (PR #774 final seat
-    F3; RL-247 round 3)."""
+    fields, monitor-grid values, stamped-file digests, flag evidence and the OS-journal part of ``os_thermal``
+    dropped, recursively (PR #774 final seat F3; RL-247 rounds 3 and 4)."""
     if isinstance(value, dict):
         keep = (FLAG_VIEW_KEYS if _is_flag(value) else
                 ASSIST_VIEW_KEYS if value.get('schema') == ASSIST_SCHEMA else None)
@@ -1081,6 +1095,8 @@ def rebased(value, origin):
             if (k in WALL_KEYS or k in SHARED_STAMP_KEYS or k in MONITOR_KEYS or k in DIGEST_KEYS
                     or (keep is not None and k not in keep)):
                 continue
+            if k == 'os_thermal' and isinstance(v, dict):
+                v = {name: v[name] for name in OS_THERMAL_VIEW_KEYS if name in v}
             if k == 'spans' and isinstance(v, dict):
                 # Battery evidence contains two intervals on the controller clock.
                 if isinstance(origin, int):
@@ -1095,6 +1111,29 @@ def rebased(value, origin):
     if isinstance(value, (list, tuple)):
         return _same(value, (rebased(v, origin) for v in value))
     return value
+
+
+# RL-247 round 4 (gate G3): with a manifest ``os_journal`` the RL-145 turn prints read the L1 monitor's OS journal
+# (5 s polls on the night's clock). How many of its readings fall in a turn's decode, their level shares, the level
+# at the last reading before the turn and the first off reading (OS or powermetrics, whichever comes first) move
+# with the turn's phase on that grid. A benign turn print keeps the rest: its own powermetrics and token prints.
+RL145_OS_TURN_KEYS = frozenset({'decode_os_level_share', 'first_off'})
+RL145_OS_TURN_SUBKEYS = (('start_state', 'os_level'), ('decode_readings', 'os'))
+
+
+def _rl145_view(row):
+    turns = row.get('turns') if isinstance(row, dict) else None
+    if not isinstance(turns, list):
+        return row
+    out = []
+    for turn in turns:
+        if isinstance(turn, dict):
+            turn = {k: v for k, v in turn.items() if k not in RL145_OS_TURN_KEYS}
+            for key, sub in RL145_OS_TURN_SUBKEYS:
+                if isinstance(turn.get(key), dict):
+                    turn[key] = {k: v for k, v in turn[key].items() if k != sub}
+        out.append(turn)
+    return {**row, 'turns': out}
 
 
 def member_origin(member):
@@ -1611,7 +1650,8 @@ def guard_thermal_desk(result, prints, records, registration_dir, output, stored
         if scope == 'W1' and not W1_WITHHOLD_SABOTAGE_GPU_AND_OUTCOMES:
             sealed_prints['members'] = rows
         else:
-            visible = [] if scope in ('C', 'T') else [rebased(r, None) for r in rows if r.get('id') not in nonbenign]
+            visible = [] if scope in ('C', 'T') else [_rl145_view(rebased(r, None)) for r in rows
+                                                      if r.get('id') not in nonbenign]
             sealed_prints.update(members=visible, population='benign' if scope == 'W1' else None,
                                  withheld_members=withheld([r for r in rows if scope in ('C', 'T') or r.get('id') in nonbenign]))
         bins = {k: prints.get(k) for k in ('residual_by_decode_bin', 'residual_by_load_bin')}
