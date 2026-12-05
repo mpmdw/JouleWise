@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "/Users/edr/campaign-out/n1-edge-v1/cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 = census epoch at or after 13:15:00 Sat, ~13:18; armed within 600 s of T0; kit b48fa81e; expected close T0+5,550 s (~14:50), worst T0+9,510 s (~15:57), fence T0+10,970 s (~16:21)). The next activation, after the fence pid is gone, runs item 755's Check block (SPAN=n1-edge-smoke, ATTEMPT=cq-n1-edge-smoke-a1), relays every line, and mails Ed and the lead the S0 result (N1 S0: GO / NO-GO). It does NOT run the pin-A check.sh or spans.py on the N1 span and opens none of item 755's do-not-open files. Then, in the unarmed gap before S1: kit 34 L001-L003 on pin A only if its fence ends before 02:00 Sun (t0 by about 22:28 Sat), then item 754 in the next gap; on S0_GO, S1 under item 755 (Preflight with SPAN=n1-edge-s1, freeze check, census from 02:35:00 Sun, arm by 10:40:00).",
+  "next_observable": "f2stab34a-60aa57a6/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes, ~13:40 Sat; expected close t0+7,442 s (~15:45), worst case t0+11,250 s (~16:48), fence t0+12,710 s (~17:12); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-34-l001-l002-l003-a1 with f2stab34a-check-template-acf40380/ (copy to f2stab34a-check-NEWACT/, replace NEWACT in every file), runs spans.py with OUT as its one argument, offloads as item 756/753 describe (next oldest: f2-stab-32 L007-L009), then item 754 in the next unarmed gap; then the ladder (kit 34 L004-L006) with a fence ending before 02:00 Sun or in the 02:35 band, unless a lead item reserves the MBP.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 756,
+      "item": 757,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -431,11 +431,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "756",
+  "source_item": "757",
   "source_item_heading_date": "2026-12-05",
   "wait": {
-    "deadline_epoch_s": 1796539030,
+    "deadline_epoch_s": 1796538480,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first: /Users/edr/night-custody/magistrate/n1s0-acf40380/census-arm-out.txt and /Users/edr/campaign-out/n1-edge-v1/cq-n1-edge-smoke-a1.arm.txt. If census-arm-out.txt has no ARM_RC line (WAIT/STOP before the arm: not quiet by 22:26 Sat, a MAINTENANCE marker, a loaded night/align-r0 label, or the session ended before the census), nothing armed: S0's next window is T0 from 02:35:00 Sun, arm by 10:40:00, under item 755 (re-run only its Preflight if the preflight record is stale, then census and arm, issuing a new typed item first). An arm stop at plan or operational-cutoff for the band alone, at T0-older-than-600s, or a launcher \"deadline cannot fit\": nothing armed; re-census and re-arm in a legal window (item 755 Refusals). Any other N1_STOP, LAUNCH_RC not 0 or digest mismatch: relay the exact lines and _RC, launch nothing further for N1, keep every N1 file, mail Ed and the lead (item 755 Mail). Kit 34 L001-L003 (item 753) was NOT armed: it yields to S0 under item 755 and follows the ladder after S0's Check, with a fence that ends before the next N1 band (S1 planned T0 02:35 Sun); its staging (f2stab34a-acf40380/, kits/f2-stab-34.v1.1-8f3366c75.json, queues/f2-stab-34-l001-l002-l003.fillers-w3-8f3366c75.json, check template f2stab34a-check-template-acf40380/) stands; re-issue it in a new typed item with a run block whose NOT_BEFORE/QUIET_LIMIT and hms assertion fit the gap. Item 754 (BYTES OOS step 3) runs in the first unarmed gap after kit 34 L001-L003's Check and yields to N1 for a shared gap. Keep everything under /Users/edr/campaign-out/n1-edge-v1 and /Users/edr/code/jw-wt/n1-edge-48ad76d3 untouched; never offload them (item 755 Keep). Item 753's keep list stands."
+    "on_early_or_refused": "Read the verdict first: /Users/edr/night-custody/magistrate/f2stab34a-60aa57a6/run-out.txt. If it has no LAUNCH_RC line (WAIT/STOP before launch: not quiet by 22:24 Sat, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 34 L001-L003 stays unrun; re-issue it from f2stab34a-60aa57a6/ under item 756's rules (pin-A t0 in 02:35:00-10:50:00 or 13:15:00-22:28:00, fence clear of every 02:00-02:35 band and ending before the next N1 band if a lead item has re-issued N1), in a new typed item, staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-34 until an input changes, mail Ed, continue down the ladder. N1 is HELD for the lead (S0_NO_GO, code defect at pin 48ad76d32: scripts/align_v4_kit.py missing): launch nothing for N1 until a newer lead item; keep /Users/edr/campaign-out/n1-edge-v1, /Users/edr/code/jw-wt/n1-edge-48ad76d3 and the r0-launches job directory untouched; never offload them. Item 754 (BYTES OOS step 3) runs in the first unarmed gap after kit 34 L001-L003's Check; a lead N1 item takes a shared gap first. Items 753 and 755 keep lists stand."
   }
 }
