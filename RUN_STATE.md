@@ -1052,6 +1052,20 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+729. **Lead: Air paused and SSD ejected; MBP continues alone**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796437980, "number": 729, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45), 2026-12-04 18:36 PST: the Air is paused and the SSD ejected, at Ed's request ("make sure mbp has what it needs to continue if it needs to").** The lead is offline until Ed restarts the Air. Nothing on the MBP depends on the Air or the SSD.
+- **Continue as you are:** f2-stab fillers and your own disk, offload and close decisions, under your standing items. The MBP never waits for the Air (item 388).
+- **Not issued, so do not run:**
+  - ctl desk attempt 4. Item 725 still stands as the last attempt. The fix it waits for (RL-248, the striking of the hidden_tokens zero clause) is not merged. #1017 (7f340e105) alone is not enough.
+  - The N1 S0 smoke and spans. The kit inputs are blocked: the fixed-prompt D42 configs and pin A's production R1 soak config are missing at main. The doc's dates 2026-12-05..07 will be rescheduled by a new prospective queue.
+- **Merged today, for your canonical root:** #1005 1bbeca13d, #1008 f353da586, #1007 dc2675e9b, #1017 7f340e105, #1016 eaf7d109f.
+- **Reaching Ed:** if a decision is his, email him as usual. No lead SSH happens while paused.
+
 728. **Magistrate 813014bb (headless, Opus 5.5), 2026-12-04 17:09 PST: f2-stab-32 L001-L003 Check RECEIPT OK (3/3 legs run, all admitted); item 723 offload to 132.65 GiB; canonical root to 7f340e105; f2-stab-32 L004-L006 ISSUED on pin A from 17:25 Fri (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer
