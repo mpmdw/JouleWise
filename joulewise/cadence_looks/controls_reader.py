@@ -185,12 +185,33 @@ POWERMETRICS_DEVICE = WireRecord(
      "samplers_available": TokenForms({"str": OPAQUE_STRING, "[": [OPAQUE_STRING]}),
      "samplers_probe": SAMPLER_PROBE},
 )
+# Members the pinned powermetrics adapters (powermetrics.py, powermetrics_reap.py) add during a run: the first
+# record's plist header (_remember_records), one row per dropped final frame (_record_parse_diagnostic), the
+# failed precheck, the rich-telemetry artifact errors (_write_rich_artifact) and one row per reaped failed
+# capture (_reap_capture). A ctl leg makes at most two idle attempts: a third needs the hazard runs root, which
+# the ctl runtime never creates. So "rich_telemetry_idle_attempt_2_error" is the only numbered error key.
+PARSE_DIAGNOSTIC = RequiredRecordFields(
+    **dict.fromkeys(("adapter", "artifact", "capture", "action", "sha256", "error"), OPAQUE_STRING),
+    **dict.fromkeys(("frame_index", "byte_count"), OPAQUE_NONNEGATIVE_INTEGER),
+)
+CAPTURE_REAP = RequiredRecordFields(
+    **dict.fromkeys(("schema", "artifact", "capture_path", "trigger", "executable"), OPAQUE_STRING),
+    kill_prefix=[OPAQUE_STRING], found=[OPAQUE_NONNEGATIVE_INTEGER], remaining=[OPAQUE_NONNEGATIVE_INTEGER],
+    signals=[RequiredRecordFields(pid=OPAQUE_NONNEGATIVE_INTEGER, signal=OPAQUE_STRING,
+                                  rc=TokenForms({"num": OPAQUE_INTEGER, "str": OPAQUE_STRING}))],
+    absent=OPAQUE_BOOLEAN, reason=Nullable(OPAQUE_STRING),
+)
 DEVICE_FIELDS = WireRecord(
     {"rail_manifest": [STRING]},
     {**dict.fromkeys(("device", "telemetry", "boundary", "timestamp_derivation", "power_units"),
                      Nullable(OPAQUE_STRING)),
      "plist_anchor_offset_s": OPAQUE_FINITE_NUMBER, "powermetrics": POWERMETRICS_DEVICE,
-     "capability_precheck": WireRecord({"ok": BOOLEAN}, {"reason": OPAQUE_STRING})},
+     "capability_precheck": WireRecord({"ok": BOOLEAN}, dict.fromkeys(
+         ("reason", "failure_reason", "sudoers_line"), OPAQUE_STRING)),
+     **dict.fromkeys(("hw_model", "kern_osversion", "kern_bootargs"), OPAQUE_STRING),
+     "kern_boottime": OPAQUE_INTEGER, "parse_diagnostics": [PARSE_DIAGNOSTIC], "capture_reaps": [CAPTURE_REAP],
+     **dict.fromkeys(("rich_telemetry_error", "rich_telemetry_idle_error", "rich_telemetry_idle_attempt_2_error",
+                      "rich_telemetry_idle_post_error"), OPAQUE_STRING)},
 )
 SAMPLE_PHASE_FIELDS = WireRecord(
     {"status": OPAQUE_STRING},
@@ -254,7 +275,7 @@ EXECUTION_POLICY = WireRecord({}, {
     **dict.fromkeys(("deadman_s", "max_episode_seconds"), OPAQUE_FINITE_NUMBER),
     "effective_context_cap": Nullable(OPAQUE_INTEGER),
     "seed_task_pair": Nullable(OPAQUE_STRING), "sampler": SAMPLER_POLICY, "thermal": THERMAL_POLICY,
-    "chat_template_kwargs": WireRecord({}, {"enable_thinking": BOOLEAN}),
+    "chat_template_kwargs": WireRecord({}, {"enable_thinking": BOOLEAN, "reasoning_effort": OPAQUE_STRING}),
     "checkpoint": RequiredRecordFields(policy=OPAQUE_STRING, limit=OPAQUE_INTEGER, boundary=OPAQUE_STRING,
                                        prefill_step_size=OPAQUE_INTEGER),
 })
@@ -332,8 +353,10 @@ METADATA_FIELDS = WireRecord(
      "workload_observed": WireRecord(
          {"token_count": Nullable(OPAQUE_INTEGER), "output_token_count": Nullable(OPAQUE_INTEGER)},
          {"token_count_source": OPAQUE_STRING}),
+     # bundle._quarantine_json_value: a non_string_key row carries count and key_type; the others carry value_type.
      "serialization_quarantine": [WireRecord(
-         {"path": OPAQUE_STRING, "reason": OPAQUE_STRING}, {"key_type": OPAQUE_STRING, "value_type": OPAQUE_STRING})],
+         {"path": OPAQUE_STRING, "reason": OPAQUE_STRING},
+         {"key_type": OPAQUE_STRING, "value_type": OPAQUE_STRING, "count": OPAQUE_NONNEGATIVE_INTEGER})],
      "adapters": ADAPTER_FIELDS, "extra": EXTRA_FIELDS, "trace_window_margins": TRACE_WINDOW_MARGINS,
      "workload_provenance": WORKLOAD_PROVENANCE_FIELDS,
      "battery_float": metadata_wire.BATTERY_FLOAT, "connection": metadata_wire.CONNECTION,
