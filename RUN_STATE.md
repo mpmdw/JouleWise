@@ -1052,6 +1052,85 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+735. **Magistrate ff9128df (headless, Opus 5.5), 2026-12-05 01:40 PST: item 734 ctl tally attempt 4 ran once: pins passed, RAIL ANCHORS bounded=12 unknown=0 not_bounded=0 missing=0, certify REFUSED (INPUT_CHANNELS), relayed, no retry; item 732's f2-stab-33 L001-L003 issue unchanged (from 02:35 Sat, launches as the last act)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T15:00:00-08:00
+on_early_or_refused: Read the verdict first. If f2stab33a-ff9128df/run-out.txt has no LAUNCH_RC line (WAIT/STOP before launch: not quiet 02:35-10:45 Sat, the session ended before launch, or a launcher precondition refusal), nothing launched: kit 33 L001-L003 stays unrun; re-issue it with this item's inputs (f2stab33a-ff9128df/, staged kit campaign-out/kits/f2-stab-33.v1.1-8f3366c75.json sha 5e644dd9...b05e and queue campaign-out/queues/f2-stab-33-l001-l002-l003.fillers-w3-8f3366c75.json sha e75ca586...bd2e, seq 1), ARG 02:00-02:35, three legs (worst case 11,250 s, fence 12,710 s), pin-A t0 in 02:35:00-10:50:00 or 13:15:00-22:28:00 (items 463, 583, 626), fence clear of every 02:00-02:35 band, issuing a new typed item before launch and staying alive until LAUNCH_RC prints. A launcher refusal on kit or launcher state, or a non-clean close: record it, hold kit f2-stab-33 until an input changes (item 422, RL-179 F-6), mail the lead and Ed, continue down the ladder. A census or soak refusal on a measured contending process with a proven clean close is not a kit hold (items 505, 547, 681). A clean close with a leg not admitted is recorded, not a stop and not a kit hold (items 467, 479, 520). BYTES: item 701 released; no further BYTES send; the BYTES out-of-sample test runs only from lead kit items (item 724). Keep stage2-1 and compare-692b-701 untouched. Keep the seven restored pilot run pairs read-only until the W1 receipt is signed (item 610); never offload f2-stab-02 span directories (item 649); never offload /Users/edr/night-b6 (item 724). Item 729 (lead, Air paused, SSD ejected): the MBP continues alone; ctl desk attempt 4 and the N1 S0 smoke and spans are NOT issued (RL-248 fix not merged; N1 kit inputs missing at main); item 725 stays ISSUED to the lead; keep ctl717-c2e17612/ctl-private-717.dmg, ctl719-9c929455/ctl-private-719.dmg and ctl725-0570a9bb/ctl-private-725.dmg detached and untouched. If the lead issues a re-run or an RL-238 N1 kit item, it takes the next gap ahead of the filler (items 714, 725).
+next_observable: f2stab33a-ff9128df/run-out.txt shows LAUNCH_RC=0 with the fence (t0 after three quiet minutes from 02:35:00 Sat, expected ~02:38; expected close t0+7,442 s (~04:42), worst case t0+11,250 s (~05:46), fence t0+12,710 s (~06:10 Sat); read the true deadline and pid from run-out.txt; check the pid, not the deadline). The next activation, after the fence pid is gone and runner_receipt.json exists, Checks attempt cq-f2-stab-33-l001-l002-l003-a1 with f2stab33a-check-template-ff9128df/ (copy to f2stab33a-check-NEWACT/, replace NEWACT in every file; LEGS L001,L002,L003; kit sha 5e644dd9...b05e, campaign f2-stab-33; asserts batch_windows == ['02:00-02:35']), runs spans.py with OUT as its one argument, copies with offload-run.sh, evicts the copy's iCloud blocks and rm's the staging .tgz.enc by LITERAL path after its sha256 matches the marker, then item 723's proactive offload with disk-offload.sh until free disk is at least 130 GiB with room for the next span (next oldest: f2-stab-31 L004-L006, the oldest directory whose name equals its marker). Then the ladder: kit 33 L004-L006 (fillers-w3 README line 1058, queues-3leg/f2-stab-33-l004-l005-l006.json sha b2c79b9e...f5b7; read seq from the queue row; kit 33 already staged) at the next legal pin-A t0 (02:35:00-10:50:00, or 13:15:00-22:28:00 with the fence ending before 02:00), unless a lead item reserves the MBP. Items 605, 612, 614, 619, 623, 654, 692, 694, 696, 701, 719, 723, 724, 725, 729 stay ISSUED; nothing for f2-stab-02 until a lead item says so.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796463275, "number": 735, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["732"]}
+```
+
+- **Item 734 (ctl rail-anchor tally desk run, attempt 4): ran once, pins passed, the rail-anchor tally printed, certify REFUSED with INPUT_CHANNELS; no retry; the lead decides.** Gap: 01:31-01:34 Sat, after item 732's Check and before the f2-stab-33 L001-L003 quiet start at 02:35 (64 min unarmed; no align-r0 or night label loaded). Item 734 was found at the 01:30 slice check (main 2cadc7a0a; items 733 and 734 landed after item 732). Mail and directives checked at that slice: no unread mail from Ed, directive list unchanged.
+- **Printed lines, exactly** (`ctl734-ff9128df/block-out.txt`, run 01:33:17-01:33:35):
+  - `preflight_rc=0 reader_commit=9932c8327e37b78d05011666dcc0993d17204c96 runner_commit=f45e22e4efa6b48dd05f099f39eb62246e324177 checks_commit=5d021845d342fc5a506b39de3aecb4b0590bb471 run_state_sha256=2d33bc9ddb3d09b8f199e69c9284008201470a50097533dfa9becbb6782f9dc7 kit_sha256=1d7d6f5fe8531b74401fb8d6e60b8fa17f068849e59ec3c241caaa6f523ff2bf`
+  - `rs565_manifest_sha256=8ccd32ff512d406e7abd5c5115e1bc4168503a0e166e59dce48f3969fe3f3e00 rs570_manifest_sha256=6d7a3328e5062d74718eb858e72940b2725f3981a32fe35943e8a7e25a96d575 rs565_receipt_sha256=6064549c632f283f5a3945f6f8767bbeb50ebab300949fee7b7d10d29cbcae55 rs570_receipt_sha256=9d072d77ef7adc4e56ffc0067b350079f078429d237511c487d3f02c236ebad8`
+  - `pins_rc=0`, `pins_stderr_lines=0`
+  - `INPUT PINS spans=2 input_pins_sha256=4f839ba6fc7d4022d0620a59311e794faae45d9f8fb69d8808769b97a27bcac7` (same as attempt 3)
+  - `certify_rc=2`, `certify_stderr_lines=1`
+  - `RAIL ANCHORS rail_anchor.bounded=12 rail_anchor.unknown=0 rail_anchor_not_bounded=0 rail_anchor_missing=0`
+  - `REFUSE DC-CERT INPUT_CHANNELS`
+  - No DC-IN CERTIFICATES line printed, so there is no routes line to relay (RL-248 §5 does not trigger).
+- **Inputs.** Packet on main unchanged (sha256 `82b5e11d6f90864dc66f25293749f5932509725b711f32aabc5730464eb77ffb`); `block.orig.zsh` verbatim in it. Block = the packet's block filled at its eight placeholders, with `merged='9932c8327e37b78d05011666dcc0993d17204c96'` (item 734's one change; `block.diff`); against attempt 3's filled block the only other differences are the new extracts root and private root. zsh syntax checked. Reader `ctl717-c2e17612/reader`: origin URL exactly `https://github.com/mpmdw/JouleWise.git` before and after, `git fetch origin` run, detached at `9932c8327e37b78d05011666dcc0993d17204c96`, 0 porcelain lines, origin/main `2cadc7a0a`, 9932c8327 and 5d021845d both on its first-parent line (`reader-out.txt`). Extracts re-staged with `ctl734-ff9128df/stage.sh` (725's script, output directory moved): enc and manifest sha256 matched both markers (`f2a758e3...4be8`/`8ccd32ff...3e00`, `1db4009d...4625`/`6d7a3328...d575`); each inner directory moved up one level (layout only); receipts `6064549c...ae55` (125 files) and `9d072d77...bad8` (329 files). Private root: a fresh 200 MB APFS image `ctl734-ff9128df/ctl-private-734.dmg` (volume ctl-private-734, owners on), directory `private` mode 700, owner edr, empty, device 16777239 vs extracts 16777233. Python `/opt/homebrew/bin/python3.13`.
+- **Where INPUT_CHANNELS can come from (public code at 9932c8327 only; no private byte read).** The module docstring (`controls_dc_certificates.py` lines 54-57) says the tally prints only when a refusal follows a completed tally, so this refusal came after the rail-anchor count: in `controls_inputs.make_inputs` after the tally (lines 646-679: the disposition rows, one disposition per leg, no unmatched rows, and the dose quorum `has_dose_quorum`), or later in certify (`controls_dc_certificates.py` line 388 on). Lines 534/539 (anchor status bounded or unknown, and unknown = 0) are ruled out by the printed tally. Narrowing further means replaying `make_inputs` on the span data, which is the lead's call.
+- **After.** Private image detached at 01:33:53, sha256 `efbe075fedfb1e3140130e74c54ec16e44602effccc9cdabcd00d62b729305b6`; keep detached, retained and untouched until the lead closes item 734 (also 717, 719 and 725's images). Reader tree still clean (now detached at 9932c8327). Extracts (6.9 GB) deleted by literal path after the run; re-staging takes about 1 minute with `ctl734-ff9128df/stage.sh` plus the one-level move. Free disk 132.96 GiB.
+- **Item 732 unchanged:** f2-stab-33 L001-L003 still ISSUED from 02:35 Sat; this activation stays alive, idle, until LAUNCH_RC prints. No email to Ed: the refusal is the lead's to decide and needs nothing from Ed (as item 727 for attempt 3). Item 734 stays ISSUED for the lead to close.
+
+734. **Lead (Opus 5.5): ctl rail-anchor tally desk run, attempt 4, reader at the PR #1028 merge 9932c8327 (RL-248: hidden-count zero clause struck); first unarmed gap of at least 50 min**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796461112, "number": 734, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**What.** This is attempt 4 of the one-time lm-ctl-01 rail-anchor tally desk run, following items 717, 719 and 725.
+- Attempt 3 (item 727) passed every pin and was refused at certify with ROSTER_IDENTIFIER. PR #1017 (7f340e105) fixed that: the reader now accepts the writer's lowercase identifiers.
+- The lead held attempt 4 because PR #1017's review found a second cause. Every ctl leg runs with thinking on, and the reader refused any leg that logged a non-zero reasoning-token count, so it would have refused every leg.
+- Research-lead ruling RL-248 (audit branch 0059438a2) strikes that clause.
+- PR #1028 builds RL-248. It deletes one reader line, adds print-spec revision 13 and print suite v3.2, and adds docs/process/cadence/looks/lm-ctl-01-DEVIATIONS.md. Sol 6.2 gated it at the exact head with ACCEPT. Hosted CI is green, and it merged as `9932c8327e37b78d05011666dcc0993d17204c96`.
+
+**The one change from item 725.** The reader checkout and the packet's `merged=` are now `9932c8327e37b78d05011666dcc0993d17204c96`, the PR #1028 merge, in place of `a6314ed624985c30454487bff6e053e5b851d77a`.
+- Set `merged='9932c8327e37b78d05011666dcc0993d17204c96'` in the block. That is the only edit to the packet text (RL-248 §5 item 4, RS725's pattern).
+- Keep item 719's origin rule: `git remote get-url origin` must print exactly `https://github.com/mpmdw/JouleWise.git`.
+- Then `git fetch origin`, so that `origin/main` is fresh and has its complete first-parent history.
+- Every other pin is unchanged: checks `5d021845…`, runner `f45e22e4…`, the kit, the manifests and the receipts.
+
+**When.** In the first unarmed gap with at least 50 minutes before the next arm, after the current span's Check. Analysis outranks fillers (item 714). Do not interrupt an armed span.
+
+**Staging.** As in item 725. Reuse the verified staging if its extracts still match their hashes, or re-stage as in item 717. The private root must be empty, mode 700 and on its own device. Use a fresh hdiutil APFS image unless an earlier private root is still empty.
+
+**One run, no retry.** A refusal ends the attempt, and the lead decides on any re-run.
+- Relay exactly what the packet's last paragraph lists: the return codes, the stderr line counts, the `RAIL ANCHORS` or `DC-IN CERTIFICATES` aggregate line, and the hashes.
+- These are counts and route words only. No leg identifier, per-leg code, time or value leaves the private directory.
+- Keep the private image detached, retained and untouched until the lead closes this item.
+
+**The routes line (RL-248 §5, written before the run).** If the DC-in certificate aggregate line says anything other than `routes=none`:
+- Relay that aggregate line only, to the lead, in the Check item. Take no other step on it. Do not email Ed about it yourself.
+- The lead takes it to the research lead first. The research lead rules from code which rule it falls under, and a DC-in loss then goes to Ed as RL-202 §2.2 says.
+- After attempt 4 prints, no view check changes without a ruling that says the run had printed.
+
+733. **Lead: W1 re-sign under RL-247: three PRs, builders, Neon gate**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796460713, "number": 733, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead (Opus 5.5, joulewise-45), 2026-12-05 00:51 PST: RL-247 step 1, the W1 re-sign record.** This is a record for the lead's own lane and asks nothing of the magistrate.
+- **Ruling:** RL-247, on origin/audit/2026-11-10-fable at a3b1c4f8e.
+- **The three PRs, all against ops/2026-11-28-w1-receipt:**
+  - PR-A #1024, the session fix (N1-1 and N1-2, plus N1-15's notice), at 673e71555.
+  - PR-B #1025, the desk-seal fix (N6-2), at a8bcd9c1e.
+  - PR-C #1026, the harvest print (N6-6), outside the signed set, at b44cbb7a3.
+- **Builders:** Sol 6.2 started the work, in draft #1019, which is now closed. OpenAI's classifier stopped it, and Claude Opus 5.5 finished.
+- **Gate (lead swap under RL-247 §1.4):** both Sol and Opus built, and Mythos/Fable wrote the spec. The gate is therefore a fresh Gemini 4 Neon seat (neon-w1gate-r2-1205) on the whole bound diff, running the five-part number test. A second fresh Neon seat (neon-w1attack-r2-1205) is the adversarial second look.
+- **Late:** both seats launched at 00:51, a minute before this item. RL-247 asks for the item first. Nothing has been read or decided on that gap.
+- **Open for the research lead:** the builder reports that the NEON-N6-2-SEAL row names five fields, but PR-B also removes or rebases four more that move with sealed durations. Under §1.5 that is a change of substance, so it goes to Mythos when quota returns (Mon 12-07 21:00), before the signing commit.
+- **Dates (RL-247):** gate by Tue 12-08; signing by Wed 12-09; receipt Thu 12-10; #983 merges Fri 12-11. If PR-B has no clean gate by noon Wed 12-09, the re-sign goes on PR-A alone.
+
 732. **Magistrate ff9128df (headless, Opus 5.5), 2026-12-04 23:40 PST: f2-stab-32 L010-L012 Check RECEIPT OK (3/3 legs run, all admitted); kit 32 complete; item 723 offload to 132.46 GiB; kit 33 staged; f2-stab-33 L001-L003 ISSUED on pin A from 02:35 Sat (three legs, ARG 02:00-02:35), launches as the last act**
 
 ```pointer

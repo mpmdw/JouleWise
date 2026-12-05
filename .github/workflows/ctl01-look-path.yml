@@ -50,21 +50,21 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - name: Run v3.1 and hand vectors on installed source
+      - name: Run v3.2 and hand vectors on installed source
         run: |
-          cd tests/contracts/cadence_looks/frozen_v3_1
-          sha256sum -c SUITE-v3.1.sha256
+          cd tests/contracts/cadence_looks/frozen_v3_2
+          sha256sum -c SUITE-v3.2.sha256
           cd "${GITHUB_WORKSPACE}"
           python3 -B - <<'PY'
           import sys
           import unittest
           from pathlib import Path
 
-          sys.path.insert(0, str(Path("tests/contracts/cadence_looks/frozen_v3_1").resolve()))
+          sys.path.insert(0, str(Path("tests/contracts/cadence_looks/frozen_v3_2").resolve()))
           import test_ctl01_hand_vectors as vectors
           import test_ctl01_print_v2 as frozen
 
-          vectors.V2_DIGEST = "1a0f8ab045e56d614b2872082ee02ecd7e4b356c6ec9ba54b04c6a5d4f1359e6"
+          vectors.V2_DIGEST = "3fcdb297fa96e2fd9c7b56d74167c4700ced3540c2ee1586d24cef6355f38a67"
           vectors.v2 = frozen
           loader = unittest.defaultTestLoader
           suite = unittest.TestSuite((loader.loadTestsFromModule(frozen), loader.loadTestsFromModule(vectors)))

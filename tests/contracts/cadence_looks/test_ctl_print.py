@@ -273,6 +273,8 @@ class TestControlsRelease(unittest.TestCase):
              "71e9f515023092b5313c9fa1facc5c7d9b2a7977b0dbaf860cee121dbdd48c74"),
             ("frozen_v3_1", "SUITE-v3.1.sha256",
              "98ee283dd85b5da44dca7f730cef8e4bbfb4fdcdb5bf688a2420e791548a31c2"),
+            ("frozen_v3_2", "SUITE-v3.2.sha256",
+             "18cbb50ba312b7dcdc14d99c6ed3da7dfc7a339fecf935b5f5148f3514c6f36e"),
         )
         for folder, inventory, inventory_digest in inventories:
             root = path / folder
@@ -288,6 +290,41 @@ class TestControlsRelease(unittest.TestCase):
         old = b'(None, "incomplete_recovery"))'
         self.assertEqual(historical.count(old), 1)
         self.assertEqual(active, historical.replace(old, b'(None, "recovery_incomplete"))', 1))
+        # RL-248 §1.3: v3.2 is v3.1 with the 24 H_<leg>_<mode>_positive and the two
+        # P_turn_<mode>_hidden_tokens expectations replaced, and every other file unchanged.
+        replacements = (
+            (b'''            tc.assertEqual(row["envelope"]["hidden_tokens"], 0)
+    else:
+        reject_leg(tc, leg, "envelope_counts")
+''', b'''            tc.assertEqual(row["envelope"]["hidden_tokens"], 0)
+    elif type(value) is int and value > 0:
+        # RL-248: a logged reasoning count is admitted and the row equals the zero row.
+        zero = make_leg(key)
+        if mode == "native":
+            event = packed(zero.episode)
+            event["turns"][0]["hidden_tokens"] = 0
+            zero = replace(zero, episode=rec.from_json(rec.Episode, blob(event)))
+        else:
+            zero = marked_turn(zero, fixture.Turn, hidden_tokens=0)
+        row = one(leg)
+        tc.assertEqual(row["disposition"], "admitted")
+        tc.assertEqual(blob(row), blob(one(zero)))
+    else:
+        reject_leg(tc, leg, "envelope_counts")
+'''),
+            (b'"decode_tokens", "hidden_tokens"):', b'"decode_tokens"):'),
+        )
+        expected = active
+        for old, new in replacements:
+            self.assertEqual(expected.count(old), 1)
+            expected = expected.replace(old, new, 1)
+        self.assertEqual((path / "frozen_v3_2" / relative).read_bytes(), expected)
+        prior = (path / "frozen_v3_1" / "SUITE-v3.1.sha256").read_bytes()
+        prior_digest = sha256(active).hexdigest().encode()
+        self.assertEqual(prior.count(prior_digest), 1)
+        self.assertEqual((path / "frozen_v3_2" / "SUITE-v3.2.sha256").read_bytes(),
+                         prior.replace(prior_digest, sha256(expected).hexdigest().encode(), 1)
+                         + sha256(prior).hexdigest().encode() + b"  SUITE-v3.1.sha256\n")
 
     def run_worker(self, directory, mode, *, synthetic_path=False):
         for destination in ("private", "public"):

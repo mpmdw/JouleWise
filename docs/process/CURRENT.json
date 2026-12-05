@@ -4,8 +4,20 @@
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 732,
+      "item": 735,
       "owner": "magistrate",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": null,
+      "item": 734,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": null,
+      "item": 733,
+      "owner": "lead",
       "status": "ISSUED"
     },
     {
@@ -377,8 +389,8 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "732",
-  "source_item_heading_date": "2026-12-04",
+  "source_item": "735",
+  "source_item_heading_date": "2026-12-05",
   "wait": {
     "deadline_epoch_s": 1796511600,
     "observable": "none",
