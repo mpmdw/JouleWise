@@ -51,6 +51,14 @@ Registration and waiting are separate `kevent` calls (`_critical_wait`):
   the first head's combined call, the retry re-registered the relative timer and restarted it.
 - **The fired event** must be the timer itself (ident 0, `EVFILT_TIMER`), or the call raises.
 
+The lead allowed an absolute deadline (`NOTE_ABSOLUTE`) or a recomputed remainder. I kept the relative
+timer and recompute the remainder:
+- Each timer is armed once, and nothing re-arms it, so a signal cannot restart it.
+- Each repeat computes its remainder from the same monotonic clock that sets the deadline and measures
+  the overshoot.
+- An absolute timer would need the deadline converted into the kernel timer's clock (mach or continuous
+  time). That is a second clock that the bars do not read.
+
 Any other clock, such as `FakeClock`, a subclass, or a non-macOS `SystemClock`, sleeps the whole remainder
 with its own `sleep` and rechecks. `joulewise/clock.py` is pinned in many registries, so it is not
 touched.
