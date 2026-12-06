@@ -6,9 +6,11 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 import math
 import random
+import select
+import sys
 from typing import Any
 
-from joulewise.clock import Clock, ClockStamp
+from joulewise.clock import Clock, ClockStamp, SystemClock
 from joulewise.interfaces import RuntimeEvent
 
 
@@ -16,6 +18,11 @@ ARMS = {"native": 0, "sync0": 0, "sync1000": 1000}
 PHASES = (0.0, 0.25, 0.5, 0.75)
 QUIET_WAIT_S = 0.65
 QUIET_RECORD_MIN = 3
+# sleep_until's last sleep is at most this long, which bounds its overshoot by that sleep's leeway.
+HALVING_FLOOR_S = 0.001
+# <sys/event.h> on macOS: EVFILT_TIMER data in nanoseconds, and a timer the kernel does not coalesce.
+_NOTE_NSECONDS = 0x00000004
+_NOTE_CRITICAL = 0x00000020
 
 
 @dataclass(frozen=True)
@@ -38,13 +45,35 @@ def witness(name: str, stamp: ClockStamp, **metadata: Any) -> RuntimeEvent:
     return RuntimeEvent(stamp.epoch_s, "n1_timing", name, name, asdict(stamp) | metadata)
 
 
+def _critical_sleep(seconds: float) -> None:
+    """Block on a one-shot macOS kqueue timer marked NOTE_CRITICAL.
+
+    The kernel fires such a timer without coalescing leeway. An ordinary sleep wakes late by its
+    leeway, which grows with the thread's QoS tier. That is about 10 ms on the S0 leg's 0.65-1 s
+    waits (RUN_STATE 766), and up to 150 ms under a utility QoS clamp on the Air.
+    """
+    queue = select.kqueue()
+    try:
+        timer = select.kevent(0, select.KQ_FILTER_TIMER, select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                              _NOTE_NSECONDS | _NOTE_CRITICAL, max(1, math.ceil(seconds * 1e9)))
+        queue.control([timer], 1, None)
+    finally:
+        queue.close()
+
+
 def sleep_until(clock: Clock, deadline: float) -> None:
-    """Leave a short margin for host timer coalescing without spinning."""
-    remaining = deadline - clock.stamp().monotonic_after_s
-    if remaining > 0.003:
-        clock.sleep(remaining - 0.003)
+    """Block, without spinning, until the clock's monotonic reading reaches ``deadline``.
+
+    Each sleep asks for half the remaining time until at most ``HALVING_FLOOR_S`` remains, then
+    for the rest. A halving sleep that wakes late by less than its own request cannot pass the
+    deadline. Only the last sleep can, by that sleep's leeway on a request of at most 1 ms. Every
+    request is longer than zero, and the loop rechecks the clock after each sleep, so it never
+    returns early. On macOS the real ``SystemClock`` sleeps on an uncoalesced timer
+    (``_critical_sleep``). Any other clock uses its own ``sleep``.
+    """
+    sleep = _critical_sleep if type(clock) is SystemClock and sys.platform == "darwin" else clock.sleep
     while (remaining := deadline - clock.stamp().monotonic_after_s) > 0:
-        clock.sleep(min(0.0005, remaining))
+        sleep(remaining / 2 if remaining > HALVING_FLOOR_S else remaining)
 
 
 def start_phase(
