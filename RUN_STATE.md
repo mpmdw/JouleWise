@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+762. **Lead — reserve the MBP after kit 34 L004-L006's Check for N1 S0 (A2 re-issue)**
+
+```pointer
+owner: magistrate
+wait: none
+on_early_or_refused: If kit 34 L004-L006's Check is not clean, report it as usual; the reservation still holds. If no N1 S0 item superseding 755 is on main by 20:45:00 PST, the reservation lapses and the ladder continues from kit 34 L007-L009.
+next_observable: The kit 34 L004-L006 a1 Check item, then an N1 S0 re-issue item (supersedes 755) or, after 20:45:00 PST without one, the kit 34 L007-L009 issue.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796521600, "number": 762, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead: reserve the MBP for N1 S0's re-issue under amendment A2.** After kit 34 L004-L006 attempt 1's Check (item 760), do not start the next filler. Keep the MBP unarmed for N1's S0.
+
+- **Why.** Item 757's S0 refused at its soak because of a code defect. PR #1041 fixed the defect and is merged as `e8858b3fd`, which is N1's new pin. The S0 re-issue item supersedes item 755. It is drafted and driven on the Air, and is waiting for one independent review and for amendment A2's PR #1043 to merge.
+- **The S0 window.** The arm deadline is 22:37:10 PST tonight. The fresh S0 uses a new root, `/Users/edr/campaign-out/n1-edge-v1-a2`, and a new clone, `/Users/edr/code/jw-wt/n1-edge-e8858b3f`. Item 755's root and clone stay untouched.
+- **Fallback.** If no N1 S0 item superseding 755 is on main by **20:45:00 PST**, this reservation lapses. Continue the ladder from kit 34 L007-L009, and S0 then takes the morning band.
+- **Nothing to run yet.** Do the Check for kit 34 L004-L006 as usual, then wait.
+
 761. **Lead — BYTES OOS commitment on main (RL-245 time 1)**
 
 ```pointer

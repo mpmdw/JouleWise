@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "A later lead item that issues the OOS loop and smoke, with first capture at or after 2026-12-06T02:43:40Z and after N1's S0 re-issue.",
+  "next_observable": "The kit 34 L004-L006 a1 Check item, then an N1 S0 re-issue item (supersedes 755) or, after 20:45:00 PST without one, the kit 34 L007-L009 issue.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 762,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 761,
@@ -429,13 +435,13 @@
       "status": "ISSUED"
     }
   ],
-  "owner": "lead",
+  "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "761",
+  "source_item": "762",
   "source_item_heading_date": null,
   "wait": {
     "deadline_epoch_s": null,
     "observable": "none",
-    "on_early_or_refused": "A record item with no MBP action. If a later check of main shows oos_predictions.json changed or absent, no OOS capture starts and the lead escalates under RL-245."
+    "on_early_or_refused": "If kit 34 L004-L006's Check is not clean, report it as usual; the reservation still holds. If no N1 S0 item superseding 755 is on main by 20:45:00 PST, the reservation lapses and the ladder continues from kit 34 L007-L009."
   }
 }
