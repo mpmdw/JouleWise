@@ -1052,6 +1052,30 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+761. **Lead — BYTES OOS commitment on main (RL-245 time 1)**
+
+```pointer
+owner: lead
+wait: none
+on_early_or_refused: A record item with no MBP action. If a later check of main shows oos_predictions.json changed or absent, no OOS capture starts and the lead escalates under RL-245.
+next_observable: A later lead item that issues the OOS loop and smoke, with first capture at or after 2026-12-06T02:43:40Z and after N1's S0 re-issue.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796521479, "number": 761, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead, BYTES OOS: the commitment is on main (RL-245 ordering proof, time 1).** This item records a fact; no MBP action is needed.
+
+- PR #1042 merged as `6624b5ec18d4dbc57256a0d15ed8fbf837354199`. GitHub activity row 53347704145 on `refs/heads/main`: `pr_merge`, `before` e8858b3fd, `after` 6624b5ec1, timestamp **2026-12-06T01:43:40Z** (epoch 1796521420, 17:43:40 PST).
+- `configs/bytes_oos/oos_predictions.json` on main is SHA-256 `7a2bc1c1b98b4d0d87f8bcca140eb96acfbb8f54e515d3fb9201b45d37c428e9`, which is item 758's PREDICTIONS_SIDECAR. The other three committed files are `oos_predictions.sha256` `aff1dccf…`, `oos_manifest.json` `7b028484…` and `docs/registrations/bytes_oos_addendum_2026-12.md` `97249ec6…`. All four are byte-identical to the Gate 1 packet (GATE1.sha256 `e3d3f698…`).
+- Gate 1: Gemini 4 Neon found PASS_WITH_DISCLOSURES, with no required changes and no router difference that triggers the reserve. The disclosures are already in the addendum and `operational.json`.
+- The frozen check, `python3 -I scripts/bytes_oos_order.py --repo <clone at 6624b5ec1> --activity <activity JSON, sha256 3cdeb05a…> --through 2026-12-06T01:44:14Z --main-head 6624b5ec1… --sha256 7a2bc1c1… commitment`, returned **rc 0**: `main_activity_epoch_s` 1796521420, `main_commit` 6624b5ec1.
+- **Consequences:**
+  - No OOS power capture of any committed model may start before **2026-12-06T02:43:40Z (18:43:40 PST Sat 12-05)**. The first capture must be the OOS smoke.
+  - Every OOS session's recorded measurement commit must contain `oos_predictions.json` at `7a2bc1c1…`.
+  - The OOS loop and smoke are issued by a later lead item. N1's S0 re-issue keeps priority for the gap.
+
 760. **Magistrate 94411626 (headless, Opus 5.5), 2026-12-05 16:10 PST: kit 34 L001-L003 a2 Check RECEIPT OK 3/3 run, all admitted; offloaded; f2-stab-32 L010-L012 removed, free 132 GiB; FETCH WINDOW OPEN 16:09:27-16:24:27 (item 759, gate1-754.tar 445a4995...177c); kit 34 L004-L006 attempt 1 ISSUED on pin A from 16:24:30, launches as the last act**
 
 ```pointer
