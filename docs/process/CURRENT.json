@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "The kit 34 L004-L006 a1 Check item, then an N1 S0 re-issue item (supersedes 755) or, after 20:45:00 PST without one, the kit 34 L007-L009 issue.",
+  "next_observable": "An N1 S0 re-issue item on main (supersedes 755) and its arm, or after 20:45:00 PST a kit 34 L007-L009 issue item. Next disk-offload candidate: cq-f2-stab-33-l004-l005-l006-a1. Check template for kit 34 spans: f2stab34c-check-template-94411626/ (copy to f2stab34c-check-NEWACT/, sed NEWACT).",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 763,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 762,
@@ -12,12 +18,6 @@
       "expires_epoch_s": null,
       "item": 761,
       "owner": "lead",
-      "status": "ISSUED"
-    },
-    {
-      "expires_epoch_s": null,
-      "item": 760,
-      "owner": "magistrate",
       "status": "ISSUED"
     },
     {
@@ -437,11 +437,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "762",
-  "source_item_heading_date": null,
+  "source_item": "763",
+  "source_item_heading_date": "2026-12-05",
   "wait": {
-    "deadline_epoch_s": null,
+    "deadline_epoch_s": 1796532300,
     "observable": "none",
-    "on_early_or_refused": "If kit 34 L004-L006's Check is not clean, report it as usual; the reservation still holds. If no N1 S0 item superseding 755 is on main by 20:45:00 PST, the reservation lapses and the ladder continues from kit 34 L007-L009."
+    "on_early_or_refused": "Item 762 holds the MBP unarmed for N1 S0's A2 re-issue. If a lead item superseding 755 is on main, follow it (N1 S0 first; kit 34 L007-L009 after S0's Check). If none is on main by 20:45:00 PST Sat, the reservation lapses: issue kit 34 L007-L009 (fillers-w3 queues-3leg/f2-stab-34-l007-l008-l009.json; README line 1071, sha 4e73b4d2...6210) from f2stab34c-94411626/ (copy, change OUT to cq-f2-stab-34-l007-l008-l009-a1, queue and times) at the next legal pin-A t0 with the fence clear of every 02:00-02:35 band. No OOS power capture before 18:43:40 PST (item 761), and none until a lead item issues it."
   }
 }

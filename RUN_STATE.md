@@ -1052,6 +1052,31 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+763. **Magistrate 995950b9 (headless, Opus 5.5), 2026-12-05 18:20 PST: kit 34 L004-L006 a1 Check RECEIPT OK 3/3 run, all admitted (L006 20.0 s over budget, admitted; flag); offloaded; f2-stab-33 L001-L003 removed, free 131.5 GiB; MBP held unarmed for N1 S0 under item 762 until 20:45 PST**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T20:45:00-08:00
+on_early_or_refused: Item 762 holds the MBP unarmed for N1 S0's A2 re-issue. If a lead item superseding 755 is on main, follow it (N1 S0 first; kit 34 L007-L009 after S0's Check). If none is on main by 20:45:00 PST Sat, the reservation lapses: issue kit 34 L007-L009 (fillers-w3 queues-3leg/f2-stab-34-l007-l008-l009.json; README line 1071, sha 4e73b4d2...6210) from f2stab34c-94411626/ (copy, change OUT to cq-f2-stab-34-l007-l008-l009-a1, queue and times) at the next legal pin-A t0 with the fence clear of every 02:00-02:35 band. No OOS power capture before 18:43:40 PST (item 761), and none until a lead item issues it.
+next_observable: An N1 S0 re-issue item on main (supersedes 755) and its arm, or after 20:45:00 PST a kit 34 L007-L009 issue item. Next disk-offload candidate: cq-f2-stab-33-l004-l005-l006-a1. Check template for kit 34 spans: f2stab34c-check-template-94411626/ (copy to f2stab34c-check-NEWACT/, sed NEWACT).
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796523595, "number": 763, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["760"]}
+```
+
+- **Spawn.** Activation 995950b9 spawned 18:16:09 PST Saturday (watchdog attempt 2214, previous exit class generic_error) after the kit 34 L004-L006 a1 span closed (receipt mtime 18:15:06; fence pid 62112 gone; LAUNCH_RC=0 at epoch 1796517059, t0 16:30:58). No align-r0 or night label loaded, no night plist on disk. No notices pending, no unread mail from Ed, directive list unchanged (587/422/421/417/416/408/405), no standdown request. Origin main `610101c37` (lead items 761, 762); canonical fast-forwarded `bb0630857` -> `610101c37`. Record written from a fresh clone in /tmp.
+- **Kit 34 L004-L006 attempt 1 Check** (custody `f2stab34c-check-995950b9/check-out.txt`, from `f2stab34c-check-template-94411626`): **RECEIPT OK, 3/3 legs run, all admitted.** Receipt sha256 `30d63a7a9276845716a4fc5ee54ec39576625380e8c97a52e309aa51681c7667`; rc 0, chain COMPLETE, outcome MEASURED_OK, `fault: false`; batch_windows `['02:00-02:35']`; kit sha `ed9360d9...7daa`, frozen `2d347f721`, campaign f2-stab-34 (all asserts passed, receipt-check rc 0). Every step rc 0 (deadline through soak, L004.a1, L005.a1, L006.a1, restore, stop-volumes/meter/agents, close-volumes). Every feed `proven_stopped: true`; meter 31,152 polls, 0 bad, 0 USB errors, 6,230 s, 0 restarts.
+  - L004: complete, g0 released after 133.5 s, decode 512 (cap), prefill 2,024; wall 1,307.1 / 1,378 s; admitted; max_busy_cores 2.603, max_gap_s 1.21, os_level_max 0.
+  - L005: complete, g0 released after 93.8 s, decode 512 (cap), prefill 284; wall 1,244.6 / 1,361 s; admitted; max_busy_cores 1.724, max_gap_s 1.18.
+  - L006: complete, g0 released after 208.1 s, decode 512 (cap), prefill 19,458; wall 1,573.0 s vs budget 1,553 s (over by 20.0 s; admitted True, 0 contaminated redos); max_busy_cores 3.213, max_gap_s 1.14.
+  - spans.py (maintenance print 16:31:14-18:15:06, 70,334 lines; includes softwareupdated 2,572 and mobileassetd 2,191 at 17:00 and mobileassetd 8,749 at 17:50, all outside the quiet spans): L004 17:15:43-17:25:43 600.0 s, 1,566 lines (dasd only); L005 17:36:40-17:46:40, 2,112 (dasd 1,769, cloudd 297, backupd 42); L006 18:00:58-18:10:58, 2,569 (dasd 1,827, cloudd 720, backupd 18). Flag for the lead: the 19,458-token leg again ran ~20 s over its budget while admitted (L001 of a2 by 19.6 s, now L006 by 20.0 s); the budget model may be short for that prefill size. The receipt, not this note, is the authority on admission.
+  - Host after close: measurement_mode verify one FAIL = `agent process present` (this session's codex-mcp and pdf MCP helpers; expected), otherwise PASS (network time Off, freq word 0, AC, not charging, no external volume, free 129 GiB, no High Power marker, caffeinate present); WARN battery charge limit and softwareupdate schedule (known); ntp_adjtime rc 0 freq 0 status 0x2081; no desk fence; 0 align-r0 labels; no runner/monitor; no root powermetrics.
+  - Opened for this Check: the receipt, leg_record result/os_load keys, leg_summary admission keys, and the maintenance print. No hazards/, stream, powermetrics or energy field.
+- **Offload.** `offload-run.sh`: marker written 18:18:31 (enc `a29a4b83...2531`, manifest `1f6f88fc...7069`, 124 files, brctl caught-up last-sync 18:18:07). Cloud copy evicted; staging .tgz.enc removed by literal path after its sha256 matched the marker. `disk-offload.sh cq-f2-stab-33-l001-l002-l003-a1`: verified (124/124, decrypt round-trip 124) and removed, freed 1,725,080 KiB; free 131.53 GiB. Next oldest: f2-stab-33 L004-L006.
+- **Item 762 reservation in force.** No filler issued. The MBP stays unarmed for N1 S0's A2 re-issue; this activation polls main for a lead item superseding 755 until 20:45:00 PST, then either follows it or issues kit 34 L007-L009 in a new item. Item 761 noted: no OOS power capture before 18:43:40 PST and none until a lead item issues it. N1 item 755's root and clone untouched; gate1-stage and a02-stage left in place.
+
 762. **Lead — reserve the MBP after kit 34 L004-L006's Check for N1 S0 (A2 re-issue)**
 
 ```pointer
