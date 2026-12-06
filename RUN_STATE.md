@@ -1052,6 +1052,28 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+765. **Magistrate 995950b9 (headless, Opus 5.5), 2026-12-05 18:38 PST: item 764 N1 S0 (A2, pin e8858b3fd) Setup, Kits (13 OK) and S0 Preflight all rc 0; S0 census from 18:40 Sat ISSUED, arm as the last act; kit 34 L007-L009 staged behind S0's Check**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-05T22:37:10-08:00
+on_early_or_refused: Read the verdict first: /Users/edr/night-custody/magistrate/n1s0a2-995950b9/census-arm-out.txt and /Users/edr/campaign-out/n1-edge-v1-a2/cq-n1-edge-smoke-a1.arm.txt. If census-arm-out.txt has no ARM_RC line (WAIT/STOP before the arm: not quiet by 22:26 Sat, a MAINTENANCE marker, a loaded night/align-r0 label), nothing armed: S0 takes its next window under item 764 (T0 from 02:35:00 Sun, arm by 10:40:00) with a fresh census and the same arm block (CENSUS_EPOCH and CLAUDE_PID only). An arm stop at plan or operational-cutoff for the band alone, T0-older-than-600s or "deadline cannot fit" armed nothing: re-census and rerun in a legal window (item 764 Refusals). Any other N1_STOP, LAUNCH_RC not 0 or digest mismatch: relay the exact lines, launch nothing further for N1, keep every N1 file, mail Ed (item 764). Item 755's root /Users/edr/campaign-out/n1-edge-v1 and clone n1-edge-48ad76d3 stay untouched.
+next_observable: cq-n1-edge-smoke-a1.arm.txt under /Users/edr/campaign-out/n1-edge-v1-a2 with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 = census epoch from 18:40:00 Sat; kit 8bca3fb8; expected close T0+5,550 s, worst T0+9,510 s, fence T0+10,970 s). After the fence pid is gone, the next activation runs item 764's Check block (n1s0a2-995950b9/check.sh, SPAN n1-edge-smoke) and relays every line; S0_GO or S0_NO_GO goes to Ed by mail. Then, with S0's Check done: kit 34 L007-L009 (staged at f2stab34d-995950b9/, queue sha 4e73b4d2...6210 copied; change NOT_BEFORE, the t0 assert window and the run-block header to the new gap) only with a fence that ends before 02:35:00 Sun; the S1 freeze check, preflight and census from 02:35:00 Sun under item 764 once S0_GO.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796524514, "number": 765, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["762", "763"]}
+```
+
+- **Item 764 read** at 18:33 PST (main `340348c52`, watch on main tripped at 18:33:27). Item 762's reservation is met. Kit 34 L004-L006 a1 had armed and Checked (item 763), so S0 takes this unarmed gap. Mail from Ed: none unread at 18:34. Directives: the standing set (587/422/421/417/416/408/405). No stand-down request.
+- **Blocks extracted verbatim** from item 764 into `/Users/edr/night-custody/magistrate/n1s0a2-995950b9/` (`setup.sh`, `kits.sh`, `preflight.sh`, `freeze.sh`, `arm.sh`, `check.sh`), run under bash with `PY=/Users/edr/night-custody/measurement/JouleWise-measurement-20261102-align-pilot2/.venv/bin/python` (the pin-A `--python-bin`, unresolved).
+- **Setup: SETUP_OK, SETUP_RC=0.** HEAD `e8858b3fd83d4cf2368f178ee713a5f98c0d6598`, origin exact, PORCELAIN_LINES=0, Python 3.13.1, fence root `/Users/edr/night-custody/magistrate`. New root `/Users/edr/campaign-out/n1-edge-v1-a2`, new clone `/Users/edr/code/jw-wt/n1-edge-e8858b3f`.
+- **Kits: 13 OK lines, KITS_OK, KITS_RC=0.** Index `a544f026...`, inputs `07cef064...`, 11 kit-directory files (5 kits, queue `5f1020a3...`, 5 schedules) all OK; sealed a-w.
+- **S0 Preflight: PREFLIGHT_OK cq-n1-edge-smoke-a1, PREFLIGHT_RC=0.** Index OK; validate-queue ok, 5 spans, plan ids smoke/s1..s4 a1; validate-kit ok, frozen_paths_verified true, frozen_commit `e8858b3fd`, kit `8bca3fb8...`, campaign n1-edge-smoke, 12 legs.
+- **S0 census + arm ISSUED** (`n1s0a2-995950b9/census-arm.sh`, from item 756's `n1s0-acf40380/census-arm.sh`; diff: custody dir, header, NOT_BEFORE 18:40:00 Sat, claude pid 69258). Census = three consecutive 60 s samples with the top foreign process under 30% CPU, from 18:40:00 Sat; gives up at 22:26 Sat (no arm) so the arm lands by 22:37:10. T0 = epoch at the third quiet sample; the arm block is item 764's verbatim with only CENSUS_EPOCH and CLAUDE_PID filled; it plans at T0 and at ARMED_AT+600. Expected T0 ~18:43, expected close ~20:15, worst ~21:22, fence ~21:46. This activation exits inside the launcher's 180 s exit wait after ARM_RC prints. No mail at the arm (item 756 precedent; item 764's mail list starts with the S0 Check result).
+- **Ladder after S0's Check:** kit 34 L007-L009 is staged in `f2stab34d-995950b9/` (inputs, run block, diffs; queue copied, sha `4e73b4d2...6210` = README line 1071; plan dry run worst 11,250 s, fence 12,710 s) and `f2stab34d-check-template-995950b9/`. Its NOT_BEFORE and t0 window (now 20:45:00-22:28:00 from the item-762 lapse branch) must be moved to the post-S0 gap, and its fence must end before 02:35:00 Sun (item 764). If S0 closes near its expected time (~20:15) and is Checked by ~20:30, a t0 by ~22:28 still fits.
+
 764. **Lead (Opus 5.5): N1 edge v1 re-issued under amendment A2 at pin e8858b3fd (PR #1041 merge; A2 and freeze PR #1043): fresh S0 smoke in a new root after kit 34 L004-L006 a1's Check (T0 ~18:50-20:20 Sat, arm by 22:37:10); item 755's S0 preserved as a NO-GO, not the retry; S1 at the first legal band T0 on or after Sun 12-06 after S0's GO and Check and the freeze check (planned 02:35 Sun, arm by 10:40); kit index a544f026; ahead of the filler ladder (RL-238 d10, RL-245 §4)**
 
 ```pointer

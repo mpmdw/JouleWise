@@ -1,22 +1,16 @@
 {
   "armed": null,
-  "next_observable": "/Users/edr/campaign-out/n1-edge-v1-a2/cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 after kit 34 L004-L006 a1's Check, about 18:50-20:20 Sat, armed by 22:37:10 and within 600 s of T0; kit 8bca3fb8; worst close T0+9,510 s, fence T0+10,970 s). After the fence pid is gone: the S0 Check record with RECEIPT_ENV_PREFLIGHT_RC0_BEFORE_SOAK=yes, ARMED_AT < RECEIPT_AT < CHECKED_AT, the gate output, S0_GO or S0_NO_GO, and CHECK_DONE. On S0_GO and FREEZE_OK: S1 at the first legal band T0 on or after Sun 12-06 (planned 02:35, arm by 10:40:00; kit cb9041a0; worst close T0+41,310 s, fence T0+42,770 s), then its Check record.",
+  "next_observable": "cq-n1-edge-smoke-a1.arm.txt under /Users/edr/campaign-out/n1-edge-v1-a2 with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 = census epoch from 18:40:00 Sat; kit 8bca3fb8; expected close T0+5,550 s, worst T0+9,510 s, fence T0+10,970 s). After the fence pid is gone, the next activation runs item 764's Check block (n1s0a2-995950b9/check.sh, SPAN n1-edge-smoke) and relays every line; S0_GO or S0_NO_GO goes to Ed by mail. Then, with S0's Check done: kit 34 L007-L009 (staged at f2stab34d-995950b9/, queue sha 4e73b4d2...6210 copied; change NOT_BEFORE, the t0 assert window and the run-block header to the new gap) only with a fence that ends before 02:35:00 Sun; the S1 freeze check, preflight and census from 02:35:00 Sun under item 764 once S0_GO.",
   "open_items": [
     {
       "expires_epoch_s": null,
+      "item": 765,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
+    {
+      "expires_epoch_s": null,
       "item": 764,
-      "owner": "magistrate",
-      "status": "ISSUED"
-    },
-    {
-      "expires_epoch_s": null,
-      "item": 763,
-      "owner": "magistrate",
-      "status": "ISSUED"
-    },
-    {
-      "expires_epoch_s": null,
-      "item": 762,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -437,11 +431,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "764",
-  "source_item_heading_date": null,
+  "source_item": "765",
+  "source_item_heading_date": "2026-12-05",
   "wait": {
     "deadline_epoch_s": 1796539030,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first. Any N1_STOP line, campaign launch refused or LAUNCH_RC not 0, digest mismatch, S0_NO_GO, a receipt that is not rc 0 and non-mock, RECEIPT_ENV_PREFLIGHT_RC0_BEFORE_SOAK=no, RECEIPT_ABSENT or ROWS_ABSENT: relay the exact lines and _RC, launch nothing further for N1, keep every N1 file under /Users/edr/campaign-out/n1-edge-v1-a2 and the clone /Users/edr/code/jw-wt/n1-edge-e8858b3f, mail Ed; the single S0 retry (unused, A2) only after a dated lead disposition (registration section 10). An arm stop at plan or operational-cutoff for the band alone, or at T0-older-than-600s, armed nothing: re-census and rerun the arm in a legal window. SPAN_RUNNING: wait. If S0 cannot arm by 22:37:10 Sat, its next window is T0 from 02:35:00 Sun, arm by 10:40:00. S1 goes at the first legal band T0 on or after 2026-12-06 after S0's GO, S0's Check and the freeze check (FREEZE_OK; needs PR #1043 on main). S0 takes the first unarmed gap after kit 34 L004-L006 attempt 1's Check (item 760); if that attempt has not armed, do not arm it: S0 takes the gap and kit 34 L004-L006 follows after S0's Check. Kit 34 L007-L009 and the rest of the filler ladder wait behind N1 (RL-238 decision 10, RL-245 section 4). Item 755's attempt under /Users/edr/campaign-out/n1-edge-v1 and the clone /Users/edr/code/jw-wt/n1-edge-48ad76d3 stay untouched (A2 ruling 4)."
+    "on_early_or_refused": "Read the verdict first: /Users/edr/night-custody/magistrate/n1s0a2-995950b9/census-arm-out.txt and /Users/edr/campaign-out/n1-edge-v1-a2/cq-n1-edge-smoke-a1.arm.txt. If census-arm-out.txt has no ARM_RC line (WAIT/STOP before the arm: not quiet by 22:26 Sat, a MAINTENANCE marker, a loaded night/align-r0 label), nothing armed: S0 takes its next window under item 764 (T0 from 02:35:00 Sun, arm by 10:40:00) with a fresh census and the same arm block (CENSUS_EPOCH and CLAUDE_PID only). An arm stop at plan or operational-cutoff for the band alone, T0-older-than-600s or \"deadline cannot fit\" armed nothing: re-census and rerun in a legal window (item 764 Refusals). Any other N1_STOP, LAUNCH_RC not 0 or digest mismatch: relay the exact lines, launch nothing further for N1, keep every N1 file, mail Ed (item 764). Item 755's root /Users/edr/campaign-out/n1-edge-v1 and clone n1-edge-48ad76d3 stay untouched."
   }
 }
