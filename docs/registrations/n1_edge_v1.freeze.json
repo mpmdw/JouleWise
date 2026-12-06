@@ -20,27 +20,27 @@
   },
   "kits": {
     "S0": {
-      "path": "kits/n1-edge-smoke-b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2.json",
-      "sha256": "b48fa81e5e2202c3382d32d3ba9d2374b5eb912bc70af4181304eb7bea3dc3b2"
+      "path": "kits/n1-edge-smoke-8bca3fb896ae67aceab6dce10a9a6048fcf9f4270f07cd021aee9975f9c93a63.json",
+      "sha256": "8bca3fb896ae67aceab6dce10a9a6048fcf9f4270f07cd021aee9975f9c93a63"
     },
     "S1": {
-      "path": "kits/n1-edge-s1-d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb.json",
-      "sha256": "d7cb41c9a196f449ed0630911e9276f2479951dc0f47712bb7bcccb808dc4bdb"
+      "path": "kits/n1-edge-s1-cb9041a0c84785c60dea8e9a94ef8c76a49725a42634f7ece17d32da3ff4a72c.json",
+      "sha256": "cb9041a0c84785c60dea8e9a94ef8c76a49725a42634f7ece17d32da3ff4a72c"
     },
     "S2": {
-      "path": "kits/n1-edge-s2-35dcc4a34bf1abb99802bfb68d118223e1f92069163f31b96cfce75dca3414dc.json",
-      "sha256": "35dcc4a34bf1abb99802bfb68d118223e1f92069163f31b96cfce75dca3414dc"
+      "path": "kits/n1-edge-s2-563c5eb4b94ba0cde73e8f3520475eae36f6d2dd48d94f3ac9dfb1b9ca81eec9.json",
+      "sha256": "563c5eb4b94ba0cde73e8f3520475eae36f6d2dd48d94f3ac9dfb1b9ca81eec9"
     },
     "S3": {
-      "path": "kits/n1-edge-s3-3a7119d2fb9238b6cc4a47e556d5cf722b056a4bcb11c0c4bbea64848e586acf.json",
-      "sha256": "3a7119d2fb9238b6cc4a47e556d5cf722b056a4bcb11c0c4bbea64848e586acf"
+      "path": "kits/n1-edge-s3-db7531355a64e13a093450528c274400ce9cf9998501724c44b51bcada888867.json",
+      "sha256": "db7531355a64e13a093450528c274400ce9cf9998501724c44b51bcada888867"
     },
     "S4": {
-      "path": "kits/n1-edge-s4-9d4bf5bb0544f0ff5606ad484452b77c12c50cef63e9216c1c951344c0811788.json",
-      "sha256": "9d4bf5bb0544f0ff5606ad484452b77c12c50cef63e9216c1c951344c0811788"
+      "path": "kits/n1-edge-s4-4f3bb298bb05cb1b055109782416555421df3dbeaf12894e150165c9960e4578.json",
+      "sha256": "4f3bb298bb05cb1b055109782416555421df3dbeaf12894e150165c9960e4578"
     }
   },
-  "n1_pin": "48ad76d32e282a52a66b2e9b451130085933fe51",
+  "n1_pin": "e8858b3fd83d4cf2368f178ee713a5f98c0d6598",
   "part1_os_build": "25G83",
   "schema": "n1-edge-v1/freeze/1"
 }
