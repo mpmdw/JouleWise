@@ -1,0 +1,293 @@
+{
+  "models": [
+    {
+      "KV_GB": 0.099090432,
+      "KV_bytes": 99090432,
+      "R_GB": 2.67421696,
+      "R_bytes": 2674216960,
+      "W_GB": 2.390120576,
+      "W_bytes": 2390120576,
+      "W_over_R": 0.8937646465303997,
+      "b_GB": 2.489211008,
+      "b_bytes": 2489211008,
+      "bits": 8,
+      "cell_ids": [
+        "bytes-minicpm5-2b-8bit-decode"
+      ],
+      "classification": {
+        "R_bytes": 0,
+        "R_share": 0.0,
+        "W_bytes": 0.0,
+        "W_share": 0.0,
+        "categories": {
+          "always_active": 0,
+          "embed": 0,
+          "lm_head": 0,
+          "not_loaded": 0,
+          "routed_experts": 0,
+          "shared_experts": 0
+        },
+        "tensor_count": 0
+      },
+      "config_key": "MiniCPM5-2B-8bit|bytes_synthetic_2048_decode_512|512",
+      "config_sha256": "aa0fa827a83a29f2bc8b1b9c681914b0689554762f11f3d7240725133f8a104f",
+      "designation": "pair",
+      "experts_per_tok": null,
+      "family": "llama",
+      "fixture": "minicpm8.json.gz",
+      "fixture_sha256": "a7d2e0782466ef37acd0192ef1f8cc801ab6af3996401e60c8842d2b5b19375a",
+      "group_size": 64,
+      "headers_sha256": "f0c284130a4c0cacc66d0e10f541376c792743e2e8bf807694f748b3b6c6bbbe",
+      "kv_sha256": "ab2916fb76040d5faa0926265993adda29011b6d92239c8695221bf61df96794",
+      "model": "MiniCPM5-2B-8bit",
+      "model_artifact_sha256": "e322d26bbdb4295a236eae151a1153d37840f5851c1f1376fc51a308354058bb",
+      "model_id": "minicpm5-2b-8bit",
+      "moe": false,
+      "num_experts": null,
+      "release_month": "2026-09",
+      "repo": "mlx-community/MiniCPM5-2B-8bit",
+      "revision": "2d20e8e672ce892d50f7265bfd3fc9b59b718f2a",
+      "role": "heldout",
+      "runtime_identity_sha256": "c3a9964df814db26e62cee2ce6ee0b7538c6fe83634499c8bb8a50d9616b9614",
+      "tier": false,
+      "tokenizer": {
+        "tokenizer_config_sha256": "b89503c3e5070c6b6d33daf2e20cb4a5c88537c1670d9b7e0cfb4506a61448a9",
+        "tokenizer_json_sha256": "3e065a558a034185fe299917b398685c1facd0169a9eea1e629eb30c171fed81"
+      },
+      "vendor": "OpenBMB"
+    },
+    {
+      "KV_GB": 0.124747776,
+      "KV_bytes": 124747776,
+      "R_GB": 16.852202496,
+      "R_bytes": 16852202496,
+      "W_GB": 2.022553728,
+      "W_bytes": 2022553728,
+      "W_over_R": 0.12001717451947712,
+      "b_GB": 2.147301504,
+      "b_bytes": 2147301504,
+      "bits": 4,
+      "cell_ids": [
+        "bytes-glm-4p7-flash-decode"
+      ],
+      "classification": {
+        "R_bytes": 298140672,
+        "R_share": 0.017691495937742618,
+        "W_bytes": 298140672.0,
+        "W_share": 0.14740803562969676,
+        "categories": {
+          "always_active": 298140672,
+          "embed": 0,
+          "lm_head": 0,
+          "not_loaded": 0,
+          "routed_experts": 0,
+          "shared_experts": 0
+        },
+        "tensor_count": 845
+      },
+      "config_key": "GLM-4.7-Flash-4bit|bytes_synthetic_2048_decode_512|512",
+      "config_sha256": "e105c6e474c01bbb07a8b307cdb1b1c32ab66bb18eaad28104326186731da1cf",
+      "designation": "ar_triple",
+      "experts_per_tok": 4,
+      "family": "glm4_moe_lite",
+      "fixture": "glm.json.gz",
+      "fixture_sha256": "23415518add73bf4c3f35f2fc5482532c30eeea76286a3dbed14c7ecc75eefd7",
+      "group_size": 64,
+      "headers_sha256": "d112520bd3e95af729ae9eda5f4d5d3b2e16864e057123766fb6e92e572a0f63",
+      "kv_sha256": "a002736a5adae71c2c1d9ff94c15b02480b760cad96fa124ceb73cab1ace69d4",
+      "model": "GLM-4.7-Flash-4bit",
+      "model_artifact_sha256": "55c65f819dd89e7680d8ba9c770e2302d6905e050093c3cc57e1479e6a3eb0d0",
+      "model_id": "glm-4p7-flash",
+      "moe": true,
+      "num_experts": 64,
+      "release_month": "2026-01",
+      "repo": "mlx-community/GLM-4.7-Flash-4bit",
+      "revision": "1454cffb1a21737e162f508e5bc70be9def89276",
+      "role": "heldout",
+      "runtime_identity_sha256": "0a3370f5ac2066ca8e2992c8eb48aeb6c50773d30158dd53e02b6c7b8497a141",
+      "tier": false,
+      "tokenizer": {
+        "tokenizer_config_sha256": "c8ee8927ebec39b93edf7333e7ded950299c643a569a601bb7bac9dc94d1f648",
+        "tokenizer_json_sha256": "ad47af68eb0dfcc868258957578831a793a15858b88e2f8325d644fc77f4fb1c"
+      },
+      "vendor": "Zhipu"
+    },
+    {
+      "KV_GB": 0.099090432,
+      "KV_bytes": 99090432,
+      "R_GB": 1.41592576,
+      "R_bytes": 1415925760,
+      "W_GB": 1.265521792,
+      "W_bytes": 1265521792,
+      "W_over_R": 0.8937769392655163,
+      "b_GB": 1.364612224,
+      "b_bytes": 1364612224,
+      "bits": 4,
+      "cell_ids": [
+        "bytes-minicpm5-2b-4bit-decode"
+      ],
+      "classification": {
+        "R_bytes": 0,
+        "R_share": 0.0,
+        "W_bytes": 0.0,
+        "W_share": 0.0,
+        "categories": {
+          "always_active": 0,
+          "embed": 0,
+          "lm_head": 0,
+          "not_loaded": 0,
+          "routed_experts": 0,
+          "shared_experts": 0
+        },
+        "tensor_count": 0
+      },
+      "config_key": "MiniCPM5-2B-mlx-4Bit|bytes_synthetic_2048_decode_512|512",
+      "config_sha256": "deb9ca33e863cbc84a9ab7209cd924fc05505dc33270c807d47f1b78fbd53a50",
+      "designation": "pair",
+      "experts_per_tok": null,
+      "family": "llama",
+      "fixture": "minicpm4.json.gz",
+      "fixture_sha256": "4a28cd4852c614c07290620135d3850670f4c09a8a4005c0dfcd520e7b281b93",
+      "group_size": 64,
+      "headers_sha256": "b82a9fb7fecd6d4b82fc89841751b2e3ba254009da14fa783ca0f93f079efff4",
+      "kv_sha256": "9eba4764e9376d401e3aa191ad0e5a6199965492688cf6bcf0d9932790d002d2",
+      "model": "MiniCPM5-2B-mlx-4Bit",
+      "model_artifact_sha256": "f160a18cf117c47c184e060540612f89c108d41862e4150ba3bfaaae3262cb3a",
+      "model_id": "minicpm5-2b-4bit",
+      "moe": false,
+      "num_experts": null,
+      "release_month": "2026-09",
+      "repo": "mlx-community/MiniCPM5-2B-mlx-4Bit",
+      "revision": "86ad5182c5a8532a4681ab972011d34c3b89477a",
+      "role": "heldout",
+      "runtime_identity_sha256": "910af15ce83b094f3d800a0c1a4b301438ecd5e21bec6b6fa755d55398fe622f",
+      "tier": false,
+      "tokenizer": {
+        "tokenizer_config_sha256": "53ebae74bf014903b1ad5ec943749ee59b61e0756e80fc2b7ee09df3d84a2b42",
+        "tokenizer_json_sha256": "3e065a558a034185fe299917b398685c1facd0169a9eea1e629eb30c171fed81"
+      },
+      "vendor": "OpenBMB"
+    },
+    {
+      "KV_GB": 0.36175872,
+      "KV_bytes": 361758720,
+      "R_GB": 14.200055868,
+      "R_bytes": 14200055868,
+      "W_GB": 2.156588652,
+      "W_bytes": 2156588652,
+      "W_over_R": 0.15187184276224566,
+      "b_GB": 2.518347372,
+      "b_bytes": 2518347372,
+      "bits": 4,
+      "cell_ids": [
+        "bytes-gemma4-26b-a4b-decode"
+      ],
+      "classification": {
+        "R_bytes": 12858877500,
+        "R_share": 0.905551190751132,
+        "W_bytes": 815408700.0,
+        "W_share": 0.3781011734638396,
+        "categories": {
+          "always_active": 12510780,
+          "embed": 0,
+          "lm_head": 0,
+          "not_loaded": 1824768,
+          "routed_experts": 12846366720,
+          "shared_experts": 0
+        },
+        "tensor_count": 603
+      },
+      "config_key": "gemma-4-26b-a4b-it-4bit|bytes_synthetic_2048_decode_512|512",
+      "config_sha256": "419e13a27ec359654c1ce7dd06d1a87149fd07d0c8af9f770494185e62e1b2ba",
+      "designation": "ar_triple",
+      "experts_per_tok": 8,
+      "family": "gemma4_text",
+      "fixture": "gemma.json.gz",
+      "fixture_sha256": "ebc7737cc4cf67420121f99b7831dd67738aa6bbe5197847289746cec75ec3a4",
+      "gemma4_cache": {
+        "KV_bytes_by_rule": 361758720.0,
+        "excess_percent_of_b": 4.147481843104527,
+        "final_occupied_exceeds_capacity": true,
+        "sliding_layers": 25,
+        "total_layers": 30
+      },
+      "group_size": 64,
+      "headers_sha256": "60bcacf9c23a356b4d564f3d94ddd8e11ed173488bf824b09195023126ea06e1",
+      "kv_sha256": "e6e8b981831c204114955810b4e10f3983f2ff4da6e05a71b7194fb3ffe7a48a",
+      "model": "gemma-4-26b-a4b-it-4bit",
+      "model_artifact_sha256": "476de9eceae6b2569e66b628cb8d06be69a3b6d7c7723b4fc54376720dc522a2",
+      "model_id": "gemma4-26b-a4b",
+      "moe": true,
+      "num_experts": 128,
+      "release_month": "2026-03",
+      "repo": "mlx-community/gemma-4-26b-a4b-it-4bit",
+      "revision": "0d77464eeb233a2da68ebf9d7dc4edaac7db956d",
+      "role": "heldout",
+      "runtime_identity_sha256": "28db71268d0f8296d4eed2125802bfd00f4ce58e94c788864b4fa679798799a4",
+      "tier": false,
+      "tokenizer": {
+        "tokenizer_config_sha256": "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656",
+        "tokenizer_json_sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+      },
+      "vendor": "Google"
+    },
+    {
+      "KV_GB": 0.063238144,
+      "KV_bytes": 63238144,
+      "R_GB": 17.775339392,
+      "R_bytes": 17775339392,
+      "W_GB": 1.828361576,
+      "W_bytes": 1828361576,
+      "W_over_R": 0.10285944676943133,
+      "b_GB": 1.89159972,
+      "b_bytes": 1891599720,
+      "bits": 4,
+      "cell_ids": [
+        "bytes-nemotron35-lightning-decode"
+      ],
+      "classification": {
+        "R_bytes": 17577158528,
+        "R_share": 0.9888507971842612,
+        "W_bytes": 1630180712.0,
+        "W_share": 0.8916074005265575,
+        "categories": {
+          "always_active": 597471104,
+          "embed": 198180864,
+          "lm_head": 0,
+          "not_loaded": 0,
+          "routed_experts": 16523329536,
+          "shared_experts": 258177024
+        },
+        "tensor_count": 726
+      },
+      "config_key": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit|bytes_synthetic_2048_decode_512|512",
+      "config_sha256": "2d4bdc543efd8ccd68fccbf1231b1d1216ab2a0482229ea5638d448127973b27",
+      "designation": "ar_triple",
+      "experts_per_tok": 6,
+      "family": "nemotron_h",
+      "fixture": "nemotron.json.gz",
+      "fixture_sha256": "abfdd8491c796a1c96d563f9230c850008eee84ac65c6d29e480169dad7e0b36",
+      "group_size": 64,
+      "headers_sha256": "ccb85230e977337ffbdbdc09ed9f1d886d2b1ac7fe23b95ea14114d5b7e8391c",
+      "kv_sha256": "d3876a74d6f9d11f38b752f52a6cf3e169ee8059334d50a08faec6c7739e3994",
+      "model": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit",
+      "model_artifact_sha256": "3b9d3c2fe4993482dccac1549ceb8ca608e2fbf26c753e8fd196140cb076f39d",
+      "model_id": "nemotron35-lightning",
+      "moe": true,
+      "num_experts": 128,
+      "release_month": "2026-08",
+      "repo": "mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit",
+      "revision": "55ac8c89261109b36c04371cd3f479a4594208c8",
+      "role": "heldout",
+      "runtime_identity_sha256": "172b20718b209de15404a94944071e49127c8c47e3c088b47ecc09fee53f0192",
+      "tier": false,
+      "tokenizer": {
+        "tokenizer_config_sha256": "ec380f0a6c0c2e294eb2435f5ec521fb2121cfc970e6ebf023d06829714a4eaa",
+        "tokenizer_json_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+      },
+      "vendor": "NVIDIA"
+    }
+  ],
+  "schema": "joulewise.bytes_oos_manifest.v1",
+  "substitution": null
+}

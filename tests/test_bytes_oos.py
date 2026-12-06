@@ -728,7 +728,23 @@ class FrozenSources(unittest.TestCase):
     def test_wording_exact_and_draft_regenerates(self):
         rules, part = predict.registration_text()
         self.assertEqual(oos.sha(part.removesuffix(predict.WORDING_END)), "8f250ac30eca69c92e12d48460df6b8e87fcd52fe2676cf8bcd6143b5f3581df")
-        self.assertEqual((oos.ROOT / oos.ADDENDUM).read_bytes(), predict.draft_text(rules, part))
+        # The builder draft still regenerates byte-for-byte: its digest is the draft blob that main
+        # carried before the RL-245 commitment (PR #1042).
+        draft = predict.draft_text(rules, part)
+        self.assertEqual(oos.sha(draft), "f27d9a64a4c16d8bacdd9a66e1b324da1395c16203821fa8fb429413b2d652cb")
+        # Since the commitment main carries the filled addendum and the three committed files. Pin the
+        # Gate-1-verified bytes unconditionally so neither drift nor a revert to the draft can pass.
+        addendum = (oos.ROOT / oos.ADDENDUM).read_bytes()
+        self.assertNotEqual(addendum, draft)
+        self.assertEqual(addendum.count(part), 1)
+        self.assertEqual(oos.sha(addendum), "97249ec62469ca1c1ca028879b97befef97372f230c2a8743d3b8e2e794cef03")
+        predictions = (oos.ROOT / oos.PREDICTIONS).read_bytes()
+        self.assertEqual(oos.sha(predictions), "7a2bc1c1b98b4d0d87f8bcca140eb96acfbb8f54e515d3fb9201b45d37c428e9")
+        sidecar = (oos.ROOT / oos.PREDICTIONS.with_suffix(".sha256")).read_bytes()
+        self.assertEqual(oos.sha(sidecar), "aff1dccf32ba9c4bce21eb7ec793afebb22d8f206618910803d08595fe03616f")
+        self.assertTrue(sidecar.startswith(oos.sha(predictions).encode()))
+        self.assertEqual(oos.sha((oos.ROOT / oos.MANIFEST).read_bytes()),
+                         "7b028484ef14ec5d647ea32d48adceac97e96a5d890fa744a1056f534e50bc35")
         with tempfile.TemporaryDirectory(prefix="bytes-oos-wording-") as scratch:
             root = Path(scratch)
             for relative, raw in ((predict.RULES, rules), (predict.TEMPLATES, b"altered\n" + part)):

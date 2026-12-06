@@ -1,0 +1,2361 @@
+{
+  "D6_reference_fields_present": true,
+  "H1_checks": 15,
+  "cutoff": "2026-12-14T23:59:59-08:00",
+  "end_t0_before": "2026-12-11T16:00:00-08:00",
+  "groups": [
+    {
+      "basis": "gross primary",
+      "boundary": "rails",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2066750526861594,
+              "prediction_lower": 0.19816052219047117,
+              "prediction_upper": 0.21518958318184755
+            },
+            "per_request_j": {
+              "predicted": 105.81762697531362,
+              "prediction_lower": 101.45818736152124,
+              "prediction_upper": 110.17706658910595
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5183299363386078,
+              "prediction_lower": 1.4300240751768905,
+              "prediction_upper": 1.6066357975003247
+            },
+            "per_request_j": {
+              "predicted": 777.3849274053672,
+              "prediction_lower": 732.1723264905679,
+              "prediction_upper": 822.5975283201662
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.23942430654840038,
+              "prediction_lower": 0.2301672127212741,
+              "prediction_upper": 0.24868140037552658
+            },
+            "per_request_j": {
+              "predicted": 122.585244952781,
+              "prediction_lower": 117.84561291329234,
+              "prediction_upper": 127.32487699226961
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.2756004345552616,
+              "prediction_lower": 0.2655220277466057,
+              "prediction_upper": 0.2856788413639175
+            },
+            "per_request_j": {
+              "predicted": 141.10742249229395,
+              "prediction_lower": 135.94727820626213,
+              "prediction_upper": 146.26756677832577
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.131706414417553,
+              "prediction_lower": 0.12157636744747782,
+              "prediction_upper": 0.1418364613876282
+            },
+            "per_request_j": {
+              "predicted": 67.43368418178714,
+              "prediction_lower": 62.247100133108646,
+              "prediction_upper": 72.62026823046564
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.16530863096272275,
+              "prediction_lower": 0.15726233744896725,
+              "prediction_upper": 0.1733549244764783
+            },
+            "per_request_j": {
+              "predicted": 84.63801905291405,
+              "prediction_lower": 80.51831677387123,
+              "prediction_upper": 88.75772133195689
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.18218306711899626,
+              "prediction_lower": 0.17422387295166494,
+              "prediction_upper": 0.1901422612863275
+            },
+            "per_request_j": {
+              "predicted": 93.27773036492609,
+              "prediction_lower": 89.20262295125245,
+              "prediction_upper": 97.35283777859968
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5992447780085313,
+              "prediction_lower": 1.5051767612110192,
+              "prediction_upper": 1.6933127948060427
+            },
+            "per_request_j": {
+              "predicted": 818.813326340368,
+              "prediction_lower": 770.6505017400418,
+              "prediction_upper": 866.9761509406939
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.24221508647728668,
+              "prediction_lower": 0.23289471393089486,
+              "prediction_upper": 0.25153545902367835
+            },
+            "per_request_j": {
+              "predicted": 124.01412427637078,
+              "prediction_lower": 119.24209353261817,
+              "prediction_upper": 128.78615502012332
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.2858638466178895,
+              "prediction_lower": 1.214112498341208,
+              "prediction_upper": 1.3576151948945707
+            },
+            "per_request_j": {
+              "predicted": 658.3622894683594,
+              "prediction_lower": 621.6255991506985,
+              "prediction_upper": 695.0989797860202
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "primary",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.044870575390049405,
+            33.67558927645599
+          ],
+          [
+            -0.06357470095194545,
+            36.77504383457178
+          ],
+          [
+            -0.03760965301781244,
+            33.53101116727904
+          ],
+          [
+            -0.05631377857970843,
+            36.630465725394835
+          ],
+          [
+            -0.027588310409710826,
+            32.2737015344199
+          ],
+          [
+            -0.04629243597160687,
+            35.373156092535694
+          ],
+          [
+            -0.02032738803747386,
+            32.12912342524295
+          ],
+          [
+            -0.03903151359936985,
+            35.22857798335874
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.041951044494709655,
+          34.452083629907364
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "gross primary",
+      "boundary": "DC input",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.6081886527019714,
+              "prediction_lower": 0.5883752619060095,
+              "prediction_upper": 0.6280020434979333
+            },
+            "per_request_j": {
+              "predicted": 311.39259018340937,
+              "prediction_lower": 301.2481340958769,
+              "prediction_upper": 321.53704627094186
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.494916547796173,
+              "prediction_lower": 4.298748860166001,
+              "prediction_upper": 4.691084235426345
+            },
+            "per_request_j": {
+              "predicted": 2301.3972724716405,
+              "prediction_lower": 2200.9594164049927,
+              "prediction_upper": 2401.8351285382887
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.7052141543018234,
+              "prediction_lower": 0.6840060055105772,
+              "prediction_upper": 0.7264223030930697
+            },
+            "per_request_j": {
+              "predicted": 361.0696470025336,
+              "prediction_lower": 350.21107482141554,
+              "prediction_upper": 371.92821918365166
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.8123954675834816,
+              "prediction_lower": 0.7896448033099833,
+              "prediction_upper": 0.8351461318569798
+            },
+            "per_request_j": {
+              "predicted": 415.94647940274257,
+              "prediction_lower": 404.29813929471146,
+              "prediction_upper": 427.5948195107737
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.38608069986534277,
+              "prediction_lower": 0.36234167268026685,
+              "prediction_upper": 0.40981972705041886
+            },
+            "per_request_j": {
+              "predicted": 197.6733183310555,
+              "prediction_lower": 185.51893641229663,
+              "prediction_upper": 209.82770024981446
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.48557302462919044,
+              "prediction_lower": 0.46650427610544754,
+              "prediction_upper": 0.5046417731529336
+            },
+            "per_request_j": {
+              "predicted": 248.6133886101455,
+              "prediction_lower": 238.85018936598914,
+              "prediction_upper": 258.376587854302
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.5356267801528626,
+              "prediction_lower": 0.5168564785470813,
+              "prediction_upper": 0.5543970817586438
+            },
+            "per_request_j": {
+              "predicted": 274.24091143826564,
+              "prediction_lower": 264.6305170161056,
+              "prediction_upper": 283.8513058604256
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.734687640156957,
+              "prediction_lower": 4.525648150668385,
+              "prediction_upper": 4.943727129645529
+            },
+            "per_request_j": {
+              "predicted": 2424.160071760362,
+              "prediction_lower": 2317.131853142213,
+              "prediction_upper": 2531.188290378511
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.7134823372532277,
+              "prediction_lower": 0.692155331933669,
+              "prediction_upper": 0.7348093425727865
+            },
+            "per_request_j": {
+              "predicted": 365.3029566736526,
+              "prediction_lower": 354.3835299500385,
+              "prediction_upper": 376.2223833972667
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.806060867937691,
+              "prediction_lower": 3.6468735090572006,
+              "prediction_upper": 3.9652482268181815
+            },
+            "per_request_j": {
+              "predicted": 1948.7031643840978,
+              "prediction_lower": 1867.1992366372867,
+              "prediction_upper": 2030.207092130909
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "primary",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.1375835074483528,
+            100.59746161003156
+          ],
+          [
+            -0.17774337842277177,
+            107.25234075597692
+          ],
+          [
+            -0.12076135809206223,
+            100.26250216252056
+          ],
+          [
+            -0.16092122906648132,
+            106.91738130846592
+          ],
+          [
+            -0.09564999335780278,
+            97.19593527937302
+          ],
+          [
+            -0.13580986433222175,
+            103.85081442531838
+          ],
+          [
+            -0.07882784400151222,
+            96.86097583186202
+          ],
+          [
+            -0.1189877149759313,
+            103.51585497780738
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.1282856112121421,
+          102.05665829391947
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "gross primary",
+      "boundary": "rest",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.401513600015812,
+              "prediction_lower": 0.3772209023087213,
+              "prediction_upper": 0.42580629772290274
+            },
+            "per_request_j": {
+              "predicted": 205.57496320809574,
+              "prediction_lower": 193.1371019820653,
+              "prediction_upper": 218.0128244341262
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.9765866114575656,
+              "prediction_lower": 2.749494177325431,
+              "prediction_upper": 3.2036790455897
+            },
+            "per_request_j": {
+              "predicted": 1524.0123450662736,
+              "prediction_lower": 1407.7410187906207,
+              "prediction_upper": 1640.2836713419265
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.4657898477534231,
+              "prediction_lower": 0.44025588267984345,
+              "prediction_upper": 0.49132381282700266
+            },
+            "per_request_j": {
+              "predicted": 238.48440204975262,
+              "prediction_lower": 225.41101193207984,
+              "prediction_upper": 251.55779216742536
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.5367950330282198,
+              "prediction_lower": 0.5098887383269877,
+              "prediction_upper": 0.5637013277294523
+            },
+            "per_request_j": {
+              "predicted": 274.83905691044856,
+              "prediction_lower": 261.0630340234177,
+              "prediction_upper": 288.61507979747955
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2543742854477897,
+              "prediction_lower": 0.2250435056115842,
+              "prediction_upper": 0.28370506528399525
+            },
+            "per_request_j": {
+              "predicted": 130.23963414926834,
+              "prediction_lower": 115.22227487313111,
+              "prediction_upper": 145.25699342540557
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.32026439366646775,
+              "prediction_lower": 0.29639756410377716,
+              "prediction_upper": 0.3441312232291583
+            },
+            "per_request_j": {
+              "predicted": 163.9753695572315,
+              "prediction_lower": 151.7555528211339,
+              "prediction_upper": 176.19518629332904
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.3534437130338663,
+              "prediction_lower": 0.3300793144127004,
+              "prediction_upper": 0.3768081116550322
+            },
+            "per_request_j": {
+              "predicted": 180.96318107333954,
+              "prediction_lower": 169.0006089793026,
+              "prediction_upper": 192.92575316737648
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.135442862148426,
+              "prediction_lower": 2.89334229103664,
+              "prediction_upper": 3.377543433260211
+            },
+            "per_request_j": {
+              "predicted": 1605.346745419994,
+              "prediction_lower": 1481.3912530107598,
+              "prediction_upper": 1729.302237829228
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.47126725077594106,
+              "prediction_lower": 0.4456275091229208,
+              "prediction_upper": 0.49690699242896125
+            },
+            "per_request_j": {
+              "predicted": 241.28883239728182,
+              "prediction_lower": 228.16128467093546,
+              "prediction_upper": 254.41638012362816
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.5201970213198015,
+              "prediction_lower": 2.3362225473251232,
+              "prediction_upper": 2.7041714953144798
+            },
+            "per_request_j": {
+              "predicted": 1290.3408749157384,
+              "prediction_lower": 1196.145944230463,
+              "prediction_upper": 1384.5358056010136
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "primary",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.10125139111198994,
+            66.30401869890703
+          ],
+          [
+            -0.14570499770740186,
+            73.6704113768692
+          ],
+          [
+            -0.08065370069592803,
+            65.89388139387907
+          ],
+          [
+            -0.1251073072913399,
+            73.26027407184124
+          ],
+          [
+            -0.04756182614352478,
+            61.948875256182944
+          ],
+          [
+            -0.09201543273893664,
+            69.31526793414511
+          ],
+          [
+            -0.026964135727462812,
+            61.53873795115499
+          ],
+          [
+            -0.07141774232287479,
+            68.90513062911717
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.08633456671743234,
+          67.60457466401209
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "idle-subtracted secondary",
+      "boundary": "rails",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.20628613956577876,
+              "prediction_lower": 0.19777596941082876,
+              "prediction_upper": 0.21479630972072888
+            },
+            "per_request_j": {
+              "predicted": 105.61850345767873,
+              "prediction_lower": 101.26129633834432,
+              "prediction_upper": 109.97571057701319
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5160358063309485,
+              "prediction_lower": 1.4272855485500062,
+              "prediction_upper": 1.604786064111891
+            },
+            "per_request_j": {
+              "predicted": 776.2103328414456,
+              "prediction_lower": 730.7702008576032,
+              "prediction_upper": 821.6504648252882
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2389874332082246,
+              "prediction_lower": 0.22972230165959748,
+              "prediction_upper": 0.24825256475685184
+            },
+            "per_request_j": {
+              "predicted": 122.361565802611,
+              "prediction_lower": 117.61781844971391,
+              "prediction_upper": 127.10531315550814
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.2751106498972918,
+              "prediction_lower": 0.2650104183820202,
+              "prediction_upper": 0.28521088141256334
+            },
+            "per_request_j": {
+              "predicted": 140.8566527474134,
+              "prediction_lower": 135.68533421159435,
+              "prediction_upper": 146.02797128323243
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.13142729043570445,
+              "prediction_lower": 0.12130494128663244,
+              "prediction_upper": 0.14154963958477657
+            },
+            "per_request_j": {
+              "predicted": 67.29077270308068,
+              "prediction_lower": 62.10812993875581,
+              "prediction_upper": 72.4734154674056
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.16497898131614158,
+              "prediction_lower": 0.15695079332312126,
+              "prediction_upper": 0.17300716930916188
+            },
+            "per_request_j": {
+              "predicted": 84.46923843386449,
+              "prediction_lower": 80.35880618143808,
+              "prediction_upper": 88.57967068629088
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.18183002171688367,
+              "prediction_lower": 0.17388445995379154,
+              "prediction_upper": 0.18977558347997592
+            },
+            "per_request_j": {
+              "predicted": 93.09697111904444,
+              "prediction_lower": 89.02884349634127,
+              "prediction_upper": 97.16509874174767
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5968331660242403,
+              "prediction_lower": 1.5022952590867416,
+              "prediction_upper": 1.691371072961739
+            },
+            "per_request_j": {
+              "predicted": 817.578581004411,
+              "prediction_lower": 769.1751726524117,
+              "prediction_upper": 865.9819893564104
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2417741261304465,
+              "prediction_lower": 0.2324446593418954,
+              "prediction_upper": 0.2511035929189977
+            },
+            "per_request_j": {
+              "predicted": 123.7883525787886,
+              "prediction_lower": 119.01166558305044,
+              "prediction_upper": 128.56503957452682
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.283907239061694,
+              "prediction_lower": 1.2117847363419119,
+              "prediction_upper": 1.356029741781476
+            },
+            "per_request_j": {
+              "predicted": 657.3605063995873,
+              "prediction_lower": 620.4337850070589,
+              "prediction_upper": 694.2872277921157
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "primary",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.0447978764265724,
+            33.61220041093188
+          ],
+          [
+            -0.06364329008438002,
+            36.73506777342773
+          ],
+          [
+            -0.037570623056200736,
+            33.46829271253444
+          ],
+          [
+            -0.056416036714008355,
+            36.591160075030295
+          ],
+          [
+            -0.027530211212179856,
+            32.21149696001386
+          ],
+          [
+            -0.04637562486998742,
+            35.33436432250971
+          ],
+          [
+            -0.020302957841808078,
+            32.06758926161641
+          ],
+          [
+            -0.03914837149961575,
+            35.19045662411227
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.041973123963094106,
+          34.401328517522074
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "idle-subtracted secondary",
+      "boundary": "DC input",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.5909248855026956,
+              "prediction_lower": 0.5711512495511409,
+              "prediction_upper": 0.6106985214542501
+            },
+            "per_request_j": {
+              "predicted": 302.55354137738016,
+              "prediction_lower": 292.42943977018416,
+              "prediction_upper": 312.67764298457604
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.386724844458751,
+              "prediction_lower": 4.19060302256764,
+              "prediction_upper": 4.582846666349862
+            },
+            "per_request_j": {
+              "predicted": 2246.0031203628805,
+              "prediction_lower": 2145.5887475546315,
+              "prediction_upper": 2346.4174931711295
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.6856753104852004,
+              "prediction_lower": 0.6645160786963348,
+              "prediction_upper": 0.7068345422740656
+            },
+            "per_request_j": {
+              "predicted": 351.0657589684226,
+              "prediction_lower": 340.2322322925234,
+              "prediction_upper": 361.8992856443216
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.7903443113819728,
+              "prediction_lower": 0.7676524299762053,
+              "prediction_upper": 0.8130361927877403
+            },
+            "per_request_j": {
+              "predicted": 404.6562874275701,
+              "prediction_lower": 393.0380441478171,
+              "prediction_upper": 416.27453070732304
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.37402497180725564,
+              "prediction_lower": 0.3503150106346511,
+              "prediction_upper": 0.3977349329798601
+            },
+            "per_request_j": {
+              "predicted": 191.50078556531489,
+              "prediction_lower": 179.36128544494136,
+              "prediction_upper": 203.64028568568838
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.47116681150856504,
+              "prediction_lower": 0.4521327423819542,
+              "prediction_upper": 0.4902008806351757
+            },
+            "per_request_j": {
+              "predicted": 241.2374074923853,
+              "prediction_lower": 231.49196409956056,
+              "prediction_upper": 250.98285088520996
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.5200644606845992,
+              "prediction_lower": 0.5013270618757926,
+              "prediction_upper": 0.5388018594934055
+            },
+            "per_request_j": {
+              "predicted": 266.2730038705148,
+              "prediction_lower": 256.6794556804058,
+              "prediction_upper": 275.86655206062363
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.62088727562427,
+              "prediction_lower": 4.411898468722,
+              "prediction_upper": 4.82987608252654
+            },
+            "per_request_j": {
+              "predicted": 2365.894285119626,
+              "prediction_lower": 2258.892015985664,
+              "prediction_upper": 2472.8965542535884
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.693749619152107,
+              "prediction_lower": 0.6724723116028415,
+              "prediction_upper": 0.7150269267013724
+            },
+            "per_request_j": {
+              "predicted": 355.1998050058788,
+              "prediction_lower": 344.30582354065484,
+              "prediction_upper": 366.09378647110265
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.7139826922266366,
+              "prediction_lower": 3.5548273604170486,
+              "prediction_upper": 3.8731380240362254
+            },
+            "per_request_j": {
+              "predicted": 1901.559138420038,
+              "prediction_lower": 1820.071608533529,
+              "prediction_upper": 1983.0466683065474
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "primary",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.13758195903416082,
+            98.2111716436076
+          ],
+          [
+            -0.1776838062400462,
+            104.85643568975769
+          ],
+          [
+            -0.12092543567221847,
+            97.87951010948362
+          ],
+          [
+            -0.16102728287810364,
+            104.52477415563368
+          ],
+          [
+            -0.09546060269616907,
+            94.7944080888685
+          ],
+          [
+            -0.13556244990205435,
+            101.43967213501857
+          ],
+          [
+            -0.0788040793342264,
+            94.4627465547445
+          ],
+          [
+            -0.11890592654011167,
+            101.10801060089457
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.12824394278713624,
+          99.65959112225109
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "idle-subtracted secondary",
+      "boundary": "rest",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.3846387459369167,
+              "prediction_lower": 0.36016755379065946,
+              "prediction_upper": 0.40910993808317386
+            },
+            "per_request_j": {
+              "predicted": 196.93503791970136,
+              "prediction_lower": 184.40578754081764,
+              "prediction_upper": 209.46428829858502
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.8706890381278023,
+              "prediction_lower": 2.6427003367126134,
+              "prediction_upper": 3.0986777395429916
+            },
+            "per_request_j": {
+              "predicted": 1469.7927875214348,
+              "prediction_lower": 1353.062572396858,
+              "prediction_upper": 1586.5230026460117
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.44668787727697556,
+              "prediction_lower": 0.420987588519076,
+              "prediction_upper": 0.4723881660348751
+            },
+            "per_request_j": {
+              "predicted": 228.7041931658115,
+              "prediction_lower": 215.5456453217669,
+              "prediction_upper": 241.86274100985605
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.515233661484681,
+              "prediction_lower": 0.4881746098836384,
+              "prediction_upper": 0.5422927130857234
+            },
+            "per_request_j": {
+              "predicted": 263.79963468015666,
+              "prediction_lower": 249.94540026042287,
+              "prediction_upper": 277.65386909989036
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.24259768137155105,
+              "prediction_lower": 0.21304593423484924,
+              "prediction_upper": 0.27214942850825274
+            },
+            "per_request_j": {
+              "predicted": 124.21001286223414,
+              "prediction_lower": 109.07951832824281,
+              "prediction_upper": 139.3405073962254
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.30618783019242335,
+              "prediction_lower": 0.28212258227357245,
+              "prediction_upper": 0.33025307811127413
+            },
+            "per_request_j": {
+              "predicted": 156.76816905852075,
+              "prediction_lower": 144.4467621240691,
+              "prediction_upper": 169.08957599297236
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.3382344389677154,
+              "prediction_lower": 0.31468244383888094,
+              "prediction_upper": 0.3617864340965497
+            },
+            "per_request_j": {
+              "predicted": 173.17603275147027,
+              "prediction_lower": 161.11741124550704,
+              "prediction_upper": 185.23465425743345
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.0240541096000295,
+              "prediction_lower": 2.7809918056320875,
+              "prediction_upper": 3.2671164135679707
+            },
+            "per_request_j": {
+              "predicted": 1548.315704115215,
+              "prediction_lower": 1423.8678044836288,
+              "prediction_upper": 1672.763603746801
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.4519754930216604,
+              "prediction_lower": 0.42617046483461646,
+              "prediction_upper": 0.4777805212087043
+            },
+            "per_request_j": {
+              "predicted": 231.41145242709013,
+              "prediction_lower": 218.19927799532363,
+              "prediction_upper": 244.6236268588566
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.4300754531649433,
+              "prediction_lower": 2.245392792658009,
+              "prediction_upper": 2.6147581136718774
+            },
+            "per_request_j": {
+              "predicted": 1244.198632020451,
+              "prediction_lower": 1149.6411098409005,
+              "prediction_upper": 1338.7561542000012
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "primary",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.1014535802444605,
+            63.96996333350286
+          ],
+          [
+            -0.14598962203963595,
+            71.35001632158273
+          ],
+          [
+            -0.08066542753243627,
+            63.556033579360594
+          ],
+          [
+            -0.12520146932761145,
+            70.93608656744046
+          ],
+          [
+            -0.047340168320473,
+            59.580438642017576
+          ],
+          [
+            -0.0918762101156484,
+            66.96049163009745
+          ],
+          [
+            -0.026552015608448554,
+            59.166508887875295
+          ],
+          [
+            -0.07108805740362412,
+            66.54656187595518
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.0862708188240423,
+          65.25826260472903
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "gross primary",
+      "boundary": "rails",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2066750526861594,
+              "prediction_lower": 0.19816052219047117,
+              "prediction_upper": 0.21518958318184755
+            },
+            "per_request_j": {
+              "predicted": 105.81762697531362,
+              "prediction_lower": 101.45818736152124,
+              "prediction_upper": 110.17706658910595
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5183299363386078,
+              "prediction_lower": 1.4300240751768905,
+              "prediction_upper": 1.6066357975003247
+            },
+            "per_request_j": {
+              "predicted": 777.3849274053672,
+              "prediction_lower": 732.1723264905679,
+              "prediction_upper": 822.5975283201662
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.23942430654840038,
+              "prediction_lower": 0.2301672127212741,
+              "prediction_upper": 0.24868140037552658
+            },
+            "per_request_j": {
+              "predicted": 122.585244952781,
+              "prediction_lower": 117.84561291329234,
+              "prediction_upper": 127.32487699226961
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.2756004345552616,
+              "prediction_lower": 0.2655220277466057,
+              "prediction_upper": 0.2856788413639175
+            },
+            "per_request_j": {
+              "predicted": 141.10742249229395,
+              "prediction_lower": 135.94727820626213,
+              "prediction_upper": 146.26756677832577
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.131706414417553,
+              "prediction_lower": 0.12157636744747782,
+              "prediction_upper": 0.1418364613876282
+            },
+            "per_request_j": {
+              "predicted": 67.43368418178714,
+              "prediction_lower": 62.247100133108646,
+              "prediction_upper": 72.62026823046564
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.16530863096272275,
+              "prediction_lower": 0.15726233744896725,
+              "prediction_upper": 0.1733549244764783
+            },
+            "per_request_j": {
+              "predicted": 84.63801905291405,
+              "prediction_lower": 80.51831677387123,
+              "prediction_upper": 88.75772133195689
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.18218306711899626,
+              "prediction_lower": 0.17422387295166494,
+              "prediction_upper": 0.1901422612863275
+            },
+            "per_request_j": {
+              "predicted": 93.27773036492609,
+              "prediction_lower": 89.20262295125245,
+              "prediction_upper": 97.35283777859968
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5992447780085313,
+              "prediction_lower": 1.5051767612110192,
+              "prediction_upper": 1.6933127948060427
+            },
+            "per_request_j": {
+              "predicted": 818.813326340368,
+              "prediction_lower": 770.6505017400418,
+              "prediction_upper": 866.9761509406939
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.24221508647728668,
+              "prediction_lower": 0.23289471393089486,
+              "prediction_upper": 0.25153545902367835
+            },
+            "per_request_j": {
+              "predicted": 124.01412427637078,
+              "prediction_lower": 119.24209353261817,
+              "prediction_upper": 128.78615502012332
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.2858638466178895,
+              "prediction_lower": 1.214112498341208,
+              "prediction_upper": 1.3576151948945707
+            },
+            "per_request_j": {
+              "predicted": 658.3622894683594,
+              "prediction_lower": 621.6255991506985,
+              "prediction_upper": 695.0989797860202
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "flagged-inclusive",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.044870575390049405,
+            33.67558927645599
+          ],
+          [
+            -0.06357470095194545,
+            36.77504383457178
+          ],
+          [
+            -0.03760965301781244,
+            33.53101116727904
+          ],
+          [
+            -0.05631377857970843,
+            36.630465725394835
+          ],
+          [
+            -0.027588310409710826,
+            32.2737015344199
+          ],
+          [
+            -0.04629243597160687,
+            35.373156092535694
+          ],
+          [
+            -0.02032738803747386,
+            32.12912342524295
+          ],
+          [
+            -0.03903151359936985,
+            35.22857798335874
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.041951044494709655,
+          34.452083629907364
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "gross primary",
+      "boundary": "DC input",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.6081886527019714,
+              "prediction_lower": 0.5883752619060095,
+              "prediction_upper": 0.6280020434979333
+            },
+            "per_request_j": {
+              "predicted": 311.39259018340937,
+              "prediction_lower": 301.2481340958769,
+              "prediction_upper": 321.53704627094186
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.494916547796173,
+              "prediction_lower": 4.298748860166001,
+              "prediction_upper": 4.691084235426345
+            },
+            "per_request_j": {
+              "predicted": 2301.3972724716405,
+              "prediction_lower": 2200.9594164049927,
+              "prediction_upper": 2401.8351285382887
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.7052141543018234,
+              "prediction_lower": 0.6840060055105772,
+              "prediction_upper": 0.7264223030930697
+            },
+            "per_request_j": {
+              "predicted": 361.0696470025336,
+              "prediction_lower": 350.21107482141554,
+              "prediction_upper": 371.92821918365166
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.8123954675834816,
+              "prediction_lower": 0.7896448033099833,
+              "prediction_upper": 0.8351461318569798
+            },
+            "per_request_j": {
+              "predicted": 415.94647940274257,
+              "prediction_lower": 404.29813929471146,
+              "prediction_upper": 427.5948195107737
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.38608069986534277,
+              "prediction_lower": 0.36234167268026685,
+              "prediction_upper": 0.40981972705041886
+            },
+            "per_request_j": {
+              "predicted": 197.6733183310555,
+              "prediction_lower": 185.51893641229663,
+              "prediction_upper": 209.82770024981446
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.48557302462919044,
+              "prediction_lower": 0.46650427610544754,
+              "prediction_upper": 0.5046417731529336
+            },
+            "per_request_j": {
+              "predicted": 248.6133886101455,
+              "prediction_lower": 238.85018936598914,
+              "prediction_upper": 258.376587854302
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.5356267801528626,
+              "prediction_lower": 0.5168564785470813,
+              "prediction_upper": 0.5543970817586438
+            },
+            "per_request_j": {
+              "predicted": 274.24091143826564,
+              "prediction_lower": 264.6305170161056,
+              "prediction_upper": 283.8513058604256
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.734687640156957,
+              "prediction_lower": 4.525648150668385,
+              "prediction_upper": 4.943727129645529
+            },
+            "per_request_j": {
+              "predicted": 2424.160071760362,
+              "prediction_lower": 2317.131853142213,
+              "prediction_upper": 2531.188290378511
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.7134823372532277,
+              "prediction_lower": 0.692155331933669,
+              "prediction_upper": 0.7348093425727865
+            },
+            "per_request_j": {
+              "predicted": 365.3029566736526,
+              "prediction_lower": 354.3835299500385,
+              "prediction_upper": 376.2223833972667
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.806060867937691,
+              "prediction_lower": 3.6468735090572006,
+              "prediction_upper": 3.9652482268181815
+            },
+            "per_request_j": {
+              "predicted": 1948.7031643840978,
+              "prediction_lower": 1867.1992366372867,
+              "prediction_upper": 2030.207092130909
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "flagged-inclusive",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.1375835074483528,
+            100.59746161003156
+          ],
+          [
+            -0.17774337842277177,
+            107.25234075597692
+          ],
+          [
+            -0.12076135809206223,
+            100.26250216252056
+          ],
+          [
+            -0.16092122906648132,
+            106.91738130846592
+          ],
+          [
+            -0.09564999335780278,
+            97.19593527937302
+          ],
+          [
+            -0.13580986433222175,
+            103.85081442531838
+          ],
+          [
+            -0.07882784400151222,
+            96.86097583186202
+          ],
+          [
+            -0.1189877149759313,
+            103.51585497780738
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.1282856112121421,
+          102.05665829391947
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "gross primary",
+      "boundary": "rest",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.401513600015812,
+              "prediction_lower": 0.3772209023087213,
+              "prediction_upper": 0.42580629772290274
+            },
+            "per_request_j": {
+              "predicted": 205.57496320809574,
+              "prediction_lower": 193.1371019820653,
+              "prediction_upper": 218.0128244341262
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.9765866114575656,
+              "prediction_lower": 2.749494177325431,
+              "prediction_upper": 3.2036790455897
+            },
+            "per_request_j": {
+              "predicted": 1524.0123450662736,
+              "prediction_lower": 1407.7410187906207,
+              "prediction_upper": 1640.2836713419265
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.4657898477534231,
+              "prediction_lower": 0.44025588267984345,
+              "prediction_upper": 0.49132381282700266
+            },
+            "per_request_j": {
+              "predicted": 238.48440204975262,
+              "prediction_lower": 225.41101193207984,
+              "prediction_upper": 251.55779216742536
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.5367950330282198,
+              "prediction_lower": 0.5098887383269877,
+              "prediction_upper": 0.5637013277294523
+            },
+            "per_request_j": {
+              "predicted": 274.83905691044856,
+              "prediction_lower": 261.0630340234177,
+              "prediction_upper": 288.61507979747955
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2543742854477897,
+              "prediction_lower": 0.2250435056115842,
+              "prediction_upper": 0.28370506528399525
+            },
+            "per_request_j": {
+              "predicted": 130.23963414926834,
+              "prediction_lower": 115.22227487313111,
+              "prediction_upper": 145.25699342540557
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.32026439366646775,
+              "prediction_lower": 0.29639756410377716,
+              "prediction_upper": 0.3441312232291583
+            },
+            "per_request_j": {
+              "predicted": 163.9753695572315,
+              "prediction_lower": 151.7555528211339,
+              "prediction_upper": 176.19518629332904
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.3534437130338663,
+              "prediction_lower": 0.3300793144127004,
+              "prediction_upper": 0.3768081116550322
+            },
+            "per_request_j": {
+              "predicted": 180.96318107333954,
+              "prediction_lower": 169.0006089793026,
+              "prediction_upper": 192.92575316737648
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.135442862148426,
+              "prediction_lower": 2.89334229103664,
+              "prediction_upper": 3.377543433260211
+            },
+            "per_request_j": {
+              "predicted": 1605.346745419994,
+              "prediction_lower": 1481.3912530107598,
+              "prediction_upper": 1729.302237829228
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.47126725077594106,
+              "prediction_lower": 0.4456275091229208,
+              "prediction_upper": 0.49690699242896125
+            },
+            "per_request_j": {
+              "predicted": 241.28883239728182,
+              "prediction_lower": 228.16128467093546,
+              "prediction_upper": 254.41638012362816
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.5201970213198015,
+              "prediction_lower": 2.3362225473251232,
+              "prediction_upper": 2.7041714953144798
+            },
+            "per_request_j": {
+              "predicted": 1290.3408749157384,
+              "prediction_lower": 1196.145944230463,
+              "prediction_upper": 1384.5358056010136
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "flagged-inclusive",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.10125139111198994,
+            66.30401869890703
+          ],
+          [
+            -0.14570499770740186,
+            73.6704113768692
+          ],
+          [
+            -0.08065370069592803,
+            65.89388139387907
+          ],
+          [
+            -0.1251073072913399,
+            73.26027407184124
+          ],
+          [
+            -0.04756182614352478,
+            61.948875256182944
+          ],
+          [
+            -0.09201543273893664,
+            69.31526793414511
+          ],
+          [
+            -0.026964135727462812,
+            61.53873795115499
+          ],
+          [
+            -0.07141774232287479,
+            68.90513062911717
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.08633456671743234,
+          67.60457466401209
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "idle-subtracted secondary",
+      "boundary": "rails",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.20628613956577876,
+              "prediction_lower": 0.19777596941082876,
+              "prediction_upper": 0.21479630972072888
+            },
+            "per_request_j": {
+              "predicted": 105.61850345767873,
+              "prediction_lower": 101.26129633834432,
+              "prediction_upper": 109.97571057701319
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5160358063309485,
+              "prediction_lower": 1.4272855485500062,
+              "prediction_upper": 1.604786064111891
+            },
+            "per_request_j": {
+              "predicted": 776.2103328414456,
+              "prediction_lower": 730.7702008576032,
+              "prediction_upper": 821.6504648252882
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2389874332082246,
+              "prediction_lower": 0.22972230165959748,
+              "prediction_upper": 0.24825256475685184
+            },
+            "per_request_j": {
+              "predicted": 122.361565802611,
+              "prediction_lower": 117.61781844971391,
+              "prediction_upper": 127.10531315550814
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.2751106498972918,
+              "prediction_lower": 0.2650104183820202,
+              "prediction_upper": 0.28521088141256334
+            },
+            "per_request_j": {
+              "predicted": 140.8566527474134,
+              "prediction_lower": 135.68533421159435,
+              "prediction_upper": 146.02797128323243
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.13142729043570445,
+              "prediction_lower": 0.12130494128663244,
+              "prediction_upper": 0.14154963958477657
+            },
+            "per_request_j": {
+              "predicted": 67.29077270308068,
+              "prediction_lower": 62.10812993875581,
+              "prediction_upper": 72.4734154674056
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.16497898131614158,
+              "prediction_lower": 0.15695079332312126,
+              "prediction_upper": 0.17300716930916188
+            },
+            "per_request_j": {
+              "predicted": 84.46923843386449,
+              "prediction_lower": 80.35880618143808,
+              "prediction_upper": 88.57967068629088
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.18183002171688367,
+              "prediction_lower": 0.17388445995379154,
+              "prediction_upper": 0.18977558347997592
+            },
+            "per_request_j": {
+              "predicted": 93.09697111904444,
+              "prediction_lower": 89.02884349634127,
+              "prediction_upper": 97.16509874174767
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.5968331660242403,
+              "prediction_lower": 1.5022952590867416,
+              "prediction_upper": 1.691371072961739
+            },
+            "per_request_j": {
+              "predicted": 817.578581004411,
+              "prediction_lower": 769.1751726524117,
+              "prediction_upper": 865.9819893564104
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.2417741261304465,
+              "prediction_lower": 0.2324446593418954,
+              "prediction_upper": 0.2511035929189977
+            },
+            "per_request_j": {
+              "predicted": 123.7883525787886,
+              "prediction_lower": 119.01166558305044,
+              "prediction_upper": 128.56503957452682
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 1.283907239061694,
+              "prediction_lower": 1.2117847363419119,
+              "prediction_upper": 1.356029741781476
+            },
+            "per_request_j": {
+              "predicted": 657.3605063995873,
+              "prediction_lower": 620.4337850070589,
+              "prediction_upper": 694.2872277921157
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "flagged-inclusive",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.0447978764265724,
+            33.61220041093188
+          ],
+          [
+            -0.06364329008438002,
+            36.73506777342773
+          ],
+          [
+            -0.037570623056200736,
+            33.46829271253444
+          ],
+          [
+            -0.056416036714008355,
+            36.591160075030295
+          ],
+          [
+            -0.027530211212179856,
+            32.21149696001386
+          ],
+          [
+            -0.04637562486998742,
+            35.33436432250971
+          ],
+          [
+            -0.020302957841808078,
+            32.06758926161641
+          ],
+          [
+            -0.03914837149961575,
+            35.19045662411227
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.041973123963094106,
+          34.401328517522074
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "idle-subtracted secondary",
+      "boundary": "DC input",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.5909248855026956,
+              "prediction_lower": 0.5711512495511409,
+              "prediction_upper": 0.6106985214542501
+            },
+            "per_request_j": {
+              "predicted": 302.55354137738016,
+              "prediction_lower": 292.42943977018416,
+              "prediction_upper": 312.67764298457604
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.386724844458751,
+              "prediction_lower": 4.19060302256764,
+              "prediction_upper": 4.582846666349862
+            },
+            "per_request_j": {
+              "predicted": 2246.0031203628805,
+              "prediction_lower": 2145.5887475546315,
+              "prediction_upper": 2346.4174931711295
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.6856753104852004,
+              "prediction_lower": 0.6645160786963348,
+              "prediction_upper": 0.7068345422740656
+            },
+            "per_request_j": {
+              "predicted": 351.0657589684226,
+              "prediction_lower": 340.2322322925234,
+              "prediction_upper": 361.8992856443216
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.7903443113819728,
+              "prediction_lower": 0.7676524299762053,
+              "prediction_upper": 0.8130361927877403
+            },
+            "per_request_j": {
+              "predicted": 404.6562874275701,
+              "prediction_lower": 393.0380441478171,
+              "prediction_upper": 416.27453070732304
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.37402497180725564,
+              "prediction_lower": 0.3503150106346511,
+              "prediction_upper": 0.3977349329798601
+            },
+            "per_request_j": {
+              "predicted": 191.50078556531489,
+              "prediction_lower": 179.36128544494136,
+              "prediction_upper": 203.64028568568838
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.47116681150856504,
+              "prediction_lower": 0.4521327423819542,
+              "prediction_upper": 0.4902008806351757
+            },
+            "per_request_j": {
+              "predicted": 241.2374074923853,
+              "prediction_lower": 231.49196409956056,
+              "prediction_upper": 250.98285088520996
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.5200644606845992,
+              "prediction_lower": 0.5013270618757926,
+              "prediction_upper": 0.5388018594934055
+            },
+            "per_request_j": {
+              "predicted": 266.2730038705148,
+              "prediction_lower": 256.6794556804058,
+              "prediction_upper": 275.86655206062363
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 4.62088727562427,
+              "prediction_lower": 4.411898468722,
+              "prediction_upper": 4.82987608252654
+            },
+            "per_request_j": {
+              "predicted": 2365.894285119626,
+              "prediction_lower": 2258.892015985664,
+              "prediction_upper": 2472.8965542535884
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.693749619152107,
+              "prediction_lower": 0.6724723116028415,
+              "prediction_upper": 0.7150269267013724
+            },
+            "per_request_j": {
+              "predicted": 355.1998050058788,
+              "prediction_lower": 344.30582354065484,
+              "prediction_upper": 366.09378647110265
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.7139826922266366,
+              "prediction_lower": 3.5548273604170486,
+              "prediction_upper": 3.8731380240362254
+            },
+            "per_request_j": {
+              "predicted": 1901.559138420038,
+              "prediction_lower": 1820.071608533529,
+              "prediction_upper": 1983.0466683065474
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "flagged-inclusive",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.13758195903416082,
+            98.2111716436076
+          ],
+          [
+            -0.1776838062400462,
+            104.85643568975769
+          ],
+          [
+            -0.12092543567221847,
+            97.87951010948362
+          ],
+          [
+            -0.16102728287810364,
+            104.52477415563368
+          ],
+          [
+            -0.09546060269616907,
+            94.7944080888685
+          ],
+          [
+            -0.13556244990205435,
+            101.43967213501857
+          ],
+          [
+            -0.0788040793342264,
+            94.4627465547445
+          ],
+          [
+            -0.11890592654011167,
+            101.10801060089457
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.12824394278713624,
+          99.65959112225109
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    },
+    {
+      "basis": "idle-subtracted secondary",
+      "boundary": "rest",
+      "models": {
+        "GLM-4.7-Flash-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.3846387459369167,
+              "prediction_lower": 0.36016755379065946,
+              "prediction_upper": 0.40910993808317386
+            },
+            "per_request_j": {
+              "predicted": 196.93503791970136,
+              "prediction_lower": 184.40578754081764,
+              "prediction_upper": 209.46428829858502
+            },
+            "x_GB": 2.147301504
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.8706890381278023,
+              "prediction_lower": 2.6427003367126134,
+              "prediction_upper": 3.0986777395429916
+            },
+            "per_request_j": {
+              "predicted": 1469.7927875214348,
+              "prediction_lower": 1353.062572396858,
+              "prediction_upper": 1586.5230026460117
+            },
+            "x_GB": 16.852202496
+          }
+        },
+        "MiniCPM5-2B-8bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.44668787727697556,
+              "prediction_lower": 0.420987588519076,
+              "prediction_upper": 0.4723881660348751
+            },
+            "per_request_j": {
+              "predicted": 228.7041931658115,
+              "prediction_lower": 215.5456453217669,
+              "prediction_upper": 241.86274100985605
+            },
+            "x_GB": 2.489211008
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.515233661484681,
+              "prediction_lower": 0.4881746098836384,
+              "prediction_upper": 0.5422927130857234
+            },
+            "per_request_j": {
+              "predicted": 263.79963468015666,
+              "prediction_lower": 249.94540026042287,
+              "prediction_upper": 277.65386909989036
+            },
+            "x_GB": 2.67421696
+          }
+        },
+        "MiniCPM5-2B-mlx-4Bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.24259768137155105,
+              "prediction_lower": 0.21304593423484924,
+              "prediction_upper": 0.27214942850825274
+            },
+            "per_request_j": {
+              "predicted": 124.21001286223414,
+              "prediction_lower": 109.07951832824281,
+              "prediction_upper": 139.3405073962254
+            },
+            "x_GB": 1.364612224
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 0.30618783019242335,
+              "prediction_lower": 0.28212258227357245,
+              "prediction_upper": 0.33025307811127413
+            },
+            "per_request_j": {
+              "predicted": 156.76816905852075,
+              "prediction_lower": 144.4467621240691,
+              "prediction_upper": 169.08957599297236
+            },
+            "x_GB": 1.41592576
+          }
+        },
+        "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.3382344389677154,
+              "prediction_lower": 0.31468244383888094,
+              "prediction_upper": 0.3617864340965497
+            },
+            "per_request_j": {
+              "predicted": 173.17603275147027,
+              "prediction_lower": 161.11741124550704,
+              "prediction_upper": 185.23465425743345
+            },
+            "x_GB": 1.89159972
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 3.0240541096000295,
+              "prediction_lower": 2.7809918056320875,
+              "prediction_upper": 3.2671164135679707
+            },
+            "per_request_j": {
+              "predicted": 1548.315704115215,
+              "prediction_lower": 1423.8678044836288,
+              "prediction_upper": 1672.763603746801
+            },
+            "x_GB": 17.775339392
+          }
+        },
+        "gemma-4-26b-a4b-it-4bit": {
+          "bytes": {
+            "per_pass_j": {
+              "predicted": 0.4519754930216604,
+              "prediction_lower": 0.42617046483461646,
+              "prediction_upper": 0.4777805212087043
+            },
+            "per_request_j": {
+              "predicted": 231.41145242709013,
+              "prediction_lower": 218.19927799532363,
+              "prediction_upper": 244.6236268588566
+            },
+            "x_GB": 2.518347372
+          },
+          "resident": {
+            "per_pass_j": {
+              "predicted": 2.4300754531649433,
+              "prediction_lower": 2.245392792658009,
+              "prediction_upper": 2.6147581136718774
+            },
+            "per_request_j": {
+              "predicted": 1244.198632020451,
+              "prediction_lower": 1149.6411098409005,
+              "prediction_upper": 1338.7561542000012
+            },
+            "x_GB": 14.200055868
+          }
+        }
+      },
+      "selection": "flagged-inclusive",
+      "status": "committed",
+      "time": {
+        "corners": [
+          [
+            -0.1014535802444605,
+            63.96996333350286
+          ],
+          [
+            -0.14598962203963595,
+            71.35001632158273
+          ],
+          [
+            -0.08066542753243627,
+            63.556033579360594
+          ],
+          [
+            -0.12520146932761145,
+            70.93608656744046
+          ],
+          [
+            -0.047340168320473,
+            59.580438642017576
+          ],
+          [
+            -0.0918762101156484,
+            66.96049163009745
+          ],
+          [
+            -0.026552015608448554,
+            59.166508887875295
+          ],
+          [
+            -0.07108805740362412,
+            66.54656187595518
+          ]
+        ],
+        "formula": "intercept + slope * x; envelope uses min/max of all eight corners",
+        "line": [
+          -0.0862708188240423,
+          65.25826260472903
+        ],
+        "x": "two-pass mean measured decode time / 512"
+      }
+    }
+  ],
+  "headline": {
+    "basis": "gross primary",
+    "boundaries": [
+      "rails",
+      "DC input",
+      "rest"
+    ],
+    "selection": "primary"
+  },
+  "models": [
+    {
+      "fixture_sha256": "a7d2e0782466ef37acd0192ef1f8cc801ab6af3996401e60c8842d2b5b19375a",
+      "headers_sha256": "f0c284130a4c0cacc66d0e10f541376c792743e2e8bf807694f748b3b6c6bbbe",
+      "kv_sha256": "ab2916fb76040d5faa0926265993adda29011b6d92239c8695221bf61df96794",
+      "model": "MiniCPM5-2B-8bit",
+      "moe": false,
+      "role": "heldout"
+    },
+    {
+      "fixture_sha256": "23415518add73bf4c3f35f2fc5482532c30eeea76286a3dbed14c7ecc75eefd7",
+      "headers_sha256": "d112520bd3e95af729ae9eda5f4d5d3b2e16864e057123766fb6e92e572a0f63",
+      "kv_sha256": "a002736a5adae71c2c1d9ff94c15b02480b760cad96fa124ceb73cab1ace69d4",
+      "model": "GLM-4.7-Flash-4bit",
+      "moe": true,
+      "role": "heldout"
+    },
+    {
+      "fixture_sha256": "4a28cd4852c614c07290620135d3850670f4c09a8a4005c0dfcd520e7b281b93",
+      "headers_sha256": "b82a9fb7fecd6d4b82fc89841751b2e3ba254009da14fa783ca0f93f079efff4",
+      "kv_sha256": "9eba4764e9376d401e3aa191ad0e5a6199965492688cf6bcf0d9932790d002d2",
+      "model": "MiniCPM5-2B-mlx-4Bit",
+      "moe": false,
+      "role": "heldout"
+    },
+    {
+      "fixture_sha256": "ebc7737cc4cf67420121f99b7831dd67738aa6bbe5197847289746cec75ec3a4",
+      "headers_sha256": "60bcacf9c23a356b4d564f3d94ddd8e11ed173488bf824b09195023126ea06e1",
+      "kv_sha256": "e6e8b981831c204114955810b4e10f3983f2ff4da6e05a71b7194fb3ffe7a48a",
+      "model": "gemma-4-26b-a4b-it-4bit",
+      "moe": true,
+      "role": "heldout"
+    },
+    {
+      "fixture_sha256": "abfdd8491c796a1c96d563f9230c850008eee84ac65c6d29e480169dad7e0b36",
+      "headers_sha256": "ccb85230e977337ffbdbdc09ed9f1d886d2b1ac7fe23b95ea14114d5b7e8391c",
+      "kv_sha256": "d3876a74d6f9d11f38b752f52a6cf3e169ee8059334d50a08faec6c7739e3994",
+      "model": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit",
+      "moe": true,
+      "role": "heldout"
+    }
+  ],
+  "pack_order": [
+    "bytes-s10-p1",
+    "bytes-s11-p1",
+    "bytes-s12-p1",
+    "bytes-s12-p2",
+    "bytes-s11-p2",
+    "bytes-s10-p2"
+  ],
+  "schema": "joulewise.bytes_oos_predictions.v1",
+  "sources": {
+    "estimator_sha256": "18582818c7e03bad148b54dce8b8d60a62e2ffc5597e701ae3ab0418dffc0a71",
+    "kv_gap_sha256": "884c6ebb8dac6e0812bbe9250ef812973fba2ebb128c4149ac152ad843e1726e",
+    "manifest_sha256": "7b028484ef14ec5d647ea32d48adceac97e96a5d890fa744a1056f534e50bc35",
+    "operational_sha256": "e1f6a7d4d46253f0cfabd37364d9835fcf1efdc28cde6ea852ca350fb223ce75",
+    "prediction_script_sha256": "e16fbee52b87a882d96af257b30232c2786c512a7eb6ad3dc2f04d2e82bed252",
+    "registered_manifest_sha256": "76452108c1a10b1f63b48fc95b306b6c4aa936a0d2e94244be65dc067c356264",
+    "rules_sha256": "ba56bb2fede08c21930b09a02467d72721670343f6abc6266138ae315ac7a1e7",
+    "stage1_commit": "569591e53ffcd91efbab7a9ebaff1d580bbc78ba",
+    "stage1_sha256": "a6cb172c58462b76609be5ec532f1a9bcfbe474ea64d7e004e948b3ffaeb5f19",
+    "wording_sha256": "8f250ac30eca69c92e12d48460df6b8e87fcd52fe2676cf8bcd6143b5f3581df",
+    "wrapper_sha256": "4c4d3ba5435271c21d0376959ae5831358270f1cae89b9586b8bc915339d3bcb"
+  }
+}

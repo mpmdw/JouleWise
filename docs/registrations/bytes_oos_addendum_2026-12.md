@@ -1,7 +1,5 @@
 # BYTES addendum registration for December 2026
 
-**Builder draft.** The lead generates the commitment from the real KV records and the frozen lines after the precommitment checks. This draft contains the registered procedure and fixed wording; the production prediction file and headline table are pending.
-
 Authority is RL-245 at audit commit `963366078`. The test was approved on
 2026-12-04 by Ed and fixed after the registered results were released. Public
 RUN_STATE item 724 records Ed's decision, recency direction and download
@@ -140,6 +138,61 @@ sentence in RL-245 §C.3. Paper fills follow PR #1005.
 Gate 1 is the executing review before commitment. Gate 2 independently tests
 the adapter before the first OOS key release. RL-245 §E names the seats,
 substitutions and exact review scope.
+
+## Committed roster and headline predictions
+
+| Model | Vendor | Release | Format | k/E | W (bytes) | R (bytes) | KV (bytes) | W/R | Wrapper share of W / R |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| MiniCPM5-2B-8bit | OpenBMB | 2026-09 | 8-bit affine | dense | 2390120576 | 2674216960 | 99090432 | 0.893765 | 0.00% / 0.00% |
+| GLM-4.7-Flash-4bit | Zhipu | 2026-01 | 4-bit affine | 4/64 | 2022553728 | 16852202496 | 124747776 | 0.120017 | 14.74% / 1.77% |
+| MiniCPM5-2B-mlx-4Bit | OpenBMB | 2026-09 | 4-bit affine | dense | 1265521792 | 1415925760 | 99090432 | 0.893777 | 0.00% / 0.00% |
+| gemma-4-26b-a4b-it-4bit | Google | 2026-03 | 4-bit affine | 8/128 | 2156588652 | 14200055868 | 361758720 | 0.151872 | 37.81% / 90.56% |
+| NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit | NVIDIA | 2026-08 | 4-bit affine | 6/128 | 1828361576 | 17775339392 | 63238144 | 0.102859 | 89.16% / 98.89% |
+
+| Boundary | Model | Line | J/pass | Lower | Upper |
+| --- | --- | --- | ---: | ---: | ---: |
+| rails | MiniCPM5-2B-8bit | bytes | 0.23942430654840038 | 0.2301672127212741 | 0.24868140037552658 |
+| rails | MiniCPM5-2B-8bit | resident | 0.2756004345552616 | 0.2655220277466057 | 0.2856788413639175 |
+| rails | GLM-4.7-Flash-4bit | bytes | 0.2066750526861594 | 0.19816052219047117 | 0.21518958318184755 |
+| rails | GLM-4.7-Flash-4bit | resident | 1.5183299363386078 | 1.4300240751768905 | 1.6066357975003247 |
+| rails | MiniCPM5-2B-mlx-4Bit | bytes | 0.131706414417553 | 0.12157636744747782 | 0.1418364613876282 |
+| rails | MiniCPM5-2B-mlx-4Bit | resident | 0.16530863096272275 | 0.15726233744896725 | 0.1733549244764783 |
+| rails | gemma-4-26b-a4b-it-4bit | bytes | 0.24221508647728668 | 0.23289471393089486 | 0.25153545902367835 |
+| rails | gemma-4-26b-a4b-it-4bit | resident | 1.2858638466178895 | 1.214112498341208 | 1.3576151948945707 |
+| rails | NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit | bytes | 0.18218306711899626 | 0.17422387295166494 | 0.1901422612863275 |
+| rails | NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit | resident | 1.5992447780085313 | 1.5051767612110192 | 1.6933127948060427 |
+| DC input | MiniCPM5-2B-8bit | bytes | 0.7052141543018234 | 0.6840060055105772 | 0.7264223030930697 |
+| DC input | MiniCPM5-2B-8bit | resident | 0.8123954675834816 | 0.7896448033099833 | 0.8351461318569798 |
+| DC input | GLM-4.7-Flash-4bit | bytes | 0.6081886527019714 | 0.5883752619060095 | 0.6280020434979333 |
+| DC input | GLM-4.7-Flash-4bit | resident | 4.494916547796173 | 4.298748860166001 | 4.691084235426345 |
+| DC input | MiniCPM5-2B-mlx-4Bit | bytes | 0.38608069986534277 | 0.36234167268026685 | 0.40981972705041886 |
+| DC input | MiniCPM5-2B-mlx-4Bit | resident | 0.48557302462919044 | 0.46650427610544754 | 0.5046417731529336 |
+| DC input | gemma-4-26b-a4b-it-4bit | bytes | 0.7134823372532277 | 0.692155331933669 | 0.7348093425727865 |
+| DC input | gemma-4-26b-a4b-it-4bit | resident | 3.806060867937691 | 3.6468735090572006 | 3.9652482268181815 |
+| DC input | NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit | bytes | 0.5356267801528626 | 0.5168564785470813 | 0.5543970817586438 |
+| DC input | NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit | resident | 4.734687640156957 | 4.525648150668385 | 4.943727129645529 |
+| rest | MiniCPM5-2B-8bit | bytes | 0.4657898477534231 | 0.44025588267984345 | 0.49132381282700266 |
+| rest | MiniCPM5-2B-8bit | resident | 0.5367950330282198 | 0.5098887383269877 | 0.5637013277294523 |
+| rest | GLM-4.7-Flash-4bit | bytes | 0.401513600015812 | 0.3772209023087213 | 0.42580629772290274 |
+| rest | GLM-4.7-Flash-4bit | resident | 2.9765866114575656 | 2.749494177325431 | 3.2036790455897 |
+| rest | MiniCPM5-2B-mlx-4Bit | bytes | 0.2543742854477897 | 0.2250435056115842 | 0.28370506528399525 |
+| rest | MiniCPM5-2B-mlx-4Bit | resident | 0.32026439366646775 | 0.29639756410377716 | 0.3441312232291583 |
+| rest | gemma-4-26b-a4b-it-4bit | bytes | 0.47126725077594106 | 0.4456275091229208 | 0.49690699242896125 |
+| rest | gemma-4-26b-a4b-it-4bit | resident | 2.5201970213198015 | 2.3362225473251232 | 2.7041714953144798 |
+| rest | NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit | bytes | 0.3534437130338663 | 0.3300793144127004 | 0.3768081116550322 |
+| rest | NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit | resident | 3.135442862148426 | 2.89334229103664 | 3.377543433260211 |
+
+D6 reference fields present in stage 1: True.
+
+Gemma 4's frozen rule gives 361758720.0 KV bytes. Its sliding layers account for 4.147482% of b in excess under that rule.
+
+## Precommitment records
+
+- Previous MBP loads outside the repository record: None of the six models (the five primaries and the reserve Qwen3.6-35B-A3B-4bit) was found on the measurement Mac before the cache measurement of 5 December 2026: a name search of its model stores (the project model folder, the Hugging Face cache and LM Studio) and of its shell history found no copy and no command naming any of them, and the five measured models' folders were first created by that measurement (RUN_STATE items 740, 747 and 750).
+- Router comparison and ignored configuration keys: A comparison of each model's pinned mlx-lm 0.31.3 code against transformers 5.12.1 before the commitment found no routing difference in any of the three models (score function, bias use, top-k selection, weighting, or shared/dense path); the non-routing differences were bfloat16 rather than float32 router projection before float32 sigmoid in GLM-4.7-Flash and Nemotron 3.5 Lightning, 1e-5 rather than 1e-6 epsilon on GLM-4.7-Flash's latent attention norms (with absorbed MLA decode), MLX's Metal Mamba-2 path with 256-token prefill chunks and float32 recurrent state (ignoring `use_mamba_kernels`, `chunk_size`, and `mamba_ssm_cache_dtype`, while `moe_shared_expert_overlap` is unused in both runtimes) in Nemotron 3.5 Lightning, and text-only omission of Gemma 4's vision tower and multimodal configuration.
+- C4 file and runtime identity digests are pinned in the OOS manifest from the KV-gap receipts.
+- KV census and timings: `884c6ebb8dac6e0812bbe9250ef812973fba2ebb128c4149ac152ad843e1726e`
+- Stage-1 predictions SHA-256: `a6cb172c58462b76609be5ec532f1a9bcfbe474ea64d7e004e948b3ffaeb5f19`
 
 ### B.3 The sentences
 
