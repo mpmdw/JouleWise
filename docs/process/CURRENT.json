@@ -1,16 +1,16 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt with LAUNCH_RC=0 and an attempt directory /Users/edr/campaign-out/f2-stab-35/cq-f2-stab-35-l001-l002-l003-a1 (t0 from 02:35 Sun, expected 7,442 s, worst case 11,250 s, fence 12,710 s, ~05:40 expected close). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab35a-check-template-99ad5de6/ to f2stab35a-check-<act>/, replaces NEWACT with its activation id, runs check.sh, spans.py and offload-run.sh, and relays every line; then kit 35 L004-L006 (item 536) in the next pin-A gap (queue fillers-w3/queues-3leg/f2-stab-35-l004-l005-l006.json at audit 8f3366c75), unless a lead item re-issues N1 S0 or issues desk work first (item 714).",
+  "next_observable": "/Users/edr/campaign-out/n1-edge-v1-a3/cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID, and the preflight record ending with that arm run's PREFLIGHT_USED (T0 from 13:15:00 Sun after kit 35 L001-L003 a1's Check, armed by 22:37:10 and within 600 s of T0; kit f58e87d2; worst close T0+9,510 s, fence T0+10,970 s). After the fence pid is gone: the S0 Check record with RECEIPT_ENV_PREFLIGHT_RC0_BEFORE_SOAK=yes, ARMED_AT < RECEIPT_AT < CHECKED_AT, the gate output, S0_GO or S0_NO_GO, and CHECK_DONE. On S0_GO and FREEZE_OK: S1 at the first legal band T0 after them (planned Mon 02:35, arm by 10:40:00; kit 090ed2a7; worst close T0+41,310 s, fence T0+42,770 s), then its Check record.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 768,
+      "item": 769,
       "owner": "magistrate",
       "status": "ISSUED"
     },
     {
       "expires_epoch_s": null,
-      "item": 764,
+      "item": 768,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -431,11 +431,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "768",
-  "source_item_heading_date": "2026-12-05",
+  "source_item": "769",
+  "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1796560200,
+    "deadline_epoch_s": 1796625430,
     "observable": "none",
-    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab35a-99ad5de6/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 04:30 Sun, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 35 L001-L003 takes the next pin-A three-leg slot (item 463: t0 02:35:00-10:50:00 with ARG 02:00-02:35, or 13:15:00-22:28:00 with the fence clear of the next 02:00-02:35 band); re-stage NOT_BEFORE, QUIET_LIMIT and the t0 assert window from f2stab35a-99ad5de6/ and issue a new typed item first. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: launch nothing for N1 until the lead dispositions S0_NO_GO (item 766)."
+    "on_early_or_refused": "Read the verdict first. Any N1_STOP line (including a critical-timer stop in the Preflight) or campaign launch refused / LAUNCH_RC not 0, except the unspent stops below, digest mismatch, S0_NO_GO, a receipt that is not rc 0 and non-mock, RECEIPT_ENV_PREFLIGHT_RC0_BEFORE_SOAK=no, RECEIPT_ABSENT or ROWS_ABSENT: relay the exact lines and _RC, launch nothing further for N1, keep every N1 file under /Users/edr/campaign-out/n1-edge-v1-a3 and the clone /Users/edr/code/jw-wt/n1-edge-1b958d69, mail Ed; the single S0 retry (unused, A3) only after a dated lead disposition (registration section 10). Unspent (nothing armed): an arm stop at plan or operational-cutoff for the band alone, at T0-older-than-600s, or at preflight-not-before-T0, preflight-older-than-3600s, preflight-used-by-an-earlier-arm, census-not-recorded, preflight-done-after-census-begin or census-begin-after-T0, and the launcher's pre-launch refusal 'campaign launch refused: cadence-legs-v1 deadline cannot fit ...' (LAUNCH_RC=2). For each, run a new Preflight, then Census start and a new census, and rerun the arm (Preflight, census, Arm) in the same or the next legal window. A Preflight serves one arm run: every arm run that reads it appends PREFLIGHT_USED, refused or not, and the arm accepts it only if it completed at or before the census start and began at most 3600 s before T0. SPAN_RUNNING: wait. S0 takes the first unarmed gap at or after kit 35 L001-L003 attempt 1's Check (item 768), inside the S0 afternoon band: T0 from 13:15:00 Sun, arm by 22:37:10, by Preflight, census, Arm in one activation. If kit 35 L001-L003 a1 has not armed, it may still arm only if its fence ends by 13:15:00 Sun (at or before), that is by 09:43:10 Sun; otherwise do not arm it: S0 takes the gap and kit 35 L001-L003 follows after S0's Check. Before S0's census a filler may arm only if its fence ends by 13:15:00 Sun, at or before (a pin-A three-leg filler arms by 09:43:10); kit 35 L004-L006 and the rest of the ladder otherwise wait behind N1 (RL-238 decision 10, RL-245 section 4). If S0 cannot arm by 22:37:10 Sun, its next window is T0 from 02:35:00 Mon, arm by 10:40:00, again by Preflight, census, Arm. S1 goes at the first legal band T0 on or after 2026-12-06 after S0's GO, S0's Check and the freeze check (FREEZE_OK; needs PR #1045 on main). Item 764's attempt under /Users/edr/campaign-out/n1-edge-v1-a2 with the clone /Users/edr/code/jw-wt/n1-edge-e8858b3f (A3 ruling 2), and item 755's under /Users/edr/campaign-out/n1-edge-v1 with /Users/edr/code/jw-wt/n1-edge-48ad76d3 (A2 ruling 4), stay untouched."
   }
 }
