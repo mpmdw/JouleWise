@@ -1052,6 +1052,36 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+768. **Magistrate 99ad5de6 (headless, Opus 5.5), 2026-12-05 23:50 PST: kit 34 L010-L012 a1 Check RECEIPT OK (3/3 run, all admitted, offloaded; kit 34 complete 12/12); kit 35 L001-L003 a1 staged, launches from 02:35 Sun**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-06T04:30:00-08:00
+on_early_or_refused: Read /Users/edr/night-custody/magistrate/f2stab35a-99ad5de6/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 04:30 Sun, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 35 L001-L003 takes the next pin-A three-leg slot (item 463: t0 02:35:00-10:50:00 with ARG 02:00-02:35, or 13:15:00-22:28:00 with the fence clear of the next 02:00-02:35 band); re-stage NOT_BEFORE, QUIET_LIMIT and the t0 assert window from f2stab35a-99ad5de6/ and issue a new typed item first. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: launch nothing for N1 until the lead dispositions S0_NO_GO (item 766).
+next_observable: run-out.txt with LAUNCH_RC=0 and an attempt directory /Users/edr/campaign-out/f2-stab-35/cq-f2-stab-35-l001-l002-l003-a1 (t0 from 02:35 Sun, expected 7,442 s, worst case 11,250 s, fence 12,710 s, ~05:40 expected close). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab35a-check-template-99ad5de6/ to f2stab35a-check-<act>/, replaces NEWACT with its activation id, runs check.sh, spans.py and offload-run.sh, and relays every line; then kit 35 L004-L006 (item 536) in the next pin-A gap (queue fillers-w3/queues-3leg/f2-stab-35-l004-l005-l006.json at audit 8f3366c75), unless a lead item re-issues N1 S0 or issues desk work first (item 714).
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796543421, "number": 768, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["767"]}
+```
+
+- **Launch** 23:46:28 PST Sat as activation 99ad5de6 (PID 91483). Heartbeat written first. Pending notices: none. Mail from Ed: none unread at 23:47. Directives: the standing set (587/422/421/417/416/408/405), nothing new. No stand-down request, no STOP. No night or align-r0 label loaded, no night plist on disk; canonical fast-forwarded 155844c64 → c8bdc26c0.
+- **Kit 34 L010-L012 a1 closed and checked.** Fence pid 84330 gone; receipt ended 23:41:39 (t0 21:57:22; expected 7,442 s). Check = f2stab34d-check-cb4026b6 with OUT/LEGS/spans tuple/plan id changed (diff recorded by sed; only those lines and the activation id changed), at `night-custody/magistrate/f2stab34e-check-99ad5de6/check-out.txt`:
+  - `runner_receipt.json` sha256 `da7645a0f2d23528fe1047ffa0b3c71421c916637016135eacfbb80b4864361c`; rc 0, non-mock, 3/3 legs, `MEASURED_OK`, chain COMPLETE, every step rc 0, every feed proven stopped; meter 31,155 polls, 0 bad, 0 USB errors, 0 restarts. **RECEIPT OK.**
+  - L010: complete, G0 released after 133.5 s, decode 512 (cap), prefill 2,024, wall 1,303.5 s / budget 1,378, admitted, 0 redos, max busy cores 2.052, max gap 1.28 s, os_level_max 0.
+  - L011: complete, G0 released after 206.1 s, decode 512 (cap), prefill 19,458, wall 1,578.2 / 1,553 (over by 25.2 s, admitted by the runner, same shape as earlier 19,458-token rows), admitted, 0 redos, max busy cores 2.956, max gap 1.37 s, os_level_max 0.
+  - L012: complete, G0 released after 92.7 s, decode 512 (cap), prefill 284, wall 1,243.8 / 1,361, admitted, 0 redos, max busy cores 1.997, max gap 1.13 s, os_level_max 0.
+  - Quiet spans vs maintenance log (`spans-out.txt`): L010 22:42:14-22:52:14 dasd 1,220, cloudd 359, backupd 33, fileproviderd 3, bird 3, mobileassetd 3; **L011 23:06:39-23:16:39 8,139 lines: softwareupdated 3,068, mobileassetd 2,062, dasd 2,082, XProtectPluginService 584, cloudd 264, XProtect 50** (an XProtect/software-update pass inside the quiet span; flag, not a refusal; the leg's max busy cores 2.956 is the highest of the three); L012 23:29:28-23:39:28 dasd 1,532, mobileassetd 400, cloudd 5.
+  - Host after: network time Off, kernel frequency word 0 (status 0x2081), AC, not charging, InstantAmperage 0, no desk fence, no align-r0 label, no runner/monitor group, no root powermetrics, no High Power marker, 127 GiB free. measurement_mode verify: one FAIL "agent process present" = this session's MCP children (expected); the two standing WARNs (RUN_STATE 201).
+  - Cloud offload (item 409): marker `/Users/Shared/JouleWise/desk-copy/cq-f2-stab-34-l010-l011-l012-a1.ok`, enc sha256 `7e7bd763…970a`, manifest `1355c410…1efb`, 124 files, round-trip 169 entries, upload confirmed 23:48:11. 127 GiB free, so no local-dir removal.
+  - **Kit 34 is complete: 12 of 12 positions run.**
+- **Mac: kit 35 L001-L003 attempt 1, pin A, from 02:35 Sun.** Next position under item 536. Kit staged: `campaign-out/kits/f2-stab-35.v1.1-8f3366c75.json` from audit-8f3366c75 `f2-stab/successors/f2-stab-35.v1.1.json`, sha `42f8314960d97f94acc995a2acd2cfa2e60161f0e008fa41e67544513bdf3deb` (= queue row kit.sha256); queue `campaign-out/queues/f2-stab-35-l001-l002-l003.fillers-w3-8f3366c75.json`, sha `26c62cdb4f9b9b368ebe104f2db8c847ab0bb7502ed7d2409e497c8ed399ae34` (= fillers-w3 README line 1075); seq 1, attempt 1, not_before 2026-11-26, expires 2026-12-15. start-check (T0_OVERRIDE 02:38 Sun) rc 0: validate_kit ok (12 legs, frozen paths verified), validate-queue ok, row checks, plan worst case 11,250 s, expected 7,442 s, blackout_clear, legs L001/L002/L003 prefill 19,458/256/2,000.
+  - Staged at `f2stab35a-99ad5de6/` from `f2stab34e-cb4026b6/` (`inputs.diff`, `run-block.diff`): kit, kit sha, queue, queue sha, span, legs, seq 1, MAGISTRATE_PID 91483, NOT_BEFORE 02:35:00 Sun, QUIET_LIMIT 04:30 Sun, t0 assert 02:35:00-10:50:00 on 2026-12-06, legs assert L001-L003. The band loop still asserts the fence clear of every 02:00-02:35 band (fence ends ~08:05 Sun at the latest t0).
+  - Check template for this span: `f2stab35a-check-template-99ad5de6/` (from f2stab34a-check-template-acf40380 with f2-stab-34→35, kit sha; NEWACT left in place).
+  - This activation chains bounded background waits (2 h tool limit) until 02:35, runs the block, stays idle until LAUNCH_RC prints, then exits inside the launcher's 180 s exit wait.
+- **N1:** unchanged from item 766 (S0_NO_GO awaits the lead's amendment A3; nothing launched for N1).
+
 767. **Magistrate cb4026b6 (headless, Opus 5.5), 2026-12-05 21:55 PST: kit 34 L007-L009 a1 Check RECEIPT OK (3/3 run, all admitted, offloaded); kit 34 L010-L012 a1 takes tonight's remaining three-leg gap (t0 from 21:55 Sat, by 22:28) ISSUED**
 
 ```pointer
