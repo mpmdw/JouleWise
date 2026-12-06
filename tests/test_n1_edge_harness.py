@@ -1,22 +1,27 @@
 """Synthetic N1 timing, cadence envelope and schedule checks."""
 
 from collections import Counter
+from contextlib import ExitStack
 from datetime import date, datetime, timedelta
 import io
 from importlib.util import find_spec
 from itertools import takewhile
 import json
+import math
 import os
 from pathlib import Path
 import plistlib
 import random
 import re
 from statistics import median
+import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from joulewise.adapters import n1_timing
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
 from joulewise.adapters.n1_mlx import N1MlxAdapter
 from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter, phase_reference
@@ -26,7 +31,7 @@ from joulewise.adapters.powermetrics import (
 )
 from joulewise.bundle_read import TracePoint
 from joulewise.cadence import kit, legs, meter, n1_edge as n1, queue
-from joulewise.clock import FakeClock
+from joulewise.clock import FakeClock, SystemClock
 from joulewise.interfaces import AdapterResult
 from joulewise.schemas import AdmissionFailureAction, IdleBaseline, MeasurementQuality, RunStatus, TelemetryBackend
 from joulewise.uncertainty_evidence import ACTIVE_CAPTURE_ANCHOR_METHOD, resolve_clock_evidence_deriver
@@ -350,6 +355,366 @@ class TimingTests(unittest.TestCase):
             sampler._first_parse_stamp = FakeClock(1001.2).stamp()
             reference = phase_reference(sampler, origin)
             self.assertEqual(reference, PhaseReference(1000.2, .13, "first_observed_record", None, None))
+
+
+class LeewayClock(FakeClock):
+    """A FakeClock whose sleeps wake ``leeway(request)`` late, as macOS timer coalescing does."""
+
+    def __init__(self, start, leeway):
+        super().__init__(start)
+        self.leeway = leeway
+        self.requests = []
+
+    def sleep(self, seconds):
+        self.requests.append(seconds)
+        super().sleep(seconds + self.leeway(seconds))
+
+
+def host_leeway(cap_s):
+    """RUN_STATE 766 / A3: (i) a fixed leeway on long sleeps, (ii) 50 % proportional on short ones."""
+    return lambda seconds: min(cap_s, 0.5 * seconds)
+
+
+def e8858b3fd_sleep_until(clock, deadline):
+    """The sleep_until of pin e8858b3fd (S0 NO-GO, RUN_STATE 766), kept only to show the model reproduces it."""
+    remaining = deadline - clock.stamp().monotonic_after_s
+    if remaining > 0.003:
+        clock.sleep(remaining - 0.003)
+    while (remaining := deadline - clock.stamp().monotonic_after_s) > 0:
+        clock.sleep(min(0.0005, remaining))
+
+
+KQ = {"KQ_FILTER_TIMER": -7, "KQ_EV_ADD": 0x1, "KQ_EV_ONESHOT": 0x10, "KQ_EV_ERROR": 0x4000}
+
+
+class TimerQueue:
+    """A fake kqueue on a FakeClock. Arming records one one-shot timer; a wait advances the clock to its
+    fire time plus ``late(request, wait_index)`` and returns it. ``calls`` keeps every control() call."""
+
+    def __init__(self, clock, late=lambda request, index: 0.0, refuse=False, error_at=None, wrong_event=False):
+        self.clock, self.late, self.refuse, self.error_at, self.wrong_event = clock, late, refuse, error_at, wrong_event
+        self.calls, self.armed, self.waits, self.closed = [], None, 0, False
+
+    def control(self, changes, max_events, timeout):
+        self.calls.append((changes, max_events, timeout))
+        if changes:
+            (timer,) = changes
+            if self.refuse:
+                raise OSError(22, "Invalid argument")
+            if self.error_at == "register":
+                return [SimpleNamespace(ident=0, filter=KQ["KQ_FILTER_TIMER"], flags=KQ["KQ_EV_ERROR"], data=22)]
+            self.armed = (self.clock.stamp().monotonic_after_s + timer.data / 1e9, timer.data / 1e9)
+            return []
+        fire_at, request = self.armed
+        self.armed = None
+        late = self.late(request, self.waits)
+        self.waits += 1
+        self.clock.sleep(max(0.0, fire_at - self.clock.stamp().monotonic_after_s + late))
+        if self.error_at == "wait":
+            return [SimpleNamespace(ident=0, filter=KQ["KQ_FILTER_TIMER"], flags=KQ["KQ_EV_ERROR"], data=5)]
+        return [SimpleNamespace(ident=3 if self.wrong_event else 0, filter=KQ["KQ_FILTER_TIMER"],
+                                flags=KQ["KQ_EV_ADD"] | KQ["KQ_EV_ONESHOT"], data=1)]
+
+    def close(self):
+        self.closed = True
+
+
+def fake_kqueue(**options):
+    """Route every clock through the critical-timer path, on TimerQueue fakes bound to each clock."""
+    queues = []
+    stack = ExitStack()
+    for name, value in KQ.items():
+        stack.enter_context(patch.object(n1_timing.select, name, value, create=True))
+    stack.enter_context(patch.object(n1_timing.select, "kevent", lambda *a: SimpleNamespace(
+        ident=a[0], filter=a[1], flags=a[2], fflags=a[3], data=a[4]), create=True))
+    clocks = []
+    stack.enter_context(patch.object(n1_timing, "_uses_critical_timer", lambda clock: clocks.append(clock) or True))
+    stack.enter_context(patch.object(n1_timing.select, "kqueue", lambda: queues.append(
+        TimerQueue(clocks[-1], **options)) or queues[-1], create=True))
+    return stack, queues
+
+
+class SleepUntilTests(unittest.TestCase):
+    START = 1_800_000_000.0
+    # The fake-kqueue tests use a small epoch, so float resolution (about 1e-13 s) cannot fake an early wake.
+    FAKE_START = 1000.0
+    # 0.65-1.0 s phase waits, the 1 s sync gap, short remainders, and one that rounds to zero at this epoch.
+    WAITS = (0.65, 0.7, 0.8, 0.9, 1.0, 1.2, 0.0145, 0.002, 0.001, 0.0009, 2e-9)
+
+    def waits(self):
+        rng = random.Random(766)
+        return self.WAITS + tuple(rng.uniform(0, 1.2) for _ in range(200))
+
+    def overshoot(self, clock, wait, function=n1_timing.sleep_until):
+        deadline = clock.stamp().monotonic_after_s + wait
+        function(clock, deadline)
+        return clock.stamp().monotonic_after_s - deadline
+
+    def test_the_leeway_model_reproduces_the_e8858b3fd_no_go(self):
+        # RUN_STATE 766: every phase wait 7.09-7.17 ms late. A 10.1 ms cap gives 7.1 ms; 7 ms gives 4 ms.
+        for cap, late in ((0.0101, 0.0071), (0.007, 0.004)):
+            for wait in (0.65, 0.8, 1.0):
+                with self.subTest(cap=cap, wait=wait):
+                    over = self.overshoot(LeewayClock(self.START, host_leeway(cap)), wait, e8858b3fd_sleep_until)
+                    self.assertAlmostEqual(over, late, delta=1e-6)
+                    # The MBP's leeway puts every wait outside the 0-5 ms phase_wait bar.
+                    self.assertEqual(over > 0.005, cap > 0.008)
+
+    def test_one_registration_and_one_wait_cover_the_whole_remainder(self):
+        # 0.25 ms is the worst critical-timer lateness measured on the Air; 4.9 ms is just inside the bar.
+        for late in (0.0, 0.0001, 0.00025, 0.0049):
+            for wait in self.waits():
+                with self.subTest(late=late, wait=wait):
+                    clock = FakeClock(self.FAKE_START)
+                    stack, queues = fake_kqueue(late=lambda request, index, late=late: late)
+                    with stack:
+                        deadline = clock.stamp().monotonic_after_s + wait
+                        remaining = deadline - clock.stamp().monotonic_after_s
+                        n1_timing.sleep_until(clock, deadline)
+                    over = clock.stamp().monotonic_after_s - deadline
+                    (queue,) = queues
+                    self.assertTrue(queue.closed)
+                    if remaining <= 0:
+                        self.assertEqual(queue.calls, [])
+                        continue
+                    (arm, arm_count, arm_timeout), (wait_changes, wait_count, wait_timeout) = queue.calls
+                    (timer,) = arm
+                    # Registration only: zero output slots, no wait. Wait only: no changes, so no re-arm.
+                    self.assertEqual((arm_count, arm_timeout), (0, 0))
+                    self.assertEqual((wait_changes, wait_count, wait_timeout), (None, 1, None))
+                    self.assertEqual((timer.ident, timer.filter, timer.flags, timer.fflags),
+                                     (0, -7, 0x11, n1_timing._NOTE_NSECONDS | n1_timing._NOTE_CRITICAL))
+                    self.assertEqual(timer.fflags, 0x24)
+                    self.assertEqual(timer.data, max(1, math.ceil(remaining * 1e9)))
+                    self.assertGreaterEqual(over, 0.0)
+                    self.assertAlmostEqual(over, late, delta=2.5e-7)
+
+    def test_a_wait_that_ends_early_waits_again_for_the_remainder_and_never_returns_early(self):
+        for first in (0.4, 0.01, 1e-6):
+            for wait in (0.65, 1.0, 0.002):
+                with self.subTest(first=first, wait=wait):
+                    clock = FakeClock(self.FAKE_START)
+                    early = lambda request, index, first=first: -first * request if index == 0 else 0.0
+                    stack, queues = fake_kqueue(late=early)
+                    with stack:
+                        over = self.overshoot(clock, wait)
+                    self.assertGreaterEqual(over, 0.0)
+                    self.assertEqual(queues[0].waits, 2)
+                    self.assertEqual(len(queues[0].calls), 4)
+
+    def test_a_timer_that_keeps_ending_early_raises_after_max_timer_waits(self):
+        clock = FakeClock(self.FAKE_START)
+        stack, queues = fake_kqueue(late=lambda request, index: -0.5 * request)
+        with stack, self.assertRaises(n1_timing.TimerError):
+            n1_timing.sleep_until(clock, clock.stamp().monotonic_after_s + 0.65)
+        self.assertEqual(queues[0].waits, n1_timing.MAX_TIMER_WAITS)
+        self.assertTrue(queues[0].closed)
+
+    def test_a_refused_timer_raises_at_registration_and_is_never_retried(self):
+        for options, error in (({"refuse": True}, OSError), ({"error_at": "register"}, n1_timing.TimerError),
+                               ({"error_at": "wait"}, n1_timing.TimerError),
+                               ({"wrong_event": True}, n1_timing.TimerError)):
+            with self.subTest(**options):
+                clock = FakeClock(self.FAKE_START)
+                stack, queues = fake_kqueue(**options)
+                with stack, self.assertRaises(error):
+                    n1_timing.sleep_until(clock, clock.stamp().monotonic_after_s + 0.02)
+                (queue,) = queues
+                self.assertTrue(queue.closed)
+                self.assertEqual(len(queue.calls), 1 if "refuse" in options or options.get("error_at") == "register" else 2)
+
+    def test_the_phase_wait_and_sync_gap_meet_their_bars_with_one_wait_each(self):
+        mx = SimpleNamespace(argmax=lambda logprobs, axis: "token", eval=lambda *a: None,
+                             synchronize=lambda stream: None)
+        for late in (0.0, 0.00025):
+            for phase in n1_timing.PHASES:
+                with self.subTest(late=late, phase=phase):
+                    clock = FakeClock(self.FAKE_START)
+                    stack, queues = fake_kqueue(late=lambda request, index, late=late: late)
+                    with stack:
+                        reference = PhaseReference(self.FAKE_START - 0.5, 0.35, "projected_sampler_map", None, None)
+                        event = start_phase(clock, EdgeOptions("sync1000", phase), reference)
+                        stamps = {}
+                        sampler = n1_timing.SynchronizedSampler(
+                            None, mx, "stream", clock, 1000, lambda e: stamps.__setitem__(e.phase, e.metadata), lambda: 0)
+                        sampler("logprobs")
+                        sampler("logprobs")
+                    self.assertEqual([queue.waits for queue in queues], [1, 1])
+                    self.assertGreaterEqual(event.metadata["wait_overshoot_ms"], 0.0)
+                    self.assertLessEqual(event.metadata["wait_overshoot_ms"], 1.0)
+                    ordering = n1_leg_runtime._ordering(stamps)
+                    gap_ms = (ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"]) / 1e6
+                    self.assertGreaterEqual(gap_ms, 1000.0)
+                    self.assertLessEqual(gap_ms, 1001.0)
+
+    def test_any_other_clock_sleeps_the_whole_remainder_and_never_returns_early(self):
+        clock = LeewayClock(self.FAKE_START, lambda seconds: 0.0)
+        self.assertEqual(self.overshoot(clock, 0.8), 0.0)
+        self.assertEqual(len(clock.requests), 1)
+        self.assertAlmostEqual(clock.requests[0], 0.8, delta=1e-9)
+        rng = random.Random(1043)
+        for wait in self.waits():
+            with self.subTest(wait=wait):
+                clock = LeewayClock(self.START, lambda seconds: -rng.uniform(0, 0.9) * seconds)
+                self.assertGreaterEqual(self.overshoot(clock, wait), 0.0)
+
+    def test_only_the_real_system_clock_on_macos_waits_on_the_critical_timer(self):
+        waited = []
+
+        class Subclass(SystemClock):
+            pass
+
+        def timer(clock, deadline):
+            waited.append(deadline)
+            while clock.stamp().monotonic_after_s < deadline:
+                time.sleep(deadline - clock.stamp().monotonic_after_s)
+            return 1
+
+        with patch.object(n1_timing, "_timer_wait_until", timer):
+            for platform, clock, expected in (("darwin", SystemClock(), True), ("linux", SystemClock(), False),
+                                              ("darwin", Subclass(), False), ("darwin", FakeClock(5), False)):
+                with self.subTest(platform=platform, clock=type(clock).__name__), patch.object(
+                        n1_timing.sys, "platform", platform):
+                    waited.clear()
+                    deadline = clock.stamp().monotonic_after_s + 0.003
+                    n1_timing.sleep_until(clock, deadline)
+                    self.assertGreaterEqual(clock.stamp().monotonic_after_s, deadline)
+                    self.assertEqual(bool(waited), expected)
+
+    def test_the_preflight_timer_check_refuses_off_macos(self):
+        with patch.object(n1_timing.sys, "platform", "linux"), self.assertRaises(n1_timing.TimerError):
+            n1_timing.critical_timer_check(0.01)
+
+
+@unittest.skipUnless(sys.platform == "darwin", "the macOS kernel's kqueue timer")
+class CriticalTimerKernelTests(unittest.TestCase):
+    """The real kernel timer: refused registrations, signals during a wait, and CPU per wait."""
+
+    def test_a_timer_the_kernel_refuses_raises_at_once_without_spinning(self):
+        clock = SystemClock()
+        # Two time units at once (NOTE_SECONDS | NOTE_NSECONDS): xnu refuses the timer with EINVAL.
+        with patch.object(n1_timing, "_NOTE_NSECONDS", 0x5):
+            cpu = time.thread_time()
+            with self.assertRaises(OSError) as raised:
+                n1_timing.sleep_until(clock, clock.stamp().monotonic_after_s + 0.05)
+            cpu = time.thread_time() - cpu
+        self.assertEqual(raised.exception.errno, 22)
+        self.assertLess(cpu, 0.005)
+
+    def test_signals_during_a_wait_do_not_re_arm_the_timer(self):
+        import signal
+        import threading
+        clock = SystemClock()
+        fired = []
+        main = threading.main_thread().ident
+        if threading.get_ident() != main:
+            self.skipTest("signals reach only the main thread")
+        stop = threading.Event()
+
+        def sender():
+            for _ in range(4):
+                n1_timing.sleep_until(clock, clock.stamp().monotonic_after_s + 0.03)
+                if stop.is_set():
+                    return
+                signal.pthread_kill(main, signal.SIGALRM)
+
+        prior = signal.signal(signal.SIGALRM, lambda signum, frame: fired.append(signum))
+        thread = threading.Thread(target=sender)
+        try:
+            thread.start()
+            deadline = clock.stamp().monotonic_after_s + 0.15
+            waits = n1_timing._timer_wait_until(clock, deadline)
+            late_ms = (clock.stamp().monotonic_after_s - deadline) * 1000
+        finally:
+            stop.set()
+            thread.join()
+            signal.signal(signal.SIGALRM, prior)
+        self.assertGreaterEqual(len(fired), 2)
+        self.assertEqual(waits, 1)
+        # A re-armed relative timer would end about 4 x 30 ms late; the bar is 0-5 ms.
+        self.assertGreaterEqual(late_ms, 0.0)
+        self.assertLessEqual(late_ms, 5.0)
+
+    def test_one_wait_blocks_once_and_uses_little_cpu(self):
+        import resource
+        clock = SystemClock()
+        before = resource.getrusage(resource.RUSAGE_SELF)
+        deadline = clock.stamp().monotonic_after_s + 0.3
+        waits = n1_timing._timer_wait_until(clock, deadline)
+        after = resource.getrusage(resource.RUSAGE_SELF)
+        cpu = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
+        self.assertEqual(waits, 1)
+        self.assertGreaterEqual(clock.stamp().monotonic_after_s, deadline)
+        # A busy wait would spend about 300 ms; one blocking wait spends well under 5 ms.
+        self.assertLess(cpu, 0.005)
+
+    def test_the_preflight_timer_check_passes_here(self):
+        result = n1_timing.critical_timer_check(0.3)
+        self.assertEqual((result["ok"], result["waits"]), (True, 1))
+        self.assertEqual(result["refused_timer"], "OSError errno 22")
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.environ.get("JOULEWISE_N1_REAL_CLOCK") == "1",
+                     "real-clock timing on macOS only; set JOULEWISE_N1_REAL_CLOCK=1 (A3 run report evidence)")
+class RealClockTests(unittest.TestCase):
+    """The real SystemClock, the real start_phase and SynchronizedSampler, and an mx stand-in.
+
+    JOULEWISE_N1_REAL_CLOCK_OUT names a JSON file for the run report's evidence.
+    """
+
+    def test_phase_waits_and_sync_gaps_meet_the_smoke_bars_on_the_real_clock(self):
+        import resource
+        clock = SystemClock()
+        mx = SimpleNamespace(argmax=lambda logprobs, axis: "token", eval=lambda *a: None,
+                             synchronize=lambda stream: None)
+        waits, gaps = [], []
+        rng = random.Random(1000)
+        for index in range(120):
+            now = clock.stamp().epoch_s
+            # A 0.35 s grid puts every target 0.65-1.0 s after the quiet start.
+            reference = PhaseReference(now - rng.uniform(0, 10), 0.35, "projected_sampler_map", None, None)
+            before = resource.getrusage(resource.RUSAGE_SELF)
+            event = start_phase(clock, EdgeOptions("sync1000", n1_timing.PHASES[index % 4]), reference)
+            after = resource.getrusage(resource.RUSAGE_SELF)
+            waits.append({"wait_s": event.metadata["target_epoch_s"] - event.metadata["quiet_start_s"],
+                          "overshoot_ms": event.metadata["wait_overshoot_ms"],
+                          "cpu_us": ((after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)) * 1e6})
+        for _ in range(24):
+            stamps = {}
+            sampler = n1_timing.SynchronizedSampler(
+                None, mx, "stream", clock, 1000, lambda e: stamps.__setitem__(e.phase, e.metadata), lambda: 0)
+            sampler("logprobs")
+            sampler("logprobs")
+            ordering = n1_leg_runtime._ordering(stamps)
+            gaps.append((ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"]) / 1e6)
+        evidence = {
+            "platform": sys.platform, "python": sys.version.split()[0], "pid": os.getpid(),
+            "thread_qos": _thread_qos(), "waits": waits, "sync1000_gaps_ms": gaps,
+            "max_wait_overshoot_ms": max(item["overshoot_ms"] for item in waits),
+            "min_wait_overshoot_ms": min(item["overshoot_ms"] for item in waits),
+            "sync1000_gap_range_ms": [min(gaps), max(gaps)],
+            "median_cpu_us_per_phase_wait": median(item["cpu_us"] for item in waits),
+        }
+        if os.environ.get("JOULEWISE_N1_REAL_CLOCK_OUT"):
+            Path(os.environ["JOULEWISE_N1_REAL_CLOCK_OUT"]).write_text(json.dumps(evidence, indent=1) + "\n")
+        self.assertTrue(all(0.65 <= item["wait_s"] <= 1.0 for item in waits))
+        for item in waits:
+            self.assertGreaterEqual(item["overshoot_ms"], 0.0)
+            self.assertLessEqual(item["overshoot_ms"], 5.0)  # phase_wait: 0-5 ms (§10)
+        for gap in gaps:
+            self.assertLessEqual(abs(gap - 1000), 5.0)  # sync1000: 1000 ± 5 ms (§10)
+
+
+def _thread_qos():
+    """Name the calling thread's QoS class (macOS), for the real-clock evidence."""
+    import ctypes
+    import ctypes.util
+    libc = ctypes.CDLL(ctypes.util.find_library("c"))
+    libc.pthread_self.restype = ctypes.c_void_p
+    qos, relative = ctypes.c_uint(), ctypes.c_int()
+    libc.pthread_get_qos_class_np(ctypes.c_void_p(libc.pthread_self()), ctypes.byref(qos), ctypes.byref(relative))
+    return {0x21: "user-interactive", 0x19: "user-initiated", 0x15: "default", 0x11: "utility",
+            0x09: "background", 0x00: "unspecified"}.get(qos.value, hex(qos.value))
 
 
 class LegTests(unittest.TestCase):

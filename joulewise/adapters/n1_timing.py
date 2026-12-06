@@ -6,9 +6,11 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 import math
 import random
+import select
+import sys
 from typing import Any
 
-from joulewise.clock import Clock, ClockStamp
+from joulewise.clock import Clock, ClockStamp, SystemClock
 from joulewise.interfaces import RuntimeEvent
 
 
@@ -16,6 +18,12 @@ ARMS = {"native": 0, "sync0": 0, "sync1000": 1000}
 PHASES = (0.0, 0.25, 0.5, 0.75)
 QUIET_WAIT_S = 0.65
 QUIET_RECORD_MIN = 3
+# xnu <sys/event.h>: EVFILT_TIMER data in nanoseconds, and a timer that requests minimal coalescing.
+_NOTE_NSECONDS = 0x00000004
+_NOTE_CRITICAL = 0x00000020
+# One wait normally reaches the deadline. A wait that ends early is repeated for the remainder; more
+# than this many waits in one sleep_until is a timer fault, raised rather than retried.
+MAX_TIMER_WAITS = 4
 
 
 @dataclass(frozen=True)
@@ -38,13 +46,108 @@ def witness(name: str, stamp: ClockStamp, **metadata: Any) -> RuntimeEvent:
     return RuntimeEvent(stamp.epoch_s, "n1_timing", name, name, asdict(stamp) | metadata)
 
 
+class TimerError(RuntimeError):
+    """The kernel refused or mis-delivered the wait timer. Raised, never retried (fail closed)."""
+
+
+def _timer_events(events: list[Any]) -> list[Any]:
+    for event in events:
+        if event.flags & select.KQ_EV_ERROR:
+            raise TimerError(f"kqueue timer error, errno {event.data}")
+    return events
+
+
+def _critical_wait(queue: Any, seconds: float) -> None:
+    """Arm one one-shot NOTE_CRITICAL timer for ``seconds`` on ``queue``, then block once until it fires.
+
+    An ordinary sleep wakes late by its coalescing leeway, which grows with the thread's QoS tier:
+    about 10 ms on the S0 leg's 0.65-1 s waits (RUN_STATE 766), and up to 150 ms under a utility QoS
+    clamp. NOTE_CRITICAL requests minimal coalescing for this timer.
+
+    Registration and waiting are separate calls. The registration asks for zero output events, so
+    the kernel reports a refused timer as that call's error (an OSError, raised here) or as an
+    EV_ERROR event (raised as TimerError). The wait passes no changes, so when a signal interrupts
+    it, CPython's retry (PEP 475) waits again on the timer already armed and never re-arms it.
+    """
+    timer = select.kevent(0, select.KQ_FILTER_TIMER, select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                          _NOTE_NSECONDS | _NOTE_CRITICAL, max(1, math.ceil(seconds * 1e9)))
+    _timer_events(queue.control([timer], 0, 0))
+    fired = _timer_events(queue.control(None, 1, None))
+    if len(fired) != 1 or fired[0].ident != 0 or fired[0].filter != select.KQ_FILTER_TIMER:
+        raise TimerError(f"kqueue wait returned {fired!r}, not its one-shot timer")
+
+
+def _uses_critical_timer(clock: Clock) -> bool:
+    return type(clock) is SystemClock and sys.platform == "darwin"
+
+
+def _timer_wait_until(clock: Clock, deadline: float) -> int:
+    """Wait on one private kqueue until the monotonic ``deadline``; return the number of waits."""
+    queue = select.kqueue()
+    try:
+        waits = 0
+        while (remaining := deadline - clock.stamp().monotonic_after_s) > 0:
+            if waits == MAX_TIMER_WAITS:
+                raise TimerError(f"{waits} timer waits ended before the deadline")
+            _critical_wait(queue, remaining)
+            waits += 1
+        return waits
+    finally:
+        queue.close()
+
+
 def sleep_until(clock: Clock, deadline: float) -> None:
-    """Leave a short margin for host timer coalescing without spinning."""
-    remaining = deadline - clock.stamp().monotonic_after_s
-    if remaining > 0.003:
-        clock.sleep(remaining - 0.003)
+    """Block, without spinning, until the clock's monotonic reading reaches ``deadline``.
+
+    On macOS the real ``SystemClock`` arms one critical kqueue timer for the whole remaining time
+    and blocks once until it fires, so the thread wakes once per wait. The monotonic clock is then
+    rechecked. A wait that ended early waits again for the remainder on the same queue, at most
+    ``MAX_TIMER_WAITS`` waits in all. A timer the kernel refuses raises at once. Any other clock
+    sleeps the whole remainder with its own ``sleep`` and rechecks. Neither path returns early.
+    """
+    if _uses_critical_timer(clock):
+        _timer_wait_until(clock, deadline)
+        return
     while (remaining := deadline - clock.stamp().monotonic_after_s) > 0:
-        clock.sleep(min(0.0005, remaining))
+        clock.sleep(remaining)
+
+
+def critical_timer_check(seconds: float = QUIET_WAIT_S) -> dict[str, Any]:
+    """Check this interpreter and kernel before the first N1 wait (for the S0 item's Preflight).
+
+    It requires the kqueue timer API on macOS, and one real wait of ``seconds`` on the real
+    ``SystemClock`` that takes exactly one timer wait and ends 0-5 ms late (the phase_wait bar). It
+    also requires that a timer the kernel must refuse (two time units at once) raises at
+    registration. Any failure raises ``TimerError`` or ``OSError``.
+    """
+    clock = SystemClock()
+    if not _uses_critical_timer(clock):
+        raise TimerError(f"the critical timer applies only on macOS, not {sys.platform}")
+    missing = [name for name in ("kqueue", "kevent", "KQ_FILTER_TIMER", "KQ_EV_ADD", "KQ_EV_ONESHOT",
+                                 "KQ_EV_ERROR") if not hasattr(select, name)]
+    if missing:
+        raise TimerError(f"select lacks {missing}")
+    deadline = clock.stamp().monotonic_after_s + seconds
+    waits = _timer_wait_until(clock, deadline)
+    late_ms = (clock.stamp().monotonic_after_s - deadline) * 1000
+    if waits != 1 or not 0 <= late_ms <= 5:
+        raise TimerError(f"{waits} timer waits, {late_ms:.3f} ms late")
+    queue = select.kqueue()
+    try:
+        bad = select.kevent(0, select.KQ_FILTER_TIMER, select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                            0x00000001 | _NOTE_NSECONDS | _NOTE_CRITICAL, 1_000_000)
+        try:
+            accepted = _timer_events(queue.control([bad], 0, 0))
+        except OSError as error:
+            refused = f"OSError errno {error.errno}"
+        except TimerError as error:
+            refused = str(error)
+        else:
+            raise TimerError(f"the kernel accepted a timer with two time units: {accepted!r}")
+    finally:
+        queue.close()
+    return {"python": sys.version.split()[0], "platform": sys.platform, "waits": waits,
+            "late_ms": round(late_ms, 3), "refused_timer": refused, "ok": True}
 
 
 def start_phase(
