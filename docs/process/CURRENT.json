@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "An N1 S0 re-issue item on main (supersedes 755) and its arm, or after 20:45:00 PST a kit 34 L007-L009 issue item. Next disk-offload candidate: cq-f2-stab-33-l004-l005-l006-a1. Check template for kit 34 spans: f2stab34c-check-template-94411626/ (copy to f2stab34c-check-NEWACT/, sed NEWACT).",
+  "next_observable": "/Users/edr/campaign-out/n1-edge-v1-a2/cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 after kit 34 L004-L006 a1's Check, about 18:50-20:20 Sat, armed by 22:37:10 and within 600 s of T0; kit 8bca3fb8; worst close T0+9,510 s, fence T0+10,970 s). After the fence pid is gone: the S0 Check record with RECEIPT_ENV_PREFLIGHT_RC0_BEFORE_SOAK=yes, ARMED_AT < RECEIPT_AT < CHECKED_AT, the gate output, S0_GO or S0_NO_GO, and CHECK_DONE. On S0_GO and FREEZE_OK: S1 at the first legal band T0 on or after Sun 12-06 (planned 02:35, arm by 10:40:00; kit cb9041a0; worst close T0+41,310 s, fence T0+42,770 s), then its Check record.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 764,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 763,
@@ -18,12 +24,6 @@
       "expires_epoch_s": null,
       "item": 761,
       "owner": "lead",
-      "status": "ISSUED"
-    },
-    {
-      "expires_epoch_s": null,
-      "item": 755,
-      "owner": "magistrate",
       "status": "ISSUED"
     },
     {
@@ -437,11 +437,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "763",
-  "source_item_heading_date": "2026-12-05",
+  "source_item": "764",
+  "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1796532300,
+    "deadline_epoch_s": 1796539030,
     "observable": "none",
-    "on_early_or_refused": "Item 762 holds the MBP unarmed for N1 S0's A2 re-issue. If a lead item superseding 755 is on main, follow it (N1 S0 first; kit 34 L007-L009 after S0's Check). If none is on main by 20:45:00 PST Sat, the reservation lapses: issue kit 34 L007-L009 (fillers-w3 queues-3leg/f2-stab-34-l007-l008-l009.json; README line 1071, sha 4e73b4d2...6210) from f2stab34c-94411626/ (copy, change OUT to cq-f2-stab-34-l007-l008-l009-a1, queue and times) at the next legal pin-A t0 with the fence clear of every 02:00-02:35 band. No OOS power capture before 18:43:40 PST (item 761), and none until a lead item issues it."
+    "on_early_or_refused": "Read the verdict first. Any N1_STOP line, campaign launch refused or LAUNCH_RC not 0, digest mismatch, S0_NO_GO, a receipt that is not rc 0 and non-mock, RECEIPT_ENV_PREFLIGHT_RC0_BEFORE_SOAK=no, RECEIPT_ABSENT or ROWS_ABSENT: relay the exact lines and _RC, launch nothing further for N1, keep every N1 file under /Users/edr/campaign-out/n1-edge-v1-a2 and the clone /Users/edr/code/jw-wt/n1-edge-e8858b3f, mail Ed; the single S0 retry (unused, A2) only after a dated lead disposition (registration section 10). An arm stop at plan or operational-cutoff for the band alone, or at T0-older-than-600s, armed nothing: re-census and rerun the arm in a legal window. SPAN_RUNNING: wait. If S0 cannot arm by 22:37:10 Sat, its next window is T0 from 02:35:00 Sun, arm by 10:40:00. S1 goes at the first legal band T0 on or after 2026-12-06 after S0's GO, S0's Check and the freeze check (FREEZE_OK; needs PR #1043 on main). S0 takes the first unarmed gap after kit 34 L004-L006 attempt 1's Check (item 760); if that attempt has not armed, do not arm it: S0 takes the gap and kit 34 L004-L006 follows after S0's Check. Kit 34 L007-L009 and the rest of the filler ladder wait behind N1 (RL-238 decision 10, RL-245 section 4). Item 755's attempt under /Users/edr/campaign-out/n1-edge-v1 and the clone /Users/edr/code/jw-wt/n1-edge-48ad76d3 stay untouched (A2 ruling 4)."
   }
 }
