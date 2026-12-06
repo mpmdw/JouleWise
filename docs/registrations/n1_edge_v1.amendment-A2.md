@@ -56,7 +56,7 @@ The two S0 attempts are therefore named by root and pin: `n1-edge-v1/cq-n1-edge-
 **Conditions for re-issuing S0.** S0 runs again as a fresh smoke under this amendment once all of these hold:
 1. The pin contains both PR #1041 changes (`e8858b3fd` does).
 2. The freeze, the five kits and the queue are regenerated at the pin (above).
-3. A synthetic end-to-end S0 has passed at the pin through the S0 item's own Arm block, with the launchd bootstrap stubbed and stand-ins only for hardware, the meter, weights and MLX, to the registered gate's GO. The result is recorded in `docs/run_reports/2026-12-05-n1-a2-reissue.md`.
+3. A synthetic end-to-end S0 has passed at the pin through the S0 item's own Arm block, to the registered gate's GO. The permitted stand-ins are: hardware, the meter, weights and MLX; the launchd bootstrap and bootout; the host's process observation (the agent census and the Arm block's `ps`); the volume census; and Spotlight's STOP/CONT, no-oped so a shared machine's Spotlight is not frozen. Everything else runs as committed at the pin. The result is recorded in `docs/run_reports/2026-12-05-n1-a2-reissue.md`.
 4. The S0 run sheet checks that the receipt's `environment_preflight` step has rc 0, was admitted, and comes before `soak`, and S0's GO requires it.
 
 The registration file (`docs/registrations/n1_edge_v1.md`) and the frozen analysis are not edited. This file is the dated record that §12 asks for.
