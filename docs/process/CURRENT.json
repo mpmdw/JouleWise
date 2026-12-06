@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt with LAUNCH_RC=0 and an attempt directory /Users/edr/campaign-out/f2-stab-34/cq-f2-stab-34-l007-l008-l009-a1 (t0 from 19:58 Sat, worst case 11,250 s, fence 12,710 s, all before 02:00 Sun). After the fence pid is gone the next activation runs the kit 34 Check from the template at /Users/edr/night-custody/magistrate/f2stab34d-check-template-995950b9/ (span f2-stab-34-l007-l008-l009) and relays every line; then the next pin-A filler (kit 35 L001-L003 or the ladder's next unrun position) from 02:35 Sun, unless a lead item re-issues N1 S0 first.",
+  "next_observable": "run-out.txt with LAUNCH_RC=0 and an attempt directory /Users/edr/campaign-out/f2-stab-34/cq-f2-stab-34-l010-l011-l012-a1 (t0 from 21:55 Sat, worst case 11,250 s, fence 12,710 s, all before 02:00 Sun). After the fence pid is gone the next activation runs the kit 34 Check from /Users/edr/night-custody/magistrate/f2stab34d-check-cb4026b6/ with OUT, LEGS (L010,L011,L012) and spans.py's leg tuple changed to this span, plus offload-run.sh/offload.sh with the plan id changed, and relays every line; then the next pin-A filler (kit 35 L001-L003, item 536: lowest kit with unrun positions once kit 34 is complete) from 02:35 Sun, unless a lead item re-issues N1 S0 first.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 766,
+      "item": 767,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -431,11 +431,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "766",
+  "source_item": "767",
   "source_item_heading_date": "2026-12-05",
   "wait": {
     "deadline_epoch_s": 1796538480,
     "observable": "none",
-    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab34d-8442351c/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 22:24 Sat, MAINTENANCE marker, a loaded night/align-r0 label, or a failed precondition under set -e): nothing armed, attempt unspent; the next pin-A three-leg filler slot is after 02:35 Sun (item 463 ARG rules). LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: launch nothing for N1 until the lead dispositions S0_NO_GO (item 766); the single §10 retry is NOT the right slot for a systematic bar miss (see item 766), so S1 does not go at 02:35 Sun."
+    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab34e-cb4026b6/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 22:24 Sat, MAINTENANCE marker, a loaded night/align-r0 label, or a failed precondition under set -e): nothing armed, attempt unspent; kit 34 L010-L012 takes the next pin-A three-leg filler slot after 02:35 Sun (item 463 ARG rules; t0 02:35:00-10:50:00 with ARG 02:00-02:35, re-stage NOT_BEFORE and the t0 assert window). LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: launch nothing for N1 until the lead dispositions S0_NO_GO (item 766); S1 does not go at 02:35 Sun."
   }
 }
