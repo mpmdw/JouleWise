@@ -704,6 +704,8 @@
     "tests.test_neg8_survivors": 156.38,
     "tests.test_n1_edge_harness": 1.5,
     "tests.test_n1_edge_inputs": 0.008,
+    "tests.test_n1_environment_preflight": 1.5,
+    "tests.test_n1_soak_imports": 1.5,
     "tests.test_network_time_off": 0.272,
     "tests.test_night_agent_install": 568.336,
     "tests.test_night_gate": 0.624,
