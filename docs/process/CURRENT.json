@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "cq-n1-edge-smoke-a1.arm.txt under /Users/edr/campaign-out/n1-edge-v1-a2 with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 = census epoch from 18:40:00 Sat; kit 8bca3fb8; expected close T0+5,550 s, worst T0+9,510 s, fence T0+10,970 s). After the fence pid is gone, the next activation runs item 764's Check block (n1s0a2-995950b9/check.sh, SPAN n1-edge-smoke) and relays every line; S0_GO or S0_NO_GO goes to Ed by mail. Then, with S0's Check done: kit 34 L007-L009 (staged at f2stab34d-995950b9/, queue sha 4e73b4d2...6210 copied; change NOT_BEFORE, the t0 assert window and the run-block header to the new gap) only with a fence that ends before 02:35:00 Sun; the S1 freeze check, preflight and census from 02:35:00 Sun under item 764 once S0_GO.",
+  "next_observable": "run-out.txt with LAUNCH_RC=0 and an attempt directory /Users/edr/campaign-out/f2-stab-34/cq-f2-stab-34-l007-l008-l009-a1 (t0 from 19:58 Sat, worst case 11,250 s, fence 12,710 s, all before 02:00 Sun). After the fence pid is gone the next activation runs the kit 34 Check from the template at /Users/edr/night-custody/magistrate/f2stab34d-check-template-995950b9/ (span f2-stab-34-l007-l008-l009) and relays every line; then the next pin-A filler (kit 35 L001-L003 or the ladder's next unrun position) from 02:35 Sun, unless a lead item re-issues N1 S0 first.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 765,
+      "item": 766,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -431,11 +431,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "765",
+  "source_item": "766",
   "source_item_heading_date": "2026-12-05",
   "wait": {
-    "deadline_epoch_s": 1796539030,
+    "deadline_epoch_s": 1796538480,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first: /Users/edr/night-custody/magistrate/n1s0a2-995950b9/census-arm-out.txt and /Users/edr/campaign-out/n1-edge-v1-a2/cq-n1-edge-smoke-a1.arm.txt. If census-arm-out.txt has no ARM_RC line (WAIT/STOP before the arm: not quiet by 22:26 Sat, a MAINTENANCE marker, a loaded night/align-r0 label), nothing armed: S0 takes its next window under item 764 (T0 from 02:35:00 Sun, arm by 10:40:00) with a fresh census and the same arm block (CENSUS_EPOCH and CLAUDE_PID only). An arm stop at plan or operational-cutoff for the band alone, T0-older-than-600s or \"deadline cannot fit\" armed nothing: re-census and rerun in a legal window (item 764 Refusals). Any other N1_STOP, LAUNCH_RC not 0 or digest mismatch: relay the exact lines, launch nothing further for N1, keep every N1 file, mail Ed (item 764). Item 755's root /Users/edr/campaign-out/n1-edge-v1 and clone n1-edge-48ad76d3 stay untouched."
+    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab34d-8442351c/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 22:24 Sat, MAINTENANCE marker, a loaded night/align-r0 label, or a failed precondition under set -e): nothing armed, attempt unspent; the next pin-A three-leg filler slot is after 02:35 Sun (item 463 ARG rules). LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: launch nothing for N1 until the lead dispositions S0_NO_GO (item 766); the single §10 retry is NOT the right slot for a systematic bar miss (see item 766), so S1 does not go at 02:35 Sun."
   }
 }
