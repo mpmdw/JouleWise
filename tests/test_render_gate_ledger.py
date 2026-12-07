@@ -295,6 +295,83 @@ class RenderGateLedgerTests(unittest.TestCase):
                                    [review + "\n```text\nVERDICT: HOLD\n```\n", remaining])
         self.assert_checked(result, head)
 
+    def test_markdown_head_conflict_refuses_across_prose(self) -> None:
+        repo, reviewed = self.synthetic_checkout()
+        git(repo, "commit", "--allow-empty", "-qm", "Unreviewed follow-up")
+        head = git(repo, "rev-parse", "HEAD")
+        decision = f"# Review decision\n\nACCEPT\nSeat: Sol\nRound: 3\nPR: #123\nReviewed head: {head}\n"
+        note = ("\nCorrection to this same round: I copied the PR head above by mistake. "
+                "My acceptance applies only to the commit below.\n\n")
+        remaining = self.record(head, seat="other gates", evidence={str(row): head for row in (2, 3, 4, 5)})
+        self.assert_checked(self.run_renderer(repo, 123, head, IMPACT, [decision, remaining]), head)
+        self.assert_refuses(self.run_renderer(repo, 123, head, IMPACT,
+                                             [decision.replace(head, reviewed), remaining]),
+                            "Sol round 3", "stale verdict", reviewed, head)
+        for separator in ("", note):
+            with self.subTest(prose=bool(separator)):
+                conflict = decision + separator + f"Reviewed head: {reviewed}\n"
+                self.assert_refuses(self.run_renderer(repo, 123, head, IMPACT, [conflict, remaining]),
+                                    "Sol round 3", "duplicate fields head_sha", reviewed, head)
+        repeated = decision + f"\nNotes\n\nReviewed head: {head}\n"
+        self.assert_refuses(self.run_renderer(repo, 123, head, IMPACT, [repeated, remaining]),
+                            "Sol round 3", "duplicate fields head_sha", head)
+        alternate = decision + f"\nNotes\n\n> **Head SHA**: {reviewed}\n"
+        self.assert_refuses(self.run_renderer(repo, 123, head, IMPACT, [alternate, remaining]),
+                            "Sol round 3", "duplicate fields head_sha", reviewed, head)
+
+    def test_local_only_commit_is_unavailable_in_pr_preview(self) -> None:
+        repo, head = self.synthetic_checkout()
+        git(repo, "switch", "-qc", "scratch-review")
+        (repo / "receipt.md").write_text("Recorded synthetic review.\n", encoding="utf-8")
+        git(repo, "add", "receipt.md")
+        git(repo, "commit", "-qm", "Record review on a local branch")
+        local = git(repo, "rev-parse", "HEAD")
+        git(repo, "checkout", "--quiet", "--detach", head)
+        record = self.record(head)
+        record["evidence"]["1"] = local
+        self.assert_refuses(self.run_renderer(repo, 123, head, IMPACT, [record]), "row 1", local)
+
+    def test_working_copy_replacement_cannot_repair_committed_broken_link(self) -> None:
+        repo, _ = self.synthetic_checkout()
+        evidence = repo / "review.md"
+        evidence.symlink_to("old-review.md")
+        git(repo, "add", evidence.name)
+        git(repo, "commit", "-qm", "Record a broken review link")
+        head = git(repo, "rev-parse", "HEAD")
+        evidence.unlink()
+        evidence.write_text("Local replacement.\n", encoding="utf-8")
+        record = self.record(head)
+        record["evidence"]["1"] = evidence.name
+        self.assert_refuses(self.run_renderer(repo, 123, head, IMPACT, [record]), "row 1", evidence.name)
+
+    def test_pr_checkout_preserves_committed_links_and_ancestor_evidence(self) -> None:
+        repo, ancestor = self.synthetic_checkout()
+        target = repo / "review | evidence.md"
+        evidence = repo / "review.md"
+        evidence.symlink_to(target.name)
+        git(repo, "add", evidence.name)
+        git(repo, "commit", "-qm", "Record the review link")
+        head = git(repo, "rev-parse", "HEAD")
+        target.unlink()
+        record = self.record(head)
+        record["evidence"].update({"1": evidence.name, "2": ancestor[:10]})
+        result = self.run_renderer(repo, 123, head, IMPACT, [record])
+        self.assert_checked(result, head)
+        self.assertIn(f"RUN {evidence.name}", result.stdout)
+        self.assertIn(f"RUN {ancestor} |", result.stdout)
+
+    def test_blob_id_refusal_never_reads_the_object(self) -> None:
+        repo, head = self.synthetic_checkout()
+        oid = git(repo, "rev-parse", f"{head}:review | evidence.md")
+        blob = repo / ".git" / "objects" / oid[:2] / oid[2:]
+        self.assertTrue(blob.is_file())
+        record = self.record(head)
+        record["evidence"]["1"] = oid
+        os.utime(blob, ns=(1_000_000_000_000_000_000, blob.stat().st_mtime_ns))
+        before = blob.stat().st_atime_ns
+        self.assert_refuses(self.run_renderer(repo, 123, head, IMPACT, [record]), "row 1", oid)
+        self.assertEqual(blob.stat().st_atime_ns, before)
+
     def test_sparse_evidence_refusal_does_not_fetch_its_blob(self) -> None:
         origin, head = self.synthetic_checkout()
         git(origin, "config", "uploadpack.allowFilter", "true")

@@ -16,10 +16,12 @@ ACCEPT_WITH_NITS, PASS and PASS_WITH_DISCLOSURES. The PR supplies Tier and
 Impact. A Markdown review can supply row 1 with a decision and explicit Seat,
 Round, PR, and Reviewed head fields together at the start of the document.
 An optional Review decision or Verdict heading can precede the plain-text
-fields. The reviewed commit is the evidence reference.
+fields. Each verdict declares exactly one reviewed head. The reviewed commit
+is the evidence reference.
 
-The checkout must be at the PR head and have its checker blob available
-locally. The preview runs that committed checker. Stdout is the replacement
+The source checkout must be at the PR head. The committed checker and cited
+files are checked out selectively in a private, detached repository. Commit
+evidence must be reachable from the PR head. Stdout is the replacement
 ledger heading and table. If the checker finds only Impact statement defects,
 stdout still carries the preview and the command exits nonzero. Stderr carries
 the checker's result.
@@ -31,7 +33,9 @@ import argparse
 import json
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,6 +56,10 @@ MARKDOWN_FIELDS = {"PR": "pr", "Seat": "seat", "Round": "round",
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")
 MARKDOWN_LINE = re.compile(r" {0,3}([^\s<>`][^<>`]*)")
 MARKDOWN_TITLE = re.compile(r"#{1,6} (?:Review decision|Verdict)", re.IGNORECASE)
+MARKDOWN_HEAD_FIELD = re.compile(
+    r"[ \t]*(?:[>+*-][ \t]*)*(?:Reviewed[ \t]+(?:head|commit)|head(?:[ _-]sha)?)"
+    r"[ \t]*(?:\*\*)?:[ \t]*(.*)", re.IGNORECASE,
+)
 BARE_DECISION = re.compile(r"[A-Z][A-Z_]+")
 NA_TEXTS = frozenset(("N/A (light tier)", "N/A (docs only)",
                       "N/A (no measurement, calibration or claim code)"))
@@ -66,8 +74,8 @@ class Refusal(ValueError):
     pass
 
 
-def command(root: Path, *argv: str) -> str:
-    result = subprocess.run(argv, cwd=root, capture_output=True, text=True)
+def command(root: Path, *argv: str, env: dict[str, str] | None = None, input: str | None = None) -> str:
+    result = subprocess.run(argv, cwd=root, capture_output=True, text=True, env=env, input=input)
     if result.returncode:
         raise Refusal(f"{' '.join(argv[:3])} failed: {result.stderr.strip()}")
     return result.stdout
@@ -100,7 +108,8 @@ def parse_record(text: str) -> object:
         return json.loads(text, object_pairs_hook=unique_fields)
     fields: list[tuple[str, object]] = []
     title_seen = False
-    for raw_line in text.split("\n"):
+    lines = text.split("\n")
+    for raw_line in lines:
         if not raw_line.strip():
             continue
         match = MARKDOWN_LINE.fullmatch(raw_line.rstrip())
@@ -121,6 +130,12 @@ def parse_record(text: str) -> object:
     if not fields:
         raise Refusal("expected a JSON verdict or a Markdown review with explicit metadata")
     record = unique_fields(fields)
+    heads = [match.group(1).strip() for line in lines if (match := MARKDOWN_HEAD_FIELD.fullmatch(line))]
+    source = f"{record.get('seat', 'record')} round {record.get('round', '?')}"
+    if len(heads) > 1:
+        raise Refusal(f"{source}: duplicate fields head_sha; recorded heads {heads!r}")
+    if heads and "head_sha" not in record:
+        raise Refusal(f"{source}: reviewed head {heads[0]!r} is outside the declaration block")
     for field in ("pr", "round"):
         value = str(record.get(field, ""))
         if field == "pr":
@@ -202,41 +217,66 @@ def read_evidence(root: Path, number: int, head: str, files: list[Path]) -> dict
     return rows
 
 
-def is_local_commit(root: Path, reference: str) -> bool:
-    if not SHA.fullmatch(reference):
-        return False
-    return subprocess.run(["git", "--no-lazy-fetch", "cat-file", "-e", f"{reference}^{{commit}}"],
-                          cwd=root, capture_output=True).returncode == 0
+def tree_file(git, head: str, path: str) -> tuple[str, str] | None:
+    entry = git("--literal-pathspecs", "ls-tree", "--full-tree", "-z", head, "--", path)
+    metadata, _, entry_name = entry.removesuffix("\0").partition("\t")
+    if entry_name == path:
+        mode, kind, oid = metadata.split()
+        if kind == "blob":
+            return mode, oid
+    return None
 
 
-def check_evidence_path(root: Path, head: str, key: int, reference: str) -> None:
+def evidence_paths(git, head: str, key: int, reference: str) -> set[str]:
     path = PurePosixPath(reference)
     if (path.is_absolute() or reference.startswith("~") or ".." in path.parts
             or any(char in reference for char in (":", "#", "`"))):
         raise Refusal(f"row {key}: invalid evidence path {reference!r}")
-    resolved = (root / path).resolve()
-    if not resolved.is_relative_to(root):
-        raise Refusal(f"row {key}: evidence path leaves the checkout: {reference}")
-    for name in {path.as_posix(), resolved.relative_to(root).as_posix()}:
-        entry = command(root, "git", "--no-lazy-fetch", "--literal-pathspecs", "ls-tree",
-                        "--full-tree", "-z", head, "--", name)
-        metadata, _, entry_name = entry.removesuffix("\0").partition("\t")
-        if entry_name != name or metadata.split()[1:2] != ["blob"]:
-            raise Refusal(f"row {key}: evidence file is absent at {head}: {reference}")
+    names: set[str] = set()
+    name = path.as_posix()
+    while name not in names:
+        names.add(name)
+        entry = tree_file(git, head, name)
+        if entry is None:
+            detail = "; reference is also not a commit reachable from the PR head" if SHA.fullmatch(reference) else ""
+            raise Refusal(f"row {key}: evidence file is absent at {head}: {reference}{detail}")
+        mode, oid = entry
+        if mode in ("100644", "100755"):
+            return names
+        if mode != "120000":
+            break
+        # The tree mode identifies this blob as the committed link target.
+        target = git("cat-file", "blob", oid)
+        name = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+        if not target.isprintable() or name in (".", "..") or name.startswith(("/", "../")):
+            raise Refusal(f"row {key}: invalid committed link target for {reference} at {head}")
+    raise Refusal(f"row {key}: evidence does not resolve to a committed file at {head}: {reference}")
 
 
-def render(root: Path, head: str, rows: dict[int, str]) -> str:
+def render(git, head: str, rows: dict[int, str]) -> tuple[str, set[str]]:
     lines = [LEDGER_HEADING, "", "| # | Gate | Evidence |", "| --- | --- | --- |"]
+    commits = git("rev-list", head).splitlines()
+    paths: set[str] = set()
     for key, label in enumerate(ROW_LABELS, 1):
         reference = rows[key]
         if reference in NA_TEXTS:
             evidence = reference
         else:
-            if not is_local_commit(root, reference):
-                check_evidence_path(root, head, key, reference)
+            sha = SHA.fullmatch(reference)
+            matches = [commit for commit in commits if commit.startswith(reference.lower())] if sha else []
+            if matches:
+                if len(matches) != 1 or (
+                    len(reference) < 40 and git("rev-parse", f"--disambiguate={reference}").splitlines() != matches
+                ):
+                    raise Refusal(f"row {key}: ambiguous evidence commit at {head}: {reference}")
+                reference = matches[0]
+            else:
+                paths.update(evidence_paths(git, head, key, reference))
+                if sha:
+                    reference = "./" + reference
             evidence = "RUN " + reference.replace("|", r"\|")
         lines.append(f"| {key} | {label} | {evidence} |")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n", paths
 
 
 def preview_body(body: str, ledger: str) -> str:
@@ -256,20 +296,39 @@ def preview_body(body: str, ledger: str) -> str:
             + "".join(lines[start + 1:table_start] + lines[table_end:]))
 
 
-def check_preview(root: Path, head: str, preview: str) -> subprocess.CompletedProcess[str]:
-    path = "scripts/check_gate_ledger.py"
-    blob = subprocess.run(["git", "--no-lazy-fetch", "cat-file", "blob", f"{head}:{path}"],
-                          cwd=root, capture_output=True)
-    if blob.returncode:
-        raise Refusal(f"committed {path} at {head} is unavailable locally")
+def check_preview(source: Path, head: str, body: str, rows: dict[int, str]) -> tuple[str, subprocess.CompletedProcess[str]]:
+    local_variables = command(source, "git", "rev-parse", "--local-env-vars").splitlines()
+    env = {key: value for key, value in os.environ.items() if key not in local_variables}
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1",
+               GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    objects = command(source, "git", "rev-parse", "--path-format=absolute", "--git-path", "objects").strip()
+    shallow = Path(command(source, "git", "rev-parse", "--path-format=absolute", "--git-path", "shallow").strip())
     with tempfile.TemporaryDirectory(prefix="gate-ledger-preview-") as directory:
-        script = Path(directory) / Path(path).name
-        script.write_bytes(blob.stdout)
-        return subprocess.run(
-            [sys.executable, "-B", str(script), "--head-sha", head, "--repo-root", str(root)],
-            cwd=root, input=preview, text=True, capture_output=True,
-            env=dict(os.environ, GIT_NO_LAZY_FETCH="1"),
+        root = Path(directory)
+
+        def git(*argv: str, input: str | None = None) -> str:
+            return command(root, "git", "--no-lazy-fetch", *argv, env=env, input=input)
+
+        git("init", "--quiet", "--template=")
+        # Borrow object storage without copying blobs. Evidence selection uses
+        # only the pinned head's tree and commit history.
+        (root / ".git/objects/info/alternates").write_text(objects + "\n", encoding="utf-8")
+        if shallow.is_file():
+            shutil.copyfile(shallow, root / ".git/shallow")
+        ledger, paths = render(git, head, rows)
+        checker = "scripts/check_gate_ledger.py"
+        entry = tree_file(git, head, checker)
+        if entry is None or entry[0] not in ("100644", "100755"):
+            raise Refusal(f"committed {checker} at {head} is unavailable")
+        paths.add(checker)
+        patterns = ["/" + re.sub(r"([\\*?\[\] ])", r"\\\1", path) for path in sorted(paths)]
+        git("sparse-checkout", "set", "--no-cone", "--stdin", input="\n".join(patterns) + "\n")
+        git("checkout", "--quiet", "--detach", head)
+        check = subprocess.run(
+            [sys.executable, "-B", checker, "--head-sha", head, "--repo-root", str(root)],
+            cwd=root, input=preview_body(body, ledger), text=True, capture_output=True, env=env,
         )
+        return ledger, check
 
 
 def main() -> int:
@@ -287,9 +346,7 @@ def main() -> int:
         checkout = command(root, "git", "rev-parse", "HEAD").strip()
         if checkout != head:
             raise Refusal(f"checkout is at {checkout}; PR #{args.pr} is at {head}")
-        ledger = render(root, head, rows)
-        preview = preview_body(body, ledger)
-        check = check_preview(root, head, preview)
+        ledger, check = check_preview(root, head, body, rows)
         if check.stdout:
             print(check.stdout, file=sys.stderr, end="")
         if check.stderr:
