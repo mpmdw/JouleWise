@@ -32,9 +32,9 @@ def show(revision, path):
     return subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, text=True)
 
 
-def typed(number, status="ISSUED", *, issued=NOW - 3600, expires=None, schedule=None, pointer=""):
+def typed(number, status="ISSUED", *, issued=NOW - 3600, expires=None, schedule=None, pointer="", sets=()):
     header = canonical({"schema": SCHEMA, "number": number, "owner": "magistrate", "status": status,
-                        "issued_epoch_s": int(issued), "expires_epoch_s": expires, "supersedes": [], "sets": []})
+                        "issued_epoch_s": int(issued), "expires_epoch_s": expires, "supersedes": [], "sets": list(sets)})
     text = f"{number}. **Lead, public timing example.**\n\n{pointer}```item\n{header}\n```\n"
     if schedule is not None:
         text += f"\n```schedule\n{json.dumps(schedule)}\n```\n"
@@ -42,6 +42,61 @@ def typed(number, status="ISSUED", *, issued=NOW - 3600, expires=None, schedule=
 
 
 class LegalGapsTests(unittest.TestCase):
+    def test_typed_armed_transition_reserves_fence_without_armed_pointer(self):
+        start = "2026-12-07T10:00:00-08:00"
+        filler_start = "2026-12-07T10:05:00-08:00"
+        proof = {"ready_at": "2026-12-07T09:55:00-08:00", "prerequisites": "public Check"}
+        foreground = dict(proof, windows=[[start, start]], fence_s=3600, priority=1)
+        filler = typed(501, schedule=dict(proof, windows=[[filler_start, filler_start]], fence_s=600, priority=2))
+        armed = {"item": 502, "status": "ARMED", "at_epoch_s": int(epoch("10:00:00"))}
+        post = typed(503, "CLOSED", issued=epoch("10:01:00"), sets=[armed])
+        for window in (None, foreground):
+            with self.subTest(recorded_fence=window is not None):
+                text = TYPED + post + typed(502, schedule=window) + filler + LEGACY
+                current = json.loads(gen_current.render(text))
+                self.assertIsNone(current["armed"])
+                result = legal_gaps.render(text, current, epoch("10:05:00"))
+                self.assertIn("501 arm | UNKNOWN | UNKNOWN | UNKNOWN", result)
+                self.assertNotIn(f"501 arm {filler_start}", result)
+                if window:
+                    self.assertIn("2026-12-07T11:00:00-08:00", result)
+        close = {"item": 502, "status": "CLOSED", "at_epoch_s": int(epoch("10:04:00"))}
+        text = TYPED + typed(504, "CLOSED", issued=epoch("10:04:00"), sets=[close]) + post + typed(502, schedule=foreground) + filler + LEGACY
+        result = legal_gaps.render(text, json.loads(gen_current.render(text)), epoch("10:05:00"))
+        self.assertIn(f"501 arm | {filler_start}", result)
+
+    def test_alternate_or_still_open_window_cannot_clear_an_earlier_possible_fence(self):
+        start = "2026-12-07T10:00:00-08:00"
+        later = "2026-12-07T14:00:00-08:00"
+        filler_start = "2026-12-07T10:05:00-08:00"
+        proof = {"ready_at": "2026-12-07T09:55:00-08:00", "prerequisites": "public Check"}
+        filler = typed(501, schedule=dict(proof, windows=[[filler_start, filler_start]], fence_s=600, priority=2))
+        for windows in ([[start, start]], [[start, start], [later, later]], [[start, later]]):
+            with self.subTest(windows=windows):
+                foreground = typed(502, schedule=dict(proof, windows=windows, fence_s=3600, priority=1))
+                text = TYPED + foreground + filler + LEGACY
+                result = legal_gaps.render(text, json.loads(gen_current.render(text)), epoch("10:05:00"))
+                self.assertIn("501 arm | UNKNOWN | UNKNOWN | UNKNOWN", result)
+                self.assertNotIn(f"501 arm {filler_start}", result)
+                possible_end = "11:04:59" if windows == [[start, later]] else "11:00:00"
+                self.assertIn(f"{filler_start} to 2026-12-07T{possible_end}-08:00 | UNRESOLVED", result)
+
+    def test_public_s0_followup_uses_the_next_operational_band_after_a_miss(self):
+        revision = "8d1086660"
+        text = show(revision, "RUN_STATE.md")
+        current = json.loads(show(revision, "docs/process/CURRENT.json"))
+        now = epoch("10:40:01")
+        result = legal_gaps.render(text, current, now)
+        self.assertIn("769 N1 S0 | 2026-12-07T13:15:00-08:00 | 2026-12-07T16:17:50-08:00 | "
+                      "2026-12-08T01:40:00-08:00 | conditional", result)
+        original = show(SNAPSHOT, "RUN_STATE.md")
+        without_followup = legal_gaps.render(original, json.loads(gen_current.render(original)), now)
+        self.assertIn("769 N1 S0 | UNKNOWN | UNKNOWN", without_followup)
+        after_afternoon = legal_gaps.render(text, current, epoch("22:37:11"))
+        self.assertIn("769 N1 S0 | 2026-12-08T02:35:00-08:00", after_afternoon)
+        after_expiry = legal_gaps.render(text, current, runstate.parse_time("2026-12-10T11:00:00-08:00"))
+        self.assertIn("769 N1 S0 | UNKNOWN | UNKNOWN", after_expiry)
+
     def test_public_launch_cutoff_preserves_the_fence_after_the_window_closes(self):
         text = show("b3dc89914", "RUN_STATE.md")
         now = runstate.parse_time("2026-12-06T00:00:00-08:00")
@@ -191,10 +246,12 @@ class CheckTimingTests(unittest.TestCase):
                     pipeline_time_report.replay_checks(public)
                 open_file.assert_not_called()
             public.unlink()
-            public.write_text("unsupported_column\nsynthetic body\n")
             with patch.object(pipeline_time_report, "REPO", root):
-                with self.assertRaisesRegex(ValueError, "invalid Check boundary columns"):
-                    pipeline_time_report.replay_checks(public)
+                for body in (b"synthetic body\n", b"\xff\n"):
+                    with self.subTest(body=body):
+                        public.write_bytes(b"unsupported_column\n" + body)
+                        with self.assertRaisesRegex(ValueError, "invalid Check boundary columns"):
+                            pipeline_time_report.replay_checks(public)
 
     def test_audit_week_through_weekly_report_entry_point(self):
         text = show(SNAPSHOT, "RUN_STATE.md")

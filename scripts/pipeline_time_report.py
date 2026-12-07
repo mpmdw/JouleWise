@@ -78,14 +78,14 @@ def replay_checks(filename) -> list[report.CheckBoundary]:
             or fixtures.resolve() != fixtures or path.is_symlink()):
         raise ValueError("--check-boundaries must name a public timing fixture under tests/fixtures")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, encoding="utf-8", newline="") as stream:
+    with os.fdopen(fd, "rb", buffering=0) as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise ValueError("--check-boundaries must name a regular public timing fixture")
         header = stream.readline(4096)
-        if not header.endswith(("\n", "\r")):
+        if not header.endswith(b"\n"):
             raise ValueError("invalid Check boundary header")
-        report.check_boundary_columns(next(csv.reader([header])))
-        return report.read_check_boundaries(header + stream.read())
+        report.check_boundary_columns(next(csv.reader([header.decode("utf-8")])))
+        return report.read_check_boundaries((header + stream.read()).decode("utf-8"))
 
 
 def gather(args, runner=alarms.default_runner) -> report.Inputs:

@@ -14,11 +14,12 @@ Explicit launch windows and fence durations in public arm pointers are also
 supported, including the item 769 fallback.
 
 The advisory reads no host state, runs no plan commands, and issues no arms.
+An open typed ARMED transition also reserves the host until its public Check.
 """
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 import json
 import math
@@ -73,6 +74,7 @@ class ItemRow:
     note: str = ""
     unresolved_until: float | None = None
     display: bool = True
+    recorded_arm: tuple[float, float | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -176,7 +178,7 @@ def _pointer_arm(number, pointer, issued, expiry):
     return ItemRow(number, (arm,))
 
 
-def _n1_item(number, text, pointer, expiry):
+def _n1_item(number, text, pointer, expiry, *, continued):
     """The explicit A3 schedule in public item 769, with its named conditions."""
     deadline = runstate.parse_time(pointer.get("deadline"))
     if deadline is None:
@@ -190,21 +192,27 @@ def _n1_item(number, text, pointer, expiry):
     full = re.search(rf"worst close T0\+{NUMBER} s, fence T0\+({NUMBER}) s\), then its Check record",
                      pointer.get("next_observable", ""))
     afternoon = re.search(rf"\| S1 to S4, afternoon band \| T0 from ({CLOCK}), arm by \*\*({CLOCK})\*\*", text)
+    smoke_afternoon = re.search(rf"\| S0, afternoon band \| T0 from ({CLOCK}), arm by \*\*({CLOCK})\*\*", text)
     queue = re.search(r"queue expires `([^\x60]+)`", text)
     filler = re.search(rf"pin-A three-leg filler's fence is ({NUMBER}) s", text)
     if not all((first, fallback, full, afternoon, queue, filler)):
         return (), ()
     queue_expires = min(expiry, _epoch(queue[1]))
     morning = (_instant(monday, fallback[1]), _instant(monday, fallback[2]))
-    smoke = Plan(number, "N1 S0", ((_instant(sunday, first[1]), deadline), morning),
-                 int(first[2].replace(",", "")), None, "filler Check or recorded bypass; fresh Preflight and census",
-                 1, queue_expires, conditional_t0=True)
+    smoke_bands = [(_instant(sunday, first[1]), deadline), morning]
     bands = []
     day = monday
     while _instant(day, "00:00:00") < queue_expires:
         bands.extend(((_instant(day, fallback[1]), _instant(day, fallback[2])),
                       (_instant(day, afternoon[1]), _instant(day, afternoon[2]))))
+        if continued and smoke_afternoon:
+            if day > monday:
+                smoke_bands.append(bands[-2])
+            smoke_bands.append((_instant(day, smoke_afternoon[1]), _instant(day, smoke_afternoon[2])))
         day += timedelta(days=1)
+    smoke = Plan(number, "N1 S0", tuple(smoke_bands), int(first[2].replace(",", "")), None,
+                 "filler Check or recorded bypass; missed prior arm for a fallback; fresh Preflight and census",
+                 1, queue_expires, conditional_t0=True)
     counted = Plan(number, "N1 S1", tuple(bands), int(full[1].replace(",", "")), None,
                    "S0_GO, S0 Check, FREEZE_OK and fresh Preflight and census", 1, queue_expires)
     fence = int(filler[1].replace(",", ""))
@@ -244,6 +252,17 @@ def read_items(text, current, now):
     if any(header["issued_epoch_s"] > now for header in headers.values()):
         raise ValueError("RUN_STATE contains items issued after --as-of; supply the public revision in force at that time")
     visible = _visible_items(text)
+    # CURRENT projects the final status. Read the timestamp of that status
+    # from the validated typed transition, independently of its pointer arm.
+    arm_times = {change["item"]: change["at_epoch_s"] for setter in sorted(headers)
+                 for change in headers[setter]["sets"] if change["status"] == "ARMED"}
+    continuation = any(
+        record["status"] == "ISSUED" and record["item"] > 769
+        and (record["expires_epoch_s"] is None or now < record["expires_epoch_s"])
+        and re.search(r"\bitem 769\b", " ".join((visible[record["item"]][0], *visible[record["item"]][1].values())), re.I)
+        and re.search(r"\bnext legal S0 band\b", visible[record["item"]][1].get("on_early_or_refused", ""), re.I)
+        for record in current["open_items"]
+    )
     completed = set()
     for number, (heading, _, _, _) in visible.items():
         if number in headers:
@@ -254,7 +273,7 @@ def read_items(text, current, now):
     for entry in current["open_items"]:
         number = entry["item"]
         expiry = entry["expires_epoch_s"]
-        if entry["status"] != "ISSUED":
+        if entry["status"] not in ("ISSUED", "ARMED"):
             continue
         unlimited = math.inf if expiry is None else expiry
         heading, pointer, prose, schedules = visible[number]
@@ -267,7 +286,7 @@ def read_items(text, current, now):
             plans = tuple(_schedule(number, block, headers[number]["issued_epoch_s"], unlimited, now) for block in schedules)
             rows.append(ItemRow(number, plans))
         elif number == 769 and "N1 edge v1 re-issued under amendment A3" in heading:
-            plans, bounds = _n1_item(number, body, pointer, unlimited)
+            plans, bounds = _n1_item(number, body, pointer, unlimited, continued=continuation)
             rows.append(ItemRow(number, plans, "UNKNOWN: N1 bands or fence missing" if not plans else "",
                                 unlimited if not plans else None))
             filler_bounds.extend(bounds)
@@ -275,14 +294,19 @@ def read_items(text, current, now):
             rows.append(ItemRow(number, note="UNKNOWN: follow-up to item 769; separate prerequisite proof absent"))
         else:
             rows.append(_pointer_arm(number, pointer, headers[number]["issued_epoch_s"], unlimited))
+        if entry["status"] == "ARMED":
+            started = arm_times[number]
+            duration = max((plan.fence_s for plan in rows[-1].plans), default=None)
+            rows[-1] = ItemRow(number, display=False,
+                               recorded_arm=(started, started + duration if duration is not None else None))
     kept = []
     for row in rows:
         expiry = headers[row.number]["expires_epoch_s"]
-        if expiry is None or now < expiry:
+        if row.recorded_arm is not None or expiry is None or now < expiry:
             kept.append(row)
         elif (row.unresolved_until or 0) > now or any(
                 last + plan.fence_s > now for plan in row.plans for _, last in plan.slots(-math.inf)):
-            kept.append(ItemRow(row.number, row.plans, row.note, row.unresolved_until, display=False))
+            kept.append(replace(row, display=False))
     return kept, filler_bounds
 
 
@@ -290,15 +314,19 @@ def gaps(rows, armed, start, end):
     plans = [plan for row in rows for plan in row.plans]
     blocked = [(start, min(end, row.unresolved_until)) for row in rows if row.unresolved_until is not None]
     for plan in plans:
-        if plan.ready_at is None or not any(plan.slots(start)):
-            blocked.extend((max(start, first), min(end, last + plan.fence_s))
-                           for first, last in plan.slots(-math.inf))
-    reserved = []
+        # Every eligible start before the snapshot remains a possible arm.
+        # A future alternative cannot release an earlier window's fence.
+        prior_cutoff = math.ceil(start) - 1
+        for first, last in plan.slots(-math.inf):
+            possible_until = last if plan.ready_at is None else min(last, prior_cutoff)
+            if first <= possible_until:
+                blocked.append((max(start, first), min(end, possible_until + plan.fence_s)))
+    recorded = [row.recorded_arm for row in rows if row.recorded_arm is not None]
     if armed:
-        t0, end_fence = armed["t0_epoch_s"], armed["latest_end_epoch_s"]
-        reserved = report.clip([(t0, end_fence)], start, end)
-        # The declared fence can end without a public Check yet.
-        blocked.append((max(start, end_fence), end))
+        recorded.append((armed["t0_epoch_s"], armed["latest_end_epoch_s"]))
+    reserved = report.clip([(t0, fence) for t0, fence in recorded if fence is not None], start, end)
+    # An open recorded arm still needs a public Check when its fence ends.
+    blocked.extend((max(start, fence if fence is not None else t0), end) for t0, fence in recorded)
 
     blocked = report.merge_intervals(blocked)
     cuts = sorted({start, end} | {time for lo, hi in (*blocked, *reserved) if lo < hi for time in (lo, hi)})
@@ -325,6 +353,10 @@ def render(text, current, now):
     rows, bounds = read_items(text, current, now)
     end = now + 7 * DAY_S
     armed = current["armed"]
+    arm_starts = [row.recorded_arm[0] for row in rows if row.recorded_arm is not None]
+    if armed:
+        arm_starts.append(armed["t0_epoch_s"])
+    conditional_cutoff = min(arm_starts, default=math.inf)
     plan_end = max((last + plan.fence_s for row in rows for plan in row.plans for _, last in plan.windows), default=end)
     available = list(gaps(rows, armed, now, max(end, plan_end)))
     candidates = {}
@@ -332,8 +364,12 @@ def render(text, current, now):
         for plan, first, last in gap.candidates:
             candidates.setdefault(plan, []).append((first, last))
     lines = ["Advisory only. Public schedule and declared fences; host state is unverified.", "",
-             f"As of {_format(now)} through {_format(end)}", "",
-             "Item | Earliest T0 | Fence end at earliest T0 | Latest worst-case fence end | Basis"]
+             f"As of {_format(now)} through {_format(end)}", ""]
+    for row in rows:
+        if row.recorded_arm is not None:
+            started, fence = row.recorded_arm
+            lines.append(f"Item {row.number} ARMED at {_format(started)} | Worst-case fence end {_format(fence)} | Check outstanding")
+    lines += ["", "Item | Earliest T0 | Fence end at earliest T0 | Latest fence end in next window | Basis"]
     for row in rows:
         if not row.display:
             continue
@@ -342,13 +378,12 @@ def render(text, current, now):
         for plan in row.plans:
             if plan.ready_at is not None:
                 slots = candidates.get(plan, ())
-                fence_slots = slots
+                fence_slots = slots[:1]
             else:
                 # Conditional timing can come from the item itself, subject
                 # to the same declared armed start and unresolved Check.
-                cutoff = armed["t0_epoch_s"] if armed else math.inf
-                slots = tuple(plan.slots(now, cutoff))
-                fence_slots = tuple(plan.slots(-math.inf))
+                slots = tuple(plan.slots(now, conditional_cutoff))
+                fence_slots = slots[:1] or tuple(plan.slots(-math.inf))[-1:]
             earliest = slots[0][0] if slots and (plan.ready_at is not None or plan.conditional_t0) else None
             first_fence = None if earliest is None else earliest + plan.fence_s
             latest_fence = max((latest for _, latest in fence_slots), default=None)
