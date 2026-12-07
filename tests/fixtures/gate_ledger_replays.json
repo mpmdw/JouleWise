@@ -21,8 +21,8 @@
   },
   "1030": {
     "headRefOid": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea",
-    "body": "## Gate ledger\n\n| # | Gate | Verdict | Evidence |\n| --- | --- | --- | --- |\n| 1 | Review | ACCEPT | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 2 | Whole suite | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 3 | CI | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 4 | Cold pass | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 5 | Findings dispositioned | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n\n## Impact statement\n\n(i) Impact: No\n(ii) Impact: No\n(iii) Impact: No\n(iv) Impact: No\n(v) Impact: No\n(vi) Impact: Yes\n",
-    "body_provenance": "Projection of the historical four-column table failure with the six Impact answers from the corrected PR body",
+    "body": "## Gate ledger\n\n| # | Gate | Verdict | Evidence |\n| --- | --- | --- | --- |\n| 1 | Review | ACCEPT | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 2 | Whole suite | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 3 | CI | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 4 | Cold pass | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 5 | Findings dispositioned | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 6 | Impact statement | Pending | |\n",
+    "body_provenance": "Structural projection of the 2026-12-05T16:25:52Z four-column PR body version, with its missing Impact answers preserved",
     "records": [
       {"pr": 1030, "seat": "sol-gate-pr1030-1205", "round": 3, "head_sha": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "verdict": "ACCEPT", "evidence": {"1": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea"}},
       {"pr": 1030, "seat": "hosted CI", "round": 1, "head_sha": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "verdict": "PASS", "evidence": {"2": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "3": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea"}},

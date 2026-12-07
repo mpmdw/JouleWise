@@ -101,7 +101,10 @@ class RenderGateLedgerTests(unittest.TestCase):
     def assert_checked(self, result: subprocess.CompletedProcess, expected_head: str) -> None:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("gate-ledger: full tier passes (5 rows, Impact statement answered)", result.stderr)
-        lines = result.stdout.splitlines()
+        self.assert_ledger(result.stdout, expected_head)
+
+    def assert_ledger(self, block: str, expected_head: str) -> None:
+        lines = block.splitlines()
         self.assertEqual(lines[:4], ["## Gate ledger", "", "| # | Gate | Evidence |", "| --- | --- | --- |"])
         self.assertEqual([line.split(" | ")[0] for line in lines[4:]], [f"| {key}" for key in range(1, 6)])
         self.assertIn(f"| RUN {expected_head}", lines[6])
@@ -129,12 +132,24 @@ class RenderGateLedgerTests(unittest.TestCase):
         result = self.run_renderer(ROOT, 1045, case["headRefOid"], case["body"], case["records"][1:])
         self.assert_refuses(result, "no recorded verdict evidence for row(s) 1", case["headRefOid"])
 
-    def test_1030_uses_standard_three_column_block(self) -> None:
+    def test_1030_renders_standard_block_with_original_impact_defects(self) -> None:
         case = REPLAYS["1030"]
         head = case["headRefOid"]
-        result = self.run_renderer(self.historical_checkout(head), 1030, head, case["body"], case["records"])
-        self.assert_checked(result, head)
-        self.assertTrue(all(line.count("|") == 4 for line in result.stdout.splitlines()[2:]))
+        repo = self.historical_checkout(head)
+        bodies = {"projection": case["body"]}
+        original = os.environ.get("WP3_PR_1030_METADATA")
+        if original:
+            recorded = json.loads(Path(original).read_text(encoding="utf-8"))
+            self.assertEqual(recorded["head"], head)
+            bodies["original"] = recorded["body"]
+        for version, body in bodies.items():
+            with self.subTest(version=version):
+                result = self.run_renderer(repo, 1030, head, body, case["records"])
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assert_ledger(result.stdout, head)
+                self.assertTrue(all(line.count("|") == 4 for line in result.stdout.splitlines()[2:]))
+                self.assertEqual(result.stderr.count("is missing"), 6)
+                self.assertIn("preview only", result.stderr)
 
     def test_1046_replaces_pass_prose_with_legal_evidence(self) -> None:
         case = REPLAYS["1046"]
@@ -188,19 +203,60 @@ class RenderGateLedgerTests(unittest.TestCase):
                 result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head), record])
                 self.assert_refuses(result, "seat B round 2", message)
 
-    def test_checker_refusal_emits_no_block(self) -> None:
+    def test_impact_failure_and_row_failure_emit_no_block(self) -> None:
         repo, head = self.synthetic_checkout()
-        result = self.run_renderer(repo, 123, head, "", [self.record(head)])
-        self.assert_refuses(result, "gate-ledger: Impact statement line (i) is missing")
+        record = self.record(head)
+        record["evidence"]["3"] = "review | evidence.md"
+        result = self.run_renderer(repo, 123, head, "", [record])
+        self.assert_refuses(result, "gate-ledger: Impact statement line (i) is missing",
+                            "gate-ledger: row 3: name the final head as a commit sha")
 
-    def test_different_or_dirty_checkout_refuses(self) -> None:
+    def test_incomplete_impact_emits_only_a_preview_with_valid_rows(self) -> None:
+        repo, head = self.synthetic_checkout()
+        body = "## Gate ledger\n\n| # | Gate | Verdict | Evidence |\n| 1 | Review | ACCEPT | stale |\n"
+        result = self.run_renderer(repo, 123, head, body, [self.record(head)])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assert_ledger(result.stdout, head)
+        self.assertEqual(result.stderr.count("is missing"), 6)
+        self.assertIn("preview only", result.stderr)
+
+    def test_different_checkout_refuses_and_local_checker_edit_is_ignored(self) -> None:
         repo, head = self.synthetic_checkout()
         different = "a" * 40
         result = self.run_renderer(repo, 123, different, IMPACT, [self.record(different)])
         self.assert_refuses(result, "checkout is at", head, different)
-        (repo / "scripts" / CHECKER.name).write_text("# local edit\n", encoding="utf-8")
+        (repo / "scripts" / CHECKER.name).write_text("raise SystemExit(19)\n", encoding="utf-8")
         result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head)])
-        self.assert_refuses(result, "tracked files differ from PR head", head)
+        self.assert_checked(result, head)
+
+    def test_preview_never_reads_unreferenced_tracked_file(self) -> None:
+        repo, _ = self.synthetic_checkout()
+        unrelated = repo / "unrelated.txt"
+        unrelated.write_text("Synthetic text, unrelated to the verdict.\n", encoding="utf-8")
+        git(repo, "add", unrelated.name)
+        git(repo, "commit", "-qm", "Add an unrelated tracked fixture")
+        head = git(repo, "rev-parse", "HEAD")
+        os.utime(unrelated, ns=(1_000_000_000_000_000_000, 1_100_000_000_000_000_000))
+        before = unrelated.stat().st_atime_ns
+        result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head)])
+        self.assert_checked(result, head)
+        self.assertEqual(unrelated.stat().st_atime_ns, before)
+
+    def test_markdown_verdict_supplies_head_bound_review_evidence(self) -> None:
+        repo, head = self.synthetic_checkout()
+        markdown = f"ACCEPT_WITH_NITS\n\nSeat: Sol\nRound: 3\nPR: #123\nReviewed head: {head}\n"
+        remaining = self.record(head, seat="other gates", evidence={str(row): head for row in (2, 3, 4, 5)})
+        result = self.run_renderer(repo, 123, head, IMPACT, [markdown, remaining])
+        self.assert_checked(result, head)
+        different = "a" * 40
+        result = self.run_renderer(repo, 123, head, IMPACT, [markdown.replace(head, different), remaining])
+        self.assert_refuses(result, "Sol round 3", different, head)
+        result = self.run_renderer(repo, 123, head, IMPACT,
+                                   [markdown + f"Reviewed head: {different}\n", remaining])
+        self.assert_refuses(result, "Sol round 3", "duplicate fields head_sha", different, head)
+        result = self.run_renderer(repo, 123, head, IMPACT,
+                                   [markdown.removesuffix(f"Reviewed head: {head}\n"), remaining])
+        self.assert_refuses(result, "Sol round 3", "missing or invalid reviewed head", head)
 
     def test_untracked_evidence_refuses(self) -> None:
         repo, head = self.synthetic_checkout()
