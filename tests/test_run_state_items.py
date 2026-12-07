@@ -306,6 +306,7 @@ class RunStateItemsTests(unittest.TestCase):
 
 PACKET_SCRIPT = gen_current.ROOT / "scripts/render_item_packet.py"
 DEADLINE = "2026-12-06T22:37:10-08:00"
+COUNTED_DEADLINE = "2026-12-07T13:47:10-08:00"
 N1_CONDITIONS = [
     "predecessor_checked", "predecessor_go", "freeze_ok", "freeze_before_t0",
     "queue_date", "no_newer_hold",
@@ -325,21 +326,28 @@ class RenderItemPacketTests(unittest.TestCase):
         cls.git("config", "commit.gpgsign", "false")
 
         cls.n1_sources = {}
-        for span in ("n1-edge-smoke", "n1-edge-s3", "n1-edge-s4"):
+        queue_spans = []
+        for span, earliest in (("n1-edge-smoke", "2026-12-05"),
+                               ("n1-edge-s3", "2026-12-07"), ("n1-edge-s4", "2026-12-07")):
             cls.n1_sources[span] = {
                 "kit": cls.source(f"kits-a/{span}-{{sha}}.json", span.encode()),
             }
+            queue_spans.append({"span_id": span, "not_before": earliest, **cls.n1_sources[span]})
         cls.shared = {
             "kit_index": cls.source("kits-a.index.json", b"synthetic kit index\n"),
-            "queue": cls.source("kits-a/queue-{sha}.json", b"synthetic queue\n"),
+            "queue": cls.source("kits-a/queue-{sha}.json", json.dumps({"spans": queue_spans}).encode()),
         }
+        cls.source("scripts/cadence_legs_runner.py", b"# Synthetic original launcher\n")
         cls.pack = cls.source("configs/campaigns/bytes-s11-p1/plan_tree.json", b"synthetic plan\n")
         cls.git("add", ".")
         cls.git("commit", "-qm", "Synthetic Git sources")
         cls.source_commit = cls.git("rev-parse", "HEAD")
 
         # After this commit the pack is missing and the kit index is a symlink.
-        cls.source(cls.shared["queue"]["path"], b"queue changed at the execution pin\n")
+        cls.changed_queue = cls.source(cls.shared["queue"]["path"],
+                                       json.dumps({"spans": queue_spans}, indent=2).encode())
+        cls.changed_kit = cls.source(cls.n1_sources["n1-edge-s3"]["kit"]["path"], b"changed kit\n")
+        cls.source("scripts/cadence_legs_runner.py", b"# Synthetic replacement launcher\n")
         (cls.repo / cls.pack["path"]).unlink()
         index = cls.repo / cls.shared["kit_index"]["path"]
         index.unlink()
@@ -362,6 +370,7 @@ class RenderItemPacketTests(unittest.TestCase):
         return {"path": path, "sha256": digest}
 
     def n1(self, span="n1-edge-smoke"):
+        deadline = DEADLINE if span == "n1-edge-smoke" else COUNTED_DEADLINE
         return {
             "campaign": "n1-edge-v1",
             "span": span,
@@ -376,8 +385,8 @@ class RenderItemPacketTests(unittest.TestCase):
                 ["predecessor_checked", "no_newer_hold"] if span == "n1-edge-smoke" else N1_CONDITIONS.copy()
             ),
             "refusal_keys": ["digest_mismatch", "n1_stop"],
-            "arm_by": DEADLINE,
-            "pointer": {"wait": "none", "deadline": DEADLINE},
+            "arm_by": deadline,
+            "pointer": {"wait": "none", "deadline": deadline},
         }
 
     def bytes_pack(self):
@@ -493,6 +502,47 @@ class RenderItemPacketTests(unittest.TestCase):
         rendered = self.accepted(packet)
         self.assertIn(f"Execution pin `{self.next_commit}`", rendered["body"])
         self.assertIn(f"`{self.source_commit}:{self.shared['queue']['path']}`", rendered["body"])
+
+    def test_movable_hex_branch_is_neither_an_execution_nor_a_source_commit(self):
+        branch = "a" * 64
+        self.git("branch", branch, self.source_commit)
+        issue = self.n1()
+        source = self.n1()
+        source["digests"]["kit"]["commit"] = branch
+        for entry in issue["digests"].values():
+            entry["commit"] = self.source_commit
+        issue["pin"] = branch
+
+        for revision in (self.source_commit, self.next_commit):
+            self.git("branch", "-f", branch, revision)
+            self.assertEqual(self.git("rev-parse", branch), revision)
+            for field, packet in (("pin", issue), ("source commit", source)):
+                with self.subTest(revision=revision, field=field):
+                    self.refused(packet, "exact full Git commit ID")
+
+    def test_changed_content_cannot_keep_its_original_filename_digest(self):
+        for role, changed in (("queue", self.changed_queue), ("kit", self.changed_kit)):
+            with self.subTest(role=role):
+                packet = self.n1("n1-edge-s3")
+                original = packet["digests"][role]
+                self.assertEqual(original["path"], changed["path"])
+                packet["digests"][role] = {**changed, "commit": self.next_commit}
+                self.refused(packet, f"{role} filename SHA-256 differs")
+                packet["digests"][role] = {**original, "commit": self.next_commit}
+                self.refused(packet, f"SHA-256 mismatch for {role}")
+
+    def test_counted_span_deadline_checks_band_cutoff_and_queue_date(self):
+        for deadline, reason in ((DEADLINE, "outside the N1 afternoon band"),
+                                 ("2026-12-07T13:47:11-08:00", "outside the N1 afternoon band"),
+                                 ("2026-12-06T13:47:10-08:00", "earlier than the queue date")):
+            with self.subTest(deadline=deadline):
+                packet = self.n1("n1-edge-s3")
+                packet["arm_by"] = packet["pointer"]["deadline"] = deadline
+                self.refused(packet, reason)
+
+        packet = self.n1("n1-edge-s4")
+        packet["arm_by"] = packet["pointer"]["deadline"] = "2026-12-07T21:47:10Z"
+        self.accepted(packet)
 
     def test_missing_bytes_mismatch_and_symlink_each_refuse(self):
         packet = self.bytes_pack()

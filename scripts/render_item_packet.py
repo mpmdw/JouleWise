@@ -13,12 +13,14 @@ check. That preview is marked historical and grants no authority.
 from __future__ import annotations
 
 import argparse
+from datetime import date, datetime, time
 from hashlib import sha256
 import json
 import os
 import re
 import subprocess
 import sys
+from zoneinfo import ZoneInfo
 
 if __package__:
     from . import gen_current, run_state_items
@@ -52,6 +54,11 @@ SOURCE_PATHS = {
 BANDS = {
     N1: {"morning": "the 02:35 morning band", "afternoon": "the 13:15 afternoon band"},
     BYTES: {"n1_safe_gap": "the first eligible unarmed gap"},
+}
+# Operational arm bounds from RUN_STATE item 769, in the measurement host's time zone.
+N1_ARM_BANDS = {
+    "morning": (time(2, 35), time(10, 40)),
+    "afternoon": (time(13, 15), time(13, 47, 10)),
 }
 PREDICATES = {
     "predecessor_checked": "The predecessor's Check records a clean close and its fence has ended.",
@@ -117,8 +124,9 @@ def _git(*args):
 
 def _commit(value):
     commit = _match(value, COMMIT, "full Git commit ID")
-    if _git("cat-file", "-t", commit) != b"commit\n":
-        raise ValueError("pin or source commit must name a Git commit")
+    resolved = _git("rev-parse", "--verify", "--end-of-options", f"{commit}^{{commit}}")
+    if resolved != commit.encode("ascii") + b"\n":
+        raise ValueError("pin or source commit must be the exact full Git commit ID")
     return commit
 
 
@@ -155,15 +163,21 @@ def _verified_digests(digests, campaign, span, pin):
         _object(entry, "digest entry", {"path", "sha256"}, {"commit"})
         path = _match(entry["path"], re.compile(sources[role]), f"allowlisted path for {role}")
         digest = _match(entry["sha256"], SHA256, f"full SHA-256 for {role}")
+        if role in {"kit", "queue"} and not path.endswith(f"-{digest}.json"):
+            raise ValueError(f"{role} filename SHA-256 differs from the supplied digest")
         commit = _match(entry.get("commit", pin), COMMIT, "full Git source commit ID")
         validated.append((role, path, digest, commit))
 
     verified = []
+    queue = None
     for role, path, digest, commit in validated:
-        if sha256(_blob(_commit(commit), path)).hexdigest() != digest:
+        raw = _blob(_commit(commit), path)
+        if sha256(raw).hexdigest() != digest:
             raise ValueError(f"SHA-256 mismatch for {role} at {commit}:{path}")
+        if role == "queue":
+            queue = raw
         verified.append(f"- `{commit}:{path}` — `{digest}`")
-    return verified
+    return verified, queue
 
 
 def _deadline(packet, kind):
@@ -181,6 +195,27 @@ def _deadline(packet, kind):
     if gen_current._epoch(arm_by, "arm_by", 1) != gen_current._epoch(deadline, "deadline", 1):
         raise ValueError("pointer deadline differs from arm_by")
     return arm_by
+
+
+def _check_n1_deadline(queue, span, band, arm_by):
+    local = datetime.fromisoformat(arm_by).astimezone(ZoneInfo("America/Los_Angeles"))
+    earliest, latest = N1_ARM_BANDS[band]
+    if band == "afternoon" and span == "n1-edge-smoke":
+        latest = time(22, 37, 10)
+    if not earliest <= local.time() <= latest:
+        raise ValueError(f"arm_by is outside the N1 {band} band for {span}")
+
+    doc = json.loads(queue, object_pairs_hook=run_state_items._json_object,
+                     parse_constant=run_state_items._bad_constant)
+    spans = doc.get("spans") if isinstance(doc, dict) else None
+    if not isinstance(spans, list):
+        raise ValueError("verified N1 queue must contain a spans list")
+    dates = [row.get("not_before") for row in spans
+             if isinstance(row, dict) and row.get("span_id") == span]
+    if len(dates) != 1 or not isinstance(dates[0], str) or not gen_current.DATE.fullmatch(dates[0]):
+        raise ValueError(f"verified N1 queue must name one earliest date for {span}")
+    if local.date() < date.fromisoformat(dates[0]):
+        raise ValueError(f"arm_by is earlier than the queue date for {span}")
 
 
 def _supersession(packet, action):
@@ -230,7 +265,8 @@ def render_issue(packet):
     predecessor = _match(packet["predecessor_item"], run_state_items.REFERENCE, "predecessor item")
     supersedes = _supersession(packet, action)
     arm_by = _deadline(packet, kind)
-    band = BANDS[campaign][_choice(packet["band"], BANDS[campaign], "band")]
+    band_key = _choice(packet["band"], BANDS[campaign], "band")
+    band = BANDS[campaign][band_key]
     conditions = _continue(packet, campaign, span, kind)
     allowed_refusals = {"digest_mismatch", "predecessor_not_ready", "band_missed"}
     if campaign == N1:
@@ -243,7 +279,9 @@ def render_issue(packet):
     if not refusal_keys:
         raise ValueError("refusal_keys must name at least one refusal")
     pin = _commit(packet["pin"])
-    digests = _verified_digests(packet["digests"], campaign, span, pin)
+    digests, queue = _verified_digests(packet["digests"], campaign, span, pin)
+    if campaign == N1 and kind == "arm":
+        _check_n1_deadline(queue, span, band_key, arm_by)
 
     verb = "re-issued" if supersedes else "issued"
     heading = f"Lead — {campaign} {span} {verb} conditionally for {band} after item {predecessor}"

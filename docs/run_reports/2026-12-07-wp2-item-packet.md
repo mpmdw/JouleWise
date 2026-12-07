@@ -53,3 +53,22 @@ The next step is the independent executing review of the draft. The lead
 can render the operational S3, S4, and BYTES packets once the exact approved
 source commits, predecessors, and arm-by times are named. No operational
 packet was issued or validated on hardware in this run.
+
+## Audit round 1
+
+The independent audit at `5ebb99146` used synthetic Git fixtures and the
+public attestation. Its disposition is recorded here for the lead's closing
+check. The audit report is
+`/Volumes/JW-EXT/scratch/dispatch-1207/lane-wp2/audit-1/FINAL-MESSAGE.md`.
+
+| Finding | Disposition | Regression evidence |
+| --- | --- | --- |
+| HIGH · Mutable ref passes as an execution pin | Require the supplied name to equal Git's resolved full commit ID for both the execution pin and source overrides. | A 64-hex branch in a SHA-1 fixture refuses in both roles before and after moving between commits with different launcher bytes. |
+| MED · Queue path retains a stale digest | Require the digest embedded in an N1 kit or queue filename to match the supplied SHA-256, then check the committed bytes. | A changed queue and a changed kit each refuse when placed at the old digest-bearing path, even with the new digest supplied. |
+| MED · S3/S4 fixture uses the S0 deadline | Validate N1 deadlines against item 769's local band bounds and the span's earliest date in the verified queue. | December 7 at 13:47:10 PST passes for S3 and S4. The S0 deadline, one second after the counted-span cutoff, and the correct time one day early refuse. |
+| MED · An existing but unrelated item can be superseded | Deferred to WP2 supersession target validation. The typed item record has no campaign or span fields. The lead must choose the binding to authoritative prior item identity before the renderer can verify that a target replaces the same instruction. | The reproduced case is item 769 naming 768 and leaving 764 issued. The lead's review still checks the target against the prior issue. |
+
+Local verification used a private TMPDIR and one unittest process. The
+three new regression methods failed at the prior behavior. The typed-item,
+pointer, and Git fixture maintenance module suites passed all 110 tests
+after the changes.
