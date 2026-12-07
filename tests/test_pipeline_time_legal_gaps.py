@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from joulewise.pipeline_time import report, runstate
-from scripts import gen_current, legal_gaps, pipeline_time_report
+from scripts import gen_current, gen_state, legal_gaps, pipeline_time_report
 from scripts.run_state_items import SCHEMA, canonical
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,16 +32,80 @@ def show(revision, path):
     return subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, text=True)
 
 
-def typed(number, status="ISSUED", *, issued=NOW - 3600, expires=None, schedule=None, pointer="", sets=()):
-    header = canonical({"schema": SCHEMA, "number": number, "owner": "magistrate", "status": status,
+def typed(number, status="ISSUED", *, issued=NOW - 3600, expires=None, schedule=None, pointer="", sets=(),
+          owner="magistrate", heading="Lead, public timing example."):
+    header = canonical({"schema": SCHEMA, "number": number, "owner": owner, "status": status,
                         "issued_epoch_s": int(issued), "expires_epoch_s": expires, "supersedes": [], "sets": list(sets)})
-    text = f"{number}. **Lead, public timing example.**\n\n{pointer}```item\n{header}\n```\n"
+    text = f"{number}. **{heading}**\n\n{pointer}```item\n{header}\n```\n"
     if schedule is not None:
         text += f"\n```schedule\n{json.dumps(schedule)}\n```\n"
     return text
 
 
 class LegalGapsTests(unittest.TestCase):
+    def test_unrelated_pointer_preserves_an_open_arm_until_its_public_check(self):
+        start = "2026-12-07T10:05:00-08:00"
+        schedule = {"windows": [[start, start]], "fence_s": 600, "priority": 2,
+                    "ready_at": "2026-12-07T09:55:00-08:00", "prerequisites": "Filler clearance posted"}
+        filler = typed(501, schedule=schedule)
+        arm = typed(502, issued=epoch("10:00:00"), pointer=(
+            "```pointer\nowner: magistrate\narmed: synthetic-A\nhost: mbp\n"
+            "t0: 2026-12-07T10:00:00-08:00\nlatest_end: 2026-12-07T11:00:00-08:00\n"
+            "wait: result_json_exists\ndeadline: 2026-12-07T11:10:00-08:00\n"
+            "on_early_or_refused: Await the Check for synthetic-A.\nnext_observable: Result for synthetic-A.\n```\n\n"))
+        desk = typed(503, issued=epoch("10:02:00"), owner="lead", pointer=(
+            "```pointer\nowner: lead\nwait: none\nnext_observable: Independent paper draft review on the Air.\n```\n\n"))
+        unrelated_close = typed(504, "CLOSED", issued=epoch("10:03:00"), owner="lead",
+                                heading="Lead: synthetic-A-other CLOSED; waiting for synthetic-A's Check.")
+        close = typed(505, "CLOSED", issued=epoch("10:04:00"), owner="lead",
+                      heading="Lead: synthetic-A Check RECEIPT OK.")
+        for following in ("", desk, unrelated_close + desk):
+            with self.subTest(following=following):
+                text = TYPED + following + arm + filler + LEGACY
+                cur = json.loads(gen_current.render(text))
+                self.assertEqual(cur["armed"] is None, bool(following))
+                result = legal_gaps.render(text, cur, epoch("10:05:00"))
+                self.assertNotIn(f"501 arm | {start}", result)
+                self.assertNotIn(f"501 arm {start}", result)
+                self.assertRegex(result, r"2026-12-07T11:00:00-08:00 to .* \| UNRESOLVED")
+        text = TYPED + close + unrelated_close + desk + arm + filler + LEGACY
+        result = legal_gaps.render(text, json.loads(gen_current.render(text)), epoch("10:05:00"))
+        self.assertIn(f"501 arm | {start}", result)
+        self.assertIn(f"501 arm {start}", result)
+
+    def test_generated_stop_card_holds_both_tables_and_reports_source(self):
+        card = {"label": "MBP stand-down", "path": "docs/stop_cards/synthetic.md"}
+        task = {"id": "WP6-FILLER", "lane": "quiet_mac", "rank": 1, "status": "active",
+                "goal": "Run item 501", "stop_card": None}
+        kernel = {"active_stop_card": None, "tasks": {task["id"]: task}, "updated": "2026-12-07",
+                  "active_global_gates": [], "latest_report": {"label": "Synthetic", "path": "docs/synthetic.md"}}
+        start = "2026-12-07T10:05:00-08:00"
+        schedule = {"windows": [[start, start]], "fence_s": 600, "priority": 2,
+                    "ready_at": "2026-12-07T09:55:00-08:00", "prerequisites": "Filler clearance posted"}
+        packet = TYPED + typed(501, schedule=schedule) + LEGACY
+        nominal = packet + gen_state.render_run_state(kernel)
+        self.assertIn(f"501 arm | {start}", legal_gaps.render(nominal, json.loads(gen_current.render(nominal)), epoch("10:05:00")))
+        task["stop_card"] = card
+        kernel["active_stop_card"] = card
+        fragment = gen_state.render_run_state(kernel)
+        for state in ("ACTIVE", "BLOCKED"):
+            stopped = packet + fragment.replace("Status: ACTIVE", f"Status: {state}")
+            result = legal_gaps.render(stopped, json.loads(gen_current.render(stopped)), epoch("10:05:00"))
+            self.assertIn("HELD", result)
+            self.assertIn(card["path"], result)
+            self.assertNotIn("Projected unarmed gaps", result)
+            self.assertNotIn("501 arm", result)
+        quoted = packet + "~~~markdown\n" + fragment + "~~~\n" + gen_state.render_run_state(dict(kernel, active_stop_card=None))
+        self.assertIn(f"501 arm | {start}", legal_gaps.render(quoted, json.loads(gen_current.render(quoted)), epoch("10:05:00")))
+
+    def test_latest_public_s1_band_sets_the_full_fence(self):
+        for revision, fence in (("8d1086660", "2026-12-08T01:40:00-08:00"), ("93bf3ecee", "2026-12-07T22:32:50-08:00")):
+            with self.subTest(revision=revision):
+                text = show(revision, "RUN_STATE.md")
+                now = epoch("00:12:00")
+                result = legal_gaps.render(text, json.loads(gen_current.render(text)), now)
+                self.assertIn(f"769 N1 S1 | UNKNOWN | {fence} | conditional", result)
+
     def test_typed_armed_transition_reserves_fence_without_armed_pointer(self):
         start = "2026-12-07T10:00:00-08:00"
         filler_start = "2026-12-07T10:05:00-08:00"
@@ -56,14 +120,19 @@ class LegalGapsTests(unittest.TestCase):
                 current = json.loads(gen_current.render(text))
                 self.assertIsNone(current["armed"])
                 result = legal_gaps.render(text, current, epoch("10:05:00"))
-                self.assertIn("501 arm | UNKNOWN | UNKNOWN | UNKNOWN", result)
+                self.assertIn("501 arm | UNKNOWN | UNKNOWN |", result)
                 self.assertNotIn(f"501 arm {filler_start}", result)
                 if window:
                     self.assertIn("2026-12-07T11:00:00-08:00", result)
         close = {"item": 502, "status": "CLOSED", "at_epoch_s": int(epoch("10:04:00"))}
-        text = TYPED + typed(504, "CLOSED", issued=epoch("10:04:00"), sets=[close]) + post + typed(502, schedule=foreground) + filler + LEGACY
-        result = legal_gaps.render(text, json.loads(gen_current.render(text)), epoch("10:05:00"))
-        self.assertIn(f"501 arm | {filler_start}", result)
+        close_records = (
+            typed(504, "CLOSED", issued=epoch("10:04:00"), sets=[close]),
+            typed(504, "CLOSED", issued=epoch("10:04:00"), heading="Magistrate: item 502 Check RECEIPT OK."),
+        )
+        for close_record in close_records:
+            text = TYPED + close_record + post + typed(502, schedule=foreground) + filler + LEGACY
+            result = legal_gaps.render(text, json.loads(gen_current.render(text)), epoch("10:05:00"))
+            self.assertIn(f"501 arm | {filler_start}", result)
 
     def test_alternate_or_still_open_window_cannot_clear_an_earlier_possible_fence(self):
         start = "2026-12-07T10:00:00-08:00"
@@ -76,9 +145,9 @@ class LegalGapsTests(unittest.TestCase):
                 foreground = typed(502, schedule=dict(proof, windows=windows, fence_s=3600, priority=1))
                 text = TYPED + foreground + filler + LEGACY
                 result = legal_gaps.render(text, json.loads(gen_current.render(text)), epoch("10:05:00"))
-                self.assertIn("501 arm | UNKNOWN | UNKNOWN | UNKNOWN", result)
+                self.assertIn("501 arm | UNKNOWN | UNKNOWN |", result)
                 self.assertNotIn(f"501 arm {filler_start}", result)
-                possible_end = "11:04:59" if windows == [[start, later]] else "11:00:00"
+                possible_end = "15:00:00" if windows == [[start, later]] else "11:00:00"
                 self.assertIn(f"{filler_start} to 2026-12-07T{possible_end}-08:00 | UNRESOLVED", result)
 
     def test_public_s0_followup_uses_the_next_operational_band_after_a_miss(self):
@@ -87,15 +156,14 @@ class LegalGapsTests(unittest.TestCase):
         current = json.loads(show(revision, "docs/process/CURRENT.json"))
         now = epoch("10:40:01")
         result = legal_gaps.render(text, current, now)
-        self.assertIn("769 N1 S0 | 2026-12-07T13:15:00-08:00 | 2026-12-07T16:17:50-08:00 | "
-                      "2026-12-08T01:40:00-08:00 | conditional", result)
+        self.assertIn("769 N1 S0 | 2026-12-07T13:15:00-08:00 | 2026-12-08T01:40:00-08:00 | conditional", result)
         original = show(SNAPSHOT, "RUN_STATE.md")
         without_followup = legal_gaps.render(original, json.loads(gen_current.render(original)), now)
-        self.assertIn("769 N1 S0 | UNKNOWN | UNKNOWN", without_followup)
+        self.assertIn("769 N1 S0 | UNKNOWN | 2026-12-07T13:42:50-08:00", without_followup)
         after_afternoon = legal_gaps.render(text, current, epoch("22:37:11"))
         self.assertIn("769 N1 S0 | 2026-12-08T02:35:00-08:00", after_afternoon)
         after_expiry = legal_gaps.render(text, current, runstate.parse_time("2026-12-10T11:00:00-08:00"))
-        self.assertIn("769 N1 S0 | UNKNOWN | UNKNOWN", after_expiry)
+        self.assertIn("769 N1 S0 | UNKNOWN |", after_expiry)
 
     def test_public_launch_cutoff_preserves_the_fence_after_the_window_closes(self):
         text = show("b3dc89914", "RUN_STATE.md")
@@ -137,10 +205,10 @@ class LegalGapsTests(unittest.TestCase):
         current = json.loads(gen_current.render(text))
         before = legal_gaps.render(text, current, now)
         self.assertIn("501 arm 2026-12-07T00:30:00-08:00 to 2026-12-07T00:30:00-08:00", before)
-        self.assertIn("501 arm | 2026-12-07T00:30:00-08:00 | 2026-12-07T01:00:00-08:00 | 2026-12-07T01:00:00-08:00", before)
+        self.assertIn("501 arm | 2026-12-07T00:30:00-08:00 | 2026-12-07T01:00:00-08:00", before)
         for clock in ("03:00:00", "06:00:00"):
             during = legal_gaps.render(text, current, epoch(clock))
-            self.assertIn("501 arm | UNKNOWN | UNKNOWN | UNKNOWN", during)
+            self.assertIn("501 arm | UNKNOWN | UNKNOWN |", during)
             self.assertNotIn("501 arm 2026-12-07T", during)
 
     def test_item_769_and_filler_boundary_from_public_snapshot(self):
@@ -148,13 +216,13 @@ class LegalGapsTests(unittest.TestCase):
         current = json.loads(show(SNAPSHOT, "docs/process/CURRENT.json"))
         self.assertEqual(current["source_item"], "769")
         lines = legal_gaps.render(text, current, NOW)
-        self.assertIn("769 N1 S0 | 2026-12-07T02:35:00-08:00 | 2026-12-07T05:37:50-08:00", lines)
+        self.assertIn("769 N1 S0 | 2026-12-07T02:35:00-08:00 | 2026-12-07T13:42:50-08:00", lines)
         self.assertIn("conditional: filler Check or recorded bypass", lines)
         self.assertIn("2026-12-07T13:15:00-08:00 band: start by 2026-12-07T09:43:10-08:00", lines)
         self.assertTrue(legal_gaps.filler_fits(epoch("09:43:10"), epoch("13:15:00"), 12710))
         self.assertFalse(legal_gaps.filler_fits(epoch("09:43:11"), epoch("13:15:00"), 12710))
-        self.assertIn("739 | UNKNOWN | UNKNOWN | UNKNOWN | COMPLETE in a later public Check", lines)
-        self.assertIn("761 | UNKNOWN | UNKNOWN | UNKNOWN | NO MBP ACTION", lines)
+        self.assertIn("739 | UNKNOWN | UNKNOWN | COMPLETE in a later public Check", lines)
+        self.assertIn("761 | UNKNOWN | UNKNOWN | NO MBP ACTION", lines)
         rows, _ = legal_gaps.read_items(text, current, NOW)
         candidates = {p.item for g in legal_gaps.gaps(rows, current["armed"], NOW, NOW + 7 * 86400)
                       for p, _, _ in g.candidates}

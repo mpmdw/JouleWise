@@ -14,7 +14,8 @@ Explicit launch windows and fence durations in public arm pointers are also
 supported, including the item 769 fallback.
 
 The advisory reads no host state, runs no plan commands, and issues no arms.
-An open typed ARMED transition also reserves the host until its public Check.
+Public arms retain their fence until their matching public Check. The stop
+card in the generated RUN_STATE intake suspends the forecast.
 """
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ from zoneinfo import ZoneInfo
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from joulewise.pipeline_time import report, runstate  # noqa: E402
-from scripts import gen_current, run_state_items  # noqa: E402
+from scripts import gen_current, gen_state, run_state_items  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -43,6 +44,8 @@ NUMBER = r"[0-9][0-9,]*"
 LOCAL_TIME = r"(\d{2}:\d{2}(?::\d{2})?) (Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b"
 ARM_OBSERVABLE = re.compile(r"\b(?:ARMED_AT|LAUNCH_RC=0)\b")
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+CHECK_CLOSE = r"(?:CLOSED|CHECK_DONE|CHECK (?:RECEIPT OK|COMPLETE[D]?))"
+UNPROVEN_CLOSE = re.compile(r"\b(?:if|when|until|before|await|pending|not|no|missing|expected|will)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -69,7 +72,7 @@ class Plan:
 
 @dataclass(frozen=True)
 class ItemRow:
-    number: int
+    number: int | str
     plans: tuple[Plan, ...] = ()
     note: str = ""
     unresolved_until: float | None = None
@@ -178,7 +181,25 @@ def _pointer_arm(number, pointer, issued, expiry):
     return ItemRow(number, (arm,))
 
 
-def _n1_item(number, text, pointer, expiry, *, continued):
+def _s1_day_windows(followups):
+    overrides = {}
+    for heading, pointer in followups:
+        deadline = runstate.parse_time(pointer.get("deadline"))
+        if deadline is None:
+            continue
+        next_event = pointer.get("next_observable", "")
+        day = datetime.fromtimestamp(deadline, PACIFIC).date()
+        specific_band = re.search(rf"\bS1 at the {LOCAL_TIME} band \(arm by ({CLOCK})\)", next_event)
+        if specific_band:
+            opening = _dated_clock(day, specific_band[1], specific_band[2])
+            date = datetime.fromtimestamp(opening, PACIFIC).date()
+            overrides[date] = ((opening, _instant(date, specific_band[3])),)
+        elif "S1's first legal morning T0" in next_event and re.search(r"\bamends item \d+'s S1 plan\b", heading):
+            overrides.pop(day, None)
+    return overrides
+
+
+def _n1_item(number, text, pointer, expiry, *, followups):
     """The explicit A3 schedule in public item 769, with its named conditions."""
     deadline = runstate.parse_time(pointer.get("deadline"))
     if deadline is None:
@@ -200,14 +221,18 @@ def _n1_item(number, text, pointer, expiry, *, continued):
     queue_expires = min(expiry, _epoch(queue[1]))
     morning = (_instant(monday, fallback[1]), _instant(monday, fallback[2]))
     smoke_bands = [(_instant(sunday, first[1]), deadline), morning]
+    continued = any(re.search(r"\bnext legal S0 band\b", followup.get("on_early_or_refused", ""), re.I)
+                    for _, followup in followups)
+    s1_overrides = _s1_day_windows(followups)
     bands = []
     day = monday
     while _instant(day, "00:00:00") < queue_expires:
-        bands.extend(((_instant(day, fallback[1]), _instant(day, fallback[2])),
-                      (_instant(day, afternoon[1]), _instant(day, afternoon[2]))))
+        day_morning = (_instant(day, fallback[1]), _instant(day, fallback[2]))
+        day_afternoon = (_instant(day, afternoon[1]), _instant(day, afternoon[2]))
+        bands.extend(s1_overrides.get(day, (day_morning, day_afternoon)))
         if continued and smoke_afternoon:
             if day > monday:
-                smoke_bands.append(bands[-2])
+                smoke_bands.append(day_morning)
             smoke_bands.append((_instant(day, smoke_afternoon[1]), _instant(day, smoke_afternoon[2])))
         day += timedelta(days=1)
     smoke = Plan(number, "N1 S0", tuple(smoke_bands), int(first[2].replace(",", "")), None,
@@ -229,14 +254,16 @@ def _visible_items(text):
     for entry in run_state_items._scan(text):
         if entry.kind == "heading":
             heading = gen_current.HEADING.match(entry.text)
-            number = int(heading[1]) if not heading[2] else None
-            if number is not None:
-                items[number] = (entry.text, {}, [], [])
+            number = int(heading[1]) if not heading[2] else heading[1] + heading[2]
+            items[number] = (entry.text, {}, [], [])
         elif number is not None:
             _, pointer, prose, schedules = items[number]
             if entry.kind == "pointer":
                 pointer.update(runstate.parse_pointer_body(list(entry.content)))
             if entry.kind == "prose":
+                if entry.text == gen_state.RS_BEGIN:
+                    number = None
+                    continue
                 prose.append(entry.text)
                 if entry.text == "```schedule":
                     stop = next((i for i in range(entry.number, len(lines)) if lines[i] == "```"), None)
@@ -246,23 +273,89 @@ def _visible_items(text):
     return items
 
 
+def _stop_source(text):
+    visible = "\n".join(entry.text for entry in run_state_items._scan(text)
+                        if entry.kind in ("prose", "blank"))
+    sections = re.findall(r"^## ACTIVE_STOP_CARD[ \t]*\n(.*?)(?=^## |\Z)", visible, re.M | re.S)
+    for section in sections:
+        statuses = re.findall(r"^Status:[ \t]*(.+)$", section, re.M)
+        for status in statuses:
+            if not re.match(r"^NONE(?:[ \t]+—|[ \t]*$)", status):
+                return status
+        if len(statuses) != 1 or "Normal lane selection is SUSPENDED" in section:
+            return "RUN_STATE.md generated stop-card intake"
+    if not sections and gen_state.RS_BEGIN in visible.splitlines():
+        return "RUN_STATE.md generated intake has no stop-card status"
+    return None
+
+
+def _item_key(label):
+    number = str(label).rstrip("abcdefghijklmnopqrstuvwxyz")
+    return int(number), str(label)[len(number):]
+
+
+def _public_close(clauses, item, plan_id):
+    # Bind terminal wording to the exact plan/item. Awaiting a Check, a
+    # different plan on the same line, and an unrelated CLOSED are no proof.
+    names = [rf"item {re.escape(str(item))}"]
+    if plan_id:
+        names.append(re.escape(plan_id))
+    reference = rf"(?<![\w-])(?:{'|'.join(names)})(?![\w-])"
+    before = rf"{reference}`?(?:['’]s)?[ \t]+(?:(?:is|was)[ \t]+)?{CHECK_CLOSE}\b"
+    after = rf"\b{CHECK_CLOSE}[ \t]*[:—][ \t]*`?(?:night-results/)?{reference}"
+    return any(re.search(before, clause, re.I) or re.search(after, clause, re.I) for clause in clauses)
+
+
+def _close_records(visible, headers):
+    checks = []
+    for number, (heading, _, prose, _) in visible.items():
+        heading = runstate.heading_text(heading.split("**", 1)[1])
+        owner = headers.get(number, {}).get("owner", runstate.author_of(heading))
+        if owner in ("magistrate", "lead"):
+            clauses = [clause for line in (heading, *prose) if not line.lstrip().startswith(">")
+                       for clause in line.split(";")
+                       if re.search(CHECK_CLOSE, clause, re.I) and not UNPROVEN_CLOSE.search(clause)]
+            if clauses:
+                checks.append((_item_key(number), clauses))
+    return checks
+
+
+def _closed_by_record(checks, number, plan_id):
+    arm_key = _item_key(number)
+    return any(key > arm_key and _public_close(clauses, number, plan_id) for key, clauses in checks)
+
+
+def _pointer_arms(visible, checks, headers):
+    typed_closes = {change["item"] for header in headers.values() for change in header["sets"]
+                    if change["status"] == "CLOSED"}
+    for number, (_, pointer, _, _) in visible.items():
+        if "armed" not in pointer or number in typed_closes:
+            continue
+        if _closed_by_record(checks, number, pointer["armed"]):
+            continue
+        yield ItemRow(number, display=False, recorded_arm=(_epoch(pointer["t0"]), _epoch(pointer["latest_end"])))
+
+
 def read_items(text, current, now):
     parsed = run_state_items.parse(text)
     headers = {item.number: item.header for item in parsed.items}
     if any(header["issued_epoch_s"] > now for header in headers.values()):
         raise ValueError("RUN_STATE contains items issued after --as-of; supply the public revision in force at that time")
     visible = _visible_items(text)
+    checks = _close_records(visible, headers)
     # CURRENT projects the final status. Read the timestamp of that status
     # from the validated typed transition, independently of its pointer arm.
     arm_times = {change["item"]: change["at_epoch_s"] for setter in sorted(headers)
                  for change in headers[setter]["sets"] if change["status"] == "ARMED"}
-    continuation = any(
-        record["status"] == "ISSUED" and record["item"] > 769
-        and (record["expires_epoch_s"] is None or now < record["expires_epoch_s"])
-        and re.search(r"\bitem 769\b", " ".join((visible[record["item"]][0], *visible[record["item"]][1].values())), re.I)
-        and re.search(r"\bnext legal S0 band\b", visible[record["item"]][1].get("on_early_or_refused", ""), re.I)
-        for record in current["open_items"]
-    )
+    followups = []
+    for record in reversed(current["open_items"]):
+        if record["status"] != "ISSUED" or record["item"] <= 769:
+            continue
+        if record["expires_epoch_s"] is not None and now >= record["expires_epoch_s"]:
+            continue
+        heading, pointer, _, _ = visible[record["item"]]
+        if re.search(r"\bitem 769\b", " ".join((heading, *pointer.values())), re.I):
+            followups.append((heading, pointer))
     completed = set()
     for number, (heading, _, _, _) in visible.items():
         if number in headers:
@@ -286,7 +379,7 @@ def read_items(text, current, now):
             plans = tuple(_schedule(number, block, headers[number]["issued_epoch_s"], unlimited, now) for block in schedules)
             rows.append(ItemRow(number, plans))
         elif number == 769 and "N1 edge v1 re-issued under amendment A3" in heading:
-            plans, bounds = _n1_item(number, body, pointer, unlimited, continued=continuation)
+            plans, bounds = _n1_item(number, body, pointer, unlimited, followups=followups)
             rows.append(ItemRow(number, plans, "UNKNOWN: N1 bands or fence missing" if not plans else "",
                                 unlimited if not plans else None))
             filler_bounds.extend(bounds)
@@ -294,6 +387,9 @@ def read_items(text, current, now):
             rows.append(ItemRow(number, note="UNKNOWN: follow-up to item 769; separate prerequisite proof absent"))
         else:
             rows.append(_pointer_arm(number, pointer, headers[number]["issued_epoch_s"], unlimited))
+        if (entry["status"] == "ARMED" or len(rows[-1].plans) == 1) and _closed_by_record(checks, number, pointer.get("armed")):
+            rows[-1] = ItemRow(number, note="COMPLETE in a later public Check")
+            continue
         if entry["status"] == "ARMED":
             started = arm_times[number]
             duration = max((plan.fence_s for plan in rows[-1].plans), default=None)
@@ -307,7 +403,18 @@ def read_items(text, current, now):
         elif (row.unresolved_until or 0) > now or any(
                 last + plan.fence_s > now for plan in row.plans for _, last in plan.slots(-math.inf)):
             kept.append(replace(row, display=False))
-    return kept, filler_bounds
+    pointer_arms = list(_pointer_arms(visible, checks, headers))
+    # Keep the longer known fence when both public formats describe the same
+    # arm. A typed status by itself contributes no competing unknown bound.
+    declared = {(row.number, row.recorded_arm[0]): row.recorded_arm[1] for row in pointer_arms}
+    for idx, row in enumerate(kept):
+        if row.recorded_arm is None:
+            continue
+        t0, end = row.recorded_arm
+        if same := declared.get((row.number, t0)):
+            kept[idx] = replace(row, recorded_arm=(t0, max(end or same, same)))
+            pointer_arms = [arm for arm in pointer_arms if (arm.number, arm.recorded_arm[0]) != (row.number, t0)]
+    return kept + pointer_arms, filler_bounds
 
 
 def gaps(rows, armed, start, end):
@@ -316,11 +423,9 @@ def gaps(rows, armed, start, end):
     for plan in plans:
         # Every eligible start before the snapshot remains a possible arm.
         # A future alternative cannot release an earlier window's fence.
-        prior_cutoff = math.ceil(start) - 1
         for first, last in plan.slots(-math.inf):
-            possible_until = last if plan.ready_at is None else min(last, prior_cutoff)
-            if first <= possible_until:
-                blocked.append((max(start, first), min(end, possible_until + plan.fence_s)))
+            if plan.ready_at is None or first < start:
+                blocked.append((max(start, first), min(end, last + plan.fence_s)))
     recorded = [row.recorded_arm for row in rows if row.recorded_arm is not None]
     if armed:
         recorded.append((armed["t0_epoch_s"], armed["latest_end_epoch_s"]))
@@ -350,15 +455,14 @@ def gaps(rows, armed, start, end):
 def render(text, current, now):
     if json.loads(gen_current.render(text)) != current:
         raise ValueError("CURRENT.json does not match this RUN_STATE snapshot")
+    if source := _stop_source(text):
+        return f"HELD — {source}\nNo gaps offered while the public intake is held."
     rows, bounds = read_items(text, current, now)
     end = now + 7 * DAY_S
-    armed = current["armed"]
     arm_starts = [row.recorded_arm[0] for row in rows if row.recorded_arm is not None]
-    if armed:
-        arm_starts.append(armed["t0_epoch_s"])
     conditional_cutoff = min(arm_starts, default=math.inf)
     plan_end = max((last + plan.fence_s for row in rows for plan in row.plans for _, last in plan.windows), default=end)
-    available = list(gaps(rows, armed, now, max(end, plan_end)))
+    available = list(gaps(rows, None, now, max(end, plan_end)))
     candidates = {}
     for gap in available:
         for plan, first, last in gap.candidates:
@@ -369,12 +473,12 @@ def render(text, current, now):
         if row.recorded_arm is not None:
             started, fence = row.recorded_arm
             lines.append(f"Item {row.number} ARMED at {_format(started)} | Worst-case fence end {_format(fence)} | Check outstanding")
-    lines += ["", "Item | Earliest T0 | Fence end at earliest T0 | Latest fence end in next window | Basis"]
+    lines += ["", "Item | Earliest T0 | Worst-case fence end | Basis"]
     for row in rows:
         if not row.display:
             continue
         if not row.plans:
-            lines.append(f"{row.number} | UNKNOWN | UNKNOWN | UNKNOWN | {row.note}")
+            lines.append(f"{row.number} | UNKNOWN | UNKNOWN | {row.note}")
         for plan in row.plans:
             if plan.ready_at is not None:
                 slots = candidates.get(plan, ())
@@ -385,15 +489,13 @@ def render(text, current, now):
                 slots = tuple(plan.slots(now, conditional_cutoff))
                 fence_slots = slots[:1] or tuple(plan.slots(-math.inf))[-1:]
             earliest = slots[0][0] if slots and (plan.ready_at is not None or plan.conditional_t0) else None
-            first_fence = None if earliest is None else earliest + plan.fence_s
             latest_fence = max((latest for _, latest in fence_slots), default=None)
             if latest_fence is not None:
                 latest_fence += plan.fence_s
             basis = ("conditional: " if plan.ready_at is None else "") + plan.prerequisites
             if not slots:
                 basis = "UNKNOWN: no future start fits the available gaps"
-            lines.append(f"{plan.item} {plan.name} | {_format(earliest)} | {_format(first_fence)} | "
-                         f"{_format(latest_fence)} | {basis}")
+            lines.append(f"{plan.item} {plan.name} | {_format(earliest)} | {_format(latest_fence)} | {basis}")
     if bounds:
         lines += ["", "Item 769 filler bounds (full fence may end exactly at band opening)"]
         lines.extend(f"{_format(band)} band: start by {_format(latest)}" for band, latest in bounds if band >= now)
