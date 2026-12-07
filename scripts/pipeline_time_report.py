@@ -11,19 +11,25 @@ summary. Reads structure only: no measurement, custody or result file.
 
 Weekly lawful-arm metrics use public Check timing. A numbered RUN_STATE
 Check item can carry an exact ``check-timing`` fence with a one-row CSV.
-For historical replay, --check-boundaries accepts a timing-only CSV with
+For historical replay, --check-boundaries accepts a public timing fixture
+(tests/fixtures/pipeline_time_*.csv) with
 the same columns: check_item,armed_at,closed_at[,approximate,pin,priority,
 completed,lawful_at,band_wait_s]. Times are ISO 8601 with offsets, flags are
 true/false, and optional blanks are unknown. Band wait is the recorded time
 when the pin's launch band alone prevented arming.
+Use --complete-check-replay only when that fixture covers the full report
+window. Embedded rows and other CSV replays report observed timing separately.
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 import time
 
@@ -65,6 +71,23 @@ def public_checks(text: str) -> list[report.CheckBoundary] | None:
     return list(checks.values()) if checks else None
 
 
+def replay_checks(filename) -> list[report.CheckBoundary]:
+    path = Path(os.path.abspath(filename))
+    fixtures = REPO / "tests" / "fixtures"
+    if (path.parent != fixtures or not re.fullmatch(r"pipeline_time_[a-zA-Z0-9_-]+\.csv", path.name)
+            or fixtures.resolve() != fixtures or path.is_symlink()):
+        raise ValueError("--check-boundaries must name a public timing fixture under tests/fixtures")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, encoding="utf-8", newline="") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("--check-boundaries must name a regular public timing fixture")
+        header = stream.readline(4096)
+        if not header.endswith(("\n", "\r")):
+            raise ValueError("invalid Check boundary header")
+        report.check_boundary_columns(next(csv.reader([header])))
+        return report.read_check_boundaries(header + stream.read())
+
+
 def gather(args, runner=alarms.default_runner) -> report.Inputs:
     end = runstate.parse_time(args.end) if args.end else time.time()
     if end is None:
@@ -72,6 +95,11 @@ def gather(args, runner=alarms.default_runner) -> report.Inputs:
     start = end - args.days * 86400
     if not start < end or not math.isfinite(start):
         raise SystemExit("--days must define a positive, finite report window")
+    check_path = getattr(args, "check_boundaries", None)
+    complete = getattr(args, "complete_check_replay", False)
+    if complete and not check_path:
+        raise ValueError("--complete-check-replay requires --check-boundaries")
+    checks = replay_checks(check_path) if check_path else None
     text = None
     if args.run_state:
         text = Path(args.run_state).read_text()
@@ -88,10 +116,11 @@ def gather(args, runner=alarms.default_runner) -> report.Inputs:
     for run in runs or []:
         if run.get("workflowName") == "ci" and run.get("event") == "push" and run.get("headSha"):
             state_only.setdefault(run["headSha"], sources.state_only_commit(REPO, run["headSha"], runner))
-    check_path = getattr(args, "check_boundaries", None)
-    checks = report.read_check_boundaries(Path(check_path).read_text()) if check_path else public_checks(text or "")
+    if check_path is None:
+        checks = public_checks(text or "")
     return report.Inputs(start=start, end=end, ledger_rows=ledger.read_ledger(args.ledger), ci_runs=runs, prs=prs,
-                         run_state=runstate.read(text) if text else None, state_only=state_only, checks=checks)
+                         run_state=runstate.read(text) if text else None, state_only=state_only, checks=checks,
+                         checks_complete=complete)
 
 
 def main(argv=None) -> int:
@@ -102,6 +131,7 @@ def main(argv=None) -> int:
     parser.add_argument("--ledger", help="ledger path (default /Volumes/JW-EXT/ledger/timing.jsonl)")
     parser.add_argument("--run-state", help="read this RUN_STATE file instead of origin/main")
     parser.add_argument("--check-boundaries", help="public timing-only Check CSV for a historical replay")
+    parser.add_argument("--complete-check-replay", action="store_true", help="the supplied Check CSV covers the whole report window")
     parser.add_argument("--run-limit", type=int, default=1000)
     parser.add_argument("--out")
     parser.add_argument("--no-write", action="store_true")

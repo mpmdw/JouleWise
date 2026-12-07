@@ -10,7 +10,8 @@ ISO 8601 with offsets), fence_s (full worst case), ready_at (ISO or null),
 prerequisites (public proof or outstanding predicates), and priority (positive
 integer, lower goes first). ready_at records observed prerequisite clearance
 as of the snapshot clock. Item expiry applies separately.
-Existing item 769 timing prose is supported directly.
+Explicit launch windows and fence durations in public arm pointers are also
+supported, including the item 769 fallback.
 
 The advisory reads no host state, runs no plan commands, and issues no arms.
 """
@@ -38,6 +39,9 @@ PACIFIC = ZoneInfo("America/Los_Angeles")
 DAY_S = 86_400
 CLOCK = r"\d{2}:\d{2}:\d{2}"
 NUMBER = r"[0-9][0-9,]*"
+LOCAL_TIME = r"(\d{2}:\d{2}(?::\d{2})?) (Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b"
+ARM_OBSERVABLE = re.compile(r"\b(?:ARMED_AT|LAUNCH_RC=0)\b")
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,7 @@ class ItemRow:
     plans: tuple[Plan, ...] = ()
     note: str = ""
     unresolved_until: float | None = None
+    display: bool = True
 
 
 @dataclass(frozen=True)
@@ -80,6 +85,10 @@ class Gap:
 
 def _instant(day, clock):
     return datetime.fromisoformat(f"{day}T{clock}").replace(tzinfo=PACIFIC).timestamp()
+
+
+def _dated_clock(anchor, clock, weekday):
+    return _instant(anchor - timedelta(days=(anchor.weekday() - WEEKDAYS.index(weekday.title())) % 7), clock)
 
 
 def _format(epoch):
@@ -126,6 +135,45 @@ def _schedule(number, block, issued, expiry, now):
         ready, proof = None, f"clearance is after the snapshot clock ({proof})"
     return Plan(number, "arm", tuple(sorted(windows)), data["fence_s"],
                 ready, proof, data["priority"], expiry)
+
+
+def _pointer_arm(number, pointer, issued, expiry):
+    """Bind a stated local window and full fence to this pointer's date."""
+    expected = pointer.get("next_observable", "")
+    if not ARM_OBSERVABLE.search(expected):
+        return ItemRow(number, note="UNKNOWN: explicit arm window, fence or prerequisite proof missing")
+    deadline = runstate.parse_time(pointer.get("deadline"))
+    opening = re.search(rf"\bt0 (from|after three quiet minutes from) {LOCAL_TIME}", expected, re.I)
+    closing = re.search(rf"\b(?:arm(?:ed)? by|t0 no later than) {LOCAL_TIME}", expected, re.I)
+    last = None
+    if deadline is not None and closing is None:
+        # A pointer can use its deadline for launch *only* when the refusal
+        # text identifies that exact cutoff. Result/Check deadlines differ.
+        wait = re.search(rf"\bnot quiet by {LOCAL_TIME}", pointer.get("on_early_or_refused", ""), re.I)
+        local = datetime.fromtimestamp(deadline, PACIFIC)
+        if wait and _dated_clock(local.date(), wait[1], wait[2]) == deadline:
+            closing = wait
+        elif re.search(rf"\barm(?:ed)? by {re.escape(local.time().isoformat())}\b", expected, re.I):
+            last = deadline
+    duration = re.search(rf"\bfence (?:t0\s*\+\s*)?({NUMBER}) s\b", expected, re.I)
+    if deadline is None or (closing is None and last is None) or duration is None:
+        return ItemRow(number, note="UNKNOWN: expected arm has no proven window or full fence",
+                       unresolved_until=math.inf)
+
+    if closing:
+        anchor = datetime.fromtimestamp(deadline, PACIFIC).date()
+        last = _dated_clock(anchor, closing[1], closing[2])
+    last_day = datetime.fromtimestamp(last, PACIFIC).date()
+    first = issued
+    if opening:
+        first = _dated_clock(last_day, opening[2], opening[3])
+    fence_s = int(duration[1].replace(",", ""))
+    if not issued <= last <= deadline or first > last or fence_s <= 0:
+        return ItemRow(number, note="UNKNOWN: inconsistent public arm window or fence", unresolved_until=math.inf)
+    arm = Plan(number, "arm", ((max(issued, first), last),), fence_s, None,
+               "public arm prerequisites and Check pending", 1, expiry,
+               conditional_t0=bool(opening and opening[1].lower() == "from"))
+    return ItemRow(number, (arm,))
 
 
 def _n1_item(number, text, pointer, expiry):
@@ -206,7 +254,7 @@ def read_items(text, current, now):
     for entry in current["open_items"]:
         number = entry["item"]
         expiry = entry["expires_epoch_s"]
-        if entry["status"] != "ISSUED" or (expiry is not None and now >= expiry):
+        if entry["status"] != "ISSUED":
             continue
         unlimited = math.inf if expiry is None else expiry
         heading, pointer, prose, schedules = visible[number]
@@ -226,23 +274,25 @@ def read_items(text, current, now):
         elif number in (770, 771) and "item 769" in " ".join(pointer.values()):
             rows.append(ItemRow(number, note="UNKNOWN: follow-up to item 769; separate prerequisite proof absent"))
         else:
-            # An explicit expected arm with no timing can affect gaps until expiry.
-            expected = pointer.get("next_observable", "")
-            deadline = runstate.parse_time(pointer.get("deadline"))
-            arm_pending = re.search(r"\b(?:ARMED_AT|LAUNCH_RC=0)\b", expected)
-            pending_until = min(unlimited, deadline if deadline is not None else math.inf)
-            rows.append(ItemRow(number, note="UNKNOWN: explicit arm window, fence or prerequisite proof missing",
-                                unresolved_until=pending_until if arm_pending and now < pending_until else None))
-    return rows, filler_bounds
+            rows.append(_pointer_arm(number, pointer, headers[number]["issued_epoch_s"], unlimited))
+    kept = []
+    for row in rows:
+        expiry = headers[row.number]["expires_epoch_s"]
+        if expiry is None or now < expiry:
+            kept.append(row)
+        elif (row.unresolved_until or 0) > now or any(
+                last + plan.fence_s > now for plan in row.plans for _, last in plan.slots(-math.inf)):
+            kept.append(ItemRow(row.number, row.plans, row.note, row.unresolved_until, display=False))
+    return kept, filler_bounds
 
 
 def gaps(rows, armed, start, end):
     plans = [plan for row in rows for plan in row.plans]
     blocked = [(start, min(end, row.unresolved_until)) for row in rows if row.unresolved_until is not None]
     for plan in plans:
-        if plan.ready_at is None:
+        if plan.ready_at is None or not any(plan.slots(start)):
             blocked.extend((max(start, first), min(end, last + plan.fence_s))
-                           for first, last in plan.slots(start, end + plan.fence_s))
+                           for first, last in plan.slots(-math.inf))
     reserved = []
     if armed:
         t0, end_fence = armed["t0_epoch_s"], armed["latest_end_epoch_s"]
@@ -274,22 +324,39 @@ def render(text, current, now):
         raise ValueError("CURRENT.json does not match this RUN_STATE snapshot")
     rows, bounds = read_items(text, current, now)
     end = now + 7 * DAY_S
+    armed = current["armed"]
+    plan_end = max((last + plan.fence_s for row in rows for plan in row.plans for _, last in plan.windows), default=end)
+    available = list(gaps(rows, armed, now, max(end, plan_end)))
+    candidates = {}
+    for gap in available:
+        for plan, first, last in gap.candidates:
+            candidates.setdefault(plan, []).append((first, last))
     lines = ["Advisory only. Public schedule and declared fences; host state is unverified.", "",
              f"As of {_format(now)} through {_format(end)}", "",
              "Item | Earliest T0 | Fence end at earliest T0 | Latest worst-case fence end | Basis"]
     for row in rows:
+        if not row.display:
+            continue
         if not row.plans:
             lines.append(f"{row.number} | UNKNOWN | UNKNOWN | UNKNOWN | {row.note}")
         for plan in row.plans:
-            slots = tuple(plan.slots(now))
+            if plan.ready_at is not None:
+                slots = candidates.get(plan, ())
+                fence_slots = slots
+            else:
+                # Conditional timing can come from the item itself, subject
+                # to the same declared armed start and unresolved Check.
+                cutoff = armed["t0_epoch_s"] if armed else math.inf
+                slots = tuple(plan.slots(now, cutoff))
+                fence_slots = tuple(plan.slots(-math.inf))
             earliest = slots[0][0] if slots and (plan.ready_at is not None or plan.conditional_t0) else None
             first_fence = None if earliest is None else earliest + plan.fence_s
-            latest_fence = max((latest for _, latest in slots), default=None)
+            latest_fence = max((latest for _, latest in fence_slots), default=None)
             if latest_fence is not None:
                 latest_fence += plan.fence_s
             basis = ("conditional: " if plan.ready_at is None else "") + plan.prerequisites
             if not slots:
-                basis = "UNKNOWN: no future start in the recorded windows"
+                basis = "UNKNOWN: no future start fits the available gaps"
             lines.append(f"{plan.item} {plan.name} | {_format(earliest)} | {_format(first_fence)} | "
                          f"{_format(latest_fence)} | {basis}")
     if bounds:
@@ -297,12 +364,16 @@ def render(text, current, now):
         lines.extend(f"{_format(band)} band: start by {_format(latest)}" for band, latest in bounds if band >= now)
 
     lines += ["", "Projected unarmed gaps (candidate start times inclusive)"]
-    for gap in gaps(rows, current["armed"], now, end):
+    for gap in available:
+        if gap.start >= end:
+            break
         label = "UNRESOLVED" if gap.unresolved else "NO PROVEN CANDIDATE"
-        if gap.candidates:
+        options = [(plan, first, min(last, math.floor(end - plan.fence_s)))
+                   for plan, first, last in gap.candidates if first + plan.fence_s <= end]
+        if options:
             label = "; ".join(f"{plan.item} {plan.name} {_format(first)} to {_format(last)}"
-                              for plan, first, last in gap.candidates)
-        lines.append(f"{_format(gap.start)} to {_format(gap.end)} | {label}")
+                              for plan, first, last in options)
+        lines.append(f"{_format(gap.start)} to {_format(min(gap.end, end))} | {label}")
     return "\n".join(lines)
 
 
