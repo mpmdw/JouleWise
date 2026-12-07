@@ -15,11 +15,12 @@ import time
 import unittest
 from unittest import mock
 
+from scripts.air import pipeline_seat
+from tests.git_fixture import init_git_fixture
+
 from joulewise.pipeline_time import alarms, detect, report, runstate, sources
 from joulewise.pipeline_time.alarms import Alarm
 from scripts import pipeline_watch
-from scripts.air import pipeline_seat
-from tests.git_fixture import init_git_fixture
 from tests.test_pipeline_time_detect import ARM_PENDING, HEADER, POINTER_ARMED, at, item
 
 HOUR = 3600.0
