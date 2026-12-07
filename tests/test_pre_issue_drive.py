@@ -16,7 +16,6 @@ class AlignRefusalTests(TestCase):
     def test_refusal_uses_pin_metadata_without_any_prepare_or_protected_read(self):
         with TemporaryDirectory() as temporary:
             repo = Path(temporary)
-            pin = "1" * 40
             for window, kit in (
                 ("W1", "configs/campaigns/align_v4"),
                 ("C1", "configs/campaigns/align_v4_c1"),
@@ -34,8 +33,9 @@ import sys
 
 guarded, script, repo, pin, kit, window = sys.argv[1:]
 def guard(event, args):
-    if event == "open" and isinstance(args[0], (str, bytes)) and os.fsdecode(args[0]) == guarded:
-        raise AssertionError("protected read attempted")
+    if event == "open" and isinstance(args[0], (str, bytes)):
+        if Path(os.fsdecode(args[0])).resolve() == Path(guarded):
+            raise AssertionError("protected read attempted")
     if event == "subprocess.Popen":
         argv = args[1]
         if Path(args[0]).name != "git" or argv[5] not in ("cat-file", "rev-parse"):
@@ -80,9 +80,27 @@ runpy.run_path(script, run_name="__main__")
 
 
 class ControlTests(TestCase):
+    def test_real_full_span_detects_omitted_preflight_in_child(self):
+        with TemporaryDirectory() as temporary:
+            world = Path(temporary)
+            span = world / "span"
+            span.mkdir()
+            trace = world / "trace"
+            trace.mkdir()
+            (trace / "123.jsonl").write_text('["preflight_present", false]\n')
+            receipt = span / "runner_receipt.json"
+            receipt.write_text("{}")
+            (span / "n1_rows.jsonl").write_text(
+                '{}\n{"status": "completed", "part1_exclusions": []}\n'
+            )
+            report = drive.span_result(
+                receipt, 0, {"legs": ["L001"]}, world, world, {"WP5_TRACE": str(trace)}
+            )
+            self.assertEqual(report["verdict"], "NO_GO_MISSING_CAMPAIGN_PREFLIGHT")
+
     def test_candidate_is_held_when_previous_pin_unexpectedly_passes(self):
         args = SimpleNamespace(target="n1-timing", pin="1" * 40, control_pin="2" * 40,
-                               expect_control="NO_GO_TIMING", repo=drive.ROOT)
+                               expect_control="NO_GO_TIMING", repo=drive.ROOT, clock="real")
         with (patch.object(drive, "parse", return_value=args),
               patch.object(drive.sys, "platform", "darwin"),
               patch.object(drive, "resolve_pin", side_effect=[args.pin, args.control_pin]),
@@ -95,7 +113,7 @@ class ControlTests(TestCase):
 
     def test_only_expected_control_failure_allows_candidate(self):
         args = SimpleNamespace(target="n1-timing", pin="1" * 40, control_pin="2" * 40,
-                               expect_control="NO_GO_TIMING", repo=drive.ROOT)
+                               expect_control="NO_GO_TIMING", repo=drive.ROOT, clock="real")
         with (patch.object(drive, "parse", return_value=args),
               patch.object(drive.sys, "platform", "darwin"),
               patch.object(drive, "resolve_pin", side_effect=[args.pin, args.control_pin]),

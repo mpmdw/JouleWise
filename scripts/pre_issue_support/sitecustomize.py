@@ -1,5 +1,6 @@
 """Start the census and hardware stand-ins in each pinned Python process."""
 
+import atexit
 import ctypes
 import importlib.abc
 import json
@@ -66,8 +67,16 @@ def start():
     elif sys.argv[1:2] in (["plan"], ["run"], ["soak-child"]):
         entry += " " + sys.argv[1]
     log("entry", entry, 0x15, base_priority)
-    for name in sorted(sys.modules):
+    startup_modules = set(sys.modules)
+    for name in sorted(startup_modules):
         log("module", name)
+
+    @atexit.register
+    def loaded_modules():
+        # Include modules supplied by the synthetic device or loaded from a
+        # path and inserted directly in sys.modules.
+        for name in sorted(set(sys.modules) - startup_modules):
+            log("module", name)
 
     class Census(importlib.abc.MetaPathFinder):
         def find_spec(self, fullname, path=None, target=None):

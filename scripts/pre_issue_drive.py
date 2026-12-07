@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from copy import copy
 import hashlib
+from importlib.metadata import PackageNotFoundError, distribution
 import json
 import os
 from pathlib import Path
@@ -30,12 +31,13 @@ MLX_GENERATE_SHA = "270778ad53eaca55a8533d82e6752660fe5d2605c4aa0879b48a50a91f69
 RUNNER_STAND_INS = (
     "Runner host commands for AC, power settings, display sleep and installed-agent checks",
     "Runner agent, USB meter and external-volume feeds",
+    "Host observation for the runner's Part 1 campaign preflight",
 )
 SOAK_STAND_INS = ("R1 soak SMC readings and process/battery observations",)
 LEG_STAND_INS = (
     "Leg power telemetry including CPU idle records, interval support and the sampler clock anchor",
     "Leg model artifacts, tokenizer, MLX device and GPU execution time under mlx-lm 0.31.3 generation",
-    "Campaign and leg host environment observations including the display, screensaver and adapter probes",
+    "Leg host environment observations including the display, screensaver and adapter probes",
 )
 N1_FIRST_MBP_GATE = "Live pre-arm host preflight on the MBP, including the actual load census and hardware checks"
 ALIGN_CHILDREN = (
@@ -189,6 +191,14 @@ def inventory(trace, checkout):
     return processes
 
 
+def saw_missing_preflight(trace):
+    for logfile in trace.glob("*.jsonl"):
+        with logfile.open() as events:
+            if any(json.loads(line) == ["preflight_present", False] for line in events):
+                return True
+    return False
+
+
 def span_result(receipt, runner_rc, kit, world, checkout, env):
     soak_log = world / "span/soak.stderr.log"
     if (
@@ -210,9 +220,7 @@ def span_result(receipt, runner_rc, kit, world, checkout, env):
     members = [json.loads(line) for line in rows.read_text().splitlines()][1:]
     completed = sum(row["status"] == "completed" for row in members)
     all_rows = {"legs_completed": completed, "legs_expected": len(kit["legs"])}
-    if env["WP5_MODE"] == "missing-preflight" and any(
-        "campaign_cooldown_evidence_missing" in row["part1_exclusions"] for row in members
-    ):
+    if saw_missing_preflight(Path(env["WP5_TRACE"])):
         return {"verdict": "NO_GO_MISSING_CAMPAIGN_PREFLIGHT", "missing": PREFLIGHT_VAR, **all_rows}
     if completed != len(kit["legs"]) or any(row["part1_exclusions"] for row in members):
         return {"verdict": "NO_GO_LEGS", **all_rows, "exclusions": sorted({
@@ -253,8 +261,8 @@ def probe_soak(checkout, env, world, kit):
 
 
 def probe_missing_preflight(checkout, env, world, kit):
-    # Member 1 is exempt from cooldown. Member 2 uses the normal preceding
-    # member's anchor, so this exercises the missing handoff through both CLIs.
+    # Member 1 is exempt from cooldown. Member 2 needs the preceding member's
+    # anchor, which cannot qualify when the campaign handoff is absent.
     span = world / "span"
     ids = json_child(checkout, env, "leg-specs", kit["kit"], span)
     rows = []
@@ -281,6 +289,21 @@ def probe_missing_preflight(checkout, env, world, kit):
     }
 
 
+def mlx_source(override):
+    if override is None:
+        try:
+            dependency = distribution("mlx-lm")
+        except PackageNotFoundError as exc:
+            raise DriveError("supply --mlx-generate or install mlx-lm 0.31.3 for this interpreter") from exc
+        if dependency.version != "0.31.3":
+            raise DriveError("supply --mlx-generate or use mlx-lm 0.31.3")
+        override = Path(dependency.locate_file("mlx_lm/generate.py"))
+    code = check_path(override).read_bytes()
+    if hashlib.sha256(code).hexdigest() != MLX_GENERATE_SHA:
+        raise DriveError("expected the pinned mlx-lm 0.31.3 generate.py")
+    return code
+
+
 def stand_ins(target, clock):
     if target == "n1-timing":
         names = ["MLX sampler interface and projected sample grid"]
@@ -303,11 +326,8 @@ def drive_n1(repo, args, pin):
         trace = world / "trace"
         generator = None
         if args.target in {"n1", "n1-preflight"}:
-            code = check_path(args.mlx_generate).read_bytes()
-            if hashlib.sha256(code).hexdigest() != MLX_GENERATE_SHA:
-                raise DriveError("expected the pinned mlx-lm 0.31.3 generate.py")
             generator = world / "generate.py"
-            generator.write_bytes(code)
+            generator.write_bytes(mlx_source(args.mlx_generate))
         env = child_env(world, checkout, trace, args.clock, generator)
         clean_clone(repo, checkout, pin, env)
         started = time.monotonic()
@@ -378,7 +398,7 @@ def parse(argv):
             kits.add_argument("--kit", type=Path)
             kits.add_argument("--synthetic-s0", action="store_true", help="generate a fresh scratch S0 kit at each pin")
         if target in {"n1", "n1-preflight"}:
-            command.add_argument("--mlx-generate", type=Path, required=True)
+            command.add_argument("--mlx-generate", type=Path, help="use this mlx-lm 0.31.3 source instead of the installed one")
         if target == "n1":
             command.add_argument("--control-kit", type=Path)
     args = parser.parse_args(argv)
@@ -420,6 +440,10 @@ def main(argv=None):
                 report = drive_n1(repo, args, pin)
     except (DriveError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
         report = {"verdict": "NO_GO_DRIVE", "pin": pin, "error": str(exc)}
+    if args.target != "align":
+        report.setdefault("stand_ins", stand_ins(args.target, args.clock))
+        report.setdefault("first_mbp_only_gate", N1_FIRST_MBP_GATE)
+        report.setdefault("mbp_only_gate_status", "UNVERIFIED")
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["verdict"] == "PASS" else 1
 
