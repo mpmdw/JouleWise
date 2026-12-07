@@ -14,7 +14,10 @@ identity, and declared volume in the internal `seat-events.sqlite3` before
 releasing the child to exec. The launcher anchors each generation in
 `seat.log` and persists its byte range on the internal disk. The independent
 poll checks that range for a complete EXIT before counting a mounted PID
-miss. The seat inherits the directory lock so a supervisor loss cannot
+miss. Named and bare EXIT lines finish the generation alongside numeric
+EXIT lines. An unreadable, incomplete, or unverified status log clears
+the miss count. The scanner checks fixed prefixes and delimiters without
+collecting STEP text or stderr excerpts. The seat inherits the directory lock so a supervisor loss cannot
 let a second tracked launch write into the same generation's range.
 Transition state and event rows commit in the same transaction.
 A missing volume logs PAUSED on its first confirmed poll. A mounted volume
@@ -36,10 +39,13 @@ snapshot sets a baseline. Fetch and RUN_STATE read have 30-second and
 | December 5 wrong launcher path | PASS | The tracked launcher returned 2 before starting a child. It logged one LAUNCH_FAILED event immediately, with no further transition on two polls. |
 | Seat killed immediately after minute four | PASS | The poll at minute five was silent. The poll at minute six logged one DEAD, within 120 seconds of the kill. Two repeat polls added no event. |
 | EXIT written before unplug | PASS | The offline poll logged PAUSED. The first mounted poll recovered EXIT, and repeat polls added no DEAD. |
-| EXIT written after supervisor loss | PASS | Three standalone polls on a mounted volume recovered the matching EXIT without raising an event. |
+| EXIT written after supervisor loss | PASS | Three standalone polls on a mounted volume recorded one CLOSED and no DEAD. |
+| Named pipeline EXIT | PASS | The unchanged pipeline producer on a synthetic lane wrote `EXIT MERGE_READY`. Three standalone polls recorded one CLOSED. Named completions carry no numeric exit code. |
+| Unreadable EXIT on a mounted volume | PASS | Two standalone polls with read permissions removed added no event. Restoring access recorded one CLOSED and numeric exit code 0. |
+| EXIT after a prior DEAD | PASS | A later EXIT recorded one RECOVERED that supersedes the DEAD. The poll also rechecked the status log for an older record that already carried a numeric exit code. |
 
 - `python3.13 -B -m unittest tests.test_pipeline_time_detect tests.test_pipeline_time_alarms tests.test_pipeline_time_ledger`
-  passed 84 tests. The fixture launcher also verified PID identity across exec,
+  passed 89 tests. The fixture launcher also verified PID identity across exec,
   matching EXIT on normal completion, and isolation between generations. The host-command inventory
   and Git fixture maintenance guards passed. The full suite is left to PR CI.
 - `sh -n scripts/air/install_pipeline_watch.sh`, a plist parser check, and

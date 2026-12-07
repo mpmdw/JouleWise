@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 from contextlib import closing, contextmanager
 import ctypes
+from dataclasses import dataclass
+from enum import Enum, auto
 import errno
 import fcntl
 from functools import lru_cache
@@ -24,8 +26,19 @@ from uuid import uuid4
 STATE_DIR = Path.home() / "Library/Application Support/JouleWise/pipeline-watch"
 DATABASE = "seat-events.sqlite3"
 STARTUP_S = 3
-EXIT_TAIL_BYTES = 8192
-EXIT_LINE = re.compile(rb"(?m)^EXIT rc=([0-9]{1,3})(?: [^\r\n]*)?\r?\n")
+EXIT_CODE = re.compile(rb"^rc=([0-9]{1,3})(?: |\r?\n)")
+
+
+class ExitState(Enum):
+    UNKNOWN = auto()
+    ABSENT = auto()
+    COMPLETE = auto()
+
+
+@dataclass(frozen=True)
+class ExitObservation:
+    state: ExitState
+    code: int | None = None
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS launches (
@@ -35,6 +48,10 @@ CREATE TABLE IF NOT EXISTS launches (
 );
 CREATE TABLE IF NOT EXISTS exit_cursors (
     seat TEXT, generation TEXT, log_path TEXT, marker_offset INTEGER, end_offset INTEGER,
+    PRIMARY KEY (seat, generation)
+);
+CREATE TABLE IF NOT EXISTS seat_completions (
+    seat TEXT, generation TEXT, ts REAL,
     PRIMARY KEY (seat, generation)
 );
 CREATE TABLE IF NOT EXISTS events (
@@ -126,28 +143,33 @@ def volume_mounted(path):
 def poll(state_dir, now, mounted=volume_mounted, start=process_start):
     """Persist transitions and their event rows together, with no process side effects."""
     with transaction(state_dir) as db:
+        # Earlier builds could store a numeric EXIT without superseding a DEAD.
         rows = db.execute(
             "SELECT l.seat, l.generation, l.pid, l.started, l.volume, l.misses, "
-            "c.log_path, c.marker_offset, c.end_offset "
-            "FROM launches l LEFT JOIN exit_cursors c USING (seat, generation) WHERE l.exit_code IS NULL"
+            "c.log_path, c.marker_offset, c.end_offset, l.exit_code "
+            "FROM launches l LEFT JOIN exit_cursors c USING (seat, generation) "
+            "LEFT JOIN seat_completions done USING (seat, generation) "
+            "WHERE done.generation IS NULL AND (l.exit_code IS NULL OR EXISTS ("
+            "SELECT 1 FROM events e WHERE e.kind = 'DEAD' AND e.subject = l.seat "
+            "AND e.generation = l.generation))"
         ).fetchall()
         mounts = {volume: mounted(Path(volume)) for volume in {row[4] for row in rows}}
-        for seat, generation, pid, started, volume, misses, log_path, offset, end_offset in rows:
+        for seat, generation, pid, started, volume, misses, log_path, offset, end_offset, old_exit in rows:
             mounted_now = mounts[volume]
             next_misses = 0
-            if mounted_now is False:
+            if mounted_now is False and old_exit is None:
                 event(db, "PAUSED", seat, generation, now)
-            elif mounted_now is True:
-                if log_path is not None:
-                    exit_code = observed_exit(Path(log_path), generation, offset, end_offset)
-                    if exit_code is not None:
-                        mark_exit(db, seat, generation, exit_code)
-                        continue
-                observed = start(pid)
-                if observed is not None and observed != started:
-                    next_misses = min(misses + 1, 2)
-                    if next_misses == 2:
-                        event(db, "DEAD", seat, generation, now)
+            elif mounted_now is True and log_path is not None:
+                exit_status = observed_exit(Path(log_path), generation, offset, end_offset)
+                if exit_status.state is ExitState.COMPLETE:
+                    mark_exit(db, seat, generation, exit_status.code, now)
+                    continue
+                if exit_status.state is ExitState.ABSENT and old_exit is None:
+                    observed = start(pid)
+                    if observed is not None and observed != started:
+                        next_misses = min(misses + 1, 2)
+                        if next_misses == 2:
+                            event(db, "DEAD", seat, generation, now)
             if next_misses != misses:
                 db.execute("UPDATE launches SET misses = ? WHERE seat = ? AND generation = ?",
                            (next_misses, seat, generation))
@@ -165,9 +187,13 @@ def start_record(state_dir, seat, generation, pid, started, volume, log_path=Non
                        (seat, generation, str(log_path), marker_offset))
 
 
-def mark_exit(db, seat, generation, rc):
+def mark_exit(db, seat, generation, rc, now):
     db.execute("UPDATE launches SET exit_code = ?, misses = 0 WHERE seat = ? AND generation = ?",
                (rc, seat, generation))
+    db.execute("INSERT OR IGNORE INTO seat_completions VALUES (?, ?, ?)", (seat, generation, now))
+    dead = db.execute("SELECT 1 FROM events WHERE kind = 'DEAD' AND subject = ? AND generation = ?",
+                      (seat, generation)).fetchone()
+    event(db, "RECOVERED" if dead else "CLOSED", seat, generation, now)
 
 
 def fail_launch(state_dir, seat, generation, message, rc=2):
@@ -198,30 +224,70 @@ def mark_launch(path, generation):
 
 
 def observed_exit(path, generation, offset, end_offset=None):
-    """Read only complete EXIT lines inside this generation's bounded log range."""
+    """Inspect structural prefixes and keep non-status text out of the parser."""
     marker = generation_marker(generation)
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as log:
+        with os.fdopen(fd, "rb", buffering=0) as log:
             info = os.fstat(log.fileno())
             if not stat.S_ISREG(info.st_mode):
-                return None
+                return ExitObservation(ExitState.UNKNOWN)
             log.seek(offset)
             if log.read(len(marker)) != marker:
-                return None
-            end = info.st_size if end_offset is None else min(info.st_size, end_offset)
-            start = max(offset + len(marker), end - EXIT_TAIL_BYTES)
-            if start >= end:
-                return None
-            log.seek(start - 1 if start else 0)
-            data = log.read(end - max(start - 1, 0))
+                return ExitObservation(ExitState.UNKNOWN)
+            if end_offset is not None and info.st_size < end_offset:
+                return ExitObservation(ExitState.UNKNOWN)
+            end = info.st_size if end_offset is None else end_offset
+            return scan_exit_lines(log, end)
     except OSError:
-        return None
-    # Do not treat a partial line at the byte boundary as a complete EXIT.
-    if start:
-        data = data[1:] if data.startswith(b"\n") else data.partition(b"\n")[2]
-    found = list(EXIT_LINE.finditer(data))
-    return int(found[-1][1]) if found else None
+        return ExitObservation(ExitState.UNKNOWN)
+
+
+def scan_exit_lines(log, end):
+    """Only materialize an EXIT prefix and optional numeric code, skipping other bytes."""
+    remaining = end - log.tell()
+    if remaining < 0:
+        return ExitObservation(ExitState.UNKNOWN)
+    while remaining:
+        first = log.read(1)
+        remaining -= 1
+        if first == b"\n":
+            continue
+        if not first:
+            return ExitObservation(ExitState.UNKNOWN)
+        prefix = log.readline(min(4, remaining)) if first == b"E" else b""
+        remaining -= len(prefix)
+        if prefix == b"XIT\n":
+            return ExitObservation(ExitState.COMPLETE)
+        if prefix.endswith(b"\n"):
+            continue
+        if prefix == b"XIT\r" and remaining:
+            remaining -= 1
+            if log.read(1) == b"\n":
+                return ExitObservation(ExitState.COMPLETE)
+        ending = b""
+        code = None
+        if prefix == b"XIT ":
+            ending = log.readline(min(7, remaining))
+            remaining -= len(ending)
+            match = EXIT_CODE.match(ending)
+            if match:
+                code = int(match[1])
+        # A non-status line or an EXIT reason can contain free text. Consume
+        # its delimiter without collecting or interpreting the payload.
+        if not ending.endswith(b"\n"):
+            while remaining:
+                char = log.read(1)
+                remaining -= 1
+                if char == b"\n":
+                    break
+                if not char:
+                    return ExitObservation(ExitState.UNKNOWN)
+            else:
+                return ExitObservation(ExitState.UNKNOWN)
+        if prefix == b"XIT ":
+            return ExitObservation(ExitState.COMPLETE, code)
+    return ExitObservation(ExitState.ABSENT)
 
 
 def supervise(args):
@@ -270,7 +336,7 @@ def supervise_child(args, lock_fd):
         try:
             print(f"LAUNCHED seat={seat} generation={generation} pid={child.pid}", flush=True)
         except BrokenPipeError:
-            pass  # The explicit caller may have left. The supervisor still records the exit.
+            pass  # The explicit caller may have left. The seat still owns the directory lock.
         child.wait()
     if not started_up:
         print("LAUNCH DIED within 3 s.", file=sys.stderr, flush=True)
@@ -311,7 +377,10 @@ def print_events(state_dir):
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
         rows = db.execute("SELECT * FROM events ORDER BY rowid").fetchall()
     for kind, subject, generation, ts in rows:
-        print(json.dumps({"event": kind, "subject": subject, "generation": generation, "ts": ts}))
+        row = {"event": kind, "subject": subject, "generation": generation, "ts": ts}
+        if kind == "RECOVERED":
+            row["supersedes"] = "DEAD"
+        print(json.dumps(row))
 
 
 def main(argv=None):
