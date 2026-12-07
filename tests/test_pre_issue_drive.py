@@ -437,10 +437,19 @@ try:
     os.replace(sys.argv[2], Path(sys.argv[1]).with_name("staged.json"))
 except PermissionError:
     print("refused")
+try:
+    subprocess.run(["file", "-b", str(Path(sys.executable).resolve())],
+                   check=True, env=dict(os.environ, MAGIC=sys.argv[2]))
+except PermissionError:
+    print("refused")
+try:
+    os.putenv("MAGIC", sys.argv[2])
+except PermissionError:
+    print("refused")
 """
             result = drive.run_python(checkout, env, "-c", code, str(marker), str(external), str(alias))
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.splitlines(), ["refused"] * 6)
+            self.assertEqual(result.stdout.splitlines(), ["refused"] * 8)
             self.assertEqual(drive.child_refusal(trace)["verdict"], "NO_GO_CHILD_BOUNDARY")
             self.assertTrue(external.is_file())
 

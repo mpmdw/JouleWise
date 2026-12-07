@@ -40,8 +40,12 @@ class ChildPolicy:
 
     @staticmethod
     def launch_environment(env):
-        return {key: value for key, value in env.items() if key in {"HOME", "TMPDIR", "PATH"}
-                or key.startswith(("PYTHON", "WP5_", "GIT_", "DYLD_", "LD_"))}
+        # Policy handoffs are interpreted by the guarded Python children.
+        # The platform and process metadata probes can force the C locale.
+        # All other variables can affect native command input or lookup.
+        decoded = {os.fsdecode(key): os.fsdecode(value) for key, value in env.items()}
+        return {key: value for key, value in decoded.items()
+                if not key.startswith("JOULEWISE_") and (key, value) != ("LC_ALL", "C")}
 
     def refuse(self, reason):
         self.log("child_refusal", reason)
@@ -148,6 +152,8 @@ class ChildPolicy:
                 self.refuse("unapproved child environment")
         elif event in {"os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"}:
             self.refuse("unapproved child command")
+        elif event in {"os.putenv", "os.unsetenv"} and not os.fsdecode(args[0]).startswith("JOULEWISE_"):
+            self.refuse("unapproved child environment")
         elif event in {"os.link", "os.symlink"}:
             self.refuse("unapproved file alias")
         elif event == "os.rename":
