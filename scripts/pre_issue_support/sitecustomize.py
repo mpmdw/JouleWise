@@ -9,25 +9,7 @@ from pathlib import Path
 import sys
 import traceback
 
-
-def guard(event, args):
-    if event == "open" and isinstance(args[0], (str, bytes)):
-        path = Path(os.fsdecode(args[0])).absolute()
-        # Resolve only metadata before a read so a linked path cannot redirect
-        # an authorized scratch read to a protected tree.
-        name = path.resolve().as_posix().lower()
-        if (
-            name.startswith(("/users/edr/night-", "/users/edr/campaign-out", "/volumes/jw-ext/bytes-release"))
-            or set(name.split("/")) & {"custody", "withheld", "sealed", "restricted"}
-            or "/docs/bytes/stage1/" in name
-            or "/docs/registrations/" in name and not name.endswith(".schema.json")
-            or "/configs/campaigns/align_v4/registration/" in name
-        ):
-            raise PermissionError("WP5 protected read")
-    if event == "subprocess.Popen":
-        allowed = {"git", "sw_vers", "ps", "pgrep", Path(sys.executable).name}
-        if Path(os.fsdecode(args[0])).name not in allowed:
-            raise PermissionError("WP5 unexpected subprocess")
+from child_policy import ChildPolicy
 
 
 def default_priority():
@@ -52,9 +34,8 @@ def default_priority():
     return words[10]
 
 
-def start():
-    sys.addaudithook(guard)
-    base_priority = default_priority()
+def start(get_priority=default_priority):
+    base_priority = get_priority()
     trace_dir = Path(os.environ["WP5_TRACE"])
     trace = (trace_dir / f"{os.getpid()}.jsonl").open("x", buffering=1)
 
@@ -67,6 +48,7 @@ def start():
     elif sys.argv[1:2] in (["plan"], ["run"], ["soak-child"]):
         entry += " " + sys.argv[1]
     log("entry", entry, 0x15, base_priority)
+    sys.addaudithook(ChildPolicy(log))
     startup_modules = set(sys.modules)
     for name in sorted(startup_modules):
         log("module", name)
@@ -101,7 +83,10 @@ def start():
     sys.addaudithook(subprocess_or_file)
 
     entry = Path(sys.argv[0]).name
-    if entry == "cadence_r1_runtime.py":
+    if entry == "cadence_legs_runner.py" and sys.argv[1:2] == ["soak-child"]:
+        log("soak_invocation", os.getppid(), sys.argv[1:])
+    elif entry == "cadence_r1_runtime.py":
+        log("soak_invocation", os.getppid(), sys.argv[1:])
         from n1_hardware import install_soak_hardware
 
         install_soak_hardware()
@@ -130,8 +115,9 @@ def start():
         powermode.mark_production_entry = mark_and_install
 
 
-try:
-    start()
-except BaseException:
-    traceback.print_exc()
-    os._exit(91)
+if __name__ == "sitecustomize":
+    try:
+        start()
+    except BaseException:
+        traceback.print_exc()
+        os._exit(91)

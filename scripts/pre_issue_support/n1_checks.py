@@ -14,10 +14,10 @@ def spec_sha256(spec):
 
 def prepare(kit_path):
     from joulewise.cadence import kit, legs, n1_edge as n1
-    from scripts import n1_edge_kit
+    from scripts import n1_edge_kit, run_align_r1_smoke
 
     inputs = Path("n1-edge-inputs.json")
-    _, inputs_sha = n1.read_inputs(inputs)
+    manifest, inputs_sha = n1.read_inputs(inputs)
     if not kit_path.exists():
         index = n1_edge_kit.generate(
             output=kit_path.parent, frozen=n1_edge_kit.frozen_paths("HEAD"),
@@ -47,6 +47,8 @@ def prepare(kit_path):
         "os_build": n1.os_build(),
         "batch_window": n1.BATCH_WINDOW,
         "span": frozen_kit["span"],
+        "soak_config": str(Path.cwd() / manifest["soak_config"]["path"]),
+        "soak_duration_s": run_align_r1_smoke.soak_seconds(),
         "campaign_id": frozen_kit["campaign_id"],
         "identities": identities,
         "legs": [item["leg_id"] for item in roster["legs"]],

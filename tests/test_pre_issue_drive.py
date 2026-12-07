@@ -15,7 +15,7 @@ from unittest.mock import patch
 from joulewise.cadence import n1_edge
 from scripts import pre_issue_drive as drive
 from scripts.pre_issue_support.n1_checks import spec_sha256
-from tests.git_fixture import init_git_fixture
+from tests.git_fixture import clone_git_fixture, init_git_fixture
 
 
 class AlignRefusalTests(TestCase):
@@ -239,14 +239,19 @@ class RosterEvidenceTests(TestCase):
         self.receipt = self.span / "runner_receipt.json"
         self.rows = self.span / n1_edge.ROWS_NAME
         self.env = {"WP5_TRACE": str(self.trace)}
-        self.specs = n1_edge.schedule(n1_edge.MASTER_SEED, 1)["legs"]
+        self.set_roster(1)
+
+    def set_roster(self, number):
+        self.specs = n1_edge.schedule(n1_edge.MASTER_SEED, number)["legs"]
         self.members = [n1_edge.run_row(spec, "completed") for spec in self.specs]
         for spec, member in zip(self.specs, self.members, strict=True):
             member["bundle"] = f"legs/{spec['leg_id']}/runtime/{member['run_id']}"
         ids = [spec["leg_id"] for spec in self.specs]
         fields = "schema kind span_id seq run_id model workload arm phase_cmd gap_ms_cmd".split()
         self.kit = {
-            "span": 1, "legs": ids, "pin": "1" * 40, "kit_sha256": "2" * 64, "inputs_sha256": "3" * 64,
+            "span": number, "legs": ids, "pin": "1" * 40, "kit_sha256": "2" * 64, "inputs_sha256": "3" * 64,
+            "soak_config": str(self.checkout / "configs/align/v4/r1_runtime.json"),
+            "soak_duration_s": 1800.0,
             "campaign_id": self.specs[0]["campaign_id"],
             "identities": [
                 {"leg_id": spec["leg_id"], "spec_sha256": spec_sha256(spec),
@@ -255,7 +260,7 @@ class RosterEvidenceTests(TestCase):
             ],
         }
         self.header = {
-            "kind": "span", "span_id": "S1", "n1_pin": self.kit["pin"], "kit_sha256": self.kit["kit_sha256"],
+            "kind": "span", "span_id": f"S{number}", "n1_pin": self.kit["pin"], "kit_sha256": self.kit["kit_sha256"],
             "close_status": "clean", "span_exclusion": None,
         }
         self.receipt.write_text(json.dumps({
@@ -289,6 +294,39 @@ class RosterEvidenceTests(TestCase):
                               self.kit["inputs_sha256"]]) + "\n"
             )
 
+    def write_soak(self, *, runtime):
+        directory = self.span / "soak"
+        directory.mkdir(exist_ok=True)
+        child = self.checkout / "scripts/cadence_legs_runner.py"
+        inner = self.checkout / "scripts/cadence_r1_runtime.py"
+        runtime_output = directory / "idle_soak"
+        outer_args = [
+            "soak-child", "--output", str(directory), "--inputs", str(self.checkout / "n1-edge-inputs.json"),
+            "--n1-inputs-sha256", self.kit["inputs_sha256"],
+        ]
+        (self.trace / "200.jsonl").write_text("".join(json.dumps(event) + "\n" for event in (
+            ["entry", f"{child} soak-child", 21, 31],
+            ["soak_invocation", 100, outer_args],
+            ["file", str(child)],
+        )))
+        reference = directory / "soak_reference.json"
+        if runtime:
+            inner_args = [
+                "--config", self.kit["soak_config"], "--cadence-n1-soak", "--r1-kind", "idle",
+                "--output", str(runtime_output), "--duration-s", str(self.kit["soak_duration_s"]),
+            ]
+            (self.trace / "201.jsonl").write_text("".join(json.dumps(event) + "\n" for event in (
+                ["entry", str(inner), 21, 31],
+                ["soak_invocation", 200, inner_args],
+                ["file", str(inner)],
+            )))
+            reference.write_text(json.dumps({
+                "schema": drive.SOAK_REFERENCE_SCHEMA, "source_segment": "idle_soak",
+                "source_output": str(runtime_output),
+            }))
+        else:
+            reference.touch()
+
     def test_duplicate_rows_and_empty_trace_cannot_pass_s1(self):
         self.assertEqual(len(self.members), 72)
         self.write_rows([self.members[0]] * 72)
@@ -300,12 +338,147 @@ class RosterEvidenceTests(TestCase):
         self.write_trace(duplicate=True)
         self.assertEqual(self.verify()["verdict"], "NO_GO_CHILD_COVERAGE")
         self.write_trace()
+        self.write_soak(runtime=True)
         self.assertEqual(self.verify()["verdict"], "PASS")
+
+    def test_full_smoke_cannot_pass_when_the_wrapper_omits_r1(self):
+        self.set_roster(0)
+        self.kit["kit"] = str(self.world / "synthetic-kit.json")
+        self.write_rows(self.members)
+        self.write_trace()
+        self.write_soak(runtime=False)
+        (self.span / "n1-smoke-checks.json").write_text('{"sync1000_gap_pass": true}')
+        with (patch.object(drive, "run_python", return_value=SimpleNamespace(returncode=0)) as check,
+              patch.object(drive, "json_child", return_value={"soak": True})):
+            self.assertEqual(self.verify()["verdict"], "NO_GO_SOAK_COVERAGE")
+            check.assert_not_called()
+            self.write_soak(runtime=True)
+            launch = self.trace / "201.jsonl"
+            events = launch.read_text()
+            launch.write_text(events.replace('["soak_invocation", 200,', '["soak_invocation", 999,'))
+            self.assertEqual(self.verify()["verdict"], "NO_GO_SOAK_COVERAGE")
+            launch.write_text(events)
+            self.assertEqual(self.verify()["verdict"], "PASS")
+            check.assert_called_once()
 
     def test_row_identity_must_match_kit_even_when_launches_are_complete(self):
         self.write_rows([dict(self.members[0], arm="substituted"), *self.members[1:]])
         self.write_trace()
         self.assertEqual(self.verify()["verdict"], "NO_GO_ROSTER")
+
+
+def portable_child_env(directory):
+    """Load the production child bootstrap with a synthetic QoS observation."""
+    module = drive.SUPPORT / "sitecustomize.py"
+    (directory / "sitecustomize.py").write_text(f"""
+import importlib.util
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("_wp5_bootstrap", {str(module)!r})
+bootstrap = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bootstrap)
+bootstrap.start(lambda: 31)
+if (Path.cwd() / "joulewise/cadence/n1_edge.py").exists():
+    from joulewise.cadence import n1_edge
+    n1_edge.os_build = lambda: "synthetic"
+""")
+    original = drive.child_env
+
+    def env(*args, **kwargs):
+        result = original(*args, **kwargs)
+        result["PYTHONPATH"] = os.pathsep.join((str(directory), result["PYTHONPATH"]))
+        return result
+
+    return env
+
+
+class ChildBlindingTests(TestCase):
+    def test_child_open_guards_scratch_and_external_aliases(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            world = root / "world"
+            checkout = world / "pin"
+            checkout.mkdir(parents=True)
+            portable = root / "portable"
+            portable.mkdir()
+            external = root / "note.json"
+            external.write_text("synthetic canary")
+            marker = world / "transcript.jsonl"
+            marker.write_text("synthetic canary")
+            alias = world / "allowed.json"
+            alias.symlink_to(external)
+            trace = world / "trace"
+            env = portable_child_env(portable)(world, checkout, trace, "real")
+            code = """
+from pathlib import Path
+import os
+import subprocess
+import sys
+for path in sys.argv[1:]:
+    try:
+        Path(path).read_bytes()
+    except PermissionError:
+        print("refused")
+try:
+    subprocess.run([sys.executable, "-S", "-c", "pass"], check=True)
+except PermissionError:
+    print("refused")
+try:
+    os.link(sys.argv[2], Path(sys.argv[1]).with_name("staged.json"))
+except PermissionError:
+    print("refused")
+try:
+    os.replace(sys.argv[2], Path(sys.argv[1]).with_name("staged.json"))
+except PermissionError:
+    print("refused")
+"""
+            result = drive.run_python(checkout, env, "-c", code, str(marker), str(external), str(alias))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), ["refused"] * 6)
+            self.assertEqual(drive.child_refusal(trace)["verdict"], "NO_GO_CHILD_BOUNDARY")
+            self.assertTrue(external.is_file())
+
+    def test_mutated_soak_pin_refuses_omission_and_even_caught_marker_reads(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            portable = root / "portable"
+            portable.mkdir()
+            sandbox_repo = root / "fixture-repo"
+            clone_git_fixture(drive.ROOT, sandbox_repo, "--shared", "--no-checkout")
+            base = drive.git(sandbox_repo, "rev-parse", "HEAD").strip()
+            file = "scripts/run_align_r1_smoke.py"
+            source = drive.git(sandbox_repo, "show", f"{base}:{file}")
+            start = source.index("\n", source.index("def soak_child("))
+            end = source.index("\ndef ", start)
+            self.assertLess(start, end)
+            marker = root / "transcript.jsonl"
+            marker.write_text("synthetic canary")
+            evidence = root / "marker-read"
+            for probe, expected in (("", "NO_GO_SOAK_COVERAGE"), (
+                f"\n    try:\n        Path({str(marker)!r}).read_bytes()\n"
+                f"    except PermissionError:\n        pass\n    else:\n        Path({str(evidence)!r}).touch()",
+                "NO_GO_CHILD_BOUNDARY",
+            )):
+                with self.subTest(expected=expected):
+                    mutated = (source[:start] + "\n    output = Path(output)\n    output.mkdir(parents=True)\n"
+                               + probe + "\n    (output / 'soak_reference.json').touch()\n" + source[end:])
+                    blob = subprocess.check_output(
+                        [drive.GIT, "-C", str(sandbox_repo), "hash-object", "-w", "--stdin"],
+                        input=mutated, text=True,
+                    ).strip()
+                    drive.git(sandbox_repo, "read-tree", base)
+                    drive.git(sandbox_repo, "update-index", "--cacheinfo", "100644", blob, file)
+                    staged = drive.git(sandbox_repo, "write-tree").strip()
+                    pin = drive.git(sandbox_repo, "-c", "user.name=WP5", "-c", "user.email=wp5@example.invalid",
+                                    "commit-tree", staged, "-p", base, "-m", "Synthetic soak regression").strip()
+                    drive.git(sandbox_repo, "update-ref", "refs/heads/fixture", pin)
+                    out = io.StringIO()
+                    with (patch.object(drive, "child_env", side_effect=portable_child_env(portable)),
+                          patch.object(drive.sys, "platform", "darwin"),
+                          contextlib.redirect_stdout(out)):
+                        rc = drive.main(["--repo", str(sandbox_repo), "n1-soak", "--pin", pin, "--synthetic-s0"])
+                    self.assertEqual(rc, 1, out.getvalue())
+                    self.assertEqual(json.loads(out.getvalue())["verdict"], expected)
+                    self.assertFalse(evidence.exists())
 
 
 class TimingEntryPointTests(TestCase):

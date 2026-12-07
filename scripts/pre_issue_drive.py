@@ -20,24 +20,18 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.pre_issue_support.path_policy import N1_INPUTS, N1_REGISTRATION_SCHEMA, protected_label, protected_location
+
 SUPPORT = ROOT / "scripts/pre_issue_support"
 PYTHON = str(Path(sys.executable).resolve())
 GIT = "/usr/bin/git"
-N1_INPUTS = (
-    "n1-edge-inputs.json",
-    "configs/align/v4/r1_runtime.json",
-    "configs/campaign_policies/quiet_mac_p2_b5.json",
-    *(f"configs/campaigns/n1_edge_v1/{model}-{workload}.json"
-      for model in ("qwen3-1p7b", "qwen3-8b") for workload in ("d42", "p2048")),
-)
 SHA256_NAME = r"[0-9a-f]{64}"
 N1_KIT_NAME = re.compile(rf"n1-edge-(?:smoke|s[1-4])-({SHA256_NAME})\.json")
 N1_SCHEDULE_NAME = re.compile(rf"schedule-{SHA256_NAME}\.json")
 MLX_GENERATE_NAME = re.compile(r"(?:(?:mlx-lm|mlxlm)-0\.31\.3-)?generate\.py")
-PROTECTED_COMPONENTS = frozenset({
-    "custody", "energy", "key", "keys", "looks", "meter", "power", "registration",
-    "restricted", "sealed", "threshold", "transcript", "withheld",
-})
 MLX_GENERATE_SHA = "270778ad53eaca55a8533d82e6752660fe5d2605c4aa0879b48a50a91f69345f"
 RUNNER_STAND_INS = (
     "Runner host commands for AC, power settings, display sleep and installed-agent checks",
@@ -62,6 +56,7 @@ ALIGN_CHILDREN = (
     "scripts/run_campaign.py", "python -m joulewise", "scripts/b6_courier.sh",
 )
 PREFLIGHT_VAR = "JOULEWISE_CAMPAIGN_PREFLIGHT_JSON"
+SOAK_REFERENCE_SCHEMA = "joulewise.align.r1_soak_reference.v1"
 SOAK_IMPORT_ERROR = "ModuleNotFoundError: No module named 'scripts.align_v4_kit'"
 
 
@@ -85,29 +80,16 @@ def resolve_pin(repo, pin):
     return git(repo, "rev-parse", "--verify", f"{pin}^{{commit}}").strip()
 
 
-def protected(path):
-    name = path.as_posix().lower()
-    return (
-        name.startswith(("/users/edr/night-", "/users/edr/campaign-out", "/volumes/jw-ext/bytes-release"))
-        or bool(set(path.parts) & {"custody", "withheld", "sealed", "restricted"})
-        or "/docs/bytes/stage1/" in f"/{name}"
-        or "/docs/registrations/" in f"/{name}" and not name.endswith(".schema.json")
-        or "/configs/campaigns/align_v4/registration/" in f"/{name}"
-    )
-
-
 def check_path(path):
     # Check the supplied spelling before resolving symlinks and again at the target.
-    if protected(path.absolute()) or protected(path.resolve()):
+    if protected_location(path.absolute()) or protected_location(path.resolve()):
         raise DriveError("protected input path")
     return path.resolve()
 
 
 def artifact_path(path, pattern, label):
     def validate(candidate):
-        path_words = {word for part in candidate.parts for word in re.split(r"[^a-z0-9]+", part.lower())}
-        if protected(candidate) or any(word.removesuffix("s") in PROTECTED_COMPONENTS
-                                       or word in PROTECTED_COMPONENTS for word in path_words):
+        if protected_location(candidate) or protected_label(candidate):
             raise DriveError(f"protected {label} input path")
         if not pattern.fullmatch(candidate.name):
             raise DriveError(f"{label} input requires its canonical artifact filename")
@@ -190,7 +172,7 @@ def child_env(world, checkout, trace, mode, mlx_generate=None):
         "HOME": str(world), "TMPDIR": str(world), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         "LANG": "C", "TZ": "America/Los_Angeles", "PYTHONNOUSERSITE": "1",
         "PYTHONPATH": os.pathsep.join((str(SUPPORT), str(checkout))),
-        "WP5_TRACE": str(trace), "WP5_MODE": mode,
+        "WP5_WORLD": str(world), "WP5_TRACE": str(trace), "WP5_MODE": mode,
         "WP5_MLX_GENERATE": str(mlx_generate) if mlx_generate else "",
         "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
     }
@@ -201,13 +183,23 @@ def clean_clone(repo, checkout, pin, env):
     git(checkout, "config", "core.sparseCheckout", "true", env=env)
     git(checkout, "config", "core.sparseCheckoutCone", "false", env=env)
     patterns = ["/joulewise/**/*.py", "/scripts/**/*.py", "/scripts/**/*.sh",
-                "/docs/registrations/n1_edge_v1.schema.json", *(f"/{path}" for path in N1_INPUTS)]
+                f"/{N1_REGISTRATION_SCHEMA}", *(f"/{path}" for path in N1_INPUTS)]
     (checkout / ".git/info/sparse-checkout").write_text("\n".join(patterns) + "\n")
     git(checkout, "checkout", "--detach", pin, env=env)
     if git(checkout, "rev-parse", "HEAD", env=env).strip() != pin:
         raise DriveError("clone HEAD mismatch")
     if git(checkout, "status", "--porcelain", env=env).strip():
         raise DriveError("pinned clone is dirty")
+    tree = git(checkout, "ls-tree", "-rz", pin, "--", "joulewise", "scripts", N1_REGISTRATION_SCHEMA, env=env)
+    code_blobs = set()
+    for line in tree.split("\0"):
+        if line:
+            header, name = line.split("\t", 1)
+            mode, kind, oid = header.split()
+            if (mode in {"100644", "100755"} and kind == "blob"
+                    and (name.endswith((".py", ".sh")) or name == N1_REGISTRATION_SCHEMA)):
+                code_blobs.add(oid)
+    env.update(WP5_PIN=pin, WP5_CODE_BLOBS=" ".join(sorted(code_blobs)))
 
 
 def run_python(checkout, env, *argv, timeout=120):
@@ -261,12 +253,74 @@ def inventory(trace, checkout):
     return processes
 
 
+def events_at(trace, tag):
+    for file in trace.glob("*.jsonl"):
+        events = [json.loads(line) for line in read_artifact(file).splitlines()]
+        for event in events:
+            if event[0] == tag:
+                yield int(file.stem), event[1:], events
+
+
+def child_refusal(trace):
+    for _, reason, _ in events_at(trace, "child_refusal"):
+        return {"verdict": "NO_GO_CHILD_BOUNDARY", "reason": reason[0]}
+    return None
+
+
 def saw_missing_preflight(trace):
-    for logfile in trace.glob("*.jsonl"):
-        events = read_artifact(logfile).splitlines()
-        if any(json.loads(line) == ["preflight_present", False] for line in events):
-            return True
-    return False
+    return any(values == [False] for _, values, _ in events_at(trace, "preflight_present"))
+
+
+def trace_entry(events):
+    if events and events[0][0] == "entry" and events[0][2:] == [0x15, 31]:
+        return events[0][1]
+    return ""
+
+
+def soak_launches_match(trace, checkout, output, kit, *, standalone=False):
+    runner = checkout / "scripts/cadence_legs_runner.py"
+    runtime = checkout / "scripts/cadence_r1_runtime.py"
+    outer = [
+        "soak-child", "--output", str(output), "--inputs", str(checkout / "n1-edge-inputs.json"),
+        "--n1-inputs-sha256", kit["inputs_sha256"],
+    ]
+    runtime_output = output / "idle_soak"
+    inner = [
+        "--config", kit["soak_config"], "--cadence-n1-soak", "--r1-kind", "idle",
+        "--output", str(runtime_output), "--duration-s", str(kit["soak_duration_s"]),
+    ]
+    if standalone:
+        owners = [os.getpid()]
+    else:
+        owners = [
+            pid for pid, _, events in events_at(trace, "entry")
+            if checkout / trace_entry(events).removesuffix(" run") == runner
+            and trace_entry(events).endswith(" run")
+        ]
+    invocations = list(events_at(trace, "soak_invocation"))
+    if len(invocations) != 2 or len(owners) != 1:
+        return False
+    driver = [
+        pid for pid, values, events in invocations
+        if values == [owners[0], outer]
+        and checkout / trace_entry(events).removesuffix(" soak-child") == runner
+        and trace_entry(events).endswith(" soak-child")
+        and any(event[0] == "file" and Path(event[1]) == runner for event in events)
+    ]
+    if len(driver) != 1 or not any(
+        values == [driver[0], inner] and checkout / trace_entry(events) == runtime
+        and any(event[0] == "file" and Path(event[1]) == runtime for event in events)
+        for _, values, events in invocations
+    ):
+        return False
+    try:
+        reference = json.loads(read_artifact(output / "soak_reference.json"))
+    except (OSError, ValueError):
+        return False
+    return (
+        isinstance(reference, dict) and reference.get("schema") == SOAK_REFERENCE_SCHEMA
+        and reference.get("source_segment") == "idle_soak" and reference.get("source_output") == str(runtime_output)
+    )
 
 
 def roster_matches(record, header, members, kit):
@@ -328,6 +382,9 @@ def leg_launches_match(trace, checkout, span, kit, members):
 
 
 def span_result(receipt, runner_rc, kit, world, checkout, env):
+    trace = Path(env["WP5_TRACE"])
+    if refused := child_refusal(trace):
+        return refused
     soak_log = world / "span/soak.stderr.log"
     if (
         runner_rc != 0 and soak_log.is_file()
@@ -351,7 +408,7 @@ def span_result(receipt, runner_rc, kit, world, checkout, env):
     header, *members = evidence
     completed = sum(row["status"] == "completed" for row in members)
     all_rows = {"legs_completed": completed, "legs_expected": len(kit["legs"])}
-    if saw_missing_preflight(Path(env["WP5_TRACE"])):
+    if saw_missing_preflight(trace):
         return {"verdict": "NO_GO_MISSING_CAMPAIGN_PREFLIGHT", "missing": PREFLIGHT_VAR, **all_rows}
     if not roster_matches(record, header, members, kit):
         return {"verdict": "NO_GO_ROSTER", "legs_expected": len(kit["legs"])}
@@ -359,14 +416,18 @@ def span_result(receipt, runner_rc, kit, world, checkout, env):
         return {"verdict": "NO_GO_LEGS", **all_rows, "exclusions": sorted({
             reason for row in members for reason in row["part1_exclusions"]
         })}
-    if not leg_launches_match(Path(env["WP5_TRACE"]), checkout, span, kit, members):
+    if not leg_launches_match(trace, checkout, span, kit, members):
         return {"verdict": "NO_GO_CHILD_COVERAGE", **all_rows}
+    if not soak_launches_match(trace, checkout, span / "soak", kit):
+        return {"verdict": "NO_GO_SOAK_COVERAGE", **all_rows}
     if kit["span"] != 0:
         return {"verdict": "PASS", **all_rows}
 
     result = run_python(checkout, env, "-m", "joulewise.n1_edge_analysis", "--smoke", str(rows),
                         "--smoke-kit", kit["kit"], "--production-root", str(world))
     predicates = json_child(checkout, env, "smoke-predicates", span, kit["kit"])
+    if refused := child_refusal(trace):
+        return refused
     timing = json.loads(read_artifact(span / "n1-smoke-checks.json"))
     failed = {name for name, passed in predicates.items() if not passed}
     if not timing["sync1000_gap_pass"]:
@@ -389,10 +450,16 @@ def probe_soak(checkout, env, world, kit):
         "--output", str(world / "soak"), "--inputs", str(checkout / "n1-edge-inputs.json"),
         "--n1-inputs-sha256", kit["inputs_sha256"], timeout=2000,
     )
+    trace = Path(env["WP5_TRACE"])
+    if refused := child_refusal(trace):
+        return refused
     if result.returncode and SOAK_IMPORT_ERROR in result.stderr:
         return {"verdict": "NO_GO_SOAK_IMPORT", "missing_module": "scripts.align_v4_kit"}
-    passed = result.returncode == 0 and (world / "soak/soak_reference.json").is_file()
-    return {"verdict": "PASS" if passed else "NO_GO_SOAK", "soak_exit": result.returncode}
+    if result.returncode:
+        return {"verdict": "NO_GO_SOAK", "soak_exit": result.returncode}
+    if not soak_launches_match(trace, checkout, world / "soak", kit, standalone=True):
+        return {"verdict": "NO_GO_SOAK_COVERAGE", "soak_exit": result.returncode}
+    return {"verdict": "PASS", "soak_exit": result.returncode}
 
 
 def probe_missing_preflight(checkout, env, world, kit):
@@ -409,6 +476,8 @@ def probe_missing_preflight(checkout, env, world, kit):
             "--output", str(leg / "runtime"), "--observed-origin", str(span / "n1-first-record.txt"),
             timeout=540,
         )
+        if refused := child_refusal(Path(env["WP5_TRACE"])):
+            return refused
         if result.returncode:
             return {"verdict": "NO_GO_LEGS", "leg": leg_id, "exit": result.returncode}
         row = json.loads(read_artifact(leg / "runtime/n1-row.json"))
@@ -484,6 +553,8 @@ def drive_n1(repo, args, pin):
             else:
                 kit_args = ("--kit", kit["kit"], "--batch-window", kit["batch_window"])
                 plan = run_python(checkout, env, "scripts/cadence_legs_runner.py", "plan", *kit_args)
+                if refused := child_refusal(trace):
+                    return {**refused, "pin": pin, "processes": inventory(trace, checkout)}
                 if plan.returncode:
                     raise DriveError(f"pinned cadence planner refused (exit {plan.returncode})")
                 deadline = json.loads(plan.stdout)["launch_deadline_epoch_s"]
@@ -499,6 +570,8 @@ def drive_n1(repo, args, pin):
             detail.update(kit_sha256=kit["kit_sha256"], span=kit["span"])
         if git(checkout, "status", "--porcelain", env=env).strip():
             raise DriveError("drive modified the pinned clone")
+        if refused := child_refusal(trace):
+            detail = refused
         return {
             **detail, "pin": pin, "mode": args.clock, "elapsed_s": round(time.monotonic() - started, 2),
             "stand_ins": stand_ins(args.target, args.clock),
