@@ -1,13 +1,19 @@
 """Child-side commands that import only the checked-out N1 code."""
 
 from datetime import date
+import hashlib
 import json
 from pathlib import Path
 import sys
 
 
+def spec_sha256(spec):
+    raw = json.dumps(spec, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
 def prepare(kit_path):
-    from joulewise.cadence import kit, n1_edge as n1
+    from joulewise.cadence import kit, legs, n1_edge as n1
     from scripts import n1_edge_kit
 
     inputs = Path("n1-edge-inputs.json")
@@ -23,6 +29,16 @@ def prepare(kit_path):
     if frozen_kit["inputs_sha256"] != inputs_sha:
         raise ValueError("kit does not bind n1-edge-inputs.json at this pin")
     roster = n1.schedule(frozen_kit["master_seed"], frozen_kit["span"])
+    identities = []
+    for spec in roster["legs"]:
+        leg_spec = {key: spec[key] for key in legs.leg_spec_keys(spec)}
+        identity = n1.run_row(spec, "not_started")
+        fields = "schema kind span_id seq run_id model workload arm phase_cmd gap_ms_cmd".split()
+        identities.append({
+            "leg_id": spec["leg_id"],
+            "spec_sha256": spec_sha256(leg_spec),
+            "row": {key: identity[key] for key in fields},
+        })
     print(json.dumps({
         "kit": str(kit_path),
         "kit_sha256": kit_sha,
@@ -31,6 +47,8 @@ def prepare(kit_path):
         "os_build": n1.os_build(),
         "batch_window": n1.BATCH_WINDOW,
         "span": frozen_kit["span"],
+        "campaign_id": frozen_kit["campaign_id"],
+        "identities": identities,
         "legs": [item["leg_id"] for item in roster["legs"]],
     }))
 

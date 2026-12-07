@@ -109,9 +109,14 @@ def start():
         if os.environ["WP5_MODE"] == "missing-preflight":
             os.environ.pop("JOULEWISE_CAMPAIGN_PREFLIGHT_JSON", None)
         log("preflight_present", "JOULEWISE_CAMPAIGN_PREFLIGHT_JSON" in os.environ)
+        from n1_checks import spec_sha256
         from n1_hardware import install_leg_hardware
 
-        install_leg_hardware(mocked_clock=os.environ["WP5_MODE"] == "mock")
+        options = dict(zip(sys.argv[1::2], sys.argv[2::2], strict=True))
+        spec = json.loads(Path(options["--leg-spec"]).read_text())
+        log("leg_launch", os.getppid(), options["--leg-spec"], spec_sha256(spec),
+            options["--output"], options["--inputs"], options["--inputs-sha256"])
+        install_leg_hardware(spec, options, mocked_clock=os.environ["WP5_MODE"] == "mock")
     elif entry == "cadence_legs_runner.py" and sys.argv[1:2] == ["run"]:
         from joulewise.align.apple import powermode
         from n1_runner import install

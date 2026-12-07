@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from contextlib import ExitStack
 from copy import copy
 import hashlib
 from importlib.metadata import PackageNotFoundError, distribution
@@ -11,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -27,6 +30,14 @@ N1_INPUTS = (
     *(f"configs/campaigns/n1_edge_v1/{model}-{workload}.json"
       for model in ("qwen3-1p7b", "qwen3-8b") for workload in ("d42", "p2048")),
 )
+SHA256_NAME = r"[0-9a-f]{64}"
+N1_KIT_NAME = re.compile(rf"n1-edge-(?:smoke|s[1-4])-({SHA256_NAME})\.json")
+N1_SCHEDULE_NAME = re.compile(rf"schedule-{SHA256_NAME}\.json")
+MLX_GENERATE_NAME = re.compile(r"(?:(?:mlx-lm|mlxlm)-0\.31\.3-)?generate\.py")
+PROTECTED_COMPONENTS = frozenset({
+    "custody", "energy", "key", "keys", "looks", "meter", "power", "registration",
+    "restricted", "sealed", "threshold", "transcript", "withheld",
+})
 MLX_GENERATE_SHA = "270778ad53eaca55a8533d82e6752660fe5d2605c4aa0879b48a50a91f69345f"
 RUNNER_STAND_INS = (
     "Runner host commands for AC, power settings, display sleep and installed-agent checks",
@@ -47,6 +58,7 @@ ALIGN_CHILDREN = (
     "scripts/install_night_agent.sh", "python -m joulewise.night_agent_install",
     "scripts/run_night.py preflight", "scripts/run_night.py run",
     "scripts/capture_t0_step.py sequence", "scripts/launch_window.py",
+    "scripts/km003c_monitor.py",
     "scripts/run_campaign.py", "python -m joulewise", "scripts/b6_courier.sh",
 )
 PREFLIGHT_VAR = "JOULEWISE_CAMPAIGN_PREFLIGHT_JSON"
@@ -91,10 +103,68 @@ def check_path(path):
     return path.resolve()
 
 
+def artifact_path(path, pattern, label):
+    def validate(candidate):
+        path_words = {word for part in candidate.parts for word in re.split(r"[^a-z0-9]+", part.lower())}
+        if protected(candidate) or any(word.removesuffix("s") in PROTECTED_COMPONENTS
+                                       or word in PROTECTED_COMPONENTS for word in path_words):
+            raise DriveError(f"protected {label} input path")
+        if not pattern.fullmatch(candidate.name):
+            raise DriveError(f"{label} input requires its canonical artifact filename")
+
+    if ".." in path.parts:
+        raise DriveError(f"{label} input cannot traverse parent directories")
+    validate(path.absolute())
+    resolved = path.resolve(strict=True)
+    validate(resolved)
+    # A link may lead to the same artifact in another approved directory, but
+    # cannot lend a different file its approved name.
+    if path.name != resolved.name:
+        raise DriveError(f"{label} input link changes the artifact filename")
+    return resolved
+
+
+def read_artifact(path):
+    # Traverse canonical directories by descriptor. A path replaced by a
+    # symlink between validation and open cannot redirect the read.
+    with ExitStack() as stack:
+        directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        directory = os.open(path.anchor, directory_flags)
+        stack.callback(os.close, directory)
+        for component in path.parts[1:-1]:
+            directory = os.open(component, directory_flags, dir_fd=directory)
+            stack.callback(os.close, directory)
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise DriveError("artifact must be a regular file with a single link")
+            return stream.read()
+
+
+def stage_kit(source, directory):
+    raw = read_artifact(source)
+    document = json.loads(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    if (document["schema"] != "joulewise.cadence_campaign_kit.n1.v1"
+            or source.name != f"{document['campaign_id']}-{digest}.json"):
+        raise DriveError("N1 kit filename does not match its content identity")
+    if not re.fullmatch(SHA256_NAME, document["schedule_sha256"]):
+        raise DriveError("N1 kit has an invalid schedule identity")
+    schedule_name = f"schedule-{document['schedule_sha256']}.json"
+    schedule = artifact_path(source.parent / schedule_name, N1_SCHEDULE_NAME, "N1 schedule")
+    (directory / schedule_name).write_bytes(read_artifact(schedule))
+    staged = directory / source.name
+    staged.write_bytes(raw)
+    return staged
+
+
 def align_refusal(repo, args, pin):
     kit = args.kit
-    if kit.is_absolute() or ".." in kit.parts or protected(kit):
-        raise DriveError("ALIGN kit must name a repository-relative kit directory")
+    root = Path("configs/campaigns")
+    expected = root / ("align_v4" if args.window == "W1" else f"align_v4_{args.window.lower()}")
+    if kit != expected:
+        raise DriveError(f"ALIGN {args.window} kit must be {expected}")
     if git(repo, "cat-file", "-t", f"{pin}:{kit.as_posix()}").strip() != "tree":
         raise DriveError("ALIGN kit must be a tracked directory at the requested pin")
     if git(repo, "cat-file", "-t", f"{pin}:scripts/align_v4_session.py").strip() != "blob":
@@ -175,7 +245,7 @@ def inventory(trace, checkout):
 
     processes = []
     for logfile in sorted(trace.glob("*.jsonl")):
-        events = [json.loads(line) for line in logfile.read_text().splitlines()]
+        events = [json.loads(line) for line in read_artifact(logfile).splitlines()]
         entry = next(event for event in events if event[0] == "entry")
         processes.append({
             "pid": int(logfile.stem), "entry": relative(entry[1]), "qos": "default",
@@ -193,22 +263,80 @@ def inventory(trace, checkout):
 
 def saw_missing_preflight(trace):
     for logfile in trace.glob("*.jsonl"):
-        with logfile.open() as events:
-            if any(json.loads(line) == ["preflight_present", False] for line in events):
-                return True
+        events = read_artifact(logfile).splitlines()
+        if any(json.loads(line) == ["preflight_present", False] for line in events):
+            return True
     return False
+
+
+def roster_matches(record, header, members, kit):
+    expected = kit["identities"]
+    ids = [leg["leg_id"] for leg in expected]
+    if (
+        record.get("rc") != 0 or record.get("mock") is not False or not record.get("ended")
+        or record.get("roster") != ids or [leg["leg_id"] for leg in record.get("legs", [])] != ids
+        or record.get("kit") != {
+            "campaign_id": kit["campaign_id"], "frozen_commit": kit["pin"], "sha256": kit["kit_sha256"],
+        }
+        or header.get("kind") != "span" or header.get("span_id") != f"S{kit['span']}"
+        or header.get("kit_sha256") != kit["kit_sha256"] or header.get("n1_pin") != kit["pin"]
+        or header.get("close_status") != "clean" or header.get("span_exclusion") is not None
+        or len(members) != len(expected)
+    ):
+        return False
+    return all(
+        json.dumps({key: row.get(key) for key in leg["row"]}, sort_keys=True)
+        == json.dumps(leg["row"], sort_keys=True)
+        for row, leg in zip(members, expected, strict=True)
+    )
+
+
+def leg_launches_match(trace, checkout, span, kit, members):
+    runners = []
+    launches = Counter()
+    runner = checkout / "scripts/cadence_legs_runner.py"
+    entry = checkout / "scripts/n1_leg_runtime.py"
+    for path in trace.glob("*.jsonl"):
+        events = [json.loads(line) for line in read_artifact(path).splitlines()]
+        if not events or events[0][0] != "entry":
+            return False
+        invoked = events[0][1]
+        if invoked.endswith(" run") and checkout / invoked.removesuffix(" run") == runner:
+            runners.append(int(path.stem))
+        leg_events = [event[1:] for event in events if event[0] == "leg_launch"]
+        if checkout / invoked == entry:
+            if len(leg_events) != 1 or events[0][2:] != [0x15, 31]:
+                return False
+            launches[tuple(leg_events[0])] += 1
+        elif leg_events:
+            return False
+    if len(runners) != 1:
+        return False
+
+    expected = Counter()
+    for leg, row in zip(kit["identities"], members, strict=True):
+        path = span / "legs" / leg["leg_id"]
+        runtime = path / "runtime"
+        if row["status"] == "completed" and row["bundle"] != f"legs/{leg['leg_id']}/runtime/{row['run_id']}":
+            return False
+        sidecar = runtime / "n1-row.json"
+        if not sidecar.is_file() or json.loads(read_artifact(sidecar)) != row:
+            return False
+        expected[(runners[0], str(path / "leg_spec.json"), leg["spec_sha256"], str(runtime),
+                  str(checkout / "n1-edge-inputs.json"), kit["inputs_sha256"])] += 1
+    return launches == expected
 
 
 def span_result(receipt, runner_rc, kit, world, checkout, env):
     soak_log = world / "span/soak.stderr.log"
     if (
         runner_rc != 0 and soak_log.is_file()
-        and SOAK_IMPORT_ERROR in soak_log.read_text()
+        and SOAK_IMPORT_ERROR.encode() in read_artifact(soak_log)
     ):
         return {"verdict": "NO_GO_SOAK_IMPORT", "missing_module": "scripts.align_v4_kit"}
     if not receipt.is_file():
         return {"verdict": "NO_GO_RUNNER", "runner_exit": runner_rc}
-    record = json.loads(receipt.read_text())
+    record = json.loads(read_artifact(receipt))
     if runner_rc != 0:
         return {
             "verdict": "NO_GO_RUNNER", "runner_exit": runner_rc,
@@ -217,22 +345,29 @@ def span_result(receipt, runner_rc, kit, world, checkout, env):
 
     span = receipt.parent
     rows = span / "n1_rows.jsonl"
-    members = [json.loads(line) for line in rows.read_text().splitlines()][1:]
+    evidence = [json.loads(line) for line in read_artifact(rows).splitlines()]
+    if not evidence or not isinstance(record, dict) or not all(isinstance(row, dict) for row in evidence):
+        return {"verdict": "NO_GO_ROSTER", "legs_expected": len(kit["legs"])}
+    header, *members = evidence
     completed = sum(row["status"] == "completed" for row in members)
     all_rows = {"legs_completed": completed, "legs_expected": len(kit["legs"])}
     if saw_missing_preflight(Path(env["WP5_TRACE"])):
         return {"verdict": "NO_GO_MISSING_CAMPAIGN_PREFLIGHT", "missing": PREFLIGHT_VAR, **all_rows}
+    if not roster_matches(record, header, members, kit):
+        return {"verdict": "NO_GO_ROSTER", "legs_expected": len(kit["legs"])}
     if completed != len(kit["legs"]) or any(row["part1_exclusions"] for row in members):
         return {"verdict": "NO_GO_LEGS", **all_rows, "exclusions": sorted({
             reason for row in members for reason in row["part1_exclusions"]
         })}
+    if not leg_launches_match(Path(env["WP5_TRACE"]), checkout, span, kit, members):
+        return {"verdict": "NO_GO_CHILD_COVERAGE", **all_rows}
     if kit["span"] != 0:
         return {"verdict": "PASS", **all_rows}
 
     result = run_python(checkout, env, "-m", "joulewise.n1_edge_analysis", "--smoke", str(rows),
                         "--smoke-kit", kit["kit"], "--production-root", str(world))
     predicates = json_child(checkout, env, "smoke-predicates", span, kit["kit"])
-    timing = json.loads((span / "n1-smoke-checks.json").read_text())
+    timing = json.loads(read_artifact(span / "n1-smoke-checks.json"))
     failed = {name for name, passed in predicates.items() if not passed}
     if not timing["sync1000_gap_pass"]:
         failed.add("sync1000_gap")
@@ -276,7 +411,7 @@ def probe_missing_preflight(checkout, env, world, kit):
         )
         if result.returncode:
             return {"verdict": "NO_GO_LEGS", "leg": leg_id, "exit": result.returncode}
-        row = json.loads((leg / "runtime/n1-row.json").read_text())
+        row = json.loads(read_artifact(leg / "runtime/n1-row.json"))
         rows.append({"leg": leg_id, "status": row["status"], "exclusions": row["part1_exclusions"]})
     reproduced = (
         rows[0]["status"] == "completed" and rows[1]["status"] == "failed"
@@ -298,7 +433,7 @@ def mlx_source(override):
         if dependency.version != "0.31.3":
             raise DriveError("supply --mlx-generate or use mlx-lm 0.31.3")
         override = Path(dependency.locate_file("mlx_lm/generate.py"))
-    code = check_path(override).read_bytes()
+    code = read_artifact(artifact_path(override, MLX_GENERATE_NAME, "MLX source"))
     if hashlib.sha256(code).hexdigest() != MLX_GENERATE_SHA:
         raise DriveError("expected the pinned mlx-lm 0.31.3 generate.py")
     return code
@@ -324,6 +459,7 @@ def drive_n1(repo, args, pin):
         world = Path(private).resolve()
         checkout = world / "pin"
         trace = world / "trace"
+        source_kit = artifact_path(args.kit, N1_KIT_NAME, "N1 kit") if not timing_only and args.kit else None
         generator = None
         if args.target in {"n1", "n1-preflight"}:
             generator = world / "generate.py"
@@ -335,14 +471,9 @@ def drive_n1(repo, args, pin):
             detail = json_child(checkout, env, "timing", args.clock)
             detail["verdict"] = "NO_GO_TIMING" if detail["phase_outside_bar"] or detail["gap_outside_bar"] else "PASS"
         else:
-            if args.kit:
-                kit_path = check_path(args.kit)
-                if not kit_path.is_file():
-                    raise DriveError("kit file is missing")
-            else:
-                kit_dir = world / "kit"
-                kit_dir.mkdir()
-                kit_path = kit_dir / "synthetic-s0.json"
+            kit_dir = world / "kit"
+            kit_dir.mkdir()
+            kit_path = stage_kit(source_kit, kit_dir) if source_kit else kit_dir / "synthetic-s0.json"
             kit = json_child(checkout, env, "prepare", kit_path)
             if kit["pin"] != pin:
                 raise DriveError("kit frozen commit does not match requested pin")
@@ -438,7 +569,7 @@ def main(argv=None):
                     report.update(drive_n1(repo, args, pin))
             else:
                 report = drive_n1(repo, args, pin)
-    except (DriveError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+    except (DriveError, OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
         report = {"verdict": "NO_GO_DRIVE", "pin": pin, "error": str(exc)}
     if args.target != "align":
         report.setdefault("stand_ins", stand_ins(args.target, args.clock))

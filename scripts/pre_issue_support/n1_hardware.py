@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from dataclasses import replace
+import hashlib
 import json
 import math
 import os
@@ -41,7 +42,7 @@ def gpu_wait(seconds):
         queue.control([event], 1, None)
 
 
-def install_model(spec, clock, wait):
+def install_model(spec, clock, wait, *, bound_model, fixture):
     from joulewise.adapters import mlx_runtime
     from joulewise.cadence import n1_edge
     import mlx_standin
@@ -77,16 +78,36 @@ def install_model(spec, clock, wait):
     library.stream_generate = functions["stream_generate"]
     library.make_sampler = lambda **kwargs: mx.argmax
     library.load = lambda *args, **kwargs: (model, Tokenizer(), {"model_type": "wp5-synthetic"})
-    sys.modules.update({"mlx_lm": library, "mlx_lm.generate": module})
+    # The stock adapter may also look up native memory stats. Keep that
+    # probe inside the stand-in even when the Air has real MLX installed.
+    sys.modules.update({"mlx_lm": library, "mlx_lm.generate": module, "mlx.core": None})
     mx.advance = lambda kind, new: wait(.01 if kind == "item" else .02 if kind == "eval" and new else 0)
 
-    mlx_runtime._model_identity_pin_refusal = lambda config: None
-    mlx_runtime.model_artifact_identity = lambda source: {"kind": "synthetic"}
+    # The signed config is checked by the real N1 reader. Use the unmodified
+    # MLX identity verifier on a byte-bound tokenizer fixture for this device.
+    tokenizer = b'{}\n'
+    template = "WP5 synthetic chat template"
+    fixture.mkdir()
+    (fixture / "tokenizer.json").write_bytes(tokenizer)
+    (fixture / "tokenizer_config.json").write_text(json.dumps({"chat_template": template}))
+    (fixture / "weights.safetensors").write_bytes(b"WP5 synthetic model weights")
+    fixture_model = replace(
+        bound_model, source=str(fixture),
+        tokenizer_json_sha256=hashlib.sha256(tokenizer).hexdigest(),
+        chat_template_sha256=hashlib.sha256(template.encode()).hexdigest(),
+    )
     original_prepare = mlx_runtime.MlxRuntimeAdapter.prepare
 
     def prepare(self, config, context=None):
-        model_config = replace(config.model, source="/nonexistent/wp5-synthetic-model")
-        return original_prepare(self, replace(config, model=model_config), context)
+        if config.model != bound_model:
+            from joulewise.interfaces import AdapterResult
+            from joulewise.schemas import FailureReason
+
+            return AdapterResult(
+                ok=False, failure_reason=FailureReason.MODEL_IDENTITY_MISMATCH,
+                message="WP5 model does not match the kit-bound member config",
+            )
+        return original_prepare(self, replace(config, model=fixture_model), context)
 
     mlx_runtime.MlxRuntimeAdapter.prepare = prepare
 
@@ -173,12 +194,16 @@ def install_telemetry():
     adapters.resolve_telemetry = lambda config, clock: (Telemetry(clock), None)
 
 
-def install_leg_hardware(*, mocked_clock):
+def install_leg_hardware(spec, options, *, mocked_clock):
     from joulewise import clock
     from joulewise.adapters import n1_timing  # bind its SystemClock class before the control replaces the constructor
+    from joulewise.cadence import n1_edge
+    from joulewise.schemas import BenchmarkConfig
 
-    spec_path = Path(sys.argv[sys.argv.index("--leg-spec") + 1])
-    spec = json.loads(spec_path.read_text())
+    inputs = Path(options["--inputs"])
+    manifest, _ = n1_edge.read_inputs(inputs, options["--inputs-sha256"])
+    _, raw = n1_edge.pinned_input(inputs.parent, manifest["configs"][f"{spec['model']}/{spec['workload']}"])
+    bound_model = BenchmarkConfig.from_mapping(json.loads(raw)).model
     if mocked_clock:
         active_clock = clock.FakeClock(1800000000.0 + 600 * int(spec["leg_id"][1:]))
         clock.SystemClock = lambda: active_clock
@@ -186,6 +211,7 @@ def install_leg_hardware(*, mocked_clock):
     else:
         active_clock = n1_timing.SystemClock()
         wait = gpu_wait
-    install_model(spec, active_clock, wait)
+    install_model(spec, active_clock, wait, bound_model=bound_model,
+                  fixture=Path(options["--output"]).parent / "wp5-model-fixture")
     install_environment()
     install_telemetry()
