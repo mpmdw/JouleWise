@@ -155,6 +155,12 @@ def once(args, config, runner=alarms.default_runner) -> int:
         # F2: record the plan before any channel fires. If the state cannot be saved, the next
         # poll would re-plan the same posts, so the public issue channel is skipped this poll.
         saved = try_save(state_path, state)
+        channels = config.get("channels") or {}
+        jsonl = ledger_dir / "alarms.jsonl"
+        # Deliver the freshly checked pointer before any over-budget job profiles.
+        pointer_actions = [a for a in actions if a.key.startswith("pointer_overdue:")]
+        log = alarms.deliver(pointer_actions, now, jsonl, channels, runner=runner, host=snap.host)
+        actions = [a for a in actions if not a.key.startswith("pointer_overdue:")]
         profile_cfg = config.get("profile") or {}
         for action in actions:
             alarm = action.alarm
@@ -171,8 +177,7 @@ def once(args, config, runner=alarms.default_runner) -> int:
                     # L3: the public issue names the profile by its JW-EXT-relative name only.
                     alarm.public = (alarm.public or "") + f"; profile {ledger_dir.name}/profiles/{Path(path).name}"
         issues = alarms.IssueChannel(config["repo"], runner=runner) if saved else None
-        log = alarms.deliver(actions, now, ledger_dir / "alarms.jsonl", config.get("channels") or {},
-                             issues=issues, runner=runner, host=snap.host)
+        log.extend(alarms.deliver(actions, now, jsonl, channels, issues=issues, runner=runner, host=snap.host))
         if not saved:
             log.append("issue skipped: state not saved (F2)")
         try_save(state_path, state)

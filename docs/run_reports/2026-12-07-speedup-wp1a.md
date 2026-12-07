@@ -20,6 +20,11 @@ through GitHub's contents API. An unavailable pointer leaves issues
 untouched. A synthetic successor landing during issue lookup suppressed
 the superseded deadline in audit round one.
 
+In audit round two the Air poll moved its pointer fetch after the other
+snapshot sources into its own private ref. A synthetic successor landing
+during directive-issue lookup suppressed the older local alarm. Local
+pointer delivery precedes any over-budget job profiling.
+
 ## Replay
 
 The replay took a snapshot each second from main's first-parent history of
@@ -42,7 +47,7 @@ deduplication and resolution.
 ## Verification and handoff
 
 - `python3.13 -B -m unittest tests.test_pipeline_time_detect tests.test_pipeline_time_alarms tests.test_pipeline_time_ledger`
-  passed all 79 tests. The full suite is left to PR CI under the dispatch's
+  passed all 81 tests. The full suite is left to PR CI under the dispatch's
   local test limit.
 - `git diff --check` passed. A Ruby Psych parse verified the workflow triggers,
   permission keys, and absence of configured secrets.

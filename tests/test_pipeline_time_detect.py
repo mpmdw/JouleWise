@@ -371,7 +371,7 @@ class FakeRunner:
 class SourcesTests(unittest.TestCase):
     def test_gather_uses_git_gh_ps_and_never_ssh(self):
         runner = FakeRunner([
-            ([f"{sources.PRIVATE_REF}:{sources.CURRENT_PATH}"],
+            ([f"{sources.POINTER_REF}:{sources.CURRENT_PATH}"],
              (0, current_pointer(deadline=at("2026-11-13 10:00")), "")),
             (["show"], (0, ARMED_SESSION, "")),
             (["issue", "list"], (0, '[{"number": 1, "createdAt": "2026-11-13T00:00:00Z", "state": "CLOSED"}]', "")),
@@ -454,7 +454,7 @@ class ReviewFixTests(unittest.TestCase):
             sources.gather(Path(tmp), dict(CONFIG), {}, now=0.0, runner=runner,
                            ledger_file=Path(tmp) / "l.jsonl", queue_file=Path(tmp) / "q.json")
         fetches = [call for call in runner.calls if "fetch" in call]
-        self.assertEqual(fetches, [sources.fetch_argv(Path(tmp))])
+        self.assertEqual(fetches, [sources.fetch_argv(Path(tmp)), sources.fetch_argv(Path(tmp), sources.POINTER_REF)])
 
     def test_f1_report_fetch_uses_the_same_argv(self):
         from scripts import pipeline_time_report as rep

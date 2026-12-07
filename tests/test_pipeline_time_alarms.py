@@ -234,6 +234,70 @@ class WatchOnceTests(unittest.TestCase):
             self.assertEqual([json.loads(line)["code"] for line in (ledger / "alarms.jsonl").read_text().splitlines()],
                              ["POINTER_OVERDUE"])
 
+    def test_air_suppresses_pointer_superseded_during_directive_lookup(self):
+        from joulewise.pipeline_time.sources import CURRENT_PATH, POINTER_REF, PRIVATE_REF
+
+        now = at("2026-12-06 04:35:01")
+        main = current_pointer("701", now - 600)
+        fetched = {}
+        calls = []
+
+        def runner(argv, timeout, input_text=None):
+            if "fetch" in argv:
+                ref = argv[-1].rsplit(":", 1)[-1]
+                fetched[ref] = main
+                calls.append(ref)
+                return 0, "", ""
+            if f"{PRIVATE_REF}:RUN_STATE.md" in argv:
+                return 0, HEADER, ""
+            if argv[:3] == ["gh", "issue", "list"]:
+                publish_successor()
+                return 0, "[]", ""
+            if argv[:3] == ["gh", "run", "list"]:
+                return 0, "[]", ""
+            if f"{POINTER_REF}:{CURRENT_PATH}" in argv:
+                return 0, fetched[POINTER_REF], ""
+            if f"{PRIVATE_REF}:{CURRENT_PATH}" in argv:
+                return 0, fetched[PRIVATE_REF], ""
+            self.assertEqual(argv[0], "/bin/ps")
+            return 0, "", ""
+
+        def publish_successor():
+            nonlocal main
+            main = current_pointer("702", now + 3600)
+            calls.append("successor published")
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            ledger = Path(tmp) / "ledger"
+            ledger.mkdir()
+            args = argparse.Namespace(now=now, state_dir=str(Path(tmp) / "state"), ledger_dir=str(ledger),
+                                      run_state=None, offline=False, dry_run=False)
+            self.assertEqual(pipeline_watch.once(args, detect.DEFAULT_CONFIG, runner=runner), 0)
+            self.assertFalse((ledger / "alarms.jsonl").exists())
+        self.assertEqual(calls, [PRIVATE_REF, "successor published", POINTER_REF])
+
+    def test_air_delivers_the_checked_pointer_before_slow_profiling(self):
+        now = at("2026-12-06 04:35:01")
+        pointer = detect.CurrentPointer("768", at("2026-12-06 04:30:00"))
+        snap = detect.Snapshot(now, processes=[], current_pointer=pointer)
+        found = [Alarm("job:1", "LOCAL_JOB_OVER", "warn", "fixture job", profile_pid=1),
+                 *detect.pointer_overdue(snap)]
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            ledger = Path(tmp) / "ledger"
+            ledger.mkdir()
+            args = argparse.Namespace(now=now, state_dir=str(Path(tmp) / "state"), ledger_dir=str(ledger),
+                                      run_state=None, offline=False, dry_run=False)
+
+            def profile(*args, **kwargs):
+                events = (ledger / "alarms.jsonl").read_text().splitlines()
+                self.assertEqual([json.loads(line)["code"] for line in events], ["POINTER_OVERDUE"])
+
+            with mock.patch.object(pipeline_watch.sources, "gather", return_value=snap), \
+                    mock.patch.object(detect, "run_all", return_value=found), \
+                    mock.patch.object(pipeline_watch.sources, "capture_profile", side_effect=profile) as captured:
+                self.assertEqual(pipeline_watch.once(args, detect.DEFAULT_CONFIG, runner=Recorder()), 0)
+            captured.assert_called_once()
+
 
 class PointerWorkflowTests(unittest.TestCase):
     def test_workflow_reuses_issue_marker_across_runs_and_resolves_a_successor(self):

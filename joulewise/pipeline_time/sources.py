@@ -2,7 +2,7 @@
 
 Sources, all through an injectable `runner(argv, timeout) -> (rc, stdout, stderr)`:
 - origin/main RUN_STATE.md and docs/process/CURRENT.json: `git fetch` into
-  the private ref `refs/pipeline-watch/main` (no working-tree change), then `git show`.
+  separate private refs under `refs/pipeline-watch/`, then `git show`.
 - directive-notice issues and in-progress CI runs: `gh`.
 - the armed plan's results branch: `git ls-remote` (names only, never contents).
 - the local process table: `ps`.
@@ -29,9 +29,10 @@ from joulewise.pipeline_time.detect import CurrentPointer, Proc, Snapshot
 LEDGER_DIR = Path("/Volumes/JW-EXT/ledger")
 PRIVATE_REF = "refs/pipeline-watch/main"
 CURRENT_PATH = "docs/process/CURRENT.json"
+POINTER_REF = "refs/pipeline-watch/pointer-main"
 
 
-def fetch_argv(repo) -> list[str]:
+def fetch_argv(repo, ref=PRIVATE_REF) -> list[str]:
     """Fetch origin main into the private ref only (F1).
 
     `--refmap=` turns off git's opportunistic update of refs/remotes/origin/main, so the
@@ -39,7 +40,7 @@ def fetch_argv(repo) -> list[str]:
     leaves FETCH_HEAD alone. The only shared writes are the private ref and new objects.
     """
     return ["git", "-C", str(repo), "-c", "maintenance.auto=false", "-c", "gc.auto=0", "fetch", "--quiet",
-            "--no-tags", "--refmap=", "--no-write-fetch-head", "origin", f"+refs/heads/main:{PRIVATE_REF}"]
+            "--no-tags", "--refmap=", "--no-write-fetch-head", "origin", f"+refs/heads/main:{ref}"]
 ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
 
 # --- RL-128 status probe: DISABLED until its calibration gate passes ---------------------
@@ -174,28 +175,15 @@ def gather(repo: Path, config: dict, state: dict, now: float | None = None, runn
 
     from joulewise.pipeline_time import runstate
     text = run_state_text
-    if not offline and (text is None or current_pointer_text is None):
+    if text is None and not offline:
         fetched, _, _ = runner(fetch_argv(repo), timeout=90)
-        if text is None:
-            # F3: RUN_STATE still reads the last fetched copy on a failed fetch.
-            rc, out, _ = runner(["git", "-C", str(repo), "show", f"{PRIVATE_REF}:RUN_STATE.md"], timeout=60)
-            text = out if rc == 0 and out else None
-            snap.run_state_stale = fetched != 0 and text is not None
-            (ok if fetched == 0 and text is not None else failed)("run_state")
-        # A stale pointer could already have a successor on main.
-        if current_pointer_text is None and fetched == 0:
-            rc, out, _ = runner(["git", "-C", str(repo), "show", f"{PRIVATE_REF}:{CURRENT_PATH}"], timeout=30)
-            if rc == 0:
-                current_pointer_text = out
+        # F3: RUN_STATE still reads the last fetched copy on a failed fetch.
+        rc, out, _ = runner(["git", "-C", str(repo), "show", f"{PRIVATE_REF}:RUN_STATE.md"], timeout=60)
+        text = out if rc == 0 and out else None
+        snap.run_state_stale = fetched != 0 and text is not None
+        (ok if fetched == 0 and text is not None else failed)("run_state")
     if text is not None:
         snap.run_state = runstate.read(text)
-    if current_pointer_text is not None:
-        try:
-            snap.current_pointer = parse_current_pointer(current_pointer_text)
-        except (ValueError, KeyError):
-            pass
-    if not offline:
-        (ok if snap.current_pointer is not None else failed)("current_pointer")
 
     repo_slug = config["repo"]
     if not offline:
@@ -236,6 +224,22 @@ def gather(repo: Path, config: dict, state: dict, now: float | None = None, runn
 
     snap.ledger_rows = ledger.read_ledger(ledger_file)
     snap.mbp_queue = read_queue(queue_file or LEDGER_DIR / "mbp-queue.json")
+
+    # Re-read main after the slower sources. A successor can land while GitHub
+    # or the process table is being checked.
+    if current_pointer_text is None and not offline:
+        fetched, _, _ = runner(fetch_argv(repo, POINTER_REF), timeout=30)
+        if fetched == 0:
+            rc, out, _ = runner(["git", "-C", str(repo), "show", f"{POINTER_REF}:{CURRENT_PATH}"], timeout=10)
+            if rc == 0:
+                current_pointer_text = out
+    if current_pointer_text is not None:
+        try:
+            snap.current_pointer = parse_current_pointer(current_pointer_text)
+        except (ValueError, KeyError):
+            pass
+    if not offline:
+        (ok if snap.current_pointer is not None else failed)("current_pointer")
     snap.source_failures = {k: v for k, v in failures.items() if v}
     return snap
 
