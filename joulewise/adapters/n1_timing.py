@@ -15,6 +15,7 @@ from joulewise.interfaces import RuntimeEvent
 
 
 ARMS = {"native": 0, "sync0": 0, "sync1000": 1000}
+GAP_PREP_LEAD_MS = 20
 PHASES = (0.0, 0.25, 0.5, 0.75)
 QUIET_WAIT_S = 0.65
 QUIET_RECORD_MIN = 3
@@ -212,13 +213,19 @@ class SynchronizedSampler:
             self.mx.synchronize(self.stream)
             completed = self.clock.stamp()
             self.emit(witness("prefill_complete", completed, method="synchronize_return"))
+            self.gap_deadline = completed.monotonic_after_s + self.gap_ms / 1000
             if self.gap_ms:
-                deadline = completed.monotonic_after_s + self.gap_ms / 1000
-                sleep_until(self.clock, deadline)
-            self.emit(witness("gap_end", self.clock.stamp(), gap_ms=self.gap_ms))
+                sleep_until(self.clock, self.gap_deadline - GAP_PREP_LEAD_MS / 1000)
+            self.emit(witness("gap_idle_end", self.clock.stamp(), gap_ms=self.gap_ms,
+                              prep_lead_ms=GAP_PREP_LEAD_MS))
         elif self.calls == 1:
             # The second graph is built here. Pinned generate_step enqueues it
             # after this callback returns. This is a host pre-submission bound.
+            if self.gap_ms:
+                ready = self.clock.stamp()
+                self.emit(witness("decode_ready", ready,
+                                  remaining_ms=(self.gap_deadline - ready.monotonic_after_s) * 1000))
+                sleep_until(self.clock, self.gap_deadline)
             self.emit(witness("decode_submit", self.clock.stamp(), decode_submissions_before_fence=self.submissions()))
         self.calls += 1
         return token

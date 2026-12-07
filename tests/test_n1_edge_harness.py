@@ -1,7 +1,8 @@
 """Synthetic N1 timing, cadence envelope and schedule checks."""
 
 from collections import Counter
-from contextlib import ExitStack
+from contextlib import ExitStack, redirect_stdout
+from dataclasses import asdict
 from datetime import date, datetime, timedelta
 import io
 from importlib.util import find_spec
@@ -22,6 +23,7 @@ import unittest
 from unittest.mock import patch
 
 from joulewise.adapters import n1_timing
+from joulewise import n1_edge_analysis
 from joulewise.adapters.mlx_runtime import MlxRuntimeAdapter
 from joulewise.adapters.n1_mlx import N1MlxAdapter
 from joulewise.adapters.n1_powermetrics import N1PowermetricsAdapter, phase_reference
@@ -50,6 +52,72 @@ def epoch(local):
     return datetime.fromisoformat(local).replace(tzinfo=legs.LOCAL_ZONE).timestamp()
 
 
+class RecordingClock(FakeClock):
+    def __init__(self):
+        super().__init__(1000)
+        self.wakes = []
+
+    def sleep(self, seconds):
+        super().sleep(seconds)
+        self.wakes.append(self.stamp().monotonic_after_s)
+
+
+def sample_gap(clock, gap_ms, prepare_decode, synchronize=lambda _stream: None):
+    events = {}
+    mx = SimpleNamespace(argmax=lambda *args, **kwargs: "token", eval=lambda *args: None,
+                         synchronize=synchronize)
+    sampler = n1_timing.SynchronizedSampler(
+        None, mx, "stream", clock, gap_ms, lambda e: events.__setitem__(e.phase, e.metadata), lambda: 0,
+    )
+    sampler("prefill")
+    prepare_decode()
+    sampler("lookahead")
+    return events
+
+
+class GapDeadlineTests(unittest.TestCase):
+    def test_gap_is_anchored_to_fence_return_across_preparation_and_overrun(self):
+        self.assertEqual(n1_timing.GAP_PREP_LEAD_MS, 20)
+        for prep_ms, expected_gap, sleep_count in (
+            (0, 1000, 2), (8, 1000, 2), (12, 1000, 2), (19.9, 1000, 2),
+            (22, 1002, 1), (30, 1010, 1),
+        ):
+            with self.subTest(prep_ms=prep_ms):
+                clock = RecordingClock()
+                events = sample_gap(clock, 1000, lambda: FakeClock.sleep(clock, prep_ms / 1000))
+                order = n1_leg_runtime._ordering(events)
+                self.assertEqual(order["decode_submit_mono_ns"] - order["fence_return_mono_ns"],
+                                 expected_gap * 1_000_000)
+                self.assertEqual(clock.wakes, [1000.980, 1001.000][:sleep_count])
+                self.assertEqual(events["gap_idle_end"]["prep_lead_ms"], 20)
+                self.assertAlmostEqual(events["decode_ready"]["remaining_ms"], 20 - prep_ms)
+
+    def test_latency_before_the_fence_return_moves_the_deadline(self):
+        clock = RecordingClock()
+        events = sample_gap(clock, 1000, lambda: None, lambda _stream: FakeClock.sleep(clock, .012))
+        order = n1_leg_runtime._ordering(events)
+        self.assertEqual(order["decode_submit_mono_ns"] - order["fence_return_mono_ns"], 1_000_000_000)
+        self.assertAlmostEqual(clock.wakes[0] - events["prefill_complete"]["monotonic_after_s"], .980)
+
+    def test_sync0_does_not_wait_or_emit_decode_ready(self):
+        clock = RecordingClock()
+        events = sample_gap(clock, 0, lambda: None)
+        self.assertEqual(clock.wakes, [])
+        self.assertEqual(list(events), ["prefill_submit", "prefill_fence_enter", "prefill_complete",
+                                        "gap_idle_end", "decode_submit"])
+
+    def test_four_real_clock_gaps_under_host_preparation_latency(self):
+        def prepare_decode():
+            end = time.perf_counter() + .008
+            while time.perf_counter() < end:
+                pass
+
+        for _ in range(4):
+            order = n1_leg_runtime._ordering(sample_gap(SystemClock(), 1000, prepare_decode))
+            gap_ns = order["decode_submit_mono_ns"] - order["fence_return_mono_ns"]
+            self.assertLessEqual(abs(gap_ns - 1_000_000_000), 1_000_000)
+
+
 class TimingTests(unittest.TestCase):
     def test_grid_is_captured_at_handoff_instead_of_idle_sampler_start(self):
         clock = FakeClock(1000)
@@ -73,7 +141,7 @@ class TimingTests(unittest.TestCase):
             self.assertIs(sampler.reference, reference)
             observe.assert_called_once_with(sampler, origin)
 
-    def execute(self, arm, *, version="0.31.3", early_submissions=False):
+    def execute(self, arm, *, version="0.31.3", early_submissions=False, phase=.5, prep_ms=0, tokens=3):
         clock = FakeClock(1000)
         calls = []
         stream = object()
@@ -81,9 +149,15 @@ class TimingTests(unittest.TestCase):
             calls.append(("synchronize", clock.now(), selected))
             clock.sleep(.007)
 
+        def async_eval(label):
+            calls.append(({"prefill": "prefill_async_eval", "decode": "decode_async_eval"}.get(label, "async_eval"),
+                          clock.now()))
+            if label == "decode":
+                clock.sleep(.003)
+
         mx = SimpleNamespace(
             eval=lambda *arrays: calls.append(("eval_cache" if isinstance(arrays[0], list) else "eval", clock.now())),
-            async_eval=lambda *arrays: calls.append(("async_eval", clock.now())),
+            async_eval=async_eval,
             synchronize=sync,
         )
         generation = SimpleNamespace(mx=mx, generation_stream=stream)
@@ -95,10 +169,11 @@ class TimingTests(unittest.TestCase):
                     generation.mx.eval("unexpected graph")
                     generation.mx.async_eval("unexpected lookahead")
                 sampler("prefill")
-                calls.append(("prefill_async_eval", clock.now()))
+                generation.mx.async_eval("prefill")
+                clock.sleep(prep_ms / 1000)
                 for index in range(max_tokens):
                     sampler("lookahead")
-                    calls.append(("decode_async_eval", clock.now()))
+                    generation.mx.async_eval("decode")
                     clock.sleep(.011)
                     yield SimpleNamespace(token=index, text=str(index), finish_reason=None)
             else:
@@ -108,10 +183,10 @@ class TimingTests(unittest.TestCase):
 
         generation.generate_step = generate
         original_sampler = lambda logits: f"lazy:{logits}"
-        reference = PhaseReference(1000, .1, "projected_sampler_map", 999.99, 1000.01)
+        reference = PhaseReference(1000, .125, "projected_sampler_map", 999.99, 1000.01)
         adapter = (
             MlxRuntimeAdapter(clock) if arm is None else
-            N1MlxAdapter(clock, EdgeOptions(arm, .5), SimpleNamespace(reference=reference), 4)
+            N1MlxAdapter(clock, EdgeOptions(arm, phase), SimpleNamespace(reference=reference), 4)
         )
         adapter._mlx_lm = SimpleNamespace(__version__=version, stream_generate=generate)
         adapter._model = object()
@@ -120,7 +195,7 @@ class TimingTests(unittest.TestCase):
             "joulewise.adapters.n1_mlx.importlib.import_module",
             return_value=generation,
         ):
-            result = adapter.run_workload(make_config())
+            result = adapter.run_workload(make_config(workload_profile={"output_tokens": tokens}))
         self.assertEqual(adapter._tokenizer.eos_token_ids, {99})
         self.assertIs(generation.mx, mx)
         return result, calls, stream
@@ -138,7 +213,11 @@ class TimingTests(unittest.TestCase):
                 self.assertLessEqual(stamps["prefill_submit"].timestamp_s, stamps["prefill_complete"].timestamp_s)
                 self.assertLessEqual(stamps["prefill_complete"].timestamp_s, stamps["decode_submit"].timestamp_s)
                 self.assertLessEqual(stamps["decode_submit"].timestamp_s, stamps["host_first_token"].timestamp_s)
-                self.assertEqual(len([c for c in calls if c[0] == "decode_async_eval"]), 3)
+                decode_calls = [c[1] for c in calls if c[0] == "decode_async_eval"]
+                self.assertEqual(len(decode_calls), 3)
+                self.assertEqual(sum(e.phase == "decode_submitted" for e in result.events), 1)
+                self.assertAlmostEqual(stamps["decode_submitted"].timestamp_s, decode_calls[0] + .003)
+                self.assertLess(stamps["decode_submitted"].timestamp_s, decode_calls[1])
                 self.assertEqual(result.output_token_count, 3)
                 ordering = n1_leg_runtime._ordering({name: event.metadata for name, event in stamps.items()})
                 self.assertEqual(ordering["decode_submissions_before_fence"], 0)
@@ -160,7 +239,8 @@ class TimingTests(unittest.TestCase):
 
     def test_native_preserves_stock_generation_and_names(self):
         legacy, calls, _ = self.execute(None)
-        native, native_calls, _ = self.execute("native")
+        with patch("joulewise.adapters.n1_mlx.SynchronizedSampler", side_effect=AssertionError):
+            native, native_calls, _ = self.execute("native")
         self.assertEqual(calls, native_calls)
         self.assertEqual(legacy.output_artifacts["response.txt"], native.output_artifacts["response.txt"])
         self.assertEqual(legacy.workload_provenance, native.workload_provenance)
@@ -200,6 +280,8 @@ class TimingTests(unittest.TestCase):
             self.assertEqual(row["whole_quiet_records"], 3)
             self.assertEqual(row["stamps"]["prefill_start_s"], row["timing"]["prefill_start"]["epoch_s"])
             self.assertIsNone(row["ordering"])
+            self.assertIsNone(row["decode_prep_remaining_ms"])
+            self.assertIsNone(row["submit_call_ms"])
 
             trace.write_text("interval_start_s,interval_end_s\n"
                              f"999.95,1000.15\n1000.15,1000.35\n1000.35,{support_start}\n"
@@ -212,6 +294,82 @@ class TimingTests(unittest.TestCase):
                 f"{start},{end}\n" for start, end in zip(boundaries, boundaries[1:])
             ) + f"{prefill},{prefill + .15}\n")
             self.assertEqual(n1_leg_runtime.timing_row(root)["whole_quiet_records"], 5)
+
+    def write_smoke_leg(self, output, spec, prep_ms):
+        row = n1.run_row(spec, "completed")
+        bundle = output / "legs" / spec["leg_id"] / "runtime" / "bundle"
+        bundle.mkdir(parents=True)
+        result, _, _ = self.execute(spec["arm"], phase=spec["phase_cmd"], prep_ms=prep_ms, tokens=512)
+        (bundle / "events.jsonl").write_text("".join(json.dumps(asdict(event)) + "\n" for event in result.events))
+        config = {"run_id": row["run_id"]}
+        config_bytes = n1_edge_analysis._config_bytes(config)
+        (bundle / "config.json").write_bytes(config_bytes)
+        (bundle / "metadata.json").write_bytes(n1.encode(config | {
+            "config_sha256": n1.digest(config_bytes), "git_commit": FROZEN["commit"],
+            "uncertainty_evidence": {"clock_anchor": {
+                "status": "bounded", "first_sample_end_point_epoch_s": 999.5,
+                "admissible_lower_epoch_s": 999.499, "admissible_upper_epoch_s": 999.501,
+            }},
+        }))
+        boundaries = [999.5 + i * .125 for i in range(81)]
+        (bundle / "power_trace.csv").write_text("interval_start_s,interval_end_s\n" + "".join(
+            f"{start},{end}\n" for start, end in zip(boundaries, boundaries[1:])
+        ))
+        timing = n1_leg_runtime.timing_row(bundle)
+        timing["cooldown"] = "first_run_exempt" if row["seq"] == 1 else "recovered"
+        n1_leg_runtime.write_sidecar(bundle.parent / "n1-timing.json", timing)
+        row.update(bundle=bundle.relative_to(output).as_posix(), stamps=timing["stamps"],
+                   ordering=timing["ordering"], output_tokens=timing["output_tokens"],
+                   output_token_ids_sha256=timing["token_ids_sha256"])
+        if spec["arm"] != "native":
+            # Only the synthetic telemetry anchor is supplied. Use the frozen
+            # reader for the actual event file, phase windows and sync bindings.
+            context = SimpleNamespace(telemetry_is_powermetrics=True, unresolved=False, bundle_bound_s=.001,
+                                      edge_span_s=.001, curve=[TracePoint(1000, 1)])
+            with patch.object(n1_edge_analysis, "_derive_anchor_context", return_value=context):
+                loaded = n1_edge_analysis.load_bundle_records(bundle, config, FROZEN["commit"])
+            run = n1_edge_analysis.Run(row, "S0", row["model"], row["workload"], row["arm"], output)
+            n1_edge_analysis._check_witnesses(run, loaded)
+            self.assertIn("decode_submitted", loaded.timing)
+        return row
+
+    def test_smoke_gate_uses_the_new_writers_and_rejects_a_preparation_overrun(self):
+        schedule = n1.schedule(n1.MASTER_SEED, 0)
+        smoke_kit = n1.make_kit(schedule, FROZEN, "c" * 64)
+        kit_bytes = n1.encode(smoke_kit)
+        affected = next(spec["leg_id"] for spec in schedule["legs"] if spec["arm"] == "sync1000")
+        steps = [f"{verb}-{feed}" for verb in ("start", "stop") for feed in ("agents", "volumes", "meter")]
+        for prep_ms, expected_rc, expected_stdout in ((8, 0, ""), (30, 1, "smoke_no_go\n")):
+            with self.subTest(prep_ms=prep_ms), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory)
+                kit_path = output / "kit.json"
+                kit_path.write_bytes(kit_bytes)
+                rows = {
+                    spec["leg_id"]: self.write_smoke_leg(output, spec, prep_ms if spec["leg_id"] == affected else 0)
+                    for spec in schedule["legs"]
+                }
+                record = {
+                    "kit": {"sha256": n1.digest(kit_bytes), "frozen_commit": FROZEN["commit"]},
+                    "rc": 0, "mock": False, "ended": True, "soak_reference": "synthetic",
+                    "steps": [{"name": name, "rc": 0} for name in (*steps, "soak", "restore")],
+                    "legs": [{"leg_id": leg, "attempts": [{"wall_s": 100}]} for leg in rows],
+                    "meter": {"present": True, "proven_stopped": True, "polls": 1, "bad_polls": 0, "usb_errors": 0},
+                    "span_result": {"fault": False},
+                }
+                n1_leg_runtime.write_sidecar(output / runner.RECEIPT_NAME, record)
+                runner.write_n1_rows(output, record, rows, SimpleNamespace(mock=True, n1_builds=None), smoke_kit)
+                runner.write_n1_smoke(output, record, rows)
+                checks = n1_leg_runtime.read_sidecar(output / "n1-smoke-checks.json")
+                self.assertEqual(checks["sync1000_gap_pass"], expected_rc == 0)
+                timing = next(entry for entry in checks["runs"] if entry["leg_id"] == affected)
+                self.assertAlmostEqual(timing["decode_prep_remaining_ms"], 20 - prep_ms)
+                self.assertAlmostEqual(timing["submit_call_ms"], 3)
+                args = ["--smoke", str(output / n1.ROWS_NAME), "--smoke-kit", str(kit_path),
+                        "--production-root", str(output)]
+                with (patch.object(n1_edge_analysis.shutil, "disk_usage", return_value=SimpleNamespace(free=10**12)),
+                      redirect_stdout(io.StringIO()) as out):
+                    self.assertEqual(n1_edge_analysis.main(args), expected_rc)
+                self.assertEqual(out.getvalue(), expected_stdout)
 
     @staticmethod
     def _scheduled_collections(count):
@@ -523,7 +681,7 @@ class SleepUntilTests(unittest.TestCase):
                 self.assertTrue(queue.closed)
                 self.assertEqual(len(queue.calls), 1 if "refuse" in options or options.get("error_at") == "register" else 2)
 
-    def test_the_phase_wait_and_sync_gap_meet_their_bars_with_one_wait_each(self):
+    def test_the_phase_wait_and_each_sync_gap_deadline_take_one_timer_wait(self):
         mx = SimpleNamespace(argmax=lambda logprobs, axis: "token", eval=lambda *a: None,
                              synchronize=lambda stream: None)
         for late in (0.0, 0.00025):
@@ -539,7 +697,7 @@ class SleepUntilTests(unittest.TestCase):
                             None, mx, "stream", clock, 1000, lambda e: stamps.__setitem__(e.phase, e.metadata), lambda: 0)
                         sampler("logprobs")
                         sampler("logprobs")
-                    self.assertEqual([queue.waits for queue in queues], [1, 1])
+                    self.assertEqual([queue.waits for queue in queues], [1, 1, 1])
                     self.assertGreaterEqual(event.metadata["wait_overshoot_ms"], 0.0)
                     self.assertLessEqual(event.metadata["wait_overshoot_ms"], 1.0)
                     ordering = n1_leg_runtime._ordering(stamps)
