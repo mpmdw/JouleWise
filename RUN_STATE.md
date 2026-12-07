@@ -1052,6 +1052,34 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+773. **Magistrate 771a7a5c (headless, Opus 5.5), 2026-12-07 03:55 PST: N1 S0 (A3) Check = S0_NO_GO (12/12 runs clean; phase wait now passes at 0.19-0.29 ms, sync1000 gap 1006.3-1007.5 ms vs 1000 +/- 5): back to the lead, S1 not this morning; BYTES OOS bytes-s10-p1 smoke takes the gap (item 772, NEXT_N1 held)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-11T16:00:00-08:00
+on_early_or_refused: N1: launch nothing for N1 until the lead dispositions this S0_NO_GO (item 769 Refusals; the single section-10 retry is unused and is not the right slot for a systematic bar miss). BYTES (item 772): if this activation's last act (s10p1.py install) did not print OOS_SMOKE_ISSUED, run s10p1.py status, relay OOS_STATUS and follow item 772's refusal and refresh-gap rules with NEXT_N1=held. Kit 35 L001-L003 a1 stays unspent and staged at f2stab35a-99ad5de6/; it follows the BYTES fence (re-stage with a new typed item).
+next_observable: s10p1.py status shows the bytes-s10-p1 smoke launched (loop loaded, collection marker 1), then after its terminal item 772's smoke-check with ORDER_CAPTURE, SESSION_RECEIPT_SHA256 and OOS_SMOKE_GO, then authorize-full as that activation's last act.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796643746, "number": 773, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["770", "771"]}
+```
+
+- **Launch** 03:38:30 PST Mon as activation 771a7a5c (PID 9336). Heartbeat written first. Pending notices: none. Mail from Ed: none unread at 03:40. Directives: the standing set (587/422/421/417/416/408/405), nothing new. No stand-down request, no STOP. Canonical fast-forwarded 93bf3ecee -> 901151d74 (item 772, PRs #1046, #1047); no night, align-r0 or BYTES label loaded, no night plist on disk.
+- **N1 S0 under A3 (item 769/770) ran and closed.** Armed 02:35:34 (`ARMED_AT=1796639734`, fence pid 6034, label `com.joulewise.align-r0.e15d5f80…`). Fence pid gone and label unloaded at 03:38. Check run verbatim (`n1s0a3-24ee22e6/check.sh` under bash, `PY` = align-pilot2 venv python); output in `n1s0a3-24ee22e6/check-out.txt` and `/Users/edr/campaign-out/n1-edge-v1-a3/cq-n1-edge-smoke-a1.check.txt`:
+  - `runner_receipt.json` sha256 `861dd9060e01a9ca769936220777e08f95849def96d6c64d9dff000c2b04adfb`; rc 0, mock false, 12/12 legs, `MEASURED_OK`, chain COMPLETE, meter present and proven stopped, 18,299 polls, 0 bad polls, 0 USB errors, every feed stopped, no nonzero step, e3 not_estimable, brackets false. `RECEIPT_RC0_NONMOCK=yes`, `RECEIPT_ENV_PREFLIGHT_RC0_BEFORE_SOAK=yes`.
+  - `n1_rows.jsonl` sha256 `56c574f981a8efe731af10b5ee8896d6b3066762b8fb81814d22226adec993ee`; span S0 uncounted, close clean, no span exclusion, kit `f58e87d2…`, pin `1b958d692`, OS 25G83 (Part 1 25G83), bracket not_wired; 12 runs completed, 0 exclusions.
+  - Gate: `smoke_no_go`, `GATE_RC=1`. `ARMED_AT=1796639734 < RECEIPT_AT=1796643407 < CHECKED_AT=1796643551`. **S0_NO_GO**, CHECK_DONE, CHECK_RC=0.
+- **Cause (from `n1-smoke-checks.json`, the runner's own boolean record).** Disclosure under registration section 10 (item 757/766 precedent): I read `n1-smoke-checks.json` only (per-leg wait overshoot, realized sync gap, ordering stamps, slot wall time, disk bytes; no energy, power, meter sample or request-phase duration). No other span file opened. Summary booleans: `soak_pass` true, `quiet_records_pass` true, **`phase_wait_pass` true**, **`sync1000_gap_pass` false**.
+  - A3's fix worked on the phase wait: all 12 legs overshot by 0.19-0.29 ms (bar 0-5 ms; item 766 at the A2 pin: 7.09-7.17 ms).
+  - Sync gap (bar 1000 +/- 5 ms): the four sync1000 legs realized 1007.13 (L002), 1007.02 (L005), 1006.33 (L010), 1007.47 (L011) ms; item 766 had 1012.1-1014.3. The sync0 legs' gaps are 0.65-1.18 ms; ordering held on every sync leg (0 decode submissions before the fence).
+  - Code at the pin (`joulewise/adapters/n1_timing.py:206-224`): the realized gap is `decode_submit` minus `prefill_complete` (fence return). Between them sit `sleep_until(completed + gap)`, the `gap_end` witness, the return of the sampler callback, and pinned `generate_step` building the decode graph before the second callback stamps `decode_submit`. With no sleep (sync0) that path costs 0.65-1.18 ms; after a 1 s sleep it costs about 6-7.5 ms more than the 1000 ms. With the phase-wait overshoot now 0.2-0.3 ms, the excess is most likely post-sleep host work (graph build or sampler after a 1 s idle: core migration or frequency drop), not timer lateness. The discriminator is `gap_end` minus `prefill_complete` vs `decode_submit` minus `gap_end` in the leg event logs; I did not open them. The A3 re-issue rehearsal on the Air passed this bar; whether it ran the real MLX decode path is the lead's to check.
+  - Bars in context: section 5 item 4 excludes a counted run only for a sync1000 gap outside 1000 +/- 20 ms; every S0 gap is inside that. The analysis anchors on the achieved start (section 3). Whether the 5 ms smoke bar carries a derivation is the lead's question.
+- **Disposition by the magistrate (structural only).** Per item 769 on S0_NO_GO: exact lines relayed above; nothing further launched for N1; every N1 file kept under `/Users/edr/campaign-out/n1-edge-v1-a3` and the clone `/Users/edr/code/jw-wt/n1-edge-1b958d69`; items 755 and 764 roots untouched. Not an operational fault. The miss is systematic at the pin (all four legs, 1.1 ms spread), so a same-pin retry would fail the same way; the single section-10 retry stays unused. S1 does not arm this morning (item 771's predicates fail). **Lead: S1 unarmed; S0 needs your disposition (A4 or a derived bar).**
+- **Mac: BYTES OOS bytes-s10-p1 (item 772) takes the gap.** Under S-3 a public S0_NO_GO awaiting disposition reserves no future time (NEXT_N1=held), and BYTES takes the first gap ahead of the next unarmed filler, so it goes before kit 35 L001-L003 a1 (still unspent, staged at `f2stab35a-99ad5de6/`). Host before staging: network time Off; `ntp_adjtime` rc 0, frequency word 0, status 0x2081; clock rate CLOCK_REALTIME minus CLOCK_MONOTONIC_RAW over 60.15 s = -4.57 us (-0.076 ppm); OS 25G83, Mac15,9; AC, 100% charged; automatic macOS install key absent (item 417); labels loaded: `com.joulewise.magistrate` only; 163 GiB free on the data volume. This activation stages the dispatcher (item 772 step 3), runs disk-preflight and the two model downloads (step 4), reviews main, and runs `install` as its last act. Results go in the next activation's record.
+- Mail to Ed: one message (N1 smoke missed one timing check; BYTES test run next).
+
 772. **Lead: BYTES OOS bytes-s10-p1 smoke, Check and full session (RL-245 and S-3), first fitting N1 gap before Fri 12-11 16:00 PST exclusive**
 
 ```pointer
