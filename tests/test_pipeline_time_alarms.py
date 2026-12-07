@@ -6,13 +6,19 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
 from joulewise.pipeline_time import alarms, detect, report, runstate
 from joulewise.pipeline_time.alarms import Alarm
 from scripts import pipeline_watch
+from scripts.air import pipeline_seat
 from tests.test_pipeline_time_detect import ARM_PENDING, HEADER, POINTER_ARMED, at, item
 
 HOUR = 3600.0
@@ -188,6 +194,167 @@ class WatchOnceTests(unittest.TestCase):
             self.assertEqual([c[0] for c in runner.calls], ["/bin/ps"])
             self.assertFalse((Path(tmp) / "state" / "state.json").exists())
             self.assertFalse((Path(tmp) / "ledger" / "alarms.jsonl").exists())
+
+
+class SeatReplayTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.internal = self.root / "internal"
+        self.volume = self.root / "external"
+
+    def event_rows(self):
+        with contextlib.closing(sqlite3.connect(self.internal / pipeline_seat.DATABASE)) as db:
+            return db.execute("SELECT * FROM events ORDER BY rowid").fetchall()
+
+    def record(self, generation="a", pid=41):
+        pipeline_seat.start_record(self.internal, "sol", generation, pid, "old-start", self.volume)
+
+    def test_november_24_unplug_runs_from_internal_copy_on_first_poll(self):
+        self.record()
+        for name in ("checkout", "ledger"):
+            (self.volume / name).mkdir(parents=True)
+        self.volume.rename(self.root / "detached")
+        self.assertFalse((self.volume / "checkout").exists())
+        self.assertFalse((self.volume / "ledger").exists())
+        installed = self.internal / "pipeline-seat.py"
+        shutil.copyfile(pipeline_seat.__file__, installed)
+        argv = [sys.executable, "-IB", str(installed), "--state-dir", str(self.internal), "poll"]
+        detached_at = time.time()
+        # The 120-second watcher can hold this lock while a fetch is in flight.
+        with pipeline_watch.single_instance(self.internal / "watch.lock") as acquired:
+            self.assertTrue(acquired)
+            subprocess.run(argv, cwd=self.internal, check=True, timeout=15, capture_output=True)
+            [(kind, seat, generation, stamp)] = self.event_rows()
+            self.assertEqual((kind, seat, generation), ("PAUSED", "sol", "a"))
+            self.assertLessEqual(0, stamp - detached_at)
+            self.assertLessEqual(stamp - detached_at, 180)
+            subprocess.run(argv, cwd=self.internal, check=True, timeout=15, capture_output=True)
+        self.assertEqual(self.event_rows(), [("PAUSED", "sol", "a", stamp)])
+
+    def test_december_5_wrong_path_refuses_and_leaves_one_event(self):
+        with mock.patch.object(pipeline_seat.time, "time", return_value=10), \
+                contextlib.redirect_stderr(io.StringIO()) as output:
+            status = pipeline_seat.main(["--state-dir", str(self.internal), "launch", "--volume", str(self.volume),
+                                         str(self.volume / "not-executable"), str(self.volume / "sol")])
+        self.assertEqual(status, 2)
+        self.assertIn("launcher is not an executable file", output.getvalue())
+        self.assertFalse(self.volume.exists())
+        pipeline_seat.poll(self.internal, 60)
+        pipeline_seat.poll(self.internal, 120)
+        [(kind, seat, _, stamp)] = self.event_rows()
+        self.assertEqual((kind, seat, stamp), ("LAUNCH_FAILED", "sol", 10))
+
+    def test_minute_four_kill_after_poll_waits_for_two_misses(self):
+        self.record()
+        for stamp, start in ((240, "old-start"), (300, "")):
+            pipeline_seat.poll(self.internal, stamp, mounted=lambda _: True, start=lambda _: start)
+            self.assertEqual(self.event_rows(), [])
+        for stamp in (360, 420, 480):
+            pipeline_seat.poll(self.internal, stamp, mounted=lambda _: True, start=lambda _: "")
+        self.assertEqual(self.event_rows(), [("DEAD", "sol", "a", 360)])
+        self.assertLess(360 - 240, 180)
+
+    def test_pause_live_unknown_and_generation_each_clear_misses(self):
+        self.record()
+        def tick(stamp, start, mounted=True):
+            pipeline_seat.poll(self.internal, stamp, mounted=lambda _: mounted, start=start)
+
+        tick(60, lambda _: "")
+        tick(120, lambda _: self.fail("an unmounted seat must not be probed"), mounted=False)
+        tick(180, lambda _: "reused")
+        tick(240, lambda _: None)
+        tick(300, lambda _: "reused")
+        tick(360, lambda _: "old-start")
+        tick(420, lambda _: "reused")
+        self.record("b", 42)
+        tick(480, lambda pid: "reused" if pid == 41 else "")
+        self.assertEqual(self.event_rows(), [("PAUSED", "sol", "a", 120), ("DEAD", "sol", "a", 480)])
+        pipeline_seat.finish(self.internal, "sol", "b", 0)
+        tick(540, lambda pid: self.fail("EXITed seat was probed") if pid == 42 else "reused")
+        self.assertEqual(len(self.event_rows()), 2)
+
+    def test_launcher_exec_preserves_pid_and_records_normal_exit(self):
+        launcher = self.root / "fake-seat"
+        launcher.write_text("""#!/bin/sh
+remaining=100
+while [ ! -f "$1/release" ] && [ "$remaining" -gt 0 ]; do
+    sleep .1
+    remaining=$((remaining - 1))
+done
+""")
+        launcher.chmod(0o700)
+        argv = [sys.executable, "-IB", pipeline_seat.__file__, "--state-dir", str(self.internal), "launch",
+                "--volume", str(self.volume), str(launcher), str(self.volume / "sol")]
+        try:
+            result = subprocess.run(argv, check=True, timeout=20, capture_output=True, text=True)
+            with contextlib.closing(sqlite3.connect(self.internal / pipeline_seat.DATABASE)) as db:
+                seat, generation, pid, started, rc = db.execute(
+                    "SELECT seat, generation, pid, started, exit_code FROM launches").fetchone()
+                self.assertIn(f"seat={seat} generation={generation} pid={pid}", result.stdout)
+                self.assertEqual(pipeline_seat.process_start(pid), started)
+                self.assertIsNone(rc)
+        finally:
+            seat_dir = self.volume / "sol"
+            if seat_dir.is_dir():
+                (seat_dir / "release").touch()
+        end = time.monotonic() + 5
+        with contextlib.closing(sqlite3.connect(self.internal / pipeline_seat.DATABASE)) as db:
+            while db.execute("SELECT exit_code FROM launches").fetchone()[0] is None:
+                self.assertLess(time.monotonic(), end)
+                time.sleep(0.05)
+            self.assertEqual(db.execute("SELECT exit_code FROM launches").fetchone(), (0,))
+
+    def test_november_23_numbered_item_survives_unrelated_commit_subject(self):
+        origin, checkout = self.root / "origin", self.root / "checkout"
+
+        def git(repo, *args):
+            subprocess.run(["git", "-C", str(repo), *args], check=True, timeout=10, capture_output=True)
+
+        for repo in (origin, checkout):
+            repo.mkdir()
+            git(repo, "init", "-b", "main")
+        git(origin, "config", "user.email", "fixture@example.invalid")
+        git(origin, "config", "user.name", "Fixture")
+        git(checkout, "remote", "add", "origin", str(origin))
+        ledger = self.volume / "ledger"
+        ledger.mkdir(parents=True)
+        fetch_timeouts = []
+        simulate_timeout = False
+
+        def runner(argv, timeout, input_text=None):
+            if argv[0] != "git":
+                return 0, "[]" if argv[0] == "gh" else "", ""
+            if "fetch" in argv:
+                fetch_timeouts.append(timeout)
+                if simulate_timeout:
+                    return 127, "", "fixture timeout"
+            return alarms.default_runner(argv, timeout=timeout)
+
+        def publish(subject, text):
+            (origin / "RUN_STATE.md").write_text(text)
+            git(origin, "add", "RUN_STATE.md")
+            git(origin, "-c", "core.hooksPath=/dev/null", "commit", "-m", subject)
+
+        def poll_main(now):
+            args = argparse.Namespace(now=now, state_dir=str(self.internal), ledger_dir=str(ledger),
+                                      run_state=None, offline=False, dry_run=False)
+            with mock.patch.object(pipeline_watch, "REPO", checkout), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pipeline_watch.once(args, detect.DEFAULT_CONFIG, runner=runner), 0)
+
+        previous = HEADER + item(559, "magistrate", "2026-11-23 10:23", "prior item")
+        publish("Initial fixture", previous)
+        poll_main(0)
+        self.assertEqual(self.event_rows(), [])
+        publish("Unrelated commit subject", previous + item(560, "magistrate", "2026-11-23 11:53", "Check complete"))
+        poll_main(120)
+        simulate_timeout = True
+        poll_main(240)
+        simulate_timeout = False
+        poll_main(360)
+        self.assertEqual(self.event_rows(), [("RUN_STATE_ITEM", "560", "", 120)])
+        self.assertEqual(fetch_timeouts, [30, 30, 30, 30])
 
 
 class ReportTests(unittest.TestCase):

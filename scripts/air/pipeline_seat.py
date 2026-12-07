@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Detached seat launcher and independent local Air poll. Uses only the standard library."""
+from __future__ import annotations
+
+import argparse
+from contextlib import closing, contextmanager
+import ctypes
+import errno
+from functools import lru_cache
+import json
+import os
+from pathlib import Path
+import select
+import sqlite3
+import subprocess
+import sys
+import time
+from uuid import uuid4
+
+STATE_DIR = Path.home() / "Library/Application Support/JouleWise/pipeline-watch"
+DATABASE = "seat-events.sqlite3"
+STARTUP_S = 3
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS launches (
+    seat TEXT, generation TEXT, pid INTEGER, started TEXT, volume TEXT,
+    misses INTEGER NOT NULL DEFAULT 0, exit_code INTEGER,
+    PRIMARY KEY (seat, generation)
+);
+CREATE TABLE IF NOT EXISTS events (
+    kind TEXT, subject TEXT, generation TEXT, ts REAL,
+    PRIMARY KEY (kind, subject, generation)
+);
+CREATE TABLE IF NOT EXISTS seen_items (item TEXT PRIMARY KEY);
+"""
+
+
+@contextmanager
+def transaction(state_dir):
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(sqlite3.connect(state_dir / DATABASE, timeout=5)) as db:
+        db.executescript(SCHEMA)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+
+
+def event(db, kind, subject, generation, now):
+    db.execute("INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)", (kind, subject, generation, now))
+
+
+def record_items(state_dir, items, now):
+    """Baseline the first fresh snapshot, then log previously unseen non-lead item numbers."""
+    with transaction(state_dir) as db:
+        seen = {label for (label,) in db.execute("SELECT item FROM seen_items")}
+        had_baseline = bool(seen)
+        for item in items:
+            if item.label in seen:
+                continue
+            db.execute("INSERT INTO seen_items VALUES (?)", (item.label,))
+            seen.add(item.label)
+            if had_baseline and item.author != "lead":
+                event(db, "RUN_STATE_ITEM", item.label, "", now)
+        # An empty snapshot establishes no baseline.
+
+
+class ProcBSDInfo(ctypes.Structure):
+    # Darwin's struct proc_bsdinfo from <sys/proc_info.h>.
+    _fields_ = [("id_fields", ctypes.c_uint32 * 12), ("pbi_comm", ctypes.c_char * 16),
+                ("pbi_name", ctypes.c_char * 32), ("tty_fields", ctypes.c_uint32 * 6),
+                ("pbi_start_tvsec", ctypes.c_uint64), ("pbi_start_tvusec", ctypes.c_uint64)]
+
+
+@lru_cache(maxsize=1)
+def darwin_pidinfo():
+    info = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True).proc_pidinfo
+    info.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_int)
+    info.restype = ctypes.c_int
+    return info
+
+
+def process_start(pid):
+    """Return the start identity, an empty string for absence, or None for uncertainty."""
+    try:
+        if sys.platform == "darwin":
+            data = ProcBSDInfo()
+            info = darwin_pidinfo()
+            ctypes.set_errno(0)
+            size = ctypes.sizeof(data)
+            result = info(pid, 3, 0, ctypes.byref(data), size)  # PROC_PIDTBSDINFO
+            if result == size:
+                return f"{data.pbi_start_tvsec}.{data.pbi_start_tvusec:06d}"
+            return "" if ctypes.get_errno() == errno.ESRCH else None
+        if sys.platform == "linux":
+            fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+            return fields[19]  # Field 22, process start ticks. The suffix starts at field 3.
+    except FileNotFoundError:
+        return ""
+    except (OSError, IndexError, ValueError):
+        return None
+    return None
+
+
+def volume_mounted(path):
+    """Look at mount identity, independent of the checkout and ledger paths."""
+    try:
+        root = path.stat()
+        parent = path.parent.stat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return None
+    return root.st_dev != parent.st_dev or root.st_ino == parent.st_ino
+
+
+def poll(state_dir, now, mounted=volume_mounted, start=process_start):
+    """Persist transitions and their event rows together, with no process side effects."""
+    with transaction(state_dir) as db:
+        rows = db.execute(
+            "SELECT seat, generation, pid, started, volume, misses FROM launches WHERE exit_code IS NULL"
+        ).fetchall()
+        mounts = {volume: mounted(Path(volume)) for volume in {row[4] for row in rows}}
+        for seat, generation, pid, started, volume, misses in rows:
+            mounted_now = mounts[volume]
+            next_misses = 0
+            if mounted_now is False:
+                event(db, "PAUSED", seat, generation, now)
+            elif mounted_now is True:
+                observed = start(pid)
+                if observed is not None and observed != started:
+                    next_misses = min(misses + 1, 2)
+                    if next_misses == 2:
+                        event(db, "DEAD", seat, generation, now)
+            if next_misses != misses:
+                db.execute("UPDATE launches SET misses = ? WHERE seat = ? AND generation = ?",
+                           (next_misses, seat, generation))
+
+
+def start_record(state_dir, seat, generation, pid, started, volume):
+    with transaction(state_dir) as db:
+        db.execute("INSERT INTO launches (seat, generation, pid, started, volume) VALUES (?, ?, ?, ?, ?)",
+                   (seat, generation, pid, started, str(volume)))
+
+
+def finish(state_dir, seat, generation, rc):
+    with transaction(state_dir) as db:
+        db.execute("UPDATE launches SET exit_code = ?, misses = 0 WHERE seat = ? AND generation = ?",
+                   (rc, seat, generation))
+
+
+def fail_launch(state_dir, seat, generation, message, rc=2):
+    with transaction(state_dir) as db:
+        event(db, "LAUNCH_FAILED", seat, generation, time.time())
+        db.execute("UPDATE launches SET exit_code = ?, misses = 0 WHERE seat = ? AND generation = ?",
+                   (rc, seat, generation))
+    print(message, file=sys.stderr, flush=True)
+    return rc
+
+
+def supervise(args):
+    seat, generation = args.seat_dir.name, args.generation
+    try:
+        args.seat_dir.mkdir(parents=True, exist_ok=True)
+        # The child keeps its PID across exec. Nothing in the target runs until
+        # its identity and generation have been committed to the internal disk.
+        target = [str(args.launcher), str(args.seat_dir), *args.rest]
+        command = [sys.executable, "-B", str(Path(__file__).resolve()), "_exec", *target]
+        with (args.seat_dir / "launch.out").open("wb") as log:
+            child = subprocess.Popen(command, cwd=args.cwd, stdin=subprocess.PIPE,
+                                     stdout=log, stderr=subprocess.STDOUT)
+    except OSError:
+        return fail_launch(args.state_dir, seat, generation, "LAUNCH REFUSED: could not start the launcher.")
+    try:
+        with child.stdin:
+            started = process_start(child.pid)
+            if not started:
+                return fail_launch(args.state_dir, seat, generation, "LAUNCH FAILED: process identity unavailable.", rc=3)
+            start_record(args.state_dir, seat, generation, child.pid, started, args.volume)
+            child.stdin.write(b"1")
+    except BrokenPipeError:
+        return fail_launch(args.state_dir, seat, generation, "LAUNCH DIED before exec.", rc=3)
+    try:
+        child.wait(timeout=STARTUP_S)
+    except subprocess.TimeoutExpired:
+        try:
+            print(f"LAUNCHED seat={seat} generation={generation} pid={child.pid}", flush=True)
+        except BrokenPipeError:
+            pass  # The explicit caller may have left. The supervisor still records the exit.
+        rc = child.wait()
+        if rc >= 0:
+            finish(args.state_dir, seat, generation, rc)
+        # A signal ended the child without a normal EXIT. The watcher observes the missed PID.
+        return 0
+    return fail_launch(args.state_dir, seat, generation, "LAUNCH DIED within 3 s.", rc=3)
+
+
+def launch(args):
+    generation = uuid4().hex
+    seat = args.seat_dir.name
+    if not args.launcher.is_file() or not os.access(args.launcher, os.X_OK):
+        return fail_launch(args.state_dir, seat, generation,
+                           f"LAUNCH REFUSED: launcher is not an executable file: {args.launcher}")
+    state_dir = args.state_dir.resolve()
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    command = [sys.executable, "-B", str(Path(__file__).resolve()), "--state-dir", str(state_dir),
+               "_supervise", generation, str(args.volume.resolve()), str(Path.cwd()), str(args.launcher.resolve()),
+               str(args.seat_dir.resolve()), *args.rest]
+    child = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, cwd=state_dir, start_new_session=True, text=True)
+    with child.stdout:
+        ready, _, _ = select.select([child.stdout], [], [], STARTUP_S + 12)
+        if ready:
+            line = child.stdout.readline()
+            if line:
+                print(line.rstrip(), flush=True)
+                if line.startswith("LAUNCHED "):
+                    return 0
+            return child.wait()
+    print(f"LAUNCH STATUS UNKNOWN: seat={seat} generation={generation}", file=sys.stderr)
+    return 3
+
+
+def print_events(state_dir):
+    path = state_dir / DATABASE
+    if not path.exists():
+        return
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
+        rows = db.execute("SELECT * FROM events ORDER BY rowid").fetchall()
+    for kind, subject, generation, ts in rows:
+        print(json.dumps({"event": kind, "subject": subject, "generation": generation, "ts": ts}))
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "_exec":
+        if sys.stdin.buffer.read(1) != b"1":
+            return 3
+        with open(os.devnull) as devnull:
+            os.dup2(devnull.fileno(), 0)
+        os.execv(argv[1], argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state-dir", type=Path, default=STATE_DIR)
+    commands = parser.add_subparsers(dest="mode", required=True)
+    commands.add_parser("poll")
+    commands.add_parser("events")
+    for name in ("launch", "_supervise"):
+        command = commands.add_parser(name)
+        if name == "launch":
+            command.add_argument("--volume", type=Path, required=True)
+        else:
+            command.add_argument("generation")
+            command.add_argument("volume", type=Path)
+            command.add_argument("cwd", type=Path)
+        command.add_argument("launcher", type=Path)
+        command.add_argument("seat_dir", type=Path)
+        command.add_argument("rest", nargs=argparse.REMAINDER)
+    args = parser.parse_args(argv)
+    if args.mode == "poll":
+        poll(args.state_dir, time.time())
+    elif args.mode == "events":
+        print_events(args.state_dir)
+    elif args.mode == "launch":
+        return launch(args)
+    else:
+        return supervise(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

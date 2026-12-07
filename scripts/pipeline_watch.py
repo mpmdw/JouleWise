@@ -27,12 +27,14 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import time
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from joulewise.pipeline_time import alarms, detect, runstate, sources  # noqa: E402
+from scripts.air import pipeline_seat  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 LEDGER_DIR = sources.LEDGER_DIR
@@ -118,6 +120,13 @@ def crash_alarm(state_dir: Path, ledger_dir: Path, exc: BaseException, now: floa
     return True
 
 
+def log_main_items(state_dir, now, run_state):
+    try:
+        pipeline_seat.record_items(state_dir, run_state.items, now)
+    except (OSError, sqlite3.Error) as exc:
+        print(f"RUN_STATE item event log unavailable ({type(exc).__name__})", file=sys.stderr)
+
+
 def once(args, config, runner=alarms.default_runner) -> int:
     now = time.time() if args.now is None else float(args.now)
     state_path = Path(args.state_dir) / "state.json"
@@ -128,9 +137,13 @@ def once(args, config, runner=alarms.default_runner) -> int:
             return 0
         state = alarms.load_state(state_path)
         text = Path(args.run_state).read_text() if args.run_state else None
+        on_run_state = None
+        if not (args.dry_run or args.offline or text is not None):
+            def on_run_state(run_state):
+                log_main_items(Path(args.state_dir), time.time() if args.now is None else now, run_state)
         snap = sources.gather(REPO, config, state, now=now, runner=runner,
                               ledger_file=ledger_dir / "timing.jsonl", queue_file=ledger_dir / "mbp-queue.json",
-                              run_state_text=text, offline=args.offline)
+                              run_state_text=text, offline=args.offline, on_run_state=on_run_state)
         found = detect.run_all(snap, config)
         status = detect.status_lines(snap, config)
         probe = sources.rl128_probe(state, now)
