@@ -35,7 +35,6 @@ import time
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from joulewise.pipeline_time import alarms, detect, runstate, sources  # noqa: E402
-from scripts.air import pipeline_seat  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 LEDGER_DIR = sources.LEDGER_DIR
@@ -122,6 +121,8 @@ def crash_alarm(state_dir: Path, ledger_dir: Path, exc: BaseException, now: floa
 
 
 def poll_items(state_dir, runner=alarms.default_runner, clock=time.time):
+    from scripts.air import pipeline_seat
+
     with single_instance(state_dir / "items.lock") as acquired:
         if not acquired:
             return 0
