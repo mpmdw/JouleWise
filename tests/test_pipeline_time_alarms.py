@@ -10,10 +10,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from joulewise.pipeline_time import alarms, detect, report, runstate
+from joulewise.pipeline_time import alarms, detect, report, runstate, sources
 from joulewise.pipeline_time.alarms import Alarm
 from scripts import pipeline_watch
-from tests.test_pipeline_time_detect import ARM_PENDING, HEADER, POINTER_ARMED, at, item
+from tests.test_pipeline_time_detect import ARM_PENDING, HEADER, POINTER_ARMED, at, current_pointer, item
 
 HOUR = 3600.0
 
@@ -80,6 +80,35 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(alarms.load_state(path)["alarms"]["a"]["active"], True)
             path.write_text("garbage")
             self.assertEqual(alarms.load_state(path), {"alarms": {}})
+
+    def test_december_6_deadline_replay(self):
+        first = sources.parse_current_pointer(current_pointer(deadline=at("2026-12-06 04:30:00")))
+        second = sources.parse_current_pointer(current_pointer("769", at("2026-12-06 22:37:10")))
+        third = sources.parse_current_pointer(current_pointer("770", at("2026-12-07 10:40:00")))
+        polls = [
+            ("04:30:00", first),
+            ("04:35:00", first),
+            ("04:35:01", first),
+            ("08:47:00", first),
+            ("08:48:10", second),
+            ("22:42:10", second),
+            ("22:42:11", second),
+            ("23:00:00", second),
+            ("23:17:11", third),
+            ("23:59:59", third),
+        ]
+        state = {}
+        raised, resolved = [], []
+        for stamp, pointer in polls:
+            now = at(f"2026-12-06 {stamp}")
+            snap = detect.Snapshot(now, current_pointer=pointer)
+            actions = alarms.plan(detect.pointer_overdue(snap), state, now)
+            raised.extend((stamp, action.key) for action in actions if action.kind == "raise")
+            resolved.extend((stamp, action.key) for action in actions if action.kind == "resolve")
+            if stamp == "08:47:00":
+                self.assertEqual(raised, [("04:35:01", "pointer_overdue:768")])
+        self.assertEqual(raised, [("04:35:01", "pointer_overdue:768"), ("22:42:11", "pointer_overdue:769")])
+        self.assertEqual(resolved, [("08:48:10", "pointer_overdue:768"), ("23:17:11", "pointer_overdue:769")])
 
 
 class Recorder:
@@ -156,11 +185,11 @@ class DeliveryTests(unittest.TestCase):
 class WatchOnceTests(unittest.TestCase):
     """scripts/pipeline_watch.py once, offline, with a recording runner standing in for every tool."""
 
-    def run_once(self, tmp, now, run_state, dry_run=False):
+    def run_once(self, tmp, now, run_state, dry_run=False, pointer=None):
         path = Path(tmp) / "RUN_STATE.md"
         path.write_text(run_state)
         args = argparse.Namespace(now=now, state_dir=str(Path(tmp) / "state"), ledger_dir=str(Path(tmp) / "ledger"),
-                                  run_state=str(path), offline=True, dry_run=dry_run)
+                                  run_state=str(path), offline=True, dry_run=dry_run, current_pointer=pointer)
         runner = Recorder([(["/bin/ps"], (0, "", "")),
                            (["issue", "create"], (0, "https://github.com/o/r/issues/3\n", ""))])
         config = dict(detect.DEFAULT_CONFIG, channels={}, profile={"use_sample": False})
@@ -188,6 +217,74 @@ class WatchOnceTests(unittest.TestCase):
             self.assertEqual([c[0] for c in runner.calls], ["/bin/ps"])
             self.assertFalse((Path(tmp) / "state" / "state.json").exists())
             self.assertFalse((Path(tmp) / "ledger" / "alarms.jsonl").exists())
+
+    def test_air_delivers_pointer_once_locally(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger"
+            ledger.mkdir()
+            pointer = Path(tmp) / "CURRENT.json"
+            pointer.write_text(current_pointer(deadline=at("2026-12-06 04:30:00")))
+            first = self.run_once(tmp, at("2026-12-06 04:35:01"), HEADER, pointer=pointer)
+            repeat = self.run_once(tmp, at("2026-12-06 08:47:00"), HEADER, pointer=pointer)
+            self.assertIn("/usr/bin/osascript", [call[0] for call in first.calls])
+            self.assertEqual([call[0] for call in repeat.calls], ["/bin/ps"])
+            self.assertFalse(any(call[0] == "gh" for call in first.calls))
+            self.assertEqual([json.loads(line)["code"] for line in (ledger / "alarms.jsonl").read_text().splitlines()],
+                             ["POINTER_OVERDUE"])
+
+
+class PointerWorkflowTests(unittest.TestCase):
+    def test_workflow_reuses_issue_marker_across_runs_and_resolves_a_successor(self):
+        listing = []
+        writes = []
+        other = {"number": 7, "body": "<!-- pipeline-alarm-key: arm_missing:768 -->", "state": "open"}
+
+        def runner(argv, timeout):
+            self.assertEqual(argv[0], "gh")
+            self.assertGreater(timeout, 0)
+            if argv[1] == "api":
+                self.assertIn("--paginate", argv)
+                self.assertIn("labels=pipeline-alarm", argv)
+                return 0, json.dumps([[other], listing]), ""
+            if argv[1:3] == ["issue", "create"]:
+                body = argv[argv.index("--body") + 1]
+                self.assertIn("pipeline-alarm", argv)
+                self.assertIn("<!-- pipeline-alarm-key: pointer_overdue:768 -->", body)
+                listing.append({"number": 33, "body": body, "state": "open"})
+                writes.append("create")
+                return 0, "https://github.com/o/r/issues/33", ""
+            self.assertEqual(argv[1:4], ["issue", "close", "33"])
+            listing[0]["state"] = "closed"
+            writes.append("close")
+            return 0, "", ""
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            pointer = Path(tmp) / "CURRENT.json"
+            pointer.write_text(current_pointer(deadline=at("2026-12-06 04:30:00")))
+            argv = ["pointer-deadline", "--repo", "o/r", "--current-pointer", str(pointer)]
+            with mock.patch.object(pipeline_watch.time, "time", return_value=at("2026-12-06 04:35:00")):
+                self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
+                self.assertEqual(writes, [])
+            with mock.patch.object(pipeline_watch.time, "time", return_value=at("2026-12-06 04:35:01")):
+                self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
+                self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
+                self.assertEqual(writes, ["create"])
+                listing[0]["state"] = "closed"  # A manual close does not repeat the delivery.
+                self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
+                self.assertEqual(writes, ["create"])
+                listing[0]["state"] = "open"
+                pointer.write_text(current_pointer("769", at("2026-12-06 22:37:10")))
+                self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
+                self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
+                self.assertEqual(writes, ["create", "close"])
+
+    def test_listing_failure_does_not_risk_a_duplicate(self):
+        overdue = detect.pointer_overdue(detect.Snapshot(
+            at("2026-12-06 04:35:01"), current_pointer=detect.CurrentPointer("768", at("2026-12-06 04:30:00"))))[0]
+        for reply in ((1, "", "unavailable"), (0, "invalid JSON", ""), (0, "{}", "")):
+            runner = Recorder([(["api"], reply)])
+            self.assertFalse(alarms.IssueChannel("o/r", runner=runner).sync_pointer(overdue, 0.0))
+            self.assertEqual(len(runner.calls), 1)
 
 
 class ReportTests(unittest.TestCase):

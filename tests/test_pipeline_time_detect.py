@@ -5,6 +5,7 @@ Pure: no network, no git, no live process. Sources are exercised with a fake run
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
 import tempfile
 import time
 import unittest
@@ -17,7 +18,12 @@ PST = timezone(timedelta(hours=-8))
 
 
 def at(text: str) -> float:
-    return datetime.strptime(text, "%Y-%m-%d %H:%M").replace(tzinfo=PST).timestamp()
+    return datetime.fromisoformat(text).replace(tzinfo=PST).timestamp()
+
+
+def current_pointer(item="768", deadline=None, armed=None):
+    return json.dumps({"schema": "joulewise.current_pointer.v2", "source_item": item,
+                       "wait": {"observable": "none", "deadline_epoch_s": deadline}, "armed": armed})
 
 
 def item(number, author, stamp, heading, pointer=None):
@@ -67,6 +73,35 @@ def codes(alarms):
 
 
 CONFIG = dict(detect.DEFAULT_CONFIG)
+
+
+class PointerDeadlineTests(unittest.TestCase):
+    def test_strict_grace_and_armed_span(self):
+        deadline = at("2026-12-06 04:30:00")
+        check = detect.pointer_overdue
+        pointer = sources.parse_current_pointer(current_pointer(deadline=deadline))
+        for now in (deadline - 1, deadline, deadline + 299, deadline + 300):
+            self.assertEqual(check(Snapshot(now, current_pointer=pointer)), [])
+        self.assertEqual(check(Snapshot(deadline + 301, current_pointer=pointer))[0].key,
+                         "pointer_overdue:768")
+        armed = sources.parse_current_pointer(current_pointer(
+            deadline=deadline, armed={"t0_epoch_s": deadline - 3600, "latest_end_epoch_s": deadline}))
+        self.assertEqual(check(Snapshot(deadline - 1, current_pointer=armed)), [])
+        self.assertEqual(check(Snapshot(deadline, current_pointer=armed)), [])
+        self.assertEqual(check(Snapshot(deadline + 301, current_pointer=armed))[0].key,
+                         "pointer_overdue:768")
+        # Exercise the hold independently of the generated schema's deadline ordering.
+        extended = detect.CurrentPointer("768", deadline, (deadline - 3600, deadline + 600))
+        self.assertEqual(check(Snapshot(deadline + 301, current_pointer=extended)), [])
+
+    def test_unavailable_and_no_deadline_are_quiet(self):
+        without_deadline = sources.parse_current_pointer(current_pointer())
+        self.assertEqual(detect.pointer_overdue(Snapshot(at("2026-12-06 08:47"))), [])
+        self.assertEqual(detect.pointer_overdue(Snapshot(at("2026-12-06 08:47"),
+                                                        current_pointer=without_deadline)), [])
+        for invalid in (True, "1796560200", float("nan"), float("inf")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                sources.parse_current_pointer(current_pointer(deadline=invalid))
 
 
 class RunStateParsingTests(unittest.TestCase):
@@ -336,6 +371,8 @@ class FakeRunner:
 class SourcesTests(unittest.TestCase):
     def test_gather_uses_git_gh_ps_and_never_ssh(self):
         runner = FakeRunner([
+            ([f"{sources.PRIVATE_REF}:{sources.CURRENT_PATH}"],
+             (0, current_pointer(deadline=at("2026-11-13 10:00")), "")),
             (["show"], (0, ARMED_SESSION, "")),
             (["issue", "list"], (0, '[{"number": 1, "createdAt": "2026-11-13T00:00:00Z", "state": "CLOSED"}]', "")),
             (["run", "list"], (0, "[]", "")),
@@ -347,6 +384,7 @@ class SourcesTests(unittest.TestCase):
             snapshot = sources.gather(Path(tmp), dict(CONFIG), state, now=at("2026-11-13 09:00"), runner=runner,
                                       ledger_file=Path(tmp) / "none.jsonl", queue_file=Path(tmp) / "q.json")
         self.assertEqual(snapshot.run_state.latest().label, "310")
+        self.assertEqual(snapshot.current_pointer, detect.CurrentPointer("768", at("2026-11-13 10:00")))
         self.assertTrue(snapshot.results_branch["align-r1-20261113T1508Z"])
         self.assertEqual(state["results_first_seen"]["align-r1-20261113T1508Z"], at("2026-11-13 09:00"))
         self.assertEqual(len(snapshot.processes), 9)
@@ -436,10 +474,14 @@ class ReviewFixTests(unittest.TestCase):
         self.assertIsNotNone(snapshot.run_state)
         self.assertTrue(snapshot.run_state_stale)
         self.assertEqual(state["sources"]["run_state"], 1)
+        self.assertIsNone(snapshot.current_pointer)
+        self.assertIn("pointer_overdue:", detect.held_prefixes(snapshot))
+        self.assertFalse(any(sources.CURRENT_PATH in arg for call in runner.calls for arg in call))
 
     def test_f3_blind_sources_hold_their_keys(self):
         self.assertIn("session_overdue:", detect.held_prefixes(Snapshot(now=0.0)))
-        held = detect.held_prefixes(Snapshot(now=0.0, run_state=runstate.read(ARMED_SESSION), ci_runs=[], processes=[]))
+        held = detect.held_prefixes(Snapshot(now=0.0, run_state=runstate.read(ARMED_SESSION), ci_runs=[], processes=[],
+                                             current_pointer=detect.CurrentPointer(None, None)))
         self.assertEqual(held, ())
 
     def test_f4_nothing_armed_is_not_an_arm(self):

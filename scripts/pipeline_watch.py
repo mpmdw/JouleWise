@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Non-agent pipeline watcher for the Air (RL-127 terms 6-8; RL-128 probe disabled).
 
-    pipeline_watch.py once [--dry-run] [--offline] [--run-state FILE] [--now EPOCH]
+    pipeline_watch.py once [--dry-run] [--offline] [--run-state FILE] [--current-pointer FILE] [--now EPOCH]
+    pipeline_watch.py pointer-deadline --repo OWNER/REPO --current-pointer FILE
     pipeline_watch.py status
     pipeline_watch.py queue add --name N [--expected-end ISO] | queue done --name N | queue list
     pipeline_watch.py notify-test
 
 `once` is what the launchd agent runs every 120 s. It reads origin/main
-RUN_STATE.md (git fetch into a private ref), the directive-notice issues and
+RUN_STATE.md and CURRENT.json (git fetch into a private ref), the directive-notice issues and
 in-progress CI runs (gh), the armed plan's results ref (ls-remote), the timing
 ledger, the MBP queue file and the local process table; runs the detectors in
 `joulewise.pipeline_time.detect`; profiles over-budget local jobs; and alarms
 by macOS notification, /Volumes/JW-EXT/ledger/alarms.jsonl and a
 `pipeline-alarm` GitHub issue (deduplicated; see `alarms.py`). It needs no
 Claude session, never opens SSH and signals no process.
+
+The scheduled Actions job uses `pointer-deadline` with its main checkout.
+This path checks only the pointer and owns GitHub delivery for POINTER_OVERDUE.
 
 `--dry-run` prints the state and the alarms it would raise. It sends nothing,
 saves no alarm state and takes no profile; it still fetches origin main into the
@@ -128,9 +132,11 @@ def once(args, config, runner=alarms.default_runner) -> int:
             return 0
         state = alarms.load_state(state_path)
         text = Path(args.run_state).read_text() if args.run_state else None
+        current_path = getattr(args, "current_pointer", None)
+        current_text = Path(current_path).read_text() if current_path else None
         snap = sources.gather(REPO, config, state, now=now, runner=runner,
                               ledger_file=ledger_dir / "timing.jsonl", queue_file=ledger_dir / "mbp-queue.json",
-                              run_state_text=text, offline=args.offline)
+                              run_state_text=text, offline=args.offline, current_pointer_text=current_text)
         found = detect.run_all(snap, config)
         status = detect.status_lines(snap, config)
         probe = sources.rl128_probe(state, now)
@@ -179,6 +185,23 @@ def once(args, config, runner=alarms.default_runner) -> int:
     return 0
 
 
+def pointer_deadline(args, runner=alarms.default_runner) -> int:
+    try:
+        current = sources.parse_current_pointer(args.current_pointer.read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError):
+        print("Cannot read a valid CURRENT.json from the main checkout.", file=sys.stderr)
+        return 1
+    now = time.time()
+    found = detect.pointer_overdue(detect.Snapshot(now, current_pointer=current))
+    if found:
+        print(found[0].line())
+    issues = alarms.IssueChannel(args.repo, runner=runner)
+    if not issues.sync_pointer(found[0] if found else None, now):
+        print("Could not reconcile pointer deadline issues.", file=sys.stderr)
+        return 1
+    return 0
+
+
 def queue(args) -> int:
     path = Path(args.ledger_dir) / "mbp-queue.json"
     jobs = sources.read_queue(path)
@@ -214,7 +237,11 @@ def parse(argv):
     one.add_argument("--dry-run", action="store_true")
     one.add_argument("--offline", action="store_true", help="no git or gh calls (use with --run-state)")
     one.add_argument("--run-state", help="read this RUN_STATE file instead of origin/main")
+    one.add_argument("--current-pointer", help="read this CURRENT.json file instead of origin/main")
     one.add_argument("--now", type=float)
+    pointer = sub.add_parser("pointer-deadline")
+    pointer.add_argument("--repo", required=True)
+    pointer.add_argument("--current-pointer", required=True, type=Path)
     sub.add_parser("status")
     q = sub.add_parser("queue")
     q.add_argument("queue_mode", choices=("add", "done", "list"))
@@ -229,6 +256,8 @@ def parse(argv):
 
 def main(argv=None, runner=None) -> int:
     args = parse(sys.argv[1:] if argv is None else argv)
+    if args.mode == "pointer-deadline":
+        return pointer_deadline(args, runner=runner or alarms.default_runner)
     if args.mode == "once":
         # F5: a persistent exception (a bad config override, a hand-edited queue file) must not
         # leave the watcher silently dead: one rate-limited local crash alarm, one log line, exit 0.

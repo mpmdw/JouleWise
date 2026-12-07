@@ -1,0 +1,31 @@
+name: Pointer deadline
+
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+# The workflow is the sole GitHub writer for pointer_overdue issues.
+concurrency:
+  group: pipeline-pointer-deadline
+  cancel-in-progress: false
+
+jobs:
+  pointer-deadline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Check main's pointer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B scripts/pipeline_watch.py pointer-deadline \
+            --repo "$GITHUB_REPOSITORY" --current-pointer docs/process/CURRENT.json
