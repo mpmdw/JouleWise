@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS launches (
     misses INTEGER NOT NULL DEFAULT 0, exit_code INTEGER,
     PRIMARY KEY (seat, generation)
 );
+CREATE TABLE IF NOT EXISTS exit_cursors (
+    seat TEXT, generation TEXT, log_path TEXT, marker_offset INTEGER, end_offset INTEGER,
+    PRIMARY KEY (seat, generation)
+);
 CREATE TABLE IF NOT EXISTS events (
     kind TEXT, subject TEXT, generation TEXT, ts REAL,
     PRIMARY KEY (kind, subject, generation)
@@ -123,15 +127,22 @@ def poll(state_dir, now, mounted=volume_mounted, start=process_start):
     """Persist transitions and their event rows together, with no process side effects."""
     with transaction(state_dir) as db:
         rows = db.execute(
-            "SELECT seat, generation, pid, started, volume, misses FROM launches WHERE exit_code IS NULL"
+            "SELECT l.seat, l.generation, l.pid, l.started, l.volume, l.misses, "
+            "c.log_path, c.marker_offset, c.end_offset "
+            "FROM launches l LEFT JOIN exit_cursors c USING (seat, generation) WHERE l.exit_code IS NULL"
         ).fetchall()
         mounts = {volume: mounted(Path(volume)) for volume in {row[4] for row in rows}}
-        for seat, generation, pid, started, volume, misses in rows:
+        for seat, generation, pid, started, volume, misses, log_path, offset, end_offset in rows:
             mounted_now = mounts[volume]
             next_misses = 0
             if mounted_now is False:
                 event(db, "PAUSED", seat, generation, now)
             elif mounted_now is True:
+                if log_path is not None:
+                    exit_code = observed_exit(Path(log_path), generation, offset, end_offset)
+                    if exit_code is not None:
+                        mark_exit(db, seat, generation, exit_code)
+                        continue
                 observed = start(pid)
                 if observed is not None and observed != started:
                     next_misses = min(misses + 1, 2)
@@ -142,16 +153,21 @@ def poll(state_dir, now, mounted=volume_mounted, start=process_start):
                            (next_misses, seat, generation))
 
 
-def start_record(state_dir, seat, generation, pid, started, volume):
+def start_record(state_dir, seat, generation, pid, started, volume, log_path=None, marker_offset=None):
     with transaction(state_dir) as db:
         db.execute("INSERT INTO launches (seat, generation, pid, started, volume) VALUES (?, ?, ?, ?, ?)",
                    (seat, generation, pid, started, str(volume)))
+        if log_path is not None:
+            # Close the previous generation's scan range before this child can append.
+            db.execute("UPDATE exit_cursors SET end_offset = ? WHERE log_path = ? AND end_offset IS NULL",
+                       (marker_offset, str(log_path)))
+            db.execute("INSERT INTO exit_cursors VALUES (?, ?, ?, ?, NULL)",
+                       (seat, generation, str(log_path), marker_offset))
 
 
-def finish(state_dir, seat, generation, rc):
-    with transaction(state_dir) as db:
-        db.execute("UPDATE launches SET exit_code = ?, misses = 0 WHERE seat = ? AND generation = ?",
-                   (rc, seat, generation))
+def mark_exit(db, seat, generation, rc):
+    db.execute("UPDATE launches SET exit_code = ?, misses = 0 WHERE seat = ? AND generation = ?",
+               (rc, seat, generation))
 
 
 def fail_launch(state_dir, seat, generation, message, rc=2):
@@ -163,28 +179,38 @@ def fail_launch(state_dir, seat, generation, message, rc=2):
     return rc
 
 
-def exit_cursor(path):
-    """Identify the part of the legacy seat status log that predates this launch."""
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return None, 0
-    if not stat.S_ISREG(info.st_mode):
-        raise OSError("seat.log is not a regular file")
-    return (info.st_dev, info.st_ino), info.st_size
+def generation_marker(generation):
+    return f"WATCH_GENERATION {generation}\n".encode("ascii")
 
 
-def observed_exit(path, cursor):
-    """Accept a complete EXIT appended by this generation, never a process return code."""
-    identity, offset = cursor
+def mark_launch(path, generation):
+    """Anchor the generation to its status log across remounts and supervisor loss."""
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "ab", buffering=0) as log:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError("seat.log is not a regular file")
+        marker = b"\n" + generation_marker(generation)
+        offset = log.seek(0, os.SEEK_END)
+        if log.write(marker) != len(marker):
+            raise OSError("incomplete seat generation marker")
+        os.fsync(fd)
+    return offset + 1
+
+
+def observed_exit(path, generation, offset, end_offset=None):
+    """Read only complete EXIT lines inside this generation's bounded log range."""
+    marker = generation_marker(generation)
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as log:
             info = os.fstat(log.fileno())
-            if not stat.S_ISREG(info.st_mode) or (identity is not None and identity != (info.st_dev, info.st_ino)):
+            if not stat.S_ISREG(info.st_mode):
                 return None
-            start = max(offset, info.st_size - EXIT_TAIL_BYTES)
-            end = info.st_size
+            log.seek(offset)
+            if log.read(len(marker)) != marker:
+                return None
+            end = info.st_size if end_offset is None else min(info.st_size, end_offset)
+            start = max(offset + len(marker), end - EXIT_TAIL_BYTES)
             if start >= end:
                 return None
             log.seek(start - 1 if start else 0)
@@ -208,22 +234,22 @@ def supervise(args):
         except BlockingIOError:
             return fail_launch(args.state_dir, args.seat_dir.name, args.generation,
                                "LAUNCH REFUSED: this seat directory already has an active launcher.")
-        return supervise_child(args)
+        return supervise_child(args, lock.fileno())
 
 
-def supervise_child(args):
+def supervise_child(args, lock_fd):
     seat, generation = args.seat_dir.name, args.generation
     status_log = args.seat_dir / "seat.log"
     try:
         args.seat_dir.mkdir(parents=True, exist_ok=True)
-        cursor = exit_cursor(status_log)
+        marker_offset = mark_launch(status_log, generation)
         # The child keeps its PID across exec. Nothing in the target runs until
         # its identity and generation have been committed to the internal disk.
         target = [str(args.launcher), str(args.seat_dir), *args.rest]
         command = [sys.executable, "-B", str(Path(__file__).resolve()), "_exec", *target]
         with (args.seat_dir / "launch.out").open("wb") as log:
             child = subprocess.Popen(command, cwd=args.cwd, stdin=subprocess.PIPE,
-                                     stdout=log, stderr=subprocess.STDOUT)
+                                     stdout=log, stderr=subprocess.STDOUT, pass_fds=(lock_fd,))
     except OSError:
         return fail_launch(args.state_dir, seat, generation, "LAUNCH REFUSED: could not start the launcher.")
     try:
@@ -231,7 +257,8 @@ def supervise_child(args):
             started = process_start(child.pid)
             if not started:
                 return fail_launch(args.state_dir, seat, generation, "LAUNCH FAILED: process identity unavailable.", rc=3)
-            start_record(args.state_dir, seat, generation, child.pid, started, args.volume)
+            start_record(args.state_dir, seat, generation, child.pid, started, args.volume,
+                         status_log, marker_offset)
             child.stdin.write(b"1")
     except BrokenPipeError:
         return fail_launch(args.state_dir, seat, generation, "LAUNCH DIED before exec.", rc=3)
@@ -245,9 +272,6 @@ def supervise_child(args):
         except BrokenPipeError:
             pass  # The explicit caller may have left. The supervisor still records the exit.
         child.wait()
-    exit_code = observed_exit(status_log, cursor)
-    if exit_code is not None:
-        finish(args.state_dir, seat, generation, exit_code)
     if not started_up:
         print("LAUNCH DIED within 3 s.", file=sys.stderr, flush=True)
         return 3

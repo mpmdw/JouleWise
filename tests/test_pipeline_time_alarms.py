@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 import shutil
+import select
 import sqlite3
 import subprocess
 import sys
@@ -213,10 +214,23 @@ class SeatReplayTests(unittest.TestCase):
     def record(self, generation="a", pid=41):
         pipeline_seat.start_record(self.internal, "sol", generation, pid, "old-start", self.volume)
 
+    def wait_for(self, ready):
+        end = time.monotonic() + 6
+        while not ready():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.03)
+
+    def launch_row(self):
+        with contextlib.closing(sqlite3.connect(self.internal / pipeline_seat.DATABASE)) as db:
+            return db.execute("SELECT generation, pid, exit_code FROM launches").fetchone()
+
     def test_november_24_unplug_runs_from_internal_copy_on_first_poll(self):
         self.record()
         for name in ("checkout", "ledger"):
             (self.volume / name).mkdir(parents=True)
+        mounted = lambda path: (path / "checkout").is_dir() and (path / "ledger").is_dir()
+        pipeline_seat.poll(self.internal, 0, mounted=mounted, start=lambda _: "old-start")
+        self.assertEqual(self.event_rows(), [])
         self.volume.rename(self.root / "detached")
         self.assertFalse((self.volume / "checkout").exists())
         self.assertFalse((self.volume / "ledger").exists())
@@ -269,6 +283,8 @@ exit "$rc"
         argv = [sys.executable, "-IB", pipeline_seat.__file__, "--state-dir", str(self.internal), "launch",
                 "--volume", str(self.volume), str(launcher), str(seat_dir), str(status)]
         subprocess.run(argv, check=True, timeout=20, capture_output=True)
+        pipeline_seat.poll(self.internal, 0, mounted=lambda path: path.is_dir())
+        self.assertEqual(self.event_rows(), [])
         self.volume.rename(self.root / "detached")
         end = time.monotonic() + 5
         while not status.exists():
@@ -280,7 +296,8 @@ exit "$rc"
                 self.assertLess(time.monotonic(), end)
                 time.sleep(0.03)
             self.assertNotEqual(status.read_text().strip(), "0")
-            self.assertEqual((self.root / "detached/sol/seat.log").read_text(), "EXIT rc=0 old generation\n")
+            self.assertEqual((self.root / "detached/sol/seat.log").read_bytes(),
+                             b"EXIT rc=0 old generation\n\n" + pipeline_seat.generation_marker(generation))
             for stamp in (60, 120, 180):
                 pipeline_seat.poll(self.internal, stamp)
             self.assertEqual(self.event_rows(), [("PAUSED", "sol", generation, 60)])
@@ -289,17 +306,98 @@ exit "$rc"
     def test_exit_cursor_requires_a_complete_new_marker_from_the_same_log(self):
         log = self.root / "seat.log"
         log.write_bytes(b"EXIT rc=0 previous generation\n")
-        cursor = pipeline_seat.exit_cursor(log)
-        self.assertIsNone(pipeline_seat.observed_exit(log, cursor))
+        cursor = pipeline_seat.mark_launch(log, "first")
+        self.assertIsNone(pipeline_seat.observed_exit(log, "first", cursor))
         with log.open("ab") as stream:
             stream.write(b"START\nEXIT rc=1")
-        self.assertIsNone(pipeline_seat.observed_exit(log, cursor))
+        self.assertIsNone(pipeline_seat.observed_exit(log, "first", cursor))
         with log.open("ab") as stream:
             stream.write(b" current generation\n")
-        self.assertEqual(pipeline_seat.observed_exit(log, cursor), 1)
+        self.assertEqual(pipeline_seat.observed_exit(log, "first", cursor), 1)
         log.rename(log.with_suffix(".old"))
         log.write_bytes(b"EXIT rc=0 " + b"unrelated" * 20 + b"\n")
-        self.assertIsNone(pipeline_seat.observed_exit(log, cursor))
+        self.assertIsNone(pipeline_seat.observed_exit(log, "first", cursor))
+
+    def test_later_generation_exit_cannot_complete_earlier_generation(self):
+        log = self.root / "seat.log"
+        for generation, pid in (("first", 41), ("second", 42)):
+            offset = pipeline_seat.mark_launch(log, generation)
+            pipeline_seat.start_record(self.internal, "sol", generation, pid, "old-start",
+                                       self.volume, log, offset)
+        with log.open("ab") as stream:
+            stream.write(b"EXIT rc=0 second generation\n")
+        for stamp in (60, 120):
+            pipeline_seat.poll(self.internal, stamp, mounted=lambda _: True, start=lambda _: "")
+        self.assertEqual(self.event_rows(), [("DEAD", "sol", "first", 120)])
+
+    def test_independent_poll_recovers_written_exit_after_remount(self):
+        launcher = self.root / "fake-seat"
+        launcher.write_text("""#!/bin/sh
+for i in $(seq 1 180); do
+    [ -f "$2/write" ] && break
+    sleep .05
+done
+printf 'EXIT rc=0\n' >> "$1/seat.log" || exit 22
+for i in $(seq 1 180); do
+    [ -f "$2/return" ] && break
+    sleep .05
+done
+""")
+        launcher.chmod(0o700)
+        seat_dir = self.volume / "sol"
+        log = seat_dir / "seat.log"
+        argv = [sys.executable, "-IB", pipeline_seat.__file__, "--state-dir", str(self.internal), "launch",
+                "--volume", str(self.volume), str(launcher), str(seat_dir), str(self.root)]
+        subprocess.run(argv, check=True, timeout=20, capture_output=True)
+        generation, pid, _ = self.launch_row()
+        try:
+            (self.root / "write").touch()
+            self.wait_for(lambda: b"EXIT rc=0\n" in log.read_bytes())
+            detached = self.root / "detached"
+            self.volume.rename(detached)
+        finally:
+            (self.root / "return").touch()
+        self.wait_for(lambda: pipeline_seat.process_start(pid) == "")
+        self.assertIsNone(self.launch_row()[2])
+        pipeline_seat.poll(self.internal, 60)
+        detached.rename(self.volume)
+        for stamp in (120, 180, 240):
+            pipeline_seat.poll(self.internal, stamp, mounted=lambda path: path.is_dir())
+        self.assertEqual(self.launch_row()[2], 0)
+        self.assertEqual(self.event_rows(), [("PAUSED", "sol", generation, 60)])
+
+    def test_independent_poll_recovers_exit_after_supervisor_loss(self):
+        launcher = self.root / "fake-seat"
+        launcher.write_text("""#!/bin/sh
+for i in $(seq 1 180); do
+    [ -f "$1/finish" ] && break
+    sleep .05
+done
+printf 'EXIT rc=0\n' >> "$1/seat.log"
+""")
+        launcher.chmod(0o700)
+        seat_dir = self.root / "sol"
+        self.internal.mkdir()
+        argv = [sys.executable, "-IB", pipeline_seat.__file__, "--state-dir", str(self.internal)]
+        command = [*argv, "_supervise", "fixturegeneration", "/", str(self.root), str(launcher), str(seat_dir)]
+        with subprocess.Popen(command, cwd=self.internal, start_new_session=True, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, text=True) as supervisor:
+            try:
+                ready, _, _ = select.select([supervisor.stdout], [], [], 10)
+                self.assertTrue(ready)
+                self.assertIn("LAUNCHED", supervisor.stdout.readline())
+                # Stop only the private supervisor this fixture created.
+                supervisor.terminate()
+                supervisor.wait(timeout=3)
+            finally:
+                if seat_dir.is_dir():
+                    (seat_dir / "finish").touch()
+        self.wait_for(lambda: b"EXIT rc=0\n" in (seat_dir / "seat.log").read_bytes())
+        self.assertIsNone(self.launch_row()[2])
+        for _ in range(3):
+            subprocess.run([*argv, "poll"], cwd=self.internal, check=True, timeout=15, capture_output=True)
+        self.assertEqual(self.launch_row()[2], 0)
+        self.assertEqual(self.event_rows(), [])
 
     def test_minute_four_kill_after_poll_waits_for_two_misses(self):
         self.record()
@@ -326,7 +424,8 @@ exit "$rc"
         self.record("b", 42)
         tick(480, lambda pid: "reused" if pid == 41 else "")
         self.assertEqual(self.event_rows(), [("PAUSED", "sol", "a", 120), ("DEAD", "sol", "a", 480)])
-        pipeline_seat.finish(self.internal, "sol", "b", 0)
+        with pipeline_seat.transaction(self.internal) as db:
+            pipeline_seat.mark_exit(db, "sol", "b", 0)
         tick(540, lambda pid: self.fail("EXITed seat was probed") if pid == 42 else "reused")
         self.assertEqual(len(self.event_rows()), 2)
 
@@ -360,6 +459,7 @@ printf 'EXIT rc=0\n' >> "$1/seat.log"
             while db.execute("SELECT exit_code FROM launches").fetchone()[0] is None:
                 self.assertLess(time.monotonic(), end)
                 time.sleep(0.05)
+                pipeline_seat.poll(self.internal, time.time(), mounted=lambda path: path.is_dir())
             self.assertEqual(db.execute("SELECT exit_code FROM launches").fetchone(), (0,))
 
     def test_november_23_numbered_item_survives_unrelated_commit_subject(self):

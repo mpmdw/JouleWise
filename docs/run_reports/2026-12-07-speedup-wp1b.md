@@ -11,10 +11,12 @@ paths. Lease, arming, and relaunch decisions stay with the lead.
 
 The launcher records the seat name, generation, PID, process start
 identity, and declared volume in the internal `seat-events.sqlite3` before
-releasing the child to exec. The supervisor confirms a matching EXIT only
-from a complete new marker beyond the generation's `seat.log` cursor. A
-process return code alone leaves the launch under observation. Transition
-state and event rows commit in the same transaction.
+releasing the child to exec. The launcher anchors each generation in
+`seat.log` and persists its byte range on the internal disk. The independent
+poll checks that range for a complete EXIT before counting a mounted PID
+miss. The seat inherits the directory lock so a supervisor loss cannot
+let a second tracked launch write into the same generation's range.
+Transition state and event rows commit in the same transaction.
 A missing volume logs PAUSED on its first confirmed poll. A mounted volume
 with two consecutive confirmed PID misses logs DEAD. An inconclusive or
 live observation clears the count. New generations have their own counts.
@@ -33,10 +35,12 @@ snapshot sets a baseline. Fetch and RUN_STATE read have 30-second and
 | November 24 SSD unplug without EXIT | PASS | A supervised child lost its volume and its EXIT append failed. The child's nonzero return did not record EXIT. The first poll logged PAUSED and polls at +120 and +180 seconds added nothing. The separately staged seat poll also ran with checkout and ledger absent. |
 | December 5 wrong launcher path | PASS | The tracked launcher returned 2 before starting a child. It logged one LAUNCH_FAILED event immediately, with no further transition on two polls. |
 | Seat killed immediately after minute four | PASS | The poll at minute five was silent. The poll at minute six logged one DEAD, within 120 seconds of the kill. Two repeat polls added no event. |
+| EXIT written before unplug | PASS | The offline poll logged PAUSED. The first mounted poll recovered EXIT, and repeat polls added no DEAD. |
+| EXIT written after supervisor loss | PASS | Three standalone polls on a mounted volume recovered the matching EXIT without raising an event. |
 
 - `python3.13 -B -m unittest tests.test_pipeline_time_detect tests.test_pipeline_time_alarms tests.test_pipeline_time_ledger`
-  passed 81 tests. The fixture launcher also verified PID identity across exec
-  and its matching EXIT marker on normal completion. The host-command inventory
+  passed 84 tests. The fixture launcher also verified PID identity across exec,
+  matching EXIT on normal completion, and isolation between generations. The host-command inventory
   and Git fixture maintenance guards passed. The full suite is left to PR CI.
 - `sh -n scripts/air/install_pipeline_watch.sh`, a plist parser check, and
   `git diff --check` passed. The replays used temporary directories and
