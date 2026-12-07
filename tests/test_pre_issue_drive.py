@@ -10,12 +10,14 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from scripts import pre_issue_drive as drive
+from tests.git_fixture import init_git_fixture
 
 
 class AlignRefusalTests(TestCase):
     def test_refusal_uses_pin_metadata_without_any_prepare_or_protected_read(self):
         with TemporaryDirectory() as temporary:
             repo = Path(temporary)
+            init_git_fixture(repo, "-q")
             for window, kit in (
                 ("W1", "configs/campaigns/align_v4"),
                 ("C1", "configs/campaigns/align_v4_c1"),
@@ -46,7 +48,6 @@ sys.addaudithook(guard)
 sys.argv = [script, "--repo", repo, "align", "--pin", pin, "--kit", kit, "--window", window]
 runpy.run_path(script, run_name="__main__")
 """
-                    self.git(repo, "init", "-q")
                     script = repo / "scripts/align_v4_session.py"
                     script.parent.mkdir(exist_ok=True)
                     script.write_text(f"open({str(protected)!r}).read()\nraise AssertionError('prepare started')\n")
