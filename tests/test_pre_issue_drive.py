@@ -12,9 +12,11 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
+from joulewise import battery_float
 from joulewise.cadence import n1_edge
 from scripts import pre_issue_drive as drive
 from scripts.pre_issue_support.n1_checks import spec_sha256
+from scripts.pre_issue_support.n1_hardware import battery_probe
 from tests.git_fixture import clone_git_fixture, init_git_fixture
 
 
@@ -392,6 +394,11 @@ if (Path.cwd() / "joulewise/cadence/n1_edge.py").exists():
 
 
 class ChildBlindingTests(TestCase):
+    def test_leg_battery_fixture_passes_the_real_probe_parser(self):
+        with patch("subprocess.Popen", side_effect=AssertionError("unexpected host probe")):
+            record, _ = battery_float.observe(phase="bundle_pre", runner=battery_probe)
+        self.assertTrue(record["passed"], record["reasons"])
+
     def test_child_open_guards_scratch_and_external_aliases(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

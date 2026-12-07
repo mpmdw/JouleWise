@@ -42,7 +42,7 @@ SOAK_STAND_INS = ("R1 soak SMC readings and process/battery observations",)
 LEG_STAND_INS = (
     "Leg power telemetry including CPU idle records, interval support and the sampler clock anchor",
     "Leg model artifacts, tokenizer, MLX device and GPU execution time under mlx-lm 0.31.3 generation",
-    "Leg host environment observations including the display, screensaver and adapter probes",
+    "Leg host environment and battery-float observations, including the display, screensaver and adapter probes",
 )
 N1_FIRST_MBP_GATE = "Live pre-arm host preflight on the MBP, including the actual load census and hardware checks"
 ALIGN_CHILDREN = (

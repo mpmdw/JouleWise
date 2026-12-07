@@ -72,7 +72,7 @@ class ChildPolicy:
             return True
         if path.is_relative_to(self.stdlib):
             return not protected_label(path.relative_to(self.stdlib))
-        return path in self.zone_files
+        return path in self.zone_files or path == Path("/System/Library/CoreServices/SystemVersion.plist")
 
     def command_allowed(self, executable, argv, cwd):
         executable = os.fsdecode(executable)
@@ -97,6 +97,8 @@ class ChildPolicy:
             )
         if executable == "/usr/bin/sw_vers":
             return args == ["-buildVersion"]
+        if executable in {"uname", "/usr/bin/uname"}:
+            return args == ["-p"]
         if executable in {"ps", "/bin/ps"} and args == ["-o", "rss=", "-p", str(os.getpid())]:
             return True
         if executable in {"/usr/bin/pgrep", "/bin/ps"}:

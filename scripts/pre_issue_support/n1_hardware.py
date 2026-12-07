@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import select
 import sys
+import time
 from types import ModuleType, SimpleNamespace
 
 
@@ -113,7 +114,7 @@ def install_model(spec, clock, wait, *, bound_model, fixture):
 
 
 def install_environment():
-    from joulewise import controller, environment
+    from joulewise import battery_float, controller, environment
     from host_snapshot import host_snapshot
 
     controller._capture_environment = lambda *args, **kwargs: host_snapshot()
@@ -142,6 +143,25 @@ def install_environment():
         return (output, None) if output is not None else real_run(command, timeout_s)
 
     environment._run = guard_run
+    battery_float.run_bundle_probe = battery_probe
+
+
+def battery_probe(argv):
+    from joulewise import battery_float
+
+    if tuple(argv) != battery_float.IOREG_BATTERY_ARGV:
+        raise ValueError("unexpected WP5 battery probe arguments")
+    raw = (
+        "+-o AppleSmartBattery  <class AppleSmartBattery, id 0x1, registered, "
+        "matched, active, busy 0 (0 ms), retain 1>\n"
+        "    {\n"
+        '      "ExternalConnected" = Yes\n'
+        '      "IsCharging" = No\n'
+        '      "InstantAmperage" = 0\n'
+        f'      "UpdateTime" = {int(time.time())}\n'
+        "    }\n"
+    ).encode("ascii")
+    return SimpleNamespace(args=argv, returncode=0, stdout=raw, stderr=b"")
 
 
 def install_telemetry():
