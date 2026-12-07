@@ -14,6 +14,7 @@ import unittest
 
 from scripts import gen_current, render_item_packet as renderer, run_state_items as items
 from scripts.run_state_add import LEGACY_MARKER, TOP_MARKER, render_item
+from tests.git_fixture import init_git_fixture
 
 
 ISSUED = 1795000000
@@ -317,7 +318,7 @@ class RenderItemPacketTests(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         cls.addClassCleanup(scratch.cleanup)
         cls.repo = Path(scratch.name)
-        cls.git("init", "-q", "--object-format=sha1")
+        init_git_fixture(cls.repo, "-q", "--object-format=sha1")
         cls.git("config", "user.name", "Synthetic fixture")
         cls.git("config", "user.email", "fixture@example.invalid")
         cls.git("config", "core.hooksPath", "/dev/null")

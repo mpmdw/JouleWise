@@ -26,10 +26,12 @@ and grants no authority to run a step. Issuance requires the source bytes.
 Verification used a private TMPDIR and one unittest process. The first hosted
 quick run flagged the standalone renderer test module because it had no
 timing-map entry. The renderer tests now live in the existing typed-item
-suite. The focused run passed 101 tests.
+suite. The hosted fixture guard also flagged direct Git initialization.
+The tests now use the shared disposable Git fixture helper. The focused
+run passed 107 tests.
 
 ```sh
-python3.13 -B -m unittest tests.test_run_state_items tests.test_gen_current
+python3.13 -B -m unittest tests.test_run_state_items tests.test_gen_current tests.test_git_fixture_maintenance
 ```
 
 An attempted local run of the shard timing test triggered whole-suite import
