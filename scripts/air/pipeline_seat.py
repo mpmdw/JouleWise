@@ -6,12 +6,16 @@ import argparse
 from contextlib import closing, contextmanager
 import ctypes
 import errno
+import fcntl
 from functools import lru_cache
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import select
 import sqlite3
+import stat
 import subprocess
 import sys
 import time
@@ -20,6 +24,8 @@ from uuid import uuid4
 STATE_DIR = Path.home() / "Library/Application Support/JouleWise/pipeline-watch"
 DATABASE = "seat-events.sqlite3"
 STARTUP_S = 3
+EXIT_TAIL_BYTES = 8192
+EXIT_LINE = re.compile(rb"(?m)^EXIT rc=([0-9]{1,3})(?: [^\r\n]*)?\r?\n")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS launches (
@@ -157,10 +163,60 @@ def fail_launch(state_dir, seat, generation, message, rc=2):
     return rc
 
 
+def exit_cursor(path):
+    """Identify the part of the legacy seat status log that predates this launch."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None, 0
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError("seat.log is not a regular file")
+    return (info.st_dev, info.st_ino), info.st_size
+
+
+def observed_exit(path, cursor):
+    """Accept a complete EXIT appended by this generation, never a process return code."""
+    identity, offset = cursor
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as log:
+            info = os.fstat(log.fileno())
+            if not stat.S_ISREG(info.st_mode) or (identity is not None and identity != (info.st_dev, info.st_ino)):
+                return None
+            start = max(offset, info.st_size - EXIT_TAIL_BYTES)
+            end = info.st_size
+            if start >= end:
+                return None
+            log.seek(start - 1 if start else 0)
+            data = log.read(end - max(start - 1, 0))
+    except OSError:
+        return None
+    # Do not treat a partial line at the byte boundary as a complete EXIT.
+    if start:
+        data = data[1:] if data.startswith(b"\n") else data.partition(b"\n")[2]
+    found = list(EXIT_LINE.finditer(data))
+    return int(found[-1][1]) if found else None
+
+
 def supervise(args):
+    # Legacy seats append to one seat.log. Serializing launches in that directory
+    # lets the cursor associate appended EXIT lines with exactly one generation.
+    directory_key = hashlib.sha256(os.fsencode(args.seat_dir)).hexdigest()
+    with (args.state_dir / f"seat-{directory_key}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return fail_launch(args.state_dir, args.seat_dir.name, args.generation,
+                               "LAUNCH REFUSED: this seat directory already has an active launcher.")
+        return supervise_child(args)
+
+
+def supervise_child(args):
     seat, generation = args.seat_dir.name, args.generation
+    status_log = args.seat_dir / "seat.log"
     try:
         args.seat_dir.mkdir(parents=True, exist_ok=True)
+        cursor = exit_cursor(status_log)
         # The child keeps its PID across exec. Nothing in the target runs until
         # its identity and generation have been committed to the internal disk.
         target = [str(args.launcher), str(args.seat_dir), *args.rest]
@@ -179,19 +235,23 @@ def supervise(args):
             child.stdin.write(b"1")
     except BrokenPipeError:
         return fail_launch(args.state_dir, seat, generation, "LAUNCH DIED before exec.", rc=3)
+    started_up = False
     try:
         child.wait(timeout=STARTUP_S)
     except subprocess.TimeoutExpired:
+        started_up = True
         try:
             print(f"LAUNCHED seat={seat} generation={generation} pid={child.pid}", flush=True)
         except BrokenPipeError:
             pass  # The explicit caller may have left. The supervisor still records the exit.
-        rc = child.wait()
-        if rc >= 0:
-            finish(args.state_dir, seat, generation, rc)
-        # A signal ended the child without a normal EXIT. The watcher observes the missed PID.
-        return 0
-    return fail_launch(args.state_dir, seat, generation, "LAUNCH DIED within 3 s.", rc=3)
+        child.wait()
+    exit_code = observed_exit(status_log, cursor)
+    if exit_code is not None:
+        finish(args.state_dir, seat, generation, exit_code)
+    if not started_up:
+        print("LAUNCH DIED within 3 s.", file=sys.stderr, flush=True)
+        return 3
+    return 0
 
 
 def launch(args):

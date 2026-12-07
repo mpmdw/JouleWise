@@ -28,11 +28,9 @@ from joulewise.pipeline_time.detect import Proc, Snapshot
 
 LEDGER_DIR = Path("/Volumes/JW-EXT/ledger")
 PRIVATE_REF = "refs/pipeline-watch/main"
-MAIN_FETCH_TIMEOUT_S = 30
-RUN_STATE_READ_TIMEOUT_S = 10
 
 
-def fetch_argv(repo) -> list[str]:
+def fetch_argv(repo, ref=PRIVATE_REF) -> list[str]:
     """Fetch origin main into the private ref only (F1).
 
     `--refmap=` turns off git's opportunistic update of refs/remotes/origin/main, so the
@@ -40,8 +38,26 @@ def fetch_argv(repo) -> list[str]:
     leaves FETCH_HEAD alone. The only shared writes are the private ref and new objects.
     """
     return ["git", "-C", str(repo), "-c", "maintenance.auto=false", "-c", "gc.auto=0", "fetch", "--quiet",
-            "--no-tags", "--refmap=", "--no-write-fetch-head", "origin", f"+refs/heads/main:{PRIVATE_REF}"]
+            "--no-tags", "--refmap=", "--no-write-fetch-head", "origin", f"+refs/heads/main:{ref}"]
+
+
 ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
+
+MAIN_FETCH_TIMEOUT_S = 30
+RUN_STATE_READ_TIMEOUT_S = 10
+ITEMS_REF = "refs/pipeline-watch/items-main"
+
+
+def read_main_items(repo, runner=default_runner):
+    """Read fresh numbered items via a ref independent of the slower ledger poll."""
+    from joulewise.pipeline_time import runstate
+
+    rc, _, _ = runner(fetch_argv(repo, ITEMS_REF), timeout=MAIN_FETCH_TIMEOUT_S)
+    if rc != 0:
+        return None
+    rc, text, _ = runner(["git", "-C", str(repo), "show", f"{ITEMS_REF}:RUN_STATE.md"],
+                         timeout=RUN_STATE_READ_TIMEOUT_S)
+    return runstate.read(text) if rc == 0 and text else None
 
 # --- RL-128 status probe: DISABLED until its calibration gate passes ---------------------
 #
@@ -128,7 +144,7 @@ def read_queue(path: Path) -> list[dict]:
 
 def gather(repo: Path, config: dict, state: dict, now: float | None = None, runner=default_runner,
            ledger_file: Path | None = None, queue_file: Path | None = None,
-           run_state_text: str | None = None, offline: bool = False, on_run_state=None) -> Snapshot:
+           run_state_text: str | None = None, offline: bool = False) -> Snapshot:
     """Collect one snapshot. Failures count per source in `state['sources']`; nothing raises."""
     now = time.time() if now is None else now
     failures = state.setdefault("sources", {})
@@ -143,18 +159,15 @@ def gather(repo: Path, config: dict, state: dict, now: float | None = None, runn
     from joulewise.pipeline_time import runstate
     text = run_state_text
     if text is None and not offline:
-        fetched, _, _ = runner(fetch_argv(repo), timeout=MAIN_FETCH_TIMEOUT_S)
+        fetched, _, _ = runner(fetch_argv(repo), timeout=90)
         # F3: a failed or stalled fetch still reads the last fetched copy (stale by a few polls at
         # most), so RUN_STATE alarms are never resolved by an empty read. The failure still counts.
-        rc, out, _ = runner(["git", "-C", str(repo), "show", f"{PRIVATE_REF}:RUN_STATE.md"],
-                            timeout=RUN_STATE_READ_TIMEOUT_S)
+        rc, out, _ = runner(["git", "-C", str(repo), "show", f"{PRIVATE_REF}:RUN_STATE.md"], timeout=60)
         text = out if rc == 0 and out else None
         snap.run_state_stale = fetched != 0 and text is not None
         (ok if fetched == 0 and text is not None else failed)("run_state")
     if text is not None:
         snap.run_state = runstate.read(text)
-        if on_run_state is not None and not snap.run_state_stale:
-            on_run_state(snap.run_state)
 
     repo_slug = config["repo"]
     if not offline:

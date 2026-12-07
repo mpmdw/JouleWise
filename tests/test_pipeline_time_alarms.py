@@ -15,10 +15,11 @@ import time
 import unittest
 from unittest import mock
 
-from joulewise.pipeline_time import alarms, detect, report, runstate
+from joulewise.pipeline_time import alarms, detect, report, runstate, sources
 from joulewise.pipeline_time.alarms import Alarm
 from scripts import pipeline_watch
 from scripts.air import pipeline_seat
+from tests.git_fixture import init_git_fixture
 from tests.test_pipeline_time_detect import ARM_PENDING, HEADER, POINTER_ARMED, at, item
 
 HOUR = 3600.0
@@ -246,6 +247,59 @@ class SeatReplayTests(unittest.TestCase):
         [(kind, seat, _, stamp)] = self.event_rows()
         self.assertEqual((kind, seat, stamp), ("LAUNCH_FAILED", "sol", 10))
 
+    def test_supervised_seat_unplug_return_code_is_not_an_exit_marker(self):
+        launcher = self.root / "fake-seat"
+        launcher.write_text("""#!/bin/sh
+remaining=160
+while [ -d "$1" ] && [ "$remaining" -gt 0 ]; do
+    sleep .05
+    remaining=$((remaining - 1))
+done
+printf 'EXIT rc=1\n' >> "$1/seat.log"
+rc=$?
+printf '%s\n' "$rc" > "$2"
+exit "$rc"
+""")
+        launcher.chmod(0o700)
+        seat_dir = self.volume / "sol"
+        seat_dir.mkdir(parents=True)
+        (seat_dir / "seat.log").write_text("EXIT rc=0 old generation\n")
+        status = self.root / "attempted-exit"
+        argv = [sys.executable, "-IB", pipeline_seat.__file__, "--state-dir", str(self.internal), "launch",
+                "--volume", str(self.volume), str(launcher), str(seat_dir), str(status)]
+        subprocess.run(argv, check=True, timeout=20, capture_output=True)
+        self.volume.rename(self.root / "detached")
+        end = time.monotonic() + 5
+        while not status.exists():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(0.03)
+        with contextlib.closing(sqlite3.connect(self.internal / pipeline_seat.DATABASE)) as db:
+            pid, generation = db.execute("SELECT pid, generation FROM launches").fetchone()
+            while pipeline_seat.process_start(pid) != "":
+                self.assertLess(time.monotonic(), end)
+                time.sleep(0.03)
+            self.assertNotEqual(status.read_text().strip(), "0")
+            self.assertEqual((self.root / "detached/sol/seat.log").read_text(), "EXIT rc=0 old generation\n")
+            for stamp in (60, 120, 180):
+                pipeline_seat.poll(self.internal, stamp)
+            self.assertEqual(self.event_rows(), [("PAUSED", "sol", generation, 60)])
+            self.assertEqual(db.execute("SELECT exit_code FROM launches").fetchone(), (None,))
+
+    def test_exit_cursor_requires_a_complete_new_marker_from_the_same_log(self):
+        log = self.root / "seat.log"
+        log.write_bytes(b"EXIT rc=0 previous generation\n")
+        cursor = pipeline_seat.exit_cursor(log)
+        self.assertIsNone(pipeline_seat.observed_exit(log, cursor))
+        with log.open("ab") as stream:
+            stream.write(b"START\nEXIT rc=1")
+        self.assertIsNone(pipeline_seat.observed_exit(log, cursor))
+        with log.open("ab") as stream:
+            stream.write(b" current generation\n")
+        self.assertEqual(pipeline_seat.observed_exit(log, cursor), 1)
+        log.rename(log.with_suffix(".old"))
+        log.write_bytes(b"EXIT rc=0 " + b"unrelated" * 20 + b"\n")
+        self.assertIsNone(pipeline_seat.observed_exit(log, cursor))
+
     def test_minute_four_kill_after_poll_waits_for_two_misses(self):
         self.record()
         for stamp, start in ((240, "old-start"), (300, "")):
@@ -283,6 +337,7 @@ while [ ! -f "$1/release" ] && [ "$remaining" -gt 0 ]; do
     sleep .1
     remaining=$((remaining - 1))
 done
+printf 'EXIT rc=0\n' >> "$1/seat.log"
 """)
         launcher.chmod(0o700)
         argv = [sys.executable, "-IB", pipeline_seat.__file__, "--state-dir", str(self.internal), "launch",
@@ -314,12 +369,10 @@ done
 
         for repo in (origin, checkout):
             repo.mkdir()
-            git(repo, "init", "-b", "main")
+            init_git_fixture(repo, "-b", "main")
         git(origin, "config", "user.email", "fixture@example.invalid")
         git(origin, "config", "user.name", "Fixture")
         git(checkout, "remote", "add", "origin", str(origin))
-        ledger = self.volume / "ledger"
-        ledger.mkdir(parents=True)
         fetch_timeouts = []
         simulate_timeout = False
 
@@ -338,23 +391,67 @@ done
             git(origin, "-c", "core.hooksPath=/dev/null", "commit", "-m", subject)
 
         def poll_main(now):
-            args = argparse.Namespace(now=now, state_dir=str(self.internal), ledger_dir=str(ledger),
-                                      run_state=None, offline=False, dry_run=False)
-            with mock.patch.object(pipeline_watch, "REPO", checkout), contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(pipeline_watch.once(args, detect.DEFAULT_CONFIG, runner=runner), 0)
+            with mock.patch.object(pipeline_watch, "REPO", checkout), contextlib.redirect_stderr(io.StringIO()):
+                return pipeline_watch.poll_items(self.internal, runner=runner, clock=lambda: now)
 
         previous = HEADER + item(559, "magistrate", "2026-11-23 10:23", "prior item")
         publish("Initial fixture", previous)
-        poll_main(0)
+        self.assertEqual(poll_main(0), 0)
         self.assertEqual(self.event_rows(), [])
         publish("Unrelated commit subject", previous + item(560, "magistrate", "2026-11-23 11:53", "Check complete"))
-        poll_main(120)
+        self.assertEqual(poll_main(120), 0)
         simulate_timeout = True
-        poll_main(240)
+        self.assertEqual(poll_main(240), 1)
         simulate_timeout = False
-        poll_main(360)
+        self.assertEqual(poll_main(360), 0)
         self.assertEqual(self.event_rows(), [("RUN_STATE_ITEM", "560", "", 120)])
         self.assertEqual(fetch_timeouts, [30, 30, 30, 30])
+
+    def test_item_polls_while_two_slow_github_reads_hold_ledger_job(self):
+        previous = HEADER + item(559, "magistrate", "2026-11-23 10:23", "prior item")
+        next_text = previous + item(560, "magistrate", "2026-11-23 11:53", "Check complete")
+        ledger = self.volume / "ledger"
+        ledger.mkdir(parents=True)
+        args = argparse.Namespace(now=0, state_dir=str(self.internal), ledger_dir=str(ledger),
+                                  run_state=None, offline=False, dry_run=False)
+        item_time = 0
+        stopwatch = 0
+        fetch_times = []
+
+        def item_runner(argv, timeout):
+            self.assertEqual(argv[0], "git")
+            if "fetch" in argv:
+                self.assertEqual(timeout, 30)
+                self.assertTrue(argv[-1].endswith(sources.ITEMS_REF))
+                fetch_times.append(item_time)
+                return 0, "", ""
+            self.assertIn(f"{sources.ITEMS_REF}:RUN_STATE.md", argv)
+            self.assertEqual(timeout, 10)
+            return 0, next_text if item_time >= 1 else previous, ""
+
+        def ledger_runner(argv, timeout):
+            nonlocal item_time, stopwatch
+            if f"{sources.PRIVATE_REF}:RUN_STATE.md" in argv:
+                return 0, previous, ""
+            if argv[:3] in (["gh", "issue", "list"], ["gh", "run", "list"]):
+                self.assertGreaterEqual(timeout, 59)
+                stopwatch += 59
+                return 0, "[]", ""
+            if argv[0] == "/bin/ps":
+                self.assertEqual(stopwatch, 118)
+                stopwatch += 2
+                item_time = 120
+                self.assertEqual(pipeline_watch.poll_items(self.internal, runner=item_runner,
+                                                          clock=lambda: item_time), 0)
+                stopwatch += 2
+            return 0, "", ""
+
+        self.assertEqual(pipeline_watch.poll_items(self.internal, runner=item_runner, clock=lambda: item_time), 0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(pipeline_watch.once(args, detect.DEFAULT_CONFIG, runner=ledger_runner), 0)
+        self.assertEqual(stopwatch, 122)
+        self.assertEqual(fetch_times, [0, 120])
+        self.assertEqual(self.event_rows(), [("RUN_STATE_ITEM", "560", "", 120)])
 
 
 class ReportTests(unittest.TestCase):

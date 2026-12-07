@@ -840,6 +840,12 @@
     "seam": "documentation only: README prose quoting the installer's launchctl bootstrap/bootout; not executed (install_air_watch.sh runs it, and only when Ed runs the installer)"
   },
   {
+    "file": "scripts/air/install_pipeline_watch.sh",
+    "locator": "shell:3d586c726335b16d",
+    "command": "python-isolated",
+    "seam": "JW_AIR_PYTHON selects the interpreter for the lead-run installer's read-only internal path validation"
+  },
+  {
     "file": "scripts/align_r1_part_c.py",
     "locator": "_pinned_trace_problems:2bd56ab03eeb3e96",
     "command": "python-isolated",

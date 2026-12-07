@@ -5,6 +5,7 @@
     pipeline_watch.py status
     pipeline_watch.py queue add --name N [--expected-end ISO] | queue done --name N | queue list
     pipeline_watch.py notify-test
+    pipeline_watch.py items
 
 `once` is what the launchd agent runs every 120 s. It reads origin/main
 RUN_STATE.md (git fetch into a private ref), the directive-notice issues and
@@ -120,11 +121,20 @@ def crash_alarm(state_dir: Path, ledger_dir: Path, exc: BaseException, now: floa
     return True
 
 
-def log_main_items(state_dir, now, run_state):
-    try:
-        pipeline_seat.record_items(state_dir, run_state.items, now)
-    except (OSError, sqlite3.Error) as exc:
-        print(f"RUN_STATE item event log unavailable ({type(exc).__name__})", file=sys.stderr)
+def poll_items(state_dir, runner=alarms.default_runner, clock=time.time):
+    with single_instance(state_dir / "items.lock") as acquired:
+        if not acquired:
+            return 0
+        run_state = sources.read_main_items(REPO, runner=runner)
+        if run_state is None:
+            print("Fresh RUN_STATE unavailable for item polling.", file=sys.stderr)
+            return 1
+        try:
+            pipeline_seat.record_items(state_dir, run_state.items, clock())
+        except (OSError, sqlite3.Error) as exc:
+            print(f"RUN_STATE item event log unavailable ({type(exc).__name__})", file=sys.stderr)
+            return 1
+    return 0
 
 
 def once(args, config, runner=alarms.default_runner) -> int:
@@ -137,13 +147,9 @@ def once(args, config, runner=alarms.default_runner) -> int:
             return 0
         state = alarms.load_state(state_path)
         text = Path(args.run_state).read_text() if args.run_state else None
-        on_run_state = None
-        if not (args.dry_run or args.offline or text is not None):
-            def on_run_state(run_state):
-                log_main_items(Path(args.state_dir), time.time() if args.now is None else now, run_state)
         snap = sources.gather(REPO, config, state, now=now, runner=runner,
                               ledger_file=ledger_dir / "timing.jsonl", queue_file=ledger_dir / "mbp-queue.json",
-                              run_state_text=text, offline=args.offline, on_run_state=on_run_state)
+                              run_state_text=text, offline=args.offline)
         found = detect.run_all(snap, config)
         status = detect.status_lines(snap, config)
         probe = sources.rl128_probe(state, now)
@@ -234,6 +240,7 @@ def parse(argv):
     q.add_argument("--name")
     q.add_argument("--expected-end")
     sub.add_parser("notify-test")
+    sub.add_parser("items")
     args = parser.parse_args(argv)
     if args.mode == "queue" and args.queue_mode in ("add", "done") and not args.name:
         parser.error("queue add/done needs --name")
@@ -253,6 +260,8 @@ def main(argv=None, runner=None) -> int:
             traceback.print_exc(limit=3)
             crash_alarm(Path(args.state_dir), Path(args.ledger_dir), exc, runner=runner)
             return 0
+    if args.mode == "items":
+        return poll_items(Path(args.state_dir), runner=runner or alarms.default_runner)
     config = load_config([REPO_CONFIG, Path(args.ledger_dir) / "watch-config.json", *args.config])
     if args.mode == "status":
         args.dry_run, args.offline, args.run_state, args.now = True, False, None, None
