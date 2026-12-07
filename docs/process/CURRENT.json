@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "s10p1.py status shows the bytes-s10-p1 smoke launched (loop loaded, collection marker 1), then after its terminal item 772's smoke-check with ORDER_CAPTURE, SESSION_RECEIPT_SHA256 and OOS_SMOKE_GO, then authorize-full as that activation's last act.",
+  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-35/cq-f2-stab-35-l001-l002-l003-a1 (t0 from 13:15 Mon, expected 7,442 s, worst case 11,250 s, fence 12,710 s, ~15:20 expected close). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab35a-check-template-99ad5de6/ to f2stab35a-check-<act>/, replaces NEWACT with its activation id, runs check.sh, spans.py and offload-run.sh, and relays every line; then kit 35 L004-L006 (item 536) in the next pin-A gap unless a lead item reissues BYTES or N1 first.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 773,
+      "item": 774,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -437,11 +437,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "773",
+  "source_item": "774",
   "source_item_heading_date": "2026-12-07",
   "wait": {
-    "deadline_epoch_s": 1797033600,
+    "deadline_epoch_s": 1796686200,
     "observable": "none",
-    "on_early_or_refused": "N1: launch nothing for N1 until the lead dispositions this S0_NO_GO (item 769 Refusals; the single section-10 retry is unused and is not the right slot for a systematic bar miss). BYTES (item 772): if this activation's last act (s10p1.py install) did not print OOS_SMOKE_ISSUED, run s10p1.py status, relay OOS_STATUS and follow item 772's refusal and refresh-gap rules with NEXT_N1=held. Kit 35 L001-L003 a1 stays unspent and staged at f2stab35a-99ad5de6/; it follows the BYTES fence (re-stage with a new typed item)."
+    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab35a-9a3c44be/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 15:30 Mon, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 35 L001-L003 takes the next pin-A three-leg slot (item 463: t0 02:35:00-10:50:00 or 13:15:00-22:28:00, ARG 02:00-02:35, fence clear of every 02:00-02:35 band) unless a lead BYTES or N1 reissue claims it; re-stage from f2stab35a-9a3c44be/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 772): parked loop_next_after_use on certain_exclusion calibration.bracket_incomplete (no calibration ledger in M); launch nothing for BYTES until the lead dispositions; relay s10p1.py status each activation. N1: nothing until the lead dispositions item 773's S0_NO_GO."
   }
 }
