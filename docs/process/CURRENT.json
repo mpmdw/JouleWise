@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "Item 770's cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID. After the fence PID is gone, item 769's S0 Check with S0_GO or S0_NO_GO and CHECK_DONE. On S0_GO and FREEZE_OK, take S1's first legal morning T0 after those records and arm by 10:40:00 Mon. The next arm record is cq-n1-edge-s1-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID, followed by its Check. Kit 35 L001-L003 a1 follows S1's Check under item 769's fence rule.",
+  "next_observable": "In the first legal S-3 gap, OOS_N1_GAP and OOS_DISK followed by OOS_SMOKE_ISSUED for bytes-s10-p1. Upon smoke close, ORDER_CAPTURE, SESSION_RECEIPT_SHA256 and OOS_SMOKE_GO at the native smoke HEAD and t0, then OOS_FULL_ISSUED after the gap and disk recheck. After full close, OOS_SESSION_VERDICT, OOS_STAGE_COUNTS, ORDER_CAPTURE, SESSION_RECEIPT_SHA256 and OOS_SESSION_CHECK_DONE at M.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 772,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 771,
@@ -437,11 +443,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "771",
-  "source_item_heading_date": "2026-12-07",
+  "source_item": "772",
+  "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1796668800,
+    "deadline_epoch_s": 1797033600,
     "observable": "none",
-    "on_early_or_refused": "Read the verdict first. Apply item 770's S0 drive and fallback instructions. On S0_NO_GO or any N1_STOP, apply item 769's Refusals, including fresh Preflight and Census start for an unspent stop. Kit 35 L001-L003 a1 may arm in that branch under the applicable staging and fence rules. If S1 is unarmed at 10:40:00 Mon, notify the lead. Then item 770's S1 plan (the 13:15 Mon band) applies, subject to item 769's S1 predicates and Refusals."
+    "on_early_or_refused": "Follow S-3. Hold unless the whole BYTES fence and MBP desk clear the earliest lawful issued N1 t0 by at least 60 minutes. A held N1 reserves no future time. Recheck live disk with N1's roots present. Relay OOS_STATUS each activation after staging. A parked loop unloads. Before N1 Preflight confirm loaded 0 or park BYTES first. Refer an active fence that approaches the margin. The deadline excludes any t0 at or after it. Finish the Check for a capture that began earlier."
   }
 }

@@ -1052,6 +1052,701 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+772. **Lead: BYTES OOS bytes-s10-p1 smoke, Check and full session (RL-245 and S-3), first fitting N1 gap before Fri 12-11 16:00 PST exclusive**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-11T16:00:00-08:00
+on_early_or_refused: Follow S-3. Hold unless the whole BYTES fence and MBP desk clear the earliest lawful issued N1 t0 by at least 60 minutes. A held N1 reserves no future time. Recheck live disk with N1's roots present. Relay OOS_STATUS each activation after staging. A parked loop unloads. Before N1 Preflight confirm loaded 0 or park BYTES first. Refer an active fence that approaches the margin. The deadline excludes any t0 at or after it. Finish the Check for a capture that began earlier.
+next_observable: In the first legal S-3 gap, OOS_N1_GAP and OOS_DISK followed by OOS_SMOKE_ISSUED for bytes-s10-p1. Upon smoke close, ORDER_CAPTURE, SESSION_RECEIPT_SHA256 and OOS_SMOKE_GO at the native smoke HEAD and t0, then OOS_FULL_ISSUED after the gap and disk recheck. After full close, OOS_SESSION_VERDICT, OOS_STAGE_COUNTS, ORDER_CAPTURE, SESSION_RECEIPT_SHA256 and OOS_SESSION_CHECK_DONE at M.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796641571, "number": 772, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Lead, BYTES OOS (RL-245 and S-3) — issue `bytes-s10-p1` only.** This item orders the registered 30-minute smoke, its Check, then the full pass-1 session, MiniCPM5-2B 8-bit first and GLM-4.7-Flash second. Keep these pass-1 downloads through pass 2. The smoke uses the registered keep map, which keeps one start reference, one absolute from each model and one end reference, plus the calibration bracket. Ed’s 30-minute NO opportunity must elapse before the full arm. The native notice can run during the smoke. No later pack is authorized here.
+
+**N1 priority under S-3.** The committed addendum and RL-245 §G.4 give N1 priority. This item is due on main by Monday Dec 7 at 18:00 PST (LA-4) and waits there for the first eligible gap. The whole BYTES fence, including smoke, its Check, notice and arm, collection, tail and the MBP desk, must end at least 3,600 s before the earliest t0 an issued N1 span could lawfully take. Use the first such unarmed gap ahead of the next unarmed filler. Wait out any active collection, fence or outstanding Check for an already-armed span. The expected first fitting gap opens Tuesday at 12:50 PST. If N1 slips, consider each gap between its bands. A public `S0_NO_GO` or `N1_STOP` awaiting lead disposition reserves no future time. If the attempt armed, wait for its active fence and any outstanding Check. An unarmed stop needs no Check to establish the hold. In particular, a third S0 NO-GO permits BYTES to use the first otherwise eligible gap without waiting for an unissued retry. A later N1 reissue takes priority. Refer any ambiguous or missing N1 disposition at expiry and keep the arm on hold until its status is clear.
+
+**The clocks.** Item 761 records main activity row `53347704145`, a `pr_merge` at `2026-12-06T01:43:40Z` (1796521420) introducing PR #1042 at `6624b5ec18d4dbc57256a0d15ed8fbf837354199`; the frozen commitment command returned rc 0. The first OOS power capture has to be this smoke, at or after `2026-12-06T02:43:40Z` (1796525020). Both native t0 values must be **strictly before Fri Dec 11 at 16:00:00 PST** (`2026-12-12T00:00:00Z`). Neither collection overlaps the daily 02:00–02:35 PST band. For S-3 the dispatcher reserves 30 minutes for smoke and 45 minutes for the Check and arm, both launch leads and minute rounding, the registered native full fence, its 15-minute tail and a four-hour desk planning bound. Four hours is the native harvest subprocess timeout. Other desk steps, including finalization and compression, can take longer. It also checks that the smoke's own native timeout, tail and desk can fit by themselves. At the full authorization it recomputes from the later of now and the notice expiry, then checks again immediately before launch. An overlong smoke can therefore leave the full arm waiting. The 02:00–02:35 PST exclusion applies to collection and tail. The desk can run through that band. The paper inclusion cutoff is `2026-12-14T23:59:59-08:00` for `docs/bytes_oos/release-record.json` in the tree of main. The lead alone applies that later cutoff.
+
+**Lineage and ordering proof.** Use M from items 754/758, `d11cb7f00a41d18ecd79171fd63b06c67dee8bba`, the single Step 3 configuration commit whose parent is `1aca17e27479946c093bbe20c8cc2faa483a6396`. Keep M detached at that pin for the first full launch. Main’s #1042 commit independently introduced the same prediction bytes. Main is the time witness. The two lineages share the ancestor `e9aab7ba100a8401468bedcf2d61bd7e9df0ffac`. The frozen rule requires a blob digest at each recorded measurement HEAD. The smoke wrapper creates two smoke-local commits over M, first a ledger-pin copy and then a reduced tree with its own sidecar. The smoke record’s `inputs.measurement_head` names that actual HEAD. The full record’s `inputs.measurement_head` is M for this first full launch. A later ledger commit written at the desk is a different event. For item 3, hash `configs/bytes_oos/oos_predictions.json` from each recorded Git object and require the result `7a2bc1c1b98b4d0d87f8bcca140eb96acfbb8f54e515d3fb9201b45d37c428e9`. The Check verifies the same digest in the preserved proof object store. Record every actual capture, including a refused attempt that started capture. Never substitute the B, M base, main, desk or post-close HEAD for the actual recorded commit.
+
+**Before install, in the unarmed gap.**
+
+1. Re-read the current public N1 items and Checks on main. Check for any issued span or reissue, its prerequisites and bands, and any live N1, filler or BYTES fence. Verify no active collection or loaded night/align job and no old BYTES loop. Record the label census by label only and the public item numbers used for the gap. Leave network time OFF. Read the kernel frequency word. If it is nonzero, apply item 251’s registered unarmed remedy and read it again. Refer if it is still nonzero. Record the registered clock-rate check. Refuse changed or missing OS build (`25G83`) or hardware (`Mac15,9`). Keep automatic updates off.
+2. Keep `/Users/edr/night-b6`, this loop root, all sessions, the measurement checkout, the desk summary tool `/Users/edr/night-archive/seats-431c49d8/desk/summary.py`, and the Step 3 desk in place. Count N1's roots as still on disk. Only the lead's later LA-7 offload item can plan their removal. For other roots use only item 723's approved offloads with both verified copies. Prepare toward the 130 GiB free target. Before downloading, require the first pack's RL-245 §G.2 need of 113.5 GiB plus 1.8 GiB margin on the model volume, or the exact C5 requirement plus margin if larger. The margin is the difference between the 130 GiB target and the 128.2 GiB second-pack peak. A later pack applies its own stated need, using actual retained-model occupancy and leaving N1's roots in the live reading until LA-7. The second-pack planning need plus margin is 130 GiB on RL-245's before-models basis. Use live allocatable bytes. Item 763's 131.5 GiB is a past observation. After download and at each arm, require the exact registered C5/G10 requirement on every target volume plus the same margin. The smoke gate also budgets the retained smoke allocation. At install and full authorization, the free bytes left after the BYTES requirement and margin must also cover any disk need stated for the next issued N1 span. Otherwise hold and refer the two needs and the live free bytes. LA-7 is the lead’s. The native precheck still verifies the C4 file/runtime pins and hardware gates. Hold on either model failing to load or run. Nothing substitutes after commitment.
+3. Stage the dispatcher by running this block once verbatim under `/bin/bash`. If `/Users/edr/bytes-oos-desk/s10p1-item-772` already exists, compare the dispatcher's SHA-256 to the pin in this block and refer any mismatch. A failed stage leaves a private `.s10p1-stage-*` directory. A subsequent extraction starts in a fresh directory.
+
+~~~sh
+set -euo pipefail
+set -o noclobber
+umask 077
+ITEM_NUMBER='772'
+[[ "$ITEM_NUMBER" =~ ^[0-9]+$ ]] || exit 1
+K=/Users/edr/bytes-oos-desk
+test "$(stat -f '%Lp' "$K")" = 700
+WORK="$K/s10p1-item-$ITEM_NUMBER"
+test ! -e "$WORK" && test ! -L "$WORK" || exit 1
+POSTED_MAIN=$(gh api 'repos/mpmdw/JouleWise/git/ref/heads/main' --jq .object.sha)
+[[ "$POSTED_MAIN" =~ ^[0-9a-f]{40}$ ]] || exit 1
+STAGE=$(mktemp -d "$K/.s10p1-stage-$ITEM_NUMBER.XXXXXXXX")
+gh api -H 'Accept: application/vnd.github.raw+json' \
+  "repos/mpmdw/JouleWise/contents/RUN_STATE.md?ref=$POSTED_MAIN" > "$STAGE/issued.md"
+/usr/bin/awk -v n="$ITEM_NUMBER" '
+    $0 == "<!-- OOS S10P1 " n " PY BEGIN -->" { if (state) bad=1; state=1; b++; next }
+    $0 == "<!-- OOS S10P1 " n " PY END -->" { if (state!=3) bad=1; state=0; e++; next }
+    state==1 { if ($0!="~~~python") bad=1; state=2; next }
+    state==2 && $0=="~~~" { state=3; next }
+    state==2 { print; next }
+    state==3 { bad=1 }
+    END { if (bad || state || b!=1 || e!=1) exit 1 }
+' "$STAGE/issued.md" > "$STAGE/s10p1.py"
+test "$(shasum -a 256 "$STAGE/s10p1.py" | awk '{print $1}')" = a238ff3b33189656f5b7ee300826128013291fadce4920b96bb2188aaf09af6b
+test ! -e "$WORK" && test ! -L "$WORK" || exit 1
+/bin/mv "$STAGE" "$WORK"
+echo "OOS_DISPATCHER_VERIFIED $POSTED_MAIN $WORK/s10p1.py"
+~~~
+
+4. In the eligible unarmed gap run this block under `/bin/bash`. It checks disk and prints `OOS_DISK <pack> <device> <free bytes> <required bytes>` before any download. It leaves existing model paths for the frozen C4 check. Relay the disk lines. On a nonzero exit or a partial or invalid tree, hold the pack unarmed and refer it to the lead. Use the authenticated MBP Hugging Face CLI.
+
+~~~sh
+set -euo pipefail
+/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py disk-preflight
+MODELS=/Users/edr/jw_models/mlx-community
+if [[ ! -e "$MODELS/MiniCPM5-2B-8bit" && ! -L "$MODELS/MiniCPM5-2B-8bit" ]]; then
+  hf download mlx-community/MiniCPM5-2B-8bit --revision 2d20e8e672ce892d50f7265bfd3fc9b59b718f2a --local-dir /Users/edr/jw_models/mlx-community/MiniCPM5-2B-8bit
+fi
+if [[ ! -e "$MODELS/GLM-4.7-Flash-4bit" && ! -L "$MODELS/GLM-4.7-Flash-4bit" ]]; then
+  hf download mlx-community/GLM-4.7-Flash-4bit --revision 1454cffb1a21737e162f508e5bc70be9def89276 --local-dir /Users/edr/jw_models/mlx-community/GLM-4.7-Flash-4bit
+fi
+~~~
+
+**Record the gap from current main.** Put any routine activation record on RUN_STATE before reviewing main. In B fetch `refs/heads/main` from origin, set `N1_MAIN_SHA` to the resulting `FETCH_HEAD`, and read `RUN_STATE.md` from that exact commit. Set `N1_ITEM` to the public issue or Check governing the next N1 action. For every issued span with a reservation, apply its public prerequisites and authorized bands. Set `NEXT_N1` to the smallest lawful t0 as integer epoch seconds. Use `held` only for a public NO-GO or N1_STOP awaiting disposition, with no later lead reissue and no outstanding Check from an armed attempt. Use `clear` when no issued N1 span reserves time and none awaits a Check. Refer an uncertain earliest lawful t0. Review immediately before `install`, `authorize-full` or `refresh-gap`. Make that command the activation’s last act. Put the issued line in the next activation's record after the launch starts or the loop parks. A RUN_STATE change on main before launch parks the loop with `n1_gap_review_stale`. If the last-act command itself refuses with that code, it made no permit or launch change. Reread main, rederive all three inputs and run that same command once if the gap still fits. A main advance with identical RUN_STATE and commitment does not invalidate the review.
+
+**Issue the smoke.** When all of the above is green, run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py install "$N1_MAIN_SHA" "$N1_ITEM" "$NEXT_N1"` as the last act. It checks both lineages and the current main blob, places the loop on hold before bootstrap, and enables only the smoke. On `OOS_SMOKE_ISSUED`, exit the agent. Never run `tick` by hand. Let the installed frozen guard silence ticks while collection is active. An arm notice with successful delivery must be present before the smoke can launch. A clock or scheduling refusal keeps the remaining capture unstarted. The dispatcher gives the frozen loop a copy of M’s OOS configuration with only `wake_argv` emptied. The loop still sends its registered notices and writes wake records. It starts no wake agent.
+
+**Every activation after step 3.** Run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py status` and relay `OOS_STATUS`. Its fields are state, state-since epoch, collection-marker 0/1, loaded 0/1, full-permit 0/1, parked code, last refusal code, and wait hazard. Read the parked code first. `full_not_authorized` after a successful smoke is expected. Follow **Smoke Check and full issue**. `loop_rotate` is expected after the full desk. Follow **Full Check**. A parked loop unloads. On `n1_gap_too_short`, `n1_gap_review_stale`, `quiet_band_hold`, `disk_space_or_probe` or a deliberate `magistrate` park, reread main, check disk and wait until the label shows loaded 0. In the next fitting gap run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py refresh-gap "$N1_MAIN_SHA" "$N1_ITEM" "$NEXT_N1"` as the last act. Exit on `OOS_N1_GAP_REFRESHED`. After a failed bootstrap with a full permit and loaded 0, use the same refresh procedure. Other parks and a nonzero status go to the lead with the refusal code. In particular, refer `ed_notice_undelivered`. This item grants no re-send. While status shows loaded 1 and no launch has started, post no RUN_STATE record until the launch starts or the loop parks.
+
+**Before N1 Preflight and at the cutoff.** Before any N1 Preflight or install, require the BYTES label to show loaded 0. If it shows loaded 1 outside an active collection or desk, run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py park` and confirm loaded 0. A `collection_or_desk_active` refusal means the BYTES fence is open. Refer to the lead before N1 Preflight if it approaches the lawful N1 t0 minus 3,600 s. At Friday 16:00 PST park any loaded unarmed phase and report which phase never started. Complete the Check for any capture with an earlier t0. On `loop_tick_active`, wait five minutes and run park again.
+
+**Smoke Check and full issue.** After the smoke terminal, use status to distinguish its desk from an arm-ready state. Run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py smoke-check`. On `OOS_REFUSED smoke_desk_pending`, exit and check at the next activation. This spends no attempt. For GO the loop must be at ARM_WAIT with the native smoke verdict `pass` and unchanged fingerprint. Relay `ORDER_CAPTURE`, `SESSION_RECEIPT_SHA256`, `OOS_SMOKE_GO` and the notice expiry. Retain the smoke-side proof object and the terminal receipt. Inspect the public Ed notice for NO and refer any ambiguous or undelivered notice. Recheck S-3 against fresh public N1 items and the next lawful t0. Verify no other active collection or fence, then check the OS and hardware, the frequency word and clock-rate check, the registered disk budget plus margin and C4. The full collection gets the frozen second precheck and must use the same fingerprint. With a legal slot, run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py authorize-full "$N1_MAIN_SHA" "$N1_ITEM" "$NEXT_N1"` as the last act and exit on `OOS_FULL_ISSUED`. Launch remains blocked until at least 1,800 s after the later of the native notice timestamp and the notice’s delivery. The frozen runner checks Ed’s NO before entering SESSION_RUN.
+
+The native smoke Check is the first proof that the pinned collection and desk path works on the MBP with this fingerprint. Disk, identity and host probes come before it. The full session supplies the NEG-8 corpus and counted-close evidence.
+
+**Full Check.** If the desk has not reached ROTATE by the reviewed numeric `NEXT_N1` minus 3,600 s, refer to the lead before N1 Preflight. After terminal, with the marker gone and the loop at ROTATE, run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py session-check`. Relay only `OOS_SESSION_VERDICT`, `OOS_STAGE_COUNTS`, `ORDER_CAPTURE`, `SESSION_RECEIPT_SHA256` and `OOS_SESSION_CHECK_DONE`. Retain the native plan/staging metadata, terminal receipt, archive locator and export locator. The dispatcher parks and unloads at ROTATE. The Check verifies completion and unloads the label if needed. A later item owns the next pack. Do not perform a key release, open withheld results, or offload any OOS path.
+
+**Refusals.** Read the verdict first, then retain paths and relay the refusal class and rc, native stage name if recorded, and whether capture actually started. A missed slot before any launch spends no attempt. On `n1_gap_too_short` or `disk_space_or_probe`, keep the unarmed phase parked. Relay the N1 item, next lawful t0 and proposed fence end, or the affected device's free and required bytes when recorded. Do not use hypothetical offload capacity. A failed or refused session retries only by lead reissue in the next eligible slot with the same registered inputs and before the exclusive cutoff. A second smoke failure on a runner or environment cause stops the OOS and goes to the lead. An OS or hardware discrepancy holds before another arm, with both observed and pinned identities reported. A capture-free WAIT_PHYSICS returning to PRECHECK or ARM_WAIT may clear within the issued gap. The frozen loop can recheck after 240 s, on the next eligible tick, and the dispatcher reapplies the gap and any full permit and notice gates. A wait after a failed launch parks for lead disposition. HOLD_LOOP and DONE also park. If install fails after creating the loop root, run status and refer the refusal to the lead without rerunning install. Preserve all closed or failed attempt receipts, including actual capture t0 and exact measurement HEAD where capture happened. No N1 action, no SSH, no ad hoc edits to RUN_STATE, no results or key data opened.
+
+<!-- OOS S10P1 772 PY BEGIN -->
+~~~python
+#!/opt/homebrew/bin/python3.13
+"""Item-local scheduling and structure-only proofs for the frozen BYTES loop."""
+from datetime import datetime, time as wall, timedelta, timezone
+import fcntl
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+PACK = "bytes-s10-p1"
+FULL = "r1-" + PACK
+SMOKE = FULL + "-smoke-0"
+M_PIN = "d11cb7f00a41d18ecd79171fd63b06c67dee8bba"
+BASE = "1aca17e27479946c093bbe20c8cc2faa483a6396"
+MAIN = "6624b5ec18d4dbc57256a0d15ed8fbf837354199"
+PRED_SHA = "7a2bc1c1b98b4d0d87f8bcca140eb96acfbb8f54e515d3fb9201b45d37c428e9"
+PRED = "configs/bytes_oos/oos_predictions.json"
+M = Path("/Users/edr/night-custody/measurement/JouleWise-measurement-20261205T1240Z-bytes-oos")
+B = Path("/Users/edr/code/jw-wt/bytes-oos-B-dc51bff")
+L = Path("/Users/edr/night-b6/loop-bytes-oos")
+WORK = Path(__file__).resolve().parent
+PYTHON = "/opt/homebrew/bin/python3.13"
+LAUNCHCTL = "/bin/launchctl"
+LABEL = "com.joulewise.b6loop"
+FIRST = 1796525020
+PST = timezone(timedelta(hours=-8))
+LAST = int(datetime(2026, 12, 11, 16, tzinfo=PST).timestamp())
+CONTROL = M / "scripts/b6_loop.py"
+CFG = M / "configs/b6/loop_bytes_oos.json"
+ACTIVE = L / "collection.active"
+STATE = L / "state.json"
+PARKED = WORK / "parked.json"
+LOOP_CFG = WORK / "loop.json"
+TAIL = 900
+SMOKE_AND_CHECK = 1800 + 2700
+N1_MARGIN = 3600
+GIB = 1024**3
+DISK_MARGIN = (18 * GIB + 9) // 10
+PACK_DOWNLOAD_NEED = (1135 * GIB + 9) // 10
+MODELS = Path("/Users/edr/jw_models/mlx-community")
+PACK_MODELS = ("MiniCPM5-2B-8bit", "GLM-4.7-Flash-4bit")
+ORDER = ["bytes-s10-p1", "bytes-s11-p1", "bytes-s12-p1", "bytes-s12-p2", "bytes-s11-p2", "bytes-s10-p2"]
+REVIEWABLE_PARKS = {"n1_gap_too_short", "n1_gap_review_stale", "quiet_band_hold",
+                    "disk_space_or_probe", "loop_bootstrap_failed", "magistrate"}
+
+class Refused(Exception):
+    pass
+
+def require(condition, code):
+    if not condition:
+        raise Refused(code)
+
+def run(*args):
+    public_git = (args[:2] == ("git", "-C") and args[3] in {"fetch", "ls-remote"}
+                  and "origin" in args[4:])
+    return subprocess.run(args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          timeout=45 if public_git else None).stdout
+
+def git(repo, *args):
+    return run("git", "-C", str(repo), *args)
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+def create(path, item):
+    with path.open("x") as out:
+        out.write(json.dumps(item, sort_keys=True) + "\n")
+
+def replace_permit(path, item):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, prefix=".gap-", delete=False) as out:
+        temp = Path(out.name)
+        try:
+            out.write(json.dumps(item, sort_keys=True) + "\n")
+            out.close()
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+def digest(repo, head):
+    return hashlib.sha256(git(repo, "show", f"{head}:{PRED}")).hexdigest()
+
+def text(*args):
+    return run(*args).decode().strip()
+
+def b6(command):
+    # M's config with only wake_argv emptied: no refusal starts a claude -p wake job.
+    require(read(LOOP_CFG) == {**read(CFG), "wake_argv": []}, "loop_config_copy")
+    subprocess.run([PYTHON, "-B", str(CONTROL), "--config", str(LOOP_CFG), "--loop-root", str(L), command],
+                   check=True)
+
+def launch_service():
+    return f"gui/{os.getuid()}/{LABEL}"
+
+def loaded():
+    result = subprocess.run([LAUNCHCTL, "print", launch_service()], capture_output=True, timeout=10)
+    if result.returncode == 0:
+        return True
+    require(result.returncode == 113 and f'Could not find service "{LABEL}"'.encode() in result.stderr,
+            "loop_label_status_unknown")
+    return False
+
+def park(code, *, detached=False):
+    require(not ACTIVE.exists(), "collection_or_desk_active")
+    replace_permit(PARKED, {"code": code, "epoch_s": int(time.time())})
+    print("OOS_PARKED", code, flush=True)
+    if loaded():
+        argv = [LAUNCHCTL, "bootout", launch_service()]
+        if detached:
+            subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        else:
+            run(*argv)
+            require(not loaded(), "loop_still_loaded")
+
+def unpark():
+    require(not loaded(), "loop_still_loaded")
+    PARKED.unlink(missing_ok=True)
+    try:
+        run(LAUNCHCTL, "bootstrap", f"gui/{os.getuid()}", str(WORK / (LABEL + ".plist")))
+    except (OSError, subprocess.SubprocessError):
+        replace_permit(PARKED, {"code": "loop_bootstrap_failed", "epoch_s": int(time.time())})
+        raise
+
+def dispatch_lock():
+    lock = (WORK / "dispatch.lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise Refused("loop_tick_active") from None
+    return lock
+
+def in_flight(state):
+    session = state.get("session") or {}
+    phase = state["state"]
+    return (ACTIVE.exists() or phase in {"SMOKE_DESK", "SESSION_DESK"}
+            or (phase == "SMOKE_RUN" and session.get("smoke_started"))
+            or (phase == "SESSION_RUN" and session.get("started")))
+
+def phase_for(state):
+    session = scope(state)
+    phase = state["state"]
+    if phase != "WAIT_PHYSICS":
+        return phase
+    # A successful smoke legitimately leaves smoke_started in the full
+    # precheck state. A failed launch leaves a retry counter instead.
+    phase = (state.get("wait") or {}).get("return_state")
+    require(not session.get("started") and not session.get("launch_attempt")
+            and not session.get("smoke_attempt") and (
+                (phase == "PRECHECK" and not session.get("smoke_started"))
+                or (phase == "ARM_WAIT" and smoke_passed(state, session))),
+            "physics_wait_after_launch")
+    return phase
+
+def smoke_passed(state, session):
+    return bool(session.get("smoke_launch_confirmed") and session.get("smoke_done")
+                and session.get("fingerprint") is not None
+                and state["packs"][PACK]["last_smoke_fingerprint"] == session["fingerprint"])
+
+def park_reason(state):
+    phase = phase_for(state)
+    if phase in {"HOLD_LOOP", "DONE", "ROTATE"}:
+        return "loop_" + phase.lower()
+    if phase == "NEXT" and (state.get("used_ids") or (L / "attempts.jsonl").exists()):
+        return "loop_next_after_use"
+    if phase == "ARM_WAIT" and not (WORK / "permit-full.json").is_file():
+        return "full_not_authorized"
+    return None
+
+def no_collection():
+    require(not ACTIVE.exists(), "collection_marker_present")
+
+def hardware():
+    require(text("/usr/bin/sw_vers", "-buildVersion") == "25G83", "os_build_hold")
+    require(text("/usr/sbin/sysctl", "-n", "hw.model") == "Mac15,9", "hardware_hold")
+
+def current_head(repo):
+    return git(repo, "rev-parse", "HEAD").decode().strip()
+
+def measurement_pin():
+    require(current_head(M) == M_PIN and not git(M, "status", "--porcelain"), "measurement_pin_or_dirty")
+    require(digest(M, M_PIN) == PRED_SHA, "measurement_pin_predictions")
+
+def main_proof():
+    require(git(B, "remote", "get-url", "origin").decode().strip() == "https://github.com/mpmdw/JouleWise.git",
+            "builder_origin")
+    # Get the current main object name. A fetch only moves B's FETCH_HEAD.
+    git(B, "fetch", "--no-tags", "origin", "refs/heads/main")
+    head = git(B, "rev-parse", "FETCH_HEAD").decode().strip()
+    git(B, "merge-base", "--is-ancestor", MAIN, head)
+    require(digest(B, MAIN) == digest(B, head) == PRED_SHA, "main_commitment_changed")
+    require(digest(M, M_PIN) == PRED_SHA, "measurement_pin_predictions")
+    require(git(M, "rev-parse", M_PIN + "^").decode().strip() == BASE, "measurement_parent")
+    print("ORDER_1", MAIN, 1796521420, head)
+    print("ORDER_3_M", M_PIN, PRED_SHA)
+    return head
+
+def gap_witness(reviewed_main, n1_item, next_n1):
+    require(bool(re.fullmatch(r"[0-9a-f]{40}", reviewed_main)) and
+            bool(re.fullmatch(r"[1-9][0-9]*", n1_item)), "n1_gap_witness")
+    if next_n1 not in {"held", "clear"}:
+        require(bool(re.fullmatch(r"[1-9][0-9]*", next_n1)), "n1_gap_witness")
+        next_n1 = int(next_n1)
+    head = main_proof()
+    state = git(B, "show", f"{reviewed_main}:RUN_STATE.md")
+    if head != reviewed_main:
+        try:
+            git(B, "merge-base", "--is-ancestor", reviewed_main, head)
+        except subprocess.CalledProcessError as exc:
+            raise Refused("n1_gap_review_stale") from exc
+        require(git(B, "show", f"{head}:RUN_STATE.md") == state, "n1_gap_review_stale")
+    require(any(line.startswith(n1_item.encode() + b". **") for line in state.splitlines()),
+            "n1_item_missing")
+    return {"main": head, "run_state": hashlib.sha256(state).hexdigest(),
+            "n1_item": int(n1_item), "next_n1": next_n1}
+
+def live_gap(witness):
+    head, ref = git(B, "ls-remote", "--exit-code", "origin", "refs/heads/main").decode().split()
+    require(ref == "refs/heads/main", "n1_gap_main_ref")
+    if head != witness["main"]:
+        git(B, "fetch", "--no-tags", "origin", "refs/heads/main")
+        require(git(B, "rev-parse", "FETCH_HEAD").decode().strip() == head, "n1_gap_review_stale")
+        git(B, "merge-base", "--is-ancestor", MAIN, head)
+        require(digest(B, head) == PRED_SHA, "main_commitment_changed")
+        state = git(B, "show", f"{head}:RUN_STATE.md")
+        require(hashlib.sha256(state).hexdigest() == witness["run_state"], "n1_gap_review_stale")
+
+def clear_band(t0, span):
+    start = datetime.fromtimestamp(t0, PST)
+    end = start + timedelta(seconds=span)
+    day = start.date()
+    while day <= end.date():
+        low = datetime.combine(day, wall(2), PST)
+        high = low + timedelta(minutes=35)
+        if start < high and end >= low:
+            return False
+        day += timedelta(days=1)
+    return True
+
+def projected_t0(now, config):
+    return 60 * math.ceil((now + config["launch_lead_s"]) / 60)
+
+def slot(now, config, span):
+    t0 = projected_t0(now, config)
+    require(now >= FIRST and FIRST <= t0 < LAST, "t0_outside_order_or_cutoff")
+    # Leave room for the next minute rounding while preparation publishes the plan.
+    require(clear_band(now, (t0 - now) + span + TAIL + 60), "quiet_band_hold")
+    return t0
+
+def gap_slot(now, config, span, witness, *, smoke, notice_at=0):
+    sys.path.insert(0, str(M))
+    from joulewise.b6.desk_lane import HARVEST_TIMEOUT_S
+    full_ready = now
+    if smoke:
+        smoke_t0 = slot(now, config, span + SMOKE_AND_CHECK)
+        full_ready = smoke_t0 + SMOKE_AND_CHECK
+    full_t0 = slot(max(full_ready, notice_at), config, span)
+    latest_end = full_t0 + span + TAIL + 60 + HARVEST_TIMEOUT_S
+    if smoke:
+        # Smoke inherits the full native timeout. Check that its standalone
+        # fence fits too. A long smoke triggers a fresh full-arm calculation.
+        latest_end = max(latest_end, smoke_t0 + span + TAIL + 60 + HARVEST_TIMEOUT_S)
+    next_n1 = witness["next_n1"]
+    require(type(next_n1) is int or next_n1 in {"held", "clear"}, "n1_gap_witness")
+    print("OOS_N1_GAP", witness["n1_item"], next_n1, math.ceil(latest_end), N1_MARGIN)
+    if type(next_n1) is int:
+        require(next_n1 > now and latest_end + N1_MARGIN <= next_n1, "n1_gap_too_short")
+
+def disk_check(*, pack_volume=False, smoke=False):
+    sys.path.insert(0, str(M))
+    from joulewise.b6 import precheck, session_paths
+    from joulewise.hazards import disk
+    from joulewise.hazards.base import Context, PASS
+    limits = precheck.thresholds_for(M, PACK, M / "configs/b6/registration")["disk"]
+    require(limits["largest_session_bytes"] > 0 and not limits.get("flags"), "disk_budget_missing")
+    planned = limits["largest_session_bytes"] + (limits["smoke_bytes"] if smoke else 0)
+    if pack_volume:
+        # The published pre-download need includes models; current free space
+        # already accounts for N1 and all other retained files.
+        targets = [disk.planned_target(MODELS.parent)]
+        planned = max(planned, PACK_DOWNLOAD_NEED)
+    else:
+        paths = session_paths.for_session(M, L, FULL)
+        targets = session_paths.disk_targets(paths)
+    reading = disk.measure(Context(), targets=targets)
+    verdict = disk.judge(reading, {"planned_bytes": planned, "headroom_bytes": DISK_MARGIN})
+    for row in disk.volumes([item for item in reading.values["targets"] if "device" in item]):
+        print("OOS_DISK", PACK, row["device"], row["free_bytes"],
+              planned * row["copies"] + DISK_MARGIN)
+    require(verdict.status == PASS, "disk_space_or_probe")
+
+def disk_preflight():
+    no_collection()
+    absent_jobs()
+    measurement_pin()
+    if any(not (MODELS / model).exists() for model in PACK_MODELS):
+        disk_check(pack_volume=True, smoke=True)
+    disk_check(smoke=True)
+
+def scope(state):
+    session = state.get("session") or {}
+    require(not session or (session.get("id") == FULL and session.get("packs") == [PACK]),
+            "unexpected_pack_or_retry")
+    return session
+
+def absent_jobs(*, loop_installed=False):
+    # Use the explicit GUI domain, which works from a headless activation.
+    domain = text(LAUNCHCTL, "print", f"gui/{os.getuid()}")
+    tables = re.findall(r"(?ms)^\tservices = \{\n(.*?)^\t\}", domain)
+    require(len(tables) == 1, "loop_label_census_unknown")
+    labels = [line.split() for line in tables[0].splitlines() if line.strip()]
+    require(all(len(row) == 3 for row in labels), "loop_label_census_unknown")
+    forbidden = ("com.joulewise.night", "com.joulewise.align-r0", "com.joulewise.align.r0")
+    if not loop_installed:
+        forbidden += (LABEL,)
+    require(not any(name == p or name.startswith((p + ".", p + "-"))
+                    for _, _, name in labels for p in forbidden),
+            "loaded_collection_or_loop_label")
+
+def install(*review):
+    no_collection()
+    host_ready()
+    absent_jobs()
+    require(not L.exists() and not L.is_symlink(), "oos_loop_exists")
+    require(not (L.parent / "sessions" / FULL).exists(), "session_exists")
+    measurement_pin()
+    witness = gap_witness(*review)
+    config = read(CFG)
+    require(config["base_order"] == config["pack_ids"] == ORDER and config["loop_root"] == str(L), "loop_order")
+    row = read(M / "configs/b6/registration/sizing_b5.json")["packs"][PACK]
+    require(row["pack_id"] == PACK, "sizing_pack")
+    sys.path.insert(0, str(M))
+    from joulewise.b6.plan_inputs import window_max_s
+    span = window_max_s({"programmed_span_s": {"seconds": row["programmed_span_s"]}})
+    disk_check(smoke=True)
+    gap_slot(time.time(), config, span, witness, smoke=True)
+    create(LOOP_CFG, {**config, "wake_argv": []})
+    b6("hold")
+    require(read(STATE)["state"] == "HOLD_LOOP", "hold_not_persisted")
+    create(WORK / "permit-smoke.json", {"session": FULL, "measurement": M_PIN, "span": span, "gap": witness})
+    template = M / "configs/launchd/com.joulewise.b6loop.plist.template"
+    plist = plistlib.loads(template.read_bytes().replace(b"__REPO_ROOT__", os.fsencode(M))
+                           .replace(b"__LOOP_ROOT__", os.fsencode(L)))
+    require(plist["Label"] == LABEL and plist["EnvironmentVariables"]["JW_B6_LOOP_ROOT"] == str(L),
+            "wrong_plist")
+    plist["EnvironmentVariables"]["JW_B6_LOOP_TICK"] = f"{PYTHON} -B {Path(__file__).resolve()} tick"
+    plist["StandardOutPath"] = str(WORK / "loop.stdout")
+    plist["StandardErrorPath"] = str(WORK / "loop.stderr")
+    target = WORK / (LABEL + ".plist")
+    with target.open("xb") as stream:
+        plistlib.dump(plist, stream)
+    b6("resume")
+    require(read(STATE)["state"] == "NEXT", "resume_not_persisted")
+    unpark()
+    print("OOS_SMOKE_ISSUED", FULL, "exit now", flush=True)
+
+def notice(session):
+    key = session["notice_key"]
+    require(isinstance(key, str) and key.isalnum(), "notice_key")
+    row = read(L / "outbox" / (key + ".json"))
+    require(row["delivered"] is True and row["kind"] == "arm_notice", "ed_notice_undelivered")
+    delivered = datetime.fromisoformat(row["receipt"]["created_at"]).timestamp()
+    return max(session["notice_sent"], delivered)
+
+def host_ready():
+    hardware()
+    require(text("/usr/bin/pmset", "-g", "batt").splitlines()[0] == "Now drawing from 'AC Power'",
+            "not_on_ac")
+    ntp = text("/usr/bin/sudo", "-n", "/usr/sbin/systemsetup", "-getusingnetworktime")
+    require(ntp == "Network Time: Off", "network_time_on_or_unknown")
+
+def run_tick():
+    if PARKED.exists():
+        require(not in_flight(read(STATE)), "collection_or_desk_active")
+        park(read(PARKED)["code"], detached=True)
+        return
+    cfg = read(CFG)
+    state = read(STATE)
+    session = scope(state)
+    code = park_reason(state)
+    if code:
+        park(code, detached=True)
+        return
+    phase = phase_for(state)
+    if phase in {"NEXT", "PRECHECK"} or (phase == "SMOKE_RUN" and not session.get("smoke_started")):
+        permit = read(WORK / "permit-smoke.json")
+        require(permit["session"] == FULL and permit["measurement"] == M_PIN, "wrong_session_permit")
+        absent_jobs(loop_installed=True)
+        live_gap(permit["gap"])
+        if phase == "SMOKE_RUN":
+            require(not session.get("smoke_attempt"), "smoke_retry_requires_issue")
+            host_ready()
+            measurement_pin()
+            notice(session)
+            disk_check(smoke=True)
+        gap_slot(time.time(), cfg, permit["span"], permit["gap"], smoke=True)
+    elif phase in {"ARM_WAIT", "SESSION_RUN"} and not session.get("started"):
+        approved = read(WORK / "permit-full.json")
+        require(approved["session"] == FULL, "wrong_session_permit")
+        require(session["smoke_prepared"]["session_id"] == SMOKE and not session.get("smoke_attempt")
+                and not session.get("launch_attempt") and smoke_passed(state, session),
+                "unexpected_smoke_fingerprint")
+        absent_jobs(loop_installed=True)
+        live_gap(approved["gap"])
+        earliest = notice(session) + 1800
+        now = time.time()
+        if now < earliest:
+            gap_slot(now, cfg, session["prepared"]["max_s"], approved["gap"], smoke=False, notice_at=earliest)
+            return
+        host_ready()
+        measurement_pin()
+        disk_check()
+        gap_slot(time.time(), cfg, session["prepared"]["max_s"], approved["gap"], smoke=False)
+    else:
+        require(phase in {"SMOKE_RUN", "SMOKE_DESK", "SESSION_RUN", "SESSION_DESK"}, "unknown_loop_phase")
+    b6("tick")
+    # DONE's native guard and a completed desk may never call us again in
+    # time to unload. Handle the state the frozen tick just published.
+    state = read(STATE)
+    if not in_flight(state):
+        code = park_reason(state)
+        if code:
+            park(code, detached=True)
+
+def tick():
+    with dispatch_lock():
+        try:
+            run_tick()
+        except (Refused, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            try:
+                busy = in_flight(read(STATE))
+            except (OSError, ValueError, KeyError, TypeError):
+                busy = ACTIVE.exists()
+            if not busy and not PARKED.exists():
+                park(str(exc) if isinstance(exc, Refused) else type(exc).__name__, detached=True)
+            raise
+
+def native(session, smoke):
+    sid = SMOKE if smoke else FULL
+    if smoke:
+        parent = L / "staging" / sid / "smoke"
+        records = list(parent.glob("*/session.json"))
+        require(len(records) == 1, "smoke_record_count")
+        path, = records
+    else:
+        path = L.parent / "sessions" / sid / "session.json"
+    require(path.resolve() == path, "session_record_path")
+    record = read(path)
+    require(record["session_id"] == sid and record["campaign_id"] == PACK and record["packs"] == [PACK]
+            and record["paths"]["loop"] == str(L), "session_record_binding")
+    inputs = record["inputs"]
+    repo = Path(inputs["measurement_root"])
+    require(repo == (path.parent / "measurement" if smoke else M), "measurement_locator")
+    head, t0 = inputs["measurement_head"], inputs["t0_epoch_s"]
+    git(repo, "merge-base", "--is-ancestor", M_PIN, head)
+    require(digest(repo, head) == PRED_SHA, "recorded_measurement_predictions")
+    require(FIRST <= t0 < LAST and clear_band(t0, session["smoke_prepared" if smoke else "prepared"]["max_s"] + TAIL),
+            "recorded_t0_or_band")
+    sys.path.insert(0, str(M))
+    from joulewise.b5.chain import stage_journal
+    require(any(row.get("kind") in {"calibration_capture", "campaign_collection"}
+                for row in stage_journal(path.parent / "custody/night")), "capture_not_witnessed")
+    return path, repo, head, t0
+
+def pin_record(path, repo, head, t0, sid):
+    store = WORK / "measurement-objects"
+    if not store.exists():
+        run("git", "init", "--bare", "--quiet", str(store))
+    git(store, "fetch", "--no-tags", str(repo), f"{head}:refs/heads/{sid}")
+    require(digest(store, head) == PRED_SHA, "archived_measurement_predictions")
+    print("ORDER_CAPTURE", sid, t0, head, PRED_SHA)
+    print("SESSION_RECEIPT_SHA256", sid, hashlib.sha256(path.read_bytes()).hexdigest())
+
+def smoke_check():
+    state = read(STATE)
+    session = scope(state)
+    require(not (state["state"] == "SMOKE_DESK" or
+                 (state["state"] == "SMOKE_RUN" and session.get("smoke_started"))),
+            "smoke_desk_pending")
+    no_collection()
+    require(state["state"] == "ARM_WAIT" and smoke_passed(state, session), "smoke_not_passed")
+    path, repo, head, t0 = native(session, True)
+    report = path.parent / "smoke-result.json"
+    result = read(report)
+    require(result["status"] == "pass" and result["pack_id"] == PACK, "smoke_no_go")
+    require(session["smoke_prepared"]["session_id"] == SMOKE, "smoke_record_binding")
+    pin_record(path, repo, head, t0, SMOKE)
+    print("OOS_SMOKE_GO", hashlib.sha256(report.read_bytes()).hexdigest(), int(notice(session) + 1800))
+
+def authorize_full(*review):
+    require(not loaded(), "loop_still_loaded")
+    witness = gap_witness(*review)
+    smoke_check()
+    host_ready()
+    state = read(STATE)
+    session = scope(state)
+    measurement_pin()
+    absent_jobs(loop_installed=True)
+    disk_check()
+    gap_slot(time.time(), read(CFG), session["prepared"]["max_s"], witness,
+             smoke=False, notice_at=notice(session) + 1800)
+    create(WORK / "permit-full.json", {"session": FULL, "gap": witness})
+    unpark()
+    print("OOS_FULL_ISSUED", FULL, "exit now", flush=True)
+
+def refresh_gap(*review):
+    no_collection()
+    absent_jobs(loop_installed=True)
+    measurement_pin()
+    require(not loaded(), "loop_still_loaded")
+    require(PARKED.is_file() and read(PARKED)["code"] in REVIEWABLE_PARKS, "gap_refresh_not_allowed")
+    state = read(STATE)
+    session = scope(state)
+    phase = phase_for(state)
+    approval = WORK / "permit-full.json"
+    before_smoke = (phase in {"NEXT", "PRECHECK", "SMOKE_RUN"} and not session.get("smoke_started")
+                    and not session.get("smoke_attempt") and not (phase == "NEXT" and park_reason(state)))
+    before_full = (phase in {"ARM_WAIT", "SESSION_RUN"} and not session.get("started")
+                   and not session.get("launch_attempt") and approval.is_file())
+    require(before_smoke or before_full, "gap_refresh_phase")
+    path = WORK / "permit-smoke.json" if before_smoke else approval
+    permit = read(path)
+    require(permit["session"] == FULL, "wrong_session_permit")
+    witness = gap_witness(*review)
+    disk_check(smoke=before_smoke)
+    span = permit["span"] if before_smoke else session["prepared"]["max_s"]
+    gap_slot(time.time(), read(CFG), span, witness, smoke=before_smoke,
+             notice_at=0 if before_smoke else notice(session) + 1800)
+    replace_permit(path, {**permit, "gap": witness})
+    unpark()
+    print("OOS_N1_GAP_REFRESHED", FULL)
+
+def session_check():
+    no_collection()
+    state = read(STATE)
+    session = scope(state)
+    require(state["state"] == "ROTATE", "session_not_closed")
+    path, repo, head, t0 = native(session, False)
+    _, _, _, smoke_t0 = native(session, True)
+    require(smoke_t0 < t0 and head == M_PIN, "session_order_or_head")
+    records = (json.loads(line) for line in (L / "attempts.jsonl").read_text().splitlines())
+    row, = [row for row in records if row["session_id"] == FULL]
+    require(row["structure_ok"] is True, "session_structure")
+    line = row["line"]
+    print("OOS_SESSION_VERDICT", row["outcomes"][PACK]["status"], line["verdict"], line["acceptance_verdict"])
+    print("OOS_STAGE_COUNTS", json.dumps(line.get("counts", {}), sort_keys=True))
+    pin_record(path, repo, head, t0, FULL)
+    if loaded():
+        run(LAUNCHCTL, "bootout", launch_service())
+    print("OOS_SESSION_CHECK_DONE", FULL)
+
+def status():
+    state = read(STATE) if STATE.is_file() else {"state": "UNINITIALIZED", "since": 0}
+    log = WORK / "loop.stderr"
+    codes = [line.split()[1] for line in log.read_text().splitlines()
+             if line.startswith("OOS_REFUSED ") and len(line.split()) > 1] if log.exists() else []
+    print("OOS_STATUS", state["state"], int(state["since"]), int(ACTIVE.exists()), int(loaded()),
+          int((WORK / "permit-full.json").exists()), read(PARKED)["code"] if PARKED.exists() else "none",
+          codes[-1] if codes else "none", (state.get("wait") or {}).get("hazard") or "none")
+
+def park_now():
+    require(not in_flight(read(STATE)), "collection_or_desk_active")
+    with dispatch_lock():
+        require(not in_flight(read(STATE)), "collection_or_desk_active")
+        park(read(PARKED)["code"] if PARKED.is_file() else "magistrate")
+
+def main():
+    actions = {"tick": tick, "smoke-check": smoke_check, "session-check": session_check,
+               "disk-preflight": disk_preflight, "status": status, "park": park_now}
+    reviews = {"install": install, "authorize-full": authorize_full, "refresh-gap": refresh_gap}
+    try:
+        require(len(sys.argv) >= 2, "usage")
+        action = sys.argv[1]
+        if len(sys.argv) == 5 and action in reviews:
+            reviews[action](*sys.argv[2:])
+        elif len(sys.argv) == 2 and action in actions:
+            actions[action]()
+        else:
+            raise Refused("usage")
+    except Refused as exc:
+        print(f"OOS_REFUSED {exc}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as exc:
+        print("OOS_REFUSED CalledProcessError", f"rc={exc.returncode}",
+              *map(str, list(exc.cmd)[:4]), file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        print(f"OOS_REFUSED {type(exc).__name__}", file=sys.stderr)
+        return 1
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+~~~
+<!-- OOS S10P1 772 PY END -->
+
+**Lead record.** Drafted by a Sol seat and driven GO on the Air: real frozen loop code, synthetic inputs, a sampler stand-in only at the device boundary. Cross-family Opus review returned CHANGES (2 HIGH, 4 MED), all fixed. Opus closing check: ACCEPT_WITH_NITS; NIT-2 and NIT-3 are applied above, and NIT-1 is a follow-up. The lead confirms that `wake_argv` in the loop config is operational, not a registered input, so emptying it in `loop.json` (MED-1) changes no registered procedure. Scheduling follows research-lead ruling S-3 (2026-12-06): N1 keeps priority, and a BYTES fence must clear the earliest lawful N1 T0 by 60 minutes. The first real launchd bootstrap is on the MBP at install (NIT-4); it fails closed before any arm.
+
 771. **Lead (2026-12-07): N1 S1 takes Monday's morning band after S0's GO, Check and freeze check (S-1, amends item 770's S1 plan)**
 
 ```pointer
