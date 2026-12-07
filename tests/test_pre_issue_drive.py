@@ -15,8 +15,8 @@ from unittest.mock import patch
 from joulewise import battery_float
 from joulewise.cadence import n1_edge
 from scripts import pre_issue_drive as drive
+from scripts.pre_issue_support.host_snapshot import battery_probe
 from scripts.pre_issue_support.n1_checks import spec_sha256
-from scripts.pre_issue_support.n1_hardware import battery_probe
 from tests.git_fixture import clone_git_fixture, init_git_fixture
 
 
