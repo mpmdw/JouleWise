@@ -16,6 +16,7 @@ Dedupe rules, per alarm key:
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 import json
 import os
@@ -271,7 +272,7 @@ class IssueChannel:
         record["issue"] = int(match.group(1)) if match else None
         return True
 
-    def sync_pointer(self, alarm: Alarm | None, now: float) -> bool:
+    def sync_pointer(self, observe: Callable[[], tuple[Alarm | None, float]]) -> bool:
         """Reconcile pointer issues using GitHub as the workflow's persistent dedupe state."""
         rc, out, _ = self.runner(
             [self.gh, "api", "--method", "GET", f"repos/{self.repo}/issues", "--paginate", "--slurp",
@@ -298,6 +299,9 @@ class IssueChannel:
         except (ValueError, TypeError, AttributeError, KeyError):
             return False
 
+        # List all pages before reading main so a slow issue lookup cannot
+        # leave the decision tied to a superseded pointer.
+        alarm, now = observe()
         active_key = alarm.key if alarm else None
         ok = True
         if alarm and not any(key == active_key for key, _, _ in pointer_issues):

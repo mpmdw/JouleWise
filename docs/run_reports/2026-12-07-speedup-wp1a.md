@@ -8,11 +8,17 @@ lead re-enabled and bootstrapped the service at 23:54 PST on December 6.
 
 The Air poll uses the current pointer from a successful main fetch and
 records the first overdue poll for each pointer item. GitHub Actions runs the
-same detector from the main checkout every 15 minutes, with manual dispatch
+same detector every 15 minutes, with manual dispatch
 available. Actions is the sole writer of pointer deadline issues. It uses
 the existing `pipeline-alarm` label and checks issue body markers before
 creating an issue. The issue closes when the overdue condition clears.
 GitHub's scheduler can delay a poll.
+
+The hosted job checks out only the watcher and its code dependencies.
+After listing issues it reads the current pointer directly from main
+through GitHub's contents API. An unavailable pointer leaves issues
+untouched. A synthetic successor landing during issue lookup suppressed
+the superseded deadline in audit round one.
 
 ## Replay
 
@@ -36,7 +42,7 @@ deduplication and resolution.
 ## Verification and handoff
 
 - `python3.13 -B -m unittest tests.test_pipeline_time_detect tests.test_pipeline_time_alarms tests.test_pipeline_time_ledger`
-  passed all 78 tests. The full suite is left to PR CI under the dispatch's
+  passed all 79 tests. The full suite is left to PR CI under the dispatch's
   local test limit.
 - `git diff --check` passed. A Ruby Psych parse verified the workflow triggers,
   permission keys, and absence of configured secrets.

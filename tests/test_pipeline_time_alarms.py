@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from joulewise.pipeline_time import alarms, detect, report, runstate, sources
+from joulewise.pipeline_time import alarms, detect, report, runstate
 from joulewise.pipeline_time.alarms import Alarm
 from scripts import pipeline_watch
 from tests.test_pipeline_time_detect import ARM_PENDING, HEADER, POINTER_ARMED, at, current_pointer, item
@@ -82,9 +82,11 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(alarms.load_state(path), {"alarms": {}})
 
     def test_december_6_deadline_replay(self):
-        first = sources.parse_current_pointer(current_pointer(deadline=at("2026-12-06 04:30:00")))
-        second = sources.parse_current_pointer(current_pointer("769", at("2026-12-06 22:37:10")))
-        third = sources.parse_current_pointer(current_pointer("770", at("2026-12-07 10:40:00")))
+        from joulewise.pipeline_time.sources import parse_current_pointer
+
+        first = parse_current_pointer(current_pointer(deadline=at("2026-12-06 04:30:00")))
+        second = parse_current_pointer(current_pointer("769", at("2026-12-06 22:37:10")))
+        third = parse_current_pointer(current_pointer("770", at("2026-12-07 10:40:00")))
         polls = [
             ("04:30:00", first),
             ("04:35:00", first),
@@ -238,10 +240,14 @@ class PointerWorkflowTests(unittest.TestCase):
         listing = []
         writes = []
         other = {"number": 7, "body": "<!-- pipeline-alarm-key: arm_missing:768 -->", "state": "open"}
+        main_pointer = current_pointer(deadline=at("2026-12-06 04:30:00"))
 
         def runner(argv, timeout):
             self.assertEqual(argv[0], "gh")
             self.assertGreater(timeout, 0)
+            if "repos/o/r/contents/docs/process/CURRENT.json" in argv:
+                self.assertIn("ref=main", argv)
+                return 0, main_pointer, ""
             if argv[1] == "api":
                 self.assertIn("--paginate", argv)
                 self.assertIn("labels=pipeline-alarm", argv)
@@ -258,10 +264,8 @@ class PointerWorkflowTests(unittest.TestCase):
             writes.append("close")
             return 0, "", ""
 
-        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
-            pointer = Path(tmp) / "CURRENT.json"
-            pointer.write_text(current_pointer(deadline=at("2026-12-06 04:30:00")))
-            argv = ["pointer-deadline", "--repo", "o/r", "--current-pointer", str(pointer)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            argv = ["pointer-deadline", "--repo", "o/r"]
             with mock.patch.object(pipeline_watch.time, "time", return_value=at("2026-12-06 04:35:00")):
                 self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
                 self.assertEqual(writes, [])
@@ -273,18 +277,45 @@ class PointerWorkflowTests(unittest.TestCase):
                 self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
                 self.assertEqual(writes, ["create"])
                 listing[0]["state"] = "open"
-                pointer.write_text(current_pointer("769", at("2026-12-06 22:37:10")))
+                main_pointer = current_pointer("769", at("2026-12-06 22:37:10"))
                 self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
                 self.assertEqual(pipeline_watch.main(argv, runner=runner), 0)
                 self.assertEqual(writes, ["create", "close"])
 
     def test_listing_failure_does_not_risk_a_duplicate(self):
-        overdue = detect.pointer_overdue(detect.Snapshot(
-            at("2026-12-06 04:35:01"), current_pointer=detect.CurrentPointer("768", at("2026-12-06 04:30:00"))))[0]
         for reply in ((1, "", "unavailable"), (0, "invalid JSON", ""), (0, "{}", "")):
             runner = Recorder([(["api"], reply)])
-            self.assertFalse(alarms.IssueChannel("o/r", runner=runner).sync_pointer(overdue, 0.0))
+            channel = alarms.IssueChannel("o/r", runner=runner)
+            self.assertFalse(channel.sync_pointer(lambda: self.fail("observed main after a failed issue lookup")))
             self.assertEqual(len(runner.calls), 1)
+
+    def test_hosted_poll_reads_successor_after_checkout_and_issue_lookup(self):
+        now = at("2026-12-06 04:35:01")
+        old = current_pointer("701", now - 600)
+        successor = current_pointer("702", now + 3600)
+        calls = []
+        live = old
+
+        def runner(argv, timeout):
+            nonlocal live
+            if "--paginate" in argv:
+                calls.append("issue lookup")
+                live = successor
+                return 0, "[[]]", ""
+            if "repos/o/r/contents/docs/process/CURRENT.json" in argv:
+                self.assertIn("ref=main", argv)
+                calls.append("fresh main")
+                return 0, live, ""
+            self.fail(f"unexpected issue write: {argv}")
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp), contextlib.redirect_stdout(io.StringIO()) as out:
+            stale = Path("docs/process/CURRENT.json")
+            stale.parent.mkdir(parents=True)
+            stale.write_text(old)
+            with mock.patch.object(pipeline_watch.time, "time", return_value=now):
+                self.assertEqual(pipeline_watch.main(["pointer-deadline", "--repo", "o/r"], runner=runner), 0)
+            self.assertEqual(out.getvalue(), "")
+        self.assertEqual(calls, ["issue lookup", "fresh main"])
 
 
 class ReportTests(unittest.TestCase):

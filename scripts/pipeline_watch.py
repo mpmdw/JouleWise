@@ -2,7 +2,7 @@
 """Non-agent pipeline watcher for the Air (RL-127 terms 6-8; RL-128 probe disabled).
 
     pipeline_watch.py once [--dry-run] [--offline] [--run-state FILE] [--current-pointer FILE] [--now EPOCH]
-    pipeline_watch.py pointer-deadline --repo OWNER/REPO --current-pointer FILE
+    pipeline_watch.py pointer-deadline --repo OWNER/REPO
     pipeline_watch.py status
     pipeline_watch.py queue add --name N [--expected-end ISO] | queue done --name N | queue list
     pipeline_watch.py notify-test
@@ -16,8 +16,8 @@ by macOS notification, /Volumes/JW-EXT/ledger/alarms.jsonl and a
 `pipeline-alarm` GitHub issue (deduplicated; see `alarms.py`). It needs no
 Claude session, never opens SSH and signals no process.
 
-The scheduled Actions job uses `pointer-deadline` with its main checkout.
-This path checks only the pointer and owns GitHub delivery for POINTER_OVERDUE.
+The scheduled Actions job uses `pointer-deadline` to read the current
+pointer directly from main. It owns GitHub delivery for POINTER_OVERDUE.
 
 `--dry-run` prints the state and the alarms it would raise. It sends nothing,
 saves no alarm state and takes no profile; it still fetches origin main into the
@@ -186,17 +186,28 @@ def once(args, config, runner=alarms.default_runner) -> int:
 
 
 def pointer_deadline(args, runner=alarms.default_runner) -> int:
-    try:
-        current = sources.parse_current_pointer(args.current_pointer.read_text(encoding="utf-8"))
-    except (OSError, ValueError, KeyError):
-        print("Cannot read a valid CURRENT.json from the main checkout.", file=sys.stderr)
-        return 1
-    now = time.time()
-    found = detect.pointer_overdue(detect.Snapshot(now, current_pointer=current))
-    if found:
-        print(found[0].line())
+    def observe():
+        rc, text, _ = runner(
+            ["gh", "api", "--method", "GET", f"repos/{args.repo}/contents/{sources.CURRENT_PATH}",
+             "-f", "ref=main", "-H", "Accept: application/vnd.github.raw+json", "-H", "Cache-Control: no-cache"],
+            timeout=30,
+        )
+        if rc != 0:
+            raise ValueError("CURRENT.json unavailable")
+        current = sources.parse_current_pointer(text)
+        now = time.time()
+        found = detect.pointer_overdue(detect.Snapshot(now, current_pointer=current))
+        if found:
+            print(found[0].line())
+        return found[0] if found else None, now
+
     issues = alarms.IssueChannel(args.repo, runner=runner)
-    if not issues.sync_pointer(found[0] if found else None, now):
+    try:
+        synced = issues.sync_pointer(observe)
+    except (ValueError, KeyError):
+        print("Cannot read a valid CURRENT.json from main.", file=sys.stderr)
+        return 1
+    if not synced:
         print("Could not reconcile pointer deadline issues.", file=sys.stderr)
         return 1
     return 0
@@ -241,7 +252,6 @@ def parse(argv):
     one.add_argument("--now", type=float)
     pointer = sub.add_parser("pointer-deadline")
     pointer.add_argument("--repo", required=True)
-    pointer.add_argument("--current-pointer", required=True, type=Path)
     sub.add_parser("status")
     q = sub.add_parser("queue")
     q.add_argument("queue_mode", choices=("add", "done", "list"))
