@@ -99,6 +99,8 @@ class ChildPolicy:
             return args == ["-buildVersion"]
         if executable in {"uname", "/usr/bin/uname"}:
             return args == ["-p"]
+        if executable in {"file", "/usr/bin/file"}:
+            return args == ["-b", str(self.python)]
         if executable in {"ps", "/bin/ps"} and args == ["-o", "rss=", "-p", str(os.getpid())]:
             return True
         if executable in {"/usr/bin/pgrep", "/bin/ps"}:
