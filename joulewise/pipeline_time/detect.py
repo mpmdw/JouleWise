@@ -6,6 +6,7 @@ command, reads the network or touches a process; `sources` gathers the snapshot.
 | Code | Severity | Fires when |
 |---|---|---|
 | ARM_MISSING | alarm | the governing pointer is magistrate-owned and waits on an arm or install, its `deadline` has passed, and no later item is ARMED/INSTALLED (or a directive-notice arm issue is older than 60 min with no ARMED item since) |
+| POINTER_OVERDUE | alarm | the current pointer on main is more than 300 s past its wait deadline, outside its declared armed span |
 | SESSION_OVERDUE | alarm | the latest armed pointer's `latest_end` (+ grace, default 0) has passed and no later item is CLOSED/COMPLETE/REFUSED |
 | CLOSE_ITEM_MISSING | alarm | the armed plan's `night-results/<plan>` branch exists (ls-remote), was first seen more than 30 min ago, and no close item exists |
 | REFUSED_ITEM / FAULT_ITEM | alarm | a non-lead item from the last 72 h is REFUSED/REFUSAL or FAULT/FAILED/STRANDED/NEVER MEASURED and no later lead item exists |
@@ -52,6 +53,15 @@ DEFAULT_CONFIG = {
     "exempt": [],
 }
 
+POINTER_OVERDUE_GRACE_S = 300
+
+
+@dataclass(frozen=True)
+class CurrentPointer:
+    item: str | None
+    deadline: float | None
+    armed_span: tuple[float, float] | None = None
+
 
 @dataclass
 class Proc:
@@ -78,6 +88,7 @@ class Snapshot:
     source_failures: dict = field(default_factory=dict)
     self_pid: int | None = None
     run_state_stale: bool = False
+    current_pointer: CurrentPointer | None = None
 
 
 RUN_STATE_KEYS = ("arm_missing:", "session_overdue:", "close_missing:", "item:", "mbp_idle", "session_gap:")
@@ -88,6 +99,8 @@ def held_prefixes(snap: Snapshot) -> tuple:
     held = []
     if snap.run_state is None:
         held += list(RUN_STATE_KEYS)
+    if snap.current_pointer is None:
+        held.append("pointer_overdue:")
     if snap.ci_runs is None:
         held.append("ci:")
     if snap.processes is None:
@@ -116,6 +129,21 @@ def iso_epoch(text: str | None) -> float | None:
 
 
 # --- RUN_STATE and notices -------------------------------------------------
+
+def pointer_overdue(snap: Snapshot, _config: dict | None = None) -> list[Alarm]:
+    pointer = snap.current_pointer
+    if pointer is None or pointer.item is None or pointer.deadline is None:
+        return []
+    if snap.now <= pointer.deadline + POINTER_OVERDUE_GRACE_S:
+        return []
+    if pointer.armed_span is not None and pointer.armed_span[0] <= snap.now <= pointer.armed_span[1]:
+        return []
+    deadline = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(pointer.deadline))
+    message = f"Item {pointer.item} is still current on main more than 300 seconds past its {deadline} deadline."
+    # Actions owns issue writes for this detector so the Air and Actions cannot race to create one.
+    return [Alarm(f"pointer_overdue:{pointer.item}", "POINTER_OVERDUE", "alarm", message,
+                  repeat=False, public=message, issue_on_air=False)]
+
 
 def arm_missing(snap: Snapshot, config: dict) -> list[Alarm]:
     rs = snap.run_state
@@ -453,7 +481,7 @@ def source_failures(snap: Snapshot, config: dict) -> list[Alarm]:
     return out
 
 
-DETECTORS = (arm_missing, session_checks, refused_items, mbp_idle, session_gap,
+DETECTORS = (arm_missing, pointer_overdue, session_checks, refused_items, mbp_idle, session_gap,
              ledger_checks, local_jobs, ci_runs, source_failures)
 
 

@@ -16,6 +16,7 @@ Dedupe rules, per alarm key:
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 import json
 import os
@@ -44,6 +45,7 @@ class Alarm:
     profile_pid: int | None = None
     stage: str | None = None
     public: str = ""  # L3: the only alarm text an issue may carry (no argv, cwd, paths, host, user)
+    issue_on_air: bool = True
 
     def line(self) -> str:
         return f"{self.severity.upper()} {self.code} {self.summary}"
@@ -100,7 +102,7 @@ def plan(alarms: list[Alarm], state: dict, now: float, repeat_s=None, issue_repe
             continue
         seen.add(alarm.key)
         rec = records.get(alarm.key)
-        wants_issue = alarm.severity == "alarm"
+        wants_issue = alarm.severity == "alarm" and alarm.issue_on_air
         if rec is None:
             rec = records[alarm.key] = {"code": alarm.code, "severity": alarm.severity, "first_s": now,
                                         "last_sent_s": now, "last_issue_s": now if wants_issue else None,
@@ -235,6 +237,11 @@ class IssueChannel:
         """L3: the repository is public. The issue carries the code, key, stage and the detector's
         public line (budget and elapsed time) only; argv, cwd, detail and host stay local."""
         stamp = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(now))
+        marker = f"<!-- {KEY_MARKER} {alarm.key} -->\n"
+        if alarm.code == "POINTER_OVERDUE":
+            return (f"**{alarm.code}** at {stamp}\n\n{public_text(alarm)}\n\n"
+                    "Raised by the scheduled pointer deadline workflow. This issue is resolved "
+                    "when the current pointer no longer meets the alarm condition.\n\n" + marker)
         stage = f", stage `{alarm.stage}`" if alarm.stage else ""
         return (f"**{alarm.code}** ({alarm.severity}{stage}) at {stamp}\n\n{public_text(alarm)}\n\n"
                 f"Alarm key `{alarm.key}`. Full detail is in the Air's local `ledger/alarms.jsonl`"
@@ -242,7 +249,7 @@ class IssueChannel:
                 "Raised by the non-agent Air pipeline watcher (RL-127 terms 6-8, "
                 "`scripts/pipeline_watch.py`). It posts at most once per alarm key per 6 h "
                 "and closes this issue when the condition clears.\n\n"
-                + f"<!-- {KEY_MARKER} {alarm.key} -->\n")
+                + marker)
 
     def raise_or_comment(self, alarm: Alarm, record: dict, now: float) -> bool:
         number = record.get("issue") or self.open_issues().get(alarm.key)
@@ -253,6 +260,9 @@ class IssueChannel:
                 record["issue"] = int(number)
                 return True
             record["issue"] = None
+        return self.create(alarm, record, now)
+
+    def create(self, alarm: Alarm, record: dict, now: float) -> bool:
         title = f"[pipeline-alarm] {alarm.code}: {public_text(alarm)}"[:200]
         rc, out, _ = self.runner([self.gh, "issue", "create", "--repo", self.repo, "--label", ISSUE_LABEL,
                                   "--title", title, "--body", self.body(alarm, now)], timeout=60)
@@ -261,6 +271,45 @@ class IssueChannel:
         match = re.search(r"/issues/(\d+)", out or "")
         record["issue"] = int(match.group(1)) if match else None
         return True
+
+    def sync_pointer(self, observe: Callable[[], tuple[Alarm | None, float]]) -> bool:
+        """Reconcile pointer issues using GitHub as the workflow's persistent dedupe state."""
+        rc, out, _ = self.runner(
+            [self.gh, "api", "--method", "GET", f"repos/{self.repo}/issues", "--paginate", "--slurp",
+             "-f", "state=all", "-f", f"labels={ISSUE_LABEL}", "-F", "per_page=100"],
+            timeout=60,
+        )
+        if rc != 0:
+            return False
+        try:
+            pages = json.loads(out)
+            if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
+                return False
+            pointer_issues = []
+            for page in pages:
+                for row in page:
+                    if "pull_request" in row:
+                        continue
+                    marker = re.search(
+                        rf"^<!-- {KEY_MARKER} (pointer_overdue:[1-9][0-9]*[a-z]?) -->$",
+                        row.get("body") or "", flags=re.MULTILINE,
+                    )
+                    if marker:
+                        pointer_issues.append((marker[1], int(row["number"]), row["state"]))
+        except (ValueError, TypeError, AttributeError, KeyError):
+            return False
+
+        # List all pages before reading main so a slow issue lookup cannot
+        # leave the decision tied to a superseded pointer.
+        alarm, now = observe()
+        active_key = alarm.key if alarm else None
+        ok = True
+        if alarm and not any(key == active_key for key, _, _ in pointer_issues):
+            ok = self.create(alarm, {}, now)
+        for key, number, state in pointer_issues:
+            if state == "open" and key != active_key:
+                ok = self.resolve(key, {"issue": number}, now) and ok
+        return ok
 
     def resolve(self, key: str, record: dict, now: float) -> bool:
         number = record.get("issue")

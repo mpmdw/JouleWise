@@ -1,8 +1,8 @@
 """Snapshot gathering for the pipeline watcher, and over-budget profiles.
 
 Sources, all through an injectable `runner(argv, timeout) -> (rc, stdout, stderr)`:
-- origin/main RUN_STATE.md: `git fetch` into the private ref `refs/pipeline-watch/main`
-  (no working-tree change), then `git show`.
+- origin/main RUN_STATE.md and docs/process/CURRENT.json: `git fetch` into
+  separate private refs under `refs/pipeline-watch/`, then `git show`.
 - directive-notice issues and in-progress CI runs: `gh`.
 - the armed plan's results branch: `git ls-remote` (names only, never contents).
 - the local process table: `ps`.
@@ -24,13 +24,15 @@ import time
 
 from joulewise.pipeline_time import ledger
 from joulewise.pipeline_time.alarms import default_runner
-from joulewise.pipeline_time.detect import Proc, Snapshot
+from joulewise.pipeline_time.detect import CurrentPointer, Proc, Snapshot
 
 LEDGER_DIR = Path("/Volumes/JW-EXT/ledger")
 PRIVATE_REF = "refs/pipeline-watch/main"
+CURRENT_PATH = "docs/process/CURRENT.json"
+POINTER_REF = "refs/pipeline-watch/pointer-main"
 
 
-def fetch_argv(repo) -> list[str]:
+def fetch_argv(repo, ref=PRIVATE_REF) -> list[str]:
     """Fetch origin main into the private ref only (F1).
 
     `--refmap=` turns off git's opportunistic update of refs/remotes/origin/main, so the
@@ -38,7 +40,9 @@ def fetch_argv(repo) -> list[str]:
     leaves FETCH_HEAD alone. The only shared writes are the private ref and new objects.
     """
     return ["git", "-C", str(repo), "-c", "maintenance.auto=false", "-c", "gc.auto=0", "fetch", "--quiet",
-            "--no-tags", "--refmap=", "--no-write-fetch-head", "origin", f"+refs/heads/main:{PRIVATE_REF}"]
+            "--no-tags", "--refmap=", "--no-write-fetch-head", "origin", f"+refs/heads/main:{ref}"]
+
+
 ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
 
 # --- RL-128 status probe: DISABLED until its calibration gate passes ---------------------
@@ -115,6 +119,38 @@ PS_ARGV = ["/bin/ps", "-Ao", "pid=,ppid=,etime=,time=,command=", "-ww"]
 
 # --- the snapshot ------------------------------------------------------------------------
 
+def parse_current_pointer(text: str) -> CurrentPointer:
+    data = json.loads(text)
+    if not isinstance(data, dict) or data.get("schema") != "joulewise.current_pointer.v2":
+        raise ValueError("invalid CURRENT.json schema")
+    item, wait, armed = (data[key] for key in ("source_item", "wait", "armed"))
+    if item is None and wait is None and armed is None:
+        return CurrentPointer(None, None)
+    if not isinstance(item, str) or not re.fullmatch(r"[1-9][0-9]*[a-z]?", item):
+        raise ValueError("invalid pointer item")
+    if not isinstance(wait, dict):
+        raise ValueError("invalid pointer wait")
+
+    def epoch(value):
+        # CURRENT.json dates are limited to 2026-01-01 through 2030-01-01 UTC.
+        if type(value) not in (int, float) or not 1767225600 <= value <= 1893456000:
+            raise ValueError("invalid pointer epoch")
+        return value
+
+    deadline = wait["deadline_epoch_s"]
+    if deadline is not None:
+        deadline = epoch(deadline)
+    span = None
+    if armed is not None:
+        if not isinstance(armed, dict):
+            raise ValueError("invalid pointer arm")
+        t0, latest_end = epoch(armed["t0_epoch_s"]), epoch(armed["latest_end_epoch_s"])
+        if deadline is None or not t0 < latest_end <= deadline:
+            raise ValueError("invalid pointer span")
+        span = (t0, latest_end)
+    return CurrentPointer(item, deadline, span)
+
+
 def read_queue(path: Path) -> list[dict]:
     try:
         data = json.loads(Path(path).read_text())
@@ -126,7 +162,8 @@ def read_queue(path: Path) -> list[dict]:
 
 def gather(repo: Path, config: dict, state: dict, now: float | None = None, runner=default_runner,
            ledger_file: Path | None = None, queue_file: Path | None = None,
-           run_state_text: str | None = None, offline: bool = False) -> Snapshot:
+           run_state_text: str | None = None, offline: bool = False,
+           current_pointer_text: str | None = None) -> Snapshot:
     """Collect one snapshot. Failures count per source in `state['sources']`; nothing raises."""
     now = time.time() if now is None else now
     failures = state.setdefault("sources", {})
@@ -142,8 +179,7 @@ def gather(repo: Path, config: dict, state: dict, now: float | None = None, runn
     text = run_state_text
     if text is None and not offline:
         fetched, _, _ = runner(fetch_argv(repo), timeout=90)
-        # F3: a failed or stalled fetch still reads the last fetched copy (stale by a few polls at
-        # most), so RUN_STATE alarms are never resolved by an empty read. The failure still counts.
+        # F3: RUN_STATE still reads the last fetched copy on a failed fetch.
         rc, out, _ = runner(["git", "-C", str(repo), "show", f"{PRIVATE_REF}:RUN_STATE.md"], timeout=60)
         text = out if rc == 0 and out else None
         snap.run_state_stale = fetched != 0 and text is not None
@@ -190,6 +226,22 @@ def gather(repo: Path, config: dict, state: dict, now: float | None = None, runn
 
     snap.ledger_rows = ledger.read_ledger(ledger_file)
     snap.mbp_queue = read_queue(queue_file or LEDGER_DIR / "mbp-queue.json")
+
+    # Re-read main after the slower sources. A successor can land while GitHub
+    # or the process table is being checked.
+    if current_pointer_text is None and not offline:
+        fetched, _, _ = runner(fetch_argv(repo, POINTER_REF), timeout=30)
+        if fetched == 0:
+            rc, out, _ = runner(["git", "-C", str(repo), "show", f"{POINTER_REF}:{CURRENT_PATH}"], timeout=10)
+            if rc == 0:
+                current_pointer_text = out
+    if current_pointer_text is not None:
+        try:
+            snap.current_pointer = parse_current_pointer(current_pointer_text)
+        except (ValueError, KeyError):
+            pass
+    if not offline:
+        (ok if snap.current_pointer is not None else failed)("current_pointer")
     snap.source_failures = {k: v for k, v in failures.items() if v}
     return snap
 
