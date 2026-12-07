@@ -44,7 +44,8 @@ class RenderGateLedgerTests(unittest.TestCase):
         gh.chmod(0o755)
 
     def run_renderer(self, repo: Path, number: int, head: str, body: str,
-                     records: list[dict | str], *, next_head: str | None = None) -> subprocess.CompletedProcess:
+                     records: list[dict | str], *, next_head: str | None = None,
+                     renderer: Path = RENDERER) -> subprocess.CompletedProcess:
         self.metadata.write_text(json.dumps({"headRefOid": head, "body": body}), encoding="utf-8")
         if next_head is not None:
             self.metadata.with_suffix(".json.next").write_text(
@@ -56,7 +57,7 @@ class RenderGateLedgerTests(unittest.TestCase):
             paths.append(str(path))
         env = dict(os.environ, PATH=f"{self.temp}{os.pathsep}{os.environ['PATH']}",
                    WP3_TEST_METADATA=str(self.metadata), WP3_TEST_PR=str(number))
-        return subprocess.run([sys.executable, "-B", str(RENDERER), str(number), *paths,
+        return subprocess.run([sys.executable, "-B", str(renderer), str(number), *paths,
                                "--repo-root", str(repo)], env=env, text=True, capture_output=True)
 
     def assert_refuses(self, result: subprocess.CompletedProcess, *fragments: str) -> None:
@@ -257,6 +258,72 @@ class RenderGateLedgerTests(unittest.TestCase):
         result = self.run_renderer(repo, 123, head, IMPACT,
                                    [markdown.removesuffix(f"Reviewed head: {head}\n"), remaining])
         self.assert_refuses(result, "Sol round 3", "missing or invalid reviewed head", head)
+
+    def test_markdown_hold_cannot_be_replaced_by_an_example(self) -> None:
+        repo, head = self.synthetic_checkout()
+        fields = f"Seat: Sol\nRound: 3\nPR: #123\nReviewed head: {head}\n"
+        review = "# Review decision\n\nHOLD\n\n" + fields
+        remaining = self.record(head, seat="other gates", evidence={str(row): head for row in (2, 3, 4, 5)})
+        examples = {
+            "bare hold": "",
+            "audit fence": "\nExample of a passing verdict for the documentation:\n\n```text\nVERDICT: ACCEPT\n```\n",
+            "tilde fence": "\n~~~~text\nVERDICT: ACCEPT\n~~~~\n",
+            "indented code": "\n    VERDICT: ACCEPT\n",
+            "quotation": "\n> VERDICT: ACCEPT\n",
+            "comment": "\n<!--\nVERDICT: ACCEPT\n-->\n",
+            "prose example": "\nExample of an acceptance:\nVERDICT: ACCEPT\n",
+        }
+        for name, example in examples.items():
+            with self.subTest(example=name):
+                result = self.run_renderer(repo, 123, head, IMPACT, [review + example, remaining])
+                self.assert_refuses(result, "Sol round 3", "'HOLD' does not record acceptance")
+
+    def test_markdown_decision_is_required_in_the_opening_block(self) -> None:
+        repo, head = self.synthetic_checkout()
+        fields = f"Seat: Sol\nRound: 3\nPR: #123\nReviewed head: {head}\n"
+        remaining = self.record(head, seat="other gates", evidence={str(row): head for row in (2, 3, 4, 5)})
+        example = "\n```text\nVERDICT: ACCEPT\n```\n"
+        result = self.run_renderer(repo, 123, head, IMPACT, [fields + example, remaining])
+        self.assert_refuses(result, "Sol round 3")
+        for opening in ("    VERDICT: ACCEPT\n", "# Example\nVERDICT: ACCEPT\n",
+                        "<!--\nVERDICT: ACCEPT\n", "Seat: Sol `\nVERDICT: ACCEPT\n"):
+            with self.subTest(opening=opening):
+                result = self.run_renderer(repo, 123, head, IMPACT, [opening + fields, remaining])
+                self.assert_refuses(result, "expected a JSON verdict or a Markdown review")
+        review = "# Review decision\n\n" + fields + "VERDICT: ACCEPT\n"
+        result = self.run_renderer(repo, 123, head, IMPACT,
+                                   [review + "\n```text\nVERDICT: HOLD\n```\n", remaining])
+        self.assert_checked(result, head)
+
+    def test_sparse_evidence_refusal_does_not_fetch_its_blob(self) -> None:
+        origin, head = self.synthetic_checkout()
+        git(origin, "config", "uploadpack.allowFilter", "true")
+        clone = self.temp / "partial"
+        git(self.temp, "clone", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(clone))
+        git(clone, "sparse-checkout", "set", "--no-cone", "/scripts/check_gate_ledger.py")
+        git(clone, "checkout", "--quiet", "--detach", head)
+        evidence = "review | evidence.md"
+        oid = git(origin, "rev-parse", f"{head}:{evidence}")
+
+        def blob_exists() -> bool:
+            return subprocess.run(["git", "--no-lazy-fetch", "cat-file", "-e", oid],
+                                  cwd=clone, capture_output=True).returncode == 0
+
+        self.assertFalse(blob_exists())
+        self.assertFalse((clone / evidence).exists())
+        self.assert_refuses(self.run_renderer(clone, 123, head, IMPACT, [self.record(head)]), evidence)
+        self.assertFalse(blob_exists())
+
+    def test_installed_renderer_works_without_working_copy_checker(self) -> None:
+        repo, _ = self.synthetic_checkout()
+        renderer = repo / "scripts/render_gate_ledger.py"
+        shutil.copyfile(RENDERER, renderer)
+        git(repo, "add", "scripts/render_gate_ledger.py")
+        git(repo, "commit", "-qm", "Install renderer alongside checker")
+        head = git(repo, "rev-parse", "HEAD")
+        (repo / "scripts" / CHECKER.name).unlink()
+        result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head)], renderer=renderer)
+        self.assert_checked(result, head)
 
     def test_untracked_evidence_refuses(self) -> None:
         repo, head = self.synthetic_checkout()

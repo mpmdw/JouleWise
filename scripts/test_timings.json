@@ -19,7 +19,7 @@
   "_local_observation_2026_12_04_fill_check_b6_pending": "tests.test_fill_check_b6_pending (PR #998 round 4) uses the median of five local Python 3.13 unittest runs (0.018 to 0.023 s). Its four tests parse the checker's source and the manuscript; nothing else is read. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_ctl_writer_contract": "One local Python 3.13 unittest run on the MacBook Air under utility task policy. Five synthetic tests took 49.879 s. This is a shard scheduling hint.",
   "_hosted_observation_2026_12_05_n1_edge_inputs": "GitHub-hosted Python 3.13 observed 0.008 s for tests.test_n1_edge_inputs in CI run 47515867793, job 145675838863. The measured module weight replaces the temporary exemption.",
-  "_local_observation_2026_12_07_render_gate_ledger": "After WP3 audit round 1, Python 3.13 unittest on the MacBook Air ran all 18 renderer tests in 6.317 s on 2026-12-07. This is a shard scheduling hint.",
+  "_local_observation_2026_12_07_render_gate_ledger": "After WP3 audit round 2, Python 3.13 unittest on the MacBook Air ran all 22 renderer tests in 8.341 s on 2026-12-07. This is a shard scheduling hint.",
   "exclusive_modules": {
     "tests.test_calibration_exits": {
       "seconds": 820.019,
@@ -776,7 +776,7 @@
     "tests.test_reduce": 503.259,
     "tests.test_rehearse_t0_unattended": 1.16,
     "tests.test_reissue_calibration_acceptance": 0.068,
-    "tests.test_render_gate_ledger": 6.317,
+    "tests.test_render_gate_ledger": 8.341,
     "tests.test_render_results_fills": 0.924,
     "tests.test_render_results_fills_live": 0.706,
     "tests.test_repin": 4.166,
