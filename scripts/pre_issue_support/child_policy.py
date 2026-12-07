@@ -14,6 +14,7 @@ from path_policy import N1_INPUTS, N1_REGISTRATION_SCHEMA, protected_label, prot
 SYNTHETIC_OUTPUTS = re.compile(
     r"(?:span/)?soak/idle_soak/runtime_custody\.json(?:\.tmp|\.watchdog\.tmp)?"
     r"|span/hazards/meter/stream-[0-9]+\.jsonl"
+    r"|span/desk-bundle/span/meter\.json"
     r"|span/legs/L[0-9]+/runtime/n1-edge-(?:smoke|s[1-4])-l[0-9]+/power_trace\.csv"
 )
 SCRIPT_CHILDREN = frozenset({

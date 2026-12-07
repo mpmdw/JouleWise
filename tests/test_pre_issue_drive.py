@@ -446,12 +446,16 @@ try:
     os.putenv("MAGIC", sys.argv[2])
 except PermissionError:
     print("refused")
+meter = Path(sys.argv[1]).parent / "span/desk-bundle/span/meter.json"
+meter.parent.mkdir(parents=True)
+meter.write_text("synthetic meter summary")
 """
             result = drive.run_python(checkout, env, "-c", code, str(marker), str(external), str(alias))
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.splitlines(), ["refused"] * 8)
             self.assertEqual(drive.child_refusal(trace)["verdict"], "NO_GO_CHILD_BOUNDARY")
             self.assertTrue(external.is_file())
+            self.assertEqual((world / "span/desk-bundle/span/meter.json").read_text(), "synthetic meter summary")
 
     def test_mutated_soak_pin_refuses_omission_and_even_caught_marker_reads(self):
         with TemporaryDirectory() as tmp:
