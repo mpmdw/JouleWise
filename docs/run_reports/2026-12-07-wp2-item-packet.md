@@ -23,10 +23,22 @@ The lead publishes through `scripts/run_state_add.py`.
 item 753 at the pinned commit. The output is marked as a historical replay
 and grants no authority to run a step. Issuance requires the source bytes.
 
-Verification used a private TMPDIR and one unittest process.
-`python3.13 -B -m unittest tests.test_render_item_packet tests.test_gen_current tests.test_run_state_items`
-passed all 101 tests across the renderer and the two parser modules. The focused scope followed
-the dispatch's local testing limit. The draft PR is the hosted CI record.
+Verification used a private TMPDIR and one unittest process. The first hosted
+quick run flagged the standalone renderer test module because it had no
+timing-map entry. The renderer tests now live in the existing typed-item
+suite. The focused run passed 101 tests.
+
+```sh
+python3.13 -B -m unittest tests.test_run_state_items tests.test_gen_current
+```
+
+An attempted local run of the shard timing test triggered whole-suite import
+discovery and hit permission denials on archive path existence checks. No
+restricted contents were returned. The replacement check used only the
+discovered module paths and the timing map. All 565 module paths had coverage.
+
+The focused scope followed the dispatch's local testing limit. The draft PR
+is the hosted CI record.
 
 The 751 abbreviation and a one-digit change to the full digest refused with
 empty stdout. The 754 transcription replay rendered without a deadline.
