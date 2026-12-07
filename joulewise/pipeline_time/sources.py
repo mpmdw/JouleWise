@@ -41,6 +41,8 @@ def fetch_argv(repo, ref=PRIVATE_REF) -> list[str]:
     """
     return ["git", "-C", str(repo), "-c", "maintenance.auto=false", "-c", "gc.auto=0", "fetch", "--quiet",
             "--no-tags", "--refmap=", "--no-write-fetch-head", "origin", f"+refs/heads/main:{ref}"]
+
+
 ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
 
 # --- RL-128 status probe: DISABLED until its calibration gate passes ---------------------
