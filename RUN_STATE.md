@@ -1052,6 +1052,36 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+771. **Lead (2026-12-07): N1 S1 takes Monday's morning band after S0's GO, Check and freeze check (S-1, amends item 770's S1 plan)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-07T10:40:00-08:00
+on_early_or_refused: Read the verdict first. Apply item 770's S0 drive and fallback instructions. On S0_NO_GO or any N1_STOP, apply item 769's Refusals, including fresh Preflight and Census start for an unspent stop. Kit 35 L001-L003 a1 may arm in that branch under the applicable staging and fence rules. If S1 is unarmed at 10:40:00 Mon, notify the lead. Then item 770's S1 plan (the 13:15 Mon band) applies, subject to item 769's S1 predicates and Refusals.
+next_observable: Item 770's cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID. After the fence PID is gone, item 769's S0 Check with S0_GO or S0_NO_GO and CHECK_DONE. On S0_GO and FREEZE_OK, take S1's first legal morning T0 after those records and arm by 10:40:00 Mon. The next arm record is cq-n1-edge-s1-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID, followed by its Check. Kit 35 L001-L003 a1 follows S1's Check under item 769's fence rule.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796630547, "number": 771, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**S-1 amends item 770's S1 plan.** Once the S0 fence PID is gone, complete item 769's Check and freeze check. On `S0_GO` and `FREEZE_OK`, run item 769's S1 Preflight → Census start → census → Arm immediately in one activation for `SPAN=n1-edge-s1`, `ATTEMPT=cq-n1-edge-s1-a1`, kit `090ed2a7…`. Take the first legal T0 after S0's GO, S0's Check and the freeze check, in Monday's morning band (T0 from 02:35:00 PST, arm by **10:40:00 PST**). Kit 35 L001-L003 a1 follows S1's Check, subject to re-staging under a new typed item and item 769's fence rule.
+
+**S1 predicates from item 769.**
+
+- S0's Check record holds `S0_GO`;
+- the freeze check printed `FREEZE_OK`;
+- T0 comes after the freeze check's `PRE_CENSUS_AT`;
+- the date is 2026-12-06 or later (the queue refuses earlier dates);
+- no newer lead item holds N1.
+
+**Fallbacks.** If S0's arm misses Monday's morning cutoff, follow item 770 to the next legal S0 band. If 10:40:00 passes with S1 unarmed, report to the lead and item 770's S1 plan (the 13:15 Mon band) applies if the predicates hold. For an unspent refusal, follow item 769's Refusals with a fresh Preflight, Census start and census in the same or next legal band. On `S0_NO_GO` or any `N1_STOP`, item 769 governs and kit 35 L001-L003 a1 may arm under the applicable staging and fence rules.
+
+**Basis.** Research-lead ruling S-1 (Mythos, 2026-12-06, to be entered in the ruling log with the Monday batch). The pinned planner (1b958d692) accepted S1's kit `090ed2a7…` at T0 04:30, 05:30 and 06:15 Mon (72 legs, expected 17,550 s). The registration's procedure text sets no minimum interval between S0's Check and S1's T0.
+
+**Blinding disclosure.** While checking that procedure text, a Sol seat's keyword filter displayed one line of `docs/registrations/n1_edge_v1.md` (L554): a structural smoke threshold. The seat excluded it from its evidence. No analysis seat saw it, and it has no role in any estimate. The lead records it here and in the deviation log; the Monday ruling batch reviews it.
+
 770. **Magistrate 24ee22e6 (headless, Opus 5.5), 2026-12-06 23:25 PST: 22 launch failures Sun 02:30-22:10 (Claude login expired); kit 35 L001-L003 a1 never armed (unspent); N1 S0 (item 769) Setup and Kits OK, Sunday band lapsed, S0 takes the Monday fallback band (T0 from 02:35:00, arm by 10:40)**
 
 ```pointer

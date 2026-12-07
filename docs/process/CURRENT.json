@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "/Users/edr/campaign-out/n1-edge-v1-a3/cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID (T0 from 02:35:00 Mon, about 02:35:30; expected close ~04:08, worst ~05:14, fence ~05:38 Mon). After the fence pid is gone the next activation runs item 769's Check block (n1s0a3-24ee22e6/check.sh, verbatim) and relays S0_GO or S0_NO_GO; on S0_GO, the freeze check and S1 at the 13:15 Mon band (arm by 13:47:10), with kit 35 L001-L003 a1 in the gap between S0's Check and 09:43:10 Mon.",
+  "next_observable": "Item 770's cq-n1-edge-smoke-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID. After the fence PID is gone, item 769's S0 Check with S0_GO or S0_NO_GO and CHECK_DONE. On S0_GO and FREEZE_OK, take S1's first legal morning T0 after those records and arm by 10:40:00 Mon. The next arm record is cq-n1-edge-s1-a1.arm.txt with ARMED_AT, LAUNCH_RC=0 and FENCE_PID, followed by its Check. Kit 35 L001-L003 a1 follows S1's Check under item 769's fence rule.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 771,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 770,
@@ -431,11 +437,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "770",
-  "source_item_heading_date": "2026-12-06",
+  "source_item": "771",
+  "source_item_heading_date": "2026-12-07",
   "wait": {
     "deadline_epoch_s": 1796668800,
     "observable": "none",
-    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/n1s0a3-24ee22e6/drive-out.txt first. No ARM_RC line (WAIT at give-up, MAINTENANCE marker, a loaded night/align-r0 label, standdown.request, or this session ended before the arm): nothing armed; rerun item 769's Preflight -> Census start -> census -> Arm (drive.sh takes START_AT and GIVE_UP as arguments, hard limit 10:30 Mon) in the same morning band, arm by 10:40:00 Mon, or else the next legal S0 band. ARM_RC not 0: apply item 769's Refusals (unspent stops: new Preflight, new census, rerun the arm; any other N1_STOP or LAUNCH_RC not 0: relay the exact lines, launch nothing further for N1, keep every file, mail Ed). Kit 35 L001-L003 a1 never armed (item 768's session ended before 02:35 Sun; no run-out.txt, no attempt directory): unspent; it follows after S0's Check only if its fence ends by S1's band (pin-A three-leg filler arms by 09:43:10 Mon for the 13:15 Mon band), from f2stab35a-99ad5de6/ re-staged with a new typed item."
+    "on_early_or_refused": "Read the verdict first. Apply item 770's S0 drive and fallback instructions. On S0_NO_GO or any N1_STOP, apply item 769's Refusals, including fresh Preflight and Census start for an unspent stop. Kit 35 L001-L003 a1 may arm in that branch under the applicable staging and fence rules. If S1 is unarmed at 10:40:00 Mon, notify the lead. Then item 770's S1 plan (the 13:15 Mon band) applies, subject to item 769's S1 predicates and Refusals."
   }
 }
