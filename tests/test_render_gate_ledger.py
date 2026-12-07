@@ -1,0 +1,221 @@
+"""CLI and historical replay tests for the gate ledger renderer."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from tests.git_fixture import init_git_fixture
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RENDERER = ROOT / "scripts" / "render_gate_ledger.py"
+CHECKER = ROOT / "scripts" / "check_gate_ledger.py"
+REPLAYS = json.loads((ROOT / "tests/fixtures/gate_ledger_replays.json").read_text(encoding="utf-8"))
+IMPACT = "\n".join(f"({label}) Impact: No" for label in ("i", "ii", "iii", "iv", "v", "vi"))
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, text=True, capture_output=True,
+                          check=True).stdout.strip()
+
+
+class RenderGateLedgerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.metadata = self.temp / "pr.json"
+        gh = self.temp / "gh"
+        gh.write_text(
+            '#!/bin/sh\n'
+            'test "$#" -eq 5 && test "$1 $2 $4 $5" = "pr view --json headRefOid,body" '
+            '&& test "$3" = "$WP3_TEST_PR" || exit 9\n'
+            'cat "$WP3_TEST_METADATA"\n'
+            'if test -f "$WP3_TEST_METADATA.next"; then\n'
+            '  mv "$WP3_TEST_METADATA.next" "$WP3_TEST_METADATA"\n'
+            'fi\n',
+            encoding="utf-8",
+        )
+        gh.chmod(0o755)
+
+    def run_renderer(self, repo: Path, number: int, head: str, body: str,
+                     records: list[dict | str], *, next_head: str | None = None) -> subprocess.CompletedProcess:
+        self.metadata.write_text(json.dumps({"headRefOid": head, "body": body}), encoding="utf-8")
+        if next_head is not None:
+            self.metadata.with_suffix(".json.next").write_text(
+                json.dumps({"headRefOid": next_head, "body": body}), encoding="utf-8")
+        paths = []
+        for index, record in enumerate(records):
+            path = self.temp / f"verdict-{index}.json"
+            path.write_text(record if isinstance(record, str) else json.dumps(record), encoding="utf-8")
+            paths.append(str(path))
+        env = dict(os.environ, PATH=f"{self.temp}{os.pathsep}{os.environ['PATH']}",
+                   WP3_TEST_METADATA=str(self.metadata), WP3_TEST_PR=str(number))
+        return subprocess.run([sys.executable, "-B", str(RENDERER), str(number), *paths,
+                               "--repo-root", str(repo)], env=env, text=True, capture_output=True)
+
+    def assert_refuses(self, result: subprocess.CompletedProcess, *fragments: str) -> None:
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        for fragment in fragments:
+            self.assertIn(fragment, result.stderr)
+
+    def historical_checkout(self, head: str) -> Path:
+        exists = subprocess.run(["git", "cat-file", "-e", f"{head}^{{commit}}"], cwd=ROOT,
+                                capture_output=True)
+        if exists.returncode:
+            self.skipTest(f"historical PR head {head} is absent in this clone")
+        repo = self.temp / head
+        repo.mkdir()
+        init_git_fixture(repo, "-q")
+        objects = git(ROOT, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+        (repo / ".git/objects/info/alternates").write_text(objects + "\n", encoding="utf-8")
+        git(repo, "sparse-checkout", "set", "--no-cone", "/scripts/check_gate_ledger.py")
+        git(repo, "checkout", "--quiet", "--detach", head)
+        self.assertEqual(git(repo, "rev-parse", "HEAD"), head)
+        return repo
+
+    def synthetic_checkout(self) -> tuple[Path, str]:
+        repo = self.temp / "repo"
+        (repo / "scripts").mkdir(parents=True)
+        shutil.copyfile(CHECKER, repo / "scripts" / CHECKER.name)
+        (repo / "review | evidence.md").write_text("Synthetic evidence\n", encoding="utf-8")
+        init_git_fixture(repo, "-q")
+        git(repo, "config", "user.email", "tests@joulewise.invalid")
+        git(repo, "config", "user.name", "JouleWise tests")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "gate ledger fixture")
+        return repo, git(repo, "rev-parse", "HEAD")
+
+    @staticmethod
+    def record(head: str, **overrides: object) -> dict:
+        return dict({"pr": 123, "seat": "synthetic seat", "round": 2, "head_sha": head,
+                     "verdict": "ACCEPT", "evidence": {"1": "review | evidence.md", "2": head,
+                                                        "3": head, "4": head, "5": head}}, **overrides)
+
+    def assert_checked(self, result: subprocess.CompletedProcess, expected_head: str) -> None:
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("gate-ledger: full tier passes (5 rows, Impact statement answered)", result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[:4], ["## Gate ledger", "", "| # | Gate | Evidence |", "| --- | --- | --- |"])
+        self.assertEqual([line.split(" | ")[0] for line in lines[4:]], [f"| {key}" for key in range(1, 6)])
+        self.assertIn(f"| RUN {expected_head}", lines[6])
+
+    def test_1042_refuses_stale_verdict_even_with_current_head_in_body(self) -> None:
+        case = REPLAYS["1042"]
+        result = self.run_renderer(ROOT, 1042, case["headRefOid"], case["body"], case["records"])
+        self.assert_refuses(result, "sol-review-pr1042-1205 round 1", "e04fd0913", case["headRefOid"])
+
+    def test_1045_first_preview_passes_at_recorded_head(self) -> None:
+        case = REPLAYS["1045"]
+        head = case["headRefOid"]
+        result = self.run_renderer(self.historical_checkout(head), 1045, head, case["body"], case["records"])
+        self.assert_checked(result, head)
+
+    def test_1045_changed_head_refuses_all_stale_records(self) -> None:
+        case = REPLAYS["1045"]
+        changed = "c16cfed94a026c468ae4bdb512b559bd7ccd4e58"
+        result = self.run_renderer(ROOT, 1045, changed, case["body"], case["records"])
+        self.assert_refuses(result, "sol-review-n1a3-1206 round 3", "hosted CI round 1",
+                            case["headRefOid"], changed)
+
+    def test_1045_without_round_three_refuses(self) -> None:
+        case = REPLAYS["1045"]
+        result = self.run_renderer(ROOT, 1045, case["headRefOid"], case["body"], case["records"][1:])
+        self.assert_refuses(result, "no recorded verdict evidence for row(s) 1", case["headRefOid"])
+
+    def test_1030_uses_standard_three_column_block(self) -> None:
+        case = REPLAYS["1030"]
+        head = case["headRefOid"]
+        result = self.run_renderer(self.historical_checkout(head), 1030, head, case["body"], case["records"])
+        self.assert_checked(result, head)
+        self.assertTrue(all(line.count("|") == 4 for line in result.stdout.splitlines()[2:]))
+
+    def test_1046_replaces_pass_prose_with_legal_evidence(self) -> None:
+        case = REPLAYS["1046"]
+        head = case["headRefOid"]
+        result = self.run_renderer(self.historical_checkout(head), 1046, head, case["body"], case["records"])
+        self.assert_checked(result, head[:9])
+        self.assertNotIn("PASS:", result.stdout)
+        self.assertIn("| N/A (no measurement, calibration or claim code) |", result.stdout)
+
+    def test_committed_path_with_literal_pipe_passes(self) -> None:
+        repo, head = self.synthetic_checkout()
+        result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head, head_sha=head[:10])])
+        self.assert_checked(result, head)
+        self.assertIn(r"RUN review \| evidence.md", result.stdout)
+
+    def test_preview_preserves_tier_and_impact_below_existing_table(self) -> None:
+        repo, head = self.synthetic_checkout()
+        rows = {"1": "N/A (light tier)", "2": "N/A (docs only)", "3": head,
+                "4": "N/A (light tier)", "5": "N/A (light tier)"}
+        body = f"## Gate ledger\n\n| 1 | Review | NOT-RUN |\n\nTier: light\n\n{IMPACT}\n"
+        result = self.run_renderer(repo, 123, head, body, [self.record(head, evidence=rows)])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("gate-ledger: light tier passes", result.stderr)
+
+    def test_absent_and_ambiguous_recorded_head_refuse(self) -> None:
+        repo, head = self.synthetic_checkout()
+        record = self.record(head)
+        del record["head_sha"]
+        result = self.run_renderer(repo, 123, head, IMPACT, [record])
+        self.assert_refuses(result, "synthetic seat round 2", "missing or invalid reviewed head", head)
+        encoded = json.dumps(self.record(head))
+        conflicting = "f" * 40
+        ambiguous = encoded[:-1] + ', "head_sha": "' + conflicting + '"}'
+        result = self.run_renderer(repo, 123, head, IMPACT, [ambiguous])
+        self.assert_refuses(result, "synthetic seat round 2", "duplicate fields head_sha", head, conflicting)
+
+    def test_new_record_cannot_use_lead_binding_for_a_missing_seat_head(self) -> None:
+        repo, head = self.synthetic_checkout()
+        record = self.record(head, lead_binding=head)
+        del record["head_sha"]
+        result = self.run_renderer(repo, 123, head, IMPACT, [record])
+        self.assert_refuses(result, "synthetic seat round 2", "missing or invalid reviewed head", head)
+
+    def test_hold_and_conflicting_rows_refuse(self) -> None:
+        repo, head = self.synthetic_checkout()
+        for record, message in (
+            (self.record(head, seat="seat B", verdict="HOLD"), "does not record acceptance"),
+            (self.record(head, seat="seat B", evidence={"1": head}), "conflicting evidence for row 1"),
+        ):
+            with self.subTest(message=message):
+                result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head), record])
+                self.assert_refuses(result, "seat B round 2", message)
+
+    def test_checker_refusal_emits_no_block(self) -> None:
+        repo, head = self.synthetic_checkout()
+        result = self.run_renderer(repo, 123, head, "", [self.record(head)])
+        self.assert_refuses(result, "gate-ledger: Impact statement line (i) is missing")
+
+    def test_different_or_dirty_checkout_refuses(self) -> None:
+        repo, head = self.synthetic_checkout()
+        different = "a" * 40
+        result = self.run_renderer(repo, 123, different, IMPACT, [self.record(different)])
+        self.assert_refuses(result, "checkout is at", head, different)
+        (repo / "scripts" / CHECKER.name).write_text("# local edit\n", encoding="utf-8")
+        result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head)])
+        self.assert_refuses(result, "tracked files differ from PR head", head)
+
+    def test_untracked_evidence_refuses(self) -> None:
+        repo, head = self.synthetic_checkout()
+        (repo / "abcdef1").write_text("Untracked evidence\n", encoding="utf-8")
+        record = self.record(head)
+        record["evidence"]["1"] = "abcdef1"
+        result = self.run_renderer(repo, 123, head, IMPACT, [record])
+        self.assert_refuses(result, "evidence file is absent at", head, "abcdef1")
+
+    def test_head_move_during_preview_refuses(self) -> None:
+        repo, head = self.synthetic_checkout()
+        moved = "a" * 40
+        result = self.run_renderer(repo, 123, head, IMPACT, [self.record(head)], next_head=moved)
+        self.assert_refuses(result, "moved from", head, moved)
+
+
+if __name__ == "__main__":
+    unittest.main()
