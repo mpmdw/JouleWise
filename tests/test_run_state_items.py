@@ -6,11 +6,12 @@ from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 from io import StringIO
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts import gen_current, render_item_packet as renderer, run_state_items as items
 from scripts.run_state_add import LEGACY_MARKER, TOP_MARKER, render_item
@@ -307,6 +308,7 @@ class RunStateItemsTests(unittest.TestCase):
 PACKET_SCRIPT = gen_current.ROOT / "scripts/render_item_packet.py"
 DEADLINE = "2026-12-06T22:37:10-08:00"
 COUNTED_DEADLINE = "2026-12-07T13:47:10-08:00"
+N1_QUEUE_EXPIRY = "2026-12-10T11:00:00-08:00"
 N1_CONDITIONS = [
     "predecessor_checked", "predecessor_go", "freeze_ok", "freeze_before_t0",
     "queue_date", "no_newer_hold",
@@ -332,12 +334,14 @@ class RenderItemPacketTests(unittest.TestCase):
             cls.n1_sources[span] = {
                 "kit": cls.source(f"kits-a/{span}-{{sha}}.json", span.encode()),
             }
-            queue_spans.append({"span_id": span, "not_before": earliest, **cls.n1_sources[span]})
+            kit = cls.n1_sources[span]["kit"]
+            queue_spans.append({"span_id": span, "not_before": earliest,
+                                "kit": {**kit, "path": PurePosixPath(kit["path"]).name}})
         cls.shared = {
             "kit_index": cls.source("kits-a.index.json", b"synthetic kit index\n"),
-            "queue": cls.source("kits-a/queue-{sha}.json", json.dumps({"spans": queue_spans}).encode()),
+            "queue": cls.queue_source(queue_spans),
         }
-        cls.source("scripts/cadence_legs_runner.py", b"# Synthetic original launcher\n")
+        cls.original_launcher = cls.source("scripts/cadence_legs_runner.py", b"# Synthetic original launcher\n")
         cls.pack = cls.source("configs/campaigns/bytes-s11-p1/plan_tree.json", b"synthetic plan\n")
         cls.git("add", ".")
         cls.git("commit", "-qm", "Synthetic Git sources")
@@ -345,9 +349,19 @@ class RenderItemPacketTests(unittest.TestCase):
 
         # After this commit the pack is missing and the kit index is a symlink.
         cls.changed_queue = cls.source(cls.shared["queue"]["path"],
-                                       json.dumps({"spans": queue_spans}, indent=2).encode())
+                                       json.dumps({"spans": queue_spans, "expires_at": N1_QUEUE_EXPIRY},
+                                                  indent=2).encode())
         cls.changed_kit = cls.source(cls.n1_sources["n1-edge-s3"]["kit"]["path"], b"changed kit\n")
-        cls.source("scripts/cadence_legs_runner.py", b"# Synthetic replacement launcher\n")
+        cls.replacement_launcher = cls.source("scripts/cadence_legs_runner.py", b"# Synthetic replacement launcher\n")
+        other_kit = cls.source("kits-a/n1-edge-s3-{sha}.json", b"separate generator run\n")
+        other_kit["path"] = PurePosixPath(other_kit["path"]).name
+        cls.other_queue = cls.queue_source([
+            {**row, "kit": other_kit} if row["span_id"] == "n1-edge-s3" else row for row in queue_spans
+        ])
+        cls.early_queue = cls.queue_source(queue_spans, "2026-12-07T11:00:00-08:00")
+        cls.boundary_queue = cls.queue_source(queue_spans, "2026-12-07T13:30:00-08:00")
+        cls.invalid_expiry_queue = cls.queue_source(queue_spans, "2026-12-07T16:00:00")
+        cls.duplicate_span_queue = cls.queue_source([*queue_spans, queue_spans[1]])
         (cls.repo / cls.pack["path"]).unlink()
         index = cls.repo / cls.shared["kit_index"]["path"]
         index.unlink()
@@ -368,6 +382,11 @@ class RenderItemPacketTests(unittest.TestCase):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
         return {"path": path, "sha256": digest}
+
+    @classmethod
+    def queue_source(cls, spans, expires_at=N1_QUEUE_EXPIRY):
+        return cls.source("kits-a/queue-{sha}.json",
+                          json.dumps({"spans": spans, "expires_at": expires_at}).encode())
 
     def n1(self, span="n1-edge-smoke"):
         deadline = DEADLINE if span == "n1-edge-smoke" else COUNTED_DEADLINE
@@ -420,9 +439,19 @@ class RenderItemPacketTests(unittest.TestCase):
 
     def refused(self, packet, reason, mode="issue"):
         result = self.cli(packet, mode)
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 2, result.stderr)
         self.assertEqual(result.stdout, "")
+        self.assertRegex(result.stderr, r"\AREFUSED [^\n]+\n\Z")
         self.assertIn(reason, result.stderr)
+
+    def test_refused_helper_rejects_crashes_with_matching_text(self):
+        traceback = 'Traceback (most recent call last):\n    deadline = pointer["deadline"]\nKeyError: \'deadline\'\n'
+        for status in (1, 2):
+            with self.subTest(status=status), mock.patch.object(
+                self, "cli", return_value=subprocess.CompletedProcess([], status, "", traceback)
+            ):
+                with self.assertRaises(AssertionError):
+                    self.refused({}, "pointer")
 
     def test_754_renders_from_the_pinned_public_attestation(self):
         packet = self.accepted({"runtime_sha256": renderer.HISTORICAL_SHA256}, "replay-754")
@@ -434,10 +463,17 @@ class RenderItemPacketTests(unittest.TestCase):
         self.assertEqual(packet["supersedes"], ["751"])
 
     def test_751_abbreviation_and_full_length_transcription_error_refuse(self):
-        changed = renderer.HISTORICAL_SHA256[:-1] + "d"
-        for digest, error in (("69548008...232", "full SHA-256"), (changed, "SHA-256 mismatch")):
-            with self.subTest(digest=digest):
-                self.refused({"runtime_sha256": digest}, error, "replay-754")
+        digest = renderer.HISTORICAL_SHA256
+        for shortened in ("69548008...232", digest[:63], digest[:8]):
+            with self.subTest(digest=shortened):
+                self.refused({"runtime_sha256": shortened}, "full SHA-256", "replay-754")
+        self.refused({"runtime_sha256": digest[:-1] + "d"}, "SHA-256 mismatch", "replay-754")
+
+    def test_short_hex_issue_digests_refuse(self):
+        for packet, role in ((self.bytes_pack(), "pack_plan"), (self.n1(), "kit_index")):
+            with self.subTest(role=role):
+                packet["digests"][role]["sha256"] = packet["digests"][role]["sha256"][:63]
+                self.refused(packet, f"invalid full SHA-256 for {role}")
 
     def test_764_to_769_reissue_requires_explicit_supersession(self):
         packet = self.n1()
@@ -452,8 +488,12 @@ class RenderItemPacketTests(unittest.TestCase):
         self.assertEqual(rendered["supersedes"], ["764"])
 
     def test_arm_deadline_refuses_one_second_off_or_either_field_alone(self):
-        for arm_by, deadline in ((DEADLINE, "2026-12-06T22:37:11-08:00"),
-                                 (DEADLINE, None), (None, DEADLINE), (None, None)):
+        for arm_by, deadline, reason in (
+            (DEADLINE, "2026-12-06T22:37:11-08:00", "pointer deadline differs from arm_by"),
+            (DEADLINE, None, "supplied together"),
+            (None, DEADLINE, "supplied together"),
+            (None, None, "require arm_by and pointer deadline"),
+        ):
             with self.subTest(arm_by=arm_by, deadline=deadline):
                 packet = self.n1()
                 if arm_by is None:
@@ -462,7 +502,7 @@ class RenderItemPacketTests(unittest.TestCase):
                     packet["pointer"]["deadline"] = deadline
                 else:
                     del packet["pointer"]["deadline"]
-                self.refused(packet, "arm_by")
+                self.refused(packet, reason)
 
     def test_equal_instants_with_different_offsets_pass_the_pointer_parser(self):
         packet = self.n1()
@@ -488,7 +528,8 @@ class RenderItemPacketTests(unittest.TestCase):
         self.assertNotIn("deadline:", rendered["pointer"])
         self.refused({**packet, "arm_by": DEADLINE}, "supplied together")
         self.refused({**packet, "pointer": {"wait": "none", "deadline": DEADLINE}}, "supplied together")
-        self.refused({**packet, "pointer": {"wait": "none", "armed": "synthetic"}}, "pointer")
+        self.refused({**packet, "pointer": {"wait": "none", "armed": "synthetic"}},
+                     "pointer has missing or unrecognized fields")
         self.refused({**packet, "pointer": {"wait": "result_json_exists"}}, "pointer wait")
         n1 = {**self.n1(), "refusal_keys": ["preflight_unspent"]}
         self.accepted(n1)
@@ -502,6 +543,44 @@ class RenderItemPacketTests(unittest.TestCase):
         rendered = self.accepted(packet)
         self.assertIn(f"Execution pin `{self.next_commit}`", rendered["body"])
         self.assertIn(f"`{self.source_commit}:{self.shared['queue']['path']}`", rendered["body"])
+
+    def test_execution_source_overrides_must_also_match_the_pin(self):
+        packet = self.n1()
+        packet["pin"] = self.next_commit
+        for entry in packet["digests"].values():
+            entry["commit"] = self.source_commit
+        packet["digests"]["launcher"] = {**self.original_launcher, "commit": self.source_commit}
+        path = self.original_launcher["path"]
+        self.refused(packet, f"SHA-256 mismatch for launcher at {self.next_commit}:{path}")
+
+        packet["digests"]["launcher"] = self.replacement_launcher.copy()
+        rendered = self.accepted(packet)
+        self.assertIn(f"`{self.next_commit}:{path}`", rendered["body"])
+
+    def test_n1_queue_must_name_the_verified_kit_for_both_packet_kinds(self):
+        packet = self.n1("n1-edge-s3")
+        packet["digests"]["queue"] = {**self.other_queue, "commit": self.next_commit}
+        self.refused(packet, "queue kit differs from the verified kit")
+        packet["kind"] = "capture_free"
+        del packet["arm_by"]
+        del packet["pointer"]["deadline"]
+        self.refused(packet, "queue kit differs from the verified kit")
+
+        packet["digests"]["queue"] = {**self.duplicate_span_queue, "commit": self.next_commit}
+        self.refused(packet, "queue must name exactly one row")
+
+    def test_n1_arm_queue_expiry_is_inclusive_and_requires_an_offset(self):
+        packet = self.n1("n1-edge-s3")
+        packet["digests"]["queue"] = {**self.early_queue, "commit": self.next_commit}
+        self.refused(packet, "arm_by is after the verified N1 queue expiry")
+        packet["digests"]["queue"] = {**self.invalid_expiry_queue, "commit": self.next_commit}
+        self.refused(packet, "invalid verified N1 queue expires_at")
+
+        packet["digests"]["queue"] = {**self.boundary_queue, "commit": self.next_commit}
+        packet["arm_by"] = packet["pointer"]["deadline"] = "2026-12-07T13:30:01-08:00"
+        self.refused(packet, "arm_by is after the verified N1 queue expiry")
+        packet["arm_by"] = packet["pointer"]["deadline"] = "2026-12-07T21:30:00Z"
+        self.accepted(packet)
 
     def test_movable_hex_branch_is_neither_an_execution_nor_a_source_commit(self):
         branch = "a" * 64
@@ -544,6 +623,37 @@ class RenderItemPacketTests(unittest.TestCase):
         packet["arm_by"] = packet["pointer"]["deadline"] = "2026-12-07T21:47:10Z"
         self.accepted(packet)
 
+    def test_n1_operational_band_boundaries(self):
+        for span, band, day, outside, boundary in (
+            ("n1-edge-smoke", "afternoon", "2026-12-06", "22:37:11", "22:37:10"),
+            ("n1-edge-s3", "afternoon", "2026-12-07", "13:14:59", "13:15:00"),
+            ("n1-edge-s3", "morning", "2026-12-07", "02:34:59", "02:35:00"),
+            ("n1-edge-s3", "morning", "2026-12-07", "10:40:01", "10:40:00"),
+        ):
+            with self.subTest(span=span, band=band, outside=outside):
+                packet = {**self.n1(span), "band": band}
+                packet["arm_by"] = packet["pointer"]["deadline"] = f"{day}T{outside}-08:00"
+                self.refused(packet, f"outside the N1 {band} band")
+                packet["arm_by"] = packet["pointer"]["deadline"] = f"{day}T{boundary}-08:00"
+                self.accepted(packet)
+
+    def test_bytes_arm_deadline_precedes_the_exclusive_t0_cutoff(self):
+        packet = self.bytes_pack()
+        for deadline in ("2026-12-12T00:00:00Z", "2026-12-11T16:00:01-08:00"):
+            with self.subTest(deadline=deadline):
+                packet["arm_by"] = packet["pointer"]["deadline"] = deadline
+                self.refused(packet, "arm_by must precede the exclusive BYTES T0 cutoff")
+        packet["arm_by"] = packet["pointer"]["deadline"] = "2026-12-11T15:59:59-08:00"
+        self.accepted(packet)
+
+    def test_bytes_and_smoke_require_each_ruling_predicate(self):
+        for packet, predicate in ((self.bytes_pack(), "n1_gap"),
+                                  (self.bytes_pack(), "pack_order"),
+                                  (self.n1(), "no_newer_hold")):
+            with self.subTest(predicate=predicate):
+                packet["continue_predicates"].remove(predicate)
+                self.refused(packet, f"missing continue predicates {predicate}")
+
     def test_missing_bytes_mismatch_and_symlink_each_refuse(self):
         packet = self.bytes_pack()
         packet["pin"] = self.next_commit
@@ -560,10 +670,37 @@ class RenderItemPacketTests(unittest.TestCase):
         self.refused({**packet, "registration_value": "synthetic"}, "unrecognized fields")
         self.refused({**packet, "continue_predicates": ["invented_condition"]}, "continue predicate")
         self.refused({**packet, "refusal_keys": ["invented_refusal"]}, "refusal key")
-        self.refused({**packet, "digests": {}}, "digests")
+        self.refused({**packet, "digests": {}}, "digests has missing or unrecognized fields")
         packet["digests"]["pack_plan"]["path"] = "RUN_STATE.md"
         self.refused(packet, "allowlisted path")
-        self.refused({"runtime_sha256": renderer.HISTORICAL_SHA256}, "packet")
+        self.refused({"runtime_sha256": renderer.HISTORICAL_SHA256},
+                     "packet has missing or unrecognized fields")
+
+    def test_supersession_and_refusal_keys_reject_invalid_forms(self):
+        for overrides, reason in (
+            ({"supersedes": ["764"]}, "supersedes requires action reissue"),
+            ({"action": "reissue", "supersedes": ["764", "764"]}, "supersedes must name unique items"),
+            ({"action": "reissue", "supersedes": ["x"]}, "invalid superseded item number"),
+            ({"refusal_keys": []}, "refusal_keys must name at least one refusal"),
+        ):
+            with self.subTest(overrides=overrides):
+                self.refused({**self.n1(), **overrides}, reason)
+
+        packet = self.n1("n1-edge-s3")
+        packet["digests"]["kit"]["path"] = "other/" + PurePosixPath(packet["digests"]["kit"]["path"]).name
+        self.refused(packet, "invalid allowlisted path for kit")
+
+    def test_historical_replay_requires_attestation_in_item_753(self):
+        digest = renderer.HISTORICAL_SHA256
+        text = f"752. **Attestation elsewhere**\n`K/before.runtime.txt` hashes to `{digest}`\n"
+        with mock.patch.object(renderer, "_blob", return_value=text.encode()):
+            with self.assertRaisesRegex(ValueError, "missing runtime attestation"):
+                renderer.replay_754({"runtime_sha256": digest})
+
+    def test_packet_checks_the_generated_pointer_before_returning(self):
+        with mock.patch.object(gen_current, "render", side_effect=gen_current.PointerError("invalid test pointer")):
+            with self.assertRaisesRegex(gen_current.PointerError, "invalid test pointer"):
+                renderer._packet("Test", ["Body"], "Check", "Hold", [])
 
     def test_s3_s4_and_bytes_handoff_render_their_required_conditions(self):
         for span, predecessor in (("n1-edge-s3", "781"), ("n1-edge-s4", "782")):

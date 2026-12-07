@@ -57,9 +57,8 @@ packet was issued or validated on hardware in this run.
 ## Audit round 1
 
 The independent audit at `5ebb99146` used synthetic Git fixtures and the
-public attestation. Its disposition is recorded here for the lead's closing
-check. The audit report is
-`/Volumes/JW-EXT/scratch/dispatch-1207/lane-wp2/audit-1/FINAL-MESSAGE.md`.
+public attestation. The findings, reproductions, and dispositions are
+recorded below for the lead's closing check.
 
 | Finding | Disposition | Regression evidence |
 | --- | --- | --- |
@@ -72,3 +71,31 @@ Local verification used a private TMPDIR and one unittest process. The
 three new regression methods failed at the prior behavior. The typed-item,
 pointer, and Git fixture maintenance module suites passed all 110 tests
 after the changes.
+
+## Opus cross-family review
+
+The independent review of `6d95dee85` on [PR #1047](https://github.com/mpmdw/JouleWise/pull/1047)
+returned CHANGES. It used synthetic Git fixtures and public RUN_STATE.
+The prior head's [Linux CI](https://github.com/mpmdw/JouleWise/actions/runs/47791489809)
+passed all 20 jobs. The reviewer wrote none of the code.
+
+| Finding | Disposition | Evidence |
+| --- | --- | --- |
+| F1 · Execution source override | Fixed | An overridden launcher at A refuses if its digest differs at execution pin B. The launcher at B passes. Ops source commits still work for staged kit data. The optional check of the kit's embedded freeze pin is separate. |
+| F2 · N1 queue agreement and expiry | Fixed | Arm and capture-free packets refuse a queue naming a different kit. Ambiguous queue rows refuse. Arm deadlines after expiry or with an invalid queue expiry refuse. The instant equal to expiry passes. |
+| F3 · Crashes counted as refusals | Fixed | Tests require exit 2, empty stdout, and one `REFUSED` line with the specific diagnostic. A traceback containing the expected words fails the helper. |
+| F4 · Missing boundary cases | Fixed | Regressions cover shortened hexadecimal digests in both modes, N1 band limits, and each required smoke or BYTES predicate. They also cover supersession forms, refusal keys, kit paths, item 753's attestation, and pointer validation. |
+| F5 · Supersession target identity | Deferred | Authoritative identity for prior instructions is separate work. The lead checks that each target is the prior issue for the same span. |
+| F6 · BYTES cutoff | Fixed | A BYTES arm deadline must precede the shared exclusive T0 cutoff. The test brackets the instant and checks the equivalent UTC representation. |
+| F7 · Test timing weight | Deferred | The timing-map file is outside WP2. Reweigh the typed-item suite during the next timing refresh. |
+| F8 · Review links and gate ledger | Report reference fixed, ledger deferred | The audit findings are recorded here with the reviewed head and durable PR evidence. The lead records the final-head CI result in the gate ledger. |
+
+The four new behavior tests failed before the implementation changes.
+The focused command below passed all 121 tests in a private TMPDIR.
+In a disposable copy, the 24 renderer tests passed without modification
+and caught all 13 mutations that had survived the review, plus both
+mutations that removed the check for a missing deadline field.
+
+```sh
+python3.13 -B -m unittest tests.test_run_state_items tests.test_gen_current tests.test_git_fixture_maintenance
+```

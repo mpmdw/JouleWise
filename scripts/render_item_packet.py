@@ -17,14 +17,16 @@ from datetime import date, datetime, time
 from hashlib import sha256
 import json
 import os
+from pathlib import PurePosixPath
 import re
 import subprocess
 import sys
 from zoneinfo import ZoneInfo
 
 if __package__:
-    from . import gen_current, run_state_items
+    from . import bytes_oos_common, gen_current, run_state_items
 else:
+    import bytes_oos_common
     import gen_current
     import run_state_items
 
@@ -171,9 +173,13 @@ def _verified_digests(digests, campaign, span, pin):
     verified = []
     queue = None
     for role, path, digest, commit in validated:
-        raw = _blob(_commit(commit), path)
-        if sha256(raw).hexdigest() != digest:
-            raise ValueError(f"SHA-256 mismatch for {role} at {commit}:{path}")
+        # The source override can locate a staged artifact. Code and manifests
+        # also have to match the tree that will execute the instruction.
+        commits = (commit, pin) if role in SOURCE_PATHS[campaign] else (commit,)
+        for source_commit in dict.fromkeys(commits):
+            raw = _blob(_commit(source_commit), path)
+            if sha256(raw).hexdigest() != digest:
+                raise ValueError(f"SHA-256 mismatch for {role} at {source_commit}:{path}")
         if role == "queue":
             queue = raw
         verified.append(f"- `{commit}:{path}` — `{digest}`")
@@ -197,7 +203,23 @@ def _deadline(packet, kind):
     return arm_by
 
 
-def _check_n1_deadline(queue, span, band, arm_by):
+def _n1_queue_span(queue, span, kit):
+    doc = json.loads(queue, object_pairs_hook=run_state_items._json_object,
+                     parse_constant=run_state_items._bad_constant)
+    spans = doc.get("spans") if isinstance(doc, dict) else None
+    if not isinstance(spans, list):
+        raise ValueError("verified N1 queue must contain a spans list")
+    rows = [row for row in spans if isinstance(row, dict) and row.get("span_id") == span]
+    if len(rows) != 1:
+        raise ValueError(f"verified N1 queue must name exactly one row for {span}")
+    expected = {"path": PurePosixPath(kit["path"]).name, "sha256": kit["sha256"]}
+    if rows[0].get("kit") != expected:
+        raise ValueError(f"verified N1 queue kit differs from the verified kit for {span}")
+    return rows[0], doc.get("expires_at")
+
+
+def _check_n1_deadline(row, expires_at, band, arm_by):
+    span = row["span_id"]
     local = datetime.fromisoformat(arm_by).astimezone(ZoneInfo("America/Los_Angeles"))
     earliest, latest = N1_ARM_BANDS[band]
     if band == "afternoon" and span == "n1-edge-smoke":
@@ -205,17 +227,12 @@ def _check_n1_deadline(queue, span, band, arm_by):
     if not earliest <= local.time() <= latest:
         raise ValueError(f"arm_by is outside the N1 {band} band for {span}")
 
-    doc = json.loads(queue, object_pairs_hook=run_state_items._json_object,
-                     parse_constant=run_state_items._bad_constant)
-    spans = doc.get("spans") if isinstance(doc, dict) else None
-    if not isinstance(spans, list):
-        raise ValueError("verified N1 queue must contain a spans list")
-    dates = [row.get("not_before") for row in spans
-             if isinstance(row, dict) and row.get("span_id") == span]
-    if len(dates) != 1 or not isinstance(dates[0], str) or not gen_current.DATE.fullmatch(dates[0]):
-        raise ValueError(f"verified N1 queue must name one earliest date for {span}")
-    if local.date() < date.fromisoformat(dates[0]):
+    not_before = _match(row.get("not_before"), gen_current.DATE, f"verified N1 queue earliest date for {span}")
+    if local.date() < date.fromisoformat(not_before):
         raise ValueError(f"arm_by is earlier than the queue date for {span}")
+    expiry = _match(expires_at, gen_current.ISO_TIME, "verified N1 queue expires_at")
+    if gen_current._epoch(arm_by, "arm_by", 1) > gen_current._epoch(expiry, "queue expires_at", 1):
+        raise ValueError(f"arm_by is after the verified N1 queue expiry for {span}")
 
 
 def _supersession(packet, action):
@@ -280,8 +297,12 @@ def render_issue(packet):
         raise ValueError("refusal_keys must name at least one refusal")
     pin = _commit(packet["pin"])
     digests, queue = _verified_digests(packet["digests"], campaign, span, pin)
-    if campaign == N1 and kind == "arm":
-        _check_n1_deadline(queue, span, band_key, arm_by)
+    if campaign == N1:
+        row, expires_at = _n1_queue_span(queue, span, packet["digests"]["kit"])
+        if kind == "arm":
+            _check_n1_deadline(row, expires_at, band_key, arm_by)
+    elif kind == "arm" and datetime.fromisoformat(arm_by) >= datetime.fromisoformat(bytes_oos_common.END_T0_BEFORE):
+        raise ValueError("arm_by must precede the exclusive BYTES T0 cutoff")
 
     verb = "re-issued" if supersedes else "issued"
     heading = f"Lead — {campaign} {span} {verb} conditionally for {band} after item {predecessor}"
