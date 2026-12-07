@@ -55,14 +55,15 @@ BANDS = {
 }
 PREDICATES = {
     "predecessor_checked": "The predecessor's Check records a clean close and its fence has ended.",
-    "predecessor_go": "The predecessor's Check records GO.",
+    "predecessor_go": "The predecessor has a recorded GO.",
     "freeze_ok": "The freeze check printed `FREEZE_OK`.",
     "freeze_before_t0": "T0 is after the freeze check's `PRE_CENSUS_AT`.",
     "queue_date": "The queue permits the span on this date.",
     "no_newer_hold": "No newer lead item holds N1.",
     "pack_order": "The next pack follows the committed pack order, with pass 1 before pass 2.",
     "n1_gap": "The full BYTES fence, including desk work, ends at least 60 minutes before "
-              "the earliest lawful T0 of any issued N1 span that is ready to proceed.",
+              "the earliest lawful T0 of any issued N1 span. An N1 span held for the lead "
+              "after NO-GO or N1_STOP reserves no gap.",
 }
 N1_COUNTED = {"predecessor_go", "freeze_ok", "freeze_before_t0", "queue_date", "no_newer_hold"}
 REFUSALS = {

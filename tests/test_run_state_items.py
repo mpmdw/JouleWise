@@ -522,6 +522,7 @@ class RenderItemPacketTests(unittest.TestCase):
                 rendered = self.accepted(packet)
                 self.assertIn(span, rendered["heading"])
                 self.assertIn(f"item {predecessor}", rendered["heading"])
+                self.assertIn("The predecessor has a recorded GO.", rendered["body"])
                 self.assertIn("FREEZE_OK", rendered["body"])
                 self.assertIn(f"cq-{span}-a1.arm.txt", rendered["pointer"])
                 self.refused({**packet, "continue_predicates": ["predecessor_checked"]},
@@ -529,6 +530,7 @@ class RenderItemPacketTests(unittest.TestCase):
         rendered = self.accepted(self.bytes_pack())
         self.assertIn("bytes-s11-p1", rendered["heading"])
         self.assertIn("at least 60 minutes before", rendered["body"])
+        self.assertIn("after NO-GO or N1_STOP reserves no gap.", rendered["body"])
         self.assertIn("with pass 1 before pass 2", rendered["body"])
 
 
