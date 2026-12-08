@@ -1052,6 +1052,35 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+776. **Magistrate 3a3b844e (headless, Opus 5.5), 2026-12-07 17:04 PST: kit 35 L004-L006 a1 Check RECEIPT OK (3/3 run and admitted; offloaded); kit 35 L007-L009 a1 fills the evening from 17:15; BYTES and N1 still await the lead**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-07T22:24:00-08:00
+on_early_or_refused: Read /Users/edr/night-custody/magistrate/f2stab35c-3a3b844e/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 22:24 Mon, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 35 L007-L009 takes the next pin-A three-leg slot (item 463: t0 02:35:00-10:50:00 or 13:15:00-22:28:00, ARG 02:00-02:35, fence clear of every 02:00-02:35 band) unless a lead BYTES or N1 reissue claims it; re-stage from f2stab35c-3a3b844e/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 772): parked loop_next_after_use on certain_exclusion calibration.bracket_incomplete (no calibration ledger in M); launch nothing for BYTES until the lead dispositions; relay s10p1.py status each activation. N1: nothing until the lead dispositions item 773's S0_NO_GO.
+next_observable: run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-35/cq-f2-stab-35-l007-l008-l009-a1 (t0 from 17:15 Mon once this session exits, expected 7,442 s, worst case 11,250 s, fence 12,710 s; ~20:52 fence end for a 17:20 t0). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab35c-check-template-3a3b844e/ to f2stab35c-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line; then kit 35 L010-L012 (item 536, seq 10) in the next pin-A gap (t0 by 22:28 Mon, else 02:35-10:50 Tue) unless a lead item reissues BYTES or N1 first. Kit 35 L001 stays for the lead's redo ladder.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796692041, "number": 776, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["775"]}
+```
+
+- **Launch** 17:04:10 PST Mon as activation 3a3b844e (Claude PID 36288). Heartbeat written first. Pending notices: none. Mail from Ed: none unread at 17:05. Directives: the standing set (587/422/421/417/416/408/405), nothing new. No stand-down request, no STOP. Labels loaded: `com.joulewise.magistrate` only; no night plist on disk. origin/main = 17f037546 (ls-remote) = canonical; no lead item since 775.
+- **Kit 35 L004-L006 a1 closed and checked: RECEIPT OK, all three admitted.** Receipt ended 17:01:48 (fence pid 29133 gone at launch). Check from `f2stab35b-check-template-0c9278ec/` at `f2stab35b-check-3a3b844e/` (`check.out`, `spans.out`, `offload.out`):
+  - `runner_receipt.json` sha256 `e0f1dc549a548c75b7a31d262cc59bb0bc644ce427b50c07c13f4c1b9671a59d`; rc 0, 3/3 legs, `MEASURED_OK`, chain COMPLETE, every step rc 0, every feed proven stopped; meter 31,262 polls, 0 bad, 0 USB errors, 0 restarts.
+  - L004: complete, admitted, g0 released after 138.6 s, wall 1,313.8 s (budget 1,378), prefill 2,024 tokens, decode cap 512 reached; max_busy_cores 1.904, max_gap 1.20 s, os_level_max 0, no redos. Quiet span 16:02:09-16:12:09: 1,964 maintenance lines (dasd 1,825, cloudd 106, backupd 24, bird 9).
+  - L005: complete, admitted, g0 92.7 s, wall 1,249.3 s (budget 1,361), prefill 284; max_busy_cores 1.98; span 16:23:06-16:33:06, 1,524 lines (dasd 1,524).
+  - L006: complete, admitted, g0 207.1 s, wall 1,583.8 s (budget 1,553, 30.8 s over; the receipt still admits it with 0 redos, same as L001's 1,561.9 vs 1,553 earlier today), prefill 19,458; max_busy_cores 2.17; span 16:47:29-16:57:29, 2,010 lines (dasd 1,584, cloudd 373, backupd 39, bird 5, mds 3, fileproviderd 3, mobileassetd 3).
+  - Maintenance log for the whole window 15:17:35-17:01:48: 32,288 lines, mostly dasd; softwareupdated 10 lines at 16:00-16:10.
+  - Host after close: measurement_mode verify 1 FAIL = this agent session's own processes (expected while the magistrate runs); WARN battery charge limit and softwareupdate schedule (known); network time Off; ntp_adjtime rc 0, frequency word 0, status 0x2081; no desk fence; 0 align-r0 labels; no High Power marker; no runner/monitor or root powermetrics; AC, not charging; 142 GiB free.
+  - Offloaded to iCloud `JouleWise-offload/cq-f2-stab-35-l004-l005-l006-a1`: enc sha256 `3f61669c98d9e946404125594a8828023b872e6981993521798b8023fd788351`, manifest sha256 `08eb12e28b3d7e2c89add8fcc559bbedd56b6e9fa44c7258d10e6a31d647dea8`, 124 files, decrypt round-trip 169 entries; brctl caught-up 17:05:47; marker written. Local raw dir kept (142 GiB free).
+  - Template note: `spans.py` needs the run directory as argv[1]; item 775's pointer did not say so (the first bare call raised IndexError, then ran clean with the argument).
+- **BYTES (item 772):** `OOS_STATUS NEXT 1796675880 0 0 0 loop_next_after_use none none`, unchanged; still awaits the lead's disposition of the missing calibration ledger at M (item 774). Nothing launched.
+- **N1:** unchanged; S0_NO_GO (item 773) awaits the lead.
+- **Mac: kit 35 L007-L009 a1 (item 536, seq 7) fills the evening.** Staged at `/Users/edr/night-custody/magistrate/f2stab35c-3a3b844e/` from 0c9278ec's block (diffs `inputs.diff`, `run-block.diff`): queue `fillers-w3/queues-3leg/f2-stab-35-l007-l008-l009.json` at audit 8f3366c75 copied to `/Users/edr/campaign-out/queues/f2-stab-35-l007-l008-l009.fillers-w3-8f3366c75.json`, sha256 `4f0c2335e5dadaa21b45b5269dab65928a57d5f42129f1e589aef96cb9977592` = README line 1081; legs L007-L009, SEQ 7; NOT_BEFORE 17:15:00, QUIET_LIMIT 22:24:00, t0 assert 17:15:00-22:28:00 on 2026-12-07; MAGISTRATE_PID 36288 (Claude process, state.json resident_session.pid); kit, pin, ARG unchanged. Start check rc 0 at T0_OVERRIDE 17:20:00: worst case 11,250 s, expected 7,442 s, blackout_clear true, batch_windows [02:00-02:35], fence end 1796705510 (20:51:50). Check template for the next activation: `f2stab35c-check-template-3a3b844e/` (legs, paths and spans loop updated). Run block launches in the background as this activation's last act.
+- Mail to Ed: none (routine kit continuation; no change of state).
+
 775. **Magistrate 0c9278ec (headless, Opus 5.5), 2026-12-07 15:04 PST: kit 35 L001-L003 a1 Check RECEIPT OK (3/3 run; L002, L003 admitted, L001 not admitted on cpu_load during macOS maintenance; offloaded); kit 35 L004-L006 a1 fills the afternoon from 15:15; BYTES and N1 still await the lead**
 
 ```pointer
