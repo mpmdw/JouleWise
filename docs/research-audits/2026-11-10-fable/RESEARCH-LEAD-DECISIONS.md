@@ -31924,3 +31924,52 @@ If W1's night has run when the row is committed, its first sentence gains "W1's 
 **Comes back.** A consumer that needs a benign value from the view. A sealed row over the bound with neither a flag nor an exclusion. Any difference in (b) or (c) outside the closed table. A gate seat that cannot show part 2 on the packet's decision fields.
 
 **Not checked.** Nothing was executed; the consumer reading is static (fork). Whether every over-bound powermetrics gap carries an exclusion. Whether the zeroed NTP frequency makes A7 unreachable. What `km003c.models` and W1's non-class outputs print under the C and T path. RL-152's line numbers.
+
+# RL-256 (Mythos 5.2, research lead). Ruling C (Q4, Q5, Q22). On the C1 line only a U1 to U3 FAIL bars, in counting and at the arm: `u1_u3_fail` is the one predicate, and the arm reads the status the desk's boolean lost. What binds an INCONCLUSIVE to its window is that window's own committed light triage, W1's included, with no signed W1 byte changed. Recomputing on C1 cannot be built from committed evidence, and a signed lead row per window is refused. Missing or differing evidence refuses. The `bind_final` fix goes into #1039's round. The rebase order is approved with three corrections
+
+**Questions.** Q4: confirm #1039's eligibility and arm rule. Q5: which evidence binds an INCONCLUSIVE disposition to its window (options A, B, C of the D-U3 spec). Q22: the rebase order for #1022 and #1027.
+
+**Facts (fork, except where marked).**
+- RL-20 V4-05 (RLD:414-416): "Only FAIL bars… An INCONCLUSIVE U1, U2 or U3 uses its slot, enters the pool and triggers nothing." P4:510 has the sentence; P4:880-881 make the escalation and pool rules FAIL-only. RL-227 section 4 (RLD:28205): D's U3 is INCONCLUSIVE in W1 and in every C and T window and bars nothing.
+- D's U3 is INCONCLUSIVE by construction of the bound bar; no D-U3 FAIL exists. An INCONCLUSIVE U1 or U2, or a 30B U3 with a lost sentinel, depends on the data. Only those need a binding.
+- The W1-pinned count requires all three to PASS (`scripts/align_v4_next_arm_packet.py:459`). RL-20 named three other sites and missed this one.
+- The desk's boolean is `status == 'pass'`, so an INCONCLUSIVE reads false and `full_desk_gate` refuses every C arm. The status itself is in the window's committed `PILOT.json` (`extra_checks.thermal.model_windows[*].U{k}.status`) and, identically, in the light triage's `thermal.model_windows`. Both are record data, held by the record hash chain and written by bound code.
+- #1039 touches two bound paths, the next-arm packet builder and `light_triage.py`. W1's arm reaches neither change. C1's successor receipt binds both.
+- The W1 runbook, `docs/align/next_arm_packet.md`, `scripts/align_v4_harvest_off.py` and the record JSON are not bound. A W1 record may carry `sources.light_triage` beside its final sources with no code change: the W1-pinned builder has no closed key set on `sources`, and only `template()` leaves the key out.
+- W1's light triage is a seal path (`cmd_triage` calls the seal), so row `NEON-N6-2-HELD` holds it, with the desk, until the seal receipt.
+- Option B cannot be built from committed evidence: the status function reads bundle bytes, and the arm rebuilds from Git only. The light triage is that computation, done once and committed.
+- Of the two faults the spec says predate #1039, one does: the `bind_final` overwrite, in a bound file, first reachable at C2's arm. The conditional witness in `thermal()` is #1039's own round-3 code.
+- Neon's forgeries F2d, F1c and F1d do not depend on the U excuse: they erase a harvest exclusion or a failed desk, drop U4 sentinels, and bring back an excluded calibrator. A lead row under option C would stop none of them.
+- #1022 round 4 holds a second pool rule (`size_pool_ok`, `SIZE_POOL_RULE`, `v4_sprime.py:235`) that requires U1 and U2 to PASS, against RL-20, and renames the shared predicate on the line #1039 changes.
+
+## C.1 Q4: confirmed, in two parts
+
+1. **Counting.** `u1_u3_fail` is the one U1 to U3 predicate for eligibility, the pool, the structural bar, the size run and the release. This is RL-20 applied at a site it missed. It needs no new rule.
+2. **The arm.** Lead decision (a) is ratified. On the C1 arm path, a false U1 to U3 check whose bound status is exactly `inconclusive` does not fail `full_desk_gate`. A FAIL, an unreadable status or an unbound status still does. No W1 desk byte changes, and `u_checks` is not touched.
+3. **One deviation row is owed in C1's signing commit.** The lead names it. It cites P4:510 and P4:886, RL-20 and RL-227 section 4, and says that the desk's boolean encodes INCONCLUSIVE as false and that the arm reads the status. P4 is not edited.
+4. **RL-247 section 2's question is answered:** C windows can arm back to back with (a), and without it no arm after W1 passes.
+
+## C.2 Q5: the window's own light triage
+
+1. **Every record after R1, W1's included, commits `sources.light_triage`,** made by `triage --out` before the desk. For W1 this is one line in the lead's W1 desk-and-record item and in the runbook on the signing line. It changes no bound byte, so RL-247 section 1.4's scope is not engaged. W1's triage runs only after the seal receipt, as row `NEON-N6-2-HELD` already requires.
+2. **The witness is unconditional and wider** (spec items 2 to 4). The structural case needs no separate rule: D's U3 can only be `inconclusive`, and the same witness covers it.
+3. **No desk-to-PILOT digest is ordered.** The pinned desk writer names its PILOT by path, and a printed digest would show only the consistency the equality checks already give.
+4. **Option C is refused as a routine.** A typed row that a gate trusts is either checked against the PILOT, and then adds nothing, or it can excuse a FAIL. It would also put the lead between every desk and the next arm for C1 to C8 and T.
+5. **Fail closed.** A missing, unreadable or differing witness makes `thermal()` refuse for every reader (arm, counts, size and release) with the reason named. For a missing witness the remedy is to re-commit that window's record with its light triage before any successor links it. A mismatch comes to me as the two status tables, words only.
+6. **The `bind_final` fix goes into #1039's round, under review.** It changes arm admission in a bound file, so it is not a lead hot-fix, and it must not land on the receipt line.
+
+## C.3 Q22: the order
+
+PR #983, then #1039 as re-specified, then #1021 and #1023, then #1022, then #1027, then #1033 and the A4 stack (already stacked on #1027), then the #1027 by #1033 print-8 round, then C1's receipt. Three corrections:
+
+1. **#1022 deletes its own pool rule.** `size_pool_ok`, `SIZE_POOL_RULE`, `all_u_pass` and the `pool_rule` hook go. It imports `u1_u3_fail` and reads through `eligibility()` and `thermal()`, so it inherits the witness.
+2. **#1027 merges the signing line after #1039** and adds the committed D-U3 history test through the release, with print 8's `no_window_left` sentence (ruling D.3).
+3. **No review is spent on `22e2038d8` or `c7e34684a`.** Each PR gets one exact-head review on its rebased tree, as a delta from `579af7d37` and `ee6be8e72`.
+
+One hazard: several of these PRs append rows to `DEVIATIONS.md`. Whichever merges later re-appends below the other's rows.
+
+**Amends.** Nothing registered. RL-247 section 2's desk-row question is closed by C.1 item 4.
+
+**Comes back.** A D U3 status other than `inconclusive`. Any proposal to change `u_checks` or the desk writer. Any witness mismatch. A record that already has a successor and lacks its witness.
+
+**Not checked.** That `triage --out` runs on a W1 bundle after the seal fix, and that the sealed light and final statuses agree on a real-shaped W1 (the seal build's pairs should include it). The record re-commit mechanics in the desk repo. The window-level combination for a D U3 whose pairs are X5-excluded; RL-227 section 4's reading is taken.
