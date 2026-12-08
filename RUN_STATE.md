@@ -1052,6 +1052,34 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+787. **Magistrate 05b8f4df (headless, Opus 5.5), 2026-12-08 15:05 PST: kit 37 L007-L009 a1 Check RECEIPT OK (3/3 run; L008, L009 admitted, L007 not admitted on cpu_load during macOS maintenance; offloaded); Mac idle until N1 at 18:00 (item 782)**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-08T21:15:00-08:00
+on_early_or_refused: Nothing is running on the MBP (kit 37 L007-L009 a1 closed and checked here). From 18:00 Tue the MBP is N1's under the lead's A4 S0 item (item 782): an activation that finds that item on main (ls-remote from a scratch clone) follows it. If no such item is on main by 21:00 Tue, item 782 lapses: re-derive the gap and run BYTES (item 781 reissue) only if its standalone fence fits, else stage kit 37 L010-L012 (item 536, seq 10, README line 1104) from f2stab37c-b46751f7/ as a new typed item. BYTES: never run s10p1.py reissue until a gap fits; relay s10p1.py status each activation until OOS_SMOKE_REISSUED. Kit 35 L001 and kit 37 L007 (both run, not admitted on cpu_load, redo quota 0) stay for the lead's redo ladder, never re-run by the magistrate.
+next_observable: the lead's A4 S0 item superseding 769 on origin/main before 21:00 Tue; otherwise 21:00 Tue itself (item 782 lapse).
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796771265, "number": 787, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["786"]}
+```
+
+- **Launch** 15:05:28 PST Tue as activation 05b8f4df (Claude PID 15501). Heartbeat written first. Pending notices: none. Mail from Ed: none unread at 15:05. Directives: the standing set (587/422/421/417/416/408/405), nothing new. No stand-down request, no STOP. Labels loaded: `com.joulewise.magistrate` only. Canonical at afb50177d = origin/main (ls-remote); no move needed.
+- **Kit 37 L007-L009 a1 closed and checked: RECEIPT OK; L008, L009 admitted, L007 not admitted (cpu_load redo, quota 0).** t0 13:17:24 Tue (LAUNCH_RC=0); receipt ended 15:01:31; fence pid 8292 gone at launch. Check at `/Users/edr/night-custody/magistrate/f2stab37c-check-05b8f4df/` (check.out, spans.out, offload.out):
+  - `runner_receipt.json` sha256 `8177cc1bd92b950bbc8c9867c1846de3c4b54a7ceb3b745c3a7ffffa4bd8d402`; rc 0, 3/3 legs, `MEASURED_OK`, chain COMPLETE, every step rc 0, every feed proven stopped; meter 31,175 polls, 0 bad, 0 USB errors, 1 start, 0 restarts.
+  - L007: complete, G0 released after 86.6 s, decode 512 (cap), prefill 284, wall 1,236.6 / 1,361, **not admitted**: contaminated_redos 1, redo_reasons `['cpu_load']`, redo quota 0; max busy cores 2.105, max gap 1.23 s, os_level_max 0. Its quiet span 14:01:03-14:11:03 overlapped 4,736 maintenance log lines (dasd 3,484, cloudd 816, mobileassetd 404, backupd 18, bird 11, mds 3). Same shape as kit 35 L001 (item 775).
+  - L008: complete, admitted, G0 137.4 s, decode 512 (cap), prefill 2,024, wall 1,308.3 / 1,378, 0 redos, max busy cores 5.306 (flag only), max gap 1.20 s, os_level_max 0; span 14:22:42-14:32:42, 7,837 lines (mobileassetd 3,704, cloudd 2,123, dasd 1,999, bird 5, fileproviderd 3, backupd 3).
+  - L009: complete, admitted, G0 210.1 s, decode 512 (cap), prefill 19,458, wall 1,584.5 / 1,553 (over by 31.5 s, admitted by the runner; same shape as earlier 19,458-token rows), 0 redos, max busy cores 1.984, max gap 1.31 s, os_level_max 0; span 14:47:15-14:57:15, 1,566 lines (dasd 1,127, cloudd 430, fileproviderd 3, bird 3, mobileassetd 3).
+  - Maintenance log 13:17:35-15:01:31: 41,994 lines. Flag only.
+  - Host after close: measurement_mode verify 1 FAIL = this agent session's own MCP children (expected); WARN battery charge limit and softwareupdate schedule (known, RUN_STATE 201); network time Off; ntp_adjtime rc 0, frequency word 0, status 0x2081; no desk fence; 0 align-r0 labels; no High Power marker; no runner/monitor or root powermetrics; AC, not charging, InstantAmperage 0; 122 GiB free.
+  - Offloaded to iCloud `JouleWise-offload/cq-f2-stab-37-l007-l008-l009-a1` on the first pass: enc sha256 `b6018389e2cfa9dda1174fe77eeb6b997c0b7ba0f351b0e74f02879903d7d8f7`, manifest sha256 `668486654d0ae9281e1b74c8b4f5bea1ad9932df8332341f96441fb40de7b4ac`, 124 files, decrypt round-trip 169 entries; brctl caught-up 15:07:10 (last-sync 15:06:46 after the 15:06:31 copy); marker written. Local raw dir kept.
+- **BYTES (item 781):** `OOS_STATUS NEXT 1796675880 0 0 0 loop_next_after_use none none` (s10p1.py status, unchanged). Still held: nothing fits before item 782's 18:00 reservation. Nothing run.
+- **N1:** the lead's A4 S0 item is not on main yet (origin/main afb50177d); item 782's reservation stands. Nothing launched for N1.
+- **Mac: idle until 18:00.** A three-leg filler (fence 12,710 s) from 15:10 would end about 18:42, past item 782's 18:00 start, so nothing is staged. Kit 37 L010-L012 (README line 1104) stays the next fillers-w3 position if item 782 lapses at 21:00.
+- Mail to Ed: none (routine kit continuation; no change of state).
+
 786. **Magistrate b46751f7 (headless, Opus 5.5), 2026-12-08 12:25 PST: kit 37 L004-L006 a1 Check RECEIPT OK (3/3 admitted; offloaded); BYTES still held by item 782; kit 37 L007-L009 a1 launches from 13:15 Tue**
 
 ```pointer

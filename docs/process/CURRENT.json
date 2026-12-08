@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-37/cq-f2-stab-37-l007-l008-l009-a1 (t0 13:15-13:28 Tue, expected 7,442 s, worst case 11,250 s, fence 12,710 s; ~15:25 expected close, fence end by 16:59:50 at the latest). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab37c-check-template-b46751f7/ to f2stab37c-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Then nothing new on the MBP until 18:00, when it is N1's under the lead's S0 item (item 782); if that item is absent at 21:00, BYTES (item 781 reissue, re-derive the gap) or the next fillers-w3 position (kit 37 L010-L012, README line 1104). Kit 35 L001 stays for the lead's redo ladder.",
+  "next_observable": "the lead's A4 S0 item superseding 769 on origin/main before 21:00 Tue; otherwise 21:00 Tue itself (item 782 lapse).",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 786,
+      "item": 787,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -449,11 +449,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "786",
+  "source_item": "787",
   "source_item_heading_date": "2026-12-08",
   "wait": {
-    "deadline_epoch_s": 1796773500,
+    "deadline_epoch_s": 1796793300,
     "observable": "none",
-    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab37c-b46751f7/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 13:25 Tue, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e, including the t0 13:15:00-13:28:00 and fence-by-17:00 asserts): nothing launched, attempt unspent; kit 37 L007-L009 takes the next legal pin-A three-leg slot after tonight's N1 S0 band (item 782); re-stage from f2stab37c-b46751f7/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 781): held, the gap to item 782's reservation is too short; never run s10p1.py reissue until a gap fits; relay s10p1.py status each activation until OOS_SMOKE_REISSUED. N1: nothing launches until the lead's A4 S0 item supersedes 769; if none is on main by 21:00 Tue, item 782 lapses."
+    "on_early_or_refused": "Nothing is running on the MBP (kit 37 L007-L009 a1 closed and checked here). From 18:00 Tue the MBP is N1's under the lead's A4 S0 item (item 782): an activation that finds that item on main (ls-remote from a scratch clone) follows it. If no such item is on main by 21:00 Tue, item 782 lapses: re-derive the gap and run BYTES (item 781 reissue) only if its standalone fence fits, else stage kit 37 L010-L012 (item 536, seq 10, README line 1104) from f2stab37c-b46751f7/ as a new typed item. BYTES: never run s10p1.py reissue until a gap fits; relay s10p1.py status each activation until OOS_SMOKE_REISSUED. Kit 35 L001 and kit 37 L007 (both run, not admitted on cpu_load, redo quota 0) stay for the lead's redo ladder, never re-run by the magistrate."
   }
 }
