@@ -874,14 +874,11 @@ def rational_rss(rows, columns=range(5)):
     return sum((w - sum(a * b for a, b in zip(v, beta))) ** 2 for v, w in zip(x, y))
 
 
-def cluster_counts(decode_center):
-    return [(3950 + 69 * u + 4934 * v, 9996 + u, decode_center + u + v)
-            for u in range(-2, 3) for v in (0, 1)]
-
-
 def sol_noisy_rows():
     """Sol's 40 rows with two readings of 90 J and two of 110 J for each count tuple."""
-    return [(*counts, joules) for joules in (110, 90, 110, 90) for counts in cluster_counts(9750)]
+    counts = [(3950 + 69 * u + 4934 * v, 9996 + u, 9750 + u + v)
+              for u in range(-2, 3) for v in (0, 1)]
+    return [(*sample, joules) for joules in (110, 90, 110, 90) for sample in counts]
 
 
 def sol_structured_rows():
@@ -948,19 +945,24 @@ class ExactFitTests(unittest.TestCase):
         self.assertTrue(math.isfinite(held["score"]))
 
     def test_six_ruling_d1_probes(self):
-        counts = (cluster_counts(9996) * 3)[:24]
-        near = [(c, p, d, 100 + d - p) for c, p, d in counts]
+        # Preserve the counts and draw order from the lead's D.1 table probe.
+        rng = random.Random(26)
+        clustered = [(rng.randint(3812, 9022), rng.randint(9994, 9998), rng.randint(9748, 9753))
+                     for _ in range(34)]
+        near = [(c, p, d, 100 + d - p) for c, p, d in clustered[:24]]
         shifted = list(near)
-        c, p, d, joules = shifted[5]
-        shifted[5] = (c, p, d, joules + 1e-6)
-        varied = [sample[:3] for sample in sol_collinear_rows()]
+        c, p, d, joules = shifted[3]
+        shifted[3] = (c, p, d, joules + 1e-6)
+        noisy = [(*counts, joules) for counts in clustered[24:] for joules in (90, 90, 110, 110)]
+        varied = [(rng.randint(100, 9000), rng.randint(10, 900), rng.randint(10, 900))
+                  for _ in range(60)]
         cases = (
             ("24 nearly collinear rows", near, 5, True),
             ("one energy moved by 1e-6 J", shifted, 5, False),
-            ("40 noisy rows", sol_noisy_rows(), 5, False),
+            ("40 noisy rows", noisy, 5, False),
             ("60 structured rows", sol_structured_rows(), 4, False),
-            ("constant energy", [(*counts, 100) for counts in varied], 5, True),
-            ("decimal coefficients", [(c, p, d, 0.1 * p + 0.3 * d) for c, p, d in varied], 5, False),
+            ("constant energy", [(*counts, 42.5) for counts in varied[:30]], 5, True),
+            ("decimal coefficients", [(c, p, d, 0.1 * p + 0.3 * d) for c, p, d in varied[30:]], 5, False),
         )
         for name, samples, rank, exact in cases:
             with self.subTest(name=name):
