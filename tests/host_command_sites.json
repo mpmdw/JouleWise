@@ -1152,7 +1152,7 @@
     "seam": "none"
   },
   {
-    "file": "scripts/align_v4_harvest_off.py",
+    "file": "joulewise/align/apple/harvest_offload.py",
     "locator": "checkout_identity:180159af2e908e9f",
     "command": "python-isolated",
     "seam": "none"

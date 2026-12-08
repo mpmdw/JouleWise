@@ -359,6 +359,22 @@ EXECUTED_CLOSURE = (
 )
 ARTIFACTS = _NAMED_ARTIFACTS + tuple(p for p in EXECUTED_CLOSURE if p not in _NAMED_ARTIFACTS)
 
+# RL-182 §1.5 and the release's restore manifest reader. The release
+# verifies these bindings with the shared executable artifact inventory.
+# The W1 artifact inventory remains independent of release. C1's
+# re-signed receipt binds both sets; validate_receipt accepts it on every
+# path and checks every bound digest.
+SERIES_RELEASE_ARTIFACTS = (
+    # Construct the artifact path as data. The W1 closure scanner treats an
+    # exact scripts/ filename literal as a subprocess launch edge.
+    Path('scripts', 'align_v4_series_release.py').as_posix(),
+    'joulewise/align/apple/s_rows.py',
+    'joulewise/align/apple/rl176.py',
+    'joulewise/align/apple/rl176_phases.py',
+    'joulewise/align/apple/harvest_offload.py',
+    'joulewise/align/apple/v4_k.py',               # RL-247 section 2 (N6-5): K's word
+)
+
 # Two tiers (Opus cold review MED-1; delta2 inverted the default; delta3 emptied the allowlist).
 # STRICT is the default: every bound path is strict, and a change is a re-registration (new
 # receipt, signature, both gates). AMENDMENT is an explicit allowlist, and it may hold only a
@@ -1782,7 +1798,7 @@ def verify_r1_executed_sources(root, slots):
     return commit
 
 
-def validate_receipt(receipt, root):
+def validate_receipt(receipt, root, *, series_release=False):
     """Bind reviewed bytes to one existing Git commit and current working bytes.
 
     Gate judgments and signature are lead-owned assertions, not fabricated by
@@ -1799,7 +1815,14 @@ def validate_receipt(receipt, root):
     if receipt.get('rulings') != {str(n): 'installed' for n in RULINGS}:
         raise ValueError('registration_receipt ruling installation incomplete')
     artifacts = receipt.get('artifacts')
-    if not isinstance(artifacts, dict) or set(artifacts) != set(ARTIFACTS):
+    # W1's receipt binds ARTIFACTS. C1's re-signed receipt binds ARTIFACTS and the series release (RL-182
+    # section 1.5, RL-247 section 2), and it is the one receipt C1-T5 arm, install and release under (the
+    # release's bound_history): arm and install accept it, and its release files are digest-checked below
+    # like the rest. Release accepts only C1's set. No path accepts a partial or an extra set.
+    w1_set = set(ARTIFACTS)
+    c1_set = w1_set | set(SERIES_RELEASE_ARTIFACTS)
+    accepted = (c1_set,) if series_release else (w1_set, c1_set)
+    if not isinstance(artifacts, dict) or set(artifacts) not in accepted:
         raise ValueError('registration_receipt artifact set incomplete')
     gates = receipt.get('gates')
     if not isinstance(gates, dict) or set(gates) != {'A', 'B'}:
@@ -1833,13 +1856,13 @@ def validate_receipt(receipt, root):
     return receipt
 
 
-def require_registration(root):
+def require_registration(root, *, series_release=False):
     path = REGISTRATION+'registration_receipt.json'
     try:
         receipt = json.loads(_local(root, path).read_bytes())
     except (OSError, ValueError) as exc:
         raise ValueError('registration_receipt.json missing or unreadable; W1 is not registered') from exc
-    validate_receipt(receipt, root)
+    validate_receipt(receipt, root, series_release=series_release)
     verify_r1_executed_sources(root, json.loads(_local(root, REGISTRATION+'r1_slots.json').read_bytes()))
     bar = json.loads(_local(root, REGISTRATION+'u3_bar.json').read_bytes())
     validate_u3(bar, root=root, commit=receipt['commit'])
