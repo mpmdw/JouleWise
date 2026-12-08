@@ -66,13 +66,15 @@ class Round4ForgeryTests(fixture.ProductionDeskBase):
         c1_a1 = fixture.production_desk(c1_a1).finish()
 
         c1_a2 = self.attempt_window(root, 'C1#2', c1_a1, u={**fixture.REGISTERED, 'U3': 'fail'}, provisional=True).finish()
-        # Swap attempt 1's PILOT (model/C1, U3=inconclusive) into attempt 2's final_sources
-        c1_a2.final_sources['pilot'] = copy.deepcopy(c1_a1.sources['pilot'])
+        # Keep the plan and desk check metadata of attempt 2 to isolate the wrong thermal attempt.
+        swapped = copy.deepcopy(c1_a1.sources['pilot'])
+        swapped.update(plan_id=c1_a2.final_sources['pilot']['plan_id'],
+                       checks=c1_a2.final_sources['pilot']['checks'])
+        c1_a2.final_sources['pilot'] = swapped
         c2 = self.window(root, 'C2', c1_a2, provisional=True, previous_final=True).finish()
         c2.series['last_passed_record'] = dict(c1_a2.passed_ref)
         packet, judged = self.arm(c2, 'C3')
-        self.assertFalse(judged['admitted'])
-        self.assertEqual(packet['checks']['full_desk_gate']['status'], 'fail')
+        self.assert_refused(packet, judged, unbound='U1-U5 must cover every gated model/window')
 
     def test_f1b_pilot_from_different_plan_same_attempt_id_refuses(self):
         """Two distinct attempts of C1#2 (different plan_id): earlier INCONCLUSIVE PILOT into later FAIL."""
@@ -97,8 +99,7 @@ class Round4ForgeryTests(fixture.ProductionDeskBase):
         c2 = self.window(root, 'C2', c1_a2, provisional=True, previous_final=True).finish()
         c2.series['last_passed_record'] = dict(c1_a2.passed_ref)
         packet, judged = self.arm(c2, 'C3')
-        self.assertFalse(judged['admitted'])
-        self.assertEqual(packet['checks']['full_desk_gate']['status'], 'fail')
+        self.assert_refused(packet, judged, unbound="the desk and PILOT.json are not bound to this window's plan")
 
     def test_f1c_same_plan_other_pilot_alters_u4_and_drops_supplemental_sentinels(self):
         """A swapped same-plan PILOT matching U1-U3 & desk.checks flips U4 inconclusive->pass and drops R20 sentinels."""
@@ -355,6 +356,91 @@ class Round4ForgeryTests(fixture.ProductionDeskBase):
         self.assertEqual(packet['checks']['full_desk_gate']['status'], 'fail')
         self.assertIn('no light triage witness for W1', packet['checks']['full_desk_gate']['basis'])
         self.assertIsNone(packet['last_desk_passed_artifact_set_sha256'])
+
+    def test_later_arm_rechecks_the_witness_of_an_older_w1(self):
+        for mode, reason in (('agrees', None), ('missing', 'no light triage witness for W1'),
+                             ('U4 mismatch', 'U1-U5 statuses differ')):
+            with self.subTest(mode=mode):
+                w1 = self.w1('pass', light=mode != 'missing')
+                if mode == 'U4 mismatch':
+                    light = w1.sources['light_triage']['thermal']['model_windows']['tiny/W1']
+                    light['U4']['status'] = 'pass'
+                w1.finish()
+                first_packet, first_arm = self.arm(w1, 'C1')
+                c1 = self.window(w1.root, 'C1', w1, u=self.ALL_PASS).finish()
+                later_packet, later_arm = self.arm(c1, 'C2')
+                self.assertEqual(later_packet['checks']['full_desk_gate']['status'], 'pass')
+                if reason is None:
+                    self.assertTrue(first_arm['admitted'], first_arm['reasons'])
+                    self.assertTrue(later_arm['admitted'], later_arm['reasons'])
+                else:
+                    self.assert_refused(first_packet, first_arm, unbound=reason)
+                    self.assertFalse(later_arm['admitted'], later_arm['reasons'])
+                    self.assertIn(reason, later_packet['calibration_error'])
+
+    def test_later_arm_binds_an_r1_last_pass_to_its_pilot(self):
+        for mode, reason in (('matching pass', None), ('contradiction', 'desk.json checks'),
+                             ('matching failure', 'no passing desk')):
+            with self.subTest(mode=mode):
+                r1 = Scenario(self.root(), 'R1')
+                r1.next_plan.update(window='W1', role='development')
+                del r1.thermal['model_windows']  # R1's coverage-only adapter.
+                desk, pilot = r1.sources['desk'], r1.sources['pilot']
+                pilot['checks'] = dict(desk['checks'])
+                if mode != 'matching pass':
+                    pilot['status'] = 'instrument_incomplete'
+                    pilot['checks']['synthetic_check'] = False
+                if mode == 'matching failure':
+                    desk.update(pilot_status=pilot['status'], checks=dict(pilot['checks']))
+                r1.finish()
+                w1 = fixture.production_desk(Scenario(r1.root, 'W1', previous=r1)).finish()
+                c1 = self.window(r1.root, 'C1', w1, provisional=True).finish()
+                c1.series['last_passed_record'] = dict(r1.link)
+                packet, judged = self.arm(c1, 'C2')
+                if reason is None:
+                    self.assertEqual(packet['checks']['full_desk_gate']['status'], 'deferred')
+                    self.assertTrue(judged['admitted'], judged['reasons'])
+                else:
+                    self.assert_refused(packet, judged, unbound=reason)
+
+    def test_r1_legacy_desk_adapter_is_specific_to_the_first_w1_arm(self):
+        r1 = Scenario(self.root(), 'R1')
+        r1.sources['pilot']['checks']['synthetic_check'] = False
+        r1.finish()
+        packet, judged = self.arm(r1, 'C1')
+        self.assert_refused(packet, judged, unbound='desk.json checks')
+
+    def test_successor_final_desk_binds_the_committed_pilot_digest(self):
+        for matches in (True, False):
+            with self.subTest(matches=matches):
+                w1 = self.w1().finish()
+                c1 = self.window(w1.root, 'C1', w1, provisional=True).finish()
+                final = c1.final_sources
+                pilot = c1.write(f'{c1.dir}/digest-control/pilot.json', final['pilot'])
+                final['desk']['pilot_sha256'] = pilot['sha256'] if matches else 'f' * 64
+                c2 = self.window(w1.root, 'C2', c1, provisional=True, previous_final=True).finish()
+                c2.series['last_passed_record'] = dict(c1.passed_ref)
+                packet, judged = self.arm(c2, 'C3')
+                if matches:
+                    self.assertEqual(packet['checks']['full_desk_gate']['status'], 'deferred')
+                    self.assertTrue(judged['admitted'], judged['reasons'])
+                else:
+                    self.assert_refused(packet, judged, unbound='pilot_sha256 does not match committed PILOT.json')
+
+    def test_final_desk_field_presence_distinguishes_missing_from_null(self):
+        for field in ('members_disclosure_only', 'members_excluded'):
+            for mode in ('both absent', 'only desk null', 'only PILOT null'):
+                with self.subTest(field=field, mode=mode):
+                    w1 = self.w1('pass')
+                    w1.sources['desk'].pop(field)
+                    w1.sources['pilot'].pop(field)
+                    if mode != 'both absent':
+                        w1.sources['desk' if mode == 'only desk null' else 'pilot'][field] = None
+                    packet, judged = self.arm(w1.finish(), 'C1')
+                    if mode == 'both absent':
+                        self.assertTrue(judged['admitted'], judged['reasons'])
+                    else:
+                        self.assert_refused(packet, judged, unbound=f'desk.json {field} is not the PILOT.json')
 
     def test_zero_capture_light_finality_cannot_be_replaced(self):
         w1 = self.w1().finish()

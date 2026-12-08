@@ -754,7 +754,7 @@ def desk_passes(desk, u_statuses=None):
 U_CHECK = re.compile(r'v4_.+_U[123]\Z')     # light_triage.u_checks: v4_<model>/<window>_U<k>, k = 1-3
 
 
-def bound_u_statuses(evidence, previous, record, desk, final_record=None):
+def bound_u_statuses(evidence, previous, record, desk, final_record=None, *, first_w1=False):
     """Validate the final desk run on the C1 line before reading any U1-U3 statuses."""
     if not record.has_final_sources():
         return {}
@@ -763,8 +763,8 @@ def bound_u_statuses(evidence, previous, record, desk, final_record=None):
     if 'pilot_sha256' in desk:
         require(desk['pilot_sha256'] == digest(record.source('pilot', json_value=False)),
                 'desk.json pilot_sha256 does not match committed PILOT.json')
-    # The R1 adapter supplies coverage and a desk verdict to the first W1 arm.
-    if record.window == 'R1':
+    # Preserve the R1 coverage adapter on the first W1 arm.
+    if record.window == previous.window == 'R1' and first_w1:
         return {}
     why = record.final_evidence()
     require(why is None, 'no final adjudication: ' + str(why))
@@ -776,12 +776,13 @@ def bound_u_statuses(evidence, previous, record, desk, final_record=None):
     for desk_key, pilot_key in (('checks', 'checks'), ('pilot_status', 'status'),
                                 ('members_excluded', 'members_excluded'),
                                 ('members_disclosure_only', 'members_disclosure_only')):
-        require(same(desk.get(desk_key), pilot.get(pilot_key)),
+        require((desk_key in desk) == (pilot_key in pilot) and same(desk.get(desk_key), pilot.get(pilot_key)),
                 f'desk.json {desk_key} is not the PILOT.json {pilot_key}: not one desk run')
-    thermal = record.thermal()
     recorded = {name: value for name, value in desk['checks'].items() if U_CHECK.fullmatch(name)}
-    require(same(recorded, light_triage.u_checks(thermal)), "the desk's U1-U3 checks are not the PILOT.json statuses")
-    return desk_u_statuses(pilot)
+    if recorded or record.window != 'R1':
+        require(same(recorded, light_triage.u_checks(record.thermal())),
+                "the desk's U1-U3 checks are not the PILOT.json statuses")
+    return {} if record.window == 'R1' else desk_u_statuses(pilot)
 
 
 def parent_record(evidence, record):
@@ -1019,7 +1020,8 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
                 + str(last_record.final_evidence()))
         raw = last_record.source('desk')
         last = effective_desk(raw, last_record.source('exclusions'))
-        u_statuses = bound_u_statuses(evidence, previous, last_record, raw, successor)
+        u_statuses = bound_u_statuses(evidence, previous, last_record, raw, successor,
+                                     first_w1=packet['next_window_role'] is None)
         require(desk_passes(last, u_statuses), 'last desk-passed state has no passing desk')
         code_commit = evidence.commit(last_record.record.get('code_commit', last_record.commit))
         return last_record, committed_artifact_set_digest(evidence, code_commit)
@@ -1156,7 +1158,8 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
         # R17: a provisional window carries no harvest (no exclusions source yet); its desk is the off-MBP stub.
         raw = previous.source('desk')
         desk = effective_desk(raw, previous.source('exclusions') if previous.has_final_sources() else None)
-        u_statuses = bound_u_statuses(evidence, previous, previous, raw)
+        u_statuses = bound_u_statuses(evidence, previous, previous, raw,
+                                     first_w1=packet['next_window_role'] is None)
         passing = desk_passes(desk, u_statuses)
         if desk.get('status') == 'running_off_mbp' and not required:
             return {'status': 'deferred', 'basis': 'unchanged later window; full desk running off MBP'}
@@ -1223,13 +1226,23 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
         # R17 (review F3): window k's final eligibility is due before the arm of k+2 for EVERY window in
         # the hash chain, test windows included (they still contribute zero calibration). Only the
         # previous window may be unfinished; a calibration window also refuses in the history below.
-        late = [r.window for r in chain[:-1] if r.window != 'R1' and not r.is_final()]
-        if late and previous.window != 'R1':
+        late = []
+        for record in chain[:-1]:
+            if record.window == 'R1':
+                continue
+            reason = record.final_evidence()
+            if reason is None:
+                # Verify the witness even for records that contribute no calibration row or thermal bar.
+                record.thermal()
+            else:
+                late.append((record.window, reason))
+        if late:
             packet['checks']['member_eligibility'] = {
                 'status': 'fail', 'sources': [],
-                'basis': 'R17: final eligibility of ' + ', '.join(late) + ' must be recorded before the arm '
-                         'of the window after next (' + '; '.join(f'{r.window}: {r.final_evidence()}'
-                                                             for r in chain[:-1] if r.window in late) + ')'}
+                'basis': 'R17: final eligibility of ' + ', '.join(window for window, _ in late)
+                         + ' must be recorded before the arm '
+                         'of the window after next (' + '; '.join(f'{window}: {reason}'
+                                                             for window, reason in late) + ')'}
         packet['window_chain'] = [{'window': r.window, 'commit': r.commit, 'path': r.path, 'sha256': r.sha256,
                                    'previous_sha256': (r.previous_link or {}).get('sha256')} for r in chain]
         counted = []

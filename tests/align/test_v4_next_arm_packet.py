@@ -467,6 +467,7 @@ class C1PacketRebuildTests(Base):
         self.fixture_roots.add(root)
         self.enterContext(patch.dict(os.environ, {'JOULEWISE_HOST_STATE_DIR': str(root / 'host')}))
         r1 = Scenario(root, 'R1')
+        r1.sources['pilot']['checks'] = dict(r1.sources['desk']['checks'])
         if materialized:
             seed_materializer(r1)
         manifest = series.candidate()
