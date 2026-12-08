@@ -14,7 +14,7 @@ record file, never into this page.
 
 | Member | Source | Placeholder | Rule |
 |---|---|---|---|
-| `sums_sha256` | sha256 of the offload store's `<plan>/<plan>.SHA256SUMS`, the close-time inventory | ⟨64 hex⟩ | Matches the Check's printed digest in every printed character (RLD:23356). For the two draft `MISPRINT_BOUND` entries, the pinned inventory digest must equal the close marker's manifest digest, the marker's archive digest must match the close-day print, and both outer lines must agree with the marker. |
+| `sums_sha256` | sha256 of the offload store's `<plan>/<plan>.SHA256SUMS`, the close-time inventory | ⟨64 hex⟩ | Matches the Check's printed digest in every printed character (RLD:23356). For the two `MISPRINT_BOUND` entries, the pinned inventory digest must equal the close marker's manifest digest, the marker's archive digest must match the close-day print, and both outer lines must agree with the marker. |
 | `sums_line_count` | That file's line count | ⟨integer⟩ | Equals the index row's `offload_manifest_files_printed` (RLD:29112) |
 | `marker_sha256` | sha256 of the desk-copy marker `<plan>.ok` | ⟨64 hex⟩ or `MISSING` | A second record, cited, not required (RLD:23357) |
 | `marker_manifest_sha256` | The marker's manifest-digest field | ⟨64 hex⟩ or `MISSING` | Cited |

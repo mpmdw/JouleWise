@@ -22,8 +22,9 @@ Row   Test
       2.2; RL-192b, RLD:23045).
 7     The sha256 of the receipt bytes is that file's entry (``./runner_receipt.json``) in the span's offload
       manifest. The manifest's sha256 matches the Check's print in every printed character (RL-194 condition 2,
-      RL-194a section 2), or binds under ``MISPRINT_BOUND`` through the pinned inventory digest, close marker
-      and both outer lines. The manifest has as many lines as the Check printed files (RL-232 section 2.3, RLD:25823).
+      RL-194a section 2), or binds under ``MISPRINT_BOUND`` (RL-249) through the pinned inventory digest, close
+      marker and both outer lines. The manifest has as many lines as the Check printed files (RL-232 section 2.3,
+      RLD:25823).
 ====  =====================================================================================================
 
 One to one: 18 index rows, 18 receipts, and each of the 36 leg IDs has a leg row in exactly one receipt.
@@ -156,7 +157,7 @@ ROWS = (1, 2, 3, 4, 5, 6, 7)
 # (canonical_sha256: sorted keys, no spaces, UTF-8) is refused.
 INDEX_SHA256 = "089434c2fecd9948421336e3e0a20b042f92c1085b3ca757e97feac9734bb62e"
 
-MISPRINT_RULING = "RL-249"  # (draft, acting research lead 2026-12-05; Mythos confirms)
+MISPRINT_RULING = "RL-249"  # Acting research lead 2026-12-05, confirmed by Mythos 2026-12-08.
 MISPRINT_BOUND = (
     {"attempt_id": "cq-f2-inst-02-l007-l008-a1", "check_item": 469, "printed": "b6506ac9…e026",
      "sums_sha256": "b6506ac928f25c9f4bc9a5620232ed3a76dbcbc11ebe472c15f68a9cdf26e025",
@@ -1474,7 +1475,7 @@ def _refusal(span, row, shape):
 
 
 def _chain_failure(row, candidate, chain_entry):
-    """Row 7, first: the Check's print or the ``MISPRINT_BOUND`` close-marker exception binds the inventory.
+    """Row 7, first: the Check's print or ``MISPRINT_BOUND`` (RL-249) binds the inventory.
     The inventory has as many lines as the Check printed files (RL-232 section 2.3), and the receipt bytes match
     its entry. Returns a shape on the first failure, else None. Nothing of the receipt is parsed here."""
     if candidate.offload_manifest_bytes is None:

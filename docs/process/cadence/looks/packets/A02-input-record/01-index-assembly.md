@@ -79,7 +79,7 @@ offload_manifest_sha256, files: [{path, sha256, size}]}]}` (`custody_pins.py:29-
 
 - Each file's sha256 comes from the span's offload manifest. No pin is computed fresh from today's copy
   (RLD:23298).
-- The span's `offload_manifest_sha256` matches the Check's printed digest in every printed character (RLD:23356). For the two draft `MISPRINT_BOUND` entries, the close marker binds the pinned inventory digest when its archive digest matches the close-day print and both outer lines agree with the marker.
+- The span's `offload_manifest_sha256` matches the Check's printed digest in every printed character (RLD:23356). For the two `MISPRINT_BOUND` entries, the close marker binds the pinned inventory digest when its archive digest matches the close-day print and both outer lines agree with the marker.
 - Its line count equals the Check's printed file count (RLD:29112).
 
 ## 5. The addendum item: each inventory's digest in full (lead posts on `main`)
