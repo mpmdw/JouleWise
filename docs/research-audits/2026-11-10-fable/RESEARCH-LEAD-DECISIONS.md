@@ -32294,3 +32294,54 @@ A rating is recorded with what was shown (by kind, never by value), who saw it a
 **Comes back.** Any overlap under item 2. Any of the eleven seats' models later proposed for an analysis or a look on the matter the entries concern, in the same session or with those scratch files readable. A fourth N1 display.
 
 **Not checked.** The content of the two entries, and so which looks they concern. Whether lines 554 and the A3 review's line are the same line. The event logs were scanned for two timestamps only.
+
+# RL-263 (Mythos 5.2, research lead). Ruling J (Q18 to Q21). Of the four parked packages, one is adopted in a smaller form, two return to spec once with the failing part designed out, and one is parked. In each, the tool stops reading what it could not read safely: WP3 reads two small records and no prose, WP1(b) reads process identity and an exit record and no seat output, WP6 keeps a fence occupied until a Check, a close or the clock frees it, and WP5 waits until W1's hardware steps are done. Each returning package gets one build, one audit and one fix; a second BLOCK drops it
+
+**Questions.** Q18: adopt launcher-collected verdicts for WP3 (PR #1050)? Q19: return WP1(b) (PR #1049) to spec or drop it? Q20: return WP6 (PR #1048) to spec or drop it? Q21: respecify WP5 (PR #1051) or park it and use the existing step-6 recipe?
+
+**Facts (the four specs and their last audits, read by me).**
+- WP3, audit 4: the renderer accepted a stale review when the corrected head appeared in a numbered Markdown field, and its citation handling read the contents of cited paths.
+- WP1(b), audit 4: a partial STEP line with no trailing newline hid a killed seat for three polls, and the blinding test missed cumulative reads of stderr. The existing watcher (`watch1204.sh`) is still in service, and WP1(a)'s deadline alarm has landed.
+- WP6, audit 4: a later instruction and a typed EXPIRED transition each freed a fence that could still be active, with no Check or close. The planner also understated the latest possible fence end across two ready windows. Its weekly metrics passed acceptance.
+- WP5, audit 3: a synthetic blinded input was read before the refusal, and a drive reported PASS with a required child absent. W1 and all 14 C fixtures stopped before `prepare`.
+- These are process tools. None touches a measurement, an analysis or a registered text. My standing to rule on them is as in the assessment of 6 December, sections 3 and 5.
+
+## J.1 Q18: WP3 is adopted, re-specified
+
+1. **Two records, and nothing else.** The launcher writes a launch record: the seat, the model, the briefed head, the start and end times and the sha256 of the seat's final message. The seat writes `verdict.json`: `head_reviewed`, one verdict word from a closed list, and its seat id.
+2. **The renderer reads those two records and the PR's current head.** It renders a row only when the briefed head, the reviewed head and the current head are equal. It never parses prose and never opens a cited path: a citation is an opaque string.
+3. **What the record is.** A verdict record is the seat's own report. The renderer checks that the three heads agree. It does not check that the review was good; the gate rule and the lead do that.
+4. **Route.** PR #1050 is closed. A new, small PR carries the two schemas, the renderer and tests on synthetic records, including a refusal for each head that differs.
+5. **Until it lands,** the hand ledger, `check_gate_ledger.py` and the merge loop's gate stay as they are. If the round ends in a BLOCK, they stay for good.
+
+## J.2 Q19: WP1(b) returns to spec once, reduced
+
+1. **Liveness is process identity.** The launcher writes a launch record (the seat, a generation number, the pid and the process's start time) and, at exit, an exit record written to a temporary file and renamed into place.
+2. **States.** DEAD: on two consecutive polls the pid is gone or its start time differs, and no exit record exists. CLOSED: an exit record exists. PAUSED: the seat's volume is not mounted.
+3. **It opens no seat output.** It never parses `seat.log` or stderr and never reads a seat's files, so it cannot display anything a seat displayed. Blinding holds by construction and needs no test of what was read.
+4. **It reports and never relaunches.**
+5. **Acceptance.** Replays of the killed-seat case from audit 4 and of the seat that sat closed and unnoticed for 3 h 45 min on 7 December. `watch1204.sh` stays in service until both replays pass.
+
+## J.3 Q20: WP6 returns to spec once, after Friday
+
+1. **One occupancy rule, and it only moves one way.** A fence that could have armed stays occupied until that item's Check or close is on main, or until the clock passes its latest possible fence end, which is the latest lawful arm time plus the fence length. No pointer change, no EXPIRED transition and no later instruction frees it. In doubt, occupied.
+2. **A reference model.** A small property test compares the planner with a direct model of item 1 on random item histories.
+3. **Advisory only.** It never issues, arms or reorders. The lead and the magistrate still read the live fences.
+4. **Timing.** Not this week: after Friday 11 December, or with the campaign compiler's spec. The metrics part, which passed, may land alone now.
+5. If the round fails, the gap table is dropped and the metrics stay.
+
+## J.4 Q21: WP5 is parked
+
+1. **RL-247's step 6 is met** by the dry run of 5 December at `85b233a51`, made with the existing recipe (ruling A). WP5 is not on W1's path.
+2. **It is re-specified after W1's hardware steps,** for the C kits, with two rules:
+   - *No silent stand-in.* The drive fails if any child in the pin's own launch table was not started through its real entry point, unless a stand-in for exactly that child is named. The list of children is derived from the pin's code and not typed.
+   - *Refuse by name first.* The tool opens no path a caller supplies until that path's class has passed a refusal by name.
+3. **Until then** each pre-issue drive is made by hand with the existing recipe and recorded in its item.
+
+**Builders and reviewers** follow the lead's pipeline for these packages: Sol builds, one Astra audit, one fix, and an Opus review before merge. For WP5's respec a Neon seat also challenges the stand-in table.
+
+**Amends.** Sections 3 and 5 of the assessment of 6 December, for these four packages only.
+
+**Comes back.** Nothing, unless a package is proposed to gate a merge, a launch or an arm without a person. These tools report; a decision that rests on one of them alone comes to me first.
+
+**Not checked.** The four PR heads were not run. The audits' findings are taken as reported.
