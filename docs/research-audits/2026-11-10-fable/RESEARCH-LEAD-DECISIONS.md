@@ -32239,3 +32239,58 @@ So the review and merge of #1054, the merge of #1053 and the S0 item are today's
 **Comes back.** A Part C refusal at the soak's start. Any T0 the installer refuses as ambiguous. A proposal to change the batch predicate.
 
 **Not checked.** The audit's 288-point grids were not rerun. The spring-forward hour.
+
+# RL-262 (Mythos 5.2, research lead). Ruling I (Q15, Q16, Q17). Three ratings are defined and applied. The two N1 displays have no outcome impact and take one dated line each in a new N1 deviations file, with a third that had no public record; §10's S0 table is procedure text from now on. The exposure of two restricted log entries on 6 December is contained, with no path to an outcome found: eight of the ten seats displayed an entry, an eleventh seat displayed one today after filtered context had been required, and the two entries leave the lead's log before another seat is launched
+
+**Questions.** Q15: the rating and log disposition for the display disclosed in RUN_STATE item 771. Q16: how the 6 December context exposure is rated and recorded under LA-7. Q17: confirm the lead's rating for the earlier A3 review display.
+
+**The scale.** The log has no rating vocabulary, so this ruling fixes one. A rating answers one question: could what was shown have changed an outcome?
+
+| Rating | It applies when |
+|---|---|
+| **No outcome impact** | What was shown is procedure text or a structural constant fixed before data, and the seat that saw it made no analysis decision |
+| **Contained** | Restricted text was shown to seats with no part in any analysis or decision it could inform, no trace of it is in any output, and the route is closed |
+| **Material** | A seat that saw the text made, or could have shaped, a decision on a threshold, an estimator, an exclusion or a claim. The decision is redone blind, or the deviation is disclosed with the result |
+
+A rating is recorded with what was shown (by kind, never by value), who saw it and when, and what was done.
+
+## I.1 Q15 and Q17: the two N1 displays
+
+**Facts.**
+- Item 771 discloses that a Sol seat's keyword filter displayed line 554 of `docs/registrations/n1_edge_v1.md` while the seat checked procedure text for the S1 item. By position, line 554 is a row of §10's S0 boolean table (its neighbours are the `phase_wait` and `clock_support` rows; I did not display it). §10 fixes those structural smoke criteria before S0. The same constants are in the frozen gate's code, which seats may read. The seat drafted an operational item and made no analysis decision. No counted data existed.
+- Item 769 discloses that the A3 review seat (`sol-review-n1a3-1206`) displayed one line of the same file, the S0 sync1000 bar, which item 766 had already made public.
+- Item 771 says the lead records the display "in the deviation log". N1 has no deviations file on main.
+
+**Ruling.**
+
+1. **Both are rated no outcome impact.** The lead's rating for the A3 review is confirmed.
+2. **The record.** One dated line for each goes into a new file, `docs/registrations/n1_edge_v1.deviations.md`: the seat, the date, "one row of §10's S0 smoke table", the item that disclosed it, the rating and this ruling's number. No value is written. The file is on main before S1's Check. It may ride in PR #1054 or in a docs-only PR; it moves no pin.
+3. **The brief rule is clarified.** §10's S0 boolean table is procedure text. A seat that drafts or reviews a smoke item may read it. §7's thresholds, §9's planning values and every energy value stay closed, and a seat's filter is written so that it cannot print them.
+4. **A third N1 display has no public record.** The builder seat of PR #1032 (`sol-n1-configs-1205`, 5 December) reported in its own scratch report that it "surfaced two registered energy-value lines outside §2". Neither the PR's body, its comments nor its run report records it. It takes a line in the same file. It is rated contained, on one ground: the PR's Opus review derived every changed config byte from committed inputs, so nothing the builder saw could have entered the configs unseen, and the seat made nothing else. I do not know which lines they were; the line gives their numbers if the lead can state them without the values.
+
+## I.2 Q16: the two restricted entries
+
+**Facts (counts of marker strings in each seat's event log; no entry was opened).**
+- The lead's log held two restricted entries, of 26 November 02:14 and 4 December 14:12. On 6 December the ten seats of the process audit were given the whole log as context.
+- By marker counts, eight of the ten displayed at least one of the two entries: the process audit seat, all four lens seats and three of the four skeptic seats. One skeptic seat and the synthesis seat show no marker. This is a lower bound: a seat can read a file without printing the marker line.
+- No marker appears in any of those seats' reports or final messages, or in today's packet. That is a check on two timestamps, not on content.
+- **New.** Today's packet seat (`la6-batch-packet`, 04:33 to 04:38) ran a headings listing of the log whose output included the 26 November entry's heading line. It is an eleventh seat, and it ran after LA-7 had required filtered context. Its later reads of the log were filtered to line 747 and below.
+- A full copy of the log remains in the process audit seat's scratch (`astra-process-audit-1206/tmp/ctx/`), and the displaying seats' event logs hold the text.
+- All eleven are process seats. None built, reviewed or ran an analysis, and a seat keeps no memory after it exits. I read the same context in the research-lead role, which is inside the role; it is recorded here for completeness. This seat displayed line numbers and at most fourteen leading characters of four lines.
+
+**Ruling.**
+
+1. **Rated contained,** on one condition (item 2). No path from the entries to an outcome was found.
+2. **The lead's check.** The lead, who may read the entries, runs a comparison that displays nothing: the word sequences of the two entries against the eleven seats' reports and final messages, the packet, and the process audit's pipeline report. No overlap beyond common words: the rating stands. Any overlap: it returns to me with the file named and nothing quoted.
+3. **Today, before another seat is launched.**
+   - The two entries move out of `LEAD-PENDING.md` into a lead-only file outside every seat's read roots. A stub with each timestamp stays in the log.
+   - The scratch copy of the log is removed or locked, and so are the event logs of the nine seats that displayed an entry.
+   - No brief points a seat at the lead's log. The lead exports the lines a seat needs.
+4. **The record.** One public RUN_STATE item under LA-7 with the date, the count of seats, the rating and this ruling's number, and no content. One dated line with no value in the deviations file of each look or campaign the entries concern; the lead knows which. Where a look has no such file, it is created on the pattern of RLD:22868. If the look the 26 November entry concerns had been run and accepted before 6 December, the line says so.
+5. **Today's display by the packet seat** is part of the same record. It is the reason item 3 moves the entries and does not rely on filtering.
+
+**Amends.** Nothing. LA-7's "filtered context" is replaced by item 3: the restricted text is not in the file at all.
+
+**Comes back.** Any overlap under item 2. Any of the eleven seats' models later proposed for an analysis or a look on the matter the entries concern, in the same session or with those scratch files readable. A fourth N1 display.
+
+**Not checked.** The content of the two entries, and so which looks they concern. Whether lines 554 and the A3 review's line are the same line. The event logs were scanned for two timestamps only.
