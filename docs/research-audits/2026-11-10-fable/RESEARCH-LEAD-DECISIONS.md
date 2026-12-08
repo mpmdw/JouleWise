@@ -32345,3 +32345,81 @@ A rating is recorded with what was shown (by kind, never by value), who saw it a
 **Comes back.** Nothing, unless a package is proposed to gate a merge, a launch or an arm without a person. These tools report; a decision that rests on one of them alone comes to me first.
 
 **Not checked.** The four PR heads were not run. The audits' findings are taken as reported.
+
+# RL-264 (Mythos 5.2, research lead). Ruling B, addendum: the over-bound gap, the packet's predicate and the PR base · Tue 8 December 2026
+
+Seat `dispatch-1207/mythos-sealB-q`, 06:26 to 06:44 PST (from `date`). It answers the Sol builder's NEEDS_SPEC and the Astra resolver's ESCALATE on ruling B of today's batch. Read-only: no commit, push, fetch, PR edit or comment. I wrote this file and scratch under the seat's `tmp/`. Enter it under ruling B's number as its addendum, so the deviation row cites one number. The body says "this ruling".
+
+## Before the builder is relaunched
+
+The launch brief (`lane-sealB/build/BRIEF.md`) contradicts ruling B in three places, and the worktree it names was made on the wrong base. None of this is the builder's fault.
+
+1. **The worktree's base.** The worktree's branch stands at `6fe0b9df6`, the signing tip. Ruling B's spec says "from `ops/2026-11-28-w1-receipt` at `73325d5cb`". The signing tip does not contain signing commit B `1cebd80a8`, which the current receipt names, and it does contain PR #1020, which ruling A keeps off the receipt line. A seal re-sign built there would differ from the signed commit in the session fix and in #1020, and not in SEAL alone. The amended spec carries the reset command.
+2. **The PR base.** The brief names `ops/2026-11-26-w1-signing` twice and `main` once. Both are wrong; see item 9 of the ruling below.
+3. **The trailer and the gate.** The brief calls the builder "GPT-6.2 Sol" and orders the trailer "Co-Authored-By: Claude Opus 5.5". Ruling B named Opus as builder and a Sol seat as gate. With Sol building, a Sol gate shares its model with the builder, which is the fault ruling A.2 had to repair for PR-A, and an Opus trailer on Sol's commits would hide it. The amended spec has Sol's own trailer and moves the gate to Astra. The lead confirms that Astra is not the builder's model, or names Opus as builder again and keeps ruling B's gate.
+
+## What the builder found, and what I checked
+
+The builder is right, and the row it built is not rare.
+
+- **The U check.** `thermal_desk.py:696` fails U1 when a member's `pm_max_gap_s` is above `max(1, 5 * pm_period_s)`. No other line of the desk reads the member's gap: `member_record` writes it at `:256` and neither exclusion function looks at it (`:659-673`, `:734-750`). A powermetrics dropout therefore raises no flag and no exclusion by itself.
+- **The sealed row.** `_seal_thermal_member` (`v4_desk_seal.py:603-616`) prints `flags` from an allowlist of five instrument codes and the identity codes (`:237-254`). A clean sealed member prints `flags: []` and `calibration_exclusions: []`. So every clean sealed row passes `capture_faults` through its two powermetrics numbers and through nothing else.
+- **The predicate.** `scripts/align_v4_next_arm_packet.py:792-798` passes a row that has a flag, or an exclusion, or two finite numbers in `pm_period_s` and `pm_max_gap_s`. With the gap removed and nothing in its place, a clean row over the bound fails with "capture coverage or X1-X8 tabulation missing", and the arm refuses with "triage capture_faults failed" (`v4_cadence.py:191`, `:241`).
+- **The packet builder is bound in W1's receipt** and W1's own arm runs it (the R1-to-W1 packet, `:805`). The same predicate text stands at the receipt head, at the signing tip and at PR #1039's head `a47d9457e` (`:984-990` there).
+- **The three files the builder cited have the same blobs** at the worktree's head and at `73325d5cb`, so its finding holds on the right base.
+- **A probe of mine** ran the real `_seal_thermal_member`, the bound predicate copied verbatim, and the rule of this ruling over 216 hand-built rows (three flag sets, two exclusion sets, four periods, nine gap values).
+
+| Comparison | Rows that differ | Which |
+|---|---|---|
+| Sealed row today against the new row under the ruled predicate | 0 of 216 | None |
+| Sealed row today against the new row under the bound predicate | 8 | No allowlisted flag, no exclusion, finite period, gap above the bound: pass becomes fail |
+| Benign row today (printed whole) against the new row under the ruled predicate | 26 | Flags all outside the allowlist, no exclusion, and a gap or period that is not a finite number: pass becomes fail |
+
+The second line is the builder's stop. The third is a second way the decision could move. It comes from ruling B's item 1, not from the gap: a benign row passes today on any raw flag, and after the re-sign its flags are the allowlist's. No writer makes such a row, as far as I read: `member_record` always writes a float gap (`:256`) and the period is `1/power_hz` from the config (`:820`), and the two fallback rows that carry no gap both carry an allowlisted flag and an exclusion. G6 and the third stop condition hold that reading to a test.
+
+## The ruling
+
+1. **The evidence is the removed gap's own commitment.** When the seal removes a finite `pm_max_gap_s`, it prints `withheld(<that number>)` under `pm_max_gap_s_withheld`. This is the module's existing form: HMAC-SHA256 under the desk's withheld key, over the value and a fresh nonce printed beside it (`v4_desk_seal.py:183-222`). It is what part 3 of the number test, as ruling B amended it, already admits "for a removed field". This ruling only fixes where it prints.
+2. **It prints only for a finite number.** A value that is not a finite number is removed and gets no commitment. The bound predicate refused such a row before and the ruled predicate refuses it after. That is what makes a sealed row's decision equal in every case of the probe.
+3. **It discloses nothing new.** A commitment is present exactly where the key is absent, and ruling B's removal already showed that one bit a member. It is an instrument bit of the kind the row's `coverage` verdicts already print. When powermetrics records nothing, every member longer than a few seconds is over the bound and the bit says nothing. Equal gaps give different digests because of the nonce. R1's 82 to 321 bits stay closed.
+4. **The predicate is changed on the C1 line, not here.** Nothing the seal can print makes the bound predicate pass except a number in `pm_max_gap_s` or an entry in `flags` or `calibration_exclusions`, and each of those changes a retained value. The packet builder is bound in W1's receipt and W1's arm runs it, so changing it in this re-sign would add a second bound source to a diff that item 9 of ruling B fixed as SEAL, `DEVIATIONS.md` and the gate file. C1's packet builder takes `tabulated` as printed above. Its spec is below.
+5. **Until then the bound builder refuses, and that is the only direction it moves.** A W1 night with such a row makes the builder at the re-sign's head fail `capture_faults`. No C1 packet is built from that head: C1 arms from its own successor receipt on the signing line (ruling A.1 item 6), which carries the new predicate. If C1's receipt were signed without it, C1's arm would refuse and the refusal would come to me as a count.
+6. **The number test, amended once more for this diff and named before the run.** Ruling B item 5's second bullet is replaced by:
+   - Part 2's allowed differences are two, both in the W1-to-C1 packet. The first is its copied tabulation (`checks.capture_faults.members` and `checks.meter_coverage.gaps`). The second is `checks.capture_faults.status` and `basis`, on an input that holds a W1 row whose gap is above the bound and which prints no flag and no exclusion: `A` returns `pass` and `B` returns `fail`, in that direction only and on those inputs only. Every other decision field is equal. The gate also applies `tabulated`, as printed in this ruling, to the rows of `B`'s view and shows that it returns what `A`'s predicate returns on `A`'s view, on every input.
+
+   Ruling B wrote the first path as `checks.faults.members`; the packet's key is `capture_faults`. Parts 3 and 4 stand as ruling B amended them.
+7. **Ruling B's item 4 gains two sentences** after "Above it the key is removed": "When the removed value is a finite number the row prints its keyed, nonced commitment under `pm_max_gap_s_withheld`. C1's packet builder reads that commitment where it read the number." The rest of item 4 stands, including "no cap and no word".
+8. **The row.** In the row ruling B gives for `NEON-N6-2-SEAL`, two sentences change. Nothing else in it changes.
+   - "A sealed row's powermetrics gap prints only within the U check's bound." becomes: "A sealed row's powermetrics gap prints only within the U check's bound; above it the number is removed and the row prints the gap's own keyed commitment. The packet builder bound at this commit refuses such a row at `capture_faults` when it prints no flag and no exclusion, and RL-255 orders C1's builder to read the commitment."
+   - "No field is added except that commitment and no retained value changes." becomes: "No field is added except those two commitments and no retained value changes."
+9. **The PR.** The seal re-sign is a new draft PR from `ops/2026-12-08-w1-seal-resign` onto `ops/2026-11-28-w1-receipt`. That is the live W1 ref under ruling A.1, the base RL-247 section 1.4 gave PR-B, and the base PR #1025 has. The signing branch is the C1 integration line under ruling A.1, and it does not contain signing commit B. `main` is not a W1 line: at `8955d1bae` it was 1,905 commits behind the signing tip and 2,592 ahead of it. PR #1025 is not reused: its four commits are the retired deny-list, its head `38498e7b7` is the one three Neon rounds cite, and it does not descend from the receipt head. A new PR holds one builder's commits and one labelled commit of carried tests. The lead closes #1025 as superseded once the new PR is open.
+10. **C and T rows** take the same rule and the same key in the C1-line seal change that ruling B's item 4 already orders. One predicate then serves W1, C and T rows.
+11. **At release** the run opens every `pm_max_gap_s_withheld` of a final PILOT against the withheld archive: the digest matches under the desk key and the printed nonce, and the value is a finite number above `max(1, 5 * pm_period_s)`. This is owed in the release build, not before C1. A light triage's commitments use a key that is never written and cannot be opened; the check reads final PILOTs only.
+
+**Refused.**
+- *A closed code or a boolean in the row.* Ruling B's item 4 already refused a word. As an entry in `flags` or `calibration_exclusions` it would be read by every prefix reader of those lists, and it is a changed value under part 3.
+- *A capped or substitute number.* A changed value.
+- *The commitment under `pm_max_gap_s` itself.* It turns a field that is a number into a field that is sometimes an object. Ruling B removed the key, and a commitment under its own key only adds what part 3 admits.
+- *Accepting a bare absence.* A row the desk never tabulated would pass. The commitment is written only by the removal rule.
+- *Changing the packet builder in W1's re-sign.* Item 4 above.
+
+**Amends.** Ruling B: item 4 (two sentences added), item 5 (the second bullet), the row (two sentences), the spec (replaced), and "Comes back" (its second case is ruled here). Ruling C.3's order gains one PR directly after #1039.
+
+## Comes back
+
+- Any packet check other than `capture_faults` that differs between G4's two nights.
+- A writer row with no finite gap or period and no allowlisted flag or exclusion.
+- A reader of a view's `pm_max_gap_s` other than the packet's `faults`.
+- A gate seat that cannot show part 2 as item 6 states it.
+- A commitment that does not open at release, or opens to a value at or below the bound.
+- A C1 packet that meets such a row before C1's receipt carries the predicate.
+- Whether Astra and the builder are one model.
+
+## Cites, checks and limits
+
+- **Same-model note.** This amends my own ruling B. Fable 5.2 and Mythos 5.2 are one model, and this seat's memory directory is shared with earlier seats. The lead decides whether a second reader is needed. Nothing registered changes: the U bound is read and not changed, and no estimator, threshold or population is touched.
+- **Cites.** Code lines are at the receipt head `73325d5cb` unless a head is named. The number test is RL-247 section 1.2, parts 2 and 3, at RLD:31079-31080 on the audit branch at `0059438a2`, which did not move during the seat.
+- **Read myself.** Ruling A and ruling B with their specs, and ruling C's spec, in the batch file. The builder's brief and final message, the resolver's brief and final message, and the lane's audit brief. `thermal_desk.py:150-274`, `:280-302` and `:600-779`. `v4_desk_seal.py:1-330`, `:427-666`, `:725-934` and `:1463-1573`. The packet builder's `:70-94`, `:290-419`, `:700-899` and `:975-1014`. `v4_cadence.py:30-79`. `scripts/align_v4_thermal_desk.py:96-222`. The session desk's fallback row. RL-247 sections 1.2 to 1.4.
+- **Checked myself.** The remote heads of the audit, receipt, signing and #1039 branches, twice. The worktree's head, its clean status before and after my probes, and that its branch has no remote ref and no PR. The ancestry of `1cebd80a8`, `73325d5cb`, `6fe0b9df6` and `38498e7b7`. PR #1025's state, base, head and files. That the receipt names `1cebd80a8` and binds the seal, the thermal desk and the packet builder. That the three cited files have equal blobs at the two heads. The predicate at #1039's old and new heads; the new one was read through the API, not fetched. Every use of `pm_max_gap_s` and `capture_faults` outside the tests. The two probes, both printed in `tmp/probe/`: the 216-row table, and the printed predicate against the real `withheld()` on fourteen rows (well-formed, malformed and edge), with the bound bracketed at three periods. The reset command of the spec, in a throwaway repository with a linked worktree.
+- **Not checked.** No test suite ran and nothing was built. The probe's rows are hand-built dicts, not writer output, and I did not rerun the builder's `member_record` probe. That no other packet check moves is G4's and the gate's to show. Whether a powermetrics dropout also raises an energy flag in the attribution; if it does, the row gains an exclusion and passes by that route. Which Sol version built: the seat's event log carries no model id. #1039's round 4 beyond `faults()`. `main` moved during the seat (`8955d1bae` to `3e551ab51`); no statement here rests on it.
+- **Blind status.** Blind. I read code, the public ruling log, the batch report, seat briefs and final messages, and PR metadata. From `registration_receipt.json` at the receipt head I printed two keys (`commit`, `schema`) and matched four path names. Two code displays: U1's thresholds at `thermal_desk.py:687-701`, and the legacy U6 margin literal at `:641-644`. The session desk's lines around its fallback row name custody paths as text. I opened no custody, energy, power, meter, transcript, withheld, key, sealed or registration-value file, no desk output and no look output.
