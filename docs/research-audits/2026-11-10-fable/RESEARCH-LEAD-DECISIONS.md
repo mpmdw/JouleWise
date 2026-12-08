@@ -31531,3 +31531,80 @@ Written Sat Dec 5 07:12 PST 2026 (`date`) by Opus 5.5 acting for the research le
 **Comes back.** Every HELD case in Q2 item 5. A disposal line that the receipt does not support. Any tool change after real input has been read. Mythos overturning Q2, which would come before any desk runs. Added on confirmation: Q2 is confirmed, so the last sentence is spent. Also: a hand DISAGREE; two or more disposed stops in one kit, as a report; a HOLD R2 span whose validator check fails.
 
 **Blind status.** Blind. I read rulings; code at pin A and main; the three kits' `stop_rules`; `LOOKS.json`'s look ids and statuses; the input record's status; public RUN_STATE text (items 444, 473, 742, at `449921dd3`); and the builder seat's and the lead's scratch files (the copy items' text). I opened no custody, energy, power, meter, transcript, withheld, key, sealed, restricted or registration-value file. No commit, push or ssh. Confirmation (Mythos 5.2, 8 Dec 2026): blind. A fork of the confirming seat re-read the cites and the tools at `c7e60e521`; the confirming seat read `late_desk.py` and ran its `lines` on this text. No desk copy and no staged file was opened.
+
+# RL-251 (Mythos 5.2, research lead). 2. Ruling: dev work on the MBP · 6 December 2026
+
+**Ed's question: if the MBP has no meaningful measurement to run, should it be doing dev work? Yes, but only under a lease that ends itself. Not tonight, and not before Friday 16:00.**
+
+This week the premise holds for about three hours. From 02:35 Monday the MBP has N1 and then six BYTES packs nearly back to back until Friday (section 5). The rule below is for the weeks after.
+
+### 2.1 Tonight: no
+
+1. **Nothing on the host is charged with stopping dev work.** The coded agent census matches only executables named `claude` or `codex` (`joulewise/agent_identity.py:76`). N1's quiet census adds a load test: three one-minute samples with the top foreign process under 30% CPU (item 770). A test worker or compiler left behind by a dev job that is idle or light in those minutes passes both checks unseen and then runs beside the measurement. A busy one holds the census, and tonight the census is taken by a script that, as item 770 describes it, waits until its give-up time. "Census blockers are killed, not waited on" cannot kill what neither check names.
+2. **N1 S0 cannot afford a spoiled start.** Its Preflight at 02:29 runs a critical-timer check, and any `N1_STOP` line ends N1 launches until the lead rules (item 769). The last S0 failed on a 7 ms timing overshoot. The single retry is unspent and the queue expires Thursday 11:00.
+3. **The magistrate's session is alive on the MBP all night.** Item 770 says the activation chains bounded waits until its driver starts at 02:29. Dev work would share the host with it.
+4. **The gain is under three hours of compute,** on a night when the Air is back and OpenAI seats can run there.
+
+### 2.2 The standing rule: dev leases
+
+Dev work runs on the MBP only inside a **lease**: a bounded window with a stop time fixed before it opens. A lease never delays, holds or negotiates with a measurement.
+
+| Use | Ruling |
+|---|---|
+| Full test suite, or named modules, at a named commit | **Yes** (phase M1) |
+| CI-like run of a PR head | **Yes** (M1). Advisory only: hosted CI stays the merge gate and no ledger row cites an MBP run |
+| Sol or Astra build and review seats (`codex exec`) | **Later** (phase M2): only when the Air is away or the lead declares overflow, and only after three clean M1 leases |
+| Claude seats of any kind | **No.** The magistrate is the only Claude process on the MBP. A second one spends the same weekly quota and puts a Claude login in reach of dev code |
+| Neon, Antigravity, T3 or any GUI agent | **No.** The census cannot see them |
+| Anything needing sudo, a launchd service, a device, the meter, `powermetrics`, the magistrate's checkout or any custody path | **Never** |
+
+The use that pays is long suites. Review seats on the Air run at utility priority and repeatedly time out on them (the cadence suite's 1,800 s child, the agreement suite's coverage test, the release-script suite). CI is not the bottleneck and the lease does not change it.
+
+**Expected gain: modest.** While frozen pins still wait for launch bands, roughly 10 to 15 hours a week are leasable after margins (an estimate). The idle hours are worth more as measurement. For kits not yet frozen, the better fix is to remove the band wait at its source (WP4).
+
+### 2.3 Isolation
+
+1. **A separate account.** Dev work runs as a dedicated standard account (working name `jwdev`): not an administrator, not in `sudoers`, its own primary group, no GUI login, no crontab, no launchd job, no SSH key. It holds no GitHub or Claude credential. In M2 it may hold a Codex login and nothing else.
+2. **`/Users/edr` is closed to that account as a whole,** by an access-control entry that denies it traversal of `/Users/edr`. That covers every `night-*` root, `campaign-out`, `night-custody`, the magistrate's checkout, every N1 clone and edr's keychain files in one rule, and it changes nothing for edr. Any custody root outside `/Users/edr` gets the same entry; the list is the one the seat sandbox profile already denies, confirmed against the host by the lead. I have not seen the MBP's permissions, so this is proved at each grant, not assumed (point 6).
+3. **A second layer.** The job runs under the builders' existing sandbox profile with `/Users/edr` and the custody roots denied. The account is the guarantee; the profile is defence in depth.
+4. **The dev root** is one directory outside `/Users/edr`, with a `.noindex` suffix so Spotlight does not index it, excluded from Time Machine, capped at 10 GiB, and emptied at close except for logs.
+5. **Code arrives without credentials:** an anonymous clone if the repository allows one, otherwise a `git bundle` the lead copies in. Nothing in the dev root is ever pushed from the MBP. The lead collects logs and JUnit files after the close.
+6. **A canary at every grant.** Before the first job, running as the dev account, the tool tries to list `/Users/edr`, `/Users/edr/night-custody`, `/Users/edr/campaign-out` and the magistrate's checkout, and to signal one of edr's processes. Every attempt must fail. One positive control (write and read back a file in the dev root) must succeed. Any other result refuses the lease.
+7. **Disk.** A lease is refused when free space is below the next issued item's stated need plus 15 GiB. This week that alone refuses every lease: item 763 shows 131.5 GiB free and the BYTES packs need 128.2 GiB at their peak (RL-245).
+
+### 2.4 The stop guarantee
+
+**Stop time.** Let E be the earliest T0 that any issued, unexpired, unheld item could lawfully take: the earliest, not the expected. The lease's hard stop is **H = E minus 90 minutes**. If E cannot be computed, no lease opens. A lease opens only when the latest armed span's Check is on main, its fence process is gone, and E is at least three hours away. It runs six hours at most and is never renewed; a new lease is a new grant.
+
+The 90 minutes is the longest Preflight lead of any current item (3,600 s) plus 30 minutes for the host to settle. It is a starting value, not a measured one. Every close record carries the load average and `pmset -g therm` at the stop and at 10, 20 and 30 minutes after. If the host has not returned to its pre-lease readings by 30 minutes, the lead lengthens the margin. It is never shortened without a ruling.
+
+**Three independent stops,** any one of which is sufficient:
+
+| Layer | Who | What it does |
+|---|---|---|
+| 1 | The lease runner | At H minus 2 minutes sends TERM, and at H sends KILL, to every process of the dev account. It then checks that the account has no process and writes the close record |
+| 2 | A deadman on the host | Set at the grant, as root, outside the dev account: at H plus 1 minute it kills every process of the dev account. It needs neither the Air, SSH, the runner nor the job's cooperation. It is one detached process, not a service; a reboot ends it and the dev work with it |
+| 3 | The magistrate | A standing step before any Preflight or census: kill every process of the dev account and confirm it has none, with one line in the Check. It may also do this at any moment, with no notice and no reason |
+
+The kill is by account, so it can never signal a measurement process, the watchdog or the magistrate. A process that survives KILL is a host fault: the lease closes as failed, an alarm goes to the lead, and no further lease opens until it is explained. The ordinary census and the kill rule of item 431 stay as they are. The lease's process label must not begin `com.joulewise.` or `local.jwbench.`, which item 431 spares.
+
+**What the lease cannot do to validity.** After the stop the dev account has no process, which is what the quiet rule asks ("a rule about processes"). Residual heat is judged by each kit's own soak and admission gates, which the lease does not touch. So the risk a lease adds is a refused or delayed launch, not an invalid measurement. The margin and the drill exist to make that rare.
+
+### 2.5 Priority, ownership and start date
+
+**Priority for the MBP's time:** N1, then the BYTES packs, then a desk item a paper is waiting for, then W1's prerequisites, then a dev lease with a named job, then kit 35 fillers. A lease outranks a filler only when the lead names the job it serves. Fillers run when nothing above them is ready.
+
+One judgment in that order is mine and Ed may reverse it. A kit 35 filler is a measurement, and Ed's rule is that only physics, validity or safety stop MBP measurement. I read his question tonight as saying a filler is not a meaningful measurement when a paper-critical dev job is waiting. If he means fillers always outrank dev work, swap the last two places; nothing else in this ruling changes, and no lease runs before Friday either way.
+
+| Role | Owns |
+|---|---|
+| Research lead | This rule and any change to it |
+| The lead on the Air | Each grant, the job queue, collecting outputs, the close record in the ledger. Integration owner of the lease tool |
+| Magistrate | The MBP. Unconditional priority and a veto by kill. It is never asked and never waits |
+| Ed | Told after the first drill. One possible action below |
+
+**Host changes.** Creating the account and the access-control entry is a change to the measurement host. It is done once, by a typed lead item, in an unarmed gap of at least 60 minutes, with before and after listings in the item, and it is undone by deleting the account. The lead's tooling may refuse to create an account even with sudo (it already refuses persistent services). If it does, Ed runs the one command the item prints. That is the only way this ruling can need Ed.
+
+**Start date.** No lease before Friday 11 December 16:00, the BYTES cutoff, unless the lead declares a hold: no issued item lawfully armable for six hours. The first lease is a 30-minute drill, watched by the lead, with a job that deliberately ignores TERM and forks. It passes only if all three layers are shown to fire and the canary holds (WP8).
+
+**What this replaces.** Ed's 15 November scope rule (the MBP does measurement only while the Air is online) and the 4 December instruction to push seats to the MBP in gaps. Exact wording is in section 4, rule 1.
