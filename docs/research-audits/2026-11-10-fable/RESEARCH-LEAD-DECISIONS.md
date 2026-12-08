@@ -32152,3 +32152,64 @@ Q1 (valid, because row 7's deadline is the look), Q2 (a late stop makes no later
 **Comes back.** A third look-side site that calls the bare predicate. Any other span that refuses at the look. Everything RL-249 and RL-250 already send back.
 
 **Not checked.** The staged markers' archive digests (RL-249 item 6): the validator checks them, and no seat may open the staged files. Whether `validate` on the filled record needs the signatures first; amendment 4 is worded so that it does not matter. The look-reader change was not built or run.
+
+# RL-260 (Mythos 5.2, research lead). Ruling G (Q11, Q12, Q13). N1's amendments A1, A2 and A3 are confirmed; A1's disclosure gains one clause and a fixed place, and one PR number in it is corrected in A4 without editing A1. A4 is recorded as ruled on 7 December, and PR #1054's text carries it. The fourth S0 must arm by tonight's cutoff to keep one spare launch before Thursday's expiry; with a T0 on Wednesday morning by about 06:30 it keeps none, and later than that the fourth counted span cannot launch
+
+**Questions.** Q11: confirm amendment A1 (the inline prompt, the warmup content, the lineage tag, the regenerated pins). Q12: confirm A2 and A3. Q13: record my A4 ruling of 7 December (`dispatch-1207/mythos-n1-gap-ruling/REPORT.md`).
+
+**Facts (fork, except where marked).**
+- A1 has four items. The frozen analysis has no reference to the lineage tag, the warmup or `prompt_text`; it compares each bundle's `config.json` byte for byte with the frozen config (`n1_edge_analysis.py:714-721`). RL-84 P-1 (RLD:4738) supports removing the tag. Three S0 smokes have run and no counted span has armed.
+- Each registered D42 word compares N1's contrast with a bound from Part 1's Table S5 (RL-238 item 2). The registration says D42 cells with estimates carry the D42 limitation, and that outside the registered §8 sentences no sentence says N1 validates, confirms or bounds a Part 1 number.
+- A1's line 5 says "PR #1008" for the harness. The harness is PR #1007; #1008 is the registration, the schema and the frozen analysis.
+- Between the A1 and A2 pins, `git diff --quiet 48ad76d32 e8858b3fd -- joulewise scripts/paper/partial_record_enclosure.py docs/registrations/n1_edge_v1.md` returns 0. A static import walk from the N1 runtime and analysis reaches 157 modules and neither of the two scripts A2 changed. A3 changes `joulewise/adapters/n1_timing.py` only; `analysis_commit` moved with it because the close runs `git diff --quiet <analysis_commit> -- joulewise …` (`n1_edge_analysis.py:2283`).
+- PR #1052 merged as `f5cc50b71`. Its Opus review (ACCEPT_WITH_NITS) reran R2, R3 and R5 and both whole-item drives; its Neon cold pass is ACCEPT_WITH_NITS. Nine frozen-map paths differ between `1b958d692` and `f5cc50b71`: #1052's four, and five inherited from intervening main commits (the nine paths checked by me; the five are not reached from N1's runtime or analysis by the static walk).
+- **New since the packet (read by me at 06:10).** PR B is open as #1054 at `35b958f62`: A4's text, the freeze and a run report. One check (`quick`) fails and six shards are pending; its ledger rows are NOT-RUN and its Air drives are in progress. PR #1053 (`6b7b5789f`) changes one test file and adds one run report; its checks are green and a Neon review returned ACCEPT.
+- I read A4's text in #1054 against my ruling, numerals masked. Its five rulings and five conditions carry my items 1 to 7: the commanded gap, the §3.1 departure sentence, the pre-submission bound and the post-submission witness, the two relayed ranges with no bar, the preserved third attempt, the unused §10 retry attached to the A4 pin, both commits moved, the new root, the timer Preflight, the control drive whose only false boolean is `sync1000_gap_pass`, and "refer a non-operational fourth NO-GO to the research lead before any further build". The packet's shorter summary of A4 is superseded by that file.
+- Planner bands, from #1054's run report (the pinned planner; I did not run it). S0: T0 from 02:35:00, arm by 10:40:00; or T0 from 13:15:00, arm by 22:37:10. A counted span: T0 from 02:35:00, arm by 10:40:00; or T0 from 13:15:00, arm by 13:47:10. Expected durations are 5,550 s for S0 and 17,550 s for a counted span (items 769 and 771). There are four counted spans, S1 to S4, and each follows the previous span's Check. The expiry, Thursday 10 December 11:00, binds launches (fork: `launch_cadence_span.py:106`).
+
+## G.1 Q11: A1
+
+1. **Items 1, 3 and 4 are confirmed as issued.** They were made before any counted span, and the frozen analysis reads none of the three things changed.
+2. **Item 2 is amended in two ways.**
+   - *Place.* The disclosure prints in every D42 cell paragraph that carries an estimate, beside the registered D42 limitation, and in any published use of N1's E1 for a D42 cell. "Wherever N1's D42 values are set beside Part 1's" is every such paragraph, because each registered D42 word is a comparison with a Part 1 bound.
+   - *Text.* After A1's sentence, add: "N1's D42 runs therefore do not include the first-use kernel dispatch that Part 1's measured D42 prefill carried."
+3. **One correction, recorded in A4 and not by editing A1's file:** "A1 line 5's 'PR #1008' is PR #1007; #1008 is the registration and the frozen analysis."
+4. Prospective standing holds for all four items.
+
+## G.2 Q12: A2 and A3
+
+Confirmed as issued. A2 changed no byte the frozen analysis or the registration reads, and A3 changed one timing file and moved `analysis_commit` for the reason given. Three notes for the A4 item:
+
+1. The single-use Preflight is item 769's rule. It carries into the A4 item unchanged.
+2. A3 ruling 1's "one wake-up" is per wait. A4's gap has two waits.
+3. The §10 collection, freeze and close rehearsal is still owed before any S1 analysis.
+
+## G.3 Q13: A4, recorded
+
+**For the log's header:** "N1 A4 (ruled 2026-12-07 10:10 PST): keep the registered order and command the gap with a fence-anchored deadline, a 20 ms lead and a second wait; a fresh fourth S0 under A4, not the §10 retry; no bar moves; the expiry of Thu 10 Dec 11:00 stands." The full text is the report of 7 December, entered as it stands.
+
+Five addenda from the build. Each goes into #1054's run report or the S0 item; none changes A4's rulings.
+
+1. **The pin move.** A4's statement that #1052 changed four frozen paths and that five more are inherited is accepted. The run report adds that the five (`joulewise/pipeline_time/alarms.py`, `detect.py` and `sources.py`, `scripts/pipeline_watch.py` and `scripts/render_item_packet.py`) are not reached from N1's runtime or analysis, with the walk that shows it.
+2. **The review's R2 exception is accepted:** one host-timer outlier inside the smoke's bar and outside the rehearsal's ±1 ms target, under seat load that the pin shared. R5 met ±1 ms. The run report already states it.
+3. **PR #1053 merges before the S0 item posts.** It is tests and a report only. The item cites its merge as evidence. The pin stays `f5cc50b71`.
+4. **"I do not authorize a fifth" means no fifth amended smoke without me.** The §10 operational retry at the A4 pin is untouched, behind a dated lead disposition with a named cause.
+5. **Reservation.** S-3 of 6 December is read so that a lead reservation item naming S0's band counts as an issued N1 span (precedent: item 762). The lead decides today whether to post one. RL-245 section G.4 gives N1 priority; a BYTES operation may still take a gap whose whole fence ends at least 60 minutes before S0's earliest T0.
+
+**The arithmetic behind item 5.** It uses the public expected durations and about 20 minutes from one span's close to the next T0. It is not the planner's output, and every time moves with the first slip.
+
+| S0's T0 | S1 | S2 | S3 | S4 | Spare launches before Thu 10:40 |
+|---|---|---|---|---|---|
+| Tue, armed by 22:37:10 | Wed 02:35 | Wed about 07:50 | Wed 13:15 (arm by 13:47:10) | Thu 02:35 | one (Thu, about 07:50) |
+| Wed 02:35 | Wed about 04:35 | Wed about 09:50 | Thu 02:35 | Thu about 07:50 | none |
+| Wed about 06:30 | Wed about 08:25 | Wed about 13:40 (arm by 13:47:10) | Thu 02:35 | Thu about 07:50 | none |
+| Wed morning, after about 06:30 | Wed (by 10:40, or at 13:15) | Thu 02:35 | Thu about 07:50 | does not launch | — |
+| Wed 13:15 or later | Thu 02:35 | Thu about 07:50 | does not launch | does not launch | — |
+
+So the review and merge of #1054, the merge of #1053 and the S0 item are today's first work for the measurement Mac. **S-4 stands: I do not extend the expiry here, and no predicate is compressed to fit.** If S0's T0 is later than about Wednesday 06:30, four counted spans no longer fit at expected durations: it comes to me before any counted span is armed, with the registration's own text on a campaign that ends short.
+
+**Amends.** A1 item 2 (place and one clause). Nothing in A2, A3 or A4.
+
+**Comes back.** A fourth NO-GO for anything but an operational fault, before any build. An S0 whose T0 is later than about Wednesday 06:30. Any frozen-map path beyond the nine. Any difference between the merged A4 text and the text read here.
+
+**Not checked.** I did not run the planner or any drive. #1054's failing `quick` check was not diagnosed. The A4 text was read with numerals masked, so its constants were not compared digit by digit with my ruling; the executing review does that. The static walk is a fork's.
