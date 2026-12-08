@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-36/cq-f2-stab-36-l007-l008-l009-a1 (t0 from 04:40 Tue, expected 7,442 s, worst case 11,250 s, fence 12,710 s; ~06:45 expected close, ~08:15 fence end for a 04:40 t0). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab36c-check-template-f3180cb7/ to f2stab36c-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Then kit 36 L010-L012 (item 536; fillers-w3 README line 1094, queue fillers-w3/queues-3leg/f2-stab-36-l010-l011-l012.json at audit 8f3366c75, sha256 3d29b30162d0ff8b272128be38be978022338afa281c5000def29edad19f714b, seq 10; kit file already staged at /Users/edr/campaign-out/kits/f2-stab-36.v1.1-8f3366c75.json) in the same pin-A slot if its t0 is by 10:50 Tue, else from 13:15 Tue, unless a lead item reissues BYTES or N1 first (item 772 names a BYTES gap from 12:50 Tue if the lead clears it). Kit 35 L001 stays for the lead's redo ladder.",
+  "next_observable": "OOS_LEDGER_REISSUER_VERIFIED, then OOS_LEDGER_SEED_OK. In a legal gap OOS_SMOKE_REISSUED r1-bytes-s10-p1-n2. Follow 772's smoke Check, separate full arm and full Check through the reissuer path.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 781,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 780,
@@ -437,11 +443,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "780",
-  "source_item_heading_date": "2026-12-08",
+  "source_item": "781",
+  "source_item_heading_date": null,
   "wait": {
-    "deadline_epoch_s": 1796755500,
+    "deadline_epoch_s": 1797033600,
     "observable": "none",
-    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab36c-f3180cb7/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 10:45 Tue, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 36 L007-L009 takes the next pin-A three-leg slot (item 463: t0 02:35:00-10:50:00 or 13:15:00-22:28:00, ARG 02:00-02:35, fence clear of every 02:00-02:35 band) unless a lead BYTES or N1 reissue claims it; re-stage from f2stab36c-f3180cb7/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 772): parked loop_next_after_use on certain_exclusion calibration.bracket_incomplete (no calibration ledger in M); launch nothing for BYTES until the lead dispositions; relay s10p1.py status each activation (PATH=$M/.venv/bin, M = the bytes-oos measurement root; /Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py status). N1: nothing until the lead dispositions item 773's S0_NO_GO."
+    "on_early_or_refused": "Preserve item 774 and the unspent selection. Hold if the original BYTES ledger fails the exact committed pin or native readiness check. No alternate ledger or calibration capture. Take the first fitting S-3 gap after active fences and Checks. Keep the t0 cutoff exclusive and finish Checks for captures begun earlier."
   }
 }

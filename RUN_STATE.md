@@ -1052,6 +1052,267 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+781. **Lead: BYTES s10-p1 reissue after 774, carry the pinned BYTES calibration ledger into M**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-11T16:00:00-08:00
+on_early_or_refused: Preserve item 774 and the unspent selection. Hold if the original BYTES ledger fails the exact committed pin or native readiness check. No alternate ledger or calibration capture. Take the first fitting S-3 gap after active fences and Checks. Keep the t0 cutoff exclusive and finish Checks for captures begun earlier.
+next_observable: OOS_LEDGER_REISSUER_VERIFIED, then OOS_LEDGER_SEED_OK. In a legal gap OOS_SMOKE_REISSUED r1-bytes-s10-p1-n2. Follow 772's smoke Check, separate full arm and full Check through the reissuer path.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796734772, "number": 781, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Delta to 772, after refusal 774.** Reissue `bytes-s10-p1` only. The missing ledger stopped the native initial precheck before smoke or any capture. No attempt was spent. Keep the existing loop, outbox, first staging record and both checked-out lineages. The frozen loop will allocate `r1-bytes-s10-p1-n2` and `r1-bytes-s10-p1-n2-smoke-0` because it already used the first staging ID. The suffix records a new staging ID, not a second capture.
+
+**Carry forward the matching BYTES ledger.** Items 70, 151 and 774 identify the Oct 25 BYTES measurement checkout and its pass-2 final pin at `1aca17e27`, the parent of M. In an unarmed gap use only the closed `/Users/edr/night-custody/measurement/JouleWise-measurement-20261025T0853Z-bytes/runs/calibration_observation_ledger.jsonl`. The command below copies its complete bytes once to M’s ignored `runs/calibration_observation_ledger.jsonl`. It authenticates the chain against M’s committed `configs/calibration/calibration_ledger_head.json` and requires a closed, exact head and valid prior observations. It verifies pre-reserve readiness without inspecting historical capture files. Relay only `OOS_LEDGER_SEED_OK` with file SHA-256, sequence, head digest and valid-observation count. On a missing source, pin mismatch, open bracket or invalid pre-reserve state, hold and refer to the lead. No ALIGN tail, trimming, pin change, shared link to the source or separate calibration capture is authorized. The regular smoke and full chains each reserve and run their own pre/post bracket. The smoke clones the matching ledger and pin before its chain. Observations recorded after this pin in other measurement roots, including the ALIGN pilot tails, are outside M's chain by the committed pin, so the frozen acceptance checks see only this chain and the OOS brackets. This is disclosed under DV10.
+
+**Stage the delta.** Confirm the old 772 `OOS_STATUS` is NEXT, collection marker 0, loaded 0, full permit 0 and park reason `loop_next_after_use`. Run the block below under `/bin/bash` after the active filler and its Check close. It verifies the existing 772 dispatcher and stages the reissuer in a new private item directory. If extraction fails, the final directory is absent and the block may be rerun. An existing staged directory is read-only for staging purposes. Compare its `reissue.py` digest to the pin below before use.
+
+~~~sh
+set -euo pipefail
+set -o noclobber
+umask 077
+ITEM_NUMBER='781'
+[[ "$ITEM_NUMBER" =~ ^[0-9]+$ ]] || exit 1
+K=/Users/edr/bytes-oos-desk
+test "$(stat -f '%Lp' "$K")" = 700
+OLD="$K/s10p1-item-772/s10p1.py"
+test "$(shasum -a 256 "$OLD" | awk '{print $1}')" = a238ff3b33189656f5b7ee300826128013291fadce4920b96bb2188aaf09af6b
+WORK="$K/s10p1-reissue-$ITEM_NUMBER"
+test ! -e "$WORK" && test ! -L "$WORK" || exit 1
+POSTED_MAIN=$(gh api 'repos/mpmdw/JouleWise/git/ref/heads/main' --jq .object.sha)
+[[ "$POSTED_MAIN" =~ ^[0-9a-f]{40}$ ]] || exit 1
+STAGE=$(mktemp -d "$K/.s10p1-reissue-$ITEM_NUMBER.XXXXXXXX")
+gh api -H 'Accept: application/vnd.github.raw+json'     "repos/mpmdw/JouleWise/contents/RUN_STATE.md?ref=$POSTED_MAIN" > "$STAGE/issued.md"
+/usr/bin/awk -v n="$ITEM_NUMBER" '
+    $0 == "<!-- OOS LEDGER " n " PY BEGIN -->" { if (state) bad=1; state=1; b++; next }
+    $0 == "<!-- OOS LEDGER " n " PY END -->" { if (state!=3) bad=1; state=0; e++; next }
+    state==1 { if ($0!="~~~python") bad=1; state=2; next }
+    state==2 && $0=="~~~" { state=3; next }
+    state==2 { print; next }
+    state==3 { bad=1 }
+    END { if (bad || state || b!=1 || e!=1) exit 1 }
+' "$STAGE/issued.md" > "$STAGE/reissue.py"
+test "$(shasum -a 256 "$STAGE/reissue.py" | awk '{print $1}')" = a50adb76337af0c4679acfe635082187de8533bb6ef2dd77b783f92143bc6862
+test ! -e "$WORK" && test ! -L "$WORK" || exit 1
+/bin/mv "$STAGE" "$WORK"
+echo "OOS_LEDGER_REISSUER_VERIFIED $POSTED_MAIN $WORK/reissue.py"
+~~~
+
+**Seed and reissue.** With no active fence or launch, run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-reissue-781/reissue.py seed`. Require `OOS_LEDGER_SEED_OK`. Apply item 772’s host, disk and C4 checks and its S-3 procedure. Wait out any already-armed filler and its Check. Re-read current main for `N1_MAIN_SHA`, `N1_ITEM` and `NEXT_N1`; put this activation's record, with `OOS_LEDGER_SEED_OK`, on RUN_STATE before that review, and relay `OOS_SMOKE_REISSUED` in the next activation's record after the launch starts or the loop parks (item 772, **Record the gap from current main**); item 773’s held N1 reserves no future time unless a later issue changes the state. An issued N1 span keeps the full 60-minute separation. Keep the 02:00–02:35 PST band and the exclusive Friday Dec 11 16:00 PST t0 cutoff. Use the same M pin and committed predictions. Pass 1 precedes pass 2.
+
+In the first legal gap, run `/opt/homebrew/bin/python3.13 -B /Users/edr/bytes-oos-desk/s10p1-reissue-781/reissue.py reissue "$N1_MAIN_SHA" "$N1_ITEM" "$NEXT_N1"` as the last act. Exit on `OOS_SMOKE_REISSUED r1-bytes-s10-p1-n2`. The command rechecks that 774 was the only selection, the pack’s attempt count is zero, the copied ledger still matches the pin, and the full gap and disk requirements fit. Native hold and pack-scoped resume preserve the old history and select the fresh ID. The native calibration precheck must pass before smoke. With the ledger present, the frozen precheck also checks the recorded historical capture files and can take up to ten minutes longer; `calibration.historical_custody_unmeasured` or `_mismatch` is a disclosure, not a refusal.
+
+**Follow 772 from status onward.** Until `OOS_SMOKE_REISSUED`, relay `s10p1.py status` (expect `OOS_STATUS NEXT … 0 0 0 loop_next_after_use`). From `OOS_SMOKE_REISSUED` onward never run `s10p1.py`; use `/Users/edr/bytes-oos-desk/s10p1-reissue-781/reissue.py` for `status`, `park`, `disk-preflight`, `refresh-gap`, `smoke-check`, `authorize-full` and `session-check`, with the same arguments and Checks. Preserve both stages' receipts and report their actual t0 and measurement HEAD. A stale N1 review before any permit write follows 772. Other refusals go to the lead with the structural code and status. If reissue fails after any new permit, loop config or plist appears, preserve it and refer to the lead. No retry or further source selection follows this item.
+
+<!-- OOS LEDGER 781 PY BEGIN -->
+~~~python
+#!/opt/homebrew/bin/python3.13
+"""Item 774 recovery, using the verified item 772 dispatcher and frozen loop."""
+import hashlib
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import sys
+import tempfile
+from types import ModuleType
+
+ORIGINAL = Path("/Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py")
+ITEM772_SHA = "a238ff3b33189656f5b7ee300826128013291fadce4920b96bb2188aaf09af6b"
+BYTES_SOURCE = Path("/Users/edr/night-custody/measurement/JouleWise-measurement-20261025T0853Z-bytes")
+LEDGER = Path("runs/calibration_observation_ledger.jsonl")
+PIN = Path("configs/calibration/calibration_ledger_head.json")
+OLD = "r1-bytes-s10-p1"
+NEW = OLD + "-n2"
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def load_772(path, dispatcher):
+    data = path.read_bytes()
+    if sha(data) != ITEM772_SHA:
+        raise ValueError("item772_pin")
+    item = ModuleType("item772")
+    item.__file__ = str(dispatcher)
+    exec(compile(data, str(path), "exec"), item.__dict__)
+    return item
+
+class Repair:
+    def __init__(self, item, source, old_work):
+        self.item = item
+        self.source = source / LEDGER
+        self.destination = item.M / LEDGER
+        self.old_work = old_work
+        item.FULL, item.SMOKE = NEW, NEW + "-smoke-0"
+        original_reason = item.park_reason
+
+        def parked(state):
+            code = original_reason(state)
+            if code == "loop_next_after_use" and (
+                not state.get("session") and state.get("used_ids") == [OLD]
+                and not (item.L / "attempts.jsonl").exists()
+                and state["packs"][item.PACK]["status"] == "open"
+            ):
+                return None
+            return code
+
+        item.park_reason = parked
+
+    def check_unspent(self):
+        i = self.item
+        i.no_collection()
+        i.absent_jobs()
+        i.measurement_pin()
+        s = i.read(i.STATE)
+        p = s["packs"][i.PACK]
+        i.require(s["state"] == "NEXT" and s["round"] == 1 and s["used_ids"] == [OLD] and
+                  s["last_certain_exclusion"] == {"packs": [i.PACK], "codes": ["calibration.bracket_incomplete"]},
+                  "item774_state_changed")
+        old = s.get("session") or {}
+        i.require((not old or (old["id"] == OLD and old["packs"] == [i.PACK])) and
+                  not any(old.get(k) for k in ("started", "smoke_started", "launch_attempt", "smoke_attempt")),
+                  "item774_launch_evidence")
+        i.require(p["status"] == "held" and p["hold_reason"] == "certain_exclusion:calibration.bracket_incomplete"
+                  and p["attempts_since_resume"] == 0 and p["last_smoke_fingerprint"] is None
+                  and not s.get("pending_sessions") and not any(s.get("slots", {}).values())
+                  and not (i.L / "attempts.jsonl").exists(), "item774_attempt_spent")
+        i.require(i.read(self.old_work / "parked.json")["code"] == "loop_next_after_use", "item774_park_changed")
+        i.require(not (i.L / "staging" / NEW).exists() and not (i.L / "staging" / i.SMOKE).exists()
+                  and not (i.L.parent / "sessions" / NEW).exists(), "item774_reissue_exists")
+
+    def authenticated(self, path):
+        i = self.item
+        sys.path.insert(0, str(i.M))
+        from joulewise.calibration_ledger import load_calibration_ledger_snapshot, _custody_observations
+
+        snap = load_calibration_ledger_snapshot(path, i.M / PIN, require_committed_pin=True,
+                                                 verify_custody=False, mode="read_replay", repo_root=i.M)
+        if not snap.valid:
+            raise i.Refused("ledger_pin_or_chain:" + ",".join(snap.refusal_reasons))
+        i.require((snap.head_sequence, snap.head_digest) ==
+                  (snap.committed_head_sequence, snap.committed_head_digest)
+                  and not any(b.state == "open" for b in snap.bracket_sessions), "ledger_pin_or_open_bracket")
+        valid = sum(row.disposition == "valid" for row in _custody_observations(snap.observations, snap.bracket_sessions))
+        i.require(valid > 0, "ledger_no_valid_capture")
+        return snap.head_sequence, snap.head_digest, valid
+
+    def source_bytes(self):
+        i = self.item
+        i.require(self.source.is_file() and self.source.resolve() == self.source, "last_bytes_ledger_missing")
+        return self.source.read_bytes()
+
+    def verify_seed(self):
+        i = self.item
+        data = self.source_bytes()
+        i.require(self.destination.is_file() and self.destination.resolve() == self.destination
+                  and not self.source.samefile(self.destination) and self.destination.read_bytes() == data,
+                  "seed_missing_or_differs")
+        seq, head, valid = self.authenticated(self.destination)
+        from joulewise.calibration_ledger import calibration_readiness
+        readiness = calibration_readiness(self.destination, i.M / PIN, phase="pre-reserve",
+                                          require_committed_pin=True, verify_custody=False, repo_root=i.M)
+        if readiness.refusal_code is not None:
+            raise i.Refused("ledger_reservation_readiness:" + readiness.refusal_code.value)
+        print("OOS_LEDGER_SEED_OK", sha(data), seq, head, valid, flush=True)
+
+    def seed(self):
+        self.check_unspent()
+        i = self.item
+        source = self.source_bytes()
+        i.git(i.M, "check-ignore", "--quiet", "--", str(LEDGER))
+        self.destination.parent.mkdir(exist_ok=True)
+        i.require(self.destination.parent.is_dir() and self.destination.parent.resolve() == self.destination.parent,
+                  "seed_directory")
+        if not os.path.lexists(self.destination):
+            with tempfile.NamedTemporaryFile(dir=self.destination.parent, prefix=".bytes-ledger-", delete=False) as f:
+                temporary = Path(f.name)
+                try:
+                    f.write(source)
+                    f.close()
+                    self.authenticated(temporary)
+                    i.require(self.source_bytes() == source, "last_bytes_ledger_changed")
+                    # Create once on the same volume, then remove the temp alias.
+                    os.link(temporary, self.destination)
+                finally:
+                    temporary.unlink(missing_ok=True)
+        self.verify_seed()
+        i.measurement_pin()
+
+    def reissue(self, *review):
+        self.check_unspent()
+        i = self.item
+        i.require(not any((i.WORK / name).exists() for name in
+                          ("permit-smoke.json", "loop.json", i.LABEL + ".plist")), "reissue_already_prepared")
+        self.verify_seed()
+        i.host_ready()
+        witness = i.gap_witness(*review)
+        cfg = i.read(i.CFG)
+        i.require(cfg["base_order"] == cfg["pack_ids"] == i.ORDER and cfg["loop_root"] == str(i.L), "loop_order")
+        from joulewise.b6.plan_inputs import window_max_s
+        row = i.read(i.M / "configs/b6/registration/sizing_b5.json")["packs"][i.PACK]
+        i.require(row["pack_id"] == i.PACK, "sizing_pack")
+        span = window_max_s({"programmed_span_s": {"seconds": row["programmed_span_s"]}})
+        i.disk_check(smoke=True)
+        i.gap_slot(i.time.time(), cfg, span, witness, smoke=True)
+
+        i.create(i.LOOP_CFG, {**cfg, "wake_argv": []})
+        template = i.M / "configs/launchd/com.joulewise.b6loop.plist.template"
+        plist = plistlib.loads(template.read_bytes().replace(b"__REPO_ROOT__", os.fsencode(i.M))
+                               .replace(b"__LOOP_ROOT__", os.fsencode(i.L)))
+        env = plist["EnvironmentVariables"]
+        i.require(plist["Label"] == i.LABEL and env["JW_B6_LOOP_ROOT"] == str(i.L), "wrong_plist")
+        env["JW_B6_LOOP_TICK"] = f"{i.PYTHON} -B {Path(i.__file__).resolve()} tick"
+        plist["StandardOutPath"] = str(i.WORK / "loop.stdout")
+        plist["StandardErrorPath"] = str(i.WORK / "loop.stderr")
+        with (i.WORK / (i.LABEL + ".plist")).open("xb") as stream:
+            plistlib.dump(plist, stream)
+        i.create(i.WORK / "permit-smoke.json", {"session": NEW, "measurement": i.M_PIN, "span": span, "gap": witness})
+
+        # Native controls clear the selected session without deleting the first selection.
+        i.b6("hold")
+        i.require(i.read(i.STATE)["state"] == "HOLD_LOOP", "hold_not_persisted")
+        subprocess.run([i.PYTHON, "-B", str(i.CONTROL), "--config", str(i.LOOP_CFG), "--loop-root",
+                        str(i.L), "resume", "--pack", i.PACK], check=True)
+        state = i.read(i.STATE)
+        i.require(state["state"] == "NEXT" and state["session"] is None and state["used_ids"] == [OLD]
+                  and state["packs"][i.PACK]["attempts_since_resume"] == 0, "item774_resume_state")
+        i.unpark()
+        print("OOS_SMOKE_REISSUED", NEW, "exit now", flush=True)
+
+def cli(repair):
+    i = repair.item
+    try:
+        action = sys.argv[1] if len(sys.argv) > 1 else ""
+        if action == "seed" and len(sys.argv) == 2:
+            repair.seed()
+        elif action == "reissue" and len(sys.argv) == 5:
+            repair.reissue(*sys.argv[2:])
+        else:
+            i.require(action in {"status", "park", "tick", "disk-preflight", "refresh-gap",
+                                 "smoke-check", "authorize-full", "session-check"}, "reissue_usage")
+            return i.main()
+    except (i.Refused, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        print("OOS_REFUSED", str(exc) if isinstance(exc, i.Refused) else type(exc).__name__, file=sys.stderr)
+        return 1
+    return 0
+
+if __name__ == "__main__":
+    try:
+        base = load_772(ORIGINAL, Path(__file__))
+    except (OSError, ValueError) as exc:
+        print("OOS_REFUSED item772_pin", type(exc).__name__, file=sys.stderr)
+        raise SystemExit(1) from None
+    raise SystemExit(cli(Repair(base, BYTES_SOURCE, ORIGINAL.parent)))
+~~~
+<!-- OOS LEDGER 781 PY END -->
+
+**Lead record.** Drafted by a Sol seat, driven GO on the Air (the frozen precheck reproduces `calibration.bracket_incomplete` with no ledger and returns `START` with the authenticated copy). Cross-family Opus review ACCEPT_WITH_NITS; all four nits are applied above. No attempt was spent by item 774.
+
 780. **Magistrate f3180cb7 (headless, Opus 5.5), 2026-12-08 04:24 PST: kit 36 L004-L006 a1 Check RECEIPT OK (3/3 run and admitted; offloaded); kit 36 L007-L009 a1 staged, launches from 04:40 Tue; BYTES and N1 still await the lead**
 
 ```pointer
