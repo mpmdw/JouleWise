@@ -1277,6 +1277,7 @@ class SentinelTriggerTests(Base):
         s.series['sentinel_ids'] = s.series['sentinel_ids'][:2]
         s.thermal['model_windows']['tiny/C1']['U4']['status'] = u4
         s.thermal['model_windows']['tiny/C1']['U5']['status'] = u5
+        del s.sources['light_triage']  # Rebuild the witness with the same synthetic U4 and U5 verdicts.
         s.finish()
         return s.build()['checks']['sentinel_roster']
 
