@@ -32540,3 +32540,95 @@ The builder is right on all three points, and the print is worse than it reporte
   - Modules the harvest child runs. Its streams go to the withheld archive.
   - Whether a triage, desk, final or packet step at the re-signed head compares the arm's recorded tree digest, or prequalification's closure (`joulewise/align/w1_prequal.py:1135` names the session script), with its own tree. SEAL is a bound path too, so the SEAL-only diff already raised this; the hunk adds nothing to it.
 - **Blind status.** Blind. I read code, the public ruling log, the batch report, seat briefs and final messages, and the builder's table. The probe's rows are hand-built with invented numbers. I opened no custody, energy, power, meter, transcript, withheld, key, sealed or registration-value file, no desk output and no look output.
+
+# RL-266 (Mythos 5.2, research lead). Ruling B, third addendum: the readability verdict, the unreadable marker and the closed table · Tue 8 December 2026
+
+Seat `dispatch-1207/mythos-sealB-q3`, 07:29 to 08:20 PST (from `date`); the ruling was written by 07:55 and the test table was completed after a second test run. It answers the Sol builder's third NEEDS_SPEC and the second Astra resolver's ESCALATE on ruling B. Read-only: no commit, push, fetch, PR edit or comment. I wrote this file and scratch under the seat's `tmp/`. Enter it under ruling B's number as its third addendum. The body says "this ruling".
+
+## What the builder found, and what I checked
+
+The builder is right that the table as written does not name these two differences, and right to recommend admitting them. Its report understates the pair: Neon's own output for A7c at the working tree lists 26 differences, not two.
+
+- **The replay.** `a7c-baseline-head.out` shows I1 true then false, and the marker absent then present, at `73325d5cb` and in the working tree alike.
+- **The code is the same at both.** `seal_line` prints the exception's class and withholds its message (`v4_desk_seal.py:476-485`; `:478-486` at `73325d5cb`, the same expression). I1 is `len(readable) == len(members)` (`align_pilot_session.py:200`), where a member is unreadable when `episode_summary` raises (`:357-359`). The line is printed at `:511-512`. `full_desk_gate_pass` requires every check but `v4_B_bar` to be true (`align_v4_session.py:947-966`).
+- **The other 22 differences of A7c** (`neon/attack_r4_7_edge_cases.out`, the builder's run of 07:21).
+
+| Where | Difference on the sealed member | Class |
+|---|---|---|
+| DC row and DC-in line, desk and triage | `status` `available` to `missing`; flag `meter.member_unreadable` | B |
+| Thermal row, three carriers | `thermal.custody_invalid` joins `flags` and `calibration_exclusions`; `coverage` has one verdict, not two | B |
+| `THERMAL.md` | The member's exclusion row gains the code | E |
+| Triage record and `triage.stdout` | `member_eligibility.members.<member>.reasons[]` gains the code | E |
+
+  The builder's `authorized_difference` rejects the last two rows today, so they would have been the next two stops.
+- **Why coverage is shorter.** `member_record` keeps a span only when it has positive length (`thermal_desk.py:156-157`), so a member of zero duration keeps its G0 span alone.
+- **Four of Neon's scripts stop early at the working tree** (`neon/*.out`, 07:18 to 07:23). Three stop on something this ruling removes; one stops on a fixture helper's signature. The table is in the spec.
+- **Every difference the round 4 scripts print is in class B, D or E.** I read all eight cases that print one (A1, A2b, A3, A4a, A6c, A7c, F2, F3). Seven print every difference they count. A2b counts 24 and prints the first 20; by the script's carrier order the other four fall on `triage.stderr`, and I did not see them.
+- **The fit-flag line** the builder's walk rejects is `…: insufficient_turns, uncertainty.kind_unknown` (F2). Its pattern admits no dot. The second addendum's table already rules that line (row 3).
+- **One print the second addendum's table did not list.** SEAL prints the RL-152 lines on the standalone thermal desk's stdout (`v4_desk_seal.py:1266`); the builder's carrier dump shows one. It is inside SEAL and it is class B.
+- **I ran 401 tests of 25 neighbouring modules** against the working tree, with no bytecode written. Six do not pass: five failures and one `KeyError`. Each reads a benign value from a W1 public view, and two of them are one assertion reached twice. They are in the spec.
+
+## The ruling
+
+1. **Both differences are admitted as they are.** The closed table of (b) and (c) gains class D: the I1 verdict in `desk/PILOT.json`, `desk/desk.json` and on desk stdout, and the marker on the member's own line.
+2. **The marker is not sealed,** in W1 or in C and T, in this re-sign. Four reasons.
+   - It is not this diff's. The re-sign adds no field and changes no retained value, and here it changes nothing at all.
+   - It is C's form. The second addendum gave W1's member lines `seal_line` whole. A W1-only branch would hold W1 tighter than the confirmatory windows, which item 3 refused, and changing the function would change the C and T seal, which ruling B keeps byte-identical.
+   - Sealing it would hide nothing. In A7c the same member is marked on its DC row, on its thermal row in three carriers and by its coverage list. Those are the meter's health codes and an allowlisted instrument code. Removing them is the suppression item 3 refused.
+   - It is needed before release. I1 feeds the desk's status and the full-desk gate, and C1's packet needs a final W1 desk. Nobody can repair or set aside a bundle without knowing which member it is.
+3. **Is it a blinding leak under ruling B? No.** The seal protects a sealed member's energy, outcomes and time (RL-149 section 3 (a), RLD:12732-12741, and its row on member time, RLD:12763). The marker carries a roster id, the fact that the common desk could not summarize the bundle, and a Python class name. It carries no number. RL-149 keeps codes for instrument and identity faults per member, and keeps the G0 outcome per member "because a G0 timeout ends a member before its first turn and decides eligibility" (RLD:12764-12767). An unreadable bundle is a fact of that kind.
+4. **What it does disclose, said plainly.** In A7c the cause is a duration of zero, so the public view separates a sealed member that never ran from one that did. That is one event a member, the residual item 3 already accepts, and the row now names it (item 9). The class name splits the causes further: a missing file, a parse error, a failed validation. It is a word from the code and not from the bundle.
+5. **The class name stays.** If a later attack shows that it carries more than the fault, folding it into the line's commitment is a C1-line change for all three scopes, like the gap rule for C and T rows.
+6. **One case is not settled by A7c, and it goes to the attacker.** A7c is a bundle edited by hand. If the real writer leaves a bundle the desk cannot read when the deadman fires before the first turn, the marker would be RL-149's carved code `episode.deadman` per member under another name. I did not check whether it can. The Neon seat builds that member through the real writer. If the marker follows a deadman, it comes to me before the signing commit.
+7. **The table is closed in five classes,** as printed in the spec. A and B are ruling B's own. C is the first addendum's instrument bit. D is this ruling. E is the verdicts and lists the desk computes from those, admitted only beside a difference in A to D, so that a verdict cannot move alone.
+8. **A difference outside the table no longer returns before the PR.** It is pinned in the test, printed in the PR body and reported HIGH by the gate. The lead does not sign while the list holds an entry I have not ruled on. This replaces "Any difference in (b) or (c) outside the closed table" in ruling B's "Comes back", for the builder only.
+9. **The row.** One sentence of the row changes. "Still visible, as on C and T rows: per-member instrument, identity and meter-health codes, the window's code sets and the RL-152 lines." becomes: "Still visible, as on C and T rows: per-member instrument, identity and meter-health codes, the desk's check verdicts, the word that a member's bundle could not be read with the class of the error, the window's code sets and the RL-152 lines."
+10. **(c) is a replay.** Ruling B said Neon's scripts "run as required cases". Four cannot, because they read a leaf that is now absent or call PR-B's retired helpers. A script that fails on a removed leaf has had its channel closed, and the port shows the rest of its night. The scripts are not committed: they hold fixed scratch paths, and the gate and the attacker run their own.
+11. **My first addendum's G6 was wrong on one row.** It said the bound predicate passes the standalone desk's missing-artifact row. That row has no `coverage`, so the predicate refuses it, at `73325d5cb` as at the head. No packet reads that carrier. Resolver 1 corrected the test and kept the field absent; that is confirmed.
+12. **The turn-table gate.** `turn_table.py`'s header says the reduced tables must equal "the full desk's PILOT.json". For W1 the full desk's record is now `archive/withheld/PILOT.full.json`, as it already is for a C or T window. The check is a test and no production code runs it.
+
+**Refused.**
+- *Sealing the marker in W1 only.* Item 2.
+- *Dropping I1 from the sealed checks.* The full-desk gate and the desk status read it, as the builder said.
+- *Admitting every check, status and list in every pair.* A verdict that moves with sealed time while no code moves is a finding, and rule 1 of the spec keeps it one.
+- *Committing Neon's scripts as tests.* Item 10.
+
+**Amends.** Ruling B: item 6 (b) and (c) (the table's five classes; (c) as a replay), "Comes back" (its third case, for the builder), the row (one sentence). The first addendum: G5 and G6. The second addendum: G7's scope clause, and its stop list, which the six conditions of this spec replace. Nothing in SEAL, the hunk or the number test changes.
+
+## For the lead, before the relaunch
+
+1. Paste the spec below the second addendum's in the builder's brief, the gate paragraph into `lane-sealB-3/AUDIT.md`, and the Neon paragraph into the attacker's brief.
+2. Put item 9's sentence into the row for the signing commit.
+3. Do not sign while `OPEN_DIFFERENCES` holds an entry I have not ruled on.
+4. Add one line to C1's receipt packet: whether the unreadable marker keeps its class name in all three scopes.
+
+## Comes back
+
+- An `OPEN_DIFFERENCES` entry, with the PR.
+- A marker that follows a deadman or any other carved code on a member built by the real writer.
+- One of the six stop conditions.
+- A test outside the six that fails for a reason other than a W1 public-view assertion.
+- A power, tokens or outcome pair that could not be built.
+- A gate seat whose classes or whose four words differ from the builder's.
+
+## Cites, checks and limits
+
+- **Same-model note.** This amends my own ruling B a third time. Fable 5.2 and Mythos 5.2 are one model, and this seat's memory directory is shared with earlier seats. The gate stays an Astra seat that built nothing and wrote no spec. The lead decides whether a second reader is needed. Nothing registered changes.
+- **Cites.** Code lines are in the builder's working tree on `fe9dda4f3` unless `73325d5cb` is named. RL-149 section 3 is at RLD:12728-12768 on the audit branch at `0059438a2`. `git ls-remote` showed the audit and receipt heads unmoved at 07:35 and again at 08:21, and no remote ref for the builder's branch.
+- **Read myself.** Both earlier addenda and ruling B in the batch file. The builder's final message and resume note, both resolvers' final messages, the gate brief. `align_pilot_session.py:150-208` and `:290-574`. `align_v4_session.py:925-1198`. `v4_desk_seal.py:120-336` and `:425-904`. `thermal_desk.py:125-274`. `align_v4_thermal_desk.py:96-222`. The packet builder's `:70-94`, `:240-300` and `:770-812`. `turn_table.py:1-80`. The property test whole and the fixture whole. Every file of `/tmp/jw-sealb-build.gk9VbfUG/neon/*.out`, `attack_r4_7_edge_cases.py`, `r4_harness.py`, and the crash sites of the four scripts that stop.
+- **Checked myself.**
+  - `seal_line` at both heads, and that the session diff is one hunk at `:1040`.
+  - Every caller of `equal_to_pilot`, `from_pilot` and the sixteen names the working tree removes from SEAL. One mention is left, in the fixture's text.
+  - Where fit-flag names are written.
+  - Ten test modules in one run, 191 tests, 517 s: `test_v4_dc_sealing`, `test_km003c`, `test_harvest_off`, `test_harvest_off_review_sol2`, `test_r11_delta2_sol1`, `test_r11_delta2_sol2`, `test_v4_powermode_record`, `test_rl176`, `test_v4_desk_real_harvest`, `test_w1_kit_r10`. Four failures.
+  - Fifteen more, each run alone and verbose, 210 tests: `test_v4_neon_harvest_print`, `test_v4_disclosure_only_desk`, `test_v4_w1_synthetic`, `test_v4_w1_blockers`, `test_thermal_desk`, `test_rl145_prints`, the four `test_hoff_delta*`, `test_harvest_off_review_sol1`, `test_final_disclosure_agreement`, `test_v4_series_e2e`, `test_v4_registration`, `test_v4_opus_cold_witnesses`. One error and one failure. Outputs are `tmp/b2-*.out`.
+  - The worktree's status was the same five modified files before and after, and no `.pyc` in it is newer than the seat's start.
+- **Not checked.**
+  - I ran no property test and no Neon script. Every A7c and round 4 figure here is the builder's replay.
+  - The six failing tests were not run at `73325d5cb`. That they pass there is CI's record, not mine.
+  - 74 test modules name the desk, the triage or SEAL. I ran 25. A combined run of 24 was stopped at its 20-minute limit before it printed any traceback; its progress line shows one error and one failure in about 270 results, which are the two named above. Nine of its modules I did not run alone: `test_v4_next_arm_packet`, `test_v4_next_arm_packet_opus_witnesses`, `test_merge_c84_sol`, `test_c1_closure`, `test_c1_window_identity`, `test_v4_series`, `test_v4_series_r20`, `test_v4_r11`, `test_v4_record_binding`. CI on the PR is the full run.
+  - Which exception classes `episode_summary` can raise, and whether the real runner can write an episode of zero length (item 6).
+  - Whether the fixture has a knob for sealed power, tokens or outcome. The spec lets the builder say it has none.
+  - The differences of Neon's functions that never ran (B2 to B5, B3 and B4, R2 and R3). The ports show them.
+  - Class E was fitted to A7c and to the code that computes each verdict. I did not trace every check name to its inputs.
+- **Blind status.** Blind. I read code, the public ruling log, the batch report, seat briefs and final messages, and the builder's replay outputs, which come from synthetic nights. My test run printed synthetic fixture values. I listed, and did not open, the empty `jw-host-power-*` directories in the builder's scratch. I opened no custody, energy, power, meter, transcript, withheld, key, sealed or registration-value file, no desk output of a real session and no look output.
