@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "The lead's RUN_STATE item that issues N1 S0 under A4 (supersedes 769), then its Preflight, census and Arm in tonight's band (arm by 22:37:10).",
+  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-36/cq-f2-stab-36-l010-l011-l012-a1 (t0 from 06:40 Tue, expected 7,442 s, worst case 11,250 s, fence 12,710 s; ~08:45 expected close, ~10:15 fence end for a 06:40 t0). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab36d-check-template-bbbe9cae/ to f2stab36d-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Kit 36 is then complete. Then nothing new whose fence ends after 17:00 Tue (item 782); at 18:00 the MBP is N1's under the lead's S0 item; if that item is absent at 21:00, BYTES (item 781 reissue, re-derive the gap) or kit 37 L001-L003 per the lead's reissue. Kit 35 L001 stays for the lead's redo ladder.",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 783,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 782,
@@ -11,12 +17,6 @@
     {
       "expires_epoch_s": null,
       "item": 781,
-      "owner": "magistrate",
-      "status": "ISSUED"
-    },
-    {
-      "expires_epoch_s": null,
-      "item": 780,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -449,11 +449,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "782",
+  "source_item": "783",
   "source_item_heading_date": "2026-12-08",
   "wait": {
-    "deadline_epoch_s": 1796792400,
+    "deadline_epoch_s": 1796755500,
     "observable": "none",
-    "on_early_or_refused": "Arm nothing new whose fence ends after 17:00:00 Tue. If no A4 S0 item is on main by 21:00:00, the reservation lapses and fillers and BYTES resume under their own items."
+    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab36d-bbbe9cae/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 10:45 Tue, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 36 L010-L012 takes the next pin-A three-leg slot whose whole fence ends by 17:00 Tue (item 782) or, after tonight's N1 S0 band, the next legal slot; re-stage from f2stab36d-bbbe9cae/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 781): reissuer staged and ledger seeded (OOS_LEDGER_SEED_OK below); held, the gap to item 782's 18:00 reservation is too short (needs about 17 h); never run s10p1.py reissue until a gap fits; relay s10p1.py status each activation until OOS_SMOKE_REISSUED. N1: nothing launches until the lead's A4 S0 item supersedes 769; if none is on main by 21:00 Tue, item 782 lapses."
   }
 }
