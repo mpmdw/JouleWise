@@ -17,10 +17,11 @@ from joulewise.interfaces import RuntimeEvent
 class _GenerationSubmissions:
     """Observe submissions at the pinned generator's MLX entry points."""
 
-    def __init__(self, generation, timing):
+    def __init__(self, generation, timing, clock):
         self.mx = generation.mx
         self.prompt_step = getattr(getattr(generation, "generate_step", None), "__code__", None)
         self.timing = timing
+        self.clock = clock
         self.count = 0
 
     def __getattr__(self, name):
@@ -38,7 +39,10 @@ class _GenerationSubmissions:
     def async_eval(self, *graphs):
         if "prefill_complete" not in self.timing:
             self.count += 1
-        return self.mx.async_eval(*graphs)
+        result = self.mx.async_eval(*graphs)
+        if "decode_submit" in self.timing and "decode_submitted" not in self.timing:
+            self.timing["decode_submitted"] = witness("decode_submitted", self.clock.stamp())
+        return result
 
 
 class N1MlxAdapter(MlxRuntimeAdapter):
@@ -61,7 +65,7 @@ class N1MlxAdapter(MlxRuntimeAdapter):
             record = super()._generate(*args, **kwargs)
         else:
             generation = importlib.import_module("mlx_lm.generate")
-            submissions = _GenerationSubmissions(generation, self.timing)
+            submissions = _GenerationSubmissions(generation, self.timing, self._clock)
             self.submissions = generation.mx = submissions
             try:
                 record = super()._generate(*args, **kwargs)

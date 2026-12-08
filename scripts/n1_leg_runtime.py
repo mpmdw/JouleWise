@@ -69,6 +69,8 @@ def timing_row(bundle):
     support, quiet_records = _start_support(bundle, phase) if phase is not None else (None, None)
     output = timings.get("decode_end", {})
     ordering = _ordering(timings)
+    decode_submit = timings.get("decode_submit")
+    decode_submitted = timings.get("decode_submitted")
     stage_starts = {e["phase"]: e["timestamp_s"] for e in events if e["event_type"] == "stage_started"}
     phase_starts = {e["phase"]: e["timestamp_s"] for e in events if e["event_type"] == "phase_start"}
     return {
@@ -84,6 +86,9 @@ def timing_row(bundle):
         "ordering": ordering,
         "realized_gap_ms": (ordering["decode_submit_mono_ns"] - ordering["fence_return_mono_ns"]) / 1e6
         if ordering is not None else None,
+        "decode_prep_remaining_ms": timings.get("decode_ready", {}).get("remaining_ms"),
+        "submit_call_ms": (decode_submitted["monotonic_after_s"] - decode_submit["monotonic_after_s"]) * 1000
+        if decode_submitted is not None and decode_submit is not None else None,
         "phase_wait_overshoot_ms": phase["wait_overshoot_ms"] if phase is not None else None,
         "stage_wall_s": {e["phase"]: e["timestamp_s"] - stage_starts[e["phase"]]
                          for e in events if e["event_type"] == "stage_completed" and e["phase"] in stage_starts},
