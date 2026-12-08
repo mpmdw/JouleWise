@@ -32050,3 +32050,43 @@ It contradicts no registered sentence: B7's preface, RL-19 and RL-227 section 4 
 **Comes back.** A disagreement between the rational test and the float score on a real fold, as a count. Any proposal for a numerical hold. Any scorer and oracle difference not explained by a ruled reading.
 
 **Not checked.** Sol's own seed-26 witness and its κ ≈ 3.3e14 fold were not rerun: Sol reports all five columns kept and an exact residual sum of 4,000 J² there, which scores under D.1; the spec makes it a required test. The oracle's code and fixtures were not opened. No suite was run. Whether R21's file is a bound path.
+
+# RL-258 (Mythos 5.2, research lead). Ruling E (Q23, Q25). S′₀'s estimate is the shift at which B2's statistic balances, and its interval is the shifts the same test does not reject at .05 a side, so the word, the estimate and the interval come from one test and cannot disagree. A record the frozen writer cannot produce is refused by scorer and twin alike. The release replays the zero-capture lead release and the desk ceiling, by calling the arm's own history builder
+
+**Questions.** Q23: which estimand and interval #1022 prints for ‹x›, and how production and twin treat the two disputed rows. Q25: whether the release must replay the signed zero-capture `lead_release` and the R15 desk ceiling (#1027 Returns item 6).
+
+**Facts.**
+- The ‹x› in question is S′₀'s. The registered S′₀ paragraph (RLD:31218, read by me) defines the test and four words and no estimate or interval; RL-247 section 3.5's sentences print both. S′ proper needs nothing: "The estimate is the mean d, with the interval of shifts not rejected at .05 a side" (RLD:31216), and the mean d is the centre of that test.
+- #1022 prints, for S′₀, the unweighted mean over strata of the instructed y minus the mean benign y (`v4_sprime.py:398`). The word comes from ranks of shifted scores. One outlying benign row moves the mean and not the rank: Sol's fixtures give 18.92 % under EQUIVALENT and −11.71 % under EXCEEDS (fork).
+- A probe with the frozen tail test copied verbatim, on synthetic numbers: the inverted test gives 0.00 % with interval 0.00 to 0.00 % on Sol's EQUIVALENT fixture and +5.00 % with 5.00 to 5.00 % on the EXCEEDS fixture. In 40 random series (8 to 11 strata, 4 or 5 benign rows) no word disagreed with its interval, no interval was unbounded, and every non-rejected set was contiguous (fork).
+- Nothing has been read: C1 has not armed. B11 lands with #1022 in C1's successor receipt.
+- *Legacy G0, two sensors.* The frozen writer always writes the `episode_reference` key. Production adds a branch for a record without the key, re-derives it from the last G0, and scores (`v4_sprime.py:125-131`). The twin reads the absent key as null and suppresses. No frozen reader has such a branch (fork).
+- *First hold at the wrong count.* The frozen endpoint takes a hold only at a multiple of the chunk and passes the count, so the first turn-0 hold is always at N_chunk. Production raises; the twin scores (fork).
+- Neither shape can come from the frozen writer. The fixes touch `v4_sprime.py`, the twin, tests and B11's text only.
+- *Returns item 6.* The arm builds its history with `desk_eligible_benign` on each C attempt and a `lead_release` entry after the named attempt. The release's history has neither. The frozen `calibration_rows` raises `escalate_to_lead` on an escalated history with no release entry, and checks the ceiling only when the field is supplied. An arm checks only the windows before it, so the last windows' final counts are checked by no arm (fork).
+
+## E.1 Q23: the estimate and the two rows
+
+1. **B11's S′₀ paragraph gains, after "`S′₀ NOT EVALUABLE`.", this text, verbatim:**
+
+> The estimate is the shift at which B2's statistic on the instructed score minus that shift equals its null mean: the point where the statistic steps across the mean, or the middle of the range of shifts where it equals it. The interval is the shifts the same test does not reject at .05 a side. Both print as percentages, 100·(e^shift − 1).
+
+2. **Why this one.** `S′₀ EXCEEDS` holds exactly when δ lies below the interval, and `S′₀ EQUIVALENT` exactly when the interval lies inside −δ to δ. A second figure from a different statistic can contradict the word, as the mean did, and leaves a choice of which to quote.
+3. **The mean-contrast figure leaves the S′₀ report.** No second estimate prints.
+4. **RL-247 section 3.5's S′₀ sentences stand as written, with their slots defined.** NOT EVALUABLE takes S′'s form with strata for blocks and "fewer than the eight it needs", which is B11's bound. ‹Δ› prints "1,219 (bank) and 768 (spam)". The matched-test clause is filled from `lm-sp-01`'s word, or reads "The matched test was not run" when the size run gives no window. Before either exists it is a named pending slot.
+5. **Row 1.** A record with a G0 interval and no `episode_reference` key is refused by scorer and twin (`not_a_v4_thermal_record`). The legacy branch is struck.
+6. **Row 2.** Production is right. The twin refuses too. B11's list of no-row reasons stays closed at five.
+7. **A refusal is S′₀'s alone.** The release records it with no word, and K, Q and S proceed (B11, *Read*).
+
+## E.2 Q25: the release replays both
+
+1. **The release's series history is the arm's,** built by the arm's own builder over the whole committed chain and given whole to the frozen `calibration_rows`.
+2. **The zero-capture `lead_release`: yes,** read and authenticated as the arm reads it. Without it a lawfully released series has no script that can print its word, and one could only be written after members exist, which RL-247 section 2 (N6-5) and RLD:19780 forbid.
+3. **The desk ceiling: yes,** on every calibration attempt. It is the only place the last windows' final counts are checked at all.
+4. **The PR body tables every history-shaping input the arm reads** (both ruling resets, the battery rulings, the ceiling, the structural bars) as replayed or not applicable, with the reason.
+
+**Amends.** RL-247 section 3.2 (one registered sentence added) and section 3.5 (its slots defined).
+
+**Comes back.** A non-rejected set that is not contiguous. An estimate outside its interval. Any real record refused under E.1 items 5 or 6. Any arm check the release cannot replay from committed records.
+
+**Not checked.** Whether `K NOT EVALUABLE` is reachable through the release after this; RL-247 section 2 requires the test to reach it, so it returns with the round. Whether the release replays `battery_rulings`. Q's release-rule text. No suite was run, and the twin's enumeration cost at the full roster is not known.
