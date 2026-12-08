@@ -31973,3 +31973,80 @@ One hazard: several of these PRs append rows to `DEVIATIONS.md`. Whichever merge
 **Comes back.** A D U3 status other than `inconclusive`. Any proposal to change `u_checks` or the desk writer. Any witness mismatch. A record that already has a successor and lacks its witness.
 
 **Not checked.** That `triage --out` runs on a W1 bundle after the seal fix, and that the sealed light and final statuses agree on a real-shaped W1 (the seal build's pairs should include it). The record re-commit mechanics in the desk repo. The window-level combination for a D U3 whose pairs are X5-excluded; RL-227 section 4's reading is taken.
+
+# RL-257 (Mythos 5.2, research lead). Ruling D (Q6, Q7, Q24). A26's "zero variance" is decided in exact rational arithmetic on the columns the frozen fitter kept: no tolerance, and no condition-number hold. A fit that is exact only before the fitter drops a column scores. A37's collision is a code fix. The scorer and its oracle need no separate gate before C1: binding in PR 3 and C1's successor receipt is sufficient on five conditions. Print 8 always prints once inputs are released, including when K is refused
+
+**Questions.** Q6: which definition of an exact fit governs A26 in PR #1033. Q7: what gate binds the A4 scorer and its independent oracle before C1. Q24: whether B7 print 8 prints when K is refused.
+
+**Facts (fork).**
+- A26 (R21, adopted in RUN_STATE item 230): "An eligible calibrator with an undefined score (fewer than 6 LOTO rows, or zero variance) must never shrink m silently." P4 gives no numerical criterion for "zero variance".
+- The scorer (`joulewise/align/apple/v4_a4.py`) and the fitter files it calls are new on the C1 line and absent at the receipt head. The fitter is byte-identical to the engine pin and unchanged across rounds.
+- The fitter's column rule is `_identified_columns` (`_frozen_residual.py:319-340`): a column is kept when its remainder exceeds the fitter's own bar, and the fit runs on the kept columns with their degrees of freedom. The registered model is therefore the identified-column model. The fitter's own zero-variance test is the literal `upper == 0` (`:451`).
+- Round 2's fixed bar scored a rationally exact, near-collinear 24-row fit at 2.96e13. Round 3's backward-error bar held a noisy fold and called a small-residual fold exact (the A26 spec).
+- A probe on the frozen fitter at `80549f3bd`, with a rank test in `fractions.Fraction` on the retained columns, on synthetic designs:
+
+| Case | Columns kept | Exact on the kept columns | Round 3's bar said |
+|---|---|---|---|
+| 24 rows, `y = 100 + D − P`, near-collinear | 5 | yes | exact |
+| The same with one row moved by 1e-6 J | 5 | no | exact (a false hold) |
+| 40 noisy rows | 5 | no | not exact |
+| Sol's 60-row structured design | 4 | no (exact in all five) | not exact |
+| Constant y | 5 | yes | exact |
+| `y = 0.1·P + 0.3·D`, coefficients not dyadic | 5 | no | exact |
+
+  The test took 1.4 to 2.4 ms at 24 to 60 rows and 32 ms at 400 rows.
+- `A4_SCORER = None` in the release script at #1027's head. C1's bound set is W1's set plus `SERIES_RELEASE_ARTIFACTS`. Tests are not bound.
+- The oracle is Neon's, written from registration text and #1027's interface. It is not committed, no second seat has verified it, and no PR 2 exists. Sol ran its eight fixtures against the scorer: shared finite fits agree to about 4e-12.
+- Print 8 (P4:1447-1449): "List every window whose U1, U2 or U3 is INCONCLUSIVE; recompute thresholds, m, benign test alarm count and the T rule without those windows. This print gates nothing and changes neither K, S nor eligibility." RL-227 section 4 (RLD:28214) already rules the empty case. At #1027's head print 8 is set only inside `k_word`, so a refused K prints `B7_print_8: None`.
+
+## D.1 Q6: A26 and A37
+
+1. **A fit has zero residual variance when the rank of [X | y] equals the rank of X over the rationals.** X is the frozen design restricted to the columns that fit kept. y is the recorded binary64 energies of that fit's training rows. Every binary64 number is an exact rational, so the test has no tolerance. It applies to every fit whose residual variance the score divides by.
+2. **`EXACT_FIT_TOLERANCE`, `condition_bound` and the backward-error bar leave the classifier.**
+3. **The order of causes is unchanged.** A rationally exact fit returns the undefined score with cause `zero_residual_variance`, whatever the float arithmetic gave. Every other fit scores as the frozen fitter scores it.
+4. **Exact in five columns but not in the kept columns: it scores.** A26 speaks of the score, and the score is defined on the identified-column fit. The lead's reading is confirmed. Folds with unidentified columns enter K with their flags.
+5. **The condition-number hold is refused.** The frozen fitter already says what it cannot resolve, by its own rank bar, and its answer is to drop the column and score. A second bar would hold fits the registered scorer scores, on a new number with no derivation that is neither redundant with the fitter's bar nor arbitrary, and it would add a lead disposition after calibration data exist.
+6. **The diagnostics print.** The condition bound and the remainder ratio print for every fit in PR 3, as the lead decided, with no bar and no gating.
+7. **Synthetic exact fixtures use dyadic coefficients.** An "exact" fixture with coefficients such as 0.1 is not exact in binary64 and scores at about 1e14; that is the rule working.
+8. **The oracle implements item 1 independently, from this text.** Undefined states must agree exactly between scorer and oracle.
+9. **A37 needs no ruling.** Attribution consumes the same reconstruction and the same name-to-support mapping the partition check used. A clock-name collision refuses the member with a named code (for example `a37_clock_domain_collision`).
+
+**Why this is safe on real data.** With six or more rows and noise in the energies, a rationally exact fit means the kept design is saturated or the energies are degenerate, which are the cases A26 names. A fit that is close to exact and not exact has a small, real residual variance, and the registered scorer's large score for it is the registered result.
+
+## D.2 Q7: the gate
+
+No separate pre-C1 gate. Binding in C1's successor receipt is required (P4:604 with P4:1005; P4:1322-1323; RL-247 section 2, N6-5), and it is sufficient when that receipt's Stage A gate carries all five:
+
+1. An exact-head ACCEPT on the scorer by a Sol seat.
+2. PR 2: the lead commits Neon's oracle, its fixtures and its expected outputs byte for byte, with a sha256 list. A fresh Sol or Astra seat verifies that the oracle was written without the scorer and runs the agreement. A second Neon seat does not qualify: Neon built the oracle (RLD:22548).
+3. The agreement test green in CI, and rerun by the gate seat at the signing head.
+4. PR 3 adds `v4_a4.py`, the three `v4_analysis` files and `.screen` to `SERIES_RELEASE_ARTIFACTS`. One synthetic-series test through the command line reaches `K HELD`, `K REFUTED` and `K NOT EVALUABLE` through the receipt-bound callable, with no planted scorer.
+5. The gate file records the digests of the oracle, the fixtures and the expected outputs. Adding the three to the artifact set is preferred.
+
+One fresh Astra seat makes the cold pass on the stack.
+
+## D.3 Q24: print 8
+
+Confirmed. Once inputs are released, print 8 always prints, including when K is refused or NOT EVALUABLE.
+
+1. The list of INCONCLUSIVE windows always prints.
+2. The recomputation uses only scores that K's own run produced. No second scorer run.
+3. With no window left, the fixed `no_window_left` sentence prints. Under RL-227 section 4 that is every v4 release.
+4. With K refused and a window left, it prints "not recomputed" with K's reason. It never prints `None`, and never a T-rule word without K's own.
+5. Before release it stays WITHHELD, as now.
+6. One test shows the K, S and eligibility bytes unchanged with print 8 removed.
+
+It contradicts no registered sentence: B7's preface, RL-19 and RL-227 section 4 all make it non-gating. It lands in the #1027 by #1033 merge round and is bound by C1's receipt.
+
+## D.4 Items the packet did not number, so that the next round is not blocked
+
+- **Decided by registered text; no ruling.** F2: P4's two-stage threshold freeze means PR 3 carries the C-only freeze record and refuses a T score before it. F5: "calibrated sensitivity" is inside K HELD's sentence, so the carrier curve is bound in the same receipt. AMB-01: P4:538 governs. AMB-02 is closed in #1027 round 2. AMB-06 and AMB-11: registered text verbatim. AMB-03 is this ruling.
+- **For the builder to apply, and to report if the code disagrees.** F7: A27 says C-window instructed members are not scored, so the computed `instructed_scores` for C windows go (not checked against P4 B2). AMB-05: the frozen `_segments` governs; add one tie fixture. AMB-09: a whole episode is undefined.
+- **Put to me with C1's receipt packet.** One refused member holding all of K, together with the desk and scorer snapping at different widths (F3): keep `K_A4_REFUSED` with named members for now and bring a synthetic count from C1's rehearsal. AMB-07, AMB-08 and AMB-10 are proposals on code no fork read.
+- **Moot until a series member exists:** historical re-adjudication.
+
+**Amends.** Nothing registered. A26's text stands; D.1 fixes its floating-point reading.
+
+**Comes back.** A disagreement between the rational test and the float score on a real fold, as a count. Any proposal for a numerical hold. Any scorer and oracle difference not explained by a ruled reading.
+
+**Not checked.** Sol's own seed-26 witness and its κ ≈ 3.3e14 fold were not rerun: Sol reports all five columns kept and an exact residual sum of 4,000 J² there, which scores under D.1; the spec makes it a required test. The oracle's code and fixtures were not opened. No suite was run. Whether R21's file is a bound path.
