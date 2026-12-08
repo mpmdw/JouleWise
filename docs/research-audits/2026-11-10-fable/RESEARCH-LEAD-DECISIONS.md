@@ -32423,3 +32423,120 @@ The second line is the builder's stop. The third is a second way the decision co
 - **Checked myself.** The remote heads of the audit, receipt, signing and #1039 branches, twice. The worktree's head, its clean status before and after my probes, and that its branch has no remote ref and no PR. The ancestry of `1cebd80a8`, `73325d5cb`, `6fe0b9df6` and `38498e7b7`. PR #1025's state, base, head and files. That the receipt names `1cebd80a8` and binds the seal, the thermal desk and the packet builder. That the three cited files have equal blobs at the two heads. The predicate at #1039's old and new heads; the new one was read through the API, not fetched. Every use of `pm_max_gap_s` and `capture_faults` outside the tests. The two probes, both printed in `tmp/probe/`: the 216-row table, and the printed predicate against the real `withheld()` on fourteen rows (well-formed, malformed and edge), with the bound bracketed at three periods. The reset command of the spec, in a throwaway repository with a linked worktree.
 - **Not checked.** No test suite ran and nothing was built. The probe's rows are hand-built dicts, not writer output, and I did not rerun the builder's `member_record` probe. That no other packet check moves is G4's and the gate's to show. Whether a powermetrics dropout also raises an energy flag in the attribution; if it does, the row gains an exclusion and passes by that route. Which Sol version built: the seat's event log carries no model id. #1039's round 4 beyond `faults()`. `main` moved during the seat (`8955d1bae` to `3e551ab51`); no statement here rests on it.
 - **Blind status.** Blind. I read code, the public ruling log, the batch report, seat briefs and final messages, and PR metadata. From `registration_receipt.json` at the receipt head I printed two keys (`commit`, `schema`) and matched four path names. Two code displays: U1's thresholds at `thermal_desk.py:687-701`, and the legacy U6 margin literal at `:641-644`. The session desk's lines around its fallback row name custody paths as text. I opened no custody, energy, power, meter, transcript, withheld, key, sealed or registration-value file, no desk output and no look output.
+
+# RL-265 (Mythos 5.2, research lead). Ruling B, second addendum: the DC-in print site in the session script · Tue 8 December 2026
+
+Seat `dispatch-1207/mythos-sealB-q2`, 06:51 to 07:08 PST (from `date`). It answers the Sol builder's second NEEDS_SPEC and the Astra resolver's ESCALATE on ruling B. Read-only: no commit, push, fetch, PR edit or comment. I wrote this file and scratch under the seat's `tmp/`. Enter it under ruling B's number as its second addendum. The body says "this ruling".
+
+## What the builder found, and what I checked
+
+The builder is right on all three points, and the print is worse than it reported.
+
+- **The print is ahead of SEAL.** `powermode_desk_check` prints the DC-in rows at `scripts/align_v4_session.py:1040-1047`. The common desk calls it as `extra_checks` at `scripts/align_pilot_session.py:436-439` and calls SEAL's policy at `:491`.
+- **The C and T fix sits at that site already.** Line `:1038-1039` seals `dc` for a C or T window before the loop. For W1 only `km003c.seal_non_benign` has run (`:1028`), so each benign row prints `dc_in_energy_j`, `dc_in_delta_j` and `dc_in_residual_j`. These are R4 and A2a of ruling B's table.
+- **The light triage prints the same lines to stderr.** `scripts/align_v4_harvest_off.py:255-258` calls the function directly, with `members=[]`, under `redirect_stdout(sys.stderr)`. No `keyed` block and no policy object surrounds that call.
+- **Two things the builder did not report, both at the same site.** A benign row's `flags` print whole, with the text after the colon. In the triage the fit-flag filter is empty (`:1033` needs `members`), so `excluded_turn_rows=<n>` prints with its number. The hunk closes both.
+- **Non-benign rows are already in C's form at that site.** `seal_non_benign` reduces their flags to meter codes (`km003c.py:80`).
+- **The Step 0 table is present** (`/tmp/jw-sealb-audit.4rLctEjJ/pr-reader-table.md`, 28 lines). Its two reads of `pm_max_gap_s` are the predicate and the tabulation of `faults()`. That agrees with the first addendum. It gains two rows (the spec above).
+- **A probe of mine** (`tmp/probe/dc_display_probe.py`) ran the real `seal_non_benign` and `seal_dc` on three hand-built rows and the loop of `:1040-1047` copied in behaviour.
+
+| Check | Result |
+|---|---|
+| W1 at `73325d5cb`, benign row | Prints three energies and three raw flags, one of them `excluded_turn_rows=3` |
+| The loop reading `seal_dc(dc)` | Every row prints `status`, `sealed`, `sealed_hmac_sha256`, `flags`; flags are meter codes |
+| `dc` after `seal_dc(dc)` | Unchanged (deep equality) |
+| Non-benign row's digest | Equal on the displayed line, in the report and on the `PILOT.json` path |
+| Benign row's digest, two calls | Different (fresh nonce each call) |
+| `seal_dc` on its own output | Idempotent, so C and T print as today |
+
+## The ruling
+
+1. **The scope widens by the one hunk printed in the spec.** The displayed DC-in rows come from `dc_display`, which SEAL owns. The session script gains one line and one changed loop header inside `powermode_desk_check`. Nothing else in the file changes.
+2. **The report copy is not sealed.** `report['km003c']` keeps W1's benign rows whole, as the builder proposed. The full record then stays byte-identical, which part 2 of the number test needs, and ruling B item 1's "W1's benign energies are read at release" keeps something to read. Sealing `dc` itself for W1, as the C branch does, is refused: in a C window the withheld PILOT holds DC rows as digests only.
+3. **A stream wrapper in SEAL is refused,** for four reasons.
+   - The light triage has no SEAL context around the print. Between `:1028` and the loop the only SEAL call is `sealed_scope(state)`, which is a query. A wrapper would have to replace `sys.stdout` as a side effect of that query, inside the triage's own redirect.
+   - A wrapper edits text. It must recognise the writer's line format, parse it and print it again. A line it does not recognise passes. That is the list of names ruling B item 2 refused, now over line formats in another file.
+   - `keyed` wraps the desk twice (`align_pilot_session.py:299`, `align_v4_session.py:1181`) and knows no scope. C and T output must stay byte-identical.
+   - It would keep the words "SEAL only" while changing what every desk print passes through. One hunk at the site where C and T are already sealed is the smaller change.
+4. **Also refused.**
+   - *Reclassifying W1 as C in `sealed_scope`.* It changes the battery line, the RL-149 section 1.5 verdict and the RL-152 lines, as the builder noted.
+   - *Dropping the triage's stderr in `align_v4_harvest_off.py` and wrapping only the desk.* Two mechanisms for one print, and the triage would lose the RL-149 section 1.5 verdict line.
+5. **The displayed digest.** A benign row's line carries a commitment made at the print, under the desk key in the desk and under the unwritten process key in the triage. Its nonce is not printed, as on C rows today. It is not the digest `PILOT.json` carries for that row and it is not opened at release. Release opens `PILOT.json`'s. Part 3 of the number test, as ruling B amended it, admits it: the line is the old line with fields removed and the row's commitment in C's own form.
+6. **The number test on the hunk** (RL-247 section 1.2, RLD:31078-31082).
+   - Part 1: the session script is a source file and not a number file. The first re-sign changed it and regenerated nothing but the receipt (`git diff --name-only 61a28284e 1cebd80a8`). The gate shows step 1's fixed point again.
+   - Part 2: the full PILOT, the key file and the withheld streams are byte-identical, because the report copy is untouched. Prepare, install and `arm_checks` write the same bytes, because their code is the same (G8) and they never call the changed function (G9).
+   - Part 3: the DC-in lines lose fields and gain the row's commitment.
+   - Part 4: an assertion that a benign DC value prints becomes an assertion that it is absent, listed by test name (ruling B item 5).
+   - Part 5: G7 fails at `73325d5cb` and passes at the head.
+7. **What the re-sign owes before `NEON-N6-2-HELD` lifts.** RL-247 section 1.2's items 1 to 5, on both files:
+   - the gate file R3 from the Astra seat, with the session hunk as its own row, G7 to G9 run by the gate, and the import walk for SEAL;
+   - the row of item 11 below in the signing commit;
+   - step 1 to its fixed point, the three-blob check, the census and CI green on that head;
+   - the receipt with `--check` at exit 0, and the file list's two changed source rows;
+   - the lead's Stage B record.
+
+   `NEON-N6-2-HELD` lifts at that signing commit and receipt, as ruling B item 8 has it. Until then nobody runs triage, desk or a seal path on W1's bundle, and after it they run from the re-signed head only.
+8. **No second Part C, rehearsal, prequalification or smoke.** The premise of ruling B item 9 changes, and its conclusion stands.
+   - Part C, the rehearsal, prequalification, the smoke and W1's arm run once, at `73325d5cb` (ruling A.1 item 1). The re-signed head serves the triage and the desk only (ruling A.1 item 3). It installs nothing and arms nothing.
+   - RL-155 section 3.1's carry rule asks that the diff over Part C's executed paths be empty or named by me (RLD:14538). `scripts/align_r1_followup_kit.py:22` imports the session script, so the file is on that path. The diff I name is: SEAL, and the one hunk inside `powermode_desk_check` as printed in the spec. The lead records it.
+   - The import walk no longer carries the session script: install and arm are in it, and the smoke, prequalification, the night driver and Part C's follow-up kit import it. G8 and G9 take its place for that file: the syntax tree is equal outside one function, and install and arm pass with that function and `desk` made to raise. Its only callers are the desk (`:1170`, `:2279`) and the triage (`align_v4_harvest_off.py:257`).
+   - RLD:23132 row 7 repeats the rehearsal when the head moves under it. The head that the rehearsal serves does not move.
+   - **If any hardware step is ever to run from the re-signed head, it comes to me first.** Ruling A.1 item 3 already refuses it, because the diff lists a bound path.
+9. **Every site on W1's path that prints or writes outside SEAL,** at `73325d5cb`. Only row 4 changes.
+
+| # | Site | What it prints | Ruling |
+|---|---|---|---|
+| 1 | `align_pilot_session.py:374-377` | The harvest child's stdout and stderr, to files under `archive/withheld/` | Not displayed. No change |
+| 2 | `align_pilot_session.py:391` | `exclusions.json`, through SEAL's `committed_exclusions` | As C. No change |
+| 3 | `align_v4_session.py:1033-1037` | The window's fit-flag code names, numbers cut at `=`. Desk only | As C. No change |
+| 4 | `align_v4_session.py:1038-1047` | The DC-in rows. Desk stdout and triage stderr | **The hunk** |
+| 5 | `align_v4_session.py:1115-1121` | The balance line, through `seals_balance` and `balance_lines` | W1 prints C's line today. No change |
+| 6 | `align_v4_session.py:1126-1129` | Battery counts and the bar verdict, through `battery_print_row`; in W1 the counts are over benign members | Stays as today |
+| 7 | `align_v4_session.py:1136` | The RL-149 section 1.5 verdict, one word | Registered. No change |
+| 8 | `align_v4_session.py:1143-1148` | The two RL-152 lines, from SEAL's `tripwires` | Ruling B item 3. No change |
+| 9 | `align_pilot_session.py:494-524` | Everything the common desk prints and writes after the policy | Sealed values. SEAL's own change |
+| 10 | `align_v4_session.py:1184-1197` | `full_desk_gate` in `desk.json` and one line: a pass word and two id lists, from the full record after SEAL | Same code for C. Both lists follow from the public exclusion codes. No change |
+| 11 | `align_v4_harvest_off.py:339-358`, `:605-616` | The desk wrapper's `desk_exit`, `workers`, `peak_basis`, `elapsed_s` | Not bound. RL-247 section 1.3 left `elapsed_s`. No change |
+| 12 | `align_v4_harvest_off.py:259-289` | The triage's JSON line and `--out` record, from the sealed thermal and meter sections and the desk's check words | SEAL's own change |
+| 13 | `rl145_prints.py:226-240` | A stderr warning with a stamp age in seconds and no member id, when a state stamp is non-finite or more than 2 s after its sample. Standalone thermal desk only, at `align_v4_thermal_desk.py:194`, six lines before the guard | Left. See item 10 |
+| 14 | `align_pilot_session.py:567`, `align_v4_harvest_off.py:677`, tracebacks | Refusal text | Same for C. I found no message on these paths that carries a member's value. No change |
+
+   The standalone thermal desk has no `print` of its own. It writes `PILOT.json`, `RL145_PRINTS.json` and `THERMAL.md` after `guard_thermal_desk`, and its battery table reads the sealed rows (`align_v4_thermal_desk.py:200-217`).
+10. **Row 13 is handled by the lead's item, not by code.** `rl145_prints.py` is bound, and Part C imports the same function (`scripts/align_r1_part_c.py:398`), so a change there is not for this re-sign. W1's standalone thermal desk item sends stderr to a file in a directory the runbook restricts like `withheld/`, and relays one word: whether that file is empty. The same warning prints for C and T windows. Whether it keeps its number goes to me with C1's receipt packet.
+11. **The row.** In the row of ruling B, as the first addendum amended it, one sentence changes: "The fix is in `joulewise/align/apple/v4_desk_seal.py` only, and it removes." becomes: "The fix is in `joulewise/align/apple/v4_desk_seal.py` and at one print site of `scripts/align_v4_session.py`, where the DC-in lines of the desk and of the light triage now print from the seal's copy, and it removes. The session script is otherwise unchanged, shown by its syntax tree outside that function, and no install, arm, Part C or smoke ran from this commit."
+12. **The tie-break of the spec** is ruling B's own sentence, "No field is added except those two commitments and no retained value changes", read against item 1's "what the same carrier prints for a C window". Where C's form would add a figure over all members, or replace a benign-only count by an all-member one, W1 keeps what it prints today or prints the commitment alone. This discloses no more than W1's view does at `73325d5cb`, and it keeps part 3 true as written.
+
+**Amends.** Ruling B: the spec's "Change" line and last stop condition; item 9's named diff (SEAL, the one hunk, `DEVIATIONS.md` and the gate file); the row (one sentence). RL-247 section 1.4's sentence on the second re-sign, for this re-sign only: its bound code diff is SEAL and that hunk. The first addendum stands whole.
+
+## For the lead, before the relaunch
+
+1. Paste the spec above below the amended spec in the builder's brief, and the gate paragraph into `lane-sealB-2/AUDIT.md`.
+2. Record the diff named in item 8 when the PR's head exists.
+3. Write row 13's redirect into W1's standalone thermal desk item.
+4. Add one line to C1's receipt packet: the `stamp_fresh` warning's number.
+
+## Comes back
+
+- Any line of the session script outside the hunk.
+- G8 or G9 failing, or a gate seat that cannot show part 2 on install and arm.
+- A print or write of a member's value outside SEAL that the table does not list.
+- A collision the tie-break does not settle and the gate does not accept.
+- Any plan to run a hardware step from the re-signed head.
+- A non-empty stderr file from W1's thermal desk.
+
+## Cites, checks and limits
+
+- **Same-model note.** This amends my own ruling B a second time. Fable 5.2 and Mythos 5.2 are one model, and this seat's memory directory is shared with earlier seats. The gate stays an Astra seat that built nothing and wrote no spec; the Astra resolver that escalated is a different seat. The lead decides whether a second reader is needed. Nothing registered changes.
+- **Cites.** Code lines are at `73325d5cb`. RL-247 sections 0 to 2 are at RLD:30996-31183 on the audit branch at `0059438a2`, which `git ls-remote` showed unmoved at the end of the seat. The receipt and signing branches were also unmoved, and the builder's branch has no remote ref.
+- **Read myself.** The first addendum and ruling A and ruling B in the batch file. The builder's and both resolvers' final messages, the gate brief and the Step 0 table. `align_v4_session.py:960-1198`. `align_pilot_session.py:262-574`. `align_v4_harvest_off.py:200-370` and `:596-683`. `v4_desk_seal.py` whole. `align_v4_thermal_desk.py:90-222`. `km003c.py:15-120`. `rl145_prints.py:222-270`. RL-247 sections 0 to 2, and RLD:14525-14545, 20262-20280, 23126-23136, 28280-28294, 26290-26298 and 12770-12782.
+- **Checked myself.** Every `print(`, `sys.stdout`, `sys.stderr`, `warnings.warn` and `logging` call in seventeen modules on the desk, triage and thermal-desk paths, and every `print(`, `sys.stdout` and `sys.stderr` over `joulewise/align`, `joulewise/external`, `joulewise/b5/harvest.py` and `joulewise/desk_compress.py`. Every caller of `powermode_desk_check`, `desk`, `seal_dc`, `sealed_scope` and `keyed`. Which scripts import the session script and SEAL. That the session script and `rl145_prints.py` are in the bound list. The raise sites with interpolated text in eight desk-path modules: two, both in the thermal desk script, both printing manifest ids. The first re-sign's file list. The probe, printed in `tmp/probe/`. The builder's worktree: clean at `73325d5cb` before and after, with no bytecode written by my probe.
+- **Not checked.**
+  - No test suite ran and nothing was built. The hunk is my text and has not been executed in place; the probe ran the loop's behaviour on hand-built rows, not writer output.
+  - G9's premise is a caller search and a reading of the three tests' names and seams. I did not run them with the two functions poisoned.
+  - The tie-break was read against three window figures and the five `pooled` blocks. I did not walk every window-level key of W1's view.
+  - The eleven Stage B paths are not listed in the log passages I read. The session script changed in the first re-sign and Stage B stood.
+  - The texts `km003c.session_report` can raise, which reach the view as `km003c.detail` in C's own keep list.
+  - Whether the `stamp_fresh` warning can fire on a real W1 night, and how W1's thermal desk item is launched today.
+  - Modules the harvest child runs. Its streams go to the withheld archive.
+  - Whether a triage, desk, final or packet step at the re-signed head compares the arm's recorded tree digest, or prequalification's closure (`joulewise/align/w1_prequal.py:1135` names the session script), with its own tree. SEAL is a bound path too, so the SEAL-only diff already raised this; the hunk adds nothing to it.
+- **Blind status.** Blind. I read code, the public ruling log, the batch report, seat briefs and final messages, and the builder's table. The probe's rows are hand-built with invented numbers. I opened no custody, energy, power, meter, transcript, withheld, key, sealed or registration-value file, no desk output and no look output.
