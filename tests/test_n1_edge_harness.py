@@ -53,11 +53,14 @@ def epoch(local):
 
 
 class RecordingClock(FakeClock):
-    def __init__(self):
+    def __init__(self, *, first_wait_lateness_ms=0):
         super().__init__(1000)
+        self.first_wait_lateness_ms = first_wait_lateness_ms
         self.wakes = []
 
     def sleep(self, seconds):
+        if not self.wakes:
+            seconds += self.first_wait_lateness_ms / 1000
         super().sleep(seconds)
         self.wakes.append(self.stamp().monotonic_after_s)
 
@@ -91,6 +94,24 @@ class GapDeadlineTests(unittest.TestCase):
                 self.assertEqual(clock.wakes, [1000.980, 1001.000][:sleep_count])
                 self.assertEqual(events["gap_idle_end"]["prep_lead_ms"], 20)
                 self.assertAlmostEqual(events["decode_ready"]["remaining_ms"], 20 - prep_ms)
+
+    def test_first_wait_lateness_does_not_move_the_gap_deadline(self):
+        for lateness_ms, prep_ms, remaining_ms, gap_ms in (
+            (2, 8, 10, 1000),
+            (8, 8, 4, 1000),
+            (19, 0, 1, 1000),
+            (19, 8, -7, 1007),
+        ):
+            with self.subTest(lateness_ms=lateness_ms, prep_ms=prep_ms):
+                clock = RecordingClock(first_wait_lateness_ms=lateness_ms)
+                events = sample_gap(clock, 1000, lambda: FakeClock.sleep(clock, prep_ms / 1000))
+                fence_s = events["prefill_complete"]["monotonic_after_s"]
+                self.assertAlmostEqual(clock.wakes[0] - fence_s, (980 + lateness_ms) / 1000)
+                order = n1_leg_runtime._ordering(events)
+                self.assertEqual(order["decode_submit_mono_ns"] - order["fence_return_mono_ns"],
+                                 gap_ms * 1_000_000)
+                self.assertAlmostEqual(events["decode_ready"]["remaining_ms"], remaining_ms)
+                self.assertEqual(clock.wakes[1:], [fence_s + 1] if remaining_ms > 0 else [])
 
     def test_latency_before_the_fence_return_moves_the_deadline(self):
         clock = RecordingClock()
