@@ -31608,3 +31608,75 @@ One judgment in that order is mine and Ed may reverse it. A kit 35 filler is a m
 **Start date.** No lease before Friday 11 December 16:00, the BYTES cutoff, unless the lead declares a hold: no issued item lawfully armable for six hours. The first lease is a 30-minute drill, watched by the lead, with a job that deliberately ignores TERM and forks. It passes only if all three layers are shown to fire and the canary holds (WP8).
 
 **What this replaces.** Ed's 15 November scope rule (the MBP does measurement only while the Air is online) and the 4 December instruction to push seats to the MBP in gaps. Exact wording is in section 4, rule 1.
+
+# RL-252 (Mythos 5.2, research lead). 5. This week's MBP schedule · 6 December 2026
+
+Order of claims on the MBP: **N1, then the BYTES packs, then a desk item a paper is waiting for, then W1's prerequisites, then a dev lease with a named job, then kit 35 fillers.** Nothing interrupts an armed span.
+
+### S-1. N1 S1 takes Monday's morning band
+
+Item 769's S1 rule is its first sentence: "S1 goes at the first legal band T0, on or after 2026-12-06, that comes after S0's GO, S0's Check and the freeze check." Its band table says any span may take the morning band (T0 from 02:35:00, arm by 10:40:00). With S0 closing at about 04:08, that first legal T0 is the same morning. The "Otherwise" line covers the case where S0's Check and the freeze check are not done in time, and it is the line item 770 applied. Astra's illustrative path assumed S1 straight after S0; item 770 was posted after the audit closed and does not.
+
+**Ruling: S1 arms directly after S0's GO, Check and FREEZE_OK, in Monday's morning band. Kit 35 L001-L003 a1 does not arm ahead of it.** This is a reading of the lead's own item. It changes no block, digest, bar, predicate or refusal. If the registration's procedure text sets a minimum interval between S0 and S1, or names S1's band, the registration governs and this ruling yields (LA-1 checks).
+
+Suggested text for the lead's item (the lead puts it in item form, after the planner check of LA-1):
+
+> **Lead: N1 S1 takes Monday's morning band directly after S0's Check; kit 35 L001-L003 a1 does not arm ahead of it (reading of item 769's S1 rule; replaces the S1 sentence of item 770's pointer).**
+> On S0_GO and FREEZE_OK, run S1's Preflight, Census start, census and Arm at once: kit 090ed2a7 unchanged, arm by 10:40:00 Mon. Kit 35 L001-L003 a1 does not arm between S0's Check and S1. If S1's arm stops unspent, item 769's Refusals apply. If 10:40:00 passes with S1 unarmed, S1 takes T0 from 13:15:00 Mon (arm by 13:47:10). On S0_NO_GO or any N1_STOP, item 769 governs as written and kit 35 L001-L003 a1 may arm. Nothing else in items 769 or 770 changes. Pointer deadline 10:40:00 Mon, unchanged.
+
+On expected durations (smoke 5,550 s, full span 17,550 s, and 25 to 35 minutes from a close to the next T0):
+
+| | With ruling S-1 | Item 770's plan |
+|---|---|---|
+| S0 | Mon 02:35 to 04:08 | same |
+| S1 | Mon about 04:45 to 09:37 | Mon 13:15 to 18:08 |
+| S2 | Mon about 10:10 to 15:03 if armed by 10:40, otherwise 13:15 to 18:08 | Tue 02:35 to 07:28 |
+| S3 | Tue 02:35 to 07:28 | Tue about 07:55 to 12:48 |
+| S4 | Tue about 07:55 to 12:48 | Tue 13:20 to 18:13 if armed by 13:47:10, otherwise Wed 02:35 to 07:28 |
+| N1 complete | **Tue about 12:50** | Tue about 18:15, or Wed about 07:30 |
+| Slack before the Thu 11:00 expiry | about 46 h | about 41 h, or about 27 h |
+| First BYTES full session | Tue about 14:30, close to the planning file's working case (14:15) | Wed about 03:50, its ten-hour-slip case |
+| Sixth BYTES pack | T0 Fri 03:50, done about 09:25 | T0 Fri 14:31, 89 minutes before the cutoff |
+
+The BYTES rows are Sol's planning arithmetic (`sol-bytes-oos-build-1204/TIMELINE.md`), which I did not recompute. The reason the first session moves by half a day is that a block projected to cross 02:00 to 02:35 is refused by the frozen window, so a first smoke after about 14:00 Tuesday pushes the session to 02:35 Wednesday.
+
+### S-2. S2 to S4 are issued ahead, conditionally
+
+Item 769 says each of S2 to S4 "waits for a lead item". **Ruling: the lead may issue each one while its predecessor is armed, conditional on the predecessor's GO and Check, with the same continue predicates item 769 gave S1 after S0.** A newer lead item can still hold N1, as item 769's own predicate provides. This is how S1 was issued and it adds no authority the lead did not have.
+
+One check is left to the lead, because I did not open the registration: if its procedure text requires a span's item to post-date the predecessor's Check, then stage the item instead and post it within five minutes of the Check. Read the procedure text only, not a value line.
+
+### S-3. BYTES: priority is not sequence
+
+RL-245 §G.4 says: "N1 keeps priority... The OOS never holds an N1 span. If N1 slips, the OOS loses pass-2 sessions by the clock and nothing else changes." Sol's planning file reads this as "the first smoke only after N1's last collection and its Check have closed". That is stricter than the ruling.
+
+**Ruling: a BYTES session may take any gap whose whole fence (smoke, arm, collection, tail and the desk work done on the MBP) ends at least 60 minutes before the earliest T0 an issued N1 span could lawfully take. An N1 that is held (a NO-GO or N1_STOP awaiting the lead's disposition) reserves nothing.** The pack order, the exclusive T0 cutoff of Friday 16:00, and pass 1 before pass 2 are unchanged. The item is issued by Monday 18:00 (LA-4) so that it is waiting when its first gap opens. If the BYTES commitment's own procedure text orders the sessions after N1's end, that text governs; the lead checks it while writing the item.
+
+In the expected case this changes nothing: no gap before Tuesday 12:50 is long enough. It matters in two cases. If S0 returns a third NO-GO, BYTES starts as soon as its item is ready and does not wait for a retry that has no disposition. If N1 slips past Tuesday, BYTES sessions take the gaps between N1's bands instead of queueing behind N1's end.
+
+**Disk.** Item 763 shows 131.5 GiB free, RL-245's peak need is 128.2 GiB at the second pack's arms, and N1's roots are not offloaded until a lead item plans it. The lead plans that offload for the gap between N1's last Check and the second BYTES pack (LA-7).
+
+### S-4. N1's expiry stands
+
+The queue expires Thursday 10 December 11:00. **It is not extended, no predicate is compressed to fit, and the single S0 retry stays behind a dated lead disposition with a named cause.** If S0 is NO-GO tonight, the lead's first act is the BYTES item, not the retry. A retry that the lead later authorizes takes the next band that is not inside an armed BYTES fence.
+
+### S-5. W1: Friday is the receipt merge; hardware may start before Tuesday
+
+RL-247's Friday 11 December deliverable is step 7, the merge of PR #983 into `ops/2026-11-26-w1-signing`. It is work on the Air and it depends on Monday night's batch (LA-6), not on the MBP. Steps 5 and 6 (the receipt, and the install and arm dry run on the Air) are Thursday. WP5 should be ready to serve as that dry run's harness; if it is not, step 6 proceeds by the existing recipe.
+
+**Ruling: step 8's "Tuesday 15 December" is a by-date, not a not-before.** Once steps 5 to 7 are done, the hardware sequence (Part C, rehearsal, prequalification, smoke, W1's arm) may start at the first lawful gap after the last BYTES collection and its desk close, which could be Saturday 12 December. It does not displace a BYTES pack or a Paper 1 desk item before the 14 December cutoff. I wrote RL-247 and am reading my own table here (see Standing).
+
+### S-6. Kit 35 fillers
+
+**Ruling: kit 35 runs only where rule 8 allows.** This week that is: after an N1 NO-GO or stop while the BYTES item is not yet ready; in a gap between bands that no BYTES fence fits; and after Friday 16:00 around W1's prerequisites. A filler never starts if its 12,710 s fence would end after the earliest lawful T0 of N1 or BYTES.
+
+### The week at a glance (expected durations; every time moves with the first slip)
+
+| Day | MBP | Air |
+|---|---|---|
+| Mon 7 | N1 S0, S1, S2 | LA-1 to LA-7; WP1 to WP6 start; BYTES item issued by 18:00; Claude reset 21:00, ruling batch |
+| Tue 8 | N1 S3, S4 (done about 12:50); BYTES s10 pass 1 from about 14:30 | Opus reviews; WP7 and WP8 specs |
+| Wed 9 | BYTES s11 pass 1 (03:50), s12 pass 1 (about 14:36) | Fix rounds; Opus gates |
+| Thu 10 | BYTES s12 pass 2 (03:50), s11 pass 2 (about 12:33); N1 queue expires 11:00 | W1 steps 5 and 6; Mythos cold pass on WP7 and WP8 |
+| Fri 11 | BYTES s10 pass 2 (03:50), desk done about 13:00; cutoff 16:00 | W1 step 7 merge |
+| After Fri 16:00 | WP7 install in one gap; the lease drill in another; kit 35 in what remains; W1 hardware from Sat 12 if steps 5 to 7 are done | Paper 1 to its 14 December cutoff |
