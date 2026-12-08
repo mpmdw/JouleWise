@@ -7,6 +7,7 @@ from functools import lru_cache
 import hashlib
 import hmac
 import io
+from itertools import zip_longest
 import json
 import math
 from pathlib import Path
@@ -768,6 +769,7 @@ ALLOWED_FLOAT = re.compile(
 THERMAL_ROW = r'(?:\.extra_checks\.thermal|\.thermal)?\.members\[\]'
 THERMAL_WINDOW = r'(?:\.extra_checks\.thermal|\.thermal)?\.model_windows\.<model/window>'
 TRIAGE_CARRIERS = {'triage-record.json', 'triage.stdout'}
+MISSING = object()
 # Maps named fixture and Neon cases to the exact set of differences the gate must review.
 OPEN_DIFFERENCES = frozenset({
     ('sealed-outcome', 'desk/PILOT.json', '.extra_checks.thermal.members[].tokens'),
@@ -864,7 +866,7 @@ def text_class(carrier, key, left, right):
     return 'OPEN'
 
 
-def json_class(carrier, path, gap_switch):
+def json_class(carrier, path, gap_switch, *, coverage_span_changed=False):
     thermal_prefix = {'desk/PILOT.json': '.extra_checks.thermal.', 'triage-record.json': '.thermal.',
                       'thermal/PILOT.json': '.'}.get(carrier)
     if thermal_prefix and path.startswith(thermal_prefix):
@@ -876,6 +878,8 @@ def json_class(carrier, path, gap_switch):
             return 'A'
         if re.fullmatch(THERMAL_ROW + r'\.(?:flags\[\]|calibration_exclusions\[\]|coverage(?:\.length|'
                         r'\[\]\.verdict|\[\]\.reasons\[\]))', path):
+            return 'B'
+        if coverage_span_changed and re.fullmatch(THERMAL_ROW + r'\.coverage\[\]\.reasons', path):
             return 'B'
         if gap_switch and re.fullmatch(THERMAL_ROW + r'\.(?:pm_max_gap_s|pm_max_gap_s_withheld\.[^.]+)', path):
             return 'C'
@@ -907,6 +911,29 @@ def marker_and_payload(line):
     return prefix, match[0].strip() if match else '', payload[match.end():] if match else payload
 
 
+def json_differences(left, right, path=''):
+    """Compare JSON values, including absent keys and empty containers."""
+    if type(left) is type(right):
+        if isinstance(left, dict):
+            for key in sorted(left.keys() | right.keys()):
+                yield from json_differences(left.get(key, MISSING), right.get(key, MISSING), f'{path}.{key}')
+        elif isinstance(left, list):
+            for index, (a, b) in enumerate(zip_longest(left, right, fillvalue=MISSING)):
+                yield from json_differences(a, b, f'{path}[{index}]')
+        elif left != right:
+            yield path, left, right
+    elif left is MISSING or right is MISSING:
+        present = right if left is MISSING else left
+        if isinstance(present, (dict, list)) and present:
+            empty = type(present)()
+            yield from json_differences(empty if left is MISSING else left,
+                                        empty if right is MISSING else right, path)
+        else:
+            yield path, left, right
+    else:
+        yield path, left, right
+
+
 def classify_pair(left, right):
     ids, windows = public_paths(left)
     other_ids, other_windows = public_paths(right)
@@ -917,31 +944,45 @@ def classify_pair(left, right):
     marker_changed = marker_sets[0] != marker_sets[1]
     results, thermal_changes = [], set()
     def record(carrier, path, a, b, label):
-        if a != b:
-            results.append((carrier, path, a, b, label))
+        if type(a) is not type(b) or a != b:
+            results.append((carrier, path, '<absent>' if a is MISSING else a,
+                            '<absent>' if b is MISSING else b, label))
     for carrier in sorted(set(left) | set(right)):
         a, b = left.get(carrier), right.get(carrier)
         if a == b or carrier == 'thermal.stderr':
             continue
+        if carrier == 'triage.stdout':
+            lines = [len(text.splitlines()) for text in (a, b)]
+            if lines != [1, 1]:
+                results.append((carrier, 'JSON line count', *lines, 'OPEN'))
+                continue
         if carrier.endswith('.json') or carrier == 'triage.stdout':
             da, db = json.loads(a), json.loads(b)
-            pa, pb = (dict(night.json_paths(obj)) for obj in (da, db))
             thermal_a, thermal_b = (list(thermal_rows(carrier, obj)) for obj in (da, db))
             gap_swaps = set()
+            coverage_sizes = {}
             if thermal_a and thermal_b:
                 for index, (m, n) in enumerate(zip(thermal_a, thermal_b)):
                     assert m['id'] == n['id']
+                    if 'coverage' in m and 'coverage' in n:
+                        coverage_sizes[index] = (len(m['coverage']), len(n['coverage']))
                     if (('pm_max_gap_s' in m and GAP_WITHHELD in n and 'pm_max_gap_s' not in n and GAP_WITHHELD not in m)
                             or ('pm_max_gap_s' in n and GAP_WITHHELD in m and 'pm_max_gap_s' not in m and GAP_WITHHELD not in n)):
                         gap_swaps.add(index)
-            for path in sorted(pa.keys() | pb.keys()):
-                first, second = pa.get(path, '<absent>'), pb.get(path, '<absent>')
-                if first == second:
-                    continue
+            for path, first, second in json_differences(da, db):
                 normalized = normalize_path(path, ids, windows)
                 member = re.match(r'(?:\.extra_checks\.thermal|\.thermal)?\.members\[(\d+)\]', path)
                 index = int(member[1]) if member else None
-                label = json_class(carrier, normalized, index in gap_swaps)
+                span = re.search(r'\.coverage\[(\d+)\]\.reasons$', path)
+                coverage_span_changed = False
+                if span and index in coverage_sizes:
+                    left_size, right_size = coverage_sizes[index]
+                    position = int(span[1])
+                    # Class B admits adding or removing an entire coverage span.
+                    coverage_span_changed = (
+                        (first is MISSING and second == [] and left_size <= position < right_size)
+                        or (first == [] and second is MISSING and right_size <= position < left_size))
+                label = json_class(carrier, normalized, index in gap_swaps, coverage_span_changed=coverage_span_changed)
                 if label == 'B' and '.km003c.members.' in path:
                     dc = re.fullmatch(r'(?:\.extra_checks)?\.km003c\.members\.(.+)\.(?:flags\[\d+\]|status)', path)
                     rows = [(obj.get('extra_checks', obj).get('km003c') or {}).get('members', {}).get(dc[1], {})
@@ -957,9 +998,8 @@ def classify_pair(left, right):
                     if path.startswith('.model_windows.'):
                         thermal_changes.update(w for w in windows if path.startswith(f'.model_windows.{w}.'))
                 record(carrier, normalized, first, second, label)
-            for i, (m, n) in enumerate(zip(thermal_a, thermal_b)):
-                sizes = tuple(len(row['coverage']) if 'coverage' in row else None for row in (m, n))
-                if all(size is not None for size in sizes) and sizes[0] != sizes[1]:
+            for i, sizes in coverage_sizes.items():
+                if sizes[0] != sizes[1]:
                     record(carrier, '.members[].coverage.length', *sizes, 'B')
                     if carrier == 'thermal/PILOT.json':
                         thermal_changes.add(thermal_a[i]['id'])
@@ -1031,6 +1071,7 @@ class W1NightPropertyTests(unittest.TestCase):
                 obj = json.loads(text)
                 self.check_leaf_paths(name, obj, allowed_paths(name), ids, windows)
             elif name == 'triage.stdout':
+                self.assertEqual(len(text.splitlines()), 1, 'triage.stdout must contain one JSON line')
                 self.check_leaf_paths(name, json.loads(text), allowed_paths('triage-record.json'), ids, windows)
             elif name == 'desk.stderr':
                 self.assertEqual(text, '')
@@ -1124,6 +1165,17 @@ class W1NightPropertyTests(unittest.TestCase):
                 mask = lambda row: {k: v for k, v in row.items() if k not in ('sealed_nonce', 'sealed_hmac_sha256')}
                 self.assertEqual(mask(dc[rid]), mask(before[rid]))
 
+    def check_benign_member_projection(self, built, before, after):
+        original, projected = ({row['run_id']: row for row in json.loads(views['desk/PILOT.json'])['members']}
+                               for views in (before, after))
+        for member in built.roster:
+            if member['condition'] == 'benign':
+                run_id = member['run_id']
+                row = projected[run_id]
+                self.assertLessEqual(row.keys() - {'withheld'}, original[run_id].keys(), run_id)
+                for key in ('run_id', 'ordinal', 'pool_role', 'excluded'):
+                    self.assertEqual(row.get(key, MISSING), original[run_id].get(key, MISSING), (run_id, key))
+
     def check_pair(self, name, plans, *, builder=night.build_night, fallback=False):
         comparison = []
         with tempfile.TemporaryDirectory() as tmp:
@@ -1139,6 +1191,7 @@ class W1NightPropertyTests(unittest.TestCase):
                 control, old_dc = capture_public(built, baseline=True, desk_only=not fallback)
                 raw, new_dc = capture_public(built)
                 self.check_g7_dc_prints_and_full_record(built, old_dc, raw, new_dc)
+                self.check_benign_member_projection(built, control, raw)
                 if fallback:
                     self.check_fallback_predicates(targets, control, raw)
                 normalized = night.normalized(built, raw)
@@ -1176,6 +1229,30 @@ class W1NightPropertyTests(unittest.TestCase):
             with self.subTest(seed=seed):
                 self.check_pair(f'seed-{seed}', night.night_pair(seed))
 
+    def test_pair_rejects_empty_exclusions_removal_and_multiline_triage(self):
+        def drop_exclusions(views):
+            desk = json.loads(views['desk/desk.json'])
+            self.assertEqual(desk.pop('members_excluded'), [])
+            views['desk/desk.json'] = json.dumps(desk, indent=2, sort_keys=True)
+
+        def wrap_triage(views):
+            views['triage.stdout'] = json.dumps(json.loads(views['triage.stdout']), indent=2) + '\n'
+
+        for mutate, error in ((drop_exclusions, r'\.members_excluded'),
+                              (wrap_triage, 'triage.stdout must contain one JSON line')):
+            with self.subTest(mutation=mutate.__name__):
+                second_night = iter((False, True))
+                capture = capture_public
+
+                def changed(built, **kwargs):
+                    views, dc = capture(built, **kwargs)
+                    if not kwargs.get('baseline') and next(second_night):
+                        mutate(views)
+                    return views, dc
+
+                with patch(f'{__name__}.capture_public', side_effect=changed), self.assertRaisesRegex(AssertionError, error):
+                    self.check_pair('seed-0', night.night_pair(0))
+
     def test_the_round_3_gate_pairs(self):
         for family in night.GATE_STALLS_NS:
             with self.subTest(family=family):
@@ -1211,7 +1288,13 @@ class W1NightPropertyTests(unittest.TestCase):
 
     def test_pair_changes_sealed_outcome(self):
         plan = night.gate_pair('continuous')[0]
-        self.check_pair('sealed-outcome', [plan, {**plan, 'member_modes': {11: 'raise'}}])
+        before, after, _ = self.check_pair('sealed-outcome', [plan, {**plan, 'member_modes': {11: 'raise'}}])
+        # Audit H1–H3. A missing token trace and a usable identity commitment have distinct packet semantics.
+        for carrier in ('desk/PILOT.json', 'triage-record.json', 'thermal/PILOT.json'):
+            with self.subTest(carrier=carrier):
+                tokens = [next(row['tokens'] for row in thermal_rows(carrier, json.loads(view[carrier]))
+                               if row['id'] == 'synthetic-e11') for view in (before, after)]
+                self.assertEqual(tokens, ['hmac:<COMMITMENT>', None])
 
     def test_member_stdout_exclusion_suffix_is_withheld(self):
         record = {'detail': {'exclusion_codes': ['instrument.fault: synthetic evidence']}}

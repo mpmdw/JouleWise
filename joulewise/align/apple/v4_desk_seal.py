@@ -460,14 +460,17 @@ def _nonbenign(plan_members, pilot_members=()):
 
 # --- members -------------------------------------------------------------------------------------
 
-def seal_member(member, plan_row=None):
-    """One PILOT member reduced to :data:`MEMBER_ALLOWLIST` plus one ``withheld`` digest of the rest."""
-    plan_row = plan_row or {}
+def seal_member(member, plan_row=None, *, only_existing_fields=False):
+    """Reduce one PILOT member to its allowlist and a commitment.
+
+    The W1 benign projection takes its field set and metadata from the writer.
+    """
+    plan_row = {} if only_existing_fields else plan_row or {}
     view = {'run_id': member.get('run_id'), 'ordinal': member.get('ordinal', plan_row.get('ordinal')),
             'pool_role': plan_row.get('pool_role', member.get('pool_role')),
             'excluded': member.get('excluded'), 'exclusion_codes': _strip(member.get('exclusion_codes')),
             'disclosed_exclusion_codes': _strip(member.get('disclosed_exclusion_codes', []))}
-    view = {k: view[k] for k in MEMBER_ALLOWLIST if k in view}
+    view = {k: view[k] for k in MEMBER_ALLOWLIST if k in view and (not only_existing_fields or k in member)}
     rest = {k: v for k, v in member.items() if k not in view or view[k] != v}
     view['withheld'] = withheld(rest)
     return view
@@ -759,6 +762,8 @@ def seal_pilot(pilot, plan_members, window_id_, *, scope=None):
     scope = scope or ('W1' if window_id_ == 'W1' else 'T' if str(window_id_).startswith('T') else 'C')
     w1 = scope == 'W1'
     rows = {m.get('run_id'): m for m in plan_members or ()}
+    members = pilot.get('members') or ()
+    nonbenign = _nonbenign(plan_members, members) if w1 else None
     out = {k: pilot[k] for k in TOP_ALLOWLIST if k in pilot}
     pooled = {'residual_analysis': pooled_residuals, 'raw_within_cell_energy_sd': pooled_raw,
               'repeat_energy_spread': pooled_spreads, 'I4_prime': pooled_i4, 'repeat_token_identity': pooled_identity}
@@ -766,7 +771,10 @@ def seal_pilot(pilot, plan_members, window_id_, *, scope=None):
         if key in out:
             continue
         if key == 'members':
-            out[key] = [seal_member(m, rows.get(m.get('run_id'))) for m in value]
+            # Receipt W1 benign rows came from the writer without roster-only fields.
+            out[key] = [seal_member(m, rows.get(m.get('run_id')),
+                                    only_existing_fields=w1 and m.get('run_id') not in nonbenign)
+                        for m in value]
         elif key in pooled:
             out[key] = withheld(value) if w1 else _sealed_block(value, pooled[key](value))
         elif key == 'session_harvest_flags':
@@ -779,9 +787,7 @@ def seal_pilot(pilot, plan_members, window_id_, *, scope=None):
             out[key] = withheld(value) if w1 else _sealed_block(value, {'members': len(value or ())})
         else:
             out[key] = withheld(value)
-    members = pilot.get('members') or ()
     if w1:
-        nonbenign = _nonbenign(plan_members, members)
         out['carve_out_flag_counts'] = _benign_counts(_member_flags(m) for m in members if m.get('run_id') not in nonbenign)
     else:
         out['carve_out_flag_counts'] = carve_out_counts(_member_flags(m) for m in members)
