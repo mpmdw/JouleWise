@@ -34,6 +34,8 @@ SESSION = 'scripts/align_v4_session.py'
 GAP_WITHHELD = 'pm_max_gap_s_withheld'
 COMMITMENT_KEYS = {'status', 'nonce', 'hmac_sha256'}
 DC_KEYS = {'status', 'sealed', 'sealed_hmac_sha256', 'flags'}
+THERMAL_CARRIERS = ('desk/PILOT.json', 'triage-record.json', 'thermal/PILOT.json')
+MISSING = object()
 SEEDS = range(4)
 
 
@@ -515,6 +517,33 @@ def thermal_rows(name, view):
     return ()
 
 
+def thermal_token_partitions(views):
+    """Capture token equality within each carrier before masking its commitments."""
+    partitions = {}
+    for carrier in THERMAL_CARRIERS:
+        by_commitment = {}
+        for row in thermal_rows(carrier, json.loads(views[carrier])):
+            if row.get('tokens') is not None:
+                by_commitment.setdefault(row['tokens'], set()).add(row['id'])
+        partitions[carrier] = tuple(sorted(tuple(sorted(ids)) for ids in by_commitment.values()))
+    return partitions
+
+
+def admitted_token_availability(left, right):
+    if left.get('tokens', MISSING) is None:
+        missing, present = left, right
+    else:
+        missing, present = right, left
+    return (missing.get('tokens', MISSING) is None and present.get('tokens') == 'hmac:<COMMITMENT>'
+            and bool(missing.get('calibration_exclusions'))
+            and any(left.get(key, []) != right.get(key, []) for key in ('flags', 'calibration_exclusions')))
+
+
+def without_token_member(partition, member):
+    return tuple(sorted(remaining for group in partition
+                        if (remaining := tuple(rid for rid in group if rid != member))))
+
+
 def project(row, scope='W1'):
     return seal.seal_extra({'thermal': {'members': [row]}}, [], scope)['thermal']['members'][0]
 
@@ -714,6 +743,80 @@ class W1PrintSiteTests(unittest.TestCase):
                     self.assertEqual(run(built, scope), before)
 
 
+class W1TokenRecordTests(unittest.TestCase):
+    def test_g10_token_record_and_packet_eligibility(self):
+        key = b'synthetic token comparison'
+        tokens = [[1, 2, 3]]
+        expected = 'hmac:' + hmac.new(key, b'[[1,2,3]]', hashlib.sha256).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp, seal.keyed(key):
+            for scope in ('W1', 'C'):
+                for excluded in (False, True):
+                    for masked in (False, True):
+                        with self.subTest(scope=scope, excluded=excluded, masked=masked):
+                            where = Path(tmp) / f'{scope}-{excluded}-{masked}'
+                            where.mkdir()
+                            scenario = Scenario(where)
+                            members = scenario.thermal['members']
+                            members[0]['tokens'] = None
+                            if excluded:
+                                for member in members[:2]:
+                                    member['identical_work_group'] = 'synthetic comparison'
+                                members[0].update(excluded=True, calibration_exclusions=['member.runtime_failure'])
+                                scenario.thermal['model_windows']['tiny/W1']['U3']['pairs'] = [
+                                    {'status': 'inconclusive', 'token_identical': None}]
+                            members[1]['tokens'] = tokens
+                            members[:] = [seal._seal_thermal_member(row, w1=scope == 'W1') for row in members]
+                            self.assertIsNone(members[0]['tokens'])
+                            self.assertEqual(members[1]['tokens'], expected)
+                            if masked:
+                                # Counterfactual: this is what replacing a missing record with a mask would change.
+                                members[0]['tokens'] = 'hmac:' + seal.keyed_digest(None)
+                            check = scenario.finish().build()['checks']['member_eligibility']
+                            self.assertEqual(check['status'], 'pass' if excluded != masked else 'fail')
+                            if check['status'] == 'fail':
+                                reason = 'identity X5/U3 pair unresolved' if excluded else 'identity X5 unresolved'
+                                self.assertEqual(check['basis'], reason)
+
+    def test_only_benign_w1_members_keep_writer_fields(self):
+        for scope in ('W1', 'C', 'T'):
+            for condition in ('benign', 'sabotage'):
+                with self.subTest(scope=scope, condition=condition):
+                    writer = {'run_id': 'one', 'condition': condition}
+                    plan = [dict(writer, pool_role='calibration', ordinal=1)]
+                    row, = seal.seal_pilot({'members': [writer]}, plan, scope)['members']
+                    if scope == 'W1' and condition == 'benign':
+                        self.assertNotIn('pool_role', row)
+                        self.assertNotIn('ordinal', row)
+                    else:
+                        self.assertEqual(row.get('pool_role'), 'calibration')
+                        self.assertEqual(row.get('ordinal'), 1)
+
+    def test_token_differences_require_local_codes_and_one_changed_member(self):
+        token = 'hmac:<COMMITMENT>'
+        fault = 'member.runtime_failure'
+        ordinary = {'tokens': token, 'flags': [], 'calibration_exclusions': []}
+        excluded = dict(ordinary, calibration_exclusions=[fault])
+        missing = dict(excluded, tokens=None, flags=[fault])
+        self.assertTrue(admitted_token_availability(ordinary, missing))
+        self.assertTrue(admitted_token_availability(missing, ordinary))
+        self.assertFalse(admitted_token_availability(ordinary, dict(missing, calibration_exclusions=[])))
+        self.assertFalse(admitted_token_availability(excluded, dict(excluded, tokens=None)))
+        self.assertFalse(admitted_token_availability(ordinary, dict(missing, tokens='absent')))
+
+        # Even if the mask makes the views identical, compare the captured equality groups.
+        thermal = {'members': [], 'model_windows': {}, 'registration_diagnostics': {}}
+        view = {'desk.stdout': '', 'thermal/PILOT.json': json.dumps(thermal),
+                'desk/PILOT.json': json.dumps({'members': [], 'extra_checks': {
+                    'thermal': thermal, 'registration_diagnostics': {}}})}
+        before = dict.fromkeys(THERMAL_CARRIERS, (('one', 'two', 'three'),))
+        after = {**before, 'desk/PILOT.json': (('one',), ('two', 'three'))}
+        for changed, expected in ((None, 'OPEN'), ('one', 'F2'), ('two', 'OPEN')):
+            with self.subTest(changed=changed):
+                differences = classify_pair(view, view, (before, after), token_member=changed)
+                self.assertEqual([(carrier, kind) for carrier, _, _, _, kind in differences],
+                                 [('desk/PILOT.json', expected)])
+
+
 # Neon round 4, attack_r4_7_edge_cases.py
 # SHA-256 33f700636847008f3d507c8018322ab0c2828c7499457bcfe12ac6cbf1483b08
 def build_7c_zero_duration_sealed(root: Path, plan: dict):
@@ -769,12 +872,11 @@ ALLOWED_FLOAT = re.compile(
 THERMAL_ROW = r'(?:\.extra_checks\.thermal|\.thermal)?\.members\[\]'
 THERMAL_WINDOW = r'(?:\.extra_checks\.thermal|\.thermal)?\.model_windows\.<model/window>'
 TRIAGE_CARRIERS = {'triage-record.json', 'triage.stdout'}
-MISSING = object()
-# Maps named fixture and Neon cases to the exact set of differences the gate must review.
+# Exact set of named differences the gate must review. A7c changes duration to test readability.
 OPEN_DIFFERENCES = frozenset({
-    ('sealed-outcome', 'desk/PILOT.json', '.extra_checks.thermal.members[].tokens'),
-    ('sealed-outcome', 'thermal/PILOT.json', '.members[].tokens'),
-    ('sealed-outcome', 'triage-record.json', '.thermal.members[].tokens'),
+    ('A7c', 'desk/PILOT.json', 'thermal token partition'),
+    ('A7c', 'triage-record.json', 'thermal token partition'),
+    ('A7c', 'thermal/PILOT.json', 'thermal token partition'),
 })
 DC_LINE_LEAVES = {'.flags[]', '.status', '.sealed', '.sealed_hmac_sha256'}
 LINE_COMMITS = {'.hmac_sha256', '.status', '.nonce'}
@@ -934,7 +1036,7 @@ def json_differences(left, right, path=''):
         yield path, left, right
 
 
-def classify_pair(left, right):
+def classify_pair(left, right, partitions, *, token_member=None):
     ids, windows = public_paths(left)
     other_ids, other_windows = public_paths(right)
     ids, windows = ids | other_ids, windows | other_windows
@@ -947,6 +1049,11 @@ def classify_pair(left, right):
         if type(a) is not type(b) or a != b:
             results.append((carrier, path, '<absent>' if a is MISSING else a,
                             '<absent>' if b is MISSING else b, label))
+    for carrier in THERMAL_CARRIERS:
+        a, b = (partition[carrier] for partition in partitions)
+        allowed = (token_member is not None
+                   and without_token_member(a, token_member) == without_token_member(b, token_member))
+        record(carrier, 'thermal token partition', a, b, 'F2' if allowed else 'OPEN')
     for carrier in sorted(set(left) | set(right)):
         a, b = left.get(carrier), right.get(carrier)
         if a == b or carrier == 'thermal.stderr':
@@ -971,7 +1078,7 @@ def classify_pair(left, right):
                         gap_swaps.add(index)
             for path, first, second in json_differences(da, db):
                 normalized = normalize_path(path, ids, windows)
-                member = re.match(r'(?:\.extra_checks\.thermal|\.thermal)?\.members\[(\d+)\]', path)
+                member = re.fullmatch(r'(?:\.extra_checks\.thermal|\.thermal)?\.members\[(\d+)\](.*)', path)
                 index = int(member[1]) if member else None
                 span = re.search(r'\.coverage\[(\d+)\]\.reasons$', path)
                 coverage_span_changed = False
@@ -983,6 +1090,10 @@ def classify_pair(left, right):
                         (first is MISSING and second == [] and left_size <= position < right_size)
                         or (first == [] and second is MISSING and right_size <= position < left_size))
                 label = json_class(carrier, normalized, index in gap_swaps, coverage_span_changed=coverage_span_changed)
+                if (carrier in THERMAL_CARRIERS and member and member[2] == '.tokens'
+                        and index < min(len(thermal_a), len(thermal_b))
+                        and admitted_token_availability(thermal_a[index], thermal_b[index])):
+                    label = 'F1'
                 if label == 'B' and '.km003c.members.' in path:
                     dc = re.fullmatch(r'(?:\.extra_checks)?\.km003c\.members\.(.+)\.(?:flags\[\d+\]|status)', path)
                     rows = [(obj.get('extra_checks', obj).get('km003c') or {}).get('members', {}).get(dc[1], {})
@@ -993,7 +1104,7 @@ def classify_pair(left, right):
                 if label == 'D' and not marker_changed:
                     label = 'OPEN'
                 if carrier == 'thermal/PILOT.json' and label != 'OPEN':
-                    if index is not None:
+                    if index is not None and index < len(thermal_a):
                         thermal_changes.add(thermal_a[index]['id'])
                     if path.startswith('.model_windows.'):
                         thermal_changes.update(w for w in windows if path.startswith(f'.model_windows.{w}.'))
@@ -1092,8 +1203,10 @@ class W1NightPropertyTests(unittest.TestCase):
             else:
                 for line in text.splitlines():
                     self.check_text_line(name, line, ids, windows)
-        for name in ('desk/PILOT.json', 'triage-record.json', 'thermal/PILOT.json'):
+        for name in THERMAL_CARRIERS:
             for row in thermal_rows(name, json.loads(views[name])):
+                if row.get('tokens') is not None:
+                    self.assertRegex(row['tokens'], r'\Ahmac:[0-9a-f]{64}\Z', (name, row['id']))
                 if name == 'thermal/PILOT.json' and row['id'] in fallback:
                     self.assertFalse(tabulated(row))
                 else:
@@ -1176,8 +1289,8 @@ class W1NightPropertyTests(unittest.TestCase):
                 for key in ('run_id', 'ordinal', 'pool_role', 'excluded'):
                     self.assertEqual(row.get(key, MISSING), original[run_id].get(key, MISSING), (run_id, key))
 
-    def check_pair(self, name, plans, *, builder=night.build_night, fallback=False):
-        comparison = []
+    def check_pair(self, name, plans, *, builder=night.build_night, fallback=False, token_member=None):
+        comparison, partitions = [], []
         with tempfile.TemporaryDirectory() as tmp:
             for plan in plans:
                 where = Path(tmp) / 'night'
@@ -1194,12 +1307,13 @@ class W1NightPropertyTests(unittest.TestCase):
                 self.check_benign_member_projection(built, control, raw)
                 if fallback:
                     self.check_fallback_predicates(targets, control, raw)
+                partitions.append(thermal_token_partitions(raw))
                 normalized = night.normalized(built, raw)
                 self.check_carriers(raw | {k: normalized[k] for k in raw if not k.endswith('.json')}, targets)
                 comparison.append(normalized)
                 shutil.rmtree(where)
         a, b = comparison
-        differences = classify_pair(a, b)
+        differences = classify_pair(a, b, partitions, token_member=token_member)
         found = {(name, carrier, path) for carrier, path, _, _, label in differences if label == 'OPEN'}
         expected = {row for row in OPEN_DIFFERENCES if row[0] == name}
         self.assertEqual(found, expected, differences)
@@ -1276,7 +1390,7 @@ class W1NightPropertyTests(unittest.TestCase):
                    for v in (a, b)]
         self.assertEqual(markers, [{}, {'synthetic-e11': 'unreadable ValueError (message withheld_until_series_complete)'}])
         self.assertIn('D', {label for *_, label in differences})
-        self.assertLessEqual({label for *_, label in differences}, set('BDE'))
+        self.assertLessEqual({label for *_, label in differences if label != 'OPEN'}, set('BDE'))
 
     def test_pair_changes_sealed_power(self):
         plan = night.gate_pair('continuous')[0]
@@ -1284,13 +1398,20 @@ class W1NightPropertyTests(unittest.TestCase):
 
     def test_pair_changes_sealed_tokens(self):
         plan = night.gate_pair('continuous')[0]
-        self.check_pair('sealed-tokens', [plan, {**plan, 'member_modes': {11: 'normal'}}])
+        _, _, differences = self.check_pair('sealed-tokens', [plan, {**plan, 'member_modes': {11: 'normal'}}],
+                                            token_member='synthetic-e11')
+        self.assertEqual(Counter(carrier for carrier, _, _, _, label in differences if label == 'F2'),
+                         dict.fromkeys(THERMAL_CARRIERS, 1))
+        self.assertFalse(any(label == 'F1' for *_, label in differences))
 
     def test_pair_changes_sealed_outcome(self):
         plan = night.gate_pair('continuous')[0]
-        before, after, _ = self.check_pair('sealed-outcome', [plan, {**plan, 'member_modes': {11: 'raise'}}])
-        # Audit H1–H3. A missing token trace and a usable identity commitment have distinct packet semantics.
-        for carrier in ('desk/PILOT.json', 'triage-record.json', 'thermal/PILOT.json'):
+        before, after, differences = self.check_pair('sealed-outcome', [plan, {**plan, 'member_modes': {11: 'raise'}}],
+                                                      token_member='synthetic-e11')
+        for label in ('F1', 'F2'):
+            self.assertEqual(Counter(carrier for carrier, _, _, _, kind in differences if kind == label),
+                             dict.fromkeys(THERMAL_CARRIERS, 1), label)
+        for carrier in THERMAL_CARRIERS:
             with self.subTest(carrier=carrier):
                 tokens = [next(row['tokens'] for row in thermal_rows(carrier, json.loads(view[carrier]))
                                if row['id'] == 'synthetic-e11') for view in (before, after)]
