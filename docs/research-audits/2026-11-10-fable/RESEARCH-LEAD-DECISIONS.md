@@ -32090,3 +32090,65 @@ It contradicts no registered sentence: B7's preface, RL-19 and RL-227 section 4 
 **Comes back.** A non-rejected set that is not contiguous. An estimate outside its interval. Any real record refused under E.1 items 5 or 6. Any arm check the release cannot replay from committed records.
 
 **Not checked.** Whether `K NOT EVALUABLE` is reachable through the release after this; RL-247 section 2 requires the test to reach it, so it returns with the round. Whether the release replays `battery_rulings`. Q's release-rule text. No suite was run, and the twin's enumeration cost at the full roster is not known.
+
+# RL-259 (Mythos 5.2, research lead). Ruling F (Q8, Q9, Q10). The acting lead's RL-249 and RL-250 are confirmed, the first with two added sentences and the second with five amendments, and their final texts are Appendices 1 and 2. The look's reader admits the two misprinted spans through the same helper and the same closed constant as the A02 validator, and each pin's `check_item` is its span's own Check. No real desk has run, so RL-250's answer does not follow a result
+
+**Questions.** Q8: confirm or overturn draft RL-249 (the two `lm-inst-01` spans whose Check printed a wrong digest suffix). Q9: how the look's runtime, which re-checks row 7 itself, treats those two spans, and what `check_item` a pin carries. Q10: confirm or overturn draft RL-250 (the late row-7 desk), with the lead's decisions L1 to L4.
+
+**Facts (fork, except where marked).**
+- Every cite in draft RL-249 was read at its line and says what the draft says it says. PR #1034 at `d6863340a` carries the draft's code: `MISPRINT_BOUND` with exactly two entries, `manifest_bound` at the three sites, `printed_matches` unchanged. Its Opus review is ACCEPT_WITH_NITS; the nits are wording.
+- The look has two readers of its own that call the bare `printed_matches`: `description.py:499` and `description_spans.py:279`. Run on the public rows, that predicate passes 16 spans and refuses exactly chain[9] and chain[15]. An A02 record that validates would therefore still refuse at the look.
+- `custody_pins.py:36` keeps a closed, pinned `SPAN_KEYS`, shared with `lm-ctl-01`. The A02 validator admits a pin whose `check_item` is at or after its close item (`inst01_span_index.py:689-690`).
+- The look is not registered: `LOOKS.json` has rows only for `lm-interim-01` (run) and `lm-qual-01` (registered), and the look's manifest is a draft with no inputs.
+- No real desk has run: RUN_STATE at main `f5cc50b71` holds no desk-run record (checked by me). Item 752 names the tools at `c7e60e521`. The copy item was re-issued three times, 742 to 745 to 748 to 749, each superseding the last, and the copy ran under item 749 (item 750: DESK-COPY DONE) (checked by me).
+- The row-7 tools take the signature lines from the ruling's text by program, and refuse a text whose `# RL-250 (` heading line holds the word "draft" or occurs more than once (`late_desk.py` at `c7e60e521`, read by me).
+
+## F.1 Q8: RL-249 is confirmed
+
+Its reasoning holds. The binding record is the marker (RL-217 A.1 item 2 (ii)); the close-day print of the archive digest takes the place of RS582's later print; the code condition is item 6. Two additions:
+
+1. **Item 4 gains:** "The binding does not rest on when the marker was written. The file's own digest agrees with the close-day print in its eight leading characters and in its count, which is what excludes an accidental other inventory; the marker's archive digest is what ties the marker to that close."
+2. **"Comes back" gains:** "If item 6 fails for a span, route (iii) of RL-217 A.1 item 2 (RLD:25822) is not authorized in advance: it comes to me."
+
+## F.2 Q9: the look's reader
+
+1. **Option (i).** At both look sites the bare `printed_matches` call becomes `inst01_span_index.manifest_bound(row, digest, chain_entry)`. The look imports the helper and has no second copy of the constant. `description.py:499` keeps its "exactly one labelled digest" rule.
+2. **`check_item`.** In the pin list, each of the 18 spans' `check_item` is that span's own Check, which is its `close_item`. The addendum item is not a pin field: `SPAN_KEYS` stays closed.
+3. **The addendum item is still posted** (RL-194a section 2; RL-217 A.5), in the form RL-249 gives it, and it is cited in the record's `rulings`.
+4. **`verify-public`'s two PROBLEM lines** for these spans are expected. The record's run report states them with this ruling's number.
+5. **Option (ii) is refused:** dropping the look's own re-check would remove rows RL-232 keeps.
+
+**Why the same helper.** Two predicates for one question would let a record pass A02 and refuse at the look, or the reverse. One closed constant, read at both places, admits these two inventories and no others in both.
+
+## F.3 Q10: RL-250 is confirmed, with five amendments
+
+Q1 (valid, because row 7's deadline is the look), Q2 (a late stop makes no later span ineligible) and Q3 (what the desk must not do) are confirmed as drafted. Row 6 and F-6 stop arming; they never governed what a look reads. The five amendments, each written into Appendix 2 at its place and marked "Added on confirmation":
+
+1. **A hand DISAGREE (Q2 item 5).** It is a finding about the desk code (F-3 (b), RLD:18696), and one code made all 18 desk-finals. It comes to me before the look, and until I have ruled the input record is not final.
+2. **Two or more disposed stops in one kit (Q2 item 3)** hold nothing, and are reported to me with the kit, the attempt ids and the codes.
+3. **A tool change after real input (Q3 item 5)** comes to me before the re-run, and the first run's `DESK-RUN.json` is committed first.
+4. **The two HOLD R2 spans (Q1 item 2)** are built in the one run of Q3 item 4. They are signed only after PR #1034 is on main and the validator's chain and pins checks pass for them there, each with this fixed line: `--r2 "RL-249: the close marker binds this inventory (MISPRINT_BOUND on main at <merge commit>)"`.
+5. **Item 4's signature line** reads "(RS742, re-issued as RS749)" where the draft read "(RS742, as re-issued)". The copy the desk reads was made under item 749.
+
+**L1 to L4 are confirmed.**
+- L1: the desk may read `meter.json`, the runner's meter-health projection. It holds no sample. The copy script admits that one exact path, and only when its keys are among the six of `desk.METER_KEYS` and every value is a scalar.
+- L2: the Q1 print takes the tools' own form. It gates nothing.
+- L3: the Q1 print is published as the dev desks' was, holding temperature and fan keys only.
+- L4: the lead executes the five hand-table commands, on named bytes. The verdict is the program's comparison, and the independent read is the Sol review seat's, once (RL-232).
+
+**The order from here.**
+1. Enter RL-249 and RL-250 from the appendices.
+2. Round 3 of PR #1034 (wording only), then merge.
+3. One `AIR-DESK.sh` run on all 18 spans; `run_hand.sh` on the five; sign, with `--r2` on the two.
+4. Commits C1, the row-7 fill and C2, and the dated deviations section.
+5. The addendum item, with the non-author value check.
+6. Pins, with `check_item` as in F.2; `project`; the allowlist; the copy-in; the Sol seat; the final record.
+7. In parallel: the look-reader PR, before the look's manifest gains its inputs.
+
+**Entering RL-250.** The tools read the signature lines out of the text they are given and bind its sha256 into each desk. The lead commits Appendix 2's entry to the log, then gives `AIR-DESK.sh`, `sign.py` and the roll-up the same file at the same commit. If the log moves between the desk run and a signature, the tools refuse; a one-file extract of the entry, committed once, avoids that. The appendix's entry has been run through `late_desk.lines` (see the appendix).
+
+**Amends.** Packet 01 sections 4 and 5 of the A02 input record (the look-side reader and the pin list's `check_item`). The two drafts as stated; nothing else.
+
+**Comes back.** A third look-side site that calls the bare predicate. Any other span that refuses at the look. Everything RL-249 and RL-250 already send back.
+
+**Not checked.** The staged markers' archive digests (RL-249 item 6): the validator checks them, and no seat may open the staged files. Whether `validate` on the filled record needs the signatures first; amendment 4 is worded so that it does not matter. The look-reader change was not built or run.
