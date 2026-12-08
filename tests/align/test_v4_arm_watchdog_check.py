@@ -553,7 +553,7 @@ class HeldWindowTests(unittest.TestCase):
         self.assertTrue(row['ok'], row)
         self.assertEqual(row['status'], 'previous window not final: hold check deferred to its finality')
 
-    def test_previous_final_sources_can_ride_in_authenticated_successor(self):
+    def test_previous_final_sources_cannot_ride_outside_the_packet_chain(self):
         from tests.align.test_v4_next_arm_packet import Scenario
         prior = self.scenario.previous
         previous = Scenario(self.scenario.root, 'C1', previous=prior, provisional=True).finish()
@@ -564,10 +564,12 @@ class HeldWindowTests(unittest.TestCase):
         successor.write(self.builder.SERIES_PATH, ledger)
         commit = successor.commit()
         packet = previous.build(series_commit=commit)
+        self.assertFalse(packet['packet_preflight']['ready'], packet['packet_preflight'])
+        self.assertIn('not its newest committed final along the hash chain',
+                      packet['checks']['full_desk_gate']['basis'])
         row = session.held_window_check(self.scenario.root, packet)
         self.assertFalse(row['ok'], row)
-        self.assertTrue(row['final'])
-        self.assertEqual(row['held_reasons'], ['precheck.certain_exclusion'])
+        self.assertIn('window chain missing', row['reasons'][0])
 
     def test_changed_exclusions_blob_refuses_authentication(self):
         packet = self.packet()
