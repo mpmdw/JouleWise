@@ -1197,10 +1197,12 @@ class SyntheticV4SessionE2ETests(unittest.TestCase):
                                '--workers', '2'])
         self.assertEqual(reduced['reduced_members'], len(self.rows))
         pilot = json.loads((session / 'PILOT.json').read_text())
+        full_pilot = json.loads((session / 'archive/withheld/PILOT.full.json').read_text())
         manifest = json.loads((reduced_dir / 'MANIFEST.json').read_text())
         for member in manifest['members']:
             table = json.loads((reduced_dir / member['turn_table']['path']).read_text())
-            self.assertTrue(turn_table.equal_to_pilot(table, pilot), member['run_id'])
+            self.assertTrue(turn_table.equal_to_pilot(table, full_pilot), member['run_id'])
+            self.assertEqual(turn_table.from_pilot(pilot, member['run_id'])['channels'], {})
             self.assertTrue(any(table['channels'][c]['per_turn_j'] for c in table['channels']))
             self.assertTrue(table['thermal']['per_turn'])
             for row in member['files']:

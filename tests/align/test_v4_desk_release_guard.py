@@ -527,15 +527,9 @@ class ReleaseGuardTests(unittest.TestCase):
         self.assertEqual(leaks(texts, planted_values(sabotage, (
             'gpu_j', 'cpu_j', 'turn_j', 'main', 'side', 'tool', 'bank', 'calls', 'seconds', 'battery', 'dc', 'owned',
             'gross', 'latency', 'thermal_battery', 'warm', 'tool_turn')), keys=()), [])
-        for configuration in report['residual_analysis']:
-            for scope in configuration['scopes'].values():
-                for label in ('counts_logged_headline', 'counts_withheld'):
-                    for row in scope[label]['residuals']:
-                        self.assertTrue(row.get('status') == seal.WITHHELD or row['run_id'] not in self.fx.nonbenign)
-        nonbenign = {m['run_id'] for m in report['members'] if m['run_id'] in self.fx.nonbenign}
+        self.assertEqual(set(report['residual_analysis']), {'status', 'nonce', 'hmac_sha256'})
         for member in report['members']:
-            if member['run_id'] in nonbenign:
-                self.assertLessEqual(set(member), MEMBER_KEYS)
+            self.assertLessEqual(set(member), MEMBER_KEYS)
         # The exception class prints as registered: the deciding contrast's statistics and U1-U6 (U3's |dE|).
         thermal = report['extra_checks']['thermal']
         self.assertEqual(thermal['deciding_experiment'],
@@ -544,9 +538,9 @@ class ReleaseGuardTests(unittest.TestCase):
         self.assertEqual(report['release_guard']['scope'], 'W1')
         self.assertTrue(report['release_guard']['w1_withhold_sabotage_gpu_and_outcomes'])
         self.assertIn('deciding contrast (thermal.deciding_experiment)', report['release_guard']['w1_exceptions'])
-        # Benign members and registered window counts still print.
+        # Registered window counts still print.
         benign = [self.fx.values(r['run_id'])[0] for r in self.fx.rows if r['condition'] == 'benign']
-        self.assertTrue(leaks(texts, planted_values(benign, ('battery', 'warm', 'tool_turn', 'main')), keys=()))
+        self.assertEqual(leaks(texts, planted_values(benign, ('battery', 'warm', 'tool_turn', 'main')), keys=()), [])
         self.assertIn('balance (R22-3): ' + seal.WITHHELD, printed)
         self.assertIn('m/W1 battery: ', printed)
         # Carve-out for the non-benign members; window counts over all members.
@@ -555,15 +549,12 @@ class ReleaseGuardTests(unittest.TestCase):
         # RL-151 C2/C3 invariant: nothing printed gives a carved count over the non-benign members alone. G1
         # timeouts are planted on member 0 (benign) and on both sabotage members (W1's 11 and 14 analog).
         x2 = report['extra_checks']['d_member_x2']
-        benign_rows = [row for row in x2['members'] if row['run_id'] not in self.fx.nonbenign]
         for row in x2['members']:
-            if row['run_id'] in self.fx.nonbenign:
-                self.assertLessEqual(set(row), set(seal.X2_ROW_KEEP))
-        self.assertTrue(next(r for r in benign_rows if self.fx.index[r['run_id']] == 0)['gate_timeout_x2'])
+            self.assertLessEqual(set(row), set(seal.X2_ROW_KEEP))
         self.assertNotIn('gate_timeout_x2_count', json.dumps(report))
-        self.assertEqual(x2['x2_count'], sum(bool(r.get('x2')) for r in benign_rows))   # 1: nothing to subtract
-        self.assertEqual(x2['x2_count'], 1)
-        self.assertEqual(x2['x2_rate'], 1 / len(benign_rows))
+        self.assertNotIn('x2_count', x2)
+        self.assertNotIn('x2_rate', x2)
+        self.assertEqual(x2['g0_timeout_x2_count'], 0)
         self.assertIn('benign', x2['pool'])
         counts = report['carve_out_flag_counts']
         self.assertEqual(counts['members'], len(self.fx.rows) - len(self.fx.nonbenign))
@@ -577,18 +568,14 @@ class ReleaseGuardTests(unittest.TestCase):
         self.assertIn('W1 D G1 timeout tripwire (RL-149 section 1.5): to the research lead', printed)
         self.assertEqual(report['extra_checks']['w1_g1_tripwire']['verdict'], 'to the research lead')
         self.assertEqual(set(report['extra_checks']['w1_g1_tripwire']), {'verdict', 'rule', 'withheld'})
-        # C1(a) in W1: the sabotage member's suffix text never prints; the benign member's row prints whole.
+        # C1(a) in W1: member fault-code suffix text stays withheld.
         self.assertEqual(leaks(texts, SUFFIXES[2], keys=()), [])
-        # The W1 light triage seals the non-benign members as the desk does.
+        # The W1 light triage uses the same member projection as the desk.
         triage = self.fx.run_triage(root, 'W1')
         self.assertEqual(leaks(triage, planted_values(sabotage, ('owned', 'gross', 'latency', 'thermal_battery', 'dc',
                                                                  'seconds', 'calls', 'tool_turn')), keys=()), [])
         self.assertIn(str(plant(0)['arm']), triage['triage_record'])        # the deciding contrast prints
-        for cell in report['I4_prime'].values():
-            if cell.get('status') == seal.WITHHELD:                 # a cell holding a non-benign member (RL-152 3.2)
-                continue
-            for row in cell['accounting']:
-                self.assertNotIn(row['run_id'], self.fx.nonbenign)
+        self.assertEqual(set(report['I4_prime']), {'status', 'nonce', 'hmac_sha256'})
 
     def test_w1_exception_list_names_protocol_lines_and_handling(self):
         names = [e['output'] for e in seal.W1_EXCEPTIONS]
@@ -607,7 +594,7 @@ class ReleaseGuardTests(unittest.TestCase):
         texts = self.texts(printed, report, desk)
         sabotage = self.nonbenign_values()
         self.assertEqual(leaks(texts, planted_values(sabotage, ('cpu_j', 'battery', 'dc', 'thermal_battery')), keys=()), [])
-        self.assertTrue(leaks({'stdout': printed}, planted_values(sabotage, ('main', 'tool')), keys=()))
+        self.assertEqual(leaks({'stdout': printed}, planted_values(sabotage, ('main', 'tool')), keys=()), [])
         self.assertFalse(report['release_guard']['w1_withhold_sabotage_gpu_and_outcomes'])
 
 
@@ -761,9 +748,9 @@ class RecoveryAttackTests(unittest.TestCase):
         for view in self.thermal_views(run):
             table = view['tool_call_flags']
             self.assertEqual(table['population'], 'benign')
-            self.assertEqual(self.subtract(table), 0)
+            self.assertNotIn('members', table)
             self.assertEqual(table['turn_totals']['unsupported_xml_turns'], 3)
-            self.assertNotIn(self.fx.rows[2]['run_id'], json.dumps(table['members']))
+            self.assertIn('withheld', table)
         for window in ('C3', 'T2'):
             table = self.runs[window]['report']['extra_checks']['thermal']['tool_call_flags']
             self.assertNotIn('members', table)                                       # no rows to subtract
@@ -787,13 +774,10 @@ class RecoveryAttackTests(unittest.TestCase):
         run = self.runs['W1']
         assisted = self.fx.rows[ASSISTED]['run_id']
         self.assertEqual(self.infer_assisted(run['full']), ({assisted}, 1))          # control: both attacks work
-        named, by_subtraction = self.infer_assisted(run['report'])
-        row0 = next(iter(run['report']['extra_checks']['registration_diagnostics']['battery_windows'].values()))
-        self.assertEqual(set(row0['no_assist_sensitivity']['member_ids']) & self.fx.nonbenign, set())
-        self.assertEqual(named, set())                                   # the list holds benign ids only
-        self.assertEqual(by_subtraction, 0)                              # assist counts are benign-only
         row = next(iter(run['report']['extra_checks']['registration_diagnostics']['battery_windows'].values()))
-        self.assertEqual(row['no_assist_sensitivity']['population'], 'benign')
+        self.assertNotIn('no_assist_sensitivity', row)
+        self.assertNotIn('members', row)
+        self.assertEqual(row['assist_count'], 0)
         self.assertEqual(row['assist_population'], 'benign')
         line = next(l for l in run['printed'].splitlines() if l.startswith('m/W1 battery: '))
         self.assertEqual(json.loads(line.split(': ', 1)[1])['assist_count'], 0)
@@ -821,9 +805,10 @@ class RecoveryAttackTests(unittest.TestCase):
             'B_count': 0, 'assist_count': 0, 'members': [{'id': 'b1', 'flags': []}, {'id': 's1', 'flags': []}],
             'no_assist_sensitivity': {'status': 'print_only', 'member_ids': ['b1', 's1']}}}}}
         plan = [{'run_id': 'b1', 'condition': 'benign'}, {'run_id': 's1', 'condition': 'sabotage'}]
-        row = seal._seal_extra_w1(extra, plan, True)['registration_diagnostics']['battery_windows']['m/W1']
-        self.assertEqual(row['no_assist_sensitivity']['member_ids'], ['b1'])
-        self.assertEqual(row['no_assist_sensitivity']['population'], 'benign')
+        row = seal.seal_extra(extra, plan, 'W1')['registration_diagnostics']['battery_windows']['m/W1']
+        self.assertNotIn('no_assist_sensitivity', row)
+        self.assertNotIn('members', row)
+        self.assertIn('withheld', row)
 
     def test_med4_dc_digest_is_keyed(self):
         row = {**km003c._empty(), 'status': 'available', 'dc_in_energy_j': 12.0}
@@ -856,17 +841,10 @@ class RL152Tests(unittest.TestCase):
 
     def test_population_rule_w1_pooled_figures_are_benign_only_or_verdicts(self):
         report = self.runs['W1']['report']
-        nonbenign = self.fx.nonbenign
-        for configuration in report['residual_analysis']:
-            for scope in configuration['scopes'].values():
-                for label in ('counts_logged_headline', 'counts_withheld'):
-                    convention = scope[label]
-                    self.assertEqual(convention['s_r_population'], 'benign')
-                    cells = {r['cell'] for r in convention['residuals'] if isinstance(r, dict) and 'cell' in r}
-                    self.assertLessEqual(set(convention['cell_residual_counts']), cells)
-        for cell, value in report['I4_prime'].items():
-            if 'sabotage' in cell:
-                self.assertEqual(value['status'], seal.WITHHELD)
+        for key in ('residual_analysis', 'I4_prime', 'raw_within_cell_energy_sd',
+                    'repeat_energy_spread', 'repeat_token_identity'):
+            self.assertEqual(set(report[key]), {'status', 'nonce', 'hmac_sha256'})
+            self.assertEqual(report[key]['status'], seal.WITHHELD)
         row = next(iter(report['extra_checks']['registration_diagnostics']['battery_windows'].values()))
         self.assertEqual((row['count_population'], row['assist_population']), ('benign', 'benign'))
         self.assertEqual(row['B_count'], 0)                     # the B code sits on non-benign member 2 only
@@ -893,14 +871,9 @@ class RL152Tests(unittest.TestCase):
                      {'run_id': 'n3', 'cell': 'x', 'residual_j': 55.0, 'score': 55.0}]
         configuration = {'scopes': {'episode': {'counts_logged_headline': {
             'residuals': residuals, 's_r_j': 999.0, 's_r_df': 3, 'cell_residual_counts': {'a': 3, 'x': 2}}}}}
-        out = seal._seal_residual_rows(configuration, {'n1', 'n2', 'n3'})
-        convention = out['scopes']['episode']['counts_logged_headline']
-        self.assertEqual(convention['s_r_population'], 'benign')
-        self.assertEqual((convention['s_r_df'], convention['cell_residual_counts']), (1, {'a': 2}))
-        self.assertAlmostEqual(convention['s_r_j'], 2 ** .5)          # cell a: residuals 1 and 3 (ss 2, df 1)
-        text = json.dumps(convention)
-        for value in ('101.0', '55.0', '"x"'):
-            self.assertNotIn(value, text)
+        out = seal.seal_pilot({'residual_analysis': [configuration]}, [], 'W1')['residual_analysis']
+        self.assertEqual(set(out), {'status', 'nonce', 'hmac_sha256'})
+        self.assertEqual(out['status'], seal.WITHHELD)
 
     def test_tool_path_tripwire_fires_on_a_broken_non_benign_tool_path(self):
         self.assertIn('W1 non-benign tool path (RL-152 section 3.4): to the research lead', self.runs['W1']['printed'])
@@ -946,8 +919,7 @@ class RL152Tests(unittest.TestCase):
                                     and isinstance(m['calibration_exclusions'], list))
                     self.assertTrue(m['flags'] or m['calibration_exclusions'] or
                                     (isinstance(m['pm_period_s'], float) and isinstance(m['pm_max_gap_s'], float)))
-                    if window != 'W1' or m['id'] in self.fx.nonbenign:
-                        self.assertTrue(all(set(span) == {'verdict', 'reasons'} for span in m['coverage']))
+                    self.assertTrue(all(set(span) == {'verdict', 'reasons'} for span in m['coverage']))
 
     def test_confirmation_2_identity_reads_raw_tokens_in_memory_never_digests(self):
         # U3 (and the contrast) run in window_report on the raw records before any seal.
@@ -1003,33 +975,9 @@ class MythosReattackTests(unittest.TestCase):
 
     def test_n2_w1_eligibility_lists_and_counts_name_no_non_benign_member(self):
         nonbenign, report = self.fx.nonbenign, self.report
-        self.assertTrue(report['residual_analysis'])
-        for configuration in report['residual_analysis']:
-            for scope in configuration['scopes'].values():
-                for key in ('eligible_members', 'representatives'):
-                    self.assertFalse(set(scope[key]) & nonbenign, key)
-                    self.assertEqual(scope[key + '_withheld_non_benign']['status'], seal.WITHHELD)
-                for label in ('counts_logged_headline', 'counts_withheld'):
-                    convention = scope[label]
-                    # no per-row placeholder whose roster position names a member; one digest for the rest
-                    self.assertTrue(all('run_id' in r and r['run_id'] not in nonbenign for r in convention['residuals']))
-                    self.assertEqual(convention['residuals_withheld_non_benign']['status'], seal.WITHHELD)
-                    self.assertEqual(convention['distinct_trajectories']['status'], seal.WITHHELD)
-                    for t in convention['cross_pair_transfer']:
-                        self.assertTrue(all(x['run_id'] not in nonbenign for x in t['scores']))
-        self.assertFalse(set(report['episode_scope_alternative_eligible_members']) & nonbenign)
-        self.assertFalse(set(report['episode_scope_alternative_ineligible_reasons']) & nonbenign)
-        # The fixture's non-benign members are all alternative-eligible, so plant the dropped case directly:
-        # a sabotage member the alternative scope dropped for a deadman (the carved bit by absence and by reason).
-        plan = [{'run_id': 'b1', 'condition': 'benign'}, {'run_id': 's1', 'condition': 'sabotage'},
-                {'run_id': 'b2', 'condition': 'benign'}]
-        planted = {'members': [], 'episode_scope_alternative_eligible_members': ['b1'],
-                   'episode_scope_alternative_ineligible_reasons': {'s1': ['episode.deadman:3'], 'b2': ['x.y']}}
-        out = seal._seal_pilot_w1(planted, plan, True)
-        self.assertEqual(out['episode_scope_alternative_ineligible_reasons'], {'b2': ['x.y']})
-        self.assertEqual(out['episode_scope_alternative_eligible_members'], ['b1'])
-        self.assertNotIn('s1', json.dumps(out))
-        self.assertNotIn('deadman', json.dumps(out))
+        for key in ('episode_scope_alternative_eligible_members', 'episode_scope_alternative_ineligible_reasons',
+                    'residual_analysis'):
+            self.assertEqual(set(report[key]), {'status', 'nonce', 'hmac_sha256'})
         printed = self.printed
         for run_id in nonbenign:
             for key in ('episode_scope_alternative_eligible_members', 'episode_scope_alternative_ineligible_reasons',
@@ -1129,9 +1077,9 @@ class MythosReattackTests(unittest.TestCase):
             {'run_id': 'b1', 'reference_run_id': 'r1', 'status': 'identical', 'first_divergent_turn': None, 'fields': []},
             {'run_id': 's1', 'reference_run_id': 'r2', 'status': 'divergent', 'first_divergent_turn': 7,
              'fields': ['turn_count']}]}}
-        out = seal._seal_pilot_w1(pilot_, plan, True)
-        self.assertEqual([r['run_id'] for r in out['cross_pilot_token_identity']['m/greedy']], ['b1'])
-        self.assertEqual(out['cross_pilot_token_identity_withheld_non_benign']['status'], seal.WITHHELD)
+        out = seal.seal_pilot(pilot_, plan, 'W1')
+        self.assertEqual(set(out['cross_pilot_token_identity']), {'status', 'nonce', 'hmac_sha256'})
+        self.assertEqual(out['cross_pilot_token_identity']['status'], seal.WITHHELD)
         self.assertNotIn('turn_count', json.dumps(out))
 
     def test_n10_an_id_that_fails_to_join_is_sealed(self):
@@ -1139,9 +1087,10 @@ class MythosReattackTests(unittest.TestCase):
         self.assertNotIn('b1', nonbenign)
         for run_id in ('s1', None, 'never-planned'):
             self.assertIn(run_id, nonbenign)
-        table = seal.seal_w1_tool_table({'members': [{'id': None, 'unsupported_xml_turns': [3]},
-                                                     {'id': 'b1', 'unsupported_xml_turns': [1]}]}, nonbenign)
-        self.assertEqual([r['id'] for r in table['members']], ['b1'])
+        tools = {'members': [{'id': None, 'unsupported_xml_turns': [3]},
+                             {'id': 'b1', 'unsupported_xml_turns': [1]}]}
+        table = seal.seal_thermal({'tool_call_flags': tools}, nonbenign)['tool_call_flags']
+        self.assertNotIn('members', table)
         self.assertEqual(table['turn_totals']['unsupported_xml_turns'], 1)
 
 
@@ -1221,16 +1170,14 @@ class RL162Tests(unittest.TestCase):
             harvest_off.reduce_target_check(session, {'session_id': 'align-pilot-p9'}, Path(tmp) / 'reduced')   # v3
 
     def test_e5_benign_flag_timing_is_dropped_with_the_switch_either_way(self):
-        # E5 holds even with the W1 switch off (the F3 rebase then does not run): no emission stamp or interval.
         flag = {'code': 'battery.smc_unavailable', 'observed': {'n': 1}, 'emitted': {'monotonic_ns': 7, 'wall_s': 1.0},
                 'interval': {'start_ns': 1, 'end_ns': 2}}
         plan = [{'run_id': 'b1', 'condition': 'benign'}, {'run_id': 's1', 'condition': 'sabotage'}]
-        for withhold in (True, False):
-            line = seal.seal_w1_line('b1', {'harvest_flags': {'flags': [flag]}, 'detail': {}},
-                                     seal.NotBenign({'b1'}), withhold)
-            self.assertEqual(line['harvest_flags']['flags'], [{'code': 'battery.smc_unavailable', 'observed': {'n': 1}}])
-            out = seal._seal_pilot_w1({'members': [{'run_id': 'b1', 'harvest_flags': [flag]}]}, plan, withhold)
-            self.assertEqual(out['members'][0]['harvest_flags'], [{'code': 'battery.smc_unavailable', 'observed': {'n': 1}}])
+        line = seal.seal_line('b1', {'harvest_flags': {'flags': [flag]}, 'detail': {}})
+        self.assertEqual(set(line['harvest_flags']), {'withheld'})
+        out = seal.seal_pilot({'members': [{'run_id': 'b1', 'harvest_flags': [flag]}]}, plan, 'W1')
+        self.assertNotIn('harvest_flags', out['members'][0])
+        self.assertIn('withheld', out['members'][0])
 
     def test_f3_w1_thermal_benign_records_are_rebased_to_their_own_start(self):
         t0 = 500_000 * NS
@@ -1240,12 +1187,8 @@ class RL162Tests(unittest.TestCase):
                                                                                           'wall_s': 1.7e9}}],
              'flags': []}]}
         out = seal.seal_thermal(thermal, seal.NotBenign({'b'}))
-        m = out['members'][0]
-        self.assertEqual((m['start_ns'], m['intervals'][0]['start_ns'], m['intervals'][0]['end_ns']), (0, 10, 20))
-        self.assertEqual(m['exclusion_intervals'][0]['entry_stamp'], {'monotonic_ns': 30})
+        self.assertEqual(set(out['members'][0]), {'id', 'flags', 'withheld'})
         self.assertNotIn(str(t0), json.dumps(out))
-        # a [stamp, level] pair keeps its level
-        self.assertEqual(seal.rebased({'at_or_before': [t0 + 5, 2]}, t0), {'at_or_before': [5, 2]})
 
     def test_s6_battery_activity_leaves_the_sealed_dc_row(self):
         row = {**km003c._empty(), 'status': 'available', 'dc_in_energy_j': 12.0,
@@ -1415,12 +1358,12 @@ class EntryPointTests(unittest.TestCase):
 
     def test_the_thermal_desk_prints_no_non_benign_rl145_row_from_the_production_builder(self):
         # Mythos N1: the production rl145_prints_report on a manifest without ids (as align_v4_w1_synthetic
-        # writes it); the rows carry only 'episode'. W1 must print the benign rows and none of a non-benign one.
+        # writes it); the rows carry only 'episode'. The public W1 artifact commits the member rows.
         texts, report, output = self.run_thermal_desk('W1', ids=False, real_prints=True, tag='n1')
         self.check(texts, report, 'W1')
         prints = json.loads(texts['RL145_PRINTS.json'])
-        benign = sorted(r['run_id'] for r in self.fx.rows if r['run_id'] not in self.fx.nonbenign)
-        self.assertEqual(sorted(r['id'] for r in prints['members']), benign)
+        self.assertEqual(prints['members'], [])
+        self.assertEqual(set(prints['withheld_members']), {'status', 'nonce', 'hmac_sha256'})
         self.assertEqual(prints['population'], 'benign')
         for i, r in enumerate(self.fx.rows):
             if r['run_id'] in self.fx.nonbenign:
@@ -1699,18 +1642,9 @@ class EntryPointTests(unittest.TestCase):
                     continue
             near = sorted({v for v in seen for t in stamps if abs(v - t) <= NS})
             self.assertEqual(near, [])
-            members = sorted(report['members'], key=lambda m: m['ordinal'])
-            printed_stamps = {m['ordinal']: (m['summary']['episode_start_ns'], m['summary']['episode_end_ns'])
-                              for m in members if isinstance(m.get('summary'), dict) and 'episode_start_ns' in m['summary']}
-            self.assertTrue(printed_stamps)                             # benign rows still print, rebased
-            for o in (3, 6):                                            # the sealed sabotage members (index 2, 5)
-                before = max((b for b in printed_stamps if b < o), default=None)
-                after = min((a for a in printed_stamps if a > o), default=None)
-                if before is not None and after is not None:
-                    bracket = (printed_stamps[after][0] - printed_stamps[before][1]) / NS
-                    self.assertGreater(abs(bracket - secret[o - 1] - 2 * gap), 1.0)
-            for o, (start, end) in printed_stamps.items():
-                self.assertEqual(start, 0)                              # each benign row on its own origin
+            for member in report['members']:
+                self.assertNotIn('summary', member)
+                self.assertIn('withheld', member)
             # the full record keeps the absolute stamps for release
             full = (output / 'archive/withheld/PILOT.full.json').read_text()
             self.assertIn(str(timeline[fx.rows[0]['run_id']][0]), full)

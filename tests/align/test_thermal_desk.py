@@ -380,9 +380,11 @@ class DeskTests(unittest.TestCase):
             self.assertEqual(main(['--manifest', str(manifest), '--output', str(output)]+
                                   self.synthetic_registration(root)), 0)
             report = json.loads((output/'PILOT.json').read_text())
-            self.assertNotEqual(report['members'][0]['turn_owned_j'], 123456)
-            # This mock runtime has no GPU meter/PM evidence. Never call it live.
-            self.assertIn('trace.missing', report['members'][0]['energy_flags'])
+            self.assertNotIn('turn_owned_j', report['members'][0])
+            self.assertNotIn('energy_flags', report['members'][0])
+            full = json.loads((output / 'archive/withheld/PILOT.full.json').read_text())
+            self.assertNotEqual(full['members'][0]['turn_owned_j'], 123456)
+            self.assertIn('trace.missing', full['members'][0]['energy_flags'])
             self.assertNotEqual(next(iter(report['model_windows'].values()))['U1']['status'], 'pass')
             # PR #774 Sol F1: before release the standalone desk writes the sealed THERMAL.md; the reviewable
             # full tables go to the withheld archive and open with it.
