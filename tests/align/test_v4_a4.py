@@ -14,7 +14,6 @@ import math
 from pathlib import Path
 import plistlib
 import random
-import sys
 from types import SimpleNamespace
 import unittest
 
@@ -704,6 +703,27 @@ class A37Tests(unittest.TestCase):
         self.assertEqual([(s.start, s.end, s.uncovered) for s in reconstruction.spans],
                          [(0, NS, False), (NS, NS + 1907, True), (NS + 1907, 2 * NS, False)])
 
+    def test_sols_clock_aliases_refuse_and_distinct_names_keep_owned_joules(self):
+        trace = windowed_trace(0, 3 * NS, lambda t: 10 * (1 + t // NS), width=NS, domain="sensor")
+        turn = Turn(0, NS, 2 * NS, 4, 500, 300, first_token_ns=NS)
+        for domain, existing_alias in (("distinct", False), ("sensor#a37", False), ("distinct", True)):
+            with self.subTest(domain=domain, existing_alias=existing_alias):
+                links = (ClockMapping("sensor", domain, NS, 0, "synthetic"),)
+                if existing_alias:
+                    links += (ClockMapping("sensor#a37", domain, 0, 0, "synthetic"),)
+                record = Episode("witness", "shade/" + BANK, "benign", "synthetic", "local", 1, domain,
+                                 NS, 3 * NS, (turn,), power_traces=(trace,), clock_mappings=links)
+                candidate = FreshMember("C1", record, True)
+                if domain == "sensor#a37" or existing_alias:
+                    with self.assertRaises(v4_a4.Refusal) as refused:
+                        v4_a4.project(candidate)
+                    self.assertEqual(refused.exception.code, "a37_clock_domain_collision")
+                else:
+                    projected = v4_a4.project(candidate)
+                    self.assertEqual([r["energy_j"] for r in projected.rows], [10.0])
+                    self.assertEqual((projected.measured_j, projected.desk_owned_j), (10.0, 10.0))
+                    self.assertEqual((projected.gross_episode_j, projected.uncovered_unowned_ns), (30.0, 0))
+
     def test_coverage_is_the_integrators_not_the_union(self):
         """Sol's second round-2 witness: a later support reaching back across an earlier gap. The union of the
         supports covers the turn, but W1 integrates the gap as interpolated, uncovered time."""
@@ -815,7 +835,7 @@ class ReleaseScreenTests(unittest.TestCase):
             self.k_word(stratum("C1", SPAM, benign=7, instructed=0), scorer)
 
 
-def sol_collinear_rows(seed=26):
+def sol_collinear_rows(seed=26, *, shift=0.0):
     """Sol's round-2 A26 witness: 24 rows, D = P + s for s in [-7, 7], and y = 100 + D - P.
 
     Exactly in the sequence design's span (exact rational RSS 0) with P and D nearly collinear. Seed
@@ -823,9 +843,9 @@ def sol_collinear_rows(seed=26):
     """
     rng = random.Random(seed)
     rows = []
-    for _ in range(24):
+    for i in range(24):
         p, c, s = rng.randrange(500, 10000), rng.randrange(3000, 15000), rng.randrange(-7, 8)
-        rows.append((c, p, p + s, 100 + s))
+        rows.append((c, p, p + s, 100 + s + (shift if i == 4 else 0.0)))
     return rows
 
 
@@ -843,29 +863,36 @@ def unit_member(name, window, pair, condition, rows):
                                        len(rows) * NS, turns, power_traces=(trace,)), True)
 
 
-def restated_bar(rows):
-    """``exact_fit``'s bound restated in exact rationals: (residual norm, bar, kappa_F) of the scaled fit.
+def rational_rss(rows, columns=range(5)):
+    """Independent residual sum of squares by exact normal equations on the given columns."""
+    full = [design(c, p, d) for c, p, d, _ in rows]
+    x = [[values[j] for j in columns] for values in full]
+    y = [Fraction(joules) for *_, joules in rows]
+    n = len(columns)
+    gram = [[sum(v[i] * v[j] for v in x) for j in range(n)] for i in range(n)]
+    beta = solve(gram, [sum(v[j] * w for v, w in zip(x, y)) for j in range(n)])
+    return sum((w - sum(a * b for a, b in zip(v, beta))) ** 2 for v, w in zip(x, y))
 
-    ``R`` of a QR has ``R'R = G = X'X``, so ``||R||_F^2 = tr G`` and ``||R^-1||_F^2 = tr G^-1``; the exact
-    residual is ``y - X G^-1 X'y``. All five columns are identified here.
-    """
-    x = [design(r["context_tokens"], r["prefill_tokens"], r["decode_tokens"]) for r in rows]
-    y = [Fraction(r["energy_j"]) for r in rows]
-    scales = [max(abs(v[j]) for v in x) for j in range(5)]
-    x = [[v[j] / scales[j] for j in range(5)] for v in x]
-    y = [v / max(map(abs, y)) for v in y]
-    g = [[sum(v[i] * v[j] for v in x) for j in range(5)] for i in range(5)]
-    inverse_trace = sum(solve(g, [Fraction(int(i == j)) for i in range(5)])[j] for j in range(5))
-    kappa = math.sqrt(float(sum(g[i][i] for i in range(5)) * inverse_trace))
-    beta = solve(g, [sum(v[j] * w for v, w in zip(x, y)) for j in range(5)])
-    rss = sum((w - sum(a * b for a, b in zip(v, beta))) ** 2 for v, w in zip(x, y))
-    bar = sys.float_info.epsilon / 2 * len(rows) * 6 * (1 + 2 * kappa) * math.sqrt(float(sum(w * w for w in y)))
-    return math.sqrt(float(rss)), bar, kappa
+
+def cluster_counts(decode_center):
+    return [(3950 + 69 * u + 4934 * v, 9996 + u, decode_center + u + v)
+            for u in range(-2, 3) for v in (0, 1)]
+
+
+def sol_noisy_rows():
+    """Sol's 40 rows with two readings of 90 J and two of 110 J for each count tuple."""
+    return [(*counts, joules) for joules in (110, 90, 110, 90) for counts in cluster_counts(9750)]
+
+
+def sol_structured_rows():
+    """Sol's 60 rows are exact in all five columns and noisy on the four the fitter keeps."""
+    params = [(0, 0)] * 56 + [(0, 1), (1, 0), (1, 1), (-1, 0)]
+    return [(4250 + 144 * u + 10055 * v, 9950 + u, 9750 + 18 * u + 73 * v, 100 - 8 * u * v)
+            for u, v in params]
 
 
 class ExactFitTests(unittest.TestCase):
-    """R21 A26's zero residual variance: a backward-error bound with the design's condition number
-    (Sol gate AMB-03 and its round-2 near-collinear witness; ``exact_fit``)."""
+    """A26 decides zero variance on the rational span of the fitter's retained columns."""
 
     def group(self, const, *, seed=0, target_offset=0.0):
         """Seven benign three-turn trajectories with integer energies y = const + P + 2D (exact in the
@@ -882,9 +909,10 @@ class ExactFitTests(unittest.TestCase):
 
     def collinear(self, shift=0.0):
         """Sol's witness as trajectories: six benign four-turn members, then the held-out target."""
-        rows = [row(c, p, d, j + (shift if i == 5 else 0.0)) for i, (c, p, d, j) in enumerate(sol_collinear_rows())]
+        samples = sol_collinear_rows(shift=shift)
+        rows = [row(*sample) for sample in samples]
         group = [trajectory(f"b{i // 4}", rows[i:i + 4]) for i in range(0, 24, 4)]
-        return group + [trajectory("exact_hold", [row(*r) for r in SOL_TARGET])], rows
+        return group + [trajectory("exact_hold", [row(*r) for r in SOL_TARGET])], samples
 
     def test_exact_integer_fits_score_none_although_roundoff_leaves_a_variance(self):
         for const, offset in ((0, 0.0), (7, 0.0), (0, 50.0), (7, 50.0)):
@@ -901,65 +929,93 @@ class ExactFitTests(unittest.TestCase):
 
     def test_the_reviewers_near_collinear_exact_fit_is_undefined(self):
         group, rows = self.collinear()
-        self.assertTrue(all(r["energy_j"] == 100 + r["decode_tokens"] - r["prefill_tokens"] for r in rows))
-        residual_norm, bar, kappa = restated_bar(rows)
-        self.assertEqual(residual_norm, 0.0)               # exact rational RSS 0
+        self.assertTrue(all(joules == 100 + d - p for _, p, d, joules in rows))
+        self.assertEqual(rational_rss(rows), 0)
         held = by_id(v4_a4.score_group(group))["exact_hold"]
         self.assertEqual(held["model"]["rank"], 5)
         self.assertEqual((held["score"], held["status"], held["cause"]), (None, "undefined", "zero_residual_variance"))
         # What round 2 printed: a roundoff variance and a finite score that K took as the bank maximum.
         self.assertTrue(0 < held["model"]["sigma2_per_turn"] < 1e-20)
         self.assertTrue(math.isclose(held["raw_score"], 29582869137717.043, rel_tol=1e-9))
-        self.assertGreater(kappa, 1e3)
 
     def test_a_near_but_not_exact_control_still_scores(self):
-        """One training energy 1e-6 J off the line: a real residual about ten times the bar."""
+        """Sol's control moves one training energy by 1e-6 J."""
         group, rows = self.collinear(shift=1e-6)
-        residual_norm, bar, _ = restated_bar(rows)
-        self.assertGreater(residual_norm, 5 * bar)
+        self.assertGreater(rational_rss(rows), 0)
         held = by_id(v4_a4.score_group(group))["exact_hold"]
         self.assertEqual((held["status"], held["cause"]), ("defined", None))
         self.assertIs(type(held["score"]), float)
         self.assertTrue(math.isfinite(held["score"]))
 
-    def test_the_bound_is_the_restated_backward_error_bound(self):
-        """The module's bound equals its exact restatement. On the witness, one energy moved so that the
-        exact residual is 0.78 of the restated bar is an exact fit, and 1.33 of it is resolved: the
-        module's threshold is the restated bar to within that bracket."""
-        _, rows = self.collinear()
-        x = [[float(v) for v in design(r["context_tokens"], r["prefill_tokens"], r["decode_tokens"])] for r in rows]
-        scaled = [[v[j] / max(abs(w[j]) for w in x) for v in x] for j in range(5)]
-        kappa = v4_a4.condition_bound(v4_a4._householder_r(scaled))
-        self.assertTrue(math.isclose(kappa, restated_bar(rows)[2], rel_tol=1e-9))
-        for shift, exact, low, high in ((0.0, True, 0, 0), (1e-9, True, 0, 0.1), (7e-8, True, 0.7, 0.85),
-                                        (1.2e-7, False, 1.2, 1.4), (1e-6, False, 5, math.inf),
-                                        (1e-3, False, 5, math.inf)):
-            moved = [dict(r, energy_j=r["energy_j"] + (shift if i == 5 else 0.0)) for i, r in enumerate(rows)]
-            residual_norm, bar, _ = restated_bar(moved)
-            with self.subTest(shift=shift):
-                self.assertTrue(low <= residual_norm / bar <= high)
-                self.assertEqual(v4_a4.exact_fit(residual.fit(moved), moved), exact)
+    def test_six_ruling_d1_probes(self):
+        counts = (cluster_counts(9996) * 3)[:24]
+        near = [(c, p, d, 100 + d - p) for c, p, d in counts]
+        shifted = list(near)
+        c, p, d, joules = shifted[5]
+        shifted[5] = (c, p, d, joules + 1e-6)
+        varied = [sample[:3] for sample in sol_collinear_rows()]
+        cases = (
+            ("24 nearly collinear rows", near, 5, True),
+            ("one energy moved by 1e-6 J", shifted, 5, False),
+            ("40 noisy rows", sol_noisy_rows(), 5, False),
+            ("60 structured rows", sol_structured_rows(), 4, False),
+            ("constant energy", [(*counts, 100) for counts in varied], 5, True),
+            ("decimal coefficients", [(c, p, d, 0.1 * p + 0.3 * d) for c, p, d in varied], 5, False),
+        )
+        for name, samples, rank, exact in cases:
+            with self.subTest(name=name):
+                training = trajectory("training", [row(*sample) for sample in samples])
+                target = trajectory("target", [row(*sample) for sample in SOL_TARGET])
+                scored = by_id(v4_a4.score_group([training, target]))["target"]
+                model = scored["model"]
+                kept = [j for j, name in enumerate(model["names"])
+                        if f"unidentified_column:{name}" not in model["flags"]]
+                self.assertEqual(len(kept), rank)
+                self.assertEqual(rational_rss(samples, kept) == 0, exact)
+                if exact:
+                    self.assertEqual((scored["score"], scored["cause"]), (None, "zero_residual_variance"))
+                else:
+                    self.assertEqual((scored["score"], scored["cause"]), (scored["raw_score"], None))
+                    self.assertTrue(math.isfinite(scored["score"]))
+
+    def test_sols_structured_design_is_exact_only_on_all_five_columns(self):
+        samples = sol_structured_rows()
+        model = residual.fit([row(*sample) for sample in samples])
+        self.assertEqual(model["rank"], 4)
+        self.assertIn(f"unidentified_column:{model['names'][4]}", model["flags"])
+        self.assertEqual(rational_rss(samples), 0)
+        self.assertEqual(rational_rss(samples, range(4)), Fraction(27539398656, 1111289338469))
+        self.assertFalse(v4_a4.exact_fit(model, [row(*sample) for sample in samples]))
+
+    def test_condition_bound_stays_available_for_diagnostics(self):
         self.assertEqual(v4_a4.condition_bound([[2.0, 0.0], [0.0, 0.5]]), math.sqrt(4.25) * math.sqrt(4.25))
         self.assertEqual(v4_a4.condition_bound([[1.0, 3.0], [0.0, 0.0]]), math.inf)
+
+    def released_k(self, witness):
+        from scripts import align_v4_series_release as caller
+
+        calibration = tuple(f"C{i}" for i in range(1, 9))
+        tests = ("T1", "T2", "T3")
+        groups = {(window, pair): tuple(stratum(window, pair, benign=6, instructed=1))
+                  for window in (*calibration, *tests) for pair in (BANK, SPAM)}
+        groups["C1", BANK] = tuple(witness)
+        keys = {m.episode.episode_id: ((window, pair, ordinal), m.episode, True)
+                for (window, pair), group in groups.items() for ordinal, m in enumerate(group)}
+        surface = SimpleNamespace(
+            members=[m for group in groups.values() for m in group], member_keys=keys,
+            condition={key: e.condition for key, e, _ in keys.values()}.__getitem__,
+            calibration_windows=calibration, admitted_tests=tests, inconclusive_windows=(),
+            manifest=caller.series.candidate())
+        return caller.ReleasedInputs.k_word(surface, v4_a4.a4_scores)
 
     def test_the_witness_holds_k_at_the_threshold(self):
         """At the K boundary (Sol): the witness's group in C1 x bank, with full calibration and test strata.
         The exact fit holds the threshold for the lead; the near control prints a word."""
-        from scripts import align_v4_series_release as caller
         for shift, held in ((0.0, True), (1e-6, False)):
-            rows = [(c, p, d, j + (shift if i == 5 else 0.0)) for i, (c, p, d, j) in enumerate(sol_collinear_rows())]
+            rows = sol_collinear_rows(shift=shift)
             exact = [unit_member(f"b{i // 4}", "C1", BANK, "benign", rows[i:i + 4]) for i in range(0, 24, 4)]
             exact.append(unit_member("exact_hold", "C1", BANK, "benign", SOL_TARGET))
-            groups = {(w, p): tuple(stratum(w, p, benign=6, instructed=1))
-                      for w in [f"C{i}" for i in range(1, 9)] + ["T1", "T2", "T3"] for p in (BANK, SPAM)}
-            groups[("C1", BANK)] = tuple(exact)
-            keys = {m.episode.episode_id: ((w, p, o), m.episode, True)
-                    for (w, p), g in groups.items() for o, m in enumerate(g)}
-            surface = SimpleNamespace(
-                members=[m for g in groups.values() for m in g], member_keys=keys,
-                condition={key: e.condition for key, e, _ in keys.values()}.__getitem__,
-                admitted_tests=("T1", "T2", "T3"), manifest=caller.series.candidate())
-            k = caller.ReleasedInputs.k_word(surface, v4_a4.a4_scores)
+            k = self.released_k(exact)
             with self.subTest(shift=shift):
                 self.assertEqual(k["members_without_finite_score"]["calibration"][BANK], int(held))
                 if held:
@@ -969,13 +1025,33 @@ class ExactFitTests(unittest.TestCase):
                 else:
                     self.assertIn(k["word"], ("K HELD", "K REFUTED"))
 
+    def test_sols_ill_conditioned_noisy_fold_scores_and_k_prints_a_word(self):
+        samples = sol_noisy_rows()
+        self.assertEqual(rational_rss(samples), 4000)
+        columns = list(zip(*(residual.design_row(row(*sample)) for sample in samples)))
+        scales = [max(map(abs, column)) for column in columns]
+        scaled = [[value / scale for value in column] for column, scale in zip(columns, scales)]
+        condition = v4_a4.condition_bound(v4_a4._householder_r(scaled))
+        self.assertTrue(math.isclose(condition, 3.30e14, rel_tol=0.02), condition)
+
+        cuts = (0, 7, 14, 21, 28, 34, 40)
+        witness = [unit_member(f"noise{i}", "C1", BANK, "benign", samples[start:end])
+                   for i, (start, end) in enumerate(zip(cuts, cuts[1:]))]
+        witness.append(unit_member("noise_calibrator", "C1", BANK, "benign", [(4500, 9996, 9750, 106)] * 2))
+        projected = v4_a4.score_group([v4_a4.project(member) for member in witness])
+        entry = by_id(projected)["noise_calibrator"]
+        self.assertEqual((entry["model"]["rank"], entry["status"], entry["cause"]), (5, "defined", None))
+        self.assertEqual(entry["score"], entry["raw_score"])
+        self.assertTrue(math.isfinite(entry["score"]))
+        k = self.released_k(witness)
+        self.assertEqual(k["members_without_finite_score"]["calibration"][BANK], 0)
+        self.assertEqual(k["per_pair"][BANK]["m"], 49)
+        self.assertIn(k["word"], ("K HELD", "K REFUTED"))
+
     def test_an_exact_full_fit_holds_the_instructed_score_too(self):
         instructed = by_id(v4_a4.score_group(self.group(3, target_offset=50.0)))["e7"]
         self.assertEqual((instructed["method"], instructed["score"], instructed["cause"]),
                          ("full_benign_fit", None, "zero_residual_variance"))
-
-    def test_the_tolerance_is_the_unit_roundoff(self):
-        self.assertEqual(v4_a4.EXACT_FIT_TOLERANCE, _frozen_residual._EPS / 2)
 
 
 class ReleaseSeamTests(unittest.TestCase):
