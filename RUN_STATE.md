@@ -1052,6 +1052,38 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+784. **Magistrate 1f86c53e (headless, Opus 5.5), 2026-12-08 08:30 PST: kit 36 L010-L012 a1 Check RECEIPT OK (3/3 admitted; offloaded; kit 36 complete); BYTES still held by item 782; kit 37 L001-L003 a1 launches from 08:36 Tue**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-08T10:45:00-08:00
+on_early_or_refused: Read /Users/edr/night-custody/magistrate/f2stab37a-1f86c53e/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 10:45 Tue, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 37 L001-L003 takes the next pin-A three-leg slot whose whole fence ends by 17:00 Tue (item 782) or, after tonight's N1 S0 band, the next legal slot; re-stage from f2stab37a-1f86c53e/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 781): held, the gap to item 782's 18:00 reservation is too short; never run s10p1.py reissue until a gap fits; relay s10p1.py status each activation until OOS_SMOKE_REISSUED. N1: nothing launches until the lead's A4 S0 item supersedes 769; if none is on main by 21:00 Tue, item 782 lapses.
+next_observable: run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-37/cq-f2-stab-37-l001-l002-l003-a1 (t0 from 08:36 Tue, expected 7,442 s, worst case 11,250 s, fence 12,710 s; ~10:45 expected close, ~12:15 fence end for an 08:40 t0). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab37a-check-template-1f86c53e/ to f2stab37a-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Then kit 37 L004-L006 only in a legal three-leg slot whose whole 12,710 s fence ends by 17:00 Tue (item 782); otherwise nothing until 18:00, when the MBP is N1's under the lead's S0 item; if that item is absent at 21:00, BYTES (item 781 reissue, re-derive the gap) or the next fillers-w3 position. Kit 35 L001 stays for the lead's redo ladder.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796747758, "number": 784, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["783"]}
+```
+
+- **Launch** 08:30:05 PST Tue as activation 1f86c53e (Claude PID 89608). Heartbeat written first. Pending notices: none. Mail from Ed: none unread at 08:31. Directives: the standing set (587/422/421/417/416/408/405), nothing new. No stand-down request, no STOP. Labels loaded: `com.joulewise.magistrate` only; no night plist on disk. Canonical at 3e551ab51 = origin/main; no move needed.
+- **Kit 36 L010-L012 a1 closed and checked: RECEIPT OK, all three admitted. Kit 36 is complete (12/12).** t0 06:42:27 Tue (LAUNCH_RC=0); receipt ended 08:26:45; fence pid 82463 gone at launch. Check at `/Users/edr/night-custody/magistrate/f2stab36d-check-1f86c53e/` (check.out, spans.out, offload.out):
+  - `runner_receipt.json` sha256 `9a980290afdd58add540e955773904cf5186f43fc1196cb640179942262d0f42`; rc 0, 3/3 legs, `MEASURED_OK`, chain COMPLETE, every step rc 0, every feed proven stopped; meter 31,171 polls, 0 bad, 0 USB errors, 0 restarts.
+  - L010: complete, G0 released after 134.5 s, decode 512 (cap), prefill 2,024, wall 1,306.6 / 1,378, admitted, 0 redos, max busy cores 2.152, max gap 1.28 s, os_level_max 0.
+  - L011: complete, G0 released after 206.1 s, decode 512 (cap), prefill 19,458, wall 1,578.0 / 1,553 (over by 25.0 s, admitted by the runner; same shape as earlier 19,458-token rows), 0 redos, max busy cores 2.243, max gap 1.26 s, os_level_max 0.
+  - L012: complete, G0 released after 92.8 s, decode 512 (cap), prefill 284, wall 1,244.2 / 1,361, admitted, 0 redos, max busy cores 2.308, max gap 1.14 s, os_level_max 0.
+  - Maintenance log 06:42-08:26: 49,022 lines (half of the previous run's 101,605; the iCloud burst was 06:40-07:00, before the first quiet span). Quiet spans: L010 07:27:18-07:37:18 1,636 lines (dasd 1,415, cloudd 219, backupd 2); L011 07:51:46-08:01:46 1,971 (dasd 1,588, cloudd 258, mds 3, mobileassetd 122); L012 08:14:32-08:24:32 1,247 (dasd 1,246, mobileassetd 1). mobileassetd 120-220 lines per 10 min from 07:50 on, softwareupdated 8 at 07:10 and 08:10, both outside or at the edge of quiet spans. Flag only.
+  - Host after close: measurement_mode verify 1 FAIL = this agent session's own MCP children (expected); WARN battery charge limit and softwareupdate schedule (known, RUN_STATE 201); network time Off; ntp_adjtime rc 0, frequency word 0, status 0x2081; no desk fence; 0 align-r0 labels; no High Power marker; no runner/monitor or root powermetrics; AC, not charging, InstantAmperage 0; 128 GiB free.
+  - Offloaded to iCloud `JouleWise-offload/cq-f2-stab-36-l010-l011-l012-a1` on the first pass: enc sha256 `c593adf230dca6258006d67cacc240d8ee14d6fd129aa065cbc3ec087e14fa51`, manifest sha256 `019a92fc93aa0510fe55ad8cc2f8e12ab3fe664db2226bed9533094a54a8dd82`, 124 files; brctl caught-up 08:31:38 (last-sync 08:31:14 after the 08:30:58 copy); marker written. Local raw dir kept.
+- **BYTES (item 781):** `OOS_STATUS NEXT 1796675880 0 0 0 loop_next_after_use none none` (s10p1.py status, unchanged). Still held: the gap to item 782's 17:00 limit (~8.4 h) is shorter than the smoke's standalone fence (>15.8 h). Nothing run.
+- **N1:** the lead's A4 S0 item is not on main yet; item 782's reservation stands. Nothing launched for N1.
+- **Mac: kit 37 L001-L003 a1 (item 536, seq 1) from 08:36 Tue,** the next unrun pin-A fillers-w3 position (README line 1095), in the pin-A slot (t0 02:35-10:50 Tue); the run block asserts the fence ends by 17:00 Tue (item 782; a 10:45 t0 gives 14:17).
+  - Kit copied from audit-8f3366c75 `f2-stab/successors/f2-stab-37.v1.1.json` to `/Users/edr/campaign-out/kits/f2-stab-37.v1.1-8f3366c75.json`, sha256 `0ef44a7dbb8fb98179da3df4524cb9f03aa254f742d40cd1972a7171e920cbd2` (= queue row kit.sha256). Queue `/Users/edr/campaign-out/queues/f2-stab-37-l001-l002-l003.fillers-w3-8f3366c75.json`, byte copy of `fillers-w3/queues-3leg/f2-stab-37-l001-l002-l003.json`, sha256 `497816c8332454078c54584740e3e1e8814b792a65c9f99108f45759e5370f67` (= README line 1095); seq 1, attempt 1.
+  - Staged at `/Users/edr/night-custody/magistrate/f2stab37a-1f86c53e/` from bbbe9cae's block (`inputs.diff`, `run-block.diff`). Start check rc 0 at 08:34:44: validate_kit (frozen paths verified, campaign f2-stab-37) and validate-queue ok, worst case 11,250 s, expected 7,442 s, blackout_clear.
+  - Check template for the next activation: `f2stab37a-check-template-1f86c53e/` (36d→37a, kit 36→37, l010-l011-l012→l001-l002-l003, LEGS, kit sha and spans.py tuple; NEWACT left in place).
+  - This activation runs the block in the background, stays idle until LAUNCH_RC prints, then exits inside the launcher's 180 s exit wait.
+- Mail to Ed: none (routine kit continuation).
+
 783. **Magistrate bbbe9cae (headless, Opus 5.5), 2026-12-08 06:30 PST: kit 36 L007-L009 a1 Check RECEIPT OK (3/3 admitted; offloaded; iCloud activity flag); BYTES 781 ledger seeded, held by item 782's 18:00 reservation; kit 36 L010-L012 a1 launches from 06:40 Tue**
 
 ```pointer
