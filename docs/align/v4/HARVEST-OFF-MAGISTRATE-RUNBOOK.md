@@ -173,7 +173,7 @@ Record k is the index `records/$K/record.json` (schema `joulewise.align_v4.windo
   $PY -c 'import json,sys; print(json.dumps({"plan_id": sys.argv[1], "status": "running_off_mbp"}, sort_keys=True))' \
       "$PLAN_ID" > "$DESK_REPO/records/$K/evidence/desk.json"
   ```
-- `sources.pilot` and `sources.exclusions` are **omitted**. If they were present beside the placeholder, the record would still be provisional (R17 review F4): final means a completed harvest.
+- Omit `sources.pilot` and `sources.exclusions` while the desk is running. The arm refuses a final-source set that still carries the running-desk placeholder.
 - Series ledger: `last_passed_record` stays on the last record whose desk passed (see §4).
 
 **Full desk DUE** (previous window W1, or code/config changed since the last desk-passed state): **do not arm on the light triage.**
@@ -182,7 +182,7 @@ Record k is the index `records/$K/record.json` (schema `joulewise.align_v4.windo
 - Commit the receipt from 2a byte for byte as `sources.unpack_receipt` → `records/$K/evidence/unpack_receipt.json`. Its window, plan and verified digest must match record k. R1 is exempt. A zero-capture record stays final by light triage without a receipt, and any receipt supplied for that record must still match.
 - These count as final only if `desk.harvest_status` is `ok` or `members_excluded`, and the desk's and PILOT's `plan_id` are this window's.
 - A completed desk that did not pass is still final. It just is not a desk pass.
-- Commit `sources.light_triage` (the file from 2b) in this case too, W1 included. The arm excuses a desk check that is false only because its U1-U3 status is INCONCLUSIVE only when the record's own light triage witnesses that status (LEAD DECISION (a), PR #1039 round 3). D's U3 is INCONCLUSIVE in every window (RL-227 §4), so without it the arm after this window refuses at `full_desk_gate`.
+- Commit `sources.light_triage` (the file from 2b) in every record after R1, including W1. The final thermal adjudication must agree with the light triage on U1–U5 statuses and retain every excluded member and calibration exclusion from the light triage.
 
 Then build the packet as today:
 
@@ -216,6 +216,7 @@ When the Air's full desk for k has finished (§5), record **k+1** gets `previous
 - The files are `$S/PILOT.json`, `$S/desk.json` and `$S/exclusions.json` from the Air desk on window k, byte for byte. Never commit `$S/archive/derived/exclusions.json`: it is restricted (PR #774 E2).
 - If k's desk passed, the series ledger's `last_passed_record` becomes `{commit, path, sha256}` of record k plus `"final_record": {commit, path, sha256}` of record k+1.
 - The same evidence rule as §3 applies: `previous_final` naming a running, faulted or other-plan desk does not make k final.
+- Supply `previous_final` only for a provisional record k. A record already final from its own desk sources or from zero-capture light triage refuses a successor's `previous_final`.
 - A captured k needs the receipt from its own restore. It rides in k+1 and is checked against k's window, plan and committed manifest digest. The three-source form can finalize an exempt record.
 - If k's desk is not finished by record k+1, commit k+1 without `previous_final`. The arm of k+1's successor then refuses (§6) until a later record carries it.
 - **R17's bound:** window k must be final before the arm of k+2. This holds for **every** window in the chain, test windows included. They still contribute zero calibration.
@@ -348,7 +349,7 @@ These are magistrate-owned native gates. None of them can be passed off the MBP 
 
 ## 8. Arm-side notes
 
-- **Light triage `thermal_escalation`** reads `status: pass` only when every U1–U3 passed. An `inconclusive` result, like a `fail`, owes the registered consequence unless `--ladder-recorded` (R17 review F6). This is what the packet builder applies.
+- **Light triage `thermal_escalation`** accepts `pass`, `inconclusive` and `fail` for U1–U3. A `fail` alone owes the registered consequence. The check reads `status: pass` when no U1–U3 failed or when `--ladder-recorded` records the required step (RL-20 V4-05).
 - **The arm's Git checks and the frozen-series binding** finish before the meter probe and before `quiet_dwell.start_ns` is recorded. The arm record says so in `quiet_dwell.git_and_series_binding_before_dwell` (R17 review F7).
 - **Lead ruling on R17 review open item 5:** the arm record write (`staging/v4-arm-NNN.json`), the powermode check, the W1 disk gate's reads and `disk_usage`, the `session.json` write and `staging/w1_disk_gate.json` now all run BEFORE the dwell stamp. A failing powermode check or disk gate is now recorded in the arm record as a refusal reason.
 - The stamp is the arm's last step. After it come only:

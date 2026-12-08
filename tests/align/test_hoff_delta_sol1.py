@@ -271,20 +271,11 @@ class FinalityWitnesses(Scratch):
         fault.finish()
         self.assertFalse(self.record(fault).is_final())
 
-    def test_corrected_seat1_witness_allows_light_then_refuses_k_plus_2(self):
+    def test_light_only_record_allows_one_arm_then_refuses_k_plus_2(self):
         w1 = Scenario(self.root, 'W1').finish()
-        c1 = Scenario(self.root, 'C1', previous=w1)
-        c1.sources['light_triage'] = {'schema': builder.LIGHT_TRIAGE_SCHEMA, 'window': 'C1',
-            'thermal': copy.deepcopy(c1.thermal), 'checks': {'v4_B_bar': True},
-            'km003c': c1.sources['pilot']['extra_checks']['km003c'],
-            'series_desk_row': c1.sources['pilot']['extra_checks']['series_desk_row']}
-        c1.sources['desk'] = {'plan_id': c1.sources['plan']['plan_id'], 'status': 'running_off_mbp'}
+        c1 = Scenario(self.root, 'C1', previous=w1, provisional=True)
         c1.next_plan['window'] = 'C2'
         c1.finish()
-        c1.passed_ref = dict(w1.passed_ref)
-        c1.series['last_passed_record'] = dict(w1.passed_ref)
-        c1.write(c1.series_path, c1.series)
-        c1.series_commit = c1.commit()
         self.assertTrue(evaluate(c1, c1.build())['admitted'])
         c2 = Scenario(self.root, 'C2', previous=c1).finish()
         packet = c2.build()

@@ -29,6 +29,7 @@ import re
 SCHEMA = 'joulewise.align_v4.light_triage.v1'
 UNPACK_RECEIPT_SCHEMA = 'joulewise.align_v4.unpack_receipt.v1'
 PAIR_OF_TASK = {'spam_filter_update': 'spam', 'bank_transfer_2': 'bank', 'spam': 'spam', 'bank': 'bank'}
+U_STATUSES = ('pass', 'fail', 'inconclusive')
 
 
 def apply_harvest_codes(record, codes):
@@ -66,6 +67,8 @@ def thermal_escalation(thermal_report, *, ladder_recorded=False):
     """
     models = {key: {f'U{n}': result[f'U{n}']['status'] for n in (1, 2, 3)}
               for key, result in sorted(thermal_report['model_windows'].items())}
+    if any(status not in U_STATUSES for row in models.values() for status in row.values()):
+        raise ValueError('U1-U3 unevaluated')
     failed = sorted(key for key, row in models.items() if 'fail' in row.values())
     non_pass = sorted(key for key, row in models.items() if any(v != 'pass' for v in row.values()))
     return {'schema': SCHEMA, 'check': 'thermal_escalation', 'models': models,

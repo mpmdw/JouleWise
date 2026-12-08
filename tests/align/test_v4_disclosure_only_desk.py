@@ -129,6 +129,9 @@ class CommittedProbeTests(unittest.TestCase):
                 members_excluded=[{'run_id': desk_run, 'codes': desk_codes}],
                 checks={'synthetic_check': True, 'chain_eligibility': False, 'no_member_exclusions': False,
                         'v4_B_bar': True}, full_desk_gate={'pass': False})
+            desk = s.sources['desk']
+            s.sources['pilot'].update(status=desk['pilot_status'], checks=dict(desk['checks']),
+                                      members_excluded=desk['members_excluded'])
             s.finish()
             packet = s.build()
             result = evaluate(s, packet)

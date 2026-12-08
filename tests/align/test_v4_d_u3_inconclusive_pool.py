@@ -109,7 +109,7 @@ def production_desk(scenario, *, light=True, **other_checks):
     window's own thermal report, PILOT ``status`` by ``align_pilot_session``'s rule, the desk's copies of the PILOT's
     exclusion record, and ``full_desk_gate`` by the production ``session.full_desk_gate_pass`` (no member is excluded,
     so the recorded checks stand). ``light``: the record also carries its own light triage (the MBP runs it for every
-    window; an R17 record always carries it, and ``Scenario.finish`` rewrites it there). Call it after the thermal
+    window). Call it after the thermal
     report is final and before ``finish``, so an R17 record's final sources carry it.
     """
     checks = {**scenario.sources['desk']['checks'], **other_checks, **light_triage.u_checks(scenario.thermal)}
@@ -122,6 +122,9 @@ def production_desk(scenario, *, light=True, **other_checks):
                                                     'contention_disclosed_members': [], 'rule': GATE_RULE})
     if light:
         scenario.sources['light_triage'] = light_triage_source(scenario)
+        scenario.omit_sources.discard('light_triage')
+    elif not scenario.provisional:
+        scenario.omit_sources.add('light_triage')
     return scenario
 
 
@@ -262,9 +265,7 @@ class ProductionDeskBase(Base):
         # The refused desk is the last desk-passed state's own (the previous window is not provisional).
         full = packet['checks']['full_desk_gate']
         self.assertEqual(full['status'], 'fail', full)
-        self.assertIn('last desk-passed state has no passing desk', full['basis'])
-        if unbound is not None:
-            self.assertIn('U1-U3 INCONCLUSIVE not excused: ' + unbound, full['basis'])
+        self.assertIn(unbound or 'last desk-passed state has no passing desk', full['basis'])
         self.assertNotIn('u1_u3_inconclusive_not_failing', full)
         self.assertFalse(judged['admitted'])
         self.assertIn('triage full_desk_gate failed', judged['reasons'])
@@ -340,7 +341,7 @@ class ProductionDeskGateTests(ProductionDeskBase):
         for source in ('pilot', 'desk'):
             w1.sources[source]['checks'][u_check('other', 'W1')] = False
         packet, judged = self.arm(w1.finish(), 'C1')
-        self.assert_refused(packet, judged)
+        self.assert_refused(packet, judged, unbound="the desk's U1-U3 checks are not the PILOT.json statuses")
 
 
 def with_descriptor_digest(scenario, suffix, value):
@@ -363,8 +364,8 @@ class BoundStatusTests(ProductionDeskBase):
     arm does. Each refusal has its admitted (or differently refused) control beside it.
     """
 
-    WITNESS = "final PILOT.json U1-U3 statuses differ from the record's own light triage"
-    NO_LIGHT = 'the record carries no light triage to witness its U1-U3 statuses'
+    WITNESS = "final PILOT.json U1-U5 statuses differ from the record's own light triage"
+    NO_LIGHT = 'no light triage witness'
 
     def substituted(self, swapped):
         """Sol's R17 chain: C1's light triage and desk say U3 FAIL; C2 carries C1's finals; the ledger arms C3 on C1."""
@@ -420,8 +421,7 @@ class BoundStatusTests(ProductionDeskBase):
                     self.assertEqual(full['u1_u3_inconclusive_not_failing'], [u_check(d_model('C1'), 'C1')])
                 else:
                     self.assertEqual(full['status'], 'fail', full)
-                    self.assertIn('full desk has not passed (U1-U3 INCONCLUSIVE not excused: ' + self.NO_LIGHT,
-                                  full['basis'])
+                    self.assertIn(self.NO_LIGHT, full['basis'])
 
     def test_a_light_triage_that_disagrees_refuses_every_reader(self):
         w1 = production_desk(w1_with_u3(self.root()))
@@ -477,7 +477,7 @@ class BoundStatusTests(ProductionDeskBase):
                 packet, judged = self.arm(c1, 'C2')
                 self.assertIs(judged['admitted'], admitted, judged['reasons'])
                 if not admitted:
-                    self.assertIn("full desk has not passed (U1-U3 INCONCLUSIVE not excused: no final adjudication: "
+                    self.assertIn("no final adjudication: "
                                   "the desk and PILOT.json are not bound to this window's plan",
                                   packet['checks']['full_desk_gate']['basis'])
 
@@ -500,7 +500,7 @@ class BoundStatusTests(ProductionDeskBase):
         self.assertNotEqual((aside.link['commit'], aside.link['sha256']), (c2.link['commit'], c2.link['sha256']))
         cases = (('the chain successor', {**c1.link, 'final_record': dict(c2.link)}, None),
                  ('an off-chain successor', {**c1.link, 'final_record': dict(aside.link)},
-                  'the final sources read for C1 are not its newest committed final along the hash chain (in C2)'),
+                  'the final sources read for C1 are not its newest committed final along the hash chain'),
                  ('an off-chain record', dict(off_chain.link),
                   'the last desk-passed record is not on the hash chain of the previous record'))
         for label, last_passed, why in cases:

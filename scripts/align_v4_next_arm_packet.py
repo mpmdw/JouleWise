@@ -216,10 +216,25 @@ def u1_u3_fail(report):
     return any(report[f'U{k}']['status'] == 'fail' for k in (1, 2, 3))
 
 
-def u1_u3_statuses(reports):
-    """``{model/window: (U1, U2, U3 status)}`` of a thermal section's ``model_windows``."""
+def u_status_table(reports):
+    """Project the U1-U5 verdicts without diagnostic fields."""
     require(isinstance(reports, dict), 'thermal model windows missing')
-    return {key: tuple(report[f'U{k}']['status'] for k in (1, 2, 3)) for key, report in reports.items()}
+    table = {key: tuple(report[f'U{k}']['status'] for k in range(1, 6)) for key, report in reports.items()}
+    require(all(status in light_triage.U_STATUSES for row in table.values() for status in row),
+            'U1-U5 unevaluated')
+    return table
+
+
+def thermal_member_exclusions(members):
+    """Index the exclusion flag and calibration codes of each thermal member."""
+    rows = {}
+    for member in members:
+        rid = member['id']
+        excluded, codes = member.get('excluded'), member.get('calibration_exclusions')
+        require(rid not in rows and type(excluded) is bool and isinstance(codes, list)
+                and all(isinstance(code, str) and code for code in codes), 'member exclusions unevaluated')
+        rows[rid] = excluded, set(codes)
+    return rows
 
 
 class WindowRecord:
@@ -321,34 +336,40 @@ class WindowRecord:
         return light
 
     def _view(self):
-        """``(PILOT.json, True)`` when final; otherwise ``(the light triage's identical thermal section, False)``."""
-        if self.is_final() and self.has_final_sources():
+        """The thermal source and whether the record is final."""
+        final = self.is_final()
+        if final and self.has_final_sources():
             return self.source('pilot'), True
         light = self.light()
         return {'status': 'provisional', 'extra_checks': {'thermal': light['thermal'],
-                **{k: light[k] for k in ('km003c', 'series_desk_row') if light.get(k) is not None}}}, False
+                **{k: light[k] for k in ('km003c', 'series_desk_row') if light.get(k) is not None}}}, final
 
     def pilot_view(self):
         """PILOT.json when final; otherwise the light triage's identical thermal section (R17 proof)."""
         return self._view()[0]
 
-    def light_witness_error(self, reports):
-        """``None`` when the record's own light triage gives exactly the U1-U3 statuses of ``reports``, else why not.
-
-        The light triage runs the same record builder and ``window_report`` as the full desk, so its U1-U3 verdicts
-        are identical by construction (``light_triage`` module, HARVEST-OFF-opus; ``test_harvest_off`` proves the
-        invariance). It is committed in the window's OWN record, before the final desk: the R17 route always carries
-        it, and the hash chain authenticates it. A final PILOT.json (own sources or a successor's ``previous_final``)
-        whose U1-U3 statuses differ is not the adjudication of this window's bytes (Sol review of PR #1039, HIGH-1).
-        """
-        if 'light_triage' not in self.record.get('sources', {}):
-            return 'the record carries no light triage to witness its U1-U3 statuses'
+    def light_witness_error(self, thermal, statuses):
+        """Check that the window's own light triage agrees with the final thermal adjudication."""
+        if self.record.get('sources', {}).get('light_triage') is None:
+            return 'no light triage witness for ' + self.window
         try:
-            witnessed = u1_u3_statuses(self.light()['thermal']['model_windows'])
+            witness = self.light()['thermal']
+            require(witness.get('schema') == 'joulewise.align.thermal_desk.v1', 'thermal desk missing')
+            witnessed = u_status_table(witness['model_windows'])
+            light_members = thermal_member_exclusions(witness['members'])
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            return 'light triage U1-U3 unreadable: ' + str(exc)
-        if witnessed != u1_u3_statuses(reports):
-            return "final PILOT.json U1-U3 statuses differ from the record's own light triage"
+            return 'light triage witness unreadable: ' + str(exc)
+        if witnessed != statuses:
+            return "final PILOT.json U1-U5 statuses differ from the record's own light triage"
+        final_members = thermal_member_exclusions(thermal['members'])
+        if light_members.keys() != final_members.keys():
+            return "final thermal roster differs from the record's own light triage"
+        for rid, (light_excluded, light_codes) in light_members.items():
+            final_excluded, final_codes = final_members[rid]
+            if light_excluded and not final_excluded:
+                return 'final thermal adjudication restores a member excluded in light triage: ' + rid
+            if not light_codes <= final_codes:
+                return 'final thermal adjudication drops light triage calibration exclusions: ' + rid
         return None
 
     def bind_final(self, successor):
@@ -361,6 +382,7 @@ class WindowRecord:
                 and isinstance(final['sources'], dict)
                 and set(final['sources']) in (set(FINAL_SOURCES), set(FINAL_SOURCES_WITH_RECEIPT)),
                 'previous_final must name this record and carry exactly the full desk sources and optional unpack receipt')
+        require(not self.is_final(), 'previous_final cannot replace an already final record: ' + self.window)
         self.final_from = (successor.commit, final['sources'])
 
     def roster(self):
@@ -429,19 +451,16 @@ class WindowRecord:
         require(len({m['id'] for m in members}) == len(members)
                 and {m['id'] for m in members} == {m['run_id'] for m in self.roster()},
                 'thermal desk must cover the exact planned roster')
-        if not validate_reports:
+        requires_witness = final and self.window != 'R1'
+        if not validate_reports and not requires_witness:
             return thermal
         reports = thermal.get('model_windows')
         expected = {f"{m['model']}/{self.window}" for m in members if m.get('gated')}
         require(bool(expected) and isinstance(reports, dict) and set(reports) == expected,
                 'U1-U5 must cover every gated model/window')
-        for report in reports.values():
-            require(all(isinstance(report.get(f'U{k}'), dict) and report[f'U{k}'].get('status')
-                        in ('pass', 'fail', 'inconclusive') for k in range(1, 6)), 'U1-U5 unevaluated')
-        if final and 'light_triage' in self.record.get('sources', {}):
-            # HIGH-1: where the record carries its own light triage, the final statuses must be the ones it
-            # witnessed. A stale PILOT.json cannot then drop a FAIL from the structural bar, the pool or the counts.
-            witness = self.light_witness_error(reports)
+        statuses = u_status_table(reports)
+        if requires_witness:
+            witness = self.light_witness_error(thermal, statuses)
             require(witness is None, str(witness))
         return thermal
 
@@ -531,7 +550,8 @@ def template():
             'role': 'development', 'previous_record': None, 'code_commit': 'REPLACE',
             'finalized_manifest': 'REPLACE',
             'sources': {n: dict(ref) for n in ('plan', 'collection_plan', 'result', 'chain_started',
-                'chain_exited', 'courier', 'courier_sent', 'watchdog_state', *FINAL_SOURCES_WITH_RECEIPT)},
+                'chain_exited', 'courier', 'courier_sent', 'watchdog_state', 'light_triage',
+                *FINAL_SOURCES_WITH_RECEIPT)},
             'captures': {'RUN_ID': None}, 'raw_evidence': [dict(ref)]},
         'series': {'schema': SERIES_SCHEMA, 'previous_record': {'commit': 'REPLACE', **ref},
             'quiet': dict(ref),
@@ -698,7 +718,7 @@ def desk_passes(desk, u_statuses=None):
     (``full_desk_gate.pass``, charging-only exclusions removed); without it the recorded checks
     stand, minus the exempt B bar.
 
-    ``u_statuses`` (``bound_u_statuses``: the statuses of the PILOT.json the desk wrote) excuses a false U1-U3 check
+    ``u_statuses`` (the bound statuses of the PILOT.json the desk wrote) excuses a false U1-U3 check
     whose status is INCONCLUSIVE (``u_inconclusive_checks``). The desk's own verdict is then re-derived as the desk
     derives it, every recorded check except ``v4_B_bar`` true, with only the excused checks counted as not failing.
 
@@ -734,69 +754,34 @@ def desk_passes(desk, u_statuses=None):
 U_CHECK = re.compile(r'v4_.+_U[123]\Z')     # light_triage.u_checks: v4_<model>/<window>_U<k>, k = 1-3
 
 
-def u_status_binding_error(record, desk):
-    """``None`` when ``record``'s final PILOT.json holds the U1-U3 statuses behind ``desk``'s booleans, else why not.
-
-    Sol review of PR #1039, HIGH-1: a status read by check name from a same-plan PILOT.json of another desk run could
-    turn a FAIL into an excused INCONCLUSIVE. No committed source records the digest of the PILOT.json the desk wrote:
-    desk.json names it by a custody path only, the harvest-off ``final`` prints ``pilot_sha256`` but no record source
-    commits it, and the sealed PILOT's ``release_guard.withheld_pilot_sha256`` binds the withheld full PILOT, not the
-    committed one. So the excuse requires every committed binding that exists; any gap leaves the check failing:
-
-    1. finality: a completed harvest, and desk and PILOT bound to this attempt's plan (its session id) with agreeing
-       exclusions (``final_evidence``);
-    2. one desk generation: desk.json's ``checks``, ``pilot_status``, ``members_excluded`` and
-       ``members_disclosure_only`` are exactly the PILOT's, as the desk writes them from the PILOT it wrote;
-    3. window, attempt and roster: the PILOT's thermal section covers exactly this attempt's gated model windows
-       (``thermal``), and every U1-U3 boolean is its status ``== 'pass'`` (``light_triage.u_checks``);
-    4. the record's own light triage, committed with the window before its final desk, witnesses every U1-U3 status
-       (``light_witness_error``). It is required: without it nothing outside the final sources binds the status.
-
-    The newest committed final along the hash chain is the caller's check (``newest_final_error``).
-    """
-    why = record.final_evidence()
-    if why is not None:
-        return 'no final adjudication: ' + why
+def bound_u_statuses(evidence, previous, record, desk, final_record=None):
+    """Validate the final desk run on the C1 line before reading any U1-U3 statuses."""
     if not record.has_final_sources():
-        return 'no final PILOT.json'
+        return {}
+    why = newest_final_error(evidence, previous, record, final_record)
+    require(why is None, str(why))
+    if 'pilot_sha256' in desk:
+        require(desk['pilot_sha256'] == digest(record.source('pilot', json_value=False)),
+                'desk.json pilot_sha256 does not match committed PILOT.json')
+    # The R1 adapter supplies coverage and a desk verdict to the first W1 arm.
+    if record.window == 'R1':
+        return {}
+    why = record.final_evidence()
+    require(why is None, 'no final adjudication: ' + str(why))
 
     def same(a, b):         # JSON equality: true is not 1
         return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
-    try:
-        pilot = record.source('pilot')
-        for desk_key, pilot_key in (('checks', 'checks'), ('pilot_status', 'status'),
-                                    ('members_excluded', 'members_excluded'),
-                                    ('members_disclosure_only', 'members_disclosure_only')):
-            if not same(desk.get(desk_key), pilot.get(pilot_key)):
-                return f'desk.json {desk_key} is not the PILOT.json {pilot_key}: not one desk run'
-        reports = record.thermal()['model_windows']
-        written = light_triage.u_checks({'model_windows': reports})
-        if any(desk['checks'].get(name) is not value for name, value in written.items()):
-            return "the desk's U1-U3 checks are not the PILOT.json statuses"
-        return record.light_witness_error(reports)
-    except (ValueError, KeyError, TypeError, AttributeError) as exc:
-        return str(exc)
 
-
-def bound_u_statuses(record, desk, newest_final=None):
-    """``(statuses, None)``: the U1-U3 statuses of the PILOT.json ``desk`` wrote, bound (HIGH-1); ``({}, why)`` if not.
-
-    ``desk`` is the raw desk.json of ``record``'s final sources, before ``effective_desk``. Nothing is read unless the
-    desk has a false U1-U3 check, the only checks an INCONCLUSIVE can excuse. ``newest_final`` (optional) returns why
-    the final sources are not the newest committed final for the record, or ``None``.
-    """
-    checks = desk.get('checks') if isinstance(desk, dict) else None
-    if not isinstance(checks, dict) or not any(v is False and U_CHECK.match(k) for k, v in checks.items()):
-        return {}, None
-    why = u_status_binding_error(record, desk)
-    if why is None and newest_final is not None:
-        try:
-            why = newest_final()
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            why = str(exc)
-    if why is not None:
-        return {}, why
-    return desk_u_statuses(record.source('pilot')), None
+    pilot = record.source('pilot')
+    for desk_key, pilot_key in (('checks', 'checks'), ('pilot_status', 'status'),
+                                ('members_excluded', 'members_excluded'),
+                                ('members_disclosure_only', 'members_disclosure_only')):
+        require(same(desk.get(desk_key), pilot.get(pilot_key)),
+                f'desk.json {desk_key} is not the PILOT.json {pilot_key}: not one desk run')
+    thermal = record.thermal()
+    recorded = {name: value for name, value in desk['checks'].items() if U_CHECK.fullmatch(name)}
+    require(same(recorded, light_triage.u_checks(thermal)), "the desk's U1-U3 checks are not the PILOT.json statuses")
+    return desk_u_statuses(pilot)
 
 
 def parent_record(evidence, record):
@@ -812,12 +797,7 @@ def parent_record(evidence, record):
 
 
 def newest_final_error(evidence, previous, record, final_record):
-    """``None`` when ``record`` is on ``previous``'s hash chain and its final sources are the newest committed ones.
-
-    ``final_record``: the successor whose ``previous_final`` was read, or ``None`` for the record's own sources. Only
-    the chain successor can carry ``previous_final`` for a record (it names the record's digest), so the final sources
-    read must be that successor's exactly when it carries them, and the record's own when it does not (HIGH-1).
-    """
+    """Check the last-passed pointer against the authenticated record and its immediate successor."""
     def identity(r):
         return None if r is None else (r.commit, r.path, r.sha256)
     successor, current, seen = None, previous, set()
@@ -828,10 +808,11 @@ def newest_final_error(evidence, previous, record, final_record):
         if parent is None:
             return 'the last desk-passed record is not on the hash chain of the previous record'
         successor, current = current, parent
-    newest = successor if successor is not None and successor.record.get('previous_final') is not None else None
-    if identity(newest) != identity(final_record):
-        return (f'the final sources read for {record.window} are not its newest committed final along the hash chain'
-                + (f' (in {newest.window})' if newest is not None else ' (its own)'))
+    if successor is not None:
+        current.bind_final(successor)
+    expected = successor if current.final_from is not None else None
+    if identity(expected) != identity(final_record):
+        return f'the final sources read for {record.window} are not its newest committed final along the hash chain'
     return None
 
 
@@ -1038,12 +1019,8 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
                 + str(last_record.final_evidence()))
         raw = last_record.source('desk')
         last = effective_desk(raw, last_record.source('exclusions'))
-        # LEAD DECISION (a), bound (HIGH-1): the U1-U3 statuses of the PILOT.json this desk wrote, read only when
-        # every committed binding holds, including the newest final along the chain.
-        u_statuses, unbound = bound_u_statuses(
-            last_record, raw, lambda: newest_final_error(evidence, previous, last_record, successor))
-        require(desk_passes(last, u_statuses), 'last desk-passed state has no passing desk'
-                + (f' (U1-U3 INCONCLUSIVE not excused: {unbound})' if unbound else ''))
+        u_statuses = bound_u_statuses(evidence, previous, last_record, raw, successor)
+        require(desk_passes(last, u_statuses), 'last desk-passed state has no passing desk')
         code_commit = evidence.commit(last_record.record.get('code_commit', last_record.commit))
         return last_record, committed_artifact_set_digest(evidence, code_commit)
 
@@ -1179,16 +1156,12 @@ def build_packet(repo, *, record_commit, record_path, series_commit, series_path
         # R17: a provisional window carries no harvest (no exclusions source yet); its desk is the off-MBP stub.
         raw = previous.source('desk')
         desk = effective_desk(raw, previous.source('exclusions') if previous.has_final_sources() else None)
-        # LEAD DECISION (a), bound (HIGH-1): the U1-U3 statuses of the PILOT.json this desk wrote. The previous
-        # record heads the chain, so its own final sources are its newest.
-        u_statuses, unbound = bound_u_statuses(previous, raw) if previous.has_final_sources() else ({}, None)
+        u_statuses = bound_u_statuses(evidence, previous, previous, raw)
         passing = desk_passes(desk, u_statuses)
         if desk.get('status') == 'running_off_mbp' and not required:
             return {'status': 'deferred', 'basis': 'unchanged later window; full desk running off MBP'}
-        note = f' (U1-U3 INCONCLUSIVE not excused: {unbound})' if unbound else ''
-        require(required is False or passing,
-                'full desk must complete and pass after W1 or a code/config change' + note)
-        require(passing or desk.get('status') == 'running_off_mbp', 'full desk has not passed' + note)
+        require(required is False or passing, 'full desk must complete and pass after W1 or a code/config change')
+        require(passing or desk.get('status') == 'running_off_mbp', 'full desk has not passed')
         require(desk.get('plan_id') == previous.source('plan')['plan_id'], 'full desk plan mismatch')
         require(last_digest == current_artifact_set_sha256 or not required,
                 'full desk passed on a different code/config state than the arm will run')

@@ -600,6 +600,10 @@ At the end of substantial work:
 - Keep hand-authored edits here to policy, completed/history records, and
   non-selection context.
 
+Review handoff, 2026-12-08. [PR #1039](https://github.com/mpmdw/JouleWise/pull/1039)
+round 4 is recorded in [the C1 adjudication run report](docs/run_reports/2026-12-08-pr1039-round4.md).
+The draft awaits the independent reviews specified in ruling C.
+
 ## Intake Batch Owed To The Kernel (2026-07-30/31)
 
 **PARTIALLY FOLDED 2026-07-30.** Six rows —
