@@ -1052,6 +1052,29 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+782. **Lead (2026-12-08): MBP reserved for N1 S0 under A4 from 18:00 tonight (ruling G.3); fences must end by 17:00**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-08T21:00:00-08:00
+on_early_or_refused: Arm nothing new whose fence ends after 17:00:00 Tue. If no A4 S0 item is on main by 21:00:00, the reservation lapses and fillers and BYTES resume under their own items.
+next_observable: The lead's RUN_STATE item that issues N1 S0 under A4 (supersedes 769), then its Preflight, census and Arm in tonight's band (arm by 22:37:10).
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796739642, "number": 782, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": []}
+```
+
+**Reservation (research-lead ruling G.3 item 5, 2026-12-08).** The MBP is reserved for N1 edge v1's fourth S0 under amendment A4 (pin `f5cc50b71`, PR #1052; A4 text and freeze in PR #1054). Under S-3 this reservation counts as an issued N1 span, from **18:00:00 PST Tue 12-08** until S0 arms or tonight's band lapses (arm by **22:37:10**).
+
+- **No new filler, and no BYTES operation, may arm unless its whole fence (with any desk work on the MBP) ends by 17:00:00.** That is 60 minutes before the reserved window. A fence already armed runs to its Check as written.
+- The S0 item itself follows from the lead after PR #1054 and PR #1053 merge. It supersedes item 769 and carries item 769's single-use Preflight, census and Arm rules. Until it is posted, **nothing for N1 launches**.
+- **If the S0 item is not on main by 21:00:00, this reservation lapses.** Fillers and BYTES resume under their own items, and the lead reissues for Wednesday's 02:35 band.
+- **Item 781** (the BYTES s10-p1 reissue) stays issued. It takes any gap that satisfies the first bullet.
+
+Basis: RL-245 §G.4 (N1 keeps priority), S-3 (2026-12-06) and ruling G (2026-12-08). G's arithmetic: an S0 armed tonight keeps one spare launch before Thursday 10 December 11:00, a Wednesday-morning S0 keeps none, and a T0 after about Wednesday 06:30 loses the fourth counted span.
+
 781. **Lead: BYTES s10-p1 reissue after 774, carry the pinned BYTES calibration ledger into M**
 
 ```pointer

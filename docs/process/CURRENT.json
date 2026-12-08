@@ -1,7 +1,13 @@
 {
   "armed": null,
-  "next_observable": "OOS_LEDGER_REISSUER_VERIFIED, then OOS_LEDGER_SEED_OK. In a legal gap OOS_SMOKE_REISSUED r1-bytes-s10-p1-n2. Follow 772's smoke Check, separate full arm and full Check through the reissuer path.",
+  "next_observable": "The lead's RUN_STATE item that issues N1 S0 under A4 (supersedes 769), then its Preflight, census and Arm in tonight's band (arm by 22:37:10).",
   "open_items": [
+    {
+      "expires_epoch_s": null,
+      "item": 782,
+      "owner": "magistrate",
+      "status": "ISSUED"
+    },
     {
       "expires_epoch_s": null,
       "item": 781,
@@ -443,11 +449,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "781",
-  "source_item_heading_date": null,
+  "source_item": "782",
+  "source_item_heading_date": "2026-12-08",
   "wait": {
-    "deadline_epoch_s": 1797033600,
+    "deadline_epoch_s": 1796792400,
     "observable": "none",
-    "on_early_or_refused": "Preserve item 774 and the unspent selection. Hold if the original BYTES ledger fails the exact committed pin or native readiness check. No alternate ledger or calibration capture. Take the first fitting S-3 gap after active fences and Checks. Keep the t0 cutoff exclusive and finish Checks for captures begun earlier."
+    "on_early_or_refused": "Arm nothing new whose fence ends after 17:00:00 Tue. If no A4 S0 item is on main by 21:00:00, the reservation lapses and fillers and BYTES resume under their own items."
   }
 }
