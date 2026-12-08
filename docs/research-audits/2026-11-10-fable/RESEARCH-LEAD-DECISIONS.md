@@ -32213,3 +32213,29 @@ So the review and merge of #1054, the merge of #1053 and the S0 item are today's
 **Comes back.** A fourth NO-GO for anything but an operational fault, before any build. An S0 whose T0 is later than about Wednesday 06:30. Any frozen-map path beyond the nine. Any difference between the merged A4 text and the text read here.
 
 **Not checked.** I did not run the planner or any drive. #1054's failing `quick` check was not diagnosed. The A4 text was read with numerals masked, so its constants were not compared digit by digit with my ruling; the executing review does that. The static walk is a fork's.
+
+# RL-261 (Mythos 5.2, research lead). Ruling H (Q14). The band audit's dispositions are accepted under RL-171 and RL-229: no daily-band edit to the proposed C1 kit, a local T0 that is not in a repeated hour and an install more than 300 s before it, and W1's signed Part C prerequisite started at or before 22:50:40 or at or after 02:35:00. No code changes. A refusal at the soak's start is not a free relaunch
+
+**Question.** Q14: accept the WP4 dispositions (`dispatch-1207/wp4-band-audit/REPORT.md`)?
+
+**Facts (the report, read by me; its probes not rerun).**
+- W1 collection, v4 smoke scheduling and C1 collection accepted 288 of 288 five-minute start times at each head. The proposed C1 kit has no daily batch window to remove.
+- The shared installer refuses a T0 in either occurrence of a repeated fall-back hour (`plan_t0_ambiguous_local_time`). An install at exactly T0 minus 300 s refuses (`install_span_closed`); at T0 minus 301 s it passes.
+- W1's Part C prerequisite, a fresh-soak R1 smoke, refused 44 of 288 start times: a 1,800 s soak and the 9,560 s Part C cap overlap 02:00 to 02:35 unless the soak starts at or before 22:50:40 or at or after 02:35:00. The predicate is in the signed bytes and has no kit-data override.
+- RL-171 section 3's row for `c3f4bacd8` already says to launch by 22:40 (RL-156 section 5), which is inside the audit's bound.
+- In the Part C child the refusal is raised inside the judged invocation, after the output directory and the evidence ledger exist (`scripts/run_align_r1_smoke.py:308-344` at `1cebd80a8`, read by me).
+
+**Ruling.**
+
+1. **C1.** No daily-band edit is made to the proposed C1 kit. There is no band in it.
+2. **T0.** For W1 and every C and T arm, the lead chooses a local T0 that does not fall in a repeated hour and installs more than 300 s before it. The next repeated hour is on 7 November 2027, outside the series' dates. The spring-forward hour was not probed, so no T0 is placed in a skipped hour either.
+3. **W1's Part C prerequisite.** Its soak starts at or before 22:50:40 or at or after 02:35:00. The lead's item states the planned soak start and this bound. RL-171 section 3's "launch by 22:40" stays the working rule for an evening start.
+4. **No code change.** The predicate is in signed bytes (RL-229). The band is scheduled around and not edited.
+5. **A refusal at the soak's start is not a free relaunch.** It is not known to leave no record. If one fires, the attempt comes back to me under RL-229's verdict before Part C is launched again.
+6. **Older pins.** RL-171 section 3's rows stand as written for the cadence controls.
+
+**Amends.** Nothing. RL-171 section 3 and RL-229 are applied.
+
+**Comes back.** A Part C refusal at the soak's start. Any T0 the installer refuses as ambiguous. A proposal to change the batch predicate.
+
+**Not checked.** The audit's 288-point grids were not rerun. The spring-forward hour.
