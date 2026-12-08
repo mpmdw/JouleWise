@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-35/cq-f2-stab-35-l007-l008-l009-a1 (t0 from 17:15 Mon once this session exits, expected 7,442 s, worst case 11,250 s, fence 12,710 s; ~20:52 fence end for a 17:20 t0). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab35c-check-template-3a3b844e/ to f2stab35c-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line; then kit 35 L010-L012 (item 536, seq 10) in the next pin-A gap (t0 by 22:28 Mon, else 02:35-10:50 Tue) unless a lead item reissues BYTES or N1 first. Kit 35 L001 stays for the lead's redo ladder.",
+  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-35/cq-f2-stab-35-l010-l011-l012-a1 (t0 from 19:15 Mon once this session exits, expected 7,442 s, worst case 11,250 s, fence 12,710 s; ~22:52 fence end for a 19:20 t0). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab35d-check-template-f2c41914/ to f2stab35d-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Kit 35 L010-L012 is the last pin-A fillers-w3 position of kit 35 (queues-3leg README rows 1075-1084 end at l010-l011-l012); the next activation finds the next unrun pin-A position under item 536 (kit 36 L001-L003: fillers-w3 README line 1085, queue sha256 ad92615329f21e5de7986f5c8e21cab73878063e58792126b3397a018200f440; stage the kit 36 kit file and queue the way item 768 moved kit 34 to kit 35) for the 02:35-10:50 Tue slot unless a lead item reissues BYTES or N1 first. Kit 35 L001 stays for the lead's redo ladder.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 776,
+      "item": 777,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -437,11 +437,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "776",
+  "source_item": "777",
   "source_item_heading_date": "2026-12-07",
   "wait": {
     "deadline_epoch_s": 1796711040,
     "observable": "none",
-    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab35c-3a3b844e/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 22:24 Mon, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 35 L007-L009 takes the next pin-A three-leg slot (item 463: t0 02:35:00-10:50:00 or 13:15:00-22:28:00, ARG 02:00-02:35, fence clear of every 02:00-02:35 band) unless a lead BYTES or N1 reissue claims it; re-stage from f2stab35c-3a3b844e/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 772): parked loop_next_after_use on certain_exclusion calibration.bracket_incomplete (no calibration ledger in M); launch nothing for BYTES until the lead dispositions; relay s10p1.py status each activation. N1: nothing until the lead dispositions item 773's S0_NO_GO."
+    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab35d-f2c41914/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 22:24 Mon, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e): nothing launched, attempt unspent; kit 35 L010-L012 takes the next pin-A three-leg slot (item 463: t0 02:35:00-10:50:00 or 13:15:00-22:28:00, ARG 02:00-02:35, fence clear of every 02:00-02:35 band) unless a lead BYTES or N1 reissue claims it; re-stage from f2stab35d-f2c41914/ with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. BYTES (item 772): parked loop_next_after_use on certain_exclusion calibration.bracket_incomplete (no calibration ledger in M); launch nothing for BYTES until the lead dispositions; relay s10p1.py status each activation. N1: nothing until the lead dispositions item 773's S0_NO_GO."
   }
 }
