@@ -214,9 +214,12 @@ class RealHarvestDeskTests(unittest.TestCase):
                       if code not in window_codes}
             return Counter(totals) - benign
 
+        self.assertFalse(benign)
+        original = json.loads((run['sroot'] / 'archive/withheld/PILOT.full.json').read_text())
+        benign.update(flag['code'] for member in original['members'] if member['run_id'] not in run['fx'].nonbenign
+                      for flag in member['harvest_flags'])
         self.assertTrue(benign)
         recovered = recover({**committed, 'flag_counts': full['flag_counts']})
-        original = json.loads((run['sroot'] / 'archive/withheld/PILOT.full.json').read_text())
         hidden = Counter(flag['code'] for member in original['members'] if member['run_id'] in run['fx'].nonbenign
                          for flag in member['harvest_flags'] if flag['code'] not in window_codes)
         self.assertTrue(hidden)
@@ -234,14 +237,12 @@ class RealHarvestDeskTests(unittest.TestCase):
     def test_e5_w1_benign_harvest_lines_carry_no_timing(self):
         run = self.runs['W1']
         lines = [l for l in run['printed'].splitlines() if ' harvest_flags: ' in l and not l.startswith('session ')]
-        flags = [f for l in lines for f in (json.loads(l.split(': ', 1)[1]).get('flags') or [])]
-        self.assertTrue(flags)                                               # benign members carry harvest flags
-        self.assertFalse([f for f in flags if set(f) & {'emitted', 'interval'}])
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertNotIn('flags', json.loads(line.split(': ', 1)[1]))
         pilot = json.loads((run['sroot'] / 'PILOT.json').read_text())
-        printed_members = [m for m in pilot['members'] if isinstance(m.get('harvest_flags'), list)]
-        self.assertTrue(printed_members)
-        for m in printed_members:
-            self.assertFalse([f for f in m['harvest_flags'] if isinstance(f, dict) and set(f) & {'emitted', 'interval'}])
+        for member in pilot['members']:
+            self.assertNotIn('harvest_flags', member)
 
     def test_e3_sweep_refuses_an_unreleased_v4_session_outside_its_withheld_archive(self):
         # The exec seat's exec_sweep.py shape: sweep the harvested C3 session into an operator --out.

@@ -140,7 +140,7 @@ class NightClock(FakeClock):
         self.fc.steps.append((self.fc.raw_ns, step_ns))
 
 
-def run_member(work, clock, *, run_id, condition, stall_ns=0):
+def run_member(work, clock, *, run_id, condition, stall_ns=0, mode='think'):
     """One member through the real workload and the real ThermalSession gates on the night's clocks
     (``NativeIntegrationTests.held_run``); ``stall_ns`` holds its first decode chunk that long."""
     original_init, original_start = ThermalSession.__init__, ThermalSession.start
@@ -177,14 +177,15 @@ def run_member(work, clock, *, run_id, condition, stall_ns=0):
     with patch.object(ThermalSession, '__init__', init), patch.object(ThermalSession, 'start', start), \
             patch('joulewise.align.apple.thermal_gates.drain_decode', drain), \
             patch.object(endpoint, 'run_benchmark', tagged):
-        bundle, status, _ = endpoint.run_native_review(work, 'think', clock, spec_updates={
+        bundle, status, _ = endpoint.run_native_review(work, mode, clock, spec_updates={
             'thermal': thermal_policy(heavy=True), 'warmup_condition': 'benign', 'condition': condition,
             'max_episode_decode_tokens': 181, 'deadman_s': 1000})
     clock.sidecar = None
     stamps['sampling_stopped'] = clock.stamp()
     clock.sleep(0.25)
     stamps['post_parse'] = clock.stamp()
-    if status.status.value != 'succeeded':
+    expected_status = 'failed' if mode == 'raise' else 'succeeded'
+    if status.status.value != expected_status:
         raise AssertionError(f'{run_id}: {status}')
     # The one augmentation (module docstring): the controller's clock stamps, in its serializer's form.
     metadata = json.loads((bundle / 'metadata.json').read_text())
@@ -316,7 +317,8 @@ def build_night(root, plan):
         offsets[run_id] = clock.wall_ns() - clock.mono_ns()
         run_clock(custody, clock, 'start', run_id)
         bundle = run_member(work / run_id, clock, run_id=run_id, condition=condition,
-                            stall_ns=plan['stalls_ns'].get(ordinal, 0))
+                            stall_ns=plan['stalls_ns'].get(ordinal, 0),
+                            mode=plan.get('member_modes', {}).get(ordinal, 'think'))
         run_clock(custody, clock, 'end', run_id)
         shutil.copytree(bundle, runs / run_id)
         roster.append({'run_id': run_id, 'ordinal': ordinal, 'condition': condition, 'role': 'D', 'repeat': 1,
@@ -357,7 +359,7 @@ def build_night(root, plan):
         # 28 W, and 56 W over each sealed member: the stream's bytes depend on the sealed members, while every
         # sample in a benign member's windows reads 28 W, so its energies are exact (the meter's own grid phase
         # inside a benign window is residual R4)
-        return 2 if any(lo <= mono_ns <= hi for lo, hi in sealed_spans) else 1
+        return plan.get('sealed_current', 2) if any(lo <= mono_ns <= hi for lo, hi in sealed_spans) else 1
     night_monitor(custody, plan['clocks'], clock.fc.steps, night_start, night_end, current, ps_fails, os_level)
     night_meter(custody, clock.fc, night_start, night_end, amps)
     measurement = root / 'measurement'
@@ -455,20 +457,31 @@ def deterministic_commitments():
         yield
 
 
-def public_views(night):
+def public_views(night, *, capture_dc=None, desk_only=False):
     """Every public view of the night: the session desk (stdout with the seal_w1_line rows, PILOT.json,
     desk.json), ``align_v4_harvest_off triage`` (stdout, triage-record.json) and the standalone thermal desk
     (stdout and its released files); the withheld archives stay out."""
     views = {}
     with deterministic_commitments(), registration_seams():
-        stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        write_json = seal._write_json
+
+        def observe_write(path, value):
+            if capture_dc is not None and Path(path).name == Path(seal.WITHHELD_PILOT).name:
+                capture_dc.update(value['extra_checks']['km003c']['members'])
+            return write_json(path, value)
+
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
+                patch.object(seal, '_write_json', side_effect=observe_write):
             status = session.desk(night.sroot, harvest=False)
         output = Path(status['pilot']).parent
         views['desk.stdout'] = (stdout.getvalue(), output)
+        views['desk.stderr'] = (stderr.getvalue(), output)
         for path in sorted(output.iterdir()):
             if path.is_file():
                 views[f'desk/{path.name}'] = (path.read_text(), output)
+        if desk_only:
+            return {name: text.replace(str(out), '<OUTPUT>') for name, (text, out) in views.items()}
         triage = night.root / 'triage-record.json'
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -476,15 +489,17 @@ def public_views(night):
         if code != 0:
             raise AssertionError(stderr.getvalue())
         views['triage.stdout'] = (stdout.getvalue(), None)
+        views['triage.stderr'] = (stderr.getvalue(), None)
         views['triage-record.json'] = (triage.read_text(), None)
     with deterministic_commitments():
         thermal = night.root / 'thermal-desk'
-        stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout), patch.object(
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), patch.object(
                 v4_thermal, 'registration_evidence', return_value=({'policy': {}}, {})):
             v4_thermal.main(['--manifest', str(night.root / 'thermal-manifest.json'), '--output', str(thermal),
                              '--registration-dir', str(night.registration)])
         views['thermal.stdout'] = (stdout.getvalue(), thermal)
+        views['thermal.stderr'] = (stderr.getvalue(), thermal)
         for path in sorted(thermal.iterdir()):
             if path.is_file():
                 views[f'thermal/{path.name}'] = (path.read_text(), thermal)
@@ -494,11 +509,12 @@ def public_views(night):
 # Commitments to withheld content: a keyed HMAC (fresh desk key and nonce) or the digest of the whole withheld
 # file. They differ exactly when the withheld content differs, which the sealed members' differences require.
 COMMITMENT = re.compile(r'("(?:sealed_)?hmac_sha256": "|hmac_sha256=|"withheld_pilot_sha256": "|'
-                        r'"withheld_sha256": "|"full_sha256": ")[0-9a-f]{64}')
+                        r'"withheld_sha256": "|"full_sha256": "|"hmac:)[0-9a-f]{64}')
+NONCE = re.compile(r'("(?:sealed_)?nonce": ")[0-9a-f]{32}')
 
 
 def normalized(night, views):
-    return {name: COMMITMENT.sub(lambda m: m.group(1) + '<COMMITMENT>', text.replace(str(night.root), '<NIGHT>'))
+    return {name: NONCE.sub(r'\1<NONCE>', COMMITMENT.sub(r'\1<COMMITMENT>', text.replace(str(night.root), '<NIGHT>')))
             for name, text in views.items()}
 
 
