@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -2074,6 +2075,19 @@ class TestRuledMisprints(unittest.TestCase):
             with self.subTest(item=entry["check_item"]):
                 check = custody_pins.run_state_item(run_state, entry["check_item"])
                 self.assertIn(f"enc sha256 `{entry['enc_printed']}`", check or "")
+
+    def test_full_inventory_pins_match_their_public_chain_entries(self):
+        item = custody_pins.run_state_item(RUN_STATE.read_text(encoding="utf-8"), 741)
+        self.assertIsNotNone(item)
+        for entry in si.MISPRINT_BOUND:
+            attempt = entry["attempt_id"]
+            with self.subTest(attempt=attempt):
+                digests = re.findall(
+                    rf"(?m)^  - chain\[\d+\] `{re.escape(attempt)}`: printed `[^`]+`; "
+                    r"SHA256SUMS sha256 `([0-9a-f]{64})`",
+                    item,
+                )
+                self.assertEqual(digests, [entry["sums_sha256"]])
 
 
 if __name__ == "__main__":
