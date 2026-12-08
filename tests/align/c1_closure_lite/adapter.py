@@ -203,7 +203,7 @@ class Attempt:
         return self.rev()
 
     def bind_w1_finality(self):
-        """Use the frozen synthetic W1 digest and attach the RL-183b receipt in its clone."""
+        """Attach the receipt and current synthetic desk evidence in the fixture clone."""
         record_path = self.identities['record_path']
         raw = (self.git_dir / record_path).read_bytes()
         record = closure.decode(raw)
@@ -216,6 +216,17 @@ class Attempt:
         receipt_path = Path(record['sources']['plan']['path']).with_name('unpack_receipt.json')
         put(self.git_dir, receipt_path, receipt_raw)
         record['sources']['unpack_receipt'] = {'path': receipt_path.as_posix(), 'sha256': closure.digest(receipt_raw)}
+        desk = closure.decode((self.git_dir / record['sources']['desk']['path']).read_bytes())
+        pilot = closure.decode((self.git_dir / record['sources']['pilot']['path']).read_bytes())
+        thermal = pilot['extra_checks']['thermal']
+        checks = {**desk['checks'], **builder.light_triage.u_checks(thermal)}
+        desk['checks'] = pilot['checks'] = checks
+        light = {'schema': builder.LIGHT_TRIAGE_SCHEMA, 'window': record['window'],
+                 'thermal': thermal, 'checks': {'v4_B_bar': checks['v4_B_bar']}}
+        for name, value in (('desk', desk), ('pilot', pilot), ('light_triage', light)):
+            path = receipt_path.with_name(f'fixture_{name}.json')
+            content = put(self.git_dir, path, value).read_bytes()
+            record['sources'][name] = {'path': path.as_posix(), 'sha256': closure.digest(content)}
         updated = put(self.git_dir, record_path, record)
         self.identities['record_commit'] = self.commit('Bind invented W1 finality')
         link = {'commit': self.identities['record_commit'], 'path': record_path,

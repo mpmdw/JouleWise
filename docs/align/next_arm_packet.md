@@ -118,6 +118,23 @@ do not enter triage pass/fail values or eligible totals in the index:
   (it needs `sources.light_triage`), and every window of the hash chain other than
   the previous one, test windows included, must be final (R17: k final before
   the arm of k+2), or `member_eligibility` fails.
+* **Final thermal witness** (ruling C, PR #1039). Every record after R1,
+  including W1, carries its own `sources.light_triage` made before the desk.
+  Final U1–U5 statuses must match it. The final adjudication retains each
+  member's light-triage exclusions and may add exclusions. A successor can
+  supply `previous_final` only for a provisional record. The arm checks
+  each final record along the authenticated chain, including W1 and
+  records that supply no calibration row.
+* **Full-desk binding after R1.** Both desk reads use the authenticated record
+  chain and verify completed final sources when present. `desk.json`'s
+  `checks`, `pilot_status`, `members_excluded` and `members_disclosure_only`
+  must match the PILOT's fields in presence and value. The first W1 arm
+  uses R1's existing coverage adapter. A later arm that cites R1 as its
+  last desk pass checks these equalities. If the desk includes
+  `pilot_sha256`, it must equal the committed PILOT's byte digest. The U1–U3
+  booleans must equal `status == 'pass'` for the attempt's gated model windows.
+  The arm excuses a false U1–U3 check only for a bound INCONCLUSIVE. A recorded
+  `full_desk_gate.pass: true` beside a false check other than `v4_B_bar` refuses.
 * `finalized_manifest` (required after R1, RL-163): the lowercase SHA-256 string
   of the canonical tree manifest. `unpack --finalized-sha256` verifies that digest
   over the body and binds the restore namespace, tree and finite external-input

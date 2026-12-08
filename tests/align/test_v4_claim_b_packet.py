@@ -12,6 +12,7 @@ class ClaimBPacketTests(Base):
     def chain(self, specs, *, next_window=None, change_policy=False, pool=False):
         first = self.scenario().finish()
         previous = first
+        last_pass = first.link
         for window, status, *capture in specs:
             captured = capture[0] if capture else True
             s = Scenario(first.root, window, previous=previous, captured=captured)
@@ -30,8 +31,14 @@ class ClaimBPacketTests(Base):
                 s.sources['exclusions']['members_excluded'] = [
                     {'run_id': m['run_id'], 'codes': ['member.runtime_failure']} for m in s.members]
             s.thermal['model_windows'][f'tiny/{window}']['U3']['status'] = status
+            if status == 'fail':
+                s.sources['pilot']['status'] = 'instrument_incomplete'
+                s.sources['desk']['pilot_status'] = 'instrument_incomplete'
             previous = s
             s.finish()
+            if captured and status != 'fail':
+                last_pass = s.link
+        s.series['last_passed_record'] = last_pass
         if next_window is not None:
             s.next_plan.update(window=next_window, role='test' if next_window.startswith('T') else 'calibration')
             s.retarget_next_members()
@@ -61,6 +68,15 @@ class ClaimBPacketTests(Base):
             self.assertIn(reason, check['basis'])
         return packet
 
+    def assert_failed_desk(self, s, packet):
+        check = packet['checks']['full_desk_gate']
+        self.assertEqual(check['status'], 'fail', check)
+        self.assertIn('full desk has not passed', check['basis'])
+        self.assertFalse(packet['packet_preflight']['ready'], packet['packet_preflight'])
+        judged = evaluate(s, packet)
+        self.assertFalse(judged['admitted'], judged)
+        self.assertIn('triage full_desk_gate failed', judged['reasons'])
+
     def test_item19_c_inconclusive_enters_pool_without_ladder_or_bar_and_counts_slot(self):
         s = self.chain([('C1', 'inconclusive')], next_window='C2', pool=True)
         packet = self.assert_thermal(s, 'pass')
@@ -82,7 +98,7 @@ class ClaimBPacketTests(Base):
         s = self.chain([('C1', 'fail')], next_window='C2')
         packet = self.assert_thermal(s, 'pass')
         self.assertEqual(packet['series_history'][-1]['barred'], 'u1_u3_fail')
-        self.assertTrue(packet['packet_preflight']['ready'], packet['packet_preflight'])
+        self.assert_failed_desk(s, packet)
 
     def test_item20_c_fail_refuses_ladder_even_when_escalation_recorded(self):
         s = self.chain([('C1', 'fail')], next_window='C2', change_policy=True)
@@ -108,8 +124,7 @@ class ClaimBPacketTests(Base):
         self.rule(s)
         packet = self.assert_thermal(s, 'pass')
         self.assertEqual(packet['checks']['thermal_escalation']['rulings'][0]['resets'], RESET)
-        self.assertTrue(packet['packet_preflight']['ready'], packet['packet_preflight'])
-        self.assertTrue(evaluate(s, packet)['admitted'])
+        self.assert_failed_desk(s, packet)
 
     def test_rl22_zero_capture_between_fail_bars_does_not_reset_hold_count(self):
         for prefix, fail, refused, retry, next_window in (
@@ -124,8 +139,7 @@ class ClaimBPacketTests(Base):
                 check = packet['checks']['thermal_escalation']
                 self.assertEqual(check['u1_u3_fail_bars'], [fail, retry])
                 self.assertEqual(check['rulings'][0]['after_window'], retry)
-                self.assertTrue(packet['packet_preflight']['ready'], packet['packet_preflight'])
-                self.assertTrue(evaluate(s, packet)['admitted'])
+                self.assert_failed_desk(s, packet)
 
     def test_rl22_zero_capture_attempt_neither_increments_nor_resets_fail_count(self):
         # Even a FAIL report on an uncaptured attempt contributes no thermal bar.
@@ -151,8 +165,7 @@ class ClaimBPacketTests(Base):
         self.assert_thermal(s, 'fail', RESET)
         self.rule(s)
         packet = self.assert_thermal(s, 'pass')
-        self.assertTrue(packet['packet_preflight']['ready'], packet['packet_preflight'])
-        self.assertTrue(evaluate(s, packet)['admitted'])
+        self.assert_failed_desk(s, packet)
 
     def test_item21_third_nonconsecutive_bar_counts_c_and_t_attempts_together(self):
         prefix = [(f'C{i}', 'fail' if i == 1 else 'pass') for i in range(1, 10)]
@@ -166,7 +179,8 @@ class ClaimBPacketTests(Base):
         for changes in ({'signature': 'PENDING'}, {'after': 'C1'}, {'reset': 'zero_capture_escalation'}):
             s = self.chain([('C1', 'fail'), ('C2', 'fail')], next_window='C3')
             self.rule(s, **changes)
-            self.assertFalse(s.build()['packet_preflight']['ready'])
+            packet = self.assert_thermal(s, 'fail')
+            self.assertFalse(packet['packet_preflight']['ready'])
 
     def test_item21_third_nonconsecutive_bar_in_test_reserve_requires_ruling(self):
         prefix = [(f'C{i}', 'fail' if i == 1 else 'pass') for i in range(1, 10)]
@@ -175,7 +189,7 @@ class ClaimBPacketTests(Base):
         self.assert_thermal(s, 'fail', RESET)
         self.rule(s)
         packet = self.assert_thermal(s, 'pass')
-        self.assertTrue(packet['packet_preflight']['ready'], packet['packet_preflight'])
+        self.assert_failed_desk(s, packet)
 
     def test_item21_a_later_pass_does_not_erase_an_unruled_hold(self):
         s = self.chain([('C1', 'fail'), ('C2', 'fail'), ('C3', 'pass')], next_window='C4')

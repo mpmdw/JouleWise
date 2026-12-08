@@ -303,17 +303,28 @@ class Scenario:
             finalized_sha = self.record.setdefault('finalized_manifest', builder.digest(f'synthetic tree {d}'.encode()))
             if any(m['run_id'] not in self.absent_captures for m in self.members):
                 self.sources.setdefault('unpack_receipt', self.unpack_receipt(finalized_sha))
+        if self.window != 'R1':
+            pilot, desk = self.sources['pilot'], self.sources['desk']
+            u_checks = builder.light_triage.u_checks(self.thermal)
+            for name, value in u_checks.items():
+                pilot['checks'].setdefault(name, value)
+                if 'checks' in desk:
+                    desk['checks'].setdefault(name, value)
+            if 'v4_B_bar' in desk.get('checks', {}):
+                pilot['checks'].setdefault('v4_B_bar', desk['checks']['v4_B_bar'])
+            light_thermal = copy.deepcopy(self.thermal)
+            for m in light_thermal['members']:
+                m['excluded'] = bool(m['calibration_exclusions'])
+            self.sources.setdefault('light_triage', {
+                'schema': builder.LIGHT_TRIAGE_SCHEMA, 'window': self.window, 'thermal': light_thermal,
+                'checks': {'v4_B_bar': desk.get('checks', {}).get('v4_B_bar', True)},
+                'km003c': pilot['extra_checks'].get('km003c'),
+                'series_desk_row': pilot['extra_checks'].get('series_desk_row'),
+            })
         if self.provisional:
             # R17: committed before the Air full desk finished; the light triage stands in.
             self.final_sources = {k: copy.deepcopy(self.sources[k])
                                   for k in builder.FINAL_SOURCES_WITH_RECEIPT if k in self.sources}
-            light_thermal = copy.deepcopy(self.thermal)
-            for m in light_thermal['members']:
-                m['excluded'] = bool(m['calibration_exclusions'])
-            self.sources['light_triage'] = {'schema': builder.LIGHT_TRIAGE_SCHEMA, 'window': self.window,
-                'thermal': light_thermal, 'checks': {'v4_B_bar': self.sources['desk']['checks']['v4_B_bar']},
-                'km003c': self.sources['pilot']['extra_checks']['km003c'],
-                'series_desk_row': self.sources['pilot']['extra_checks'].get('series_desk_row')}
             self.sources['desk'] = {'plan_id': self.sources['plan']['plan_id'], 'status': 'running_off_mbp'}
             self.omit_sources.update(('pilot', 'exclusions', 'unpack_receipt'))
         if self.previous_final:
@@ -456,6 +467,7 @@ class C1PacketRebuildTests(Base):
         self.fixture_roots.add(root)
         self.enterContext(patch.dict(os.environ, {'JOULEWISE_HOST_STATE_DIR': str(root / 'host')}))
         r1 = Scenario(root, 'R1')
+        r1.sources['pilot']['checks'] = dict(r1.sources['desk']['checks'])
         if materialized:
             seed_materializer(r1)
         manifest = series.candidate()
@@ -665,7 +677,7 @@ class C1PacketRebuildTests(Base):
         self.assert_packet_failure(packet, 'full_desk_gate', 'different code/config state')
 
     def test_missing_or_pending_w1_full_desk_refuses(self):
-        for desk, reason in (('missing', 'no final sources'), ('pending', 'full desk must complete and pass')):
+        for desk, reason in (('missing', 'no final sources'), ('pending', 'no completed harvest')):
             with self.subTest(desk=desk):
                 w1 = self.c1_scenario(desk=desk)
                 packet = self.refused_packet(w1)
@@ -931,7 +943,8 @@ class PacketTests(Base):
             'cohort_pool_rules': (lambda s: s.thermal['members'][0]['configuration'].update(max_turns=5), 'four-slot cohort'),
             'sentinel_roster': (lambda s: s.next_plan['members'].pop(), 'two extra sentinels'),
             'member_eligibility': (lambda s: s.thermal['members'][0].update(excluded=True), 'final exclusions disagree'),
-            'full_desk_gate': (lambda s: s.sources['desk'].update(pilot_status='instrument_incomplete'), 'no passing desk'),
+            'full_desk_gate': (lambda s: s.sources['desk'].update(pilot_status='instrument_incomplete'),
+                               'desk.json pilot_status'),
         }
         for name, (mutate, reason) in mutations.items():
             with self.subTest(name=name):
@@ -1265,6 +1278,7 @@ class SentinelTriggerTests(Base):
         s.series['sentinel_ids'] = s.series['sentinel_ids'][:2]
         s.thermal['model_windows']['tiny/C1']['U4']['status'] = u4
         s.thermal['model_windows']['tiny/C1']['U5']['status'] = u5
+        del s.sources['light_triage']  # Rebuild the witness with the same synthetic U4 and U5 verdicts.
         s.finish()
         return s.build()['checks']['sentinel_roster']
 
@@ -1314,6 +1328,8 @@ class DeskDerivationTests(Base):
         s.write(f'{s.dir}/evidence/desk.json', s.sources['desk'])
         s.record['sources']['desk'] = {'path': f'{s.dir}/evidence/desk.json',
                                        'sha256': hashlib.sha256((s.root / f'{s.dir}/evidence/desk.json').read_bytes()).hexdigest()}
+        for name in ('pilot', 'exclusions', 'unpack_receipt'):
+            del s.record['sources'][name]
         index = s.write(s.record_path, s.record)
         s.record_commit = s.commit()
         s.git('update-ref', 'refs/remotes/synthetic/records', s.record_commit)
@@ -1706,7 +1722,8 @@ class R17ReviewFinalityTests(Base):
         c1 = self.light_with_stale_final_sources(root, w1)
         first = c1.build()
         self.assertEqual(first['calibration_windows'][-1]['status'], 'provisional')
-        self.assertTrue(evaluate(c1, first)['admitted'])          # the one allowed unfinished window
+        self.assertIn('no completed harvest', first['checks']['full_desk_gate']['basis'])
+        self.assertFalse(evaluate(c1, first)['admitted'])
         c2 = Scenario(root, 'C2', previous=c1).finish()
         packet = c2.build()
         self.assertIn('R17: final eligibility of C1', packet['calibration_error'])

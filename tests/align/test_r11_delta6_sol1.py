@@ -77,6 +77,9 @@ class Delta6Witnesses(unittest.TestCase):
             members_excluded=[{'run_id': victim, 'codes': ['contention.request_overlap']}],
             full_desk_gate={'pass': False},
             checks={'no_member_exclusions': False, 'chain_eligibility': False, 'v4_B_bar': True})
+        desk = scenario.sources['desk']
+        scenario.sources['pilot'].update(status=desk['pilot_status'], checks=dict(desk['checks']),
+                                         members_excluded=desk['members_excluded'])
         scenario.finish()
         packet = scenario.build()
         self.assertEqual(packet['checks']['member_eligibility']['status'], 'pass')

@@ -240,11 +240,8 @@ class EligibilityWitnesses(ReviewBase):
                          'the arm rebuild admitted T3 while T1 and T2 are both provisional')
 
     def test_final_sources_must_prove_a_completed_harvest(self):
-        # F4: stale PILOT/exclusions plus a running desk must not be called final.
-        # REWRITTEN (both R17 delta seats ruled the original WRONG; coordinator 2026-11-08): the
-        # original C1 had no light triage, so it had neither final nor provisional evidence and C2
-        # correctly refused; it also demanded the series binder accept an unsafe C3. Honest variant:
-        # C1 carries its light triage, releases C2, and C3 is refused by the arm rebuild AND the binder.
+        # The light triage supplies provisional counts. The arm refuses the stale final source set,
+        # and both the arm and series binder refuse C3 when C1 still has no final adjudication.
         from scripts import align_v4_next_arm_packet as builder
         from scripts import align_v4_series as series
         manifest = self.root / series.MANIFEST
@@ -267,7 +264,8 @@ class EligibilityWitnesses(ReviewBase):
         c1.series_commit = c1.commit()
         first = c1.build()
         self.assertIs(series.bind_packet(self.root, 'C2', first, authenticated_by_rebuild=True), first)
-        self.assertTrue(evaluate(c1, first)['admitted'])
+        self.assertIn('no completed harvest', first['checks']['full_desk_gate']['basis'])
+        self.assertFalse(evaluate(c1, first)['admitted'])
         c2 = Scenario(self.root, 'C2', previous=c1)
         c2.next_plan['window'] = 'C3'
         c2.finish()
@@ -374,10 +372,37 @@ class ThermalWitnesses(unittest.TestCase):
                     self.assertEqual(lt.thermal_escalation(a), lt.thermal_escalation(b))
                     self.assertEqual(lt.u_checks(a), lt.u_checks(b))
 
-    def test_inconclusive_thermal_must_not_be_reported_as_pass(self):
-        # F6: the arm correctly rejects this; the CLI's status currently says pass.
-        thermal = {'model_windows': {'tiny/C1': {f'U{k}': {'status': 'inconclusive'} for k in (1, 2, 3)}}}
-        self.assertNotEqual(lt.thermal_escalation(thermal)['status'], 'pass')
+    def test_light_status_reads_u1_u3_as_the_arm_does(self):
+        """F6: the light triage's status must say what the arm decides.
+
+        Formerly ``test_inconclusive_thermal_must_not_be_reported_as_pass`` (HARVEST-OFF-MERGED.md, F6), written when an
+        INCONCLUSIVE owed the ladder. The arm reads U1-U3 FAIL-only under RL-20 V4-05 ("An INCONCLUSIVE U1, U2 or U3 uses
+        its slot, enters the pool and triggers nothing"), so the light status now does too (PR #1039 round 3, Sol LOW-5).
+        """
+        from scripts import align_v4_next_arm_packet as builder
+        inconclusive = {'model_windows': {'tiny/C1': {f'U{k}': {'status': 'inconclusive'} for k in (1, 2, 3)}}}
+        for k in (1, 2, 3):
+            failed = deepcopy(inconclusive)
+            failed['model_windows']['tiny/C1'][f'U{k}'] = {'status': 'fail'}
+            with self.subTest(fail=f'U{k}'):
+                self.assertTrue(builder.u1_u3_fail(failed['model_windows']['tiny/C1']))
+                self.assertEqual(lt.thermal_escalation(failed)['status'], 'fail')
+                self.assertTrue(lt.thermal_escalation(failed)['escalation_required'])
+                self.assertEqual(lt.thermal_escalation(failed, ladder_recorded=True)['status'], 'pass')
+        self.assertFalse(builder.u1_u3_fail(inconclusive['model_windows']['tiny/C1']))
+        light = lt.thermal_escalation(inconclusive)
+        self.assertEqual((light['status'], light['escalation_required'], light['failed_model_windows']),
+                         ('pass', False, []))
+        self.assertEqual(light['non_pass_model_windows'], ['tiny/C1'])        # disclosed, gating nothing
+
+    def test_light_status_refuses_outside_the_u1_u3_verdict_domain(self):
+        report = {'model_windows': {'tiny/C1': {f'U{k}': {'status': 'pass'} for k in (1, 2, 3)}}}
+        for k in (1, 2, 3):
+            for status in ('unknown', None, True):
+                with self.subTest(check=k, verdict=status), self.assertRaisesRegex(ValueError, 'U1-U3 unevaluated'):
+                    invalid = deepcopy(report)
+                    invalid['model_windows']['tiny/C1'][f'U{k}']['status'] = status
+                    lt.thermal_escalation(invalid, ladder_recorded=True)
 
 
 class DwellWitnesses(ReviewBase):
