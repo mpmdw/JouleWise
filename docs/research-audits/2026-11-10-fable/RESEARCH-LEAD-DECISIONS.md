@@ -31680,3 +31680,123 @@ RL-247's Friday 11 December deliverable is step 7, the merge of PR #983 into `op
 | Thu 10 | BYTES s12 pass 2 (03:50), s11 pass 2 (about 12:33); N1 queue expires 11:00 | W1 steps 5 and 6; Mythos cold pass on WP7 and WP8 |
 | Fri 11 | BYTES s10 pass 2 (03:50), desk done about 13:00; cutoff 16:00 | W1 step 7 merge |
 | After Fri 16:00 | WP7 install in one gap; the lease drill in another; kit 35 in what remains; W1 hardware from Sat 12 if steps 5 to 7 are done | Paper 1 to its 14 December cutoff |
+
+# RL-253 (Mythos 5.2, research lead). N1 A4 (ruled 2026-12-07 10:10 PST): keep the registered order and command the gap with a fence-anchored deadline, a 20 ms lead and a second wait; a fresh fourth S0 under A4, not the §10 retry; no bar moves; the expiry of Thu 10 Dec 11:00 stands.
+
+RULING: other — keep the registered order (fence, idle, then decode preparation) and command the gap instead of the sleep: idle until 20 ms before the fence-anchored deadline, let the stock generator prepare the first decode step, wait again to the same deadline, stamp `decode_submit`; A, B, C's calibration and D are refused.
+
+Mythos 5.2, research lead, 2026-12-07 10:10 PST. Seat `dispatch-1207/mythos-n1-gap-ruling`. It is a code fix carried by a dated amendment (A4). The registration file, the frozen analysis, the schema, every bar and the `decode_submit` witness stay as they are.
+
+## Spec for Sol (paste as is)
+
+**Task.** At pin `1b958d692` the sync1000 arm commands the sleep and then lets mlx-lm build the first decode step before `decode_submit` is stamped. The registered gap (`decode_submit` minus `prefill_complete`) is therefore 1000 ms plus post-idle host time. Change the arm so that it commands the gap. Branch `fix/2026-12-07-n1-sync1000`, draft PR against main, your earlier brief's blinding, trailer and PR rules unchanged.
+
+**Change 1, `joulewise/adapters/n1_timing.py`, `SynchronizedSampler`.**
+- Add `GAP_PREP_LEAD_MS = 20`.
+- First callback: unchanged up to and including the `prefill_complete` witness. Then compute the deadline once, `completed.monotonic_after_s + gap_ms / 1000`, and keep it on the instance. When `gap_ms` is non-zero, `sleep_until(clock, deadline - 0.020)`. Then emit `gap_idle_end` (metadata `gap_ms`, `prep_lead_ms`). This witness replaces `gap_end`; do not reuse that name.
+- Second callback: the token line stays first. When `gap_ms` is non-zero, take one stamp and emit `decode_ready` with `remaining_ms = (deadline - stamp.monotonic_after_s) * 1000` (negative when preparation overran the lead), then `sleep_until(clock, deadline)`. Then emit `decode_submit` exactly as today: same name, same `decode_submissions_before_fence`, and no statement between the wait's return and its stamp.
+- The deadline is never recomputed. An overrun is not corrected, skipped or retried: `sleep_until` returns at once, the run's gap is 980 ms plus its preparation time, and the existing bars decide.
+- sync0 makes no wait and emits no `decode_ready`. Its call sequence is the pin's, apart from the renamed witness. The native arm is untouched. `sleep_until`, the timer and `critical_timer_check` are untouched. No spin, no polling, no measured or calibrated value feeds any wait.
+
+**Change 2, `joulewise/adapters/n1_mlx.py`, `_GenerationSubmissions.async_eval`.** After the real `async_eval` returns, if `decode_submit` is in the timing map and `decode_submitted` is not, add a `decode_submitted` witness stamped after the return. The submission count logic is untouched. This is the post-submission bound for both sync arms.
+
+**Change 3, structural export only.**
+- `scripts/n1_leg_runtime.py`, `timing_row`: add `decode_prep_remaining_ms` (from `decode_ready`, null when absent) and `submit_call_ms` (`decode_submitted` minus `decode_submit`, monotonic, null when absent).
+- `scripts/cadence_legs_runner.py`, `write_n1_smoke`: copy both values into each run's entry. Add no boolean and no bar. `sync1000_gap_pass` and the four summary booleans keep their code.
+
+**Do not touch.** `docs/registrations/*`, `joulewise/n1_edge_analysis.py`, the schema, the rows contract, the inputs manifest, the configs, kits, freeze, queue, or any bar. Four frozen-map files change and no others. If a fifth must change, stop with NEEDS_SPEC.
+
+**Tests (injected clock, in `tests/test_n1_edge_harness.py`).**
+1. For preparation times 0, 8, 12 and 19.9 ms on a fake clock, `decode_submit` minus `prefill_complete` is exactly 1000 ms, the first wait targets fence + 980 ms, and `remaining_ms` equals 20 minus the preparation time.
+2. For 22 ms and 30 ms the gap is 1002 and 1010 ms, `remaining_ms` is negative, the second wait requests no sleep, and the 30 ms case fails `sync1000_gap_pass`.
+3. Latency placed before the fence returns leaves the gap at 1000 ms.
+4. sync0 requests no sleep and emits `prefill_submit`, `prefill_fence_enter`, `prefill_complete`, `gap_idle_end`, `decode_submit` in that order. The native arm constructs no `SynchronizedSampler`.
+5. `decode_submitted` is stamped once, after the first `async_eval` that follows `decode_submit`, and the pre-fence submission count is unchanged by it.
+6. A bundle written by the new sampler passes the frozen reader's sync binding (no `n1.stamp_bundle_mismatch`, no `n1.clock_delta_mismatch`), and the registered gate, run as `python -m joulewise.n1_edge_analysis --smoke … --smoke-kit … --production-root …` on a synthetic S0 from the new writers, returns GO. The same span with one sync1000 leg at 30 ms preparation returns `smoke_no_go`.
+7. Pin the literal: a lead of 10 or 40 must fail a test.
+8. One real-clock test under 15 s for CI: four sync1000 requests with 8 ms of busy host work between the callbacks, every gap within 1000 ± 1 ms.
+
+**Air rehearsal, recorded in the run report** (real `SystemClock`, critical timer, thread QoS read back as `0x15`, at least five requests per row, new head and pin `1b958d692` side by side):
+
+| Row | Injected | New head must show | Pin must show |
+|---|---|---|---|
+| R0 | nothing | gap 1000 ± 1 ms | gap 1000 ± 1 ms |
+| R1 | 12 ms before the fence returns | gap 1000 ± 1 ms | gap 1000 ± 1 ms |
+| R2 | 2, 8, 12 ms and seeded 2–12 ms jitter of busy host work between the callbacks | every gap 1000 ± 1 ms, `remaining_ms` positive | 8 and 12 ms: every gap misses the bar |
+| R3 | 22 ms and 30 ms between the callbacks | about 1002 ms inside the bar with a negative `remaining_ms`; about 1010 ms, every gap misses | not needed |
+| R4 | 6 ms and 12 ms inside the generator's `async_eval`, after the stamp | gap 1000 ± 1 ms and `submit_call_ms` about 6 and 12 | same |
+| R5 | none; real mlx and mlx-lm 0.31.3 `generate_step`, random-weight Qwen3-shaped model with 28 and with 36 layers, no weights, no meter | gap 1000 ± 1 ms; token ids and the order of `eval`, `synchronize`, `async_eval`, `clear_cache` calls identical to the pin's, in sync0 and sync1000; zero pre-fence decode submissions; print `remaining_ms` and `submit_call_ms` ranges | sync0 and sync1000 gaps printed |
+
+My seat probes for R2 to R5 are in `/Volumes/JW-EXT/scratch/dispatch-1207/mythos-n1-gap-ruling/tmp/probe/` (`realmlx_gap.py`, `inject_and_parity.py`, outputs `run1.json`, `run2.json`). They run with `/Volumes/JW-EXT/scratch/d-w1-candidate-rehearsal-b/prequal-venv/bin/python`. Use them as a starting point, not as your evidence.
+
+**PR body.** Root cause with file and line. The R table. One sentence per arm on what changed. State that the frozen analysis file and the registration are byte-identical, the rows schema is unchanged, `decode_submit` keeps its name, its place in the call sequence and its metadata, one witness is renamed and two are added. Do not call the change analysis-neutral without that list.
+
+**Stop with NEEDS_SPEC if** parity in R5 fails, the frozen reader or gate refuses the new witnesses, the real-MLX gap on the Air falls outside 1000 ± 1 ms, or the fix needs a file outside the four named.
+
+## The three questions
+
+**1. May the S0 retry be issued under S-4's cause-named disposition? No.** Registration §10 gives one retry "after a dated lead disposition of an operational fault, using the same pin, kit and gates". This cause is a code defect, it is systematic (four of four legs, 1.1 ms spread, item 773), and the same pin would fail again. S-4 kept that retry behind a named cause; it did not turn a needed change into a retry. What may be issued is a fresh S0 under amendment A4, on §10's next sentence ("a needed change goes back to the lead for a prospective amendment before counted data"), as A2 and A3 did. A4's dated text names the cause, which is what S-4 asks of any further N1 smoke. The §10 retry stays unused and attaches to the A4 pin, for an operational fault only. The rest of S-4 stands: the Thursday 11:00 expiry is not extended and no predicate is loosened.
+
+For this ruling I confirm one reading in A2 and A3, that a code-defect NO-GO is §10's "needed change" and not the retry. The rest of A1 to A3 is still owed to tonight's batch.
+
+**2. What must the Air rehearsal show before issue?** Three things.
+- Sol's R0 to R5 above, all as stated.
+- Two whole-item drives on the real clock, under A3 condition 4's terms and stand-ins, with one change to the stand-in: it must carry post-idle host latency. After any idle of 0.5 s or more, the first decode-step preparation costs 8 ms of busy host time and the first `async_eval` costs 6 ms; without an idle they cost 1 ms and 2 ms. The S0 item at the A4 pin must give `S0_GO`. Item 769 at `1b958d692` with the same stand-in must give `S0_NO_GO` with `sync1000_gap_pass` the only false boolean. A3's rehearsal passed this bar because its stand-in had no host latency after the wait. Without the failing control, the passing drive shows nothing.
+- The Opus review of the PR reruns R2, R3 and R5 itself.
+
+The Air cannot show the MBP's post-idle time. My real-MLX runs on the Air gave 1.5–2.8 ms where the MBP gave 6.3–7.5 ms. S0 is the test of that. The margin is stated below.
+
+**3. Is a fourth S0 attempt allowed? Yes, as a fresh smoke under A4, not as the retry.** §10 sets no count on amended smokes. It requires each needed change to be a prospective amendment before counted data that names what the smoke showed. No counted span has armed (item 773: S1 unarmed). Attempts one to three stay preserved and nothing from them is reused. I do not authorize a fifth here. If the fourth is NO-GO for anything but an operational fault, it comes back to me before any build starts. No bar moves at any attempt.
+
+## Why this and not A to D
+
+**What the registration asks of the gap** (procedure text only, numerals masked). §3.1 defines sync1000 as sync0's barrier, "then a monotonic sleep with no GPU work, then the first decode-step submission at t_r", with the gap "commanded". §6.2 makes the gap [t_d, t_r] a quiet side. §6.3 builds T, the gapped prefill estimate, by applying the quiet rule at t_d, and E1, the primary contrast, is native A minus sync1000 T. The same section names its blind spot: a post-fence tail inside the record that straddles t_d cannot be seen or removed. So the fence end of the gap carries the primary estimate. The decode end carries the E2 and E6 inputs (§5.1 item 9) and one second-order input to E1: §6.5's three-record variant takes its quiet level from the median of the last three whole gap records.
+
+**What the public record shows.** Item 773 gives sync1000 gaps of 1006.33–1007.47 ms and sync0 gaps of 0.65–1.18 ms on the same path, with phase waits 0.19–0.29 ms late on the same timer. The path from the fence to `decode_submit` therefore costs about 1 ms when the host is warm and 6 to 7 ms after a one-second idle. It is a post-idle slowdown, not a fixed preparation cost. Item 766 agrees: 1012.1–1014.3 ms with a 7.1 ms sleep overshoot leaves the same 5 to 7 ms.
+
+**A is refused.** It moves the generator's first-token `async_eval` and the decode graph build to the instant after the fence, in every sync1000 run. That is the post-fence tail §6.3 names, placed at the one edge E1 uses, with a known sign: T rises by that work's energy. On the Air with real MLX the work occupied 0.7–1.6 ms directly after t_d. It also reverses the registered order (sleep, then decode-step work).
+
+**B is refused.** Its premise is that preparation is a one-off cost a warm-up can pay. Every request already has a warm-up, and sync0 shows the preparation costs about 1 ms. The cost comes from the idle. Nothing done before prefill removes it, and B's early sampler has A's defect.
+
+**C's ordering is adopted; its calibration is refused.** Work at the gap's end is the registered order and what all three smokes ran. A measured per-run correction is a feedback from a timing value into the commanded sleep. A warm measurement mispredicts the post-idle cost sixfold, and a post-idle one needs its own idle. A fixed lead and a second wait to the same deadline reach the deadline with no measurement.
+
+**D is refused.** Changing the bar costs the same as the code fix: the 5 ms literal is in the frozen gate, so the pin, kits, freeze and S0 all move either way. It would loosen a registered bar after three misses, against A3 ruling 1 and S-4. Retiring N1 is not warranted while a fix exists that changes no bar, stamp or estimator and the clock still fits.
+
+**What the ruled design changes physically.** Against the A3 pin, the first wake comes 20 ms earlier, the same stock preparation follows it, and one more blocking wait ends at the deadline. Everything from prefill start to fence + 980 ms is the pin's behaviour. Preparation still sits at the gap's decode end, where the quiet rule assigns its energy to the decode window. It now sits up to 20 ms before t_r instead of directly before it. In a minority of runs (roughly the lead over one record width, where the pin had roughly a third of that) the preparation falls in the last whole gap record instead of the record that straddles t_r. That record feeds the E2 and E6 inputs and one of the three records behind §6.5's median. The base quiet level at t_d, which is the first whole gap record, is untouched. The thread wakes twice in the gap instead of once. A3 refused a design that woke it tens of times; this adds one.
+
+**The design does not depend on the unverified split.** Sol could not show whether the MBP's excess sits before or after the timer fired. If it is host work, the lead absorbs it. If it were lateness of the long wait, the short final wait still ends at the deadline. No custody read is needed.
+
+**Margin.** The largest post-idle preparation the public record implies is 7.5 ms. The lead is 20 ms. A run misses the smoke bar only above 25 ms and the counted bar only above 40 ms.
+
+## What the stamp is, and one disclosure A4 owes
+
+`decode_submit` is a host stamp taken just before the generator calls `async_eval` for the first decode step. It has been a pre-submission bound at every pin (the code says so at `n1_timing.py:220`). My real-MLX runs on the Air show the call that follows is not instant:
+
+| Air, real mlx-lm 0.31.3, random weights, 5 requests each | Gap, 28 / 36 layers (ms) | `decode_submit` to the call's return (ms) |
+|---|---|---|
+| Pin, sync0 | 0.52–0.60 / 0.76–0.88 | 1.4–1.5 / 2.9–3.4 |
+| Pin, sync1000 | 1001.55–1002.80 / 1001.99–1002.09 | 3.5–5.5 / 5.0–5.6 |
+| Split wait, 20 ms lead | 1000.07–1000.08 / 1000.08–1000.18 | 4.0–4.6 / 8.8–10.0 |
+| A's ordering | 1000.07–1000.10 / 1000.13–1000.15 | 3.8–4.5 / 8.8–9.6 |
+
+Any design that waits and then stamps puts the stamp on the deadline while the submission call still runs for several milliseconds after a wake. On the Air the call returned within about 2 ms of the same instant under the pin and under the split wait (1005.1–1008.1 ms against 1004.0–1010.2 ms after the fence). So the fix makes the harness command the registered stamp correctly; it does not bring the device's start closer to 1000 ms, and nobody should write that it does. This is why Change 2 exists. A4 states that t_r is a pre-submission host bound and that the post-submission bound is recorded. S0's Check relays the ranges of `decode_prep_remaining_ms` and `submit_call_ms` by arm from `n1-smoke-checks.json`, the file items 757, 766 and 773 already disclose. They carry no bar. The estimators are indifferent at this scale: E1 does not use t_r, and the counted bar is 1000 ± 20 ms (item 773).
+
+Stand-in table for the ruled design (real clock, four requests per row): preparation of 0, 8, 12 ms and 2–12 ms jitter gave 1000.07–1000.16 ms; 12 ms before the fence gave 1000.07–1000.12; 22 ms gave 1002.24–1002.33 with `remaining_ms` −2.2; 30 ms gave 1010.21–1010.26, four misses of four; 6 ms after the stamp left the gap at 1000.09–1000.14 with the call returning at 1006.1–1006.2. The pin under 8 ms gave 1008.2, four of four missed. Token ids and the order of device calls were identical between the pin's sampler and the split wait in both sync arms.
+
+## For the lead: what A4 holds
+
+1. What the smoke showed, from item 773's public text, including the sync0 figure.
+2. The ruling above, with the lead of 20 ms. The bars stay as registered and none is derived anew.
+3. The one departure from §3.1's letter: a single 1,000 ms sleep becomes two blocking waits that end 1,000 ms after t_d, with the stock decode-step preparation between them in the last 20 ms. No model step is submitted before t_r. Wherever the sync1000 arm is described in print, add: "The gap runs from the fence return to the host's submission call; the host prepared the first decode step during the gap's last 20 ms."
+4. The third attempt is a preserved NO-GO, a needed change and not the retry. Its files stay where they are.
+5. The pin moves to the PR's merge. `analysis_commit` moves with it, for A3 ruling 3's reason (`joulewise/` changes). The freeze, five kits and queue are regenerated in a new root.
+6. Conditions for issue: the rehearsal of question 2, CI green on the head, A3 conditions 3 and 5 unchanged, and the Check's two relayed ranges.
+7. Schedule under S-3 and S-4: the fresh S0 takes the next lawful band outside an armed BYTES fence. I did not re-run the planner.
+
+## Standing, blind status, not checked
+
+- **Standing.** S-4 is my own ruling of 6 December and I read it here. Sol (GPT) wrote the diagnosis. A1 to A3 are the Opus lead's and await my batch. Fable 5.2 and Mythos 5.2 are one model.
+- **Read.** The four N1 files at `614fbbc6c` in Sol's worktree, Sol's run report and seat files, amendments A1 to A3, items 766, 769 and 773 of RUN_STATE on main at `614fbbc6c`, and S-1 to S-4. Registration §1 to §6, §9, §10 and §12 with numerals masked, apart from section, ruling, PR, date and version identifiers. Main and the audit branch (`0059438a2`, RL-248) had not moved at 10:06.
+- **Blind status.** No custody, energy, power, meter or result file opened. In the frozen analysis's code I displayed the run-level gap check and the smoke gate. That shows the two gap tolerances, both public in item 773, and the smoke's start-spread constant, the structural constant item 771 disclosed for another seat. I displayed no estimand threshold.
+- **Ran.** Two probes on the Air's GPU, about two minutes in all, random weights, no repository write. The seat is under a utility QoS clamp with the thread raised to `0x15`; its timings are harsher than a leg's.
+- **Not checked.** The MBP's split between timer and host time. The two smoke pairs' models. Whether Sol's sandbox can read my probe directory. The planner and band arithmetic. Change 3's two fields against any closed sidecar schema, which test 6 settles. A1 to A3 beyond the one reading confirmed above.
