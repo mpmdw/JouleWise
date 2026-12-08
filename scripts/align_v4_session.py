@@ -1037,7 +1037,8 @@ def powermode_desk_check(*, state, members, runs_root, kit_path, window_harvest_
         print(f'{km003c.LABEL} window fit flags (RL-163 section 3): ' + ', '.join(codes))
     if sealed_scope in ('C', 'T'):
         dc = v4_desk_seal.seal_dc(dc, plan['members'])
-    for rid, row in dc['members'].items():
+    shown = v4_desk_seal.dc_display(dc, plan['members'], sealed_scope)
+    for rid, row in shown['members'].items():
         if row.get('sealed'):
             print(f'{rid} {km003c.LABEL}: ' + json.dumps({k: row[k] for k in
                   ('status', 'sealed', 'sealed_sha256', 'sealed_hmac_sha256', 'flags') if k in row}, sort_keys=True))

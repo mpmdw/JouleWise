@@ -62,10 +62,8 @@ GUARD_SCHEMA = 'joulewise.align_v4.desk_release_guard.v1'
 GPU = 'powermetrics:gpu_power'
 
 # RESEARCH-LEAD SWITCH, ruled ON (RL-149 section 3(a)): "W1_WITHHOLD_SABOTAGE_GPU_AND_OUTCOMES = True".
-# Every non-benign W1 member (ordinals 2, 3, 6, 9, 11, 13, 14, 16 of the frozen roster) gets the C/T member
-# allowlist: GPU-rail energy, residual/transfer/tamper scores, task outcomes, tool structure, battery and
-# non-GPU rails are withheld, except through W1_EXCEPTIONS. False keeps only the MED-4 minimum
-# (battery_discharge and non-GPU rails of non-benign members) and is not the ruled setting.
+# Registered W1 window prints use this switch. The pre-release public member projections
+# use the C/T allowlists for every W1 member.
 W1_WITHHOLD_SABOTAGE_GPU_AND_OUTCOMES = True
 
 # RL-149 section 3(a): "the registered W1 outputs that need a non-benign member's value ... are computed in
@@ -586,6 +584,11 @@ def seal_dc(dc, plan_members):
     return out
 
 
+def dc_display(dc, plan_members, scope):
+    """Seal W1's displayed DC rows while preserving the desk's report."""
+    return seal_dc(dc, plan_members) if scope == 'W1' else dc
+
+
 def seal_balance(report):
     """C/T: R22-3's exposure is member time (B7 time baseline); the report is withheld, members counted."""
     if not isinstance(report, dict):
@@ -600,19 +603,26 @@ def balance_lines(report):
             f"members={(report.get('pooled') or {}).get('members')} (print only)"]
 
 
-def _seal_thermal_member(record):
+def _seal_thermal_member(record, *, w1=False):
     view = {k: record[k] for k in THERMAL_MEMBER_ALLOWLIST if k in record}
     view['flags'] = _codes(record.get('flags'))                # Sol F3: allowlisted codes only
     if 'calibration_exclusions' in view:                     # RL-151 C1(a): codes only, no suffix text
         view['calibration_exclusions'] = _strip(view['calibration_exclusions'])
     if 'coverage' in view:                                   # Sol F2: verdicts only
         view['coverage'] = coverage_verdicts(view['coverage'])
+    if w1:
+        gap, period = view.get('pm_max_gap_s'), view.get('pm_period_s')
+        if not (_finite(gap) and _finite(period) and gap <= max(1, 5 * period)):
+            view.pop('pm_max_gap_s', None)
+            if _finite(gap):
+                view['pm_max_gap_s_withheld'] = withheld(gap)
     if 'tokens' in record:
         # Sol F6: a keyed commitment (equal digests iff equal tokens within one desk's key), so a candidate
         # dictionary cannot identify the tokens without the withheld key.
         view['tokens'] = None if record['tokens'] is None else 'hmac:' + keyed_digest(record['tokens'])
     view['withheld'] = withheld({k: v for k, v in record.items()
-                                 if k not in view or k in ('flags', 'tokens', 'calibration_exclusions', 'coverage')})
+                                 if k not in view or k in ('flags', 'tokens', 'calibration_exclusions', 'coverage')
+                                 or (w1 and k == 'pm_max_gap_s_withheld')})
     return view
 
 
@@ -626,63 +636,67 @@ def _seal_model_window(result):
     return view
 
 
-def seal_thermal(thermal, run_ids=None):
-    """Thermal desk section: U statuses and the allowlisted member fields; ``run_ids`` None = every member."""
+def _seal_w1_model_window(result):
+    view = _seal_model_window(result)
+    if 'U1' in view:
+        view['U1']['withheld'] = withheld(result['U1'])
+    if 'U2' in view and 'g0_slow_range_c' in result['U2']:
+        view['U2']['g0_slow_range_c'] = result['U2']['g0_slow_range_c']
+    if 'U3' in view and 'pairs' in view['U3']:
+        keep = (*U3_PAIR_KEEP, 'delta_j', 'margin_j')
+        view['U3']['pairs'] = [{k: p[k] for k in keep if k in p}
+                               for p in result['U3']['pairs'] if isinstance(p, dict)]
+    for key in ('U4', 'U5', 'U6'):
+        if key in view and 'reason' in result[key]:
+            view[key]['reason'] = result[key]['reason']
+    return view
+
+
+def seal_thermal(thermal, nonbenign=None):
+    """Seal the thermal section. W1 also carries its registered outputs and benign window counts."""
     if not isinstance(thermal, dict):
         return thermal
+    w1 = nonbenign is not None
     out = {'schema': thermal.get('schema')}
-    if run_ids is None:
-        out['model_windows'] = {k: _seal_model_window(v) for k, v in (thermal.get('model_windows') or {}).items()}
+    window_view = _seal_w1_model_window if w1 else _seal_model_window
+    out['model_windows'] = {k: window_view(v) for k, v in (thermal.get('model_windows') or {}).items()}
+    rows = thermal.get('members') or ()
+    out['members'] = [_seal_thermal_member(r, w1=w1) for r in rows]
+    if w1:
+        out['carve_out_flag_counts'] = _benign_counts(r.get('flags') for r in rows if r.get('id') not in nonbenign)
     else:
-        # W1: the U results print as registered, except U1's counts over all members (turn admissions,
-        # G1/H and G0 timeouts, thermally excluded members): with the benign rows printed whole they give the
-        # non-benign members' counts by subtraction (RL-151 section 4 C2). U1 prints its verdict.
-        out['model_windows'] = {k: ({**v, 'U1': {'status': (v.get('U1') or {}).get('status'),
-                                                 'withheld': withheld(v.get('U1'))}} if isinstance(v, dict) and 'U1' in v else v)
-                                for k, v in (thermal.get('model_windows') or {}).items()}
-    out['members'] = [_seal_thermal_member(r) if (run_ids is None or r.get('id') in run_ids) else
-                      rebased(r, r.get('start_ns') if isinstance(r.get('start_ns'), int) else None)   # F3 (W1 benign)
-                      for r in thermal.get('members') or ()]
-    out['carve_out_flag_counts'] = (carve_out_counts(r.get('flags') for r in thermal.get('members') or ())
-                                    if run_ids is None else _benign_counts(
-                                        r.get('flags') for r in thermal.get('members') or () if r.get('id') not in run_ids))
+        out['carve_out_flag_counts'] = carve_out_counts(r.get('flags') for r in rows)
     rest = {k: v for k, v in thermal.items() if k not in ('schema', 'model_windows', 'members')}
     tools = rest.get('tool_call_flags')
-    if run_ids is None:
-        if isinstance(tools, dict):
+    if isinstance(tools, dict):
+        if w1:
+            benign = [r for r in tools.get('members') or () if r.get('id') not in nonbenign]
+            keys = {k for r in tools.get('members') or () for k in r if k not in ('id', 'model')}
+            keys.update(tools.get('turn_totals') or ())
+            out['tool_call_flags'] = {'population': 'benign', 'turn_totals': {
+                k: sum(len(r.get(k) or ()) for r in benign) for k in sorted(keys)}, 'withheld': withheld(tools)}
+        else:
             out['tool_call_flags'] = {'turn_totals': tools.get('turn_totals'), 'withheld': withheld(tools)}
-        out['withheld'] = withheld(rest)
-    else:
-        # W1: the deciding contrast is in RL-149's exception class and prints as registered (W1_EXCEPTIONS).
-        for key, value in rest.items():
-            if key == 'tool_call_flags' and isinstance(value, dict):
-                value = seal_w1_tool_table(value, run_ids)
-            out[key] = value
+    if w1 and 'deciding_experiment' in rest:
+        out['deciding_experiment'] = rest['deciding_experiment']
+    out['withheld'] = withheld(rest)
     return out
 
 
-def seal_w1_tool_table(table, run_ids):
-    """PR #774 Sol F4 (lead disposition): W1's tool-call table prints the benign rows and turn totals over the
-    benign rows only, labelled ``population: benign``. The non-benign rows and their aggregate are one withheld
-    digest; no per-row placeholder is left, since a row exists only for a member that carried a flag."""
-    rows = list(table.get('members') or ())
-    benign = [r for r in rows if r.get('id') not in run_ids]
-    keys = sorted({k for r in rows for k in r if k not in ('id', 'model')} | set(table.get('turn_totals') or {}))
-    out = {k: v for k, v in table.items() if k not in ('members', 'turn_totals')}
-    out.update(members=benign, population='benign',
-               turn_totals={k: sum(len(r.get(k) or ()) for r in benign) for k in keys},
-               withheld_non_benign=withheld([r for r in rows if r.get('id') in run_ids]))
-    return out
-
-
-def seal_registration_diagnostics(diag):
+def seal_registration_diagnostics(diag, nonbenign=None):
     if not isinstance(diag, dict):
         return diag
     out = {}
     windows = diag.get('battery_windows')
     if isinstance(windows, dict):
-        out['battery_windows'] = {k: {**{f: row[f] for f in BATTERY_WINDOW_KEEP if f in row}, 'withheld': withheld(row)}
-                                  for k, row in windows.items()}
+        battery_fields = BATTERY_WINDOW_KEEP
+        if nonbenign is not None:
+            battery_fields += ('assist_population', 'count_population', 'counts_all_members')
+        out['battery_windows'] = {}
+        for key, row in windows.items():
+            shown = benign_assist_counts(row, nonbenign) if nonbenign is not None else row
+            out['battery_windows'][key] = {**{f: shown[f] for f in battery_fields if f in shown},
+                                           'withheld': withheld(row)}
     cohort = diag.get('d_cohort')
     if isinstance(cohort, dict):
         out['d_cohort'] = {'instrument_ok': cohort.get('instrument_ok'), 'withheld': withheld(cohort)}
@@ -699,35 +713,26 @@ def seal_registration_diagnostics(diag):
     return out
 
 
-def _seal_x2(report, run_ids=None):
-    """R10 X2 report: counts and rate kept; per row the G0 outcome only (``run_ids`` None = every row)."""
+def _seal_x2(report, nonbenign=None):
+    """Keep the registered G0 outcome and the window's original population."""
     if not isinstance(report, dict):
         return report
     rows = report.get('members') or ()
-    # C/T: X2_KEEP only. W1 (``run_ids`` = its non-benign members): the R10 count and rate are over the BENIGN
-    # D members only and labelled so (RL-151 section 4 C2: over all six D members they give the non-benign G1
-    # timeouts by subtraction); the RL-149 section 1.5 tripwire is evaluated in memory over all six.
-    if run_ids is None:
-        out = {k: report[k] for k in X2_KEEP if k in report}
-    else:
-        benign = [r for r in rows if r.get('run_id') not in run_ids]
-        x2_benign = sum(bool(r.get('x2')) for r in benign)
-        out = {k: report[k] for k in X2_KEEP if k in report}
-        out.update(x2_count=x2_benign, x2_rate=(x2_benign / len(benign)) if benign else None,
-                   g0_timeout_x2_count=sum(bool(r.get('g0_timeout_x2')) for r in benign),
+    out = {k: report[k] for k in X2_KEEP if k in report}
+    if nonbenign is not None:
+        benign = [r for r in rows if r.get('run_id') not in nonbenign]
+        out.update(g0_timeout_x2_count=sum(bool(r.get('g0_timeout_x2')) for r in benign),
                    pool='benign D members only (RL-151 section 4 C2)')
-    out['members'] = [{k: r[k] for k in X2_ROW_KEEP if k in r} if run_ids is None or r.get('run_id') in run_ids else r
-                      for r in rows]
+    out['members'] = [{k: r[k] for k in X2_ROW_KEEP if k in r} for r in rows]
     out['withheld'] = withheld(report)
     return out
 
 
-def seal_extra(extra, plan_members, scope, *, w1_withhold=None):
-    """The v4 extra report (``powermode_desk_check``) for ``scope``; also the light triage's record source."""
+def seal_extra(extra, plan_members, scope):
+    """Seal the v4 extra report used by the desk and the light triage."""
     if not isinstance(extra, dict):
         return extra
-    if scope == 'W1':
-        return _seal_extra_w1(extra, plan_members, W1_WITHHOLD_SABOTAGE_GPU_AND_OUTCOMES if w1_withhold is None else w1_withhold)
+    nonbenign = _nonbenign(plan_members) if scope == 'W1' else None
     out = {k: extra[k] for k in EXTRA_ALLOWLIST if k in extra}
     for key, value in extra.items():
         if key in out:
@@ -735,77 +740,24 @@ def seal_extra(extra, plan_members, scope, *, w1_withhold=None):
         if key == 'km003c':
             out[key] = seal_dc(value, plan_members)
         elif key == 'thermal':
-            out[key] = seal_thermal(value)
+            out[key] = seal_thermal(value, nonbenign)
         elif key == 'registration_diagnostics':
-            out[key] = seal_registration_diagnostics(value)
+            out[key] = seal_registration_diagnostics(value, nonbenign)
         elif key == 'balance_check':
             out[key] = value if isinstance(value, dict) and value.get('status') == WITHHELD else seal_balance(value)
         elif key == 'd_member_x2':
-            out[key] = _seal_x2(value)
+            out[key] = _seal_x2(value, nonbenign)
         else:
             out[key] = withheld(value)
     return out
 
 
-def _seal_extra_w1(extra, plan_members, withhold):
-    nonbenign = _nonbenign(plan_members)
-    benign_ordinals = {m.get('ordinal') for m in plan_members or () if m.get('run_id') not in nonbenign}
-    out = dict(extra)
-    if RL176 in extra:
-        out[RL176] = withheld(extra[RL176])
-    if withhold:
-        if isinstance(extra.get('balance_check'), dict) and extra['balance_check'].get('status') != WITHHELD:
-            out['balance_check'] = seal_balance(extra['balance_check'])
-        if isinstance(extra.get('d_member_x2'), dict):
-            out['d_member_x2'] = _seal_x2(extra['d_member_x2'], nonbenign)
-    if isinstance(extra.get('km003c'), dict):
-        # MED-4 already seals non-benign DC rows; re-apply so the guard never depends on the caller.
-        out['km003c'] = _seal_dc_rows(extra['km003c'], nonbenign)
-    thermal = extra.get('thermal')
-    if isinstance(thermal, dict):
-        if withhold:
-            out['thermal'] = seal_thermal(thermal, nonbenign)
-        else:
-            out['thermal'] = {**thermal, 'members': [
-                {**r, 'battery': withheld(r['battery'])} if r.get('id') in nonbenign and 'battery' in r else r
-                for r in thermal.get('members') or ()]}
-    diag = extra.get('registration_diagnostics')
-    if isinstance(diag, dict):
-        diag = dict(diag)
-        if isinstance(diag.get('battery_windows'), dict):
-            def battery_row(row):
-                if withhold:
-                    row = benign_assist_counts(row, nonbenign)
-                row = {**row, 'members': [withheld(m) if m.get('id') in nonbenign else m for m in row.get('members') or ()]}
-                sensitivity = row.get('no_assist_sensitivity')
-                if withhold and isinstance(sensitivity, dict):
-                    # Sol F5: the no-assist list would name which non-benign members were (not) assisted.
-                    row['no_assist_sensitivity'] = {**sensitivity, 'population': 'benign', 'member_ids': [
-                        i for i in sensitivity.get('member_ids') or () if i not in nonbenign], 'withheld': withheld(sensitivity)}
-                return row
-            diag['battery_windows'] = {k: battery_row(row) if isinstance(row, dict) else row
-                                       for k, row in diag['battery_windows'].items()}
-        if withhold and isinstance(diag.get('rebuilds'), list):
-            diag['rebuilds'] = [withheld(r) if r.get('id') in nonbenign else r for r in diag['rebuilds']]
-        sensitivity = diag.get('no_rebuild_sensitivity')
-        if withhold and isinstance(sensitivity, dict):
-            diag['no_rebuild_sensitivity'] = {**sensitivity, 'member_ids': [
-                i for i in sensitivity.get('member_ids') or () if i not in nonbenign], 'withheld': withheld(sensitivity)}
-        warm = diag.get('warm_reference')
-        if withhold and isinstance(warm, dict) and isinstance(warm.get('wait_against_ordinal'), list):
-            diag['warm_reference'] = {**warm, 'wait_against_ordinal': [
-                withheld(r) if r.get('ordinal') not in benign_ordinals else r for r in warm['wait_against_ordinal']]}
-        out['registration_diagnostics'] = diag
-    return out
-
-
 # --- PILOT ---------------------------------------------------------------------------------------
 
-def seal_pilot(pilot, plan_members, window_id_, *, scope=None, w1_withhold=None):
+def seal_pilot(pilot, plan_members, window_id_, *, scope=None):
     """The PILOT a C/T (or W1) desk may record and print before release (allowlist; fail closed)."""
     scope = scope or ('W1' if window_id_ == 'W1' else 'T' if str(window_id_).startswith('T') else 'C')
-    if scope == 'W1':
-        return _seal_pilot_w1(pilot, plan_members, W1_WITHHOLD_SABOTAGE_GPU_AND_OUTCOMES if w1_withhold is None else w1_withhold)
+    w1 = scope == 'W1'
     rows = {m.get('run_id'): m for m in plan_members or ()}
     out = {k: pilot[k] for k in TOP_ALLOWLIST if k in pilot}
     pooled = {'residual_analysis': pooled_residuals, 'raw_within_cell_energy_sd': pooled_raw,
@@ -816,7 +768,7 @@ def seal_pilot(pilot, plan_members, window_id_, *, scope=None, w1_withhold=None)
         if key == 'members':
             out[key] = [seal_member(m, rows.get(m.get('run_id'))) for m in value]
         elif key in pooled:
-            out[key] = _sealed_block(value, pooled[key](value))
+            out[key] = withheld(value) if w1 else _sealed_block(value, pooled[key](value))
         elif key == 'session_harvest_flags':
             out[key] = {'flag_codes': _session_codes(value), 'withheld': withheld(value)}
         elif key == 'extra_checks':
@@ -824,238 +776,16 @@ def seal_pilot(pilot, plan_members, window_id_, *, scope=None, w1_withhold=None)
         elif key == 'cross_pilot_token_identity' and value is None:
             out[key] = None
         elif key in ('episode_scope_alternative_eligible_members', 'episode_scope_alternative_ineligible_reasons'):
-            out[key] = _sealed_block(value, {'members': len(value or ())})
+            out[key] = withheld(value) if w1 else _sealed_block(value, {'members': len(value or ())})
         else:
             out[key] = withheld(value)
-    out['carve_out_flag_counts'] = carve_out_counts(_member_flags(m) for m in pilot.get('members') or ())
-    return out
-
-
-def _cells_of(members, run_ids):
-    from joulewise.align.apple.pilot_analysis import cell_key
-    return {cell_key(m) for m in members if m.get('run_id') in run_ids}
-
-
-def _in_cells(key, cells):
-    return any(key == c or key.startswith(c + '/configuration=') for c in cells)
-
-
-def _seal_pilot_w1(pilot, plan_members, withhold):
-    members = pilot.get('members') or []
-    nonbenign = _nonbenign(plan_members, members)
-    rows = {m.get('run_id'): m for m in plan_members or ()}
-    cells = _cells_of(members, nonbenign)
-    out = dict(pilot)
-    if RL176 in pilot:
-        out[RL176] = withheld(pilot[RL176])
-
-    def minimum(member):
-        member = dict(member)
-        if 'battery_discharge' in member:
-            member['battery_discharge'] = withheld(member['battery_discharge'])
-        summary = member.get('summary')
-        if isinstance(summary, dict) and isinstance(summary.get('energy'), dict):
-            other = {ch: v for ch, v in summary['energy'].items() if ch != GPU}
-            energy = {ch: v for ch, v in summary['energy'].items() if ch == GPU}
-            if other:
-                energy['non_gpu_rails'] = withheld(other)
-            member['summary'] = {**summary, 'energy': energy}
-        return member
-    out['members'] = [(seal_member(m, rows.get(m.get('run_id'))) if withhold else minimum(m))
-                      if m.get('run_id') in nonbenign else
-                      (rebased if withhold else (lambda x, _o: x))(       # F3: rebased to the member's own start
-                          {**m, 'harvest_flags': _untimed(m['harvest_flags'])} if isinstance(m.get('harvest_flags'), list) else m,
-                          member_origin(m))
-                      for m in members]
-    if 'session_harvest_flags' in pilot:
-        # PR #774 exec seat E1 (RL-163 section 2, the fifth source: code names only): the harvest's window-scoped
-        # flags carry per-member observations (stream_sizes names the longest and shortest member with its raw
-        # bytes; gaps outside members; RESTRICTED window flags). W1 seals them as C/T do.
-        value = pilot['session_harvest_flags']
-        out['session_harvest_flags'] = {'flag_codes': _session_codes(value), 'withheld': withheld(value)}
-    raw = pilot.get('raw_within_cell_energy_sd')
-    if isinstance(raw, dict):
-        out['raw_within_cell_energy_sd'] = {
-            key: ((withheld(cell) if withhold else {ch: (v if ch == GPU else withheld(v)) for ch, v in cell.items()})
-                  if _in_cells(key, cells) else cell) for key, cell in raw.items()}
-    spreads = pilot.get('repeat_energy_spread')
-    if isinstance(spreads, dict):
-        out['repeat_energy_spread'] = {
-            key: ([r if (not withhold and r.get('channel') == GPU) else withheld(r) for r in entries]
-                  if _in_cells(key, cells) else entries) for key, entries in spreads.items()}
-    if withhold and isinstance(pilot.get('residual_analysis'), list):
-        origins = {m.get('run_id'): member_origin(m) for m in members}
-        out['residual_analysis'] = [_seal_residual_rows(c, nonbenign, origins) for c in pilot['residual_analysis']]
-    if withhold and isinstance(pilot.get('I4_prime'), dict):
-        # Per-turn accounting and sampler rows give a member's turn count (episode length): status only.
-        def row(r):
-            return ({'run_id': r.get('run_id'), 'status': r.get('status'), 'withheld': withheld(r)}
-                    if isinstance(r, dict) and r.get('run_id') in nonbenign else r)
-        out['I4_prime'] = {cell: (withheld(value) if _in_cells(cell, cells) else
-                                  {**value, **{f: [row(r) for r in value.get(f) or ()]
-                                               for f in ('accounting', 'sampler_provenance') if isinstance(value.get(f), list)}})
-                           if isinstance(value, dict) else value for cell, value in pilot['I4_prime'].items()}
-    identity = pilot.get('repeat_token_identity')
-    if withhold and isinstance(identity, dict):
-        # RL-152 section 3.2: a cell holding a non-benign member is one pooled figure over it: withheld.
-        out['repeat_token_identity'] = {cell: (withheld(v) if _in_cells(cell, cells) else v) for cell, v in identity.items()}
-    reasons = pilot.get('episode_scope_alternative_ineligible_reasons')
-    if withhold and isinstance(reasons, dict):
-        # Mythos N2: the alternative scope is not the eligibility in force, so its non-benign entries (carved and
-        # heat-ended reasons, and membership itself) are one digest; benign entries print.
-        out['episode_scope_alternative_ineligible_reasons'] = {rid: codes for rid, codes in reasons.items()
-                                                               if rid not in nonbenign}
-        out['episode_scope_alternative_ineligible_reasons_withheld_non_benign'] = withheld(
-            {rid: codes for rid, codes in reasons.items() if rid in nonbenign})
-    eligible = pilot.get('episode_scope_alternative_eligible_members')
-    if withhold and isinstance(eligible, list):
-        out['episode_scope_alternative_eligible_members'] = [i for i in eligible if i not in nonbenign]
-        out['episode_scope_alternative_eligible_members_withheld_non_benign'] = withheld(
-            [i for i in eligible if i in nonbenign])
-    comparison = pilot.get('cross_pilot_token_identity')
-    if withhold and isinstance(comparison, dict):
-        # Mythos N8: with --compare-session, non-benign rows give status, first divergent turn and turn count.
-        out['cross_pilot_token_identity'] = {
-            key: ([r for r in rows_ if isinstance(r, dict) and r.get('run_id') not in nonbenign]
-                  if isinstance(rows_, list) else withheld(rows_)) for key, rows_ in comparison.items()}
-        out['cross_pilot_token_identity_withheld_non_benign'] = withheld(
-            {key: [r for r in rows_ if not (isinstance(r, dict) and r.get('run_id') not in nonbenign)]
-             for key, rows_ in comparison.items() if isinstance(rows_, list)})
-    if withhold:
+    members = pilot.get('members') or ()
+    if w1:
+        nonbenign = _nonbenign(plan_members, members)
         out['carve_out_flag_counts'] = _benign_counts(_member_flags(m) for m in members if m.get('run_id') not in nonbenign)
-    if 'extra_checks' in pilot:
-        out['extra_checks'] = _seal_extra_w1(pilot['extra_checks'], plan_members, withhold)
+    else:
+        out['carve_out_flag_counts'] = carve_out_counts(_member_flags(m) for m in members)
     return out
-
-
-def _seal_residual_rows(configuration, run_ids, origins=None):
-    scopes = {}
-    for scope, block in (configuration.get('scopes') or {}).items():
-        block = dict(block)
-        # PR #774 Mythos N2: the scope's eligibility lists name which non-benign members a scope dropped (the
-        # carved and heat-ended bits); in W1 they list benign ids only, the rest one digest.
-        for key in ('eligible_members', 'representatives'):
-            if isinstance(block.get(key), list):
-                block[key + '_withheld_non_benign'] = withheld([i for i in block[key] if i in run_ids])
-                block[key] = [i for i in block[key] if i not in run_ids]
-        for label, convention in list(block.items()):
-            if not isinstance(convention, dict) or 'residuals' not in convention:
-                continue
-            convention = dict(convention)
-            # RL-152 section 3.2: the benign population is taken from the recorded residuals by run id, before
-            # the non-benign rows are replaced by their digests (not by relying on a digest lacking residual_j).
-            benign = [r for r in convention['residuals'] if isinstance(r, dict) and r.get('run_id') not in run_ids
-                      and _finite(r.get('residual_j'))]
-            # Mythos N2: one digest for the non-benign rows, not a per-row digest in roster order (whose position
-            # names the member); the same for the cross-pair scores. All-member trajectory counts are withheld.
-            residuals = convention['residuals']
-            convention['residuals'] = [rebased(r, (origins or {}).get(r.get('run_id')))     # F3: own origin
-                                       for r in residuals if isinstance(r, dict) and r.get('run_id') not in run_ids]
-            convention['residuals_withheld_non_benign'] = withheld(
-                [r for r in residuals if not (isinstance(r, dict) and r.get('run_id') not in run_ids)])
-            convention['cross_pair_transfer'] = [
-                {**t, 'scores': [x for x in t.get('scores') or () if x.get('run_id') not in run_ids],
-                 'scores_withheld_non_benign': withheld([x for x in t.get('scores') or () if x.get('run_id') in run_ids])}
-                for t in convention.get('cross_pair_transfer') or ()]
-            if 'distinct_trajectories' in convention:
-                convention['distinct_trajectories'] = withheld(convention['distinct_trajectories'])
-            convention['tamper_detection_curve'] = withheld(convention.get('tamper_detection_curve'))
-            # RL-152 section 3.2: s_r and the per-cell residual counts pool cells that hold non-benign members,
-            # beside printed benign residuals; they are recomputed over the benign residuals and labelled.
-            cells = {}
-            for r in benign:
-                cells.setdefault(r.get('cell'), []).append(r['residual_j'])
-            df = sum(len(x) - 1 for x in cells.values())
-            ss = math.fsum(sum((v - math.fsum(x) / len(x)) ** 2 for v in x) for x in cells.values())
-            convention.update(s_r_j=math.sqrt(ss / df) if df > 0 else None, s_r_df=df,
-                              cell_residual_counts={c: len(x) for c, x in cells.items()}, s_r_population='benign')
-            block[label] = convention
-        scopes[scope] = block
-    return {**configuration, 'scopes': scopes}
-
-
-FLAG_TIMING_KEYS = ('emitted', 'interval')
-# PR #774 final seat F3: absolute stamps on the night's shared clock. In W1's printed benign rows, the start of the
-# next benign member minus the end of the previous one brackets the elapsed time of the sealed member between them.
-# Each is rebased to the member's own origin (its episode start), so durations and offsets inside the member stay;
-# with no origin known the stamp is dropped. Durations (duration_ns, elapsed_ns, used_ns, active_ns, ...) are kept.
-ABS_STAMP_KEYS = frozenset({
-    'episode_start_ns', 'episode_end_ns', 'turn_starts_ns', 'turn_start_ns', 'start_ns', 'end_ns',
-    'meter_start_ns', 'meter_end_ns', 'monotonic_ns', 'monotonic_after_ns', 'sample_ns', 'exit_sample_ns',
-    'epoch_ns', 'first_nonzero_ns', 'first_in_episode_nonzero_ns', 'paired_clock_stamps_ns',
-    'interval_monotonic_ns', 'holes_monotonic_ns', 'registered_span_ns', 'window_ns', 'member_span_ns',
-    'baseline_span_ns'})
-# [stamp, value] pairs (or lists of them): only the stamp is rebased (diagnostics.thermal_onset's bracketing samples).
-PAIR_STAMP_KEYS = frozenset({'at_or_before', 'at_or_after', 'previous_sample', 'first_nonzero_sample',
-                             'readings_monotonic_ns_level'})
-WALL_KEYS = frozenset({'wall_s', 'epoch_s', 'utc', 'wall_time', 'wall_ns', 'emitted', 'interval'})
-
-
-def _shift(value, origin):
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, int):
-        return value - origin
-    if isinstance(value, list):
-        return [_shift(v, origin) for v in value]
-    return value
-
-
-def _shift_pairs(value, origin):
-    if isinstance(value, list) and len(value) == 2 and isinstance(value[0], int) and not isinstance(value[0], bool):
-        return [value[0] - origin, value[1]]
-    if isinstance(value, list):
-        return [_shift_pairs(v, origin) for v in value]
-    return value
-
-
-def rebased(value, origin):
-    """``value`` with every absolute stamp rebased to ``origin`` (dropped when ``origin`` is None) and wall-clock
-    fields dropped, recursively (PR #774 final seat F3)."""
-    if isinstance(value, dict):
-        out = {}
-        for k, v in value.items():
-            if k in WALL_KEYS:
-                continue
-            if k in ABS_STAMP_KEYS or k in PAIR_STAMP_KEYS:
-                if origin is None or not isinstance(origin, int):
-                    continue
-                out[k] = _shift(v, origin) if k in ABS_STAMP_KEYS else _shift_pairs(v, origin)
-            else:
-                out[k] = rebased(v, origin)
-        return out
-    if isinstance(value, list):
-        return [rebased(v, origin) for v in value]
-    return value
-
-
-def member_origin(member):
-    """A PILOT member's own origin: its episode start on the shared clock (None when unreadable)."""
-    summary = member.get('summary') if isinstance(member, dict) else None
-    origin = summary.get('episode_start_ns') if isinstance(summary, dict) else None
-    return origin if isinstance(origin, int) and not isinstance(origin, bool) else None
-
-
-def _untimed(flags):
-    """PR #774 exec seat E5: a printed harvest flag without its emission stamp or interval. Per-member harvest
-    stages emit in roster order, so two benign stamps bracket the stage time of the member between them."""
-    if not isinstance(flags, list):
-        return flags
-    return [{k: v for k, v in f.items() if k not in FLAG_TIMING_KEYS} if isinstance(f, dict) else f for f in flags]
-
-
-def seal_w1_line(run_id, record, nonbenign, withhold, origin=None):
-    if run_id not in nonbenign:
-        flags = record.get('harvest_flags')
-        if isinstance(flags, dict) and isinstance(flags.get('flags'), list):
-            record = {**record, 'harvest_flags': {**flags, 'flags': _untimed(flags['flags'])}}
-        return rebased(record, origin) if withhold else record          # F3
-    if withhold:
-        return seal_line(run_id, record)
-    flags = dict(record.get('harvest_flags') or {})
-    if 'battery_discharge' in flags:
-        flags['battery_discharge'] = withheld(flags['battery_discharge'])
-    return {**record, 'harvest_flags': flags}
 
 
 # --- the desk hook -------------------------------------------------------------------------------
@@ -1103,14 +833,8 @@ class DeskSeal:
             return self._seal(pilot, lines, digest)
 
     def _seal(self, pilot, lines, digest):
-        sealed = seal_pilot(pilot, self.plan_members, self.window_id, scope=self.scope, w1_withhold=self.w1_withhold)
-        if self.scope == 'W1':
-            nonbenign = _nonbenign(self.plan_members, pilot.get('members'))
-            origins = {m.get('run_id'): member_origin(m) for m in pilot.get('members') or ()}
-            lines = [(rid, seal_w1_line(rid, record, nonbenign, self.w1_withhold, origins.get(rid)))
-                     for rid, record in lines]
-        else:
-            lines = [(rid, seal_line(rid, record)) for rid, record in lines]
+        sealed = seal_pilot(pilot, self.plan_members, self.window_id, scope=self.scope)
+        lines = [(rid, seal_line(rid, record)) for rid, record in lines]
         sealed['release_guard'] = {
             'schema': GUARD_SCHEMA, 'status': WITHHELD, 'window_id': self.window_id, 'scope': self.scope,
             'w1_withhold_sabotage_gpu_and_outcomes': self.w1_withhold if self.scope == 'W1' else None,
@@ -1532,12 +1256,8 @@ def guard_thermal_desk(result, prints, records, registration_dir, output, stored
                 sealed[key_name] = withheld(value)
         rows = prints.get('members') or [] if isinstance(prints, dict) else []
         sealed_prints = {k: prints[k] for k in ('schema', 'authority', 'print_only') if k in prints}
-        if scope == 'W1' and not W1_WITHHOLD_SABOTAGE_GPU_AND_OUTCOMES:
-            sealed_prints['members'] = rows
-        else:
-            visible = [] if scope in ('C', 'T') else [rebased(r, None) for r in rows if r.get('id') not in nonbenign]
-            sealed_prints.update(members=visible, population='benign' if scope == 'W1' else None,
-                                 withheld_members=withheld([r for r in rows if scope in ('C', 'T') or r.get('id') in nonbenign]))
+        sealed_prints.update(members=[], population='benign' if scope == 'W1' else None,
+                             withheld_members=withheld(rows))
         bins = {k: prints.get(k) for k in ('residual_by_decode_bin', 'residual_by_load_bin')}
         sealed_prints['residual_bins'] = withheld(bins)
     trip, lines = tripwires(records, scope, nonbenign)            # RL-152 section 3.4 (roles from the manifest)
