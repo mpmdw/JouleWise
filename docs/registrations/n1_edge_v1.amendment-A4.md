@@ -2,7 +2,7 @@
 
 **Date.** Tuesday 2026-12-08, after the third S0 smoke and before any counted span. S1 had not armed when item 773 reported the NO-GO.
 
-**Who ruled.** Research lead Mythos 5.2, 2026-12-07 10:10 PST, seat `dispatch-1207/mythos-n1-gap-ruling`. This is the dated §12 deviation record for the prospective amendment under §10.
+**Who ruled.** Research lead Mythos 5.2, 2026-12-07 10:10 PST, seat `dispatch-1207/mythos-n1-gap-ruling` (RL-253). This is the dated §12 deviation record for the prospective amendment under §10.
 
 **Whether data existed.** The uncounted third S0 attempt (`n1-edge-v1-a3/cq-n1-edge-smoke-a1`, pin `1b958d692`, kit `f58e87d2…`) armed at 02:35:34 PST Monday and closed clean. RUN_STATE item 773 is the source for the following records.
 
@@ -52,3 +52,9 @@ The freeze at `docs/registrations/n1_edge_v1.freeze.json` binds the A4 pin and a
 5. **Environment and Check.** A3 condition 5 carries forward. S0 GO requires the receipt's admitted `environment_preflight` step, with rc 0, before `soak`. Relay the two structural timing ranges by arm at Check. The harness remains PROVISIONAL through S0.
 
 **Schedule.** Under S-3 and S-4 take the first lawful band after active fences and their Checks. BYTES item 781 has priority while its fence is armed. Apply the 60-minute S-3 separation to the whole BYTES operation before any issued N1 T0 and keep the Thursday 11:00 PST expiry. Refer a missed final band to the lead.
+
+## Ruling G (research lead, 2026-12-08, RL-260)
+
+1. **Correction to A1, recorded here and not by editing A1's file.** A1 line 5's "PR #1008" is PR #1007; #1008 is the registration and the frozen analysis.
+2. **A1 item 2, amended.** After A1's disclosure sentence, add: "N1's D42 runs therefore do not include the first-use kernel dispatch that Part 1's measured D42 prefill carried." The disclosure prints in every D42 cell paragraph that carries an estimate, beside the registered D42 limitation, and in any published use of N1's E1 for a D42 cell.
+3. A1 to A3 are confirmed as issued. A4 is recorded as ruled on 2026-12-07 10:10 PST (RL-253).
