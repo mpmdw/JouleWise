@@ -31868,3 +31868,59 @@ Install checks the kit at the source checkout and then reads the collection plan
 **Comes back.** Any bound-path difference on the live ref before W1's arm. The shard-11 failure, if its cause is in a bound file and not in the tests. The seal gate seat disagreeing with any A..B row. A view count that is not equal.
 
 **Not checked.** The cause of the shard-11 failure. Neon's probes were not re-executed. Whether #1023's hold behind #983 changes under this route.
+
+# RL-255 (Mythos 5.2, research lead). Ruling B (Q3). The seal-only re-sign makes every W1 row, benign or not, print what the same carrier prints for a C window, through the closed lists already registered for C and T rows, with every other field in the row's keyed commitment and W1's registered outputs printed as before. The list of named stamp fields is retired: three rounds of attack found 4, then 3, then 10 more leaks on it. No code is recomputed and none is suppressed beyond the C and T lists. A sealed row's powermetrics gap prints only within the U check's own bound. RL-247's number test takes three named amendments for this diff. The receipt is needed before W1's first triage or desk, not before W1's arm
+
+**Question.** What the second re-sign may expose: the PR-B design, the replacement deviation row, the extra field groups, R1 to R4, and whether retained codes are recomputed from member-local inputs or suppressed. The fourth audit found ten further breaks, eight of them surviving a strict field allowlist (LP:803).
+
+**What the seal protects.** RL-149 section 3 (a): W1's non-benign members' energy and outcomes "are a preview of S's answer", and registered W1 outputs that need them "are computed in memory and print as their registered output only" (RLD:12732-12741). Member time by condition is an outcome (RLD:12763). RL-168 section 4.3 accepted a list of stamp names as the limit, with the F3 test as the guard (RLD:16285-16288).
+
+**What the code does (fork, at PR-B's head `38498e7b7`; the structure checked by me).** C and T rows pass through closed allowlists, with a keyed commitment for everything else. W1's non-benign rows already take that path. W1's benign rows and its top level are the full record minus a deny-list (`_seal_pilot_w1` starts from `dict(pilot)`). Every break found so far (B1 to B4, G1 to G3, A1 to A10, R2 to R4) is on that benign path or on codes. The next-arm packet reads the public view only, and from it takes the U statuses and U3 pairs, each row's flags, coverage, calibration exclusions, the two powermetrics fields, `turn_observation`, and the meter's status and flags as a tabulation that gates nothing.
+
+**The open items.** Capacities are the attacker's, measured between two nights that differ only in sealed time.
+
+| Item | Channel | Measured | Closed by |
+|---|---|---|---|
+| R1 | A sealed row's `pm_max_gap_s` equals the member's span when powermetrics records nothing | 82 to 321 bits a night on a powermetrics failure | Removing the key above the U bound |
+| R2 | Last-bit floats on benign values | About zero in practice | Benign rows through the closed lists |
+| R4, A2a | Benign DC-in energies on the 20 ms grid; a whole-night clock fit | Under 20 ms of residue; 1 to 4 bits | The same |
+| A7 | Wall-clock slew in benign durations and energies | 10 to 18 bits under a smear | The same; W1's registered floats keep it |
+| A9, A10, A6 | `interval_monotonic_ns`; journal `sample_ns` and counts; flag order and multiplicity | About 33; 20 to 30 a member; about 1 a pair | The same |
+| A4 | `stream` and `raw_offset_ns` | 1 to 4 bits a restart | Removed; `status` and `member_uncovered` stay |
+| A1, A2b, A3 | Whole-night meter health codes and `status` | At most 1 bit each | Only by suppressing health codes; not done (item 3) |
+| A5, A8, R3 | DISCLOSE codes per benign member; window against withheld routing | At most 1 bit an event | The per-member part by the flag allowlist; the window's code sets stay |
+
+## The ruling
+
+1. **Design.** Before release, every W1 row and W1's top level print what the same carrier prints for a C window. The registered W1 outputs (the `in_class` entries of `W1_EXCEPTIONS`, with the D-17a revision in U2's form) are added. Every other field goes into the row's keyed commitment. RL-168 section 4.3's rebasing is retired from public rows: a benign row no longer prints a stamp, so there is nothing to rebase. W1's benign energies, latencies and stamps are read at release.
+2. **Refused.**
+   - *The deny-list,* in any further round. A list of names did not close in three attempts.
+   - *A lenient table of allowed benign leaves.* It leaves R1, R2, A7 and A9 open and needs a new list of a few hundred leaves (fork).
+   - *Recomputing codes from member-local inputs.* It changes values, which fails part 3 of the number test; it puts meter computations into the seal; and it gives W1 a different health definition from C and T.
+   - *No W1 triage or desk before release.* C1's packet needs a final W1 desk.
+3. **Codes are neither recomputed nor newly suppressed.** Per member: the flag allowlist, the identity codes, the meter's `status` and its health codes (RL-151 section 4 keeps health fields visible). Per window: the code sets and the RL-152 lines. This is the residual C and T rows already carry, at most one bit an event, and W1 is not held tighter than the confirmatory windows. The row discloses it.
+4. **R1.** In W1's scope a sealed row prints `pm_max_gap_s` only at or below the U check's own bound (`thermal_desk.py:694`). Above it the key is removed. There is no cap and no word: a capped value is a changed value. The same print on C and T rows is a C1-line change and goes to C1's receipt packet; this re-sign leaves the C and T seal byte-identical.
+5. **The number test, amended for this diff and named before the run** (RL-247 section 1.2):
+   - Part 3 also admits, for a removed field, its keyed and nonced commitment. Nothing else is added.
+   - Part 2's one allowed difference is the W1-to-C1 packet's copied tabulation (`checks.faults.members` and the meter gaps). Its decision fields must be equal.
+   - Part 4: an assertion that a benign value prints may become an assertion that it is absent. Each such change is listed by test name in the PR body.
+6. **Acceptance.**
+   - (a) *A leaf walk.* On the property nights, every leaf path of every public carrier (`PILOT.json`, the triage record, the thermal desk's output, stdout) is in one closed table. No float and no stamp lies outside W1's registered outputs and the two powermetrics fields. The F3 test stays.
+   - (b) *Pairs.* Nights built by the real writers that differ in any input belonging only to a sealed member (duration, power, tokens, outcome, faults), with fixed and with moving endpoints. They carry the run clock, a KM003C stream with a restart, the OS journal, the temperature journal option, the 60 s gauge, a clock step, a smear and a sleep. Every carrier is byte-equal between the two outside a closed table of W1's registered outputs and the residual codes of item 3, once digests and nonces are masked.
+   - (c) *Neon's scripts* from rounds 2, 3 and 4 run as required cases, each with no difference, or differences only in that table.
+   - The walk is complete for fields. The pairs only sample the codes, and the report says so.
+7. **A reader the build finds.** Step 0 of the spec lists every reader of each W1 public carrier. If a decision made before release reads a benign value from the view, the value is not added back: it comes to me with the reader named.
+8. **Timing.** The receipt is needed before the first triage, desk or seal path on W1's bundle: after W1's night and before C1's packet. It holds neither ruling A's item nor W1's arm. Row `NEON-N6-2-HELD` governs until then.
+9. **What the re-sign owes.** RL-247 section 1.2's owed items 1 to 5: the gate file (R3), the row, step 1, the three-blob check, the census, CI, the receipt with `--check` at exit 0, the file list's changed rows and the Stage B record. No Part C, rehearsal or smoke: the named diff is SEAL, `DEVIATIONS.md` and the gate file, and the gate re-runs the import walk to show no arm, run, Part C or smoke loads SEAL.
+
+**The row, verbatim, replacing `NEON-N6-2-SEAL` of RL-247 section 1.5.** Row `NEON-N6-2-HELD` stays until this row's commit.
+
+> | NEON-N6-2-SEAL | Row `RL149-DESK-SEAL`; RL-149 §3 and RL-168 §4.3: W1's public views print benign rows with their stamps rebased, and nothing from which a sealed member's time can be had | POST-SIGNATURE and blind: no triage, desk or seal path has run on a W1 bundle (row `NEON-N6-2-HELD`). The W1 seal printed each benign row whole, less a list of named stamp fields. An outside audit seat found five shared-clock fields the list did not name (Neon N6-2, 2026-11-28). Three further passes on nights built by the real writers (2026-12-05) each found more: wall-time stamps and durations, values and digests from samplers that run the whole night, and the order and evidence of flags. A list of names did not close. The fix is in `joulewise/align/apple/v4_desk_seal.py` only, and it removes. Before release every W1 row, benign or not, prints through the closed lists registered for C and T rows, and every other field goes into the row's keyed commitment. A sealed row's powermetrics gap prints only within the U check's bound. The registered W1 outputs of RL-149 §3 (a) print as before. No field is added except that commitment and no retained value changes. The full record and the C and T seal are byte-identical before and after. W1's benign energies, latencies and stamps are read at release. Still visible, as on C and T rows: per-member instrument, identity and meter-health codes, the window's code sets and the RL-152 lines. A code's presence can depend on where a whole-night sampler's grid or a rare instrument event falls against a sealed member; this is disclosed. Re-signed under RL-247's number test as amended by RL-255. |
+
+If W1's night has run when the row is committed, its first sentence gains "W1's members exist;" after "blind:".
+
+**Amends.** RL-247 section 1.3 (the four hunks of the seal fix are replaced by item 1), section 1.2 (the three amendments of item 5, for this diff only) and section 1.5 (the row). RL-168 section 4.3's rebasing, for W1's public rows.
+
+**Comes back.** A consumer that needs a benign value from the view. A sealed row over the bound with neither a flag nor an exclusion. Any difference in (b) or (c) outside the closed table. A gate seat that cannot show part 2 on the packet's decision fields.
+
+**Not checked.** Nothing was executed; the consumer reading is static (fork). Whether every over-bound powermetrics gap carries an exclusion. Whether the zeroed NTP frequency makes A7 unreachable. What `km003c.models` and W1's non-class outputs print under the C and T path. RL-152's line numbers.
