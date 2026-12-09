@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-38/cq-f2-stab-38-l010-l011-l012-a1 (t0 08:35-09:08 Wed, expected 7,442 s, worst case 11,250 s, fence 12,710 s; about 10:47 expected close for an 08:38 t0, fence end by 12:39:50 Wed at the latest). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab38d-check-template-21c4c361/ to f2stab38d-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Kit 38 L010-L012 is kit 38's last fillers-w3 position (L001-L012 done once this closes). Then the lead's N1 item if on main; else the next unrun pin-A fillers-w3 position (README line 1115: f2-stab-39 L001-L003, sha bc68b77b...6004; kit 39 file must be built/verified as kit 38's was), avoiding the 12:45-13:10 daily batch. Kit 35 L001 and kit 37 L007 stay for the lead's redo ladder.",
+  "next_observable": "run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-39/cq-f2-stab-39-l001-l002-l003-a1 (t0 13:10-13:43 Wed, expected 7,442 s, worst case 11,250 s, fence 12,710 s; about 15:20 expected close for a 13:13 t0, fence end by 17:14:50 Wed at the latest). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab39a-check-template-0d91675c/ to f2stab39a-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Then the lead's N1 item if on main; else kit 39 L004-L006 (item 536, seq 4, queue fillers-w3/queues-3leg/f2-stab-39-l004-l005-l006.json at audit 8f3366c75, README line 1118 sha 0ac8d79a...29c1; kit file already staged), clear of every 02:00-02:35 band and the 12:45-13:10 daily batch. Kit 35 L001 and kit 37 L007 stay for the lead's redo ladder.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 792,
+      "item": 793,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -449,11 +449,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "792",
+  "source_item": "793",
   "source_item_heading_date": "2026-12-09",
   "wait": {
-    "deadline_epoch_s": 1796836500,
+    "deadline_epoch_s": 1796853000,
     "observable": "none",
-    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab38d-21c4c361/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 09:00 Wed, STOP: origin/main moved past this item, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e, including the t0 08:35:00-09:08:00 and fence-by-12:40-Wed asserts): nothing launched, attempt unspent. If origin/main moved: read the top RUN_STATE item; a lead N1 (A4 S0) item takes the Mac first. Otherwise kit 38 L010-L012 takes the next legal pin-A three-leg slot clear of the 12:45-13:10 daily batch (t0 at or after 13:10 Wed with the 02:00-02:35 band asserted, or the morning slot); re-stage from f2stab38d-21c4c361/ (NOT_BEFORE, QUIET_LIMIT, t0 and fence asserts, expected-main.txt) with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: no A4 S0 item on main at 08:25 Wed (PR #1054 open); item 782 stays lapsed; an activation that finds that item on main follows it once this fence and its Check are done. BYTES (item 781): held while N1 may take a slot; never run s10p1.py reissue until a gap fits; relay s10p1.py status each activation until OOS_SMOKE_REISSUED."
+    "on_early_or_refused": "Read /Users/edr/night-custody/magistrate/f2stab39a-0d91675c/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 13:35 Wed, STOP: origin/main moved past this item, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e, including the t0 13:10:00-13:43:00 and fence-by-17:15-Wed asserts): nothing launched, attempt unspent. If origin/main moved: read the top RUN_STATE item; a lead N1 (A4 S0) item takes the Mac first. Otherwise kit 39 L001-L003 takes the next legal pin-A three-leg slot clear of the 12:45-13:10 daily batch and every 02:00-02:35 band; re-stage from f2stab39a-0d91675c/ (NOT_BEFORE, QUIET_LIMIT, t0 and fence asserts, expected-main.txt) with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: no A4 S0 item on main at 10:27 Wed (PR #1054 open); item 782 stays lapsed; an activation that finds that item on main follows it once this fence and its Check are done. BYTES (item 781): held while N1 may take a slot; never run s10p1.py reissue until a gap fits; relay s10p1.py status (/Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py) each activation until OOS_SMOKE_REISSUED."
   }
 }
