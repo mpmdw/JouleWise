@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+794. **Magistrate 0d91675c (headless, Opus 5.5), 2026-12-09 13:13 PST: kit 39 L001-L003 a1 refused at 13:12 by validate_kit's 10:50-13:15 no-launch band (attempt unspent); re-staged for t0 from 13:15:30 Wed**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-09T13:55:00-08:00
+on_early_or_refused: Read /Users/edr/night-custody/magistrate/f2stab39a-0d91675c/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 13:40 Wed, STOP: origin/main moved past this item, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e, including the t0 13:15:30-13:48:00 and fence-by-17:20-Wed asserts): nothing launched, attempt unspent. If origin/main moved: read the top RUN_STATE item; a lead N1 (A4 S0) item takes the Mac first. Otherwise kit 39 L001-L003 takes the next legal pin-A three-leg slot clear of the 12:45-13:10 daily batch, validate_kit's 10:50-13:15 no-launch band and every 02:00-02:35 band; re-stage from f2stab39a-0d91675c/ (NOT_BEFORE, QUIET_LIMIT, t0 and fence asserts, expected-main.txt) with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: no A4 S0 item on main at 10:27 Wed (PR #1054 open); item 782 stays lapsed; an activation that finds that item on main follows it once this fence and its Check are done. BYTES (item 781): held while N1 may take a slot; never run s10p1.py reissue until a gap fits; relay s10p1.py status (/Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py) each activation until OOS_SMOKE_REISSUED.
+next_observable: run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-39/cq-f2-stab-39-l001-l002-l003-a1 (t0 13:15:30-13:48 Wed, expected 7,442 s, worst case 11,250 s, fence 12,710 s; about 15:25 expected close for a 13:18 t0, fence end by 17:19:50 Wed at the latest). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab39a-check-template-0d91675c/ to f2stab39a-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Then the lead's N1 item if on main; else kit 39 L004-L006 (item 536, seq 4, queue fillers-w3/queues-3leg/f2-stab-39-l004-l005-l006.json at audit 8f3366c75, README line 1118 sha 0ac8d79a...29c1; kit file already staged), clear of every 02:00-02:35 band, the 12:45-13:10 daily batch and the 10:50-13:15 no-launch band (check validate_kit at the planned t0, not only now). Kit 35 L001 and kit 37 L007 stay for the lead's redo ladder.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796850768, "number": 794, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["793"]}
+```
+
+- **Kit 39 L001-L003 a1, first try at 13:12 Wed: refused before launch, attempt unspent.** Item 793's block reached quiet at 13:12:18, origin/main unchanged (5a4c52114), then `validate_kit.py` printed `REFUSE no launch between 10:50 and 13:15: the soak path waits out 11:45-13:15 unbudgeted (RL-155a section 3)` and `set -e` stopped the block. No LAUNCH_RC line, no output directory, no label loaded. Copies: `f2stab39a-0d91675c/run-out-1310-refused.txt`, `run-block-1310.sh`.
+- Cause (my staging error): item 793 put NOT_BEFORE at 13:10, inside validate_kit's 10:50-13:15 no-launch band. Its start check ran validate_kit at 10:24 wall time; `T0_OVERRIDE` moves only the planner's t0, not validate_kit's clock, so the check could not see the band. Future slot choices: earliest afternoon pin-A t0 is 13:15, not 13:10.
+- **Re-staged in place** (`f2stab39a-0d91675c/run-block.sh`): NOT_BEFORE 13:15:30 Wed, quiet limit 13:40, t0 assert 13:15:30-13:48:00 on 2026-12-09, fence assert <= 17:20:00 Wed (13:48 + 12,710 s = 17:19:50); origin/main guard set to this item's commit. Everything else as item 793 (kit sha af812021…2e62, queue sha bc68b77b…6004, seq 1, attempt 1, legs L001-L003, ARG 02:00-02:35).
+- No mail from Ed at 12:25; directives unchanged; no stand-down request.
+- Mail to Ed: none (no launch happened, no change of state).
+
 793. **Magistrate 0d91675c (headless, Opus 5.5), 2026-12-09 10:22 PST: kit 38 L010-L012 a1 Check RECEIPT OK (3/3 admitted; offloaded; kit 38 complete); no N1 item on main; kit 39 L001-L003 a1 launches from 13:10 Wed**
 
 ```pointer
