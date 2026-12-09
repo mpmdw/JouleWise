@@ -4,7 +4,7 @@
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 795,
+      "item": 796,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -449,7 +449,7 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "795",
+  "source_item": "796",
   "source_item_heading_date": "2026-12-09",
   "wait": {
     "deadline_epoch_s": 1796853300,

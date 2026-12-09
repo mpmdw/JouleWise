@@ -1052,6 +1052,25 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+796. **Magistrate 0d91675c (headless, Opus 5.5), 2026-12-09 13:22 PST: kit 39 L001-L003 a1 third try refused by the launcher (wrong magistrate PID staged; attempt unspent); fixed and relaunching**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-09T13:55:00-08:00
+on_early_or_refused: Read /Users/edr/night-custody/magistrate/f2stab39a-0d91675c/run-out.txt first. No LAUNCH_RC line (WAIT: not quiet by 13:40 Wed, STOP: origin/main moved past this item, MAINTENANCE marker, a loaded night/align-r0 label, the session ended before launch, or a failed precondition under set -e, including the t0 13:15:30-13:48:00 and fence-by-17:20-Wed asserts): nothing launched, attempt unspent. If origin/main moved: read the top RUN_STATE item; a lead N1 (A4 S0) item takes the Mac first. Otherwise kit 39 L001-L003 takes the next legal pin-A three-leg slot clear of the 12:45-13:10 daily batch, validate_kit's 10:50-13:15 no-launch band and every 02:00-02:35 band; re-stage from f2stab39a-0d91675c/ (NOT_BEFORE, QUIET_LIMIT, t0 and fence asserts, expected-main.txt) with a new typed item. LAUNCH_RC not 0: relay the exact lines, keep every file, launch nothing further until diagnosed. N1: no A4 S0 item on main at 10:27 Wed (PR #1054 open); item 782 stays lapsed; an activation that finds that item on main follows it once this fence and its Check are done. BYTES (item 781): held while N1 may take a slot; never run s10p1.py reissue until a gap fits; relay s10p1.py status (/Users/edr/bytes-oos-desk/s10p1-item-772/s10p1.py) each activation until OOS_SMOKE_REISSUED.
+next_observable: run-out.txt with LAUNCH_RC=0 and /Users/edr/campaign-out/f2-stab-39/cq-f2-stab-39-l001-l002-l003-a1 (t0 13:15:30-13:48 Wed, expected 7,442 s, worst case 11,250 s, fence 12,710 s; about 15:25 expected close for a 13:18 t0, fence end by 17:19:50 Wed at the latest). After the fence pid is gone the next activation copies /Users/edr/night-custody/magistrate/f2stab39a-check-template-0d91675c/ to f2stab39a-check-<act>/, replaces NEWACT with its activation id, runs check.sh, then spans.py with the run directory as its argument, then offload-run.sh, and relays every line. Then the lead's N1 item if on main; else kit 39 L004-L006 (item 536, seq 4, queue fillers-w3/queues-3leg/f2-stab-39-l004-l005-l006.json at audit 8f3366c75, README line 1118 sha 0ac8d79a...29c1; kit file already staged), clear of every 02:00-02:35 band, the 12:45-13:10 daily batch and the 10:50-13:15 no-launch band (check validate_kit at the planned t0, not only now). Kit 35 L001 and kit 37 L007 stay for the lead's redo ladder.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796851301, "number": 796, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["795"]}
+```
+
+- **Kit 39 L001-L003 a1, third try at 13:21 Wed: refused by the launcher before launch, attempt unspent.** Quiet at 13:21:17, origin/main unchanged (444c936f4), validate_kit ok, deadline 1796863989; then `campaign launch refused: live magistrate PID and future finite epoch deadline required`. No label loaded; only the empty parent `campaign-out/f2-stab-39/` was created (output dir absent). Copy: `f2stab39a-0d91675c/run-out-1321-pid.txt`.
+- Cause (my staging error): items 793-795 recorded PID 65274, which was `$$` of this activation's first shell command, not the Claude process. The live magistrate process is PID 65214 (`claude -p`, parent 65210). Fixed in `inputs.sh`, `wait-until.sh` and the heartbeat. Earlier blocks recorded the Claude PID correctly; read it with `ps -o pid,command -p $PPID` from a Bash call.
+- Window, guards and asserts unchanged (t0 13:15:30-13:48:00, fence <= 17:20 Wed); origin/main guard moved to this item's commit.
+- Mail to Ed: none.
+
 795. **Magistrate 0d91675c (headless, Opus 5.5), 2026-12-09 13:18 PST: kit 39 L001-L003 a1 second try stopped before launch by a quoting error in my re-staged block (attempt unspent); fixed and relaunching from 13:19 Wed**
 
 ```pointer
