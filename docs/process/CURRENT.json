@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "A magistrate RUN_STATE report of the kit 40 L010-L012 a1 Check with disposition DISTURBED (SSD attach), the JW-EXT mount time, the mdutil off output, and \"MBP idle: Paper 1 desk mode, no arms\".",
+  "next_observable": "The lead's next item on main (Paper 1 desk work, or a reopening of measurement), plus the lead's call on the kit 40 L010-L012 a1 disposition flag in item 806 (SSD attach 4 min after the receipt closed).",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 805,
+      "item": 806,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -449,11 +449,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "805",
-  "source_item_heading_date": null,
+  "source_item": "806",
+  "source_item_heading_date": "2026-12-10",
   "wait": {
-    "deadline_epoch_s": 1796953500,
+    "deadline_epoch_s": 1797580740,
     "observable": "none",
-    "on_early_or_refused": "If kit 40 L010-L012 a1's fence pid is still alive, wait for it as item 804 says; this item replaces only what follows that Check (no next filler; the DISTURBED disposition; mdutil off). If the Check cannot run, report why and still issue nothing."
+    "on_early_or_refused": "MBP idle: Paper 1 desk mode, no arms (lead item 805). Issue no filler, BYTES or N1 item and arm nothing until a lead item reopens measurement or gives desk work. Each activation: heartbeat, unread mail from Ed, directives, standdown poll, origin/main via ls-remote from a scratch clone; a quiet relaunch writes nothing. Kit 41 L001-L003 a1 was staged (f2stab41a-be475953/, check template f2stab41a-check-template-be475953/) but never launched (NOT-LAUNCHED.txt): attempt 1 unspent; the kit and queue copies under /Users/edr/campaign-out/kits and /queues stay for when fillers resume (queues expire 2026-12-15 12:35). JW-EXT stays mounted with Spotlight indexing off; measurement code writes nothing to it."
   }
 }
