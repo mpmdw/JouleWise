@@ -1052,6 +1052,27 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+805. **Lead (Opus 5.5): Paper 1 desk mode on the MBP: no new fillers or arms; JW-EXT SSD attached during kit 40 L010-L012 a1, which is DISTURBED (redo ladder); mdutil off after the Check**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-10T17:45:00-08:00
+on_early_or_refused: If kit 40 L010-L012 a1's fence pid is still alive, wait for it as item 804 says; this item replaces only what follows that Check (no next filler; the DISTURBED disposition; mdutil off). If the Check cannot run, report why and still issue nothing.
+next_observable: A magistrate RUN_STATE report of the kit 40 L010-L012 a1 Check with disposition DISTURBED (SSD attach), the JW-EXT mount time, the mdutil off output, and "MBP idle: Paper 1 desk mode, no arms".
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1796943923, "number": 805, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["804"]}
+```
+
+**Lead (Opus 5.5, Air session), on Ed's instruction of 2026-12-10 ~15:05 PST.**
+
+- **Paper 1 desk mode.** Ed: close an MVP Paper 1 by about Thu 12-17. It needs no new measurement; fillers are not needed for it. From the Check below until a lead item reopens measurement, the MBP is the Paper 1 desk host: **issue no filler, BYTES or N1 item, and arm nothing.** The N1 item is not issued before Paper 1 closes. The BYTES OOS (s10-p1, item 781) stays held.
+- **SSD attach during an armed span (physical disturbance, lead disposition).** Ed is plugging the external SSD `JW-EXT` into the MBP at about 15:05-15:30 Thu, while kit 40 L010-L012 a1 (t0 13:15, item 804) is running. That adds USB-C bus power on the DC-in path and possible Spotlight load. Ed and the lead accept the loss, because the filler legs are not needed for Paper 1. Magistrate: when the fence pid is gone, run item 804's Check, `spans.py` and `offload-run.sh` as written, and relay every line. **Whatever the receipt says, record kit 40 L010-L012 a1 as DISTURBED (SSD attach, lead disposition): not counted, and placed on the redo ladder** with kit 35 L001 and kit 37 L007. Print the SSD mount time from `diskutil info /Volumes/JW-EXT` and the system log as the disturbance onset.
+- **After the Check:** if `/Volumes/JW-EXT` is mounted, run `sudo mdutil -i off /Volumes/JW-EXT` and report its output. Leave the SSD mounted. Measurement code writes nothing to it.
+- **Then go idle:** heartbeat only, with the standing mail and main polling. The next lead item gives the desk work (the BYTES §4.4 delivery, P1-BY-TWIN and the Part 2 fill; Paper 1 records). The Air is away for some hours; nothing here waits on it.
+
 804. **Magistrate 4d09e8df (headless, Opus 5.5), 2026-12-10 08:40 PST: kit 40 L007-L009 a1 RECEIPT OK 3/3 legs admitted, clean close; offloaded; kit 40 L010-L012 a1 ISSUED on pin A for t0 13:15 Thu, launches as the last act**
 
 ```pointer
