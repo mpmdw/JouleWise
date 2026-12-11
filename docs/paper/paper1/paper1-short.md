@@ -51,7 +51,7 @@ We sample processor power with macOS `powermetrics`, requesting one record every
 
 To compare processor energy against the whole laptop, we also measure electrical power entering the machine (Figure 1).
 
-![Figure 1. Power path from the wall to the processor and points of measurement (schematic).](docs/paper/paper1/figures/fig_p1_power_path.svg)
+![Figure 1. Power path from the wall to the processor and points of measurement (schematic).](figures/fig_p1_power_path.svg)
 
 *Figure 1. Schematic, no measured data. Power flows from wall outlet through 140 W adapter, inline USB-C meter, and MagSafe cable into the laptop, where the battery discharges or charges. Only processor rails have an internal sensor; adapter AC-to-DC loss is unmeasured.*
 
@@ -103,7 +103,7 @@ The external meter recorded throughout all three primary sessions. A planned ref
 
 This section builds every quantity Study 1 reports in six steps (Figure 2b), using Study 1's primary 1.7B decode cell (Table 3) for real-number examples (full formulas: full report, Section 4 and Appendix F).
 
-![Figure 2. (a) Phase split by time overlap; (b) the six steps of Section 4; (c) the timing terms on one session's timeline (schematic).](docs/paper/paper1/figures/fig_p1s_phase_split.svg)
+![Figure 2. (a) Phase split by time overlap; (b) the six steps of Section 4; (c) the timing terms on one session's timeline (schematic).](figures/fig_p1s_phase_split.svg)
 
 *Figure 2. Schematic, no measured data. (a) Power records split by time overlap using Section 4.1's 40 W, 100 ms example (boundary at 46 ms); hatched slice shifts phase if the boundary moves by $g$. (b) Six steps matching Sections 4.1 to 4.6 (blue estimates, orange decides). (c) Session timeline showing $b_{\mathrm{op}}$, common shift $\pm m_{\mathrm{clk}}$, and marker shifts $\pm g = \pm(b_{\mathrm{op}} + s)$.*
 
@@ -127,7 +127,7 @@ with pre-registered minimum allowance $a_{\min} = 14.531\text{ ms}$ (primary) an
 
 **Clock conversion ($s$ and $m_{\mathrm{clk}}$).** `powermetrics` stamps whole-second wall-clock times, while the inference program uses the monotonic clock (never adjusted to civil time). Wall-clock readings bracketed by monotonic readings pin the difference (wall minus monotonic) to narrow ranges (Figure 3a), with total spread $s$. A straight-line fit allowing slight rate differences keeps every line crossing all ranges and matching whole-second labels, bounding the first record's monotonic end time (Figure 3b). Placing it at the midpoint and later records by measured duration, the **clock bound** $m_{\mathrm{clk}}$ adds $s$, stamp resolution, and numerical margin to that interval's half-width, bounding common shift of all records. Network time sync is disabled, and any wall-clock jump (*clock step*) discards the session (Section 5).
 
-![Figure 3. Converting between the wall clock and the monotonic clock (schematic).](docs/paper/paper1/figures/fig_p1_clock_fit.svg)
+![Figure 3. Converting between the wall clock and the monotonic clock (schematic).](figures/fig_p1_clock_fit.svg)
 
 *Figure 3. Schematic, no measured data. (a) Paired readings pin clock differences to narrow ranges; kept lines allow rate differences, with spread $s$. (b) Kept lines bound the first record's end; $m_{\mathrm{clk}}$ bounds common shift of all records.*
 
@@ -154,7 +154,7 @@ To know how large a difference appears when nothing differs, each floor session 
 3. **Small-sample factor.** If $n < 10$, multiply by $\sqrt{9/(n - 1)}$.
 4. **Drift.** Add the session's full drift allowance.
 
-![Figure 4. Corner widening of the detection floor and applying the larger floor to a comparison (schematic).](docs/paper/paper1/figures/fig_p1s_floor.svg)
+![Figure 4. Corner widening of the detection floor and applying the larger floor to a comparison (schematic).](figures/fig_p1s_floor.svg)
 
 *Figure 4. Schematic, no measured data; illustrative values. (a) Corner widening for two values (dots) free within timing bounds ($2^n$ corners evaluated). (b) With illustrative model floors of 1.0 J and 1.4 J, the larger floor (1.4 J) applies: 1.2 J is labeled `not_resolvable`; 2.0 J proceeds to Section 4.6.*
 
@@ -233,7 +233,7 @@ In the primary contrast session, Qwen3-8B used 146.63 J more than Qwen3-1.7B in 
 
 All three replication contrast sessions also gave `direction_supported` with 8B higher in both phases, so both comparisons `replicated` (agreement across sessions, not a new test or interval). Over four sessions, $\bar{d}$ ranged from 146.63 to 147.38 J (decode) and 101.67 to 102.05 J (prefill), with SDs of 0.25% and 0.16% of their means. Primary differences stood 14.4 and 11.5 times above their floors, with every decision interval far above threshold (Figure 5), so the rule was never tested near its floor.
 
-![Figure 5. Study 1 summary from Tables 3 and 4: (a) detection floors versus scatter-only floors; (b) decode and prefill contrasts across four sessions against their applicable floors.](docs/paper/paper1/figures/fig_p1s_study1_summary.svg)
+![Figure 5. Study 1 summary from Tables 3 and 4: (a) detection floors versus scatter-only floors; (b) decode and prefill contrasts across four sessions against their applicable floors.](figures/fig_p1s_study1_summary.svg)
 
 *Figure 5. Measured Study 1 summary plotted directly from Tables 3 and 4 (processor rails). (a) Primary detection floors (5.77 to 10.18 J) beside scatter-only floors (0.591 to 0.945 J), showing 8.7- to 12.3-fold widening. (b) Four-session contrasts $\bar{d}$, statistical intervals (narrower than markers), decision intervals, and shaded floor band below 10.18 J. Phase split unchecked independently (Section 6 opening).*
 
