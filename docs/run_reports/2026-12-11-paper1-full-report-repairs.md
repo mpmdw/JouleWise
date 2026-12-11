@@ -77,7 +77,7 @@ meter, band 0.95 to 1.02. It fired in all three sessions. The cell now states bo
 
 > Its pre-registered form, which was applied to the primary block's sessions, takes the median over 1 s intervals of
 > PDTR divided by the meter's power and fires when that median lies outside 0.95 to 1.02. It fired in all three
-> sessions of the primary block, with medians of 1.15 to 1.17, because most 1 s intervals were at idle power, where a
+> sessions of the primary block, because most 1 s intervals were at idle power, where a
 > roughly constant offset between the two readings dominates the ratio. A corrected form, adopted on 22 October 2026,
 > before the primary release of 8 November 2026 (Section 5.8), fits a straight line of PDTR against the meter over
 > 20 s intervals, so that a constant offset goes into the intercept, and fires when the slope leaves 0.951364 to
@@ -91,6 +91,8 @@ Sources (added to the Table 16 source comment):
 - The corrected form, its band and the three sessions' slopes (0.970861, 0.965836, 0.968834, all "clear") are in
   `docs/process_traces/2026-10-07-block5-seal/SEAL_RECORD.md`, Addendum 5. That addendum also names the fixed sensor
   offset that "invalidated the idle-dominated median ratio".
+- Lead edit after the seat's draft: the clause ", with medians of 1.15 to 1.17," was removed from the cell, because
+  the medians have no tracked source (next item); the quotation above shows the text as merged.
 - The issued medians (1.1604, 1.1672, 1.1518) are the `observed.median` of each session's harvest
   `derived/flags.jsonl`. Those files' hashes match the release dry run's input census. This is the one figure with no
   tracked source; a 2026-12-10 re-read with the pinned parser reproduced it exactly.
