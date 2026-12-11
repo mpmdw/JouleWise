@@ -160,7 +160,7 @@ def _compact_world(directory, world):
     return figures.load_analysis(directory, allow_synthetic=True)
 
 
-def _rails_content(fig):
+def _rails_content(fig, *, stacked_readings=False):
     """Comparable plot content, independent of canvas size and text placement."""
     ax, = fig.axes
     legend, = fig.legends
@@ -171,14 +171,25 @@ def _rails_content(fig):
         # is offset on paper. Its underlying x and y are still data.
         y = None if gid.endswith(":nonpositive") else line.get_ydata(orig=False).tobytes()
         transform = None if gid.endswith(":interval-cut") else transforms[id(line.get_transform())]
-        lines[gid] = (line.get_xdata(orig=False).tobytes(), y, transform, line.get_marker(),
-                      line.get_color(), line.get_markerfacecolor(), line.get_markeredgecolor(), line.get_markersize())
+        lines[gid] = (line.get_xdata(orig=False).tobytes(), y, transform, line.get_marker(), line.get_color(),
+                      line.get_markerfacecolor(), line.get_markeredgecolor(), line.get_markersize(),
+                      line.get_visible(), line.get_alpha(), line.get_zorder())
+    texts = []
+    for t in ax.texts:
+        slot = None
+        if (t.get_gid() or "").endswith(":nonpositive-value"):
+            # Standard readings sit at their series mark within the model's
+            # slot. The compact anchor must equal that slot's centre exactly.
+            x = t.xy[0]
+            slot = x if stacked_readings else min(ax.get_xticks(), key=lambda tick: abs(tick - x))
+        texts.append((t.get_gid(), t.get_text(), t.get_color(), slot, t.get_visible(), t.get_alpha()))
     return {
         "lines": lines,
-        "collections": [(c.get_gid(), [s.tobytes() for s in c.get_segments()], c.get_colors().tolist())
-                        for c in ax.collections],
-        "patches": [(p.get_bbox().bounds, p.get_facecolor()) for p in ax.patches],
-        "axes text": [(t.get_gid(), t.get_text(), t.get_color()) for t in ax.texts],
+        "collections": [(c.get_gid(), [s.tobytes() for s in c.get_segments()], c.get_colors().tolist(),
+                         tuple(c.get_linewidths()), c.get_visible(), c.get_alpha()) for c in ax.collections],
+        "patches": [(p.get_bbox().bounds, p.get_facecolor(), p.get_zorder(), p.get_visible(), p.get_alpha())
+                    for p in ax.patches],
+        "axes text": texts,
         "legend text": [t.get_text() for t in legend.get_texts()],
         "legend handles": [(h.get_marker(), h.get_markersize(), h.get_color(), h.get_fillstyle(),
                             h.get_markerfacecolor(), h.get_markerfacecoloralt(), h.get_markeredgecolor())
@@ -393,9 +404,16 @@ class BytesFigureRenderTest(unittest.TestCase):
             self.assertEqual({p.name for p in compact.iterdir()}, expected | extra)
             for name in expected:
                 self.assertEqual((standard / name).read_bytes(), (compact / name).read_bytes(), name)
-            self.assertEqual(b"The rails and DC input panels share the same scale. "
-                             + (compact / "bytes-h1-compact.caption.md").read_bytes(),
-                             (standard / "bytes-h1.caption.md").read_bytes())
+            caption = (compact / "bytes-h1-compact.caption.md").read_text()
+            self.assertNotRegex(caption, r"\b(?:Figure|Table)\s+\d")
+            standard_caption = (standard / "bytes-h1.caption.md").read_text()
+            expected = standard_caption.removeprefix("The rails and DC input panels share the same scale. ")
+            note = ("Under each model, readings at or below zero are printed as signed numbers, one row per "
+                    "series in top-to-bottom legend order (measured, active bytes, resident size, and time). "
+                    "The vertical scale is shared by the full report’s rails and DC-input panels, "
+                    "so the strip marked ≤ 0 can be empty.")
+            self.assertEqual(caption, expected.replace(" (Figure 4)", "").replace(" MoE counts are ",
+                                                                                  f" {note} MoE counts are ", 1))
             raster = (compact / "bytes-h1-compact.png").read_bytes()
             self.assertEqual(struct.unpack(">II", raster[16:24]), (1441, 693))  # Inches at the 220 dpi export.
             vector = (compact / "bytes-h1-compact.pdf").read_bytes()
@@ -423,12 +441,22 @@ class BytesFigureRenderTest(unittest.TestCase):
                         self.assertEqual([s.splitlines()[0] for s in labels], [f"M{i}" for i in range(4, 11)])
                         if "long-ratios" in world:
                             self.assertTrue(all("×-1.23e+300" in label for label in labels))
-                        self.assertEqual(_rails_content(compact), _rails_content(standard))
+                        self.assertEqual(_rails_content(compact, stacked_readings=True), _rails_content(standard))
                         self.assertEqual(len(ax.patches), 3)
                         self.assertEqual([label.get_fontweight() for label in ax.get_xticklabels()],
                                          ["normal"] * 4 + ["bold"] * 3)
                         compact.set_dpi(220)  # The CLI's PNG export resolution.
                         compact.canvas.draw()
+                        for gid, mark in _artists(ax.lines).items():
+                            if gid.endswith(":nonpositive"):
+                                self.assertEqual(tuple(mark.get_ydata()), (0,), gid)
+                        annotations = _artists(ax.texts)
+                        for model in analysis.panels[0].held_out:
+                            ids = [f"{model.model}:{series}:nonpositive-value"
+                                   for series in ("measured", *figures.HYPOTHESES)]
+                            readings = [annotations[gid] for gid in ids if gid in annotations]
+                            self.assertEqual(readings, sorted(readings, key=lambda t: t.get_window_extent().y0,
+                                                              reverse=True), model.model)
                         self._assert_compact_no_overlap(compact)
                     finally:
                         self.plt.close(compact)
@@ -444,6 +472,8 @@ class BytesFigureRenderTest(unittest.TestCase):
         for (text, box), (other, other_box) in combinations(boxes, 2):
             self.assertFalse(box.overlaps(other_box), (text.get_text(), other.get_text()))
         for text, box in boxes:
+            # PRINT_FONT assumes the 6.55 in canvas width. The two-column build places it
+            # at that width or slightly smaller, scaling the printed type proportionally.
             self.assertGreaterEqual(text.get_fontsize(), figures.PRINT_FONT, text.get_text())
             self.assertTrue(all(fig.bbox.contains(x, y) for x, y in box.get_points()), text.get_text())
             if text not in legend.get_texts():

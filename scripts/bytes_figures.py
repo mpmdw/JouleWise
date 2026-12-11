@@ -666,7 +666,7 @@ def _caption_templates():
     return {name: (CAPTION_DIR / name).read_bytes() for name in CAPTION_TEMPLATES}
 
 
-def figure_captions(analysis, *, templates=None):
+def figure_captions(analysis, *, templates=None, compact_rails=False):
     if templates is None:
         templates = _caption_templates()
     h1, h2 = (templates[name].decode("utf-8").strip() for name in CAPTION_TEMPLATES)
@@ -682,11 +682,19 @@ def figure_captions(analysis, *, templates=None):
         context = SHARED_SCALE_NOTE if panel.boundary != "rest" else "This panel shows the rest boundary. "
         counts = ", ".join(f"{label} {'/'.join(map(str, tally))}" for label, tally in zip("BRT", panel.moe_counts))
         model_words = ", ".join(f"{model_ids[row.model]} {_word_text(row.word)}" for row in panel.held_out)
-        explanation = (f"{context}{h1} MoE counts are {counts}. "
+        explanation = (f"MoE counts are {counts}. "
                        f"{_answer_sentence(panel)} Held-out readings are {model_words}. ")
         if panel.both_patterns:
             explanation += both + " "
-        captions[stem] = explanation + roster
+        captions[stem] = f"{context}{h1} {explanation}{roster}"
+        if compact_rails and panel.boundary == "rails":
+            standalone = h1.replace(" (Figure 4)", "")
+            captions["bytes-h1-compact"] = (
+                f"{standalone} Under each model, readings at or below zero are printed as signed numbers, "
+                "one row per series in top-to-bottom legend order (measured, active bytes, resident size, "
+                "and time). The vertical scale is shared by the full report’s rails and DC-input panels, "
+                f"so the strip marked ≤ 0 can be empty. {explanation}{roster}"
+            )
     decisions = []
     for panel in (dc, rest):
         band = panel.band
@@ -714,14 +722,13 @@ def render(analysis, output, *, compact_rails=False):
     from matplotlib import pyplot as plt
 
     templates = _caption_templates()
-    captions = figure_captions(analysis, templates=templates)
+    captions = figure_captions(analysis, templates=templates, compact_rails=compact_rails)
     output.mkdir(parents=True, exist_ok=True)
     with matplotlib.rc_context({**matplotlib.rcParamsDefault, "font.family": "DejaVu Sans",
                                 "font.size": PRINT_FONT, "pdf.fonttype": 42, "text.parse_math": False}):
         plots = list(zip(STEMS, (figure_a, _figure_dc, figure_b, figure_c, _figure_s1), strict=True))
         if compact_rails:
             plots.append(("bytes-h1-compact", _figure_compact_rails))
-            captions["bytes-h1-compact"] = captions["bytes-h1"].removeprefix(SHARED_SCALE_NOTE)
         for stem, build in plots:
             fig = build(plt, analysis)
             try:
