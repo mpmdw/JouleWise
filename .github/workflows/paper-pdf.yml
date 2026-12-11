@@ -119,8 +119,17 @@ jobs:
           print("### Paper 1 PDF counts\n")
           for report_path in sorted(output.glob("*/render-report.json")):
               report = json.loads(report_path.read_text())
-              for filename, pages in report["pages"].items():
-                  print(f"- {filename}: {pages} pages")
+              if "body_pages" in report:
+                  draft = report_path.parent.name
+                  total = report["pages"]["paper1-short.pdf"]
+                  appendix = report["appendix_start_page"]
+                  appendix_note = (f"appendices start on page {appendix}" if appendix is not None
+                                   else "no appendices")
+                  print(f"- **{draft}**: {report['body_pages']} body pages / {total} total. "
+                        f"References ends on page {report['references_end_page']}; {appendix_note}.")
+              else:
+                  for filename, pages in report["pages"].items():
+                      print(f"- {filename}: {pages} pages")
               if "main_text_words" in report:
                   print(f"- Short paper main text: {report['main_text_words']} words. "
                         f"{report['main_text_definition']}")
