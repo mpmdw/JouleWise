@@ -79,5 +79,7 @@ Details and before/after text: `docs/run_reports/2026-12-11-paper1-full-report-r
 - Figure 6b had no target in the manuscript (the PDF build adds the DC panel only when its asset exists). The caption
   of Figure 6 and Appendix I.5 now point to Table 9 for the DC input instead.
 - `licence_check_b5.py`: its two findings on main were stale expectations after the research lead's A7 and A25
-  (2026-11-13 consistency pass); the checker now accepts the ruled wording, and it no longer reads BYTES's refusal
-  reason `n - p < 2` as a p-value.
+  (2026-11-13 consistency pass). The checker now admits exactly the ruled text: A7's sentence with p = 1.0, the A25
+  load-correlated line as `fill_check_b5.py` pins it (or the original wording), and the complete BYTES refusal
+  reason `n - p < 2`. It still misses `$p$ = 0.03`, `$p \leq 0.05$` and `p < .05` (inherited; the paper uses none).
+- Section 7.5 no longer lists Figure 6b among the figures; the build adds that panel only when its asset exists.
