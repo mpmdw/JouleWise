@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="410" viewBox="0 0 900 410" role="img" aria-labelledby="title">
+<title id="title">Detection floors and model contrasts on processor rails</title>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;font-size:14px;fill:#1a1a1a}
+.heading{font-size:17px;font-weight:bold}.bold{font-weight:bold}
+.note{fill:#4a5568}.code{font-family:monospace}.warning{fill:#993b17;font-weight:bold}
+.card{fill:#f7f9fb;stroke:#cbd5e0}.white{fill:#fff;stroke:#cbd5e0}
+.blue{fill:#dbe8f7;stroke:#2b6cb0}.orange{fill:#fff6ea;stroke:#c05621}
+.green{fill:#dcf2e3;stroke:#2f855a}.red{fill:#fde2e2;stroke:#c53030}
+.axis,.edge,.guide,.arrow,.dash{fill:none}
+.axis{stroke:#4a5568;stroke-width:1.1}.edge{stroke:#1a1a1a;stroke-width:1.5}
+.guide{stroke:#e2e8f0}.dash{stroke:#4a5568;stroke-dasharray:4 3}
+.arrow{stroke:#4a5568;stroke-width:1.5;marker-end:url(#arrow)}
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+ orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#4a5568"/></marker>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+<path d="M0 0 V7" stroke="#c53030" stroke-width="1.4" opacity=".45"/></pattern>
+</defs>
+<rect width="900" height="410" fill="#fff"/>
+<text x="18" y="26" class="heading" text-anchor="start">(a) Primary detection floors</text>
+<text x="18" y="45" class="heading" text-anchor="start">vs. repeatability-only floors</text>
+<line x1="165" y1="59" x2="165" y2="269" class="axis" />
+<line x1="165" y1="269" x2="439" y2="269" class="axis" />
+<text x="156" y="79" class="" text-anchor="end"><tspan data-source="paper1-short.md:204" data-brief-line="56">Qwen3-1.7B</tspan></text>
+<text x="156" y="96" class="" text-anchor="end">Decode</text>
+<rect x="165" y="67" width="10.4474" height="8" class="" fill="#94a3b8" stroke="#4a5568"/>
+<text x="181.447" y="75" class="" text-anchor="start"><tspan data-source="paper1-short.md:204" data-brief-line="56">0.591</tspan> J</text>
+<rect x="165" y="82" width="101.999" height="12" class="" fill="#2b6cb0"/>
+<text x="272.999" y="94" class="" text-anchor="start"><tspan data-source="paper1-short.md:204" data-brief-line="56">5.77</tspan> J (<tspan data-source="paper1-short.md:211" data-brief-line="65">9.8</tspan>×)</text>
+<text x="156" y="130" class="" text-anchor="end"><tspan data-source="paper1-short.md:204" data-brief-line="56">Qwen3-1.7B</tspan></text>
+<text x="156" y="147" class="" text-anchor="end">Prefill (<tspan data-source="paper1-short.md:205" data-brief-line="57">2,048</tspan>)</text>
+<rect x="165" y="118" width="16.7052" height="8" class="" fill="#94a3b8" stroke="#4a5568"/>
+<text x="187.705" y="126" class="" text-anchor="start"><tspan data-source="paper1-short.md:205" data-brief-line="57">0.945</tspan> J</text>
+<rect x="165" y="133" width="145.308" height="12" class="" fill="#2b6cb0"/>
+<text x="316.308" y="145" class="" text-anchor="start"><tspan data-source="paper1-short.md:205" data-brief-line="57">8.22</tspan> J (<tspan data-source="paper1-short.md:211" data-brief-line="65">8.7</tspan>×)</text>
+<text x="156" y="181" class="" text-anchor="end"><tspan data-source="paper1-short.md:206" data-brief-line="58">Qwen3-8B</tspan></text>
+<text x="156" y="198" class="" text-anchor="end">Decode</text>
+<rect x="165" y="169" width="14.6192" height="8" class="" fill="#94a3b8" stroke="#4a5568"/>
+<text x="185.619" y="177" class="" text-anchor="start"><tspan data-source="paper1-short.md:206" data-brief-line="58">0.827</tspan> J</text>
+<rect x="165" y="184" width="179.956" height="12" class="" fill="#2b6cb0"/>
+<text x="350.956" y="196" class="" text-anchor="start"><tspan data-source="paper1-short.md:206" data-brief-line="58">10.18</tspan> J (<tspan data-source="paper1-short.md:211" data-brief-line="65">12.3</tspan>×)</text>
+<text x="156" y="232" class="" text-anchor="end"><tspan data-source="paper1-short.md:206" data-brief-line="58">Qwen3-8B</tspan></text>
+<text x="156" y="249" class="" text-anchor="end">Prefill (<tspan data-source="paper1-short.md:205" data-brief-line="57">2,048</tspan>)</text>
+<rect x="165" y="220" width="13.6293" height="8" class="" fill="#94a3b8" stroke="#4a5568"/>
+<text x="184.629" y="228" class="" text-anchor="start"><tspan data-source="paper1-short.md:207" data-brief-line="59">0.771</tspan> J</text>
+<rect x="165" y="235" width="156.268" height="12" class="" fill="#2b6cb0"/>
+<text x="327.268" y="247" class="" text-anchor="start"><tspan data-source="paper1-short.md:207" data-brief-line="59">8.84</tspan> J (<tspan data-source="paper1-short.md:211" data-brief-line="65">11.5</tspan>×)</text>
+<text x="302" y="305" class="" text-anchor="middle">Energy (J)</text>
+<rect x="18" y="313" width="420" height="60" class="card" rx="4"/>
+<rect x="28" y="322" width="18" height="8" class="" fill="#94a3b8" stroke="#4a5568"/>
+<text x="55" y="331" class="" text-anchor="start">Gray bar: within-session repeatability-only floor</text>
+<rect x="28" y="341" width="18" height="10" class="" fill="#2b6cb0"/>
+<text x="55" y="350" class="" text-anchor="start">Blue bar: full detection floor</text>
+<text x="55" y="367" class="" text-anchor="start">(timing + small-sample + drift)</text>
+<text x="463" y="26" class="heading" text-anchor="start">(b) Contrasts across <tspan data-source="paper1-short.md:234" data-brief-line="69">four sessions</tspan></text>
+<text x="463" y="45" class="heading" text-anchor="start">vs. applicable floors</text>
+<line x1="566" y1="73" x2="566" y2="269" class="axis" />
+<line x1="566" y1="269" x2="876" y2="269" class="axis" />
+<line x1="841.487" y1="269" x2="841.487" y2="273" class="axis" />
+<text x="841.487" y="287" class="" text-anchor="middle"><tspan data-source="paper1-short.md:221" data-brief-line="60">146.63</tspan></text>
+<text x="463" y="68" class="bold" text-anchor="start">Decode</text>
+<rect x="566" y="73" width="19.1261" height="86" class="" fill="#fde2e2"/>
+<line x1="585.126" y1="73" x2="585.126" y2="159" class="" stroke="#c53030" stroke-width="1.3" stroke-dasharray="4 3"/>
+<text x="463" y="91" class="" text-anchor="start">Primary</text>
+<line x1="831.567" y1="86" x2="851.407" y2="86" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="831.567" y1="82" x2="831.567" y2="90" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="851.407" y1="82" x2="851.407" y2="90" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="841.487" cy="86" r="3.4" fill="#1e4778"/>
+<text x="463" y="112" class="" text-anchor="start">First replication</text>
+<line x1="580.636" y1="100" x2="580.636" y2="114" class="" stroke="#c53030" stroke-width="1.3"/>
+<line x1="832.393" y1="107" x2="853.417" y2="107" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="832.393" y1="103" x2="832.393" y2="111" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="853.417" y1="103" x2="853.417" y2="111" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="842.896" cy="107" r="3.4" fill="#1e4778"/>
+<text x="463" y="133" class="" text-anchor="start">Replication <tspan data-source="paper1-short.md:225" data-brief-line="69">2</tspan></text>
+<line x1="579.546" y1="121" x2="579.546" y2="135" class="" stroke="#c53030" stroke-width="1.3"/>
+<line x1="834.855" y1="128" x2="850.899" y2="128" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="834.855" y1="124" x2="834.855" y2="132" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="850.899" y1="124" x2="850.899" y2="132" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="842.877" cy="128" r="3.4" fill="#1e4778"/>
+<text x="463" y="154" class="" text-anchor="start">Replication <tspan data-source="paper1-short.md:227" data-brief-line="69">3</tspan></text>
+<line x1="579.076" y1="142" x2="579.076" y2="156" class="" stroke="#c53030" stroke-width="1.3"/>
+<line x1="834.479" y1="149" x2="851.068" y2="149" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="834.479" y1="145" x2="834.479" y2="153" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="851.068" y1="145" x2="851.068" y2="153" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="842.764" cy="149" r="3.4" fill="#1e4778"/>
+<line x1="757.279" y1="269" x2="757.279" y2="273" class="axis" />
+<text x="757.279" y="287" class="" text-anchor="middle"><tspan data-source="paper1-short.md:222" data-brief-line="61">101.81</tspan></text>
+<text x="463" y="173" class="bold" text-anchor="start">Prefill (<tspan data-source="paper1-short.md:205" data-brief-line="57">2,048</tspan>)</text>
+<rect x="566" y="178" width="16.6085" height="86" class="" fill="#fde2e2"/>
+<line x1="582.608" y1="178" x2="582.608" y2="264" class="" stroke="#c53030" stroke-width="1.3" stroke-dasharray="4 3"/>
+<text x="463" y="196" class="" text-anchor="start">Primary</text>
+<line x1="745.988" y1="191" x2="768.571" y2="191" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="745.988" y1="187" x2="745.988" y2="195" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="768.571" y1="187" x2="768.571" y2="195" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="757.279" cy="191" r="3.4" fill="#1e4778"/>
+<text x="463" y="217" class="" text-anchor="start">First replication</text>
+<line x1="580.993" y1="205" x2="580.993" y2="219" class="" stroke="#c53030" stroke-width="1.3"/>
+<line x1="745.462" y1="212" x2="768.552" y2="212" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="745.462" y1="208" x2="745.462" y2="216" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="768.552" y1="208" x2="768.552" y2="216" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="757.016" cy="212" r="3.4" fill="#1e4778"/>
+<text x="463" y="238" class="" text-anchor="start">Replication <tspan data-source="paper1-short.md:225" data-brief-line="69">2</tspan></text>
+<line x1="580.636" y1="226" x2="580.636" y2="240" class="" stroke="#c53030" stroke-width="1.3"/>
+<line x1="748.261" y1="233" x2="767.218" y2="233" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="748.261" y1="229" x2="748.261" y2="237" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="767.218" y1="229" x2="767.218" y2="237" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="757.73" cy="233" r="3.4" fill="#1e4778"/>
+<text x="463" y="259" class="" text-anchor="start">Replication <tspan data-source="paper1-short.md:227" data-brief-line="69">3</tspan></text>
+<line x1="580.636" y1="247" x2="580.636" y2="261" class="" stroke="#c53030" stroke-width="1.3"/>
+<line x1="747.81" y1="254" x2="766.598" y2="254" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="747.81" y1="250" x2="747.81" y2="258" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="766.598" y1="250" x2="766.598" y2="258" class="" stroke="#c05621" stroke-width="2"/>
+<circle cx="757.204" cy="254" r="3.4" fill="#1e4778"/>
+<text x="721" y="305" class="" text-anchor="middle"><tspan data-source="paper1-short.md:206" data-brief-line="58">Qwen3-8B</tspan> minus <tspan data-source="paper1-short.md:204" data-brief-line="56">Qwen3-1.7B</tspan>, d̄ (J)</text>
+<rect x="457" y="313" width="427" height="60" class="card" rx="4"/>
+<circle cx="474" cy="324" r="3.4" fill="#1e4778"/>
+<text x="485" y="329" class="" text-anchor="start">Mean difference</text>
+<line x1="599" y1="324" x2="615" y2="324" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="599" y1="320" x2="599" y2="328" class="" stroke="#c05621" stroke-width="2"/>
+<line x1="615" y1="320" x2="615" y2="328" class="" stroke="#c05621" stroke-width="2"/>
+<text x="624" y="329" class="" text-anchor="start">Decision interval</text>
+<text x="467" y="347" class="" text-anchor="start">Statistical <tspan data-source="paper1-short.md:393" data-brief-line="46">95%</tspan> interval is narrower than the dot.</text>
+<rect x="467" y="354" width="14" height="11" class="" fill="#fde2e2"/>
+<text x="485" y="365" class="" text-anchor="start">Applicable floors: decode <tspan data-source="paper1-short.md:227" data-brief-line="69">6.96</tspan>–<tspan data-source="paper1-short.md:221" data-brief-line="69">10.18</tspan> J, prefill <tspan data-source="paper1-short.md:226" data-brief-line="69">7.79</tspan>–<tspan data-source="paper1-short.md:222" data-brief-line="69">8.84</tspan> J</text>
+<text x="597" y="103" class="note" text-anchor="start">Shading reaches</text>
+<text x="597" y="120" class="note" text-anchor="start">the largest floor.</text>
+<text x="18" y="388" class="note" text-anchor="start">Differences at or below each session floor are <tspan class="code">not_resolvable</tspan>.</text>
+<text x="884" y="388" class="note" text-anchor="end">Dashed line: primary floor. Short ticks: replication floors.</text>
+<text x="884" y="405" class="note" text-anchor="end">Measured processor-rail data (primary results table and full report, <tspan data-source="paper1-short.md:246" data-brief-line="69">Table 6</tspan>). Phase split unchecked independently.</text>
+</svg>

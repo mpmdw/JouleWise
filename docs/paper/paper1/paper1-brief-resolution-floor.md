@@ -64,7 +64,7 @@ Study 1 compares 4-bit MLX Qwen3-1.7B and Qwen3-8B on one 42-token decode prompt
 
 Primary cell intervals spanned ±1.6% to ±11% ($B/h = 19\text{ to }29$; Table 1). All four floors (5.77 to 10.18 J; 5% to 31% of phase energy) were timing-limited and 9.8, 8.7, 12.3, and 11.5 times within-session repeatability alone (Figure 2a); on 8B decode, timing bounds, the 7-repeat guard, and 1.17 J drift (rounded up) lift 0.827 J 12.3-fold to 10.18 J. **Dominance is withheld:** all eight $R_{\mathrm{dom}}$ passed (2.2109 to 9.3794), but three of four shared-sign $R_{\mathrm{cm}}$ fell below 2—1.7046 (1.7B decode), 1.99975 (1.7B prefill), 1.7616 (8B decode; 8B prefill 2.7704; full report, Table 4)—as did ratios in every replication pairing.
 
-![Figure 2: Study 1 detection floors and four-session model contrasts.](figures/fig_p1s_study1_summary.svg)
+![Figure 2: Study 1 detection floors and four-session model contrasts.](figures/fig_p1s_study1_summary_brief.svg)
 
 *Figure 2. Study 1 summary (processor rails, from Table 1 and full report, Table 6). (a) Primary detection floors versus within-session repeatability-only floors (8.7- to 12.3-fold widening). (b) Contrasts $\bar{d}$ across four sessions with decision intervals (statistical intervals narrower than dots) and floor bands (decode 6.96 to 10.18 J; prefill 7.79 to 8.84 J; Replications 2 and 3 share the 7.79 J 1.7B floor). Phase split unchecked independently (Section 4 opening).*
 
