@@ -64,17 +64,20 @@ REMAINDER_ORACLE = {"A": 0, "Ab": 1, "R": 0, "M": 0, "N0": 2, "N1": 2, "N2": 2, 
 MOE_START = "On the three mixture-of-experts models, Study 2's registered MoE answer was "
 ACTIVE = "the size-in-memory line over-predicted all three, which does not show the bytes line succeeding"
 RESIDENT = "the bytes line under-predicted all three, which does not show the size-in-memory line succeeding"
-MIXED = "neither line missed all three in the direction tested"
-UNDECIDED = ", so Study 2 does not decide between bytes used per pass and size in memory"
+MIXED = ("the size-in-memory line did not over-predict all three, and the bytes line did not under-predict "
+         "all three")
+UNDECIDED = (", so neither the processor rails nor the DC input decides between bytes used per pass and size "
+             "in memory")
 NO_RAILS = "On the three mixture-of-experts models, Study 2 produced no MoE answer at the processor rails"
 HEADLINE_TEXT = {
     "AA": MOE_START + "`active` at both the processor rails and the DC input (the size-in-memory line "
-          "over-predicted all three, which records that line failing and not the bytes line succeeding)",
+          "over-predicted all three, which records that line failing and does not by itself show that the bytes "
+          "line succeeded)",
     "RR": MOE_START + "`resident` at both the processor rails and the DC input (the bytes line under-predicted "
-          "all three, which records that line failing and not the size-in-memory line succeeding)",
+          "all three, which records that line failing and does not by itself show that the size-in-memory line "
+          "succeeded)",
     "MM": MOE_START + f"`mixed` at both the processor rails and the DC input ({MIXED})" + UNDECIDED,
-    "NN": "Study 2 produced no MoE answer at either the processor rails or the DC input"
-          ", so it does not decide between bytes used per pass and size in memory",
+    "NN": "Study 2 produced no MoE answer at either the processor rails or the DC input" + UNDECIDED,
     "AR": MOE_START + "`active` at the processor rails (size-in-memory over-predicted all three) and "
           "`resident` at the DC input (bytes under-predicted all three), so the registered answer differs "
           "between the two points and neither records the competing line succeeding",
@@ -197,7 +200,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_author_template_digest(self):
         self.assertEqual(sha256(fill.TEMPLATES.read_bytes()).hexdigest(),
-                         "4d15bc393ef54e9dcc16ef0b7d950d66f522a4215e46318bfcb72ec221e27076",
+                         "b4c72f88aa6c11ec0bc78eb5b29733d7c816d86db5b61408e09d8d6fcb123a37",
                          "Re-read the template rows against the registered branches, then update the SHA-256.")
 
     def test_512_worlds_both_packwide_arms_against_lookup_oracle(self):
