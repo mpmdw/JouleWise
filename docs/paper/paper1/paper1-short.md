@@ -101,7 +101,7 @@ The external meter recorded in all three primary sessions. A planned reference r
 
 ## 4. Attributing energy to phases
 
-This section builds every Study 1 quantity in six steps (Figure 2b), using Study 1's primary 1.7B decode measurement (Table 3) for worked examples (full formulas: Appendix C; full report, Section 4 and Appendix F).
+This section builds every Study 1 quantity in six steps (Figure 2b), using Study 1's primary 1.7B decode measurement (Table 3) for worked examples (full formulas: Appendix C; full report, Section 4 and full report, Appendix F).
 
 ![Figure 2: Overlap split, steps, and timeline.](figures/fig_p1s_phase_split.svg)
 
@@ -241,7 +241,7 @@ First, a stricter replication exclusion rule (removing units whose outside CPU t
 
 Second, in all six replication cross-session checks for 8B and primary 8B decode, 8B read lower in the contrast session than in its paired floor session beyond statistical half-widths: by 0.352 to 0.549 J (0.2% to 0.4%) in replication and 0.422 J in primary decode. Plan, position, and session are confounded and untested; within-session intervals understate between-session variation.
 
-Third, applicable decode floors dropped from 10.18 J (primary) to 7.79, 7.21, and 6.96 J in replication, and prefill floors from 8.84 J to 7.98 and 7.79 J (Table 4; single-source). The calibration-rule change ($a_{\min}$ from 14.531 to 10.818 ms; Section 4.2) has a registered sizing bound of at most 0.175 J on the 8B absolute floor change (full report, Section 6.8 and Table 6 caption); the rest is unexplained between-session variation.
+Third, applicable decode floors dropped from 10.18 J (primary) to 7.79, 7.21, and 6.96 J in replication, and prefill floors from 8.84 J to 7.98 and 7.79 J (Table 4; single-source). The calibration-rule change ($a_{\min}$ from 14.531 to 10.818 ms; Section 4.2) has a registered sizing bound of at most 0.175 J on the 8B absolute floor change (full report, Section 6.8 and full report, Table 6 caption); the rest is unexplained between-session variation.
 
 ## 7. Study 2: predicting decode energy across models
 
@@ -249,7 +249,7 @@ Study 2 tests which of three predictors tracks $e$, gross decode energy divided 
 
 **Design and commitment.** Every run executes one fixed 2,048-token prompt and 512 greedy decode passes across ten MLX models spanning a 32-fold range of $b$ and 71-fold range of $R$ (Table 5): three dense models form the **fit set**, and seven are **held out** (four dense, three MoE). Each model's session scheduled 50 runs per **floor module** (10 repeats, 10 null quads) in up to two **collection rounds** (passes in the pre-registration). Cell intervals use Section 4.4's stratified form with Bonferroni-adjusted Student-$t$ ($1 - 0.05/(2 \times 21)$ across each point's 21 checks), scaled drift, and meter and battery edge allowances at DC input and remainder (Appendix C; full report, Section 7.3). Both registered extension models were dropped under registered rules (full report, Section 7.4). For each predictor $x \in \{b, R, \tau\}$ per point, ordinary least squares ($e = c_0 + c_1 x$) on the three fit-set points yields the *bytes*, *size-in-memory*, and *time* lines, hashed (SHA-256) and pushed to a protected branch on November 12, 2026 (GitHub-timed) as **committed lines** while held-out energies remained masked until December 3, 2026.
 
-**Envelopes, verdicts, and the MoE answer.** Because each fit point is an interval, each predictor yields $2^3 = 8$ lines across endpoint combinations. A line's **envelope** at a held-out model is their range, and the line is **consistent** if it overlaps the model's measured interval for $e$. In the registration's synthetic example (invented fit energies 0.030, 0.045, and 0.066 J per pass, ±0.001 J; held-out $b = 1.9378\text{ GB}$, invented $e = 0.038 \pm 0.001\text{ J}$, using the registration's four-decimal pilot regressors; Appendix C), envelopes are $[0.036672, 0.038672]\text{ J}$ (bytes), $[0.181187, 0.197589]\text{ J}$ (size in memory), and $[0.050714, 0.052714]\text{ J}$ (time), so only bytes overlaps and the **verdict** is `bytes` (full report, Appendix I.3). Each held-out model gets one verdict per point: `bytes`, `resident`, or `time` (sole overlap), `unresolved` (two or three), `neither` (none), `missing` with reason (no point), or `H1 requires complete fit cells` (incomplete fit set).
+**Envelopes, verdicts, and the MoE answer.** Because each fit point is an interval, each predictor yields $2³ = 8$ lines across endpoint combinations. A line's **envelope** at a held-out model is their range, and the line is **consistent** if it overlaps the model's measured interval for $e$. In the registration's synthetic example (invented fit energies 0.030, 0.045, and 0.066 J per pass, ±0.001 J; held-out $b = 1.9378\text{ GB}$, invented $e = 0.038 \pm 0.001\text{ J}$, using the registration's four-decimal pilot regressors; Appendix C), envelopes are $[0.036672, 0.038672]\text{ J}$ (bytes), $[0.181187, 0.197589]\text{ J}$ (size in memory), and $[0.050714, 0.052714]\text{ J}$ (time), so only bytes overlaps and the **verdict** is `bytes` (full report, Appendix I.3). Each held-out model gets one verdict per point: `bytes`, `resident`, or `time` (sole overlap), `unresolved` (two or three), `neither` (none), `missing` with reason (no point), or `H1 requires complete fit cells` (incomplete fit set).
 
 Jointly across the three MoE models, each point gets one **MoE answer**: `active` if the size-in-memory envelope lies wholly above all three measured intervals; else `resident` if the bytes envelope lies wholly below all three; else `mixed`. Because size in memory is checked first, `active` and `resident` record one line's failure rather than the other's success, and `active` still prints if bytes also under-predicts all three. Missing any MoE point or fit cell gives no MoE answer. The MoE answer `resident` (bytes under-predicted all three) differs from the single-model verdict `resident` (only size in memory overlapped).
 
@@ -267,7 +267,7 @@ Jointly across the three MoE models, each point gets one **MoE answer**: `active
 | Qwen3.5-122B-A10B, 4-bit | held out | 8 of 256, plus shared experts | 5.281 | 68.691 | {{COPY: CT[Qwen3.5-122B-A10B][rails] \| verdict}} | {{COPY: CT[Qwen3.5-122B-A10B][DC input] \| verdict}} | {{COPY: CT[Qwen3.5-122B-A10B][rest] \| verdict}} |
 | **MoE answer** | — | — | — | — | {{COPY: CT[Active or resident][rails] \| answer}} | {{COPY: CT[Active or resident][DC input] \| answer}} | {{COPY: CT[Active or resident][rest] \| answer}} |
 
-*Table 5. Study 2 roster ($b, R$ in GB, $10^9$ bytes), verdicts, and MoE answers (fit models have no verdict). Cells print in plain text to match the full report's compact table (prose uses code font). In the MoE answer row, `active` records size-in-memory over-predicting all three MoE models (not bytes succeeding), and `resident` records bytes under-predicting all three. `missing` (reason): no point; `H1 requires complete fit cells`: incomplete fit set. Full intervals, envelopes, log ratios, and secondary regressions: full report, Table 9 and Section 7.5. † Round-1 decode durations read before commitment (no energy read); stays in registered families, with the other six held-out models' verdicts above (Section 9).*
+*Table 5. Study 2 roster ($b, R$ in GB, $10^9$ bytes), verdicts, and MoE answers (fit models have no verdict). Cells print in plain text to match the full report's compact table (prose uses code font). In the MoE answer row, `active` records size-in-memory over-predicting all three MoE models (not bytes succeeding), and `resident` records bytes under-predicting all three. `missing` (reason): no point; `H1 requires complete fit cells`: incomplete fit set. Full intervals, envelopes, log ratios, and secondary regressions: full report, Table 9 and full report, Section 7.5. † Round-1 decode durations read before commitment (no energy read); stays in registered families, with the other six held-out models' verdicts above (Section 9).*
 
 **Results.** Dense held-out models test linearity as $b$ grows, where `unresolved` is expected. The test rests on the three MoE models, whose $R$ is 8.9 to 20.7 times their $b$ (Table 5). {{COPY: S7-HEADLINE | Study 2's one-sentence result}} {{PICK: S7-REMAINDER}} For the remainder (DC input minus processor rails), the registered MoE answer was {{COPY: CT[Active or resident][rest] | answer word}}. {{OR}} For the remainder (DC input minus processor rails), the registered MoE answer was `active`, and the bytes line also under-predicted all three MoE models, so neither line predicts them within the registered uncertainty. {{OR}} For the remainder (DC input minus processor rails), the record gives {{COPY: CT[Active or resident][rest] | no-answer cell}}. {{END}} Table 5 gives per-model verdicts across all three predictors, including the time line. Because each line was fitted on three dense models (one residual degree of freedom) and held-out models differ in kernels, architecture, and weight format, no verdict or answer identifies which physical traffic sets energy.
 
@@ -291,7 +291,7 @@ Jointly across the three MoE models, each point gets one **MoE answer**: `active
 
 AI agents from two families (Anthropic's Claude, OpenAI's GPT) designed, implemented, collected, and reviewed the study and drafted the full report; a model from a third family (Google's Gemini) designed and drafted this short paper. One human researcher set direction, requirements, and policy, delegating research-design and paper rulings from November 10, 2026 to an AI-run **research-lead session**. Mechanical controls were digests pinning inputs and code, an **agent-process census** (periodic scan for live agents) that halted or paused collection when it detected an agent, GitHub's push log timing Study 2's commitment, and a second implementation checking arithmetic against masked tolerances. Keeping agents from masked files on the analysis laptop relied partly on rules agents followed rather than file-system permissions.
 
-Three failures could have reached a number (full report, Section 8.3 and Appendix J.3):
+Three failures could have reached a number (full report, Section 8.3 and full report, Appendix J.3):
 
 1. On October 27, 2026 an agent read thermal-level timing relative to request ends, and on October 28, 2026 a check read round-1 decode durations (no energy or power) of Llama-3.3-70B-Instruct† before commitment.
 2. Primary release halted on disagreeing rows, traced via identifiers, verdicts, reasons, and coarse difference classes to six software defects fixed within the two primary repairs.
@@ -307,23 +307,23 @@ On one Apple M3 Max laptop, `powermetrics` records repeat closely across days ye
 
 ## References
 
-1. A. Benazir and F. X. Lin. "Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. DOI:10.1145/3771563.
+1. A. Benazir and F. X. Lin. "Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. [DOI:10.1145/3771563](https://doi.org/10.1145/3771563).
 2. J. Saad-Falcon, A. Narayan, et al. "Intelligence per Watt: Measuring Intelligence Efficiency of Local AI." arXiv:2511.07885, 2025.
-3. B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. "The Preregistration Revolution." *PNAS* 115(11), 2018, pp. 2600–2606. DOI:10.1073/pnas.1708274114.
-4. J. R. Klein and A. Roodman. "Blind Analysis in Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.
+3. B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. "The Preregistration Revolution." *PNAS* 115(11), 2018, pp. 2600–2606. [DOI:10.1073/pnas.1708274114](https://doi.org/10.1073/pnas.1708274114).
+4. J. R. Klein and A. Roodman. "Blind Analysis in Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. [DOI:10.1146/annurev.nucl.55.090704.151521](https://doi.org/10.1146/annurev.nucl.55.090704.151521).
 5. Z. Li et al. "Prima.cpp: Fast 30-70B LLM Inference on Heterogeneous and Low-Resource Home Clusters." *ICLR*, 2026. arXiv:2504.08791.
 6. O. Basit, Y. Liu, Z. J. Kong, and Y. C. Hu. "DualScale: Energy-Efficient Disaggregated LLM Serving via Phase-Aware Placement and DVFS." arXiv:2602.18755, 2026.
-7. J. Li, Y. Zhu, B. Chen, E. K. Lee, and K. Nahrstedt. "Revisiting Disaggregated Large Language Model Serving for Performance and Energy Implications." *EuroMLSys '26*, 2026, pp. 397–406. DOI:10.1145/3805621.3807662.
+7. J. Li, Y. Zhu, B. Chen, E. K. Lee, and K. Nahrstedt. "Revisiting Disaggregated Large Language Model Serving for Performance and Energy Implications." *EuroMLSys '26*, 2026, pp. 397–406. [DOI:10.1145/3805621.3807662](https://doi.org/10.1145/3805621.3807662).
 8. Y. Guo and S. Joshi. "SplitZip: Ultra Fast Lossless KV Compression for Disaggregated LLM Serving." arXiv:2605.01708, 2026.
-9. K. N. Khan, M. Hirki, T. Niemi, J. K. Nurminen, and Z. Ou. "RAPL in Action: Experiences in Using RAPL for Power Measurements." *ACM TOMPECS* 3(2), 2018, Article 9. DOI:10.1145/3177754.
-10. M. Jay, V. Ostapenco, L. Lefèvre, D. Trystram, A.-C. Orgerie, and B. Fichel. "An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU." *IEEE/ACM CCGrid*, 2023, pp. 106–118. DOI:10.1109/CCGrid57682.2023.00020.
+9. K. N. Khan, M. Hirki, T. Niemi, J. K. Nurminen, and Z. Ou. "RAPL in Action: Experiences in Using RAPL for Power Measurements." *ACM TOMPECS* 3(2), 2018, Article 9. [DOI:10.1145/3177754](https://doi.org/10.1145/3177754).
+10. M. Jay, V. Ostapenco, L. Lefèvre, D. Trystram, A.-C. Orgerie, and B. Fichel. "An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU." *IEEE/ACM CCGrid*, 2023, pp. 106–118. [DOI:10.1109/CCGrid57682.2023.00020](https://doi.org/10.1109/CCGrid57682.2023.00020).
 11. B. Ma, A. Afzal, J. Eitzinger, and G. Wellein. "The Illusion of Power Capping in LLM Decode: A Phase-Aware Energy Characterisation Across Attention Architectures." arXiv:2605.11999, 2026.
-12. M. Hähnel, B. Döbel, M. Völp, and H. Härtig. "Measuring energy consumption for short code paths using RAPL." *ACM SIGMETRICS Performance Evaluation Review* 40(3), 2012, pp. 13–17. DOI:10.1145/2425248.2425252.
+12. M. Hähnel, B. Döbel, M. Völp, and H. Härtig. "Measuring energy consumption for short code paths using RAPL." *ACM SIGMETRICS Performance Evaluation Review* 40(3), 2012, pp. 13–17. [DOI:10.1145/2425248.2425252](https://doi.org/10.1145/2425248.2425252).
 13. M. Dauner, M. Steinberg, A. Brunnert, B. Schicker, and B. Zönnchen. "Evaluating the Influence of Measurement Frequency on Energy Readings Using Intel RAPL and NVIDIA NVML." *HotCarbon '26*, 2026.
 14. C. Niu, W. Zhang, J. Li, Y. Zhao, T. Wang, X. Wang, and Y. Chen. "TokenPowerBench: Benchmarking the Power Consumption of LLM Inference." *AAAI* 40(38), 2026, pp. 32582–32590. arXiv:2512.03024.
 15. B. Ruf and M. Detyniecki. "The Cost of Context: Profiling the Energy Footprint of Input Tokens in Large Language Models." *HotCarbon '26*, 2026.
 16. Z. Zhuang, Y. Li, and Z. Fan. "Pre-Registering the Detectable Effect: A Paired-MDE Budget for 4-bit Quantization Benchmarks, with a Pilot Audit." arXiv:2605.28873, 2026.
-17. S. Williams, A. Waterman, and D. Patterson. "Roofline: An Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. DOI:10.1145/1498765.1498785.
+17. S. Williams, A. Waterman, and D. Patterson. "Roofline: An Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. [DOI:10.1145/1498765.1498785](https://doi.org/10.1145/1498765.1498785).
 18. R. Pope et al. "Efficiently Scaling Transformer Inference." *Proceedings of Machine Learning and Systems (MLSys)* 5, 2023, pp. 606–624. arXiv:2211.05102.
 19. J.-W. Chung et al. "The ML.ENERGY Benchmark: Toward Automated Inference Energy Measurement and Optimization." *NeurIPS Datasets and Benchmarks Track*, 2025. arXiv:2505.06371.
 20. S. Holm. "A Simple Sequentially Rejective Multiple Test Procedure." *Scandinavian Journal of Statistics* 6(2), 1979, pp. 65–70. https://www.jstor.org/stable/4615733.
@@ -474,7 +474,7 @@ The short paper paraphrases registered and research-lead-ruled fixed disclosure 
 | Study 2 answer `resident` (`paper1.md:1381`) | "The answer records the bytes line's underprediction. It does not by itself show that the resident line succeeded" | Paraphrased in §7, Table 5 caption, and `S7-HEADLINE` |
 | Study 2 no answer (`paper1.md:1362–1363`) | "no answer (⟨k⟩ of the three MoE models had a point)" and "no active-or-resident answer at ⟨boundary⟩" | Printed via `CT[Active or resident][*]` in Table 5 and `S7-REMAINDER`; paraphrased as "no MoE answer" in `S7-HEADLINE` |
 | Study 2 multiplicity (`paper1.md:668–670, 1143–1146`) | "The pack's family of inferences is the H1 consistency checks plus the H2 intervals printed as primary, protected **familywise** … by **Bonferroni** … On the primary selection and gross basis there are six, and the union bound across them is 0.30 … A post hoc pack-wide sensitivity was specified and could not be computed." | Paraphrased in §7 Multiplicity and `S7-PACKWIDE` |
-| Llama-3.3-70B mark (`paper1.md:1353–1356`) | "† Per-request decode durations of this model's pass-1 session were read and published before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered families." | Paraphrased in Table 5 caption and §9 (briefly noted in Abstract and §5) |
+| Llama-3.3-70B mark (`paper1.md:1353–1356`; full report, Section 8.3) | "† Per-request decode durations of this model's pass-1 session were read and published before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered families." | Paraphrased in Table 5 caption and §9 (briefly noted in Abstract and §5) |
 
 ## Appendix C. Estimator definitions and derivations
 
@@ -522,11 +522,11 @@ $B$ sums three stratified averages ($0.2 \times \text{repeat mean} + 0.8 \times 
 
 **6. Model contrasts, test statistic, and `not_resolvable` rules (Section 4.6).** Source: `paper1.md:2380-2405`; `analysis_plan_block5.md:387-434`. Over $n \ge 5$ kept contrast quads with $d_j = (y_{j,1} + y_{j,2})/2 - (z_{j,1} + z_{j,2})/2$ (8B minus 1.7B): $\bar{d} = \operatorname{mean}(d_j)$, $\mathrm{se} = \hat{\sigma}_d / \sqrt{n}$, statistical interval $\bar{d} \pm t^*\,\mathrm{se}$ with $t^* = \operatorname{round}(t_{0.975, n-1}, 3)$, deterministic bound $D$ equal to the mean over kept quads of each quad's (side-1 mean bound + side-2 mean bound) summed across bound kinds, decision interval $[\bar{d} - t^*\mathrm{se} - D,\ \bar{d} + t^*\mathrm{se} + D]$. Test statistic: $t_{\mathrm{stat}} = \bar{d} / \mathrm{se}$, two-sided Student-$t$ $p$-value ($n - 1$ degrees of freedom). Holm adjustment (two hypotheses, $p_{(1)} \le p_{(2)}$): $\tilde{p}_{(1)} = \min(1, 2p_{(1)})$, $\tilde{p}_{(2)} = \min(1, \max(2p_{(1)}, p_{(2)}))$, rejected when $\tilde{p} \le 0.05$. Complete `not_resolvable` conditions (`paper1.md:2402`): no floor is available, a required error term is unknown (including an undefined drift screen leaving no $D$), $|\bar{d}| \le \text{applicable floor}$, or the decision interval contains zero while the statistical interval does not.
 
-**7. Study 2 cell intervals, envelopes, and synthetic example (Section 7).** Source: `paper1.md:1497-1500, 3434-3496, 3544-3547`. Each model, collection round, and point of measurement uses Section 4.4's stratified estimator with two modifications: (i) $h$ uses the Bonferroni Student-$t$ quantile at $1 - 0.05/(2 \times 21)$ (`:3435-3436`, $21 = 7\text{ held-out models} \times 3\text{ lines}$), and (ii) $B$ combines point-specific timing bounds (rails: run timing bound; DC input: $u + v$; remainder: rail timing bound $+ u + v$) with scaled drift $\frac{1}{2} A_{\mathrm{drift},\mathrm{pt}} \times \max(1,\ E_{\mathrm{cell}}/E_{\mathrm{ref}},\ T_{\mathrm{cell}}/T_{\mathrm{ref}})$ (`:1499, 3439-3460`), where $A_{\mathrm{drift},\mathrm{pt}}$ is the session's drift allowance computed from reference whole-request energies at that point of measurement, $E_{\mathrm{cell}}$ and $T_{\mathrm{cell}}$ are the cell's mean decode energy and duration, and $E_{\mathrm{ref}}$ and $T_{\mathrm{ref}}$ are those of the surviving reference runs. Here $u = (P_{\mathrm{start}} + P_{\mathrm{end}})(\rho_{\max} + \Delta t)$ uses the largest meter power adjacent to or within $\pm \rho_{\max}$ of each decode edge, the largest absolute clock-fit residual $\rho_{\max}$, and $\Delta t = 20\text{ ms}$; $v$ sums absolute battery energy in polls received within $\tau_b = 2\text{ s} + \max(\text{poll interval})$ after each decode edge (`:3445-3455`). With two computed rounds, model energy $E_{\mathrm{cell}}$ is the mean of the rounds' $m$ and its half-width is the mean of the rounds' $(h + B)$; $e = E_{\mathrm{cell}}/512$, $\tau = T_{\mathrm{cell}}/512$ (`:3465-3470`). For each predictor $x \in \{b, R, \tau\}$, OLS fits $e = c_0 + c_1 x$ over the three fit-set points; the envelope is the min-to-max prediction over all $2^3 = 8$ combinations of fit-point interval endpoints (`:3472-3475`). The synthetic worked example in Section 7 uses the registration's four-decimal pilot regressors rather than the three-decimal manifest entries in Table 5 (`paper1.md:3494-3495`), so substituting Table 5's $R$ differs in the last digits, and pilot $\tau$ values live in the registration rather than Table 5.
+**7. Study 2 cell intervals, envelopes, and synthetic example (Section 7).** Source: `paper1.md:1497-1500, 3434-3496, 3544-3547`. Each model, collection round, and point of measurement uses Section 4.4's stratified estimator with two modifications: (i) $h$ uses the Bonferroni Student-$t$ quantile at $1 - 0.05/(2 \times 21)$ (`:3435-3436`, $21 = 7\text{ held-out models} \times 3\text{ lines}$), and (ii) $B$ combines point-specific timing bounds (rails: run timing bound; DC input: $u + v$; remainder: rail timing bound $+ u + v$) with scaled drift $\frac{1}{2} A_{\mathrm{drift},\mathrm{pt}} \times \max(1,\ E_{\mathrm{cell}}/E_{\mathrm{ref}},\ T_{\mathrm{cell}}/T_{\mathrm{ref}})$ (`:1499, 3439-3460`), where $A_{\mathrm{drift},\mathrm{pt}}$ is the session's drift allowance computed from reference whole-request energies at that point of measurement, $E_{\mathrm{cell}}$ and $T_{\mathrm{cell}}$ are the cell's mean decode energy and duration, and $E_{\mathrm{ref}}$ and $T_{\mathrm{ref}}$ are those of the surviving reference runs. Here $u = (P_{\mathrm{start}} + P_{\mathrm{end}})(\rho_{\max} + \Delta t)$ uses the largest meter power adjacent to or within $\pm \rho_{\max}$ of each decode edge, the largest absolute clock-fit residual $\rho_{\max}$, and $\Delta t = 20\text{ ms}$; $v$ sums absolute battery energy in polls received within $\tau_b = 2\text{ s} + \max(\text{poll interval})$ after each decode edge (`:3445-3455`). With two computed rounds, model energy $E_{\mathrm{cell}}$ is the mean of the rounds' $m$ and its half-width is the mean of the rounds' $(h + B)$; $e = E_{\mathrm{cell}}/512$, $\tau = T_{\mathrm{cell}}/512$ (`:3465-3470`). For each predictor $x \in \{b, R, \tau\}$, OLS fits $e = c_0 + c_1 x$ over the three fit-set points; the envelope is the min-to-max prediction over all $2³ = 8$ combinations of fit-point interval endpoints (`:3472-3475`). The synthetic worked example in Section 7 uses the registration's four-decimal pilot regressors rather than the three-decimal manifest entries in Table 5 (`paper1.md:3494-3495`), so substituting Table 5's $R$ differs in the last digits, and pilot $\tau$ values live in the registration rather than Table 5.
 
 ### C.2 Derived numbers in the short paper
 
-Every derived number printed in the main text is listed below with its exact formula, copied source operands, exact value, and rounding rule (all use half-to-even nearest rounding; no tie occurred). Figures in Table 3, Section 6, and Section 10 that already appear in the full report's Table S10 (`paper1.md:3305-3310`: `±1.6% to ±11%`, `4.5%`, `11%`, `1.6%`, `2.4%`, `19 to 29`, `22.2`, `5% to 31%`, `0.25%`, `0.16%`, `under 0.2%`, `14.4`, and prefill `11.5`) are copied verbatim from Table S10 rather than re-derived here.
+Every derived number printed in the main text is listed below with its exact formula, copied source operands, exact value, and rounding rule (all use half-to-even nearest rounding; no tie occurred). Figures in Table 3, Section 6, and Section 10 that already appear in the full report's Table S10 (`paper1.md:3305-3310`: `±1.6% to ±11%`, `4.5%`, `11%`, `1.6%`, `2.4%`, `19 to 29`, `22.2`, `5% to 31%`, `0.25%`, `0.16%`, `under 0.2%`, `14.4`, and prefill `11.5`) are copied verbatim from the full report's Table S10 rather than re-derived here.
 
 | Printed value | Where printed | Formula and copied source operands | Exact value | Rounding | Operand sources |
 |---|---|---|---|---|---|
@@ -536,7 +536,7 @@ Every derived number printed in the main text is listed below with its exact for
 | `36.46`, `15.50` (ms) | §4.2 | `0.036462861644980 × 1000`, `0.01550217418713139 × 1000` | `36.462861644980`, `15.50217418713139` | 2 dp nearest | `configs/campaigns/v5_claim_25g83/registration_block5.md:958, 960` (`36.46` also verbatim at `block6_replication_DRAFT.md:352`) |
 | `9.8`, `8.7`, `12.3`, `11.5` | §1, §6.2, Fig. 5a, §10 | `5.77 / 0.591`, `8.22 / 0.945`, `10.18 / 0.827`, `8.84 / 0.771` | `9.7631…`, `8.6984…`, `12.3096…`, `11.4656…` | 1 dp nearest | `paper1.md:391-394` (floors) and `paper1.md:398, 2865-2868` (point floors) |
 | `0.422` (J) | §6.5 | `abs(−0.422)` (expressed as directional "lower by") | `0.422` | 3 dp nearest | `paper1.md:523, 560, 2924` |
-| `8.9`, `20.7` (and `13.0` for 122B) | §7 | `17.175 / 1.938`, `44.844 / 2.166`, `68.691 / 5.281` | `8.8622…`, `20.7036…`, `13.0072…` | 1 dp nearest | `paper1.md:635-637` (Table 7 `R` and `b`) |
+| `8.9`, `20.7` (and `13.0` for 122B) | §7 | `17.175 / 1.938`, `44.844 / 2.166`, `68.691 / 5.281` | `8.8622…`, `20.7036…`, `13.0072…` | 1 dp nearest | `paper1.md:635-637` (full report, Table 7 `R` and `b`) |
 
 ## Appendix D. Table crosswalk
 
@@ -546,23 +546,51 @@ This appendix maps each table, figure, and reference in the short paper to its s
 
 | Short-paper asset | Full-report tables, figures, or appendices | Released record or tracked source | Second-implementation coverage | Notes |
 |---|---|---|---|---|
-| *(Build seat populates one row per short-paper asset: Figures 1–5 and Tables 1–5, pulling record provenance and coverage labels—compared, shared input, single-source, first-program-only, reader-verified—from full report Table E4, `paper1.md:1781-1798`, and Table S8–S9 coverage.)* | — | — | — | — |
+| Table 1 | full report, Table 16 | [Instrumentation contract](paper1.md#L1938) | Shared inputs | Sampling and timing specifications. |
+| Table 2 | full report, Appendix F.3 | [Known-bytes test](paper1.md#L1964); [released test record](../../process_traces/2026-10-31-magistrate-5cbfbcfc/KB-SLOT-FILL.md) | Reading rule applied to the released test record. | Matched GPU address streams. |
+| Table 3 | full report, Tables 2, 3, 4, S5 and S10 | [Primary released cells and floors](paper1.md#L374); [primary release](../../analysis/b5/RESULTS.md) | Compared primary arithmetic on shared inputs; see full report, Table S8. | Relative widths use printed interval endpoints. |
+| Table 4 | full report, Tables 5, 6, 19 and 20 | [Released contrasts and replication comparison](paper1.md#L547) | Compared contrast arithmetic. Replication floor estimates are single-source and reader-verified; coverage by field in full report, Tables S8 and S9. | First-program-only rows carry no comparator verdict. |
+| Table 5 | full report, Tables 7 and 9 and full report, Section 7.5 | [Roster and registered result specifications](paper1.md#L639) | Roster counted from model files. The twin compares the registered analysis and a separate reader verifies the printed result keys. | Outcome and answer cells await the checked fill. |
+| Figure 1 | full report, Table 16 and full report, Section 3.2 | [Instrument boundaries](paper1.md#L1938); [tracked figure](figures/fig_p1_power_path.svg) | Schematic | Power path and points of measurement. |
+| Figure 2 | full report, Figure 1 and full report, Section 4 | [Phase allocation and worked example](paper1.md#L204); [tracked figure](figures/fig_p1s_phase_split.svg) | Schematic | Example powers and offsets illustrate the calculation. |
+| Figure 3 | full report, Section 4.2 and full report, Table 13 | [Clock constraints](paper1.md#L256); [tracked figure](figures/fig_p1_clock_fit.svg) | Schematic | Admissible clocks and record placement. |
+| Figure 4 | full report, Section 4.5 and full report, Appendix F.9 | [Detection-floor definition](paper1.md#L2277); [tracked figure](figures/fig_p1s_floor.svg) | Schematic | Illustrative floor and contrast values. |
+| Figure 5 | full report, Tables 3, 4, 5, 6 and 20 | [Primary floors and contrast sessions](paper1.md#L396); [tracked figure](figures/fig_p1s_study1_summary.svg) | Compared contrasts. Replication floor estimates are single-source; see full report, Tables S8 and S9. | Redrawn from the tabulated values. |
 
 ### Table D2. Bibliography crosswalk (column specification)
 
 | Short-paper citation | Full-report citation | Authors and year | Full-report reference line |
 |---|---|---|---|
-| *(Build seat populates one row per entry `[1]`–`[20]`, mapping consecutively to full report `[10, 14, 25, 22, 8, 9, 17, 18, 4, 5, 13, 19, 15, 6, 12, 16, 23, 24, 7, 26]` at `paper1.md:1220-1246`.)* | — | — | — |
+| [1] | full report, [10] | A. Benazir and F. X. Lin. 2025 | [Benchmarking and Characterization of Large Language Model Inference on Apple Silicon.](paper1.md#L1228) |
+| [2] | full report, [14] | J. Saad-Falcon, A. Narayan, et al. 2025 | [Intelligence per Watt: Measuring Intelligence Efficiency of Local AI.](paper1.md#L1232) |
+| [3] | full report, [25] | B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. 2018 | [The Preregistration Revolution.](paper1.md#L1243) |
+| [4] | full report, [22] | J. R. Klein and A. Roodman. 2005 | [Blind Analysis in Nuclear and Particle Physics.](paper1.md#L1240) |
+| [5] | full report, [8] | Z. Li et al. 2026 | [Prima.cpp: Fast 30-70B LLM Inference on Heterogeneous and Low-Resource Home Clusters.](paper1.md#L1226) |
+| [6] | full report, [9] | O. Basit, Y. Liu, Z. J. Kong, and Y. C. Hu. 2026 | [DualScale: Energy-Efficient Disaggregated LLM Serving via Phase-Aware Placement and DVFS.](paper1.md#L1227) |
+| [7] | full report, [17] | J. Li, Y. Zhu, B. Chen, E. K. Lee, and K. Nahrstedt. 2026 | [Revisiting Disaggregated Large Language Model Serving for Performance and Energy Implications.](paper1.md#L1235) |
+| [8] | full report, [18] | Y. Guo and S. Joshi. 2026 | [SplitZip: Ultra Fast Lossless KV Compression for Disaggregated LLM Serving.](paper1.md#L1236) |
+| [9] | full report, [4] | K. N. Khan, M. Hirki, T. Niemi, J. K. Nurminen, and Z. Ou. 2018 | [RAPL in Action: Experiences in Using RAPL for Power Measurements.](paper1.md#L1222) |
+| [10] | full report, [5] | M. Jay, V. Ostapenco, L. Lefèvre, D. Trystram, A.-C. Orgerie, and B. Fichel. 2023 | [An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU.](paper1.md#L1223) |
+| [11] | full report, [13] | B. Ma, A. Afzal, J. Eitzinger, and G. Wellein. 2026 | [The Illusion of Power Capping in LLM Decode: A Phase-Aware Energy Characterisation Across Attention Architectures.](paper1.md#L1231) |
+| [12] | full report, [19] | M. Hähnel, B. Döbel, M. Völp, and H. Härtig. 2012 | [Measuring energy consumption for short code paths using RAPL.](paper1.md#L1237) |
+| [13] | full report, [15] | M. Dauner, M. Steinberg, A. Brunnert, B. Schicker, and B. Zönnchen. 2026 | [Evaluating the Influence of Measurement Frequency on Energy Readings Using Intel RAPL and NVIDIA NVML.](paper1.md#L1233) |
+| [14] | full report, [6] | C. Niu, W. Zhang, J. Li, Y. Zhao, T. Wang, X. Wang, and Y. Chen. 2026 | [TokenPowerBench: Benchmarking the Power Consumption of LLM Inference.](paper1.md#L1224) |
+| [15] | full report, [12] | B. Ruf and M. Detyniecki. 2026 | [The Cost of Context: Profiling the Energy Footprint of Input Tokens in Large Language Models.](paper1.md#L1230) |
+| [16] | full report, [16] | Z. Zhuang, Y. Li, and Z. Fan. 2026 | [Pre-Registering the Detectable Effect: A Paired-MDE Budget for 4-bit Quantization Benchmarks, with a Pilot Audit.](paper1.md#L1234) |
+| [17] | full report, [23] | S. Williams, A. Waterman, and D. Patterson. 2009 | [Roofline: An Insightful Visual Performance Model for Multicore Architectures.](paper1.md#L1241) |
+| [18] | full report, [24] | R. Pope et al. 2023 | [Efficiently Scaling Transformer Inference.](paper1.md#L1242) |
+| [19] | full report, [7] | J.-W. Chung et al. 2025 | [The ML.ENERGY Benchmark: Toward Automated Inference Energy Measurement and Optimization.](paper1.md#L1225) |
+| [20] | full report, [26] | S. Holm. 1979 | [A Simple Sequentially Rejective Multiple Test Procedure.](paper1.md#L1244) |
 
 ## Appendix E. Deviations and comparator accounting
 
-Pre-registration amendments, errata, pre-release code repairs, masking disclosures, and comparator-row accounting are summarized below from the tracked project records (`docs/paper/paper1/paper1.md` Appendix E and Tables S8–S9, `docs/analysis/b5/DEVIATION-LOG.md`, and `docs/registrations/`). A build seat fills the full dated log in Table E1 from the tracked files before print.
+Pre-registration amendments, errata, pre-release code repairs, masking disclosures, and comparator-row accounting are summarized below from the tracked project records (`docs/paper/paper1/paper1.md`, full report, Appendix E and full report, Tables S8 and S9, `docs/analysis/b5/DEVIATION-LOG.md`, and `docs/registrations/`). A build seat fills the full dated log in Table E1 from the tracked files before print.
 
 ### Summary of pre-registration deviations and disclosures
 
 - The primary sessions were resealed before further collection to enlarge the initial reference corpus; all first-seal attempts remain in the attempt history.
 - Prospective primary errata addressed missing reference-source lists and calibration-ledger flags; October analysis rulings authenticated those records and clarified where the full floor-session drift allowance enters the reported decision.
-- Before primary release, an independent recomputation replaced the scheduled cold re-derivation and the release check switched to digest verification and comparison; masked repairs corrected the floor binder, printed labels, and verification coverage (full primary and replication comparator-row counts, including uncompared single-program rows, appear in Table E1 and full report Tables S8–S9).
+- Before primary release, an independent recomputation replaced the scheduled cold re-derivation and the release check switched to digest verification and comparison; masked repairs corrected the floor binder, printed labels, and verification coverage (full primary and replication comparator-row counts, including uncompared single-program rows, appear in Table E1 and full report, Tables S8 and S9).
 - After primary release, reporting rulings fixed the placement and wording of results and limitations, and the exploratory cross-instrument diagnostic recorded its label repair and uncertainty caveats.
 - Replication amendments were entered after primary release while replication outcomes were masked; they specify production and verification paths, flag handling, session pairing, and a masked repair to omitted primary comparison values.
 - Study 2 (BYTES) collection records disclose a plan-file repair, extended collection deadline, and prospective round-2 thermal rule; a pre-commitment timing exposure affected one held-out model (October 27 thermal-level timing and October 28 per-request decode durations) while its energy and power remained masked.
@@ -571,4 +599,97 @@ Pre-registration amendments, errata, pre-release code repairs, masking disclosur
 
 | Date (Pacific) | Study scope | Recorded change or comparator summary | Masking status when decided | Tracked source |
 |---|---|---|---|---|
-| *(Build seat populates dated rows from full report Table E2, `paper1.md:1639-1681`, `DEVIATION-LOG.md`, and comparator-row counts from full report Tables S8 and S9, `paper1.md:2965-3021`, translating internal labels to short-paper terminology.)* | — | — | — | — |
+| 2026-10-08 | Primary | Initial registration, analysis and digest inventory sealed. | Before first collection | [Seal record](../../process_traces/2026-10-07-block5-seal/SEAL_RECORD.md#L3) |
+| 2026-10-09 | Primary | Resealed with an enlarged reference corpus. Earlier attempts retained. | Masked | [Seal record](../../process_traces/2026-10-07-block5-seal/SEAL_RECORD.md#L374) |
+| 2026-10-10 | Primary | Authenticated reference-source fallback admitted prospectively. | Masked | [Seal record](../../process_traces/2026-10-07-block5-seal/SEAL_RECORD.md#L480) |
+| 2026-10-11 | Primary | Calibration-bracket flag rule corrected prospectively. | Masked | [Seal record](../../process_traces/2026-10-07-block5-seal/SEAL_RECORD.md#L537) |
+| 2026-10-12 | Primary | Full floor-session drift allowance added after the small-sample guard. | Masked | [Analysis ruling](../../process_traces/2026-10-block5/l9-rulings/RULING.md#L5) |
+| 2026-10-12 | Primary | Treatment of excluded reference runs clarified. | Masked | [Analysis ruling](../../process_traces/2026-10-block5/l9-rulings/ERRATUM-RULING.md#L5) |
+| 2026-10-12 | Primary | Reference and spare membership reconstructed against the authenticated plan. | Masked | [Analysis ruling](../../process_traces/2026-10-block5/l9-rulings/ROSTER-RULING.md#L5) |
+| 2026-10-14 | Primary | Independent recomputation selected in place of the separate results gate. | Masked | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L46) |
+| 2026-10-20 | Primary | Analysis rulings amended after cold review on fixtures. | Masked | [Analysis addendum](../../process_traces/2026-10-20-magistrate-6cff3515/L9-RULING-ADDENDUM.md#L1) |
+| 2026-10-25 | Study 2 | Missing plan-tree sidecars repaired after the initial session refused all requests. | No energy collected by that attempt | [Collection record](../../../RUN_STATE.md#L275) |
+| 27 Oct 2026 | Study 2 | Thermal-level timing read for the held-out Llama session | Thermal timing visible, energy masked | [Event ledger](paper1.md#L1641) |
+| 2026-10-27 | Study 2 | Collection deadline extended. | Before later sessions | [Deadline amendment](../../registrations/bytes_end_date_amendment_2026-10-27.md#L1) |
+| 28 Oct 2026 | Study 2 | Thermal screen shortened prospectively for the next collection round | Timing read, energy masked | [Event ledger](paper1.md#L1642) |
+| 28 Oct 2026 | Study 2 | Per-request decode durations read and recorded for that Llama session | Durations visible, energy masked | [Event ledger](paper1.md#L1643) |
+| 30 Oct 2026 | Known-bytes test | Known-bytes reading rule revised after a desk replay | Before the test outcome | [Event ledger](paper1.md#L1644) |
+| 30 to 31 Oct | Known-bytes test | Known-bytes test run under the revised rule | Outcome available at the subsequent review | [Event ledger](paper1.md#L1645) |
+| 31 Oct 2026 | Known-bytes test | Known-bytes variance and timing-bound wording corrected | After the outcome | [Event ledger](paper1.md#L1646) |
+| 2026-11-02 | Primary | Engineering changes required result equivalence. | Masked | [Decision record](../../decision_log.md#L12239) |
+| 2026-11-04 | Primary | Failure to issue a claim-side bound recorded without stopping the blinded analysis. | Masked | [Decision record](../../decision_log.md#L12251) |
+| 2026-11-04 | Primary | Registered unresolved or inestimable contrast carried through disclosures as null. | Masked | [Decision record](../../decision_log.md#L12263) |
+| 6 Nov 2026 | Replication | Production program chosen for replication | Primary results masked | [Event ledger](paper1.md#L1647) |
+| 2026-11-06 | Primary | Earlier agreement decision entered. Release check uses digest verification and comparison. | Masked | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L73) |
+| 7 Nov 2026 | Primary | Status read disclosed and reason mapping corrected | Status and reason words visible | [Event ledger](paper1.md#L1648) |
+| 7 Nov 2026 | Primary | Analysis repaired after collection | Primary results masked | [Event ledger](paper1.md#L1649) |
+| 7 Nov 2026 | Replication | Replication reporting-path audit recorded | Before primary release | [Event ledger](paper1.md#L1650) |
+| 7 Nov 2026 | Primary | Floor computation repaired after collection | Primary results masked | [Event ledger](paper1.md#L1651) |
+| 2026-11-07 | Primary | Verification expanded to cover the contrast-session attribution-floor fields. | Masked | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L513) |
+| 8 Nov 2026 | Primary | Primary results released | Release comparison available | [Event ledger](paper1.md#L1652) |
+| 8 Nov 2026 | Primary | 23 of 24 comparator families compared values. The window-edge family compared 0 rows. | Release comparison | [Primary analysis results](../../analysis/b5/RESULTS.md#L421) |
+| 8 Nov 2026 | Primary | `b_op_s`: 14 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2969) |
+| 8 Nov 2026 | Primary | `battery_term`: 696 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2970) |
+| 8 Nov 2026 | Primary | `contrast_j`: 87 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2971) |
+| 8 Nov 2026 | Primary | `contrast_p`: 30 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2972) |
+| 8 Nov 2026 | Primary | `count`: 1860 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2973) |
+| 8 Nov 2026 | Primary | `descriptive_ratio`: 6 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2974) |
+| 8 Nov 2026 | Primary | `dominance_branch`: 2 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2975) |
+| 8 Nov 2026 | Primary | `dominance_ratio`: 12 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2976) |
+| 8 Nov 2026 | Primary | `exclusions_rederivation`: 3 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2977) |
+| 8 Nov 2026 | Primary | `floor_gate_j`: 72 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2978) |
+| 8 Nov 2026 | Primary | `floor_j`: 201 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2979) |
+| 8 Nov 2026 | Primary | `holm_order`: 1 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2980) |
+| 8 Nov 2026 | Primary | `kept_units`: 26 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2981) |
+| 8 Nov 2026 | Primary | `machine_j`: 1740 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2982) |
+| 8 Nov 2026 | Primary | `meter_j`: 696 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2983) |
+| 8 Nov 2026 | Primary | `meter_w`: 348 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2984) |
+| 8 Nov 2026 | Primary | `outcome_word`: 579 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2985) |
+| 8 Nov 2026 | Primary | `p42_status`: 6 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2986) |
+| 8 Nov 2026 | Primary | `per_token_j`: 10 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2987) |
+| 8 Nov 2026 | Primary | `reported_cell_j`: 144 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2988) |
+| 8 Nov 2026 | Primary | `rho`: 738 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2989) |
+| 8 Nov 2026 | Primary | `routing_id`: 1137 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2990) |
+| 8 Nov 2026 | Primary | `run_phase_energy_j`: 585 rows compared and agreed. | Release comparison | [Primary comparator](paper1.md#L2991) |
+| 8 Nov 2026 | Primary | `window_edge_s`: 0 rows compared. No verdict. | Release comparison | [Primary comparator](paper1.md#L2992) |
+| 10 Nov 2026 | Replication | Replication reporting choices made | Primary released, replication masked | [Event ledger](paper1.md#L1653) |
+| 2026-11-10 | Primary | Reporting rules fixed placement, phase-energy caveat, registered sentences and presentation beside replication. | Primary released | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L713) |
+| 11 Nov 2026 | Known-bytes test | Known-bytes rule and dated corrections entered | Outcome known | [Event ledger](paper1.md#L1654) |
+| 11 Nov 2026 | Known-bytes test | Earlier admission of the known-bytes rule accepted | Outcome known | [Event ledger](paper1.md#L1655) |
+| 11 Nov 2026 | Study 2 | Fit-set agreement stop investigated and independent program corrected | Status visible, energies masked | [Event ledger](paper1.md#L1656) |
+| 12 Nov 2026 | Study 2 | Verdict wording for an unavailable fit specified | Synthetic inputs only | [Event ledger](paper1.md#L1657) |
+| 12 Nov 2026 | Study 2 | Fit-set agreement repair entered | Before prediction commitment | [Event ledger](paper1.md#L1658) |
+| 12 Nov 2026 | Study 2 | Prediction commitment published | Fit set only | [Event ledger](paper1.md#L1659) |
+| 2026-11-12 | Primary | Cross-instrument edge check received a label correction and post-review interpretation disclosures. | Primary released | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L947) |
+| 13 Nov 2026 | Replication | Replication amendments entered with timing of decisions disclosed | Primary released, replication masked | [Event ledger](paper1.md#L1660) |
+| 13 Nov 2026 | Replication | Missing primary comparison values restored | Replication masked | [Event ledger](paper1.md#L1661) |
+| 13 Nov 2026 | Replication | Replication results released | Release check available | [Event ledger](paper1.md#L1662) |
+| 2026-11-13 | Primary | Earlier release entered in the seal record. Flag interface change recorded retrospectively. | Primary released | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L982) |
+| 13 Nov 2026 | Replication | 3,296 rows compared and agreed. There were 0 failures and 0 unmatched rows. The 945 first-program-only rows were outside the comparison. | Release comparison | [Replication comparator](paper1.md#L3017) |
+| 13 Nov 2026 | Replication | `attribution_floor`: 0 rows compared, 12 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3000) |
+| 13 Nov 2026 | Replication | `calibration`: 9 rows compared and agreed, 0 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3001) |
+| 13 Nov 2026 | Replication | `contrast`: 30 rows compared and agreed, 42 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3002) |
+| 13 Nov 2026 | Replication | `contrast_word`: 0 rows compared, 18 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3003) |
+| 13 Nov 2026 | Replication | `cross_session`: 0 rows compared, 84 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3004) |
+| 13 Nov 2026 | Replication | `descriptive`: 0 rows compared, 24 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3005) |
+| 13 Nov 2026 | Replication | `dominance`: 0 rows compared, 39 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3006) |
+| 13 Nov 2026 | Replication | `floor`: 0 rows compared, 156 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3007) |
+| 13 Nov 2026 | Replication | `inclusive`: 144 rows compared and agreed, 0 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3008) |
+| 13 Nov 2026 | Replication | `lines`: 0 rows compared, 474 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3009) |
+| 13 Nov 2026 | Replication | `neg8`: 27 rows compared and agreed, 0 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3010) |
+| 13 Nov 2026 | Replication | `per_token`: 0 rows compared, 12 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3011) |
+| 13 Nov 2026 | Replication | `replication`: 2 rows compared and agreed, 0 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3012) |
+| 13 Nov 2026 | Replication | `reported`: 0 rows compared, 84 first-program-only. No comparator verdict. | Release comparison | [Replication comparator](paper1.md#L3013) |
+| 13 Nov 2026 | Replication | `run_phase_energy`: 2892 rows compared and agreed, 0 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3014) |
+| 13 Nov 2026 | Replication | `side_by_side`: 48 rows compared and agreed, 0 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3015) |
+| 13 Nov 2026 | Replication | `summary`: 144 rows compared and agreed, 0 first-program-only. | Release comparison | [Replication comparator](paper1.md#L3016) |
+| 22 to 24 Nov 2026 | Study 2 | Verdict wording entered and amended | Held-out rows unread | [Event ledger](paper1.md#L1663) |
+| 3 Dec 2026 | Study 2 | Held-out rows admitted to the blinded check | Masked | [Event ledger](paper1.md#L1664) |
+| 3 Dec 2026 | Study 2 | Held-out factors made available to the programs | Values unread by analysts | [Event ledger](paper1.md#L1665) |
+| 3 Dec 2026 | Study 2 | Comparison held after the independent programs ran | Comparison counts visible, held-out values unread | [Event ledger](paper1.md#L1666) |
+| 3 Dec 2026 | Study 2 | Committed fit-set floor lines exposed to a project seat | Held-out values unread | [Event ledger](paper1.md#L1667) |
+| 3 Dec 2026 | Study 2 | Comparison program corrected | Held-out values unread | [Event ledger](paper1.md#L1668) |
+| 3 Dec 2026 | Study 2 | Held-out results released to the registered process | Release event | [Event ledger](paper1.md#L1669) |
+| 4 Dec 2026 | Study 2 | Multiplicity wording corrected and post hoc sensitivity distinguished | After release | [Event ledger](paper1.md#L1670) |
+| 4 Dec 2026 | Study 2 | Several prewritten result sentences narrowed | Released outputs seen | [Event ledger](paper1.md#L1671) |
+| 4 Dec 2026 | Study 2 | Further prewritten wording narrowed | No output read for this ruling | [Event ledger](paper1.md#L1672) |
