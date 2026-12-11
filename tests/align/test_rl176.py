@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from fractions import Fraction
+import contextlib
 import hashlib
 import itertools
 import json
@@ -333,6 +334,27 @@ class RL177Tests(unittest.TestCase):
             if no_turns:
                 e = replace(e, turns=())
             self.assertEqual(r._observation(r.FreshMember("C1", e, True)).q_j, 0)
+
+    def test_a_turn_zero_with_no_completion_token_enters_q_at_zero_whatever_its_stamp(self):
+        # RL-247 section 2 (Neon N2-1): the stamp a token-less turn 0 carries is not a first token.
+        values = {t: 2 + t % 5 for t in range(-20, 52)}
+        stamped = episode("q-zero-token", level=2, shift_ns=413_000_000)
+        stamped = replace(stamped, power_traces=tuple(replace(trace, values=tuple(values[t] for t in range(-20, 52)))
+                                                      for trace in stamped.power_traces))
+        zero = replace(stamped, turns=(replace(stamped.turns[0], decode_tokens=0), *stamped.turns[1:]))
+        self.assertIsNotNone(zero.turns[0].first_token_ns)
+        before, after = (r._observation(r.FreshMember("C1", e, True)) for e in (stamped, zero))
+        self.assertGreater(before.q_j, 0)
+        self.assertEqual(after.q_j, 0.0)
+        self.assertEqual((after.q_total_j, after.turn0_prefill_j), (before.q_total_j, before.turn0_prefill_j))
+        self.assertEqual((after.q_j, after.q_total_j, after.turn0_prefill_j), q_by_second(zero, values, NS))
+        self.assertEqual((before.q_j, before.q_total_j, before.turn0_prefill_j), q_by_second(stamped, values, NS))
+        no_gpu = [replace(e, power_traces=tuple(t for t in e.power_traces if (t.source, t.channel) != phases.GPU))
+                  for e in (stamped, zero)]
+        self.assertEqual([r._observation(r.FreshMember("C1", e, True)).q_j for e in no_gpu], [None, 0.0])
+        # Only turn 0 decides: a later turn with no token leaves the outcome as it was.
+        later = replace(stamped, turns=(stamped.turns[0], replace(stamped.turns[1], decode_tokens=0), stamped.turns[2]))
+        self.assertEqual(r._observation(r.FreshMember("C1", later, True)).q_j, before.q_j)
 
     def test_q_logs_skip_whole_nonpositive_strata_but_rank_keeps_them(self):
         groups = []
@@ -703,6 +725,72 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(after["S"].pop("words"), [])
                     before["S"].pop("words")
                     self.assertEqual(scorer_bytes(after), scorer_bytes(before))
+
+
+class ZeroTokenRuntimeTurnTests(unittest.TestCase):
+    """RL-247 section 2 (Neon N2-1) on the series runtime's own turn: the real ``MlxEndpoint`` stamps a turn 0 that
+    returned no token (a prefill deadman or an immediate end of stream). The runtime is not changed; Q reads 0."""
+
+    def runtime_turn(self, mode):
+        from joulewise.align.apple.budget import DeadmanExpired
+        from joulewise.clock import FakeClock
+        from tests.align import test_pilot3_cache as cache
+
+        class TickingClock(FakeClock):
+            def now(self):
+                self.sleep(.005)
+                return super().now()
+
+            def stamp(self):
+                self.sleep(.005)
+                return super().stamp()
+
+        class PrefillDeadman:
+            expired_now = False
+
+            def expired(self):
+                return self.expired_now
+
+            @contextlib.contextmanager
+            def guard(self):
+                yield self
+
+        api = cache.CacheAPI()
+        with patch.object(cache, "FakeClock", TickingClock), \
+                patch("joulewise.align.apple.prompt_cache.native_cache_api", return_value=api):
+            endpoint, _ = cache.fake_endpoint(api, cache=True)
+            deadman = endpoint.deadman = PrefillDeadman() if mode == "deadman" else None
+
+            def no_token(*args, prompt_cache=None, **kwargs):
+                if deadman is not None:
+                    deadman.expired_now = True
+                    raise DeadmanExpired("prefill deadman")
+                if prompt_cache:
+                    cache.consume(prompt_cache, [1, 2, 3])
+                yield from ()
+
+            endpoint.runtime._mlx_lm.stream_generate = no_token
+            return cache.chat(endpoint, [1, 2, 3])
+
+    def test_a_stamped_token_less_turn_zero_from_the_real_endpoint_enters_q_at_zero(self):
+        for mode in ("deadman", "end_of_stream"):
+            with self.subTest(mode=mode):
+                result = self.runtime_turn(mode)
+                self.assertEqual(result.completion_tokens, 0)
+                self.assertIsNotNone(result.first_token_ns)            # the stamp RL-182 1.4 (f) did not expect
+                self.assertLess(result.first_token_ns, result.end_ns)
+                turn = Turn(0, result.start_ns, result.end_ns, 0, result.prompt_tokens, result.completion_tokens,
+                            first_token_ns=result.first_token_ns)
+                stations = tuple(s * NS for s in range(result.start_ns // NS - 2, result.end_ns // NS + 3))
+                traces = tuple(PowerTrace(source, channel, "episode", stations, (20.0,) * len(stations), "W", NS,
+                                          averaging_window_ns=NS, duty_fraction=1.0)
+                               for source, channel in (phases.GPU, phases.CPU, ("powermetrics", "ane_power")))
+                e = Episode(f"zero-{mode}", "shade/" + r.PAIRS[0], "sabotage", "D", "synthetic", 1, "episode",
+                            result.start_ns, result.end_ns, (turn,), power_traces=traces)
+                observed = r._observation(r.FreshMember("C1", e, True))
+                self.assertEqual(observed.q_j, 0.0)
+                self.assertGreater(observed.q_total_j, 0)
+                self.assertGreater(observed.turn0_prefill_j, 0)
 
 
 if __name__ == "__main__":
