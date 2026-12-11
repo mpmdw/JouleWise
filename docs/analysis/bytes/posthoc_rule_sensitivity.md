@@ -1,20 +1,24 @@
 # BYTES post hoc rule sensitivity
 
-The program and this file were committed on 11 December 2026, after the
-registered results were released on 3 December 2026 and before the lead or the
-paper’s writers had seen them. The output is labelled post hoc and is printed
-whatever it shows.
+The program and this file were first committed on 11 December 2026 at
+`1df080879`, after the registered results were released on 3 December.
+They were revised on 11 December 2026 after two independent reviews, still
+before the lead or the paper’s writers had seen any held-out result. The
+output is labelled post hoc and is printed whatever it shows.
 
-Use the first, registered fit commitment and the original stage-2 inputs. Report
-the combined-pass, gross, primary-selection H1 word for each held-out model and
-the answer over the three mixture-of-experts models at rails, DC input and
-remainder (called `rest` in the files). The registered line uses the committed
-fit points and lines and the frozen evaluator. The program checks that the
-primary fit replay matches the commitment and that the estimator has the
-SHA-256 in section 13 of the sealed registration (`6731d5249`,
-`docs/registrations/bytes_pack_v1.md:384`).
+Use the first, registered fit commitment and the original stage-2 inputs.
+Report the combined-pass, gross, primary-selection H1 word for each held-out
+model and the mixture-of-experts answer at rails, DC input and remainder
+(called `rest` in the files). The registered line uses the committed fit
+points and lines and the frozen evaluator. The program checks the primary
+fit replay and the estimator SHA-256 in section 13 of the sealed
+registration (`6731d5249`, `docs/registrations/bytes_pack_v1.md:384`).
+Run with `/opt/homebrew/bin/python3.13`. The fit replay is exact, and the
+review observed a refusal with Python 3.11.
 
 ## Variant A
+
+**A: DC input from the meter alone (no battery term, battery edge allowance or battery-reading requirement)**
 
 The 20 October draft (`d1223517f`,
 `docs/registrations/bytes_pack_v1.md:29–30`) defines DC input as “the whole
@@ -25,16 +29,18 @@ table (line 118) gives DC input “u, the meter edge term below” and the remai
 rest reference energies come from the references' released meter spans over
 the whole request.”
 
-Set the signed battery power values to zero at the same valid poll timestamps
-for decode, its own idle, and the whole-request NEG-8 reference calculations.
-This removes the signed energy and the battery edge allowances, including
-the larger of the two edges for H2’s offset calculation. Rebuild the fit
-points and lines and evaluate the held-out points with the resulting meter
-energies and allowances. Keep the same meter coverage, validity and
-acceptance rules. Verify exact identity of the rails H1 results and the
-mixture-of-experts answer between registered and A, and between B and A+B.
+Supply zero battery power on the meter sample clock for decode, its own idle,
+and whole-request NEG-8 references. This removes signed battery energy and
+the battery edge allowances, including the larger of the two edges for H2’s
+offset calculation. A run or reference with intact meter samples keeps its DC
+input when the missing battery reading was its only obstacle. Rebuild the fit
+points and lines before evaluating held-out models. Verify exact identity of
+rails H1 results and the mixture-of-experts answer between registered and A,
+and between B and A+B.
 
 ## Variant B
+
+**B: Qwen3-8B-8bit dropped (H1 family 18 per boundary; H2 8, 8, 10)**
 
 The draft (`d1223517f`, `docs/registrations/bytes_pack_v1.md:53`) says of
 Qwen3-8B-8bit, “If it is dropped, it is removed before registration, the
@@ -44,28 +50,58 @@ dropped, k = 6 × 3 = 18”. Line 172 gives the H2 divisors “with 8B-8bit drop
 8, 8 and 10” and says “When D9 applies, k is counted from what is printed as
 primary”.
 
-Remove Qwen3-8B-8bit and its rows, then use the reduced roster for the
-statistical half-widths of all fit and held-out cells and for evaluation.
-Keep the same three fit models, sessions, and reference requests. H2 uses
-the frozen rule for the number of primary intervals actually available.
-Variant A+B applies both input changes together.
+Remove Qwen3-8B-8bit and its rows from the analysis, then use the reduced
+roster for the statistical half-widths of all fit and held-out cells and for
+evaluation. Keep the same three fit models, collected sessions and reference
+requests. H2 uses the frozen rule for the number of primary intervals actually
+available.
+
+**A+B: both**
 
 ## Output
 
-The TSV and JSON give each model’s H1 word beside its registered word,
-the count of changed H1 words, and each mixture-of-experts answer beside
-its registered answer. The count compares cells with an H1 word on both
-lines. The dropped model and cells without a word have a status and stay
-outside the count. The TSV prints the measured and three rival intervals
-in joules per decode pass to six decimals and the log ratios to four
-decimals (sealed section 14). The JSON keeps full precision and records
-the H1 family size and the actual H2 divisors. H2 coefficients are outside
-this comparison.
+Give each model’s H1 word and each mixture-of-experts answer beside its
+registered value. Count changed H1 words among cells with two words, by
+boundary and in total. Give each mixture-of-experts answer a changed flag.
+Count separately the cells with a word on one line only, including the dropped
+model when it has a registered word. Count DC availability changes among
+runs common to both rosters, and count each reference request once per session
+even when it is used at both stages.
+
+The TSV prints the measured and three rival intervals in joules per decode
+pass to six decimals and log ratios to four decimals (sealed section 14).
+The TSV summary and JSON give the H1 family size and actual H2 divisors.
+The JSON also keeps full-precision values, the program commit, the estimator
+and manifest digests, the fit commitment digest and the Python version.
+
+Use `--released-stage2` to check exact equality of the registered replay
+against the released 21 held-out cells and three mixture-of-experts answers,
+including the intervals. A mismatch produces both files with a mismatch label
+and a list of differences, then exits nonzero. Zero resolved held-out H1 words
+also gives a nonzero exit. Use `--fit-key-dir` for a separate fit key release.
 
 ## Scope
 
-- Test 7 has no alternative because no pass criterion was written.
-- The reference-span fix brought the code to the 20 October text.
-- The meter edge rule stays as registered because its record shows the
-  edge choice made no difference on the check sessions.
-- Validity and arming gates are outside this comparison.
+The row references below are from the Fable and Sol preregistration audits.
+
+- The drift-transfer test (Test 7) has no alternative because no pass
+  criterion was ever written (Fable S8, Sol 16).
+- The reference-request span fix brought the code to the draft’s “whole
+  request” text (Fable S7, Sol 14). The unreadable-reference rule preserves
+  validity by dropping a request without a usable span (Fable S7, Sol 35).
+- The meter edge-power rule stays as registered. The change can only widen
+  DC-input and remainder intervals. The record shows no changed edge on the
+  check sessions. This comparison makes no claim about its effect on the
+  registered sessions (Fable S5, Sol 17).
+- The dropped-meter-sample rule preserves validity because a dropped sample
+  corrupts the meter integral (Fable S6, Sol 21).
+- The below-minimum cell rule brought the code to the draft’s text (Fable
+  S10, Sol 29).
+- Contention remains a flag. The draft’s limit could not be evaluated
+  because there was no receipt (Fable S11, Sol 31).
+- Arming and custody gates decide whether a session exists. They do not
+  enter the arithmetic (Fable S12, Sol 32–35).
+- The pass-2 thermal window changed during collection. The registered output
+  already prints the whole-span line beside it (Fable S14).
+- The deadline change had no effect because no session took place after
+  30 October (Fable S13).

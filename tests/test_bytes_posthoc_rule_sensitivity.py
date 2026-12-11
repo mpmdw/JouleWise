@@ -1,6 +1,9 @@
 """Synthetic export-to-stage-2 checks for the BYTES post hoc comparison."""
+import copy
 import csv
+import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,8 +12,11 @@ import tempfile
 import unittest
 
 from joulewise import bytes_analysis as ba
+from joulewise.analysis_engine.distributions import student_t_quantile
+from joulewise.external import km003c_parse as kp
 from joulewise.reduce import reduce_bundle
 from scripts import bytes_posthoc_rule_sensitivity as sensitivity
+from scripts import b6_release_subset
 from tests.test_bytes_analysis import archive_campaign, cli_stage_chain
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,8 +80,9 @@ def _place_near_edge(root, manifest):
 
 def _args(root):
     return ["--export", str(root / "export"), "--manifest", str(root / "manifest.json"),
-            "--key-dir", str(root / "released-keys/bytes/blinding"),
-            "--predictions", str(root / "stage1/predictions.json"), "--out-dir", str(root / "sensitivity")]
+            "--key-dir", str(root / "heldout-keys"), "--fit-key-dir", str(root / "fit-keys"),
+            "--predictions", str(root / "stage1/predictions.json"), "--released-stage2", str(root / "out"),
+            "--out-dir", str(root / "sensitivity")]
 
 
 def _add_battery_plateau(manifest):
@@ -101,16 +108,73 @@ def _add_battery_plateau(manifest):
     path.write_text("".join(json.dumps(batch) + "\n" for batch in batches))
 
 
-def _run_world(root, *, battery):
+def _edit_polls(manifest, edit, *, bundles=None, lead_ns=0, tail_ns=0, reference=False):
+    """Apply edit(smc) to battery polls: all of them, or those inside the named runs' decodes."""
+    for session in manifest["sessions"]:
+        archive = Path(session["archive"])
+        path = archive / "sources/night-custody/hazards/meter/stream-001.jsonl"
+        if not path.is_file():
+            continue
+        spans = None
+        if bundles is not None:
+            spans = []
+            for bundle in sorted((archive / "sources/claim-runs").glob(bundles)):
+                events = [json.loads(line) for line in (bundle / "events.jsonl").read_text().splitlines()]
+                metadata = ba.read_json(bundle / "metadata.json")
+                start, end = (ba._request_span(events, metadata) if reference else
+                              ba._event_span(events, "decode", metadata))
+                spans.append((start + lead_ns, end + tail_ns))
+        batches = [json.loads(line) for line in path.read_text().splitlines()]
+        for batch in batches:
+            if batch["k"] == "b" and batch.get("smc") and (
+                    spans is None or any(start <= batch["rx"] < end for start, end in spans)):
+                edit(batch["smc"])
+        path.write_text("".join(json.dumps(batch) + "\n" for batch in batches))
+
+
+def _add_fit_battery(manifest):
+    # 1,500 mA x 12,774 mV is 19.161 W from 0.4 s after one fit model's decode
+    # start to 0.6 s after its end: a signed term and an end-edge allowance on a fit cell.
+    _edit_polls(manifest, lambda smc: smc.update(B0AC=-1500), bundles="qwen3-8b-4bit-*",
+                lead_ns=400_000_000, tail_ns=600_000_000)
+
+
+def _release_separate_keys(root, manifest):
+    """Copy the reference and each stage's model factors into fresh native releases."""
+    dirs = []
+    for model in manifest["models"]:
+        run_id = (model["model"] + "-0").lower().replace(".", "-")
+        source = next(path for session in manifest["sessions"] if (
+            path := Path(session["archive"]) / "sources/claim-runs" / run_id / "config.json").is_file())
+        target = root / "configs" / model["model"]
+        target.mkdir(parents=True)
+        shutil.copyfile(source, target / "run.json")
+        dirs.append(str(target.relative_to(root)))
+    registration = root / "registrations/bytes/registration.json"
+    registration.parent.mkdir(parents=True)
+    registration.write_text(json.dumps({"pack_id": "bytes", "blinding_group": "bytes",
+                                        "modules": [{"config_dirs": dirs}]}))
+    # This sealed-tree helper requires a Git hash for synthetic held-out release.
+    commit = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    for stage in ("fit", "heldout"):
+        keys = ["neg8_reference", *(m["config_key"] for m in manifest["models"] if m["role"] == stage)]
+        b6_release_subset.release(root / "private-keys", "bytes", root / "registrations", root,
+                                  keys, stage, root / (stage + "-keys"), commit if stage == "heldout" else None)
+
+
+def _run_world(root, *, battery, extra=None):
     manifest = archive_campaign(root, non_claim=False, subpack_sessions=True, uncollected_sessions=PASS2,
                                 release="none" if battery else "all",
                                 battery_assist=battery, battery_reference_assist=battery)
     if battery:
         _add_battery_plateau(manifest)
+        if extra is not None:
+            extra(manifest)
     else:
         _place_near_edge(root, manifest)
         shutil.rmtree(root / "released-keys/bytes/blinding")
     official = cli_stage_chain(root, manifest)
+    _release_separate_keys(root, manifest)
     cmd = [sys.executable, "-B", str(ROOT / "scripts/bytes_posthoc_rule_sensitivity.py"), *_args(root)]
     result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if result.returncode:
@@ -147,13 +211,15 @@ class SensitivityCampaignTests(unittest.TestCase):
                 self.assertEqual(row[check["hypothesis"] + "_log_ratio"], f"{check['log_ratio']:.4f}"
                                  if check["log_ratio"] is not None else check["log_status"])
         registered = self.report["variants"]["registered"]
+        self.assertTrue(self.report["registered_matches_released_stage2"])
         expected_moe = {r["boundary"]: r["answer"] for r in ba.read_json(self.official / "moe.json") if _primary(r)}
         self.assertEqual({r["boundary"]: r["result"]["answer"] for r in registered["moe"]}, expected_moe)
 
     def test_zero_battery_is_identical_at_every_boundary(self):
         variants = self.report["variants"]
-        self.assertEqual(variants["A"], variants["registered"])
-        self.assertEqual(variants["A+B"], variants["B"])
+        for lhs, rhs in (("A", "registered"), ("A+B", "B")):
+            for table in ("h1", "moe"):
+                self.assertEqual(variants[lhs][table], variants[rhs][table])
 
     def test_roster_changes_a_verdict_with_a_registered_margin(self):
         variants = self.report["variants"]
@@ -161,6 +227,8 @@ class SensitivityCampaignTests(unittest.TestCase):
         self.assertEqual(result["h1_checks_per_boundary"], 18)
         self.assertEqual(result["h2_primary_intervals"], {"rails": 8, "DC input": 8, "rest": 10})
         self.assertEqual(result["h1_words_compared"], 18)
+        self.assertEqual(result["h1_words_on_one_line_only"], 3)
+        self.assertEqual(result["h1_words_changed"], sum(r["word_changed"] is True for r in result["h1"]))
         self.assertEqual([r["result"]["status"] for r in result["h1"] if r["model"] == ba.DROPPABLE_MODEL],
                          ["dropped"] * 3)
         [edge] = [r for r in result["h1"] if r["boundary"] == "rails" and r["model"] == TARGET]
@@ -189,6 +257,180 @@ class SensitivityCampaignTests(unittest.TestCase):
                                    "registered": row["registered"]["word"], "result": row["result"]["word"]}
                                   for row in data["h1"] if row["word_changed"]]}
             for name, data in variants.items()}), flush=True)
+
+
+    def test_variant_a_equals_the_same_campaign_recorded_with_no_battery_current(self):
+        def twin(manifest):
+            _add_fit_battery(manifest)
+            _edit_polls(manifest, lambda smc: smc.update(B0AC=0))
+
+        _, discharging, _ = _run_world(self.root / "fit-battery", battery=True, extra=_add_fit_battery)
+        _, silent, _ = _run_world(self.root / "fit-battery-zeroed", battery=True, extra=twin)
+
+        def results(report, name):
+            data = report["variants"][name]
+            return [row["result"] for row in data["h1"]], [row["result"] for row in data["moe"]]
+
+        # Same meter stream, same code: every word, interval and answer is bit-identical.
+        self.assertEqual(results(discharging, "A"), results(silent, "registered"))
+        self.assertEqual(results(discharging, "A+B"), results(silent, "B"))
+        # The fixture reaches the fit lines: the committed DC-input bytes line carries the
+        # battery term and the meter-only line does not.
+        for row in discharging["variants"]["A"]["h1"]:
+            if row["boundary"] == "DC input":
+                self.assertNotEqual(row["registered"]["checks"][0]["predicted"], row["result"]["checks"][0]["predicted"])
+
+    def test_roster_rebuilds_the_fit_corners_at_k_18(self):
+        world = self.root / "meter-and-edge"
+        manifest = ba.read_json(world / "manifest.json")
+        fit = [p for p in ba.read_json(world / "stage1/predictions.json")["fit_points"] if _primary(p)]
+        rows = {(r["model"], r["boundary"]): r["result"] for r in self.report["variants"]["B"]["h1"]}
+        compared = 0
+        for boundary in ba.BOUNDARIES:
+            points = []
+            for point in (p for p in fit if p["boundary"] == boundary):
+                cells = [c for c in point["passes"] if c["status"] == "computed"]
+                # Sealed section 7 item 3 and section 10: only the t quantile depends on k.
+                h = sum(c["h_j"] * student_t_quantile(1 - .05 / (2 * 18), c["df"]) /
+                        student_t_quantile(1 - .05 / (2 * 21), c["df"]) for c in cells) / len(cells)
+                points.append({**point, "lower": (point["mean_j"] - h - point["B_j"]) / ba.DECODE_STEPS,
+                               "upper": (point["mean_j"] + h + point["B_j"]) / ba.DECODE_STEPS})
+            lines = ba.freeze_lines(points)
+            for model in manifest["models"]:
+                if model["role"] != "heldout" or model["model"] == ba.DROPPABLE_MODEL:
+                    continue
+                x = {"bytes": (model["W_bytes"] + model["KV_bytes"]) / 1e9, "resident": model["R_bytes"] / 1e9}
+                for check in rows[model["model"], boundary]["checks"]:
+                    if check["hypothesis"] not in x:
+                        continue
+                    corners = [ba.predict(c, x[check["hypothesis"]]) for c in lines[check["hypothesis"]]["corners"]]
+                    for mine, theirs in ((min(corners), check["prediction_lower"]), (max(corners), check["prediction_upper"])):
+                        # Two programs: 1e-6 relative (registration section 12 has no half-width for an envelope edge).
+                        self.assertLessEqual(abs(mine - theirs), 1e-6 * max(abs(mine), abs(theirs)))
+                        compared += 1
+        self.assertEqual(compared, 3 * 6 * 2 * 2)
+
+    def test_tampered_commitment_is_refused(self):
+        world = self.root / "meter-and-edge"
+        path = world / "tampered/predictions.json"
+        path.parent.mkdir()
+        frozen = ba.read_json(world / "stage1/predictions.json")
+        point = next(p for p in frozen["fit_points"] if _primary(p) and p["boundary"] == "rails")
+        point["e"] *= 2  # Exactly a 1/2 relative difference using the larger value.
+        raw = (json.dumps(frozen, sort_keys=True, indent=2) + "\n").encode()
+        path.write_bytes(raw)
+        path.with_suffix(".sha256").write_text(hashlib.sha256(raw).hexdigest() + "\n")
+        args = _args(world)
+        args[args.index("--predictions") + 1] = str(path)
+        args[args.index("--out-dir") + 1] = str(world / "tampered/out")
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/bytes_posthoc_rule_sensitivity.py"), *args],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("primary fit replay does not match the registered commitment", result.stderr)
+        self.assertIn("fit_points[0].e", result.stderr)
+        self.assertIn("largest relative difference 0.5", result.stderr)
+        self.assertFalse((world / "tampered/out").exists())
+
+
+    def test_release_mismatch_writes_differences_and_exits_nonzero(self):
+        world = self.root / "meter-and-edge"
+        release = world / "mismatching-release"
+        release.mkdir()
+        h1 = ba.read_json(self.official / "h1.json")
+        cell = next(r for r in h1 if _primary(r) and r["role"] == "heldout" and not r["description_only"])
+        cell["checks"][0]["prediction_upper"] *= 2  # Exact comparison reports a relative difference of 1/2.
+        (release / "h1.json").write_text(json.dumps(h1))
+        moe = ba.read_json(self.official / "moe.json")
+        next(r for r in moe if _primary(r))["answer"] = "missing"
+        (release / "moe.json").write_text(json.dumps(moe))
+        out = world / "wrong-release-out"
+        args = _args(world)
+        args[args.index("--released-stage2") + 1] = str(release)
+        args[args.index("--out-dir") + 1] = str(out)
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/bytes_posthoc_rule_sensitivity.py"), *args],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(sensitivity.RELEASE_MISMATCH, result.stderr)
+        report = ba.read_json(out / (sensitivity.STEM + ".json"))
+        self.assertFalse(report["registered_matches_released_stage2"])
+        h1_diff, moe_diff = report["released_stage2_differences"]
+        self.assertEqual(h1_diff["first_differing_field"], "checks[0].prediction_upper")
+        self.assertEqual(h1_diff["largest_relative_difference"], .5)
+        self.assertEqual(report["released_stage2_largest_relative_difference"], .5)
+        self.assertEqual(moe_diff["first_differing_field"], "answer")
+        with (out / (sensitivity.STEM + ".tsv")).open(newline="") as handle:
+            rows = list(csv.DictReader(handle, delimiter="\t"))
+        self.assertTrue(rows)
+        self.assertTrue(all(sensitivity.RELEASE_MISMATCH in row["label"] for row in rows))
+
+    def test_no_withheld_rows_resolved_is_an_error(self):
+        world = self.root / "meter-and-edge"
+        export = world / "export-without-withheld"
+        shutil.copytree(world / "export", export)
+        for path in export.rglob("*.session.json"):
+            sidecar = ba.read_json(path)
+            if withheld := sidecar.get("blinding", {}).get("withheld"):
+                withheld["path"] = "missing-withheld.csv"
+                path.write_text(json.dumps(sidecar))
+        args = _args(world)
+        out = world / "without-withheld-out"
+        args[args.index("--export") + 1] = str(export)
+        args[args.index("--out-dir") + 1] = str(out)
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/bytes_posthoc_rule_sensitivity.py"), *args],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        report = ba.read_json(out / (sensitivity.STEM + ".json"))
+        self.assertFalse(report["registered_matches_released_stage2"])
+        self.assertTrue(any(d.get("reason") == "no held-out H1 words resolved; 0 compared"
+                            for d in report["released_stage2_differences"]))
+
+    def test_variant_a_needs_no_battery_reading(self):
+        def blank_one_quad(manifest):
+            # Four decodes of one held-out quad lose their SMC battery fields; the meter samples stay.
+            _edit_polls(manifest, lambda smc: smc.clear(), bundles="qwen3-14b-4bit-2[2-5]")
+            session = next(s for s in manifest["sessions"] if s["session_id"] == "bytes-s3-p1")
+            _edit_polls({**manifest, "sessions": [session]}, lambda smc: smc.clear(),
+                        bundles="neg8-start-0", reference=True)
+
+        world = self.root / "no-battery-reading"
+        _, report, _ = _run_world(world, battery=True, extra=blank_one_quad)
+        for name in ("A", "A+B"):
+            self.assertEqual(report["variants"][name]["runs_dc_availability_changed"], 4)
+            self.assertEqual(report["variants"][name]["references_dc_availability_changed"], 1)
+        self.assertTrue(report["registered_matches_released_stage2"])
+        manifest = ba.read_json(world / "manifest.json")
+        records = [sensitivity._load(ba, [world / "export"], manifest, world / "heldout-keys",
+                                     fit_key_dir=world / "fit-keys", meter_only=a)[1] for a in (False, True)]
+        run_id = "qwen3-14b-4bit-22"
+        registered, meter = [next(r for r in rows if r["run_id"] == run_id) for rows in records]
+        self.assertIsNone(registered["meter"])
+        self.assertEqual(registered["meter_unavailable_reason"], "battery reading missing")
+        archive = Path(next(s["archive"] for s in manifest["sessions"] if s["session_id"] == meter["session_id"]))
+        bundle = archive / "sources/claim-runs" / run_id
+        events = [json.loads(line) for line in (bundle / "events.jsonl").read_text().splitlines()]
+        start, end = ba._event_span(events, "decode", ba.read_json(bundle / "metadata.json"))
+        stream = kp.parse(archive / "sources/night-custody/hazards/meter/stream-001.jsonl")
+        offset = kp.raw_offset_ns(stream)
+        watts = [w for ns, w in zip(stream.host_ns, stream.watts) if start + offset <= ns < end + offset]
+        independent = math.fsum(watts) / len(watts) * (end - start) / 1e9
+        # Independent integration uses the review's 1e-6 relative bar.
+        self.assertTrue(math.isclose(meter["meter"]["gross_j"], independent, rel_tol=1e-6))
+
+
+class RailsIdentityTests(unittest.TestCase):
+    def test_a_changed_rails_word_or_answer_is_refused_and_other_boundaries_are_not(self):
+        control = {"h1": {("m", "rails"): {"word": "bytes"}, ("m", "rest"): {"word": "bytes"}},
+                   "moe": {"rails": {"answer": "active"}, "rest": {"answer": "active"}}}
+        sensitivity._verify_rails(control, copy.deepcopy(control))
+        for place, key, field in (("h1", ("m", "rest"), "word"), ("moe", "rest", "answer")):
+            other = copy.deepcopy(control)
+            other[place][key][field] = "neither"
+            sensitivity._verify_rails(control, other)
+        for place, key, field in (("h1", ("m", "rails"), "word"), ("moe", "rails", "answer")):
+            other = copy.deepcopy(control)
+            other[place][key][field] = "neither"
+            with self.assertRaisesRegex(ValueError, "rails"):
+                sensitivity._verify_rails(control, other)
 
 
 class DigestTests(unittest.TestCase):
