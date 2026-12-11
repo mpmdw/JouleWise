@@ -372,3 +372,32 @@ read from the comparative form (the new pin), and nine edits to the paper's new 
 own print expression, and the sixth floor picked from the wrong list. Both are slips in the template's own words,
 visible in the rendered text, which the check pins once written; the delta check classed this kind as a flag.
 The printed 0.200 to 0.459 J and "r1-beta decode" match the delta check's independent derivation.
+
+## Repairs 3: two sentences (lead, 2026-12-11 night)
+
+Two wording changes, no number, line count or fill site changed.
+
+- Line 28 used "clock-anchor timing bound" 230 lines before Section 4.2 defines it. It now carries the definition in
+  plain words: the largest change in a run's assigned energy when each phase edge and the whole record trace are
+  moved within their recorded timing bounds.
+- Appendix I.3 called the registration's pilot regressors "four-decimal". The sizes b and R are printed to four
+  decimals and the decode durations to hundredths of a second; the sentence now says so.
+
+Cold executing check by a seat that did not write them (Fable 5.2, on commit `9ad14a4a8`): ADMIT, no correction
+required. On six synthetic runs the production function for `E_clock_anchor_shift_bound_j`, the second implementation
+and a brute-force search over the moves the gloss names agreed to about 1e-12 relative (bar 1e-6 relative, the
+project's rule for a stored value against its re-derivation where no printed half-width applies). The registration at
+`912cf8c3a` prints b and R to four decimals and the fit decode durations as 2.37, 4.48 and 7.70 s over 512; its
+printed time interval is reproduced with a held-out duration of 5.55 s over 512 and not with the 0.010840 s it prints,
+so the held-out time is also a hundredths duration (an inference; the registration does not print 5.55).
+
+Disposition of its one optional suggestion: adopted. "Recorded timing limits" became "recorded timing bounds", the
+word lines 74, 281 and 357 already use, so the report has one word for the thing. The reviewer supplied the word; no
+other text changed after the check.
+
+A first wording that ended the gloss with "; Section 4.2" was dropped before the check: the consistency checker reads
+a section pointer in a summary sentence as the source of that sentence's numbers and raised six warnings on line 28.
+
+Checks on the final text: `fill_check_b6.py` PASS (20 fills, 1,572 printed elements); `fill_check_b5.py` PASS;
+`licence_check_b5.py` 0 violations; `paper1_consistency.py` 0 errors, 60 warnings (the same 60 as main);
+`build_fill_index.py --stdout` equals the tracked index (sha256 `3ba84ba3...fb0f`); `paper1.md` 5,382 lines.

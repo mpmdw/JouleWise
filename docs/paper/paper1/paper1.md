@@ -25,7 +25,7 @@ Measurement of LLM Inference Energy on Apple Silicon". The final wording is Ed's
 
 A laptop's built-in power sensors report an average about every tenth of a second, so the boundary between two phases of a language-model request falls inside a record. We ask what such sensors can attribute to a request, in two pre-registered, blinded studies on one Apple M3 Max laptop.
 
-The first assigns processor-rail energy, as the `powermetrics` sampler reports it, to the *prefill* and *decode* phases of a request by each record's time overlap with the phase, for Qwen3-1.7B and Qwen3-8B at 4 bits. On M3 Max / MLX / powermetrics SoC rails, from one session per model, the four reported gross phase energies were 26.25 to 198.36 J per request, with intervals of ±1.6% to ±11%. The registered detection floors, below which a contrast is not reported as a direction, were 5.77 to 10.18 J (5% to 31% of the phase energy), each set by the clock-anchor timing bound and not by run-to-run repeatability (repeatability-only floors: 0.591 to 0.945 J). Timing movement did not at least double every detection floor, so the registered statement that timing attribution dominates the detection floor is not made. In a registered descriptive cross-check, the rails held a median 0.36 to 0.38 of the energy a request added at the laptop's DC input plus the battery term; the adapter's AC-to-DC loss is not included. The decode and 2,048-token prefill contrasts, 8B minus 1.7B, were both *direction supported* in one session, at 146.63 J (decision interval [141.35, 151.91] J; 6 of 10 planned quads kept) and 101.81 J ([95.80, 107.82] J; 5 of 10), 14.4 and 11.5 times their floors. Both contrasts replicated under the registered definition: each of the three replication contrast sessions gave the primary session's outcome word and sign. Over the four sessions the between-session standard deviations of the two contrasts were 0.364 J and 0.165 J, 0.25% and 0.16% of their means. Phase attribution is reported without a measured instrument phase-accounting check.
+The first assigns processor-rail energy, as the `powermetrics` sampler reports it, to the *prefill* and *decode* phases of a request by each record's time overlap with the phase, for Qwen3-1.7B and Qwen3-8B at 4 bits. On M3 Max / MLX / powermetrics SoC rails, from one session per model, the four reported gross phase energies were 26.25 to 198.36 J per request, with intervals of ±1.6% to ±11%. The registered detection floors, below which a contrast is not reported as a direction, were 5.77 to 10.18 J (5% to 31% of the phase energy), each set by the clock-anchor timing bound (the largest change in a run's assigned energy when each phase edge and the whole record trace are moved within their recorded timing bounds) and not by run-to-run repeatability (repeatability-only floors: 0.591 to 0.945 J). Timing movement did not at least double every detection floor, so the registered statement that timing attribution dominates the detection floor is not made. In a registered descriptive cross-check, the rails held a median 0.36 to 0.38 of the energy a request added at the laptop's DC input plus the battery term; the adapter's AC-to-DC loss is not included. The decode and 2,048-token prefill contrasts, 8B minus 1.7B, were both *direction supported* in one session, at 146.63 J (decision interval [141.35, 151.91] J; 6 of 10 planned quads kept) and 101.81 J ([95.80, 107.82] J; 5 of 10), 14.4 and 11.5 times their floors. Both contrasts replicated under the registered definition: each of the three replication contrast sessions gave the primary session's outcome word and sign. Over the four sessions the between-session standard deviations of the two contrasts were 0.364 J and 0.165 J, 0.25% and 0.16% of their means. Phase attribution is reported without a measured instrument phase-accounting check.
 <!-- RL-246 §2.1 (research lead, 2026-12-04), installed verbatim by the condensation writer (Appendix E.0). Its
 Part 1 fragments are b5's six sites A1-A6 (RL-246 §1.4), which replace the former ABSTRACT_PART1 site; the
 replication sentence is b6's pin, kept verbatim. Sources: Table 2 (energies, intervals), Table 3 and the paragraph
@@ -822,6 +822,9 @@ H1 word at ⟨boundary⟩: the withheld rows of pass ⟨i⟩ were missing (flag 
 pass ⟨j⟩ was refused (⟨reason⟩). The model is not labelled `missing`, because that label is reserved for
 a model both of whose passes are missing. Its row in Table 9 carries the status `missing`, which in that
 table means only that there is no H1 word (deviation BY-LABEL-1). **[END BRANCH 6.5.W6c]**
+
+<!-- Lead cold-pass rulings for PR #1056 (2026-12-10), finding 6; installed 2026-12-11 with Study 2 results masked. -->
+**[BRANCH 6.5.W6d — no word: one pass collected]** ⟨Model⟩ has no point and no H1 word at ⟨boundary⟩: one pass was collected for it, and ⟨that pass was refused (⟨reason⟩) | the withheld rows of that pass were missing (flag `bytes.withheld_missing`)⟩. Its row in Table 9 carries the status `missing`, which in that table means only that there is no H1 word (deviation BY-LABEL-1). **[END BRANCH 6.5.W6d]**
 
 **Active or resident.** {{FILL: P1-BY-AR-rails | the active-or-resident answer at the rails, with each MoE model's misses}} at the rails;
 {{FILL: P1-BY-AR-dc | the answer at DC input, with misses}} at the DC input; and
@@ -3491,7 +3494,7 @@ measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.
 e = 0.016966 + 0.010685·b; a held-out model with b = 1.9378 GB and an invented measured e of 0.038 ± 0.001 J gets
 prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and
 [0.050714, 0.052714] J (time); only bytes overlaps, so the word is `bytes`.
-This synthetic example uses the registration's four-decimal pilot regressors, rather than the rounded manifest
+This synthetic example uses the registration's rounded pilot regressors (b and R to four decimals, decode durations to hundredths of a second), rather than the manifest
 entries printed in Table 7; recomputing from that table does not reproduce every printed digit.
 <!-- FACT H32: paper-audit F-22; bytes_pack_v1.md:297 at origin/lane/2026-11-07-bytes-stage1 (912cf8c3a). Line and corner fits: 8a5496581:joulewise/bytes_analysis.py:71–108. -->
 
@@ -3801,8 +3804,7 @@ which gives the primary ε, resident bytes per second enter as a second regresso
 interval is printed with its sign. A coefficient is a fitted association across this roster on this
 machine at one boundary, not a causal effect: the models differ in more than their bandwidths and
 resident sizes. Every zero or sign statement at DC input and rest is made under both the registered
-interval and the label-offset alternative (Table 10's two decision columns); where the two differ, branch
-6.5.H3 prints both and chooses neither. "Resident adds nothing" has two clauses, ρ's interval contains zero or
+interval and the label-offset alternative (Table 10's two decision columns); where the two "resident adds nothing" flags differ, branch 6.5.H3 prints both and chooses neither. "Resident adds nothing" has two clauses, ρ's interval contains zero or
 ρ ≤ 0, the second including an interval wholly below zero. It records that the registered criterion for a
 positive ρ was not met. It is not a test that ρ is zero: an interval that contains zero can also contain a
 sizeable positive ρ, and no margin of equivalence was registered. No mechanism is read from ρ's sign. Each
@@ -3848,7 +3850,10 @@ predated the released outputs' delivery to the Air at 01:07–01:08 PST (RUN_STA
 **One pass.** **[BRANCH 6.5.P1 — the one-pass fallback applied to any model]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*; H2 is also printed over the
 models with two passes as a labelled sensitivity line ({{FILL: P1-BY-H2-TWOPASS | that line}}). That line is
 description: its critical values reuse the primary line's divisor k rather than a count of its own
-intervals, and it decides nothing. **[END BRANCH 6.5.P1]**
+intervals, and it decides nothing. **[END BRANCH 6.5.P1]****[BRANCH 6.5.P1b — one pass, and no two-pass subset at any such boundary]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*. At each boundary where that label applies, no model has two computed passes, so the two-pass subset is empty and H2 has no sensitivity line there (Table 10). **[END BRANCH 6.5.P1b]**
+
+<!-- Lead cold-pass rulings for PR #1056 (2026-12-10), finding 1; installed 2026-12-11 with Study 2 results masked. -->
+
 
 **Commitment record.** {{FILL: P1-BY-COMMIT | the stage-2 record's commitment SHA-256, committed and evaluating module digests, any module-changed or not-rebuilt flags with field names; and, if a post-agreement fix produced a second commitment, both results with every differing word reported}}
 The analysis script and the twin, but not the estimator, were changed after the commitment and before any
