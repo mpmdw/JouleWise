@@ -64,8 +64,8 @@ REMAINDER_ORACLE = {"A": 0, "Ab": 1, "R": 0, "M": 0, "N0": 2, "N1": 2, "N2": 2, 
 MOE_START = "On the three mixture-of-experts models, Study 2's registered MoE answer was "
 ACTIVE = "the size-in-memory line over-predicted all three, which does not show the bytes line succeeding"
 RESIDENT = "the bytes line under-predicted all three, which does not show the size-in-memory line succeeding"
-MIXED = ("the size-in-memory line did not over-predict all three, and the bytes line did not under-predict "
-         "all three")
+MIXED = ("the size-in-memory line did not over-predict all three, nor the bytes line under-predict all three, "
+         "beyond the registered uncertainty")
 UNDECIDED = (", so neither the processor rails nor the DC input decides between bytes used per pass and size "
              "in memory")
 NO_RAILS = "On the three mixture-of-experts models, Study 2 produced no MoE answer at the processor rails"
@@ -200,7 +200,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_author_template_digest(self):
         self.assertEqual(sha256(fill.TEMPLATES.read_bytes()).hexdigest(),
-                         "b4c72f88aa6c11ec0bc78eb5b29733d7c816d86db5b61408e09d8d6fcb123a37",
+                         "738a88e0b8e7c34ef2b0fbf3f2c4e79171f4e63e2efc9e64d29ad9a9220905cb",
                          "Re-read the template rows against the registered branches, then update the SHA-256.")
 
     def test_512_worlds_both_packwide_arms_against_lookup_oracle(self):
