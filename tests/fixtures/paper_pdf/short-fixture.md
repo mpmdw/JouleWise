@@ -20,7 +20,7 @@ Energy $E_{\mathrm{DC}}$ equals 2.5 units. {{COPY: slot | masked phrase}}
 
 *Table 1. Synthetic value.*
 
-![Figure 1. The synthetic example as a line.](figures/example.svg)
+![Figure 1: The synthetic example as a line.](figures/example.svg)
 
 *Figure 1. A separate figure caption.*
 

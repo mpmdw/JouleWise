@@ -42,6 +42,16 @@ def paragraph(text):
     return paper_pdf.node("Para", inlines(text))
 
 
+def table_with_cell(block):
+    cell = [None, None, 1, 1, [block]]
+    head = [None, [[None, [cell]]]]
+    return paper_pdf.node("Table", [["", [], []], None, [[None, None]], head, [], [None, []]])
+
+
+def first_table_cell(table):
+    return next(paper_pdf.row_inventory(table["c"]))[1][0][4][0]
+
+
 class PaperPdfProfileTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -132,7 +142,8 @@ class PaperPdfProfileTests(unittest.TestCase):
     def test_short_full_report_reference_runs_are_plain_text(self):
         text = ("Full report, Section 1 and Appendix B. Compare the full report’s Table 1, "
                 "Appendix A, and Table 8. See full report Table 9; see Section 1, "
-                "Table 1, Figure 1 and Appendix A. The full report. See Section 1.")
+                "Table 1, Figure 1 and Appendix A. The full report. See Section 1. "
+                "See the registration, Section 0.11.")
         block = paragraph(text)
         targets = dict.fromkeys(("paper-section-1", "paper-appendix-a", "paper-table-1",
                                  "paper-figure-1"), "main")
@@ -174,15 +185,53 @@ class PaperPdfProfileTests(unittest.TestCase):
 
     def test_short_table_wraps_masked_keys_and_keeps_decimal_numbers_together(self):
         text = "{{COPY: CT[Model-14B][rails] | masked value}} 2.5"
-        table = paper_pdf.node("Table", [paragraph(text)])
+        table = table_with_cell(paragraph(text))
         short = paper_pdf.rewrite(table, {}, "main", True, {}, None, None, None, False, short=True)
         full = paper_pdf.rewrite(table, {}, "main", True, {}, None, None, None, False)
-        short_cell, = short["c"]
+        short_cell = first_table_cell(short)
         self.assertEqual(paper_pdf.plain(short_cell), text)
         self.assertIn("2.5", list(paper_pdf.elements(short_cell, "Str")))
         self.assertIn("Model-", list(paper_pdf.elements(short_cell, "Str")))
         self.assertIn(r"\allowbreak{}", [tex for _, tex in paper_pdf.elements(short_cell, "RawInline")])
         self.assertEqual(full, table)
+
+    def test_short_table_can_take_its_label_from_the_preceding_heading(self):
+        for caption in ([], [paragraph("Table D1. Crosswalk.")]):
+            with self.subTest(caption=caption):
+                document = {"blocks": [header(1, "title", "Paper"),
+                                       header(2, "appendix-d", "Appendix D. Tables"),
+                                       paragraph("See Table D1."),
+                                       header(3, "crosswalk", "Table D1. Crosswalk"),
+                                       table_with_cell(paragraph("Column")), *caption]}
+                _, parts, targets, rows, _ = paper_pdf.partition(
+                    document, self.root / "paper.md", self.root, None, False, {}, False, short=True,
+                )
+                self.assertEqual(targets["paper-table-d1"], "supplement")
+                self.assertEqual(rows, {1: 1})
+                self.assertEqual(paper_pdf.expected_reference_links(parts["supplement"], targets, short=True),
+                                 {"paper-table-d1": 1 + len(caption)})
+
+    def test_short_appendix_b_quotes_preserve_external_text_and_local_links_outside(self):
+        quoted = [*inlines("See Section 8.3 and "),
+                  paper_pdf.node("Link", [["", [], []], inlines("Table 1"), ["#other-table", ""]])]
+        cell = paper_pdf.node("Para", [
+            paper_pdf.node("Quoted", [{"t": "DoubleQuote"}, quoted]), *inlines(" See Section 1."),
+        ])
+        document = {"blocks": [header(1, "title", "Paper"),
+                               header(2, "methods", "1. Methods"),
+                               header(2, "appendix-b", "Appendix B. Registered wording"),
+                               table_with_cell(cell)]}
+        _, parts, targets, _, _ = paper_pdf.partition(
+            document, self.root / "paper.md", self.root, None, False, {}, False, short=True,
+        )
+        self.assertEqual(paper_pdf.expected_reference_links(parts["supplement"], targets, short=True),
+                         {"paper-section-1": 1})
+        rendered = paper_pdf.rewrite(parts["supplement"], targets, "supplement", True,
+                                     {}, None, None, None, False, short=True)
+        quote, = paper_pdf.elements(rendered, "Quoted")
+        self.assertEqual(paper_pdf.plain(quote[1]), "See Section 8.3 and Table 1")
+        self.assertFalse(list(paper_pdf.elements(quote[1], "Link")))
+        self.assertFalse(list(paper_pdf.elements(quote[1], "RawInline")))
 
     @unittest.skipUnless(shutil.which("pandoc"), "requires Pandoc to parse the Markdown fixture")
     def test_fixture_parses_the_manuscript_shapes(self):
@@ -200,7 +249,7 @@ class PaperPdfProfileTests(unittest.TestCase):
         self.assertIn(r"E_{\mathrm{DC}}", [tex for _, tex in paper_pdf.elements(blocks, "Math")])
         with patch.object(paper_pdf, "stage_image") as stage:
             _, parts, targets, _, figures = paper_pdf.partition(
-                document, FIXTURE, self.root, None, False, {}, False,
+                document, FIXTURE, self.root, None, False, {}, False, short=True,
             )
         self.assertEqual(figures, 1)
         self.assertEqual(stage.call_args.args[0], FIXTURE.parent / "figures/example.svg")

@@ -40,6 +40,9 @@ The short manuscript, `docs/paper/paper1/paper1-short.md`, builds as
 `--short-paper` flag selects the same profile for a renamed source.
 Numbered pointers introduced by “full report” print as plain text.
 References to the short paper itself link within its PDF.
+References introduced by “registration,” and quotations in Appendix B table
+cells also print as plain text. An appendix table can take its number from
+the heading immediately before it.
 
 The build reports the abstract and main-text word counts separately.
 Main text runs from the first numbered section heading through the line
