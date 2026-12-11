@@ -1171,12 +1171,14 @@ def relative_target(target):
     return target and not target.startswith("#") and not urlsplit(target).scheme and not target.startswith("//")
 
 
-def declared_revision(document):
+def declared_revision(document, original):
     """Read an optional source pin from front matter or Appendix D."""
     declarations = []
-    meta = document.get("meta", {}).get("Source revision")
-    if meta:
-        declarations.append(meta["c"] if meta["t"] == "MetaString" else plain(meta["c"]))
+    front_matter = re.match(r"\A---[ \t]*\r?\n(.*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)", original, re.S)
+    if front_matter and "Source revision" in document["meta"]:
+        # Read the scalar as written so a digit-only Git ID is never treated as a number by YAML.
+        declarations.extend(value.strip().strip("'\"") for value in
+                            re.findall(r"(?m)^Source revision:[ \t]*(.*)$", front_matter[1]))
     in_scope = True
     for block in document["blocks"]:
         kind, content = block["t"], block.get("c")
@@ -1209,7 +1211,7 @@ def link_error(original, source, target, reason):
 
 
 def pin_short_links(document, original, source, repo, requested):
-    declared = declared_revision(document)
+    declared = declared_revision(document, original)
     links = [link[2] for link in elements(document["blocks"], "Link") if relative_target(link[2][0])]
     if not links and requested is None and declared is None:
         return None, set()
@@ -1311,6 +1313,7 @@ def build(args):
         rendered_text = text_inventory(node("Plain", title), {})
         expected_links = {}
         shipped_text_blocks = 0
+        table_layout = {"short": True} if short else {}
         for owner, name in editions.items():
             blocks = parts[owner]
             if not blocks:
@@ -1338,7 +1341,7 @@ def build(args):
             printed_fills += tex.count(r"\PaperFillSlot{")
             table_indices = {int(match[1]) for block in blocks if block["t"] == "RawBlock"
                              if (match := re.fullmatch(r"\\PaperBeginTable\{(\d+)\}", block["c"][1]))}
-            tex = lay_out_tex(tex, meta["twocolumn"]["c"], table_indices, short=short)
+            tex = lay_out_tex(tex, meta["twocolumn"]["c"], table_indices, **table_layout)
             expected_rows = {(index, row) for index in table_indices for row in range(1, rows[index] + 1)}
             compile_pdf(name, tex, work, expected_rows, text_markers, env)
 
