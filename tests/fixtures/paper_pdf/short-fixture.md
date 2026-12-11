@@ -14,13 +14,13 @@ Energy $E_{\mathrm{DC}}$ equals 2.5 units. {{COPY: slot | masked phrase}}
 
 {{PICK: synthetic rule}} Keep this. {{OR}} Keep that. {{END}}
 
-| Input | Output |
-| --- | --- |
-| 1 | {{COPY: CT[Model-14B][rails] \| masked table value}} |
+| Input | Output | Recorded change or comparator summary |
+| --- | --- | --- |
+| Model-14B | {{COPY: CT[Model-14B][rails] \| masked table value}} | The instrument accepted the reference after a second calibration and retained the original result for comparison with the next readability check. |
 
 *Table 1. Synthetic value.*
 
-![Figure 1: The synthetic example as a line.](figures/example.svg)
+![Figure 1: Three stacked panels in the synthetic example.](figures/tall.svg)
 
 *Figure 1. A separate figure caption.*
 
@@ -31,3 +31,5 @@ Energy $E_{\mathrm{DC}}$ equals 2.5 units. {{COPY: slot | masked phrase}}
 ## Appendix A. Cross-check
 
 The cross-check reuses Section 1 and reference [1].
+
+See [the tracked fixture](short-fixture.md#L1) for the source.

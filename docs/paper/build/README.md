@@ -44,6 +44,20 @@ References introduced by “registration,” and quotations in Appendix B table
 cells also print as plain text. An appendix table can take its number from
 the heading immediately before it.
 
+For the short PDF, the workflow passes the built commit as
+`--source-revision SHA`. Local builds default to the checked-out HEAD.
+A manuscript can override that pin with a single line of the form
+`Source revision: SHA` (replace `SHA` with the full 40-hex commit ID) in
+its YAML front matter, below its title before the first section, or in
+Appendix D. The builder checks that each relative hyperlink names a
+tracked file at both the built commit and the selected pin. Relative
+image paths still select local figure assets.
+
+Short-paper figures use the text width when their aspect ratio permits.
+The height limit is the text height minus the measured caption and two
+body baselines, which leave room for the caption gap and float spacing.
+Multipage tables repeat their headers.
+
 The build reports the abstract and main-text word counts separately.
 Main text runs from the first numbered section heading through the line
 before References. It excludes the abstract, table rows, figure captions
@@ -60,7 +74,7 @@ The renderer links forms such as
 `Table S1`, `Table V2`, `Section 4.2`, `Appendix D.3`, and `[27]`. A panel
 reference such as `Figure 1b` links to its parent figure when there is
 no separate panel destination. External section
-locators written as `§` retain their source wording. Repository-relative
+locators written as `§` retain their source wording. Full-report relative
 links use the manuscript's committed Git revision. Use `--no-repo-links`
 to print those link labels without repository URLs.
 

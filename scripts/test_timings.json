@@ -130,7 +130,7 @@
       "_evidence": "Hosted per-test seconds from log line timestamps of PR #682 runs 42185282133 and 42193220561, where this module already ran split (MODULE ... units=k/14 lines); medians of the two runs. They replace PR #682's local Mac estimates (217-697 s per method), which hosted runners exceed by 1.3x to 6x. The first method in each shard also carries the module import and the one-time seed build."
     }
   },
-  "_local_observation_2026_12_11_paper_pdf": "tests.test_paper_pdf uses the median of five local /opt/homebrew/bin/python3.13 unittest runs (0.065 to 0.067 s) in desk mode with JW_B5_SYNTHETIC_ONLY=1. All six synthetic tests passed without a PDF toolchain. This is a shard scheduling hint.",
+  "_local_observation_2026_12_11_paper_pdf": "tests.test_paper_pdf uses the median of five local /opt/homebrew/bin/python3.13 unittest runs (0.062 to 0.065 s) in desk mode with JW_B5_SYNTHETIC_ONLY=1. Ten tests passed and three Pandoc-dependent tests skipped without a PDF toolchain. This is a shard scheduling hint.",
   "seconds_by_module": {
     "tests.test_ci_reusable": 1.0,
     "tests.align.test_analysis_budget_pilot": 133.61,
@@ -738,7 +738,7 @@
     "tests.test_paper_comparison_placements": 18.856,
     "tests.test_paper_custody": 15.955,
     "tests.test_paper_excursion_decomposition": 0.19,
-    "tests.test_paper_pdf": 0.067,
+    "tests.test_paper_pdf": 0.063,
     "tests.test_paper_first_use_ledger": 3.122,
     "tests.test_paper_rendering": 0.785,
     "tests.test_paper_rendering_v5": 4.246,
