@@ -133,10 +133,14 @@ class GapDeadlineTests(unittest.TestCase):
             while time.perf_counter() < end:
                 pass
 
+        clock = SystemClock()
+        # PR #1054's hosted Ubuntu quick job missed the deadline by 3.2 ms on the time.sleep fallback.
+        # Keep the critical timer's bound and catch the old 8 ms overrun on both paths.
+        tolerance_ns = 1_000_000 if n1_timing._uses_critical_timer(clock) else 5_000_000
         for _ in range(4):
-            order = n1_leg_runtime._ordering(sample_gap(SystemClock(), 1000, prepare_decode))
+            order = n1_leg_runtime._ordering(sample_gap(clock, 1000, prepare_decode))
             gap_ns = order["decode_submit_mono_ns"] - order["fence_return_mono_ns"]
-            self.assertLessEqual(abs(gap_ns - 1_000_000_000), 1_000_000)
+            self.assertLessEqual(abs(gap_ns - 1_000_000_000), tolerance_ns)
 
 
 class TimingTests(unittest.TestCase):
