@@ -93,6 +93,20 @@ jobs:
             --source-revision "$(git rev-parse HEAD)" \
             --output-dir "$RUNNER_TEMP/paper-pdf/short"
 
+      - name: Build brief drafts (two-column)
+        if: ${{ !cancelled() && steps.pdf-tools.outcome == 'success' && inputs.short_fixture == '' }}
+        run: |
+          # Every docs/paper/paper1/paper1-brief-*.md is a complete short draft; each builds to its own folder.
+          shopt -s nullglob
+          status=0
+          for draft in docs/paper/paper1/paper1-brief-*.md; do
+            slug=$(basename "$draft" .md)
+            /usr/bin/python3 -B docs/paper/build/build_paper.py pdf "$draft" --short-paper --layout twocolumn \
+              --source-revision "$(git rev-parse HEAD)" \
+              --output-dir "$RUNNER_TEMP/paper-pdf/$slug" || status=1
+          done
+          exit "$status"
+
       - name: Summarize page and word counts
         if: ${{ !cancelled() && steps.pdf-tools.outcome == 'success' }}
         run: |

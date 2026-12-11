@@ -555,41 +555,41 @@ This appendix maps each table, figure, and reference in the short paper to its s
 
 | Short-paper asset | Full-report tables, figures, or appendices | Released record or tracked source | Second-implementation coverage | Notes |
 |---|---|---|---|---|
-| Table 1 | full report, Table 16 | [Instrumentation contract](paper1.md#L1938) | Shared inputs | Sampling and timing specifications. |
-| Table 2 | full report, Appendix F.3 | [Known-bytes test](paper1.md#L1964); [released test record](../../process_traces/2026-10-31-magistrate-5cbfbcfc/KB-SLOT-FILL.md) | Reading rule applied to the released test record. | Matched GPU address streams. |
+| Table 1 | full report, Table 16 | [Instrumentation contract](paper1.md#L1941) | Shared inputs | Sampling and timing specifications. |
+| Table 2 | full report, Appendix F.3 | [Known-bytes test](paper1.md#L1967); [released test record](../../process_traces/2026-10-31-magistrate-5cbfbcfc/KB-SLOT-FILL.md) | Reading rule applied to the released test record. | Matched GPU address streams. |
 | Table 3 | full report, Tables 2, 3, 4, S5 and S10 | [Primary released cells and floors](paper1.md#L374); [primary release](../../analysis/b5/RESULTS.md) | Compared primary arithmetic on shared inputs; see full report, Table S8. | Relative widths use printed interval endpoints. |
 | Table 4 | full report, Tables 5, 6, 19 and 20 | [Released contrasts and replication comparison](paper1.md#L547) | Compared contrast arithmetic. Replication floor estimates are single-source and reader-verified; coverage by field in full report, Tables S8 and S9. | First-program-only rows carry no comparator verdict. |
 | Table 5 | full report, Tables 7 and 9 and full report, Section 7.5 | [Roster and registered result specifications](paper1.md#L639) | Roster counted from model files. The twin compares the registered analysis and a separate reader verifies the printed result keys. | Outcome and answer cells await the checked fill. |
-| Figure 1 | full report, Table 16 and full report, Section 3.2 | [Instrument boundaries](paper1.md#L1938); [tracked figure](figures/fig_p1_power_path.svg) | Schematic | Power path and points of measurement. |
+| Figure 1 | full report, Table 16 and full report, Section 3.2 | [Instrument boundaries](paper1.md#L1941); [tracked figure](figures/fig_p1_power_path.svg) | Schematic | Power path and points of measurement. |
 | Figure 2 | full report, Figure 1 and full report, Section 4 | [Phase allocation and worked example](paper1.md#L204); [tracked figure](figures/fig_p1s_phase_split.svg) | Schematic | Example powers and offsets illustrate the calculation. |
 | Figure 3 | full report, Section 4.2 and full report, Table 13 | [Clock constraints](paper1.md#L256); [tracked figure](figures/fig_p1_clock_fit.svg) | Schematic | Admissible clocks and record placement. |
-| Figure 4 | full report, Section 4.5 and full report, Appendix F.9 | [Detection-floor definition](paper1.md#L2277); [tracked figure](figures/fig_p1s_floor.svg) | Schematic | Illustrative floor and contrast values. |
+| Figure 4 | full report, Section 4.5 and full report, Appendix F.9 | [Detection-floor definition](paper1.md#L2280); [tracked figure](figures/fig_p1s_floor.svg) | Schematic | Illustrative floor and contrast values. |
 | Figure 5 | full report, Tables 3, 4, 5, 6 and 20 | [Primary floors and contrast sessions](paper1.md#L396); [tracked figure](figures/fig_p1s_study1_summary.svg) | Compared contrasts. Replication floor estimates are single-source; see full report, Tables S8 and S9. | Redrawn from the tabulated values. |
 
 ### Table D2. Bibliography crosswalk
 
 | Short-paper citation | Full-report citation | Authors and year | Full-report reference line |
 |---|---|---|---|
-| [1] | full report, [10] | A. Benazir and F. X. Lin. 2025 | [Benchmarking and Characterization of Large Language Model Inference on Apple Silicon.](paper1.md#L1228) |
-| [2] | full report, [14] | J. Saad-Falcon, A. Narayan, et al. 2025 | [Intelligence per Watt: Measuring Intelligence Efficiency of Local AI.](paper1.md#L1232) |
-| [3] | full report, [25] | B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. 2018 | [The Preregistration Revolution.](paper1.md#L1243) |
-| [4] | full report, [22] | J. R. Klein and A. Roodman. 2005 | [Blind Analysis in Nuclear and Particle Physics.](paper1.md#L1240) |
-| [5] | full report, [8] | Z. Li et al. 2026 | [Prima.cpp: Fast 30-70B LLM Inference on Heterogeneous and Low-Resource Home Clusters.](paper1.md#L1226) |
-| [6] | full report, [9] | O. Basit, Y. Liu, Z. J. Kong, and Y. C. Hu. 2026 | [DualScale: Energy-Efficient Disaggregated LLM Serving via Phase-Aware Placement and DVFS.](paper1.md#L1227) |
-| [7] | full report, [17] | J. Li, Y. Zhu, B. Chen, E. K. Lee, and K. Nahrstedt. 2026 | [Revisiting Disaggregated Large Language Model Serving for Performance and Energy Implications.](paper1.md#L1235) |
-| [8] | full report, [18] | Y. Guo and S. Joshi. 2026 | [SplitZip: Ultra Fast Lossless KV Compression for Disaggregated LLM Serving.](paper1.md#L1236) |
-| [9] | full report, [4] | K. N. Khan, M. Hirki, T. Niemi, J. K. Nurminen, and Z. Ou. 2018 | [RAPL in Action: Experiences in Using RAPL for Power Measurements.](paper1.md#L1222) |
-| [10] | full report, [5] | M. Jay, V. Ostapenco, L. Lefèvre, D. Trystram, A.-C. Orgerie, and B. Fichel. 2023 | [An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU.](paper1.md#L1223) |
-| [11] | full report, [13] | B. Ma, A. Afzal, J. Eitzinger, and G. Wellein. 2026 | [The Illusion of Power Capping in LLM Decode: A Phase-Aware Energy Characterisation Across Attention Architectures.](paper1.md#L1231) |
-| [12] | full report, [19] | M. Hähnel, B. Döbel, M. Völp, and H. Härtig. 2012 | [Measuring energy consumption for short code paths using RAPL.](paper1.md#L1237) |
-| [13] | full report, [15] | M. Dauner, M. Steinberg, A. Brunnert, B. Schicker, and B. Zönnchen. 2026 | [Evaluating the Influence of Measurement Frequency on Energy Readings Using Intel RAPL and NVIDIA NVML.](paper1.md#L1233) |
-| [14] | full report, [6] | C. Niu, W. Zhang, J. Li, Y. Zhao, T. Wang, X. Wang, and Y. Chen. 2026 | [TokenPowerBench: Benchmarking the Power Consumption of LLM Inference.](paper1.md#L1224) |
-| [15] | full report, [12] | B. Ruf and M. Detyniecki. 2026 | [The Cost of Context: Profiling the Energy Footprint of Input Tokens in Large Language Models.](paper1.md#L1230) |
-| [16] | full report, [16] | Z. Zhuang, Y. Li, and Z. Fan. 2026 | [Pre-Registering the Detectable Effect: A Paired-MDE Budget for 4-bit Quantization Benchmarks, with a Pilot Audit.](paper1.md#L1234) |
-| [17] | full report, [23] | S. Williams, A. Waterman, and D. Patterson. 2009 | [Roofline: An Insightful Visual Performance Model for Multicore Architectures.](paper1.md#L1241) |
-| [18] | full report, [24] | R. Pope et al. 2023 | [Efficiently Scaling Transformer Inference.](paper1.md#L1242) |
-| [19] | full report, [7] | J.-W. Chung et al. 2025 | [The ML.ENERGY Benchmark: Toward Automated Inference Energy Measurement and Optimization.](paper1.md#L1225) |
-| [20] | full report, [26] | S. Holm. 1979 | [A Simple Sequentially Rejective Multiple Test Procedure.](paper1.md#L1244) |
+| [1] | full report, [10] | A. Benazir and F. X. Lin. 2025 | [Benchmarking and Characterization of Large Language Model Inference on Apple Silicon.](paper1.md#L1231) |
+| [2] | full report, [14] | J. Saad-Falcon, A. Narayan, et al. 2025 | [Intelligence per Watt: Measuring Intelligence Efficiency of Local AI.](paper1.md#L1235) |
+| [3] | full report, [25] | B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. 2018 | [The Preregistration Revolution.](paper1.md#L1246) |
+| [4] | full report, [22] | J. R. Klein and A. Roodman. 2005 | [Blind Analysis in Nuclear and Particle Physics.](paper1.md#L1243) |
+| [5] | full report, [8] | Z. Li et al. 2026 | [Prima.cpp: Fast 30-70B LLM Inference on Heterogeneous and Low-Resource Home Clusters.](paper1.md#L1229) |
+| [6] | full report, [9] | O. Basit, Y. Liu, Z. J. Kong, and Y. C. Hu. 2026 | [DualScale: Energy-Efficient Disaggregated LLM Serving via Phase-Aware Placement and DVFS.](paper1.md#L1230) |
+| [7] | full report, [17] | J. Li, Y. Zhu, B. Chen, E. K. Lee, and K. Nahrstedt. 2026 | [Revisiting Disaggregated Large Language Model Serving for Performance and Energy Implications.](paper1.md#L1238) |
+| [8] | full report, [18] | Y. Guo and S. Joshi. 2026 | [SplitZip: Ultra Fast Lossless KV Compression for Disaggregated LLM Serving.](paper1.md#L1239) |
+| [9] | full report, [4] | K. N. Khan, M. Hirki, T. Niemi, J. K. Nurminen, and Z. Ou. 2018 | [RAPL in Action: Experiences in Using RAPL for Power Measurements.](paper1.md#L1225) |
+| [10] | full report, [5] | M. Jay, V. Ostapenco, L. Lefèvre, D. Trystram, A.-C. Orgerie, and B. Fichel. 2023 | [An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU.](paper1.md#L1226) |
+| [11] | full report, [13] | B. Ma, A. Afzal, J. Eitzinger, and G. Wellein. 2026 | [The Illusion of Power Capping in LLM Decode: A Phase-Aware Energy Characterisation Across Attention Architectures.](paper1.md#L1234) |
+| [12] | full report, [19] | M. Hähnel, B. Döbel, M. Völp, and H. Härtig. 2012 | [Measuring energy consumption for short code paths using RAPL.](paper1.md#L1240) |
+| [13] | full report, [15] | M. Dauner, M. Steinberg, A. Brunnert, B. Schicker, and B. Zönnchen. 2026 | [Evaluating the Influence of Measurement Frequency on Energy Readings Using Intel RAPL and NVIDIA NVML.](paper1.md#L1236) |
+| [14] | full report, [6] | C. Niu, W. Zhang, J. Li, Y. Zhao, T. Wang, X. Wang, and Y. Chen. 2026 | [TokenPowerBench: Benchmarking the Power Consumption of LLM Inference.](paper1.md#L1227) |
+| [15] | full report, [12] | B. Ruf and M. Detyniecki. 2026 | [The Cost of Context: Profiling the Energy Footprint of Input Tokens in Large Language Models.](paper1.md#L1233) |
+| [16] | full report, [16] | Z. Zhuang, Y. Li, and Z. Fan. 2026 | [Pre-Registering the Detectable Effect: A Paired-MDE Budget for 4-bit Quantization Benchmarks, with a Pilot Audit.](paper1.md#L1237) |
+| [17] | full report, [23] | S. Williams, A. Waterman, and D. Patterson. 2009 | [Roofline: An Insightful Visual Performance Model for Multicore Architectures.](paper1.md#L1244) |
+| [18] | full report, [24] | R. Pope et al. 2023 | [Efficiently Scaling Transformer Inference.](paper1.md#L1245) |
+| [19] | full report, [7] | J.-W. Chung et al. 2025 | [The ML.ENERGY Benchmark: Toward Automated Inference Energy Measurement and Optimization.](paper1.md#L1228) |
+| [20] | full report, [26] | S. Holm. 1979 | [A Simple Sequentially Rejective Multiple Test Procedure.](paper1.md#L1247) |
 
 ## Appendix E. Deviations and comparator accounting
 
@@ -618,46 +618,46 @@ Pre-registration amendments, errata, pre-release code repairs, masking disclosur
 | 2026-10-14 | Primary | Independent recomputation selected in place of the separate results gate. | Masked | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L46) |
 | 2026-10-20 | Primary | Analysis rulings amended after cold review on fixtures. | Masked | [Analysis addendum](../../process_traces/2026-10-20-magistrate-6cff3515/L9-RULING-ADDENDUM.md#L1) |
 | 2026-10-25 | Study 2 | Missing plan-tree sidecars repaired after the initial session refused all requests. | No energy collected by that attempt | [Collection record](../../../RUN_STATE.md#L275) |
-| 2026-10-27 | Study 2 | Thermal-level timing read for the held-out Llama session | Thermal timing visible, energy masked | [Event ledger](paper1.md#L1641) |
+| 2026-10-27 | Study 2 | Thermal-level timing read for the held-out Llama session | Thermal timing visible, energy masked | [Event ledger](paper1.md#L1644) |
 | 2026-10-27 | Study 2 | Collection deadline extended. | Before later sessions | [Deadline amendment](../../registrations/bytes_end_date_amendment_2026-10-27.md#L1) |
-| 2026-10-28 | Study 2 | Thermal screen shortened prospectively for the next collection round | Timing read, energy masked | [Event ledger](paper1.md#L1642) |
-| 2026-10-28 | Study 2 | Per-request decode durations read and recorded for that Llama session | Durations visible, energy masked | [Event ledger](paper1.md#L1643) |
-| 2026-10-30 | Known-bytes test | Known-bytes reading rule revised after a desk replay | Before the test outcome | [Event ledger](paper1.md#L1644) |
-| 2026-10-30 to 2026-10-31 | Known-bytes test | Known-bytes test run under the revised rule | Outcome available at the subsequent review | [Event ledger](paper1.md#L1645) |
-| 2026-10-31 | Known-bytes test | Known-bytes variance and timing-bound wording corrected | After the outcome | [Event ledger](paper1.md#L1646) |
+| 2026-10-28 | Study 2 | Thermal screen shortened prospectively for the next collection round | Timing read, energy masked | [Event ledger](paper1.md#L1645) |
+| 2026-10-28 | Study 2 | Per-request decode durations read and recorded for that Llama session | Durations visible, energy masked | [Event ledger](paper1.md#L1646) |
+| 2026-10-30 | Known-bytes test | Known-bytes reading rule revised after a desk replay | Before the test outcome | [Event ledger](paper1.md#L1647) |
+| 2026-10-30 to 2026-10-31 | Known-bytes test | Known-bytes test run under the revised rule | Outcome available at the subsequent review | [Event ledger](paper1.md#L1648) |
+| 2026-10-31 | Known-bytes test | Known-bytes variance and timing-bound wording corrected | After the outcome | [Event ledger](paper1.md#L1649) |
 | 2026-11-02 | Primary | Engineering changes required result equivalence. | Masked | [Decision record](../../decision_log.md#L12239) |
 | 2026-11-04 | Primary | Failure to issue a claim-side bound recorded without stopping the blinded analysis. | Masked | [Decision record](../../decision_log.md#L12251) |
 | 2026-11-04 | Primary | Registered unresolved or inestimable contrast carried through disclosures as null. | Masked | [Decision record](../../decision_log.md#L12263) |
-| 2026-11-06 | Replication | Production program chosen for replication | Primary results masked | [Event ledger](paper1.md#L1647) |
+| 2026-11-06 | Replication | Production program chosen for replication | Primary results masked | [Event ledger](paper1.md#L1650) |
 | 2026-11-06 | Primary | Earlier agreement decision entered. Release check uses digest verification and comparison. | Masked | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L73) |
-| 2026-11-07 | Primary | Status read disclosed and reason mapping corrected | Status and reason words visible | [Event ledger](paper1.md#L1648) |
-| 2026-11-07 | Primary | Analysis repaired after collection | Primary results masked | [Event ledger](paper1.md#L1649) |
-| 2026-11-07 | Replication | Replication reporting-path audit recorded | Before primary release | [Event ledger](paper1.md#L1650) |
-| 2026-11-07 | Primary | Floor computation repaired after collection | Primary results masked | [Event ledger](paper1.md#L1651) |
+| 2026-11-07 | Primary | Status read disclosed and reason mapping corrected | Status and reason words visible | [Event ledger](paper1.md#L1651) |
+| 2026-11-07 | Primary | Analysis repaired after collection | Primary results masked | [Event ledger](paper1.md#L1652) |
+| 2026-11-07 | Replication | Replication reporting-path audit recorded | Before primary release | [Event ledger](paper1.md#L1653) |
+| 2026-11-07 | Primary | Floor computation repaired after collection | Primary results masked | [Event ledger](paper1.md#L1654) |
 | 2026-11-07 | Primary | Verification expanded to cover the contrast-session attribution-floor fields. | Masked | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L513) |
-| 2026-11-08 | Primary | Primary results released | Release comparison available | [Event ledger](paper1.md#L1652) |
-| 2026-11-08 | Primary | 23 of 24 comparator families compared 8,993 rows (8,993 agreeing, 0 failing); 1 family (`window_edge_s`) compared 0 rows and carried no verdict (family list: full report, Section 6.7 and Table S8). | Release comparison | [Primary comparator](paper1.md#L2965); [Primary analysis results](../../analysis/b5/RESULTS.md#L421) |
-| 2026-11-10 | Replication | Replication reporting choices made | Primary released, replication masked | [Event ledger](paper1.md#L1653) |
+| 2026-11-08 | Primary | Primary results released | Release comparison available | [Event ledger](paper1.md#L1655) |
+| 2026-11-08 | Primary | 23 of 24 comparator families compared 8,993 rows (8,993 agreeing, 0 failing); 1 family (`window_edge_s`) compared 0 rows and carried no verdict (family list: full report, Section 6.7 and Table S8). | Release comparison | [Primary comparator](paper1.md#L2968); [Primary analysis results](../../analysis/b5/RESULTS.md#L421) |
+| 2026-11-10 | Replication | Replication reporting choices made | Primary released, replication masked | [Event ledger](paper1.md#L1656) |
 | 2026-11-10 | Primary | Reporting rules fixed placement, phase-energy caveat, registered sentences and presentation beside replication. | Primary released | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L713) |
-| 2026-11-11 | Known-bytes test | Known-bytes rule and dated corrections entered | Outcome known | [Event ledger](paper1.md#L1654) |
-| 2026-11-11 | Known-bytes test | Earlier admission of the known-bytes rule accepted | Outcome known | [Event ledger](paper1.md#L1655) |
-| 2026-11-11 | Study 2 | Fit-set agreement stop investigated and independent program corrected | Status visible, energies masked | [Event ledger](paper1.md#L1656) |
-| 2026-11-12 | Study 2 | Verdict wording for an unavailable fit specified | Synthetic inputs only | [Event ledger](paper1.md#L1657) |
-| 2026-11-12 | Study 2 | Fit-set agreement repair entered | Before prediction commitment | [Event ledger](paper1.md#L1658) |
-| 2026-11-12 | Study 2 | Prediction commitment published | Fit set only | [Event ledger](paper1.md#L1659) |
+| 2026-11-11 | Known-bytes test | Known-bytes rule and dated corrections entered | Outcome known | [Event ledger](paper1.md#L1657) |
+| 2026-11-11 | Known-bytes test | Earlier admission of the known-bytes rule accepted | Outcome known | [Event ledger](paper1.md#L1658) |
+| 2026-11-11 | Study 2 | Fit-set agreement stop investigated and independent program corrected | Status visible, energies masked | [Event ledger](paper1.md#L1659) |
+| 2026-11-12 | Study 2 | Verdict wording for an unavailable fit specified | Synthetic inputs only | [Event ledger](paper1.md#L1660) |
+| 2026-11-12 | Study 2 | Fit-set agreement repair entered | Before prediction commitment | [Event ledger](paper1.md#L1661) |
+| 2026-11-12 | Study 2 | Prediction commitment published | Fit set only | [Event ledger](paper1.md#L1662) |
 | 2026-11-12 | Primary | Cross-instrument edge check received a label correction and post-review interpretation disclosures. | Primary released | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L947) |
-| 2026-11-13 | Replication | Replication amendments entered with timing of decisions disclosed | Primary released, replication masked | [Event ledger](paper1.md#L1660) |
-| 2026-11-13 | Replication | Missing primary comparison values restored | Replication masked | [Event ledger](paper1.md#L1661) |
-| 2026-11-13 | Replication | Replication results released | Release check available | [Event ledger](paper1.md#L1662) |
+| 2026-11-13 | Replication | Replication amendments entered with timing of decisions disclosed | Primary released, replication masked | [Event ledger](paper1.md#L1663) |
+| 2026-11-13 | Replication | Missing primary comparison values restored | Replication masked | [Event ledger](paper1.md#L1664) |
+| 2026-11-13 | Replication | Replication results released | Release check available | [Event ledger](paper1.md#L1665) |
 | 2026-11-13 | Primary | Earlier release entered in the seal record. Flag interface change recorded retrospectively. | Primary released | [Deviation log](../../analysis/b5/DEVIATION-LOG.md#L982) |
-| 2026-11-13 | Replication | 8 of 17 comparator classes compared 3,296 rows (3,296 agreeing, 0 failing, 0 unmatched); 945 first-program-only rows (9 classes with 0 compared rows totaling 903 rows, plus 42 in `contrast`) carried no comparator verdict (class list: full report, Section 6.7 and Table S9). | Release comparison | [Replication comparator](paper1.md#L3017) |
-| 2026-11-22 to 2026-11-24 | Study 2 | Verdict wording entered and amended | Held-out rows unread | [Event ledger](paper1.md#L1663) |
-| 2026-12-03 | Study 2 | Held-out rows admitted to the blinded check | Masked | [Event ledger](paper1.md#L1664) |
-| 2026-12-03 | Study 2 | Held-out factors made available to the programs | Values unread by analysts | [Event ledger](paper1.md#L1665) |
-| 2026-12-03 | Study 2 | Comparison held after the independent programs ran | Comparison counts visible, held-out values unread | [Event ledger](paper1.md#L1666) |
-| 2026-12-03 | Study 2 | Committed fit-set floor lines exposed to a project seat | Held-out values unread | [Event ledger](paper1.md#L1667) |
-| 2026-12-03 | Study 2 | Comparison program corrected | Held-out values unread | [Event ledger](paper1.md#L1668) |
-| 2026-12-03 | Study 2 | Held-out results released to the registered process | Release event | [Event ledger](paper1.md#L1669) |
-| 2026-12-04 | Study 2 | Multiplicity wording corrected and post hoc sensitivity distinguished | After release | [Event ledger](paper1.md#L1670) |
-| 2026-12-04 | Study 2 | Several prewritten result sentences narrowed | Released outputs seen | [Event ledger](paper1.md#L1671) |
-| 2026-12-04 | Study 2 | Further prewritten wording narrowed | No output read for this ruling | [Event ledger](paper1.md#L1672) |
+| 2026-11-13 | Replication | 8 of 17 comparator classes compared 3,296 rows (3,296 agreeing, 0 failing, 0 unmatched); 945 first-program-only rows (9 classes with 0 compared rows totaling 903 rows, plus 42 in `contrast`) carried no comparator verdict (class list: full report, Section 6.7 and Table S9). | Release comparison | [Replication comparator](paper1.md#L3020) |
+| 2026-11-22 to 2026-11-24 | Study 2 | Verdict wording entered and amended | Held-out rows unread | [Event ledger](paper1.md#L1666) |
+| 2026-12-03 | Study 2 | Held-out rows admitted to the blinded check | Masked | [Event ledger](paper1.md#L1667) |
+| 2026-12-03 | Study 2 | Held-out factors made available to the programs | Values unread by analysts | [Event ledger](paper1.md#L1668) |
+| 2026-12-03 | Study 2 | Comparison held after the independent programs ran | Comparison counts visible, held-out values unread | [Event ledger](paper1.md#L1669) |
+| 2026-12-03 | Study 2 | Committed fit-set floor lines exposed to a project seat | Held-out values unread | [Event ledger](paper1.md#L1670) |
+| 2026-12-03 | Study 2 | Comparison program corrected | Held-out values unread | [Event ledger](paper1.md#L1671) |
+| 2026-12-03 | Study 2 | Held-out results released to the registered process | Release event | [Event ledger](paper1.md#L1672) |
+| 2026-12-04 | Study 2 | Multiplicity wording corrected and post hoc sensitivity distinguished | After release | [Event ledger](paper1.md#L1673) |
+| 2026-12-04 | Study 2 | Several prewritten result sentences narrowed | Released outputs seen | [Event ledger](paper1.md#L1674) |
+| 2026-12-04 | Study 2 | Further prewritten wording narrowed | No output read for this ruling | [Event ledger](paper1.md#L1675) |
