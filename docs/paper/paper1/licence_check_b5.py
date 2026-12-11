@@ -7,7 +7,7 @@ Exit 0: no encoded violation; 1: wording violation; 2: unusable input.
 This is a wording lint, not publication clearance. See the companion run report
 for sentence-by-sentence judgments and matters requiring the research lead.
 It reads only the supplied Markdown, the committed-text rederivation ledger,
-and AST string literals in the disclosure producer; it executes no producer,
+and AST string literals in the disclosure producer and in fill_check_b5.py; it executes no producer,
 analysis, Git, network, model, or measurement code. No custody paths are followed.
 
 Authority: release-to-paper audit §2 D constraints C1-C10, RL-4, RL-41,
@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PAPER = ROOT / 'docs/paper/paper1/paper1.md'
 LEDGER = ROOT / 'docs/analysis/b5/rederivation.tsv'
 PRODUCER = ROOT / 'joulewise/b5_analysis/disclosures.py'
+FILL_CHECK = ROOT / 'docs/paper/paper1/fill_check_b5.py'
 LEDGER_SHA = '41b7e577a7be494245ed42ba38190da9de860430a75f5dc6d0987a15de79060f'
 BOUNDARY = 'M3 Max / MLX / powermetrics SoC rails'
 D177 = 'phase attribution is reported without a measured instrument phase-accounting check'
@@ -56,6 +57,14 @@ META_DOMINANCE = r'(?:statement,? that|for stating that|licenses the sentence th
 # "(Sections M and N.N)"). Its blocks keep that home section, so every section-keyed rule reads the moved text as it
 # read it before the condensation, and BYTES text moved to Appendix I stays out of Part 1's scope.
 APPENDIX_HOME = re.compile(r'^[A-M](?:\.\d+)+\s.*\(Sections?\s+(?:[\d.]+\s+and\s+)?(\d+(?:\.\d+)*)\)\s*$')
+# RL-4(ii): a p comparison and its whole numeric token, so that 1e-3, 1.0e-3 and 1 × 10⁻³ are read as 0.001.
+P_COMPARISON = re.compile(r'\bp\s*([<≤=])\s*(\d+(?:\.\d+)?(?:[eE][+\-]?\d+|\s*×\s*10[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)', re.I)
+# The lead's A7 (docs/run_reports/2026-11-13-paper1-consistency.md, 2026-11-13) assigns p = 1.0 to a contrast with two
+# to four kept quads in this one sentence; only a p of value 1 between these two exact contexts is that assignment.
+A7_BEFORE = "The Holm value of that session's other contrast is computed on both sides with "
+A7_AFTER = ' for the short one.'
+# BYTES's issued refusal reason (scripts/bytes_fill.py at e44018e49): the complete expression, p = fitted-term count.
+DF_REASON = re.compile(r'(?<!\w)n\s*[-−]\s*p\s*<\s*2(?!\w|\.\d)')
 
 
 def norm(text: str) -> str:
@@ -185,6 +194,31 @@ def pvalue(text: str) -> Decimal:
     return Decimal(re.sub(r'\s*×\s*10', 'e', text))
 
 
+def not_a_p_value(block: Block, match: re.Match[str], plain: str) -> bool:
+    """RL-4(ii) governs reported p-values. Two matches of the pattern are not one, and each is admitted only as its
+    exact text: the complete BYTES refusal reason "n - p < 2", where p is the number of fitted terms; and, in a
+    methods section (home Section 4 or 5), A7's sentence assigning p = 1.0 to the short contrast (Section 4.8 keeps
+    the Holm family at two), a value set by rule, not measured. Every other match in the paragraph is still read."""
+    if any(m.start() <= match.start() and match.end() <= m.end() for m in DF_REASON.finditer(plain)):
+        return True
+    return (block.section.startswith(('4.', '5.')) and match.group(1) == '='
+            and plain[:match.start()].endswith(A7_BEFORE) and plain[match.end():].startswith(A7_AFTER)
+            and pvalue(match.group(2)) == 1)
+
+
+def a25_load_line() -> str:
+    """The lead's A25 wording of the Section 6.5 load-correlated line, up to the value, as fill_check_b5.py pins
+    it; read from its AST string literals, not imported."""
+    marker, end = '*Load-correlated exclusions not applied:*', ', is d̄ = '
+    found = [node.value for node in ast.walk(ast.parse(FILL_CHECK.read_text(encoding='utf-8')))
+             if isinstance(node, ast.Constant) and isinstance(node.value, str)
+             and marker in node.value and 'member_code_on_kept_unit' in node.value]
+    if len(found) != 1:
+        raise ValueError('fill_check_b5 load-correlated pin changed; review the lint')
+    start = found[0].index(marker)
+    return norm(found[0][start:found[0].index(end, start) + len(', is')])
+
+
 def has_d177(text: str) -> bool:
     text = norm(text).lower()
     return D177 in text or bool(re.search(
@@ -236,7 +270,7 @@ def check(text: str, ledger: dict[int, dict[str, str]],
                     fail(b, 'C3/C4/C5', 'forbidden assertion: ' + match.group())
         if re.search(r'sensitivity[ _-]clean', plain, re.I) and 'Erratum-3 bracket sensitivity only' not in plain:
             fail(b, 'RL4-vi', 'sensitivity clean lacks Erratum-3 bracket sensitivity only')
-        if not plain.startswith('|') and re.search(r'\bp\s*[<≤=]\s*\d', plain, re.I):
+        if not plain.startswith('|') and any(not not_a_p_value(b, m, plain) for m in P_COMPARISON.finditer(plain)):
             fail(b, 'RL4-ii', 'numerical p-value outside a results table')
         caption = re.match(r'\*Table (S[1-8]|[1-5])\.', b.text)
         if caption and caption.group(1) in D177_CAPTIONS and not has_d177(plain):
@@ -248,6 +282,7 @@ def check(text: str, ledger: dict[int, dict[str, str]],
         fail(next(iter(class_blocks), None), 'RL4-viii',
              'floor class is named but not defined as a published floor set by the clock-anchor timing bound')
 
+    a25 = a25_load_line()
     for b in section('6.5'):
         plain = norm(b.text)
         if 'Registered descriptive estimates' in plain and re.search(r'\d\.\d+.*ratio|ratio.*\d\.\d+', plain):
@@ -256,7 +291,11 @@ def check(text: str, ledger: dict[int, dict[str, str]],
         if plain.startswith(('Leave-one-quad-out.', 'Decision interval against the floor.')) and ' J' in plain and not has_d177(plain):
             fail(b, 'C7/RL4-x', 'phase-energy paragraph lacks the D-177 limitation')
         if 'Load-correlated exclusions not applied' in plain:
-            if not ('could not compute' in plain and 'uncompared' in plain):
+            # RL-4(vi): not computable by the registered pipeline, recompute labelled uncompared. Two forms pass: the
+            # original wording, or the lead's A25 (2026-11-13 consistency pass) exactly as fill_check_b5 pins it, a
+            # contiguous refusal with its issued reason and the label "recompute only; not compared" on the value.
+            legacy = 'could not compute' in plain and 'uncompared' in plain
+            if not (legacy or a25 in plain):
                 fail(b, 'C9/RL4-vi', 'contrast load sensitivity needs registered refusal and uncompared recompute label')
 
     dom = section('6.4')
@@ -386,6 +425,14 @@ def self_test() -> bool:
     d177_t3 = next(m.group() for m in re.finditer(r'Phase attribution is reported\s+without a measured\s+instrument\s+'
                                                    r'phase-accounting\s+check\.', table3))
 
+    METHODS_HEADING = next(line for line in paper.splitlines() if line.startswith('### G.7 '))
+    RULES_HEADING = next(line for line in paper.splitlines() if line.startswith('### 4.8 '))
+    RESULTS_HEADING = next(line for line in paper.splitlines() if line.startswith('### H.5 '))
+    A7 = 'computed on both sides with p = 1.0 for the short one.'
+    REFUSAL = 'the registered pipeline refused this line (refused, `member_code_on_kept_unit`); '
+    VALUE = "the independent recomputation's value"
+    LABELLED = VALUE + ', recompute only; not compared, is'
+
     class LicenceTests(unittest.TestCase):
         def test_precedence(self) -> None:
             d = Decimal
@@ -415,6 +462,37 @@ def self_test() -> bool:
                 ('caption', paper.replace(table2, table2.replace(d177_t2, '')), 'C7/RL4-x'),
                 ('dominance-bare', paper.replace('## 11. Conclusion', '## 11. Conclusion\n\nTiming attribution dominates the detection floor.'), 'C3/C4/C5'),
                 ('caption-3', paper.replace(table3, table3.replace(d177_t3, '')), 'C7/RL4-x'),
+                # The two RL-4(ii) exemptions stay narrow: a measured p in a methods section, and p = 1 outside one.
+                ('p-methods', paper.replace(METHODS_HEADING, METHODS_HEADING + '\n\nThe test gave p = 0.03.'), 'RL4-ii'),
+                ('p-one-prose', paper.replace('## 11. Conclusion', '## 11. Conclusion\n\nThe contrast had p = 1.0.'), 'RL4-ii'),
+                # RL-4(vi): the load-correlated line loses its uncompared label, or its refusal.
+                ('load-label', paper.replace('recompute only; not compared, is d̄ = 146.80', 'is d̄ = 146.80'), 'C9/RL4-vi'),
+                ('load-refusal', paper.replace('the registered pipeline refused this line (refused, `member_code_on_kept_unit`); the '
+                                               'independent recomputation', 'the independent recomputation'), 'C9/RL4-vi'),
+                # Fix round 1, review finding 1: the A7 exemption is its sentence with a p of value 1, nothing wider.
+                ('p-one-measured', paper.replace(METHODS_HEADING, METHODS_HEADING + '\n\nThe measured primary-block contrast gave p = 1.0.'), 'RL4-ii'),
+                ('p-one-wrong-assignment', paper.replace(RULES_HEADING, RULES_HEADING + '\n\nThe test assigned p = 1.0 to the contrast with ten kept quads.'), 'RL4-ii'),
+                ('p-a7-exponent', paper.replace(A7, A7.replace('1.0', '1e-3')), 'RL4-ii'),
+                ('p-a7-exponent-decimal', paper.replace(A7, A7.replace('1.0', '1.0e-3')), 'RL4-ii'),
+                ('p-a7-times-ten', paper.replace(A7, A7.replace('1.0', '1 × 10⁻³')), 'RL4-ii'),
+                ('p-a7-outside-methods', paper.replace('## 11. Conclusion', "## 11. Conclusion\n\nThe Holm value of that session's "
+                                                       'other contrast is ' + A7), 'RL4-ii'),
+                # Review finding 2: only the complete expression n - p < 2 is exempt.
+                ('df-other-operand', paper.replace('## 11. Conclusion', '## 11. Conclusion\n\nThe fit was refused (`n - p < 3`).'), 'RL4-ii'),
+                ('df-dash-before-p', paper.replace(RESULTS_HEADING, RESULTS_HEADING + '\n\nThe sample size is denoted by n - p = 0.03 '
+                                                   'shows strength - throughout this report.'), 'RL4-ii'),
+                ('df-beside-p', paper.replace('## 11. Conclusion', '## 11. Conclusion\n\nThe fit was refused (`n - p < 2`), but the '
+                                              'primary result had p = 0.03.'), 'RL4-ii'),
+                # Review finding 3: the A25 line passes only as fill_check_b5 pins it.
+                ('load-wrong-code', paper.replace('`member_code_on_kept_unit`); the', '`unrelated_code`); the'), 'C9/RL4-vi'),
+                ('load-negated', paper.replace(REFUSAL, 'it is false that ' + REFUSAL), 'C9/RL4-vi'),
+                ('load-label-detached', paper.replace(LABELLED, 'the phrase "recompute only; not compared" applies to another '
+                                                      'result; ' + VALUE + ' is'), 'C9/RL4-vi'),
+                ('load-wrong-producer', paper.replace(REFUSAL, 'the registered pipeline computed this line; an auxiliary analysis '
+                                                      'could not compute an unrelated line; '), 'C9/RL4-vi'),
+                ('load-legacy-no-refusal', paper.replace(REFUSAL + LABELLED, VALUE + ', uncompared, is'), 'C9/RL4-vi'),
+                ('load-legacy-no-label', paper.replace(REFUSAL + LABELLED, 'the registered pipeline could not compute this line; '
+                                                       + VALUE + ' is'), 'C9/RL4-vi'),
             ]
             baseline = set(check(paper, ledger, fixed))
             self.assertNotEqual(table2, '')
@@ -440,6 +518,25 @@ def self_test() -> bool:
             plain = 'The registered condition for the stronger statement, that timing attribution dominates the detection floor, was not met.'
             self.assertEqual(check('## 9. Discussion\n\n' + plain + '\n', ledger, fixed),
                              check('## 9. Discussion\n\nText.\n', ledger, fixed))
+
+        def test_degrees_of_freedom_and_assigned_p_are_not_p_values(self) -> None:
+            baseline = check(paper, ledger, fixed)
+            # BYTES's issued refusal reason, with a hyphen-minus or a true minus.
+            for minus in ('-', '−'):
+                reason = paper.replace('## 11. Conclusion', f'## 11. Conclusion\n\nThe fit was refused (`n {minus} p < 2`).')
+                self.assertEqual(check(reason, ledger, fixed), baseline)
+            # The lead's A7 sentence, also in a second methods paragraph and with p = 1 written another way.
+            self.assertIn(A7, norm(paper))
+            assigned = paper.replace(METHODS_HEADING, METHODS_HEADING + "\n\nThe Holm value of that session's other "
+                                     'contrast is computed on both sides with p = 1 for the short one.')
+            self.assertEqual(check(assigned, ledger, fixed), baseline)
+
+        def test_load_line_forms(self) -> None:
+            # The A25 wording is read from fill_check_b5's pin and is the manuscript's text; the original wording passes.
+            self.assertIn(a25_load_line(), norm(paper))
+            legacy = paper.replace(REFUSAL + LABELLED, 'the registered pipeline could not compute this line; ' + VALUE + ', uncompared, is')
+            self.assertNotEqual(legacy, paper)
+            self.assertEqual(check(legacy, ledger, fixed), check(paper, ledger, fixed))
 
         def test_comments_and_templates_are_not_results(self) -> None:
             extra = '\n<!-- Timing uncertainty dominates. -->\n{{FILL: pending | p = 0.001}}\n'
