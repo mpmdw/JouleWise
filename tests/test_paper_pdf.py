@@ -172,6 +172,18 @@ class PaperPdfProfileTests(unittest.TestCase):
         ]
         self.assertEqual(paper_pdf.short_word_counts(blocks), {"main_text_words": 10, "abstract_words": 5})
 
+    def test_short_table_wraps_masked_keys_and_keeps_decimal_numbers_together(self):
+        text = "{{COPY: CT[Model-14B][rails] | masked value}} 2.5"
+        table = paper_pdf.node("Table", [paragraph(text)])
+        short = paper_pdf.rewrite(table, {}, "main", True, {}, None, None, None, False, short=True)
+        full = paper_pdf.rewrite(table, {}, "main", True, {}, None, None, None, False)
+        short_cell, = short["c"]
+        self.assertEqual(paper_pdf.plain(short_cell), text)
+        self.assertIn("2.5", list(paper_pdf.elements(short_cell, "Str")))
+        self.assertIn("Model-", list(paper_pdf.elements(short_cell, "Str")))
+        self.assertIn(r"\allowbreak{}", [tex for _, tex in paper_pdf.elements(short_cell, "RawInline")])
+        self.assertEqual(full, table)
+
     @unittest.skipUnless(shutil.which("pandoc"), "requires Pandoc to parse the Markdown fixture")
     def test_fixture_parses_the_manuscript_shapes(self):
         source = FIXTURE.read_text(encoding="utf-8")
@@ -184,7 +196,7 @@ class PaperPdfProfileTests(unittest.TestCase):
         table, = paper_pdf.elements(blocks, "Table")
         _, row = paper_pdf.row_inventory(table)
         self.assertEqual(len(row[1]), 2)
-        self.assertEqual(paper_pdf.plain(row[1][1][4]), "{{COPY: slot | masked table value}}")
+        self.assertEqual(paper_pdf.plain(row[1][1][4]), "{{COPY: CT[Model-14B][rails] | masked table value}}")
         self.assertIn(r"E_{\mathrm{DC}}", [tex for _, tex in paper_pdf.elements(blocks, "Math")])
         with patch.object(paper_pdf, "stage_image") as stage:
             _, parts, targets, _, figures = paper_pdf.partition(

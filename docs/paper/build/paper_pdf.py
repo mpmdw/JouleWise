@@ -197,13 +197,18 @@ def plain(tree):
     return ""
 
 
-def words(string, *, in_table=False):
+def words(string, *, in_table=False, short=False):
     def wrap_word(word):
         if not in_table:
             return [node("Str", word)]
         # Break long model names, IDs and reason codes at their punctuation.
         # Retain a decimal point with the digits it separates.
-        chunks = re.split(r"(?<=[_/:,;])|(?<=[.-])(?=[A-Za-z])", word)
+        if short:
+            # Short-paper masked keys contain bracketed fields and hyphenated model names.
+            breaks = r"(?<=[_/:,;\[\]-])|(?<=\.)(?=[A-Za-z])"
+        else:
+            breaks = r"(?<=[_/:,;])|(?<=[.-])(?=[A-Za-z])"
+        chunks = re.split(breaks, word)
         output = []
         for chunk in filter(None, chunks):
             if output:
@@ -741,14 +746,14 @@ def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revisi
         pos = 0
         spans = re.compile(FILL_TOKEN.pattern + "|" + REFERENCE.pattern)
         for match in reference_spans(text, spans, short):
-            result.extend(words(text[pos:match.start()], in_table=in_table))
+            result.extend(words(text[pos:match.start()], in_table=in_table, short=short))
             pos = match.end()
             if match[0] in placeholders:
                 fill_id, description = placeholders[match[0]]
                 result.extend([raw(r"\PaperFillSlot{", inline=True),
                                *words(f"[FILL: {fill_id}]"), raw("}", inline=True)])
                 if description:
-                    result.extend(words(" " + description, in_table=in_table))
+                    result.extend(words(" " + description, in_table=in_table, short=short))
                 continue
             kind, value = reference_match(match)
             # Put each written endpoint (or citation number) on its own link.
@@ -761,7 +766,7 @@ def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revisi
                 result.extend(link(reference_target(kind, number[0], targets), words(number[0])))
                 cursor = number.end()
             result.extend(words(value[cursor:]))
-        result.extend(words(text[pos:], in_table=in_table))
+        result.extend(words(text[pos:], in_table=in_table, short=short))
         return result
 
     def wrapped_code(text):
