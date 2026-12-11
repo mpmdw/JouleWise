@@ -551,6 +551,11 @@ class ShortPaperCheckTests(unittest.TestCase):
         report = self.fixture(text, [row, unsourced("w1-002", "146.63", text)])
         self.codes(report, "structural_position", "uncovered")
         self.assertEqual([entry["printed"] for entry in report["census"]], ["1979"])
+        text = "See (Trial Seven, 1979)."
+        rows = [unsourced("w1-001", "1979", text), unsourced("w1-002", "Seven", text)]
+        report = self.fixture(text, rows)
+        self.codes(report, "structural_position", "uncovered")
+        self.assertEqual([entry["printed"] for entry in report["census"]], ["1979"])
 
     def test_markdown_does_not_hide_a_quantity_in_literal_prose(self):
         for text in (r"Use \<!-- 146.63 J --> here.", "<!--> A visible 146.63 J. <!-- x -->",
