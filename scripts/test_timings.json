@@ -917,6 +917,7 @@
     "tests.test_pipeline_time_alarms": "Added by PR #759 (RL-127 watcher) on 2026-11-13; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s). Local run: all three modules together take about 3 s.",
     "tests.test_pipeline_time_detect": "Added by PR #759 (RL-127 watcher) on 2026-11-13; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s). Local run: all three modules together take about 3 s.",
     "tests.test_pipeline_time_ledger": "Added by PR #759 (RL-127 watcher) on 2026-11-13; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s). Local run: all three modules together take about 3 s.",
+    "tests.test_pipeline_time_legal_gaps": "WP6 public schedule and Check replay regressions. Packed at the conservative unknown weight pending a hosted timing harvest.",
     "tests.contracts.cadence_looks.test_inst01_span_index": "lm-inst-01 span index and input record (PR #988), synthetic receipts only; pending hosted timing. 116 tests ran in about 47 s locally on the MacBook Air under taskpolicy utility. Discovery packs it at the conservative unknown weight (26.98 s).",
     "tests.contracts.cadence_looks.test_align_packet_seat_tools": "ALIGN packet v3 copy-in allowlist and account checks, with fabricated records; pending hosted timing. Discovery uses the conservative unknown weight."
   },
