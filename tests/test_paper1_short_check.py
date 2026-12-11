@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from scripts import paper1_short_check as check
+from tests.git_fixture import init_git_fixture
 
 
 SOURCE_LINE = "The published comparison gives 46.63 J at the rails."
@@ -62,7 +63,7 @@ class ShortPaperCheckTests(unittest.TestCase):
         if source == self.committed_source:
             return
         if not (self.root / ".git").exists():
-            self.git("init", "-q")
+            init_git_fixture(self.root, "-q")
         self.full.write_text(source, encoding="utf-8")
         self.git("add", "--", self.full.name)
         if self.git("diff", "--cached", "--name-only").stdout:
