@@ -89,12 +89,15 @@ class PaperPdfProfileTests(unittest.TestCase):
 
         def compile_pdf(name, tex, work, expected_rows, expected_blocks, env):
             (work / f"{name}.pdf").write_bytes(b"synthetic")
+            return (r"\newlabel{paper-brief-references-end}{{}{1}{}{Item.1}{}}" "\n"
+                    r"\newlabel{paper-brief-appendix-start}{{}{2}{}{Item.1}{}}")
 
         def check_pdfs(work, names, targets, links, *, repository_urls):
             self.assertEqual(targets["paper-appendix-a"], names[-1])
             self.assertEqual(targets["paper-section-1"], names[0])
             self.assertTrue(all((work / name).is_file() for name in names))
-            return dict.fromkeys(names, 1)
+            short_twocolumn = layout == "twocolumn" and len(names) == 1
+            return dict.fromkeys(names, 2 if short_twocolumn else 1)
 
         with (
             patch.object(paper_pdf, "command", side_effect=command),
@@ -112,7 +115,7 @@ class PaperPdfProfileTests(unittest.TestCase):
         for layout in ("arxiv", "twocolumn"):
             with self.subTest(layout=layout):
                 report, rendered = self.render(paper_pdf.SHORT_PAPER.name, layout=layout)
-                self.assertEqual(report["pages"], {"paper1-short.pdf": 1})
+                self.assertEqual(report["pages"], {"paper1-short.pdf": 2 if layout == "twocolumn" else 1})
                 self.assertEqual(report["main_text_words"], 5)
                 self.assertEqual(report["abstract_words"], 0)
                 self.assertEqual(len(rendered), 1)
@@ -120,12 +123,84 @@ class PaperPdfProfileTests(unittest.TestCase):
                 latex = list(paper_pdf.elements(rendered[0]["blocks"], "RawInline"))
                 self.assertIn(["latex", r"\hyperlink{paper-appendix-a}{"], latex)
                 self.assertIn(["latex", r"\hyperlink{paper-section-1}{"], latex)
+                if layout == "twocolumn":
+                    self.assertEqual(report["body_pages"], 1)
+                    self.assertEqual(report["references_end_page"], 1)
+                    self.assertEqual(report["appendix_start_page"], 2)
+                    self.assertIn(["latex", r"\label{paper-brief-references-end}"], latex)
+                    raw_blocks = list(paper_pdf.elements(rendered[0]["blocks"], "RawBlock"))
+                    boundary = raw_blocks.index(["latex", r"\clearpage"])
+                    self.assertEqual(raw_blocks[boundary + 1],
+                                     ["latex", r"\label{paper-brief-appendix-start}"])
+                else:
+                    self.assertNotIn("body_pages", report)
+                    self.assertNotIn(["latex", r"\label{paper-brief-references-end}"], latex)
                 self.assertEqual(sorted(path.name for path in self.output.glob("*.pdf")),
                                  ["paper1-short.pdf"])
 
     def test_explicit_short_profile_uses_same_output_for_renamed_source(self):
         report, _ = self.render("synthetic.md", "--short-paper")
-        self.assertEqual(report["pages"], {"paper1-short.pdf": 1})
+        self.assertEqual(report["pages"], {"paper1-short.pdf": 2})
+
+    def test_body_count_includes_float_pages_after_references(self):
+        aux = (r"\newlabel{paper-brief-references-end}{{}{4}{}{Item.1}{}}" "\n"
+               r"\newlabel{paper-brief-appendix-start}{{}{6}{}{Item.1}{}}")
+        self.assertEqual(paper_pdf.brief_page_counts(aux, 7, True),
+                         {"body_pages": 5, "references_end_page": 4, "appendix_start_page": 6})
+        with self.assertRaisesRegex(paper_pdf.BuildError, "inconsistent brief PDF page labels"):
+            paper_pdf.brief_page_counts(aux, 5, True)
+        with self.assertRaisesRegex(paper_pdf.BuildError, "expected one PDF page label"):
+            paper_pdf.brief_page_counts("", 5, True)
+
+    def test_short_twocolumn_keeps_wide_and_column_floats_without_page_switches(self):
+        def table(columns):
+            block = table_with_cell(paragraph("Heading"))
+            content = block["c"]
+            content[2] *= columns
+            content[2] = [column.copy() for column in content[2]]
+            content[3][1][0][1] *= columns
+            content[4] = [[None, 0, [], content[3][1] * 11]]
+            return block
+
+        def illustration(number, classes, attributes):
+            return paper_pdf.node("Para", [paper_pdf.node("Image", [
+                ["", classes, attributes], inlines(f"Figure {number}. Example."), ["test.svg", ""],
+            ])])
+
+        (self.root / "test.svg").touch()
+        document = {"blocks": [
+            header(1, "synthetic", "Synthetic"),
+            table(8), paragraph("Table 1. Wide table."),
+            table(2), paragraph("Table 2. Column table."),
+            illustration(1, [], []), illustration(2, ["column"], []),
+            illustration(3, [], [["width", "45%"]]),
+        ]}
+        with patch.object(paper_pdf, "stage_image"):
+            _, parts, _, rows, _ = paper_pdf.partition(
+                document, self.root / "brief.md", self.root, None, False, {}, False,
+                short=True, short_twocolumn=True,
+            )
+        self.assertEqual(rows, {1: 12, 2: 12})
+        raw_blocks = [value for _, value in paper_pdf.elements(parts["main"], "RawBlock")]
+        self.assertIn(r"\PaperBeginTable{1}", raw_blocks)
+        self.assertIn(r"\PaperBeginColumnTable{2}", raw_blocks)
+        self.assertNotIn(r"\PaperWideStart", raw_blocks)
+
+        table_tex = (r"\begin{longtable}[]{p{.5\columnwidth}}\toprule Heading \\" "\n"
+                     r"\midrule\endhead\bottomrule\noalign{}\endlastfoot Data \\" "\n"
+                     r"\end{longtable}")
+        tex = paper_pdf.lay_out_tex("\n".join(
+            table_tex if block["t"] == "Table" else block["c"][1]
+            for block in parts["main"] if block["t"] in {"Table", "RawBlock"}
+        ), True, set(rows), short=True)
+        self.assertIn(r"\begin{table*}[!tp]", tex)
+        self.assertIn(r"\begin{table}[!htbp]", tex)
+        self.assertIn(r"\begin{tabular}{p{.5\textwidth}}", tex)
+        self.assertIn(r"\begin{tabular}{p{.5\columnwidth}}", tex)
+        self.assertEqual(tex.count(r"\begin{figure*}[!tp]"), 1)
+        self.assertEqual(tex.count(r"\begin{figure}[!htbp]"), 2)
+        for marker in (r"\onecolumn", r"\twocolumn", r"\endhead"):
+            self.assertNotIn(marker, tex)
 
     def test_default_source_selects_full_manuscript(self):
         with patch.object(paper_pdf, "build") as build:
