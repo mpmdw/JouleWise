@@ -59,7 +59,7 @@ At each of three energy measurements (rails, DC input, remainder), Study 2 tests
 
 Because each fit energy is an interval, per predictor $x \in \{b, R, \tau\}$ we pick the low or high end of each fit interval ($2^3 = 8$ triples), fit an ordinary least-squares line ($e = c_0 + c_1 x$) to each triple, evaluate all eight lines at a test model's $x$, and take min to max as the **prediction envelope**. On Appendix A's invented energies ($0.030, 0.045, 0.066 \pm 0.001\text{ J/pass}$ at real fit active bytes), the eight lines span $[0.036672, 0.038672]\text{ J/pass}$ at $1.9378\text{ GB}$, overlapping an invented $[0.037, 0.039]\text{ J/pass}$ while size and time start above at $0.181187$ and $0.050714\text{ J/pass}$ (Figure 2). Comparing a test model's measured energy interval with its three envelopes gives one **verdict** (overlap includes shared endpoints): `bytes`, `resident` (size in memory), or `time` for a sole overlap; `unresolved` for two or three; `neither` for none; `missing` (with reason) if a model lacks a usable interval; or `H1 requires complete fit cells` (`H1` naming this linear-fit test) if a fit model lacks one.
 
-![Figure 2: CI placeholder at the requested size.](figures/ci_placeholder_fig2s.svg)
+![Figure 2: CI placeholder at the requested size.](figures/ci_placeholder_fig2c.svg){.column}
 
 *Figure 2. Synthetic worked schematic (invented energies, no measured data) of the eight-line active-bytes prediction envelope at test $b = 1.9378\text{ GB}$ versus an invented measurement, yielding `bytes` (full six-decimal values in Appendix A).*
 
