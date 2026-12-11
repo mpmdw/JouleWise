@@ -1,0 +1,41 @@
+{
+  "1042": {
+    "headRefOid": "aaca593ed672113654391e24512702dd9f411c58",
+    "body": "Tier: full\n\n## Gate ledger\n\n| # | Gate | Evidence |\n| --- | --- | --- |\n| 1 | Independent review | RUN aaca593ed672113654391e24512702dd9f411c58 |\n",
+    "records": [
+      {"pr": 1042, "seat": "sol-review-pr1042-1205", "round": 1, "head_sha": "e04fd0913", "verdict": "CHANGES_REQUIRED", "evidence": {"1": "e04fd0913"}}
+    ]
+  },
+  "1045": {
+    "headRefOid": "4f2866e5442b35e92a407fcc658a05d38f3cdafb",
+    "body": "Tier: full\n\n(i) Impact: No\n(ii) Impact: No\n(iii) Impact: Yes\n(iv) Impact: No\n(v) Impact: Yes\n(vi) Impact: No\n\n## Gate ledger\n\n| # | Gate | Evidence |\n| --- | --- | --- |\n| 1 | Independent review | NOT-RUN |\n| 2 | Whole suite | NOT-RUN |\n| 3 | CI | NOT-RUN |\n| 4 | Cold pass | NOT-RUN |\n| 5 | Findings dispositioned | NOT-RUN |\n",
+    "row_1_provenance": {
+      "seat_record": "sol-review-n1a3-1206/FINAL-MESSAGE.md, round 3 verdict ACCEPT_WITH_NITS",
+      "head_binding": "PR #1045 final ledger row 1 names sol-review-n1a3-1206, round 3, ACCEPT_WITH_NITS, and 4f2866e5442b35e92a407fcc658a05d38f3cdafb"
+    },
+    "records": [
+      {"pr": 1045, "seat": "sol-review-n1a3-1206", "round": 3, "head_sha": "4f2866e5442b35e92a407fcc658a05d38f3cdafb", "verdict": "ACCEPT_WITH_NITS", "evidence": {"1": "4f2866e5442b35e92a407fcc658a05d38f3cdafb"}},
+      {"pr": 1045, "seat": "hosted CI", "round": 1, "head_sha": "4f2866e5442b35e92a407fcc658a05d38f3cdafb", "verdict": "PASS", "evidence": {"2": "4f2866e5442b35e92a407fcc658a05d38f3cdafb", "3": "4f2866e5442b35e92a407fcc658a05d38f3cdafb"}},
+      {"pr": 1045, "seat": "lead recorded cold pass and findings disposition", "round": 3, "head_sha": "4f2866e5442b35e92a407fcc658a05d38f3cdafb", "verdict": "PASS", "evidence": {"4": "4f2866e5442b35e92a407fcc658a05d38f3cdafb", "5": "4f2866e5442b35e92a407fcc658a05d38f3cdafb"}}
+    ]
+  },
+  "1030": {
+    "headRefOid": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea",
+    "body": "## Gate ledger\n\n| # | Gate | Verdict | Evidence |\n| --- | --- | --- | --- |\n| 1 | Review | ACCEPT | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 2 | Whole suite | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 3 | CI | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 4 | Cold pass | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 5 | Findings dispositioned | PASS | 9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea |\n| 6 | Impact statement | Pending | |\n",
+    "body_provenance": "Structural projection of the 2026-12-05T16:25:52Z four-column PR body version, with its missing Impact answers preserved",
+    "records": [
+      {"pr": 1030, "seat": "sol-gate-pr1030-1205", "round": 3, "head_sha": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "verdict": "ACCEPT", "evidence": {"1": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea"}},
+      {"pr": 1030, "seat": "hosted CI", "round": 1, "head_sha": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "verdict": "PASS", "evidence": {"2": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "3": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea"}},
+      {"pr": 1030, "seat": "lead recorded cold pass and findings disposition", "round": 5, "head_sha": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "verdict": "PASS", "evidence": {"4": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea", "5": "9d1f6f6f02c55c6759128fc6ad8b2e80e5d018ea"}}
+    ]
+  },
+  "1046": {
+    "headRefOid": "008ab952158e94363b49753530808c13b75cfa56",
+    "body": "Tier: full\n\n(i) Impact: No\n(ii) Impact: No\n(iii) Impact: No\n(iv) Impact: No\n(v) Impact: No\n(vi) Impact: No\n\n## Gate ledger\n\n| # | Gate | Evidence |\n| --- | --- | --- |\n| 1 | Independent review | PASS: Opus review ACCEPT_WITH_NITS at 008ab9521 |\n| 2 | Whole suite | PASS: CI PR run on the merge ref |\n| 3 | CI | PASS: CI for 008ab9521 |\n| 4 | Cold pass | N/A (no measurement, calibration or claim code) |\n| 5 | Findings dispositioned | PASS: findings fixed or deferred |\n",
+    "records": [
+      {"pr": 1046, "seat": "opus-review-wp1a", "round": 1, "head_sha": "008ab952158e94363b49753530808c13b75cfa56", "verdict": "ACCEPT_WITH_NITS", "evidence": {"1": "008ab9521"}},
+      {"pr": 1046, "seat": "hosted CI", "round": 1, "head_sha": "008ab952158e94363b49753530808c13b75cfa56", "verdict": "PASS", "evidence": {"2": "008ab9521", "3": "008ab9521"}},
+      {"pr": 1046, "seat": "lead recorded applicability and findings disposition", "round": 1, "head_sha": "008ab952158e94363b49753530808c13b75cfa56", "verdict": "PASS", "evidence": {"4": "N/A (no measurement, calibration or claim code)", "5": "008ab9521"}}
+    ]
+  }
+}
