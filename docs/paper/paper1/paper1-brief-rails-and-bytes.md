@@ -60,7 +60,7 @@ Because each fit energy is an interval, per predictor $x \in \{b, R, \tau\}$ we 
 
 ![Figure 2: Synthetic worked schematic of the prediction-envelope calculation.](figures/fig_p1s_envelope_recipe.svg){.column}
 
-*Figure 2. Synthetic worked schematic (invented energies, no measured data) of the eight-line active-bytes prediction envelope at test $b = 1.9378\text{ GB}$ versus an invented measurement, yielding `bytes` (full six-decimal values in Appendix A).*
+*Figure 2. Synthetic worked schematic (invented energies, no measured data): (a) three fit intervals generate $2^3 = 8$ ordinary least-squares lines; (b) zoom at test $b = 1.9378\text{ GB}$ separates all eight lines, the active-bytes prediction envelope, and an invented measurement, yielding `bytes` (full six-decimal values in Appendix A).*
 
 **Fit range and Figure 3.** Envelopes propagate fit-point uncertainty only (two coefficients on three points leave one residual degree of freedom; no extrapolation or scatter term). Fit models span $b = 1.232$–$4.597\text{ GB}$ and $R = 0.968$–$4.608\text{ GB}$, putting the three MoEs near fit $b$ ($1.938$–$5.281\text{ GB}$) but far past fit $R$ ($17.175, 44.844, 68.691\text{ GB}$—the last two beyond dense 70B's $39.688\text{ GB}$). Every MoE result must be read beside that column's four dense held-out rows: dense `neither` means all three envelopes missed (an extrapolation miss where Figure 3's slot label sits outside the fit range), and `unresolved` means two or more envelopes overlapped (endpoints and miss directions: full report, Table 9; caveats on $\tau$ and remainder allowances: Appendix B).
 
