@@ -314,6 +314,12 @@ class PaperPdfProfileTests(unittest.TestCase):
             image, = paper_pdf.elements(document["blocks"], "Image")
             self.assertEqual(image[2][0], "figures/tall.svg")
 
+        # Pandoc's YAML reader interprets unquoted digit-only scalars as numbers.
+        digits = "12345" * 8
+        original = f"---\nSource revision: {digits}\n---\n\n" + SOURCE
+        document, *_ = paper_pdf.read_source(original, False)
+        self.assertEqual(paper_pdf.declared_revision(document, original), digits)
+
         original = FIXTURE.with_name("missing-link.md").read_text(encoding="utf-8")
         (self.root / "missing-source.md").write_text("untracked", encoding="utf-8")
         document, *_ = paper_pdf.read_source(original, False)
