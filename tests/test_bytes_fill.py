@@ -75,7 +75,7 @@ NO_REAL_CASE = ("Every held-out model had at least one computed pass at every bo
                 "deviation BY-LABEL-1 applied to no real model.")
 CAPTION_WORDING = (
     "† Per-request decode durations of this model's pass-1 session were read and published "
-    "before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. "
+    "before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. "
     "The model stays in the registered families."
 )
 ACTIVE_WORDING = (

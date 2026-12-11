@@ -35,7 +35,7 @@ are rows of Table S10. If a venue's limit forces the abstract down, whole senten
 result sentence is reworded: the last sentence (the agents), the cross-check sentence, the opening sentence
 (RL-246 §2.0). -->
 
-The second study, BYTES, compares three predictors of decode energy per forward pass across models: a byte count per pass calculated from the model files, the model's resident size in memory, and its decode time. One line per predictor was fitted on three dense models and committed before the energy of any of seven held-out models, three of them mixture-of-experts, was unblinded; one held-out model's decode durations, and no energy, had been read before the commitment. {{FILL: P1-ABS-PART2 | one sentence: the H1 verdict
+The second study, BYTES, compares three predictors of decode energy per forward pass across models: a byte count per pass calculated from the model files, the model's resident size in memory, and its decode time. One line per predictor was fitted on three dense models and committed before the energy of any of seven held-out models, three of them mixture-of-experts, from the registered sessions was unblinded; two earlier check sessions had measured the models without blinding (Section 8.3), and one held-out model's decode durations, and no energy, had been read from a registered session before the commitment. {{FILL: P1-ABS-PART2 | one sentence: the H1 verdict
 words for the held-out models at the processor-rail and DC-input boundaries (P1-BY-H1-WORDS-*), the
 active-or-resident answer (P1-BY-AR-*), and the primary energy-per-bandwidth coefficient with its interval
 (P1-BY-H2-*), in the registered wording only}} At a single pack-wide divisor, a post hoc sensitivity, the answers were {{FILL: P1-BY-X5-AR-rails | the pack-wide answer at the rails, read from Table [P1-PACKWIDE]'s pack-wide column: `active`, `resident`, `mixed` or "no answer"}} at the rails and {{FILL: P1-BY-X5-AR-dc | the pack-wide answer at the DC input, read from Table [P1-PACKWIDE]'s pack-wide column: `active`, `resident`, `mixed` or "no answer"}} at the DC input (Section 7.5).
@@ -111,7 +111,7 @@ clause to Appendix E.0, not here. -->
    primary model contrasts under a multiplicity correction and a claims ladder that caps what each result may
    say, and a replication in further sessions whose agreement word was defined before replication collection (Sections 5
    and 6). The replication's results are reported beside the primary block's (Section 6.8). <!-- FACT H04: paper-audit C-10/C-11; RL-5 item 5; RL-147 §8; RUN_STATE item 312. -->
-3. **BYTES, a pre-registered comparison of three predictors of decode energy per forward pass** (a byte count per pass calculated from the model files, resident size, decode time), fitted on three dense models and compared with seven held-out models, three of them mixture-of-experts, with the lines committed before any held-out energy was unblinded (Section 7).
+3. **BYTES, a pre-registered comparison of three predictors of decode energy per forward pass** (a byte count per pass calculated from the model files, resident size, decode time), fitted on three dense models and compared with seven held-out models, three of them mixture-of-experts, with the lines committed before any held-out energy from the sessions its registration counts was unblinded (Section 7); two earlier check sessions, which sized and tested the collection and which it does not count, were not blinded (Section 8.3).
 
 Sections 2 to 5: background, instrument, method and design; Sections 6 and 7: results; Section 8: how AI agents ran the work and where controls failed; Sections 9 to 11: limitations, outlook and conclusion.
 <!-- RL-246 §3, Section 1: former contribution 4 (the account of research run by AI agents) becomes this roadmap's
@@ -143,7 +143,7 @@ in place of the sentence that pointed to Section 2.5. -->
 
 **Phase and component attribution in earlier work.** TokenPowerBench reports prefill and decode energy without the boundary events, alignment rule or validation needed to reconstruct a phase-attribution error budget [6]; Ruf and Detyniecki obtain decode energy as a difference between runs of different output lengths [12]; the H200 study measures the two phases in separate run designs [13]. Decode at small batch is commonly described as memory-bandwidth-bound [23] [24], a statement about time, not energy. ML.ENERGY and Intelligence per Watt map energy across deployed configurations [7] [14], and Benazir and Lin characterise inference on Apple silicon without measuring energy [10]. Against these works, this paper adds a registered gate under which a difference between two models' phase energies is reported as a direction only above a registered detection floor (Sections 4.5 and 4.8), and a test in which lines fitted on three dense models are committed before seven held-out models, three of them mixture-of-experts, are unblinded (Section 7).
 
-**Registration, blinding and benchmark discipline.** JouleSort, SPECpower and MLPerf Power require fixed workloads, explicit measurement rules, synchronised clocks and accounting for invalid samples [3] [1] [2] [11]. We carry their reject-on-missing-evidence discipline to a consumer software counter: missing timing evidence refuses a phase claim. Repetition, warm-up and uncertainty are part of performance evaluation [20], harmless-looking experimental choices can bias it [21], and paired minimum-detectable-effect methods let observed variability raise, but not lower, a threshold fixed in advance [16]. Pre-registration separates confirmatory from exploratory results [25], and blind analysis protects against tuning toward an expected answer [22]. Both studies withheld energies until a recorded release (Section 5.6).
+**Registration, blinding and benchmark discipline.** JouleSort, SPECpower and MLPerf Power require fixed workloads, explicit measurement rules, synchronised clocks and accounting for invalid samples [3] [1] [2] [11]. We carry their reject-on-missing-evidence discipline to a consumer software counter: missing timing evidence refuses a phase claim. Repetition, warm-up and uncertainty are part of performance evaluation [20], harmless-looking experimental choices can bias it [21], and paired minimum-detectable-effect methods let observed variability raise, but not lower, a threshold fixed in advance [16]. Pre-registration separates confirmatory from exploratory results [25], and blind analysis protects against tuning toward an expected answer [22]. Both studies withheld the energies of their registered sessions until a recorded release (Section 5.6).
 <!-- RL-246 §3, Section 2: four paragraphs, one per question, every citation kept; former Sections 2.1 to 2.5 are
 cut (summaries of single papers beyond one clause each) and 2.5 is merged into Section 1.4. -->
 <!-- CITATIONS FOR THE LEAD TO ADD (not in the References, so not cited): Alfarizy et al., arXiv:2606.21428, MoE
@@ -324,7 +324,7 @@ A registered replication, nine further sessions on later days, was collected and
 
 ### 5.5 Pre-registration and changes after registration
 
-Each registration fixed, before its first session, which data count, the estimators, the fixed sentences for the outcomes and the sizing. Errors found later were handled as prospective errata, registered deviations or disclosed repairs, each dated with its reason; the primary block's history holds two seals, three prospective errata, blind rulings with their addenda, four analysis versions and its deviation log, and the replication and BYTES add their own entries. Two kinds of change could bear on a number: the repairs made after collection and before release, which restore the registered arithmetic (the primary block's r3 and r4, the replication's r2 and the BYTES comparison program's; Appendices H.7 and I.5), and the primary block's reason-mapping correction, ruled after a permitted structural read of floor-resolution status and reason words. Appendix G.5 gives the list, and Table E2 dates each entry.
+Each registration fixed, before its first session, which data count, the estimators, the fixed sentences for the outcomes and the sizing. Errors found later were handled as prospective errata, registered deviations or disclosed repairs, each dated with its reason; the primary block's history holds two seals, three prospective errata, blind rulings with their addenda, four analysis versions and its deviation log, and the replication and BYTES add their own entries. BYTES also settled rules that can bear on a number before and during its collection. Two check sessions on 21 and 23 October 2026 measured its models without blinding, so their energies were seen as measured; after the first of them, and before its registration was sealed on 25 October (made binding by a dated commit after an independent review), it settled further rules that can move a printed result, among them a battery term in its DC-input energy (Appendix J.3 lists them). During collection it moved its last permitted session start and shortened the thermal window of its second pass (Section 8.3 and Table E2). After collection, two kinds of change could bear on a number: the repairs made after collection and before release, which restore the registered arithmetic (the primary block's r3 and r4, the replication's r2 and the BYTES comparison program's; Appendices H.7 and I.5), and the primary block's reason-mapping correction, ruled after a permitted structural read of floor-resolution status and reason words. Appendix G.5 gives the list, and Table E2 dates each entry.
 
 ### 5.6 Blinding and release
 
@@ -334,7 +334,7 @@ failed" (RL-244, RLD:30079); with no read begun it lists nothing. RL-244 §E's s
 every state (sentence 2 staged as a marker until the lead's step 4 check), and sentence 3 only once a read has
 begun. Text and selection: OUTLOOK-INCLUSION-SHELLS.md §1 and §4. -->
 
-From each block's first session until its release, no person or AI agent was to read a measured energy, power, phase duration, floor, ratio, contrast, outcome word or calibration value; during collection only structure was released, and the analysis programs ran over the real archives in a blind dry run whose numerical outputs stayed in custody. Three recorded departures are disclosed: status and reason words read before the primary release under a structural ruling; one held-out BYTES model's decode durations, read on 27 and 28 October 2026 before the commitment, with no energy or power field read; and a search on 3 December 2026 that printed fit-set attribution floors from the committed stage-1 files, with no held-out number read. The primary block was released on 8 November 2026, the replication on 13 November 2026, and BYTES in two stages, stage 1 committing its predictions on 12 November and stage 2 releasing its results on 3 December 2026 (Appendix G.6; Appendix E).
+From each block's first session until its release, no person or AI agent was to read a measured energy, power, phase duration, floor, ratio, contrast, outcome word or calibration value; during collection only structure was released, and the analysis programs ran over the real archives in a blind dry run whose numerical outputs stayed in custody. Three recorded departures are disclosed: status and reason words read before the primary release under a structural ruling; one held-out BYTES model's decode durations, read on 27 and 28 October 2026 before the commitment, with no energy or power field read; and a search on 3 December 2026 that printed fit-set attribution floors from the committed stage-1 files, with no held-out number read. For BYTES the rule covers its registered sessions, the twelve sessions of 25 to 30 October 2026 from which its results are computed; two check sessions before its registration was sealed measured its models without blinding, and their energies were read (Section 8.3). The primary block was released on 8 November 2026, the replication on 13 November 2026, and BYTES in two stages, stage 1 committing its predictions on 12 November and stage 2 releasing its results on 3 December 2026 (Appendix G.6; Appendix E).
 
 ### 5.7 A second implementation of the core arithmetic (registered name: independent recomputation)
 
@@ -610,11 +610,16 @@ The enclosure of the assigned energies and the drift sensitivity of the contrast
 ### 7.1 The question
 
 The three predictors are format-derived bytes per decode pass (b), resident weight storage (R) and measured decode time per pass (τ). The format-derived count includes the stored weights selected by the architecture's per-token rule, quantization scales and offsets, and the estimated KV cache. The resident-size predictor uses the stored weight size of the full model. The registered comparison checks whether each committed line predicts each held-out model's decode energy per forward pass within the registered uncertainty.
-The registration, written before any BYTES energy existed, states its question as: *"Does decode energy per token
+The registration, first drafted before any BYTES energy existed (Section 8.3 gives what was settled after its models were first measured), states its question as: *"Does decode energy per token
 follow the format-derived bytes the model reads per token, the resident model size, or decode time?"* Part 2
 answers it in that predictive sense only.
 <!-- The first four sentences are review sol-review-pr1005r2-1204 R1's §7.1 replacement, verbatim (lead, round 5 on
 PR #1005, 2026-12-04 14:30); the registered question follows as an attributed quotation, as R1 allows. -->
+<!-- FACT PREREG-DRAFT: first draft `d1223517f:docs/registrations/bytes_pack_v1.md:18` (the question; committed
+2026-10-20 08:18:46 PDT), unchanged at `6731d5249:…:20` and `8a5496581:…:20`; pushed as
+`docs/2026-10-20-bytes-registration` (`bcd70a273:docs/process_traces/2026-10-20-magistrate-6cff3515/RECORD.md:27-28`).
+"First drafted" replaces "written": the sealed text postdates the check sessions of 21 and 23 October 2026
+(Section 8.3; lead's ruling of 2026-12-11 on the prereg audits). -->
 
 Appendix I.1 gives the question in full.
 <!-- Lead, round 2 on PR #1030 (2026-12-05 02:40): Section 7 was over its cap, so its paragraphs that are not registered text moved whole to Appendix I, each to the head of the subsection that holds its full text: the question (7.1) and the dense-versus-MoE sentence (7.1) to I.1; the boundaries (7.2), the base Models paragraph (base lines 1962-1968, back to its base position) and the run-design paragraph (7.2) to I.2; "How the results are read" (7.5) to I.5. -->
@@ -643,7 +648,7 @@ Both are counted, not estimated, from the model files and recorded in a manifest
 (its SHA-256 is printed in Appendix I.2); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type
 have a constant-size state. The roster spans a 32-fold range of b and a 71-fold range of R.
 † Per-request decode durations of this model's pass-1 session were read and published before the stage-1
-commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
+commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the registered
 families.*
 <!-- RL-246 §3 rule 3 (hex digests leave the main text): this caption is the pre-condensation caption with the
 manifest's SHA-256 replaced by a pointer; the digest and the caption as it was, verbatim, are in Appendix I.2. -->
@@ -703,7 +708,7 @@ is overlap at the registered uncertainty (Section 7.3): a prediction
 check on a model the line was not fitted to, not a goodness-of-fit test. Dense held-out models test
 linearity over the format-derived bytes range; their small rival splits do not identify the hypothesis.
 † Per-request decode durations of this model's pass-1 session were read and published before the stage-1
-commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
+commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the registered
 families.*
 
 **[BRANCH 6.5.T9 — any row of Table 9 carries `missing`]** *Note to Table 9.* `missing`: no H1 word; the
@@ -946,7 +951,7 @@ Table 11 shows six of its rows here, the controls that bore on a measured number
 |---|---|---|---|
 | What a session reads | Digest inventory and identity check at arm; executed-code check at harvest | Mechanical | — |
 | No AI agent process during collection | Agent census at arm; stop (primary block) or pause (replication, BYTES) during a session | Mechanical | Agent processes on the measurement laptop cost sessions and held the loop; a leaked test process was not counted by the census until later (Section 8.3) |
-| No measured value read before its block's release | Restricted paths in a custody map; on the analysis laptop, custody by rule | Partly mechanical, partly a rule | Held-out timing read from raw records before the BYTES commitment (BY-BLIND-1; Section 8.3); lines of the committed stage-1 files printed in one seat's log on 3 December 2026, no held-out number read (Section 5.8) |
+| No measured value of a block's registered sessions read before its release (BYTES's earlier check sessions were not blinded; Section 8.3) | Restricted paths in a custody map; on the analysis laptop, custody by rule | Partly mechanical, partly a rule | Held-out timing read from raw records before the BYTES commitment (BY-BLIND-1; Section 8.3); lines of the committed stage-1 files printed in one seat's log on 3 December 2026, no held-out number read (Section 5.8) |
 | BYTES lines committed before held-out values are unblinded | Guarded commands that append to a journal on a protected branch; the host's push log | Mechanical, timed by a third party | — |
 | Agreement of two computations | Comparator with bars fixed blind (primary block); second side (replication); twin and comparison program (BYTES) | Mechanical | A fault in the BYTES comparison program passed its synthetic campaigns; its own stop exposed it before the release (BY-AGREE-2; Section 7.5) |
 | A session's verdict follows what was captured | No such check, in a later study on the same laptop | None in place | A verdict of GO with nothing measured, unseen for 2.5 days (Section 8.3) |
@@ -971,9 +976,11 @@ the 3 December search, RL-235 §6 and RUN_STATE item 696 (FACT T01).
 
 ### 8.3 Failures and lessons
 
-Three documented failures could have reached a number. Appendix J.3 gives them and the others in full, each a dated observation from the project record and not a rate.
+Three documented failures could have reached a number, and one exposure that fell outside the blinding rule preceded the BYTES registration's seal. Appendix J.3 gives them and the others in full, each a dated observation from the project record and not a rate.
 
-**Held-out timing was read before the BYTES commitment.** On 27 and 28 October 2026 an operations agent read raw session records of one held-out model, Llama-3.3-70B, first for the timing of a thermal level and then for each request's decode duration, by a route that the closure of the analysis exports did not cover; no energy or power field was read. The committed lines were computed by an estimator and from a manifest fixed before both reads, and the model stays in the registered families, marked †, with the words also stated without it (deviation BY-BLIND-1; Section 7.5).
+**Held-out timing was read before the BYTES commitment.** On 27 and 28 October 2026 an operations agent read raw session records of one held-out model, Llama-3.3-70B, first for the timing of a thermal level and then for each request's decode duration, by a route that the closure of the analysis exports did not cover; no energy or power field of that session was read. The committed lines were computed by an estimator and from a manifest fixed before both reads, and the model stays in the registered families, marked †, with the words also stated without it (deviation BY-BLIND-1; Section 7.5).
+
+**BYTES models were measured without blinding before the registration was sealed.** Two check sessions that the registration does not count measured BYTES models' energies on the registered workload with no hidden factors (the secret multipliers applied to every registered energy at harvest, so that no one sees a true value before its release): all ten models on 21 October 2026 and three of the seven held-out models on 23 October. Their energies were read. Rules settled after the first of them and before the seal on 25 October can move printed results. No check-session value enters the committed lines or the rules that turn them into words and answers; the rules settled after the first check session shape the fit points and intervals the lines are computed from (Appendix J.3). Appendix J.3 also names a post hoc recomputation, specified before its outcome was seen, that undoes two of those rules, the battery rules at DC input and the keeping of the 8-bit model, and varies no other.
 
 **A release check held on failing comparisons.** The primary block's release check held on comparator rows that did not agree. A trace that read only identifiers, verdicts, reasons and coarse difference classes attributed every row to one of six defects, and the last was fixed in a later analysis version.
 
@@ -1349,14 +1356,14 @@ Part 2 (BYTES) registered sentences:
   units".
 - *BYTES pass-2 thermal line* (registration §21 item 3): "member-hull OS window (pass-1 registered window)".
 
-Part 2 (BYTES) sentences fixed by research-lead rulings made blind to every held-out value (RL-92 and
+Part 2 (BYTES) sentences fixed by research-lead rulings made blind to every held-out value of the registered sessions (RL-92 and
 RL-201 before any held-out row was read; RL-235 before the stage-2 release). Section 7.5 prints each where
 its condition holds:
 
 - *Llama-3.3-70B mark*, in the captions of Tables 7 to 10 (RL-201 §3.4) and of every later table that names
   the model: "† Per-request decode durations
   of this model's pass-1 session were read and published before the stage-1 commitment (deviation
-  BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered families."
+  BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the registered families."
 - *No H1 word*, the Table 9 note (RL-92): "no H1 word; the reason column says whether the model's rows were
   withheld-missing or its passes refused."
 - *Family size* (RL-201 §2.1): "The registered family size, 21 checks per boundary, is unchanged."
@@ -1499,8 +1506,10 @@ or duration is unmeasured. That is why each replication cell also prints the sca
 Section 4.7.
 *Synthetic example:* an allowance term of 0.49 J, E_ref = 37.0 J, T_ref = 4.0 s and a cell of 300 J over 9.0 s
 give a factor of max(1, 8.108, 2.25) = 8.108 and a scaled term of 3.97 J.
-In Part 2 the same scale is part of the registered estimator (Section 7.3), because no drift-transfer test passed
-before BYTES collection.
+In Part 2 the same scale is part of the registered estimator (Section 7.3), because the drift-transfer test, which
+had no written pass criterion, established no pass before BYTES collection. That test runs a long BYTES workload
+at a session's start and at its end, each alternating with the small reference request, and sets the workload's
+start-to-end change against the reference's; a pass would have let the allowance apply unscaled (Appendix J.3).
 
 ### D.7 Contrast descriptive estimates
 
@@ -1571,17 +1580,18 @@ and the check behind it (Table E4).
 What could be read before a release differed by block. During every collection only structure was released
 (Section 5.6). Before the primary release on 8 November 2026, analysis status and reason words were read under a
 structural ruling (Section 5.6). The replication stayed blinded until its own release on 13 November 2026, after
-the primary release (Section 5.6). BYTES held-out energies were masked and released in stages, with a disclosed
-precommitment timing exposure. The fit set's factors were released inside the analysis at stage 1, and on
+the primary release (Section 5.6). BYTES held-out energies from the registered sessions were masked and released
+in stages, with a disclosed precommitment timing exposure; two earlier check sessions, before the registration was
+sealed, measured BYTES models without blinding (Section 8.3). The fit set's factors were released inside the analysis at stage 1, and on
 12 November 2026 the predictions and the stage-1 summaries were committed to the public records branch before any
 held-out row was admitted (Section 7.3). The held-out factors were then released to the programs only, inside
 custody, and the stage-2 release record was pushed on 3 December 2026; when that release was called, no held-out
-energy had been read by any person or agent. The exposure came earlier, in raw session records of one held-out
+energy from the registered sessions had been read by any person or agent. The timing exposure came earlier, in raw session records of one held-out
 model's pass-1 session, Llama-3.3-70B (deviation BY-BLIND-1; Section 8.3). On 27 October 2026 an operations agent
 diagnosing a thermal hazard read the timing of the thermal level relative to request ends; that read motivated the
 pass-2 thermal window, which applies to fit-set sessions too. On 28 October a structural check that the new window
 required read each science request's decode duration and committed it to the project record, where it has been
-public since. No energy or power field was read. The estimator and the manifest from which the committed lines are
+public since. No energy or power field of that session was read. The estimator and the manifest from which the committed lines are
 computed were fixed before both reads and did not change; what the first read changed is the pass-2 window, which
 decides which runs count (Section 7.2 and Table E2). Section 8.3 also states what the public stage records of
 every session allowed. The rule for project seats was not to open the committed stage-1 files before the release,
@@ -1614,7 +1624,7 @@ dated 2026-12-03 04:44 PST, before event B at 10:29:38 PST. Printed plainly at t
 |---|---|---|---|---|---|
 | Primary (block 5) | Registration, analysis plan, flag catalog and digest inventory committed together and sealed by an independent judgment before the first arm on 8 October 2026; a second seal after prospective Erratum 1 (Section 5.3). Collected 8 to 12 October 2026 (Section 8.1). | Estimators, counting and exclusion rules and fixed sentences, sealed with the plan; the comparison bars, fixed blind before release (DLE-0); the numbers that print are the blind dry run's outputs, verified byte for byte at release (DLE-1; Sections 5.6 and 5.7). | Independent recomputation against the registered pipeline in 24 families: every compared row agreed, and one family compared no rows. Seven disclosure families are not recomputed; the values printed from them were read against the released records by a separate reader (Table S8; Sections 5.7 and 6.7). | Two seals and three prospective errata; the L9 rulings and addendum; D-188 to D-190; the logged entries from DLE-0, including the repairs r3 and r4 adopted on 7 November 2026, before release; a structural read of analysis status before release (Sections 5.5 and 5.6). | 8 November 2026, 11:17 PST, after the release check agreed and the researcher approved the unsealing; the record ties the sealed documents to the analysed sessions' harvest records and the released output (Section 5.6). |
 | Replication (block 6) | Decided on 14 October 2026, before any primary-block number was seen; registration judged by two blind judges and committed before the first round; revised on 15 October 2026, before collection (Sections 5.4, 5.5 and 8.3). Collected 17 to 21 October 2026, closing with three counting sessions per pack (Sections 5.4 and 8.1). | The primary block's estimator sources, byte-identical; the replication word, before collection; the bars of registration §12.3 item 4. Which program prints and how agreement is shown were fixed after the primary release, by entries labelled as such (Section 5.4). | First program against a second side, over the second side's keys: 3,296 rows compared in 17 classes, all agreeing; 945 rows printed by the first program only and not compared; 9 classes with no compared row; the floor packs' estimators single-source (Table S9; Sections 5.7 and 6.7). | The repair r2 (§17-R13), adopted on 13 November 2026, before release; the largest difference per class not printed (Section 6.7); the plain-mean drift factor not printed, and the per-session disclosure table to follow (Section 6.8). | 13 November 2026, 18:54:56 PST, when the release record was merged into `main` (`66469ccf4`), after collection closed and after the primary release (Section 5.6). |
-| BYTES | Registration committed before its first session and judged blind for each pass; bytes manifest frozen on 22 October 2026 and estimator digest registered on 24 October 2026 (Sections 7.2, 7.3 and 8.3). Collected 25 to 30 October 2026, all 12 sub-packs counting (Section 8.1). | The registered estimator, an independent twin written from the registration, and the agreement bar (Section 7.3). The rival lines were committed on 12 November 2026, before any held-out row was admitted (commit `569591e5…` on the protected branch `records/2026-11-bytes-stage1`, public on GitHub by 20:00:59 UTC: that is the recorded receipt for the push of its empty child `f50e80d16`; the branch was created with `569591e5` at 19:59:21 UTC). The texts for a model with no word and a boundary with no answer were ruled on 22 November 2026, before any held-out row was admitted (Section 7.5). | The analysis against its twin at every stage, under the registered bar. The first stage-2 comparison stopped with 4 of 268,086 fields above the bar, attributed to the comparison program; under the corrected program none was above it (deviation BY-AGREE-2; counts per stage in Section 7.5). | BY-BLIND-1, the two held-out timing reads of 27 and 28 October 2026 (Section 8.3 and Table E2); BY-LABEL-1, ruled on 12 November 2026 and entered on 22 November, before any held-out row was read; BY-AGREE-2, entered on 3 December 2026, before release (Sections 5.5 and 7.5). | In two events: the commitment of 12 November 2026, and the stage-2 release on 3 December 2026 at 10:29:38 PST, when the release record was pushed to the same branch (`8a5496581`), before the tier test's cutoff of 3 December 2026, 23:59:59 PST; Part 2 is therefore the full registered report (Section 5.6). |
+| BYTES | Registration first drafted and pushed on 20 October 2026, before any BYTES model's power was measured; two check sessions on 21 and 23 October 2026, not blinded and not counted, preceded its seal (Section 8.3). Committed before its first registered session and judged for each pass by reviewers blind to each other and to every energy of the registered sessions; bytes manifest frozen on 22 October 2026 and estimator digest registered on 24 October 2026 (Sections 7.2, 7.3 and 8.3). Collected 25 to 30 October 2026, all 12 sub-packs counting (Section 8.1). | The registered estimator, an independent twin written from the registration, and the agreement bar (Section 7.3). The rival lines were committed on 12 November 2026, before any held-out row was admitted (commit `569591e5…` on the protected branch `records/2026-11-bytes-stage1`, public on GitHub by 20:00:59 UTC: that is the recorded receipt for the push of its empty child `f50e80d16`; the branch was created with `569591e5` at 19:59:21 UTC). The texts for a model with no word and a boundary with no answer were ruled on 22 November 2026, before any held-out row was admitted (Section 7.5). | The analysis against its twin at every stage, under the registered bar. The first stage-2 comparison stopped with 4 of 268,086 fields above the bar, attributed to the comparison program; under the corrected program none was above it (deviation BY-AGREE-2; counts per stage in Section 7.5). | BY-BLIND-1, the two held-out timing reads of 27 and 28 October 2026 (Section 8.3 and Table E2); BY-LABEL-1, ruled on 12 November 2026 and entered on 22 November, before any held-out row was read; BY-AGREE-2, entered on 3 December 2026, before release (Sections 5.5 and 7.5). | In two events: the commitment of 12 November 2026, and the stage-2 release on 3 December 2026 at 10:29:38 PST, when the release record was pushed to the same branch (`8a5496581`), before the tier test's cutoff of 3 December 2026, 23:59:59 PST; Part 2 is therefore the full registered report (Section 5.6). |
 
 *Table E1. Release timeline per block. Times are Pacific unless marked UTC. A release is the event named in the
 last column; before it, only the reading described in Section 5.8 was permitted.*
@@ -1638,10 +1648,25 @@ written 2026-11-22, committed before the first `heldout_rows` event); RL-235 §3
 RUN_STATE item 710 (push of `8a5496581` at 2026-12-03T18:29:38Z, before the 23:59:59 PST cutoff of RL-7 (e) as
 made exact by RL-201 §5.1, RLD:24944; full registered report; docs/bytes/TIER-CALL.md). The record's commit time
 is 10:29:29 PST; the push time prints, as RL-201 §4.1 directs. The digests each release record ties are printed in Section 5.6. -->
+<!-- FACT T02-PRE (BYTES registration cell): draft and check sessions as Table E2 rows (P1), (P2) and (P5) (FACT
+T04-PRE). "Judged blind" is scoped: the two registration reviewers were independent of each other and read no
+registered-session energy, none existing at the pass-1 seal; the pass-1 text they judged cites the check sessions
+(`6731d5249:docs/registrations/bytes_pack_v1.md:197,259`), and neither gate report names the status sentence (Fable
+prereg audit §4; Sol prereg audit, chronology item 3). -->
 
 | Date (Pacific) | Event | Rule in force | Affects | Seen when decided | Approval or record | Impact |
 |---|---|---|---|---|---|---|
+| 20 Oct 2026, pushed 15:18 UTC; last changed 21 Oct, 09:49 UTC | BYTES registration first drafted and pushed to the project's GitHub repository (public; GitHub's push log records times, not visibility) | — | Every BYTES rule | No BYTES model's power had been measured | `d1223517f`, then `91b20d7c2`, on the branch `docs/2026-10-20-bytes-registration`; manifest `99c9099d8` on `lane/2026-10-20-bytes-manifest-kv`, pushed 23:18 UTC | Fixes the question and the three predictors, every model's byte counts b and R (in the manifest pushed separately the same day), the workload, the fit and held-out split (the 8-bit model conditional on a written resolvability check: three to five runs showing that its decode phase can be identified and bounded), the cell's mean, variance, statistical half-width and interval rule, the lines and envelopes, the consistency rule, the words, the MoE answer rule and its order, pass combining, the drift-scale formula, the multiplicity divisors, and H2's fits and primary intervals; none of these changed afterwards |
+| 21 Oct 2026, from 11:55 PDT | First check session: all ten models on the BYTES workload | The draft registration; a check session is never counted and uses no hidden factors | No registered cell, fit point, word or interval | Its energies, read; some are in the public record | Session `bytes-h-20261021T185555335572Z`; desk record `1b35c555e` | None directly. The rules settled after it are the next rows |
+| 21 Oct 2026, 20:37 PDT (commit; the ruling's heading says 20:45) | Battery term and its edge term v added to DC input | Draft: DC input is the cable meter's energy alone | DC input and rest of every model; not the rails | The first check session's data, not blinded, as the ruling states | BAT-2 ruling `e6595ae13` | Can move DC-input and rest points, intervals and words |
+| 22 Oct 2026, 01:04 PDT | Battery term entered in the registration text | As the ruling | As the ruling | As the ruling | `bba4b2695` | Record of the ruling above |
+| 23 Oct 2026, from 07:47 PDT | Second check session: three of the seven held-out models, alternating with the reference request | As the first check session | As the first check session | Its energies, read; some are in the public record | Session `bytes-h2-20261023T144711843389Z`; it also ran two 12-run soaks for sizing | None directly. The drift-transfer row below uses it |
+| 23 Oct 2026, 14:35 PDT | 8-bit model kept | Draft §2: kept only if the resolvability check passes | The roster; the H1 family, 21 checks per boundary instead of 18 | The first check session's runs of that model | Ruling `c99302d10`; text `c58282f87` (14:57 PDT) | One more held-out model, with its own checks and its point in every H2 fit; the H1 family is 21 checks per boundary, the draft's branch for a kept model |
+| 23 Oct 2026, ruled 14:35 PDT, recorded 14:57 PDT | Drift-transfer test recorded as "pass not established" | Draft §7: the drift scale max(1, E/E_ref, T/T_ref) holds until the test passes; no pass criterion written | The drift allowance of every model | The test was computed on the second check session; the record gives the missing criterion as the ground | Ruling `c99302d10`; table `c58282f87` (14:57 PDT) | The scale written on 20 October applies to every model |
+| 24 Oct 2026, to 14:09 PDT | Drift references measured over the request span (first phase start to decode end) on every boundary; estimator digest registered | Draft §7: reference energies and durations over the whole request | B on every boundary, every model | An audit of the code against the text; reference span lengths from the check sessions | `68f5b408b`; estimator `86a0185da` | Code brought to the text; can move B |
+| 25 Oct 2026, 01:25 PDT | Registration sealed for pass 1, with the rules above and the others Appendix J.3 lists | — | Every BYTES rule | Both check sessions; no registered session existed | `6731d5249`; executing review `81c78f79c` | The sentence under its Status heading, "No BYTES energy has been measured, and nothing below depends on one", kept from the draft, is false of the sealed text |
 | 27 Oct 2026 | BY-BLIND-1, first read: thermal timing | BYTES registration §11 item 2: clock times kept out of analysis exports, not out of raw session records | Llama-3.3-70B, pass-1 session | Structure only: when the thermal level rose relative to request ends, read by an operations agent diagnosing a thermal hazard. No energy or power | Found by a structure-only check; entered 11 Nov 2026, 00:32 PST, before the commitment (`df4c73e55`; RL-44) | It motivated the next row. Label: the model stays in the registered families, marked †, and the H1 words are also stated over the other six |
+| 27 Oct 2026, 13:27 PDT | Last permitted session start moved from 2 to 5 November | Registration §5: no session may start after 2 November 2026, 00:00 PST | Which sessions may start | Collection capacity after two lost pass-1 attempts; no energy of the registered sessions | The researcher's amendment `f79798a22` | None in the event: no session ran after 30 October |
 | 28 Oct 2026 | Pass-2 thermal window | Registration §21, entered before any pass-2 session | Every pass-2 science run, fit set and held out | The 27 October read; no energy | Cold gate by two blind judges (RUN_STATE item 85) | Membership: pass 1 excludes a run for thermal pressure anywhere in its member span (the full hull); pass 2 only from the member's start to its request's end, with the full-hull line printed beside. A point pooling both passes averages cells selected under two windows; the matched-window lines are pass 2 under the full hull and, labelled post hoc, Llama-3.3-70B's pass-1 session under the request-end window |
 | 28 Oct 2026 | BY-BLIND-1, second read: per-request timing | As the first read | Llama-3.3-70B, pass-1 session | Each science request's decode duration, read by a structural check that the pass-2 window required and committed to the project record, public since. No energy or power | As the first read | None on the committed lines: their estimator (24 Oct) and manifest (22 Oct) predate both reads and did not change. Apart from this read, the public stage records of every BYTES session allow a held-out stage's wall time to be derived coarsely; whether anyone did is not known (RL-45; Section 8.3) |
 | 30 Oct 2026, 22:04 PDT | Known-bytes reading rule revised before the test ran | The rule admitted on 30 Oct | The known-bytes test (non-claim) | A desk replay in which the admitted rule refused four of four real scans; no outcome existed | `53bcceeac`, bound by the lead's arming from it; no record line admitted it before the run | None registered: the test changes no registered number (Section 3.3) |
@@ -1656,7 +1681,7 @@ is 10:29:29 PST; the push time prints, as RL-201 §4.1 directs. The digests each
 | 10 Nov 2026 (RL-6, 18:44 PST; RL-25, on the request of 20:07 PST) | Replication §17 choices made after the primary release | RL-6 (b) | The audit's open decisions and the drafter's flags | Block 5's released outcomes; blind to Block 6 | RL-6 (b) (18:44 PST) and RL-25 (decision request 5, 20:07 PST), then the later rulings the entries cite | Each labelled "decided after Block 5 outcomes were known"; where a choice changes a printed number, the alternative prints beside it |
 | 11 Nov 2026, 00:24 PST | Known-bytes rule landed | — | The known-bytes test | The outcome | `5bbc07c65`: Part A byte-identical to the rule as run, Part B the corrections, dated and labelled as settled after the data | None: Part A unchanged |
 | 11 Nov 2026 (request of 00:28 PST) | The rule's admission accepted after the outcome | — | The known-bytes test | The outcome | RL-44 (c), on decision request 17: the lead's binding of 30 Oct accepted as the rule's admission | None: Part A unchanged |
-| 11 Nov 2026 | BY-AGREE-1: stage 1 stopped and the cause ruled | Registration §12 agreement bar | BYTES stage 1, every fit cell | The bar's stop; the cause attributed from text and code before any value was compared; blind to every BYTES energy | RL-80 (request of 06:39 PST) and RL-82 (request of 12:52 PST) | The twin corrected (a timing-bound term; flag lists). No central estimate differed: the uncertainty and disclosure fields have their own audit history |
+| 11 Nov 2026 | BY-AGREE-1: stage 1 stopped and the cause ruled | Registration §12 agreement bar | BYTES stage 1, every fit cell | The bar's stop; the cause attributed from text and code before any value was compared; blind to every BYTES energy of the registered sessions | RL-80 (request of 06:39 PST) and RL-82 (request of 12:52 PST) | The twin corrected (a timing-bound term; flag lists). No central estimate differed: the uncertainty and disclosure fields have their own audit history |
 | 12 Nov 2026 | BY-LABEL-1 ruled | Registration §11 item 4 and §15 | The label of a model with no H1 word | Synthetic campaigns; no real held-out row read | RL-92 (request of 04:55 PST), before the commitment; RL-201 §2.4 | Label only; whether it applied to a real model is stated with the H1 words (Section 7.5). Entered 22 Nov (below) |
 | 12 Nov 2026, 07:33 PST | BY-AGREE-1 entered | — | The BYTES deviation log | — | `8c165af3f`; merged into the BYTES run line at 11:57:57 PST (`d7098081d`), before the commitment | Record of the ruling above |
 | 12 Nov 2026, 12:00:59 PST | Commitment (event A) | The registration as committed | Every BYTES line | Fit set only | `569591e5` public on GitHub by 20:00:59 UTC (recorded receipt for the push of its empty child `f50e80d16`; branch created with `569591e5` at 19:59:21 UTC) (RL-201 §4.1; RL-243) | — |
@@ -1679,9 +1704,39 @@ is 10:29:29 PST; the push time prints, as RL-201 §4.1 directs. The digests each
 what is claimed, in date order, Pacific time. Where a decision and its entry in a record fall on different dates, each has its own row.
 For each: the rule in force when it happened; the sessions, stages or code it affects; what was seen when it was
 decided; its approval or record; and whether it moved sample membership, an estimate, an interval, or only a label.
-BYTES held-out energies were masked and released in stages, with a disclosed precommitment timing exposure (the
-first three rows). The last row is replaced by its entries in date order, each with the same columns
+The rows of 20 to 25 October give what preceded the BYTES registration's seal, including two check sessions that
+measured BYTES models without blinding (Section 8.3). BYTES held-out energies from the registered sessions were
+masked and released in stages, with a disclosed precommitment timing exposure (the rows of 27 and 28 October,
+BY-BLIND-1). The last row is replaced by its entries in date order, each with the same columns
 ({{FILL: P1-DEV-LIST | dated list of every erratum, deviation, interpretation and disclosed repair with applicability and blind status: primary-block SEAL_RECORD.md (two seals, three prospective errata), L9 rulings and addenda including the 2026-10-12 J5 floor-drift correction, docs/analysis/b5/DEVIATION-LOG.md DLE-0 through DLE-14, docs/decision_log.md D-188 through D-190, replication §17 and BYTES addenda}}).*
+<!-- FACT T04-PRE: the nine rows dated 20 to 25 October 2026 precede row (1) below and are numbered (P1)-(P9) here, so
+that rows (1) to (33) keep their numbers. The row of 27 October 2026 on the session-start cutoff follows row (1) and is
+numbered (1a): `f79798a22` (2026-10-27 13:27:39 PDT, `docs/registrations/bytes_end_date_amendment_2026-10-27.md`);
+draft cutoff `d1223517f:docs/registrations/bytes_pack_v1.md:86`; two lost pass-1 attempts as the ground (Sol prereg
+audit, after-seal item 1); no session after 30 October (Table E1). Fix round 1 (cold check C6, C8, C11, C13, C14 and
+smaller points): (P1) times cut to the minute, 09:49 UTC; (P1) wording of the fixed items and the manifest record;
+(P3) ruling heading 20:45 PDT; (P5) soaks, RUN_STATE item 68; (P7) outcome first recorded at `c58282f87` 14:57:38 PDT. Lead's rulings of 2026-12-11 on the two blind prereg audits (Sol, 44 rules;
+Fable, 48 rules) and FACTS.md (check sessions); no check-session energy value was opened for this text.
+(P1) `d1223517f` (committed 2026-10-20 08:18:46 PDT), `91b20d7c2` (2026-10-21 09:49:57 UTC); push times from
+GitHub's push log (Fable audit §0: branch created 15:18:49 UTC; head pushed 09:49:59 UTC);
+`bcd70a273:docs/process_traces/2026-10-20-magistrate-6cff3515/RECORD.md:27-28` ("pushed as
+`docs/2026-10-20-bytes-registration` d1223517f"). Identity: estimator functions `line`, `predict`, `freeze_lines`,
+`h1_point`, `active_or_resident`, `_weighted`, `_registered_estimate`, `estimate_phase_energy`, `deviation` are
+byte-identical between `cbae6f239:joulewise/bytes_analysis.py` (2026-10-15) and `86a0185da:joulewise/bytes_analysis.py`
+(SHA-256 18582818…0a71), checked by AST source comparison on 2026-12-11. (P2) Session id (start 2026-10-21T18:55:55Z);
+`1b35c555e` (19:07:35 PDT); non-claim rule `ce6e141f0:configs/campaigns/bytes_mac_check/README.md:5,26` ("never claim
+data"; "Non-claim receipts never use blinding keys"), added 2026-10-20 15:02 UTC, before the session; sealed text
+cites it, `6731d5249:docs/registrations/bytes_pack_v1.md:197`. (P3) `e6595ae13:docs/process_traces/2026-10-22-forward/BAT-RULING.md:9-10`
+("BYTES is not registered and has no data"; "Nothing here is blinded"; "non-claim BYTES check session H"). (P4)
+`bba4b2695` (2026-10-22 08:04:05 UTC = 01:04 PDT). (P5) Session id (start 2026-10-23T14:47:11Z); sealed text
+`6731d5249:docs/registrations/bytes_pack_v1.md:259`. (P6) `c99302d10:docs/process_traces/2026-10-23-magistrate-786c0858/BYTES-P0-RULINGS.md:5`
+(ruling 1, "8B-8bit: kept"); draft condition `d1223517f:docs/registrations/bytes_pack_v1.md:53`; sealed `6731d5249:…:57`;
+`c58282f87` (14:57:38 PDT). (P7) Same ruling, line 7 ("computed at the desk from BY-H2"; "No rerun, and no invented
+pass threshold"); draft scale `d1223517f:…:128`; sealed outcome `6731d5249:…:259`, reason `c58282f87:…:265` ("specifies
+no numerical pass criterion; none is invented"). Whether the ruler had seen the comparison is not recorded (Fable
+audit §4). (P8) `68f5b408b` (FIX-416-A, 11:33:09 PDT), `86a0185da` (FIX-416-C, 14:09:12 PDT); Sol audit row 14 and
+Fable S7. (P9) `6731d5249` (01:25:45 PDT); `81c78f79c`; status sentence at `d1223517f:…:3`, `6731d5249:…:3` and
+`8a5496581:…:3`. -->
 <!-- FACT T04, by row. Commit times are committer times in Pacific time from `git log`; a push time prints where
 RL-201 §4.1 makes it controlling (rows 19 and 29). (1) RL-44 (RLD:1768-1772: M1 on 27 October, "a thermal diagnosis
 read when the OS thermal level rose relative to request ends"; RLD:1797-1810: the BY-BLIND-1 row); the operations
@@ -1788,7 +1843,7 @@ aborted, not counting), 85 and 151. Items 67 and 158 are refused arms of other m
 | S8 | The release check's comparator output (Section 5.7) | Is the comparison | Release check agreed before the release (Section 5.6) |
 | 6 and 6a, and the lines of Section 6.8 (replication) | The replication's released outputs, the dry run at r2 (Section 5.6) | The second side, for the classes of Table S9 with compared rows; the floor packs' estimators single-source; other lines not independently recomputed (Section 5.7) | Every value rendered by key (`fill_check_b6.py`) and re-read by key by a separate reader; copied disclosure families read against their sources (Section 6.7) |
 | S9 | The comparator output of the same run (Section 6.7) | Is the comparison | A scripted check that every first-program-only key carries a label allowing non-comparison (Section 6.7) |
-| 7 (BYTES) | The registration and the bytes manifest frozen before the first session (Section 7.2) | None: counted from the model files | Two digests (Section 5.6, note 1): the predictions file and the release record carry the analysis input manifest's SHA-256 (`3cd3956e…`) directly, and the record binds the frozen bytes manifest (`76452108…`) through the registration and estimator digests it carries, which both pin that manifest (Section 7.2) |
+| 7 (BYTES) | The registration and the bytes manifest frozen before the first registered session (Section 7.2) | None: counted from the model files | Two digests (Section 5.6, note 1): the predictions file and the release record carry the analysis input manifest's SHA-256 (`3cd3956e…`) directly, and the record binds the frozen bytes manifest (`76452108…`) through the registration and estimator digests it carries, which both pin that manifest (Section 7.2) |
 | 8 to 10, and the words, answers and coefficients of Section 7.5 | The stage-2 analysis output whose SHA-256 the release record prints (Section 5.6) | The independent twin at every stage, under the registered bar (Section 7.5) | Printed-table keys only, rendered by the fill renderer and re-read by a separate reader |
 
 *Table E4. Reader map. For each results table: the record it is printed from, whether a second computation stands
@@ -2552,13 +2607,14 @@ as run, with their verdicts, are in Table E3.*
 
 ### G.5 Pre-registration and changes after registration in full (Section 5.5)
 
-Each registration fixes, before its first session, which data count, the estimators, specified fixed sentences
+Each registration fixes, before its first registered session, which data count, the estimators, specified fixed sentences
 for the outcomes, and the sizing. The primary block's files were sealed by recording their SHA-256 digests in a
 seal record. At arm, the identity check refuses an OS-build or machine-model mismatch. An executed-code difference
 is detected at harvest as `code.executed_differs_from_sealed` and excludes the session; changed seal documents
 cause a harvest fault. The replication block's
 registration passed an independent judgment and was committed before its first round began; the BYTES
-registration likewise before its first session.
+registration likewise before its first registered session, after two check sessions that measured its models
+without blinding and after which it settled further rules (Section 8.3; Appendix J.3).
 
 Errors found after registration were handled in three ways, each recorded with its date and reason. A
 **prospective erratum** changes a rule before any data it governs exist. A **registered deviation** records where
@@ -2611,7 +2667,7 @@ of PR #999 round 2, finding 6). -->
 
 ### G.6 Blinding and release in full (Section 5.6)
 
-The rule for each block, from its first session until its release, is that no person or AI agent reads a measured energy, power, phase duration, floor, ratio, contrast, outcome word or calibration value. Three recorded departures are stated below, in Section 5.8 and in Section 8.2: status and reason words read before the primary release under a structural ruling, the BYTES held-out timing reads of 27 and 28 October 2026 (BY-BLIND-1), and a search on 3 December 2026 that printed fit-set attribution floors from the committed stage-1 files, with no held-out number read. The replication block was under this rule from its first session until its release on 13 November 2026 (recorded below). The collection and analysis programs wrote
+The rule for each block, from its first session until its release, is that no person or AI agent reads a measured energy, power, phase duration, floor, ratio, contrast, outcome word or calibration value. Three recorded departures are stated below, in Section 5.8 and in Section 8.2: status and reason words read before the primary release under a structural ruling, the BYTES held-out timing reads of 27 and 28 October 2026 (BY-BLIND-1), and a search on 3 December 2026 that printed fit-set attribution floors from the committed stage-1 files, with no held-out number read. For BYTES the rule covers its registered sessions; two check sessions before its registration was sealed measured its models without blinding, and their energies were read (Section 8.3). The replication block was under this rule from its first session until its release on 13 November 2026 (recorded below). The collection and analysis programs wrote
 these into restricted files listed in a custody map; everything released during collection was **structure**
 only: verdicts, whether a session counted, flag counts by code, kept-unit counts, hazard measurements, and timing
 that is not a phase duration. A unit removed by a restricted code was reported only as "removed (restricted
@@ -2628,7 +2684,7 @@ A **release event** tied the digests of the sealed documents and final harvest r
 the primary numbers designated for printing are the dry run's L9 outputs, produced before the event and verified
 byte for byte at release, rather than outputs of a new post-event L9 run. Any unregistered analysis is labelled
 exploratory. The replication stayed blinded until its own release, which required its closure and the prior primary release, because reading replication values first would have unblinded the same quantities. BYTES has a stronger, two-stage blinding
-with hidden multiplicative offsets (Section 7.3).
+for its registered sessions, with hidden multiplicative offsets (Section 7.3).
 <!-- FACT H11: R2P P2; DEVIATION-LOG.md:71-128 (DLE-1); paper-audit C-5/C-11; RL-147 §8; RUN_STATE item 312. -->
 
 The primary block was released on 8 November 2026 at 11:17 PST, after its release check agreed; its record ties the sealed documents' digests to the three analysed sessions' harvest records and to the released output (`c06ee7c8…`). The record of that event was written into the seal record on 13 November 2026. The replication block was released on 13 November 2026 at 18:54:56 PST, when its release record was merged into `main` (`66469ccf4`). The record ties the registration (`7243a2bc…`), the flag catalog (`b5bce6c6…`), the custody manifest (`b2901d51…`), the nine sessions' harvest digests and the outputs of the blind dry run that print here (restricted `92e67c38…`, public `c2b5c409…`). The BYTES predictions were committed on 12 November 2026 (commit `569591e5…` on the protected branch `records/2026-11-bytes-stage1`; predictions file `a6cb172c…`; public on GitHub by 20:00:59 UTC), and the BYTES results were released on 3 December 2026 at 10:29:38 PST, when the stage-2 release record was pushed to the same branch (`8a5496581`). The record ties the commitment, the registration (`9e51eec4…`), the bytes manifest (`76452108…`) and the analysis input manifest built from it (`3cd3956e…`), the estimator (`18582818…`), the journal of the three held-out steps, the held-out key release of 3 December 2026, 00:38:54 PST and the outputs that print here (analysis `ea342505…`, twin `ef103066…`).<sup>[1](#bytes-manifest-note)</sup>
@@ -3335,11 +3391,11 @@ This appendix holds, byte for byte and in their original order, the parts of Sec
 
 ### I.1 The question in full (Section 7.1)
 
-Part 2 asks a question across models rather than inside a record: which of three lines, fitted on three dense models and committed before any held-out energy was unblinded, predicts decode energy per token on models it was not fitted to. It compares predictors; it does not measure memory traffic or attribute energy to any component (Appendix I.1).
+Part 2 asks a question across models rather than inside a record: which of three lines, fitted on three dense models and committed before any held-out energy from the registered sessions was unblinded, predicts decode energy per token on models it was not fitted to. It compares predictors; it does not measure memory traffic or attribute energy to any component (Appendix I.1).
 
 On dense models b is close to R (Table 7) and the three lines nearly coincide, so a dense held-out model tests whether a line stays straight; on the mixture-of-experts models b is far below R, and the lines separate.
 
-Part 1 assigned energy to the reported prefill and decode phases. The prefill workload was selected for overlap with sampler records (Section 5.1), and attribution to the phases still depends on sampler timing (Section 4.2). Part 2 asks a different question, across models rather than inside a record: three lines, one per predictor, are fitted on three dense models and committed before any held-out energy was unblinded, and the question is which line predicts decode energy per token on models it was not fitted to. Two predictors are counted from the model files and the third is a measured duration. A mixture-of-experts model holds E expert blocks per layer and its format uses k of them per token, so its format-derived bytes per token are a small fraction of the bytes it holds, and on such models the predictors separate. Part 2 compares these predictors and nothing more. It does not test which weights a token reads or what memory traffic occurs, and it attributes no energy to the processor or to the memory chips. <!-- Record support and phase timing: e8ebbb1dd, Sections 5.1 and 4.2. Scope: lead's round-3 decision on review finding 1 (2026-12-04 10:10 PST) and the merged scaffold, docs/paper/paper1/drafts/intro-conclusion-scaffold.md §0 item 2, "Proxies, not traffic" (PR #1004). The opening sentence carries PR #998's narrowing ("divided energy between" became "assigned energy to"); on merging PR #998, keep this paragraph. -->
+Part 1 assigned energy to the reported prefill and decode phases. The prefill workload was selected for overlap with sampler records (Section 5.1), and attribution to the phases still depends on sampler timing (Section 4.2). Part 2 asks a different question, across models rather than inside a record: three lines, one per predictor, are fitted on three dense models and committed before any held-out energy from the registered sessions was unblinded, and the question is which line predicts decode energy per token on models it was not fitted to. Two predictors are counted from the model files and the third is a measured duration. A mixture-of-experts model holds E expert blocks per layer and its format uses k of them per token, so its format-derived bytes per token are a small fraction of the bytes it holds, and on such models the predictors separate. Part 2 compares these predictors and nothing more. It does not test which weights a token reads or what memory traffic occurs, and it attributes no energy to the processor or to the memory chips. <!-- Record support and phase timing: e8ebbb1dd, Sections 5.1 and 4.2. Scope: lead's round-3 decision on review finding 1 (2026-12-04 10:10 PST) and the merged scaffold, docs/paper/paper1/drafts/intro-conclusion-scaffold.md §0 item 2, "Proxies, not traffic" (PR #1004). The opening sentence carries PR #998's narrowing ("divided energy between" became "assigned energy to"); on merging PR #998, keep this paragraph. -->
 
 The three lines barely differ on dense models, whose b is close to their R (Table 7), so their predictions on
 dense models differ by only a few per cent. Mixture-of-experts models separate them: the format of such a model
@@ -3392,7 +3448,7 @@ Both are counted, not estimated, from the model files and recorded in a manifest
 (SHA-256 `76452108c1a10b1f63b48fc95b306b6c4aa936a0d2e94244be65dc067c356264`); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type
 have a constant-size state. The roster spans a 32-fold range of b and a 71-fold range of R.
 † Per-request decode durations of this model's pass-1 session were read and published before the stage-1
-commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
+commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the registered
 families.*
 -->
 
@@ -3408,8 +3464,11 @@ quads (50 runs). The ten models are grouped into six **sub-packs**, one session 
 Qwen3.5-122B. Each session also runs the shared reference workload of Section 4.7. A **pass** is one session of
 every sub-pack. The target is two passes, the minimum one; pass 2 reverses the module order within each sub-pack
 and the order of sub-packs. BYTES sessions were interleaved with the replication rounds (planned rotation in Figure 3), never
-displacing them. No session could start after the registered cutoff of 5 November 2026 at 00:00 PST.
-<!-- P1-BY-END: `8a5496581:docs/registrations/bytes_end_date_amendment_2026-10-27.md`. -->
+displacing them. No session could start after the registered cutoff of 2 November 2026 at 00:00 PST, which an
+amendment of 27 October 2026, made during collection, moved to 5 November; no session ran after 30 October.
+<!-- P1-BY-END: `8a5496581:docs/registrations/bytes_end_date_amendment_2026-10-27.md`; registered cutoff and amendment
+at `8a5496581:docs/registrations/bytes_pack_v1.md:114` (draft `d1223517f:…:86`); amendment commit `f79798a22`
+(2026-10-27 13:27:39 PDT); last session 30 October (Table E1, all 12 sub-packs collected 25 to 30 October). -->
 
 **What counts.** BYTES uses the replication block's flag catalog with a few disclose-only additions; any thermal
 pressure above zero excludes the run. A run that is excluded, or has no usable record, removes its whole unit, and
@@ -3460,7 +3519,14 @@ for the registered H1 checks (Section 7.3, "Multiplicity"). The systematic bound
   reference requests' whole-request energies on that boundary. Because the allowance is measured on reference
   requests far smaller and shorter than many BYTES decode phases, and the registered drift-transfer test did not
   establish a pass for any regime before collection, the allowance is multiplied by
-  scale = max(1, E/E_ref, T/T_ref) on every boundary.
+  scale = max(1, E/E_ref, T/T_ref) on every boundary. The test was computed on 23 October 2026 from a check session
+  that measured three of the seven held-out models without blinding (Section 8.3); the registration had written no pass
+  criterion, and none was added, so this scale, written on 20 October, applies to every model; the record gives the
+  missing criterion, not the comparison's values, as the ground.
+<!-- FACT PREREG-T7: draft scale rule `d1223517f:docs/registrations/bytes_pack_v1.md:128`; outcome "pass not
+established for all three regimes" `6731d5249:…:259`; "specifies no numerical pass criterion; none is invented"
+`c58282f87:…:265`; ruling `c99302d10:docs/process_traces/2026-10-23-magistrate-786c0858/BYTES-P0-RULINGS.md:7`;
+Table E2 rows (P5) and (P7). -->
 
 The largest u + v over a cell's kept runs is printed as its **meter attribution floor**, alongside the rail
 attribution floor. A labelled secondary basis subtracts each run's own idle power times its decode duration.
@@ -3556,7 +3622,7 @@ applies. No family spans H1 and H2, two boundaries, or two selections or bases.
 applies. Levels are nominal two-sided error rates per interval; a family's divisor is fixed as shown, and B is
 never widened. Registration §10's first sentence describes one pack-wide family; the paper keeps that sentence,
 claims only what this table sets out, and records the difference in the deviation log. † Per-request decode durations of this model's pass-1 session were read and
-published before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model
+published before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model
 stays in the registered families.*
 <!-- Table 15 is the family table that RL-237 item 2 (ddcece181) places beside registration §10's sentence; the
 Multiplicity paragraph (PR #995) cites it, resolving its placeholder P1-FAMILY-TABLE. Reviewer-fix P3, simulated
@@ -3591,7 +3657,9 @@ reveal a withheld module's duration. The registered stages are:
    words, the active-or-resident answer and every H2 fit are computed.
 
 **What the ordering rests on.** The predictions were committed before the held-out energies were *unblinded*,
-not before they were measured. The commitment is commit `569591e5…` on the branch
+not before they were measured. All seven held-out models had in fact been measured, and their energies read, in two
+check sessions before the registration was sealed; no run of those sessions enters a registered cell, fit point,
+word or interval (Section 8.3). The commitment is commit `569591e5…` on the branch
 `records/2026-11-bytes-stage1` of the project repository, a protected branch that cannot be force-pushed or
 deleted. GitHub recorded the branch's creation with that commit at 19:59:21 UTC on 12 November 2026, and the
 push of its empty child commit at 20:00:59 UTC; the later, receipted time is the one used. Each guarded held-out step (admitting
@@ -3608,13 +3676,19 @@ Qwen3-1.7B and Qwen3-8B (4-bit), are the models of Part 1, measured there with a
 Whoever made the commitment could therefore have known Part 1's released energies for those two models.
 The committed lines cannot depend on that knowledge: they are computed from the fit set by an estimator
 whose digest was registered on 24 October 2026, from a manifest frozen on 22 October 2026, and no analysis
-choice was left open. Held-out timing of one model was also read before the commitment (Section 8.3).
+choice was left open. The manifest was frozen after the first check session and the estimator digest was
+registered after both; the manifest's byte counts are those pushed on 20 October, and the estimator functions that fit the lines and form the envelopes, the words
+and the answer are unchanged since 15 October 2026 (Section 8.3). Held-out timing of one model was also read
+before the commitment (Section 8.3).
 <!-- RL-201 §3.1 and RL-201c item 4; RL-243 (RLD:29735) on which push carried which commit; RUN_STATE item
 291b. GitHub recorded branch creation with `569591e53` at
 19:59:21Z and the push of empty commit `f50e80d16` at 20:00:59Z on 12 November 2026. Ordering
 checked against ruleset 27005939 and the journal entries in the public
 `8a5496581:docs/bytes/stage2/release-record.json`. The comparison is Part 1's 42-token decode
-workload (§5.1) against BYTES's 2,048-token prompt (§7.2). -->
+workload (§5.1) against BYTES's 2,048-token prompt (§7.2). Check sessions, predictor values and estimator
+functions: Table E2 rows (P1), (P2) and (P5) and FACT T04-PRE (manifest values identical between `99c9099d8`,
+2026-10-20, and the frozen manifest at `bd4a5603c`, which added label fields only: Fable prereg audit §0 item 2;
+function identity `cbae6f239` to `86a0185da`). -->
 
 **Two implementations.** The analysis and an independent twin, written from the registration alone and sharing no
 code with it, compute the same tables. They agree when every word, count, degree of freedom, refusal, label and
@@ -3636,7 +3710,7 @@ sessions are dropped first (extension registration at `386e1bbc7:docs/registrati
 
 - **H1 is a prediction test, one held-out model at a time.** Each held-out model's measured energy per
   pass, e, is set against the predictions of three lines fitted to the three fit-set models and committed
-  before any held-out energy was unblinded. A hypothesis is *consistent* for a model when its envelope
+  before any held-out energy from the registered sessions was unblinded. A hypothesis is *consistent* for a model when its envelope
   overlaps the model's measured interval; the word names the one consistent hypothesis, or is
   `unresolved` (two or more) or `neither` (none). Overlap means that a line fixed in advance predicts the
   model within the registered uncertainty. It is not a goodness-of-fit test, and no line is refitted to a
@@ -3685,7 +3759,7 @@ drift scale to 6 decimals; unit and run counts exact. The meter floor and the ba
 input and rest. Dense held-out models test linearity over the format-derived bytes range; their small rival
 splits do not identify the hypothesis.
 † Per-request decode durations of this model's pass-1 session were read and published before the stage-1
-commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
+commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the registered
 families.*
 <!-- Table 8 (RL-201 §3.4): Llama-3.3-70B† in every row that names it; the caption's last sentence is
 RL-201 §3.4's, verbatim. Rendering from PR #994: replace the marker with the renderer's header row and rows
@@ -3782,7 +3856,7 @@ the poll round trip, 22 to 25 ms on the recorded 50 SPS streams; and the sensiti
 dβ_j/dδ = Σ_i A_ji × (P_before-start,i − P_before-end,i) / T_i is printed in J/GB per ms, so a later
 measurement of δ applies without a new rule.
 † Per-request decode durations of this model's pass-1 session were read and published before the stage-1
-commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
+commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the registered
 families.*
 <!-- Table 10 (RL-201 §3.4): Llama-3.3-70B† in every row that names it, tier-deviation and leave-one-out
 rows included; the caption's last sentence is RL-201 §3.4's, verbatim. Rendering from PR #994: replace the
@@ -3863,7 +3937,7 @@ held-out row was read (deviation BY-LABEL-1); the estimator's digest is the comm
 The first stage-2 comparison stopped: 4 of 268,086 fields were above the bar, all of them the meter
 attribution floor of one held-out model's first pass on its flagged-inclusive lines, at DC input and at rest.
 The stop was attributed from the registration's text and the programs, from field names and counts alone,
-before anyone had read a held-out value (deviation BY-AGREE-2). The analysis and the twin agreed on that
+before anyone had read a held-out value of the registered sessions (deviation BY-AGREE-2). The analysis and the twin agreed on that
 floor. The comparison program was also comparing it with the twin's floor for the primary line, which is a
 different quantity. That second comparison was removed for flagged-inclusive lines, for the meter floor and
 for the rails floor, which shared it and had not differed. Neither implementation, no output and no
@@ -3894,7 +3968,7 @@ e = P₀τ + ε·b + ρ·R through the origin in J per decode forward pass, whic
 from the registered fit. To be computed by the lead from the released stage-2 analysis output with
 `scripts/p1_explore.py h2-sens` (PR #1001); no value is printed in this draft. Llama-3.3-70B is marked † in
 every row that names it. † Per-request decode durations of this model's pass-1 session were read and published
-before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the
+before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the
 registered families.*
 
 *One model at two weight formats.* Qwen3-8B at 4 bits is a fit-set model, and at 8 bits a held-out model of
@@ -3929,7 +4003,7 @@ divisors; if it cannot, this table is replaced by one sentence saying so. To be 
 the released stage-2 analysis output with `scripts/p1_explore.py x5-packwide` (PR #1012), the route of the
 other exploratory tables; no value is printed in this draft. Llama-3.3-70B is marked † in every row that
 names it. † Per-request decode durations of this model's pass-1 session were read and published before the
-stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. The model stays in the registered
+stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. The model stays in the registered
 families.*
 <!-- RL-243, RL-237 amendment, item 4 (3c04907f3): the pack-wide divisor, X5. The tool is built in PR #1012
 (explore/2026-12-04-p1-packwide, head 081d5df59 when this was written; its refusal sentence is
@@ -3952,7 +4026,7 @@ watchdog, on a key it could not parse, delayed the loss's discovery for 2.5 days
 records of one held-out model's pass-1 session were read twice, by a route that the closure of the analysis exports
 did not cover: on 27 October 2026 an operations agent diagnosing a thermal hazard read the timing of the thermal
 level relative to request ends, which motivated a registered thermal window for pass 2; on 28 October a structural
-check read each science request's decode duration and published it. No energy or power was read, the estimator and
+check read each science request's decode duration and published it. No energy or power of that session was read, the estimator and
 manifest behind the committed lines were fixed before both reads, and the exposure is a disclosed deviation
 (BY-BLIND-1). Section 8.3 gives both cases in full. The rest of the section says how the work was done (8.1),
 which controls were mechanical (8.2), what else failed (8.3) and who decided what (8.4); the arming and authority
@@ -4066,7 +4140,9 @@ that agents followed; Table 11 (Section 8.4) says which, and where a documented 
    in a custody map; everything released during collection was structure only, and analysis code was written and
    repaired by sessions that had read no restricted value (Section 5.6). On the analysis laptop custody was kept
    by rule, not by the file system (Section 8.1). BYTES added hidden multiplicative offsets
-   and requires held-out rows to stay withheld until its predictions are committed (Section 7.3). Three departures
+   and requires held-out rows of its registered sessions to stay withheld until its predictions are committed
+   (Section 7.3); two earlier check sessions, before its registration was sealed, measured its models without
+   blinding (Section 8.3). Three departures
    are disclosed: status and reason words were read before the primary release under a structural ruling
    (Section 5.6); one held-out BYTES model's timing was read before the stage-1 commitment (Section 8.3); and on
    3 December 2026 a search breached the stage-1 file rule and exposed fit-set attribution-floor lines, with no
@@ -4238,15 +4314,16 @@ were committed. That closure covered analysis exports. It did not cover reads of
 27 and 28 October 2026 an operations agent diagnosing a thermal hazard read such records for the pass-1
 session of one held-out model, Llama-3.3-70B: first the timing of the thermal level relative to request
 ends, then each science request's decode duration, which was committed to the project record and was
-public from then on. No energy or power field was read. Separately, the public operational record of
+public from then on. No energy or power field of that session was read. Separately, the public operational record of
 every BYTES session carried one timestamp per session stage, from which the wall time of a held-out stage
 can be derived coarsely; those records carry no per-request clock, and whether anyone derived a stage
 time is not known. Each model's approximate decode time had been measured, without power, in the design
-pilot and written into the registration before collection. The committed lines cannot depend on any of
-this: they are computed from the three fit-set models by an estimator whose digest dates from 24 October
-2026 and a manifest frozen on 22 October 2026, both before the reads. One registered rule, the pass-2
+pilot of 14 October 2026 and written into the registration before collection; the two check sessions described
+below then measured decode times with power. The committed lines cannot depend on the reads of 27 and 28 October
+or on the stage timestamps: they are computed from the three fit-set models by an estimator whose digest dates from 24 October
+2026 and a manifest frozen on 22 October 2026, both before these reads. One registered rule, the pass-2
 thermal window, was motivated by the first read; it was registered before any pass-2 session and blind to
-every energy, and it applies to fit-set sessions too. A structure-only check recorded before the
+every energy of the registered sessions, and it applies to fit-set sessions too. A structure-only check recorded before the
 commitment found these reads (deviation BY-BLIND-1). That check covers the committed project record only
 and cannot show that held-out timing was never read by other means. Llama-3.3-70B stays in the registered
 families, is marked † in every table, and the H1 words are also stated over the other six held-out models
@@ -4254,6 +4331,104 @@ families, is marked † in every table, and the H1 words are also stated over th
 <!-- P1-AUTO-BLINDCHECK: BY-BLIND-1 in `d7098081d:docs/registrations/bytes_deviation_log.md`;
 `d7098081d:docs/process_traces/2026-11-11-bytes-blindcheck/BLINDCHECK.md`; RL-44, RL-45, RL-201 §3.2.
 Under Tier D the last sentence ends at "registered families." -->
+
+**BYTES models were measured without blinding before the registration was sealed.** The BYTES registration was
+first drafted and pushed to the project's GitHub repository on 20 October 2026 at 15:18 UTC, and last changed
+there on 21 October at 09:49 UTC, nine hours before any BYTES model's power was measured on the BYTES workload.
+The repository is public, and a tracked commit of 5 October 2026 already describes it as public; GitHub's push
+log records the times of these pushes, not the repository's visibility. That draft fixed the question and the
+three predictors; the workload; the split into fit set and held-out models, with the 8-bit model kept only if a
+written resolvability check passed (a check, on three to five runs, that the model's decode phase can be
+identified and bounded); the cell's mean, variance, statistical half-width and interval rule; the lines and their
+envelopes; the consistency rule; the verdict words; the rule and order of the mixture-of-experts answer; how
+passes combine; the formula of the drift scale; the multiplicity divisors; and H2's fits and primary intervals.
+None of these changed afterwards. Every model's byte counts b and R were in a manifest pushed separately the same
+day (23:18 UTC), and the frozen manifest carries the same values; the third predictor, decode time, is measured in
+the registered sessions. The estimator functions that fit the lines and form the envelopes, the words and the
+answer are byte-identical from 15 October 2026 to the frozen estimator.
+
+Two check sessions followed. A check session runs the registered workload on the measurement laptop to size and
+test the collection; the registration never counts it, and its runs carry no hidden factors, so its energies are
+seen as measured. On 21 October 2026 one check session measured all ten models. On 23 October a second measured
+three of the seven held-out models, Llama-3.3-70B, Qwen3-Next-80B-A3B-Instruct and Qwen3.5-122B-A10B, each
+alternating with the reference request at the session's start and at its end, for the drift-transfer test, and
+ran two 12-run soaks for sizing. The energies of both sessions were read, and some are in the public project
+record. No run of either session enters a registered cell, fit point, word or interval: every BYTES result is
+computed from the registered sessions of 25 to 30 October.
+
+Between the first check session and the seal of 25 October, these rules that can move a printed result were
+settled, among others. On all three boundaries:
+
+- The 8-bit model was kept under the rule written on 20 October, applied to the first check session's runs. The
+  draft had written both branches: 21 checks per boundary in the H1 family if the model was kept, 18 if it was
+  dropped. Keeping it adds the model's own checks and words, and its point in every H2 fit.
+- The drift-transfer test, computed on the second check session, was recorded as "pass not established". The
+  registration had written no pass criterion, and none was added, so the fallback scale written on 20 October,
+  max(1, E/E_ref, T/T_ref), applies to every model. The record gives the missing criterion, not the test's
+  numbers, as the ground.
+- The reference requests behind the drift allowance are measured over the request span, from the request's first
+  phase start to its decode end, gaps included, on every boundary. The code had used a longer span around the
+  request; the change brought it to the draft's "whole request" and wrote the span's definition into the text.
+- A cell with fewer than five kept units makes only that cell unavailable and no longer excludes its whole
+  session, which brought the code to the text.
+- Contention, the power drawn by other processes during a run, is recorded as a flag only, because no measurement
+  existed from which to evaluate the limit the draft set.
+
+At DC input and rest only:
+
+- The signed battery term was added to DC input, and so to the rest. It was designed openly on the first check
+  session's DC-input energies, which were not blinded, and was settled on 21 October, after the first check
+  session and before the second.
+- Its edge term v was added to the bound B (Appendix I.3).
+- The edge power in the meter's timing term u was widened to every meter sample within r_max of the edge. Its
+  record finds no change on the check sessions' edges.
+- A run with a dropped meter sample or no battery reading has no DC-input value.
+
+Arming and custody gates, which decide whether a session runs or is excluded and contain no arithmetic, were settled in the same
+days; the sealed registration (`6731d5249`) gives them. During collection two more rules changed: on 27 October the
+last permitted session start moved from 2 to 5 November, and no session ran after 30 October; on 28 October the
+pass-2 thermal window was shortened, as described above. The records give a physical, resolvability, capacity or integrity ground for each
+of these changes and show no attempt to favour a predictor; none names a hypothesis or treats models differently
+by rule. The records do not show what the other choice would have returned. The registration's status sentence,
+"No BYTES energy has been measured, and nothing below depends on one", was written into the first draft and
+survived unchanged into the sealed text, of which it is false.
+
+No check-session value enters the committed lines or the verdict rules. The lines are computed only from the three
+fit-set models' registered sessions. The rules that turn lines into words and answers were fixed in the 20 October
+draft; their arithmetic did not change, though one guard in the program that calls them, and the program that
+writes the predictions file, now read the number of models and the family size from the manifest. The rules settled after the first check session do shape the fit points and intervals
+from which the lines are computed, so they can move the lines, the words and the answers. A recomputation of the
+H1 words and the MoE answers was specified and pushed publicly on 11 December 2026 (branch
+`analysis/2026-12-11-bytes-posthoc-sensitivity`, `docs/analysis/bytes/posthoc_rule_sensitivity.md`), before the
+research lead or the paper's writers had seen any held-out result of the registered sessions. It recomputes them
+with DC input taken from the meter alone (no battery term, battery edge term or battery-reading requirement), with
+the 8-bit model dropped, and with both together; the other rules listed above are not varied. It is labelled post
+hoc, and its outcome is to be added here after the fill of 15 December 2026, whatever it shows. Table E2 dates each event.
+<!-- FACT PREREG-CHECK: lead's rulings of 2026-12-11 (facts 1 to 6) on the blind prereg audits by Sol (44 rules) and
+Fable (48 rules) and on FACTS.md (check sessions). Draft and push: Table E2 row (P1) and FACT T04-PRE. Check
+sessions: `bytes-h-20261021T185555335572Z` (all ten models) and `bytes-h2-20261023T144711843389Z` (Llama-3.3-70B,
+Qwen3.5-122B-A10B, Qwen3-Next-80B-A3B; start and end stages, each alternating workload and reference); non-claim rule
+`ce6e141f0:configs/campaigns/bytes_mac_check/README.md:5,26`; sealed text cites both at
+`6731d5249:docs/registrations/bytes_pack_v1.md:197,259`. 8-bit: rows (P6); H1 k 21 vs 18 at
+`d1223517f:docs/registrations/bytes_pack_v1.md:53`. Battery: rows (P3), (P4). Drift-transfer: row (P7) and FACT
+PREREG-T7. Reference span: row (P8). Validity, custody, arming: Sol audit rows 21, 28 to 35 and 41; Fable S6, S9 to
+S12. Deadline: `f79798a22`, I.2 (P1-BY-END). Pass-2 window: Table E2, 28 Oct. Status sentence: `d1223517f:…:3`,
+`6731d5249:…:3`, `8a5496581:…:3`. Design pilot without power: `8a5496581:docs/registrations/bytes_pack_v1.md:64` ("a run of every model without power
+capture on 2026-10-14"). No check-session
+energy value was opened for this text.
+Fix round 1 (cold check of 2026-12-11, C2 to C15; lead's rulings of the same day): public repository,
+`6f3218a2d:.github/workflows/ci.yml:133` (2026-10-05 19:59:25 PDT, "hosted runners are free for this public repo").
+Push times: GitHub push log (branch created 15:18:49Z with `d1223517f`; head `91b20d7c2` pushed 09:49:59Z).
+Byte counts: manifest `99c9099d8` on `lane/2026-10-20-bytes-manifest-kv`, pushed 2026-10-20T23:18:03Z; values equal
+to the frozen manifest at `bd4a5603c` (cold check C6 (a)). Draft branches 21/18: `d1223517f:…:171`; H2 three non-tier
+models with the 8-bit model, `d1223517f:…:53`. Draft "whole request": `d1223517f:…:126,128`; sealed request span
+`6731d5249:…:257`. Rules settled after the first check session, sealed text `6731d5249:docs/registrations/bytes_pack_v1.md`:
+cell below minimum disclosed, :168; contention flag only, :125; battery term, :230; v in the bound and C_j, :302;
+edge power within ±r_max and `bytes.meter_gap`, :219; missing battery reading, :250. Edge rule's record: "it changes
+0 of 190 and 0 of 146 decode edges" (Fable prereg audit S5). Soaks: RUN_STATE item 68 (cold check, smaller points).
+Caller guard and predictions family size: cold check, smaller points (`evaluate`, `frozen_predictions`). Post hoc
+recomputation: `1df080879:docs/analysis/bytes/posthoc_rule_sensitivity.md` (committed and branch created
+2026-12-11T19:42Z, GitHub push log), revised `7a74b44f5` and `bb06e051e` (both 2026-12-11 PST); variants as in the last. -->
 
 The lesson we draw, an inference from this record rather than a demonstrated guarantee, is that agents can run a
 measurement study with the rigour such a study needs only where the rigour is mechanical. Digests, physical
@@ -4306,7 +4481,7 @@ The paragraphs after the tables give each limitation in full.
 | **Pulse-to-inference transfer** (rails; in Part 2 also the rest, through its rail timing term) | The edge bound fitted on commanded one-second GPU pulses before and after each session applies to the prefill-to-decode edge of inference, which the runtime marks with host events (Section 4.2; Table 17, Marker semantics). | Calibration acceptance refuses a session whose opening capture exceeds a screen or whose two captures differ by more than an allowed drift (Section 4.2). | Whether inference edges behave like pulse edges. A phase-edge check (N1: a device-synchronized 1 s pause and a sampling-phase sweep on the same laptop and stack) was registered on 4 December 2026 and had not been run when this paper was printed. The N1 phase-edge check was added on 4 December 2026, after Part 1's analysis was complete. Its thresholds are Part 1's own average first-kind timing bounds from Table S5, borrowed as a yardstick. N1 was registered before any N1 run. The pulse maximum's coverage was not established (Pulse-to-inference transfer and Calibration coverage, below). |
 | **Meter label offset** (DC input and rest; the meter-only per-phase line) | The registered sensitivity model: a coherent constant displacement of the meter's labels that moves every model's DC-input decode window in the same direction. It is an assumption; the sign and size of the physical label error are not identified (Section 7.3; Table 16). | Beside every H2 coefficient at DC input and rest a labelled alternative interval adds a term that propagates the edge powers and battery edge terms through the fit, and every zero or sign statement there prints under both intervals (Section 7.3). Beside each interval of the replication's per-phase line, the edge-shift sensitivity moves each edge by ±(the session's timing bound plus the meter stream's largest clock-fit residual), in the four sign combinations, and prints the largest change of the cell's mean over those four corner shifts (Section 6.8). | The sign and size of the label error, which were not measured: the clock fit does not separate a constant delay from its intercept and can label a sample early or late (Table 16). The edge-shift sensitivity is the maximum over the four tested corner shifts; an interior shift can change the mean by more. H2's registered coefficient intervals do not carry the offset (Section 7.3; BYTES, below). |
 | **Meter sample membership** (DC input and rest; the meter-only per-phase line) | A window's energy is the mean of the samples whose mapped times fall in it, times its length (Table 16). In Part 2 the registered edge allowance u budgets timing error at the decode edges (Section 7.3). | In Part 2, u, summed over both decode edges, enters each run's bound B, and the largest u + v over a cell's kept runs prints as its meter attribution floor (Section 7.3). The replication line has the edge-shift sensitivity (Meter label offset, above). | Whether u covers a shift's effect on which samples fall in the window; u does not guarantee coverage. On a 20 ms grid with 10 W samples at 40 and 60 ms and zero elsewhere, and a clock fit with r_max = 0, the window [1, 91) ms gives 0.45 J and [11, 101) ms gives 0.36 J, although every sample the edge rule selects has zero power, so u is zero. The H2 alternative propagates the registered edge terms through the fit, so it does not establish coverage of this effect either (Section 7.3; BYTES, below). |
-| **Temporal dependence** (all boundaries) | Repeats and quads are independent units. A quad's A, B, B, A order cancels an additive drift that is linear in elapsed time only when the A runs' and the B runs' time centroids coincide; unequal run lengths or cooldowns can separate them. Contrast quads ran in a fixed order. Each Part 1 interval covers variation within one session (Section 4.3; Statistical model, below). | The drift screen excludes a session whose start and end references differ by more than its bound, and half the drift allowance, the larger of that bound and the references' spread, enters each run's B (Section 4.7). The scaled drift line shows the results if drift scaled with energy or duration (Appendix D.6; replication values in Section 6.8). The replication's cross-session lines show where sessions differ by more than their statistical half-widths (Section 6.8). | Whether consecutive units are independent, whether each quad's time centroids coincide, a curved drift within a quad, and which drift scaling holds. No drift-transfer test passed, so Part 2 scales its allowance by a registered rule (Section 7.3). The cause of the between-session differences was not tested (Section 6.8). |
+| **Temporal dependence** (all boundaries) | Repeats and quads are independent units. A quad's A, B, B, A order cancels an additive drift that is linear in elapsed time only when the A runs' and the B runs' time centroids coincide; unequal run lengths or cooldowns can separate them. Contrast quads ran in a fixed order. Each Part 1 interval covers variation within one session (Section 4.3; Statistical model, below). | The drift screen excludes a session whose start and end references differ by more than its bound, and half the drift allowance, the larger of that bound and the references' spread, enters each run's B (Section 4.7). The scaled drift line shows the results if drift scaled with energy or duration (Appendix D.6; replication values in Section 6.8). The replication's cross-session lines show where sessions differ by more than their statistical half-widths (Section 6.8). | Whether consecutive units are independent, whether each quad's time centroids coincide, a curved drift within a quad, and which drift scaling holds. The drift-transfer test, which had no written pass criterion, established no pass, so Part 2 scales its allowance by a registered rule (Section 7.3). The cause of the between-session differences was not tested (Section 6.8). |
 | **Portability** (all boundaries) | One Apple M3 Max laptop, one recorded operating-system build per session, one MLX runtime, one sampler configuration, one decode prompt, one prefill length and one BYTES request (Sections 1.4, 3.1 and 7.2). | The replication repeats Part 1 in nine further sessions on later days, on the same machine (Section 6.8). | Another chip, firmware, operating system, runtime or sampler; other prompts, lengths, sampling settings, batch sizes or concurrent requests. Part 2 compares models and does not vary routing within a model (One machine, Workload and BYTES, below). Table 17 lists what another counter or stack would have to re-establish. |
 
 *Table 14. Threats to validity by boundary: what the design assumes, what a registered control or labelled
@@ -4378,13 +4553,18 @@ measured; the alternative interval assumes a coherent constant displacement as a
 and sign statements at DC input and rest are printed under both the registered and the alternative interval
 (Section 7.3). Neither interval is guaranteed to cover a shift's effect on which meter samples fall in a window
 (Table 14).
-No drift-transfer
-test passed, so the drift allowance is scaled by a registered rule rather than measured transfer. Both
+The drift-transfer
+test, computed on a check session that was not blinded, established no pass because no pass criterion
+had been written, so the drift allowance is scaled by a registered rule rather than measured transfer. Both
 extension models were dropped (Section 7.4). The KV cache size is averaged over the 512 decode passes of
 one prompt length. BYTES compares models; it does not vary routing within a model, where the format-derived
-bytes per decode pass are fixed by k. Before the commitment, per-request decode durations of one held-out model,
-Llama-3.3-70B, were read and published, and per-stage timestamps of every session were public; no energy
-was read and the committed lines were frozen earlier (Section 8.3).
+bytes per decode pass are fixed by k. Before the registration was sealed, two check sessions measured BYTES
+models' energies without blinding, held-out models included, and their energies were read; rules settled after
+the first of them can move printed results, and the records do not show what the other choices would have
+returned (Appendix J.3). Before the commitment, per-request decode durations
+of one held-out model, Llama-3.3-70B, were read from a registered session and published, and per-stage
+timestamps of every session were public; no energy of a registered session was read, and the estimator and
+manifest from which the committed lines are computed were fixed before these reads (Section 8.3).
 <!-- Known-bytes sentences: review sol-review-pr1005r2-1204 R1's replacement, verbatim (lead, round 5 on PR #1005,
 2026-12-04 14:30; cold read mythos-p1-coldread-1204, L2168). They replace "The known-bytes test shows that memory
 traffic costs energy at the rails and in the rest; it does not show which component spends it, and it does not
