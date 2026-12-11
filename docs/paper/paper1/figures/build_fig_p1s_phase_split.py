@@ -117,7 +117,7 @@ yb = 490
 b.append(T(20, yb, "(b) The steps of Section 4, each with what it produces", "t"))
 steps = [
     ("1 · Split by overlap", "blue", ["Each run's phase energy, gross", "(no idle power subtracted);", "at least three records."], "Section 4.1"),
-    ("2 · Timing", "blue", ["Calibration bound, clock bound and", "spread give each run's timing bound", "and clock-anchor timing bound."], "Section 4.2"),
+    ("2 · Timing", "blue", ["Calibration bound, clock bound and", "spread give each run's timing bound."], "Section 4.2"),
     ("3 · Drift", "blue", ["Reference runs give the drift", "allowance; a failed drift check", "excludes the session."], "Section 4.3"),
     ("4 · Reported energy", "blue", ["Kept repeats and null quads give", "m ± (h + B); the attribution floor", "is reported beside it."], "Section 4.4"),
     ("5 · Detection floor", "blue", ["Point floor, corner widening,", "small-sample factor, drift; the", "dominance ratios beside it."], "Section 4.5"),
