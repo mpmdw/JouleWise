@@ -16,6 +16,7 @@
   "_hosted_observations_2026_12_03_look_path_followups": "ADDED 2026-12-03 (PR #985, Fable 5.2 gate r4 H1): tests.contracts.cadence_looks.test_look_path_followups weighed 334.501 s but runs about 2,650 s on a hosted runner: MODULE PASS seconds=2696.902 (run 46646634451) and 2634.165 (run 46663734461); weight set to their mean, 2665.534 s. At 334.501 s the packer put it beside about 426 s of other modules on one worker, and shard 4 was cancelled at the 60-minute limit (run 47058150262). Corrects a weight wrong by a factor of eight; it is not tuning to dodge a red shard. A 45-minute module under a 60-minute job limit can still fail on a slow runner (run 47045937606): splitting it is a separate follow-up.",
   "_inst01_hosted_observation_2026_12_01": "tests.contracts.description_looks.test_inst01_*: one hosted observation each, MODULE PASS or FAIL seconds from PR 986 ci run 46632034566 (ubuntu-latest, Python 3.13). The frozen PR 868 description suite is cut to its lm-inst-01 cases and the two large modules into hash-stable parts. test_inst01_builder is 40.0 s by estimate: it gained cases after that run (13.2 s for 34 of them). test_inst01_registered (fix round 1, 2026-12-01) is 90.0 s by estimate from a 65 s local run of its 47 cases, raised to 100.0 s in build round 4 (2026-12-03: 76 cases, 85 s locally, each world now with native run bundles). test_inst01_native (build round 4) is 90.0 s by estimate from a 44 s local run of its 53 cases, two of which stop early in that seat. Scheduling hints; replace with hosted medians at the next harvest.",
   "_local_observation_2026_12_10_paper1_short": "tests.test_paper1_short_figures and tests.test_paper1_short_fill use the median of five local unittest runs each (0.200 to 0.206 s and 0.446 to 0.588 s). Both use synthetic or tracked text inputs only. These are shard scheduling hints. 2026-12-11: the fill module grew to 37 tests; median of five runs 1.329 s (1.325 to 1.345 s).",
+  "_local_observation_2026_12_11_paper1_short_check": "tests.test_paper1_short_check uses the median of five local /opt/homebrew/bin/python3.13 unittest runs (6.919 to 9.114 s) on the MacBook Pro in desk mode with JW_B5_SYNTHETIC_ONLY=1 and a seat-local TMPDIR. All 44 tests use synthetic inputs and source-check fixtures use local Git commits. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_paper1_consistency": "Round 2 tests.test_paper1_consistency uses the median of five local Python 3.13 unittest runs (1.197 to 1.273 s). All 16 tests use synthetic inputs. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_fill_check_b6_pending": "tests.test_fill_check_b6_pending (PR #998 round 4) uses the median of five local Python 3.13 unittest runs (0.018 to 0.023 s). Its four tests parse the checker's source and the manuscript; nothing else is read. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_ctl_writer_contract": "One local Python 3.13 unittest run on the MacBook Air under utility task policy. Five synthetic tests took 49.879 s. This is a shard scheduling hint.",
@@ -130,6 +131,7 @@
       "_evidence": "Hosted per-test seconds from log line timestamps of PR #682 runs 42185282133 and 42193220561, where this module already ran split (MODULE ... units=k/14 lines); medians of the two runs. They replace PR #682's local Mac estimates (217-697 s per method), which hosted runners exceed by 1.3x to 6x. The first method in each shard also carries the module import and the one-time seed build."
     }
   },
+  "_local_observation_2026_12_11_paper_pdf": "tests.test_paper_pdf uses the median of five local /opt/homebrew/bin/python3.13 unittest runs (0.064 to 0.066 s) in desk mode with JW_B5_SYNTHETIC_ONLY=1. Ten tests passed and three Pandoc-dependent tests skipped without a PDF toolchain. This is a shard scheduling hint.",
   "seconds_by_module": {
     "tests.test_ci_reusable": 1.0,
     "tests.align.test_analysis_budget_pilot": 133.61,
@@ -731,12 +733,14 @@
     "tests.test_paper1_consistency": 1.205,
     "tests.test_paper1_short_figures": 0.202,
     "tests.test_paper1_short_fill": 1.329,
+    "tests.test_paper1_short_check": 12.826,
     "tests.test_paper_anchor_correction_quantified": 0.186,
     "tests.test_paper_build": 0.296,
     "tests.test_paper_comparison_contract": 0.005,
     "tests.test_paper_comparison_placements": 18.856,
     "tests.test_paper_custody": 15.955,
     "tests.test_paper_excursion_decomposition": 0.19,
+    "tests.test_paper_pdf": 0.065,
     "tests.test_paper_first_use_ledger": 3.122,
     "tests.test_paper_rendering": 0.785,
     "tests.test_paper_rendering_v5": 4.246,

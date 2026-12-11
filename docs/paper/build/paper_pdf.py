@@ -8,17 +8,19 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 from check_markdown import _table_defects
 
 BUILD = Path(__file__).resolve().parent
 PAPER = BUILD.parent / "paper1" / "paper1.md"
+SHORT_PAPER = PAPER.with_stem(f"{PAPER.stem}-short")
 # ascii_identifiers: a heading with a Greek letter or a Unicode subscript (Appendix L) gets an ASCII id, so its PDF
 # destination name is plain ASCII and the destination check finds it.
 READER = ("markdown+tex_math_single_backslash+ascii_identifiers-raw_tex-implicit_figures-simple_tables"
@@ -60,6 +62,14 @@ REFERENCE = re.compile(
     r"\b(?:" + "|".join(numbered_reference_pattern(kind, pattern) for kind, pattern in IDENTIFIERS.items())
     + r")(?![\w]|\.\d)|(?P<citation>\[\d+(?:\s*[,–—-]\s*\d+)*\])"
 )
+PROSE_SPAN = re.compile(FILL_TOKEN.pattern + "|" + REFERENCE.pattern)
+EXTERNAL_REFERENCE_PREFIX = re.compile(r"\b(?:full report(?:['’]s)?(?:\s*,\s*|\s+)|registration,\s*)$", re.I)
+REFERENCE_JOIN = re.compile(r"\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+")
+SECTION_HEADING = re.compile(r"^(\d+(?:\.\d+)*)[. ]")
+MASKED_MARKER = re.compile(r"\{\{\s*(?:(?:COPY|PICK):[^{}]*|OR|END)\s*\}\}")
+REVISION_SHA = re.compile(r"[0-9a-fA-F]{40}")
+TABLE_WORD_BREAK = r"(?<=[_/:,;\[\]-])|(?<=\.)(?=[A-Za-z])"
+WORD = re.compile(r"[0-9]+(?:\.[0-9]+)+|[^\W_]+(?:[’'-][^\W_]+)*")
 SCRIPT_CHARACTERS = {
     "Superscript": str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ", "0123456789+−n"),
     "Subscript": str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋ᵢ", "0123456789+−i"),
@@ -67,6 +77,8 @@ SCRIPT_CHARACTERS = {
 SCRIPT_RUN = re.compile(r"([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉₊₋ᵢ]+)")
 TABLE_CAPTION = re.compile(rf"^Table ({NUMBERED_LABEL})\.")
 FIGURE_CAPTION = re.compile(rf"^Figure ({NUMBERED_LABEL})\.")
+FIGURE_ALT = re.compile(rf"^Figure ({NUMBERED_LABEL})[.:]")
+LITERAL_TABLE_QUOTES = "paper-literal-table-quotes"
 HTML_ANCHOR = re.compile(r"""<a\s+id\s*=\s*(?P<quote>["'])(?P<name>[A-Za-z0-9_.:-]+)(?P=quote)\s*>""")
 HTML_LINK = re.compile(r"""<a\s+href\s*=\s*(?P<quote>["'])(?P<target>#[A-Za-z0-9_.:-]+)(?P=quote)\s*>""")
 HTML_SCRIPT = {"<sup>": "Superscript", "<sub>": "Subscript"}
@@ -191,13 +203,18 @@ def plain(tree):
     return ""
 
 
-def words(string, *, in_table=False):
+def words(string, *, in_table=False, short=False):
     def wrap_word(word):
         if not in_table:
             return [node("Str", word)]
         # Break long model names, IDs and reason codes at their punctuation.
         # Retain a decimal point with the digits it separates.
-        chunks = re.split(r"(?<=[_/:,;])|(?<=[.-])(?=[A-Za-z])", word)
+        if short:
+            # Short-paper masked keys contain bracketed fields and hyphenated model names.
+            breaks = TABLE_WORD_BREAK
+        else:
+            breaks = r"(?<=[_/:,;])|(?<=[.-])(?=[A-Za-z])"
+        chunks = re.split(breaks, word)
         output = []
         for chunk in filter(None, chunks):
             if output:
@@ -242,21 +259,78 @@ def row_inventory(table):
     yield from foot[1]
 
 
-def prepare_table(table, index):
+def short_table_widths(rows, count):
+    """Allocate the line to compact labels, then to text with room to wrap."""
+    def text_width(text):
+        # Approximate the Termes advance in ems. Narrow punctuation and digit
+        # runs should not cost the same as wide letters in model names.
+        return sum(0.28 if char in " ilI.,:;'!|[]()" else
+                   0.80 if char in "MWmw@%" else 0.52 for char in text)
+
+    columns = [[] for _ in range(count)]
+    for _, cells in rows:
+        column = 0
+        for _, _, _, span, blocks in cells:
+            text = " ".join(plain(blocks).split())
+            preferred = text_width(text) / span
+            token = max((text_width(part) for word in text.split()
+                         for part in re.split(TABLE_WORD_BREAK, word)), default=0) / span
+            authored = MASKED_MARKER.sub("", text)
+            intact = max((text_width(word) for word in authored.split()), default=0) / span
+            for samples in columns[column:column + span]:
+                samples.append((preferred, token, intact))
+            column += span
+
+    # The short table uses 10 pt text and the 6.8 in line, less 8 pt per
+    # interior gutter. Use a little headroom for font/heading variation.
+    available = (6.8 * 72.27 - 8 * (count - 1)) / 10
+    minima, preferred, demand = [], [], []
+    for samples in columns:
+        lengths = sorted(width for width, _, _ in samples)
+        peak = max(lengths, default=0)
+        typical = lengths[3 * (len(lengths) - 1) // 4] if lengths else 0
+        token = max((width for _, width, _ in samples), default=0)
+        intact = max((width for _, _, width in samples), default=0)
+        minimum = max(1.8, min(token + 0.6, 0.36 * available / count + 3.5))
+        # Give long authored identifiers room before spending more width on
+        # prose or the deliberately breakable draft masks.
+        minimum = max(minimum, min(intact + 0.6, 0.24 * available))
+        if peak <= 8:
+            minimum = max(minimum, peak + 0.65)
+        minima.append(minimum)
+        preferred.append(max(minimum, min(peak + 0.65, 0.50 * typical + 0.50 * peak + 0.65)))
+        demand.append(max(0, peak + 0.65 - minimum))
+    if sum(minima) >= available:
+        widths = minima
+    elif sum(preferred) > available:
+        share = (available - sum(minima)) / (sum(preferred) - sum(minima))
+        widths = [low + share * (want - low) for low, want in zip(minima, preferred)]
+    elif sum(demand):
+        spare = available - sum(preferred)
+        widths = [want + spare * weight / sum(demand) for want, weight in zip(preferred, demand)]
+    else:
+        widths = preferred
+    return [width / sum(widths) for width in widths]
+
+
+def prepare_table(table, index, *, short=False):
     columns = table[2]
-    # Make all columns wrap, giving descriptive first/last columns more space.
+    rows = list(row_inventory(table))
+    # Keep the established full-report widths.
     weights = [1.0] * len(columns)
     if len(columns) > 1:
         weights[0] = 1.35
         weights[-1] = 1.35
-    total = sum(weights)
-    for column, weight in zip(columns, weights):
-        column[1] = node("ColWidth", weight / total)
+    fractions = short_table_widths(rows, len(columns)) if short else [weight / sum(weights) for weight in weights]
+    for column, fraction in zip(columns, fractions):
+        column[1] = node("ColWidth", fraction)
 
-    rows = list(row_inventory(table))
     for number, row in enumerate(rows, 1):
         blocks = row[1][0][4]
-        marker = raw(rf"\PaperTableRow{{{index}}}{{{number}}}", inline=True)
+        # A write in vertical mode becomes the first node of the top-aligned
+        # cell box instead of its text baseline. Put it on the first line.
+        start = r"\leavevmode" if short else ""
+        marker = raw(start + rf"\PaperTableRow{{{index}}}{{{number}}}", inline=True)
         if blocks and blocks[0]["t"] in {"Plain", "Para"}:
             blocks[0]["c"].insert(0, marker)
         else:
@@ -334,15 +408,28 @@ def manuscript_image(source, target, number, figure_dir, paper1):
     path = (source.parent / unquote(target)).resolve()
     if paper1 and not any(path.is_relative_to(root) for root in figures):
         raise BuildError("manuscript image is outside the paper figure directories")
-    if not paper1 and not path.is_relative_to(source.parent):
-        raise BuildError("fixture image is outside the source directory")
+    if not paper1 and not path.is_relative_to(source.parent.resolve()):
+        raise BuildError("manuscript image is outside the source directory")
     if figure_dir is not None and (BYTES_FIGURES.get(number) == path.name
                                    or (paper1 and path.stem in BYTES_CAPTION_STEMS)):
         path = figure_dir / path.name
     return path
 
 
-def figure(name, image, caption_block=None):
+def figure(name, image, caption_block=None, *, short=False):
+    if image and short and caption_block is not None:
+        return [
+            raw(r"\PaperBeginFigure"),
+            raw(r"\begin{lrbox}{\PaperFigureCaption}\begin{minipage}{\linewidth}\small\RaggedRight"),
+            caption_block,
+            raw(r"\end{minipage}\end{lrbox}"),
+            anchor(name),
+            raw(r"\includegraphics[width=\linewidth,height=\dimexpr\textheight-"
+                r"\ht\PaperFigureCaption-\dp\PaperFigureCaption-2\baselineskip\relax,"
+                rf"keepaspectratio]{{{image}}}"),
+            raw(r"\par\smallskip\usebox{\PaperFigureCaption}"),
+            raw(r"\PaperEndFigure"),
+        ]
     if image:
         contents = raw(rf"\includegraphics[width=.97\linewidth,height=.48\textheight,keepaspectratio]{{{image}}}")
     else:
@@ -440,7 +527,7 @@ def include_bytes_captions(document, source, figure_dir, paper1, *, final=False)
     document["blocks"] = output
 
 
-def partition(document, source, work, figure_dir, final, env, paper1):
+def partition(document, source, work, figure_dir, final, env, paper1, *, short=False):
     blocks = document["blocks"]
     groups = group_tables(blocks)
     if not blocks or blocks[0]["t"] != "Header" or blocks[0]["c"][0] != 1:
@@ -453,6 +540,7 @@ def partition(document, source, work, figure_dir, final, env, paper1):
     parts = {"main": [], "supplement": []}
     targets = {}
     part = "main"
+    appendix_letter = None
     table_rows = {}
     i = 1
     figures = 0
@@ -481,7 +569,9 @@ def partition(document, source, work, figure_dir, final, env, paper1):
 
     def table_block(block, opening=(), closing=()):
         index = len(table_rows) + 1
-        table_rows[index] = prepare_table(block["c"], index)
+        if short and appendix_letter == "B":
+            block["c"][0][1].append(LITERAL_TABLE_QUOTES)
+        table_rows[index] = prepare_table(block["c"], index, short=short)
         return [raw(rf"\PaperBeginTable{{{index}}}"), *opening, block, *closing, raw(r"\PaperEndTable")]
 
     while i < len(blocks):
@@ -509,9 +599,10 @@ def partition(document, source, work, figure_dir, final, env, paper1):
         if kind == "Header":
             heading = plain(content[2])
             appendix = re.match(r"^(?:Appendix )?([A-Z](?:\.\d+)*)[. ]", heading)
-            section = re.match(r"^(\d+(?:\.\d+)*)[. ]", heading)
+            section = SECTION_HEADING.match(heading)
             if heading.startswith("Appendix "):
                 part = "supplement"
+                appendix_letter = appendix[1][0] if appendix else None
             if heading == "References":
                 if i + 1 == len(blocks) or blocks[i + 1]["t"] != "OrderedList":
                     raise BuildError("References must contain an ordered list")
@@ -528,6 +619,10 @@ def partition(document, source, work, figure_dir, final, env, paper1):
                 parts[part].append(register(label("appendix", appendix[1]), part))
             elif section:
                 parts[part].append(register(label("section", section[1]), part))
+            # An appendix table can be introduced by its heading instead of a trailing caption.
+            if (short and i + 1 < len(blocks) and blocks[i + 1]["t"] == "Table"
+                    and i + 1 not in groups and (table := TABLE_CAPTION.match(heading))):
+                parts[part].append(register(label("table", table[1]), part))
             heading_id = content[1][0]
             if heading_id:
                 parts[part].append(register(heading_id, part))
@@ -539,9 +634,9 @@ def partition(document, source, work, figure_dir, final, env, paper1):
             parts[part].extend([*opening, *table_block(block), *closing])
         elif image_block(block):
             _, alt, (path, _) = content[0]["c"]
-            match = FIGURE_CAPTION.match(plain(alt))
+            match = FIGURE_ALT.match(plain(alt))
             if not match:
-                raise BuildError("standalone figure alt text must start with Figure N.")
+                raise BuildError("standalone figure alt text must start with Figure N. or Figure N:")
             number = match[1]
             name = label("figure", number)
             image = manuscript_image(source, path, number, figure_dir, paper1)
@@ -563,7 +658,7 @@ def partition(document, source, work, figure_dir, final, env, paper1):
                 caption_block = blocks[i]
             else:
                 caption_block = node("Para", [node("Emph", alt)])
-            blocks_for_figure = figure(name, filename, caption_block)
+            blocks_for_figure = figure(name, filename, caption_block, short=short)
             if paper1 and number == "6a" and Path(unquote(path)).name == BYTES_FIGURES["6"]:
                 blocks_for_figure.insert(2, register(label("figure", "6"), part))
             parts[part].extend(blocks_for_figure)
@@ -674,7 +769,26 @@ def reference_target(kind, number, targets):
     return name
 
 
-def expected_reference_links(tree, targets):
+def reference_spans(text, pattern, short):
+    """Yield local reference matches and, for the rewrite, FILL tokens."""
+    end = 0
+    external = False
+    for match in pattern.finditer(text):
+        if short:
+            gap = text[end:match.start()]
+            external = not FILL_TOKEN.fullmatch(match[0]) and (
+                EXTERNAL_REFERENCE_PREFIX.search(gap) or (external and REFERENCE_JOIN.fullmatch(gap))
+            )
+        end = match.end()
+        if not external:
+            yield match
+
+
+def literal_table_quotes(kind, content):
+    return kind == "Table" and LITERAL_TABLE_QUOTES in content[0][1]
+
+
+def expected_reference_links(tree, targets, *, short=False):
     counts = Counter()
 
     def require(name):
@@ -682,21 +796,21 @@ def expected_reference_links(tree, targets):
             raise BuildError(f"unresolved cross-reference or citation {name}")
         return name
 
-    def walk(item):
+    def walk(item, literal_quotes=False):
         if isinstance(item, dict):
             kind, content = item["t"], item.get("c")
             if kind == "Link":
                 target = content[2][0]
                 if target.startswith("#"):
                     counts[require(unquote(target[1:]))] += 1
-            elif kind not in REFERENCE_OPAQUE:
-                walk(content)
+            elif kind not in REFERENCE_OPAQUE and not (literal_quotes and kind == "Quoted"):
+                walk(content, literal_quotes or literal_table_quotes(kind, content))
         elif isinstance(item, list):
             for is_text, child in inline_runs(item):
                 if not is_text:
-                    walk(child)
+                    walk(child, literal_quotes)
                     continue
-                for match in REFERENCE.finditer(child):
+                for match in reference_spans(child, REFERENCE, short):
                     kind, value = reference_match(match)
                     for number in reference_ids(kind, value):
                         require(reference_target(kind, number, targets))
@@ -708,26 +822,26 @@ def expected_reference_links(tree, targets):
     return counts
 
 
-def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, no_repo_links):
+def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revision, no_repo_links, *, short=False):
     def link(name, text):
-        if targets[name] == owner or layout == "arxiv":
+        if targets[name] == owner or single_pdf:
             return [raw(rf"\hyperlink{{{name}}}{{", inline=True), *text, raw("}", inline=True)]
         pdf = "paper1" if targets[name] == "main" else "paper1-supplement"
         return [raw(rf"\href{{{pdf}.pdf\#{name}}}{{", inline=True), *text, raw("}", inline=True)]
 
-    def prose(text, in_table):
+    def prose(text, in_table, literal=False):
         result = []
         pos = 0
-        spans = re.compile(FILL_TOKEN.pattern + "|" + REFERENCE.pattern)
-        for match in spans.finditer(text):
-            result.extend(words(text[pos:match.start()], in_table=in_table))
+        spans = FILL_TOKEN if literal else PROSE_SPAN
+        for match in reference_spans(text, spans, short):
+            result.extend(words(text[pos:match.start()], in_table=in_table, short=short))
             pos = match.end()
             if match[0] in placeholders:
                 fill_id, description = placeholders[match[0]]
                 result.extend([raw(r"\PaperFillSlot{", inline=True),
                                *words(f"[FILL: {fill_id}]"), raw("}", inline=True)])
                 if description:
-                    result.extend(words(" " + description, in_table=in_table))
+                    result.extend(words(" " + description, in_table=in_table, short=short))
                 continue
             kind, value = reference_match(match)
             # Put each written endpoint (or citation number) on its own link.
@@ -740,7 +854,7 @@ def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, 
                 result.extend(link(reference_target(kind, number[0], targets), words(number[0])))
                 cursor = number.end()
             result.extend(words(value[cursor:]))
-        result.extend(words(text[pos:], in_table=in_table))
+        result.extend(words(text[pos:], in_table=in_table, short=short))
         return result
 
     def wrapped_code(text):
@@ -768,14 +882,19 @@ def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, 
                 output.append(item)
         return output
 
-    def walk(item, in_table=False):
+    def walk(item, in_table=False, literal_quotes=False, literal=False):
         if isinstance(item, dict):
             kind, content = item["t"], item.get("c")
             if kind == "Link":
+                if literal:
+                    return walk(content[1], in_table, literal_quotes, literal)
                 target = content[2][0]
                 if target.startswith("#"):
                     return link(unquote(target[1:]), content[1])
-                if not re.match(r"^(?:https?://|mailto:)", target):
+                if short and relative_target(target):
+                    if no_repo_links:
+                        return content[1]
+                elif not short and not re.match(r"^(?:https?://|mailto:)", target):
                     if no_repo_links:
                         return content[1]
                     path = (source.parent / unquote(target.partition("#")[0])).resolve()
@@ -795,18 +914,22 @@ def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, 
                 return node(kind, [*content[:2], heading_scripts(content[2])])
             if kind in REFERENCE_OPAQUE:
                 return item
-            return node(kind, walk(content, in_table or kind == "Table")) if "c" in item else item
+            if "c" in item:
+                return node(kind, walk(content, in_table or kind == "Table",
+                                       literal_quotes or literal_table_quotes(kind, content),
+                                       literal or (literal_quotes and kind == "Quoted")))
+            return item
         if not isinstance(item, list):
             return item
         output = []
         for is_text, child in inline_runs(item):
             if is_text:
-                output.extend(prose(child, in_table))
+                output.extend(prose(child, in_table, literal))
             else:
                 if isinstance(child, dict) and child["t"] == "Code":
                     output.extend(wrapped_code(child["c"][1]))
                     continue
-                rendered = walk(child, in_table)
+                rendered = walk(child, in_table, literal_quotes, literal)
                 if isinstance(child, dict) and child["t"] == "Link" and isinstance(rendered, list):
                     output.extend(rendered)
                 else:
@@ -816,27 +939,28 @@ def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, 
     return walk(tree)
 
 
+def leaf_text(item):
+    if isinstance(item, list):
+        for child in item:
+            yield from leaf_text(child)
+    elif isinstance(item, dict):
+        kind, content = item["t"], item.get("c")
+        if kind in {"Para", "Plain", "CodeBlock"}:
+            yield plain(item)
+        elif kind == "Header":
+            yield plain(content[2])
+        elif kind == "DefinitionList":
+            for term, definitions in content:
+                yield plain(term)
+                yield from leaf_text(definitions)
+        elif kind == "RawBlock" and content == ["latex", r"\begin{thebibliography}{99}"]:
+            yield "References"
+        else:
+            yield from leaf_text(content)
+
+
 def text_inventory(tree, placeholders):
     """Count authored text blocks after whitespace and script normalization."""
-    def leaf_text(item):
-        if isinstance(item, list):
-            for child in item:
-                yield from leaf_text(child)
-        elif isinstance(item, dict):
-            kind, content = item["t"], item.get("c")
-            if kind in {"Para", "Plain", "CodeBlock"}:
-                yield plain(item)
-            elif kind == "Header":
-                yield plain(content[2])
-            elif kind == "DefinitionList":
-                for term, definitions in content:
-                    yield plain(term)
-                    yield from leaf_text(definitions)
-            elif kind == "RawBlock" and content == ["latex", r"\begin{thebibliography}{99}"]:
-                yield "References"
-            else:
-                yield from leaf_text(content)
-
     def fill_text(match):
         fill_id, description = placeholders[match[0]]
         return f"[FILL: {fill_id}] {description}"
@@ -856,12 +980,45 @@ def source_text_inventory(blocks, placeholders):
     visible = []
     for i, block in enumerate(blocks):
         if image_block(block):
-            match = FIGURE_CAPTION.match(plain(block))
+            match = FIGURE_ALT.match(plain(block))
             if match and following_caption(blocks, i, match[1]):
                 # The visible paragraph supersedes the image's accessibility text.
                 continue
         visible.append(block)
     return text_inventory(visible, placeholders)
+
+
+def short_word_counts(blocks):
+    """Count the abstract and numbered main text before the bibliography."""
+    counts = {"main_text_words": 0, "abstract_words": 0}
+    part = None
+    for block in blocks[1:]:
+        if block["t"] == "Header":
+            heading = plain(block["c"][2])
+            if heading == "References" or heading.startswith("Appendix "):
+                break
+            if heading == "Abstract" and part != "main_text_words":
+                part = "abstract_words"
+                continue
+            if SECTION_HEADING.match(heading):
+                part = "main_text_words"
+            elif part == "abstract_words":
+                part = None
+        if part is None or block["t"] == "Table" or image_block(block) or caption(block, FIGURE_CAPTION):
+            continue
+        for string in leaf_text(block):
+            visible = MASKED_MARKER.sub(" ", FILL_TOKEN.sub(" ", string))
+            # Typesetting commands such as \mathrm are not printed words.
+            visible = re.sub(r"\\[A-Za-z]+", " ", visible)
+            counts[part] += len(WORD.findall(visible))
+    return counts
+
+
+MAIN_TEXT_DEFINITION = (
+    "From the first numbered section heading through the line before References. "
+    "Excludes the abstract, table rows, figure captions and appendix. "
+    "Masked markers count as zero words and decimal numbers count as one word."
+)
 
 
 def mark_text_blocks(blocks):
@@ -878,13 +1035,15 @@ def mark_text_blocks(blocks):
 TABLE_BLOCK = re.compile(r"\\PaperBeginTable\{(\d+)\}\s*(.*?)\\PaperEndTable", re.S)
 
 
-def lay_out_tex(tex, two_columns, expected):
+def lay_out_tex(tex, two_columns, expected, *, short=False):
     seen = Counter()
 
     def replace(match):
         index, table = match.groups()
         seen[int(index)] += 1
         table = table.replace(r"\raggedright", r"\RaggedRight")
+        if short:
+            table = table.replace(r"\begin{minipage}[b]{\linewidth}", r"\begin{minipage}[t]{\linewidth}")
         wide = tex.rfind(r"\PaperWideStart", 0, match.start()) > tex.rfind(r"\PaperWideEnd", 0, match.start())
         if not two_columns or wide:
             return "\\begingroup\\small\n" + table + "\\endgroup"
@@ -943,7 +1102,7 @@ def compile_pdf(name, tex, work, expected_rows, expected_blocks, env):
                          f" {len(rendered_blocks - expected_blocks)} extra")
 
 
-def check_pdfs(work, names, targets, expected_links):
+def check_pdfs(work, names, targets, expected_links, *, repository_urls=()):
     try:
         from pypdf import PdfReader
     except ImportError as exc:
@@ -957,12 +1116,16 @@ def check_pdfs(work, names, targets, expected_links):
         if not len(reader.pages):
             raise BuildError(f"{name} has no pages")
         rendered_links = Counter()
+        rendered_urls = set()
         for page in reader.pages:
             annotations = page["/Annots"] if "/Annots" in page else ()
             for entry in annotations:
                 annotation = entry.get_object()
                 action = annotation["/A"] if "/A" in annotation else {}
                 kind = action.get("/S")
+                if kind == "/URI":
+                    rendered_urls.add(action.get("/URI"))
+                    continue
                 if kind == "/GoTo":
                     dest, target_pdf = action.get("/D"), name
                 elif kind == "/GoToR":
@@ -977,6 +1140,9 @@ def check_pdfs(work, names, targets, expected_links):
         missing = expected_links[name] - rendered_links
         if missing:
             raise BuildError(f"{name} lost {sum(missing.values())} cross-reference or citation link(s)")
+        missing_urls = set(repository_urls) - rendered_urls
+        if missing_urls:
+            raise BuildError(f"{name} lost {len(missing_urls)} repository link destination(s)")
     return {name: len(reader.pages) for name, reader in readers.items()}
 
 
@@ -1001,18 +1167,121 @@ def source_revision(source, original):
     return repo, revision, epoch, dirty
 
 
+def relative_target(target):
+    return target and not target.startswith("#") and not urlsplit(target).scheme and not target.startswith("//")
+
+
+def declared_revision(document, original):
+    """Read an optional source pin from front matter or Appendix D."""
+    declarations = []
+    front_matter = re.match(r"\A---[ \t]*\r?\n(.*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)", original, re.S)
+    if front_matter and "Source revision" in document["meta"]:
+        # Read the scalar as written so a digit-only Git ID is never treated as a number by YAML.
+        declarations.extend(value.strip().strip("'\"") for value in
+                            re.findall(r"(?m)^Source revision:[ \t]*(.*)$", front_matter[1]))
+    in_scope = True
+    for block in document["blocks"]:
+        kind, content = block["t"], block.get("c")
+        if kind == "Header" and content[0] <= 2:
+            in_scope = content[0] == 1 or bool(re.match(r"Appendix D(?:[. ]|$)", plain(content[2])))
+        if in_scope and kind in {"Para", "Plain"}:
+            text = "".join("\n" if inline["t"] in {"SoftBreak", "LineBreak"} else plain(inline)
+                           for inline in content)
+            declarations.extend(re.findall(r"(?m)^Source revision:[ \t]*(.*)$", text))
+    if len(declarations) > 1:
+        raise BuildError("declare Source revision once, in front matter or Appendix D")
+    if declarations and not REVISION_SHA.fullmatch(declarations[0]):
+        raise BuildError("Source revision must be a 40-hex commit SHA")
+    return declarations[0].lower() if declarations else None
+
+
+def link_error(original, source, target, reason):
+    # Use source positions only for diagnostics. The regular Markdown reader
+    # remains authoritative for the text, table and figure inventories.
+    positioned = json.loads(command("pandoc", "-f", "commonmark_x+sourcepos", "-t", "json",
+                                    data=original, input_mode=True))
+    for attrs, _, (url, _) in elements(positioned["blocks"], "Link"):
+        pos = dict(attrs[2]).get("data-pos")
+        if pos and unquote(url) == unquote(target):
+            return BuildError(f"{source}:{pos.partition(':')[0]}: link {target!r} {reason}")
+    # The readers differ on some extensions, including some pipe-table cells.
+    line = next((i for i, text in enumerate(original.splitlines(), 1)
+                 if unquote(target) in unquote(text)), "unknown line")
+    return BuildError(f"{source}:{line}: link {target!r} {reason}")
+
+
+def pin_short_links(document, original, source, repo, requested):
+    declared = declared_revision(document, original)
+    links = [link[2] for link in elements(document["blocks"], "Link") if relative_target(link[2][0])]
+    if not links and requested is None and declared is None:
+        return None, set()
+    if repo is None:
+        raise BuildError("repository links and source revision need a Git checkout")
+    built = command("git", "rev-parse", "--verify", "HEAD^{commit}", cwd=repo).strip()
+    revision = declared or requested or built
+    if command("git", "cat-file", "-t", revision, cwd=repo).strip() != "commit":
+        raise BuildError("Source revision must identify a commit")
+
+    paths = {}
+    for target, _ in links:
+        parts = urlsplit(target)
+        relative = unquote(parts.path)
+        path = posixpath.normpath(posixpath.join(source.parent.relative_to(repo).as_posix(), relative))
+        if path == ".." or path.startswith(("../", "/")) or any(c in path for c in "\r\n\0"):
+            raise link_error(original, source, target, "is outside the repository or has an invalid path")
+        paths[target] = path
+    for commit in dict.fromkeys((built, revision)):
+        if not paths:
+            break
+        unique = list(dict.fromkeys(paths.values()))
+        objects = command("git", "cat-file", "--batch-check=%(objecttype)", cwd=repo,
+                          data="".join(f"{commit}:{path}\n" for path in unique)).splitlines()
+        tracked = {path for path, kind in zip(unique, objects) if kind == "blob"}
+        for target, path in paths.items():
+            if path not in tracked:
+                raise link_error(original, source, target, f"does not name a file at {commit}")
+
+    urls = set()
+    for link in links:
+        parts = urlsplit(link[0])
+        path = quote(paths[link[0]])
+        url = parts._replace(scheme="https", netloc="github.com",
+                             path=f"/mpmdw/JouleWise/blob/{revision}/{path}").geturl()
+        link[0] = url
+        urls.add(url)
+    return revision, urls
+
+
 def build(args):
     source = args.source.resolve()
     paper1 = args.paper1 or source.name == PAPER.name
+    short = args.short_paper or source.name == SHORT_PAPER.name
+    if paper1 and short:
+        raise BuildError("the full and short Paper 1 profiles are mutually exclusive")
+    if short and args.figure_dir is not None:
+        raise BuildError("--figure-dir is for the full Paper 1 BYTES assets")
+    if not short and args.source_revision is not None:
+        raise BuildError("--source-revision is for the short Paper 1 profile")
+    name = SHORT_PAPER.stem if short else PAPER.stem
+    split = args.layout == "twocolumn" and not short
     # Invalidate the previous edition before validation. These exact filenames
     # are reserved for the builder in its dedicated output directory.
-    for filename in ("render-report.json", "paper1.pdf", "paper1-supplement.pdf"):
+    for filename in ("render-report.json", f"{name}.pdf", f"{name}-supplement.pdf"):
         (args.output_dir / filename).unlink(missing_ok=True)
     original = source.read_bytes()
-    document, placeholders, refs, source_tables = read_source(original.decode("utf-8"), args.final)
+    manuscript = original.decode("utf-8")
+    document, placeholders, refs, source_tables = read_source(manuscript, args.final)
     include_bytes_captions(document, source, args.figure_dir, paper1, final=args.final)
+    word_counts = short_word_counts(document["blocks"]) if short else {}
+    if short:
+        print(f"Short paper main text: {word_counts['main_text_words']} words. {MAIN_TEXT_DEFINITION}",
+              file=sys.stderr)
+        print(f"Short paper abstract: {word_counts['abstract_words']} words", file=sys.stderr)
     source_text = source_text_inventory(document["blocks"], placeholders)
     repo, revision, default_epoch, dirty = source_revision(source, original)
+    link_revision, repository_urls = None, set()
+    if short and not args.no_repo_links:
+        link_revision, repository_urls = pin_short_links(document, manuscript, source, repo, args.source_revision)
     epoch = os.environ.get("SOURCE_DATE_EPOCH", default_epoch)
     if not re.fullmatch(r"[0-9]+", epoch):
         raise BuildError("SOURCE_DATE_EPOCH must be a nonnegative integer")
@@ -1021,7 +1290,7 @@ def build(args):
     with tempfile.TemporaryDirectory(prefix="paper1-") as tmp:
         work = Path(tmp)
         title, parts, targets, rows, figures = partition(
-            document, source, work, args.figure_dir, args.final, env, paper1,
+            document, source, work, args.figure_dir, args.final, env, paper1, short=short,
         )
         if source_tables != len(rows):
             raise BuildError("table inventory changed while splitting the manuscript")
@@ -1030,14 +1299,13 @@ def build(args):
             raise BuildError("bibliography entry inventory changed during conversion")
 
         two_columns = args.layout == "twocolumn"
-        if two_columns:
-            editions = {"main": "paper1", "supplement": "paper1-supplement"}
-        else:
-            editions = {"main": "paper1"}
-            if parts["supplement"]:
-                parts["main"].extend([raw(r"\clearpage"), *parts["supplement"]])
+        editions = {"main": name}
+        if split:
+            editions["supplement"] = f"{name}-supplement"
+        elif parts["supplement"]:
+            parts["main"].extend([raw(r"\clearpage"), *parts["supplement"]])
         expected_targets = {
-            target: editions[owner if two_columns else "main"] + ".pdf"
+            target: editions[owner if split else "main"] + ".pdf"
             for target, owner in targets.items()
         }
 
@@ -1045,14 +1313,15 @@ def build(args):
         rendered_text = text_inventory(node("Plain", title), {})
         expected_links = {}
         shipped_text_blocks = 0
+        table_layout = {"short": True} if short else {}
         for owner, name in editions.items():
             blocks = parts[owner]
             if not blocks:
                 raise BuildError(f"{owner} has no content")
-            expected_links[name + ".pdf"] = expected_reference_links(blocks, targets)
+            expected_links[name + ".pdf"] = expected_reference_links(blocks, targets, short=short)
             prepared = rewrite(
-                blocks, targets, owner, args.layout, placeholders,
-                source, repo, revision, args.no_repo_links,
+                blocks, targets, owner, not split, placeholders,
+                source, repo, revision, args.no_repo_links, short=short,
             )
             rendered_text.update(text_inventory(prepared, {}))
             text_markers = mark_text_blocks(prepared)
@@ -1062,6 +1331,7 @@ def build(args):
                 "title": node("MetaInlines", title),
                 "author": node("MetaInlines", words(args.author)),
                 "twocolumn": node("MetaBool", two_columns and owner == "main"),
+                "short-paper": node("MetaBool", short),
                 "supplement-title": node("MetaInlines", words(subtitle if owner == "supplement" else "")),
                 "draft": node("MetaBool", not args.final),
             }
@@ -1071,7 +1341,7 @@ def build(args):
             printed_fills += tex.count(r"\PaperFillSlot{")
             table_indices = {int(match[1]) for block in blocks if block["t"] == "RawBlock"
                              if (match := re.fullmatch(r"\\PaperBeginTable\{(\d+)\}", block["c"][1]))}
-            tex = lay_out_tex(tex, meta["twocolumn"]["c"], table_indices)
+            tex = lay_out_tex(tex, meta["twocolumn"]["c"], table_indices, **table_layout)
             expected_rows = {(index, row) for index in table_indices for row in range(1, rows[index] + 1)}
             compile_pdf(name, tex, work, expected_rows, text_markers, env)
 
@@ -1082,7 +1352,7 @@ def build(args):
             extra = sum((rendered_text - source_text).values())
             raise BuildError(f"manuscript text audit found {missing} missing and {extra} extra blocks")
         names = [name + ".pdf" for name in editions.values()]
-        pages = check_pdfs(work, names, expected_targets, expected_links)
+        pages = check_pdfs(work, names, expected_targets, expected_links, repository_urls=repository_urls)
         report = {"layout": args.layout, "draft": not args.final, "pages": pages,
                   "tables": len(rows), "table_rows": sum(rows.values()), "figures": figures,
                   "bibliography_entries": refs, "cross_reference_targets": len(targets),
@@ -1096,6 +1366,10 @@ def build(args):
                       for tool in ("pandoc", "xelatex")
                   },
                   "pdf_sha256": {name: sha256((work / name).read_bytes()).hexdigest() for name in names}}
+        if short:
+            report.update(word_counts, main_text_definition=MAIN_TEXT_DEFINITION,
+                          repository_link_revision=link_revision,
+                          repository_link_destinations=len(repository_urls))
         for name in names:
             shutil.copyfile(work / name, args.output_dir / name)
         report_file = args.output_dir / "render-report.json"
@@ -1111,12 +1385,21 @@ def main(argv=None):
     parser.add_argument("--figure-dir", type=Path, help="directory with reviewed BYTES figure PDFs and .caption.md sidecars")
     parser.add_argument("--author", default="", help="optional author line for the title")
     parser.add_argument("--supplement-title", default="", help="approved subtitle for the standalone supplement")
-    parser.add_argument("--paper1", action="store_true", help="apply the Paper 1 figure requirements to a renamed copy")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--paper1", action="store_true", help="apply the Paper 1 figure requirements to a renamed copy")
+    profile.add_argument("--short-paper", action="store_true", help="build a renamed short manuscript as one PDF")
+    parser.add_argument("--source-revision", help="40-hex commit for short-paper repository links (default: built HEAD)")
     parser.add_argument("--no-repo-links", action="store_true", help="print repository-relative link text without URLs")
     parser.add_argument("--final", action="store_true", help="refuse unfilled drafts")
     args = parser.parse_args(argv)
+    if args.source_revision is not None:
+        if not REVISION_SHA.fullmatch(args.source_revision):
+            parser.error("--source-revision must be a 40-hex commit SHA")
+        args.source_revision = args.source_revision.lower()
     if args.output_dir is None:
         args.output_dir = BUILD / "out" / args.layout
+        if args.short_paper or args.source.resolve().name == SHORT_PAPER.name:
+            args.output_dir /= "short"
     try:
         build(args)
     except (BuildError, OSError) as exc:

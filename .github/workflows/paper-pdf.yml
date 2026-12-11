@@ -1,0 +1,122 @@
+name: paper-pdf
+
+on:
+  workflow_dispatch:
+    inputs:
+      short_fixture:
+        description: Optional Markdown path under tests/fixtures/paper_pdf/ to build as the short paper
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/paper-pdf.yml'
+      - 'docs/paper/paper1/**'
+      - 'docs/paper/build/**'
+      - 'docs/paper/figures/**'
+      - 'tests/fixtures/paper_pdf/**'
+  push:
+    paths:
+      - '.github/workflows/paper-pdf.yml'
+      - 'docs/paper/paper1/**'
+      - 'docs/paper/build/**'
+      - 'docs/paper/figures/**'
+      - 'tests/fixtures/paper_pdf/**'
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-pdf-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-paper-pdfs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/paper/build/
+            /docs/paper/paper1/
+            /docs/paper/figures/
+            /tests/fixtures/paper_pdf/
+
+      - name: Install and record PDF tool versions
+        id: pdf-tools
+        run: |
+          packages=(
+            pandoc texlive-xetex texlive-latex-extra fonts-texgyre fonts-texgyre-math
+            librsvg2-bin python3-pypdf lmodern texlive-fonts-recommended
+          )
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          {
+            printf '### Installed PDF packages\n\n'
+            dpkg-query -W -f='- ${Package} ${Version}\n' "${packages[@]}"
+            printf '\n'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          pandoc_version=$(dpkg-query -W -f='${Version}' pandoc)
+          # Use the supported Pandoc floor for the LaTeX table structure in docs/paper/build/README.md.
+          dpkg --compare-versions "$pandoc_version" ge 3.1.3
+
+      - name: Build full report PDFs
+        run: |
+          /usr/bin/python3 -B docs/paper/build/build_paper.py pdf --layout twocolumn \
+            --output-dir "$RUNNER_TEMP/paper-pdf/full"
+
+      - name: Build short paper PDF
+        if: ${{ !cancelled() && steps.pdf-tools.outcome == 'success' }}
+        env:
+          SHORT_FIXTURE: ${{ inputs.short_fixture }}
+        run: |
+          short=docs/paper/paper1/paper1-short.md
+          if [[ -n "$SHORT_FIXTURE" ]]; then
+            fixture_root="$GITHUB_WORKSPACE/tests/fixtures/paper_pdf"
+            short=$(realpath -e -- "$SHORT_FIXTURE")
+            if [[ "$short" != "$fixture_root/"*.md || ! -f "$short" ]]; then
+              echo 'Short fixture must be a Markdown file under tests/fixtures/paper_pdf/.' >&2
+              exit 1
+            fi
+          elif [[ ! -f "$short" ]]; then
+            echo 'Short manuscript is absent.'
+            exit 0
+          fi
+          /usr/bin/python3 -B docs/paper/build/build_paper.py pdf "$short" --short-paper --layout arxiv \
+            --source-revision "$(git rev-parse HEAD)" \
+            --output-dir "$RUNNER_TEMP/paper-pdf/short"
+
+      - name: Summarize page and word counts
+        if: ${{ !cancelled() && steps.pdf-tools.outcome == 'success' }}
+        run: |
+          /usr/bin/python3 -B - "$RUNNER_TEMP/paper-pdf" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          import sys
+
+          output = Path(sys.argv[1])
+          print("### Paper 1 PDF counts\n")
+          for report_path in sorted(output.glob("*/render-report.json")):
+              report = json.loads(report_path.read_text())
+              for filename, pages in report["pages"].items():
+                  print(f"- {filename}: {pages} pages")
+              if "main_text_words" in report:
+                  print(f"- Short paper main text: {report['main_text_words']} words. "
+                        f"{report['main_text_definition']}")
+                  print(f"- Short paper abstract: {report['abstract_words']} words")
+          PY
+
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && steps.pdf-tools.outcome == 'success' }}
+        with:
+          name: ${{ inputs.short_fixture != '' && 'paper1-pdfs-fixture' || 'paper1-pdfs' }}
+          path: ${{ runner.temp }}/paper-pdf/*/*.pdf
+          retention-days: 14
+          if-no-files-found: error
