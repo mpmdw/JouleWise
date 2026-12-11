@@ -401,3 +401,64 @@ a section pointer in a summary sentence as the source of that sentence's numbers
 Checks on the final text: `fill_check_b6.py` PASS (20 fills, 1,572 printed elements); `fill_check_b5.py` PASS;
 `licence_check_b5.py` 0 violations; `paper1_consistency.py` 0 errors, 60 warnings (the same 60 as main);
 `build_fill_index.py --stdout` equals the tracked index (sha256 `3ba84ba3...fb0f`); `paper1.md` 5,382 lines.
+
+## Pre-registration disclosure for Study 2 (branch `paper/2026-12-11-prereg-disclosure`, 2026-12-11)
+
+**What was wrong.** The full report said or implied that the BYTES registration preceded every BYTES energy, and
+that no energy had been read before the stage-1 commitment, with no scope. The record is narrower:
+
+- The registration was first drafted and pushed on 20 October 2026, before any BYTES model's power was measured.
+- Two check sessions on 21 and 23 October then measured BYTES models' energies without blinding, held-out models
+  included. The registration does not count these sessions, but their energies were read.
+- Rules that can move a printed result were settled after the first check session and before the seal of
+  25 October.
+- The registration's own status sentence, "No BYTES energy has been measured, and nothing below depends on one",
+  survived into the sealed text, of which it is false.
+
+**How it was found.** Two history audits, blind to each other, compared the 20 October draft with the sealed
+registration rule by rule (Sol, 44 rules; Fable, 48 rules). A cold check of the first correction then found 15
+sentences that still needed a change of words, plus completeness hits elsewhere in the report. This section covers
+the correction and its fix round.
+
+**What changed.**
+
+- Section 8.3 and Appendix J.3 now disclose:
+  - the draft and what it fixed;
+  - what a check session is, and the two sessions;
+  - the rules settled after the first check session, grouped into those that act on all three boundaries and
+    those that act on DC input and rest only, with arming and custody gates named as a class;
+  - the two changes during collection;
+  - the false status sentence;
+  - that no check-session value enters the committed lines or verdict rules, while the rules settled after the
+    first check session shape the fit points and intervals the lines are computed from;
+  - a post hoc recomputation specified and pushed on 11 December 2026, before its outcome was seen. It drops the
+    battery rules at DC input, drops the 8-bit model, and does both together; it varies no other rule.
+- Table E2 gains dated rows for 20 to 25 October and for the 27 October cutoff amendment.
+- "Unblinded", "masked", "withheld", "blind" and "no energy was read" are scoped to the registered sessions
+  throughout: the abstract, Sections 1, 5.5, 5.6, 7.1, 8.2 and 8.3, Appendices C, D.6, E, G.5, G.6, I and J, and the
+  limitations.
+- The † caption sentence now reads "No energy of that session was read." in all nine places, in
+  `scripts/bytes_fill.py` and in `tests/test_bytes_fill.py`.
+- The registered session-start cutoff is stated as 2 November, with the 27 October amendment to 5 November.
+- `fill_index.md` was regenerated; only line locators moved.
+
+**Checks, before and after (homebrew python3.13, `JW_B5_SYNTHETIC_ONLY=1`).**
+
+- Unittest runs give the same counts before and after:
+  - `test_bytes_fill_apply`: 29 OK
+  - `test_ci_docs_only`: 36 OK
+  - `test_fill_check_b6_pending`: 4 OK
+  - `test_paper1_consistency`: 26 OK
+  - `test_paper1_fill_sources`: 9 OK
+  - `test_bytes_fill`: 46 OK. Its caption assertion confirms the program emits the new sentence, and the nine
+    report places equal the program's note.
+- `paper1_consistency.py`: 0 errors and 60 warnings, the same 60 as main once line numbers are ignored.
+- `fill_check_b6.py`: PASS, with 20 fills and 1,572 printed elements.
+- `fill_check_b5.py`: PASS (SHA-256 `41b7e577…`).
+- `licence_check_b5.py`: 0 violations.
+- `build_fill_index.py --stdout` equals the tracked index.
+- The fill markers equal main's.
+
+**Masking note.** No writer of this text opened a check-session record, a release, a result or a prediction file.
+During the cold check, one reviewer seat printed a registration table of the 23 October comparison with its numbers
+masked and their signs visible. It used none of it, and that seat writes no paper text.

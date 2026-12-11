@@ -42,7 +42,7 @@ BOTH_PATTERNS = ("At this boundary the bytes line also underpredicts all three M
                  "line predicts these models within the registered uncertainty.")
 CAPTION_NOTE = (
     "† Per-request decode durations of this model's pass-1 session were read and published "
-    "before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy was read. "
+    "before the stage-1 commitment (deviation BY-BLIND-1; Section 8.3). No energy of that session was read. "
     "The model stays in the registered families."
 )
 DENSE = ("Dense held-out models test linearity over the format-derived bytes range; "
