@@ -364,3 +364,11 @@ outside the rendered sentence is not this check's text), F5 (shares not separate
 Checks on this head: `fill_check_b6.py` "20 fills rendered; 1572 printed elements by key; PASS";
 `fill_keys_b6.tsv` +2 rows, none changed; `fill_check_b5.py` PASS; `licence_check_b5.py` 0 violations;
 `paper1_consistency.py` 0 errors, 60 warnings; fill index sha256 unchanged; 5,377 lines.
+
+Planted mistakes on fix round 2's own lines (lead, scratch copy): 22 planted, 20 caught. Caught: four slips in
+`gP` or `gR` (closure), five in the mean-bound difference or its keys (the five-of-six shape clause), session R
+read from the comparative form (the new pin), and nine edits to the paper's new words and figures at lines 74, 562,
+1034, 3210 and 3317, two of them a reworded fourth "0.175". Survived: the printed range's sign reversed inside its
+own print expression, and the sixth floor picked from the wrong list. Both are slips in the template's own words,
+visible in the rendered text, which the check pins once written; the delta check classed this kind as a flag.
+The printed 0.200 to 0.459 J and "r1-beta decode" match the delta check's independent derivation.
