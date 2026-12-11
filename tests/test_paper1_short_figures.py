@@ -153,7 +153,7 @@ class Paper1ShortFiguresTest(unittest.TestCase):
         self.assertEqual(re.findall(r"^\*Figure (\d+)\. ", draft, re.M), ["1", "2", "3"])
         self.assertIn("*Figure 1. Schematic (no data).", draft)
         self.assertIn("*Figure 2. Synthetic worked schematic (invented energies, no measured data)", draft)
-        self.assertIn("*Figure 3. Measured gross processor-rails decode energy per pass", draft)
+        self.assertIn("*Figure 3. Measured gross processor-rails decode energy per forward pass", draft)
         self.assertNotIn("bytes-h1-compact", draft)  # Caption only until fill.
 
         def numbered_labels(filename):
