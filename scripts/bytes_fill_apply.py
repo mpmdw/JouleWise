@@ -24,6 +24,10 @@ INDEX_ROW = re.compile(r"^\| `([^`]+)` \| .* \| ([^|]+) \|$", re.M)
 TWIN_PIN = "`⟨sha⟩…`"
 WORDS = dict(zip(("W1", "W2", "W3", "W4", "W5"), ("bytes", "resident", "time", "unresolved", "neither")))
 ANSWERS = {"A1": "active", "A2": "resident", "A3": "mixed", "A4": "missing"}
+# Section 6.5's Active or resident paragraph and the AWb boundary labels.
+ANSWER_LABELS = {"rails": "At the rails", "DC input": "At the DC input", "rest": "For the rest"}
+BOUNDARY_LABELS = {"rails": "Rails", "DC input": "DC input", "rest": "Rest"}
+H1_WORDS_END = re.compile(r"(?<=Llama-3\.3-70B\.)(?=(?:\r\n|\n|\r){2}<!-- RL-201 §§2\.1, 2\.3, 3\.4\.)")
 FIGURES = {
     "s1": ("fig-s1-h1-rest.pdf", "Figure S1. Held-out energy at the rest boundary."),
     "s2": ("fig-c-log-ratios.pdf", "Figure S2. H1 log ratios of the held-out models."),
@@ -204,8 +208,11 @@ def selections(slots, context):
     for boundary in fill.BOUNDARIES:
         group = context["boundaries"][boundary]
         where = fill.no_answer_location(boundary).removeprefix("at ")
-        label = fill.boundary_location(boundary).capitalize()
         if group["incomplete"]:
+            if not group["missing_fit"]:
+                raise Refusal(f"Cannot fill branch 6.5.F1 for {boundary}: unavailable.json records "
+                              "'H1 requires complete fit cells', but model_estimates.json has no "
+                              "non-computed primary fit-set point to supply the model and reason.")
             rules["F1"].append(Selection({"boundary": where,
                 "fit-set model and the record's reason": fill.english_list(group["missing_fit"])}))
         else:
@@ -217,9 +224,9 @@ def selections(slots, context):
                         "each MoE model without a point, with its reason": fill.english_list(group["missing_moe"])}))
                 else:
                     rules[branch].append(Selection({"P1-BY-AR-MISSES": slots["P1-BY-AR-MISSES"][boundary]},
-                                                   f"**{label}.** ", group["both"]))
+                                                   f"**{ANSWER_LABELS[boundary]}.** ", group["both"]))
                     if branch == "A1" and group["both"]:
-                        rules["AWb"].append(Selection({"Boundary": label}))
+                        rules["AWb"].append(Selection({"Boundary": BOUNDARY_LABELS[boundary]}))
             for name, word in group["words"].items():
                 for branch, label_word in WORDS.items():
                     if word == label_word:
@@ -237,7 +244,8 @@ def selections(slots, context):
         regular = slots["P1-BY-H2-REG"].get(boundary)
         alternate = slots["P1-BY-H2-ALT"].get(boundary)
         if boundary != "rails" and rho and regular and alternate and regular != alternate and alternate != "unavailable":
-            rules["H3"].append(Selection({"P1-BY-H2-REG": regular, "P1-BY-H2-ALT": alternate}, f"**{boundary}.** "))
+            rules["H3"].append(Selection({"P1-BY-H2-REG": regular, "P1-BY-H2-ALT": alternate},
+                                         f"**{BOUNDARY_LABELS[boundary]}.** "))
     # The nested clause inherits the boundary of its selected A1 copy.
     for record in slots["P1-BY-H2-REFUSED"]:
         fit = ", ".join(record[key] for key in ("fit", "boundary", "basis", "selection", "analysis"))
@@ -288,24 +296,61 @@ def checked_lead_inputs(args):
 
 
 def splice(text, edits, start=0, end=None):
-    """Build from source slices, then check each unchanged slice and insertion."""
+    """Build from source slices in the manuscript's original coordinates."""
     end = len(text) if end is None else end
     parts = []
     cursor = start
     for lo, hi, replacement in sorted(edits):
         if not cursor <= lo <= hi <= end:
             raise Refusal("The manuscript edits overlap.")
-        parts.extend(((text[cursor:lo], (cursor, lo)), (replacement, None)))
+        parts.extend((text[cursor:lo], replacement))
         cursor = hi
-    parts.append((text[cursor:end], (cursor, end)))
-    result = "".join(part for part, _ in parts)
+    parts.append(text[cursor:end])
+    return "".join(parts)
+
+
+def verify_preservation(original, result, h1_note=""):
+    """Recover protected spans from the original without using the splice edits."""
+    branches = [(branch.start, branch.end) for branch in parse_branches(original).children]
+    markers = (match.span() for pattern in (index.PAT, re.compile(re.escape(TWIN_PIN)))
+               for match in pattern.finditer(original))
+    cuts = branches + [(lo, hi) for lo, hi in markers if not any(a <= lo < b for a, b in branches)]
+
+    # The manuscript explicitly appends this checked clause to otherwise static prose.
+    # Require it at the authored seam as part of the same protected segment.
+    note_at = h1_words_end(original) if h1_note else None
+    segments = []
     cursor = 0
-    for part, original in parts:
-        checked = part if original is None else text[slice(*original)]
-        if result[cursor:cursor + len(part)] != checked:
-            raise Refusal("The manuscript failed the byte-preservation check.")
-        cursor += len(part)
-    return result
+    for lo, hi in [*sorted(cuts), (len(original), len(original))]:
+        static = original[cursor:lo]
+        if note_at is not None and cursor <= note_at <= lo:
+            offset = note_at - cursor
+            static = static[:offset] + " " + h1_note + static[offset:]
+        segments.append(static.encode())
+        cursor = hi
+    output = result.encode()
+    error = "The manuscript failed the byte-preservation check."
+    if not cuts:
+        if output != segments[0]:
+            raise Refusal(error)
+        return
+    first, *middle, last = segments
+    end = len(output) - len(last)
+    cursor = len(first)
+    if not output.startswith(first) or not output.endswith(last) or cursor > end:
+        raise Refusal(error)
+    for static in middle:
+        pos = output.find(static, cursor, end)
+        if pos == -1:
+            raise Refusal(error)
+        cursor = pos + len(static)
+
+
+def h1_words_end(text):
+    ends = list(H1_WORDS_END.finditer(text))
+    if len(ends) != 1:
+        raise Refusal("The manuscript lacks a unique end to the H1 words paragraph for the checked BY-LABEL-1 clause.")
+    return ends[0].start()
 
 
 def manuscript_payloads(slots, legacy_pin):
@@ -335,6 +380,8 @@ def render_manuscript(text, slots, lead, context):
         raise Refusal("The manuscript repeats the corrected comparer marker.")
     payloads = manuscript_payloads(slots, bool(legacy_pin)) | lead
     applied = Counter()
+    family_note = context["family_note"]
+    h1_note = family_note if family_note.endswith("applied to no real model.") else ""
 
     def resolve(branch, parent=None):
         if branch.name == "6.5.A1b":
@@ -348,8 +395,8 @@ def render_manuscript(text, slots, lead, context):
         copies = []
         for selected in specs:
             copies.append(selected.prefix + within(branch, selected))
-        if branch.name == "6.5.W6c" and context["family_note"]:
-            copies.append(context["family_note"])
+        if branch.name == "6.5.W6c" and family_note and not h1_note:
+            copies.append(family_note)
         return "\n\n".join(copies)
 
     def within(branch, selected=None):
@@ -391,6 +438,9 @@ def render_manuscript(text, slots, lead, context):
         if branch is root and legacy_pin:
             digest, = re.findall(r"`([0-9a-f]{8}…)`", slots["P1-BY-TWIN"]["deviation"])
             edits.append((*legacy_pin[0].span(), f"`{digest}`"))
+        if branch is root and h1_note:
+            at = h1_words_end(text)
+            edits.append((at, at, " " + h1_note))
         return splice(text, edits, start, end)
 
     # Census the input tree separately. Repeated selected copies do not change
@@ -408,6 +458,7 @@ def render_manuscript(text, slots, lead, context):
 
     branch_count = count(root)
     result = within(root)
+    verify_preservation(text, result, h1_note)
     if BRANCH.search(result):
         raise Refusal("A branch marker survived manuscript application.")
     pending = Counter(m[1].strip() for m in index.markers(result))
