@@ -21,10 +21,25 @@ VARIANTS = ("registered", "A", "B", "A+B")
 DESCRIPTIONS = {
     "registered": "Registered",
     "A": "A: DC input from the meter alone (no battery term, battery edge allowance or battery-reading requirement)",
-    "B": "B: Qwen3-8B-8bit dropped (H1 family 18 per boundary; H2 8, 8, 10)",
+    "B": ("B: Qwen3-8B-8bit dropped (H1 family 18 per boundary; H2 divisors as available; "
+          "8, 8, 10 when every interval is available)"),
     "A+B": "A+B: both",
 }
 RELEASE_MISMATCH = "registered line does NOT match the release"
+
+
+def _program_provenance():
+    def git_value(*args):
+        try:
+            return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True,
+                                           stderr=subprocess.PIPE).rstrip("\n")
+        except (OSError, subprocess.CalledProcessError):
+            return f"unavailable (git {args[0]} failed)"
+
+    return {"program_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            "program_git_commit": git_value("rev-parse", "HEAD"),
+            "program_git_status": git_value("status", "--porcelain", "--",
+                                            "scripts/bytes_posthoc_rule_sensitivity.py", "joulewise/")}
 
 
 def load_estimator():
@@ -45,9 +60,17 @@ def _primary(row):
 
 
 def _load(ba, exports, manifest, key_dir, *, fit_key_dir=None, meter_only=False):
+    def read_stage(stage, directory, label):
+        try:
+            return ba.load_records(exports, manifest, stage=stage, key_dir=directory)
+        except ba.AnalysisError as exc:
+            if str(exc).startswith("configuration still blinded:"):
+                raise ba.AnalysisError(f"{label} key directory {directory}: {exc}") from exc
+            raise
+
     def read():
-        return (ba.load_records(exports, manifest, stage="fit", key_dir=fit_key_dir or key_dir),
-                ba.load_records(exports, manifest, stage="heldout", key_dir=key_dir))
+        return (read_stage("fit", fit_key_dir or key_dir, "fit"),
+                read_stage("heldout", key_dir, "held-out"))
 
     if not meter_only:
         return read()
@@ -148,7 +171,22 @@ def _verify_fit(ba, frozen, registered_fit, replay_fit, manifest):
                                f"largest relative difference {size})")
 
 
-def _release_differences(ba, registered, path, expected_cells):
+def _release_differences(ba, registered, path, expected_cells, no_lines=frozenset()):
+    # Stage 2 omits a computed held-out point when the committed fit lines
+    # are absent. Its replay placeholder still belongs in the sensitivity TSV.
+    replay_h1 = {key: row for key, row in registered["h1"].items()
+                 if not (key[1] in no_lines and row["word"] is None
+                         and row.get("reason") == "H1 requires complete fit cells")}
+    exempt_cells = registered["h1"].keys() - replay_h1.keys()
+    exempt_boundaries = {boundary for _, boundary in exempt_cells}
+    expected_cells = expected_cells - exempt_cells
+
+    def read_release(name):
+        try:
+            return ba.read_json(path / name)
+        except FileNotFoundError as exc:
+            raise ValueError(f"file not found: {path / name}") from exc
+
     def index(rows, keys, fields):
         indexed = {}
         for row in rows:
@@ -159,10 +197,10 @@ def _release_differences(ba, registered, path, expected_cells):
         return indexed
 
     try:
-        released_h1 = index((r for r in ba.read_json(path / "h1.json")
+        released_h1 = index((r for r in read_release("h1.json")
                              if _primary(r) and r["role"] == "heldout" and not r["description_only"]),
                             ("model", "boundary"), ("word", "checks"))
-        released_moe = index((r for r in ba.read_json(path / "moe.json") if _primary(r)),
+        released_moe = index((r for r in read_release("moe.json") if _primary(r)),
                              ("boundary",), ("answer",))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return [{"row": "release", "reason": str(exc), "largest_relative_difference": None}]
@@ -181,7 +219,28 @@ def _release_differences(ba, registered, path, expected_cells):
                 yield {**entry, **_difference_summary(differences),
                        "released": released[key], "replayed": actual}
 
-    differences = list(compare_rows(expected_cells, released_h1, registered["h1"], "H1", ("word", "checks")))
+    differences = []
+    if exempt_boundaries:
+        try:
+            unavailable = {r["boundary"] for r in read_release("unavailable.json") if _primary(r)}
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            unavailable = set()
+            unavailable_error = str(exc)
+        else:
+            unavailable_error = None
+        released_boundaries = {boundary for _, boundary in released_h1}
+        for boundary in sorted(exempt_boundaries):
+            entry = {"row": "H1", "boundary": boundary, "largest_relative_difference": None}
+            if boundary in released_boundaries:
+                differences.append({**entry, "reason": "exempt boundary has released H1 rows"})
+            if boundary not in unavailable:
+                reason = "exempt boundary missing from released unavailable.json"
+                if unavailable_error:
+                    reason += f": {unavailable_error}"
+                differences.append({**entry, "reason": reason})
+
+    released_h1 = {key: row for key, row in released_h1.items() if key not in exempt_cells}
+    differences.extend(compare_rows(expected_cells, released_h1, replay_h1, "H1", ("word", "checks")))
     differences.extend(compare_rows({(b,) for b in ba.BOUNDARIES}, released_moe,
                                     {(b,): r for b, r in registered["moe"].items()}, "MoE", ("answer",)))
     if not any(row["word"] is not None for row in registered["h1"].values()):
@@ -207,8 +266,12 @@ def _dc_availability(fit, heldout):
 def _availability_changes(control, variant):
     # Compare the same units where present in both rosters and count each
     # request once even when it is used at both stages.
-    return [len({key[1:] for key in before.keys() & after.keys() if before[key] != after[key]})
-            for before, after in zip(control, variant)]
+    counts = []
+    for before, after in zip(control, variant):
+        common = before.keys() & after.keys()
+        counts.append((len({key[1:] for key in common if before[key] != after[key]}),
+                       len({key[1:] for key in common})))
+    return counts
 
 
 def _word_counts(rows):
@@ -218,6 +281,7 @@ def _word_counts(rows):
 
 
 def compare(exports, manifest_path, key_dir, predictions_path, released_stage2, *, fit_key_dir=None):
+    provenance = _program_provenance()
     ba = load_estimator()
     manifest = ba.validate_manifest(ba.read_json(manifest_path))
     if {m["model"] for m in manifest["models"]} != ba.REGISTERED_MODELS:
@@ -233,7 +297,8 @@ def compare(exports, manifest_path, key_dir, predictions_path, released_stage2, 
 
     registered = _evaluate(ba, registered_fit, _points(ba, heldout_records, manifest), frozen)
     expected_cells = {(m["model"], b) for m in manifest["models"] if m["role"] == "heldout" for b in ba.BOUNDARIES}
-    release_differences = _release_differences(ba, registered, released_stage2, expected_cells)
+    no_lines = {row["boundary"] for row in frozen["rival_lines"] if _primary(row) and row["lines"] is None}
+    release_differences = _release_differences(ba, registered, released_stage2, expected_cells, no_lines)
     meter_fit, meter_heldout = _load(ba, exports, manifest, key_dir, fit_key_dir=fit_key_dir, meter_only=True)
     dropped_model = ba.DROPPABLE_MODEL
     smaller = ba.validate_manifest({**manifest, "models": [m for m in manifest["models"]
@@ -279,7 +344,8 @@ def compare(exports, manifest_path, key_dir, predictions_path, released_stage2, 
                            "result": after, "word_changed": changed,
                            "word_on_one_line_only": (before["word"] is None) != (after["word"] is None)})
         counts = _word_counts(h1)
-        runs_changed, refs_changed = _availability_changes(availability["registered"], availability[name])
+        (runs_changed, runs_compared), (refs_changed, refs_compared) = _availability_changes(
+            availability["registered"], availability[name])
         variants[name] = {
             "description": DESCRIPTIONS[name],
             "h1_checks_per_boundary": result["h1_checks_per_boundary"],
@@ -290,7 +356,9 @@ def compare(exports, manifest_path, key_dir, predictions_path, released_stage2, 
             "h1_words_by_boundary": {b: _word_counts([r for r in h1 if r["boundary"] == b])
                                      for b in ba.BOUNDARIES},
             "runs_dc_availability_changed": runs_changed,
+            "runs_dc_availability_compared": runs_compared,
             "references_dc_availability_changed": refs_changed,
+            "references_dc_availability_compared": refs_compared,
             "h1": h1,
             "moe": [{"boundary": boundary, "registered": registered["moe"][boundary],
                      "result": result["moe"][boundary],
@@ -300,10 +368,9 @@ def compare(exports, manifest_path, key_dir, predictions_path, released_stage2, 
     release_max = max((d["largest_relative_difference"] for d in release_differences
                        if d["largest_relative_difference"] is not None), default=None)
     label = f"{LABEL} — {RELEASE_MISMATCH}" if release_differences else LABEL
-    commit = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
     return {"label": label, "synthetic": manifest.get("synthetic") is True,
             "selection": PRIMARY[0], "basis": PRIMARY[1], "estimator_sha256": ESTIMATOR_SHA256,
-            "program_git_commit": commit, "manifest_sha256": ba.digest(manifest), "python": sys.version.split()[0],
+            **provenance, "manifest_sha256": ba.digest(manifest), "python": sys.version.split()[0],
             "predictions_sha256": predictions_sha256, "rails_meter_only_verified": True,
             "registered_matches_released_stage2": not release_differences,
             "released_stage2_largest_relative_difference": release_max,
@@ -349,7 +416,9 @@ def tsv_rows(report):
                "h1_words_on_one_line_only": data["h1_words_on_one_line_only"],
                "h1_checks_per_boundary": data["h1_checks_per_boundary"],
                "runs_dc_availability_changed": data["runs_dc_availability_changed"],
-               "references_dc_availability_changed": data["references_dc_availability_changed"]}
+               "runs_dc_availability_compared": data["runs_dc_availability_compared"],
+               "references_dc_availability_changed": data["references_dc_availability_changed"],
+               "references_dc_availability_compared": data["references_dc_availability_compared"]}
     for diff in report["released_stage2_differences"]:
         yield {"label": report["label"], "synthetic": report["synthetic"], "row": "release difference",
                "boundary": diff.get("boundary"), "model": diff.get("model"), "reason": diff.get("reason"),
@@ -363,7 +432,8 @@ def write_results(out_dir, report):
                "registered_word", "word", "word_changed", "word_on_one_line_only", "answer_changed",
                "h1_words_changed", "h1_words_compared", "h1_words_on_one_line_only",
                "h1_checks_per_boundary", "h2_primary_intervals", "runs_dc_availability_changed",
-               "references_dc_availability_changed", "first_differing_field", "largest_relative_difference"]
+               "runs_dc_availability_compared", "references_dc_availability_changed",
+               "references_dc_availability_compared", "first_differing_field", "largest_relative_difference"]
     for field in ("status", "reason", "measured", "bytes", "resident", "time"):
         columns += ["registered_" + field, field]
         if field in ("bytes", "resident", "time"):
@@ -388,7 +458,8 @@ def main(argv=None):
     parser.add_argument("--key-dir", type=Path, required=True, help="stage-2 released key directory")
     parser.add_argument("--fit-key-dir", type=Path, help="stage-1 released key directory (defaults to --key-dir)")
     parser.add_argument("--predictions", type=Path, required=True, help="registered fit predictions with SHA-256 sidecar")
-    parser.add_argument("--released-stage2", type=Path, required=True, help="released directory with h1.json and moe.json")
+    parser.add_argument("--released-stage2", type=Path, required=True,
+                        help="released directory with h1.json, moe.json and unavailable.json")
     parser.add_argument("--out-dir", type=Path, required=True, help="fresh or empty output directory")
     args = parser.parse_args(argv)
     try:

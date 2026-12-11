@@ -2,9 +2,10 @@
 
 The program and this file were first committed on 11 December 2026 at
 `1df080879`, after the registered results were released on 3 December.
-They were revised on 11 December 2026 after two independent reviews, still
-before the lead or the paper’s writers had seen any held-out result. The
-output is labelled post hoc and is printed whatever it shows.
+The first revision (`7a74b44f5`) followed two independent reviews. This second
+revision followed an executing delta check. Both revisions were made on
+11 December 2026 before the lead or the paper’s writers had seen any held-out
+result. The output is labelled post hoc and is printed whatever it shows.
 
 Use the first, registered fit commitment and the original stage-2 inputs.
 Report the combined-pass, gross, primary-selection H1 word for each held-out
@@ -40,7 +41,7 @@ and between B and A+B.
 
 ## Variant B
 
-**B: Qwen3-8B-8bit dropped (H1 family 18 per boundary; H2 8, 8, 10)**
+**B: Qwen3-8B-8bit dropped (H1 family 18 per boundary; H2 divisors as available; 8, 8, 10 when every interval is available)**
 
 The draft (`d1223517f`, `docs/registrations/bytes_pack_v1.md:53`) says of
 Qwen3-8B-8bit, “If it is dropped, it is removed before registration, the
@@ -62,23 +63,31 @@ available.
 
 Give each model’s H1 word and each mixture-of-experts answer beside its
 registered value. Count changed H1 words among cells with two words, by
-boundary and in total. Give each mixture-of-experts answer a changed flag.
-Count separately the cells with a word on one line only, including the dropped
-model when it has a registered word. Count DC availability changes among
-runs common to both rosters, and count each reference request once per session
-even when it is used at both stages.
+boundary and in total. For mixture-of-experts answers, `answer_changed`
+counts a move from no answer to an answer as a change. H1 reports that case
+separately as “word on one line only”, including the dropped model when it
+has a registered word. Report DC availability changes and the denominators
+for runs and references common to both variants. Count each reference request
+once per session even when it is used at both stages.
 
 The TSV prints the measured and three rival intervals in joules per decode
 pass to six decimals and log ratios to four decimals (sealed section 14).
 The TSV summary and JSON give the H1 family size and actual H2 divisors.
-The JSON also keeps full-precision values, the program commit, the estimator
-and manifest digests, the fit commitment digest and the Python version.
+The JSON also keeps full-precision values, the estimator and manifest
+digests, the fit commitment digest, and the Python version. It records the
+program digest, Git commit and Git status for the program and estimator
+package before loading inputs.
 
-Use `--released-stage2` to check exact equality of the registered replay
-against the released 21 held-out cells and three mixture-of-experts answers,
-including the intervals. A mismatch produces both files with a mismatch label
-and a list of differences, then exits nonzero. Zero resolved held-out H1 words
-also gives a nonzero exit. Use `--fit-key-dir` for a separate fit key release.
+Use `--released-stage2` to check exact equality of the registered replay.
+For H1, compare only words and checks, including the intervals. The TSV’s
+`registered_status` column gives the replay’s status label. Also compare the
+three mixture-of-experts answers. When the committed primary fit lines are
+absent and the replay has only a placeholder for a computed held-out point,
+exempt that placeholder only if the release lists the boundary in
+`unavailable.json` and has no primary held-out H1 rows there. A mismatch
+produces both files with a mismatch label and a list of differences, then
+exits nonzero. Zero resolved held-out H1 words also gives a nonzero exit.
+Use `--fit-key-dir` for a separate fit key release.
 
 ## Scope
 

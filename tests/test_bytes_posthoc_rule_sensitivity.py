@@ -5,14 +5,17 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import random
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from joulewise import bytes_analysis as ba
 from joulewise.analysis_engine.distributions import student_t_quantile
+from joulewise.b6 import blinding
 from joulewise.external import km003c_parse as kp
 from joulewise.reduce import reduce_bundle
 from scripts import bytes_posthoc_rule_sensitivity as sensitivity
@@ -186,6 +189,14 @@ def _run_world(root, *, battery, extra=None):
     return official, report, printed
 
 
+def _replay_synthetic_release(world, release, out):
+    cmd = [sys.executable, "-B", str(ROOT / "scripts/bytes_posthoc_rule_sensitivity.py"),
+           *_args(world), "--released-stage2", str(release), "--out-dir", str(out)]
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    report = ba.read_json(out / (sensitivity.STEM + ".json")) if out.is_dir() else {}
+    return result, report
+
+
 class SensitivityCampaignTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -220,6 +231,18 @@ class SensitivityCampaignTests(unittest.TestCase):
         for lhs, rhs in (("A", "registered"), ("A+B", "B")):
             for table in ("h1", "moe"):
                 self.assertEqual(variants[lhs][table], variants[rhs][table])
+
+    def test_variant_labels_disclose_the_rules_and_conditional_h2_divisors(self):
+        expected = {
+            "registered": "Registered",
+            "A": "A: DC input from the meter alone (no battery term, battery edge allowance or battery-reading requirement)",
+            "B": ("B: Qwen3-8B-8bit dropped (H1 family 18 per boundary; H2 divisors as available; "
+                  "8, 8, 10 when every interval is available)"),
+            "A+B": "A+B: both",
+        }
+        self.assertEqual({name: variant["description"] for name, variant in self.report["variants"].items()}, expected)
+        for row in self.printed:
+            self.assertEqual(row["variant_description"], expected[row["variant"]])
 
     def test_roster_changes_a_verdict_with_a_registered_margin(self):
         variants = self.report["variants"]
@@ -264,8 +287,15 @@ class SensitivityCampaignTests(unittest.TestCase):
             _add_fit_battery(manifest)
             _edit_polls(manifest, lambda smc: smc.update(B0AC=0))
 
-        _, discharging, _ = _run_world(self.root / "fit-battery", battery=True, extra=_add_fit_battery)
-        _, silent, _ = _run_world(self.root / "fit-battery-zeroed", battery=True, extra=twin)
+        def run_twin(name, extra):
+            # Exact replay needs the same blinding arithmetic on each twin's
+            # reference exports. Keep real/native keys random outside this fixture.
+            rng = random.Random(1100)
+            with patch.object(blinding, "_draw", side_effect=lambda bounds: rng.uniform(*bounds)):
+                return _run_world(self.root / name, battery=True, extra=extra)[1]
+
+        discharging = run_twin("fit-battery", _add_fit_battery)
+        silent = run_twin("fit-battery-zeroed", twin)
 
         def results(report, name):
             data = report["variants"][name]
@@ -363,6 +393,37 @@ class SensitivityCampaignTests(unittest.TestCase):
         self.assertTrue(rows)
         self.assertTrue(all(sensitivity.RELEASE_MISMATCH in row["label"] for row in rows))
 
+    def test_release_with_rows_removed_is_a_mismatch(self):
+        world = self.root / "meter-and-edge"
+        release = world / "release-with-rows-removed"
+        shutil.copytree(self.official, release)
+        h1 = ba.read_json(release / "h1.json")
+        removed = [r for r in h1 if _primary(r) and r["role"] == "heldout"
+                   and not r["description_only"] and r["boundary"] == "rails"]
+        self.assertTrue(removed)
+        (release / "h1.json").write_text(json.dumps([r for r in h1 if r not in removed]))
+        result, report = _replay_synthetic_release(world, release, world / "removed-rows-out")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(report["registered_matches_released_stage2"])
+        self.assertEqual({(r["model"], r["boundary"], r["reason"]) for r in report["released_stage2_differences"]},
+                         {(r["model"], r["boundary"], "row coverage differs") for r in removed})
+
+    def test_release_mismatch_in_last_interval_digit_is_exact(self):
+        world = self.root / "meter-and-edge"
+        release = world / "last-digit-release"
+        shutil.copytree(self.official, release)
+        h1 = ba.read_json(release / "h1.json")
+        cell = next(r for r in h1 if _primary(r) and r["role"] == "heldout" and not r["description_only"])
+        # The TSV prints interval endpoints to six decimals.
+        cell["checks"][0]["prediction_upper"] += 1e-6
+        (release / "h1.json").write_text(json.dumps(h1))
+        result, report = _replay_synthetic_release(world, release, world / "last-digit-out")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(report["registered_matches_released_stage2"])
+        [difference] = report["released_stage2_differences"]
+        self.assertEqual((difference["model"], difference["boundary"], difference["first_differing_field"]),
+                         (cell["model"], cell["boundary"], "checks[0].prediction_upper"))
+
     def test_no_withheld_rows_resolved_is_an_error(self):
         world = self.root / "meter-and-edge"
         export = world / "export-without-withheld"
@@ -415,6 +476,74 @@ class SensitivityCampaignTests(unittest.TestCase):
         independent = math.fsum(watts) / len(watts) * (end - start) / 1e9
         # Independent integration uses the review's 1e-6 relative bar.
         self.assertTrue(math.isclose(meter["meter"]["gross_j"], independent, rel_tol=1e-6))
+
+
+class CommittedLinesUnavailableTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        directory = tempfile.TemporaryDirectory(prefix="bytes-no-dc-lines-")
+        cls.addClassCleanup(directory.cleanup)
+        cls.world = Path(directory.name) / "no-dc-lines"
+        cls.official, cls.report, cls.printed = _run_world(cls.world, battery=True, extra=lambda manifest: _edit_polls(
+            manifest, lambda smc: smc.clear(), bundles="qwen3-1-7b-4bit-*"))
+
+    def test_release_without_dc_lines_matches_and_a_restores_the_words(self):
+        # Every decode of one fit model loses its SMC fields: the registered DC-input and
+        # rest fit cells have no units, the committed lines there are None, and stage 2
+        # writes no H1 row for those held-out cells. The release still matches exactly.
+        self.assertTrue(self.report["registered_matches_released_stage2"])
+        self.assertEqual(self.report["released_stage2_differences"], [])
+        for name in ("A", "A+B"):
+            counts = self.report["variants"][name]["h1_words_by_boundary"]
+            held = self.report["variants"][name]["h1_checks_per_boundary"] // 3
+            self.assertEqual(counts["DC input"]["word_on_one_line_only"], held)
+
+    def test_exempt_boundary_with_released_h1_rows_is_a_mismatch(self):
+        release = self.world / "release-with-unexpected-h1"
+        shutil.copytree(self.official, release)
+        h1 = ba.read_json(release / "h1.json")
+        rails = next(r for r in h1 if _primary(r) and r["role"] == "heldout" and not r["description_only"])
+        (release / "h1.json").write_text(json.dumps([*h1, {**rails, "boundary": "DC input"}]))
+        result, report = _replay_synthetic_release(self.world, release, self.world / "unexpected-h1-out")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(report["registered_matches_released_stage2"])
+        self.assertEqual([(r["boundary"], r["reason"]) for r in report["released_stage2_differences"]],
+                         [("DC input", "exempt boundary has released H1 rows")])
+
+    def test_exempt_boundary_missing_from_released_unavailable_is_a_mismatch(self):
+        release = self.world / "release-without-unavailable-boundary"
+        shutil.copytree(self.official, release)
+        path = release / "unavailable.json"
+        rows = ba.read_json(path)
+        path.write_text(json.dumps([r for r in rows if not (_primary(r) and r["boundary"] == "DC input")]))
+        result, report = _replay_synthetic_release(self.world, release, self.world / "missing-unavailable-out")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(report["registered_matches_released_stage2"])
+        self.assertEqual([(r["boundary"], r["reason"]) for r in report["released_stage2_differences"]],
+                         [("DC input", "exempt boundary missing from released unavailable.json")])
+
+    def test_moe_answer_changed_counts_a_restored_answer(self):
+        [row] = [r for r in self.report["variants"]["A"]["moe"] if r["boundary"] == "DC input"]
+        self.assertEqual(row["registered"]["answer"], "missing")
+        self.assertNotEqual(row["result"]["answer"], "missing")
+        self.assertTrue(row["answer_changed"])
+        [printed] = [r for r in self.printed if (r["variant"], r["row"], r["boundary"]) == ("A", "MoE", "DC input")]
+        self.assertEqual(printed["answer_changed"], "True")
+
+    def test_dc_availability_counts_include_fit_stage_runs(self):
+        # One pass, 50 planned runs per model. All runs of one fit model
+        # lose SMC readings and have a meter-only DC value under A and A+B.
+        for name, models in (("A", 10), ("A+B", 9)):
+            row = self.report["variants"][name]
+            self.assertEqual(row["runs_dc_availability_changed"], 50)
+            self.assertEqual(row["runs_dc_availability_compared"], models * 50)
+            self.assertEqual(row["references_dc_availability_changed"], 0)
+            self.assertGreater(row["references_dc_availability_compared"], 0)
+            [printed] = [r for r in self.printed
+                         if (r["variant"], r["row"], r["boundary"]) == (name, "summary", "all three")]
+            for field in ("runs_dc_availability_changed", "runs_dc_availability_compared",
+                          "references_dc_availability_changed", "references_dc_availability_compared"):
+                self.assertEqual(printed[field], str(row[field]))
 
 
 class RailsIdentityTests(unittest.TestCase):
