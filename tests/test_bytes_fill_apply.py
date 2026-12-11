@@ -239,7 +239,8 @@ SLOT_TOKEN = re.compile(r"\{\{FILL: ([^|]+?)\s*\|[^}]+\}\}")
 
 
 def synthetic_records(answers, *, no_pass=(), incomplete=(), fit_computed=False, one_pass=None,
-                      flags=(True, False, True), offsets=(True, False), refused=None, missing_moes=1):
+                      flags=(True, False, True), offsets=(True, False), refused=None, missing_moes=1,
+                      fit_missing=1):
     """Build the six summary records with a registered-size, invented roster."""
     records = {"analysis_record": {"stage": "heldout", "synthetic": True, "H1_checks": 21},
                "h1": [], "h2": [], "moe": [], "model_estimates": [], "unavailable": []}
@@ -263,9 +264,10 @@ def synthetic_records(answers, *, no_pass=(), incomplete=(), fit_computed=False,
             for row in point["passes"]:
                 row["reason"] = None
             records["model_estimates"].append(point)
-            if i == 0 and boundary in incomplete and not fit_computed:
+            if i < fit_missing and boundary in incomplete and not fit_computed:
                 point.update(status="refused_no_pass_computed", pass_status="no_pass",
-                             reason="synthetic fit-cell refusal", passes=passes("refused", "refused"))
+                             reason="synthetic fit-cell refusal" + (f" {i}" if i else ""),
+                             passes=passes("refused", "refused"))
             missing_moe = 7 <= i < 7 + missing_moes and answer == "missing" and boundary not in incomplete
             if (i == 3 and boundary in histories) or missing_moe:
                 history = histories.get(boundary, ("missing", "refused"))
@@ -548,6 +550,12 @@ class RendererBranchTests(unittest.TestCase):
                     flags=(False, True, False), offsets=(False, True)))
         self.assert_world("incomplete-all", synthetic_records(("both",) * 3, incomplete=BOUNDARIES,
             offsets=(False, None)))
+        # Two fit-set models without a point at one boundary: F1 must name both, in roster order.
+        # Fails if the cause list is truncated to its first entry (delta review N1).
+        for boundary in ("rails", "rest"):
+            with self.subTest(two_missing_fit=boundary):
+                self.assert_world(f"fit-two-{boundary}", synthetic_records(("both", "mixed", "resident"),
+                    incomplete=(boundary,), fit_missing=2))
         self.assert_world("both-all-h2-refused", synthetic_records(("both",) * 3, flags=(None,) * 3,
             offsets=(None, None)))
         self.assert_world("incomplete-and-no-pass", synthetic_records(("active",) * 3, incomplete=("rest",),
