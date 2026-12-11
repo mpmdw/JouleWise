@@ -4428,7 +4428,7 @@ edge power within ±r_max and `bytes.meter_gap`, :219; missing battery reading, 
 0 of 190 and 0 of 146 decode edges" (Fable prereg audit S5). Soaks: RUN_STATE item 68 (cold check, smaller points).
 Caller guard and predictions family size: cold check, smaller points (`evaluate`, `frozen_predictions`). Post hoc
 recomputation: `1df080879:docs/analysis/bytes/posthoc_rule_sensitivity.md` (committed and branch created
-2026-12-11T19:42Z, GitHub push log), revised `7a74b44f5` (2026-12-11 12:44:52 PST); variants as in that revision. -->
+2026-12-11T19:42Z, GitHub push log), revised `7a74b44f5` and `bb06e051e` (both 2026-12-11 PST); variants as in the last. -->
 
 The lesson we draw, an inference from this record rather than a demonstrated guarantee, is that agents can run a
 measurement study with the rigour such a study needs only where the rigour is mechanical. Digests, physical

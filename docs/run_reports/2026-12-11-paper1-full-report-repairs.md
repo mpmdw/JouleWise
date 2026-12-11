@@ -473,6 +473,8 @@ sentence gives a check-session direction. Three corrections, applied by the lead
   on a resolvability check; the 27 October cutoff amendment gives capacity as its reason).
 - The source comment for the post hoc recomputation now also cites the specification's revision `7a74b44f5`, whose
   meter-only variant drops the battery-reading requirement as the visible sentence says.
+  The specification was revised once more the same day (`bb06e051e`, after its own executing delta check);
+  the three variants and the date are unchanged, and the comment cites both revisions.
 
 Lead's checks after these edits: no line added or removed; `build_fill_index.py --stdout` equals the tracked index;
 `paper1_consistency.py --json` byte-identical to the fix-round head's; `fill_check_b5.py` exit 0;
