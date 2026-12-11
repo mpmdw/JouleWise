@@ -92,7 +92,8 @@ def study_data(manuscript):
     contrast_rows, caption = table(section, 4, ("Session", "Phase", MEAN, STATISTICAL, DECISION, APPLICABLE))
 
     models = tuple(dict.fromkeys(row["Model"] for row in floor_rows))
-    comparison = re.match(r"Model comparisons, (\S+) minus (\S+),", caption)
+    # The caption may set the pair off by a comma or open a parenthesis with it.
+    comparison = re.match(r"Model comparisons(?:,| \()\s*(\S+) minus ([^\s,)]+),", caption)
     if comparison is None or len(models) != 2 or set(models) != set(comparison.groups()):
         raise ValueError("Tables 3 and 4 must name the same two models in their rows and contrast caption")
 
@@ -120,11 +121,12 @@ def study_data(manuscript):
 
     # Check the four prose ratios in the order of the table rows.
     subsection = re.search(r"^### 6\.2 [^\n]*\n(.*?)(?=^### |\Z)", section, re.MULTILINE | re.DOTALL)
-    printed = re.search(r"floors are ([\d., ]+), and ([\d.]+) times scatter-only floors",
+    # Four ratios in a list directly before "times scatter-only floors"; the words around the list are the author's.
+    printed = re.search(r"((?:\d+(?:\.\d+)?,? (?:and )?){4})times scatter-only floors",
                         subsection.group(1) if subsection else "")
     if printed is None:
         raise ValueError("missing printed floor ratios in Section 6.2")
-    expected = [value.strip() for value in printed.group(1).split(",")] + [printed.group(2)]
+    expected = re.findall(r"\d+(?:\.\d+)?", printed.group(1))
     if ratios != expected:
         raise ValueError(f"Table 3 floor ratios ({', '.join(ratios)}) differ from "
                          f"Section 6.2 ({', '.join(expected)})")

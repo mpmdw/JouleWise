@@ -11,13 +11,20 @@ import re
 import sys
 
 
-BOUNDARIES = ("rails", "DC input", "rest")
+BOUNDARY_IDS = {"rails": "rails", "DC input": "dc", "rest": "rest"}
+BOUNDARIES = tuple(BOUNDARY_IDS)
 COLUMNS = ("model", "role", "routed experts", "b (GB)", "R (GB)", *BOUNDARIES)
 ANSWER_ROW = "Active or resident"
 REST_KEY = f"CT[{ANSWER_ROW}][rest]"
-FIT_ANSWER = "no answer (H1 requires complete fit cells)"
+FIT_REASON = "H1 requires complete fit cells"
+FIT_ANSWER = f"no answer ({FIT_REASON})"
 MISSING_ANSWERS = {f"no answer ({n} of the three MoE models had a point)" for n in range(3)}
 ANSWER_CLASSES = {"active": "A", "resident": "R", "mixed": "M", "missing": "N"}
+VERDICT_WORDS = {"bytes", "resident", "time", "unresolved", "neither", "missing"}
+PACKWIDE_KEYS = {b: f"X5-AR-{short}" for b, short in BOUNDARY_IDS.items()}
+# Exact stdout from p1_explore.py x5-packwide on a refused registered replay.
+PACKWIDE_REFUSAL = (b"Exact reproduction of the registered words, answers and primary intervals failed, "
+                    b"so Table [P1-PACKWIDE] is unavailable.\n")
 LEAD_KEYS = {"N1-FORM", "P1-AVAIL"}
 TABLE_HEADER = "| Model | Role | Experts used per token |"
 TABLE_LABELS = {
@@ -30,6 +37,7 @@ TABLE_LABELS = {
     "Qwen3.5-122B-A10B, 4-bit": "Qwen3.5-122B-A10B",
     "**MoE answer**": ANSWER_ROW,
 }
+HELDOUT_MODELS = set(TABLE_LABELS.values()) - {ANSWER_ROW}
 TEMPLATES = Path(__file__).resolve().parents[1] / "docs/paper/paper1/short_fill_templates.tsv"
 COPY = re.compile(r"\{\{COPY: ([^|{}\r\n]+?) *\\?\| ([^{}\r\n]+)\}\}")
 PICK = re.compile(r"\{\{PICK: ([^{}\r\n]+)\}\}(.*?)\{\{END\}\}", re.S)
@@ -54,13 +62,13 @@ def json_record(raw):
     return json.loads(raw, object_pairs_hook=unique_object)
 
 
-def read_branch_inputs(bundle):
+def read_apply_inputs(bundle):
     # These are the same checked branch predicates consumed by bytes_fill_apply.
     ready = json_record((bundle / "apply-ready.json").read_bytes())
     if type(ready["schema"]) is not int or ready["schema"] != 1:
         raise Refusal("The apply-ready record has an unknown schema.")
     records = {}
-    for name in ("branch-inputs.json", "reader-check.json"):
+    for name in ("branch-inputs.json", "reader-check.json", "slots.json"):
         raw = (bundle / name).read_bytes()
         if ready["sha256"][name] != sha256(raw).hexdigest():
             raise Refusal("A checked apply record differs from its bundle digest.")
@@ -71,12 +79,31 @@ def read_branch_inputs(bundle):
             or reader["compared"] != reader["equal"] or reader["differing"] != 0
             or reader["differing_slot_ids"] != []):
         raise Refusal("The bundle lacks a passing reader check.")
-    return records["branch-inputs.json"]["boundaries"]
+    return records["branch-inputs.json"]["boundaries"], records["slots.json"]
+
+
+def read_packwide(path, expected):
+    # bytes_fill_apply.checked_lead_inputs reads the same file and checks
+    # the digest, coverage of the three boundaries, and the answer labels.
+    if path.is_symlink() or not path.is_file():
+        raise Refusal("The X5 input must be a regular file.")
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != expected:
+        raise Refusal("The X5 input differs from its supplied digest.")
+    if raw == PACKWIDE_REFUSAL:
+        return None
+    rows = json_record(raw)["boundaries"]
+    answers = {row["boundary"]: row["answer"]["packwide"] for row in rows}
+    if len(rows) != len(answers) or answers.keys() != BOUNDARY_IDS.keys():
+        raise Refusal("The X5 input requires exactly one answer per boundary.")
+    if any(answer not in ("active", "resident", "mixed", "missing", "no answer") for answer in answers.values()):
+        raise Refusal("The X5 input has an unknown answer label.")
+    return answers
 
 
 def markdown_cell(value):
     # Same escaping as bytes_fill.markdown_row, checked against the emitted Markdown.
-    return value.replace("|", "\\|").replace("\n", "<br>")
+    return str(value).replace("|", "\\|").replace("\n", "<br>")
 
 
 def read_compact(bundle):
@@ -111,11 +138,11 @@ def read_compact(bundle):
     return cells
 
 
-def boundary_states(groups, cells):
+def boundary_states(groups, cells, slots):
     if groups.keys() != set(BOUNDARIES):
         raise Refusal("The branch inputs have missing or extra boundaries.")
     states = {}
-    for boundary in BOUNDARIES:
+    for boundary, short in BOUNDARY_IDS.items():
         group = groups[boundary]
         answer, both, incomplete = (group[k] for k in ("answer", "both", "incomplete"))
         if answer not in ANSWER_CLASSES or type(both) is not bool or type(incomplete) is not bool:
@@ -126,8 +153,24 @@ def boundary_states(groups, cells):
         answer_class = "N" if incomplete else ANSWER_CLASSES[answer]
         a1b = answer_class == "A" and both
         possible = {FIT_ANSWER} if incomplete else MISSING_ANSWERS if answer == "missing" else {answer}
-        if cells[cell_key(ANSWER_ROW, boundary)] not in possible:
+        cell = cells[cell_key(ANSWER_ROW, boundary)]
+        slot = slots[f"P1-BY-AR-{short}"].removeprefix("`").removesuffix("`")
+        if cell != slot or cell not in possible:
             raise Refusal("The compact answer cell disagrees with the checked branch input.")
+        words = group["words"]
+        if words.keys() != (set() if incomplete else HELDOUT_MODELS):
+            raise Refusal("The checked verdict words have missing or extra models.")
+        for model in HELDOUT_MODELS:
+            cell = cells[cell_key(model, boundary)]
+            word = words.get(model)
+            if incomplete:
+                matches = cell == FIT_REASON
+            elif word == "missing":
+                matches = re.fullmatch(r"missing \(.+\)", cell, re.S) is not None
+            else:
+                matches = word in VERDICT_WORDS and cell == word
+            if not matches:
+                raise Refusal("A compact verdict cell disagrees with the checked branch input.")
         states[boundary] = (answer_class, a1b)
     return states
 
@@ -173,18 +216,55 @@ def remainder_rule(arm):
     raise Refusal("A remainder alternative has an unknown selector.")
 
 
-def pick_remainder(block, state, value):
-    if block[1] != "S7-REMAINDER":
-        raise Refusal("The manuscript has an unknown PICK block.")
+def select_arm(arms, rules, expected, rule):
+    selected = [arm for arm, alternative in zip(arms, rules, strict=True) if alternative == rule]
+    if len(selected) != 1 or set(rules) != expected or len(rules) != len(expected):
+        raise Refusal("A PICK block must select exactly one of its exclusive alternatives.")
+    return selected[0].strip()
+
+
+def pick_remainder(arms, state, value):
     answer_class, both = state
     rule = "no-answer cell" if answer_class == "N" else "both" if both else "answer word"
-    arms = block[2].split("{{OR}}")
     rules = [remainder_rule(arm) for arm in arms]
-    selected = [arm for arm, alternative in zip(arms, rules, strict=True) if alternative == rule]
-    if len(selected) != 1 or set(rules) != {"answer word", "both", "no-answer cell"} or len(rules) != 3:
-        raise Refusal("The remainder PICK must select exactly one of three exclusive alternatives.")
+    selected = select_arm(arms, rules, {"answer word", "both", "no-answer cell"}, rule)
     copy = f"`{value}`" if rule == "answer word" else value
-    return COPY.sub(lambda _: copy, selected[0].strip())
+    return COPY.sub(lambda _: copy, selected)
+
+
+def packwide_rule(arm):
+    if "{{" in COPY.sub("", arm):
+        raise Refusal("A pack-wide alternative contains a malformed marker.")
+    keys = [marker[1].strip() for marker in COPY.finditer(arm)]
+    if not keys and arm.strip():
+        return False
+    if keys == list(PACKWIDE_KEYS.values()):
+        return True
+    raise Refusal("The computed pack-wide alternative must name each boundary once, in order.")
+
+
+def pick_packwide(arms, answers, groups):
+    rules = [packwide_rule(arm) for arm in arms]
+    selected = select_arm(arms, rules, {True, False}, answers is not None)
+    if answers is None:
+        return selected
+    values = {}
+    for boundary, answer in answers.items():
+        if answer in ("missing", "no answer"):
+            # X5 changes the divisor only. It preserves fit and model-point
+            # availability, and its JSON emits a label without the reason.
+            group = groups[boundary]
+            if group["incomplete"]:
+                value = FIT_ANSWER
+            else:
+                count = 3 - len(group["missing_moe"])
+                value = f"no answer ({count} of the three MoE models had a point)"
+                if value not in MISSING_ANSWERS:
+                    raise Refusal("The X5 no-answer label lacks a checked availability reason.")
+        else:
+            value = f"`{answer}`"
+        values[PACKWIDE_KEYS[boundary]] = value
+    return COPY.sub(lambda marker: values[marker[1].strip()], selected)
 
 
 def table_sites(text):
@@ -212,12 +292,13 @@ def table_sites(text):
     return cells
 
 
-def render(text, groups, cells, lead, templates):
+def render(text, groups, slots, cells, lead, templates, packwide):
     if lead.keys() != LEAD_KEYS or any(not isinstance(value, str) or not value.strip() for value in lead.values()):
         raise Refusal("Supply nonempty text for exactly N1-FORM and P1-AVAIL.")
     values = cells | lead | {"S7-HEADLINE": ""}
     markers = [match[1].strip() for match in COPY.finditer(text)]
-    if set(markers) - values.keys():
+    expected_keys = values.keys() | set(PACKWIDE_KEYS.values())
+    if set(markers) - expected_keys:
         raise Refusal("A manuscript COPY key has no input.")
     if values.keys() - set(markers):
         raise Refusal("An input key has no manuscript COPY marker.")
@@ -237,13 +318,32 @@ def render(text, groups, cells, lead, templates):
         if not marker or marker[1].strip() != key:
             raise Refusal("A Table 5 COPY key is in the wrong cell.")
 
-    states = boundary_states(groups, cells)
+    states = boundary_states(groups, cells, slots)
     values.update({key: markdown_cell(value) for key, value in cells.items()})
     values["S7-HEADLINE"] = headline(states, templates)
-    blocks = list(PICK.finditer(text))
-    if len(blocks) != 1 or "{{" in COPY.sub("", PICK.sub("", text)):
+    outside_picks = PICK.sub("", text)
+    if "{{" in COPY.sub("", outside_picks):
         raise Refusal("The manuscript has a missing, malformed, or extra marker block.")
-    chosen = PICK.sub(lambda block: pick_remainder(block, states["rest"], cells[REST_KEY]), text)
+    if any(match[1].strip() in PACKWIDE_KEYS.values() for match in COPY.finditer(outside_picks)):
+        raise Refusal("A pack-wide COPY key is outside its PICK block.")
+    choices = {}
+
+    def choose(block):
+        key, body = block.groups()
+        arms = body.split("{{OR}}")
+        if key == "S7-REMAINDER":
+            selected = pick_remainder(arms, states["rest"], cells[REST_KEY])
+        elif key == "S7-PACKWIDE":
+            selected = pick_packwide(arms, packwide, groups)
+        else:
+            raise Refusal("The manuscript has an unknown PICK block.")
+        if choices.setdefault(key, selected) != selected:
+            raise Refusal("Repeated PICK sites select different text.")
+        return selected
+
+    chosen = PICK.sub(choose, text)
+    if choices.keys() != {"S7-REMAINDER", "S7-PACKWIDE"}:
+        raise Refusal("The manuscript is missing a required PICK block.")
     filled = COPY.sub(lambda match: values[match[1].strip()], chosen)
     if "{{" in filled:
         raise Refusal("A marker remains after filling the manuscript.")
@@ -253,17 +353,25 @@ def render(text, groups, cells, lead, templates):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Fill day: run the full report's apply step first. After it exits 0, run this "
+               "script with the same bundle. Pass the same pinned X5 JSON on success or "
+               "the pinned X5 stdout refusal line when the tool refuses.",
+    )
     parser.add_argument("--manuscript", type=Path, required=True, help="masked short manuscript")
     parser.add_argument("--bundle", type=Path, required=True, help="checked bytes_fill.py output with --manifest")
     parser.add_argument("--lead-text", type=Path, required=True, help="JSON with N1-FORM and P1-AVAIL text")
+    parser.add_argument("--x5", nargs=2, required=True, metavar=("STDOUT", "SHA256"),
+                        help="digest-pinned x5-packwide stdout (computed JSON or the tool's refusal line)")
     parser.add_argument("--templates", type=Path, default=TEMPLATES, help="authored short-fill TSV")
     parser.add_argument("--out", type=Path, required=True, help="new Markdown path")
     args = parser.parse_args(argv)
     try:
-        filled = render(args.manuscript.read_bytes().decode(), read_branch_inputs(args.bundle),
-                        read_compact(args.bundle), json_record(args.lead_text.read_bytes()),
-                        read_templates(args.templates))
+        groups, slots = read_apply_inputs(args.bundle)
+        packwide = read_packwide(Path(args.x5[0]), args.x5[1])
+        filled = render(args.manuscript.read_bytes().decode(), groups, slots, read_compact(args.bundle),
+                        json_record(args.lead_text.read_bytes()), read_templates(args.templates), packwide)
         # Exclusive creation preserves the source and any pre-existing destination.
         payload = filled.encode()
         stream = args.out.open("xb")
