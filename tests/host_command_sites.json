@@ -1350,6 +1350,18 @@
     "seam": "none"
   },
   {
+    "file": "scripts/pre_issue_support/n1_hardware.py",
+    "locator": "install_environment:9d2be7ac15275504",
+    "command": "pmset",
+    "seam": "Key for canned read-only host probe output passed through the production parser"
+  },
+  {
+    "file": "scripts/pre_issue_support/n1_hardware.py",
+    "locator": "install_soak_hardware.SimulatedHost.run_cmd:9d2be7ac15275504",
+    "command": "pmset",
+    "seam": "Synthetic soak backend dispatch on argv name; returns canned output without spawning a command"
+  },
+  {
     "file": "scripts/rehearse_b5_real.py",
     "locator": "<module>:0110c2c503cb7ee3",
     "command": "pmset",
