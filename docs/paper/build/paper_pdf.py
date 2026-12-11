@@ -61,6 +61,11 @@ REFERENCE = re.compile(
     r"\b(?:" + "|".join(numbered_reference_pattern(kind, pattern) for kind, pattern in IDENTIFIERS.items())
     + r")(?![\w]|\.\d)|(?P<citation>\[\d+(?:\s*[,–—-]\s*\d+)*\])"
 )
+FULL_REPORT_PREFIX = re.compile(r"\bfull report(?:['’]s)?(?:\s*,\s*|\s+)$", re.I)
+REFERENCE_JOIN = re.compile(r"\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+")
+SECTION_HEADING = re.compile(r"^(\d+(?:\.\d+)*)[. ]")
+MASKED_MARKER = re.compile(r"\{\{\s*(?:(?:COPY|PICK):[^{}]*|OR|END)\s*\}\}")
+WORD = re.compile(r"[0-9]+(?:\.[0-9]+)+|[^\W_]+(?:[’'-][^\W_]+)*")
 SCRIPT_CHARACTERS = {
     "Superscript": str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ", "0123456789+−n"),
     "Subscript": str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋ᵢ", "0123456789+−i"),
@@ -321,7 +326,6 @@ def read_source(original, final):
     return document, placeholders, len(numbers), tables
 
 
-
 def stage_image(source, destination, work, env):
     if source.suffix.lower() == ".svg":
         command("rsvg-convert", "--format=pdf", "--output", destination, source, cwd=work, env=env)
@@ -337,7 +341,7 @@ def manuscript_image(source, target, number, figure_dir, paper1):
     if paper1 and not any(path.is_relative_to(root) for root in figures):
         raise BuildError("manuscript image is outside the paper figure directories")
     if not paper1 and not path.is_relative_to(source.parent):
-        raise BuildError("fixture image is outside the source directory")
+        raise BuildError("manuscript image is outside the source directory")
     if figure_dir is not None and (BYTES_FIGURES.get(number) == path.name
                                    or (paper1 and path.stem in BYTES_CAPTION_STEMS)):
         path = figure_dir / path.name
@@ -511,7 +515,7 @@ def partition(document, source, work, figure_dir, final, env, paper1):
         if kind == "Header":
             heading = plain(content[2])
             appendix = re.match(r"^(?:Appendix )?([A-Z](?:\.\d+)*)[. ]", heading)
-            section = re.match(r"^(\d+(?:\.\d+)*)[. ]", heading)
+            section = SECTION_HEADING.match(heading)
             if heading.startswith("Appendix "):
                 part = "supplement"
             if heading == "References":
@@ -676,7 +680,22 @@ def reference_target(kind, number, targets):
     return name
 
 
-def expected_reference_links(tree, targets):
+def reference_spans(text, pattern, short):
+    """Yield local reference matches and, for the rewrite, FILL tokens."""
+    end = 0
+    external = False
+    for match in pattern.finditer(text):
+        if short:
+            gap = text[end:match.start()]
+            external = not FILL_TOKEN.fullmatch(match[0]) and (
+                FULL_REPORT_PREFIX.search(gap) or (external and REFERENCE_JOIN.fullmatch(gap))
+            )
+        end = match.end()
+        if not external:
+            yield match
+
+
+def expected_reference_links(tree, targets, *, short=False):
     counts = Counter()
 
     def require(name):
@@ -698,7 +717,7 @@ def expected_reference_links(tree, targets):
                 if not is_text:
                     walk(child)
                     continue
-                for match in REFERENCE.finditer(child):
+                for match in reference_spans(child, REFERENCE, short):
                     kind, value = reference_match(match)
                     for number in reference_ids(kind, value):
                         require(reference_target(kind, number, targets))
@@ -710,7 +729,7 @@ def expected_reference_links(tree, targets):
     return counts
 
 
-def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revision, no_repo_links):
+def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revision, no_repo_links, *, short=False):
     def link(name, text):
         if targets[name] == owner or single_pdf:
             return [raw(rf"\hyperlink{{{name}}}{{", inline=True), *text, raw("}", inline=True)]
@@ -721,7 +740,7 @@ def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revisi
         result = []
         pos = 0
         spans = re.compile(FILL_TOKEN.pattern + "|" + REFERENCE.pattern)
-        for match in spans.finditer(text):
+        for match in reference_spans(text, spans, short):
             result.extend(words(text[pos:match.start()], in_table=in_table))
             pos = match.end()
             if match[0] in placeholders:
@@ -818,27 +837,28 @@ def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revisi
     return walk(tree)
 
 
+def leaf_text(item):
+    if isinstance(item, list):
+        for child in item:
+            yield from leaf_text(child)
+    elif isinstance(item, dict):
+        kind, content = item["t"], item.get("c")
+        if kind in {"Para", "Plain", "CodeBlock"}:
+            yield plain(item)
+        elif kind == "Header":
+            yield plain(content[2])
+        elif kind == "DefinitionList":
+            for term, definitions in content:
+                yield plain(term)
+                yield from leaf_text(definitions)
+        elif kind == "RawBlock" and content == ["latex", r"\begin{thebibliography}{99}"]:
+            yield "References"
+        else:
+            yield from leaf_text(content)
+
+
 def text_inventory(tree, placeholders):
     """Count authored text blocks after whitespace and script normalization."""
-    def leaf_text(item):
-        if isinstance(item, list):
-            for child in item:
-                yield from leaf_text(child)
-        elif isinstance(item, dict):
-            kind, content = item["t"], item.get("c")
-            if kind in {"Para", "Plain", "CodeBlock"}:
-                yield plain(item)
-            elif kind == "Header":
-                yield plain(content[2])
-            elif kind == "DefinitionList":
-                for term, definitions in content:
-                    yield plain(term)
-                    yield from leaf_text(definitions)
-            elif kind == "RawBlock" and content == ["latex", r"\begin{thebibliography}{99}"]:
-                yield "References"
-            else:
-                yield from leaf_text(content)
-
     def fill_text(match):
         fill_id, description = placeholders[match[0]]
         return f"[FILL: {fill_id}] {description}"
@@ -866,24 +886,37 @@ def source_text_inventory(blocks, placeholders):
     return text_inventory(visible, placeholders)
 
 
-def main_text_word_count(blocks, placeholders):
-    """Count visible words before the references or appendix, excluding title and tables."""
-    count = 0
-    for i, block in enumerate(blocks[1:], 1):
+def short_word_counts(blocks):
+    """Count the abstract and numbered main text before the bibliography."""
+    counts = {"main_text_words": 0, "abstract_words": 0}
+    part = None
+    for block in blocks[1:]:
         if block["t"] == "Header":
             heading = plain(block["c"][2])
-            if heading in {"References", "Appendix"} or heading.startswith("Appendix "):
+            if heading == "References" or heading.startswith("Appendix "):
                 break
-        if block["t"] == "Table":
-            continue
-        if image_block(block):
-            figure_caption = FIGURE_CAPTION.match(plain(block))
-            if figure_caption and following_caption(blocks, i, figure_caption[1]):
+            if heading == "Abstract" and part != "main_text_words":
+                part = "abstract_words"
                 continue
-        for span in elements(block, "Str"):
-            visible = FILL_TOKEN.sub(lambda match: " ".join(placeholders[match[0]]), span)
-            count += len(re.findall(r"[^\W_]+(?:[’'-][^\W_]+)*", visible))
-    return count
+            if SECTION_HEADING.match(heading):
+                part = "main_text_words"
+            elif part == "abstract_words":
+                part = None
+        if part is None or block["t"] == "Table" or image_block(block) or caption(block, FIGURE_CAPTION):
+            continue
+        for string in leaf_text(block):
+            visible = MASKED_MARKER.sub(" ", FILL_TOKEN.sub(" ", string))
+            # Typesetting commands such as \mathrm are not printed words.
+            visible = re.sub(r"\\[A-Za-z]+", " ", visible)
+            counts[part] += len(WORD.findall(visible))
+    return counts
+
+
+MAIN_TEXT_DEFINITION = (
+    "From the first numbered section heading through the line before References. "
+    "Excludes the abstract, table rows, figure captions and appendix. "
+    "Masked markers count as zero words and decimal numbers count as one word."
+)
 
 
 def mark_text_blocks(blocks):
@@ -1040,7 +1073,7 @@ def build(args):
     original = source.read_bytes()
     document, placeholders, refs, source_tables = read_source(original.decode("utf-8"), args.final)
     include_bytes_captions(document, source, args.figure_dir, paper1, final=args.final)
-    main_words = main_text_word_count(document["blocks"], placeholders) if short else None
+    word_counts = short_word_counts(document["blocks"]) if short else {}
     source_text = source_text_inventory(document["blocks"], placeholders)
     repo, revision, default_epoch, dirty = source_revision(source, original)
     epoch = os.environ.get("SOURCE_DATE_EPOCH", default_epoch)
@@ -1078,10 +1111,10 @@ def build(args):
             blocks = parts[owner]
             if not blocks:
                 raise BuildError(f"{owner} has no content")
-            expected_links[name + ".pdf"] = expected_reference_links(blocks, targets)
+            expected_links[name + ".pdf"] = expected_reference_links(blocks, targets, short=short)
             prepared = rewrite(
                 blocks, targets, owner, not split, placeholders,
-                source, repo, revision, args.no_repo_links,
+                source, repo, revision, args.no_repo_links, short=short,
             )
             rendered_text.update(text_inventory(prepared, {}))
             text_markers = mark_text_blocks(prepared)
@@ -1126,7 +1159,7 @@ def build(args):
                   },
                   "pdf_sha256": {name: sha256((work / name).read_bytes()).hexdigest() for name in names}}
         if short:
-            report["main_text_words"] = main_words
+            report.update(word_counts, main_text_definition=MAIN_TEXT_DEFINITION)
         for name in names:
             shutil.copyfile(work / name, args.output_dir / name)
         report_file = args.output_dir / "render-report.json"

@@ -2,23 +2,27 @@
 
 ## Abstract
 
-A synthetic example demonstrates how the renderer includes a printed appendix.
+This abstract has five words.
 
 ## 1. Methods
 
-Table 1 and Figure 1 illustrate the same example. Appendix A gives a cross-check.
+See Section 1, Table 1, Figure 1, and Appendix A.
 
-\[
-y = 2x
-\]
+Compare the full report, Section 1 and Appendix B. Consult the full report's Table 1.
+
+Energy $E_{\mathrm{DC}}$ equals 2.5 units. {{COPY: slot | masked phrase}}
+
+{{PICK: synthetic rule}} Keep this. {{OR}} Keep that. {{END}}
 
 | Input | Output |
 | --- | --- |
-| 1 | 2 |
+| 1 | {{COPY: slot \| masked table value}} |
 
-*Table 1. One computed value.*
+*Table 1. Synthetic value.*
 
-![Figure 1. The synthetic example as a line.](example.svg)
+![Figure 1. The synthetic example as a line.](figures/example.svg)
+
+*Figure 1. A separate figure caption.*
 
 ## References
 

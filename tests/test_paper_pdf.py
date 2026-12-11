@@ -1,6 +1,7 @@
 """Exercise PDF source selection and short-paper routing without a PDF toolchain."""
 
 import json
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -8,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 BUILD = Path(__file__).resolve().parents[1] / "docs/paper/build"
+FIXTURE = Path(__file__).with_name("fixtures") / "paper_pdf/short-fixture.md"
 with patch.object(sys, "path", [str(BUILD), *sys.path]):
     import paper_pdf
 
@@ -99,6 +101,7 @@ class PaperPdfProfileTests(unittest.TestCase):
                 report, rendered = self.render(paper_pdf.SHORT_PAPER.name, layout=layout)
                 self.assertEqual(report["pages"], {"paper1-short.pdf": 1})
                 self.assertEqual(report["main_text_words"], 5)
+                self.assertEqual(report["abstract_words"], 0)
                 self.assertEqual(len(rendered), 1)
                 self.assertEqual(rendered[0]["meta"]["twocolumn"]["c"], layout == "twocolumn")
                 latex = list(paper_pdf.elements(rendered[0]["blocks"], "RawInline"))
@@ -126,20 +129,76 @@ class PaperPdfProfileTests(unittest.TestCase):
         latex = list(paper_pdf.elements(rendered[0]["blocks"], "RawInline"))
         self.assertIn(["latex", r"\href{paper1-supplement.pdf\#paper-appendix-a}{"], latex)
 
-    def test_word_count_excludes_table_cells_and_unprinted_image_alt(self):
+    def test_short_full_report_reference_runs_are_plain_text(self):
+        text = ("Full report, Section 1 and Appendix B. Compare the full report’s Table 1, "
+                "Appendix A, and Table 8. See full report Table 9; see Section 1, "
+                "Table 1, Figure 1 and Appendix A. The full report. See Section 1.")
+        block = paragraph(text)
+        targets = dict.fromkeys(("paper-section-1", "paper-appendix-a", "paper-table-1",
+                                 "paper-figure-1"), "main")
+        expected = dict.fromkeys(targets, 1)
+        expected["paper-section-1"] = 2
+        self.assertEqual(paper_pdf.expected_reference_links(block, targets, short=True), expected)
+        rewritten = paper_pdf.rewrite(block, targets, "main", True, {}, None, None, None, False, short=True)
+        self.assertEqual(paper_pdf.plain(rewritten), text)
+        links = [tex for _, tex in paper_pdf.elements(rewritten, "RawInline") if tex.startswith(r"\hyperlink")]
+        self.assertCountEqual(links, [rf"\hyperlink{{{name}}}{{" for name in targets] +
+                              [r"\hyperlink{paper-section-1}{"])
+        with self.assertRaisesRegex(paper_pdf.BuildError, "paper-appendix-b"):
+            paper_pdf.expected_reference_links(block, targets)
+        with self.assertRaisesRegex(paper_pdf.BuildError, "paper-section-99"):
+            paper_pdf.expected_reference_links(paragraph("See Section 99."), targets, short=True)
+
+    def test_word_counts_use_section_bounds_and_count_printed_words(self):
         image = paper_pdf.node("Image", [["", [], []], inlines("Figure 1. Hidden alternate wording."),
-                                        ["example.svg", ""]])
+                                        ["figures/example.svg", ""]])
         blocks = [
             header(1, "title", "A title"),
             header(2, "abstract", "Abstract"),
-            paragraph("A well-formed example."),
+            paragraph("A well-formed example at 2.5."),
+            header(2, "preface", "Preface"),
+            paragraph("Outside both counts."),
+            header(2, "methods", "1. Methods"),
+            paragraph("About 3.75. {{COPY: key | omitted words}}"),
+            paragraph("{{PICK: choose one}} First. {{OR}} Second. {{END}} JWPaperFill0End"),
             paper_pdf.node("Table", [paragraph("Uncounted table cells")]),
             paper_pdf.node("Para", [image]),
             paragraph("Figure 1. Printed caption."),
-            header(2, "appendix", "Appendix"),
+            paragraph("Table 1. Printed caption."),
+            header(2, "references", "References"),
+            paragraph("Uncounted references."),
+            header(2, "appendix-a", "Appendix A. Check"),
             paragraph("Uncounted appendix paragraph."),
         ]
-        self.assertEqual(paper_pdf.main_text_word_count(blocks, {}), 8)
+        self.assertEqual(paper_pdf.short_word_counts(blocks), {"main_text_words": 10, "abstract_words": 5})
+
+    @unittest.skipUnless(shutil.which("pandoc"), "requires Pandoc to parse the Markdown fixture")
+    def test_fixture_parses_the_manuscript_shapes(self):
+        source = FIXTURE.read_text(encoding="utf-8")
+        document, placeholders, refs, tables = paper_pdf.read_source(source, False)
+        self.assertEqual((placeholders, refs, tables), ({}, 1, 1))
+        blocks = document["blocks"]
+        # Methods heading 2, local pointers 10, full-report pointers 15,
+        # energy sentence 6, branch alternatives 4, table caption 4.
+        self.assertEqual(paper_pdf.short_word_counts(blocks), {"main_text_words": 41, "abstract_words": 5})
+        table, = paper_pdf.elements(blocks, "Table")
+        _, row = paper_pdf.row_inventory(table)
+        self.assertEqual(len(row[1]), 2)
+        self.assertEqual(paper_pdf.plain(row[1][1][4]), "{{COPY: slot | masked table value}}")
+        self.assertIn(r"E_{\mathrm{DC}}", [tex for _, tex in paper_pdf.elements(blocks, "Math")])
+        with patch.object(paper_pdf, "stage_image") as stage:
+            _, parts, targets, _, figures = paper_pdf.partition(
+                document, FIXTURE, self.root, None, False, {}, False,
+            )
+        self.assertEqual(figures, 1)
+        self.assertEqual(stage.call_args.args[0], FIXTURE.parent / "figures/example.svg")
+        self.assertEqual(targets["paper-appendix-a"], "supplement")
+        # The table and figure labels also appear in the captions.
+        self.assertEqual(paper_pdf.expected_reference_links(parts["main"], targets, short=True),
+                         {"paper-section-1": 1, "paper-table-1": 2, "paper-figure-1": 2,
+                          "paper-appendix-a": 1})
+        self.assertIn("{{PICK: synthetic rule}} Keep this. {{OR}} Keep that. {{END}}",
+                      [paper_pdf.plain(block) for block in parts["main"]])
 
     def test_image_resolution_preserves_the_two_source_boundaries(self):
         manuscript_dir = self.root / "manuscript"

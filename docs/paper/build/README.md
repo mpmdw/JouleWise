@@ -35,6 +35,18 @@ PDF metadata uses `SOURCE_DATE_EPOCH`. When unset, the build uses the
 manuscript's Git commit timestamp, or zero for an untracked fixture.
 Repeat builds are byte-identical with the same inputs, epoch and toolchain.
 
+The short manuscript, `docs/paper/paper1/paper1-short.md`, builds as
+`paper1-short.pdf` with its appendix after the bibliography. The
+`--short-paper` flag selects the same profile for a renamed source.
+Numbered pointers introduced by “full report” print as plain text.
+References to the short paper itself link within its PDF.
+
+The build reports the abstract and main-text word counts separately.
+Main text runs from the first numbered section heading through the line
+before References. It excludes the abstract, table rows, figure captions
+and appendix. Masked markers count as zero words and decimal numbers count
+as one word. The build imposes no word limit.
+
 The profiles are generic venue layouts. Supply the approved author line with
 `--author` and the approved subtitle of the standalone supplement with
 `--supplement-title` when available. The default draft makes every manuscript FILL slot
