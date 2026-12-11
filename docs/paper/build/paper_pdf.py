@@ -19,6 +19,7 @@ from check_markdown import _table_defects
 
 BUILD = Path(__file__).resolve().parent
 PAPER = BUILD.parent / "paper1" / "paper1.md"
+SHORT_PAPER = PAPER.with_stem(f"{PAPER.stem}-short")
 # ascii_identifiers: a heading with a Greek letter or a Unicode subscript (Appendix L) gets an ASCII id, so its PDF
 # destination name is plain ASCII and the destination check finds it.
 READER = ("markdown+tex_math_single_backslash+ascii_identifiers-raw_tex-implicit_figures-simple_tables"
@@ -318,6 +319,7 @@ def read_source(original, final):
     if tables != source_tables:
         raise BuildError("Markdown table count differs from parsed table count")
     return document, placeholders, len(numbers), tables
+
 
 
 def stage_image(source, destination, work, env):
@@ -708,9 +710,9 @@ def expected_reference_links(tree, targets):
     return counts
 
 
-def rewrite(tree, targets, owner, layout, placeholders, source, repo, revision, no_repo_links):
+def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revision, no_repo_links):
     def link(name, text):
-        if targets[name] == owner or layout == "arxiv":
+        if targets[name] == owner or single_pdf:
             return [raw(rf"\hyperlink{{{name}}}{{", inline=True), *text, raw("}", inline=True)]
         pdf = "paper1" if targets[name] == "main" else "paper1-supplement"
         return [raw(rf"\href{{{pdf}.pdf\#{name}}}{{", inline=True), *text, raw("}", inline=True)]
@@ -864,6 +866,26 @@ def source_text_inventory(blocks, placeholders):
     return text_inventory(visible, placeholders)
 
 
+def main_text_word_count(blocks, placeholders):
+    """Count visible words before the references or appendix, excluding title and tables."""
+    count = 0
+    for i, block in enumerate(blocks[1:], 1):
+        if block["t"] == "Header":
+            heading = plain(block["c"][2])
+            if heading in {"References", "Appendix"} or heading.startswith("Appendix "):
+                break
+        if block["t"] == "Table":
+            continue
+        if image_block(block):
+            figure_caption = FIGURE_CAPTION.match(plain(block))
+            if figure_caption and following_caption(blocks, i, figure_caption[1]):
+                continue
+        for span in elements(block, "Str"):
+            visible = FILL_TOKEN.sub(lambda match: " ".join(placeholders[match[0]]), span)
+            count += len(re.findall(r"[^\W_]+(?:[’'-][^\W_]+)*", visible))
+    return count
+
+
 def mark_text_blocks(blocks):
     """Put a deferred shipout marker in each visible paragraph and table cell."""
     count = 0
@@ -1004,13 +1026,21 @@ def source_revision(source, original):
 def build(args):
     source = args.source.resolve()
     paper1 = args.paper1 or source.name == PAPER.name
+    short = args.short_paper or source.name == SHORT_PAPER.name
+    if paper1 and short:
+        raise BuildError("the full and short Paper 1 profiles are mutually exclusive")
+    if short and args.figure_dir is not None:
+        raise BuildError("--figure-dir is for the full Paper 1 BYTES assets")
+    name = SHORT_PAPER.stem if short else PAPER.stem
+    split = args.layout == "twocolumn" and not short
     # Invalidate the previous edition before validation. These exact filenames
     # are reserved for the builder in its dedicated output directory.
-    for filename in ("render-report.json", "paper1.pdf", "paper1-supplement.pdf"):
+    for filename in ("render-report.json", f"{name}.pdf", f"{name}-supplement.pdf"):
         (args.output_dir / filename).unlink(missing_ok=True)
     original = source.read_bytes()
     document, placeholders, refs, source_tables = read_source(original.decode("utf-8"), args.final)
     include_bytes_captions(document, source, args.figure_dir, paper1, final=args.final)
+    main_words = main_text_word_count(document["blocks"], placeholders) if short else None
     source_text = source_text_inventory(document["blocks"], placeholders)
     repo, revision, default_epoch, dirty = source_revision(source, original)
     epoch = os.environ.get("SOURCE_DATE_EPOCH", default_epoch)
@@ -1030,14 +1060,13 @@ def build(args):
             raise BuildError("bibliography entry inventory changed during conversion")
 
         two_columns = args.layout == "twocolumn"
-        if two_columns:
-            editions = {"main": "paper1", "supplement": "paper1-supplement"}
-        else:
-            editions = {"main": "paper1"}
-            if parts["supplement"]:
-                parts["main"].extend([raw(r"\clearpage"), *parts["supplement"]])
+        editions = {"main": name}
+        if split:
+            editions["supplement"] = f"{name}-supplement"
+        elif parts["supplement"]:
+            parts["main"].extend([raw(r"\clearpage"), *parts["supplement"]])
         expected_targets = {
-            target: editions[owner if two_columns else "main"] + ".pdf"
+            target: editions[owner if split else "main"] + ".pdf"
             for target, owner in targets.items()
         }
 
@@ -1051,7 +1080,7 @@ def build(args):
                 raise BuildError(f"{owner} has no content")
             expected_links[name + ".pdf"] = expected_reference_links(blocks, targets)
             prepared = rewrite(
-                blocks, targets, owner, args.layout, placeholders,
+                blocks, targets, owner, not split, placeholders,
                 source, repo, revision, args.no_repo_links,
             )
             rendered_text.update(text_inventory(prepared, {}))
@@ -1096,6 +1125,8 @@ def build(args):
                       for tool in ("pandoc", "xelatex")
                   },
                   "pdf_sha256": {name: sha256((work / name).read_bytes()).hexdigest() for name in names}}
+        if short:
+            report["main_text_words"] = main_words
         for name in names:
             shutil.copyfile(work / name, args.output_dir / name)
         report_file = args.output_dir / "render-report.json"
@@ -1111,12 +1142,16 @@ def main(argv=None):
     parser.add_argument("--figure-dir", type=Path, help="directory with reviewed BYTES figure PDFs and .caption.md sidecars")
     parser.add_argument("--author", default="", help="optional author line for the title")
     parser.add_argument("--supplement-title", default="", help="approved subtitle for the standalone supplement")
-    parser.add_argument("--paper1", action="store_true", help="apply the Paper 1 figure requirements to a renamed copy")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--paper1", action="store_true", help="apply the Paper 1 figure requirements to a renamed copy")
+    profile.add_argument("--short-paper", action="store_true", help="build a renamed short manuscript as one PDF")
     parser.add_argument("--no-repo-links", action="store_true", help="print repository-relative link text without URLs")
     parser.add_argument("--final", action="store_true", help="refuse unfilled drafts")
     args = parser.parse_args(argv)
     if args.output_dir is None:
         args.output_dir = BUILD / "out" / args.layout
+        if args.short_paper or args.source.resolve().name == SHORT_PAPER.name:
+            args.output_dir /= "short"
     try:
         build(args)
     except (BuildError, OSError) as exc:
