@@ -20,7 +20,7 @@
   "_local_observation_2026_12_04_ctl_writer_contract": "One local Python 3.13 unittest run on the MacBook Air under utility task policy. Five synthetic tests took 49.879 s. This is a shard scheduling hint.",
   "_hosted_observation_2026_12_05_n1_edge_inputs": "GitHub-hosted Python 3.13 observed 0.008 s for tests.test_n1_edge_inputs in CI run 47515867793, job 145675838863. The measured module weight replaces the temporary exemption.",
   "_hosted_observation_2026_12_10_bytes_fill": "PR #1056 scheduling hint from GitHub Actions run 48726988594 at c744badab (ubuntu-latest, Python 3.13). Job 149787005694 reported MODULE PASS tests.test_bytes_fill tests=1 failures=0 errors=0 skipped=0 seconds=397.570. Replaces the five-run Apple M3 Max local median of 178.819 s.",
-  "_local_observation_2026_12_10_bytes_fill_apply": "PR #1056 scheduling hint. GitHub Actions run 48726988594 job 149787005878 recorded MODULE PASS seconds=0.264 at c744badab for tests.test_bytes_fill_apply. Fix-round branch coverage increased the runtime by over a quarter, so the weight uses the fix-round median of five synthetic-only Python 3.13 process wall times on the Apple M3 Max (0.909, 0.928, 0.906, 0.928, 0.914 s), 0.914 s. Replace with hosted observations of the current tests at the next timing harvest.",
+  "_local_observation_2026_12_11_bytes_fill_apply": "PR #1056 round 2 scheduling hint. The synthetic-only Python 3.13 apply module took 1.220, 1.196, 1.218, 1.218, 1.218 s in five local process wall-time runs on the Apple M3 Max. The 1.218 s median replaces the round-1 weight of 0.914 s. Replace with hosted observations at the next timing harvest.",
   "exclusive_modules": {
     "tests.test_calibration_exits": {
       "seconds": 820.019,
@@ -529,7 +529,7 @@
     "tests.test_bytes_analysis": 9121.794,
     "tests.test_bytes_coverage_map": 2787.918,
     "tests.test_bytes_fill": 397.570,
-    "tests.test_bytes_fill_apply": 0.914,
+    "tests.test_bytes_fill_apply": 1.218,
     "tests.test_bytes_gates": 12.159,
     "tests.test_bytes_h_session": 1601.667,
     "tests.test_bytes_mac_kit": 0.181,

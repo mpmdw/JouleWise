@@ -617,6 +617,26 @@ class FillTests(unittest.TestCase):
                 self.assertTrue(all(cell.value == "overlap" for cell in row.values()))
                 self.assertEqual(tables[1][boundary, model, "pass mean"]["word"].value, "unresolved")
 
+    def test_active_with_only_some_bytes_envelopes_below_omits_the_headline_caveat(self):
+        for below in (1, 2):
+            with self.subTest(below=below):
+                def revise(points, frozen):
+                    set_synthetic_envelopes(points, frozen)
+                    for point in list(moe_points(points, "rails"))[below:]:
+                        point.update(lower=1, upper=2.25)
+                    for point in moe_points(points, "DC input"):
+                        point.update(lower=1, upper=2.25)
+                    for row in frozen["rival_lines"]:
+                        if fill.group(row) == ("rest", *fill.PRIMARY):
+                            row["lines"] = None
+
+                slots, _, _, directions, _ = self.evaluate_case(revise)
+                self.assertEqual(slots["P1-BY-AR-rails"], "`active`")
+                self.assertEqual(sum(cells["bytes"] == fill.Cell("below") for (b, _), cells in directions.items()
+                                     if b == "rails"), below)
+                for slot in ("P1-ABS-PART2", "P1-BY-CONCLUSION"):
+                    self.assertNotIn(TWO_MISSES, slots[slot])
+
     def test_evaluate_missing_point_uses_a4_and_unruled_history_holds(self):
         def revise(points, frozen):
             point = next(moe_points(points, "rails"))
@@ -629,9 +649,30 @@ class FillTests(unittest.TestCase):
         self.assertIn("no active-or-resident answer at the rails", slots["P1-ABS-PART2"])
         self.assertIn("At the rails no active-or-resident answer is printed.", fill.outcome_notes(projected))
         refused = next(p for p in moe_points(projected["model_estimates"], "rails") if p["pass_status"] == "no_pass")
-        refused["passes"].pop()
-        with self.assertRaisesRegex(fill.Hold, "^unruled no-point pass history$"):
-            fill.outcome_notes(projected)
+        model = fill.model_label(refused["model"])
+        reason = refused["passes"][0]["reason"]
+        prefix = f"{model} has no point and no H1 word at the rails: one pass was collected for it, and "
+        suffix = (". Its row in Table 9 carries the status `missing`, which in that table means only that "
+                  "there is no H1 word (deviation BY-LABEL-1).")
+        for pass_id, status, cause in (
+                (1, "unavailable", f"that pass was refused ({reason})"),
+                (1, "missing", "the withheld rows of that pass were missing (flag `bytes.withheld_missing`)"),
+                (2, "unavailable", f"that pass was refused ({reason})")):
+            with self.subTest(pass_id=pass_id, status=status):
+                refused["passes"] = [{"status": status, "pass_id": pass_id, "reason": reason, "withheld_row_count": 0}]
+                self.assertIn(prefix + cause + suffix, fill.outcome_notes(projected).split("\n\n"))
+                twin_output = fill.load_json(self.twin)
+                twin_passes = fill.twin_table8(twin_output)
+                key = ("rails", *fill.PRIMARY, model)
+                twin_passes[key + ("pass mean",)]["pass status"] = "no pass"
+                twin_passes.pop(key + (f"pass {3 - pass_id}",), None)
+                twin_passes[key + (f"pass {pass_id}",)] = {"status": status, "reason": reason}
+                self.assertIn(prefix + cause + suffix, fill.reader_outcome_notes(twin_output, twin_passes))
+        for history in ([], [{"pass_id": 1, "status": "computed"}]):
+            with self.subTest(history=history):
+                refused["passes"] = history
+                with self.assertRaisesRegex(fill.Hold, re.escape(f"unruled no-point pass history for {model} at rails")):
+                    fill.outcome_notes(projected)
 
     def test_evaluate_two_missing_points_join_a4_with_and(self):
         def revise(points, frozen):

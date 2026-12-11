@@ -22,6 +22,8 @@ from scripts import bytes_fill as fill
 BRANCH = re.compile(r"\*\*\[(END )?BRANCH ([\w.]+)(?: — [^\]]+)?\]\*\*")
 INDEX_ROW = re.compile(r"^\| `([^`]+)` \| .* \| ([^|]+) \|$", re.M)
 TWIN_PIN = "`⟨sha⟩…`"
+SINGLE_PASS_ALTERNATIVE = ("⟨that pass was refused (⟨reason⟩) | the withheld rows of that pass were missing "
+                           "(flag `bytes.withheld_missing`)⟩")
 WORDS = dict(zip(("W1", "W2", "W3", "W4", "W5"), ("bytes", "resident", "time", "unresolved", "neither")))
 ANSWERS = {"A1": "active", "A2": "resident", "A3": "mixed", "A4": "missing"}
 # Section 6.5's Active or resident paragraph and the AWb boundary labels.
@@ -58,19 +60,23 @@ class Selection:
 def parse_branches(text):
     root = Branch("", 0, 0, len(text), len(text))
     stack = [root]
+    seen = set()
     for token in BRANCH.finditer(text):
         close, name = token.groups()
         if close:
             if stack[-1].name != name:
-                raise Refusal("The manuscript has an unpaired branch marker.")
+                raise Refusal(f"The manuscript has an unpaired end marker for branch {name}.")
             branch = stack.pop()
             branch.body_end, branch.end = token.span()
         else:
+            if name in seen:
+                raise Refusal(f"The manuscript repeats branch {name}.")
+            seen.add(name)
             branch = Branch(name, *token.span())
             stack[-1].children.append(branch)
             stack.append(branch)
     if len(stack) != 1:
-        raise Refusal("The manuscript has an unpaired branch marker.")
+        raise Refusal(f"The manuscript has an unpaired start marker for branch {stack[-1].name}.")
     return root
 
 
@@ -154,16 +160,16 @@ def verify_index(manuscript, text, pinned, slots):
     matches = list(index.markers(text))
     rows = dict(INDEX_ROW.findall(pinned))
     counts = Counter(match[1].strip() for match in matches)
-    if counts.keys() - rows.keys():
-        raise Refusal("The manuscript has an unknown fill marker.")
+    if unknown := counts.keys() - rows.keys():
+        raise Refusal(f"The manuscript has an unknown fill marker: {', '.join(sorted(unknown))}.")
     for name in slots.keys() | fill.LEAD_FILLED:
         if not counts[name]:
-            raise Refusal("A bundle slot has no manuscript marker.")
+            raise Refusal(f"Bundle slot {name} has no manuscript marker.")
         where = rows.get(name, "")
         if counts[name] > len(re.findall(r":\d+(?=,| |$)", where)) + sum(
             int(n) for n in re.findall(r"\(\+(\d+)\)", where)
         ):
-            raise Refusal("A bundle slot exceeds its indexed marker count.")
+            raise Refusal(f"Bundle slot {name} exceeds its indexed marker count.")
     # The generator reads Markdown in universal-newline mode. Apply edits to
     # the original text so even a CRLF manuscript retains its untouched bytes.
     if regenerate(manuscript, text.replace("\r\n", "\n").replace("\r", "\n")) != pinned:
@@ -184,8 +190,14 @@ def missing_passes(point):
     passes = {p["pass_id"]: p for p in point["passes"]}
     missing = [i for i, p in sorted(passes.items()) if p["status"] == "missing"]
     values = {"Model": point["model"], "boundary": where}
+    if len(passes) == 1:
+        issued, = passes.values()
+        if issued["status"] in ("missing", "unavailable"):
+            cause = ("the withheld rows of that pass were missing (flag `bytes.withheld_missing`)"
+                     if issued["status"] == "missing" else f"that pass was refused ({issued['reason']})")
+            return "W6d", Selection(values | {SINGLE_PASS_ALTERNATIVE: cause})
     if len(passes) != 2:
-        raise Refusal("A missing-pass branch lacks its issued pass history.")
+        raise Refusal(f"Unruled no-point pass history for {point['model']} at {where} (branch 6.5.W6).")
     if len(missing) == 2:
         a, b = missing
         return "W6a", Selection(values | {"n₁": str(passes[a]["withheld_row_count"]),
@@ -201,8 +213,8 @@ def missing_passes(point):
 
 
 def selections(slots, context):
-    rules = {name: [] for name in ("T9", *WORDS, "W6a", "W6b", "W6c", *ANSWERS,
-                                    "A1b", "AWb", "F1", "H1", "H2", "H3", "H4", "P1")}
+    rules = {name: [] for name in ("T9", *WORDS, "W6a", "W6b", "W6c", "W6d", *ANSWERS,
+                                    "A1b", "AWb", "F1", "H1", "H2", "H3", "H4", "P1", "P1b")}
     if context["any_missing"]:
         rules["T9"].append(Selection())
     for boundary in fill.BOUNDARIES:
@@ -220,6 +232,9 @@ def selections(slots, context):
                 if group["answer"] != answer:
                     continue
                 if branch == "A4":
+                    if not group["missing_moe"]:
+                        raise Refusal(f"Cannot fill branch 6.5.A4 for {boundary}: moe.json says 'missing', "
+                                      "but all three primary MoE models have a point.")
                     rules[branch].append(Selection({"boundary": where,
                         "each MoE model without a point, with its reason": fill.english_list(group["missing_moe"])}))
                 else:
@@ -253,29 +268,32 @@ def selections(slots, context):
             "issued reason: fewer than two residual degrees of freedom, or the analysis error returned for the fit":
             record["reason"]}))
     if one := {b: rows for b, rows in slots["P1-BY-ONEPASS"].items() if rows}:
-        rules["P1"].append(Selection({"P1-BY-ONEPASS": listing(one),
-                                      "P1-BY-H2-TWOPASS": listing(slots["P1-BY-H2-TWOPASS"])}))
+        values = {"P1-BY-ONEPASS": listing(one)}
+        if sensitivity := slots["P1-BY-H2-TWOPASS"]:
+            rules["P1"].append(Selection(values | {"P1-BY-H2-TWOPASS": listing(sensitivity)}))
+        else:
+            rules["P1b"].append(Selection(values))
     return {"9.B": [Selection()], **{"6.5." + name: specs for name, specs in rules.items()}}
 
 
 def checked_lead_inputs(args):
     payloads = {}
 
-    def checked(path, expected):
+    def checked(path, expected, marker):
         raw = fill.read_file(Path(path))
         if sha256(raw).hexdigest() != expected:
-            raise Refusal("A lead input does not match its supplied digest.")
+            raise Refusal(f"Lead input for {marker} does not match its supplied digest.")
         return raw
 
     if args.x5:
-        rows = json.loads(checked(*args.x5))["boundaries"]
+        rows = json.loads(checked(*args.x5, "P1-BY-X5-AR-rails, P1-BY-X5-AR-dc, P1-BY-X5-AR-rest"))["boundaries"]
         answers = {row["boundary"]: row["answer"]["packwide"] for row in rows}
         if len(rows) != len(answers) or answers.keys() != fill.BOUNDARIES.keys():
-            raise Refusal("The lead X5 input does not cover the registered boundaries.")
+            raise Refusal("Lead slots P1-BY-X5-AR-rails, P1-BY-X5-AR-dc and P1-BY-X5-AR-rest require one answer per boundary.")
         for boundary, short in fill.BOUNDARIES.items():
             answer = answers[boundary]
             if answer not in ("active", "resident", "mixed", "missing", "no answer"):
-                raise Refusal("The lead X5 input has an unknown answer label.")
+                raise Refusal(f"Lead slot P1-BY-X5-AR-{short} has an unknown answer label.")
             payloads[f"P1-BY-X5-AR-{short}"] = ("no answer" if answer in ("missing", "no answer")
                                                else f"`{answer}`")
     for key, (basename, alt) in FIGURES.items():
@@ -283,15 +301,16 @@ def checked_lead_inputs(args):
         if not supplied:
             continue
         image, image_sha, caption_sha = supplied
+        marker = f"P1-BY-FIG-{key.upper()}"
         path = Path(image)
         if path.name != basename:
-            raise Refusal("A lead figure has the wrong registered filename.")
-        if not checked(path, image_sha) or not checked(path.with_suffix(".caption.md"), caption_sha).decode().strip():
-            raise Refusal("A lead figure or caption is empty.")
+            raise Refusal(f"Lead figure {marker} has the wrong registered filename.")
+        if not checked(path, image_sha, marker) or not checked(path.with_suffix(".caption.md"), caption_sha, marker).decode().strip():
+            raise Refusal(f"Lead figure {marker} or its caption is empty.")
         dest = os.path.relpath(path.resolve(), args.out_manuscript.resolve().parent)
         if any(ch in dest for ch in "\n\r<>"):
-            raise Refusal("A lead figure path cannot be rendered as Markdown.")
-        payloads[f"P1-BY-FIG-{key.upper()}"] = f"![{alt}](<{dest}>)" if " " in dest else f"![{alt}]({dest})"
+            raise Refusal(f"Lead figure {marker} has a path that cannot be rendered as Markdown.")
+        payloads[marker] = f"![{alt}](<{dest}>)" if " " in dest else f"![{alt}]({dest})"
     return payloads
 
 
@@ -377,7 +396,7 @@ def render_manuscript(text, slots, lead, context):
     root = parse_branches(text)
     legacy_pin = list(re.finditer(re.escape(TWIN_PIN), text))
     if len(legacy_pin) > 1:
-        raise Refusal("The manuscript repeats the corrected comparer marker.")
+        raise Refusal("The manuscript repeats the corrected comparer marker for P1-BY-TWIN.")
     payloads = manuscript_payloads(slots, bool(legacy_pin)) | lead
     applied = Counter()
     family_note = context["family_note"]
@@ -386,12 +405,12 @@ def render_manuscript(text, slots, lead, context):
     def resolve(branch, parent=None):
         if branch.name == "6.5.A1b":
             if parent is None:
-                raise Refusal("The nested BYTES branch lacks its parent.")
+                raise Refusal("Branch 6.5.A1b lacks its parent 6.5.A1.")
             specs = [Selection()] if parent.both else []
         elif branch.name in rules:
             specs = rules[branch.name]
         else:
-            raise Refusal("The manuscript has an unknown branch marker.")
+            raise Refusal(f"The manuscript has an unknown branch marker: {branch.name}.")
         copies = []
         for selected in specs:
             copies.append(selected.prefix + within(branch, selected))
@@ -428,7 +447,7 @@ def render_manuscript(text, slots, lead, context):
                         edits.append((*match.span(), values.get(name, payloads.get(name))))
                         applied[name] += 1
                     elif not (isinstance(slots[name], str) and slots[name].startswith("HOLD ")):
-                        raise Refusal("A structured fill marker is outside its branch context.")
+                        raise Refusal(f"Structured fill marker {name} is outside its branch context.")
             for key, value in values.items():
                 if key.startswith("P1-"):
                     continue
@@ -441,7 +460,10 @@ def render_manuscript(text, slots, lead, context):
         if branch is root and h1_note:
             at = h1_words_end(text)
             edits.append((at, at, " " + h1_note))
-        return splice(text, edits, start, end)
+        rendered = splice(text, edits, start, end)
+        if selected is not None and "⟨" in rendered:
+            raise Refusal(f"Branch {branch.name} has an unresolved placeholder.")
+        return rendered
 
     # Census the input tree separately. Repeated selected copies do not change
     # the structural count, and a nested branch counts even when its parent drops.
@@ -450,22 +472,23 @@ def render_manuscript(text, slots, lead, context):
         for child in branch.children:
             if child.name == "6.5.A1b":
                 if branch.name != "6.5.A1":
-                    raise Refusal("The nested BYTES branch lacks its parent.")
+                    raise Refusal("Branch 6.5.A1b lacks its parent 6.5.A1.")
             elif child.name not in rules:
-                raise Refusal("The manuscript has an unknown branch marker.")
+                raise Refusal(f"The manuscript has an unknown branch marker: {child.name}.")
             total += 1 + count(child)
         return total
 
     branch_count = count(root)
     result = within(root)
     verify_preservation(text, result, h1_note)
-    if BRANCH.search(result):
-        raise Refusal("A branch marker survived manuscript application.")
+    if marker := BRANCH.search(result):
+        raise Refusal(f"A marker for branch {marker[2]} survived manuscript application.")
     pending = Counter(m[1].strip() for m in index.markers(result))
-    if (pending.keys() & (slots.keys() | lead.keys())) - {
+    surviving = (pending.keys() & (slots.keys() | lead.keys())) - {
         name for name, value in slots.items() if isinstance(value, str) and value.startswith("HOLD ")
-    }:
-        raise Refusal("A checked fill marker survived manuscript application.")
+    }
+    if surviving:
+        raise Refusal(f"Checked fill markers survived manuscript application: {', '.join(sorted(surviving))}.")
     report = {
         "slots_applied": dict(sorted(applied.items())),
         "slots_held": sorted(name for name in pending if name in slots),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -125,7 +126,15 @@ BY_AGREE_2 = (
 
 
 class Hold(Exception):
-    """An input or output gate failed. Messages contain gate names only."""
+    """An input or output gate failed with a result-free diagnostic."""
+
+
+@contextmanager
+def slot_sources(*markers):
+    try:
+        yield
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
+        raise Hold(f"paper slot sources for {', '.join(markers)}") from None
 
 
 def digest(path):
@@ -838,7 +847,7 @@ def reader_cell_bar(table, key, name, row, model_rows):
     if table == 9:
         if name.endswith(" ln ratio"):
             return 5e-5  # §14
-        return 0.01 * (row["measured upper"] - row["measured lower"]) / 2
+        return 0.01 * (row["measured upper"] - row["measured lower"]) / 2  # BYTES Addendum 8: 1% of half-width.
     if table == 10:
         if name == "r":
             return 5e-10  # §14
@@ -850,11 +859,13 @@ def reader_cell_bar(table, key, name, row, model_rows):
             return 0.01 * half  # §12
         if key[-2] == "tier deviation" and row["status"] == "computed":
             if name in ("prediction half-width", "measured half-width"):
-                return 0.01 * row[name]
+                return 0.01 * row[name]  # BYTES Addendum 8: 1% of the cell half-width.
+            # BYTES Addendum 8: 1% of the combined half-width.
             return 0.01 * (row["prediction half-width"] + row["measured half-width"])
         if key[-2] == "leave-one-out (description)":
+            # BYTES Addendum 8: 1% of the observed model’s pass-mean half-width.
             return 0.01 * model_rows[(*key[:3], key[-1], "pass mean")]["P̄ half-width"]
-    return 0.0
+    return 0.0  # Fields without a numerical bar require exact agreement.
 
 
 def reader_cell_text(table, name, value, row):
@@ -951,6 +962,7 @@ def reader_check(tables, misses, output, analysis, slots, provenance, notes):
                     report["diagnostic_compared"] += 1
                     report["diagnostic_differing"] += not equal
                     sign_matches = (cell.value > 0, cell.value < 0) == (other > 0, other < 0)
+                    # DIFFICULTY rev 2.3: 1e-6 relative for a cell without a half-width.
                     within = sign_matches and math.isclose(cell.value, other, rel_tol=1e-6, abs_tol=0)
                 else:
                     within = numeric and abs(cell.value - other) <= reader_cell_bar(
@@ -959,6 +971,7 @@ def reader_check(tables, misses, output, analysis, slots, provenance, notes):
                 # twin within the registered bar can straddle a rounding edge.
                 if within:
                     values[name] = cell.value
+                # BYTES §14 and Addendum 8.5 compare the two printed significant figures.
                 if name == "VIF" and cell.value is not None and other is not None:
                     equal = format(cell.value, ".2g") == format(other, ".2g")
                 checks[name] = (cell, equal, within)
@@ -1083,6 +1096,7 @@ def outcome_notes(analysis):
     """RL-201 §2.1–2.3 template branches selected by recorded statuses."""
     notes = []
     incomplete = incomplete_h1(analysis)
+    # The no-real-model clause asserts no instance across all four basis-and-selection groups.
     any_no_pass = any(p["role"] == "heldout" and p["pass_status"] == "no_pass"
                       for p in analysis["model_estimates"])
     wrote_w6 = False
@@ -1112,8 +1126,15 @@ def outcome_notes(analysis):
                          f"pass 2: {pass_cause(point, 2)}). The model is not labelled `missing`. Its row in Table 9 "
                          "carries the status `missing`, which in that table means only that there is no H1 word "
                          "(deviation BY-LABEL-1).")
+        elif len(point["passes"]) == 1 and point["passes"][0]["status"] in ("missing", "unavailable"):
+            issued, = point["passes"]
+            cause = ("the withheld rows of that pass were missing (flag `bytes.withheld_missing`)"
+                     if issued["status"] == "missing" else f"that pass was refused ({issued['reason']})")
+            notes.append(prefix + f"one pass was collected for it, and {cause}. Its row in Table 9 carries the "
+                         "status `missing`, which in that table means only that there is no H1 word "
+                         "(deviation BY-LABEL-1).")
         else:
-            raise Hold("unruled no-point pass history")
+            raise Hold(f"unruled no-point pass history for {model} at {boundary}")
     if wrote_w6:
         notes.append(f"The registered family size, {analysis['analysis_record']['H1_checks']} checks per boundary, is unchanged.")
     elif not any_no_pass:
@@ -1149,9 +1170,19 @@ def reader_outcome_notes(output, passes):
         for b, basis, selection, model in sorted(no_pass):
             if (b, basis, selection) != (boundary, "gross primary", "primary"):
                 continue
-            first = passes[b, basis, selection, model, "pass 1"]
-            second = passes[b, basis, selection, model, "pass 2"]
+            first = passes.get((b, basis, selection, model, "pass 1"))
+            second = passes.get((b, basis, selection, model, "pass 2"))
             prefix = "{} has no point and no H1 word {}: ".format(model, locations[b])
+            if first is None or second is None:
+                issued = first if second is None else second
+                if issued is None or issued["status"] not in ("unavailable", "missing"):
+                    raise Hold(f"unruled no-point pass history for {model} at {boundary}")
+                cause = ("that pass was refused ({})".format(issued["reason"]) if issued["status"] == "unavailable"
+                         else "the withheld rows of that pass were missing (flag `bytes.withheld_missing`)")
+                notes.append(prefix + ("one pass was collected for it, and {}. Its row in Table 9 carries the "
+                             "status `missing`, which in that table means only that there is no H1 word "
+                             "(deviation BY-LABEL-1).").format(cause))
+                continue
             withheld = [row["status"] == "missing" for row in (first, second)]
             if all(withheld):
                 notes.append(prefix + ("the withheld rows of both of its passes were missing "
@@ -1329,7 +1360,7 @@ def primary_fit_ranges(gross):
     for boundary, models in gross.items():
         fit_points = [p for p in models.values() if p["role"] == "fit"]
         if len(fit_points) != 3:
-            raise Hold("fit-range records")
+            raise Hold("paper slot sources for P1-BY-FITRANGE: fit-range records")
         complete = all(p["status"] == "computed" for p in fit_points)
         limits = {key: (min(p[key] for p in fit_points), max(p[key] for p in fit_points))
                   for key in HYPOTHESES} if complete else {}
@@ -1352,92 +1383,98 @@ def primary_fit_ranges(gross):
 
 def result_slots(analysis, tables, printed, misses):
     slots = dict(zip(TABLE_IDS, printed))
-    incomplete = incomplete_h1(analysis)
-    slots[AR_MISSES] = {
-        boundary: FIT_INCOMPLETE if boundary in incomplete else "; ".join(
-            f"{model}: {primary_miss_text(row)}" for (b, model), row in sorted(misses.items()) if b == boundary)
-        for boundary in BOUNDARIES
-    }
-    gross = {b: {} for b in BOUNDARIES}
-    for point in analysis["model_estimates"]:
-        if (point["basis"], point["selection"]) == PRIMARY:
-            gross[point["boundary"]][model_label(point["model"])] = point
-    slots["P1-BY-FITRANGE"] = primary_fit_ranges(gross)
-    words = {}
-    log_ratios = {}
-    for boundary, short in BOUNDARIES.items():
-        selected = {model: row for (b, model, line), row in sorted(tables[1].items())
-                    if b == boundary and line == "pass mean" and "word" in row}
-        words[boundary] = {m: row["word"].value for m, row in selected.items()}
-        if boundary in incomplete:
-            slots[f"P1-BY-H1-WORDS-{short}"] = slots[f"P1-BY-H1-OTHER6-{short}"] = FIT_INCOMPLETE
-            continue
-        slots[f"P1-BY-H1-WORDS-{short}"] = "; ".join(f"{m}: {word_text(word)}" for m, word in words[boundary].items())
-        counts = Counter(word for m, word in words[boundary].items() if m != MODEL_MARK + "†")
-        tot = Counter(words[boundary].values())
-        order = sorted(tot, key=word_text)
-        slots[f"P1-BY-H1-OTHER6-{short}"] = ", ".join(f"{word_text(w)} {counts[w]}" for w in order) + (
-            " (over all seven: " + ", ".join(str(tot[w]) for w in order) + ")")
-        log_ratios[boundary] = {m: ", ".join(
-            f"{term}: {render_cell(row, f'{term} ln ratio')}" for term in HYPOTHESES.values())
-            for m, row in selected.items() if "b ln ratio" in row}
-    slots["P1-BY-LOGR"] = log_ratios
+    with slot_sources(AR_MISSES):
+        incomplete = incomplete_h1(analysis)
+        slots[AR_MISSES] = {
+            boundary: FIT_INCOMPLETE if boundary in incomplete else "; ".join(
+                f"{model}: {primary_miss_text(row)}" for (b, model), row in sorted(misses.items()) if b == boundary)
+            for boundary in BOUNDARIES
+        }
+    with slot_sources("P1-BY-FITRANGE"):
+        gross = {b: {} for b in BOUNDARIES}
+        for point in analysis["model_estimates"]:
+            if (point["basis"], point["selection"]) == PRIMARY:
+                gross[point["boundary"]][model_label(point["model"])] = point
+        slots["P1-BY-FITRANGE"] = primary_fit_ranges(gross)
+    with slot_sources("P1-BY-H1-WORDS", "P1-BY-H1-OTHER6", "P1-BY-LOGR"):
+        words = {}
+        log_ratios = {}
+        for boundary, short in BOUNDARIES.items():
+            selected = {model: row for (b, model, line), row in sorted(tables[1].items())
+                        if b == boundary and line == "pass mean" and "word" in row}
+            words[boundary] = {m: row["word"].value for m, row in selected.items()}
+            if boundary in incomplete:
+                slots[f"P1-BY-H1-WORDS-{short}"] = slots[f"P1-BY-H1-OTHER6-{short}"] = FIT_INCOMPLETE
+                continue
+            slots[f"P1-BY-H1-WORDS-{short}"] = "; ".join(f"{m}: {word_text(word)}" for m, word in words[boundary].items())
+            counts = Counter(word for m, word in words[boundary].items() if m != MODEL_MARK + "†")
+            tot = Counter(words[boundary].values())
+            order = sorted(tot, key=word_text)
+            slots[f"P1-BY-H1-OTHER6-{short}"] = ", ".join(f"{word_text(w)} {counts[w]}" for w in order) + (
+                " (over all seven: " + ", ".join(str(tot[w]) for w in order) + ")")
+            log_ratios[boundary] = {m: ", ".join(
+                f"{term}: {render_cell(row, f'{term} ln ratio')}" for term in HYPOTHESES.values())
+                for m, row in selected.items() if "b ln ratio" in row}
+        slots["P1-BY-LOGR"] = log_ratios
 
-    primary_h2 = {r["boundary"]: r for r in analysis["h2"]
-                  if (r["basis"], r["selection"]) == PRIMARY and r["analysis"] == "primary"}
-    moe = {r["boundary"]: r for r in analysis["moe"] if (r["basis"], r["selection"]) == PRIMARY}
-    for boundary, short in BOUNDARIES.items():
-        slots[f"P1-BY-AR-{short}"] = active_resident_text(moe[boundary], gross[boundary])
-        if boundary == "rest":
-            continue
-        row = tables[2].get((boundary, *PRIMARY, "primary", "resident_extended", "ε"))
-        epsilon = interval_text(row) + " J/GB" if row else "unavailable"
-        if row and boundary == "DC input":
-            alternative = (f"[{row['offset lower'].text()}, {row['offset upper'].text()}] J/GB"
-                           if "offset lower" in row else "unavailable")
-            epsilon += " (label-offset alternative " + alternative + ")"
-        slots[f"P1-BY-H2-EPS-{short}"] = epsilon
-    slots["P1-BY-H1-TABLE"] += "\n\n" + answer_table(
-        (boundary, "—", FIT_INCOMPLETE) if boundary in incomplete else (boundary, slots[f"P1-BY-AR-{short}"], "—")
-        for boundary, short in BOUNDARIES.items())
+    with slot_sources("P1-BY-AR", "P1-BY-H1-TABLE", "P1-BY-H2"):
+        primary_h2 = {r["boundary"]: r for r in analysis["h2"]
+                      if (r["basis"], r["selection"]) == PRIMARY and r["analysis"] == "primary"}
+        moe = {r["boundary"]: r for r in analysis["moe"] if (r["basis"], r["selection"]) == PRIMARY}
+        for boundary, short in BOUNDARIES.items():
+            slots[f"P1-BY-AR-{short}"] = active_resident_text(moe[boundary], gross[boundary])
+            if boundary == "rest":
+                continue
+            row = tables[2].get((boundary, *PRIMARY, "primary", "resident_extended", "ε"))
+            epsilon = interval_text(row) + " J/GB" if row else "unavailable"
+            if row and boundary == "DC input":
+                alternative = (f"[{row['offset lower'].text()}, {row['offset upper'].text()}] J/GB"
+                               if "offset lower" in row else "unavailable")
+                epsilon += " (label-offset alternative " + alternative + ")"
+            slots[f"P1-BY-H2-EPS-{short}"] = epsilon
+        slots["P1-BY-H1-TABLE"] += "\n\n" + answer_table(
+            (boundary, "—", FIT_INCOMPLETE) if boundary in incomplete else (boundary, slots[f"P1-BY-AR-{short}"], "—")
+            for boundary, short in BOUNDARIES.items())
 
-    slots["P1-BY-H2-REG"] = {b: fit_words(r["resident_adds_nothing"]) for b, r in primary_h2.items()}
-    slots["P1-BY-H2-ALT"] = {b: fit_words(r["resident_adds_nothing_offset"]) for b, r in primary_h2.items()
-                             if "resident_adds_nothing_offset" in r}
-    slots["P1-BY-H2-BOUNDARY"] = {
-        word: [b for b, result in slots["P1-BY-H2-REG"].items() if word == result]
-        for word in (fit_words(True), fit_words(False))}
-    slots["P1-BY-H2-RHO"] = {b: interval_text(row) + " J/GB" for b in BOUNDARIES
-                             if (row := tables[2].get((b, *PRIMARY, "primary", "resident_extended", "ρ")))}
-    slots["P1-BY-H2-RHO-ALT"] = alternatives = {}
-    for boundary in ("DC input", "rest"):
-        key = (boundary, *PRIMARY, "primary", "resident_extended")
-        fit = tables[2][*key, "fit"]
-        row = tables[2].get((*key, "ρ"))
-        if row and "offset lower" in row:
-            decision = fit["offset ρ decision"].value
-            alternatives[boundary] = (f"Label-offset ρ = {interval_text(row, lower='offset lower', upper='offset upper')} "
-                                      f"J/GB. {decision[0].upper() + decision[1:]}.")
-        else:
-            reason = row["label-offset status"].value if row else fit["reason"].value
-            alternatives[boundary] = f"Label-offset alternative unavailable ({reason})."
-    slots["P1-BY-H2-REFUSED"] = [
-        {"boundary": b, "basis": basis, "selection": sel, "analysis": line, "fit": fit, "reason": row["reason"].value}
-        for (b, basis, sel, line, fit, term), row in sorted(tables[2].items())
-        if term == "fit" and row["status"].value == "refused"]
-    slots["P1-BY-H2-TWOPASS"] = [
-        {"boundary": b, "basis": basis, "selection": sel, "line": "sensitivity: models with two computed passes only",
-         "n": row["n"], "intervals emitted": len(row["sensitivity_intervals"]),
-         "divisor": row["k"], "table": "Table 10"}
-        for row in sorted(analysis["h2"], key=group) if row["analysis"] == "two_pass_sensitivity" and row["n"]
-        for b, basis, sel in [group(row)]]
-    slots["P1-BY-ONEPASS"] = {
-        b: {m: {f"pass {i}": pass_cause(point, i) for i in (1, 2)} for m, point in models.items()
-            if point["pass_status"] == "one_pass"} for b, models in gross.items()
-    }
+        slots["P1-BY-H2-REG"] = {b: fit_words(r["resident_adds_nothing"]) for b, r in primary_h2.items()}
+        slots["P1-BY-H2-ALT"] = {b: fit_words(r["resident_adds_nothing_offset"]) for b, r in primary_h2.items()
+                                 if "resident_adds_nothing_offset" in r}
+        slots["P1-BY-H2-BOUNDARY"] = {
+            word: [b for b, result in slots["P1-BY-H2-REG"].items() if word == result]
+            for word in (fit_words(True), fit_words(False))}
+        slots["P1-BY-H2-RHO"] = {b: interval_text(row) + " J/GB" for b in BOUNDARIES
+                                 if (row := tables[2].get((b, *PRIMARY, "primary", "resident_extended", "ρ")))}
+        slots["P1-BY-H2-RHO-ALT"] = alternatives = {}
+        for boundary in ("DC input", "rest"):
+            key = (boundary, *PRIMARY, "primary", "resident_extended")
+            fit = tables[2][*key, "fit"]
+            row = tables[2].get((*key, "ρ"))
+            if row and "offset lower" in row:
+                decision = fit["offset ρ decision"].value
+                alternatives[boundary] = (f"Label-offset ρ = {interval_text(row, lower='offset lower', upper='offset upper')} "
+                                          f"J/GB. {decision[0].upper() + decision[1:]}.")
+            else:
+                reason = row["label-offset status"].value if row else fit["reason"].value
+                alternatives[boundary] = f"Label-offset alternative unavailable ({reason})."
+        slots["P1-BY-H2-REFUSED"] = [
+            {"boundary": b, "basis": basis, "selection": sel, "analysis": line, "fit": fit, "reason": row["reason"].value}
+            for (b, basis, sel, line, fit, term), row in sorted(tables[2].items())
+            if term == "fit" and row["status"].value == "refused"]
+        slots["P1-BY-H2-TWOPASS"] = [
+            {"boundary": b, "basis": basis, "selection": sel, "line": "sensitivity: models with two computed passes only",
+             "n": row["n"], "intervals emitted": len(row["sensitivity_intervals"]),
+             "divisor": row["k"], "table": "Table 10"}
+            for row in sorted(analysis["h2"], key=group) if row["analysis"] == "two_pass_sensitivity" and row["n"]
+            for b, basis, sel in [group(row)]]
+    with slot_sources("P1-BY-ONEPASS"):
+        slots["P1-BY-ONEPASS"] = {
+            b: {m: {f"pass {i}": pass_cause(point, i) for i in (1, 2)} for m, point in models.items()
+                if point["pass_status"] == "one_pass"} for b, models in gross.items()
+        }
     slots["P1-BY-SESSIONS"] = SESSIONS_HOLD
     for slot, conclusion in (("P1-ABS-PART2", False), ("P1-BY-CONCLUSION", True)):
-        slots[slot] = primary_headline(words, gross, moe, misses, tables[1], slots, conclusion=conclusion)
+        with slot_sources(slot):
+            slots[slot] = primary_headline(words, gross, moe, misses, tables[1], slots, conclusion=conclusion)
     return slots
 
 
@@ -1694,9 +1731,11 @@ def reader_provenance(output, release, analysis, predictions):
             for number, (term, twin_key) in enumerate((("intercept", "a"), ("slope", "s"))):
                 first = committed["line"][number]
                 second = independent["central"][twin_key]
+                # Half a unit of the sixth printed decimal of the committed coefficient.
                 spec[term] = unsigned_zero(f"{first:.6f}") if abs(first - second) <= 0.0000005 else None
                 corners = [corner[number] for corner in committed["corners"]]
                 twin_corners = [corner[twin_key] for corner in independent["corners"]]
+                # Half a unit of the sixth printed decimal of each committed range endpoint.
                 spec[term + " range"] = [unsigned_zero(f"{fn(corners):.6f}") if abs(fn(corners) - fn(twin_corners)) <= 0.0000005
                                         else None for fn in (min, max)]
             result[symbol] = spec
@@ -1919,17 +1958,16 @@ def main(argv=None):
         # Integrity is distinct from agreement. A trusted twin can still differ
         # above the registered bar from the trusted analysis.
         release, predictions, attempts, twin_raw = load_bound_release(args, analysis)
-        try:
-            slots = result_slots(analysis, tables, printed, misses)
+        slots = result_slots(analysis, tables, printed, misses)
+        with slot_sources("P1-BY-LINES", "P1-BY-COMMIT", "P1-BY-TWIN"):
             slots.update(release_slots(release, analysis, predictions, attempts))
-            try:
-                indexed = read_file(args.fill_index)
-            except (OSError, ValueError):
-                raise Hold("fill index") from None
-            verify_fill_index(args.fill_index, slots, args.fill_index_sha, raw=indexed)
+        try:
+            indexed = read_file(args.fill_index)
+        except (OSError, ValueError):
+            raise Hold("fill index") from None
+        verify_fill_index(args.fill_index, slots, args.fill_index_sha, raw=indexed)
+        with slot_sources("P1-BY-H1-TABLE"):
             notes = outcome_notes(analysis)
-        except (ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
-            raise Hold("paper slot sources") from None
         try:
             output = json.loads(twin_raw)
             if output["stage"] != "2":

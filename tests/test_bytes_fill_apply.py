@@ -98,7 +98,7 @@ class ApplyTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
         self.assertFalse(self.out.with_suffix(".md.apply.json").exists())
 
-    def test_full_apply_and_every_branch_family_in_the_manuscript(self):
+    def test_full_apply_resolves_the_registered_branch_blocks(self):
         original = self.paper.read_bytes()
         self.assertEqual(self.invoke(), (0, []))
         self.assertEqual(original, self.paper.read_bytes())
@@ -106,14 +106,14 @@ class ApplyTests(unittest.TestCase):
         audit = fill.load_json(self.out.with_suffix(".md.apply.json"))
         self.assertEqual(audit["slots_held"], ["P1-BY-SESSIONS"])
         self.assertEqual(audit["slots_lead_owned"], sorted(fill.LEAD_FILLED))
-        self.assertEqual(audit["branch_blocks_resolved"], 22)
+        self.assertEqual(audit["branch_blocks_resolved"], 24)
         self.assertEqual(apply.BRANCH.findall(filled), [])
         names = {name for close, name in apply.BRANCH.findall(original.decode()) if not close}
-        expected = {"T9", "W1", "W2", "W3", "W4", "W5", "W6a", "W6b", "W6c",
-                    "A1", "A1b", "A2", "A3", "A4", "F1", "AWb", "H1", "H2", "H3", "H4", "P1"}
+        expected = {"T9", "W1", "W2", "W3", "W4", "W5", "W6a", "W6b", "W6c", "W6d",
+                    "A1", "A1b", "A2", "A3", "A4", "F1", "AWb", "H1", "H2", "H3", "H4", "P1", "P1b"}
         self.assertEqual(names, {"9.B", *(f"6.5.{n}" for n in expected)})
         selections = apply.selections(self.slots, self.context)
-        self.assertEqual({key for key, value in selections.items() if value}, names - {"6.5.A4", "6.5.F1", "6.5.A1b"})
+        self.assertEqual({key for key, value in selections.items() if value}, names - {"6.5.A4", "6.5.F1", "6.5.A1b", "6.5.W6d", "6.5.P1b"})
         self.assertIn("synthetic logs", filled)
         self.assertIn("pass 1: synthetic reason 1; pass 2: synthetic reason 2", filled)
         self.assertIn("Synthetic fixed family sentence.", filled)
@@ -161,12 +161,19 @@ class ApplyTests(unittest.TestCase):
             self.assert_refused("The manuscript failed the byte-preservation check.")
         self.assertEqual(self.paper.read_bytes(), original)
 
-    def test_reader_check_absent_and_failed(self):
+    def test_reader_check_absent(self):
         reader = self.bundle / "reader-check.json"
         reader.unlink()
         self.assert_refused("The bundle lacks a passing reader check.")
-        fill.write_json(reader, {"compared": 5, "equal": 4, "differing": 1, "differing_slot_ids": ["synthetic"]})
-        self.assert_refused("The bundle lacks a passing reader check.")
+
+    def test_reader_check_refuses_each_failing_clause(self):
+        reader = self.bundle / "reader-check.json"
+        for invalid in ({"compared": 0, "equal": 0}, {"equal": 4}, {"differing": 1},
+                        {"differing_slot_ids": ["synthetic"]}, {"compared": 5.0}, {"differing": False}):
+            with self.subTest(invalid=invalid):
+                fill.write_json(reader, {"compared": 5, "equal": 5, "differing": 0, "differing_slot_ids": []} | invalid)
+                apply.binding(self.bundle, self.pinned.read_bytes(), self.context)
+                self.assert_refused("The bundle lacks a passing reader check.")
 
     def test_changed_bundle_payload_is_refused(self):
         fill.write_json(self.bundle / "slots.json", {})
@@ -180,17 +187,38 @@ class ApplyTests(unittest.TestCase):
         text = self.paper.read_text()
         self.paper.write_text(build_fill_index.PAT.sub(
             lambda m: "" if m[1].strip() == "P1-BY-TABLE" else m[0], text))
-        self.assert_refused("A bundle slot has no manuscript marker.")
+        self.assert_refused("Bundle slot P1-BY-TABLE has no manuscript marker.")
 
     def test_excess_indexed_marker_is_refused(self):
         with self.paper.open("a") as stream:
             stream.write("\n{{FILL: P1-BY-TABLE | another occurrence}}\n")
-        self.assert_refused("A bundle slot exceeds its indexed marker count.")
+        self.assert_refused("Bundle slot P1-BY-TABLE exceeds its indexed marker count.")
 
     def test_unknown_marker_is_refused(self):
         with self.paper.open("a") as stream:
             stream.write("\n{{FILL: SYNTHETIC-UNKNOWN | unknown}}\n")
-        self.assert_refused("The manuscript has an unknown fill marker.")
+        self.assert_refused("The manuscript has an unknown fill marker: SYNTHETIC-UNKNOWN.")
+
+    def test_selected_branch_with_misspelled_placeholder_is_refused(self):
+        text = self.paper.read_text()
+        start = text.index("**[BRANCH 6.5.A4")
+        self.paper.write_text(text[:start] + text[start:].replace("⟨boundary⟩", "⟨boundry⟩", 1))
+        self.context["boundaries"]["rails"].update(answer="missing", missing_moe=["Synthetic MoE (refused)"])
+        apply.binding(self.bundle, self.pinned.read_bytes(), self.context)
+        self.assert_refused("Branch 6.5.A4 has an unresolved placeholder.")
+
+    def test_duplicate_branch_is_refused_even_if_unselected(self):
+        text = self.paper.read_text()
+        start = text.index("**[BRANCH 6.5.W6d")
+        end = text.index("**[END BRANCH 6.5.W6d]**") + len("**[END BRANCH 6.5.W6d]**")
+        self.paper.write_text(text + "\n" + text[start:end] + "\n")
+        self.assert_refused("The manuscript repeats branch 6.5.W6d.")
+
+    def test_no_answer_with_all_moe_points_is_refused(self):
+        self.context["boundaries"]["rails"]["answer"] = "missing"
+        apply.binding(self.bundle, self.pinned.read_bytes(), self.context)
+        self.assert_refused("Cannot fill branch 6.5.A4 for rails: moe.json says 'missing', "
+                            "but all three primary MoE models have a point.")
 
     def test_in_place_and_existing_output_are_refused(self):
         original = self.paper.read_bytes()
@@ -204,7 +232,7 @@ class ApplyTests(unittest.TestCase):
     def test_lead_inputs_bind_all_three_files_and_two_sidecars(self):
         x5 = self.root / "x5.json"
         fill.write_json(x5, {"boundaries": [{"boundary": b, "answer": {"packwide": label}}
-                                          for b, label in zip(fill.BOUNDARIES, ("active", "mixed", "missing"))]})
+                                          for b, label in zip(fill.BOUNDARIES, ("active", "resident", "missing"))]})
         args = ["--x5", x5, fill.digest(x5)]
         for key, (name, _) in apply.FIGURES.items():
             path = self.root / "figures" / name
@@ -214,14 +242,21 @@ class ApplyTests(unittest.TestCase):
             caption.write_text("Synthetic caption.\n")
             args += [f"--figure-{key}", path, fill.digest(path), fill.digest(caption)]
         before = list(args)
-        for pos in (2, 5, 6, 9, 10):
+        x5_markers = "P1-BY-X5-AR-rails, P1-BY-X5-AR-dc, P1-BY-X5-AR-rest"
+        for pos, marker in ((2, x5_markers), (5, "P1-BY-FIG-S1"), (6, "P1-BY-FIG-S1"),
+                            (9, "P1-BY-FIG-S2"), (10, "P1-BY-FIG-S2")):
             with self.subTest(digest=pos):
                 bad = list(before)
                 bad[pos] = "0" * 64
-                self.assertEqual(self.invoke(*bad), (1, ["A lead input does not match its supplied digest."]))
+                self.assertEqual(self.invoke(*bad), (1, [f"Lead input for {marker} does not match its supplied digest."]))
                 self.assertFalse(self.out.exists())
         self.assertEqual(self.invoke(*args), (0, []))
-        self.assertIn("![Figure S1. Held-out energy at the rest boundary.](figures/fig-s1-h1-rest.pdf)", self.out.read_text())
+        filled = self.out.read_text()
+        self.assertIn("![Figure S1. Held-out energy at the rest boundary.](figures/fig-s1-h1-rest.pdf)", filled)
+        packwide = "At a single pack-wide divisor, a post hoc sensitivity, the answers were "
+        self.assertIn(packwide + "`active` at the rails and `resident` at the DC input (Section 7.5).", filled)
+        self.assertIn(packwide + "`active` at the rails, `resident` at the DC input and no answer for the rest "
+                      "(Section 7.5).", filled)
         report = fill.load_json(self.out.with_suffix(".md.apply.json"))
         self.assertEqual(report["slots_lead_owned"], [])
         self.assertTrue(fill.LEAD_FILLED <= report["slots_applied"].keys())
@@ -240,7 +275,7 @@ SLOT_TOKEN = re.compile(r"\{\{FILL: ([^|]+?)\s*\|[^}]+\}\}")
 
 def synthetic_records(answers, *, no_pass=(), incomplete=(), fit_computed=False, one_pass=None,
                       flags=(True, False, True), offsets=(True, False), refused=None, missing_moes=1,
-                      fit_missing=1):
+                      fit_missing=1, missing_moe_in_fit=False, include_other_groups=False):
     """Build the six summary records with a registered-size, invented roster."""
     records = {"analysis_record": {"stage": "heldout", "synthetic": True, "H1_checks": 21},
                "h1": [], "h2": [], "moe": [], "model_estimates": [], "unavailable": []}
@@ -268,7 +303,8 @@ def synthetic_records(answers, *, no_pass=(), incomplete=(), fit_computed=False,
                 point.update(status="refused_no_pass_computed", pass_status="no_pass",
                              reason="synthetic fit-cell refusal" + (f" {i}" if i else ""),
                              passes=passes("refused", "refused"))
-            missing_moe = 7 <= i < 7 + missing_moes and answer == "missing" and boundary not in incomplete
+            missing_moe = 7 <= i < 7 + missing_moes and (
+                missing_moe_in_fit if boundary in incomplete else answer == "missing")
             if (i == 3 and boundary in histories) or missing_moe:
                 history = histories.get(boundary, ("missing", "refused"))
                 point.update(status="missing" if history == ("missing", "missing") else "refused_no_pass_computed",
@@ -334,6 +370,28 @@ def synthetic_records(answers, *, no_pass=(), incomplete=(), fit_computed=False,
         if boundary == one_pass:
             records["h2"].append(dict(h2, analysis="two_pass_sensitivity", n=9, tier=None,
                                       sensitivity_intervals=[{"term": "epsilon"}, {"term": "rho"}]))
+    if not include_other_groups:
+        return records
+
+    other_groups = (("gross primary", "flagged-inclusive", "one_pass"),
+                    ("idle-subtracted secondary", "primary", "no_pass"),
+                    ("idle-subtracted secondary", "flagged-inclusive", "two_pass"))
+    primary_points, primary_answers = records["model_estimates"][:], records["moe"][:]
+    for basis, selection, status in other_groups:
+        for point in primary_points:
+            if point["model"] != "Synthetic Branch Model 3":
+                continue
+            other = dict(point, basis=basis, selection=selection, pass_status=status)
+            if status == "no_pass":
+                other.update(status="unavailable", reason="synthetic secondary refusal",
+                             passes=passes("unavailable", "unavailable"))
+            elif status == "one_pass":
+                other.update(status="computed", passes=passes("computed", "unavailable"))
+            else:
+                other.update(status="computed", passes=passes("computed", "computed"))
+            records["model_estimates"].append(other)
+        records["moe"].extend(dict(row, basis=basis, selection=selection, answer="resident", misses=deepcopy(row["misses"]))
+                              for row in primary_answers)
     return records
 
 
@@ -390,7 +448,8 @@ def expected_copies(original, records, slots):
     one_pass = False
     for col, boundary in enumerate(BOUNDARIES):
         where = LOCATIONS[col].removeprefix("at ")
-        points = [p for p in records["model_estimates"] if p["boundary"] == boundary]
+        points = [p for p in records["model_estimates"]
+                  if (p["boundary"], p["basis"], p["selection"]) == (boundary, "gross primary", "primary")]
         one_pass |= any(p["pass_status"] == "one_pass" for p in points)
         if boundary in incomplete:
             fit_causes = [f"{p['model']}: {p['reason']}" for p in points
@@ -421,9 +480,17 @@ def expected_copies(original, records, slots):
                 if p["role"] != "heldout" or p["pass_status"] != "no_pass":
                     continue
                 any_w6 = True
+                fields = {"⟨Model⟩": p["model"], "⟨boundary⟩": where}
+                if len(p["passes"]) == 1:
+                    issued, = p["passes"]
+                    cause = ("the withheld rows of that pass were missing (flag `bytes.withheld_missing`)"
+                             if issued["status"] == "missing" else f"that pass was refused ({issued['reason']})")
+                    alternative = ("⟨that pass was refused (⟨reason⟩) | the withheld rows of that pass were missing "
+                                   "(flag `bytes.withheld_missing`)⟩")
+                    append("W6d", fields=fields | {alternative: cause})
+                    continue
                 first, second = p["passes"]
                 withheld = [row for row in (first, second) if row["status"] == "missing"]
-                fields = {"⟨Model⟩": p["model"], "⟨boundary⟩": where}
                 if len(withheld) == 2:
                     append("W6a", fields=fields | {"⟨n₁⟩": str(first["withheld_row_count"]),
                                                     "⟨n₂⟩": str(second["withheld_row_count"])})
@@ -457,9 +524,11 @@ def expected_copies(original, records, slots):
                     "⟨issued reason: fewer than two residual degrees of freedom, or the analysis error returned for the fit⟩":
                         row[fit]["reason"]})
     if one_pass:
-        append("P1", values={name: flattened(value) for name, value in (
-               ("P1-BY-ONEPASS", {b: models for b, models in slots["P1-BY-ONEPASS"].items() if models}),
-               ("P1-BY-H2-TWOPASS", slots["P1-BY-H2-TWOPASS"]))})
+        values = {"P1-BY-ONEPASS": flattened({b: models for b, models in slots["P1-BY-ONEPASS"].items() if models})}
+        if slots["P1-BY-H2-TWOPASS"]:
+            append("P1", values=values | {"P1-BY-H2-TWOPASS": flattened(slots["P1-BY-H2-TWOPASS"])})
+        else:
+            append("P1b", values=values)
     append("9.B", values={"P1-BY-CONCLUSION": slots["P1-BY-CONCLUSION"]})
     return copies
 
@@ -546,7 +615,7 @@ class RendererBranchTests(unittest.TestCase):
         for i, boundary in enumerate(BOUNDARIES):
             with self.subTest(boundary=boundary):
                 self.assert_world(f"fit-{i}", synthetic_records(("both", "mixed", "resident"),
-                    incomplete=(boundary,), one_pass=boundary, refused=boundary,
+                    incomplete=(boundary,), one_pass=boundary, refused=boundary, missing_moe_in_fit=True,
                     flags=(False, True, False), offsets=(False, True)))
         self.assert_world("incomplete-all", synthetic_records(("both",) * 3, incomplete=BOUNDARIES,
             offsets=(False, None)))
@@ -560,6 +629,31 @@ class RendererBranchTests(unittest.TestCase):
             offsets=(None, None)))
         self.assert_world("incomplete-and-no-pass", synthetic_records(("active",) * 3, incomplete=("rest",),
             no_pass=(("rest", ("refused", "missing")),), offsets=(None, True)))
+
+    def test_nonprimary_pass_histories_do_not_supply_primary_branch_copy(self):
+        self.assert_world("nonprimary-disagreement", synthetic_records(
+            ("active", "resident", "mixed"), no_pass=(("DC input", ("missing", "refused")),),
+            include_other_groups=True))
+        self.assert_world("nonprimary-only-no-point", synthetic_records(
+            ("active", "resident", "mixed"), include_other_groups=True))
+
+    def test_one_pass_without_a_two_pass_subset(self):
+        records = synthetic_records(("active", "resident", "mixed"))
+        for point in records["model_estimates"]:
+            if fill.group(point) == ("rails", *fill.PRIMARY):
+                point.update(pass_status="one_pass", passes=point["passes"][:1])
+        self.assert_world("no-two-pass-subset", records)
+
+    def test_no_point_with_one_collected_pass(self):
+        for pass_id, status in ((1, "unavailable"), (1, "missing"), (2, "unavailable")):
+            with self.subTest(pass_id=pass_id, status=status):
+                records = synthetic_records(("active", "resident", "mixed"),
+                                            no_pass=(("rest", ("unavailable", "unavailable")),))
+                point = next(p for p in records["model_estimates"] if p["model"] == "Synthetic Branch Model 3"
+                             and fill.group(p) == ("rest", *fill.PRIMARY))
+                issued = point["passes"][pass_id - 1]
+                point["passes"] = [dict(issued, status=status)]
+                self.assert_world(f"one-pass-{pass_id}-{status}", records)
 
     def test_incomplete_fit_requires_model_and_reason_from_checked_records(self):
         for world, boundaries in (("incomplete-rest-fitcomputed", ("rest",)),
