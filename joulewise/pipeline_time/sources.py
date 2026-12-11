@@ -45,6 +45,22 @@ def fetch_argv(repo, ref=PRIVATE_REF) -> list[str]:
 
 ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
 
+MAIN_FETCH_TIMEOUT_S = 30
+RUN_STATE_READ_TIMEOUT_S = 10
+ITEMS_REF = "refs/pipeline-watch/items-main"
+
+
+def read_main_items(repo, runner=default_runner):
+    """Read fresh numbered items via a ref independent of the slower ledger poll."""
+    from joulewise.pipeline_time import runstate
+
+    rc, _, _ = runner(fetch_argv(repo, ITEMS_REF), timeout=MAIN_FETCH_TIMEOUT_S)
+    if rc != 0:
+        return None
+    rc, text, _ = runner(["git", "-C", str(repo), "show", f"{ITEMS_REF}:RUN_STATE.md"],
+                         timeout=RUN_STATE_READ_TIMEOUT_S)
+    return runstate.read(text) if rc == 0 and text else None
+
 # --- RL-128 status probe: DISABLED until its calibration gate passes ---------------------
 #
 # RL-128 (research lead, 2026-11-13) allows one bounded read-only status probe
