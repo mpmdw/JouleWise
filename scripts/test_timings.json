@@ -20,6 +20,11 @@
   "_local_observation_2026_12_04_fill_check_b6_pending": "tests.test_fill_check_b6_pending (PR #998 round 4) uses the median of five local Python 3.13 unittest runs (0.018 to 0.023 s). Its four tests parse the checker's source and the manuscript; nothing else is read. This is a shard scheduling hint.",
   "_local_observation_2026_12_04_ctl_writer_contract": "One local Python 3.13 unittest run on the MacBook Air under utility task policy. Five synthetic tests took 49.879 s. This is a shard scheduling hint.",
   "_hosted_observation_2026_12_05_n1_edge_inputs": "GitHub-hosted Python 3.13 observed 0.008 s for tests.test_n1_edge_inputs in CI run 47515867793, job 145675838863. The measured module weight replaces the temporary exemption.",
+  "_hosted_observation_2026_12_10_bytes_fill": "PR #1056 scheduling hint from GitHub Actions run 48726988594 at c744badab (ubuntu-latest, Python 3.13). Job 149787005694 reported MODULE PASS tests.test_bytes_fill tests=1 failures=0 errors=0 skipped=0 seconds=397.570. Replaces the five-run Apple M3 Max local median of 178.819 s.",
+  "_local_observation_2026_12_11_bytes_fill_apply": "PR #1056 round 2 scheduling hint. The synthetic-only Python 3.13 apply module took 1.220, 1.196, 1.218, 1.218, 1.218 s in five local process wall-time runs on the Apple M3 Max. The 1.218 s median replaces the round-1 weight of 0.914 s. Replace with hosted observations at the next timing harvest.",
+  "_local_observation_2026_12_11_bytes_fill_apply_round_3": "PR #1056 round 3 scheduling hint. The synthetic-only Python 3.13 apply module took 1.431, 1.436, 1.454, 1.441, 1.435 s in five local process wall-time runs on the Apple M3 Max. The 1.436 s median replaces the round-2 weight of 1.218 s. Replace with hosted observations at the next timing harvest.",
+  "_local_observation_2026_12_11_bytes_fill_round_3": "PR #1056 round 3 synthetic-only Python 3.13 process wall times on the Apple M3 Max were 184.431, 187.259, 185.330, 191.774, 181.262 s (median 185.330 s). The preceding local median was 191.510 s. The 397.570 s GitHub Actions measurement remains the scheduling weight for CI.",
+  "_local_observation_2026_12_11_p1_explore": "PR #1056 round 3 scheduling hint. Five synthetic-only Python 3.13 process wall times were 18.474, 18.341, 18.443, 18.405, 18.401 s (median 18.405 s). The earlier head took 14.782, 15.093, 14.961, 14.961, 15.044 s on the same host. This replaces the temporary timing exemption. Replace with hosted observations at the next timing harvest.",
   "exclusive_modules": {
     "tests.test_calibration_exits": {
       "seconds": 820.019,
@@ -528,6 +533,8 @@
     "tests.test_bytes_agreement": 1132.724,
     "tests.test_bytes_analysis": 9121.794,
     "tests.test_bytes_coverage_map": 2787.918,
+    "tests.test_bytes_fill": 397.570,
+    "tests.test_bytes_fill_apply": 1.436,
     "tests.test_bytes_gates": 12.159,
     "tests.test_bytes_h_session": 1601.667,
     "tests.test_bytes_mac_kit": 0.181,
@@ -720,6 +727,7 @@
     "tests.test_node_worker_subprocess": 11.86,
     "tests.test_nvidia_node_integration": 14.842,
     "tests.test_nvidia_smi": 0.013,
+    "tests.test_p1_explore": 18.405,
     "tests.test_p1_operating_characteristics": 14.736,
     "tests.test_p2038_production_path": 493.167,
     "tests.test_p2_ctl_auxiliary": 0.95,
@@ -886,7 +894,6 @@
     "tests.twins.test_harvest_twin_comparison": 7.145
   },
   "timing_exemptions": {
-    "tests.test_p1_explore": "Paper 1 reviewer-response synthetic fixture tests; pending hosted timing. Full CI schedules this module at the conservative unknown weight.",
     "tests.test_part_c_evidence_ledger": "RL-183c synthetic evidence binding; pending hosted timing.",
     "tests.test_part_c_gate_evidence": "Round 10 Astra finding 2 synthetic evaluator regression; pending hosted timing. Discovery packs it at the default conservative weight.",
     "tests.b5_analysis.test_candidate_physics_memo": "Added on main after the 2026-11-06 harvest; pending hosted timing. Still discovered and packed at the conservative unknown weight (26.98 s).",

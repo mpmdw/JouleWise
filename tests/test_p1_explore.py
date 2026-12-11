@@ -503,10 +503,11 @@ from tests.test_p1_explore import packwide_fixture
 packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True', release_shaped=sys.argv[5] == 'True')
 """, str(self.source), str(ROOT), str(self.root), str(shortfall), str(release_shaped)], cwd=self.root, check=True)
 
-    def cli(self):
-        return subprocess.run([sys.executable, "-B", str(SCRIPT), "x5-packwide", str(self.root),
-                               "--manifest", str(self.root / "manifest.json"), "--bytes-source", str(self.source),
-                               "--markdown", str(self.markdown)], cwd=self.root, capture_output=True, text=True)
+    def cli(self, *, analysis=None, manifest=None, source=None, markdown=None):
+        return subprocess.run([sys.executable, "-B", str(SCRIPT), "x5-packwide", str(analysis or self.root),
+                               "--manifest", str(manifest or self.root / "manifest.json"),
+                               "--bytes-source", str(source or self.source), "--markdown", str(markdown or self.markdown)],
+                              cwd=self.root, capture_output=True, text=True)
 
     def assert_frozen_table(self, divisor):
         result = self.cli()
@@ -580,9 +581,9 @@ packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True', release_sha
 
     def test_mismatches_refuse_with_only_the_sentence(self):
         self.fixture()
-        for filename in ("h1", "moe", "h2", "analysis_record", "model_estimates"):
+        for filename in ("h1", "moe", "h2", "h2-missing-boundary", "analysis_record", "model_estimates"):
             with self.subTest(filename=filename):
-                path = self.root / f"{filename}.json"
+                path = self.root / f"{filename.removesuffix('-missing-boundary')}.json"
                 before = path.read_text()
                 rows = json.loads(before)
                 if filename == "h1":
@@ -592,6 +593,8 @@ packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True', release_sha
                 elif filename == "h2":
                     interval = rows[-1]["primary_intervals"][-1]
                     interval["upper"] = math.nextafter(interval["upper"], math.inf)
+                elif filename == "h2-missing-boundary":
+                    rows.pop()
                 elif filename == "analysis_record":
                     rows["H2_intervals"][1]["k"] += 1
                 else:
@@ -605,6 +608,54 @@ packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True', release_sha
                 self.assertEqual(result.stderr, "")
                 self.assertFalse(self.markdown.exists())
                 path.write_text(before)
+
+    def assert_path_error(self, result, path, diagnostic):
+        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+        self.assertIn(str(path), result.stderr)
+        self.assertIn(diagnostic, result.stderr)
+
+    def test_bad_paths_and_existing_markdown_are_cli_errors(self):
+        self.fixture()
+        for argument in ("analysis", "manifest", "source"):
+            with self.subTest(argument=argument):
+                path = self.root / f"absent-{argument}"
+                self.assert_path_error(self.cli(**{argument: path}), path, "No such file or directory")
+                self.assertFalse(self.markdown.exists())
+        self.markdown.write_bytes(b"existing\n")
+        (self.root / "h1.json").write_text("[]")  # The destination error takes precedence over a replay mismatch.
+        self.assert_path_error(self.cli(), self.markdown, "already exists")
+        self.assertEqual(self.markdown.read_bytes(), b"existing\n")
+
+    def test_empty_released_records_are_cli_errors_not_the_refusal_sentence(self):
+        self.fixture()
+        for name in ("model_estimates", "h1", "moe", "h2"):
+            path = self.root / f"{name}.json"
+            released = path.read_bytes()
+            for empty in ("[]", "{}"):
+                with self.subTest(record=name, empty=empty):
+                    path.write_text(empty)
+                    self.assert_path_error(self.cli(), path, "has no primary gross rows")
+                    self.assertFalse(self.markdown.exists())
+            path.write_bytes(released)
+
+    def test_input_key_value_and_import_errors_are_cli_errors(self):
+        self.fixture()
+        record_path = self.root / "analysis_record.json"
+        record = json.loads(record_path.read_text())
+        write_json(record_path, {key: value for key, value in record.items() if key != "H1_checks"})
+        result = self.cli()
+        self.assert_path_error(result, self.root, "'H1_checks'")
+        self.assertIn(f"analysis {self.root},", result.stderr)
+        invalid = json.loads(json.dumps(record))
+        invalid["H2_intervals"][1]["k"] = "not an integer"
+        write_json(record_path, invalid)
+        self.assert_path_error(self.cli(), self.root, "invalid registered H2 family size")
+        backend = self.source / "joulewise/bytes_analysis.py"
+        backend.write_text("import synthetic_missing_x5_dependency\n")
+        record["bytes_analysis_sha256"]["evaluating"] = hashlib.sha256(backend.read_bytes()).hexdigest()
+        write_json(record_path, record)
+        self.assert_path_error(self.cli(), self.source, "synthetic_missing_x5_dependency")
+        self.assertFalse(self.markdown.exists())
 
 
 FIGURE_SCRIPT = ROOT / "docs/paper/paper1/figures/build_trace_figure.py"

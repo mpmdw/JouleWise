@@ -823,6 +823,9 @@ pass ⟨j⟩ was refused (⟨reason⟩). The model is not labelled `missing`, be
 a model both of whose passes are missing. Its row in Table 9 carries the status `missing`, which in that
 table means only that there is no H1 word (deviation BY-LABEL-1). **[END BRANCH 6.5.W6c]**
 
+<!-- Lead cold-pass rulings for PR #1056 (2026-12-10), finding 6; installed 2026-12-11 with Study 2 results masked. -->
+**[BRANCH 6.5.W6d — no word: one pass collected]** ⟨Model⟩ has no point and no H1 word at ⟨boundary⟩: one pass was collected for it, and ⟨that pass was refused (⟨reason⟩) | the withheld rows of that pass were missing (flag `bytes.withheld_missing`)⟩. Its row in Table 9 carries the status `missing`, which in that table means only that there is no H1 word (deviation BY-LABEL-1). **[END BRANCH 6.5.W6d]**
+
 **Active or resident.** {{FILL: P1-BY-AR-rails | the active-or-resident answer at the rails, with each MoE model's misses}} at the rails;
 {{FILL: P1-BY-AR-dc | the answer at DC input, with misses}} at the DC input; and
 {{FILL: P1-BY-AR-rest | the answer for the rest, with each MoE model's misses, from the record's rest row}} for the rest.
@@ -3801,8 +3804,7 @@ which gives the primary ε, resident bytes per second enter as a second regresso
 interval is printed with its sign. A coefficient is a fitted association across this roster on this
 machine at one boundary, not a causal effect: the models differ in more than their bandwidths and
 resident sizes. Every zero or sign statement at DC input and rest is made under both the registered
-interval and the label-offset alternative (Table 10's two decision columns); where the two differ, branch
-6.5.H3 prints both and chooses neither. "Resident adds nothing" has two clauses, ρ's interval contains zero or
+interval and the label-offset alternative (Table 10's two decision columns); where the two "resident adds nothing" flags differ, branch 6.5.H3 prints both and chooses neither. "Resident adds nothing" has two clauses, ρ's interval contains zero or
 ρ ≤ 0, the second including an interval wholly below zero. It records that the registered criterion for a
 positive ρ was not met. It is not a test that ρ is zero: an interval that contains zero can also contain a
 sizeable positive ρ, and no margin of equivalence was registered. No mechanism is read from ρ's sign. Each
@@ -3848,7 +3850,10 @@ predated the released outputs' delivery to the Air at 01:07–01:08 PST (RUN_STA
 **One pass.** **[BRANCH 6.5.P1 — the one-pass fallback applied to any model]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*; H2 is also printed over the
 models with two passes as a labelled sensitivity line ({{FILL: P1-BY-H2-TWOPASS | that line}}). That line is
 description: its critical values reuse the primary line's divisor k rather than a count of its own
-intervals, and it decides nothing. **[END BRANCH 6.5.P1]**
+intervals, and it decides nothing. **[END BRANCH 6.5.P1]****[BRANCH 6.5.P1b — one pass, and no two-pass subset at any such boundary]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*. At each boundary where that label applies, no model has two computed passes, so the two-pass subset is empty and H2 has no sensitivity line there (Table 10). **[END BRANCH 6.5.P1b]**
+
+<!-- Lead cold-pass rulings for PR #1056 (2026-12-10), finding 1; installed 2026-12-11 with Study 2 results masked. -->
+
 
 **Commitment record.** {{FILL: P1-BY-COMMIT | the stage-2 record's commitment SHA-256, committed and evaluating module digests, any module-changed or not-rebuilt flags with field names; and, if a post-agreement fix produced a second commitment, both results with every differing word reported}}
 The analysis script and the twin, but not the estimator, were changed after the commitment and before any

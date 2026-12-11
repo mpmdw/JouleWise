@@ -9,6 +9,7 @@ import importlib
 import itertools
 import json
 import math
+import os
 from pathlib import Path
 import re
 import statistics
@@ -31,6 +32,10 @@ PHASE_CAPTION = ("Post hoc, descriptive, specified after review; second implemen
                  "durations and the quantities computed from them are single-source and support no claim word. "
                  "(Appendix C, Phase attribution.)")
 PHASE_REFUSAL = "Table 18 is unavailable because its inputs or output paths did not match the requirements."
+
+
+class ExactReplayMismatch(ValueError):
+    """Recomputed registered results differ from the released records."""
 
 
 def read_json(path):
@@ -846,22 +851,29 @@ def x5_packwide(args):
                             lambda row: row["boundary"])
     if set(families) != set(ba.BOUNDARIES):
         raise ValueError("registered H2 families must cover all boundaries")
+    if any(type(family["k"]) is not int or family["k"] < 0 for family in families.values()):
+        raise ValueError("invalid registered H2 family size")
     points = [row for row in read_json(directory / "model_estimates.json") if primary_gross(row)]
-    registered = packwide_replay(ba, packwide_points(ba, points, h1_size), manifest)
-    for name in ("h1", "moe"):
-        released = [row for row in read_json(directory / f"{name}.json") if primary_gross(row)]
-        if registered[name] != released:
-            raise ValueError("registered H1 replay mismatch")
-    original = primary_h2(registered["h2"])
+    released_words = {name: [row for row in read_json(directory / f"{name}.json") if primary_gross(row)]
+                      for name in ("h1", "moe")}
     released_h2 = primary_h2(read_json(directory / "h2.json"))
+    # A released record with no primary gross rows is a damaged input, not a failed reproduction.
+    for name, rows in (("model_estimates", points), ("h1", released_words["h1"]),
+                       ("moe", released_words["moe"]), ("h2", released_h2)):
+        if not rows:
+            raise ValueError(f"released record {directory / (name + '.json')} has no primary gross rows")
+    registered = packwide_replay(ba, packwide_points(ba, points, h1_size), manifest)
+    for name, released in released_words.items():
+        if registered[name] != released:
+            raise ExactReplayMismatch(f"registered {name} replay mismatch")
+    original = primary_h2(registered["h2"])
     if original.keys() != released_h2.keys() or set(original) != set(families):
-        raise ValueError("registered H2 boundary mismatch")
+        raise ExactReplayMismatch("registered H2 boundary mismatch")
     for boundary, family in families.items():
         row, released = original[boundary], released_h2[boundary]
-        if (type(family["k"]) is not int or family["k"] < 0
-                or any(row[key] != family[key] or released[key] != family[key] for key in ("n", "k"))
+        if (any(row[key] != family[key] or released[key] != family[key] for key in ("n", "k"))
                 or row["primary_intervals"] != released["primary_intervals"]):
-            raise ValueError("registered H2 replay mismatch")
+            raise ExactReplayMismatch("registered H2 replay mismatch")
 
     divisor = sum(h1_size + family["k"] for family in families.values())
     widened = packwide_points(ba, points, divisor)
@@ -961,22 +973,28 @@ def main(argv=None):
             return 2
         print(PHASE_CAPTION)
         return 0
+    if args.handler is x5_packwide:
+        try:
+            if os.path.lexists(args.markdown):
+                raise FileExistsError(f"Markdown output already exists: {args.markdown}")
+            result = x5_packwide(args)
+            payload = json.dumps({**header, **result}, indent=2, allow_nan=False)
+            write_new_outputs((args.markdown, packwide_markdown(result)))
+        except ExactReplayMismatch:
+            print(PACKWIDE_REFUSAL)
+            return 2
+        except (OSError, ImportError, KeyError, TypeError, ValueError, ArithmeticError, AttributeError, SyntaxError) as exc:
+            print(f"X5 failed (analysis {args.analysis_dir}, manifest {args.manifest}, "
+                  f"BYTES source {args.bytes_source}, Markdown {args.markdown}): {exc}", file=sys.stderr)
+            return 1
+        print(payload)
+        return 0
     try:
         result = args.handler(args)
         payload = json.dumps({**header, **result}, indent=2, allow_nan=False)
     except (OSError, ImportError, KeyError, TypeError, ValueError, ArithmeticError) as exc:
-        if args.handler is x5_packwide:
-            print(PACKWIDE_REFUSAL)
-        else:
-            print(json.dumps({**header, "status": "refused", "reason": str(exc)}, allow_nan=False))
+        print(json.dumps({**header, "status": "refused", "reason": str(exc)}, allow_nan=False))
         return 2
-    if args.handler is x5_packwide:
-        try:
-            with args.markdown.open("x", encoding="utf-8") as table:
-                table.write(packwide_markdown(result))
-        except OSError as exc:
-            print(f"Could not write the Markdown table: {exc}", file=sys.stderr)
-            return 2
     print(payload)
     return 0
 
