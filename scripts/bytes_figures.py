@@ -21,8 +21,10 @@ STEMS = ("bytes-h1", "bytes-h1-dc", "bytes-h2", "fig-c-log-ratios", "fig-s1-h1-r
 PROVENANCE = "figure_provenance.json"
 CAPTION_DIR = Path(__file__).resolve().parents[1] / "figures" / "templates"
 CAPTION_TEMPLATES = ("bytes-h1.caption.md", "bytes-h2.caption.md")
+SHARED_SCALE_NOTE = "The rails and DC input panels share the same scale. "
 # Fits the narrower arXiv profile at the builder's .97 width and .48 height.
 PRINT_SIZE = (6.55, 4.40)
+COMPACT_RAILS_SIZE = (6.55, 3.15)
 PRINT_FONT = 7.5
 MARKER_SIZE = 5
 FLOOR_STRIP = .365
@@ -356,7 +358,7 @@ def _model_ids(analysis):
     return {name: f"M{index}" for index, name in enumerate(names, 1)}
 
 
-def _draw_interval(ax, x, interval, series, gid, *, filled, floor_strip):
+def _draw_interval(ax, x, interval, series, gid, *, filled, floor_strip, signed_row=None):
     from matplotlib.markers import CARETDOWN
 
     _, color, marker = STYLES[series]
@@ -371,18 +373,34 @@ def _draw_interval(ax, x, interval, series, gid, *, filled, floor_strip):
             # interval continues beyond that scale. The filled caret sits in
             # a separate off-scale strip and represents the centre only.
             lower = min(interval.upper, low * math.exp((FLOOR_STRIP if floor_strip else .04) * log_span))
+            cut_transform = ax.transData
+            if floor_strip and signed_row is not None:
+                from matplotlib.transforms import offset_copy
+
+                # Place the tip of the 5.2 pt triangle on the separator.
+                cut_transform = offset_copy(ax.transData, fig=ax.figure, y=5.2 / 2, units="points")
             ax.plot(x, lower, marker="v", markerfacecolor="white", color=color, ms=5.2,
-                    markeredgewidth=1.1, zorder=4, gid=f"{gid}:interval-cut")
+                    transform=cut_transform, markeredgewidth=1.1, zorder=4, gid=f"{gid}:interval-cut")
             caps = [interval.upper]
         ax.vlines(x, lower, interval.upper, color=color, lw=1.05, zorder=3, gid=f"{gid}:interval")
         ax.hlines(caps, x - .082, x + .082, color=color, lw=1.1, zorder=3)
     if interval.center <= 0:
         transform = ax.get_xaxis_transform()
-        ax.plot(x, .028, marker=CARETDOWN, color=color, ms=6, zorder=5,
+        caret_y = 0 if signed_row is not None else .028
+        ax.plot(x, caret_y, marker=CARETDOWN, color=color, ms=6, zorder=5,
                 transform=transform, gid=f"{gid}:nonpositive")
         value = f"{interval.center:.6f}".replace("-", "−")
-        ax.annotate(value, (x, .028), xycoords=transform, xytext=(0, 5), textcoords="offset points",
-                    rotation=90, ha="center", va="bottom", fontsize=PRINT_FONT, color=color, zorder=6,
+        # In the shorter floor strip, stack horizontal readings by model, in
+        # series order and in the same colours as their respective carets.
+        label_x, offset, rotation = x, 5, 90
+        font = {}
+        if signed_row is not None:
+            label_x, row_from_bottom = signed_row
+            offset = 5.4 + row_from_bottom * 8.8
+            rotation = 0
+            font = {"fontfamily": "DejaVu Sans Mono"}
+        ax.annotate(value, (label_x, caret_y), xycoords=transform, xytext=(0, offset), textcoords="offset points",
+                    rotation=rotation, ha="center", va="bottom", fontsize=PRINT_FONT, color=color, zorder=6, **font,
                     gid=f"{gid}:nonpositive-value")
         return
     ax.plot(x, interval.center, marker=marker, color=color, markerfacecolor=color if filled else "white",
@@ -451,24 +469,37 @@ def _intervals(panels):
             for interval in (row.measured, *(p.interval for p in row.predictions.values()))]
 
 
-def figure_a(plt, analysis, *, boundary="rails", supplement=False):
+def figure_a(plt, analysis, *, boundary="rails", supplement=False, compact_rails=False):
     boundary = "rest" if supplement else boundary
+    if compact_rails and boundary != "rails":
+        raise ValueError("compact layout requires the processor-rails boundary")
     (panel,) = [p for p in analysis.panels if p.boundary == boundary]
     labels = _model_ids(analysis)
-    fig, ax = plt.subplots(figsize=PRINT_SIZE)
+    slot_labels = [_held_out_label(row, labels[row.model]) for row in panel.held_out]
+    long_ratios = compact_rails and any(re.search(r"e[+-]\d", label) for label in slot_labels)
+    fig, ax = plt.subplots(figsize=COMPACT_RAILS_SIZE if compact_rails else PRINT_SIZE)
     fig.subplots_adjust(left=.132, right=.985, bottom=.263, top=.795)
+    if compact_rails:
+        fig.subplots_adjust(bottom=.375 if long_ratios else .34, top=.85)
     title = {"rails": "Rails", "DC input": "DC input", "rest": "Rest"}[boundary]
     _print_heading(fig, f"{title} · held-out energy and frozen predictions", analysis.record)
-    _series_legend(fig, STYLES, top=.907)
-    fig.text(.055, .025, "Prediction envelopes propagate dense fit-point uncertainty only.\n"
-             "↑ Above, ↓ below, ↔ overlaps the measured interval. See the caption for readings and model IDs.",
-             fontsize=PRINT_FONT, va="bottom")
+    _series_legend(fig, STYLES, top=.932 if compact_rails else .907)
     ax.set_ylabel("Energy (J per decode forward pass)", fontsize=8)
+    if compact_rails:
+        ax.yaxis.label.set_y(.43)
     # The two principal figures have the same scale even when printed on
     # separate pages. Rest keeps its own scale because it is a difference.
     floor = _energy_axis(ax, _intervals(analysis.panels[:2] if boundary != "rest" else (panel,)))
-    if any(interval.upper <= 0 for interval in _intervals((panel,))):
-        fig.text(.055, .083, "Intervals entirely at or below zero are omitted.", fontsize=PRINT_FONT, va="bottom")
+    footer = "Prediction envelopes propagate dense fit-point uncertainty only."
+    omitted = "Intervals entirely at or below zero are omitted."
+    has_omitted = any(interval.upper <= 0 for interval in _intervals((panel,)))
+    if compact_rails and has_omitted:
+        footer += " " + omitted
+    fig.text(.055, .008 if compact_rails else .025, footer + "\n"
+             "↑ Above, ↓ below, ↔ overlaps the measured interval. See the caption for readings and model IDs.",
+             fontsize=PRINT_FONT, va="bottom")
+    if has_omitted and not compact_rails:
+        fig.text(.055, .083, omitted, fontsize=PRINT_FONT, va="bottom")
     _style_axis(ax)
     ax.grid(axis="y", color="#DDDDDD", lw=.55)
     if not any(row.measured is not None for row in panel.held_out):
@@ -478,16 +509,25 @@ def figure_a(plt, analysis, *, boundary="rails", supplement=False):
             ax.axvspan(index - .49, index + .49, facecolor=MOE_SHADE, zorder=0)
         if row.measured is None:
             continue
-        _draw_interval(ax, index - .33, row.measured, "measured", f"{row.model}:measured",
-                       filled=row.pass_status == "two_pass", floor_strip=floor)
-        for offset, (name, prediction) in zip((-.11, .11, .33), row.predictions.items()):
-            _draw_interval(ax, index + offset, prediction.interval, name, f"{row.model}:{name}",
-                           filled=prediction.direction != "overlapping", floor_strip=floor)
+        series = [("measured", row.measured, row.pass_status == "two_pass")]
+        series.extend((name, prediction.interval, prediction.direction != "overlapping")
+                      for name, prediction in row.predictions.items())
+        for signed_line, offset, (name, interval, filled) in zip((3, 2, 1, 0), (-.33, -.11, .11, .33), series):
+            _draw_interval(ax, index + offset, interval, name, f"{row.model}:{name}",
+                           filled=filled, floor_strip=floor, signed_row=(index, signed_line) if compact_rails else None)
     ax.set_xlim(-.54, len(panel.held_out) - .46)
-    ax.set_xticks(range(len(panel.held_out)), [_held_out_label(row, labels[row.model]) for row in panel.held_out],
-                  fontsize=PRINT_FONT, linespacing=1.05)
+    ax.set_xticks(range(len(panel.held_out)), slot_labels, fontsize=PRINT_FONT,
+                  linespacing=1.30 if compact_rails else 1.05)
+    if compact_rails:
+        ax.tick_params(axis="x", pad=1, length=2)
     for row, label in zip(panel.held_out, ax.get_xticklabels()):
         label.set_fontweight("bold" if row.moe else "normal")
+    if long_ratios:
+        # Matplotlib bundles STIXGeneral. Its narrower figures leave room
+        # for a three-digit exponent in every slot at the same point size.
+        for label in ax.get_xticklabels():
+            label.set_fontfamily("STIXGeneral")
+            label.set_linespacing(1.65)
     return fig
 
 
@@ -626,7 +666,7 @@ def _caption_templates():
     return {name: (CAPTION_DIR / name).read_bytes() for name in CAPTION_TEMPLATES}
 
 
-def figure_captions(analysis, *, templates=None):
+def figure_captions(analysis, *, templates=None, compact_rails=False):
     if templates is None:
         templates = _caption_templates()
     h1, h2 = (templates[name].decode("utf-8").strip() for name in CAPTION_TEMPLATES)
@@ -639,15 +679,22 @@ def figure_captions(analysis, *, templates=None):
             "so neither line predicts these models within the registered uncertainty.")
     captions = {}
     for stem, panel in zip(("bytes-h1", "bytes-h1-dc", "fig-s1-h1-rest"), (rails, dc, rest)):
-        context = ("The rails and DC input panels share the same scale. "
-                   if panel.boundary != "rest" else "This panel shows the rest boundary. ")
+        context = SHARED_SCALE_NOTE if panel.boundary != "rest" else "This panel shows the rest boundary. "
         counts = ", ".join(f"{label} {'/'.join(map(str, tally))}" for label, tally in zip("BRT", panel.moe_counts))
         model_words = ", ".join(f"{model_ids[row.model]} {_word_text(row.word)}" for row in panel.held_out)
-        explanation = (f"{context}{h1} MoE counts are {counts}. "
+        explanation = (f"MoE counts are {counts}. "
                        f"{_answer_sentence(panel)} Held-out readings are {model_words}. ")
         if panel.both_patterns:
             explanation += both + " "
-        captions[stem] = explanation + roster
+        captions[stem] = f"{context}{h1} {explanation}{roster}"
+        if compact_rails and panel.boundary == "rails":
+            standalone = h1.replace(" (Figure 4)", "")
+            captions["bytes-h1-compact"] = (
+                f"{standalone} Under each model, readings at or below zero are printed as signed numbers, "
+                "one row per series in top-to-bottom legend order (measured, active bytes, resident size, "
+                "and time). The vertical scale is shared by the full report’s rails and DC-input panels, "
+                f"so the strip marked ≤ 0 can be empty. {explanation}{roster}"
+            )
     decisions = []
     for panel in (dc, rest):
         band = panel.band
@@ -666,7 +713,7 @@ def figure_captions(analysis, *, templates=None):
     return captions
 
 
-def render(analysis, output):
+def render(analysis, output, *, compact_rails=False):
     try:
         import matplotlib
     except ImportError as exc:
@@ -675,11 +722,14 @@ def render(analysis, output):
     from matplotlib import pyplot as plt
 
     templates = _caption_templates()
-    captions = figure_captions(analysis, templates=templates)
+    captions = figure_captions(analysis, templates=templates, compact_rails=compact_rails)
     output.mkdir(parents=True, exist_ok=True)
     with matplotlib.rc_context({**matplotlib.rcParamsDefault, "font.family": "DejaVu Sans",
                                 "font.size": PRINT_FONT, "pdf.fonttype": 42, "text.parse_math": False}):
-        for stem, build in zip(STEMS, (figure_a, _figure_dc, figure_b, figure_c, _figure_s1)):
+        plots = list(zip(STEMS, (figure_a, _figure_dc, figure_b, figure_c, _figure_s1), strict=True))
+        if compact_rails:
+            plots.append(("bytes-h1-compact", _figure_compact_rails))
+        for stem, build in plots:
             fig = build(plt, analysis)
             try:
                 fig.savefig(output / f"{stem}.pdf", metadata={"CreationDate": None, "ModDate": None})
@@ -705,15 +755,20 @@ def _figure_dc(plt, analysis):
     return figure_a(plt, analysis, boundary="DC input")
 
 
+def _figure_compact_rails(plt, analysis):
+    return figure_a(plt, analysis, compact_rails=True)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("analysis_dir", type=Path, help="directory of held-out BYTES analysis outputs")
     parser.add_argument("--out", required=True, type=Path, help="directory for the figures and provenance")
     parser.add_argument("--synthetic", action="store_true", help="permit synthetic input and watermark the figures")
+    parser.add_argument("--compact-rails", action="store_true", help="also write the compact processor-rails figure")
     args = parser.parse_args(argv)
     try:
         analysis = load_analysis(args.analysis_dir, allow_synthetic=args.synthetic)
-        render(analysis, args.out)
+        render(analysis, args.out, compact_rails=args.compact_rails)
     except (ValueError, KeyError, TypeError, OSError) as exc:
         parser.exit(1, f"BYTES figures refused: {exc}\n")
     return 0

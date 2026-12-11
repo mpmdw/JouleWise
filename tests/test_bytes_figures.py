@@ -1,16 +1,19 @@
 """Paper figures exercised against the real analysis's synthetic outputs."""
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import replace
 from decimal import Decimal
 import hashlib
 import importlib.util
+from itertools import combinations
 import json
 import math
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import struct
 import sys
 import tempfile
 import unittest
@@ -84,6 +87,119 @@ def _visible_text(fig):
     from matplotlib.text import Text
 
     return [text for text in fig.findobj(Text) if text.get_visible() and text.get_text()]
+
+
+COMPACT_WORLDS = ("clean", "mixed", "no-answer-dc", "no-answer-rails", "missing-model",
+                  "one-pass", "nonpositive", "long-ratios", "signed-long-ratios", "commitment-flagged")
+
+
+def _compact_world(directory, world):
+    """Exercise the real figure loader with variations on the synthetic JSON."""
+    h1, moe, h2, estimates = (_read(name + ".json") for name in ("h1", "moe", "h2", "model_estimates"))
+    for boundary in ("rails", "DC input"):
+        points = _selected(estimates, boundary)
+        held = [p for p in points if p["role"] == "heldout"]
+        fit = [p for p in points if p["role"] == "fit"]
+        rows = _held_out(h1, boundary)
+        answer, = _selected(moe, boundary)
+        missing = None
+        if world == "mixed":
+            miss = answer["misses"][0]
+            point = next(p for p in held if p["model"] == miss["model"])
+            row = rows[point["model"]]
+            check = next(c for c in row["checks"] if c["hypothesis"] == "resident")
+            check.update(prediction_lower=check["measured_lower"], predicted=check["measured"],
+                         prediction_upper=check["measured_upper"], consistent=True, log_ratio=0.)
+            overlaps = [c["hypothesis"] for c in row["checks"] if c["consistent"]]
+            row["word"] = overlaps[0] if len(overlaps) == 1 else "unresolved"
+            miss["resident_above"] = False
+            answer["answer"] = "mixed"
+            if boundary == "rails":
+                for record in (point, row, miss):
+                    record.update(pass_status="one_pass", n_passes=1)
+        elif (world, boundary) in {("no-answer-rails", "rails"), ("no-answer-dc", "DC input")}:
+            missing = fit[0]
+            excluded = _selected(h1, boundary)
+            h1 = [r for r in h1 if r not in excluded]
+            answer.update(answer="missing", misses=[], reason=FIT_REASON)
+        elif world == "missing-model":
+            missing = held[0]
+            rows[missing["model"]].update(status="missing", word="missing", pass_status="no_pass",
+                                          n_passes=0, checks=[])
+        elif boundary == "rails" and world == "one-pass":
+            for record in (held[0], rows[held[0]["model"]]):
+                record.update(pass_status="one_pass", n_passes=1)
+        elif boundary == "rails" and world in ("nonpositive", "signed-long-ratios"):
+            # Four signed centres in each of two adjacent dense slots. The
+            # measured interval crosses zero, the three predictions end below it.
+            for point in held[:2]:
+                point.update(lower=-1235, e=-1234.567891, upper=.04)
+                row = rows[point["model"]]
+                row["word"] = "unresolved"
+                for i, check in enumerate(row["checks"], 1):
+                    check.update(measured_lower=point["lower"], measured=point["e"], measured_upper=point["upper"],
+                                 prediction_lower=-i - 1, predicted=-i, prediction_upper=-i + .5,
+                                 consistent=True, log_ratio=None)
+        if boundary == "rails" and world in ("long-ratios", "signed-long-ratios"):
+            # .3g can print a sign, three significant digits, and a signed
+            # three-digit exponent for a finite float. Stress adjacent bold slots too.
+            for point in held:
+                for name, ratio in zip(figures.HYPOTHESES, (1.23e300, 1.23e-300, -1.23e300)):
+                    endpoint = (max if ratio > 1 else min)(p[name] for p in fit)
+                    point[name] = endpoint * ratio
+        if missing is not None:
+            missing.update(status="missing", pass_status="no_pass", n_passes=0)
+            power, = _selected(h2, boundary)
+            labels = power["two_term"]["point_labels"]
+            power["two_term"] = {"status": "refused",
+                                 "point_labels": [p for p in labels if p["model"] != missing["model"]]}
+    record = _read("analysis_record.json")
+    if world == "commitment-flagged":
+        record["flags"].append("bytes.module_changed_after_commitment")
+    _fixture_copy(directory, h1=h1, moe=moe, h2=h2, model_estimates=estimates, analysis_record=record)
+    return figures.load_analysis(directory, allow_synthetic=True)
+
+
+def _rails_content(fig, *, stacked_readings=False):
+    """Comparable plot content, independent of canvas size and text placement."""
+    ax, = fig.axes
+    legend, = fig.legends
+    transforms = {id(ax.transData): "data", id(ax.transAxes): "axes", id(ax.get_xaxis_transform()): "x-axis"}
+    lines = {}
+    for gid, line in _artists(ax.lines).items():
+        # The signed caret uses an axes-fraction y. The cut triangle's tip
+        # is offset on paper. Its underlying x and y are still data.
+        y = None if gid.endswith(":nonpositive") else line.get_ydata(orig=False).tobytes()
+        transform = None if gid.endswith(":interval-cut") else transforms[id(line.get_transform())]
+        lines[gid] = (line.get_xdata(orig=False).tobytes(), y, transform, line.get_marker(), line.get_color(),
+                      line.get_markerfacecolor(), line.get_markeredgecolor(), line.get_markersize(),
+                      line.get_visible(), line.get_alpha(), line.get_zorder())
+    texts = []
+    for t in ax.texts:
+        slot = None
+        if (t.get_gid() or "").endswith(":nonpositive-value"):
+            # Standard readings sit at their series mark within the model's
+            # slot. The compact anchor must equal that slot's centre exactly.
+            x = t.xy[0]
+            slot = x if stacked_readings else min(ax.get_xticks(), key=lambda tick: abs(tick - x))
+        texts.append((t.get_gid(), t.get_text(), t.get_color(), slot, t.get_visible(), t.get_alpha()))
+    return {
+        "lines": lines,
+        "collections": [(c.get_gid(), [s.tobytes() for s in c.get_segments()], c.get_colors().tolist(),
+                         tuple(c.get_linewidths()), c.get_visible(), c.get_alpha()) for c in ax.collections],
+        "patches": [(p.get_bbox().bounds, p.get_facecolor(), p.get_zorder(), p.get_visible(), p.get_alpha())
+                    for p in ax.patches],
+        "axes text": texts,
+        "legend text": [t.get_text() for t in legend.get_texts()],
+        "legend handles": [(h.get_marker(), h.get_markersize(), h.get_color(), h.get_fillstyle(),
+                            h.get_markerfacecolor(), h.get_markerfacecoloralt(), h.get_markeredgecolor())
+                           for h in legend.legend_handles],
+        "x limits": ax.get_xlim(), "x ticks": tuple(ax.get_xticks()), "y label": ax.get_ylabel(),
+        "major tick labels": [t.get_text() for t in ax.get_yticklabels()],
+        "minor ticks": tuple(ax.get_yticks(minor=True)),
+        "minor tick labels": [t.get_text() for t in ax.get_yticklabels(minor=True)],
+        "figure words": Counter(word for t in fig.texts for word in t.get_text().split()),
+    }
 
 
 class BytesFigureInputsTest(unittest.TestCase):
@@ -275,6 +391,136 @@ class BytesFigureRenderTest(unittest.TestCase):
 
         cls.plt = plt
         cls.analysis = figures.load_analysis(FIXTURE, allow_synthetic=True)
+
+    def test_compact_cli_adds_only_the_rails_triplet(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            standard, compact = root / "standard", root / "compact"
+            for out, options in ((standard, ()), (compact, ("--compact-rails",))):
+                result = _cli(FIXTURE, out, "--synthetic", *options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            expected = {p.name for p in standard.iterdir()}
+            extra = {"bytes-h1-compact" + ext for ext in (".pdf", ".png", ".caption.md")}
+            self.assertEqual({p.name for p in compact.iterdir()}, expected | extra)
+            for name in expected:
+                self.assertEqual((standard / name).read_bytes(), (compact / name).read_bytes(), name)
+            caption = (compact / "bytes-h1-compact.caption.md").read_text()
+            self.assertNotRegex(caption, r"\b(?:Figure|Table)\s+\d")
+            standard_caption = (standard / "bytes-h1.caption.md").read_text()
+            expected = standard_caption.removeprefix("The rails and DC input panels share the same scale. ")
+            note = ("Under each model, readings at or below zero are printed as signed numbers, one row per "
+                    "series in top-to-bottom legend order (measured, active bytes, resident size, and time). "
+                    "The vertical scale is shared by the full report’s rails and DC-input panels, "
+                    "so the strip marked ≤ 0 can be empty.")
+            self.assertEqual(caption, expected.replace(" (Figure 4)", "").replace(" MoE counts are ",
+                                                                                  f" {note} MoE counts are ", 1))
+            raster = (compact / "bytes-h1-compact.png").read_bytes()
+            self.assertEqual(struct.unpack(">II", raster[16:24]), (1441, 693))  # Inches at the 220 dpi export.
+            vector = (compact / "bytes-h1-compact.pdf").read_bytes()
+            self.assertRegex(vector, rb"/MediaBox\s*\[\s*0 0 471\.6 226\.8\s*\]")  # 72 pt/in.
+
+    def test_compact_rails_matches_standard_content_and_has_no_overlap(self):
+        import matplotlib
+
+        with tempfile.TemporaryDirectory() as temp, matplotlib.rc_context(
+                {**matplotlib.rcParamsDefault, "font.family": "DejaVu Sans", "font.size": figures.PRINT_FONT,
+                 "text.parse_math": False}):
+            for world in COMPACT_WORLDS:
+                with self.subTest(world=world):
+                    analysis = _compact_world(Path(temp), world)
+                    standard = figures.figure_a(self.plt, analysis)
+                    compact = figures.figure_a(self.plt, analysis, compact_rails=True)
+                    try:
+                        ax, reference = compact.axes[0], standard.axes[0]
+                        self.assertEqual(tuple(compact.get_size_inches()), (6.55, 3.15))
+                        self.assertEqual(ax.get_yscale(), "log")
+                        self.assertEqual(ax.get_ylim(), reference.get_ylim())
+                        self.assertEqual(tuple(ax.get_yticks()), tuple(reference.get_yticks()))
+                        labels = [label.get_text() for label in ax.get_xticklabels()]
+                        self.assertEqual(labels, [label.get_text() for label in reference.get_xticklabels()])
+                        self.assertEqual([s.splitlines()[0] for s in labels], [f"M{i}" for i in range(4, 11)])
+                        if "long-ratios" in world:
+                            self.assertTrue(all("×-1.23e+300" in label for label in labels))
+                        self.assertEqual(_rails_content(compact, stacked_readings=True), _rails_content(standard))
+                        self.assertEqual(len(ax.patches), 3)
+                        self.assertEqual([label.get_fontweight() for label in ax.get_xticklabels()],
+                                         ["normal"] * 4 + ["bold"] * 3)
+                        compact.set_dpi(220)  # The CLI's PNG export resolution.
+                        compact.canvas.draw()
+                        for gid, mark in _artists(ax.lines).items():
+                            if gid.endswith(":nonpositive"):
+                                self.assertEqual(tuple(mark.get_ydata()), (0,), gid)
+                        annotations = _artists(ax.texts)
+                        for model in analysis.panels[0].held_out:
+                            ids = [f"{model.model}:{series}:nonpositive-value"
+                                   for series in ("measured", *figures.HYPOTHESES)]
+                            readings = [annotations[gid] for gid in ids if gid in annotations]
+                            self.assertEqual(readings, sorted(readings, key=lambda t: t.get_window_extent().y0,
+                                                              reverse=True), model.model)
+                        self._assert_compact_no_overlap(compact)
+                    finally:
+                        self.plt.close(compact)
+                        self.plt.close(standard)
+
+    def _assert_compact_no_overlap(self, fig):
+        ax, = fig.axes
+        legend, = fig.legends
+        renderer = fig.canvas.get_renderer()
+        legend_box = legend.get_window_extent(renderer)
+        self.assertFalse(legend_box.overlaps(ax.bbox))
+        boxes = [(text, text.get_window_extent(renderer)) for text in _visible_text(fig)]
+        for (text, box), (other, other_box) in combinations(boxes, 2):
+            self.assertFalse(box.overlaps(other_box), (text.get_text(), other.get_text()))
+        for text, box in boxes:
+            # PRINT_FONT assumes the 6.55 in canvas width. The two-column build places it
+            # at that width or slightly smaller, scaling the printed type proportionally.
+            self.assertGreaterEqual(text.get_fontsize(), figures.PRINT_FONT, text.get_text())
+            self.assertTrue(all(fig.bbox.contains(x, y) for x, y in box.get_points()), text.get_text())
+            if text not in legend.get_texts():
+                self.assertFalse(box.overlaps(legend_box), text.get_text())
+            if (text.get_gid() or "").endswith(":nonpositive-value"):
+                # These readings belong inside the signed strip, clear of
+                # the separator, carets and cut triangles.
+                separator = _artists(ax.lines)["floor-separator"].get_window_extent(renderer)
+                self.assertTrue(all(ax.bbox.contains(x, y) for x, y in box.get_points()))
+                self.assertLess(box.ymax, separator.ymin, text.get_text())
+                for mark in ax.lines:
+                    if mark.get_gid():
+                        self.assertFalse(box.overlaps(mark.get_window_extent(renderer)), mark.get_gid())
+            else:
+                self.assertFalse(box.overlaps(ax.bbox), text.get_text())
+
+    @unittest.skipUnless(importlib.util.find_spec("pymupdf"), "PDF text extraction requires PyMuPDF")
+    def test_compact_pdf_text_spans_have_no_overlap(self):
+        import matplotlib
+        import pymupdf
+
+        # Check individual printed lines too. Agg represents a multiline
+        # tick label as a single bounding box, and PDF font metrics differ.
+        with tempfile.TemporaryDirectory() as temp, matplotlib.rc_context(
+                {**matplotlib.rcParamsDefault, "font.family": "DejaVu Sans", "font.size": figures.PRINT_FONT,
+                 "pdf.fonttype": 42, "text.parse_math": False}):
+            path = Path(temp) / "compact.pdf"
+            for world in COMPACT_WORLDS:
+                with self.subTest(world=world):
+                    analysis = _compact_world(Path(temp), world)
+                    fig = figures.figure_a(self.plt, analysis, compact_rails=True)
+                    try:
+                        fig.savefig(path)
+                    finally:
+                        self.plt.close(fig)
+                    with pymupdf.open(path) as doc:
+                        page = doc[0]
+                        spans = [span for block in page.get_text("dict")["blocks"]
+                                 for line in block.get("lines", []) for span in line["spans"] if span["text"].strip()]
+                        stamp = "SYNTHETIC · Commitment flagged" if analysis.record["flags"] else "SYNTHETIC"
+                        self.assertIn(stamp, [span["text"] for span in spans])
+                        for span in spans:
+                            self.assertGreaterEqual(span["size"], figures.PRINT_FONT)
+                            self.assertTrue(page.rect.contains(span["bbox"]), span["text"])
+                        for first, second in combinations(spans, 2):
+                            self.assertFalse(pymupdf.Rect(first["bbox"]).intersects(second["bbox"]),
+                                             (first["text"], second["text"]))
 
     def test_cli_writes_vector_pdfs_pngs_and_provenance_with_repeatable_bytes(self):
         import matplotlib
