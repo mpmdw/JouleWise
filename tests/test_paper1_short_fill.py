@@ -61,48 +61,29 @@ HEADLINE_ORACLE = dict(zip(STATES, (
 ), strict=True))
 SUFFIX_ORACLE = {"": "", "r": "rails", "d": "DC input", "b": "rails,DC input"}
 REMAINDER_ORACLE = {"A": 0, "Ab": 1, "R": 0, "M": 0, "N0": 2, "N1": 2, "N2": 2, "F": 2}
-MOE_START = "On the three mixture-of-experts models, Study 2's registered MoE answer was "
-ACTIVE = "the size-in-memory line over-predicted all three, which does not show the bytes line succeeding"
-RESIDENT = "the bytes line under-predicted all three, which does not show the size-in-memory line succeeding"
-MIXED = ("the size-in-memory line did not over-predict all three, nor the bytes line under-predict all three, "
-         "beyond the registered uncertainty")
-UNDECIDED = (", so neither the processor rails nor the DC input decides between bytes used per pass and size "
-             "in memory")
-NO_RAILS = "On the three mixture-of-experts models, Study 2 produced no MoE answer at the processor rails"
 HEADLINE_TEXT = {
-    "AA": MOE_START + "`active` at both the processor rails and the DC input (the size-in-memory line "
-          "over-predicted all three, which records that line failing and does not by itself show that the bytes "
-          "line succeeded)",
-    "RR": MOE_START + "`resident` at both the processor rails and the DC input (the bytes line under-predicted "
-          "all three, which records that line failing and does not by itself show that the size-in-memory line "
-          "succeeded)",
-    "MM": MOE_START + f"`mixed` at both the processor rails and the DC input ({MIXED})" + UNDECIDED,
-    "NN": "Study 2 produced no MoE answer at either the processor rails or the DC input" + UNDECIDED,
-    "AR": MOE_START + "`active` at the processor rails (size-in-memory over-predicted all three) and "
-          "`resident` at the DC input (bytes under-predicted all three), so the registered answer differs "
-          "between the two points and neither records the competing line succeeding",
-    "RA": MOE_START + "`resident` at the processor rails (bytes under-predicted all three) and "
-          "`active` at the DC input (size-in-memory over-predicted all three), so the registered answer differs "
-          "between the two points and neither records the competing line succeeding",
-    "AM": MOE_START + f"`active` at the processor rails ({ACTIVE}) and `mixed` at the DC input ({MIXED})",
-    "MA": MOE_START + f"`mixed` at the processor rails ({MIXED}) and `active` at the DC input ({ACTIVE})",
-    "RM": MOE_START + f"`resident` at the processor rails ({RESIDENT}) and `mixed` at the DC input ({MIXED})",
-    "MR": MOE_START + f"`mixed` at the processor rails ({MIXED}) and `resident` at the DC input ({RESIDENT})",
-    "AN": MOE_START + f"`active` at the processor rails ({ACTIVE}), with no MoE answer at the DC input",
-    "NA": NO_RAILS + f" and a registered MoE answer of `active` at the DC input ({ACTIVE})",
-    "RN": MOE_START + f"`resident` at the processor rails ({RESIDENT}), with no MoE answer at the DC input",
-    "NR": NO_RAILS + f" and a registered MoE answer of `resident` at the DC input ({RESIDENT})",
-    "MN": MOE_START + f"`mixed` at the processor rails ({MIXED}), with no MoE answer at the DC input" + UNDECIDED,
-    "NM": NO_RAILS + f" and a registered MoE answer of `mixed` at the DC input ({MIXED})" + UNDECIDED,
+    "AA": "Across the three MoE models, the registered answer was `active` at both the processor rails and DC input (size in memory over-predicted all three, without showing that active bytes succeeded)",
+    "RR": "Across the three MoE models, the registered answer was `resident` at both the processor rails and DC input (active bytes under-predicted all three, without showing that size in memory succeeded)",
+    "MM": "Across the three MoE models, the registered answer was `mixed` at both the processor rails and DC input (size in memory did not over-predict all three, and active bytes did not under-predict all three), so neither point separates the two lines",
+    "NN": "Across the three MoE models, no answer was registered at the processor rails or DC input because a required model point was missing, so neither point separates active bytes from size in memory",
+    "AR": "Across the three MoE models, the registered answer was `active` at the processor rails (size in memory over-predicted all three) and `resident` at DC input (active bytes under-predicted all three), with neither showing that the competing line succeeded",
+    "RA": "Across the three MoE models, the registered answer was `resident` at the processor rails (active bytes under-predicted all three) and `active` at DC input (size in memory over-predicted all three), with neither showing that the competing line succeeded",
+    "AM": "Across the three MoE models, the registered answer was `active` at the processor rails (size in memory over-predicted all three, without showing that active bytes succeeded) and `mixed` at DC input (size in memory did not over-predict all three, and active bytes did not under-predict all three)",
+    "MA": "Across the three MoE models, the registered answer was `mixed` at the processor rails (size in memory did not over-predict all three, and active bytes did not under-predict all three) and `active` at DC input (size in memory over-predicted all three, without showing that active bytes succeeded)",
+    "RM": "Across the three MoE models, the registered answer was `resident` at the processor rails (active bytes under-predicted all three, without showing that size in memory succeeded) and `mixed` at DC input (size in memory did not over-predict all three, and active bytes did not under-predict all three)",
+    "MR": "Across the three MoE models, the registered answer was `mixed` at the processor rails (size in memory did not over-predict all three, and active bytes did not under-predict all three) and `resident` at DC input (active bytes under-predicted all three, without showing that size in memory succeeded)",
+    "AN": "Across the three MoE models, the registered answer was `active` at the processor rails (size in memory over-predicted all three, without showing that active bytes succeeded), while no answer was registered at DC input because a required model point was missing",
+    "NA": "Across the three MoE models, no answer was registered at the processor rails because a required model point was missing, while the registered answer was `active` at DC input (size in memory over-predicted all three, without showing that active bytes succeeded)",
+    "RN": "Across the three MoE models, the registered answer was `resident` at the processor rails (active bytes under-predicted all three, without showing that size in memory succeeded), while no answer was registered at DC input because a required model point was missing",
+    "NR": "Across the three MoE models, no answer was registered at the processor rails because a required model point was missing, while the registered answer was `resident` at DC input (active bytes under-predicted all three, without showing that size in memory succeeded)",
+    "MN": "Across the three MoE models, the registered answer was `mixed` at the processor rails (size in memory did not over-predict all three, and active bytes did not under-predict all three), while no answer was registered at DC input because a required model point was missing",
+    "NM": "Across the three MoE models, no answer was registered at the processor rails because a required model point was missing, while the registered answer was `mixed` at DC input (size in memory did not over-predict all three, and active bytes did not under-predict all three)",
 }
 SUFFIX_TEXT = {
     "": "",
-    "rails": "; at the processor rails the bytes line also under-predicted all three, "
-             "so neither line predicts them within the registered uncertainty",
-    "DC input": "; at the DC input the bytes line also under-predicted all three, "
-                "so neither line predicts them within the registered uncertainty",
-    "rails,DC input": "; at both points the bytes line also under-predicted all three, "
-                      "so neither line predicts them within the registered uncertainty",
+    "rails": "; at the processor rails, active bytes also under-predicted all three, so neither line predicts the three models within registered uncertainty",
+    "DC input": "; at DC input, active bytes also under-predicted all three, so neither line predicts the three models within registered uncertainty",
+    "rails,DC input": "; at both points, active bytes also under-predicted all three, so neither line predicts the three models within registered uncertainty",
 }
 REMAINDER_TEXT = (
     "For the remainder (DC input minus processor rails), the registered MoE answer was `{}`.",
@@ -200,7 +181,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_author_template_digest(self):
         self.assertEqual(sha256(fill.TEMPLATES.read_bytes()).hexdigest(),
-                         "738a88e0b8e7c34ef2b0fbf3f2c4e79171f4e63e2efc9e64d29ad9a9220905cb",
+                         "8737343e71faa0f9db65d8f722d6cd9f979f6c3a4525918b1db319c89bb591a3",
                          "Re-read the template rows against the registered branches, then update the SHA-256.")
 
     def test_512_worlds_both_packwide_arms_against_lookup_oracle(self):
