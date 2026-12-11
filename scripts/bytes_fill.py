@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts import bytes_twin as twin
+from scripts import bytes_fill_twin as twin
 
 
 BOUNDARIES = {"rails": "rails", "DC input": "dc", "rest": "rest"}
@@ -143,7 +143,11 @@ def read_file(path):
 
 def fill_index_rows(path):
     """Return the ID and full text of each BYTES row in index order."""
-    text = read_file(path).decode("utf-8").replace("\r\n", "\n")
+    return fill_index_rows_from_bytes(read_file(path))
+
+
+def fill_index_rows_from_bytes(raw):
+    text = raw.decode("utf-8").replace("\r\n", "\n")
     return [(match[1], line) for line in text.split("\n")
             if (match := FILL_INDEX_ROW.match(line))]
 
@@ -153,10 +157,10 @@ def fill_index_sha256(rows):
     return sha256("".join(line + "\n" for _, line in rows).encode("utf-8")).hexdigest()
 
 
-def verify_fill_index(path, slots, expected_sha=None):
+def verify_fill_index(path, slots, expected_sha=None, *, raw=None):
     """Compare the index's BYTES rows with the fills and the ruled lead-owned rows."""
     try:
-        rows = fill_index_rows(path)
+        rows = fill_index_rows(path) if raw is None else fill_index_rows_from_bytes(raw)
     except (OSError, ValueError):
         raise Hold("fill index") from None
     indexed = {slot for slot, _ in rows}
@@ -1886,6 +1890,8 @@ def stage2_tables(args):
 
 
 def main(argv=None):
+    from scripts import bytes_fill_apply as apply, bytes_fill_compact as compact
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fill-index", required=True, type=Path, help="current Paper 1 fill_index.md")
     parser.add_argument("--fill-index-sha", help="SHA-256 of the complete BYTES rows in index order with LF endings")
@@ -1899,7 +1905,15 @@ def main(argv=None):
                         help="optional bound comparer report, repeatable")
     parser.add_argument("--containment", type=Path, help="optional bound containment record")
     parser.add_argument("--out", required=True, type=Path, help="new directory for the paper fill")
+    parser.add_argument("--manifest", type=Path, help="frozen registered manifest for the compact table")
+    apply.manuscript_arguments(parser)
     args = parser.parse_args(argv)
+    if bool(args.manuscript) != bool(args.out_manuscript):
+        print("Supply both manuscript paths to apply the bundle.", file=sys.stderr)
+        return 1
+    if not args.manuscript and any((args.x5, args.figure_s1, args.figure_s2)):
+        print("Supply manuscript paths when providing lead inputs.", file=sys.stderr)
+        return 1
     try:
         analysis, tables, printed, misses = stage2_tables(args)
         # Integrity is distinct from agreement. A trusted twin can still differ
@@ -1908,7 +1922,11 @@ def main(argv=None):
         try:
             slots = result_slots(analysis, tables, printed, misses)
             slots.update(release_slots(release, analysis, predictions, attempts))
-            verify_fill_index(args.fill_index, slots, args.fill_index_sha)
+            try:
+                indexed = read_file(args.fill_index)
+            except (OSError, ValueError):
+                raise Hold("fill index") from None
+            verify_fill_index(args.fill_index, slots, args.fill_index_sha, raw=indexed)
             notes = outcome_notes(analysis)
         except (ValueError, TypeError, KeyError, AttributeError, IndexError, ArithmeticError):
             raise Hold("paper slot sources") from None
@@ -1923,12 +1941,40 @@ def main(argv=None):
             args.out.mkdir(parents=True)
             write_json(args.out / "reader-check.json", report)
             raise Hold("reader check")
+        compact_artifacts = None
+        if args.manifest:
+            try:
+                models = compact.read_manifest(args.manifest, release, analysis)
+                compact_artifacts = compact.render(models, analysis, tables[1], slots, twin_raw)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
+                raise Hold("compact table records") from None
+            if compact_artifacts[2]["differing"]:
+                args.out.mkdir(parents=True)
+                write_json(args.out / "reader-check.json", report)
+                write_json(args.out / "compact-reader-check.json", compact_artifacts[2])
+                raise Hold("compact table reader check")
+        context = apply.branch_inputs(analysis, tables[1], misses, notes)
         args.out.mkdir(parents=True)
         write_json(args.out / "reader-check.json", report)
         write_json(args.out / "slots.json", slots)
         (args.out / "tables.md").write_text("\n\n".join((printed[0], slots["P1-BY-H1-TABLE"], notes, printed[2])) + "\n",
                                            encoding="utf-8")
+        if compact_artifacts:
+            markdown, trace, compact_report = compact_artifacts
+            (args.out / "compact-table.md").write_text(markdown, encoding="utf-8")
+            write_json(args.out / "compact-table.json", trace)
+            write_json(args.out / "compact-reader-check.json", compact_report)
+        apply.binding(args.out, indexed, context)
+        if args.manuscript:
+            try:
+                apply.apply_bundle(args.out, args)
+            except apply.Refusal:
+                raise
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                raise apply.Refusal("The manuscript or its checked inputs could not be applied.") from None
         return 0
+    except apply.Refusal as error:
+        print(error, file=sys.stderr)
     except Hold as error:
         print(f"HOLD {error}", file=sys.stderr)
     except OSError:

@@ -1,6 +1,7 @@
 """Paper fill and independent reader tests using a size-bounded synthetic release."""
 from contextlib import redirect_stderr
 import hashlib
+import os
 from copy import deepcopy
 from io import StringIO
 import json
@@ -13,13 +14,56 @@ import tempfile
 import unittest
 from unittest import mock
 
-from joulewise import bytes_analysis as analysis
 from scripts import bytes_fill as fill
-from tests import test_bytes_agreement as agreement
-from tests.test_bytes_agreement import archive_campaign, compare_campaign, run_both
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LINEAGE = "e44018e4916ea80ded3f2b7929d8ad0e026ea4dd"
+IN_LINEAGE = (ROOT / "tests/test_bytes_agreement.py").is_file()
+if IN_LINEAGE:
+    from joulewise import bytes_analysis as analysis
+    from tests import test_bytes_agreement as agreement
+    from tests.test_bytes_agreement import archive_campaign, compare_campaign, run_both
+
+
+def load_tests(loader, suite, pattern):
+    if IN_LINEAGE:
+        return unittest.TestSuite(loader.loadTestsFromTestCase(case) for case in
+                                  (FillTests, DirectionalTests, GoldenCampaignTests))
+    # The acquisition and synthetic campaign stack stays on its protected
+    # lineage. Run the unchanged assertions with this checkout's renderer
+    # in the pinned fixture tree, in an isolated process.
+    return loader.loadTestsFromTestCase(PinnedLineageTests)
+
+
+class PinnedLineageTests(unittest.TestCase):
+    def test_renderer_on_pinned_campaigns(self):
+        run_lineage_suite()
+
+
+def run_lineage_suite():
+    with tempfile.TemporaryDirectory(prefix="bytes-fill-lineage-") as tmp:
+        checkout = Path(tmp) / "source"
+        subprocess.run(["git", "worktree", "add", "--detach", "--quiet", str(checkout), LINEAGE],
+                       cwd=ROOT, check=True)
+        try:
+            (checkout / "tests/__init__.py").touch()
+            for path in ("scripts/bytes_fill.py", "scripts/bytes_fill_twin.py", "scripts/bytes_fill_apply.py",
+                         "scripts/bytes_fill_compact.py", "tests/test_bytes_fill.py",
+                         "docs/paper/paper1/build_fill_index.py"):
+                staged = checkout / path
+                staged.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / path, staged)
+            run = subprocess.run(
+                [sys.executable, "-B", "-m", "unittest", "tests.test_bytes_fill"], cwd=checkout,
+                env=os.environ | {"JW_B5_SYNTHETIC_ONLY": "1", "PYTHONPATH": str(checkout)}, capture_output=True, text=True, check=False)
+            if run.returncode:
+                raise AssertionError(run.stdout + run.stderr)
+            print(run.stderr, end="", file=sys.stderr)
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(checkout)], cwd=ROOT, check=True)
+
+
 PAPER1_INDEX = "6ee4cbd2f:docs/paper/paper1/fill_index.md"
 MAIN_OWNED = {"P1-BY-END", "P1-BY-MANIFEST", "P1-RELEASE-BYTES"}
 LEAD_FILLED = {
