@@ -28,6 +28,9 @@ $endif$
 \newcommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 \newcommand{\PaperFill}[1]{\textcolor{red!70!black}{\textbf{#1}}}
 \let\PaperFillSlot\PaperFill
+$if(short-paper)$
+\newsavebox{\PaperFigureCaption}
+$endif$
 \newcommand{\PaperMissingFigure}[1]{%
   \fbox{\parbox[c][.85in][c]{.83\linewidth}{\centering\PaperFill{#1}}}}
 \newcommand{\PaperRenderedRow}[2]{}

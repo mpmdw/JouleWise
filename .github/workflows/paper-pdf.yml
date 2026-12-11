@@ -90,6 +90,7 @@ jobs:
             exit 0
           fi
           /usr/bin/python3 -B docs/paper/build/build_paper.py pdf "$short" --short-paper --layout arxiv \
+            --source-revision "$(git rev-parse HEAD)" \
             --output-dir "$RUNNER_TEMP/paper-pdf/short"
 
       - name: Summarize page and word counts

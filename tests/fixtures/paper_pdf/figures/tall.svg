@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="720" viewBox="0 0 400 720">
+  <g fill="none" stroke="#21435b" stroke-width="3">
+    <rect x="3" y="3" width="394" height="223"/>
+    <rect x="3" y="249" width="394" height="223"/>
+    <rect x="3" y="494" width="394" height="223"/>
+    <path d="M40 190l80-58 60 8 160-64 M40 423l100-74 90 57 110-64 M40 685l110-12 90-59 100-20"/>
+  </g>
+  <g font-family="sans-serif" font-size="24" fill="#21435b">
+    <text x="18" y="36">Panel A</text>
+    <text x="18" y="282">Panel B</text>
+    <text x="18" y="527">Panel C</text>
+  </g>
+</svg>
