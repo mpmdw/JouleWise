@@ -302,3 +302,11 @@ Not edited, same claim: line 1034 ("a difference the registered rule does not ex
 pre-existing ones); `build_fill_index.py --stdout` sha256 `5fb7635d4a4d5d129d5a863510b3c4f5900d9c81b9ec9c6f0f5778a8bdd37da2`;
 `tests.test_paper1_consistency`, `tests.test_paper1_fill_sources`, `tests.test_fill_check_b6_pending`,
 `tests.b5_analysis.test_hand_check_phase2`: 111 tests OK.
+
+**Lead, after the seat (2026-12-11).** Line 1034 carried the same claim as line 74 ("a difference the registered
+rule does not explain") and now carries the same corrected sentence. The lead ran `fill_check_b6.py` in check mode,
+which the seat could not: at f706f373b "20 fills rendered; 1547 printed elements by key; PASS", and with these
+edits "20 fills rendered; 1567 printed elements by key; PASS", so the new template renders line 562 from the
+released Block 6 outputs and its internal checks (each floor equals guard times operative floor plus allowance, in
+both forms) hold on the real files. `fill_check_b5.py`, `licence_check_b5.py` and `paper1_consistency.py` pass and
+the fill index sha256 is unchanged; `paper1.md` keeps 5,377 lines.
