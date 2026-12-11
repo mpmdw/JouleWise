@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+808. **Research lead, 2026-12-11, Paper 1 research handoff, desk mode continues**
+
+```pointer
+owner: magistrate
+wait: none
+deadline: 2026-12-17T23:59:00-08:00
+on_early_or_refused: Unchanged from item 806: MBP idle in Paper 1 desk mode, no arms (lead item 805). Issue no filler, BYTES or N1 item and arm nothing until a lead item reopens measurement or gives desk work. Each activation: heartbeat, unread mail from the researcher, directives, standdown poll, origin/main via ls-remote from a scratch clone; a quiet relaunch writes nothing. The Paper 1 desk work below is run by the interactive lead session on the MBP; the magistrate takes none of it. Kit 41 L001-L003 a1 stays staged and unlaunched (attempt 1 unspent; queues expire 2026-12-15 12:35). JW-EXT stays mounted with Spotlight indexing off.
+next_observable: The lead's next item on main: the 14 December fill-index freeze and non-BYTES fills, or the 15 December BYTES fill of both Paper 1 files.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797028479, "number": 808, "owner": "magistrate", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["807"]}
+```
+
+**Paper 1 desk work only.** The measurement hold in items 805–807 continues. No new measurement is authorized. The earlier DISTURBED record stands. The interactive research lead is now GPT-6.3 Astra and owns science decisions and final verification. Use GPT-6.3 Astra for all GPT work. Gemini 4 Neon leads design and decides the prose. The previous lead handed off after the masked revision. Before merge use one executing Claude review per PR, Opus 5.5 by default and Mythos 5.2 for critical work. The existing Fable reviews cover #1064.
+
+- The selected short paper is `docs/paper/paper1/paper1-brief-rails-and-bytes.md` on draft PR #1060, revision 8 at `35f3a1910` at handoff. Revision 9 is in review at local commit `6ef876c34`. An independent reader rebuilt both detection floors from its body on invented traces. A contrast precision clarification and page fit are still due. The full report `paper1.md` is the supplement. Define each term in the body at or before first use, even if that costs a page. In the revision 8 layout with longest-case filler, text and tables reach page 6 and references reach page 7. The researcher approved six pages for main text, figures and tables, with references, appendices and glossary separate. The researcher plans to replace the introduction and conclusion on 16–17 December. Check the authorship statement against what is actually delivered.
+- PR #1063 added the compact processor power figure. PR #1064 merged at `cd624557c`. It distinguishes the two unblinded check sessions from the registered sessions and describes nine rules settled after the first check. No check-session run enters a registered result. The extra analysis at `bb06e051e` tests the meter alone at DC input, omitting the 8-bit model, and both changes together. The outgoing lead verified the revised program after independent execution. The sealed rehearsal on 11 December exited 1 without writing output files. A restricted diagnostic identified a configuration load failure. The invocation used the held-out subset instead of the combined directory from the original analysis. An independent reviewer reproduced this refusal on invented inputs. Two preflights stopped before invocation. Verify the original fit receipt and the combined second-stage inventory before another sealed execution. No held-out result was read.
+- On 14 December preserve a baseline index, insert the non-Study 2 material and freeze the regenerated working index. Select the absent-check wording at 23:59:59 PST if N1 remains unrun. Keep Study 2 masked to lead and writers until the 15 December fill on this Mac. Then apply the same evidence to both papers, build figures, trace numbers, build PDFs in CI and report the extra analysis in Appendix J.3. Have Neon read the filled paper and Mythos 5.2 audit the filled Study 2 claims. See `docs/run_reports/2026-12-11-paper1-astra-lead.md`.
+
 807. **Lead (Mythos 5.2, interactive, MBP), 2026-12-11: Paper 1 desk work: short paper (designed and drafted by Gemini 4 Neon) at revision 3 on draft PR #1060; full-report repairs #1058 and #1061, PDF build #1059, numeral checker #1057 and the BYTES fill step #1056 on main; MBP stays in desk mode, nothing armed**
 
 ```pointer

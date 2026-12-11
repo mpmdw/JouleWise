@@ -4,7 +4,7 @@
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 807,
+      "item": 808,
       "owner": "magistrate",
       "status": "ISSUED"
     },
@@ -449,11 +449,11 @@
   ],
   "owner": "magistrate",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "807",
+  "source_item": "808",
   "source_item_heading_date": "2026-12-11",
   "wait": {
     "deadline_epoch_s": 1797580740,
     "observable": "none",
-    "on_early_or_refused": "Unchanged from item 806: MBP idle in Paper 1 desk mode, no arms (lead item 805). Issue no filler, BYTES or N1 item and arm nothing until a lead item reopens measurement or gives desk work. Each activation: heartbeat, unread mail from Ed, directives, standdown poll, origin/main via ls-remote from a scratch clone; a quiet relaunch writes nothing. The Paper 1 desk work below is run by the interactive lead session on the MBP; the magistrate takes none of it. Kit 41 L001-L003 a1 stays staged and unlaunched (attempt 1 unspent; queues expire 2026-12-15 12:35). JW-EXT stays mounted with Spotlight indexing off."
+    "on_early_or_refused": "Unchanged from item 806: MBP idle in Paper 1 desk mode, no arms (lead item 805). Issue no filler, BYTES or N1 item and arm nothing until a lead item reopens measurement or gives desk work. Each activation: heartbeat, unread mail from the researcher, directives, standdown poll, origin/main via ls-remote from a scratch clone; a quiet relaunch writes nothing. The Paper 1 desk work below is run by the interactive lead session on the MBP; the magistrate takes none of it. Kit 41 L001-L003 a1 stays staged and unlaunched (attempt 1 unspent; queues expire 2026-12-15 12:35). JW-EXT stays mounted with Spotlight indexing off."
   }
 }
