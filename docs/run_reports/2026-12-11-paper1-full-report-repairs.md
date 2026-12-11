@@ -310,3 +310,30 @@ edits "20 fills rendered; 1567 printed elements by key; PASS", so the new templa
 released Block 6 outputs and its internal checks (each floor equals guard times operative floor plus allowance, in
 both forms) hold on the real files. `fill_check_b5.py`, `licence_check_b5.py` and `paper1_consistency.py` pass and
 the fill index sha256 is unchanged; `paper1.md` keeps 5,377 lines.
+
+## Fix round 1 on the second set of corrections (2026-12-11)
+
+Reviews of `f706f373b..518af942d`: Sol executing review (MERGE AFTER FIXES) and Fable cold pass
+(ADMIT-WITH-CORRECTIONS). Both confirmed line 258 and every printed number. The lead accepted every finding below.
+
+| Finding | Disposition | What was verified first |
+|---|---|---|
+| 0.175 J used as a cap on the 8B fall (Sol 1, Fable 1) | Fixed. Lines 74 and 1034 drop it; line 562 says what the registration sizes: up to 3.713 ms of timing bound, 0.175 J of floor at the energy per millisecond of a 1.7B prefill, with no 8B sizing. Table 6 caption's last sentence (template) and lines 3209-3210 aligned; the registered label is unchanged. Lines 3115-3125 make no such claim and are unchanged. | `block6_replication_DRAFT.md:391-392` (3.713 ms × 0.047 J per ms = 0.174511 J); the template now checks that text still says "1.7B prefill" and that the product rounds to the label's figure. |
+| Two mechanisms in the operative fall (Fable 2) | Fixed in line 562: the point floors moved only −0.0214 to +0.134 J, so nearly all of the fall is in the timing-box widening; that widening is larger with fewer kept runs (multiplier t × √(1 + 1/n), Appendix F.9), and the per-run bounds were smaller (attribution floor 0.227 to 0.367 J lower, Table 6). Shares not separated; "not traced" now attaches to why the bounds were smaller. The summaries say the same in one clause. | Multipliers 2.797, 2.682, 2.562, 2.501 at n = 7, 8, 9, 10 from `detection_floor.absolute_false_effect_floor` on equal values and unit widths. Not printed: they are not released keys. The 0.227 to 0.367 J is rendered from `reported/qwen3-8b/<phase>/attribution_floor_j|session_deltas`. |
+| Reason for the Block-6-only summary (Fable 3) | Fixed: the two blocks' floors were formed under different calibration acceptances, registered before the release. | S17 decision 8d and finding 3, `block6_s17_entries_DRAFT_2026-11-10.md:572-577, 590-593`; file history dated 2026-11-10; release 2026-11-13. |
+| Accounting convention, "absolute" (Sol 3) | Fixed: line 562 says each session's guard is charged at its own operative floor and that this is one accounting among others; lines 74 and 1034 say "absolute detection floors" with a gloss, and line 562 states "replication minus primary" for the signed range. | Sol's alternative orderings table (shifts up to 0.302 J); comparative r2-beta decode rose 0.506 J (Table 6). |
+| Template (Sol 2, 4, 5; Fable 4, F1, F5) | Fixed. The guard-plus-drift subtotal and the operative fall are computed once and closure is checked on those variables; the operative fall is also checked against the stored operative delta; the signed repeatability change is checked against Block 5's point floor (`dominance.ratios[...].denominator_j`), read separately. The summary sentence is rendered from the same strings and must appear twice (lines 74 and 1034). Shape clauses raise SystemExit with a message; parts are picked by phase. One bar, TOL = 5e-7 J, with its derivation beside it; the exact-equality clause states why bit-identity is the property. | Float noise of these sums against 50-digit Decimal: at most 1.35e-15 J, so 1e6 × noise = 1.4e-9 J; the paragraph's finest printed increment is 0.0001 J (−0.0214), so 1% is 1e-6 J. |
+| Bookkeeping (Fable F3, F6) | Fixed. Line 3317 lists the two new ranges; the comment at line 76 no longer calls line 74 verbatim; `fill_keys_b6.tsv` regenerated with `--manifest`: 23 rows added (the first round's 20 and this round's 3), 0 removed or changed. | `git diff --numstat`: 23 added, 0 deleted. |
+| Line 1484, corpus minimum | Fixed: at least ten in the primary block, six in the replication; all runs used when fewer than twelve remain. No fill check or consistency rule pins the line. | `registration_block5.md:2792-2799`; `whole_window.NEG8_DRIFT_MINIMUM_N` = 10; `block6_replication_DRAFT.md:388-389`. |
+
+**Replays** (against the new template, nothing written to the clone): 70 of 70 behaved as intended. The sign error in
+the drift difference, the guard premium or the operative fall, regenerated into both the paragraph and the two
+summaries, now fails the closure check; the reversed repeatability-only change fails its own check. A one-digit
+edit to any of four numbers in line 74 or line 1034 fails the two-copy check. Every number in line 562, changed by
+one digit, fails. No replication floor below ten, two below ten, or a primary floor at ten each stop with the named
+message instead of an IndexError.
+
+**Checks**: `fill_check_b6.py` (default) "20 fills rendered; 1570 printed elements by key; PASS"; `fill_check_b5.py`
+PASS; `licence_check_b5.py` 0 violations; `paper1_consistency.py --json` 0 errors, 60 warnings (the same set, columns
+on line 74 shifted); `build_fill_index.py --stdout` sha256 `5fb7635d…7da2`; the four test modules, 111 tests OK;
+`paper1.md` 5,377 lines.
