@@ -1056,7 +1056,32 @@ P1-B6-SHOWS	restricted.json	max block|side_by_side|BETA|floor/qwen3-8b/prefill-p
 P1-B6-SHOWS	restricted.json	block|side_by_side|BETA|floor/qwen3-8b/prefill-p2048/absolute/floor_j|block5	8.830264809671169	8.83	e	Block 5 released output
 P1-B6-SHOWS	restricted.json	min |block|side_by_side|BETA|floor/qwen3-8b/<phase>/absolute/floor_j|session_deltas|<sid>|	1.6892405099676635	1.69	e	§10-§11 arithmetic computed and compared
 P1-B6-SHOWS	restricted.json	max |block|side_by_side|BETA|floor/qwen3-8b/<phase>/absolute/floor_j|session_deltas|<sid>|	3.2272475534670733	3.23	e	§10-§11 arithmetic computed and compared
+P1-B6-SHOWS	restricted.json	"block|between_session|BETA|values|floor/qwen3-8b/decode/absolute/floor_j|timing_regime_label (""up to x ms of timing bound"")"	"""3.713"""	3.713	text	
 P1-B6-SHOWS	restricted.json	"block|between_session|BETA|values|floor/qwen3-8b/decode/absolute/floor_j|timing_regime_label (""up to x J of floor"")"	"""0.175"""	0.175	text	
+P1-B6-SHOWS	Block 5 recompute.json (c06ee7c8…)	dominance|ratios|Qwen3-8B-4bit/decode/absolute|n	7	7	n	Block 5 released output
+P1-B6-SHOWS	Block 5 recompute.json (c06ee7c8…)	dominance|ratios|Qwen3-8B-4bit/prefill/absolute|n	9	9	n	Block 5 released output
+P1-B6-SHOWS	Block 5 recompute.json (c06ee7c8…)	(g(n)-1) x block|side_by_side|BETA|floor/qwen3-8b/decode/absolute/operative_j|block5	1.6543376772046052	1.65	e	Block 5 released output
+P1-B6-SHOWS	Block 5 recompute.json (c06ee7c8…)	(g(n)-1) x block|side_by_side|BETA|floor/qwen3-8b/prefill-p2048/absolute/operative_j|block5	0.43851127099697573	0.439	e	Block 5 released output
+P1-B6-SHOWS	restricted.json	(g(n)-1) x block|side_by_side|BETA|floor/qwen3-8b/decode/absolute/operative_j|sessions|r2-beta	0.36494720356151683	0.365	e	single-source
+P1-B6-SHOWS	restricted.json	sessions|r2-beta|quantities|reported/qwen3-8b/decode/n_r	9	9	n	
+P1-B6-SHOWS	Block 5 recompute.json (c06ee7c8…)	floors|Qwen3-8B-4bit/decode/absolute|allowance_j	1.162771850514055	1.16	e	Block 5 released output
+P1-B6-SHOWS	Block 5 recompute.json (c06ee7c8…)	floors|Qwen3-8B-4bit/decode/absolute|allowance_j	1.162771850514055	1.17	up	Block 5 released output
+P1-B6-SHOWS	restricted.json	min over BETA sessions of floor_j - g(n_r) x operative_j (absolute form)	0.824771937601696	0.825	e	single-source
+P1-B6-SHOWS	restricted.json	max over BETA sessions of floor_j - g(n_r) x operative_j (absolute form)	1.0987528593155886	1.10	e	single-source
+P1-B6-SHOWS	restricted.json	min over 8B floors of the guard and drift-allowance parts of the drop	0.5025302621954421	0.503	e	single-source
+P1-B6-SHOWS	restricted.json	max over 8B floors of the guard and drift-allowance parts of the drop	1.9910163440512711	1.99	e	single-source
+P1-B6-SHOWS	restricted.json	min |block|side_by_side|BETA|floor/qwen3-8b/<phase>/absolute/operative_j|session_deltas|<sid>|	0.6728456548726696	0.673	e	single-source
+P1-B6-SHOWS	restricted.json	max |block|side_by_side|BETA|floor/qwen3-8b/<phase>/absolute/operative_j|session_deltas|<sid>|	1.3447011883685072	1.34	e	single-source
+P1-B6-SHOWS	restricted.json	min block|side_by_side|BETA|dominance/qwen3-8b/<phase>/absolute/R|sessions	6.2614074852551544	6.2614	R	single-source
+P1-B6-SHOWS	restricted.json	max block|side_by_side|BETA|dominance/qwen3-8b/<phase>/absolute/R|sessions	7.9129427755663615	7.9129	R	single-source
+P1-B6-SHOWS	restricted.json	block|side_by_side|BETA|dominance/qwen3-8b/decode/absolute/R|block5	8.90286920460289	8.9029	R	single-source
+P1-B6-SHOWS	restricted.json	block|side_by_side|BETA|dominance/qwen3-8b/prefill-p2048/absolute/R|block5	9.379422198589761	9.3794	R	single-source
+P1-B6-SHOWS	restricted.json	min over 8B floors of operative_j / R (session) - operative_j / R (block5)	-0.021372965275759492	−0.0214	e	single-source
+P1-B6-SHOWS	restricted.json	max over 8B floors of operative_j / R (session) - operative_j / R (block5)	0.1340399941344007	+0.134	e	single-source
+P1-B6-SHOWS	restricted.json	min |block|side_by_side|BETA|reported/qwen3-8b/<phase>/attribution_floor_j|session_deltas|<sid>|	0.2270971096561425	0.227	e	§10-§11 arithmetic computed and compared
+P1-B6-SHOWS	restricted.json	max |block|side_by_side|BETA|reported/qwen3-8b/<phase>/attribution_floor_j|session_deltas|<sid>|	0.36692470024979684	0.367	e	§10-§11 arithmetic computed and compared
+P1-B6-SHOWS	restricted.json	min over the five lower 8B floors of the mean over a floor's repeats of floors|Qwen3-8B-4bit/<phase>/absolute|widths_j, primary minus session	0.20042685179014486	0.200	e	single-source
+P1-B6-SHOWS	restricted.json	max over the five lower 8B floors of the mean over a floor's repeats of floors|Qwen3-8B-4bit/<phase>/absolute|widths_j, primary minus session	0.45856091744028316	0.459	e	single-source
 P1-B6-LOADSENS	restricted.json	sessions|r1-alpha|lines|df-ph-decode-qwen3-1p7b|load_sensitivity (equals the cell; units moved 0)	51.30937655380149	equal	equal	not independently recomputed
 P1-B6-LOADSENS	restricted.json	sessions|r1-alpha|lines|df-ph-prefill-p2048-qwen3-1p7b|load_sensitivity (equals the cell; units moved 0)	26.194497549040527	equal	equal	not independently recomputed
 P1-B6-LOADSENS	restricted.json	sessions|r3-alpha|lines|df-ph-decode-qwen3-1p7b|load_sensitivity (equals the cell; units moved 0)	51.26205188192489	equal	equal	not independently recomputed
