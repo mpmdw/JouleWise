@@ -1,0 +1,843 @@
+#!/usr/bin/env python3
+"""Trace the numbers in the Paper 1 short manuscript.
+
+Use --sources once per TSV. Blank context marks a source-only copy operand.
+A derived row uses "expression; N dp". Expressions have binary + - * /,
+unary + -, parentheses, row IDs, abs(x), min(x, y, ...), and max(x, y, ...).
+Multiplication and division bind before addition and subtraction. There are
+no literals. Number words denote integers, and units (including %) do not
+enter the expression. Rounding happens once, at the output.
+
+In the marker ledger, use the COPY or PICK key (or the full opening marker)
+in the marker column. Give each PICK alternative its own row, in paper order,
+with its possible value and condition. A COPY entry describes all occurrences
+of that key.
+"""
+
+from __future__ import annotations
+
+import argparse
+from bisect import bisect_right
+from collections import defaultdict
+import csv
+from dataclasses import asdict, dataclass, field
+from decimal import Decimal, localcontext
+import json
+from pathlib import Path
+import re
+from typing import Iterator
+
+
+PAPER_DIR = Path("docs/paper/paper1")
+SOURCE_COLUMNS = (
+    "id", "printed", "context", "kind", "source_file", "source_locator",
+    "source_excerpt", "derivation",
+)
+MARKER_COLUMNS = (
+    "marker", "what", "source (fill id, compact-table cell or full-report branch id)",
+    "possible values", "rule",
+)
+ROW_ID = r"[A-Za-z][A-Za-z0-9]*-[0-9]{3}"
+UNSOURCED = {"name", "structural"}
+WORDS = {
+    word: n for n, word in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve "
+        "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
+    )
+}
+INTEGER = r"(?:[0-9]{1,3}(?:[,\u00a0\u202f\u2009][0-9]{3})+|[0-9]+)"
+# Keep decimal places, scientific notation and dotted versions intact.
+UNSIGNED = rf"(?:{INTEGER}(?:\.[0-9]+)*|\.[0-9]+)(?:[eE][+\-−]?[0-9]+)?"
+NUMBER = re.compile(
+    rf"(?:(?<![\w.])[+\-]|−)?{UNSIGNED}"
+    r"|[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+|[₊₋]?[₀₁₂₃₄₅₆₇₈₉]+"
+    rf"|(?<![^\W_])(?i:{'|'.join(WORDS)})(?![^\W_])"
+)
+PREFIXES = "Y Z E P T G M k h da d c m µ μ u n p f a z y R Q r q Ki Mi Gi Ti".split()
+BASE_UNITS = "J W s Hz V A C K F H Pa N Ω S Wb T lm lx eV g m b B".split()
+UNIT_SYMBOLS = set(BASE_UNITS)
+UNIT_SYMBOLS.update(prefix + unit for prefix in PREFIXES for unit in BASE_UNITS)
+UNIT_SYMBOLS.update(("Wh", "mWh", "kWh", "Ah", "mAh", "min", "hr", "rpm", "dB", "bps", "°C", "°F"))
+UNIT_WORDS = re.compile(
+    r"(?:bytes?|bits?|watts?|joules?|(?:nano|micro|milli)?seconds?|minutes?|"
+    r"hours?|(?:kilo|mega|giga|tera)?hertz|amperes?|amps?|volts?|percent(?:age)?|degrees?|"
+    r"tokens?)", re.IGNORECASE,
+)
+UNIT_WORD = re.compile(r"°?[a-zA-ZµμΩ]+")
+PIPE = re.compile(r"(?<!\\)\|")
+TABLE_DIVIDER = re.compile(r"[ \t]*:?-+:?[ \t]*")
+TABLE_UNIT = re.compile(r"\(([^()]+)\)[ \t*_]*$")
+NUMERIC_CELL_TAIL = re.compile(r"[ \t\0*_~`.,;:\[\]()<>≤≥=±−–—+/%-]*")
+RANGE = re.compile(r"[ \t*_~\x60]*(?:\bto\b|[–—−-]|±|\+/-)[ \t*_~\x60]*")
+FENCE_OR_COMMENT = re.compile(r"<!--|^ {0,3}(\x60{3,}|~{3,})[^\n]*", re.MULTILINE)
+URL_OR_IMAGE_PATH = re.compile(
+    r"""(?:[a-z][a-z0-9+.-]*://|mailto:|www\.)[^\s<>{}\x60\]]+"""
+    r"""|(?<![\w./])(?:[\w.\-]+/)*[\w.\-]+\.(?:svg|png|jpe?g|gif|webp|pdf)\b""",
+    re.IGNORECASE,
+)
+MARKER = re.compile(r"\{\{[ \t]*(COPY|PICK|OR|END)\b([^\r\n]*?)(?:\}\}|(?=\r?$))", re.MULTILINE)
+COPY_BODY = re.compile(r":[ \t]*([^|\s{}]+)[ \t]*\|[ \t]*(\S(?:[^{}]*\S)?)")
+PICK_BODY = re.compile(r":[ \t]*([^|\s{}]+)")
+HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
+SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+CAPTION = re.compile(r"^(?:[*_:]+[ \t]*)?Table[ \t]+[A-Za-z]*[0-9]+(?=[.:*_:–—]|[ \t]+[–—-])")
+DECIMAL_PRINT = re.compile(rf"[+\-−]?(?:{INTEGER}(?:\.[0-9]+)?|\.[0-9]+)")
+EXPR_TOKEN = re.compile(rf"{ROW_ID}\b|abs\b|min\b|max\b|[()+*/, \t-]")
+ROUNDING = re.compile(r"(.+?)(?:[ \t]*;[ \t]*|[ \t]+)([0-9]+)[ \t]+dp")
+
+
+@dataclass(frozen=True)
+class Location:
+    file: str
+    line: int
+    column: int = 1
+
+
+@dataclass(frozen=True)
+class Issue:
+    code: str
+    location: Location
+    message: str
+
+
+@dataclass(frozen=True)
+class Numeral:
+    printed: str
+    start: int
+    end: int
+    unit: str | None
+
+
+@dataclass(frozen=True)
+class SourceRow:
+    location: Location
+    id: str
+    printed: str
+    context: str
+    kind: str
+    source_file: str
+    source_locator: str
+    source_excerpt: str
+    derivation: str
+
+
+@dataclass(frozen=True)
+class MarkerRow:
+    location: Location
+    marker: str
+    what: str
+    source: str
+    possible_values: str
+    rule: str
+
+
+@dataclass
+class Report:
+    failures: list[Issue] = field(default_factory=list)
+    flags: list[Issue] = field(default_factory=list)
+    numerals: list[dict] = field(default_factory=list)
+    census: list[dict] = field(default_factory=list)
+
+    def fail(self, code: str, location: Location, message: str) -> None:
+        self.failures.append(Issue(code, location, message))
+
+
+class Manuscript:
+    def __init__(self, path: Path, text: str):
+        self.path = str(path)
+        self.text = text
+        self.line_starts = [0] + [match.end() for match in re.finditer("\n", text)]
+
+    def location(self, offset: int) -> Location:
+        line = bisect_right(self.line_starts, offset)
+        return Location(self.path, line, offset - self.line_starts[line - 1] + 1)
+
+
+def read_text(path: Path) -> str:
+    # Preserve the exact text, including line endings, for ledger comparisons.
+    return path.read_bytes().decode("utf-8")
+
+
+def occurrences(text: str, fragment: str) -> Iterator[int]:
+    start = text.find(fragment)
+    while start != -1:
+        yield start
+        start = text.find(fragment, start + 1)
+
+
+def blank(text: str) -> str:
+    # NUL prevents lexing across a masked span and preserves every offset.
+    return re.sub(r"[^\r\n]", "\0", text)
+
+
+def mask_blocks(text: str) -> str:
+    parts = []
+    offset = 0
+    while match := FENCE_OR_COMMENT.search(text, offset):
+        parts.append(text[offset:match.start()])
+        if match[1]:
+            fence = match[1]
+            close = re.compile(
+                rf"^ {{0,3}}{fence[0]}{{{len(fence)},}}[ \t]*\r?$", re.MULTILINE
+            ).search(text, match.end())
+            end = close.end() if close else len(text)
+        else:
+            close = text.find("-->", match.start() + 4)
+            end = close + 3 if close != -1 else len(text)
+        parts.append(blank(text[match.start():end]))
+        offset = end
+    parts.append(text[offset:])
+    return "".join(parts)
+
+
+def mask_destinations(text: str) -> str:
+    # Caption/label text stays visible. Parentheses in destination paths balance.
+    parts = []
+    offset = 0
+    while (start := text.find("](", offset)) != -1:
+        start += 2
+        parts.append(text[offset:start])
+        depth = 1
+        end = start
+        while end < len(text) and text[end] not in "\r\n\0":
+            char = text[end]
+            if char == "\\" and end + 1 < len(text):
+                end += 2
+                continue
+            if char == "(":
+                depth += 1
+            if char == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            end += 1
+        parts.append(blank(text[start:end]) if depth == 0 else text[start:end])
+        offset = end
+    parts.append(text[offset:])
+    return URL_OR_IMAGE_PATH.sub(lambda match: blank(match[0]), "".join(parts))
+
+
+def unit_after(text: str, end: int) -> str | None:
+    tail = text[end:].lstrip("*_~\x60")
+    separated = tail.startswith((" ", "\t", "\u00a0", "\u202f", "\u2009"))
+    tail = tail.lstrip(" \t\u00a0\u202f\u2009*_~\x60")
+    if tail.startswith(("%", "‰", "°")):
+        return tail[0]
+    symbol = UNIT_WORD.match(tail)
+    if symbol and symbol[0] in UNIT_SYMBOLS:
+        if symbol[0] not in {"B", "b"} or separated:
+            return symbol[0]
+    word_tail = tail.removeprefix("-")
+    word = UNIT_WORDS.match(word_tail)
+    if word and (word.end() == len(word_tail) or not word_tail[word.end()].isalnum()):
+        if not (tail.startswith("-") and word[0].lower() in {"bit", "bits"}):
+            return word[0]
+    return None
+
+
+
+def pipe_cells(line: str) -> list[tuple[int, int]]:
+    pipes = list(PIPE.finditer(line))
+    if not pipes:
+        return []
+    starts = [0] + [pipe.end() for pipe in pipes]
+    ends = [pipe.start() for pipe in pipes] + [len(line)]
+    spans = list(zip(starts, ends))
+    if not line[:ends[0]].strip():
+        spans.pop(0)
+    if spans and not line[starts[-1]:].strip():
+        spans.pop()
+    return spans
+
+
+def table_cell_units(text: str) -> Iterator[tuple[int, int, str]]:
+    """Find numeric cells whose column header supplies an explicit unit."""
+    header = []
+    units = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        line_text = line.rstrip("\r\n")
+        spans = pipe_cells(line_text)
+        cells = [line_text[start:end] for start, end in spans]
+        if not spans:
+            units = []
+        elif header and len(cells) == len(header) and all(TABLE_DIVIDER.fullmatch(cell) for cell in cells):
+            units = []
+            for cell in header:
+                match = TABLE_UNIT.search(cell)
+                units.append(unit_after(match[1], 0) if match else None)
+        elif len(cells) == len(units):
+            for (start, end), cell, unit in zip(spans, cells, units):
+                if unit and NUMERIC_CELL_TAIL.fullmatch(NUMBER.sub("", cell)):
+                    yield offset + start, offset + end, unit
+        else:
+            units = []
+        header = cells
+        offset += len(line)
+
+
+def find_numerals(text: str, *, units: bool = False) -> list[Numeral]:
+    numerals = [
+        Numeral(match[0], match.start(), match.end(), unit_after(text, match.end()) if units else None)
+        for match in NUMBER.finditer(text)
+    ]
+    if units:
+        numerals_in_table = iter(table_cell_units(text))
+        cell = next(numerals_in_table, None)
+        for i, number in enumerate(numerals):
+            while cell and number.start >= cell[1]:
+                cell = next(numerals_in_table, None)
+            if cell and cell[0] <= number.start and number.unit is None:
+                numerals[i] = Numeral(number.printed, number.start, number.end, cell[2])
+        for i in range(len(numerals) - 2, -1, -1):
+            left, right = numerals[i:i + 2]
+            if left.unit is None and right.unit and RANGE.fullmatch(text[left.end:right.start]):
+                numerals[i] = Numeral(left.printed, left.start, left.end, right.unit)
+    return numerals
+
+
+def load_rows(path: Path, columns: tuple[str, ...], row_type, report: Report) -> list:
+    rows = []
+    location = Location(str(path), 1)
+    try:
+        with path.open(encoding="utf-8", newline="") as stream:
+            reader = csv.reader(stream, delimiter="\t", strict=True)
+            if tuple(next(reader, ())) != columns:
+                report.fail("ledger_header", location, "Unexpected TSV header")
+                return rows
+            while True:
+                location = Location(str(path), reader.line_num + 1)
+                fields = next(reader, None)
+                if fields is None:
+                    break
+                if len(fields) != len(columns):
+                    report.fail("ledger_fields", location, f"Expected {len(columns)} TSV fields")
+                else:
+                    rows.append(row_type(location, *fields))
+    except (OSError, UnicodeError, csv.Error) as exc:
+        report.fail("ledger_read", location, str(exc))
+    return rows
+
+
+def marker_entries(paths: list[Path], report: Report) -> dict[str, list[MarkerRow]]:
+    entries = defaultdict(list)
+    for path in paths:
+        for row in load_rows(path, MARKER_COLUMNS, MarkerRow, report):
+            label = row.marker
+            if marker := MARKER.fullmatch(label):
+                body = COPY_BODY if marker[1] == "COPY" else PICK_BODY
+                if label.endswith("}}") and (parsed := body.fullmatch(marker[2].strip())):
+                    label = parsed[1]
+            if not all(value.strip() for value in (label, row.what, row.source, row.possible_values)):
+                report.fail("marker_entry", row.location, "Marker, description, source and possible values required")
+            else:
+                entries[label].append(row)
+    return entries
+
+
+@dataclass
+class Pick:
+    key: str
+    location: Location
+    alternatives: int = 1
+
+
+def check_markers(text: str, paper: Manuscript, mode: str, paths: list[Path], report: Report) -> str:
+    entries = marker_entries(paths, report) if mode == "masked" else {}
+    stack: list[Pick] = []
+    used = set()
+    copies = set()
+    picks = set()
+    for match in MARKER.finditer(text):
+        location = paper.location(match.start())
+        tag, body = match.groups()
+        if mode == "final":
+            report.fail("marker_in_final", location, f"{tag} marker remains")
+            continue
+        body = body.strip()
+        pattern = {"COPY": COPY_BODY, "PICK": PICK_BODY}.get(tag)
+        parsed = pattern.fullmatch(body) if pattern else None
+        if not match[0].endswith("}}") or (not parsed if pattern else bool(body)):
+            report.fail("marker_syntax", location, f"Malformed {tag} marker")
+            continue
+        if tag == "COPY":
+            key = parsed[1]
+            if key not in copies:
+                copies.add(key)
+                used.add(key)
+                if len(entries.get(key, ())) != 1:
+                    report.fail("marker_entry", location, f"COPY {key} needs one marker entry")
+        elif tag == "PICK":
+            key = parsed[1]
+            picks.add(key)
+            used.add(key)
+            stack.append(Pick(key, location))
+        elif not stack:
+            report.fail("marker_syntax", location, f"{tag} outside PICK")
+        elif tag == "OR":
+            stack[-1].alternatives += 1
+        else:
+            pick = stack.pop()
+            rows = entries.get(pick.key, ())
+            rules = {row.rule.strip() for row in rows}
+            if pick.alternatives < 2:
+                report.fail("marker_syntax", pick.location, f"PICK {pick.key} needs an OR")
+            elif len(rows) != pick.alternatives or "" in rules or len(rules) != len(rows):
+                report.fail("marker_entry", pick.location, f"PICK {pick.key} needs one distinct condition per alternative")
+    for pick in stack:
+        report.fail("marker_syntax", pick.location, f"PICK {pick.key} needs END")
+    for key in sorted(copies & picks):
+        report.fail("marker_entry", entries[key][0].location if key in entries else paper.location(0),
+                    f"{key} is both a COPY and a PICK key")
+    for key in sorted(entries.keys() - used):
+        report.fail("marker_unused", entries[key][0].location, f"Marker {key} is absent from the paper")
+    return MARKER.sub(lambda match: blank(match[0]), text)
+
+
+def load_sources(paths: list[Path], report: Report) -> dict[str, SourceRow]:
+    rows = {}
+    for path in paths:
+        for row in load_rows(path, SOURCE_COLUMNS, SourceRow, report):
+            if not re.fullmatch(ROW_ID, row.id):
+                report.fail("row_id", row.location, f"Invalid row ID {row.id!r}")
+            elif row.id in rows:
+                report.fail("duplicate_id", row.location, f"Duplicate row ID {row.id}")
+            else:
+                rows[row.id] = row
+    return rows
+
+
+def cover(paper: Manuscript, numerals: list[Numeral], rows: dict[str, SourceRow],
+          report: Report) -> dict[str, Numeral]:
+    by_printed = defaultdict(list)
+    for number in numerals:
+        by_printed[number.printed].append(number)
+    groups = defaultdict(list)
+    for row in rows.values():
+        if row.context:
+            groups[row.context, row.printed].append(row)
+        elif row.kind != "copy":
+            report.fail("row_covers_nothing", row.location, f"{row.id} needs a context")
+    pending = []
+    accounted = set()
+    coverage = {}
+    for (context, printed), group in groups.items():
+        starts = list(occurrences(paper.text, context))
+        if not starts:
+            for row in group:
+                report.fail("context_missing", row.location, f"{row.id} context not found")
+            continue
+        candidates = [
+            number for number in by_printed[printed]
+            if any(start <= number.start and number.end <= start + len(context) for start in starts)
+        ]
+        if not candidates:
+            for row in group:
+                report.fail("row_covers_nothing", row.location, f"{row.id} covers no {printed!r}")
+            continue
+        pending.append((group, candidates))
+        accounted.update(number.start for number in candidates)
+
+    claimed = set()
+    while pending:
+        deferred = []
+        for group, candidates in pending:
+            remaining = [number for number in candidates if number.start not in claimed]
+            if len(remaining) < len(group):
+                report.fail("duplicate_coverage", group[0].location,
+                            f"{group[0].id} and another row claim the same occurrence of {group[0].printed!r}")
+            elif len(remaining) > len(group):
+                deferred.append((group, candidates))
+            else:
+                for row, number in zip(group, remaining):
+                    coverage[row.id] = number
+                    claimed.add(number.start)
+        if len(deferred) == len(pending):
+            for group, candidates in deferred:
+                report.fail("context_ambiguous", group[0].location,
+                            f"{group[0].id} matches multiple occurrences of {group[0].printed!r}")
+            break
+        pending = deferred
+
+    by_offset = {number.start: row_id for row_id, number in coverage.items()}
+    for number in numerals:
+        location = paper.location(number.start)
+        report.numerals.append({
+            "printed": number.printed, **asdict(location), "row": by_offset.get(number.start),
+        })
+        if number.start not in accounted:
+            report.fail("uncovered", location, f"Uncovered numeral {number.printed!r}")
+    return coverage
+
+
+def caption_start(line: str) -> str:
+    return line.lstrip(" \t:*_")
+
+
+def source_regions(lines: list[str], locator: str, markdown: bool) -> list[tuple[int, int]]:
+    """Return the candidate heading sections or caption/table blocks."""
+    # The full report can place an HTML comment between a table and its caption.
+    # Use masked lines for structure and the original lines for excerpt matching.
+    lines = mask_blocks("\n".join(lines)).replace("\0", " ").split("\n")
+    headings = {}
+    captions = {}
+    for i, line in enumerate(lines):
+        if heading := HEADING.fullmatch(line):
+            headings[i] = (len(heading[1]), heading[2])
+        elif line.strip() and i + 1 < len(lines) and (underline := SETEXT.fullmatch(lines[i + 1])):
+            if i == 0 or not lines[i - 1].strip():
+                headings[i] = (1 if underline[1][0] == "=" else 2, line.strip())
+        if CAPTION.match(line.lstrip()):
+            captions[i] = caption_start(line)
+
+    regions = []
+    for i, (level, heading) in headings.items():
+        if locator in {lines[i].strip(), heading}:
+            end = next((j for j, (rank, _) in headings.items() if j > i and rank <= level), len(lines))
+            regions.append((i, end))
+    for i, caption in captions.items():
+        prefix = caption_start(locator)
+        if not prefix or not caption.startswith(prefix):
+            continue
+        if len(caption) > len(prefix) and prefix[-1].isalnum() and caption[len(prefix)].isalnum():
+            continue
+        start = i
+        while start and not lines[start - 1].strip():
+            start -= 1
+        table_end = start
+        while start and lines[start - 1].lstrip().startswith("|"):
+            start -= 1
+        end = i + 1
+        while end < len(lines) and lines[end].strip() and end not in headings and end not in captions:
+            end += 1
+        # Also handle a caption immediately above a pipe table.
+        after = end
+        while after < len(lines) and not lines[after].strip():
+            after += 1
+        while start == table_end and after < len(lines) and lines[after].lstrip().startswith("|"):
+            after += 1
+            end = after
+        regions.append((start, end))
+    if not markdown and not regions:
+        # A tracked JSON/TSV may have a property or header instead of a heading.
+        starts = [i for i, line in enumerate(lines) if line.lstrip().startswith(locator)]
+        regions.extend((i, len(lines)) for i in starts)
+    return regions
+
+
+class SourceCheck:
+    def __init__(self, root: Path, report: Report):
+        self.root = root.resolve()
+        self.report = report
+        self.files: dict[Path, list[str]] = {}
+
+    def check(self, row: SourceRow) -> bool:
+        def fail(code: str, message: str) -> bool:
+            self.report.fail(code, row.location, f"{row.id} {message}")
+            return False
+
+        path = Path(row.source_file)
+        if not row.source_file or path.is_absolute() or ".." in path.parts:
+            return fail("source_path", "needs a repository-relative source path")
+        try:
+            path = (self.root / path).resolve()
+            if not path.is_relative_to(self.root):
+                return fail("source_path", "source path escapes the repository root")
+            if path not in self.files:
+                self.files[path] = read_text(path).splitlines()
+        except (OSError, UnicodeError, RuntimeError) as exc:
+            return fail("source_read", f"cannot read {row.source_file!r}: {exc}")
+        if not row.source_locator.strip():
+            return fail("locator_missing", "needs a source locator")
+        lines = self.files[path]
+        regions = source_regions(lines, row.source_locator, path.suffix.lower() in {".md", ".markdown"})
+        if len(regions) != 1:
+            return fail("locator_missing" if not regions else "locator_ambiguous",
+                        f"locator {row.source_locator!r} matches {len(regions)} regions")
+        if len(row.source_excerpt) < 20 or len(row.source_excerpt.splitlines()) != 1:
+            return fail("excerpt_format", "needs a source excerpt of at least 20 characters on one line")
+        start, end = regions[0]
+        matches = [(line, offset) for line in lines[start:end]
+                   for offset in occurrences(line, row.source_excerpt)]
+        if len(matches) != 1:
+            return fail("excerpt_missing" if not matches else "excerpt_ambiguous",
+                        f"source excerpt occurs {len(matches)} times under {row.source_locator!r}")
+        line, offset = matches[0]
+        if not any(
+            number.printed == row.printed and offset <= number.start
+            and number.end <= offset + len(row.source_excerpt)
+            for number in find_numerals(line)
+        ):
+            return fail("source_token", f"source excerpt lacks whole numeral {row.printed!r}")
+        return True
+
+
+def decimal_operand(printed: str) -> tuple[Decimal, int]:
+    if printed.lower() in WORDS:
+        return Decimal(WORDS[printed.lower()]), 0
+    if not DECIMAL_PRINT.fullmatch(printed):
+        raise ValueError(f"{printed!r} is not a decimal operand")
+    value = Decimal(printed.translate(str.maketrans("−", "-", ",\u00a0\u202f\u2009")))
+    return value, -value.as_tuple().exponent
+
+
+@dataclass(frozen=True)
+class Quotient:
+    """A ratio of Decimal integers. Keep division exact until final rounding."""
+
+    numerator: Decimal
+    denominator: Decimal
+
+    @classmethod
+    def from_decimal(cls, value: Decimal) -> Quotient:
+        numerator, denominator = value.as_integer_ratio()
+        return cls(Decimal(numerator), Decimal(denominator))
+
+    def __neg__(self) -> Quotient:
+        return Quotient(self.numerator.copy_negate(), self.denominator)
+
+    def __abs__(self) -> Quotient:
+        return Quotient(self.numerator.copy_abs(), self.denominator)
+
+    def __lt__(self, other: Quotient) -> bool:
+        return self.combine("-", other).numerator < 0
+
+    def combine(self, op: str, other: Quotient) -> Quotient:
+        a, b = self.numerator, self.denominator
+        c, d = other.numerator, other.denominator
+        with localcontext() as context:
+            context.prec = sum(len(value.as_tuple().digits) for value in (a, b, c, d)) + 1
+            if op == "+":
+                return Quotient(a * d + c * b, b * d)
+            if op == "-":
+                return Quotient(a * d - c * b, b * d)
+            if op == "*":
+                return Quotient(a * c, b * d)
+            if c == 0:
+                raise ValueError("division by zero")
+            if c < 0:
+                return Quotient(-a * d, -c * b)
+            return Quotient(a * d, c * b)
+
+    def round(self, places: int) -> tuple[Decimal, tuple[Decimal, Decimal] | None]:
+        a, b = self.numerator, self.denominator
+        with localcontext() as context:
+            context.prec = len(a.as_tuple().digits) + places + 2
+            lower, remainder = divmod(a.scaleb(places), b)
+            if remainder < 0:
+                lower -= 1
+                # Computing this complement needs room for the denominator.
+                context.prec = max(context.prec, len(b.as_tuple().digits) + 1)
+                remainder += b
+            context.prec = max(context.prec, len(b.as_tuple().digits) + 1)
+            twice = remainder * 2
+            upper = lower + 1
+            nearest = upper if twice > b or (twice == b and lower % 2) else lower
+            tie = (lower.scaleb(-places), upper.scaleb(-places)) if twice == b else None
+            return nearest.scaleb(-places), tie
+
+
+class Expression:
+    def __init__(self, expression: str, operand):
+        self.tokens = iter(self.tokenize(expression))
+        self.current = next(self.tokens)
+        self.operand = operand
+
+    @staticmethod
+    def tokenize(expression: str) -> Iterator[str]:
+        offset = 0
+        while offset < len(expression):
+            match = EXPR_TOKEN.match(expression, offset)
+            if not match:
+                raise ValueError(f"invalid expression near {expression[offset:]!r}")
+            if not match[0].isspace():
+                yield match[0]
+            offset = match.end()
+        yield ""
+
+    def take(self) -> str:
+        token = self.current
+        self.current = next(self.tokens, "")
+        return token
+
+    def expect(self, token: str) -> None:
+        if self.take() != token:
+            raise ValueError(f"expected {token!r}")
+
+    def parse(self) -> Quotient:
+        result = self.sum()
+        if self.current:
+            raise ValueError(f"unexpected token {self.current!r}")
+        return result
+
+    def sum(self) -> Quotient:
+        result = self.product()
+        while self.current in {"+", "-"}:
+            op = self.take()
+            result = result.combine(op, self.product())
+        return result
+
+    def product(self) -> Quotient:
+        result = self.atom()
+        while self.current in {"*", "/"}:
+            op = self.take()
+            result = result.combine(op, self.atom())
+        return result
+
+    def atom(self) -> Quotient:
+        token = self.take()
+        if token == "+":
+            return self.atom()
+        if token == "-":
+            return -self.atom()
+        if token == "(":
+            value = self.sum()
+            self.expect(")")
+            return value
+        if token in {"abs", "min", "max"}:
+            self.expect("(")
+            values = [self.sum()]
+            while self.current == ",":
+                self.take()
+                values.append(self.sum())
+            self.expect(")")
+            if token == "abs" and len(values) == 1:
+                return abs(values[0])
+            if token in {"min", "max"} and len(values) >= 2:
+                return (min if token == "min" else max)(values)
+            raise ValueError(f"wrong argument count for {token}")
+        if re.fullmatch(ROW_ID, token):
+            return self.operand(token)
+        raise ValueError(f"expected a row ID, function or group, got {token!r}")
+
+
+def check_rows(rows: dict[str, SourceRow], coverage: dict[str, Numeral], paper: Manuscript,
+               root: Path, report: Report) -> None:
+    source_check = SourceCheck(root, report)
+    valid = {}
+    visiting = set()
+    source_operands = set()
+
+    def validate(row: SourceRow) -> bool:
+        if row.id in valid:
+            return valid[row.id]
+        if row.id in visiting:
+            raise ValueError(f"cyclic operand {row.id}")
+        visiting.add(row.id)
+        try:
+            valid[row.id] = check(row)
+        finally:
+            visiting.remove(row.id)
+        return valid[row.id]
+
+    def operand(row_id: str) -> Quotient:
+        other = rows.get(row_id)
+        if other is None or (row_id not in coverage and other.context):
+            raise ValueError(f"operand {row_id} has no covered or source-only row")
+        if not other.context and other.kind == "copy":
+            source_operands.add(row_id)
+        if not validate(other):
+            raise ValueError(f"operand {row_id} failed verification")
+        return Quotient.from_decimal(decimal_operand(other.printed)[0])
+
+    def check(row: SourceRow) -> bool:
+        location = row.location
+        number = coverage.get(row.id)
+        if number:
+            location = paper.location(number.start)
+        if row.kind not in {"copy", "count", "derived"} | UNSOURCED:
+            report.fail("row_kind", row.location, f"{row.id} has unknown kind {row.kind!r}")
+        elif row.kind != "derived" and row.derivation:
+            report.fail("derivation", row.location, f"{row.id} has a derivation outside a derived row")
+        elif row.kind in UNSOURCED:
+            if number:
+                report.census.append({"kind": row.kind, "id": row.id, "printed": row.printed,
+                                      "context": row.context, **asdict(location)})
+                if number.unit:
+                    report.fail("unit_without_source", location, f"{row.id} uses {row.kind} with unit {number.unit!r}")
+                    return False
+                return True
+            return False
+        elif row.kind in {"copy", "count"}:
+            return source_check.check(row)
+        else:
+            try:
+                value, places = decimal_operand(row.printed)
+                rounding = ROUNDING.fullmatch(row.derivation.strip())
+                if not rounding or int(rounding[2]) != places:
+                    raise ValueError(f"expected a rounding clause of {places} dp")
+                result = Expression(rounding[1].strip(), operand).parse()
+                rounded, tie = result.round(places)
+            except (ValueError, ArithmeticError, RecursionError) as exc:
+                report.fail("derivation", row.location, f"{row.id} {exc}")
+                return False
+            if tie:
+                report.flags.append(Issue("rounding_tie", location, f"{row.id} tie between {tie[0]:f} and {tie[1]:f}"))
+            if rounded != value:
+                report.fail("derived_value", location, f"{row.id} prints {row.printed!r}, recomputes to {rounded:f}")
+                return False
+            return True
+        return False
+
+    for row in rows.values():
+        validate(row)
+    for row in rows.values():
+        if not row.context and row.kind == "copy" and row.id not in source_operands:
+            report.fail("row_covers_nothing", row.location, f"{row.id} is an unused source-only operand")
+
+
+def check_paper(short: Path, sources: list[Path], root: Path, mode: str,
+                markers: list[Path]) -> Report:
+    report = Report()
+    try:
+        paper = Manuscript(short, read_text(short))
+    except (OSError, UnicodeError) as exc:
+        report.fail("paper_read", Location(str(short), 1), str(exc))
+        return report
+    visible = check_markers(mask_destinations(mask_blocks(paper.text)), paper, mode, markers, report)
+    if not sources:
+        report.fail("sources_missing", Location(str(short), 1), "No source ledgers found")
+    rows = load_sources(sources, report)
+    coverage = cover(paper, find_numerals(visible, units=True), rows, report)
+    check_rows(rows, coverage, paper, root, report)
+    return report
+
+
+def show(report: Report) -> None:
+    for heading, issues in (("FAIL", report.failures), ("FLAG", report.flags)):
+        for issue in issues:
+            loc = issue.location
+            print(f"{loc.file}:{loc.line}:{loc.column}: {heading} {issue.code}: {issue.message}")
+    for entry in report.census:
+        print(f"{entry['file']}:{entry['line']}:{entry['column']}: "
+              f"{entry['kind']} {entry['id']} {entry['printed']!r} in {entry['context']!r}")
+    print(f"{len(report.failures)} failure(s), {len(report.flags)} flag(s), {len(report.numerals)} numeral(s)")
+    for number in report.numerals:
+        print(f"{number['file']}:{number['line']}:{number['column']}: "
+              f"{number['printed']!r} {number['row'] or '(unassigned)'}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--short", type=Path, help="default: docs/paper/paper1/paper1-short.md")
+    parser.add_argument("--sources", type=Path, action="append", help="repeatable, defaults to short_sources/*.tsv")
+    parser.add_argument("--markers", type=Path, action="append", default=[], help="masked marker ledger (repeatable)")
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--mode", choices=("masked", "final"), default="final")
+    parser.add_argument("--json", action="store_true", help="emit failures, flags, numerals and census as JSON")
+    args = parser.parse_args(argv)
+    paper_dir = args.repo_root / PAPER_DIR
+    short = args.short or paper_dir / "paper1-short.md"
+    sources = args.sources
+    if sources is None:
+        sources = sorted((paper_dir / "short_sources").glob("*.tsv"))
+    report = check_paper(short, sources, args.repo_root, args.mode, args.markers)
+    if args.json:
+        print(json.dumps(asdict(report), ensure_ascii=False, indent=2))
+    else:
+        show(report)
+    return int(bool(report.failures))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
