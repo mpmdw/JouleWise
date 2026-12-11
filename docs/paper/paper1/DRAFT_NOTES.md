@@ -66,3 +66,18 @@ value. Files: `paper1.md` (full draft), `fill_index.md` (every placeholder, gene
 - Appendix B reuses `../figures/fig4_edge_excursions.svg` and the DX/DG registry rows of the merged methods draft.
 - `fill_index.md` lists every placeholder id with its supplying artifact and field. Re-run
   `python3 docs/paper/paper1/build_fill_index.py` after any edit.
+
+## 2026-12-11: full-report repairs
+
+Repairs where a reader hit a dead end or a wrong statement; no `{{FILL` line moved, so `fill_index.md` is unchanged.
+Details and before/after text: `docs/run_reports/2026-12-11-paper1-full-report-repairs.md`.
+
+- Table 16 (Appendix F.2), meter "Verified accuracy": it described the 20 s slope check as the meter flag. The
+  primary block's sessions carry the pre-registered 1 s median-ratio check (band 0.95 to 1.02), which fired in all
+  three; the slope check adopted on 22 October 2026 passes all three. Both are now stated.
+- Section 3.2: the meter in Part 1 also gives the per-phase whole-machine energies of Table 18, not only a cross-check.
+- Figure 6b had no target in the manuscript (the PDF build adds the DC panel only when its asset exists). The caption
+  of Figure 6 and Appendix I.5 now point to Table 9 for the DC input instead.
+- `licence_check_b5.py`: its two findings on main were stale expectations after the research lead's A7 and A25
+  (2026-11-13 consistency pass); the checker now accepts the ruled wording, and it no longer reads BYTES's refusal
+  reason `n - p < 2` as a p-value.

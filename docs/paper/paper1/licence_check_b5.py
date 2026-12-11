@@ -185,6 +185,18 @@ def pvalue(text: str) -> Decimal:
     return Decimal(re.sub(r'\s*×\s*10', 'e', text))
 
 
+def not_a_p_value(block: Block, match: re.Match[str], plain: str) -> bool:
+    """RL-4(ii) governs reported p-values. Two matches of the pattern are not one:
+    BYTES's issued refusal reason "n - p < 2", where p is the number of fitted terms; and, in a methods section
+    (home Section 4 or 5), the registered assignment p = 1 to a contrast with two to four kept quads (the lead's A7,
+    2026-11-13; Section 4.8 keeps the Holm family at two), a value set by rule, not measured. Any other value,
+    and p = 1 anywhere else, still fails."""
+    if re.search(r'\bn\s*[-−]\s*$', plain[:match.start()]):
+        return True
+    return (block.section.startswith(('4.', '5.')) and match.group(1) == '='
+            and Decimal(match.group(2)) == 1)
+
+
 def has_d177(text: str) -> bool:
     text = norm(text).lower()
     return D177 in text or bool(re.search(
@@ -236,7 +248,8 @@ def check(text: str, ledger: dict[int, dict[str, str]],
                     fail(b, 'C3/C4/C5', 'forbidden assertion: ' + match.group())
         if re.search(r'sensitivity[ _-]clean', plain, re.I) and 'Erratum-3 bracket sensitivity only' not in plain:
             fail(b, 'RL4-vi', 'sensitivity clean lacks Erratum-3 bracket sensitivity only')
-        if not plain.startswith('|') and re.search(r'\bp\s*[<≤=]\s*\d', plain, re.I):
+        if not plain.startswith('|') and any(not not_a_p_value(b, m, plain)
+                                             for m in re.finditer(r'\bp\s*([<≤=])\s*(\d+(?:\.\d+)?)', plain, re.I)):
             fail(b, 'RL4-ii', 'numerical p-value outside a results table')
         caption = re.match(r'\*Table (S[1-8]|[1-5])\.', b.text)
         if caption and caption.group(1) in D177_CAPTIONS and not has_d177(plain):
@@ -256,7 +269,13 @@ def check(text: str, ledger: dict[int, dict[str, str]],
         if plain.startswith(('Leave-one-quad-out.', 'Decision interval against the floor.')) and ' J' in plain and not has_d177(plain):
             fail(b, 'C7/RL4-x', 'phase-energy paragraph lacks the D-177 limitation')
         if 'Load-correlated exclusions not applied' in plain:
-            if not ('could not compute' in plain and 'uncompared' in plain):
+            # RL-4(vi): not computable by the registered pipeline, recompute labelled uncompared. The lead's A25
+            # (2026-11-13 consistency pass) states the same status as a refusal with its code and the label
+            # "recompute only; not compared"; fill_check_b5 pins that wording. Either form satisfies the rule.
+            refused = 'could not compute' in plain or re.search(
+                r'registered pipeline refused this line \(refused, \w+\)', plain)
+            uncompared = 'uncompared' in plain or 'recompute only; not compared' in plain
+            if not (refused and uncompared):
                 fail(b, 'C9/RL4-vi', 'contrast load sensitivity needs registered refusal and uncompared recompute label')
 
     dom = section('6.4')
@@ -386,6 +405,8 @@ def self_test() -> bool:
     d177_t3 = next(m.group() for m in re.finditer(r'Phase attribution is reported\s+without a measured\s+instrument\s+'
                                                    r'phase-accounting\s+check\.', table3))
 
+    METHODS_HEADING = next(line for line in paper.splitlines() if line.startswith('### G.7 '))
+
     class LicenceTests(unittest.TestCase):
         def test_precedence(self) -> None:
             d = Decimal
@@ -415,6 +436,13 @@ def self_test() -> bool:
                 ('caption', paper.replace(table2, table2.replace(d177_t2, '')), 'C7/RL4-x'),
                 ('dominance-bare', paper.replace('## 11. Conclusion', '## 11. Conclusion\n\nTiming attribution dominates the detection floor.'), 'C3/C4/C5'),
                 ('caption-3', paper.replace(table3, table3.replace(d177_t3, '')), 'C7/RL4-x'),
+                # The two RL-4(ii) exemptions stay narrow: a measured p in a methods section, and p = 1 outside one.
+                ('p-methods', paper.replace(METHODS_HEADING, METHODS_HEADING + '\n\nThe test gave p = 0.03.'), 'RL4-ii'),
+                ('p-one-prose', paper.replace('## 11. Conclusion', '## 11. Conclusion\n\nThe contrast had p = 1.0.'), 'RL4-ii'),
+                # RL-4(vi): the load-correlated line loses its uncompared label, or its refusal.
+                ('load-label', paper.replace('recompute only; not compared, is d̄ = 146.80', 'is d̄ = 146.80'), 'C9/RL4-vi'),
+                ('load-refusal', paper.replace('the registered pipeline refused this line (refused, `member_code_on_kept_unit`); the '
+                                               'independent recomputation', 'the independent recomputation'), 'C9/RL4-vi'),
             ]
             baseline = set(check(paper, ledger, fixed))
             self.assertNotEqual(table2, '')
@@ -440,6 +468,14 @@ def self_test() -> bool:
             plain = 'The registered condition for the stronger statement, that timing attribution dominates the detection floor, was not met.'
             self.assertEqual(check('## 9. Discussion\n\n' + plain + '\n', ledger, fixed),
                              check('## 9. Discussion\n\nText.\n', ledger, fixed))
+
+        def test_degrees_of_freedom_and_assigned_p_are_not_p_values(self) -> None:
+            # BYTES's issued refusal reason, as a filled abstract or conclusion can print it.
+            reason = paper.replace('## 11. Conclusion', '## 11. Conclusion\n\nThe fit was refused (`n - p < 2`).')
+            self.assertEqual(check(reason, ledger, fixed), check(paper, ledger, fixed))
+            # The registered assignment in a methods section (the lead's A7).
+            assigned = paper.replace(METHODS_HEADING, METHODS_HEADING + '\n\nIt is computed with p = 1.0 for the short one.')
+            self.assertEqual(check(assigned, ledger, fixed), check(paper, ledger, fixed))
 
         def test_comments_and_templates_are_not_results(self) -> None:
             extra = '\n<!-- Timing uncertainty dominates. -->\n{{FILL: pending | p = 0.001}}\n'
