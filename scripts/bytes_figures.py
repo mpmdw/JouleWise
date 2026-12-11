@@ -21,6 +21,7 @@ STEMS = ("bytes-h1", "bytes-h1-dc", "bytes-h2", "fig-c-log-ratios", "fig-s1-h1-r
 PROVENANCE = "figure_provenance.json"
 CAPTION_DIR = Path(__file__).resolve().parents[1] / "figures" / "templates"
 CAPTION_TEMPLATES = ("bytes-h1.caption.md", "bytes-h2.caption.md")
+SHARED_SCALE_NOTE = "The rails and DC input panels share the same scale. "
 # Fits the narrower arXiv profile at the builder's .97 width and .48 height.
 PRINT_SIZE = (6.55, 4.40)
 COMPACT_RAILS_SIZE = (6.55, 3.15)
@@ -678,8 +679,7 @@ def figure_captions(analysis, *, templates=None):
             "so neither line predicts these models within the registered uncertainty.")
     captions = {}
     for stem, panel in zip(("bytes-h1", "bytes-h1-dc", "fig-s1-h1-rest"), (rails, dc, rest)):
-        context = ("The rails and DC input panels share the same scale. "
-                   if panel.boundary != "rest" else "This panel shows the rest boundary. ")
+        context = SHARED_SCALE_NOTE if panel.boundary != "rest" else "This panel shows the rest boundary. "
         counts = ", ".join(f"{label} {'/'.join(map(str, tally))}" for label, tally in zip("BRT", panel.moe_counts))
         model_words = ", ".join(f"{model_ids[row.model]} {_word_text(row.word)}" for row in panel.held_out)
         explanation = (f"{context}{h1} MoE counts are {counts}. "
@@ -721,7 +721,7 @@ def render(analysis, output, *, compact_rails=False):
         plots = list(zip(STEMS, (figure_a, _figure_dc, figure_b, figure_c, _figure_s1), strict=True))
         if compact_rails:
             plots.append(("bytes-h1-compact", _figure_compact_rails))
-            captions["bytes-h1-compact"] = captions["bytes-h1"]
+            captions["bytes-h1-compact"] = captions["bytes-h1"].removeprefix(SHARED_SCALE_NOTE)
         for stem, build in plots:
             fig = build(plt, analysis)
             try:
