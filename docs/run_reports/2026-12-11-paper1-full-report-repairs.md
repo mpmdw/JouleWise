@@ -235,3 +235,70 @@ pin 224a264c5. Lead's dispositions, each re-derived by the lead before the edit:
 `build_fill_index.py --stdout` sha256 `5fb7635d4a4d5d129d5a863510b3c4f5900d9c81b9ec9c6f0f5778a8bdd37da2`,
 unchanged. `paper1.md` keeps its line count: a first version of the Figure 6 note added three lines, which moved
 the index's line numbers and failed `paper1_consistency` with `fill-stale`; the note now sits on one line.
+
+## Second independent read: three corrections (2026-12-11, branch `paper/2026-12-11-full-report-repairs-2`)
+
+Source: `/Volumes/JW-EXT/scratch/dispatch-1211/op-claim-read-r2/REVIEW.md` items 0.1, 1.1 and 5. Line count of
+`paper1.md` unchanged (5,377).
+
+**Line 258, the clock-anchor timing bound.** The line called the bound over the whole-trace move alone the
+clock-anchor timing bound. The registered quantity of that name is the full first-kind bound: the analysis plan's
+step 4 defines `E_clock_anchor_shift_bound_j` over independent edge moves within ±g and a common trace shift within
+±m, and its step 7 names the first-kind bound by that field; `reduce.py:3246-3250` stores the corner-composed
+envelope (`_corner_composed_anchor_shift_envelope`, method `common_trace_shift_plus_independent_edge_corners_v3`)
+under it; `detection_floor.py:125` makes it the floor source. Rerun of the reviewer's `anchor_check.py` on the plan's
+example (b = 45.6 ms, s = 0.4 ms, m = 2 ms, 40 W and 10 W edge records): stored 2.360000 J, the plan's 2.36 J; whole
+trace alone 0.060000 J. The two names denote one quantity, so the line now reads "recorded as
+`E_clock_anchor_shift_bound_j` and also called its **clock-anchor timing bound**" ("also called its" rather than the
+reviewer's "called below the", because lines 28 and 74 use the name before line 258).
+
+**Lines 74 and 562, the 8B floors in replication.** Both said the drop is a difference "the registered rule does not
+explain". Each published floor is g(n) × the operative floor before the guard + the floor session's own drift
+allowance A, with g(n) = √(9/(n − 1)) below ten kept units, so each drop (primary minus replication) splits exactly
+into three parts. Sources: Block 5, `docs/analysis/b5/rederivation.tsv` rows 288-293 (guarded floor, allowance,
+published floor), 575 and 591 (n), and the `block5` columns of Table 6's restricted.json keys; Block 6,
+`docs/analysis/b6/fill_keys_b6.tsv` (`block|side_by_side|BETA|floor/qwen3-8b/<phase>/{absolute,comparative}/{floor_j,operative_j}`,
+`dominance/qwen3-8b/<phase>/absolute/R`, `sessions|<sid>|quantities|reported/qwen3-8b/<phase>/{n_r,n_b}`). A per
+session is not a tracked key: it is floor_j − g(n) × operative_j, and the absolute and comparative forms give the same
+A within 4.4e-16 J in all six cells (bar 1e-6 J). Primary: g × operative reproduces the ledger's guarded floor
+(9.01530, 7.66749 J) and + A its published floor within 1.9e-6 J (the ledger's five-decimal rounding).
+
+| Floor | n kept | g(n) | operative before guard (J) | guard adds (J) | A (J) | published (J) | R | repeatability-only (J) |
+|---|---|---|---|---|---|---|---|---|
+| decode, primary | 7 | 1.2247 | 7.36096 | 1.65434 | 1.16277 | 10.17807 | 8.9029 | 0.82681 |
+| decode, r1-beta | 10 | 1 | 6.68811 | 0 | 1.09875 | 7.78687 | 7.5941 | 0.88070 |
+| decode, r2-beta | 9 | 1.0607 | 6.01626 | 0.36495 | 0.82477 | 7.20598 | 6.2614 | 0.96085 |
+| decode, r3-beta | 10 | 1 | 6.12473 | 0 | 0.82609 | 6.95082 | 7.4232 | 0.82508 |
+| prefill, primary | 9 | 1.0607 | 7.22898 | 0.43851 | 1.16277 | 8.83026 | 9.3794 | 0.77073 |
+| prefill, r1-beta | 10 | 1 | 6.04227 | 0 | 1.09875 | 7.14102 | 7.2358 | 0.83505 |
+| prefill, r2-beta | 10 | 1 | 5.92960 | 0 | 0.82477 | 6.75437 | 7.9129 | 0.74935 |
+| prefill, r3-beta | 10 | 1 | 6.15038 | 0 | 0.82609 | 6.97647 | 7.3422 | 0.83768 |
+
+| Drop | total (J) | guard part (J) | drift part (J) | operative-floor part (J) |
+|---|---|---|---|---|
+| decode, r1-beta | 2.39120 | 1.65434 | 0.06402 | 0.67285 |
+| decode, r2-beta | 2.97209 | 1.28939 | 0.33800 | 1.34470 |
+| decode, r3-beta | 3.22725 | 1.65434 | 0.33668 | 1.23623 |
+| prefill, r1-beta | 1.68924 | 0.43851 | 0.06402 | 1.18671 |
+| prefill, r2-beta | 2.07589 | 0.43851 | 0.33800 | 1.29938 |
+| prefill, r3-beta | 1.85379 | 0.43851 | 0.33668 | 1.07860 |
+
+Guard part = (g_primary − 1) × operative_primary − (g_replication − 1) × operative_replication. The parts sum to the
+drop within 1.9e-6 J (the ledger's five-decimal allowance). Guard and drift together: 0.503 to 1.99 J; the rest, the
+fall of the operative floor before the guard, 0.673 to 1.34 J (Table 6's absolute corner Δ). R fell in all six
+(6.2614 to 7.9129 against 8.9029 and 9.3794) while the repeatability-only floor moved by −0.0214 to +0.134 J; the
+registration sizes the calibration-acceptance difference at up to 0.175 J of floor. Line 562 is b6-rendered
+(P1-B6-SHOWS), so `fill_check_b6.py` `fill_shows` was changed with it, code-only (precedent 1ff913593); the new
+template derives every new number from the keys above, fails if the two forms imply different allowances, if the
+primary floor is not g(n) × operative + allowance, or if the three parts do not sum to the drop (bar 1e-6 J each).
+Rendered off-line from the tracked keys, it gives line 562 verbatim with no failure; a wrong primary n, or a wrong
+replication n_b, each makes it fail. **The lead must run `fill_check_b6.py`** (this seat may not read its inputs).
+
+Not edited, same claim: line 1034 ("a difference the registered rule does not explain") and `paper1-short.md:244`
+("the rest is unexplained between-session variation").
+
+**Checks** (clone root, `/opt/homebrew/bin/python3.13 -B`, `JW_B5_SYNTHETIC_ONLY=1`): `fill_check_b5.py` exit 0;
+`licence_check_b5.py` exit 0, 0 violations; `paper1_consistency.py --json` 0 errors, 60 warnings (line 74's are the
+pre-existing ones); `build_fill_index.py --stdout` sha256 `5fb7635d4a4d5d129d5a863510b3c4f5900d9c81b9ec9c6f0f5778a8bdd37da2`;
+`tests.test_paper1_consistency`, `tests.test_paper1_fill_sources`, `tests.test_fill_check_b6_pending`,
+`tests.b5_analysis.test_hand_check_phase2`: 111 tests OK.

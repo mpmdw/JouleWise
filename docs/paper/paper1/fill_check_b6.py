@@ -50,6 +50,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import pathlib
 import re
 import subprocess
@@ -804,12 +805,98 @@ def fill_shows(R: Src, X: dict) -> str:
     bound = re.search(r'up to ([0-9.]+) J of floor', label).group(1)
     record(R, 'block|between_session|BETA|values|floor/qwen3-8b/decode/absolute/floor_j|timing_regime_label ("up to x J of floor")',
            bound, bound, 'text')
+    # 2026-12-11 (full-report repairs 2, second independent read item 1.1): the sentence that called the rest of the
+    # drop "a difference between sessions that the registered rule does not explain" was wrong. Each published
+    # floor is g(n) x the operative floor before the guard + its floor session's own drift allowance A (Section 4.5;
+    # hand_check_phase2.py 'minted'), g(n) = sqrt(9/(n-1)) below ten kept units, so each drop splits exactly into
+    # the change of what the guard adds, the change of A and the change of the operative floor. A is not a key of
+    # the replication output; it is the floor less g(n) x operative in each form, and the absolute and comparative
+    # forms must give the same A. Bar 1e-6 J: no half-width applies, so the column's 1e-6 absolute bar of the
+    # No-silly-numbers rule; it sits above 1e6 x the float noise of these sums (<= 4.4e-16 J observed on the
+    # tracked fill_keys_b6.tsv values) and below 1% of the printed 0.01 J. Changed code-only; the lead runs b6.
+    guard = lambda n: 1.0 if n >= 10 else math.sqrt(9 / (n - 1))
+    parts = []
+    for (ph, _, _), b5ph in zip(PHASES, ('decode', 'prefill')):
+        key = f'floor/qwen3-8b/{ph}/{{}}'
+        lab = f'Qwen3-8B-4bit/{b5ph}/{{}}'
+        nP = {f: B.get(f'dominance|ratios|{lab.format(f)}|n') for f in ('absolute', 'comparative')}
+        AP = B.get(f'floors|{lab.format("absolute")}|allowance_j')
+        prim_row = {f: (R.get(f'{side}|{key.format(f)}/floor_j|block5'), R.get(f'{side}|{key.format(f)}/operative_j|block5'))
+                    for f in ('absolute', 'comparative')}
+        for f, (fl, op) in prim_row.items():
+            if abs(fl - guard(nP[f]) * op - AP) > 1e-6:
+                fail(f'primary 8B {ph} {f} floor is not g(n) x operative + allowance')
+        RP = R.get(f'{side}|dominance/qwen3-8b/{ph}/absolute/R|block5')
+        opP = prim_row['absolute'][1]
+        for sid in sessions_of(R, 'BETA'):
+            q = f'sessions|{sid}|quantities|reported/qwen3-8b/{ph}'
+            n = {'absolute': R.get(q + '/n_r'), 'comparative': R.get(q + '/n_b')}
+            A = {f: R.get(f'{side}|{key.format(f)}/floor_j|sessions|{sid}')
+                 - guard(n[f]) * R.get(f'{side}|{key.format(f)}/operative_j|sessions|{sid}')
+                 for f in ('absolute', 'comparative')}
+            if abs(A['absolute'] - A['comparative']) > 1e-6:
+                fail(f'{sid} 8B {ph}: the two forms imply different drift allowances')
+            op = R.get(f'{side}|{key.format("absolute")}/operative_j|sessions|{sid}')
+            Rr = R.get(f'{side}|dominance/qwen3-8b/{ph}/absolute/R|sessions|{sid}')
+            drop = -R.get(f'{side}|{key.format("absolute")}/floor_j|session_deltas|{sid}')
+            g_part = (guard(nP['absolute']) - 1) * opP - (guard(n['absolute']) - 1) * op
+            parts.append(dict(sid=sid, ph=ph, nP=nP['absolute'], n=n['absolute'], gP=(guard(nP['absolute']) - 1) * opP,
+                              gR=(guard(n['absolute']) - 1) * op, AP=AP, A=A['absolute'], guard_drift=g_part + AP - A['absolute'],
+                              rest=opP - op, RP=RP, R=Rr, dpoint=op / Rr - opP / RP))
+            if abs(drop - (g_part + (AP - A['absolute']) + (opP - op))) > 1e-6:
+                fail(f'{sid} 8B {ph}: the three parts do not sum to the drop')
+    PB = 'Block 5 released output'
+    rec = lambda name, v, fmt, sign=False, lab=LABEL_SS: record(
+        R, name, v, signed_text(quantize(v, fmt)) if sign else text(quantize(v, fmt)), fmt, lab)
+    small = [p for p in parts if p['n'] < 10]
+    if len(small) != 1 or any(p['n'] not in (10, small[0]['n']) for p in parts) or any(p['nP'] >= 10 for p in parts):
+        fail('the floors sentence assumes one replication 8B absolute floor below ten kept repeats, the others at '
+             'ten, and none primary at ten or more')
+    nP_txt = [record(B, f'dominance|ratios|Qwen3-8B-4bit/{b5ph}/absolute|n', p['nP'], str(int(p['nP'])), 'n', PB)
+              for p, b5ph in ((parts[0], 'decode'), (parts[3], 'prefill'))]
+    gP_txt = [record(B, f'(g(n)-1) x {side}|floor/qwen3-8b/{p["ph"]}/absolute/operative_j|block5', p['gP'],
+                     text(quantize(p['gP'], 'e')), 'e', PB) for p in (parts[0], parts[3])]
+    s = small[0]
+    gR_txt = rec(f'(g(n)-1) x {side}|floor/qwen3-8b/{s["ph"]}/absolute/operative_j|sessions|{s["sid"]}', s['gR'], 'e')
+    nR_txt = record(R, f'sessions|{s["sid"]}|quantities|reported/qwen3-8b/{s["ph"]}/n_r', s['n'], str(int(s['n'])), 'n')
+    ph_word = {'decode': 'decode', 'prefill-p2048': 'prefill'}
+    AP_txt = record(B, 'floors|Qwen3-8B-4bit/decode/absolute|allowance_j', parts[0]['AP'],
+                    text(quantize(parts[0]['AP'], 'e')), 'e', PB)
+    AP_up = record(B, 'floors|Qwen3-8B-4bit/decode/absolute|allowance_j', parts[0]['AP'],
+                   text(quantize(parts[0]['AP'], 'up')), 'up', PB)
+    if any(p['AP'] != parts[0]['AP'] for p in parts):
+        fail('the primary 8B floors do not share one drift allowance')
+    As = [p['A'] for p in parts]
+    Alo = rec('min over BETA sessions of floor_j - g(n_r) x operative_j (absolute form)', min(As), 'e')
+    Ahi = rec('max over BETA sessions of floor_j - g(n_r) x operative_j (absolute form)', max(As), 'e')
+    gd = [p['guard_drift'] for p in parts]
+    gdlo = rec('min over 8B floors of the guard and drift-allowance parts of the drop', min(gd), 'e')
+    gdhi = rec('max over 8B floors of the guard and drift-allowance parts of the drop', max(gd), 'e')
+    rest = [p['rest'] for p in parts]
+    rlo = rec(f'min |{side}|floor/qwen3-8b/<phase>/absolute/operative_j|session_deltas|<sid>|', min(rest), 'e')
+    rhi = rec(f'max |{side}|floor/qwen3-8b/<phase>/absolute/operative_j|session_deltas|<sid>|', max(rest), 'e')
+    Rs = [p['R'] for p in parts]
+    Rlo = rec(f'min {side}|dominance/qwen3-8b/<phase>/absolute/R|sessions', min(Rs), 'R')
+    Rhi = rec(f'max {side}|dominance/qwen3-8b/<phase>/absolute/R|sessions', max(Rs), 'R')
+    RP_txt = [rec(f'{side}|dominance/qwen3-8b/{p["ph"]}/absolute/R|block5', p['RP'], 'R') for p in (parts[0], parts[3])]
+    dp = [p['dpoint'] for p in parts]
+    plo = rec('min over 8B floors of operative_j / R (session) - operative_j / R (block5)', min(dp), 'e', sign=True)
+    phi = rec('max over 8B floors of operative_j / R (session) - operative_j / R (block5)', max(dp), 'e', sign=True)
     b_text = (f'*Floors.* The replication\'s 8B absolute floors ({ranges[0][0]} to {ranges[0][1]} J for decode, '
               f'{ranges[1][0]} to {ranges[1][1]} J for prefill) are {dlo} to {dhi} J below the primary block\'s '
-              f'({prim[0]} and {prim[1]} J in Table 6, where floors round to nearest). The calibration-acceptance difference between the blocks accounts for at '
-              f'most {bound} J of that. The rest is a difference between sessions that the registered rule does not '
-              'explain, and it is the reason the between-session summary is printed for the replication sessions alone '
-              'as well.')
+              f'({prim[0]} and {prim[1]} J in Table 6, where floors round to nearest). Each is the operative floor '
+              'before the guard (Table 6, absolute corner rows), plus what the small-sample guard adds, plus its floor '
+              f'session\'s own drift allowance. The guard added {gP_txt[0]} J to the primary decode floor ({nP_txt[0]} '
+              f'kept repeats) and {gP_txt[1]} J to the prefill floor ({nP_txt[1]}), but only {gR_txt} J to one '
+              f'replication floor ({s["sid"]} {ph_word[s["ph"]]}, {nR_txt} kept) and nothing to the others (10 kept, '
+              f'Table 6a); the drift allowance was {AP_txt} J in the primary block (Table 3 rounds it up to {AP_up}) '
+              f'and {Alo} to {Ahi} J in replication. These two terms of the registered rule account for {gdlo} to '
+              f'{gdhi} J of each drop. The rest, {rlo} to {rhi} J, is the fall of the operative floor before the guard, '
+              f'which came through a smaller ratio R ({Rlo} to {Rhi}, against {RP_txt[0]} and {RP_txt[1]}) while the '
+              f'repeatability-only floors (each corner value divided by its R) moved by {plo} to {phi} J. The '
+              f'calibration-acceptance difference between the blocks accounts for at most {bound} J of that fall; we '
+              'did not trace the remainder to a cause, and it is the reason the between-session summary is printed '
+              'for the replication sessions alone as well.')
     return '**What the replication shows.** ' + a_text + '\n\n' + b_text
 
 
