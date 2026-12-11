@@ -36,3 +36,36 @@ shading drawn white, commitment stamp dropped) each now fail
 The build seat's fix report lists all 18 breaks as caught and 135 standard
 PDF, PNG and caption files as byte-identical to main's across nine synthetic
 inputs.
+
+## Cold final pass (Fable 5.2, head cfafc9247)
+
+Verdict: admit with corrections. The pass rendered 13 synthetic worlds of
+its own. The compact figure equalled the standard rails panel in all of
+them, 208 standard output files were byte-identical with the flag off, no
+text overlapped, and no text was under 7.5 pt at the 6.55 inch print width.
+
+| Finding | Disposition and evidence |
+| --- | --- |
+| C1. The compact caption carried the full report's literal "(Figure 4)". | Fixed at ddab40715. The compact caption drops it, and a test rejects any numbered Figure or Table reference in the compact caption. |
+| C2. Readings at or below zero are printed as a stack of signed numbers under each model, and nothing said which row is which series. | Fixed at ddab40715. The compact caption states the row order (measured, active bytes, resident size, time: the legend order). |
+| C3. The vertical scale is the one shared with the full report's DC-input panel, so the strip marked "≤ 0" can be empty in the compact figure, and nothing said why. | Fixed at ddab40715. The compact caption says the scale is shared and that the strip can be empty. |
+| C4. Seven of the pass's 25 one-change breaks passed all tests (signed reading under the wrong model, caret mid-plot, shading over the marks, stack order reversed, marks or signed readings fully transparent, interval bars of zero width). | Fixed at ddab40715. The content comparison now covers anchor position, visibility, transparency, drawing order and line width. The build seat reports all 25 and the earlier 18 caught. |
+| C5. The 7.5 pt bar did not say at what printed width. | Fixed at ddab40715. The comment states the 6.55 inch placement and that the size scales with the printed width. |
+
+## Lead's verification (head ddab40715)
+
+Run from an export of the head: `tests.test_bytes_figures`, 23 tests, OK.
+Four of the cold pass's surviving breaks, applied one at a time (signed
+reading under the next model, caret mid-plot, shading over the marks, stack
+order reversed), each now fail a test. The renderer change in this round is
+confined to caption assembly: the standard captions are built from the same
+parts in the same order, and the build seat's 135-file comparison with main
+was repeated and is byte-identical.
+
+## What each check caught
+
+- Executing review: tests that compared names, not values (F1).
+- Cold pass: a wrong figure number in the caption (C1), two unexplained
+  elements of the figure (C2, C3), seven more undetected breaks (C4).
+- No check found a difference between the compact figure and the standard
+  panel on any synthetic input.
