@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tests.git_fixture import init_git_fixture
+
 BUILD = Path(__file__).resolve().parents[1] / "docs/paper/build"
 FIXTURE = Path(__file__).with_name("fixtures") / "paper_pdf/short-fixture.md"
 with patch.object(sys, "path", [str(BUILD), *sys.path]):
@@ -57,7 +59,7 @@ class PaperPdfProfileTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        self.root = Path(temp.name).resolve()  # macOS temp paths pass through a symlink
         self.output = self.root / "output"
 
     def render(self, name, *flags, layout="twocolumn"):
@@ -293,7 +295,7 @@ class PaperPdfProfileTests(unittest.TestCase):
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
 
-        git("init", "-q")
+        init_git_fixture(self.root, "-q")
         source = self.root / FIXTURE.name
         source.write_bytes(FIXTURE.read_bytes())
         git("add", source.name)
@@ -347,6 +349,11 @@ class PaperPdfProfileTests(unittest.TestCase):
             with self.subTest(target=target):
                 with self.assertRaisesRegex(paper_pdf.BuildError, "outside the source directory"):
                     paper_pdf.manuscript_image(source, target, "1", None, False)
+        # A source directory reached through a symlink (macOS temp paths, a linked checkout) is the same directory.
+        linked = self.root / "linked"
+        linked.symlink_to(manuscript_dir, target_is_directory=True)
+        self.assertEqual(paper_pdf.manuscript_image(linked / "synthetic.md", "figures/local.svg", "1", None, False),
+                         local)
 
 
 if __name__ == "__main__":

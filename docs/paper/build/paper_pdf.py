@@ -408,7 +408,7 @@ def manuscript_image(source, target, number, figure_dir, paper1):
     path = (source.parent / unquote(target)).resolve()
     if paper1 and not any(path.is_relative_to(root) for root in figures):
         raise BuildError("manuscript image is outside the paper figure directories")
-    if not paper1 and not path.is_relative_to(source.parent):
+    if not paper1 and not path.is_relative_to(source.parent.resolve()):
         raise BuildError("manuscript image is outside the source directory")
     if figure_dir is not None and (BYTES_FIGURES.get(number) == path.name
                                    or (paper1 and path.stem in BYTES_CAPTION_STEMS)):
