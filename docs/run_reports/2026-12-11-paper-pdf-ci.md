@@ -97,3 +97,88 @@ A local Pandoc pass found 12 tables with 182 rows, five figure assets
 and 20 bibliography entries. Four external table destinations remain
 unqualified in the paper at lines 529, 539, 549 and 559. The manuscript
 author will qualify those references for the next hosted render.
+
+## Round 2 short-paper PDF
+
+The hosted build at merge commit `c3cce43924d6549bf930bb81790477bf6dccae51`
+renders the same short manuscript as the baseline at paper revision
+`9db9868aab9fb40a2914b9a099402f4378dd0212`. It has 36 pages, down from 44,
+with five figures, 6,735 main-text words and a 269-word abstract.
+[Baseline PDF run](https://github.com/mpmdw/JouleWise/actions/runs/48748367230),
+[verified run](https://github.com/mpmdw/JouleWise/actions/runs/48750683712),
+[downloaded artifact](https://github.com/mpmdw/JouleWise/actions/runs/48750683712/artifacts/16502544720).
+
+### Decisions I made
+
+- The short renderer puts deferred row-audit writes on the first line
+  and top-aligns Pandoc's header cells. It keeps the existing repeated
+  longtable headings. Table 5 repeats its header on pages 14–15 and Table E1
+  repeats its header on pages 31–36.
+- Column allocation uses typical and longest cell text, the width of
+  breakable tokens and a minimum for authored identifiers. Compact columns
+  retain space for their labels and long prose takes a larger share of
+  available width. One calculation covers every short-paper table.
+- Short figures fit the full text width at their original aspect ratio.
+  The height cap is the text height minus the measured caption and two
+  body baselines for the caption gap and float spacing. A tall figure
+  may use a full page while keeping its entire caption with it.
+- The workflow supplies the built commit through `--source-revision`.
+  The current manuscript has no override. The author can add
+  `Source revision: SHA` with a full 40-hex commit in the front matter
+  or Appendix D. The builder validates relative link targets against Git
+  objects at both the built commit and the effective pin, including
+  files outside the sparse checkout. Failure names the link and source
+  line. Image references still use their authored paths.
+
+### Verification
+
+| Observation | Baseline PDF | Verified PDF |
+| --- | --- | --- |
+| Table 1 first-cell baseline, p. 4 | “Instrument” is 9.20 pt below the next cell. | Both start at y = 422.66 pt. “Reference calibration” and all three “No” cells start at y = 533.85 pt. |
+| Table 3 first-cell baseline, p. 11 | “Qwen3-1.7B” is 9.21 pt below “decode”. | Both start at y = 376.88 pt. |
+| Figure 2, p. 6 | 279.21 pt wide. | 489.62 pt wide, approximately the full 489.6 pt text width. All three panels and the caption fit on p. 6. |
+| Table 5, pp. 14–15 | The model column is approximately 67 pt. The longest Qwen name spans three lines. | The model column is approximately 105 pt. Seven model labels fit on one line and three use two lines each. |
+| Table E1 | The recorded-change column is approximately 80 pt. | At approximately 161 pt it is the widest column. The first data row starts at y = 708.28 pt across all five columns on p. 31. |
+
+The PDF contains 130 distinct GitHub source destinations for 131 authored
+relative hyperlinks, 124 of them with line anchors. The old PDF already
+contained GitHub URL annotations at the manuscript's last commit. The new
+annotations all use the explicitly selected build commit. Ten extracted
+links returned HTTP 200 and their line numbers were present in the
+corresponding Git blobs. The sample covered the full report, decision log,
+Block 5 analysis and deviation log, seal and rulings records, run state
+and registration amendment.
+
+The hosted fixture contains a one-line first cell next to multiline cells,
+a dominant prose column, a three-panel figure constrained by height, and
+an existing repository link. The fixture's cell baselines agree at
+y = 389.63 pt. The figure and caption share page 2. The separate negative
+fixture refused with exit 1 and
+`missing-link.md:5: link 'missing-source.md#L9' does not name a file`.
+The first fixture dispatch hit HTTP 403 in the runner's unrelated
+Microsoft APT source. The retry succeeded.
+[Hosted fixture](https://github.com/mpmdw/JouleWise/actions/runs/48750156465).
+
+The focused Python run passed 80 tests, including 13 PDF profile tests
+with local Pandoc 3.9. Hosted Pandoc 3.1.3 and XeLaTeX passed all 15
+legacy renderer tests after restoring the full renderer's existing call
+signature. The legacy job also rebuilt both full-report layouts twice
+and compared their reports. Its three PDF hashes matched the pre-change
+baseline, including both downloaded full-report files from the short
+paper run.
+[Legacy build and tests](https://github.com/mpmdw/JouleWise/actions/runs/48750646303),
+[baseline build](https://github.com/mpmdw/JouleWise/actions/runs/47542969953).
+
+| Full-report edition | Verified SHA-256 |
+| --- | --- |
+| Two-column report | `90892c0c6538a8ba9e2b02adeff5903c8996c6d6ef5c6b1b1b7c7465d4ffe77a` |
+| Two-column supplement | `8984a4b5ce11c79776c93ed58e75cccdf66db838609e00774ea712ecaf959ecd` |
+| Combined arXiv report | `4ea01eb174487c835072b5ba50bc63f196dd5bf71540e258ccd893ccda9972b5` |
+
+Five bare Python timing runs for `tests.test_paper_pdf` took 0.066,
+0.065, 0.064, 0.066 and 0.064 s, giving the timing-map median of 0.065 s.
+Five runs with Pandoc took 0.865, 0.838, 0.841, 0.835 and 0.811 s,
+giving a median of 0.838 s. The branch diff leaves both manuscripts and
+their figures intact. The desk verification used focused local tests
+and hosted builds. Independent review of the round 2 changes remains
+for the lead.
