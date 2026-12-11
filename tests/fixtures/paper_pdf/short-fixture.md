@@ -16,7 +16,7 @@ Energy $E_{\mathrm{DC}}$ equals 2.5 units. {{COPY: slot | masked phrase}}
 
 | Input | Output |
 | --- | --- |
-| 1 | {{COPY: slot \| masked table value}} |
+| 1 | {{COPY: CT[Model-14B][rails] \| masked table value}} |
 
 *Table 1. Synthetic value.*
 
