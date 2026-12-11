@@ -1,5 +1,50 @@
 # Paper 1 short manuscript checker · 2026-12-11
 
+## Fix round 1
+
+Amendment 1 supersedes the initial implementation decisions below. The fix
+round started at 752e43f4d5b6721ac8f5cefb59444241bf6bd024.
+
+| Finding | Disposition and regression |
+| --- | --- |
+| H1–H2 | Detect unclosed HTML comments and fenced blocks. Preserve inline code with literal comment delimiters. Covered by targeted manuscript tests. |
+| H3–H4 | Locate evidence in visible source text read from the reference checkout's Git HEAD. Reject manuscript, input ledgers, seat paths, untracked files and non-regular Git entries. Covered by hidden-excerpt and committed-source tests. |
+| H5 | Restrict operands to verified copy and count rows. Allow algebra over these operands and emit a derivations listing for review. Covered by operand kind, coverage and listing tests. |
+| H6, M2 | Check whole names and the printed positions of structural labels. Keep the census. Covered by prose, table, identifier and structural-position tests. |
+| H7, M7 | Scan the amended number-word inventory. Accept an optional count row for “one.” Covered by inventory and optional-count tests. |
+| M1 | Mark matching numerals and table columns in the copy review. Covered by the wrong-column fixture. |
+| M3–M4 | Preserve scientific notation as a single numeral. Accept powers of ten and named rounding modes with exact arithmetic. Covered by notation, conversion and rounding fixtures. |
+| M5–M6 | Accept table-escaped pipes and space-bearing marker keys. Preserve quotes in plain TSV and continue after a malformed field count. Covered by marker-key and quote fixtures. |
+| M8 | Use one bare key per marker and the short column header. Allow auxiliary keys referenced by a used marker. Validate the number and distinctness of PICK conditions. Covered by registry and condition tests. |
+| L1, L3, L7, L8 | Apply the amended sign and rounding syntax. Add specific regressions for a lost hyphen-minus and identical PICK conditions. |
+| L2 | Refuse recognizable residual markers in final mode, including case variants and single-brace openers. |
+| L4–L5 | Leave link-title handling and whole-context editorial review for the assembled manuscript pass. |
+| L6 | Keep rejecting ambiguous locators. Use a unique enclosing heading for repeated captions or headings. |
+
+The findings probes used their original payloads. A second replay committed
+the synthetic source files so the new Git check did not obscure downstream
+findings. The amended checker accepts the old constant-expression shapes when
+they use verified operands and name the rounding mode. The derivations listing
+exposes that algebra for the Appendix C review. The wrong-column probe also
+passes exact character comparison, and the new review listing identifies
+the scatter-floor column.
+
+Masked draft runs against the full report at
+8a9ae146e651575111673ef26a235517544ec9b6 reported 56, 39, 21 and 86 failures
+for the front, methods, Study 1 and Study 2 packages respectively.
+The drafts predate Amendment 1. Common follow-up edits are adding a named
+rounding mode, splitting rows that span several numerals, changing the marker
+header and citing tracked source evidence.
+
+Local Python 3.13 verification passed all 44 checker tests and eight shard
+tests. Five checker-only runs took 6.919, 6.931, 8.933, 8.950 and 9.114 s.
+The shard timing map records the median of 8.933 s. Local verification used
+synthetic fixtures and masked desk inputs. The whole suite, final-head
+independent review, cold review, and the assembled or filled manuscript remain
+lead or CI gates.
+
+## Initial build at 752e43f4
+
 The short-paper source ledger and masked-marker conventions govern this desk
 task. Mission M0 found no active stop card. RUN_STATE item 806 leaves the Mac in
 Paper 1 desk mode. The implementation branch starts at main
