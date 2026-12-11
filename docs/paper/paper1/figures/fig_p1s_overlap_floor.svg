@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320" role="img" aria-labelledby="title">
+<title id="title">Illustrative overlap allocation, corner widening and floor gating</title>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;font-size:14px;fill:#1a1a1a}
+.heading{font-size:17px;font-weight:bold}.bold{font-weight:bold}
+.note{fill:#4a5568}.code{font-family:monospace}.warning{fill:#993b17;font-weight:bold}
+.card{fill:#f7f9fb;stroke:#cbd5e0}.white{fill:#fff;stroke:#cbd5e0}
+.blue{fill:#dbe8f7;stroke:#2b6cb0}.orange{fill:#fff6ea;stroke:#c05621}
+.green{fill:#dcf2e3;stroke:#2f855a}.red{fill:#fde2e2;stroke:#c53030}
+.axis,.edge,.guide,.arrow,.dash{fill:none}
+.axis{stroke:#4a5568;stroke-width:1.1}.edge{stroke:#1a1a1a;stroke-width:1.5}
+.guide{stroke:#e2e8f0}.dash{stroke:#4a5568;stroke-dasharray:4 3}
+.arrow{stroke:#4a5568;stroke-width:1.5;marker-end:url(#arrow)}
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+ orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#4a5568"/></marker>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+<path d="M0 0 V7" stroke="#c53030" stroke-width="1.4" opacity=".45"/></pattern>
+</defs>
+<rect width="900" height="320" fill="#fff"/>
+<rect x="16" y="16" width="420" height="272" class="card" rx="6"/>
+<rect x="456" y="16" width="428" height="272" class="card" rx="6"/>
+<text x="470" y="36" class="heading" text-anchor="start">(b) Timing corners and applicable floor</text>
+<line x1="671" y1="47" x2="671" y2="276" class="guide" />
+<text x="28" y="36" class="heading" text-anchor="start">(a) Time-overlap split on a</text>
+<text x="28" y="55" class="heading" text-anchor="start">straddling power record</text>
+<text x="63" y="80" class="note" text-anchor="start">Power (W)</text>
+<text x="422" y="80" class="" text-anchor="end">Record average: <tspan data-source="paper1-short.md:116" data-brief-line="25">40</tspan> W</text>
+<text x="228.14" y="102" class="" text-anchor="middle">CPU-stamped phase edge (<tspan data-source="paper1-short.md:116" data-brief-line="25">46</tspan> ms)</text>
+<rect x="63" y="113" width="165.14" height="80" class="blue" />
+<rect x="228.14" y="113" width="193.86" height="80" class="orange" />
+<rect x="63" y="113" width="165.14" height="80" class="" fill="url(#hatch)"/>
+<line x1="63" y1="113" x2="422" y2="113" class="dash" />
+<line x1="228.14" y1="113" x2="228.14" y2="193" class="edge" />
+<line x1="63" y1="113" x2="63" y2="193" class="dash" />
+<line x1="63" y1="193" x2="422" y2="193" class="axis" />
+<circle cx="228.14" cy="113" r="3.5" fill="#1a1a1a"/>
+<rect x="85.57" y="123" width="120" height="59" class="" rx="4" fill="#fff" opacity=".92"/>
+<text x="145.57" y="141" class="bold" text-anchor="middle">Prefill share</text>
+<text x="145.57" y="158" class="" text-anchor="middle"><tspan data-source="paper1-short.md:116" data-brief-line="25">0.046</tspan> s × <tspan data-source="paper1-short.md:116" data-brief-line="25">40</tspan> W</text>
+<text x="145.57" y="175" class="" text-anchor="middle"><tspan data-source="paper1-short.md:116" data-brief-line="25">1.84</tspan> J</text>
+<rect x="265.07" y="123" width="120" height="59" class="" rx="4" fill="#fff" opacity=".92"/>
+<text x="325.07" y="141" class="bold" text-anchor="middle">Decode share</text>
+<text x="325.07" y="158" class="" text-anchor="middle"><tspan data-source="paper1-short.md:116" data-brief-line="25">0.054</tspan> s × <tspan data-source="paper1-short.md:116" data-brief-line="25">40</tspan> W</text>
+<text x="325.07" y="175" class="" text-anchor="middle"><tspan data-source="paper1-short.md:116" data-brief-line="25">2.16</tspan> J</text>
+<text x="63" y="211" class="note" text-anchor="start">Record start</text>
+<text x="422" y="211" class="note" text-anchor="end">End (<tspan data-source="paper1-short.md:116" data-brief-line="25">100</tspan> ms)</text>
+<text x="242.5" y="211" class="" text-anchor="middle">Time within record (ms)</text>
+<line x1="228.14" y1="225" x2="63" y2="225" class="arrow" />
+<text x="63" y="247" class="" text-anchor="start"><tspan data-source="paper1-short.md:122" data-brief-line="25">46</tspan> ms earlier edge moves <tspan data-source="paper1-short.md:122" data-brief-line="25">1.84</tspan> J to decode (hatched slice).</text>
+<text x="28" y="271" class="note" text-anchor="start">Allocation assumes constant power within the record.</text>
+<text x="470" y="58" class="bold" text-anchor="start">Corner widening</text>
+<text x="470" y="78" class="" text-anchor="start">Second run ± timing bound</text>
+<line x1="492" y1="97" x2="492" y2="175" class="axis" />
+<line x1="492" y1="175" x2="647" y2="175" class="axis" />
+<rect x="515" y="97" width="115" height="66" class="blue" stroke-dasharray="4 3"/>
+<circle cx="515" cy="163" r="3.5" fill="#2b6cb0"/>
+<circle cx="630" cy="97" r="3.5" fill="#2b6cb0"/>
+<circle cx="630" cy="163" r="3.5" fill="#2b6cb0"/>
+<circle cx="515" cy="97" r="3.5" fill="#c53030"/>
+<circle cx="515" cy="97" r="7" fill="none" stroke="#c53030"/>
+<circle cx="572.5" cy="130" r="3.5" fill="#1a1a1a"/>
+<text x="572.5" y="152" class="" text-anchor="middle">Observed point</text>
+<text x="470" y="194" class="" text-anchor="start">First run ± timing bound</text>
+<rect x="470" y="205" width="13" height="10" class="blue" stroke-dasharray="3 2"/>
+<text x="490" y="215" class="" text-anchor="start">Admitted timing box</text>
+<circle cx="476" cy="231" r="3.5" fill="#2b6cb0"/>
+<text x="490" y="236" class="" text-anchor="start"><tspan data-source="paper1-short.md:155" data-brief-line="40">2ⁿ</tspan> corners evaluated</text>
+<circle cx="476" cy="252" r="3.5" fill="#c53030"/>
+<text x="490" y="257" class="" text-anchor="start">Worst corner: max point floor</text>
+<text x="470" y="276" class="note" text-anchor="start">Timing box not to scale</text>
+<text x="681" y="58" class="bold" text-anchor="start">Applicable floor</text>
+<text x="681" y="78" class="" text-anchor="start">Larger of the model floors</text>
+<rect x="681" y="100" width="113.167" height="24" class="red" />
+<line x1="681" y1="124" x2="875" y2="124" class="axis" />
+<line x1="761.833" y1="94" x2="761.833" y2="136" class="dash" />
+<line x1="794.167" y1="94" x2="794.167" y2="136" class="axis" style="stroke:#c53030;stroke-width:2"/>
+<path d="M778 119 l5 5 -5 5 -5 -5 Z" fill="#c05621"/>
+<circle cx="842.667" cy="124" r="4" fill="#2f855a"/>
+<text x="778" y="151" class="" text-anchor="middle">|d̄| (J)</text>
+<line x1="681" y1="168" x2="696" y2="168" class="dash" />
+<text x="703" y="173" class="" text-anchor="start">Model A floor (<tspan data-source="paper1-short.md:161" data-brief-line="29">1.0</tspan> J)</text>
+<line x1="681" y1="188" x2="696" y2="188" class="axis" style="stroke:#c53030;stroke-width:2"/>
+<text x="703" y="193" class="" text-anchor="start">Model B (<tspan data-source="paper1-short.md:161" data-brief-line="29">1.4</tspan> J) applies</text>
+<rect x="681" y="202" width="14" height="11" class="red" />
+<text x="703" y="213" class="" text-anchor="start"><tspan class="code">not_resolvable</tspan> zone</text>
+<path d="M688 223 l5 5 -5 5 -5 -5 Z" fill="#c05621"/>
+<text x="703" y="233" class="" text-anchor="start"><tspan data-source="paper1-short.md:161" data-brief-line="29">1.2</tspan> J: <tspan class="code">not_resolvable</tspan></text>
+<circle cx="688" cy="249" r="4" fill="#2f855a"/>
+<text x="703" y="254" class="" text-anchor="start"><tspan data-source="paper1-short.md:161" data-brief-line="29">2.0</tspan> J: proceeds to test</text>
+<text x="450" y="309" class="note" text-anchor="middle">Illustrative schematic, no measured data.</text>
+</svg>

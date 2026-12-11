@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="324" viewBox="0 0 900 324" role="img" aria-labelledby="title">
+<title id="title">Synthetic example of prediction envelopes and MoE answer rules</title>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;font-size:14px;fill:#1a1a1a}
+.heading{font-size:17px;font-weight:bold}.bold{font-weight:bold}
+.note{fill:#4a5568}.code{font-family:monospace}.warning{fill:#993b17;font-weight:bold}
+.card{fill:#f7f9fb;stroke:#cbd5e0}.white{fill:#fff;stroke:#cbd5e0}
+.blue{fill:#dbe8f7;stroke:#2b6cb0}.orange{fill:#fff6ea;stroke:#c05621}
+.green{fill:#dcf2e3;stroke:#2f855a}.red{fill:#fde2e2;stroke:#c53030}
+.axis,.edge,.guide,.arrow,.dash{fill:none}
+.axis{stroke:#4a5568;stroke-width:1.1}.edge{stroke:#1a1a1a;stroke-width:1.5}
+.guide{stroke:#e2e8f0}.dash{stroke:#4a5568;stroke-dasharray:4 3}
+.arrow{stroke:#4a5568;stroke-width:1.5;marker-end:url(#arrow)}
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+ orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#4a5568"/></marker>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+<path d="M0 0 V7" stroke="#c53030" stroke-width="1.4" opacity=".45"/></pattern>
+</defs>
+<rect width="900" height="324" fill="#fff"/>
+<rect x="251" y="9" width="398" height="25" class="orange" rx="12"/>
+<text x="450" y="27" class="warning" text-anchor="middle">SYNTHETIC SCHEMATIC — NO MEASURED DATA</text>
+<rect x="16" y="43" width="500" height="254" class="card" rx="6"/>
+<rect x="522" y="43" width="362" height="254" class="card" rx="6"/>
+<text x="29" y="64" class="heading" text-anchor="start">(a) <tspan data-source="paper1-short.md:254" data-brief-line="64">2³</tspan> = <tspan data-source="paper1-short.md:254" data-brief-line="64">8</tspan> endpoint lines and a synthetic held-out MoE</text>
+<polygon points="67,186.356 86.2875,180.204 86.2875,180.204 152.718,159.017 152.718,159.017 175.539,152.14 205.29,143.175 205.29,143.175 205.29,143.175 205.29,143.175 205.29,143.175 231.576,135.254 264.791,125.245 264.791,125.245 264.791,125.245 310.433,112.2 313,111.467 313,107.193 310.433,108.006 264.791,122.47 264.791,122.47 264.791,122.47 231.576,132.479 205.29,140.4 205.29,140.4 205.29,140.4 205.29,140.4 205.29,140.4 175.539,149.365 152.718,156.242 152.718,156.242 86.2875,175.092 86.2875,175.092 67,180.564" fill="#dbe8f7"/>
+<line x1="67" y1="184.847" x2="313" y2="110.717" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="186.356" x2="313" y2="107.897" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="183.639" x2="313" y2="110.013" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="185.147" x2="313" y2="107.193" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="181.773" x2="313" y2="111.467" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="183.281" x2="313" y2="108.647" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="180.564" x2="313" y2="110.763" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="182.072" x2="313" y2="107.942" class="" stroke="#2b6cb0" opacity=".48"/>
+<line x1="67" y1="96" x2="67" y2="207" class="axis" />
+<line x1="67" y1="207" x2="313" y2="207" class="axis" />
+<line x1="63" y1="165.375" x2="67" y2="165.375" class="axis" />
+<text x="59" y="170.375" class="" text-anchor="end"><tspan data-source="paper1-short.md:254" data-brief-line="64">0.030</tspan></text>
+<line x1="63" y1="115.425" x2="67" y2="115.425" class="axis" />
+<text x="59" y="120.425" class="" text-anchor="end"><tspan data-source="paper1-short.md:254" data-brief-line="64">0.066</tspan></text>
+<line x1="162.34" y1="155.662" x2="162.34" y2="207" class="dash" />
+<line x1="127.624" y1="163.988" x2="127.624" y2="166.762" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="123.624" y1="163.988" x2="131.624" y2="163.988" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="123.624" y1="166.762" x2="131.624" y2="166.762" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="195.053" y1="143.175" x2="195.053" y2="145.95" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="191.053" y1="143.175" x2="199.053" y2="143.175" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="191.053" y1="145.95" x2="199.053" y2="145.95" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="293.192" y1="114.037" x2="293.192" y2="116.812" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="289.192" y1="114.037" x2="297.192" y2="114.037" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="289.192" y1="116.812" x2="297.192" y2="116.812" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="162.34" y1="152.887" x2="162.34" y2="155.662" class="" stroke="#2f855a" stroke-width="1.6"/>
+<line x1="158.34" y1="152.887" x2="166.34" y2="152.887" class="" stroke="#2f855a" stroke-width="1.6"/>
+<line x1="158.34" y1="155.662" x2="166.34" y2="155.662" class="" stroke="#2f855a" stroke-width="1.6"/>
+<line x1="127.624" y1="207" x2="127.624" y2="211" class="axis" />
+<text x="127.624" y="226" class="" text-anchor="end"><tspan data-source="paper1-short.md:533" data-brief-line="64">1.2322</tspan></text>
+<line x1="195.053" y1="207" x2="195.053" y2="211" class="axis" />
+<text x="195.053" y="226" class="" text-anchor="start"><tspan data-source="paper1-short.md:533" data-brief-line="64">2.6027</tspan></text>
+<line x1="293.192" y1="207" x2="293.192" y2="211" class="axis" />
+<text x="293.192" y="226" class="" text-anchor="middle"><tspan data-source="paper1-short.md:533" data-brief-line="64">4.5974</tspan></text>
+<line x1="162.34" y1="207" x2="162.34" y2="211" class="axis" />
+<text x="162.34" y="226" class="" text-anchor="middle"><tspan data-source="paper1-short.md:254" data-brief-line="64">1.9378</tspan></text>
+<text x="29" y="86" class="" text-anchor="start">Decode energy per pass, e (J)</text>
+<text x="190" y="244" class="" text-anchor="middle">Pilot b (GB, active bytes per pass)</text>
+<line x1="31" y1="255" x2="31" y2="265" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="27" y1="255" x2="35" y2="255" class="" stroke="#1e4778" stroke-width="1.6"/>
+<line x1="27" y1="265" x2="35" y2="265" class="" stroke="#1e4778" stroke-width="1.6"/>
+<text x="40" y="265" class="" text-anchor="start">Fit intervals: (<tspan data-source="paper1-short.md:254" data-brief-line="64">0.030</tspan>, <tspan data-source="paper1-short.md:254" data-brief-line="64">0.045</tspan>, <tspan data-source="paper1-short.md:254" data-brief-line="64">0.066</tspan>) ± <tspan data-source="paper1-short.md:254" data-brief-line="64">0.001</tspan> J</text>
+<rect x="26" y="273" width="10" height="10" class="blue" />
+<text x="40" y="283" class="" text-anchor="start">Bytes envelope (<tspan data-source="paper1-short.md:254" data-brief-line="64">8</tspan> OLS endpoint lines)</text>
+<text x="417" y="86" class="bold" text-anchor="middle">Synthetic held-out MoE</text>
+<text x="417" y="104" class="" text-anchor="middle"><tspan data-source="paper1-short.md:254" data-brief-line="64">0.038</tspan> ± <tspan data-source="paper1-short.md:254" data-brief-line="64">0.001</tspan> J (green)</text>
+<text x="417" y="121" class="note" text-anchor="middle">Dashed guide: held-out b</text>
+<rect x="326" y="131" width="182" height="37" class="green" rx="4"/>
+<text x="417" y="146" class="" text-anchor="middle">Bytes: OVERLAPS</text>
+<text x="417" y="162" class="" text-anchor="middle"><tspan data-source="paper1-short.md:254" data-brief-line="64">[0.036672, 0.038672]</tspan> J</text>
+<rect x="326" y="173" width="182" height="37" class="orange" rx="4"/>
+<text x="417" y="188" class="" text-anchor="middle">Time: above (no overlap)</text>
+<text x="417" y="204" class="" text-anchor="middle"><tspan data-source="paper1-short.md:254" data-brief-line="64">[0.050714, 0.052714]</tspan> J</text>
+<rect x="326" y="215" width="182" height="53" class="red" rx="4"/>
+<text x="417" y="230" class="" text-anchor="middle">Size in memory: far above</text>
+<text x="417" y="246" class="" text-anchor="middle"><tspan data-source="paper1-short.md:254" data-brief-line="64">[0.181187, 0.197589]</tspan> J</text>
+<text x="417" y="262" class="" text-anchor="middle">Off plot's energy scale</text>
+<rect x="326" y="271" width="182" height="22" class="green" rx="10"/>
+<text x="417" y="287" class="bold" text-anchor="middle">Synthetic verdict: <tspan class="code">bytes</tspan></text>
+<text x="538" y="64" class="heading" text-anchor="start">(b) Verdict and joint MoE answer rules</text>
+<rect x="530" y="75" width="344" height="105" class="white" rx="4"/>
+<text x="538" y="92" class="bold" text-anchor="start">Per held-out model (rails, DC input, remainder):</text>
+<text x="538" y="110" class="" text-anchor="start">Sole overlap: <tspan class="code">bytes</tspan>, <tspan class="code">resident</tspan>, or <tspan class="code">time</tspan></text>
+<text x="538" y="127" class="" text-anchor="start">When <tspan data-source="paper1-short.md:254" data-brief-line="70">two or three</tspan> overlap: <tspan class="code">unresolved</tspan></text>
+<text x="538" y="144" class="" text-anchor="start">No overlaps: <tspan class="code">neither</tspan></text>
+<text x="538" y="160" class="" text-anchor="start">Missing held-out: <tspan class="code">missing</tspan> (with reason)</text>
+<text x="538" y="175" class="" text-anchor="start">Missing fit: <tspan data-source="paper1-short.md:254" data-brief-line="70" class="code">H1 requires complete fit cells</tspan></text>
+<rect x="530" y="183" width="344" height="110" class="white" rx="4"/>
+<text x="538" y="200" class="bold" text-anchor="start">Joint MoE answer (checked in order)</text>
+<text x="538" y="217" class="" text-anchor="start">Missing any MoE or fit cell: no answer</text>
+<rect x="795" y="222" width="74" height="15" class="blue" rx="7"/>
+<text x="538" y="234" class="" text-anchor="start">Size in memory wholly above <tspan data-source="paper1-short.md:256" data-brief-line="70">all three</tspan>:</text>
+<text x="832" y="234" class="" text-anchor="middle"><tspan class="code">active</tspan></text>
+<rect x="795" y="239" width="74" height="15" class="orange" rx="7"/>
+<text x="538" y="251" class="" text-anchor="start">Else bytes wholly below <tspan data-source="paper1-short.md:256" data-brief-line="70">all three</tspan>:</text>
+<text x="832" y="251" class="" text-anchor="middle"><tspan class="code">resident</tspan></text>
+<rect x="795" y="256" width="74" height="15" class="card" rx="7"/>
+<text x="538" y="268" class="" text-anchor="start">Otherwise:</text>
+<text x="832" y="268" class="" text-anchor="middle"><tspan class="code">mixed</tspan></text>
+<text x="538" y="285" class="note" text-anchor="start">A failed line leaves the other line unverified.</text>
+<text x="450" y="316" class="note" text-anchor="middle">Synthetic example from the <tspan data-source="paper1-short.md:248" data-brief-line="54">Study 2</tspan> registration (full report, <tspan data-source="paper1-short.md:254" data-brief-line="64">Appendix I.3</tspan>).</text>
+</svg>
