@@ -44,3 +44,50 @@ rehearsal exited 0. The renderer and compact reader checks passed, 22 branch
 blocks were resolved, and five lead-owned slots are pending. The whole suite
 runs in CI. The final-head CI, merged-tree suite evidence and cold final pass
 are pending.
+
+## Fix round 3
+
+The full apply step now checks the X5 header and binds its registered answer at
+each boundary to the same answer in the checked bundle. It also checks that
+the pack-wide answer preserves MoE point availability. The contradictory
+synthetic review case now refuses at the rails, naming the two values. Across
+the nine-state matrix, 6,859 computed and 729 lead-pending outputs and their
+receipts matched the prior head byte for byte using a common template.
+All 39,797 availability-inconsistent computed cases refused.
+
+The X5 CLI reserves exit 2 and the fixed refusal sentence for differences in
+the recomputed registered words, answers or primary H2 intervals. An invalid
+input, import failure or existing output path gives exit 1 and a diagnostic on
+stderr. The four requested path-error probes had empty stdout. The good CLI
+probe produced the same bytes as the earlier head.
+
+P1b follows the run-in heading inline and the W6 family-size note follows
+the last W6 paragraph. In the mixed one-pass case the sensitivity slot names
+each boundary that has no two-pass subset, with the existing rows preserved.
+The manuscript has 5,382 lines before and after. The regenerated index
+matches a clean build and has SHA-256
+`3ba84ba3421ca51e54cb980b28f23cf05fc675de06d6d4e862b7887cd144fb0f`.
+All 71 tested mutations were killed, including Fable's N5, N7, N16 and R6.
+
+The pass-2-only trace found a difference between the pinned programs. The
+frozen analysis retains pass ID 2, while the twin numbers the sole collected
+session as pass 1. The same synthetic session ID appears on both records.
+The resulting cell and H1 key, status and word mismatches account for all 40
+above-bar comparisons of 276,316. The pass-1-only control had zero above-bar
+fields. The existing release-agreement hold stops the fill in the
+pass-2-only world.
+
+The downstream rehearsal at short-paper `08946002d` reran 37 synthetic worlds
+with decimal spellings admitted by the pinned short fill. In 34 successful
+fills, all 1,496 compared Table 5 cells matched exactly. The other three cases
+refused upstream as expected. The original rehearsal's synthetic predictor
+strings triggered the short fill's Table 5 predictor check in its first case.
+
+Block 5 fill and Paper 1 consistency checks passed. Consistency reported
+0 errors and 60 warnings. The licence check reported the two expected
+baseline findings. The pin registry, shard timing and paper/ledger tests
+passed. Five synthetic-only Python 3.13 runs per module passed. Process-wall
+medians were 185.330 s for the renderer, 1.436 s for apply and 18.405 s for
+Paper 1 exploration. The latter two are recorded as local timing weights.
+The renderer retains its hosted scheduling weight. Verification was
+synthetic desk work, with the broader suite left to CI.

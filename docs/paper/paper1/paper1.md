@@ -3850,10 +3850,10 @@ predated the released outputs' delivery to the Air at 01:07–01:08 PST (RUN_STA
 **One pass.** **[BRANCH 6.5.P1 — the one-pass fallback applied to any model]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*; H2 is also printed over the
 models with two passes as a labelled sensitivity line ({{FILL: P1-BY-H2-TWOPASS | that line}}). That line is
 description: its critical values reuse the primary line's divisor k rather than a count of its own
-intervals, and it decides nothing. **[END BRANCH 6.5.P1]**
+intervals, and it decides nothing. **[END BRANCH 6.5.P1]****[BRANCH 6.5.P1b — one pass, and no two-pass subset at any such boundary]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*. At each boundary where that label applies, no model has two computed passes, so the two-pass subset is empty and H2 has no sensitivity line there (Table 10). **[END BRANCH 6.5.P1b]**
 
 <!-- Lead cold-pass rulings for PR #1056 (2026-12-10), finding 1; installed 2026-12-11 with Study 2 results masked. -->
-**[BRANCH 6.5.P1b — one pass, and no two-pass subset at any such boundary]** {{FILL: P1-BY-ONEPASS | models labelled one pass and why}} carry the label *one pass*. At each boundary where that label applies, no model has two computed passes, so the two-pass subset is empty and H2 has no sensitivity line there (Table 10). **[END BRANCH 6.5.P1b]**
+
 
 **Commitment record.** {{FILL: P1-BY-COMMIT | the stage-2 record's commitment SHA-256, committed and evaluating module digests, any module-changed or not-rebuilt flags with field names; and, if a post-agreement fix produced a second commitment, both results with every differing word reported}}
 The analysis script and the twin, but not the estimator, were changed after the commitment and before any

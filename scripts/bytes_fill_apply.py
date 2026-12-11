@@ -270,13 +270,20 @@ def selections(slots, context):
     if one := {b: rows for b, rows in slots["P1-BY-ONEPASS"].items() if rows}:
         values = {"P1-BY-ONEPASS": listing(one)}
         if sensitivity := slots["P1-BY-H2-TWOPASS"]:
+            by_boundary = {b: [row for row in sensitivity if row["boundary"] == b] for b in fill.BOUNDARIES}
+            if any(not by_boundary[b] for b in one):
+                sensitivity = []
+                for boundary, rows in by_boundary.items():
+                    sensitivity.extend(rows)
+                    if boundary in one and not rows:
+                        sensitivity.append(f"{boundary}: no model has two computed passes, so there is no sensitivity line")
             rules["P1"].append(Selection(values | {"P1-BY-H2-TWOPASS": listing(sensitivity)}))
         else:
             rules["P1b"].append(Selection(values))
     return {"9.B": [Selection()], **{"6.5." + name: specs for name, specs in rules.items()}}
 
 
-def checked_lead_inputs(args):
+def checked_lead_inputs(args, groups):
     payloads = {}
 
     def checked(path, expected, marker):
@@ -286,16 +293,31 @@ def checked_lead_inputs(args):
         return raw
 
     if args.x5:
-        rows = json.loads(checked(*args.x5, "P1-BY-X5-AR-rails, P1-BY-X5-AR-dc, P1-BY-X5-AR-rest"))["boundaries"]
-        answers = {row["boundary"]: row["answer"]["packwide"] for row in rows}
+        record = json.loads(checked(*args.x5, "P1-BY-X5-AR-rails, P1-BY-X5-AR-dc, P1-BY-X5-AR-rest"))
+        header = {"analysis": "x5-packwide", "selection": "primary", "basis": "gross primary",
+                  "table": "Table [P1-PACKWIDE]"}
+        for field, value in header.items():
+            if record.get(field) != value:
+                raise Refusal(f"The X5 input requires {field} to equal {value!r}.")
+        rows = record["boundaries"]
+        answers = {row["boundary"]: row["answer"] for row in rows}
         if len(rows) != len(answers) or answers.keys() != fill.BOUNDARIES.keys():
             raise Refusal("Lead slots P1-BY-X5-AR-rails, P1-BY-X5-AR-dc and P1-BY-X5-AR-rest require one answer per boundary.")
         for boundary, short in fill.BOUNDARIES.items():
-            answer = answers[boundary]
+            labels = answers[boundary]
+            registered, answer = labels.get("registered"), labels["packwide"]
             if answer not in ("active", "resident", "mixed", "missing", "no answer"):
                 raise Refusal(f"Lead slot P1-BY-X5-AR-{short} has an unknown answer label.")
-            payloads[f"P1-BY-X5-AR-{short}"] = ("no answer" if answer in ("missing", "no answer")
-                                               else f"`{answer}`")
+            checked_answer = groups[boundary]["answer"]
+            if registered != checked_answer:
+                raise Refusal(f"The X5 registered answer at {boundary} is {registered!r}. "
+                              f"The checked branch input says {checked_answer!r}.")
+            # The pack-wide divisor only widens intervals; MoE point availability is unchanged.
+            no_answer = answer in ("missing", "no answer")
+            if (registered == "missing") != no_answer:
+                raise Refusal(f"The X5 input at {boundary} changes answer availability "
+                              f"(registered {registered!r}, pack-wide {answer!r}).")
+            payloads[f"P1-BY-X5-AR-{short}"] = "no answer" if no_answer else f"`{answer}`"
     for key, (basename, alt) in FIGURES.items():
         supplied = getattr(args, f"figure_{key}")
         if not supplied:
@@ -414,7 +436,7 @@ def render_manuscript(text, slots, lead, context):
         copies = []
         for selected in specs:
             copies.append(selected.prefix + within(branch, selected))
-        if branch.name == "6.5.W6c" and family_note and not h1_note:
+        if branch.name == "6.5.W6d" and family_note and not h1_note:
             copies.append(family_note)
         return "\n\n".join(copies)
 
@@ -508,7 +530,7 @@ def apply_bundle(bundle, args):
     slots, pinned, context = bundle_inputs(bundle)
     original = fill.read_file(manuscript).decode()
     verify_index(manuscript, original, pinned, slots)
-    filled, report = render_manuscript(original, slots, checked_lead_inputs(args), context)
+    filled, report = render_manuscript(original, slots, checked_lead_inputs(args, context["boundaries"]), context)
     # Exclusive creates also guard against an output appearing after validation.
     created = []
     try:

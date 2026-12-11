@@ -46,7 +46,7 @@ def fixture_slots():
         "P1-BY-H2-REFUSED": [{"boundary": "rest", "basis": "synthetic basis", "selection": "synthetic selection",
                               "analysis": "synthetic analysis", "fit": "synthetic fit", "reason": "synthetic refusal"}],
         "P1-BY-ONEPASS": {"rails": {"Synthetic One": {"pass 1": "computed", "pass 2": "not collected"}}},
-        "P1-BY-H2-TWOPASS": [{"line": "synthetic sensitivity"}],
+        "P1-BY-H2-TWOPASS": [{"boundary": "rails", "line": "synthetic sensitivity"}],
     })
     return slots
 
@@ -230,10 +230,7 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(self.out.read_bytes(), b"existing")
 
     def test_lead_inputs_bind_all_three_files_and_two_sidecars(self):
-        x5 = self.root / "x5.json"
-        fill.write_json(x5, {"boundaries": [{"boundary": b, "answer": {"packwide": label}}
-                                          for b, label in zip(fill.BOUNDARIES, ("active", "resident", "missing"))]})
-        args = ["--x5", x5, fill.digest(x5)]
+        args = self.x5_arguments(self.x5_record())
         for key, (name, _) in apply.FIGURES.items():
             path = self.root / "figures" / name
             path.parent.mkdir(exist_ok=True)
@@ -260,6 +257,80 @@ class ApplyTests(unittest.TestCase):
         report = fill.load_json(self.out.with_suffix(".md.apply.json"))
         self.assertEqual(report["slots_lead_owned"], [])
         self.assertTrue(fill.LEAD_FILLED <= report["slots_applied"].keys())
+
+    def x5_record(self):
+        self.context["boundaries"]["rest"].update(answer="missing", missing_moe=["Synthetic MoE (refused)"])
+        apply.binding(self.bundle, self.pinned.read_bytes(), self.context)
+        return {"analysis": "x5-packwide", "selection": "primary", "basis": "gross primary",
+                "table": "Table [P1-PACKWIDE]", "boundaries": [
+                    {"boundary": "rails", "answer": {"registered": "active", "packwide": "active"}},
+                    {"boundary": "DC input", "answer": {"registered": "resident", "packwide": "resident"}},
+                    {"boundary": "rest", "answer": {"registered": "missing", "packwide": "missing"}}]}
+
+    def x5_arguments(self, record):
+        path = self.root / "x5.json"
+        fill.write_json(path, record)
+        return ["--x5", path, fill.digest(path)]
+
+    def test_x5_refuses_wrong_answers_and_boundary_census(self):
+        baseline = self.x5_record()
+        cases = (
+            (0, "registered", "mixed", "The X5 registered answer at rails is 'mixed'. "
+             "The checked branch input says 'active'."),
+            (1, "registered", "active", "The X5 registered answer at DC input is 'active'. "
+             "The checked branch input says 'resident'."),
+            (2, "registered", "no answer", "The X5 registered answer at rest is 'no answer'. "
+             "The checked branch input says 'missing'."),
+            (2, "packwide", "mixed", "The X5 input at rest changes answer availability "
+             "(registered 'missing', pack-wide 'mixed')."),
+            (1, "packwide", "missing", "The X5 input at DC input changes answer availability "
+             "(registered 'resident', pack-wide 'missing')."),
+            (0, "packwide", "no answer", "The X5 input at rails changes answer availability "
+             "(registered 'active', pack-wide 'no answer')."),
+            (0, "packwide", "neither", "Lead slot P1-BY-X5-AR-rails has an unknown answer label."),
+        )
+        for position, field, label, message in cases:
+            with self.subTest(position=position, field=field, label=label):
+                record = deepcopy(baseline)
+                record["boundaries"][position]["answer"][field] = label
+                self.assertEqual(self.invoke(*self.x5_arguments(record)), (1, [message]))
+                self.assertFalse(self.out.exists())
+                self.assertFalse(self.out.with_suffix(".md.apply.json").exists())
+        for rows in (baseline["boundaries"][:2], baseline["boundaries"] + baseline["boundaries"][:1]):
+            with self.subTest(count=len(rows)):
+                record = baseline | {"boundaries": rows}
+                self.assertEqual(self.invoke(*self.x5_arguments(record)), (1, [
+                    "Lead slots P1-BY-X5-AR-rails, P1-BY-X5-AR-dc and P1-BY-X5-AR-rest require one answer per boundary."]))
+
+    def test_x5_checks_header_and_preserves_packwide_label_changes(self):
+        record = self.x5_record()
+        for field in ("analysis", "selection", "basis", "table"):
+            with self.subTest(field=field):
+                bad = record | {field: "synthetic wrong value"}
+                self.assertEqual(self.invoke(*self.x5_arguments(bad)),
+                                 (1, [f"The X5 input requires {field} to equal {record[field]!r}."]))
+        for row, label in zip(record["boundaries"], ("mixed", "active", "no answer"), strict=True):
+            row["answer"]["packwide"] = label
+        self.assertEqual(self.invoke(*self.x5_arguments(record)), (0, []))
+        self.assertIn("`mixed` at the rails, `active` at the DC input and no answer for the rest",
+                      self.out.read_text())
+
+    def test_unruled_no_point_pass_histories_name_model_and_boundary(self):
+        for history in ([], passes("computed", "computed")[:1],
+                        passes("missing", "unavailable") + [{"pass_id": 3, "status": "missing"}]):
+            with self.subTest(history=history), self.assertRaises(apply.Refusal) as stopped:
+                apply.missing_passes({"model": "Synthetic No Point", "where": "the rest boundary", "passes": history})
+            self.assertEqual(str(stopped.exception), "Unruled no-point pass history for Synthetic No Point at "
+                             "the rest boundary (branch 6.5.W6).")
+
+    def test_p1b_keeps_the_one_pass_heading_inline(self):
+        self.slots["P1-BY-H2-TWOPASS"] = []
+        text, _ = apply.render_manuscript(self.paper.read_text(), self.slots, {}, self.context)
+        paragraph = next(line for line in text.splitlines() if line.startswith("**One pass.**"))
+        self.assertEqual(paragraph, "**One pass.** rails: Synthetic One: pass 1: computed; pass 2: not collected "
+                         "carry the label *one pass*. At each boundary where that label applies, no model has two "
+                         "computed passes, so the two-pass subset is empty and H2 has no sensitivity line there (Table 10).")
+        self.assertIn(paragraph + "\n\n<!-- Lead cold-pass rulings for PR #1056", text)
 
 
 BOUNDARIES = ("rails", "DC input", "rest")
@@ -445,12 +516,13 @@ def expected_copies(original, records, slots):
         append("T9")
     incomplete = {row["boundary"] for row in records["unavailable"] if row["reason"] == FIT_REASON}
     any_w6 = False
-    one_pass = False
+    one_pass = set()
     for col, boundary in enumerate(BOUNDARIES):
         where = LOCATIONS[col].removeprefix("at ")
         points = [p for p in records["model_estimates"]
                   if (p["boundary"], p["basis"], p["selection"]) == (boundary, "gross primary", "primary")]
-        one_pass |= any(p["pass_status"] == "one_pass" for p in points)
+        if any(p["pass_status"] == "one_pass" for p in points):
+            one_pass.add(boundary)
         if boundary in incomplete:
             fit_causes = [f"{p['model']}: {p['reason']}" for p in points
                           if p["role"] == "fit" and p["status"] != "computed"]
@@ -515,7 +587,7 @@ def expected_copies(original, records, slots):
                 append("H3", prefix=f"**{BOUNDARY_NAMES[col]}.** ", values={"P1-BY-H2-REG": wording[decision],
                                                                            "P1-BY-H2-ALT": wording[alternative]})
     if any_w6:
-        copies["W6c"].append(f"The registered family size, {records['analysis_record']['H1_checks']} checks per boundary, is unchanged.")
+        copies["W6d"].append(f"The registered family size, {records['analysis_record']['H1_checks']} checks per boundary, is unchanged.")
     for row in sorted(records["h2"], key=lambda r: (r["boundary"], r["basis"], r["selection"], r["analysis"])):
         for fit in ("resident_extended", "rest", "tier", "two_term"):
             if row[fit] and row[fit]["status"] == "refused":
@@ -525,8 +597,15 @@ def expected_copies(original, records, slots):
                         row[fit]["reason"]})
     if one_pass:
         values = {"P1-BY-ONEPASS": flattened({b: models for b, models in slots["P1-BY-ONEPASS"].items() if models})}
-        if slots["P1-BY-H2-TWOPASS"]:
-            append("P1", values=values | {"P1-BY-H2-TWOPASS": flattened(slots["P1-BY-H2-TWOPASS"])})
+        sensitivity = slots["P1-BY-H2-TWOPASS"]
+        if sensitivity:
+            absent = one_pass.difference(row["boundary"] for row in sensitivity)
+            if absent:
+                sensitivity = sorted(sensitivity + [
+                    {"boundary": b, "text": f"{b}: no model has two computed passes, so there is no sensitivity line"}
+                    for b in absent], key=lambda row: BOUNDARIES.index(row["boundary"]))
+                sensitivity = [row.get("text", row) for row in sensitivity]
+            append("P1", values=values | {"P1-BY-H2-TWOPASS": flattened(sensitivity)})
         else:
             append("P1b", values=values)
     append("9.B", values={"P1-BY-CONCLUSION": slots["P1-BY-CONCLUSION"]})
@@ -644,6 +723,13 @@ class RendererBranchTests(unittest.TestCase):
                 point.update(pass_status="one_pass", passes=point["passes"][:1])
         self.assert_world("no-two-pass-subset", records)
 
+    def test_p1_mixed_subsets_list_every_boundary_in_order(self):
+        records = synthetic_records(("active", "resident", "mixed"), one_pass="DC input")
+        for point in records["model_estimates"]:
+            if point["boundary"] in ("rails", "rest"):
+                point.update(pass_status="one_pass", passes=point["passes"][:1])
+        self.assert_world("one-pass-mixed-subsets", records)
+
     def test_no_point_with_one_collected_pass(self):
         for pass_id, status in ((1, "unavailable"), (1, "missing"), (2, "unavailable")):
             with self.subTest(pass_id=pass_id, status=status):
@@ -677,7 +763,8 @@ def compact_world(answer, absent=False, incomplete=False):
     for i in range(10):
         name = f"Synthetic Model {10 - i}"
         model = {"model": name, "role": "fit" if i < 3 else "heldout", "moe": i >= 7,
-                 "experts_per_tok": 2, "num_experts": 12, "b_GB": f"{i + 1}.20", "R_GB": f"{i + 1}.50"}
+                 "experts_per_tok": 2, "num_experts": 12,
+                 "b_GB": f"{i + 1}.23224384", "R_GB": f"{i + 1}.501234560"}
         models.append(model)
         twin["roster"][name.lower()] = {"kind": "fit" if i < 3 else "moe" if i >= 7 else "dense"}
         twin["manifest"][name.lower()] = {k: model[k] for k in ("model", "b_GB", "R_GB")}
@@ -738,7 +825,7 @@ class CompactTableTests(unittest.TestCase):
                 self.assertEqual(report["differing"], 0)
                 self.assertEqual(report["compared"], 88)
                 self.assertEqual([r["model"]["text"] for r in trace["rows"][:-1]], [m["model"] for m in models])
-                self.assertIn("| Synthetic Model 10 | fit |  | 1.20 | 1.50 |  |  |  |", markdown)
+                self.assertIn("| Synthetic Model 10 | fit |  | 1.23224384 | 1.501234560 |  |  |  |", markdown)
                 self.assertIn("2 of 12", markdown)
                 self.assertEqual(trace["rows"][0]["b (GB)"]["sources"],
                                  ({"file": "registered-manifest.json", "field": "/models/0/b_GB"},))
@@ -752,8 +839,8 @@ class CompactTableTests(unittest.TestCase):
     def test_incomplete_fit_and_exact_twin_string_comparison(self):
         models, analysis, checked, slots, twin = compact_world("missing", incomplete=True)
         name = models[0]["model"].lower()
-        twin["manifest"][name]["b_GB"] = "1.2"
-        twin["manifest"][name]["R_GB"] = "1.5"
+        twin["manifest"][name]["b_GB"] = "1.232243840"
+        twin["manifest"][name]["R_GB"] = "1.50123456"
         markdown, _, report = compact.render(models, analysis, checked, slots, json.dumps(twin))
         self.assertIn("H1 requires complete fit cells", markdown)
         self.assertEqual(report["differing_cells"], [(0, "b (GB)"), (0, "R (GB)")])

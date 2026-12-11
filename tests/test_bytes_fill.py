@@ -845,6 +845,12 @@ def set_synthetic_envelopes(points, frozen):
 
 
 class DirectionalTests(unittest.TestCase):
+    def test_slot_sources_stop_names_every_slot(self):
+        with self.assertRaises(fill.Hold) as stopped:
+            with fill.slot_sources("P1-BY-AR", "P1-BY-H1-TABLE", "P1-BY-H2"):
+                raise KeyError("synthetic missing field")
+        self.assertEqual(str(stopped.exception), "paper slot sources for P1-BY-AR, P1-BY-H1-TABLE, P1-BY-H2")
+
     def directional_fixture(self, time_prediction, *, missing=False):
         centers = {"bytes": 1, "resident": 3, "time": time_prediction}
         predictions = {h: {"line": (v, 0), "corners": [(v, 0)]} for h, v in centers.items()}
