@@ -91,3 +91,43 @@ medians were 185.330 s for the renderer, 1.436 s for apply and 18.405 s for
 Paper 1 exploration. The latter two are recorded as local timing weights.
 The renderer retains its hosted scheduling weight. Verification was
 synthetic desk work, with the broader suite left to CI.
+
+## Delta check of round 3, dispositions, and the merge with main (lead, 2026-12-11)
+
+A cold executing delta check (Fable) of round 3 at `2b8176d05` returned ADMIT with no blocking finding: no input
+made the step print a sentence the registered analysis does not support, and none it should fill was refused.
+It ran 2,986,713 bundle-by-stdout evaluations with none the wrong way, 111 named command-line cases and 4,226
+fuzz runs of the pack-wide tool, and 851 of 852 stored worlds byte-identical to a prediction written from the
+rulings (the remaining one had no fill at the previous head either).
+
+Dispositions of its eight non-blocking items:
+
+1. Empty released records printed the refusal sentence. **Fixed** (`ebc3adee2`): a record with no primary gross
+   rows exits 1 naming the file; the new test fails on the unfixed tool (8 of 8 subtests).
+2. Thirteen surviving mutants where the head behaves correctly and no test pins it. **Rejected**: the code is
+   right on every such input the check built, the fill is a single dated run on digest-pinned inputs, and no
+   further change to these scripts is planned before it.
+3. The binding compares the three registered answers only. **As ruled** (R1); the digest pin on the tool's
+   output is the guard.
+4. Pack-wide word latitude. **Left**, as the check recommends.
+5. Boundary order differs between the two forms of the one-pass paragraph. **Flag, not fixed**: one form prints
+   in the paper, so no reader sees both orders.
+6. A labelled boundary whose only lines belong to non-primary groups gets no phrase. **Unchanged**; the previous
+   check's item 4, same disposition.
+7. Two blank lines where the one-pass block moved. **Left**: cosmetic, and the line count is what the fill
+   index records.
+8. Outside this change: when a fit model is refused in both passes, the two analysis programs list different
+   fit points at the fit-commit stage. **Deferred** to a post-paper lane on parity of the second program for
+   rosters that did not occur. The real fit commitment was made on 3 December with all three fit models
+   computed.
+
+The pass-numbering difference traced in round 3 (R8) needs a first-pass session that is absent from the roster
+altogether. All twelve real sessions were collected and count. With the first-pass session present and its cell
+unusable, six synthetic campaigns through the real chain give the same pass key in both programs, 0 fields above
+the bar, and a fill that exits 0.
+
+Main (with PRs #1057 and #1058) is merged in at `4b1b1c806`. On the merged tree: the fill index regenerates to
+the tracked bytes (sha256 `3ba84ba3421ca51e54cb980b28f23cf05fc675de06d6d4e862b7887cd144fb0f`, 5,382 lines),
+the Block 5 fill check passes, the licence check reports 0 violations (the two baseline findings were main's and
+PR #1058 removed them), and the consistency check reports 0 errors and 60 warnings. PR #1061's head merges on top
+without conflict and changes no line number.
