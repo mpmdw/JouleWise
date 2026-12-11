@@ -42,9 +42,64 @@ HEADLINE_ORACLE = dict(zip(STATES, (
 ), strict=True))
 SUFFIX_ORACLE = {"": "", "r": "rails", "d": "DC input", "b": "rails,DC input"}
 REMAINDER_ORACLE = {"A": 0, "Ab": 1, "R": 0, "M": 0, "N0": 2, "N1": 2, "N2": 2, "F": 2}
+MOE_START = "On the three mixture-of-experts models, Study 2's registered MoE answer was "
+ACTIVE = "the size-in-memory line over-predicted all three, which does not show the bytes line succeeding"
+RESIDENT = "the bytes line under-predicted all three, which does not show the size-in-memory line succeeding"
+MIXED = "neither line missed all three in the direction tested"
+UNDECIDED = ", so Study 2 does not decide between bytes used per pass and size in memory"
+NO_RAILS = "On the three mixture-of-experts models, Study 2 produced no MoE answer at the processor rails"
+HEADLINE_TEXT = {
+    "AA": MOE_START + "`active` at both the processor rails and the DC input (the size-in-memory line "
+          "over-predicted all three, which records that line failing and not the bytes line succeeding)",
+    "RR": MOE_START + "`resident` at both the processor rails and the DC input (the bytes line under-predicted "
+          "all three, which records that line failing and not the size-in-memory line succeeding)",
+    "MM": MOE_START + f"`mixed` at both the processor rails and the DC input ({MIXED})" + UNDECIDED,
+    "NN": "Study 2 produced no MoE answer at either the processor rails or the DC input"
+          ", so it does not decide between bytes used per pass and size in memory",
+    "AR": MOE_START + "`active` at the processor rails (size-in-memory over-predicted all three) and "
+          "`resident` at the DC input (bytes under-predicted all three), so the registered answer differs "
+          "between the two points and neither records the competing line succeeding",
+    "RA": MOE_START + "`resident` at the processor rails (bytes under-predicted all three) and "
+          "`active` at the DC input (size-in-memory over-predicted all three), so the registered answer differs "
+          "between the two points and neither records the competing line succeeding",
+    "AM": MOE_START + f"`active` at the processor rails ({ACTIVE}) and `mixed` at the DC input ({MIXED})",
+    "MA": MOE_START + f"`mixed` at the processor rails ({MIXED}) and `active` at the DC input ({ACTIVE})",
+    "RM": MOE_START + f"`resident` at the processor rails ({RESIDENT}) and `mixed` at the DC input ({MIXED})",
+    "MR": MOE_START + f"`mixed` at the processor rails ({MIXED}) and `resident` at the DC input ({RESIDENT})",
+    "AN": MOE_START + f"`active` at the processor rails ({ACTIVE}), with no MoE answer at the DC input",
+    "NA": NO_RAILS + f" and a registered MoE answer of `active` at the DC input ({ACTIVE})",
+    "RN": MOE_START + f"`resident` at the processor rails ({RESIDENT}), with no MoE answer at the DC input",
+    "NR": NO_RAILS + f" and a registered MoE answer of `resident` at the DC input ({RESIDENT})",
+    "MN": MOE_START + f"`mixed` at the processor rails ({MIXED}), with no MoE answer at the DC input" + UNDECIDED,
+    "NM": NO_RAILS + f" and a registered MoE answer of `mixed` at the DC input ({MIXED})" + UNDECIDED,
+}
+SUFFIX_TEXT = {
+    "": "",
+    "rails": "; at the processor rails the bytes line also under-predicted all three, "
+             "so neither line predicts them within the registered uncertainty",
+    "DC input": "; at the DC input the bytes line also under-predicted all three, "
+                "so neither line predicts them within the registered uncertainty",
+    "rails,DC input": "; at both points the bytes line also under-predicted all three, "
+                      "so neither line predicts them within the registered uncertainty",
+}
+REMAINDER_TEXT = (
+    "For the remainder (DC input minus processor rails), the registered MoE answer was `{}`.",
+    "For the remainder (DC input minus processor rails), the registered MoE answer was `active`, and the bytes "
+    "line also under-predicted all three MoE models, so neither line predicts them within the registered uncertainty.",
+    "For the remainder (DC input minus processor rails), the record gives {}.",
+)
+PACKWIDE_TEXT = (
+    "A post hoc Study 2-wide sensitivity was specified and could not be computed.",
+    "In a post hoc sensitivity using a single Study 2-wide divisor, the MoE answers were {} at the processor "
+    "rails, {} at the DC input, and {} for the remainder (full report, Section 7.5).",
+)
+REFUSAL_STDOUT = (b"Exact reproduction of the registered words, answers and primary intervals failed, "
+                  b"so Table [P1-PACKWIDE] is unavailable.\n")
 HEADLINE_MARKER = "{{COPY: S7-HEADLINE | Study 2's one-sentence result}}"
 REMAINDER_MARKER = "{{COPY: CT[Active or resident][rest] | "
 VERDICT_MARKER = "{{COPY: CT[Qwen3-14B][rails] \\| verdict}}"
+REMAINDER_BLOCK = re.compile(r"\{\{PICK: S7-REMAINDER\}\}(.*?)\{\{END\}\}", re.S)
+PACKWIDE_BLOCK = re.compile(r"\{\{PICK: S7-PACKWIDE\}\}(.*?)\{\{END\}\}", re.S)
 
 
 def world(outcomes):
@@ -52,7 +107,10 @@ def world(outcomes):
     cells = {}
     for col, (point, state) in enumerate(zip(POINTS, outcomes, strict=True)):
         answer, both, incomplete, compact_answer = ISSUED[state]
-        groups[point] = {"answer": answer, "both": both, "incomplete": incomplete}
+        missing_count = {"N0": 3, "N1": 2, "N2": 1}.get(state, 0)
+        groups[point] = {"answer": answer, "both": both, "incomplete": incomplete,
+                         "words": {} if incomplete else dict.fromkeys(MODELS, "missing"),
+                         "missing_moe": [f"{model} (synthetic)" for model in MODELS[4:4 + missing_count]]}
         if incomplete:
             groups[point]["missing_fit"] = ["Synthetic fit model: synthetic refusal"]
         cells[f"CT[Active or resident][{point}]"] = compact_answer
@@ -60,6 +118,21 @@ def world(outcomes):
             cells[f"CT[{model}][{point}]"] = ("H1 requires complete fit cells" if state == "F"
                 else f"missing (synthetic row {row} column {col})")
     return groups, cells
+
+
+def checked_slots(groups):
+    slots = {}
+    for point, short in zip(POINTS, ("rails", "dc", "rest"), strict=True):
+        group = groups[point]
+        if group["incomplete"]:
+            value = "no answer (H1 requires complete fit cells)"
+        elif group["answer"] == "missing":
+            count = 3 - len(group["missing_moe"])
+            value = f"no answer ({count} of the three MoE models had a point)"
+        else:
+            value = f"`{group['answer']}`"
+        slots[f"P1-BY-AR-{short}"] = value
+    return slots
 
 
 def write_json(path, data):
@@ -74,11 +147,12 @@ def write_bundle(bundle, groups, cells, *, reader_changes=None, compact_changes=
     pins = {
         "branch-inputs.json": write_json(bundle / "branch-inputs.json", {"boundaries": groups}),
         "reader-check.json": write_json(bundle / "reader-check.json", check | (reader_changes or {})),
+        "slots.json": write_json(bundle / "slots.json", checked_slots(groups)),
     }
     write_json(bundle / "apply-ready.json", {"schema": 1, "sha256": pins})
 
     columns = ("model", "role", "routed experts", "b (GB)", "R (GB)", "rails", "DC input", "rest")
-    rows = [["Synthetic fit " + name, "fit", "", "1.00", "2.00", "", "", ""] for name in "ABC"]
+    rows = [["Synthetic fit " + name, "fit", "", "1.00", 2, "", "", ""] for name in "ABC"]
     for model in (*MODELS, "Active or resident"):
         rows.append([model, "heldout" if model in MODELS else "", "", "", "",
                      *(cells[f"CT[{model}][{point}]"] for point in POINTS)])
@@ -92,7 +166,7 @@ def write_bundle(bundle, groups, cells, *, reader_changes=None, compact_changes=
     write_json(bundle / "compact-reader-check.json", exact | (compact_changes or {}))
     lines = [columns, ["---"] * 8, *rows]
     (bundle / "compact-table.md").write_bytes("".join(
-        "| " + " | ".join(field.replace("|", "\\|").replace("\n", "<br>") for field in line) + " |\n"
+        "| " + " | ".join(str(field).replace("|", "\\|").replace("\n", "<br>") for field in line) + " |\n"
         for line in lines).encode())
 
 
@@ -102,43 +176,48 @@ class SelectionTests(unittest.TestCase):
         cls.paper = PAPER.read_bytes().decode()
         cls.templates = fill.read_templates(fill.TEMPLATES)
 
-    def test_512_worlds_against_lookup_oracle(self):
-        rows = [line.split("\t") for line in fill.TEMPLATES.read_text().splitlines()[1:]]
-        text_by_key = {(kind, key): text for kind, key, text in rows}
-        masked_pick = re.search(r"\{\{PICK: S7-REMAINDER\}\}(.*?)\{\{END\}\}", self.paper, re.S)[1]
-        remainder_by_index = [arm.strip() for arm in masked_pick.split("{{OR}}")]
+    def test_author_template_digest(self):
+        # Change this pin only when the author revises wording. Re-read each
+        # revised row against the registered branches before updating the pin.
+        self.assertEqual(sha256(fill.TEMPLATES.read_bytes()).hexdigest(),
+                         "4d15bc393ef54e9dcc16ef0b7d950d66f522a4215e46318bfcb72ec221e27076")
+
+    def test_512_worlds_both_packwide_arms_against_lookup_oracle(self):
         original_lines = self.paper.splitlines()
         headline_sites = [i for i, line in enumerate(original_lines) if HEADLINE_MARKER in line]
+        remainder_sites = [i for i, line in enumerate(original_lines) if REMAINDER_BLOCK.search(line)]
+        packwide_sites = [i for i, line in enumerate(original_lines) if PACKWIDE_BLOCK.search(line)]
         self.assertEqual(len(headline_sites), 3)
+        self.assertEqual(len(remainder_sites), 2)
+        self.assertEqual(len(packwide_sites), 1)
         used = set()
         count = 0
-        for rails, dc, rest in product(STATES, repeat=3):
-            with self.subTest(rails=rails, dc=dc, rest=rest):
+        packwide_values = ("active", "resident", "mixed")
+        variations = list(product(packwide_values, repeat=3))
+        for i, (rails, dc, rest) in enumerate(product(STATES, repeat=3)):
+            for computed in (True, False):
+                answers = variations[i % len(variations)]
+                packwide = dict(zip(POINTS, answers, strict=True)) if computed else None
                 groups, cells = world((rails, dc, rest))
-                filled = fill.render(self.paper, groups, cells, LEAD, self.templates)
-                base, _, suffix = HEADLINE_ORACLE[rails].split()[STATES.index(dc)].partition("/")
-                headline = text_by_key["headline", base]
-                used.add(("headline", base))
-                if suffix:
+                with self.subTest(rails=rails, dc=dc, rest=rest, computed=computed):
+                    filled = fill.render(self.paper, groups, checked_slots(groups), cells, LEAD,
+                                         self.templates, packwide)
+                    base, _, suffix = HEADLINE_ORACLE[rails].split()[STATES.index(dc)].partition("/")
                     suffix_key = SUFFIX_ORACLE[suffix]
-                    headline += text_by_key["suffix", suffix_key]
-                    used.add(("suffix", suffix_key))
-                headline += "."
-                selected = REMAINDER_ORACLE[rest]
-                issued = ISSUED[rest][3]
-                remainder = remainder_by_index[selected].replace(
-                    REMAINDER_MARKER + "answer word}}", f"`{issued}`").replace(
-                    REMAINDER_MARKER + "no-answer cell}}", issued)
-                output_lines = filled.splitlines()
-                for site in headline_sites:
-                    expected = original_lines[site].replace(HEADLINE_MARKER, headline)
-                    if "{{PICK:" in expected:
-                        expected = expected.replace("{{PICK: S7-REMAINDER}}" + masked_pick + "{{END}}", remainder)
-                    self.assertEqual(output_lines[site], expected)
-                self.assertNotIn("{{", filled)
-                count += 1
-        self.assertEqual(count, 512)
-        self.assertEqual(used, text_by_key.keys())
+                    headline = HEADLINE_TEXT[base] + SUFFIX_TEXT[suffix_key] + "."
+                    used.add((base, suffix_key))
+                    remainder = REMAINDER_TEXT[REMAINDER_ORACLE[rest]].format(ISSUED[rest][3])
+                    sensitivity = PACKWIDE_TEXT[computed].format(*(f"`{answer}`" for answer in answers))
+                    output_lines = filled.splitlines()
+                    for site in set(headline_sites + remainder_sites + packwide_sites):
+                        expected = original_lines[site].replace(HEADLINE_MARKER, headline)
+                        expected = REMAINDER_BLOCK.sub(remainder, expected)
+                        expected = PACKWIDE_BLOCK.sub(sensitivity, expected)
+                        self.assertEqual(output_lines[site], expected)
+                    self.assertNotIn("{{", filled)
+                    count += 1
+        self.assertEqual(count, 1024)
+        self.assertEqual(len(used), 25)
 
 
 class CliTests(unittest.TestCase):
@@ -154,12 +233,16 @@ class CliTests(unittest.TestCase):
         self.bundle = self.root / "bundle"
         self.lead = self.root / "lead.json"
         write_json(self.lead, LEAD)
+        self.x5 = self.root / "x5.stdout"
+        self.x5.write_bytes(REFUSAL_STDOUT)
+        self.x5_sha = sha256(REFUSAL_STDOUT).hexdigest()
         self.templates = self.root / "templates.tsv"
         self.templates.write_bytes(fill.TEMPLATES.read_bytes())
 
     def invoke(self, output=None):
         command = ["--manuscript", str(self.source), "--bundle", str(self.bundle),
                    "--lead-text", str(self.lead), "--templates", str(self.templates),
+                   "--x5", str(self.x5), self.x5_sha,
                    "--out", str(output or self.dest)]
         stderr = StringIO()
         with redirect_stderr(stderr):
@@ -175,6 +258,12 @@ class CliTests(unittest.TestCase):
     def replace_source(self, new_text):
         self.assertNotEqual(new_text, self.paper)
         self.source.write_bytes(new_text.encode())
+
+    def write_x5(self, labels):
+        self.x5_sha = write_json(self.x5, {"boundaries": [
+            {"boundary": point, "answer": {"registered": "ignored", "packwide": answer}}
+            for point, answer in zip(POINTS, labels, strict=True)
+        ]})
 
     def test_filled_table_copies_markdown_escaping_and_lead_text(self):
         self.cells["CT[Qwen3-14B][rails]"] = "missing (synthetic A | B)"
@@ -219,13 +308,92 @@ class CliTests(unittest.TestCase):
         self.replace_source(self.paper.replace("| no-answer cell}}", "| answer word}}"))
         self.assert_refusal("select exactly one")
 
+    def test_remainder_census_rejects_duplicate_dormant_selectors(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        block = REMAINDER_BLOCK.search(self.paper)
+        answer, _, missing = block[1].split("{{OR}}")
+        self.replace_source(self.paper.replace(block[1], "{{OR}}".join((answer, missing, missing))))
+        self.assert_refusal("select exactly one")
+
     def test_routing_stays_with_arm_if_authored_order_changes(self):
         write_bundle(self.bundle, self.groups, self.cells)
         original = re.search(r"(\{\{PICK: S7-REMAINDER\}\})(.*?)(\{\{END\}\})", self.paper, re.S)
         swapped = original[1] + "{{OR}}".join(reversed(original[2].split("{{OR}}"))) + original[3]
         self.replace_source(self.paper.replace(original[0], swapped))
         self.assertEqual(self.invoke(), (0, ""))
-        self.assertIn("the registered answer was `active`.", self.dest.read_text())
+        self.assertIn("the registered MoE answer was `active`.", self.dest.read_text())
+
+    def test_repeated_remainder_site_cannot_select_different_prose(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.replace_source(self.paper.replace("For the remainder (DC input minus processor rails), "
+                                               "the registered MoE answer was",
+                                               "The remainder's registered MoE answer was", 1))
+        self.assert_refusal("Repeated PICK sites select different text")
+
+    def test_pick_structure_refusals(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        computed, refused = PACKWIDE_BLOCK.search(self.paper)[1].split("{{OR}}")
+        cases = (
+            ("unknown PICK block", self.paper.replace("PICK: S7-PACKWIDE", "PICK: OTHER")),
+            ("missing a required PICK block", PACKWIDE_BLOCK.sub("", self.paper)),
+            ("missing, malformed, or extra marker block", self.paper + "{{OTHER}}"),
+            ("select exactly one", self.paper.replace(computed, refused)),
+            ("select exactly one", self.paper.replace(refused, computed)),
+            ("each boundary once, in order", self.paper.replace("X5-AR-dc", "X5-AR-rails")),
+            ("pack-wide alternative contains a malformed marker",
+             self.paper.replace(refused, refused + "{{OTHER}}")),
+            ("outside its PICK block", self.paper + "{{COPY: X5-AR-rest | misplaced}}"),
+        )
+        for message, modified in cases:
+            with self.subTest(message=message):
+                self.replace_source(modified)
+                self.assert_refusal(message)
+
+    def test_x5_no_answer_formats_both_reasons(self):
+        self.groups, self.cells = world(("N0", "N1", "F"))
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.write_x5(("missing", "no answer", "missing"))
+        self.assertEqual(self.invoke(), (0, ""))
+        self.assertIn(PACKWIDE_TEXT[1].format(ISSUED["N0"][3], ISSUED["N1"][3], ISSUED["F"][3]),
+                      self.dest.read_text())
+
+    def test_x5_missing_label_requires_checked_availability_reason(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.write_x5(("active", "resident", "missing"))
+        self.assert_refusal("X5 no-answer label lacks a checked availability reason")
+
+    def test_x5_digest_must_match_even_for_exact_refusal_output(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.x5_sha = "0" * 64
+        self.assert_refusal("X5 input differs from its supplied digest")
+
+    def test_x5_refusal_must_be_the_exact_tool_output(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        raw = REFUSAL_STDOUT.replace(b"unavailable", b"available")
+        self.x5.write_bytes(raw)
+        self.x5_sha = sha256(raw).hexdigest()
+        self.assert_refusal("checked inputs could not be filled")
+
+    def test_x5_requires_regular_file(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        target = self.x5.rename(self.root / "target.stdout")
+        self.x5.symlink_to(target)
+        self.assert_refusal("X5 input must be a regular file")
+
+    def test_x5_rejects_missing_duplicate_or_unknown_boundaries(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        for points in (("rails", "rest"), ("rails", "rails", "DC input", "rest"),
+                       ("rails", "rest", "other")):
+            with self.subTest(points=points):
+                self.x5_sha = write_json(self.x5, {"boundaries": [
+                    {"boundary": point, "answer": {"packwide": "active"}} for point in points
+                ]})
+                self.assert_refusal("X5 input requires exactly one answer per boundary")
+
+    def test_x5_rejects_unknown_answer_label(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.write_x5(("active", "refused", "mixed"))
+        self.assert_refusal("X5 input has an unknown answer label")
 
     def test_missing_headline_row_refuses_even_if_unused_in_this_world(self):
         write_bundle(self.bundle, self.groups, self.cells)
@@ -266,6 +434,33 @@ class CliTests(unittest.TestCase):
         write_bundle(self.bundle, self.groups, self.cells)
         self.assert_refusal("answer cell disagrees")
 
+    def test_compact_answer_count_must_equal_checked_slot(self):
+        self.groups, self.cells = world(("Ab", "R", "N1"))
+        self.cells["CT[Active or resident][rest]"] = ISSUED["N0"][3]
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.assert_refusal("answer cell disagrees")
+
+    def test_compact_verdict_word_must_equal_checked_word(self):
+        self.groups["rails"]["words"]["Llama-3.3-70B†"] = "time"
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.assert_refusal("compact verdict cell disagrees")
+
+    def test_compact_missing_verdict_requires_parenthesized_reason(self):
+        self.cells["CT[Qwen3-14B][rails]"] = "missing ()"
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.assert_refusal("compact verdict cell disagrees")
+
+    def test_compact_incomplete_fit_verdict_requires_fit_reason(self):
+        self.groups, self.cells = world(("Ab", "R", "F"))
+        self.cells["CT[Qwen3-14B][rest]"] = "missing (synthetic fit reason)"
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.assert_refusal("compact verdict cell disagrees")
+
+    def test_branch_verdict_words_cover_the_heldout_models(self):
+        del self.groups["rails"]["words"]["Llama-3.3-70B†"]
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.assert_refusal("checked verdict words have missing or extra models")
+
     def test_incomplete_fit_without_full_report_reason_refuses(self):
         self.groups, self.cells = world(("Ab", "R", "F"))
         self.groups["rest"]["missing_fit"] = []
@@ -279,6 +474,12 @@ class CliTests(unittest.TestCase):
     def test_branch_digest_must_match(self):
         write_bundle(self.bundle, self.groups, self.cells)
         path = self.bundle / "branch-inputs.json"
+        path.write_bytes(path.read_bytes() + b" ")
+        self.assert_refusal("differs from its bundle digest")
+
+    def test_slots_digest_must_match_even_when_decoded_slots_are_unchanged(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        path = self.bundle / "slots.json"
         path.write_bytes(path.read_bytes() + b" ")
         self.assert_refusal("differs from its bundle digest")
 
