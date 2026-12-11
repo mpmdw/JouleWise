@@ -22,6 +22,7 @@ LINEAGE = "e44018e4916ea80ded3f2b7929d8ad0e026ea4dd"
 IN_LINEAGE = (ROOT / "tests/test_bytes_agreement.py").is_file()
 if IN_LINEAGE:
     from joulewise import bytes_analysis as analysis
+    from scripts import bytes_twin as fixture_twin
     from tests import test_bytes_agreement as agreement
     from tests.test_bytes_agreement import archive_campaign, compare_campaign, run_both
 
@@ -467,7 +468,7 @@ class FillTests(unittest.TestCase):
     def test_reader_flags_a_bound_moe_direction_difference(self):
         source = fill.load_json(self.twin)
         models = source["h1"]["rails"]["passes_mean"]["models"]
-        check = next(check for model in fill.twin.MOE for check in models[model]["checks"].values()
+        check = next(check for model in fixture_twin.MOE for check in models[model]["checks"].values()
                      if check["miss"] is not None)
         check["miss"] = "prediction_below" if check["miss"] == "prediction_above" else "prediction_above"
         self.assert_twin_holds("planted-direction", source, fill.AR_MISSES)
@@ -541,7 +542,7 @@ class FillTests(unittest.TestCase):
         records = fill.load_json(source / "h1.json")
         missing = next(row for row in records if row["pass_id"] == "mean" and row["boundary"] == "rails"
                        and (row["basis"], row["selection"]) == fill.PRIMARY
-                       and fill.twin.canon(row["model"]) in fill.twin.MOE)
+                       and fixture_twin.canon(row["model"]) in fixture_twin.MOE)
         records.remove(missing)
         write(source / "h1.json", records)
         result, destination = self.run_fill("missing-h1-output", analysis=source,
@@ -717,7 +718,7 @@ class FillTests(unittest.TestCase):
         twin_output = fill.load_json(self.twin)
         point = next(p for p in projected["model_estimates"]
                      if fill.group(p) == ("DC input", *fill.PRIMARY) and p["pass_status"] == "one_pass")
-        model = fill.twin.canon(point["model"])
+        model = fixture_twin.canon(point["model"])
         quantities = twin_output["cells"][model]["passes_mean"]["boundaries"]["dc_input"]["quantities"]["gross"]
         quantities.update(meter_offset_bound_w=None, meter_offset_bound_flag="twin synthetic bound reason",
                           meter_offset_sensitivity_flag="twin synthetic sensitivity reason")
@@ -809,7 +810,7 @@ class DirectionalTests(unittest.TestCase):
         twin_lines = {h: {"central": {"a": v, "s": 0}, "corners": [{"a": v, "s": 0}]}
                       for h, v in centers.items()}
         basis, selection = fill.PRIMARY
-        names = fill.twin.MOE
+        names = fixture_twin.MOE
         point = {**dict.fromkeys(centers, 1), "e": 2, "lower": 1.75, "upper": 2.25}
         results = {}
         h1 = []
@@ -820,7 +821,7 @@ class DirectionalTests(unittest.TestCase):
             data = {name: analysis.h1_point(predictions, point) for name in available}
             expected = {name: {"x": dict.fromkeys(centers, 1), "e": 2, "w": .25, "kind": "moe"}
                         for name in available}
-            twin_boundaries[twin_boundary] = {"passes_mean": fill.twin.h1_words(twin_lines, expected)}
+            twin_boundaries[twin_boundary] = {"passes_mean": fixture_twin.h1_words(twin_lines, expected)}
             if len(available) == 3:
                 results[boundary] = analysis.active_or_resident(list(data.items()))
             for name in names:
@@ -849,14 +850,14 @@ class DirectionalTests(unittest.TestCase):
             self.assertEqual(words[boundary]["answer"], "active")
             self.assertTrue(all(row["resident_above"] and row["bytes_below"] for row in words[boundary]["misses"]))
             self.assertEqual(peer["h1"][twin_boundary]["passes_mean"]["active_or_resident"]["answer"], "active")
-            for model in fill.twin.MOE:
+            for model in fixture_twin.MOE:
                 self.assertEqual({r: v.value for r, v in rendered[boundary, fill.model_label(model)].items()},
                                  {"bytes": "below", "resident": "above", "time": "above"})
 
     def test_time_only_overlap(self):
         rendered, words, peer = self.directional_fixture(2)
         self.assertEqual(words["rails"]["answer"], "active")
-        for model in fill.twin.MOE:
+        for model in fixture_twin.MOE:
             self.assertEqual(peer["h1"]["rails"]["passes_mean"]["models"][model]["word"], "time")
             self.assertEqual({r: v.value for r, v in rendered["rails", fill.model_label(model)].items()},
                              {"bytes": "below", "resident": "above", "time": "overlap"})
@@ -865,7 +866,7 @@ class DirectionalTests(unittest.TestCase):
         rendered, words, peer = self.directional_fixture(2, missing=True)
         self.assertNotIn("rails", words)
         self.assertEqual(peer["h1"]["rails"]["passes_mean"]["active_or_resident"]["answer"], "missing")
-        self.assertEqual(rendered["rails", fill.model_label(fill.twin.MOE[-1])],
+        self.assertEqual(rendered["rails", fill.model_label(fixture_twin.MOE[-1])],
                          {"reason": fill.Cell("all passes refused")})
 
     def test_print_precision_matches_registered_bars_and_uses_unsigned_zero(self):
