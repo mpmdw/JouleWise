@@ -4384,10 +4384,10 @@ At DC input and rest only:
   record finds no change on the check sessions' edges.
 - A run with a dropped meter sample or no battery reading has no DC-input value.
 
-Arming and custody gates, which decide whether a session runs and contain no arithmetic, were settled in the same
+Arming and custody gates, which decide whether a session runs or is excluded and contain no arithmetic, were settled in the same
 days; the sealed registration (`6731d5249`) gives them. During collection two more rules changed: on 27 October the
 last permitted session start moved from 2 to 5 November, and no session ran after 30 October; on 28 October the
-pass-2 thermal window was shortened, as described above. The records give a physical or integrity ground for each
+pass-2 thermal window was shortened, as described above. The records give a physical, resolvability, capacity or integrity ground for each
 of these changes and show no attempt to favour a predictor; none names a hypothesis or treats models differently
 by rule. The records do not show what the other choice would have returned. The registration's status sentence,
 "No BYTES energy has been measured, and nothing below depends on one", was written into the first draft and
@@ -4428,7 +4428,7 @@ edge power within ±r_max and `bytes.meter_gap`, :219; missing battery reading, 
 0 of 190 and 0 of 146 decode edges" (Fable prereg audit S5). Soaks: RUN_STATE item 68 (cold check, smaller points).
 Caller guard and predictions family size: cold check, smaller points (`evaluate`, `frozen_predictions`). Post hoc
 recomputation: `1df080879:docs/analysis/bytes/posthoc_rule_sensitivity.md` (committed and branch created
-2026-12-11T19:42Z, GitHub push log), variants A (meter-only DC input) and B (8-bit model dropped). -->
+2026-12-11T19:42Z, GitHub push log), revised `7a74b44f5` (2026-12-11 12:44:52 PST); variants as in that revision. -->
 
 The lesson we draw, an inference from this record rather than a demonstrated guarantee, is that agents can run a
 measurement study with the rigour such a study needs only where the rigour is mechanical. Digests, physical

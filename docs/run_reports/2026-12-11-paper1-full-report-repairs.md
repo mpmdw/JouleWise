@@ -462,3 +462,20 @@ the correction and its fix round.
 **Masking note.** No writer of this text opened a check-session record, a release, a result or a prediction file.
 During the cold check, one reviewer seat printed a registration table of the 23 October comparison with its numbers
 masked and their signs visible. It used none of it, and that seat writes no paper text.
+
+**Delta check of the fix round (Fable 5.2, head c7c1b82d5): admit with corrections.** All of C1 to C15, the five
+smaller points, every completeness row and the dagger caption were found fixed and true to the record; no new
+sentence gives a check-session direction. Three corrections, applied by the lead in the next commit:
+
+- Appendix J.3: the arming and custody gates "decide whether a session runs or is excluded" (an excluded session
+  changes which data count).
+- Appendix J.3: the recorded grounds are "physical, resolvability, capacity or integrity" (the 8-bit model was kept
+  on a resolvability check; the 27 October cutoff amendment gives capacity as its reason).
+- The source comment for the post hoc recomputation now also cites the specification's revision `7a74b44f5`, whose
+  meter-only variant drops the battery-reading requirement as the visible sentence says.
+
+Lead's checks after these edits: no line added or removed; `build_fill_index.py --stdout` equals the tracked index;
+`paper1_consistency.py --json` byte-identical to the fix-round head's; `fill_check_b5.py` exit 0;
+`licence_check_b5.py` 0 violations; `test_paper1_consistency` 26, `test_fill_check_b6_pending` 4,
+`test_paper1_fill_sources` 9 and `test_bytes_fill` OK. If the post hoc specification is revised again, the date
+and the "before any held-out result was seen" clause in J.3 are rechecked.
