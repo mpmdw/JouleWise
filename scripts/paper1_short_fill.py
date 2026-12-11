@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal, ROUND_HALF_EVEN, ROUND_HALF_UP
 from hashlib import sha256
 from itertools import product
 import json
@@ -13,7 +14,8 @@ import sys
 
 BOUNDARY_IDS = {"rails": "rails", "DC input": "dc", "rest": "rest"}
 BOUNDARIES = tuple(BOUNDARY_IDS)
-COLUMNS = ("model", "role", "routed experts", "b (GB)", "R (GB)", *BOUNDARIES)
+SIZE_COLUMNS = ("b (GB)", "R (GB)")
+COLUMNS = ("model", "role", "routed experts", *SIZE_COLUMNS, *BOUNDARIES)
 ANSWER_ROW = "Active or resident"
 REST_KEY = f"CT[{ANSWER_ROW}][rest]"
 FIT_REASON = "H1 requires complete fit cells"
@@ -22,11 +24,16 @@ MISSING_ANSWERS = {f"no answer ({n} of the three MoE models had a point)" for n 
 ANSWER_CLASSES = {"active": "A", "resident": "R", "mixed": "M", "missing": "N"}
 VERDICT_WORDS = {"bytes", "resident", "time", "unresolved", "neither", "missing"}
 PACKWIDE_KEYS = {b: f"X5-AR-{short}" for b, short in BOUNDARY_IDS.items()}
+PACKWIDE_HEADER = {"analysis": "x5-packwide", "selection": "primary", "basis": "gross primary",
+                   "table": "Table [P1-PACKWIDE]"}
+PACKWIDE_NO_ANSWER = ("missing", "no answer")
 # Exact stdout from p1_explore.py x5-packwide on a refused registered replay.
 PACKWIDE_REFUSAL = (b"Exact reproduction of the registered words, answers and primary intervals failed, "
                     b"so Table [P1-PACKWIDE] is unavailable.\n")
 LEAD_KEYS = {"N1-FORM", "P1-AVAIL"}
 TABLE_HEADER = "| Model | Role | Experts used per token |"
+FIT_LABELS = {"Qwen3-1.7B, 4-bit": "Qwen3-1.7B", "Qwen3-4B, 4-bit": "Qwen3-4B",
+              "Qwen3-8B, 4-bit": "Qwen3-8B"}
 TABLE_LABELS = {
     "Qwen3-14B, 4-bit": "Qwen3-14B",
     "Qwen3-32B, 4-bit": "Qwen3-32B",
@@ -92,11 +99,16 @@ def read_packwide(path, expected):
         raise Refusal("The X5 input differs from its supplied digest.")
     if raw == PACKWIDE_REFUSAL:
         return None
-    rows = json_record(raw)["boundaries"]
-    answers = {row["boundary"]: row["answer"]["packwide"] for row in rows}
+    record = json_record(raw)
+    for field, value in PACKWIDE_HEADER.items():
+        if record.get(field) != value:
+            raise Refusal(f"The X5 input requires {field} to equal {value!r}.")
+    rows = record["boundaries"]
+    answers = {row["boundary"]: row["answer"] for row in rows}
     if len(rows) != len(answers) or answers.keys() != BOUNDARY_IDS.keys():
         raise Refusal("The X5 input requires exactly one answer per boundary.")
-    if any(answer not in ("active", "resident", "mixed", "missing", "no answer") for answer in answers.values()):
+    if any(answer["packwide"] not in ("active", "resident", "mixed", *PACKWIDE_NO_ANSWER)
+           for answer in answers.values()):
         raise Refusal("The X5 input has an unknown answer label.")
     return answers
 
@@ -118,6 +130,7 @@ def read_compact(bundle):
         raise Refusal("The bundle lacks a passing compact-table reader check.")
     lines = [COLUMNS, ("---",) * len(COLUMNS)]
     cells = {}
+    sizes = {}
     models = set()
     for row in rows:
         if row.keys() != set(COLUMNS):
@@ -128,6 +141,8 @@ def read_compact(bundle):
             raise Refusal("The compact table repeats a model or answer row.")
         models.add(model)
         lines.append(values)
+        if model != ANSWER_ROW:
+            sizes[model] = tuple(str(row[column]["text"]) for column in SIZE_COLUMNS)
         if role == "heldout" or model == ANSWER_ROW:
             cells.update({cell_key(model, b): row[b]["text"] for b in BOUNDARIES})
         elif role != "fit":
@@ -135,7 +150,7 @@ def read_compact(bundle):
     rendered = "".join("| " + " | ".join(map(markdown_cell, line)) + " |\n" for line in lines)
     if rendered.encode() != (bundle / "compact-table.md").read_bytes():
         raise Refusal("Compact-table JSON and Markdown differ.")
-    return cells
+    return cells, sizes
 
 
 def boundary_states(groups, cells, slots):
@@ -249,11 +264,18 @@ def pick_packwide(arms, answers, groups):
     if answers is None:
         return selected
     values = {}
-    for boundary, answer in answers.items():
-        if answer in ("missing", "no answer"):
-            # X5 changes the divisor only. It preserves fit and model-point
-            # availability, and its JSON emits a label without the reason.
-            group = groups[boundary]
+    for boundary, labels in answers.items():
+        group = groups[boundary]
+        registered, answer = labels.get("registered"), labels["packwide"]
+        if registered != group["answer"]:
+            raise Refusal(f"The X5 registered answer at {boundary} is {registered!r}. "
+                          f"The checked branch input says {group['answer']!r}.")
+        # p1_explore.packwide_points widens intervals without changing MoE point availability.
+        no_answer = answer in PACKWIDE_NO_ANSWER
+        if (registered == "missing") != no_answer:
+            raise Refusal(f"The X5 input at {boundary} changes answer availability "
+                          f"(registered {registered!r}, pack-wide {answer!r}).")
+        if no_answer:
             if group["incomplete"]:
                 value = FIT_ANSWER
             else:
@@ -268,7 +290,7 @@ def pick_packwide(arms, answers, groups):
 
 
 def table_sites(text):
-    """Locate Table 5's physical result cells by their printed row and column."""
+    """Locate Table 5's result and size cells by their printed row and column."""
     lines = iter(text.splitlines())
     for line in lines:
         if line.startswith(TABLE_HEADER):
@@ -276,23 +298,58 @@ def table_sites(text):
     else:
         raise Refusal("The manuscript has no Study 2 table.")
     cells = {}
+    sizes = {}
+    models = set()
     for line in lines:
         if not line.startswith("|"):
             break
         fields = re.split(r"(?<!\\)\|", line[1:-1])
         if len(fields) != len(COLUMNS) or not line.endswith("|"):
             raise Refusal("A row in Table 5 has the wrong number of cells.")
-        model = TABLE_LABELS.get(fields[0].strip())
-        if model is not None:
+        label = fields[0].strip()
+        model = TABLE_LABELS.get(label, FIT_LABELS.get(label))
+        if model is None:
+            continue
+        if model in models:
+            raise Refusal("Table 5 repeats a Study 2 row.")
+        models.add(model)
+        if model != ANSWER_ROW:
+            sizes[model] = tuple(field.strip() for field in fields[3:5])
+        if label in TABLE_LABELS:
             for boundary, field in zip(BOUNDARIES, fields[-3:], strict=True):
-                key = cell_key(model, boundary)
-                if key in cells:
-                    raise Refusal("Table 5 repeats a Study 2 row.")
-                cells[key] = field
-    return cells
+                cells[cell_key(model, boundary)] = field
+    return cells, sizes
 
 
-def render(text, groups, slots, cells, lead, templates, packwide):
+def check_sizes(authored, source):
+    """Table 5's b and R must be the compact table's values rounded to the printed decimals.
+
+    The compact table copies the registered manifest's decimal spelling (for
+    example 1.23224384), and Table 5 prints three decimals (1.232). The test is
+    exact decimal arithmetic with no tolerance: the source rounded to nearest at
+    the printed number of decimals must equal the printed value. A source exactly
+    halfway between two printed values refuses, since the printed digit would
+    then depend on the tie rule, and so does a printed value with more decimals
+    than its source has.
+    """
+    message = "Table 5 b (GB) or R (GB) cells differ from the checked compact table."
+    if authored.keys() != source.keys():
+        raise Refusal(message)
+    plain = re.compile(r"\d+\.\d+")
+    for model, printed_pair in authored.items():
+        for printed, exact in zip(printed_pair, source[model], strict=True):
+            if not plain.fullmatch(printed) or not plain.fullmatch(exact):
+                raise Refusal(message)
+            places = len(printed.partition(".")[2])
+            if len(exact.partition(".")[2]) < places:
+                raise Refusal(message)
+            unit = Decimal(1).scaleb(-places)
+            if (Decimal(exact).quantize(unit, ROUND_HALF_EVEN) != Decimal(printed)
+                    or Decimal(exact).quantize(unit, ROUND_HALF_EVEN) != Decimal(exact).quantize(unit, ROUND_HALF_UP)):
+                raise Refusal(message)
+
+
+def render(text, groups, slots, cells, lead, templates, packwide, *, sizes):
     if lead.keys() != LEAD_KEYS or any(not isinstance(value, str) or not value.strip() for value in lead.values()):
         raise Refusal("Supply nonempty text for exactly N1-FORM and P1-AVAIL.")
     values = cells | lead | {"S7-HEADLINE": ""}
@@ -309,7 +366,7 @@ def render(text, groups, slots, cells, lead, templates, packwide):
                 or text[match.end():match.end() + 1] not in ("", " ", "\r", "\n")):
             raise Refusal("A Study 2 headline marker is outside its sentence site.")
 
-    sites = table_sites(text)
+    sites, authored_sizes = table_sites(text)
     expected_sites = {cell_key(model, b) for model in TABLE_LABELS.values() for b in BOUNDARIES}
     if sites.keys() != expected_sites:
         raise Refusal("Table 5 has missing or extra Study 2 sites.")
@@ -318,6 +375,7 @@ def render(text, groups, slots, cells, lead, templates, packwide):
         if not marker or marker[1].strip() != key:
             raise Refusal("A Table 5 COPY key is in the wrong cell.")
 
+    check_sizes(authored_sizes, sizes)
     states = boundary_states(groups, cells, slots)
     values.update({key: markdown_cell(value) for key, value in cells.items()})
     values["S7-HEADLINE"] = headline(states, templates)
@@ -347,7 +405,8 @@ def render(text, groups, slots, cells, lead, templates, packwide):
     filled = COPY.sub(lambda match: values[match[1].strip()], chosen)
     if "{{" in filled:
         raise Refusal("A marker remains after filling the manuscript.")
-    if table_sites(filled) != {key: f" {values[key]} " for key in sites}:
+    filled_sites, _ = table_sites(filled)
+    if filled_sites != {key: f" {values[key]} " for key in sites}:
         raise Refusal("Filled Table 5 differs from the checked compact table.")
     return filled
 
@@ -357,7 +416,8 @@ def main(argv=None):
         description=__doc__,
         epilog="Fill day: run the full report's apply step first. After it exits 0, run this "
                "script with the same bundle. Pass the same pinned X5 JSON on success or "
-               "the pinned X5 stdout refusal line when the tool refuses.",
+               "the pinned X5 stdout refusal line. The refusal arm accepts only the tool's "
+               "exact line, and the lead must have confirmed that the tool's inputs were readable.",
     )
     parser.add_argument("--manuscript", type=Path, required=True, help="masked short manuscript")
     parser.add_argument("--bundle", type=Path, required=True, help="checked bytes_fill.py output with --manifest")
@@ -370,8 +430,10 @@ def main(argv=None):
     try:
         groups, slots = read_apply_inputs(args.bundle)
         packwide = read_packwide(Path(args.x5[0]), args.x5[1])
-        filled = render(args.manuscript.read_bytes().decode(), groups, slots, read_compact(args.bundle),
-                        json_record(args.lead_text.read_bytes()), read_templates(args.templates), packwide)
+        cells, sizes = read_compact(args.bundle)
+        filled = render(args.manuscript.read_bytes().decode(), groups, slots, cells,
+                        json_record(args.lead_text.read_bytes()), read_templates(args.templates), packwide,
+                        sizes=sizes)
         # Exclusive creation preserves the source and any pre-existing destination.
         payload = filled.encode()
         stream = args.out.open("xb")
