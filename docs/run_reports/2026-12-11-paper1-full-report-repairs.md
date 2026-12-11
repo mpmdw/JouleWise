@@ -207,3 +207,31 @@ main's; `build_fill_index.py --stdout` byte-identical to `fill_index.md` (sha256
 `fill_check_b6.py` was not run; an AST scan of its 1,743 string literals shares no 30-character window with the
 changed lines 181, 686 and 1934, and line 1945's shared fragments (the `configs/campaigns/v5_claim_25g83/` path and
 " (median over ") were already on that comment line before this round.
+
+## Delta review of the fix round, and the cold pass (2026-12-11)
+
+**Delta review (Sol 6.2, executing, on 2f3d92673): MERGE AFTER FIXES, four findings.** Lead's dispositions:
+
+| # | Finding | Disposition | Change |
+|---|---|---|---|
+| 1-3 | constructed sentences that still pass the lint (`n - p < 2%` set off by dashes; a negation placed before the pinned heading; a stale pin literal) | rejected | the lint targets a mistyped or carried-over sentence, not constructed evasion (D-161); second probe of the same class; the manuscript holds none of these forms |
+| 4 | Table 16 omitted which 20 s intervals enter the fit and the reference slope of the precision test | fixed | 7897c5abf |
+
+**Cold pass (Fable 5.2, blind, executing, on 7897c5abf): ADMIT-WITH-CORRECTIONS.** It ran the lint on 80 variant
+sentences, the four manuscript checks, and 46 synthetic meter streams through the head parser and the parser at
+pin 224a264c5. Lead's dispositions, each re-derived by the lead before the edit:
+
+| # | Finding | Disposition | Change |
+|---|---|---|---|
+| C1 | the band 0.951364 to 0.984889 was printed with no derivation, and the three primary sessions it clears are among the twelve that set it | fixed | the cell states "the mean ± 5 standard deviations of that slope over twelve sessions, the primary block's three among them; an engineering margin, not a confidence interval"; recomputed from the twelve slopes in `tests/external/test_km003c_parse.py`: 0.951364, 0.984889 (34b38d466) |
+| C2 | "too wide to tell a healthy meter at the center of the band from one 5% off" leads to 0.0461; the code's bar is 0.029339 | fixed | the cell states "is not below about 0.029, the amount by which a 5% gain fault would carry a slope at the center of that band past its nearer edge"; recomputed: min(lo - c/1.05, c/0.95 - hi) = 0.029339 with c = 0.9681265 (34b38d466) |
+| F3 | when `figures/bytes-h1-dc.pdf` is placed, the build adds a Figure 6b that the text no longer names | noted for the fill day | one sentence in the Figure 6 comment names the three pointers to restore (634bc4163) |
+| F4 | "It fired in all three sessions" has no cite in the Table 16 comment | no change | true by `docs/run_reports/2026-11-10-p1-seat4-opus-coldreview.md:129` and ledger row 528 |
+| F5 | "dominates the ratio", "adopted on 22 October" (addendum date; merge 23 October), "(Table 18)" could read "(Tables 6 and 18)" | no change | wording points; none changes a number or a date order |
+| F6 | fourteen natural p-value forms pass the lint on main and here | deferred | inherited known limit (finding 8 above); the manuscript uses none; a reader of a filled copy still reads p-values by eye |
+
+**Checks on 634bc4163.** `fill_check_b5.py` exit 0 (67 sites, 125 filled ids, 162 comparisons);
+`licence_check_b5.py` exit 0, 0 findings; `paper1_consistency.py --json` 0 errors, 60 warnings;
+`build_fill_index.py --stdout` sha256 `5fb7635d4a4d5d129d5a863510b3c4f5900d9c81b9ec9c6f0f5778a8bdd37da2`,
+unchanged. `paper1.md` keeps its line count: a first version of the Figure 6 note added three lines, which moved
+the index's line numbers and failed `paper1_consistency` with `fill-stale`; the note now sits on one line.
