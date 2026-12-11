@@ -337,3 +337,30 @@ message instead of an IndexError.
 PASS; `licence_check_b5.py` 0 violations; `paper1_consistency.py --json` 0 errors, 60 warnings (the same set, columns
 on line 74 shifted); `build_fill_index.py --stdout` sha256 `5fb7635d…7da2`; the four test modules, 111 tests OK;
 `paper1.md` 5,377 lines.
+
+## Fix round 2 (lead), after the Fable delta check of fix round 1
+
+The delta check (`fable-delta-repairs-2/DELTA.md` in the dispatch scratch) admitted fix round 1 with two corrections
+and found every printed number right. Both are applied here by the lead.
+
+1. **"The runs' timing bounds were smaller in replication" was not true of one floor.** Both blocks' outputs store
+   the timing bound of every repeat an absolute floor rests on (`widths_j`). Over those repeats the mean bound was
+   0.200 to 0.459 J lower in five replication floors and not lower in r1-beta decode (+0.00479 J). The
+   0.227 to 0.367 J figure is the attribution floor, the largest bound over all of a cell's kept runs, null-quad
+   runs included. Line 562 now says "in five of the six replication floors", prints the 0.200 to 0.459 J range from
+   the two `widths_j` keys, names the sixth floor and describes the attribution floor as cell-wide. The summary
+   sentence at lines 74 and 1034 says "in five of the six floors". The sixth floor's own figure is not printed.
+   The template stops with a message unless exactly five of six mean bounds are lower.
+2. **The printed guard additions were computed apart from the checked subtotal.** `gP` and `gR` are now the
+   variables `guard_drift` is built from, so a slip in either fails closure.
+
+Flags taken up: the session's operative floor over R is pinned against the session's stored point floor (F: session
+R read from the comparative form survived); "0.175" must occur exactly three times in the paper (F1); the three
+ranges in Appendix H.11's list are rendered and required once (F3); three glosses at line 562 (t and n named,
+"each operative floor" for "each corner value", calibration acceptance glossed with a pointer to Appendix F.7).
+Flags left: F2 (fixed words with no shape clause; unreachable while the output digests are pinned), F4 (line 74
+outside the rendered sentence is not this check's text), F5 (shares not separated: true of what the paper did).
+
+Checks on this head: `fill_check_b6.py` "20 fills rendered; 1572 printed elements by key; PASS";
+`fill_keys_b6.tsv` +2 rows, none changed; `fill_check_b5.py` PASS; `licence_check_b5.py` 0 violations;
+`paper1_consistency.py` 0 errors, 60 warnings; fill index sha256 unchanged; 5,377 lines.

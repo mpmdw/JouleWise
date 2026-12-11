@@ -1080,6 +1080,8 @@ P1-B6-SHOWS	restricted.json	min over 8B floors of operative_j / R (session) - op
 P1-B6-SHOWS	restricted.json	max over 8B floors of operative_j / R (session) - operative_j / R (block5)	0.1340399941344007	+0.134	e	single-source
 P1-B6-SHOWS	restricted.json	min |block|side_by_side|BETA|reported/qwen3-8b/<phase>/attribution_floor_j|session_deltas|<sid>|	0.2270971096561425	0.227	e	§10-§11 arithmetic computed and compared
 P1-B6-SHOWS	restricted.json	max |block|side_by_side|BETA|reported/qwen3-8b/<phase>/attribution_floor_j|session_deltas|<sid>|	0.36692470024979684	0.367	e	§10-§11 arithmetic computed and compared
+P1-B6-SHOWS	restricted.json	min over the five lower 8B floors of the mean over a floor's repeats of floors|Qwen3-8B-4bit/<phase>/absolute|widths_j, primary minus session	0.20042685179014486	0.200	e	single-source
+P1-B6-SHOWS	restricted.json	max over the five lower 8B floors of the mean over a floor's repeats of floors|Qwen3-8B-4bit/<phase>/absolute|widths_j, primary minus session	0.45856091744028316	0.459	e	single-source
 P1-B6-LOADSENS	restricted.json	sessions|r1-alpha|lines|df-ph-decode-qwen3-1p7b|load_sensitivity (equals the cell; units moved 0)	51.30937655380149	equal	equal	not independently recomputed
 P1-B6-LOADSENS	restricted.json	sessions|r1-alpha|lines|df-ph-prefill-p2048-qwen3-1p7b|load_sensitivity (equals the cell; units moved 0)	26.194497549040527	equal	equal	not independently recomputed
 P1-B6-LOADSENS	restricted.json	sessions|r3-alpha|lines|df-ph-decode-qwen3-1p7b|load_sensitivity (equals the cell; units moved 0)	51.26205188192489	equal	equal	not independently recomputed

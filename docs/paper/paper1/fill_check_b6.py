@@ -867,7 +867,10 @@ def fill_shows(R: Src, X: dict) -> str:
             Rr = R.get(f'{side}|dominance/qwen3-8b/{ph}/absolute/R|sessions|{sid}')
             drop = -R.get(f'{side}|{key.format("absolute")}/floor_j|session_deltas|{sid}')
             # The printed parts are these two variables, computed once; closure is checked on them (Sol review 2).
-            guard_drift = (guard(nP['absolute']) - 1) * opP - (guard(n['absolute']) - 1) * op + (AP - A['absolute'])
+            # Fix round 2 (Fable delta 2): gP and gR, which the paragraph prints, are the same variables.
+            gP = (guard(nP['absolute']) - 1) * opP
+            gR = (guard(n['absolute']) - 1) * op
+            guard_drift = gP - gR + (AP - A['absolute'])
             rest = opP - op
             if abs(drop - (guard_drift + rest)) > TOL:  # TOL: guard-plus-drift + operative fall against the stored drop
                 fail(f'{sid} 8B {ph}: the guard-plus-drift part and the operative fall do not sum to the drop')
@@ -878,10 +881,25 @@ def fill_shows(R: Src, X: dict) -> str:
             dpoint = op / Rr - opP / RP
             if abs(dpoint - (op / Rr - denP)) > TOL:  # TOL: signed change against session point floor - Block 5's
                 fail(f'{sid} 8B {ph}: the repeatability-only change is not replication minus primary')
+            # Fix round 2 (Fable delta, survivor "session R read from the comparative form"): the session's
+            # repeatability-only floor is its absolute ratio's stored denominator; operative / R must give it.
+            denR = R.get(f'sessions|{sid}|dominance|ratios|{lab.format("absolute")}|denominator_j')
+            if abs(op / Rr - denR) > TOL:  # TOL: session operative / R against the session's stored point floor
+                fail(f'{sid} 8B {ph}: operative / R is not the session\'s stored point floor')
             att = -R.get(f'{side}|reported/qwen3-8b/{ph}/attribution_floor_j|session_deltas|{sid}')
-            parts.append(dict(sid=sid, ph=ph, nP=nP['absolute'], n=n['absolute'], gP=(guard(nP['absolute']) - 1) * opP,
-                              gR=(guard(n['absolute']) - 1) * op, AP=AP, A=A['absolute'], guard_drift=guard_drift,
-                              rest=rest, RP=RP, R=Rr, dpoint=dpoint, att=att))
+            # Fix round 2 (Fable delta 1): the timing bounds of the runs each absolute floor rests on (widths_j, one
+            # per kept repeat; the floor function reproduces every stored operative floor from them). dwidth is the
+            # mean bound over a replication floor's repeats minus the mean over the primary floor's repeats. The
+            # attribution floor is the largest bound over all of a cell's kept runs, null-quad runs included, so
+            # it is evidence about the cell and not about the repeats in the floor.
+            wP = B.get(f'floors|{lab.format("absolute")}|widths_j')
+            wR = R.get(f'sessions|{sid}|floors|{lab.format("absolute")}|widths_j')
+            if len(wP) != nP['absolute'] or len(wR) != n['absolute']:  # integers: one bound per kept repeat
+                fail(f'{sid} 8B {ph}: the floor does not store one timing bound per kept repeat')
+            dwidth = math.fsum(wR) / len(wR) - math.fsum(wP) / len(wP)
+            parts.append(dict(sid=sid, ph=ph, nP=nP['absolute'], n=n['absolute'], gP=gP, gR=gR, AP=AP,
+                              A=A['absolute'], guard_drift=guard_drift, rest=rest, RP=RP, R=Rr, dpoint=dpoint,
+                              att=att, dwidth=dwidth))
     PB = 'Block 5 released output'
     rec = lambda name, v, fmt, sign=False, lab=LABEL_SS: record(
         R, name, v, signed_text(quantize(v, fmt)) if sign else text(quantize(v, fmt)), fmt, lab)
@@ -935,6 +953,19 @@ def fill_shows(R: Src, X: dict) -> str:
                          'was not')
     alo = rec(f'min |{side}|reported/qwen3-8b/<phase>/attribution_floor_j|session_deltas|<sid>|', min(att), 'e', lab=LABEL_BLOCK)
     ahi = rec(f'max |{side}|reported/qwen3-8b/<phase>/attribution_floor_j|session_deltas|<sid>|', max(att), 'e', lab=LABEL_BLOCK)
+    # Fix round 2 (Fable delta 1): "smaller timing bounds" is said of the floors whose own repeats show it. The
+    # sentence's shape is five of six mean bounds lower and one not; any other count stops with a message. The
+    # sixth's own figure is not printed (it would be the paragraph's finest increment and is not needed).
+    lower = [p for p in parts if p['dwidth'] < 0]
+    notlower = [p for p in parts if p['dwidth'] >= 0]
+    if len(parts) != 6 or len(lower) != 5:
+        raise SystemExit('P1-B6-SHOWS: the floors sentence says the mean timing bound of a floor\'s repeats was lower '
+                         f'in five of the six replication 8B floors; it was lower in {len(lower)} of {len(parts)}, '
+                         'so the sentence must be rewritten')
+    six = notlower[0]
+    wname = 'mean over a floor\'s repeats of floors|Qwen3-8B-4bit/<phase>/absolute|widths_j, primary minus session'
+    wlo = rec(f'min over the five lower 8B floors of the {wname}', min(-p['dwidth'] for p in lower), 'e')
+    whi = rec(f'max over the five lower 8B floors of the {wname}', max(-p['dwidth'] for p in lower), 'e')
     # Fix round 1 (Fable 2, 3; Sol 1, 3): two mechanisms named, shares not separated; the registration's sizing
     # stated as what it is; the Block-6-only summary's registered reason (S17 decision 8d,
     # docs/registrations/block6_s17_entries_DRAFT_2026-11-10.md:572-577, finding 3 at :590-593, 2026-11-10).
@@ -950,15 +981,21 @@ def fill_shows(R: Src, X: dict) -> str:
               f'floor, these two terms of the registered rule make up {gdlo} to {gdhi} J of each drop; this is one '
               'accounting, not a unique attribution, since charging the change of guard at the other session\'s '
               f'operative floor gives other ranges. The rest, {rlo} to {rhi} J, is the fall of the operative floor '
-              'before the guard. The repeatability-only floors (each corner value divided by its ratio R) moved by '
+              'before the guard. The repeatability-only floors (each operative floor divided by its ratio R) moved by '
               f'only {plo} to {phi} J (replication minus primary), so nearly all of the fall is in the widening over the runs\' '
               f'timing boxes: R was {Rlo} to {Rhi} in replication, against {RP_txt[0]} and {RP_txt[1]}. Two mechanisms '
               'in the records act on that widening. First, it is larger when fewer runs are kept, because the '
-              'multiplier t × √(1 + 1/n) of the 95% prediction amount grows as n falls (Appendix F.9), and every '
-              'replication floor rests on more kept runs than the primary one of its phase. Second, the runs\' timing '
-              f'bounds were smaller in replication: the attribution floor, the largest per-run bound in a cell, was {alo} to '
-              f'{ahi} J lower (Table 6). We did not separate the shares of the two, and we did not trace why the '
-              'per-run bounds were smaller. One candidate is the blocks\' different calibration acceptance, which '
+              'multiplier t × √(1 + 1/n) of the 95% prediction amount (t the two-sided 95% Student-t value, n the '
+              'number of kept runs) grows as n falls (Appendix F.9), and every replication floor rests on more kept '
+              'runs than the primary one of its phase. Second, the runs\' timing bounds were smaller in five of the '
+              f'six replication floors. Over the repeats a floor rests on, the mean bound was {wlo} to {whi} J lower '
+              f'in five floors and not lower in the sixth ({six["sid"]} {ph_word[six["ph"]]}). The attribution floor, '
+              'the largest bound over all of a cell\'s kept runs, the null quads\' runs included, was '
+              f'{alo} to {ahi} J lower in every cell (Table 6). We did not separate the shares of the two, and we did '
+              'not trace why the per-run bounds were smaller. One candidate is the blocks\' different calibration '
+              'acceptance (the pre-registered screen that refuses a session whose opening calibration capture exceeds '
+              'a limit or whose two captures differ by more than an allowed drift, and whose constants enter each '
+              'block\'s operative timing bound; Appendix F.7), which '
               f'the registration sizes at up to {ms} ms of timing bound, {bound} J of floor at the energy per '
               'millisecond of a 1.7B prefill; it gives no sizing for an 8B floor. Because the two blocks\' floors '
               'were formed under different calibration acceptances, the between-session summary is also printed for '
@@ -970,8 +1007,13 @@ def fill_shows(R: Src, X: dict) -> str:
         f'{dhi} J lower in the replication sessions than in the primary session: in the accounting of Section 6.8, '
         'the enlargement of a floor that rests on fewer than ten kept runs and each session\'s own drift allowance '
         f'make up {gdlo} to {gdhi} J of each drop, and the rest, {rlo} to {rhi} J, is a lower floor before those '
-        'terms, which reflects both the replication\'s larger kept counts and its smaller per-run timing bounds, in '
-        'shares we did not separate; why those bounds were smaller was not traced', 2)
+        'terms, which reflects the replication\'s larger kept counts and, in five of the six floors, smaller '
+        'per-run timing bounds, in shares we did not separate; why those bounds were smaller was not traced', 2)
+    # Fix round 2 (Fable delta F3): Appendix H.11's list of ranges repeats the three ranges; rendered, required once.
+    REPEATS['P1-B6-SHOWS ranges in the list of quoted ranges (Appendix H.11)'] = (
+        f'{dlo} to {dhi} J, the differences between the replication\'s and the primary block\'s 8B absolute floors '
+        f'that Section 6.8 prints from Table 6; and {gdlo} to {gdhi} J and {rlo} to {rhi} J, the two parts of each '
+        'of those differences', 1)
     return '**What the replication shows.** ' + a_text + '\n\n' + b_text
 
 
@@ -1497,6 +1539,11 @@ def check(paper: str, fills: dict[str, str], branch: str) -> None:
               'by more than the change of calibration'):
         if t in flat:
             fail(f'stale floor-drop text still in paper1.md: {t!r}')
+    # Fix round 2 (Fable delta F1): the literal guard above is case-sensitive and misses rewordings. The figure
+    # itself occurs three times (Section 6.8, its source comment, the registered label in the Table 6 caption);
+    # a fourth occurrence is a new sentence about it, which must be read against registration §3.3.
+    if flat.count('0.175') != 3:
+        fail(f'"0.175" occurs {flat.count("0.175")} times in paper1.md, not 3 (Section 6.8, its comment, Table 6 caption)')
 
 
 def main() -> int:
