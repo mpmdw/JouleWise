@@ -39,3 +39,61 @@ GitHub's branch-protection check list leaves `build-paper-pdfs` advisory. No bra
 - The focused builder and workflow command passed 165 tests. Five separate runs of the six synthetic builder tests took 0.067, 0.067, 0.066, 0.065 and 0.067 s. The shard registry admitted the new module.
 - `git diff --check` passed. The PR changes the builder, artifact workflow, synthetic fixtures, timing map and this report. The manuscript directory, existing renderer workflow and main CI definition have an empty diff.
 - The project matrix runs remotely. The seat did not run the local full suite, install a PDF toolchain, build the forthcoming real short manuscript, run a final publication render, execute a hardware gate or conduct an independent review. The draft PR gate ledger records outstanding gates.
+
+## Round 1 review dispositions
+
+The independent review exercised the renderer and refused the short profile
+on full-report cross-references. It also found that a full-report pointer
+could link to a local table, section or appendix with the same label.
+The short profile now uses one rule for checking and linking references.
+Runs introduced by “full report” print as plain text. Local references
+still require and link to their own destinations. The reference regression
+checks both missing external destinations and overlapping numbers.
+
+The expanded fixture includes an escaped pipe inside a COPY cell, a PICK
+block, a typeset math subscript, a source-relative vector figure, three
+kinds of full-report pointer and a printed appendix. Long bracketed keys
+can wrap at brackets and hyphens in short-paper table cells. A regression
+checks that the words and decimal points survive wrapping.
+[Hosted fixture dispatch](https://github.com/mpmdw/JouleWise/actions/runs/48740840496).
+
+The workflow uses Ubuntu 24.04 and `actions/upload-artifact@v5`.
+It builds the full and short editions in independent steps so it can upload
+either edition after a failure in the other. The first manuscript merge
+still had an appendix outline. Its short build caught a missing local
+appendix destination while the full report and supplement uploaded
+successfully. The image boundary message now names the manuscript, the
+stray blank line is removed, and the Pandoc version check names its
+dependency on the renderer's LaTeX table structure.
+[Failure-isolation run](https://github.com/mpmdw/JouleWise/actions/runs/48740322211).
+
+The summary explains the main-text count and prints a separate abstract
+count. The main text starts at the first numbered section heading and
+ends before References. It excludes table rows, figure captions and the
+appendix, counts masked markers as zero and decimal numbers as one, and
+has no enforced limit. The fixture verifies 41 main-text words and 5 abstract
+words by hand and through the parser.
+
+Nine tests passed with a scratch-local Pandoc. The focused bare-Python run
+had 167 passes plus the Pandoc-dependent skip. The new workflow's downloaded
+full-report PDFs matched the pre-change baseline. The existing renderer
+also built both layouts and produced the same three SHA-256 hashes as the
+baseline run.
+[Baseline](https://github.com/mpmdw/JouleWise/actions/runs/47542969953),
+[round 1 byte comparison](https://github.com/mpmdw/JouleWise/actions/runs/48740831946).
+
+### Printed-appendix manuscript
+
+The CI-only branch `ci/2026-12-11-short-pdf` also merges paper revision
+`7719845a7`, which adds printed Appendices A–E. The builder accepts its
+colon-delimited figure alt labels, numbered headings for appendix tables
+and external registration locator. It preserves quotation text in
+Appendix B table cells without adding links. The renderer reports the
+word counts once parsing succeeds so the author can see them when later
+checks refuse the PDF.
+
+The revised draft counts 6,728 main-text words and 269 abstract words.
+A local Pandoc pass found 12 tables with 182 rows, five figure assets
+and 20 bibliography entries. Four external table destinations remain
+unqualified in the paper at lines 529, 539, 549 and 559. The manuscript
+author will qualify those references for the next hosted render.

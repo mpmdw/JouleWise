@@ -61,7 +61,8 @@ REFERENCE = re.compile(
     r"\b(?:" + "|".join(numbered_reference_pattern(kind, pattern) for kind, pattern in IDENTIFIERS.items())
     + r")(?![\w]|\.\d)|(?P<citation>\[\d+(?:\s*[,–—-]\s*\d+)*\])"
 )
-FULL_REPORT_PREFIX = re.compile(r"\bfull report(?:['’]s)?(?:\s*,\s*|\s+)$", re.I)
+PROSE_SPAN = re.compile(FILL_TOKEN.pattern + "|" + REFERENCE.pattern)
+EXTERNAL_REFERENCE_PREFIX = re.compile(r"\b(?:full report(?:['’]s)?(?:\s*,\s*|\s+)|registration,\s*)$", re.I)
 REFERENCE_JOIN = re.compile(r"\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+")
 SECTION_HEADING = re.compile(r"^(\d+(?:\.\d+)*)[. ]")
 MASKED_MARKER = re.compile(r"\{\{\s*(?:(?:COPY|PICK):[^{}]*|OR|END)\s*\}\}")
@@ -73,6 +74,8 @@ SCRIPT_CHARACTERS = {
 SCRIPT_RUN = re.compile(r"([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉₊₋ᵢ]+)")
 TABLE_CAPTION = re.compile(rf"^Table ({NUMBERED_LABEL})\.")
 FIGURE_CAPTION = re.compile(rf"^Figure ({NUMBERED_LABEL})\.")
+FIGURE_ALT = re.compile(rf"^Figure ({NUMBERED_LABEL})[.:]")
+LITERAL_TABLE_QUOTES = "paper-literal-table-quotes"
 HTML_ANCHOR = re.compile(r"""<a\s+id\s*=\s*(?P<quote>["'])(?P<name>[A-Za-z0-9_.:-]+)(?P=quote)\s*>""")
 HTML_LINK = re.compile(r"""<a\s+href\s*=\s*(?P<quote>["'])(?P<target>#[A-Za-z0-9_.:-]+)(?P=quote)\s*>""")
 HTML_SCRIPT = {"<sup>": "Superscript", "<sub>": "Subscript"}
@@ -451,7 +454,7 @@ def include_bytes_captions(document, source, figure_dir, paper1, *, final=False)
     document["blocks"] = output
 
 
-def partition(document, source, work, figure_dir, final, env, paper1):
+def partition(document, source, work, figure_dir, final, env, paper1, *, short=False):
     blocks = document["blocks"]
     groups = group_tables(blocks)
     if not blocks or blocks[0]["t"] != "Header" or blocks[0]["c"][0] != 1:
@@ -464,6 +467,7 @@ def partition(document, source, work, figure_dir, final, env, paper1):
     parts = {"main": [], "supplement": []}
     targets = {}
     part = "main"
+    appendix_letter = None
     table_rows = {}
     i = 1
     figures = 0
@@ -492,6 +496,8 @@ def partition(document, source, work, figure_dir, final, env, paper1):
 
     def table_block(block, opening=(), closing=()):
         index = len(table_rows) + 1
+        if short and appendix_letter == "B":
+            block["c"][0][1].append(LITERAL_TABLE_QUOTES)
         table_rows[index] = prepare_table(block["c"], index)
         return [raw(rf"\PaperBeginTable{{{index}}}"), *opening, block, *closing, raw(r"\PaperEndTable")]
 
@@ -523,6 +529,7 @@ def partition(document, source, work, figure_dir, final, env, paper1):
             section = SECTION_HEADING.match(heading)
             if heading.startswith("Appendix "):
                 part = "supplement"
+                appendix_letter = appendix[1][0] if appendix else None
             if heading == "References":
                 if i + 1 == len(blocks) or blocks[i + 1]["t"] != "OrderedList":
                     raise BuildError("References must contain an ordered list")
@@ -539,6 +546,10 @@ def partition(document, source, work, figure_dir, final, env, paper1):
                 parts[part].append(register(label("appendix", appendix[1]), part))
             elif section:
                 parts[part].append(register(label("section", section[1]), part))
+            # An appendix table can be introduced by its heading instead of a trailing caption.
+            if (short and i + 1 < len(blocks) and blocks[i + 1]["t"] == "Table"
+                    and i + 1 not in groups and (table := TABLE_CAPTION.match(heading))):
+                parts[part].append(register(label("table", table[1]), part))
             heading_id = content[1][0]
             if heading_id:
                 parts[part].append(register(heading_id, part))
@@ -550,9 +561,9 @@ def partition(document, source, work, figure_dir, final, env, paper1):
             parts[part].extend([*opening, *table_block(block), *closing])
         elif image_block(block):
             _, alt, (path, _) = content[0]["c"]
-            match = FIGURE_CAPTION.match(plain(alt))
+            match = FIGURE_ALT.match(plain(alt))
             if not match:
-                raise BuildError("standalone figure alt text must start with Figure N.")
+                raise BuildError("standalone figure alt text must start with Figure N. or Figure N:")
             number = match[1]
             name = label("figure", number)
             image = manuscript_image(source, path, number, figure_dir, paper1)
@@ -693,11 +704,15 @@ def reference_spans(text, pattern, short):
         if short:
             gap = text[end:match.start()]
             external = not FILL_TOKEN.fullmatch(match[0]) and (
-                FULL_REPORT_PREFIX.search(gap) or (external and REFERENCE_JOIN.fullmatch(gap))
+                EXTERNAL_REFERENCE_PREFIX.search(gap) or (external and REFERENCE_JOIN.fullmatch(gap))
             )
         end = match.end()
         if not external:
             yield match
+
+
+def literal_table_quotes(kind, content):
+    return kind == "Table" and LITERAL_TABLE_QUOTES in content[0][1]
 
 
 def expected_reference_links(tree, targets, *, short=False):
@@ -708,19 +723,19 @@ def expected_reference_links(tree, targets, *, short=False):
             raise BuildError(f"unresolved cross-reference or citation {name}")
         return name
 
-    def walk(item):
+    def walk(item, literal_quotes=False):
         if isinstance(item, dict):
             kind, content = item["t"], item.get("c")
             if kind == "Link":
                 target = content[2][0]
                 if target.startswith("#"):
                     counts[require(unquote(target[1:]))] += 1
-            elif kind not in REFERENCE_OPAQUE:
-                walk(content)
+            elif kind not in REFERENCE_OPAQUE and not (literal_quotes and kind == "Quoted"):
+                walk(content, literal_quotes or literal_table_quotes(kind, content))
         elif isinstance(item, list):
             for is_text, child in inline_runs(item):
                 if not is_text:
-                    walk(child)
+                    walk(child, literal_quotes)
                     continue
                 for match in reference_spans(child, REFERENCE, short):
                     kind, value = reference_match(match)
@@ -741,10 +756,10 @@ def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revisi
         pdf = "paper1" if targets[name] == "main" else "paper1-supplement"
         return [raw(rf"\href{{{pdf}.pdf\#{name}}}{{", inline=True), *text, raw("}", inline=True)]
 
-    def prose(text, in_table):
+    def prose(text, in_table, literal=False):
         result = []
         pos = 0
-        spans = re.compile(FILL_TOKEN.pattern + "|" + REFERENCE.pattern)
+        spans = FILL_TOKEN if literal else PROSE_SPAN
         for match in reference_spans(text, spans, short):
             result.extend(words(text[pos:match.start()], in_table=in_table, short=short))
             pos = match.end()
@@ -794,10 +809,12 @@ def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revisi
                 output.append(item)
         return output
 
-    def walk(item, in_table=False):
+    def walk(item, in_table=False, literal_quotes=False, literal=False):
         if isinstance(item, dict):
             kind, content = item["t"], item.get("c")
             if kind == "Link":
+                if literal:
+                    return walk(content[1], in_table, literal_quotes, literal)
                 target = content[2][0]
                 if target.startswith("#"):
                     return link(unquote(target[1:]), content[1])
@@ -821,18 +838,22 @@ def rewrite(tree, targets, owner, single_pdf, placeholders, source, repo, revisi
                 return node(kind, [*content[:2], heading_scripts(content[2])])
             if kind in REFERENCE_OPAQUE:
                 return item
-            return node(kind, walk(content, in_table or kind == "Table")) if "c" in item else item
+            if "c" in item:
+                return node(kind, walk(content, in_table or kind == "Table",
+                                       literal_quotes or literal_table_quotes(kind, content),
+                                       literal or (literal_quotes and kind == "Quoted")))
+            return item
         if not isinstance(item, list):
             return item
         output = []
         for is_text, child in inline_runs(item):
             if is_text:
-                output.extend(prose(child, in_table))
+                output.extend(prose(child, in_table, literal))
             else:
                 if isinstance(child, dict) and child["t"] == "Code":
                     output.extend(wrapped_code(child["c"][1]))
                     continue
-                rendered = walk(child, in_table)
+                rendered = walk(child, in_table, literal_quotes, literal)
                 if isinstance(child, dict) and child["t"] == "Link" and isinstance(rendered, list):
                     output.extend(rendered)
                 else:
@@ -883,7 +904,7 @@ def source_text_inventory(blocks, placeholders):
     visible = []
     for i, block in enumerate(blocks):
         if image_block(block):
-            match = FIGURE_CAPTION.match(plain(block))
+            match = FIGURE_ALT.match(plain(block))
             if match and following_caption(blocks, i, match[1]):
                 # The visible paragraph supersedes the image's accessibility text.
                 continue
@@ -1079,6 +1100,10 @@ def build(args):
     document, placeholders, refs, source_tables = read_source(original.decode("utf-8"), args.final)
     include_bytes_captions(document, source, args.figure_dir, paper1, final=args.final)
     word_counts = short_word_counts(document["blocks"]) if short else {}
+    if short:
+        print(f"Short paper main text: {word_counts['main_text_words']} words. {MAIN_TEXT_DEFINITION}",
+              file=sys.stderr)
+        print(f"Short paper abstract: {word_counts['abstract_words']} words", file=sys.stderr)
     source_text = source_text_inventory(document["blocks"], placeholders)
     repo, revision, default_epoch, dirty = source_revision(source, original)
     epoch = os.environ.get("SOURCE_DATE_EPOCH", default_epoch)
@@ -1089,7 +1114,7 @@ def build(args):
     with tempfile.TemporaryDirectory(prefix="paper1-") as tmp:
         work = Path(tmp)
         title, parts, targets, rows, figures = partition(
-            document, source, work, args.figure_dir, args.final, env, paper1,
+            document, source, work, args.figure_dir, args.final, env, paper1, short=short,
         )
         if source_tables != len(rows):
             raise BuildError("table inventory changed while splitting the manuscript")
