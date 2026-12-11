@@ -626,6 +626,18 @@ packwide_fixture(Path(sys.argv[3]), shortfall=sys.argv[4] == 'True', release_sha
         self.assert_path_error(self.cli(), self.markdown, "already exists")
         self.assertEqual(self.markdown.read_bytes(), b"existing\n")
 
+    def test_empty_released_records_are_cli_errors_not_the_refusal_sentence(self):
+        self.fixture()
+        for name in ("model_estimates", "h1", "moe", "h2"):
+            path = self.root / f"{name}.json"
+            released = path.read_bytes()
+            for empty in ("[]", "{}"):
+                with self.subTest(record=name, empty=empty):
+                    path.write_text(empty)
+                    self.assert_path_error(self.cli(), path, "has no primary gross rows")
+                    self.assertFalse(self.markdown.exists())
+            path.write_bytes(released)
+
     def test_input_key_value_and_import_errors_are_cli_errors(self):
         self.fixture()
         record_path = self.root / "analysis_record.json"

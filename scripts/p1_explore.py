@@ -857,6 +857,11 @@ def x5_packwide(args):
     released_words = {name: [row for row in read_json(directory / f"{name}.json") if primary_gross(row)]
                       for name in ("h1", "moe")}
     released_h2 = primary_h2(read_json(directory / "h2.json"))
+    # A released record with no primary gross rows is a damaged input, not a failed reproduction.
+    for name, rows in (("model_estimates", points), ("h1", released_words["h1"]),
+                       ("moe", released_words["moe"]), ("h2", released_h2)):
+        if not rows:
+            raise ValueError(f"released record {directory / (name + '.json')} has no primary gross rows")
     registered = packwide_replay(ba, packwide_points(ba, points, h1_size), manifest)
     for name, released in released_words.items():
         if registered[name] != released:
