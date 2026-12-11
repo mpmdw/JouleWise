@@ -727,10 +727,7 @@ the marker key, the arrows, the fit-range label, the MoE counts and the words' m
 not repeat them. Draft builds tolerate the missing asset; a final build needs figures/bytes-h1.pdf and, for
 6b, figures/bytes-h1-dc.pdf. The rest panel and the log ratios are Supplementary Figures S1 and S2 (lead,
 round 3, 2026-12-04 10:10 PST; review of PR #1005, finding 3). The pipeline labels models by roster id and
-prints no †; the authored caption carries it. When figures/bytes-h1-dc.pdf is placed, the build renames this
-figure 6a and inserts 6b below it: restore the three pointers that now name only Figure 6 (Section 7.5's
-"Figures 6 and 7", this caption's "Table 9 gives the DC input", and Appendix I.5's "Figure 6 draws")
-(cold pass of PR #1058, flag 3). -->
+prints no †; the authored caption carries it. When figures/bytes-h1-dc.pdf is placed, the build renames this figure 6a and inserts 6b below it: restore the three pointers that now name only Figure 6 (Section 7.5's "Figures 6 and 7", this caption's "Table 9 gives the DC input", and Appendix I.5's "Figure 6 draws") (cold pass of PR #1058, flag 3). -->
 
 The words at the processor rails were {{FILL: P1-BY-H1-WORDS-rails | list of held-out model: word, rails}}, at the
 DC input {{FILL: P1-BY-H1-WORDS-dc | list, DC input}} and for the rest {{FILL: P1-BY-H1-WORDS-rest | list, rest}}.
