@@ -60,8 +60,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
 <rect x="315" y="508" width="270" height="112" class="blue" rx="4"/>
 <text x="325" y="527" class="s b" text-anchor="start">2 · Timing</text>
 <text x="325" y="547" class="xs" text-anchor="start">Calibration bound, clock bound and</text>
-<text x="325" y="562" class="xs" text-anchor="start">spread give each run's timing bound</text>
-<text x="325" y="577" class="xs" text-anchor="start">and clock-anchor timing bound.</text>
+<text x="325" y="562" class="xs" text-anchor="start">spread give each run's timing bound.</text>
 <text x="575" y="612" class="note" text-anchor="end">Section 4.2</text>
 <path d="M585 564.0 L608 564.0" class="arrow"/>
 <rect x="610" y="508" width="270" height="112" class="blue" rx="4"/>

@@ -3,6 +3,7 @@ from contextlib import redirect_stderr
 from hashlib import sha256
 from io import StringIO
 from itertools import product
+from decimal import Decimal
 import json
 from pathlib import Path
 import re
@@ -16,6 +17,24 @@ PAPER = Path(__file__).resolve().parents[1] / "docs/paper/paper1/paper1-short.md
 POINTS = ("rails", "DC input", "rest")
 MODELS = ("Qwen3-14B", "Qwen3-32B", "Llama-3.3-70B†", "Qwen3-8B-8bit", "Qwen3-30B-A3B",
           "Qwen3-Next-80B-A3B", "Qwen3.5-122B-A10B")
+FIT_MODELS = ("Qwen3-1.7B", "Qwen3-4B", "Qwen3-8B")
+TABLE_SIZES = dict(zip((*FIT_MODELS, *MODELS), (
+    ("1.232", "0.968"), ("2.603", "2.263"), ("4.597", "4.608"), ("8.248", "8.308"),
+    ("18.596", "18.430"), ("39.852", "39.688"), ("8.381", "8.703"),
+    ("1.938", "17.175"), ("2.166", "44.844"), ("5.281", "68.691"),
+), strict=True))
+# The registered manifest's own decimal spelling of b_GB and R_GB, which the
+# compact table copies (frozen Study 2 source, configs/bytes/bytes_manifest.json
+# at 8a5496581; registration constants, not results). Table 5 prints them to
+# three decimals, so the fill must accept these strings for TABLE_SIZES.
+REGISTERED_SIZES = dict(zip((*FIT_MODELS, *MODELS), (
+    ("1.23224384", "0.968001536"), ("2.602660256", "2.262920192"), ("4.597412096", "4.607731712"),
+    ("8.24769824", "8.30778368"), ("18.596074304", "18.429667328"), ("39.85233152", "39.68835584"),
+    ("8.381462784", "8.70294528"), ("1.937847424", "17.174622208"), ("2.165723776", "44.84406016"),
+    ("5.280525504", "68.690732544"),
+), strict=True))
+X5_HEADER = {"analysis": "x5-packwide", "selection": "primary", "basis": "gross primary",
+             "table": "Table [P1-PACKWIDE]"}
 LEAD = {"N1-FORM": "Synthetic instrument disclosure.", "P1-AVAIL": "Synthetic availability text."}
 STATES = ("A", "Ab", "R", "M", "N0", "N1", "N2", "F")
 # Answer, raw bytes-below-all-three flag, incomplete fit, compact answer.
@@ -45,17 +64,20 @@ REMAINDER_ORACLE = {"A": 0, "Ab": 1, "R": 0, "M": 0, "N0": 2, "N1": 2, "N2": 2, 
 MOE_START = "On the three mixture-of-experts models, Study 2's registered MoE answer was "
 ACTIVE = "the size-in-memory line over-predicted all three, which does not show the bytes line succeeding"
 RESIDENT = "the bytes line under-predicted all three, which does not show the size-in-memory line succeeding"
-MIXED = "neither line missed all three in the direction tested"
-UNDECIDED = ", so Study 2 does not decide between bytes used per pass and size in memory"
+MIXED = ("the size-in-memory line did not over-predict all three, and the bytes line did not under-predict "
+         "all three")
+UNDECIDED = (", so neither the processor rails nor the DC input decides between bytes used per pass and size "
+             "in memory")
 NO_RAILS = "On the three mixture-of-experts models, Study 2 produced no MoE answer at the processor rails"
 HEADLINE_TEXT = {
     "AA": MOE_START + "`active` at both the processor rails and the DC input (the size-in-memory line "
-          "over-predicted all three, which records that line failing and not the bytes line succeeding)",
+          "over-predicted all three, which records that line failing and does not by itself show that the bytes "
+          "line succeeded)",
     "RR": MOE_START + "`resident` at both the processor rails and the DC input (the bytes line under-predicted "
-          "all three, which records that line failing and not the size-in-memory line succeeding)",
+          "all three, which records that line failing and does not by itself show that the size-in-memory line "
+          "succeeded)",
     "MM": MOE_START + f"`mixed` at both the processor rails and the DC input ({MIXED})" + UNDECIDED,
-    "NN": "Study 2 produced no MoE answer at either the processor rails or the DC input"
-          ", so it does not decide between bytes used per pass and size in memory",
+    "NN": "Study 2 produced no MoE answer at either the processor rails or the DC input" + UNDECIDED,
     "AR": MOE_START + "`active` at the processor rails (size-in-memory over-predicted all three) and "
           "`resident` at the DC input (bytes under-predicted all three), so the registered answer differs "
           "between the two points and neither records the competing line succeeding",
@@ -152,9 +174,9 @@ def write_bundle(bundle, groups, cells, *, reader_changes=None, compact_changes=
     write_json(bundle / "apply-ready.json", {"schema": 1, "sha256": pins})
 
     columns = ("model", "role", "routed experts", "b (GB)", "R (GB)", "rails", "DC input", "rest")
-    rows = [["Synthetic fit " + name, "fit", "", "1.00", 2, "", "", ""] for name in "ABC"]
+    rows = [[model, "fit", "", *REGISTERED_SIZES[model], "", "", ""] for model in FIT_MODELS]
     for model in (*MODELS, "Active or resident"):
-        rows.append([model, "heldout" if model in MODELS else "", "", "", "",
+        rows.append([model, "heldout" if model in MODELS else "", "", *REGISTERED_SIZES.get(model, ("", "")),
                      *(cells[f"CT[{model}][{point}]"] for point in POINTS)])
     trace = [{"text": value, "sources": []} for row in rows for value in row]
     write_json(bundle / "compact-table.json", {
@@ -177,10 +199,9 @@ class SelectionTests(unittest.TestCase):
         cls.templates = fill.read_templates(fill.TEMPLATES)
 
     def test_author_template_digest(self):
-        # Change this pin only when the author revises wording. Re-read each
-        # revised row against the registered branches before updating the pin.
         self.assertEqual(sha256(fill.TEMPLATES.read_bytes()).hexdigest(),
-                         "4d15bc393ef54e9dcc16ef0b7d950d66f522a4215e46318bfcb72ec221e27076")
+                         "b4c72f88aa6c11ec0bc78eb5b29733d7c816d86db5b61408e09d8d6fcb123a37",
+                         "Re-read the template rows against the registered branches, then update the SHA-256.")
 
     def test_512_worlds_both_packwide_arms_against_lookup_oracle(self):
         original_lines = self.paper.splitlines()
@@ -196,18 +217,27 @@ class SelectionTests(unittest.TestCase):
         variations = list(product(packwide_values, repeat=3))
         for i, (rails, dc, rest) in enumerate(product(STATES, repeat=3)):
             for computed in (True, False):
-                answers = variations[i % len(variations)]
-                packwide = dict(zip(POINTS, answers, strict=True)) if computed else None
+                packwide = {}
+                copies = []
+                for point, state, answer in zip(POINTS, (rails, dc, rest),
+                                                variations[i % len(variations)], strict=True):
+                    registered, _, _, compact_answer = ISSUED[state]
+                    if registered == "missing":
+                        answer = "missing"
+                        copies.append(compact_answer)
+                    else:
+                        copies.append(f"`{answer}`")
+                    packwide[point] = {"registered": registered, "packwide": answer}
                 groups, cells = world((rails, dc, rest))
                 with self.subTest(rails=rails, dc=dc, rest=rest, computed=computed):
                     filled = fill.render(self.paper, groups, checked_slots(groups), cells, LEAD,
-                                         self.templates, packwide)
+                                         self.templates, packwide if computed else None, sizes=REGISTERED_SIZES)
                     base, _, suffix = HEADLINE_ORACLE[rails].split()[STATES.index(dc)].partition("/")
                     suffix_key = SUFFIX_ORACLE[suffix]
                     headline = HEADLINE_TEXT[base] + SUFFIX_TEXT[suffix_key] + "."
                     used.add((base, suffix_key))
                     remainder = REMAINDER_TEXT[REMAINDER_ORACLE[rest]].format(ISSUED[rest][3])
-                    sensitivity = PACKWIDE_TEXT[computed].format(*(f"`{answer}`" for answer in answers))
+                    sensitivity = PACKWIDE_TEXT[computed].format(*copies)
                     output_lines = filled.splitlines()
                     for site in set(headline_sites + remainder_sites + packwide_sites):
                         expected = original_lines[site].replace(HEADLINE_MARKER, headline)
@@ -259,9 +289,11 @@ class CliTests(unittest.TestCase):
         self.assertNotEqual(new_text, self.paper)
         self.source.write_bytes(new_text.encode())
 
-    def write_x5(self, labels):
-        self.x5_sha = write_json(self.x5, {"boundaries": [
-            {"boundary": point, "answer": {"registered": "ignored", "packwide": answer}}
+    def write_x5(self, labels, *, registered_overrides=None, header_changes=None):
+        registered = {point: self.groups[point]["answer"] for point in POINTS}
+        registered.update(registered_overrides or {})
+        self.x5_sha = write_json(self.x5, X5_HEADER | (header_changes or {}) | {"boundaries": [
+            {"boundary": point, "answer": {"registered": registered[point], "packwide": answer}}
             for point, answer in zip(POINTS, labels, strict=True)
         ]})
 
@@ -357,10 +389,56 @@ class CliTests(unittest.TestCase):
         self.assertIn(PACKWIDE_TEXT[1].format(ISSUED["N0"][3], ISSUED["N1"][3], ISSUED["F"][3]),
                       self.dest.read_text())
 
-    def test_x5_missing_label_requires_checked_availability_reason(self):
+    def test_x5_registered_answer_must_match_at_each_boundary(self):
         write_bundle(self.bundle, self.groups, self.cells)
-        self.write_x5(("active", "resident", "missing"))
-        self.assert_refusal("X5 no-answer label lacks a checked availability reason")
+        for point, checked, different in zip(POINTS, ("active", "resident", "active"),
+                                             ("resident", "active", "mixed"), strict=True):
+            with self.subTest(point=point):
+                self.write_x5(("mixed", "active", "resident"), registered_overrides={point: different})
+                self.assert_refusal(f"registered answer at {point} is {different!r}. "
+                                    f"The checked branch input says {checked!r}")
+
+    def test_x5_requires_the_registered_field(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.write_x5(("mixed", "active", "resident"))
+        record = json.loads(self.x5.read_bytes())
+        del record["boundaries"][1]["answer"]["registered"]
+        self.x5_sha = write_json(self.x5, record)
+        self.assert_refusal("registered answer at DC input is None. The checked branch input says 'resident'")
+
+    def test_x5_registered_no_answer_uses_the_exact_tool_label(self):
+        self.groups, self.cells = world(("Ab", "N1", "A"))
+        write_bundle(self.bundle, self.groups, self.cells)
+        self.write_x5(("active", "missing", "resident"), registered_overrides={"DC input": "no answer"})
+        self.assert_refusal("registered answer at DC input is 'no answer'. The checked branch input says 'missing'")
+
+    def test_x5_cannot_add_an_answer(self):
+        self.groups, self.cells = world(("N0", "N1", "F"))
+        write_bundle(self.bundle, self.groups, self.cells)
+        for index, point in enumerate(POINTS):
+            with self.subTest(point=point):
+                labels = ["missing"] * 3
+                labels[index] = "mixed"
+                self.write_x5(labels)
+                self.assert_refusal(f"at {point} changes answer availability (registered 'missing', pack-wide 'mixed')")
+
+    def test_x5_cannot_remove_an_answer(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        for index, point in enumerate(POINTS):
+            for label in ("missing", "no answer"):
+                with self.subTest(point=point, label=label):
+                    labels = ["mixed"] * 3
+                    labels[index] = label
+                    self.write_x5(labels)
+                    self.assert_refusal(f"at {point} changes answer availability "
+                                        f"(registered {self.groups[point]['answer']!r}, pack-wide {label!r})")
+
+    def test_x5_requires_its_fixed_tool_header(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        for field, value in X5_HEADER.items():
+            with self.subTest(field=field):
+                self.write_x5(("mixed", "active", "resident"), header_changes={field: value + " "})
+                self.assert_refusal(f"X5 input requires {field} to equal {value!r}")
 
     def test_x5_digest_must_match_even_for_exact_refusal_output(self):
         write_bundle(self.bundle, self.groups, self.cells)
@@ -369,10 +447,13 @@ class CliTests(unittest.TestCase):
 
     def test_x5_refusal_must_be_the_exact_tool_output(self):
         write_bundle(self.bundle, self.groups, self.cells)
-        raw = REFUSAL_STDOUT.replace(b"unavailable", b"available")
-        self.x5.write_bytes(raw)
-        self.x5_sha = sha256(raw).hexdigest()
-        self.assert_refusal("checked inputs could not be filled")
+        cases = (b"", REFUSAL_STDOUT[:-1], REFUSAL_STDOUT[:-1] + b"\r\n",
+                 REFUSAL_STDOUT[:-1] + b" \n", REFUSAL_STDOUT.replace(b"unavailable", b"available"))
+        for raw in cases:
+            with self.subTest(raw=raw):
+                self.x5.write_bytes(raw)
+                self.x5_sha = sha256(raw).hexdigest()
+                self.assert_refusal("checked inputs could not be filled")
 
     def test_x5_requires_regular_file(self):
         write_bundle(self.bundle, self.groups, self.cells)
@@ -385,15 +466,18 @@ class CliTests(unittest.TestCase):
         for points in (("rails", "rest"), ("rails", "rails", "DC input", "rest"),
                        ("rails", "rest", "other")):
             with self.subTest(points=points):
-                self.x5_sha = write_json(self.x5, {"boundaries": [
-                    {"boundary": point, "answer": {"packwide": "active"}} for point in points
+                self.x5_sha = write_json(self.x5, X5_HEADER | {"boundaries": [
+                    {"boundary": point, "answer": {"registered": "active", "packwide": "active"}}
+                    for point in points
                 ]})
                 self.assert_refusal("X5 input requires exactly one answer per boundary")
 
     def test_x5_rejects_unknown_answer_label(self):
         write_bundle(self.bundle, self.groups, self.cells)
-        self.write_x5(("active", "refused", "mixed"))
-        self.assert_refusal("X5 input has an unknown answer label")
+        for label in ("refused", "unresolved"):
+            with self.subTest(label=label):
+                self.write_x5(("active", label, "mixed"))
+                self.assert_refusal("X5 input has an unknown answer label")
 
     def test_missing_headline_row_refuses_even_if_unused_in_this_world(self):
         write_bundle(self.bundle, self.groups, self.cells)
@@ -418,6 +502,47 @@ class CliTests(unittest.TestCase):
         write_bundle(self.bundle, self.groups, self.cells)
         self.replace_source(self.paper.replace(VERDICT_MARKER + " |", VERDICT_MARKER + "  |"))
         self.assert_refusal("Filled Table 5 differs")
+
+    def test_table_rejects_repeated_model_rows(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        for label in ("Qwen3-1.7B, 4-bit", "Qwen3-14B, 4-bit"):
+            with self.subTest(label=label):
+                row = next(line for line in self.paper.splitlines(keepends=True)
+                           if line.startswith(f"| {label} |"))
+                self.replace_source(self.paper.replace(row, row * 2, 1))
+                self.assert_refusal("Table 5 repeats a Study 2 row")
+
+    def test_table_sizes_are_the_registered_values_rounded_to_the_printed_decimals(self):
+        # Every printed pair is its registered value rounded to nearest at three decimals.
+        fill.check_sizes(TABLE_SIZES, REGISTERED_SIZES)
+        refuse = re.escape("Table 5 b (GB) or R (GB) cells differ")
+        cases = {
+            "last digit up": ("1.233", "0.968"),
+            "last digit down": ("1.231", "0.968"),
+            "truncated, not rounded": ("1.232", "0.969"),
+            "fewer decimals but wrong": ("1.3", "0.968"),
+            "not a plain decimal": ("1.232 GB", "0.968"),
+        }
+        for label, pair in cases.items():
+            with self.subTest(label=label), self.assertRaisesRegex(fill.Refusal, refuse):
+                fill.check_sizes(TABLE_SIZES | {FIT_MODELS[0]: pair}, REGISTERED_SIZES)
+        with self.subTest("printed decimals beyond the source"), self.assertRaisesRegex(fill.Refusal, refuse):
+            fill.check_sizes({"m": ("1.2320", "0.968")}, {"m": ("1.232", "0.968001536")})
+        with self.subTest("tie"), self.assertRaisesRegex(fill.Refusal, refuse):
+            fill.check_sizes({"m": ("1.232", "0.968")}, {"m": ("1.2325", "0.968001536")})
+        with self.subTest("tie, other neighbour"), self.assertRaisesRegex(fill.Refusal, refuse):
+            fill.check_sizes({"m": ("1.233", "0.968")}, {"m": ("1.2325", "0.968001536")})
+        with self.subTest("missing model"), self.assertRaisesRegex(fill.Refusal, refuse):
+            fill.check_sizes({k: v for k, v in TABLE_SIZES.items() if k != MODELS[0]}, REGISTERED_SIZES)
+
+    def test_table_size_edit_in_the_paper_refuses_through_the_cli(self):
+        write_bundle(self.bundle, self.groups, self.cells)
+        for model in (FIT_MODELS[0], MODELS[1]):
+            for value in TABLE_SIZES[model]:
+                bumped = str(Decimal(value) + Decimal("0.001"))
+                with self.subTest(model=model, value=value):
+                    self.replace_source(self.paper.replace(f"| {value} |", f"| {bumped} |", 1))
+                    self.assert_refusal("Table 5 b (GB) or R (GB) cells differ")
 
     def test_table_json_to_markdown_difference_refuses(self):
         write_bundle(self.bundle, self.groups, self.cells)
