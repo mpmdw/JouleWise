@@ -5,6 +5,8 @@ Use --sources once per TSV. Blank context marks a source-only copy operand.
 A derived row uses "expression; N dp MODE", where MODE is nearest, up or
 down. Expressions have binary + - * /, unary + -, parentheses, copy/count
 row IDs, powers of ten, abs(x), min(x, y, ...) and max(x, y, ...).
+For a count enumerated in the manuscript, use "enumerated: ITEM; ITEM; ..."
+with blank source fields. SVG sources use locator "text" and a whole label.
 
 Use the bare COPY or PICK key in the marker ledger, one row per key.
 List PICK alternatives in paper order in possible values (separated by |)
@@ -18,13 +20,17 @@ import argparse
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 import csv
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from html import unescape
 import json
 from pathlib import Path
 import re
+import stat
 import subprocess
+import unicodedata
+from xml.etree import ElementTree
 from typing import Iterator
 
 
@@ -37,8 +43,9 @@ MARKER_COLUMNS = (
     "marker", "what", "source",
     "possible values", "rule",
 )
-ROW_ID = r"[A-Za-z][A-Za-z0-9]*-[0-9]{3}"
+ROW_ID = r"[A-Za-z][A-Za-z0-9]*-[0-9]{3}"  # Section 6 IDs use three digits after the seat.
 UNSOURCED = {"name", "structural"}
+# Amendment 1 §8 supplies the cardinal and fractional word inventory.
 WORDS = {
     word: n for n, word in enumerate(
         "zero one two three four five six seven eight nine ten eleven twelve "
@@ -52,12 +59,16 @@ WORD_FORMS = {
     **WORDS, "halves": WORDS["half"], "thirds": WORDS["third"],
     "quarters": WORDS["quarter"], "doubles": 2, "triples": 3, "dozens": 12,
 }
+# Thousands grouping has a short leading group and then groups of three.
 INTEGER = r"(?:[0-9]{1,3}(?:[,\u00a0\u202f\u2009][0-9]{3})+|[0-9]+)"
 DECIMAL = rf"(?:{INTEGER}(?:\.[0-9]+)?|\.[0-9]+)"
 SUPERSCRIPT = r"[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+"
 EXPONENT = r"[+\-−]?[0-9]+"
-POWER = rf"[ \t]*×[ \t]*10(?:{SUPERSCRIPT}|\^(?:{EXPONENT}|\{{{EXPONENT}\}}))"
-UNSIGNED = rf"(?:{DECIMAL}{POWER}|{INTEGER}{SUPERSCRIPT}|(?:{INTEGER}(?:\.[0-9]+)*|\.[0-9]+)(?:[eE]{EXPONENT})?)"
+CARET_EXPONENT = rf"\^(?:{EXPONENT}|\{{{EXPONENT}\}})"
+POWER = rf"[ \t]*(?:×|\\times)[ \t]*10(?:{SUPERSCRIPT}|{CARET_EXPONENT})"
+TEN_POWER = rf"10(?:{SUPERSCRIPT}|{CARET_EXPONENT})"
+UNSIGNED = (rf"(?:{DECIMAL}{POWER}|{TEN_POWER}|{INTEGER}{SUPERSCRIPT}|"
+            rf"(?:{INTEGER}(?:\.[0-9]+)*|\.[0-9]+)(?:[eE]{EXPONENT})?)")
 SIGN = r"(?:(?<![\w.])[+\-]|−)?"
 WORD_PATTERN = "|".join(word for word in WORD_FORMS if word != "one")
 FOLD = r"[^\W\d_]+[-‑]?fold"
@@ -67,6 +78,18 @@ NUMBER = re.compile(
     rf"|(?<![^\W_])(?i:{FOLD}|{WORD_PATTERN})(?![^\W_])"
 )
 OPTIONAL_ONE = re.compile(r"(?<![^\W_])(?i:one)(?![^\W_])")
+ORDINAL = re.compile(
+    r"\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
+    r"eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|"
+    r"eighteenth|nineteenth|twentieth|thirtieth|fortieth|fiftieth|sixtieth|"
+    r"seventieth|eightieth|ninetieth|hundredth|thousandth)\b", re.IGNORECASE,
+)
+ORDINAL_SUFFIX = re.compile(r"(?:st|nd|rd|th)\b")
+AMBIGUOUS_MINUS = re.compile(r"(?<![^\s(\[=<>$])[‐‑‒–—―﹣－](?=\d|\.\d)")
+# Section 6 uses 20 characters to give a source excerpt identifying context.
+MIN_EXCERPT_LENGTH = 20
+# The meter model ends in C, which would otherwise be read as a unit.
+NAME_UNIT_EXCEPTIONS = {"KM003C"}
 PREFIXES = "Y Z E P T G M k h da d c m µ μ u n p f a z y R Q r q Ki Mi Gi Ti".split()
 BASE_UNITS = "J W s Hz V A C K F H Pa N Ω S Wb T lm lx eV g m b B".split()
 UNIT_SYMBOLS = set(BASE_UNITS)
@@ -74,15 +97,34 @@ UNIT_SYMBOLS.update(prefix + unit for prefix in PREFIXES for unit in BASE_UNITS)
 UNIT_SYMBOLS.update(("Wh", "mWh", "kWh", "Ah", "mAh", "min", "hr", "rpm", "dB", "bps", "°C", "°F"))
 UNIT_WORDS = re.compile(
     r"(?:bytes?|bits?|watts?|joules?|(?:nano|micro|milli)?seconds?|minutes?|"
-    r"hours?|(?:kilo|mega|giga|tera)?hertz|amperes?|amps?|volts?|percent(?:age)?|degrees?|"
-    r"tokens?)", re.IGNORECASE,
+    r"hours?|(?:kilo|mega|giga|tera)?hertz|amperes?|amps?|volts?|percentage[ \t]+points?|"
+    r"percent(?:age)?|degrees?|"
+    r"tokens?|times|per[ \t]+cent)", re.IGNORECASE,
 )
 UNIT_WORD = re.compile(r"°?[a-zA-ZµμΩ]+")
+UNIT_ALIASES = {
+    "second": "s", "seconds": "s", "millisecond": "ms", "milliseconds": "ms",
+    "microsecond": "µs", "microseconds": "µs", "μs": "µs", "us": "µs",
+    "nanosecond": "ns", "nanoseconds": "ns",
+    "joule": "J", "joules": "J", "watt": "W", "watts": "W",
+    "percent": "%", "percentage": "%", "per cent": "%",
+    "percentage point": "pp", "percentage points": "pp",
+    "token": "token", "tokens": "token", "tok": "token",
+    "byte": "B", "bytes": "B", "bit": "b", "bits": "b",
+    "x": "×", "times": "×",
+}
+UNIT_TAIL = re.compile(r"(?:[ \t\u00a0\u202f\u2009*_~`$}{]|\\(?:[),;! ]|mathrm\{|text\{))*")
+TIMES = re.compile(r"(?:×|\\times\b)")
+INFIX_OPERAND = re.compile(r"[ \t]*(?:\(|[+\-−]?\d|\.\d)")
+RANGE_UNIT_TAIL = re.compile(r"[ \t\u00a0\u202f\u2009*_~`]*\][ \t]*")
+# The named entities for numerals/fractions are handled by html.unescape below.
+ENTITY = re.compile(r"&(?:\#[0-9]+|\#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);")
 PIPE = re.compile(r"(?<!\\)\|")
 TABLE_DIVIDER = re.compile(r"[ \t]*:?-+:?[ \t]*")
 TABLE_UNIT = re.compile(r"\(([^()]+)\)[ \t*_]*$")
 NUMERIC_CELL_TAIL = re.compile(r"[ \t\0*_~`.,;:\[\]()<>≤≥=±−–—+/%-]*")
 RANGE = re.compile(r"[ \t*_~\x60]*(?:\bto\b|[–—−-]|±|\+/-)[ \t*_~\x60]*")
+# CommonMark allows three spaces before a fence of at least three marks.
 FENCE = r"^ {0,3}(?:>[ \t]*|(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)*(\x60{3,}|~{3,})[^\r\n]*"
 BLOCK_OR_CODE = re.compile(rf"{FENCE}|<!--|(?<!\x60)\x60+(?!\x60)", re.MULTILINE)
 BLOCK_BOUNDARY = re.compile(rf"{FENCE}|^[ \t]*\r?$", re.MULTILINE)
@@ -92,10 +134,15 @@ URL_OR_IMAGE_PATH = re.compile(
     r"""|(?<![\w./])(?:[\w.\-]+/)*[\w.\-]+\.(?:svg|png|jpe?g|gif|webp|pdf)\b""",
     re.IGNORECASE,
 )
+LINK_DESTINATION = re.compile(
+    r"""[ \t]*(?:<[^<>\r\n]*>|(?:\\.|[^ \t\r\n])*)"""
+    r"""(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*"""
+)
 MARKER = re.compile(r"\{\{[ \t]*(COPY|PICK|OR|END)\b([^\r\n]*?)(?:\}\}|(?=\r?$))", re.MULTILINE)
 COPY_BODY = re.compile(r":[ \t]*([^|}]+?)[ \t]*\\?\|[ \t]*(\S.*)")
 PICK_BODY = re.compile(r":[ \t]*([^|}]+)")
 PICK_CONDITION = re.compile(r"(?:^|;)[ \t]*([0-9]+)[ \t]+if[ \t]+")
+# CommonMark headings have up to three leading spaces and six ATX levels.
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 CAPTION = re.compile(r"^(?:[*_:]+[ \t]*)?Table[ \t]+[A-Za-z]*[0-9]+(?=[.:*_:–—]|[ \t]+[–—-])")
@@ -104,17 +151,29 @@ NAME = re.compile(rf"{NAME_PART}(?:[ \t]+{NAME_PART})*")
 SECTION_LABEL = r"(?:[A-Z]\.?)?[0-9]+(?:\.[0-9]+)*[a-z]?"
 REFERENCE_PREFIX = re.compile(
     rf"(?:\b(?:Sections?|Secs?\.?|Figures?|Figs?\.?|Tables?|Tabs?\.?|"
-    rf"Appendix|Appendices|Appx?\.?|Equations?|Eqs?\.?)\b\.?[ \t]+|§+[ \t]*)"
+    rf"Appendix|Appendices|Appx?\.?|Equations?|Eqs?\.?|Study|Studies|Replications?|steps?)\b\.?[ \t]+|§+[ \t]*)"
     rf"(?:{SECTION_LABEL}(?:[ \t]*(?:,|[–—-])[ \t]*|[ \t]+(?:and|or|to)[ \t]+"
     rf"|,[ \t]+(?:and|or)[ \t]+))*[*_\x60]*(?:[A-Z](?=$))?$", re.IGNORECASE,
 )
+FIGURE_PREFIX = re.compile(r"\b(?:Figure|Fig\.?)\s+[*_`]*$")
 BRACKET_CITATION = re.compile(r"\[[ \t]*[0-9]+(?:[ \t]*[,;–—-][ \t]*[0-9]+)*[ \t]*\]")
 FOOTNOTE = re.compile(r"\[\^[A-Za-z0-9_.-]+\]")
+# Amendment 1 specifies a four-digit year, with no historical date interval.
+YEAR = r"[0-9]{4}"
 CITATION_YEAR = re.compile(
-    r"[\[(][ \t]*[^\W\d_][^()\[\]\r\n]*?"
-    r"(?:\bet al\.|[A-Z][a-z]+)[ \t]*,?[ \t]+(?:18|19|20|21)[0-9]{2}[a-z]?(?=[,; \t]*[\])])"
+    rf"(?:[\[(][ \t]*|,[ \t]+following[ \t]+)"
+    rf"[A-Z][^\W\d_]*(?:[-’'][^\W\d_]+)*"
+    rf"(?:(?:[ \t]+(?:and[ \t]+)?|[ \t]*[,&][ \t]*)[A-Z][^\W\d_]+"
+    rf"|[ \t]+et al\.)*,?[ \t]+(?P<year>{YEAR})[a-z]?(?=[,; \t]*[\])])"
 )
-LIST_MARKER = re.compile(r"^[ \t]*(?:>[ \t]*)*([0-9]{1,9})[.)](?=[ \t]|$)")
+# CommonMark ordered-list markers have one to nine digits and at most three leading spaces.
+LIST_MARKER = re.compile(r"^ {0,3}(?:>[ \t]*)*([0-9]{1,9})[.)](?=[ \t]|$)")
+INLINE_LIST = re.compile(r"(?:^[ \t]*|[:;][ \t]*(?:and[ \t]+)?)\(([0-9]+)\)(?=[ \t]+[^\W\d_])")
+INLINE_INDEX = re.compile(r"(?:^|[ \t])\(([0-9]+)\)(?=[ \t]+[^\W\d_])")
+LETTER_LABEL = re.compile(r"\b[A-Z]\b")
+MEASURED_COUNT = re.compile(r"\b(?:sessions?|runs?|models?|tokens?|records?)\b", re.IGNORECASE)
+ENUMERATED = "enumerated:"
+SVG_NS = "{http://www.w3.org/2000/svg}"
 HEADING_NUMBER = re.compile(rf"^[ \t]*(?:#+[ \t]+)?\**({SECTION_LABEL})(?=[ \t.:)]|$)")
 DECIMAL_PRINT = re.compile(rf"[+\-−]?{DECIMAL}(?:(?:[eE]{EXPONENT})|{POWER})?")
 LITERAL = r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
@@ -145,6 +204,7 @@ class Numeral:
     start: int
     end: int
     unit: str | None
+    immediate_unit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -172,12 +232,14 @@ class MarkerRow:
 
 @dataclass
 class Report:
+    revision: str | None = None
     failures: list[Issue] = field(default_factory=list)
     flags: list[Issue] = field(default_factory=list)
     numerals: list[dict] = field(default_factory=list)
     census: list[dict] = field(default_factory=list)
     derivations: list[dict] = field(default_factory=list)
     copy_review: list[dict] = field(default_factory=list)
+    enumerations: list[dict] = field(default_factory=list)
 
     def fail(self, code: str, location: Location, message: str) -> None:
         self.failures.append(Issue(code, location, message))
@@ -226,6 +288,16 @@ def mask_blocks(text: str, paper: Manuscript | None = None, report: Report | Non
             if paper:
                 report.fail("fenced_code", paper.location(start), "Fenced code is forbidden")
         elif match[0] == "<!--":
+            # An escaped '<' renders literally. Count backslashes for Markdown escape parity.
+            before = text[:start]
+            if (len(before) - len(before.rstrip("\\"))) % 2:
+                offset = match.end()
+                parts.append(match[0])
+                continue
+            if text.startswith(("<!-->", "<!--->"), start):
+                offset = start + (len("<!--->") if text.startswith("<!--->", start) else len("<!-->"))
+                parts.append(blank(text[start:offset]))
+                continue
             close = text.find("-->", match.end())
             if close == -1 and paper:
                 report.fail("comment_unclosed", paper.location(start), "Unclosed HTML comment")
@@ -267,29 +339,57 @@ def mask_destinations(text: str) -> str:
                 if depth == 0:
                     break
             end += 1
-        parts.append(blank(text[start:end]) if depth == 0 else text[start:end])
+        destination = text[start:end]
+        valid = depth == 0 and LINK_DESTINATION.fullmatch(destination)
+        parts.append(blank(destination) if valid else destination)
         offset = end
     parts.append(text[offset:])
     return URL_OR_IMAGE_PATH.sub(lambda match: blank(match[0]), "".join(parts))
 
 
 def unit_after(text: str, end: int) -> str | None:
-    tail = text[end:].lstrip("*_~\x60")
-    separated = tail.startswith((" ", "\t", "\u00a0", "\u202f", "\u2009"))
-    tail = tail.lstrip(" \t\u00a0\u202f\u2009*_~\x60")
+    lead = UNIT_TAIL.match(text, end)
+    tail = text[lead.end():]
+    separated = any(char.isspace() for char in lead[0])
+    if tail.startswith(("°C", "°F")):
+        return tail[:2]
     if tail.startswith(("%", "‰", "°")):
         return tail[0]
-    symbol = UNIT_WORD.match(tail)
-    if symbol and symbol[0] in UNIT_SYMBOLS:
-        if symbol[0] not in {"B", "b"} or separated:
+    if (times := TIMES.match(tail)) and not INFIX_OPERAND.match(tail, times.end()):
+        return "×"
+    word_tail = tail if separated else tail.lstrip("-‐‑")
+    symbol = UNIT_WORD.match(word_tail)
+    if symbol and (symbol[0] in UNIT_SYMBOLS or symbol[0] in {"x", "pp", "tok"}):
+        if symbol[0] != "B" or separated:
+            # Keep common slash rates distinct from their numerator units.
+            rate = re.match(r"/([A-Za-zµμΩ]+)", word_tail[symbol.end():])
+            if rate and rate[1] in UNIT_SYMBOLS:
+                return f"{symbol[0]}/{rate[1]}"
             return symbol[0]
-    word_tail = tail.removeprefix("-")
     word = UNIT_WORDS.match(word_tail)
     if word and (word.end() == len(word_tail) or not word_tail[word.end()].isalnum()):
-        if not (tail.startswith("-") and word[0].lower() in {"bit", "bits"}):
+        if word[0].lower() not in {"bit", "bits"} or word_tail == tail:
             return word[0]
     return None
 
+
+def comparable_unit(unit: str) -> str:
+    # SI symbols are case-sensitive. Only the listed word spellings fold.
+    spelling = " ".join(unit.lower().split())
+    return UNIT_ALIASES.get(unit, UNIT_ALIASES.get(spelling, unit))
+
+
+def copy_token(printed: str) -> str:
+    printed = printed.translate(SIGN_NORMALIZATION)
+    if re.fullmatch(rf"[+-]?{DECIMAL}{POWER}", printed):
+        base, exponent = re.split(r"[ \t]*(?:×|\\times)[ \t]*10", printed, maxsplit=1)
+        return f"{base}×10^{exponent.translate(SUPERSCRIPT_NORMALIZATION).strip('^{}')}"
+    if power := re.fullmatch(rf"([+-]?10)({SUPERSCRIPT}|{CARET_EXPONENT})", printed):
+        exponent = power[2].translate(SUPERSCRIPT_NORMALIZATION).strip("^{}")
+        return f"{power[1]}^{exponent}"
+    if re.fullmatch(rf"(?:{FOLD}|{'|'.join(WORD_FORMS)})", printed, re.IGNORECASE):
+        return printed.lower()
+    return printed
 
 
 def pipe_cells(line: str) -> list[tuple[int, int]]:
@@ -333,10 +433,16 @@ def table_cell_units(text: str) -> Iterator[tuple[int, int, str]]:
 
 
 def find_numerals(text: str, *, units: bool = False) -> list[Numeral]:
-    numerals = [
-        Numeral(match[0], match.start(), match.end(), unit_after(text, match.end()) if units else None)
-        for match in NUMBER.finditer(text)
-    ]
+    numerals = []
+    for match in NUMBER.finditer(text):
+        immediate = unit_after(text, match.end()) if units else None
+        unit = immediate
+        if units and unit is None:
+            if TIMES.match(text, UNIT_TAIL.match(text, match.end()).end()):
+                unit = "×"
+            elif bracket := RANGE_UNIT_TAIL.match(text, match.end()):
+                unit = unit_after(text, bracket.end())
+        numerals.append(Numeral(match[0], match.start(), match.end(), unit, immediate))
     if units:
         numerals_in_table = iter(table_cell_units(text))
         cell = next(numerals_in_table, None)
@@ -344,11 +450,16 @@ def find_numerals(text: str, *, units: bool = False) -> list[Numeral]:
             while cell and number.start >= cell[1]:
                 cell = next(numerals_in_table, None)
             if cell and cell[0] <= number.start and number.unit is None:
-                numerals[i] = Numeral(number.printed, number.start, number.end, cell[2])
+                numerals[i] = replace(number, unit=cell[2])
         for i in range(len(numerals) - 2, -1, -1):
             left, right = numerals[i:i + 2]
             if left.unit is None and right.unit and RANGE.fullmatch(text[left.end:right.start]):
-                numerals[i] = Numeral(left.printed, left.start, left.end, right.unit)
+                numerals[i] = replace(left, unit=right.unit)
+            # A comma only joins endpoints inside a bracketed interval.
+            if (left.unit is None and right.unit and re.fullmatch(r",[ \t]+", text[left.end:right.start])
+                    and text[:left.start].rstrip().endswith("[")
+                    and RANGE_UNIT_TAIL.match(text, right.end)):
+                numerals[i] = replace(left, unit=right.unit)
     return numerals
 
 
@@ -497,18 +608,30 @@ class Claim:
     numbers: tuple[Numeral, ...]
 
 
-def structural_offsets(text: str, numerals: list[Numeral]) -> set[int]:
-    offsets = set()
+def structural_offsets(text: str, numerals: list[Numeral]) -> dict[int, str]:
+    labels = {}
     line_start = 0
     in_references = False
+    previous_ordered = False
     number_iter = iter(numerals)
     number = next(number_iter, None)
     lines = text.split("\n")
     for i, line in enumerate(lines):
-        ranges = [match.span() for pattern in (BRACKET_CITATION, FOOTNOTE, CITATION_YEAR)
+        ranges = [match.span() for pattern in (BRACKET_CITATION, FOOTNOTE)
                   for match in pattern.finditer(line)]
-        if marker := LIST_MARKER.match(line):
+        ranges.extend(match.span("year") for match in CITATION_YEAR.finditer(line))
+        ranges.extend(match.span(1) for match in INLINE_LIST.finditer(line))
+        indices = list(INLINE_INDEX.finditer(line))
+        # A sequence starting (1), (2), ... is an inline list even without a colon.
+        if len(indices) > 1 and all(match[1] == str(n) for n, match in enumerate(indices, 1)):
+            ranges.extend(match.span(1) for match in indices)
+        marker = LIST_MARKER.match(line)
+        # A non-1 marker cannot interrupt a paragraph in CommonMark.
+        ordered = bool(marker and (marker[1] == "1" or i == 0 or not lines[i - 1].strip()
+                                   or previous_ordered or HEADING.fullmatch(lines[i - 1])))
+        if ordered:
             ranges.append(marker.span(1))
+        previous_ordered = ordered
         heading = HEADING.fullmatch(line)
         setext = i + 1 < len(lines) and SETEXT.fullmatch(lines[i + 1]) and line.strip()
         if heading or setext:
@@ -517,24 +640,65 @@ def structural_offsets(text: str, numerals: list[Numeral]) -> set[int]:
             if heading_number := HEADING_NUMBER.match(line):
                 ranges.append(heading_number.span(1))
         if in_references and re.match(r"^\s*(?:\[[0-9]+\]|[-*]|[0-9]+[.)])\s", line):
-            ranges.extend(match.span() for match in re.finditer(r"\b(?:18|19|20|21)[0-9]{2}\b", line))
+            ranges.extend(match.span() for match in re.finditer(rf"\b{YEAR}\b", line))
         end = line_start + len(line)
         while number and number.start < end:
-            start = number.start - line_start
-            if (re.fullmatch(SECTION_LABEL, number.printed) and REFERENCE_PREFIX.search(line[:start])) or any(
-                first <= start and number.end - line_start <= last for first, last in ranges
-            ):
-                offsets.add(number.start)
+            start, stop = number.start - line_start, number.end - line_start
+            label = re.match(rf"(?:{SECTION_LABEL}|[A-Z])(?!\w|\.[0-9])", line[start:])
+            if (label and label.end() >= stop - start and REFERENCE_PREFIX.search(line[:start])
+                    and re.fullmatch(rf"(?:{SECTION_LABEL}|[A-Z])", label[0])):
+                labels[number.start] = label[0]
+            elif any(first <= start and stop <= last for first, last in ranges):
+                labels[number.start] = number.printed
+            elif (number.printed.isascii() and number.printed.isdecimal()
+                  and (suffix := ORDINAL_SUFFIX.match(line, stop))):
+                labels[number.start] = number.printed + suffix[0]
             number = next(number_iter, None)
         line_start = end + 1
-    return offsets
+    return labels
+
+
+def ordinal_words(text: str) -> Iterator[Numeral]:
+    for match in ORDINAL.finditer(text):
+        if match[0].lower() == "third":
+            before = text[:match.start()].rstrip(" \t")
+            after = text[match.end():]
+            # "a third", "one-third" and "third of" carry a fractional value.
+            if (re.search(r"(?:\b(?:a|one|two)|[-‐‑])$", before, re.IGNORECASE)
+                    or re.match(r"[ \t]+of\b", after)):
+                continue
+        yield Numeral(match[0], match.start(), match.end(), None)
+
+
+def check_unsupported(text: str, numerals: list[Numeral], paper: Manuscript, report: Report) -> None:
+    numbers = iter(numerals)
+    number = next(numbers, None)
+    for offset, char in enumerate(text):
+        if char.isascii() or unicodedata.numeric(char, None) is None:
+            continue
+        while number and number.end <= offset:
+            number = next(numbers, None)
+        if not number or number.start > offset:
+            report.fail("unsupported_numeral", paper.location(offset), f"Unsupported numeral {char!r}")
+    for match in ENTITY.finditer(text):
+        if any(unicodedata.numeric(char, None) is not None for char in unescape(match[0])):
+            report.fail("unsupported_numeral", paper.location(match.start()),
+                        f"Unsupported numeral entity {match[0]!r}")
+    for match in AMBIGUOUS_MINUS.finditer(text):
+        report.flags.append(Issue("ambiguous_minus", paper.location(match.start()),
+                                  f"Review {match[0]!r} before a numeral as a possible minus sign"))
 
 
 def name_claims(printed: str, visible: str, numerals: list[Numeral]) -> Iterator[Claim]:
     if not NAME.fullmatch(printed) or not any(char.isalpha() for char in printed):
         return
     for part in printed.split():
-        if (any(char.isdecimal() for char in part) and not any(char.isalpha() for char in part)
+        # A hyphen can join identifier components (SHA-256, 4-bit). A dot alone
+        # between a word and a decimal does not attach the decimal to a name.
+        joined = re.sub(r"[-‑]", "", part)
+        if (any(char.isdecimal() for char in part)
+                and not any((a.isalpha() and b.isdecimal()) or (a.isdecimal() and b.isalpha())
+                            for a, b in zip(joined, joined[1:]))
                 or any(not any(char.isdecimal() for char in number.printed) for number in find_numerals(part))
                 or OPTIONAL_ONE.fullmatch(part)):
             return
@@ -551,21 +715,38 @@ def name_claims(printed: str, visible: str, numerals: list[Numeral]) -> Iterator
 
 def cover(paper: Manuscript, visible: str, rows: dict[str, SourceRow], report: Report) -> dict[str, Claim]:
     numerals = find_numerals(visible, units=True)
-    starts = [number.start for number in numerals]
+    check_unsupported(visible, numerals, paper, report)
+    ordinal = {number.start: number for number in ordinal_words(visible)}
     optional_ones = []
     for match in OPTIONAL_ONE.finditer(visible):
-        index = bisect_left(starts, match.end())
-        if not index or numerals[index - 1].end <= match.start():
-            optional_ones.append(Numeral(match[0], match.start(), match.end(), None))
-    optional_starts = {number.start for number in optional_ones}
-    structural = structural_offsets(visible, numerals)
+        unit = unit_after(visible, match.end())
+        optional_ones.append(Numeral(match[0], match.start(), match.end(), unit, unit))
+    letters = [
+        Numeral(m[0], m.start(), m.end(), unit_after(visible, m.end()))
+        for m in LETTER_LABEL.finditer(visible)
+        if REFERENCE_PREFIX.search(visible[visible.rfind("\n", 0, m.start()) + 1:m.start()])
+    ]
+    primary = {number.start: number for number in numerals}
+    structural = structural_offsets(visible, sorted([*numerals, *letters], key=lambda n: n.start))
+    structural.update({start: n.printed for start, n in ordinal.items()})
+    optional = {number.start: number for number in [*optional_ones, *letters, *ordinal.values()]
+                if number.start not in primary}
     by_printed = defaultdict(list)
-    for number in numerals + optional_ones:
-        by_printed[number.printed].append(number)
+    structural_printed = defaultdict(list)
+    for number in sorted([*primary.values(), *optional.values()], key=lambda n: n.start):
+        by_printed[copy_token(number.printed)].append(number)
+        if number.start in structural:
+            structural_printed[structural[number.start]].append(number)
+            if structural[number.start] != number.printed:
+                structural_printed[number.printed].append(number)
     groups = defaultdict(list)
     for row in rows.values():
         if row.context:
-            groups[row.context, row.printed, row.kind if row.kind in UNSOURCED | {"count"} else "traced"].append(row)
+            if row.kind in UNSOURCED:
+                key = row.printed
+            else:
+                key = copy_token(row.printed)
+            groups[row.context, key, row.kind if row.kind in UNSOURCED | {"count"} else "traced"].append(row)
         elif row.kind != "copy":
             report.fail("row_covers_nothing", row.location, f"{row.id} needs a context")
     pending = []
@@ -583,19 +764,28 @@ def cover(paper: Manuscript, visible: str, rows: dict[str, SourceRow], report: R
                 names[printed] = list(name_claims(printed, visible, numerals))
             claims = names[printed]
         else:
-            claims = [Claim(number.start, (number,)) for number in by_printed[printed]
-                      if kind == "count" or number.start not in optional_starts]
-        candidates = [
-            claim for claim in claims
-            if any(start <= claim.start and claim.start + len(printed) <= start + len(context)
-                   for start in starts)
-        ]
-        if kind == "structural" and candidates:
-            candidates = [claim for claim in candidates if claim.start in structural]
-            if not candidates:
-                for row in group:
-                    report.fail("structural_position", row.location, f"{row.id} is outside a structural position")
-                continue
+            numbers = structural_printed[printed] if kind == "structural" else by_printed[printed]
+            claims = []
+            for number in numbers:
+                if kind == "structural":
+                    # In an explicit figure reference, glued b is a panel suffix.
+                    if (number.immediate_unit == "b" and structural[number.start] == number.printed + "b"
+                            and FIGURE_PREFIX.search(visible[visible.rfind("\n", 0, number.start) + 1:number.start])):
+                        number = replace(number, unit=None, immediate_unit=None)
+                elif number.start not in primary and not OPTIONAL_ONE.fullmatch(number.printed):
+                    continue
+                claims.append(Claim(number.start, (number,)))
+        candidates = []
+        for claim in claims:
+            end = claim.start + len(printed) if kind == "name" or not claim.numbers else claim.numbers[-1].end
+            if kind == "structural" and printed == structural[claim.start]:
+                end = max(end, claim.start + len(printed))
+            if any(start <= claim.start and end <= start + len(context) for start in starts):
+                candidates.append(claim)
+        if kind == "structural" and not candidates:
+            for row in group:
+                report.fail("structural_position", row.location, f"{row.id} is outside a structural position")
+            continue
         if not candidates:
             for row in group:
                 report.fail("row_covers_nothing", row.location, f"{row.id} covers no {printed!r}")
@@ -628,7 +818,8 @@ def cover(paper: Manuscript, visible: str, rows: dict[str, SourceRow], report: R
         pending = deferred
 
     by_offset = {number.start: row_id for row_id, claim in coverage.items() for number in claim.numbers}
-    for number in sorted(numerals + [n for n in optional_ones if n.start in accounted], key=lambda n: n.start):
+    required = [number for number in numerals if number.start not in ordinal or number.start in accounted]
+    for number in sorted(required + [n for n in optional.values() if n.start in accounted], key=lambda n: n.start):
         location = paper.location(number.start)
         report.numerals.append({
             "printed": number.printed, **asdict(location), "row": by_offset.get(number.start),
@@ -708,11 +899,47 @@ def source_table_headers(lines: list[str]) -> dict[int, list[str]]:
     return headers
 
 
+def svg_labels(text: str) -> Iterator[str]:
+    """Yield label text from displayed SVG text elements, never attributes or comments."""
+    root = ElementTree.fromstring(text)
+    if root.tag not in {f"{SVG_NS}svg", "svg"}:
+        raise ValueError("expected an SVG document")
+
+    def displayed(element):
+        tag = element.tag.removeprefix(SVG_NS)
+        style = {key.strip(): value.strip() for item in element.get("style", "").split(";")
+                 if ":" in item for key, value in [item.split(":", 1)]}
+        return (tag not in {"defs", "symbol", "clipPath", "mask", "pattern", "marker", "metadata", "title",
+                            "desc", "style", "script"}
+                and style.get("display", element.get("display")) != "none"
+                and style.get("visibility", element.get("visibility")) not in {"hidden", "collapse"})
+
+    def label_parts(element):
+        yield element.text or ""
+        for child in element:
+            if displayed(child):
+                yield from label_parts(child)
+            yield child.tail or ""
+
+    def labels(element):
+        if not displayed(element):
+            return
+        if element.tag in {f"{SVG_NS}text", "text"}:
+            yield " ".join("".join(label_parts(element)).split())
+        else:
+            for child in element:
+                yield from labels(child)
+
+    yield from labels(root)
+
+
 @dataclass(frozen=True)
 class SourceFile:
     lines: list[str]
     headers: dict[int, list[str]]
     markdown: bool
+    svg: bool
+    dirty: bool
 
 
 class SourceCheck:
@@ -722,6 +949,7 @@ class SourceCheck:
         self.report = report
         self.files: dict[Path, SourceFile] = {}
         self.revision = None
+        self.dirty_paths = set()
         self.regions: dict[tuple[Path, str], list[tuple[int, int]]] = {}
 
     def git(self, *args: str) -> bytes:
@@ -733,28 +961,48 @@ class SourceCheck:
             raise OSError(result.stderr.decode("utf-8", errors="replace").strip())
         return result.stdout
 
-    def read(self, path: Path) -> SourceFile:
-        if path in self.files:
-            return self.files[path]
+    def pin_revision(self) -> None:
         if self.revision is None:
             if Path(self.git("rev-parse", "--show-toplevel").decode().rstrip("\n")).resolve() != self.root:
                 raise OSError("source root must be the Git checkout root")
             self.revision = self.git("rev-parse", "--verify", "HEAD").decode().strip()
+            self.report.revision = self.revision
+
+    def read(self, path: Path) -> SourceFile:
+        if path in self.files:
+            return self.files[path]
+        self.pin_revision()
         entry = self.git("ls-tree", "-z", self.revision, "--", path.as_posix()).removesuffix(b"\0")
         fields = entry.partition(b"\t")[0].split()
         if not fields or fields[0] not in {b"100644", b"100755"}:
             raise OSError(f"{path} is not a regular tracked file at {self.revision}")
-        text = self.git("cat-file", "blob", fields[2].decode()).decode("utf-8")
+        blob = self.git("cat-file", "blob", fields[2].decode())
+        text = blob.decode("utf-8")
+        working_path = self.root / path
+        try:
+            mode = working_path.lstat().st_mode
+            # Compare the actual bytes as well as the index, even for an assume-unchanged entry.
+            dirty = (working_path.resolve() != working_path or not stat.S_ISREG(mode)
+                     or bool(mode & stat.S_IXUSR) != (fields[0] == b"100755")
+                     or working_path.read_bytes() != blob)
+        except OSError:
+            dirty = True
+        dirty = dirty or bool(self.git("diff", "--cached", "--name-only", "--no-ext-diff",
+                                       self.revision, "--", path.as_posix()))
         markdown = path.suffix.lower() in {".md", ".markdown"}
-        if markdown:
-            text = mask_blocks(text)
-        text = FILL.sub(lambda match: blank(match[0]), text)
-        lines = (mask_destinations(text) if markdown else text).splitlines()
-        source = SourceFile(lines, source_table_headers(lines) if markdown else {}, markdown)
+        svg = path.suffix.lower() == ".svg"
+        if svg:
+            lines = list(svg_labels(text))
+        else:
+            if markdown:
+                text = mask_blocks(text)
+            text = FILL.sub(lambda match: blank(match[0]), text)
+            lines = (mask_destinations(text) if markdown else text).splitlines()
+        source = SourceFile(lines, source_table_headers(lines) if markdown else {}, markdown, svg, dirty)
         self.files[path] = source
         return source
 
-    def check(self, row: SourceRow) -> bool:
+    def check(self, row: SourceRow, paper_unit: str | None) -> bool:
         def fail(code: str, message: str) -> bool:
             self.report.fail(code, row.location, f"{row.id} {message}")
             return False
@@ -762,46 +1010,72 @@ class SourceCheck:
         path = Path(row.source_file)
         if not row.source_file or path.is_absolute() or ".." in path.parts:
             return fail("source_path", "needs a repository-relative source path")
-        if (path == PAPER_DIR / "paper1-short.md" or "short_sources" in path.parts
+        if (path.name == "paper1-short.md" or "short_sources" in path.parts
                 or re.fullmatch(r"(?:SOURCES|MARKERS)(?:-.*)?\.tsv", path.name, re.IGNORECASE)
+                or path in {PAPER_DIR / name for name in (
+                    "short_markers.tsv", "short_fill_templates.tsv", "short_derivations.txt",
+                )}
+                or any(path.is_relative_to(PAPER_DIR / name) for name in ("drafts", "variants"))
                 or any(re.fullmatch(r"w[1-4](?:-.*)?|private", part, re.IGNORECASE) for part in path.parts[:-1])):
-            return fail("source_path", "cannot cite a short paper, ledger or seat file")
+            return fail("source_path", "cannot cite a short paper, ledger, draft, variant or seat file")
+        if path.suffix.lower() == ".svg" and not path.is_relative_to(PAPER_DIR / "figures"):
+            return fail("source_path", "an SVG source must be under the tracked paper figures directory")
         try:
             resolved = (self.root / path).resolve()
             if not resolved.is_relative_to(self.root) or resolved in self.excluded:
                 return fail("source_path", "cannot cite a short paper, ledger or path outside the repository")
             source = self.read(path)
-        except (OSError, UnicodeError, ValueError, RuntimeError) as exc:
+        except (OSError, UnicodeError, ValueError, RuntimeError, ElementTree.ParseError) as exc:
             return fail("source_read", f"cannot read {row.source_file!r}: {exc}")
+        if source.dirty and path not in self.dirty_paths:
+            self.dirty_paths.add(path)
+            fail("source_dirty", f"cited source {path} differs from {self.revision}")
         if not row.source_locator.strip():
             return fail("locator_missing", "needs a source locator")
         region_key = (path, row.source_locator)
         if region_key not in self.regions:
-            self.regions[region_key] = source_regions(source.lines, row.source_locator, source.markdown)
+            if source.svg:
+                self.regions[region_key] = [(0, len(source.lines))] if row.source_locator == "text" else []
+            else:
+                self.regions[region_key] = source_regions(source.lines, row.source_locator, source.markdown)
         regions = self.regions[region_key]
         if len(regions) != 1:
             return fail("locator_missing" if not regions else "locator_ambiguous",
                         f"locator {row.source_locator!r} matches {len(regions)} regions")
-        if len(row.source_excerpt) < 20 or len(row.source_excerpt.splitlines()) != 1:
-            return fail("excerpt_format", "needs a source excerpt of at least 20 characters on one line")
-        start, end = regions[0]
-        matches = [(i, offset) for i in range(start, end)
-                   for offset in occurrences(source.lines[i], row.source_excerpt)]
+        if source.svg:
+            matches = [(i, 0) for i, label in enumerate(source.lines) if label and label == row.source_excerpt]
+        else:
+            if len(row.source_excerpt) < MIN_EXCERPT_LENGTH or len(row.source_excerpt.splitlines()) != 1:
+                return fail("excerpt_format",
+                            f"needs a source excerpt of at least {MIN_EXCERPT_LENGTH} characters on one line")
+            start, end = regions[0]
+            matches = [(i, offset) for i in range(start, end)
+                       for offset in occurrences(source.lines[i], row.source_excerpt)]
         if len(matches) != 1:
             return fail("excerpt_missing" if not matches else "excerpt_ambiguous",
                         f"source excerpt occurs {len(matches)} times under {row.source_locator!r}")
         i, offset = matches[0]
         line = source.lines[i]
-        numerals = find_numerals(line)
-        if row.kind == "count" and OPTIONAL_ONE.fullmatch(row.printed):
-            numerals.extend(Numeral(m[0], m.start(), m.end(), None) for m in OPTIONAL_ONE.finditer(line))
+        numerals = find_numerals(line, units=True)
+        for match in OPTIONAL_ONE.finditer(line):
+            unit = unit_after(line, match.end())
+            numerals.append(Numeral(match[0], match.start(), match.end(), unit, unit))
         contained = [number for number in numerals
                      if offset <= number.start and number.end <= offset + len(row.source_excerpt)]
-        matched = [number for number in contained
-                   if number.printed.translate(SIGN_NORMALIZATION) == row.printed.translate(SIGN_NORMALIZATION)]
+        matched = [number for number in contained if copy_token(number.printed) == copy_token(row.printed)]
         if not matched:
             return fail("source_token", f"source excerpt lacks whole numeral {row.printed!r}")
-        if row.kind == "copy" and len(contained) > 1:
+        possible_signs = {match.end(): match[0] for match in AMBIGUOUS_MINUS.finditer(line)}
+        for number in matched:
+            if sign := possible_signs.get(number.start):
+                self.report.flags.append(Issue("ambiguous_minus", row.location,
+                                               f"{row.id}: review {sign!r} before the source numeral"))
+
+        def unit_agrees(number):
+            return (not paper_unit or not number.immediate_unit
+                    or comparable_unit(paper_unit) == comparable_unit(number.immediate_unit))
+
+        if len(contained) > 1 or any(bool(paper_unit) != bool(number.immediate_unit) for number in matched):
             reviewed = []
             excerpt = row.source_excerpt
             columns = list(zip(pipe_cells(line), source.headers.get(i, ())))
@@ -810,12 +1084,16 @@ class SourceCheck:
                                if left <= number.start and number.end <= right), None)
                 left, right = number.start - offset, number.end - offset
                 reviewed.append({"excerpt": f"{excerpt[:left]}⟦{excerpt[left:right]}⟧{excerpt[right:]}",
-                                 "column": header})
+                                 "column": header, "source_unit": number.immediate_unit})
             self.report.copy_review.append({
-                "id": row.id, "context": row.context, "source_file": row.source_file,
-                "source_locator": row.source_locator, "source_line": i + 1, "matches": reviewed,
+                "id": row.id, "kind": row.kind, "context": row.context, "source_file": row.source_file,
+                "source_locator": row.source_locator, "source_line": None if source.svg else i + 1,
+                "source_label": i + 1 if source.svg else None, "paper_unit": paper_unit, "matches": reviewed,
             })
-        return True
+        if row.kind == "copy" and not any(unit_agrees(number) for number in matched):
+            units = ", ".join(sorted({number.immediate_unit for number in matched}))
+            return fail("source_unit", f"paper unit {paper_unit!r} differs from source unit(s) {units!r}")
+        return not source.dirty
 
 
 def operand_value(printed: str) -> tuple[Fraction, int, int]:
@@ -827,10 +1105,14 @@ def operand_value(printed: str) -> tuple[Fraction, int, int]:
         stem = word.removesuffix("fold").removesuffix("-")
         if stem in WORDS:
             return Fraction(WORDS[stem]), 0, 0
+    printed = copy_token(printed)
     if power := re.fullmatch(rf"({INTEGER})({SUPERSCRIPT})", printed):
         base = int(power[1].translate(DECIMAL_NORMALIZATION))
         exponent = int(power[2].translate(SUPERSCRIPT_NORMALIZATION))
         return Fraction(base) ** exponent, 0, 0
+    if re.fullmatch(rf"[+-]?10{CARET_EXPONENT}", printed):
+        base, exponent = printed.split("^")
+        return Fraction(10) ** int(exponent) * (-1 if base.startswith("-") else 1), 0, int(exponent)
     if not DECIMAL_PRINT.fullmatch(printed):
         raise ValueError(f"{printed!r} is not a decimal operand")
     mantissa, *exponent = re.split(r"[ \t]*×[ \t]*10|[eE]", printed.translate(DECIMAL_NORMALIZATION))
@@ -872,6 +1154,7 @@ class Quotient:
         a, b = self.numerator, self.denominator
         c, d = other.numerator, other.denominator
         with localcontext() as context:
+            # A product needs at most the sum of its factors' digits; a sum can carry once.
             context.prec = sum(len(value.as_tuple().digits) for value in (a, b, c, d)) + 1
             if op == "+":
                 return Quotient(a * d + c * b, b * d)
@@ -888,6 +1171,7 @@ class Quotient:
     def round(self, places: int, mode: str) -> tuple[Decimal, tuple[Decimal, Decimal] | None]:
         a, b = self.numerator, self.denominator
         with localcontext() as context:
+            # Scaling appends digits; floor correction and the upper neighbor have room to carry.
             context.prec = len(a.as_tuple().digits) + max(places, 0) + 2
             lower, remainder = divmod(a.scaleb(places), b)
             if remainder < 0:
@@ -986,6 +1270,12 @@ class Expression:
 def check_rows(rows: dict[str, SourceRow], coverage: dict[str, Claim], paper: Manuscript,
                root: Path, excluded: set[Path], report: Report) -> None:
     source_check = SourceCheck(root, excluded, report)
+    if (root / ".git").exists():
+        try:
+            source_check.pin_revision()
+        except OSError:
+            # A row that cites a file will report the Git error at the row.
+            pass
     valid = {}
     source_operands = set()
 
@@ -1007,20 +1297,55 @@ def check_rows(rows: dict[str, SourceRow], coverage: dict[str, Claim], paper: Ma
         operands[row_id] = other.printed
         return Quotient.from_decimal(operand_value(other.printed)[0])
 
+    def check_enumeration(row: SourceRow, claim: Claim | None) -> bool:
+        items = [item.strip() for item in row.derivation.removeprefix(ENUMERATED).split(";")]
+        report.enumerations.append({"id": row.id, "printed": row.printed, "context": row.context, "items": items})
+        problem = None
+        if any((row.source_file, row.source_locator, row.source_excerpt)):
+            problem = "enumerated counts need empty source fields"
+        elif claim is None:
+            problem = "enumerated counts need a covered paper numeral"
+        else:
+            number = claim.numbers[0]
+            # Use the paper after the number, so a clipped context cannot hide its noun.
+            phrase = re.split(r"[;:.!?\n]", paper.text[number.end:], maxsplit=1)[0]
+            before = re.split(r"[;:.!?\n]", paper.text[:number.start])[-1]
+            # Also catch an earlier noun when the numeral ends the count phrase.
+            preceding_noun = not re.search(r"\w", phrase) and MEASURED_COUNT.search(before)
+            if number.unit or preceding_noun or MEASURED_COUNT.search(phrase):
+                problem = "a count of measured things needs a tracked source"
+            else:
+                if re.fullmatch(INTEGER, row.printed):
+                    count = int(row.printed.translate(DECIMAL_NORMALIZATION))
+                else:
+                    count = WORDS.get(row.printed.lower())
+                if not all(items) or len(items) != count:
+                    problem = f"expected {row.printed!r} nonempty items, found {sum(bool(item) for item in items)}"
+        if problem:
+            report.fail("enumeration", row.location, f"{row.id} {problem}")
+            return False
+        return True
+
     def check(row: SourceRow) -> bool:
         claim = coverage.get(row.id)
         location = paper.location(claim.start) if claim else row.location
         if row.kind not in {"copy", "count", "derived"} | UNSOURCED:
             report.fail("row_kind", row.location, f"{row.id} has unknown kind {row.kind!r}")
+        elif row.kind == "count" and row.derivation.startswith(ENUMERATED):
+            return check_enumeration(row, claim)
         elif row.kind != "derived" and row.derivation:
-            report.fail("derivation", row.location, f"{row.id} has a derivation outside a derived row")
+            report.fail("derivation", row.location, f"{row.id} has a derivation outside a derived or enumerated count row")
         elif row.kind in UNSOURCED:
             if claim:
+                exempt = row.kind == "name" and row.printed in NAME_UNIT_EXCEPTIONS
+                if not exempt and any(number.unit for number in claim.numbers):
+                    report.fail("unit_without_source", location, f"{row.id} covers a numeral with a unit or multiplier")
+                    return False
                 report.census.append({"kind": row.kind, "id": row.id, "printed": row.printed,
                                       "context": row.context, **asdict(location)})
                 return True
         elif row.kind in {"copy", "count"}:
-            return source_check.check(row)
+            return source_check.check(row, claim.numbers[0].immediate_unit if claim else None)
         else:
             operands = {}
             entry = {"id": row.id, "printed": row.printed, "context": row.context,
@@ -1076,6 +1401,7 @@ def check_paper(short: Path, sources: list[Path], root: Path, mode: str,
 
 
 def show(report: Report) -> None:
+    print(f"Source revision: {report.revision or '(unavailable)'}")
     for heading, issues in (("FAIL", report.failures), ("FLAG", report.flags)):
         for issue in issues:
             loc = issue.location
@@ -1087,11 +1413,16 @@ def show(report: Report) -> None:
         operands = ", ".join(f"{key}={value}" for key, value in entry["operands"].items())
         result = entry["result"] if entry["result"] is not None else "(unavailable)"
         print(f"DERIVATION {entry['id']} {entry['expression']!r} [{operands}] -> {result}")
+    for entry in report.enumerations:
+        print(f"ENUMERATION {entry['id']} {entry['printed']!r} in {entry['context']!r}: "
+              + "; ".join(entry["items"]))
     for entry in report.copy_review:
-        print(f"COPY REVIEW {entry['id']} {entry['context']!r} "
-              f"from {entry['source_file']}:{entry['source_line']}")
+        source_position = entry["source_line"] or f"text #{entry['source_label']}"
+        print(f"COPY REVIEW {entry['id']} ({entry['kind']}) {entry['context']!r} "
+              f"from {entry['source_file']}:{source_position} [paper unit: {entry['paper_unit'] or '–'}]")
         for match in entry["matches"]:
-            print(f"  {match['excerpt']} [column: {match['column'] or '–'}]")
+            print(f"  {match['excerpt']} [column: {match['column'] or '–'}; "
+                  f"source unit: {match['source_unit'] or '–'}]")
     print(f"{len(report.failures)} failure(s), {len(report.flags)} flag(s), {len(report.numerals)} numeral(s)")
     print("Census: " + ", ".join(f"{sum(entry['kind'] == kind for entry in report.census)} {kind}"
                                  for kind in ("name", "structural")))
@@ -1107,7 +1438,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--markers", type=Path, action="append", default=[], help="masked marker ledger (repeatable)")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--mode", choices=("masked", "final"), default="final")
-    parser.add_argument("--json", action="store_true", help="emit diagnostics, census, derivations and copy review as JSON")
+    parser.add_argument("--json", action="store_true", help="emit diagnostics and review listings as JSON")
     args = parser.parse_args(argv)
     paper_dir = args.repo_root / PAPER_DIR
     short = args.short or paper_dir / "paper1-short.md"

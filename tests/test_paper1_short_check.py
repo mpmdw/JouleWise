@@ -110,7 +110,7 @@ class ShortPaperCheckTests(unittest.TestCase):
         table_row = ("w1-002", "7", "| 7 |", "copy", "full.md", "Results", excerpt, "")
         self.codes(self.fixture(paper, [ROW, table_row], source=SOURCE + excerpt + "\n"))
 
-    # Ignoring case or word boundaries can lend a count proof to the wrong token.
+    # The excerpt itself still has to match verbatim, even when its numeral folds case.
     def test_number_word_count(self):
         paper = "Three models were run near the stone wall."
         excerpt = "Three models were run: Apple, Peach and Pear."
@@ -349,8 +349,8 @@ class ShortPaperCheckTests(unittest.TestCase):
                 self.codes(self.fixture(paper, [(*row[:4], path, *row[5:])]), failure)
         self.full.write_text(paper, encoding="utf-8")
         self.codes(self.fixture(paper, [(*row[:4], "full.md", *row[5:])], source=None),
-                   "excerpt_missing")
-        self.codes(self.fixture(SENTENCE, [ROW], source=None))
+                   "source_dirty", "excerpt_missing")
+        self.codes(self.fixture(SENTENCE, [ROW], source=None), "source_dirty")
 
     def test_number_word_inventory_and_optional_one(self):
         probe = ("Decode used twice the energy of prefill and half the time; thirty sessions, "
@@ -379,7 +379,286 @@ class ShortPaperCheckTests(unittest.TestCase):
         self.codes(report)
         self.assertEqual(report["copy_review"][0]["context"], text)
         self.assertEqual(report["copy_review"][0]["matches"],
-                         [{"excerpt": excerpt.replace("5.77", "⟦5.77⟧"), "column": "Scatter floor (J)"}])
+                         [{"excerpt": excerpt.replace("5.77", "⟦5.77⟧"),
+                           "column": "Scatter floor (J)", "source_unit": None}])
+
+    def test_units_cannot_hide_under_names_or_structural_labels(self):
+        for printed, text in (
+            ("146.63J", "Decode used 146.63J more."),
+            ("146.63-J", "A 146.63-J gap separated them."),
+            ("2,048-token", "We used a 2,048-token prompt."),
+            ("100ms", "Records arrive every 100ms."),
+            ("9x", "Decode cost 9x as much."),
+            ("9×", "Decode cost 9× as much."),
+            ("36pp", "The share grew 36pp."),
+            ("100b", "The record held 100b."),
+        ):
+            with self.subTest(printed=printed):
+                codes = ("row_covers_nothing", "uncovered") if printed == "9×" else ("unit_without_source",)
+                self.codes(self.fixture(text, [unsourced("w1-001", printed, text, "name")]), *codes)
+        for text, printed in (("## 146.63 J separates the models", "146.63"),
+                              ("## 146.63 times the baseline", "146.63"),
+                              ("See Table 4 and 5 J.", "5"),
+                              ("See Section 4 and 250\u00a0ms.", "250")):
+            with self.subTest(text=text):
+                report = self.fixture(text, [unsourced("w1-001", printed, text)])
+                self.assertIn("unit_without_source", [issue["code"] for issue in report["failures"]])
+        for token in ("KM003C", "4-bit", "SHA-256", "python3 -m"):
+            with self.subTest(token=token):
+                text = f"Use {token} here."
+                printed = token.split()[0]
+                self.codes(self.fixture(text, [unsourced("w1-001", printed, text, "name")]))
+
+    def test_copy_units_are_case_sensitive_symbols_with_listed_word_aliases(self):
+        for paper_unit, source_unit in (
+            ("mJ", "J"), ("s", "ms"), ("‰", "%"), ("pp", "%"), ("°C", "°F"),
+            ("bytes", "bits"), ("%", "percentage points"),
+            ("joules", "J"), ("second", "s"), ("Milliseconds", "ms"), ("percent", "%"),
+        ):
+            with self.subTest(paper_unit=paper_unit, source_unit=source_unit):
+                text = f"The published value was 46.63 {paper_unit}."
+                excerpt = f"The published comparison gives 46.63 {source_unit}."
+                row = (ROW[0], "46.63", text, "copy", *ROW[4:6], excerpt, "")
+                equal = (paper_unit, source_unit) in {
+                    ("joules", "J"), ("second", "s"), ("Milliseconds", "ms"), ("percent", "%"),
+                }
+                self.codes(self.fixture(text, [row], source="# Results\n" + excerpt),
+                           *(() if equal else ("source_unit",)))
+
+    def test_single_numeral_review_shows_unit_on_either_side(self):
+        for paper_unit, source_unit in (("J", None), (None, "J")):
+            with self.subTest(paper_unit=paper_unit):
+                text = f"The gap was 46.63 {paper_unit or 'at the rails'}."
+                excerpt = f"The published gap was 46.63 {source_unit or 'at the rails'}."
+                row = (ROW[0], "46.63", text, *ROW[3:6], excerpt, "")
+                report = self.fixture(text, [row], source="# Results\n" + excerpt)
+                self.codes(report)
+                entry, = report["copy_review"]
+                self.assertEqual(entry["paper_unit"], paper_unit)
+                self.assertEqual(entry["matches"][0]["source_unit"], source_unit)
+
+    def test_copy_and_count_review_exactly_two_source_numerals(self):
+        for kind in ("copy", "count"):
+            with self.subTest(kind=kind):
+                text = "The count is 12."
+                excerpt = "| Boreal model | 10 | 12 |"
+                source = ("# Results\n\n| Zone | Sessions | Models |\n| --- | --- | --- |\n"
+                          + excerpt)
+                row = (ROW[0], "12", text, kind, *ROW[4:6], excerpt, "")
+                report = self.fixture(text, [row], source=source)
+                self.codes(report)
+                entry, = report["copy_review"]
+                self.assertEqual(entry["kind"], kind)
+                self.assertEqual(entry["matches"][0]["column"], "Models")
+                self.assertIn("⟦12⟧", entry["matches"][0]["excerpt"])
+
+    def test_pinned_source_revision_and_dirty_index_or_worktree(self):
+        self.commit_source(SOURCE)
+        revision = self.git("rev-parse", "HEAD").stdout.decode().strip()
+        clean = self.fixture(SENTENCE, [ROW], source=None)
+        self.codes(clean)
+        self.assertEqual(clean["revision"], revision)
+        report = check.Report(revision=revision)
+        stdout = StringIO()
+        with redirect_stdout(stdout):
+            check.show(report)
+        self.assertIn(revision, stdout.getvalue().splitlines()[0])
+
+        self.git("update-index", "--assume-unchanged", self.full.name)
+        self.full.write_text(SOURCE.replace("46.63", "46.70"), encoding="utf-8")
+        self.codes(self.fixture(SENTENCE, [ROW], source=None), "source_dirty")
+        self.git("update-index", "--no-assume-unchanged", self.full.name)
+        self.git("add", "--", self.full.name)
+        self.full.write_text(SOURCE, encoding="utf-8")
+        self.codes(self.fixture(SENTENCE, [ROW], source=None), "source_dirty")
+
+    def test_unsupported_numerals_cannot_disappear_from_coverage(self):
+        for glyph in ("１４６", "١٤٦", "𝟏𝟒𝟔", "½", "⑨", "Ⅻ", "&frac12;", "&#49;"):
+            with self.subTest(glyph=glyph):
+                report = self.fixture(f"It used {glyph} J.", [])
+                self.assertIn("unsupported_numeral", [issue["code"] for issue in report["failures"]])
+        self.codes(self.fixture("Visible text. <!-- nothing to scan: ½ -->", []))
+
+    def test_ambiguous_dash_is_flagged_without_changing_the_copy(self):
+        for dash in ("–", "‑", "－"):
+            with self.subTest(dash=dash):
+                text = f"The change was {dash}46.63 J."
+                report = self.fixture(text, [(*ROW[:2], text, *ROW[3:])])
+                self.codes(report)
+                self.assertEqual([flag["code"] for flag in report["flags"]], ["ambiguous_minus"])
+        excerpt = "The published comparison gives –46.63 J at the rails."
+        marked_source = self.fixture(SENTENCE, [(*ROW[:6], excerpt, "")], source="# Results\n" + excerpt)
+        self.codes(marked_source)
+        self.assertEqual([flag["code"] for flag in marked_source["flags"]], ["ambiguous_minus"])
+        report = self.fixture("The range is 5.77–10.18 J.", [])
+        self.assertFalse(report["flags"])
+
+    def test_disallowed_paper_sources(self):
+        self.commit_source(SOURCE)
+        for relative in ("docs/paper/paper1/short_markers.tsv", "docs/paper/paper1/short_fill_templates.tsv",
+                         "docs/paper/paper1/drafts/nested/draft.md", "docs/paper/paper1/variants/variant.md",
+                         "docs/paper/paper1/short_derivations.txt", "build/paper1-short.md"):
+            with self.subTest(relative=relative):
+                path = self.root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(SOURCE, encoding="utf-8")
+                self.git("add", "--", relative)
+                self.git("commit", "-qm", "Track potential source")
+                self.codes(self.fixture(SENTENCE, [(*ROW[:4], relative, *ROW[5:])]), "source_path")
+
+    def test_number_word_case_and_copy_one_include_source_only_operands(self):
+        text = "One device used two inputs."
+        excerpt = "one device used Two inputs for processing."
+        rows = [(f"w1-00{i}", word, text, "copy", *ROW[4:6], excerpt, "")
+                for i, word in enumerate(("One", "two"), 1)]
+        self.codes(self.fixture(text, rows, source="# Results\n" + excerpt))
+        evidence = "The published design retained One reference device."
+        source_only = ("w1-001", "one", "", "copy", *ROW[4:6], evidence, "")
+        text = "The converted quantity was 10."
+        rows = [source_only, derived("w1-002", "10", text, "w1-001 * 10; 0 dp nearest")]
+        self.codes(self.fixture(text, rows, source="# Results\n" + evidence))
+
+    def test_structural_series_inline_indices_and_ordinal_labels(self):
+        examples = (
+            ("Study 2 covers the extension.", "2"),
+            ("| Replication 1 |", "1"),
+            ("Repeat step 2 for the other phase.", "2"),
+            ("See Figure 2a for context.", "2a"),
+            ("See Figure 2b for context.", "2b"),
+            ("Appendix C has the formula.", "C"),
+            ("Use the following: (1) a bracket.", "1"),
+            ("First, set up the fixture.", "First"),
+            ("Third, repeat the comparison.", "Third"),
+            ("The 21st entry is a repeat.", "21st"),
+            ("See (Holm, 1581).", "1581"),
+        )
+        for text, printed in examples:
+            with self.subTest(text=text):
+                report = self.fixture(text, [unsourced("w1-001", printed, text)])
+                self.codes(report)
+                self.assertEqual(report["census"][0]["printed"], printed)
+        self.codes(self.fixture("Third, repeat the comparison.", []))
+        self.codes(self.fixture("The lap used a third of the time.", []), "uncovered")
+        text = "Use (1) a bracket and (2) a beam."
+        self.codes(self.fixture(text, [unsourced("w1-001", "1", text), unsourced("w1-002", "2", text)]))
+        text = "The program reported (141) failures."
+        self.codes(self.fixture(text, [unsourced("w1-001", "141", text)]),
+                   "structural_position", "uncovered")
+
+    def test_only_year_is_structural_inside_author_citation(self):
+        text = "Gaps differ (decode gap 146.63 J, following Holm 1979) in both."
+        row = unsourced("w1-001", "1979", text)
+        report = self.fixture(text, [row, unsourced("w1-002", "146.63", text)])
+        self.codes(report, "structural_position", "uncovered")
+        self.assertEqual([entry["printed"] for entry in report["census"]], ["1979"])
+
+    def test_markdown_does_not_hide_a_quantity_in_literal_prose(self):
+        for text in (r"Use \<!-- 146.63 J --> here.", "<!--> A visible 146.63 J. <!-- x -->",
+                     "The interval [141.35, 151.91](146.63 J more) held."):
+            with self.subTest(text=text):
+                report = self.fixture(text, [])
+                self.assertIn("146.63", [number["printed"] for number in report["numerals"]])
+        text = "The median share was\n38. The remainder went elsewhere."
+        self.codes(self.fixture(text, [unsourced("w1-001", "38", "38. The remainder went elsewhere.")]),
+                   "structural_position", "uncovered")
+        text = "The interval [141, 152] J excludes zero."
+        self.codes(self.fixture(text, [unsourced("w1-001", "141", text), unsourced("w1-002", "152", text)]),
+                   "unit_without_source", "unit_without_source", "uncovered")  # "zero" also needs a row.
+
+    def test_distinct_ten_power_spellings_copy_as_whole_tokens(self):
+        for shown, excerpt_token in ((r"1.2 \times 10^{-15}", "1.2 × 10⁻¹⁵"),
+                                     ("10^{9}", "10⁹"), ("10^9", "10⁹"),
+                                     ("10⁹", "10^{9}")):
+            with self.subTest(shown=shown, source=excerpt_token):
+                text = f"The published value was ${shown}$."
+                excerpt = f"Mark the published value as {excerpt_token} for review."
+                row = (ROW[0], excerpt_token, text, *ROW[3:6], excerpt, "")
+                report = self.fixture(text, [row], source="# Results\n" + excerpt)
+                self.codes(report)
+                self.assertEqual([number["printed"] for number in report["numerals"]], [shown])
+
+    def test_enumerated_counts_are_listed_and_measured_counts_still_need_sources(self):
+        text = "We used three instruments: rails, meter and gauge."
+        row = (ROW[0], "three", text, "count", "", "", "", "enumerated: rails; meter; gauge")
+        report = self.fixture(text, [row])
+        self.codes(report)
+        self.assertEqual(report["enumerations"][0]["items"], ["rails", "meter", "gauge"])
+        for invalid in ((*row[:-1], "enumerated: rails; gauge"),
+                        (*row[:-1], "enumerated: rails; ; gauge"),
+                        (*row[:4], *ROW[4:7], row[-1])):
+            self.codes(self.fixture(text, [invalid]), "enumeration")
+        for noun in ("sessions", "runs", "models", "tokens", "records"):
+            with self.subTest(noun=noun):
+                text = f"We used three newly recorded {noun}: A, B and C."
+                # A clipped context cannot disguise the counted noun.
+                self.codes(self.fixture(text, [(*row[:2], "We used three", *row[3:])]), "enumeration")
+        text = "Of the models, we kept three: A, B and C."
+        self.codes(self.fixture(text, [(*row[:2], text, *row[3:])]), "enumeration")
+
+    def test_svg_sources_use_visible_text_labels_not_coordinates_or_metadata(self):
+        self.commit_source(SOURCE)
+        relative = "docs/paper/paper1/figures/floor.svg"
+        svg = self.root / relative
+        svg.parent.mkdir(parents=True)
+        svg.write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<text x="99.99">1.2 <tspan>J</tspan><title>Hidden 80.50 J</title></text>'
+            '<defs><text>Hidden 55.55 J</text></defs><text display="none">Hidden 11.11 J</text>'
+            '<!-- <text>Comment 22.22 J</text> --></svg>', encoding="utf-8",
+        )
+        self.git("add", "--", relative)
+        self.git("commit", "-qm", "Track schematic labels")
+        row = (ROW[0], "1.2", "Schematic gap: 1.2 J.", "copy", relative, "text", "1.2 J", "")
+        self.codes(self.fixture(row[2], [row]))
+        for printed, excerpt in (("99.99", 'x="99.99"'), ("80.50", "Hidden 80.50 J"),
+                                 ("55.55", "Hidden 55.55 J"), ("11.11", "Hidden 11.11 J"),
+                                 ("22.22", "Comment 22.22 J")):
+            with self.subTest(printed=printed):
+                text = f"Schematic gap: {printed} J."
+                self.codes(self.fixture(text, [(row[0], printed, text, *row[3:6], excerpt, "")]),
+                           "excerpt_missing")
+
+    def test_mutant_wrong_sign_in_source_copy(self):
+        text = "The signed change was -46.63 J."
+        self.codes(self.fixture(text, [(ROW[0], "-46.63", text, *ROW[3:])]), "source_token")
+
+    def test_mutant_bare_numeral_in_multiword_name(self):
+        text = "Decode 46.63 more."
+        self.codes(self.fixture(text, [unsourced("w1-001", "Decode 46.63", text, "name")]),
+                   "row_covers_nothing", "uncovered")
+
+    def test_mutant_reference_year_outside_references_or_citation(self):
+        text = "- Related configuration used 2048."
+        self.codes(self.fixture("# Results\n\n" + text, [unsourced("w1-001", "2048", text)]),
+                   "structural_position", "uncovered")
+
+    def test_mutant_heading_number_in_plain_paragraph(self):
+        text = "146.63 separates the models."
+        self.codes(self.fixture(text, [unsourced("w1-001", "146.63", text)]),
+                   "structural_position", "uncovered")
+
+    def test_mutant_negative_source_exponent_cannot_be_flipped(self):
+        token = "1.2 × 10⁻¹⁵"
+        for printed, codes in ((token, ()), ("1.2 × 10^15", ("derived_value",))):
+            with self.subTest(printed=printed):
+                text = f"The derived value is {printed}."
+                rows = [operand("w1-001", token), derived("w1-002", printed, text, "w1-001 * 1; 1 dp nearest")]
+                source = "# Results\n" + rows[0][6]
+                self.codes(self.fixture(text, rows, source=source), *codes)
+
+    def test_mutant_negative_divisor_keeps_rounding_direction(self):
+        text = "The quotient is -2."
+        inputs = [operand("w1-001", "5"), operand("w1-002", "-2")]
+        row = derived("w1-003", "-2", text, "w1-001 / w1-002; 0 dp nearest")
+        source = "# Results\n" + "\n".join(entry[6] for entry in inputs)
+        report = self.fixture(text, [*inputs, row], source=source)
+        self.codes(report)
+        self.assertIn("tie between -3 and -2", report["flags"][0]["message"])
+
+    def test_final_refuses_lowercase_and_single_brace_markers(self):
+        for text in ("{{copy: K | wording}}", "{PICK: K}"):
+            with self.subTest(text=text):
+                self.codes(self.fixture(text, []), "marker_in_final")
 
     def test_scientific_notation_copies_as_one_numeral(self):
         for printed in ("1.2 × 10⁻¹⁵", "1.2 × 10^−15", "1.2 × 10^{-15}", "2³", "10⁹", "25G83"):
