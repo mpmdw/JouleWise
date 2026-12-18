@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+809. **Air lead (2026-12-17) • reopen only T17 and I17 under quiet-machine gates**
+
+```pointer
+owner: research_lead
+wait: ruling_recorded
+deadline: 2026-12-19T00:00:00-08:00
+on_early_or_refused: A hold, conflicting arm, unresolved agent load, expired date or missing readiness record leaves the Pro idle. Preserve failure receipts and refer to the Air lead.
+next_observable: A lead-reviewed T17 smoke release or a documented refusal and revised dates. No other campaign may arm on this item.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797555105, "number": 809, "owner": "research_lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["808"]}
+```
+
+The researcher directed the Air to coordinate physical tests of phase allocation and idle duration on the quiet Pro. Reopen the measurement lane for T17 and I17 only, subject to separate arm instructions. See docs/design/physical-followups.md. Maintain the hold on the original N1, BYTES and filler work including kit 41. The original publication record stays frozen. No attempt has been made under this follow-up.
+
+Use the Air control copy with inventory digest f618cd1b8bfcbde953803a7ca82e4acfa18f08297cd9b2ef72604845292cd407. The follow-up definition is followup.json. The only candidate timing queue is cq-t17-edge with hash cc551e5cdecd651d356fc9dfdc78219eb8a59f112b9e3899450f7a981c0c3396. The generator's original queue in index.json is for reproduction only. The four-session I17 assignment file hashes to edfca7f30973b213d7a762f2a0f234b4833a3396d7883b4efd84cdac96d67696.
+
+Before any arm, require the approved and reviewed control packet on main, a unique follow-up root, one driver, no active or competing job, quiet-machine readiness including external volumes and agent census, D-186 clock evidence, a zero frequency word and an eligible time window. The Pro's interactive research session must have ended. No arm is issued by this scope decision. Issue the separate smoke instruction first. Keep counted requests behind the structural smoke check. A no-go stops T17. A separate I17 release requires the pilot's own verified campaign guard, calibration evidence, time budget and receipt checks. Keep every review and all T3 sessions off the Pro during measurement.
+
 808. **Research lead, 2026-12-11, Paper 1 research handoff, desk mode continues**
 
 ```pointer

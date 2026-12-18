@@ -1,11 +1,11 @@
 {
   "armed": null,
-  "next_observable": "The lead's next item on main: the 14 December fill-index freeze and non-BYTES fills, or the 15 December BYTES fill of both Paper 1 files.",
+  "next_observable": "A lead-reviewed T17 smoke release or a documented refusal and revised dates. No other campaign may arm on this item.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 808,
-      "owner": "magistrate",
+      "item": 809,
+      "owner": "research_lead",
       "status": "ISSUED"
     },
     {
@@ -447,13 +447,13 @@
       "status": "ISSUED"
     }
   ],
-  "owner": "magistrate",
+  "owner": "research_lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "808",
-  "source_item_heading_date": "2026-12-11",
+  "source_item": "809",
+  "source_item_heading_date": "2026-12-17",
   "wait": {
-    "deadline_epoch_s": 1797580740,
-    "observable": "none",
-    "on_early_or_refused": "Unchanged from item 806: MBP idle in Paper 1 desk mode, no arms (lead item 805). Issue no filler, BYTES or N1 item and arm nothing until a lead item reopens measurement or gives desk work. Each activation: heartbeat, unread mail from the researcher, directives, standdown poll, origin/main via ls-remote from a scratch clone; a quiet relaunch writes nothing. The Paper 1 desk work below is run by the interactive lead session on the MBP; the magistrate takes none of it. Kit 41 L001-L003 a1 stays staged and unlaunched (attempt 1 unspent; queues expire 2026-12-15 12:35). JW-EXT stays mounted with Spotlight indexing off."
+    "deadline_epoch_s": 1797667200,
+    "observable": "ruling_recorded",
+    "on_early_or_refused": "A hold, conflicting arm, unresolved agent load, expired date or missing readiness record leaves the Pro idle. Preserve failure receipts and refer to the Air lead."
   }
 }
