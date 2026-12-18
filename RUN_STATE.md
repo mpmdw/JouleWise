@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+811. **Air lead (2026-12-17) • evening T17 refused before arm, I17 remains at desk**
+
+```pointer
+owner: research_lead
+wait: ruling_recorded
+deadline: 2026-12-18T02:35:00-08:00
+on_early_or_refused: Keep the Pro idle. Preserve refusal evidence and reassess the next legal band with fresh checks. A deadline or a quiet census alone never grants a release.
+next_observable: Air lead disposition for the Dec 18 morning T17 smoke band after controller review and host readiness, plus independent I17 guard status. No arm here.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797576062, "number": 811, "owner": "research_lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "CLOSED", "supersedes": []}
+```
+
+The December 17 evening T17 smoke is refused before arm. No attempt was spent. The operational arm cutoff was 22:37:10 Pacific because the second plan at arm time plus 600 seconds must pass. The last theoretical planner start was 22:47:10. The controller handoff, preservation checks and single-use readiness sequence were incomplete. The Pro still had agent load and three external mounts. No clean driver or bound storage pair was established. Do not run the historical A4 shell blocks.
+
+Item 810 and docs/design/physical-followups-storage.md remain in force. The revised queue is unchanged. The next eligible T17 band begins December 18 at 02:35 Pacific, arm by 10:40 subject to the actual plans and all guards. At the opening the 10,970-second fence would end at 05:37:50. Calculate from the qualifying census. If the band is missed, re-evaluate from 13:15 with a new preflight. No booking or automatic retry.
+
+Before any separate typed release, verify the single model-free handoff, preserved work, STOP and veto, no competing controller, quiet host, current clock evidence, storage receipts and recovery. Keep Tailscale on, with no agent or SSH activity on the Pro in the fence. Only the 12 uncounted T17 requests may enter the first timing release. Hold counted work for structural acceptance, storage review and a separately reviewed collector, selection and release. I17 remains independently held for its guard, calibration and brackets, budget, custody, receipt checks and release. No overlap. Original N1, BYTES and fillers remain held.
+
 810. **Air control (2026-12-17) • adopt the T17 and I17 storage rule and advance eligibility**
 
 ```pointer

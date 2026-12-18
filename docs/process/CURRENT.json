@@ -1,6 +1,6 @@
 {
   "armed": null,
-  "next_observable": "Immediate Air lead decision on T17 uncounted smoke release or refusal, and separate I17 readiness. Never arm on this item.",
+  "next_observable": "Air lead disposition for the Dec 18 morning T17 smoke band after controller review and host readiness, plus independent I17 guard status. No arm here.",
   "open_items": [
     {
       "expires_epoch_s": null,
@@ -449,11 +449,11 @@
   ],
   "owner": "research_lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "810",
+  "source_item": "811",
   "source_item_heading_date": "2026-12-17",
   "wait": {
     "deadline_epoch_s": 1797590100,
     "observable": "ruling_recorded",
-    "on_early_or_refused": "Preserve the refusal. Hold on agent load, competing work, unsafe host, missing evidence or invalid time. Return to Air lead."
+    "on_early_or_refused": "Keep the Pro idle. Preserve refusal evidence and reassess the next legal band with fresh checks. A deadline or a quiet census alone never grants a release."
   }
 }
