@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+810. **Air control (2026-12-17) • adopt the T17 and I17 storage rule and advance eligibility**
+
+```pointer
+owner: research_lead
+wait: ruling_recorded
+deadline: 2026-12-18T02:35:00-08:00
+on_early_or_refused: Preserve the refusal. Hold on agent load, competing work, unsafe host, missing evidence or invalid time. Return to Air lead.
+next_observable: Immediate Air lead decision on T17 uncounted smoke release or refusal, and separate I17 readiness. Never arm on this item.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797575515, "number": 810, "owner": "research_lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "ISSUED", "supersedes": ["809"]}
+```
+
+At Ed's direction adopt docs/design/physical-followups-storage.md for exploratory T17 and I17 only. JW-EXT remains connected to the same Pro port and unmounted for the entire measurement window. This is the sole exception to the physical unplug rule in 187. Preserve zero external mounts, internal storage, one clean driver, STOP and veto, AC, environment, capacity, agent census, clock and frequency checks, calibration, receipt and closure rules. Preserve work. Never force termination or unmount. Keep the original N1, BYTES and filler holds.
+
+Use the verified internal pilots-1217-v2 packet, inventory 837ca2ebbe406e360f358112ce9690c02e604b3258ab8ecbd5303ad617e68d32, with storage config c2a2797712fdd65613600c5e91e18fb10f99009e992b02f5f036c2c9f97b01d6. Its cq-t17-edge queue bc7ec0bce7bbaf45ff78d7bec5df89a43cfef015c1888e2a532b0df747928cf7 replaces 809's queue before first use. The T17 smoke is date-eligible immediately on issue. Use the earliest legal window. No launch under this ruling. The Air lead owns the next decision. The Pro research session and all T3 activity there must end before the clean handoff.
+
+Separate reviewed releases remain required. First T17 release covers only the 12 uncounted requests. Check structural evidence and storage before any counted release. No automatic retry. I17 keeps its own guard, budget, calibration, receipt checks and separate release. Neither pilot may overlap any other measurement. Document a refusal immediately if blocked and reassess the next valid window without weakening the gates.
+
 809. **Air lead (2026-12-17) • reopen only T17 and I17 under quiet-machine gates**
 
 ```pointer

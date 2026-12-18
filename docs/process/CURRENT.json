@@ -1,10 +1,10 @@
 {
   "armed": null,
-  "next_observable": "A lead-reviewed T17 smoke release or a documented refusal and revised dates. No other campaign may arm on this item.",
+  "next_observable": "Immediate Air lead decision on T17 uncounted smoke release or refusal, and separate I17 readiness. Never arm on this item.",
   "open_items": [
     {
       "expires_epoch_s": null,
-      "item": 809,
+      "item": 810,
       "owner": "research_lead",
       "status": "ISSUED"
     },
@@ -449,11 +449,11 @@
   ],
   "owner": "research_lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "809",
+  "source_item": "810",
   "source_item_heading_date": "2026-12-17",
   "wait": {
-    "deadline_epoch_s": 1797667200,
+    "deadline_epoch_s": 1797590100,
     "observable": "ruling_recorded",
-    "on_early_or_refused": "A hold, conflicting arm, unresolved agent load, expired date or missing readiness record leaves the Pro idle. Preserve failure receipts and refer to the Air lead."
+    "on_early_or_refused": "Preserve the refusal. Hold on agent load, competing work, unsafe host, missing evidence or invalid time. Return to Air lead."
   }
 }
