@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+814. **Air lead (2026-12-19) • T17 local handoff refused pending evidence, no pilot or calibration arm**
+
+```pointer
+owner: research_lead
+wait: ruling_recorded
+deadline: 2026-12-19T13:15:00-08:00
+on_early_or_refused: Record missing evidence and preserve the hold. No deadline, silence, fixture success or code merge authorizes a launch.
+next_observable: Air lead ruling after item 814 on T17 S0 service exclusion, local handoff and independent exit proof. Separate I17 and calibration rulings remain pending.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797671496, "number": 814, "owner": "research_lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "CLOSED", "supersedes": []}
+```
+
+Decision on item 813. Refuse the present T17 S0 handoff. The required independent reviews, service exclusion and recovery proof are incomplete. Independent synthetic review reproduced service activity after an indeterminate permission check. Require refusal for the rest of that activation and evidence covering every service action. A runner receipt alone cannot establish the process exits. A live local owner, an independent witness of transfer and actual exits, continuous exclusion through safe recovery and a clean local handoff remain necessary. Keep the pinned launch bytes and every timing, clock, power, isolation, veto, custody and storage guard. No model bridge may launch a measurement. Tailscale stays enabled. No SSH or agents inside a fence. An unverified or partial close cannot clear the span.
+
+This is a closed hold with no reservation, job, measurement, energy access or retry. No attempt spent. Items 810 and 813 stand. Only the separately released twelve uncounted T17 engineering requests on 25G429 can come first on the timing track. No counted span before independent smoke acceptance. The December 24 queue expiry stands.
+
+I17 and calibration remain closed. Synthetic tests also identified legacy calibration entry points that still need an early build check. Keep prior histories and all branches intact. Review the proposed fresh registration for three separate dates of twelve assignments without replacements, all five history references, blind stops, issuance and a separate storage decision. No existing generation or pilot storage exception transfers. I17 still needs its own build decision, applicable calibration, NEG8, full-session guard, budget and release. Keep all assigned losses and retries. No change to a threshold or failure limit here.
+
 813. **Air lead (2026-12-18) • T17 S0 only on 25G429, no arm or calibration transfer**
 
 ```pointer
