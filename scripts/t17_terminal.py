@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from fractions import Fraction
 import hashlib
 import json
 import math
@@ -44,6 +45,7 @@ COMMON = (*BINDINGS, "t0", "armed_at", "receipt_mtime", "checked_at", "output",
           "pin", "kit_sha256", "schedule_sha256", "sha256")
 # This packet's entire eligibility interval is in Pacific standard time.
 PST = timezone(timedelta(hours=-8))
+NS = 10**9
 FIRST = datetime(2026, 12, 17, tzinfo=PST).timestamp()
 EXPIRES = datetime(2026, 12, 24, 11, tzinfo=PST).timestamp()
 
@@ -183,8 +185,9 @@ def _witness(ctx):
     w = ctx["witness"]
     exact(ctx["sampler_sha256"], SAMPLER)
     bound = {key: ctx[key] for key in BINDINGS}
-    close = real(w["close_at"])
-    require(ctx["receipt_mtime"] <= close <= ctx["checked_at"])
+    close = integer(w["close_at_ns"])
+    require(0 < close < 2**63)
+    require(ctx["receipt_mtime"] * NS <= close <= ctx["checked_at"] * NS)
     hashes = w["feed_digests"]
     keys(hashes, METER_FILES)
     for value in hashes.values():
@@ -193,7 +196,7 @@ def _witness(ctx):
     python, _, script, _, _ = argv
     require(absolute(python).name == "python")
     require(absolute(script).parts[-2:] == ("scripts", "km003c_monitor.py"))
-    exact(w, dict(bound, sampler_sha256=SAMPLER, close_at=close, model="Mac15,9", product="26.7.4", build="25G429",
+    exact(w, dict(bound, sampler_sha256=SAMPLER, close_at_ns=close, model="Mac15,9", product="26.7.4", build="25G429",
                   wrapper_exit=0, runner_exit=0, ac_powermode=0, frequency_word=0,
                   service_gone=True, fence_gone=True, spotlight_restored=True, groups_empty=True,
                   no_power_debt=True, boot_stable=True, clocks_ok=True, handoff_ok=True,
@@ -773,7 +776,8 @@ def clean(ctx, read) -> bool:
         docs = records(ctx, read, FILES)
         receipt = docs[RECEIPT]
         steps = receipt_steps(ctx, receipt, specs, docs[STAGES])
-        require(receipt["ended"]["epoch_s"] <= ctx["witness"]["close_at"])
+        end_ns = Fraction(str(receipt["ended"]["epoch_s"])) * NS
+        require(end_ns <= ctx["witness"]["close_at_ns"])
         plan = _plan(receipt["started"]["epoch_s"], specs)
         exact(docs[PLAN], plan)
         _environment(docs[ENV], steps["environment_preflight"], ctx["sha256"][ENV])
