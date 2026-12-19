@@ -27,10 +27,11 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
+from typing import Any, BinaryIO, Callable, Iterable, Mapping, Protocol, Sequence
 from xml.parsers.expat import ExpatError
 
 
@@ -302,6 +303,14 @@ class RealProcessTable:
 class Storage:
     """Filesystem seam and the single guarded writer for watchdog custody."""
 
+    _RESERVED_INTERLOCK_NAMES = frozenset({
+        "watchdog.lock",
+        "quiet-owner.log",
+        "t17-s0-a1.admit",
+        "t17-s0-a1.evaluate",
+        "t17-s0-a1.intent",
+    })
+
     def __init__(self, root: Path, *, dry_run: bool = False) -> None:
         self.permit: quiet_interlock.ServicePermit | None = None
         self.requested_root = root
@@ -309,18 +318,374 @@ class Storage:
         self.dry_run = dry_run
         self.would_write: list[str] = []
 
-    def _write_path(self, path: Path, *, abandonment: NightPlan | None = None) -> Path:
-        resolved = path.expanduser().resolve(strict=False)
+    def _is_deployed(self) -> bool:
+        return self.permit is not None or _requires_interlock(self.root)
+
+    @classmethod
+    def _is_reserved_interlock_name(cls, name: str) -> bool:
+        folded = unicodedata.normalize("NFC", name).casefold()
+        if folded in cls._RESERVED_INTERLOCK_NAMES:
+            return True
+        if folded.startswith("quiet-") and folded.endswith(".commit"):
+            return True
+        if folded.startswith("t17-s0-a1."):
+            return True
+        dynamic = (
+            quiet_interlock._LOCK,
+            quiet_interlock._PEER,
+            *(f"quiet-{stage}.commit" for stage in quiet_interlock._STAGES),
+            *getattr(quiet_interlock, "_LEGACY", ()),
+        )
+        return any(folded == unicodedata.normalize("NFC", item).casefold() for item in dynamic)
+
+    @staticmethod
+    def _fd_canonical_path(descriptor: int) -> str | None:
+        getpath = getattr(fcntl, "F_GETPATH", None)
+        if getpath is None:
+            return None
+        raw = fcntl.fcntl(descriptor, getpath, b"\0" * 1024)
+        return os.fsdecode(raw.split(b"\0", 1)[0])
+
+    @staticmethod
+    def _is_syntactic_canonical(path: Path) -> bool:
+        text = str(path)
+        return (
+            path.is_absolute()
+            and path.anchor == "/"
+            and ".." not in path.parts
+            and "." not in path.parts
+            and "\\" not in text
+            and "\x00" not in text
+            and text == path.as_posix()
+        )
+
+    def _write_path(
+        self,
+        path: Path,
+        *,
+        abandonment: NightPlan | None = None,
+        allow_root: bool = False,
+    ) -> Path:
+        if not isinstance(path, Path):
+            raise RuntimeError("refusing write outside custody root: invalid path")
+        deployed = self._is_deployed()
+        candidate = path
+        if not deployed and not candidate.is_absolute():
+            candidate = candidate.expanduser()
+        if not deployed and self.requested_root != self.root:
+            try:
+                rel = candidate.relative_to(self.requested_root)
+            except ValueError:
+                pass
+            else:
+                candidate = self.root / rel
+        if not self._is_syntactic_canonical(candidate):
+            if abandonment is not None:
+                raise RuntimeError("invalid plan abandonment path")
+            raise RuntimeError(f"refusing write outside custody root: {path}")
         if abandonment is not None:
             # The sole sibling write. It stays on this service's permit.
             custody = Path(abandonment.custody_root)
-            if (custody.parent != self.root.parent or custody == self.root
-                    or resolved != path or path != _night_dir(abandonment) / LAUNCH_ABANDONED_NAME):
+            expected = _night_dir(abandonment) / LAUNCH_ABANDONED_NAME
+            if (
+                not self._is_syntactic_canonical(custody)
+                or custody.parent != self.root.parent
+                or custody == self.root
+                or candidate != expected
+            ):
                 raise RuntimeError("invalid plan abandonment path")
-        elif resolved != self.root and self.root not in resolved.parents:
-            raise RuntimeError(f"refusing write outside custody root: {resolved}")
+        else:
+            try:
+                relative = candidate.relative_to(self.root)
+            except ValueError:
+                raise RuntimeError(f"refusing write outside custody root: {candidate}") from None
+            if relative == Path("."):
+                if not allow_root:
+                    raise RuntimeError(f"refusing write outside custody root: {candidate}")
+            elif deployed and (
+                self._is_reserved_interlock_name(relative.parts[0])
+                or self._is_reserved_interlock_name(candidate.name)
+            ):
+                raise RuntimeError(f"refusing write outside custody root: {candidate}")
         _require_service(self)
-        return resolved
+        return candidate
+
+    def _open_dir_nofollow(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        create_from: Path | None = None,
+        deployed: bool,
+    ) -> int:
+        if not self._is_syntactic_canonical(target) or not target.name:
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        search = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+        current = os.open("/", os.O_DIRECTORY | os.O_NOFOLLOW | search)
+        scope.callback(os.close, current)
+        create_depth = len(create_from.parts) if create_from is not None else None
+        parts = target.parts[1:]
+        for index, part in enumerate(parts):
+            depth = index + 2
+            is_last = index == len(parts) - 1
+            at_or_below_create = create_depth is not None and depth >= create_depth
+            want_rdonly = is_last or (deployed and at_or_below_create)
+            flags = os.O_DIRECTORY | os.O_NOFOLLOW | (os.O_RDONLY if want_rdonly else search)
+            try:
+                nxt = os.open(part, flags, dir_fd=current)
+            except FileNotFoundError:
+                if create_depth is None or depth <= create_depth:
+                    raise
+                _require_service(self)
+                try:
+                    os.mkdir(part, 0o700, dir_fd=current)
+                except FileExistsError:
+                    pass
+                if deployed or want_rdonly:
+                    self._fsync_dir_fd(current)
+                nxt = os.open(part, flags, dir_fd=current)
+            scope.callback(os.close, nxt)
+            current = nxt
+        info = os.fstat(current)
+        if not stat.S_ISDIR(info.st_mode) or (deployed and info.st_uid != os.geteuid()):
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        if deployed:
+            canonical = self._fd_canonical_path(current)
+            if canonical is not None and canonical != str(target):
+                raise RuntimeError(f"refusing write outside custody root: {target}")
+        return current
+
+    def _open_existing_dir_nofollow(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        allow_missing_below: Path,
+        deployed: bool,
+    ) -> int | None:
+        if not self._is_syntactic_canonical(target) or not target.name:
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        search = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+        current = os.open("/", os.O_DIRECTORY | os.O_NOFOLLOW | search)
+        scope.callback(os.close, current)
+        missing_depth = len(allow_missing_below.parts)
+        parts = target.parts[1:]
+        for index, part in enumerate(parts):
+            depth = index + 2
+            is_last = index == len(parts) - 1
+            flags = os.O_DIRECTORY | os.O_NOFOLLOW | (os.O_RDONLY if is_last else search)
+            try:
+                nxt = os.open(part, flags, dir_fd=current)
+            except FileNotFoundError:
+                if depth > missing_depth:
+                    return None
+                raise
+            scope.callback(os.close, nxt)
+            current = nxt
+        info = os.fstat(current)
+        if not stat.S_ISDIR(info.st_mode) or (deployed and info.st_uid != os.geteuid()):
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        if deployed:
+            canonical = self._fd_canonical_path(current)
+            if canonical is not None and canonical != str(target):
+                raise RuntimeError(f"refusing write outside custody root: {target}")
+        return current
+
+    def _interlock_inodes(self, scope: contextlib.ExitStack) -> set[tuple[int, int]]:
+        inodes: set[tuple[int, int]] = set()
+        root_fd = self._open_dir_nofollow(scope, self.root, deployed=True)
+        for name in os.listdir(root_fd):
+            if not self._is_reserved_interlock_name(name):
+                continue
+            try:
+                st = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            inodes.add((st.st_dev, st.st_ino))
+        return inodes
+
+    def _verify_abandonment_custody(
+        self, scope: contextlib.ExitStack, custody: Path, *, deployed: bool
+    ) -> None:
+        root_parent_fd = self._open_dir_nofollow(scope, self.root.parent, deployed=deployed)
+        custody_parent_fd = self._open_dir_nofollow(scope, custody.parent, deployed=deployed)
+        custody_fd = self._open_dir_nofollow(scope, custody, deployed=deployed)
+        if not os.path.samestat(os.fstat(root_parent_fd), os.fstat(custody_parent_fd)):
+            raise RuntimeError("invalid plan abandonment path")
+        root_fd = (
+            self._open_dir_nofollow(scope, self.root, deployed=True)
+            if deployed
+            else self._open_existing_dir_nofollow(
+                scope, self.root, allow_missing_below=Path("/"), deployed=False
+            )
+        )
+        if root_fd is not None and os.path.samestat(os.fstat(custody_fd), os.fstat(root_fd)):
+            raise RuntimeError("invalid plan abandonment path")
+
+    def _open_parent_dir(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        abandonment: NightPlan | None = None,
+    ) -> tuple[int, set[tuple[int, int]]]:
+        deployed = self._is_deployed()
+        inodes = self._interlock_inodes(scope) if deployed else set()
+        if abandonment is not None:
+            custody = Path(abandonment.custody_root)
+            self._verify_abandonment_custody(scope, custody, deployed=deployed)
+            parent_fd = self._open_dir_nofollow(
+                scope, target.parent, create_from=custody, deployed=deployed
+            )
+            return parent_fd, inodes
+        create_from = self.root if deployed else Path("/")
+        parent_fd = self._open_dir_nofollow(
+            scope, target.parent, create_from=create_from, deployed=deployed
+        )
+        return parent_fd, inodes
+
+    def _open_existing_parent_dir(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        abandonment: NightPlan | None = None,
+    ) -> tuple[int | None, set[tuple[int, int]]]:
+        deployed = self._is_deployed()
+        inodes = self._interlock_inodes(scope) if deployed else set()
+        if abandonment is not None:
+            custody = Path(abandonment.custody_root)
+            self._verify_abandonment_custody(scope, custody, deployed=deployed)
+            parent_fd = self._open_existing_dir_nofollow(
+                scope, target.parent, allow_missing_below=custody, deployed=deployed
+            )
+            return parent_fd, inodes
+        allow_missing = self.root if deployed else Path("/")
+        parent_fd = self._open_existing_dir_nofollow(
+            scope, target.parent, allow_missing_below=allow_missing, deployed=deployed
+        )
+        return parent_fd, inodes
+
+    def _check_existing_leaf(
+        self,
+        parent_fd: int,
+        leaf: str,
+        parent_st: os.stat_result,
+        *,
+        deployed: bool,
+        allow_existing: bool,
+        interlock_inodes: set[tuple[int, int]],
+    ) -> bool:
+        try:
+            st = os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        if not allow_existing:
+            raise FileExistsError(leaf)
+        if (
+            not stat.S_ISREG(st.st_mode)
+            or st.st_nlink != 1
+            or st.st_dev != parent_st.st_dev
+            or (deployed and st.st_uid != os.geteuid())
+            or (st.st_dev, st.st_ino) in interlock_inodes
+            or (deployed and leaf not in os.listdir(parent_fd))
+        ):
+            raise RuntimeError(f"refusing write outside custody root: {leaf}")
+        return True
+
+    def _open_verified(
+        self,
+        parent_fd: int,
+        leaf: str,
+        expected_path: Path,
+        parent_st: os.stat_result,
+        flags: int,
+        *,
+        deployed: bool,
+        interlock_inodes: set[tuple[int, int]],
+    ) -> int:
+        _require_service(self)
+        descriptor = os.open(
+            leaf, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=parent_fd
+        )
+        with contextlib.ExitStack() as close_on_fail:
+            close_on_fail.callback(os.close, descriptor)
+            fst = os.fstat(descriptor)
+            lst = os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+            canonical = self._fd_canonical_path(descriptor) if deployed else None
+            if (
+                not stat.S_ISREG(fst.st_mode)
+                or fst.st_nlink != 1
+                or fst.st_dev != parent_st.st_dev
+                or not os.path.samestat(fst, lst)
+                or (deployed and fst.st_uid != os.geteuid())
+                or (fst.st_dev, fst.st_ino) in interlock_inodes
+                or (canonical is not None and canonical != str(expected_path))
+            ):
+                raise RuntimeError(f"refusing write outside custody root: {expected_path}")
+            close_on_fail.pop_all()
+        return descriptor
+
+    def validate_write_path(
+        self,
+        path: Path,
+        *,
+        abandonment: NightPlan | None = None,
+        allow_existing: bool = True,
+    ) -> Path:
+        """Validate a destination path (including launch logs) without mutating disk."""
+        target = self._write_path(path, abandonment=abandonment)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_existing_parent_dir(
+                scope, target, abandonment=abandonment
+            )
+            if parent_fd is not None:
+                self._check_existing_leaf(
+                    parent_fd,
+                    target.name,
+                    os.fstat(parent_fd),
+                    deployed=deployed,
+                    allow_existing=allow_existing,
+                    interlock_inodes=inodes,
+                )
+        _require_service(self)
+        return target
+
+    def open_append_file(self, path: Path) -> BinaryIO:
+        """Safely open an unbuffered append-only log file inside validated custody."""
+        target = self._write_path(path)
+        if self.dry_run:
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target)
+            parent_st = os.fstat(parent_fd)
+            existed = self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            descriptor = self._open_verified(
+                parent_fd,
+                target.name,
+                target,
+                parent_st,
+                os.O_APPEND | os.O_CREAT | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            with contextlib.ExitStack() as close_on_fail:
+                close_on_fail.callback(os.close, descriptor)
+                if not existed:
+                    self._fsync_dir_fd(parent_fd)
+                _require_service(self)
+                handle = os.fdopen(descriptor, "ab", buffering=0)
+                close_on_fail.pop_all()
+                return handle
 
     def exists(self, path: Path) -> bool:
         return path.exists() or path.is_symlink()
@@ -344,11 +709,14 @@ class Storage:
         return sorted(self.root.parent.glob("*/night_plan.json"))
 
     def mkdir(self, path: Path) -> None:
-        path = self._write_path(path)
+        target = self._write_path(path, allow_root=True)
         if self.dry_run:
-            self.would_write.append(f"mkdir {path}")
+            self.would_write.append(f"mkdir {target}")
             return
-        path.mkdir(parents=True, exist_ok=True)
+        deployed = self._is_deployed()
+        create_from = self.root if deployed else Path("/")
+        with contextlib.ExitStack() as scope:
+            self._open_dir_nofollow(scope, target, create_from=create_from, deployed=deployed)
 
     def atomic_json(self, path: Path, value: Mapping[str, Any]) -> None:
         data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
@@ -369,58 +737,144 @@ class Storage:
             os.close(descriptor)
 
     def atomic_bytes(self, path: Path, data: bytes) -> None:
-        path = self._write_path(path)
+        target = self._write_path(path)
         if self.dry_run:
-            self.would_write.append(f"atomic_write {path} ({len(data)} bytes)")
+            self.would_write.append(f"atomic_write {target} ({len(data)} bytes)")
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
-        _require_service(self)
-        descriptor = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        self._write_and_close(descriptor, data)
-        _require_service(self)
-        os.replace(temporary, path)
-        self._fsync_dir(path.parent)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target)
+            parent_st = os.fstat(parent_fd)
+            self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            tmp_name = f".{target.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
+            descriptor = self._open_verified(
+                parent_fd,
+                tmp_name,
+                target.with_name(tmp_name),
+                parent_st,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            self._write_and_close(descriptor, data)
+            self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            _require_service(self)
+            os.replace(tmp_name, target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            self._fsync_dir_fd(parent_fd)
 
     def exclusive_json(self, path: Path, value: Mapping[str, Any],
                        *, abandonment: NightPlan | None = None) -> None:
         data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
-        path = self._write_path(path, abandonment=abandonment)
+        target = self._write_path(path, abandonment=abandonment)
         if self.dry_run:
-            self.would_write.append(f"exclusive_write {path} ({len(data)} bytes)")
+            self.would_write.append(f"exclusive_write {target} ({len(data)} bytes)")
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _require_service(self)
-        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        self._write_and_close(descriptor, data)
-        self._fsync_dir(path.parent)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target, abandonment=abandonment)
+            parent_st = os.fstat(parent_fd)
+            self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=False,
+                interlock_inodes=inodes,
+            )
+            descriptor = self._open_verified(
+                parent_fd,
+                target.name,
+                target,
+                parent_st,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            self._write_and_close(descriptor, data)
+            self._fsync_dir_fd(parent_fd)
 
     def append_jsonl(self, path: Path, value: Mapping[str, Any]) -> None:
         data = (json.dumps(value, sort_keys=True) + "\n").encode("utf-8")
-        path = self._write_path(path)
+        target = self._write_path(path)
         if self.dry_run:
-            self.would_write.append(f"append {path} ({len(data)} bytes)")
+            self.would_write.append(f"append {target} ({len(data)} bytes)")
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _require_service(self)
-        descriptor = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
-        self._write_and_close(descriptor, data)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target)
+            parent_st = os.fstat(parent_fd)
+            existed = self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            descriptor = self._open_verified(
+                parent_fd,
+                target.name,
+                target,
+                parent_st,
+                os.O_APPEND | os.O_CREAT | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            self._write_and_close(descriptor, data)
+            if not existed:
+                self._fsync_dir_fd(parent_fd)
 
     def unlink(self, path: Path) -> None:
-        path = self._write_path(path)
+        target = self._write_path(path)
         if self.dry_run:
-            self.would_write.append(f"unlink {path}")
+            self.would_write.append(f"unlink {target}")
             return
-        path.unlink(missing_ok=True)
-        self._fsync_dir(path.parent)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_existing_parent_dir(scope, target)
+            if parent_fd is None:
+                return
+            parent_st = os.fstat(parent_fd)
+            existed = self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            if not existed:
+                return
+            _require_service(self)
+            try:
+                os.unlink(target.name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                return
+            self._fsync_dir_fd(parent_fd)
 
-    @staticmethod
-    def _fsync_dir(path: Path) -> None:
-        descriptor = os.open(path, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+    def _fsync_dir_fd(self, descriptor: int) -> None:
+        _require_service(self)
+        os.fsync(descriptor)
+
+    def _fsync_dir(self, path: Path) -> None:
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            descriptor = self._open_dir_nofollow(scope, path, deployed=deployed)
+            self._fsync_dir_fd(descriptor)
 
 
 def _probe_runner(argv: tuple[str, ...], *, storage: Storage | None = None) -> ProbeResult:
@@ -527,15 +981,15 @@ def remote_stop_probe(*, probe_allowed: Callable[[], bool] | None = None,
 
 def real_spawn(argv: Sequence[str], cwd: Path, stdout_path: Path, stderr_path: Path,
                *, storage: Storage | None = None) -> Child:
-    # These are three separate effects. Closing descriptors on loss is mandatory.
-    _require_service(storage)
-    if storage is not None:
-        stdout_path = storage._write_path(stdout_path)
-    with stdout_path.open("ab", buffering=0) as stdout_handle:
+    # These are three separate effects. Close earlier logs on any loss.
+    def open_log(path: Path) -> BinaryIO:
         _require_service(storage)
         if storage is not None:
-            stderr_path = storage._write_path(stderr_path)
-        with stderr_path.open("ab", buffering=0) as stderr_handle:
+            return storage.open_append_file(path)
+        return path.open("ab", buffering=0)
+
+    with open_log(stdout_path) as stdout_handle:
+        with open_log(stderr_path) as stderr_handle:
             command = list(argv)
             _require_service(storage)
             return subprocess.Popen(
