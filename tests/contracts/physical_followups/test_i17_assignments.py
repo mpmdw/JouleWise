@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from joulewise.adapters.powermetrics import PowermetricsTelemetryAdapter
 from joulewise.schemas import BenchmarkConfig
@@ -105,6 +106,9 @@ class PacketTests(unittest.TestCase):
         self.assertIs(type(items), tuple)
         self.assertEqual(len(items), 64)
         self.assertEqual(len({item[6] for item in items}), 64)
+        # Only exercise the stateless timing methods. The normal adapter
+        # constructor would read system metadata on this machine.
+        adapter = object.__new__(PowermetricsTelemetryAdapter)
         for session in range(1, 5):
             folder = f"idle/s{session}"
             with tempfile.TemporaryDirectory() as tmp:
@@ -126,7 +130,7 @@ class PacketTests(unittest.TestCase):
                     self.assertEqual(path.name, entry.config)
                     cfg = BenchmarkConfig.from_mapping(json.loads(path.read_bytes()))
                     self.assertFalse(cfg.config_warnings)
-                    count = PowermetricsTelemetryAdapter(None)._idle_count(cfg)
+                    count = adapter._idle_count(cfg)
                     block = (index - 1) // 4 + 1
                     pos = (index - 1) % 4 + 1
                     self.assertEqual((block, pos), (entry.block_index, entry.position_in_block))
@@ -144,8 +148,13 @@ class PacketTests(unittest.TestCase):
             self.reject(missing)
             self.reject({**missing, "./" + key: raw})
             self.reject({**self.files, key: raw + b"\n"})
+            if raw.endswith(b"\n"):
+                self.reject({**self.files, key: raw[:-1]})
+                self.reject({**self.files, key: raw[:-1] + b"\r\n"})
         self.reject({**self.files, "new": b""})
-        self.reject({**self.files, "idle/s2/../s1/order_manifest.json": b""})
+        alias = self.files.copy()
+        alias["idle/s2/../s1/order_manifest.json"] = alias.pop("idle/s1/order_manifest.json")
+        self.reject(alias)
 
     def test_no_coordinated_substitution(self):
         plan = json.loads(self.files[PLAN])
@@ -195,3 +204,48 @@ class PacketTests(unittest.TestCase):
             packet = self.files.copy()
             packet[key] = packet.pop(PLAN)
             self.reject(packet)
+
+    def test_never_compare_unvalidated_keys_on_sparse_input(self):
+        class Unknown:
+            ready = False
+
+            def __hash__(self):
+                return 1
+
+            def __eq__(self, other):
+                if self.ready:
+                    raise AssertionError("comparison before type check")
+                return self is other
+
+        packet = {str(i): b"" for i in range(168)}
+        left, right = Unknown(), Unknown()
+        packet[left] = packet[right] = b""
+        for i in range(100):
+            del packet[str(i)]
+        left.ready = right.ready = True
+        self.assertEqual(len(packet), 70)
+        self.reject(packet)
+
+    def test_counts_and_bounds_precede_hashing(self):
+        key = "idle/s4/order_manifest.json"
+        remainder = self.files.copy()
+        body = remainder.pop(key)
+        with patch("joulewise.i17_assignments.sha256", side_effect=AssertionError("early hash")):
+            self.reject(remainder)
+            self.reject({**self.files, "extra": body})
+            self.reject({**remainder, "a" * 129: body})
+            self.reject({**self.files, key: b" " * 32769})
+            self.reject({**self.files, key: bytearray(body)})
+
+    def test_both_pins_precede_parsing(self):
+        with patch("joulewise.i17_assignments.json.loads", side_effect=AssertionError("early parse")):
+            for key in PLAN, POLICY:
+                self.reject({**self.files, key: self.files[key] + b" "})
+
+    def test_refusal_suppresses_callers_active_exception(self):
+        try:
+            raise RuntimeError("private prior failure")
+        except RuntimeError:
+            with self.assertRaisesRegex(ValueError, "^i17_packet$") as raised:
+                check_packet({})
+        self.assertTrue(raised.exception.__suppress_context__)
