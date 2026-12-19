@@ -1,4 +1,4 @@
-"""The legacy window harvest stays closed to 25G429 (#1066 v3 R1, replay row 15).
+"""The legacy window harvest stays closed to 25G429 (#1066 v4, replay row 15).
 
 Synthetic and offline. The ledger loader, the frozen battery replay, the cap
 harness, the member reader, the custody hasher and the count rule are in-memory
@@ -7,6 +7,10 @@ file lives in a private temporary directory.
 
 The first source inventory is custody stewardship and stays ungated. A refusal
 must come after it and before any interpretation, on the one loaded snapshot.
+
+The supplied registration is an explicit target. Its build and sampler pins are
+judged once, on the authenticated bytes, before the ledger is loaded. The
+issuer's real registration helper enforces the build and sampler checks.
 """
 
 from __future__ import annotations
@@ -38,6 +42,13 @@ EARLIER = "synthetic-night-a"    # an earlier terminal window in the same ledger
 SLOTS = ("derivation-01", "derivation-02")
 SAMPLER = "raw/powermetrics.plist"
 LENGTHS_MS = (999, 100, 120, 140)
+SAMPLER_PIN = "5" * 64
+
+
+def pins(*builds, samplers=(SAMPLER_PIN,)):
+    """Registration prose pins in the form the existing parser reads."""
+    return "".join(f"os_build: {build}\n" for build in builds) + "".join(
+        f"/usr/bin/powermetrics sha256 in force is {value}\n" for value in samplers)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -107,7 +118,8 @@ class HarvestBuildGate(unittest.TestCase):
     def registration(self, *, revision6):
         self.revision6 = revision6
         self.prereg = self.base / "registration.md"
-        self.prereg.write_text("# Revision 6 (synthetic)\n" if revision6 else "# Revision 5 (synthetic)\n")
+        self.write_registration(
+            ("# Revision 6 (synthetic)\n" if revision6 else "# Revision 5 (synthetic)\n") + pins(OLD))
         # A Revision 6 plan names the registration the harvest is given; a
         # Revision 5 plan names a synthetic record that carries no count rule.
         pointer = self.base / "plan-registration.json"
@@ -118,6 +130,13 @@ class HarvestBuildGate(unittest.TestCase):
             plan=self.night / "night_plan.json", custody=self.archive, preregistration=self.prereg,
             preregistration_sha256=harvest.digest(self.prereg.read_bytes()), session_ids=None,
             prior_harvest_record=[])
+
+    def write_registration(self, text):
+        """Replace the registration the harvest is given and re-pin its digest."""
+        raw = text if isinstance(text, bytes) else text.encode()
+        self.prereg.write_bytes(raw)
+        if hasattr(self, "args"):
+            self.args.preregistration_sha256 = harvest.digest(raw)
 
     def window(self, name=NIGHT, *, build=OLD, builds=None, sequence=1):
         """Add one finalized derivation window with two synthetic captures."""
@@ -152,6 +171,8 @@ class HarvestBuildGate(unittest.TestCase):
 
     def install_stand_ins(self):
         issuer = harvest.issuer
+        self.target = self.enterContext(patch.object(
+            issuer, "legacy_registration_target", wraps=issuer.legacy_registration_target))
         self.load = self.enterContext(patch.object(
             harvest, "load_calibration_ledger_snapshot", side_effect=lambda *a, **k: self.snapshot))
         self.replay = self.enterContext(patch.object(
@@ -191,15 +212,24 @@ class HarvestBuildGate(unittest.TestCase):
                      for name in ("revision_six_sessions", "revision_six_records",
                                   "revision_six_count_replay")]
         self.inventory = self.enterContext(patch.object(harvest, "inventory", wraps=harvest.inventory))
-        read_bytes = Path.read_bytes
+        read_bytes, read_text = Path.read_bytes, Path.read_text
         reads, runs = self.evidence_reads, self.runs
+        self.registration_reads = []
 
         def counted(path):
             if runs in path.parents:
                 reads[path] = reads.get(path, 0) + 1
+            if path == self.prereg:
+                self.registration_reads.append("bytes")
             return read_bytes(path)
 
+        def counted_text(path, *args, **options):
+            if path == self.prereg:
+                self.registration_reads.append("text")
+            return read_text(path, *args, **options)
+
         self.enterContext(patch.object(Path, "read_bytes", counted))
+        self.enterContext(patch.object(Path, "read_text", counted_text))
 
     def runner(self, argv, **options):
         self.calls.append(list(argv))
@@ -226,6 +256,7 @@ class HarvestBuildGate(unittest.TestCase):
         self.assertEqual(str(caught.exception), REFUSAL)
         self.assertEqual(set(self.interpretation().values()), {0}, self.interpretation())
         self.assertEqual(self.load.call_count, 1, "one snapshot, loaded once")
+        self.assertEqual(self.target.call_count, 1, "the registration target is judged once")
         self.assertEqual(self.inventory.call_count, 2, "only the first inventory of both roots")
         self.assertEqual(set(self.evidence_reads.values()), {1},
                          "each evidence file is hashed once by the inventory and never read again")
@@ -284,6 +315,7 @@ class HarvestBuildGate(unittest.TestCase):
             with self.subTest(ids=ids):
                 self.calls.clear()
                 self.load.reset_mock()
+                self.target.reset_mock()
                 self.args.session_ids = ids
                 self.assert_closed()
 
@@ -312,6 +344,123 @@ class HarvestBuildGate(unittest.TestCase):
             self.run_harvest()
         snapshot_after = {path: path.read_bytes() for path in sorted(self.base.rglob("*")) if path.is_file()}
         self.assertEqual(snapshot_before, snapshot_after)
+
+    # ---- the supplied registration is an explicit target ----
+
+    REFUSED_REGISTRATIONS = (
+        ("restricted build", pins(NEW)),
+        ("restricted build, lower case", pins("25g429")),
+        ("no build pin", pins()),
+        ("two build pins", pins(OLD, NEW)),
+        ("two old-looking build pins", pins(OLD, "25G84")),
+        ("no sampler pin", pins(OLD, samplers=())),
+        ("two sampler pins", pins(OLD, samplers=(SAMPLER_PIN, "6" * 64))),
+        ("empty", ""),
+        ("not UTF-8", b"\xff\xfe" + pins(OLD).encode()),
+    )
+
+    def assert_registration_closed(self):
+        """Fixed refusal after the stewardship inventory, with the ledger never loaded."""
+        self.evidence_reads.clear()
+        self.inventory.reset_mock()
+        with self.assertRaises(harvest.HarvestRefusal) as caught:
+            self.run_harvest()
+        self.assertEqual(str(caught.exception), REFUSAL)
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__, "the helper's own text is not chained")
+        self.assertEqual(set(self.interpretation().values()), {0}, self.interpretation())
+        self.assertEqual(self.load.call_count, 0, "refused before the ledger is loaded")
+        self.assertEqual(self.inventory.call_count, 2, "only the first inventory of both roots")
+        self.assertEqual(set(self.evidence_reads.values()), {1})
+        self.assertEqual([call[0] for call in self.calls], ["git"], "no uninstall")
+        self.assertFalse(self.archive.exists())
+        self.assertFalse(self.archive.with_name("archive.harvest-lock").exists())
+
+    def test_registration_naming_or_hiding_the_build_refuses_before_the_ledger(self):
+        for label, text in self.REFUSED_REGISTRATIONS:
+            for revision6 in (False, True):
+                with self.subTest(case=label, revision6=revision6):
+                    self.reset()
+                    self.registration(revision6=revision6)
+                    self.window()
+                    head = b"# Revision 6 (synthetic)\n" if revision6 else b"# Revision 5 (synthetic)\n"
+                    self.write_registration(head + (text if isinstance(text, bytes) else text.encode()))
+                    self.assert_registration_closed()
+
+    def test_revision_six_declaration_disagreeing_with_the_prose_refuses(self):
+        self.registration(revision6=True)
+        self.window()
+        for label, declared in (("restricted", NEW), ("other", "25G84")):
+            with self.subTest(declared=label):
+                self.reset()
+                self.window()
+                self.declaration.return_value = {"identity_epoch": epoch(declared)}
+                self.assert_registration_closed()
+
+    def test_registration_refusal_keeps_no_trace_of_the_helper_text(self):
+        self.window()
+        self.target.side_effect = harvest.issuer.PrepareRefusal(f"synthetic detail {self.base} {NIGHT}")
+        with self.assertRaises(harvest.HarvestRefusal) as caught:
+            self.run_harvest()
+        self.assertEqual((str(caught.exception), caught.exception.args), (REFUSAL, (REFUSAL,)))
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertEqual((self.load.call_count, set(self.interpretation().values())), (0, {0}))
+
+    def test_cli_prints_only_the_fixed_refusal_for_a_refused_registration(self):
+        self.window()
+        self.write_registration("# Revision 5 (synthetic)\n" + pins(OLD, NEW))
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = harvest.main(
+                ["--plan", str(self.args.plan), "--custody", str(self.archive),
+                 "--preregistration", str(self.prereg),
+                 "--preregistration-sha256", self.args.preregistration_sha256],
+                runner=self.runner, census=lambda **_: Census(), now=lambda: 10000)
+        self.assertEqual((code, out.getvalue(), err.getvalue()), (3, "", f"REFUSED: {REFUSAL}\n"))
+        self.assertEqual((self.load.call_count, set(self.interpretation().values())), (0, {0}))
+        self.assertFalse(self.archive.exists())
+
+    def test_unauthenticated_registration_keeps_its_own_refusal_and_is_not_judged(self):
+        self.window()
+        self.args.preregistration_sha256 = "0" * 64
+        with self.assertRaisesRegex(harvest.HarvestRefusal, "pre-registration authentication failed"):
+            self.run_harvest()
+        self.assertEqual((self.target.call_count, self.load.call_count), (0, 0))
+
+    def test_registration_is_read_once_and_the_authenticated_text_is_what_is_judged(self):
+        for revision6 in (False, True):
+            with self.subTest(revision6=revision6):
+                self.reset()
+                self.registration(revision6=revision6)
+                self.window(build=NEW)      # stops at the ledger gate, after the registration steps
+                self.registration_reads.clear()
+                self.declaration.reset_mock()
+                self.assert_closed()
+                # One read is authenticated, decoded and judged. A Revision 6 plan
+                # also names this file, and its pointer digest check reads it again.
+                self.assertEqual(self.registration_reads, ["bytes"] * (2 if revision6 else 1))
+                text = self.prereg.read_bytes().decode()
+                self.assertEqual(self.target.call_args.args, (text,))
+                self.assertEqual(harvest.digest(text.encode()), self.args.preregistration_sha256)
+                if revision6:
+                    self.assertEqual({call.args for call in self.declaration.call_args_list}, {(text,)})
+
+    def test_real_registration_helper_contract(self):
+        issuer = harvest.issuer
+        self.assertEqual(issuer.legacy_registration_target("# Revision 5 (synthetic)\n" + pins(OLD)),
+                         (OLD, SAMPLER_PIN))
+        self.assertEqual(issuer.legacy_registration_target("# Revision 6 (synthetic)\n" + pins(OLD)),
+                         (OLD, SAMPLER_PIN))
+        for label, text in self.REFUSED_REGISTRATIONS[:-1]:
+            with self.subTest(case=label):
+                with self.assertRaises(issuer.PrepareRefusal):
+                    issuer.legacy_registration_target(text)
+        for declared in (NEW, "25G84"):
+            self.declaration.return_value = {"identity_epoch": epoch(declared)}
+            with self.assertRaises(issuer.PrepareRefusal):
+                issuer.legacy_registration_target("# Revision 6 (synthetic)\n" + pins(OLD))
+        with self.assertRaises(issuer.PrepareRefusal):
+            issuer.legacy_registration_target(None)
 
     # ---- the two public helpers ----
 
@@ -368,6 +517,8 @@ class HarvestBuildGate(unittest.TestCase):
                          {"verdict": "COUNTS_ONLY", "reason": "plan_has_no_derivation_count_rule"})
         self.assertEqual(record["ledger_head"], {"sequence": 7, "head_digest": "d" * 64})
         self.assertEqual(self.load.call_count, 1)
+        self.assertEqual(self.target.call_count, 1)
+        self.assertEqual(record["preregistration_sha256"], self.args.preregistration_sha256)
         self.assertEqual([call[0] for call in self.calls],
                          ["git", str(self.root / "scripts/install_night_agent.sh")])
         self.assertEqual((self.archive / "harvest.json").read_bytes(), harvest.json_bytes(record))
@@ -431,8 +582,9 @@ class HarvestBuildGate(unittest.TestCase):
         self.args.session_ids = None
         shutil.rmtree(self.runs / "instrument_validation", ignore_errors=True)
         for stand_in in (self.load, self.replay, self.member, self.cap, self.intervals,
-                         self.dry_run, self.inventory, *self.rev6):
+                         self.dry_run, self.inventory, self.target, *self.rev6):
             stand_in.reset_mock()
+        self.declaration.return_value = {"identity_epoch": epoch(OLD)}
 
 
 if __name__ == "__main__":

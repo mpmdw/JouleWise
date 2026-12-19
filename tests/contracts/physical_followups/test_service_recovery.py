@@ -3,7 +3,6 @@
 from contextlib import redirect_stderr, redirect_stdout, suppress
 import io
 import json
-from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -83,22 +82,55 @@ class ServiceRecovery(TestCase):
     def test_loss_between_log_opens_prevents_further_effects(self):
         self.f.service()
         opened = []
-        real_open = Path.open
 
-        def log(path, mode="r", *args, **kwargs):
-            if "a" in mode:
-                opened.append(io.BytesIO())
-                self.storage.permit.revoke()
-                return opened[-1]
-            return real_open(path, mode, *args, **kwargs)
+        def log(path):
+            opened.append(io.BytesIO())
+            self.storage.permit.revoke()
+            return opened[-1]
 
         self.h.deps.spawn = wd.real_spawn
-        with patch.object(Path, "open", log):
+        with patch.object(self.storage, "open_append_file", side_effect=log):
             self.assertIsNone(wd.start_session_guarded(
                 self.storage, self.h.deps, wd.initial_state()))
         self.assertEqual(len(opened), 1)
         self.assertTrue(opened[0].closed)
         self.popen.assert_not_called()
+
+    def test_loss_during_first_descriptor_open_stops_before_second_log(self):
+        self.f.service()
+        original = wd.os.open
+        opened = []
+
+        def lose_after_open(name, *args, **kwargs):
+            descriptor = original(name, *args, **kwargs)
+            if str(name).endswith((".stream.jsonl", ".stderr.log")):
+                opened.append((name, descriptor))
+                self.storage.permit.revoke()
+            return descriptor
+
+        self.h.deps.spawn = wd.real_spawn
+        with patch.object(wd.os, "open", side_effect=lose_after_open):
+            self.assertIsNone(wd.start_session_guarded(
+                self.storage, self.h.deps, wd.initial_state()))
+        self.assertEqual(len(opened), 1)
+        name, descriptor = opened[0]
+        self.assertTrue(str(name).endswith(".stream.jsonl"))
+        with self.assertRaises(OSError):
+            wd.os.fstat(descriptor)
+        self.popen.assert_not_called()
+        self.assertEqual(json.loads(self.marker.read_bytes())["status"], "STARTING")
+
+    def test_aliased_second_log_does_not_reach_synthetic_child(self):
+        self.f.service()
+        stdout = self.f.root / "out.log"
+        stderr = self.f.root / "err.log"
+        stderr.symlink_to(self.f.lock)
+        original = self.f.lock.read_bytes()
+        with self.assertRaises((RuntimeError, OSError)):
+            wd.real_spawn(("fixture",), self.f.root, stdout, stderr, storage=self.storage)
+        self.popen.assert_not_called()
+        self.assertEqual(self.f.lock.read_bytes(), original)
+        self.assertTrue(stderr.is_symlink())
 
     def test_normal_log_open_still_reaches_synthetic_child(self):
         self.f.service()
