@@ -82,3 +82,27 @@ different attempts with identical content need not have identical auxiliary
 artifacts. Retain the original content and copy rules. No comparison of
 bound values, raw identifiers or custody locators is introduced. Preserve
 all original files for separate adjudication.
+
+## Limits of the comparison
+
+A clean suffix means that no unconsumed bytes or outstanding intent remain.
+It says nothing about how a candidate in a quarantined span failed. The
+ordinary parser may raise where this diagnostic continues. Never substitute
+this output for strict replay of each complete original. A failed strict
+read or a contradictory session history stops use, including when the
+diagnostic recovered later receipts. Preserve the originals and locate any
+dispute by independently inspecting the admitted receipt sequence.
+
+This is a comparison of attempts and their outcomes. A refused abort is
+a session conflict and cannot supply an accepted terminal. Its position
+and completed intent positions are not separate rows. Do not infer a gap
+from an unlisted sequence. A bridge byte count covers the authenticated
+residue only. It excludes any separate delimiter. Compare whole-file bytes
+independently, including those delimiters. Working pin equality is byte
+equality with the committed pin. No ancestry is implied when the commit
+pin is missing. The independent reference check must establish both pins,
+all receipt positions, custody and source identity before any adjudication.
+
+The ordinary decode and shape checks retain their original call depth.
+An export or outer sequence with an unrepresentable length refuses with
+the same fixed input error as any other invalid shape.
