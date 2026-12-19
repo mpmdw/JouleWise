@@ -312,18 +312,24 @@ def provision(root: Path, release: str, opening_sha256: str) -> None:
 
 def reserve(root: Path, release: str, admit: Callable[[], Admission]) -> Reservation:
     with _custody_errors(), _locked(root, write=True) as store:
-        previous = store.inspect()
-        _require(previous.release == _digest(release) and previous.held is None,
-                 "wrong or consumed release")
-        owner = os.getpid()
-        admission = admit()
-        _require(type(admission) is Admission and os.getpid() == owner, "admission missing")
-        admission.check()
-        fields = {"admission": asdict(admission), "owner_pid": owner}
-        held = store.append(previous.raw, _line("reserve", previous.raw, fields)).held
-        if held is None:
-            raise Hold("lost reservation")
-        return held
+        return _reserve_locked(store, release, admit)
+
+
+def _reserve_locked(store: _Store, release: str, admit: Callable[[], Admission]) -> Reservation:
+    """Same transition for an installed caller holding the original service flock."""
+    previous = store.inspect()
+    _require(previous.release == _digest(release) and previous.held is None,
+             "wrong or consumed release")
+    owner = os.getpid()
+    admission = admit()
+    _require(type(admission) is Admission and os.getpid() == owner, "admission missing")
+    admission.check()
+    _require(store.inspect().raw == previous.raw, "enrollment changed during admission")
+    fields = {"admission": asdict(admission), "owner_pid": owner}
+    held = store.append(previous.raw, _line("reserve", previous.raw, fields)).held
+    if held is None:
+        raise Hold("lost reservation")
+    return held
 
 
 def resolve(root: Path, release: str, verify: Callable[[Reservation], Clearance]) -> None:
