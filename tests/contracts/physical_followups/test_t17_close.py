@@ -116,7 +116,12 @@ class Install:
                       storage_ctx=e["ctx"], storage=store, ac_powermode=0, low_power_mode=False,
                       network_time="off", frequency_word=0, marker=None, suspended=[], debts=[])
         self.probe = f.Probe(term, files)
-        self.e = dict(launch_ctx=c, transfer=transfer, dispatch_evidence={"fixture": "intent"},
+        # Stub only the transaction replay. The cross-checks still consume the
+        # original projection, including the separate setup storage context.
+        dispatch = dict(data=dict(scope={k: scope[k] for k in (*t17_terminal.BINDINGS, "uid", "session",
+                             "control_id", "owner_pid", "owner_birth_us", "admission_sha256")},
+                                  storage_ctx=e["ctx"], original=e["original"], pre=e["pre"]))
+        self.e = dict(launch_ctx=c, transfer=transfer, dispatch_evidence=deepcopy(dispatch),
                       terminal_ctx=self.probe.ctx, original=e["original"], pre=e["pre"], post=e["post"],
                       archive_sha256=f.sha(b"custody of independent operational records"))
         self.f = dict(scope=scope.copy(), at=end, source_sha256=f.sha(b"independent local clearance"),

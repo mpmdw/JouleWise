@@ -93,7 +93,12 @@ bounds and continuity. No clock reading can extend authority.
    `t17_launch.claimed(launch_ctx, transfer)` and literal True from
    `t17_owner.dispatched(release, held, launch_ctx, transfer["dispatch"], dispatch_evidence)`.
    The install provides the actual durable evaluation, intent and evidence
-   hashes. Match observed transfer, owner birth, wrapper PID, birth and token
+   hashes. Independently compare the dispatched scope with stop, including
+   actor, boot, session, admission and control identity. Compare the full
+   dispatched storage context, original and pre records with the ones used
+   by the closer. Quarantine any mismatch before any operational read,
+   even when each history passes its own verifier separately.
+   Match observed transfer, owner birth, wrapper PID, birth and token
    to stop. Before any read match terminal context to launch bindings, T0,
    arm, output and pin, and witness to stop time (wall ns divided by 1e9),
    exits and exact approved Python and repository meter invocation. Require

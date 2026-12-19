@@ -321,3 +321,33 @@ class Once(unittest.TestCase):
             self.run_one(a)
         self.assertFalse(a.calls)
         self.assertFalse(a.evaluation.exists())
+
+    def test_clean_close_cannot_mix_two_separately_plausible_histories(self):
+        from scripts import t17_close
+        for field in ("session", "original", "pre", "storage_ctx"):
+            with self.subTest(field=field):
+                a = Local(self)
+                if field == "session":
+                    for rec in (a.data, a.final, a.final["census_ctx"], a.final["census"]):
+                        rec["scope"]["session"] = 310
+                    a.final["census"]["sessions"][0][1] = 310
+                else:
+                    replacement = deepcopy(a.data[field])
+                    if field == "pre":
+                        replacement["preflight_begin_ns"] += 1
+                        a.data["preparation"]["begin"][1] += 1
+                    elif field == "original":
+                        replacement["tick"] -= 1
+                    else:
+                        replacement["store_uuid"] = "DEADBEEF-0000-4AAA-BCDE-123000000002"
+                        for source in ("original", "pre"):
+                            a.data[source] = deepcopy(a.data[source])
+                            a.data[source]["chain"]["stores"] = [replacement["store_uuid"]]
+                    a.data[field] = replacement
+                self.run_one(a, "ATTEMPTED")
+                a.closer.e["dispatch_evidence"] = a.proof()
+                with patch.object(q.os, "getpid", return_value=close.CLOSER):
+                    result = t17_close.resolve(a.release, a.held, a.closer)
+                self.assertEqual(result, "RECOVERED")
+                self.assertFalse(a.closer.probe.reads)
+                self.assertFalse(a.closer.wrong)
