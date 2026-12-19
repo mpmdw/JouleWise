@@ -203,8 +203,10 @@ def _replay(seed, sources, docs, mappings, max_members):
         for item, occurrence in zip(history.attempts, doc["attempts"], strict=True):
             links = _links(occurrence, item)
             reservation = index.reservations[item["attempt"]]
-            target |= any(reservation[k]["os_build"] == "25G429"
-                          for k in ("identity_epoch", "t1_bindings"))
+            for field in ("identity_epoch", "t1_bindings"):
+                build = reservation[field]["os_build"]
+                _require(type(build) is str and build.strip(), "archive_ledger")
+                target |= build.strip().upper() == "25G429"
             unused += item["disposition"] == "unused"
             unresolved += item["disposition"] in ("pending", "reserved", "unresolved")
             if item["final"] is not None:
