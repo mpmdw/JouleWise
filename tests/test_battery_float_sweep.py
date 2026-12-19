@@ -65,6 +65,10 @@ READERS = {
     "joulewise/powermetrics_fiducial.py": ("writer (pinned)", "computes a capture's own bound"),
     "joulewise/calibration_bracketing.py": (
         "issued acceptance and bracket rows (pinned)", "outside the derivation scope"),
+    "joulewise/followup_calibration.py": (
+        "metadata shape only", "restricted_metadata checks for unsupported containers without "
+        "interpreting, comparing or emitting a bound. Lazy mapping lookups follow the build scan "
+        "(test_member_build_gate.test_extra_mapping_cannot_fetch_a_bound_ahead_of_last_member)"),
     "joulewise/b5_analysis/bracket.py": (
         "issued acceptance, bracket rows and ledger observations", "outside the derivation scope: "
         "desk analysis of authenticated archive sources and terminal-pin ledger prefixes; "
