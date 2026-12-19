@@ -146,7 +146,11 @@ Interval entries have `start`, `end`, `top_foreign_pct` and Boolean
 Treat a counter regression as loss of identity proof and refuse the
 entire input. Do not replace, rescan or discard malformed boundaries.
 Keep diagnostics separate. Their finite numeric values never influence
-the gate. A malformed envelope still refuses.
+the gate. A malformed envelope still refuses. Bound diagnostic inputs
+to 4,096 value nodes including the root at depth zero, maximum depth
+16, UTF-8 keys at most 256 bytes, strings at most 4,096 bytes and
+integers from signed 64-bit minimum to unsigned 64-bit maximum. Reject
+cycles. These limits apply only to optional diagnostics.
 
 Require all acquisition and launch identities to match before use.
 Qualify the time source, quantization bound, joins, observer process and

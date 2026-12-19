@@ -298,5 +298,5 @@ def sample() -> tuple[tuple[int, int, int, int, int, str], ...] | None:
             )
             for row in user_rows
         )
-    except _Hold:
+    except (_Hold, ctypes.ArgumentError, OSError, MemoryError):
         return None

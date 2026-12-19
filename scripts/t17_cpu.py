@@ -109,7 +109,7 @@ def _valid_diagnostics(value) -> None:
     if value is None:
         return
     _require(type(value) is dict)
-    nodes = 0
+    budget = _DIAG_MAX_NODES - 1
     active: set[int] = set()
     # Stack items: (node, depth, entering)
     stack: list[tuple[object, int, bool]] = [(value, 0, True)]
@@ -118,16 +118,19 @@ def _valid_diagnostics(value) -> None:
         if not entering:
             active.remove(id(node))
             continue
-        nodes += 1
-        _require(nodes <= _DIAG_MAX_NODES and depth <= _DIAG_MAX_DEPTH)
+        _require(depth <= _DIAG_MAX_DEPTH)
         t = type(node)
+        if t is dict or t is list:
+            # Reserve the entire fanout before allocating any stack entries.
+            budget -= len(node)
+            _require(budget >= 0)
         if t is dict:
             nid = id(node)
             _require(nid not in active)
             active.add(nid)
             stack.append((node, depth, False))
             for k, v in node.items():
-                _require(type(k) is str)
+                _require(type(k) is str and len(k) <= _DIAG_MAX_KEY_BYTES)
                 kb = k.encode("utf-8")
                 _require(len(kb) <= _DIAG_MAX_KEY_BYTES)
                 stack.append((v, depth + 1, True))
@@ -139,7 +142,7 @@ def _valid_diagnostics(value) -> None:
             for item in node:
                 stack.append((item, depth + 1, True))
         elif t is str:
-            _require(len(node.encode("utf-8")) <= _DIAG_MAX_STR_BYTES)
+            _require(len(node) <= _DIAG_MAX_STR_BYTES and len(node.encode("utf-8")) <= _DIAG_MAX_STR_BYTES)
         elif t is float:
             _require(math.isfinite(node))
         elif t is int:
