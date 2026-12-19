@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr, redirect_stdout, suppress
 import io
 import json
+import os
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -224,7 +225,8 @@ class ServiceRecovery(TestCase):
 
     def test_unbound_commands_do_not_cross_a_reservation(self):
         quiet.reserve(self.f.root, store.SHA, lambda: quiet.Admission(
-            store.BOOT, "2" * 64, store.T0, 500, store.END))
+            store.BOOT, "2" * 64, store.T0, 500, store.END),
+            expected_commitment=store.PIN, expected_uid=os.geteuid())
         success = wd.subprocess.CompletedProcess([], 0, "value", "")
         self.f.run.side_effect = None
         self.f.run.return_value = success
@@ -254,7 +256,8 @@ class ServiceRecovery(TestCase):
 
     def test_inventory_only_is_still_available_during_reservation(self):
         quiet.reserve(self.f.root, store.SHA, lambda: quiet.Admission(
-            store.BOOT, "2" * 64, store.T0, 500, store.END))
+            store.BOOT, "2" * 64, store.T0, 500, store.END),
+            expected_commitment=store.PIN, expected_uid=os.geteuid())
         with redirect_stdout(io.StringIO()), patch.object(
                 wd.RealProcessTable, "snapshot", return_value=[]) as snapshot:
             self.assertEqual(wd.main(["handoff-daemons"]), 0)

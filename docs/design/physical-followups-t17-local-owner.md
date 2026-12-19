@@ -1,4 +1,4 @@
-# A single released T17 S0 local owner · contract v1
+# A single released T17 S0 local owner · contract v2
 
 Tier 2, physical_followups. Freeze first. No CLI to arm, no service
 installation or deployment, no relaxation of the frozen workload or of
@@ -71,9 +71,13 @@ latest stop and eligibility information. Never accept a path to a plugin,
 a claimed PID, arbitrary shell text or command-line overrides. Preserve
 the watchdog interlock and desk fence. Under the same nonblocking service
 mutex require an unresolved matching reservation and publish a fixed
-exclusive arm-evaluation record before the first evaluation. Its existence
+exclusive arm-evaluation record before the first evaluation. Use only
+the [mirrored v2 journal](physical-followups-t17-journal.md) for all
+spends including separate recover and resolve transactions. Its existence
 is a consumption record even on a refusal, crash, sync error or partial
-write. Keep confirmed intent in the independent Air record. This is a
+write. Preserve the independent Air attempt record before isolation.
+Seal confirmed intent locally and bind it into that record only after
+the authorized end of exclusion. No Air contact during isolation. This is a
 second barrier distinct from the reservation, which already consumed the
 release before setup. Do not reacquire or reopen for a second arm.
 
