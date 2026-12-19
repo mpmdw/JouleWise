@@ -424,6 +424,23 @@ class Once(Base):
                     self.assertIs(self.owner.dispatched(a.release, a.held, d["ctx"], a.final["at"], again,
                                                         state=state), False)
 
+    def test_source_records_are_role_specific_and_projectable_at_close(self):
+        for target in ("evaluation", "confirmation", "same", "route"):
+            with self.subTest(target=target):
+                a = Local(self)
+                if target == "route":
+                    for row in (a.final["census_ctx"], a.final["census"]):
+                        row["routes"]["login"] = "0" * 64
+                    self.assertTrue(t17_census.clean(a.final["census_ctx"], a.final["census"]))
+                elif target == "same":
+                    a.final["source_sha256"] = a.data["source_sha256"]
+                else:
+                    record = a.data if target == "evaluation" else a.final
+                    record["source_sha256"] = a.held.admission.evidence_sha256
+                self.run_one(a)
+                self.assertEqual(a.calls, ["evaluate"] if target == "evaluation" else ["evaluate", "confirm"])
+                self.assertFalse(a.sent)
+
     def test_reject_setup_without_ever_confirming(self):
         for route, value in [
             (("scope", "owner_birth_us"), 1), (("scope", "session"), 0),
