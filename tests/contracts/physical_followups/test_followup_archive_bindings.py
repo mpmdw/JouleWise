@@ -1,7 +1,6 @@
 """Blind archive replay at cross-source and build-metadata boundaries."""
 
 from copy import deepcopy
-from types import SimpleNamespace
 import unittest
 
 from joulewise import calibration_ledger as ledger, followup_calibration as fcal
@@ -31,9 +30,18 @@ class ReservationBindings(unittest.TestCase):
     def check_build(self, packet, branch, expected):
         physical = ledger._scan_physical_ledger(packet.sources[branch][0])
         self.assertFalse(physical.reasons)
-        obs, _, issues = ledger._attempts_and_observations(physical.receipts)
+        obs, sessions, issues = ledger._attempts_and_observations(physical.receipts)
         self.assertFalse(set(issues) - {"calibration_ledger_bracket_session_open"})
-        snapshot = SimpleNamespace(receipts=physical.receipts, observations=obs)
+        snapshot = ledger.CalibrationLedgerSnapshot(
+            ledger_schema=ledger.LEDGER_SCHEMA,
+            ledger_path=ledger.DEFAULT_LEDGER_PATH,
+            head_sequence=len(physical.receipts),
+            head_digest=physical.receipts[-1]["receipt_digest"],
+            receipts=tuple(physical.receipts),
+            observations=tuple(obs),
+            refusal_reasons=tuple(sorted(issues)),
+            bracket_sessions=tuple(sessions),
+        )
         self.assertIs(fcal.restricted_sessions(snapshot), expected)
         result = verify_references(**packet.inputs())
         self.assertIs(result.sources[branch].target_seen, expected)
