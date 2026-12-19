@@ -460,29 +460,51 @@ class _Store:
                     _require(os.path.samestat(info, item) and item.st_size == len(expected),
                              "changed completion proof")
 
-    def append(self, previous: bytes, stage: str, line: bytes) -> JournalState:
+    def append(
+        self,
+        previous: bytes,
+        stage: str,
+        line: bytes,
+        *,
+        check_actor: Callable[[], None] | None = None,
+    ) -> JournalState:
+        def verify_actor() -> None:
+            if check_actor is not None:
+                check_actor()
+
         _require(stage in _STAGES, "invalid stage")
+        verify_actor()
         target = previous + line
         _require(self.read() == previous and len(target) <= _LIMIT, "custody changed")
+        verify_actor()
         name = f"quiet-{stage}.commit"
         with ExitStack() as scope:
             proof = _open(scope, name, os.O_RDWR | os.O_CREAT | os.O_EXCL, self.directory)
+            verify_actor()
             _regular(os.fstat(proof), os.fstat(self.directory).st_dev)
             os.fsync(self.directory)
+            verify_actor()
             for fd in (self.primary, self.peer):
+                verify_actor()
                 _require(os.write(fd, line) == len(line), "short append")
                 _sync_data(fd)
+                verify_actor()
             data = self._proof(stage, target, proof)
             _require(os.write(proof, data) == len(data), "short proof")
             _sync_data(proof)
+            verify_actor()
             staged = self.inspect(pending=proof)
+            verify_actor()
             _require(staged.raw == target and staged.stage == stage and self.read() == target,
                      "lost append")
             # A readable pair is never enough. Publish last, sync the 0400 mode,
             # then re-inspect fully with no pending exception before returning.
+            verify_actor()
             os.fchmod(proof, 0o400)
             _sync_data(proof)
+            verify_actor()
             published = self.inspect()
+            verify_actor()
             _require(published.raw == target and published.stage == stage, "lost publication")
             return published
 
@@ -606,11 +628,24 @@ class JournalTx:
         self._snapshots: list[tuple[Any, tuple[Any, ...]]] = []
         self._open = True
 
+    def _check_actor(self) -> None:
+        _require(self._open, "revoked transaction")
+        _require(os.getpid() == self._pid and os.geteuid() == self._uid,
+                 "actor identity changed")
+
     @property
     def state(self) -> JournalState:
-        # The writer alone owns the replay maps. Give callers detached records
-        # even when they inspect the storage of the returned dataclass.
-        return replace(self._state, _payloads=self._state.payloads)
+        # The writer alone owns internal records. Return a freshly detached view
+        # across digests, payloads, Reservation and nested Admission on every read.
+        held = self._state.held
+        if held is not None:
+            held = replace(held, admission=replace(held.admission))
+        return replace(
+            self._state,
+            digests=MappingProxyType(dict(self._state.digests)),
+            _payloads=self._state.payloads,
+            held=held,
+        )
 
     def revoke(self) -> None:
         self._open = False
@@ -620,8 +655,7 @@ class JournalTx:
             raise Hold("revoked transaction")
         try:
             with _custody_errors():
-                _require(os.getpid() == self._pid and os.geteuid() == self._uid,
-                         "actor identity changed")
+                self._check_actor()
                 current = self._store.inspect()
                 _require(current.raw == self._prefix
                          and current.release == self._release
@@ -629,8 +663,7 @@ class JournalTx:
                          "custody changed")
                 for obj, snap in self._snapshots:
                     _require(_snapshot_value(obj, set()) == snap, "registered input mutated")
-                _require(self._open and os.getpid() == self._pid and os.geteuid() == self._uid,
-                         "actor changed during inspection")
+                self._check_actor()
         except BaseException:
             self.revoke()
             raise
@@ -640,7 +673,9 @@ class JournalTx:
             raise Hold("revoked transaction")
         try:
             with _custody_errors():
+                self._check_actor()
                 snap = _snapshot_value(obj, set())
+                self._check_actor()
                 self._snapshots.append((obj, snap))
         except BaseException:
             self.revoke()
@@ -671,7 +706,9 @@ class JournalTx:
                     held=self._state.held, actor_pid=self._pid,
                 )
                 wire = _line(kind, self._prefix, clean)
-                published = self._store.append(self._prefix, kind, wire)
+                published = self._store.append(
+                    self._prefix, kind, wire, check_actor=self._check_actor
+                )
                 self._prefix = published.raw
                 self._state = published
                 self._written.add(kind)
@@ -699,7 +736,11 @@ def open_tx(
         _require(os.geteuid() == uid, "uid mismatch")
     with _locked(root, write=True) as store:
         with _custody_errors():
+            _require(_pid(os.getpid()) == pid and os.geteuid() == uid,
+                     "actor identity changed")
             state = store.inspect()
+            _require(_pid(os.getpid()) == pid and os.geteuid() == uid,
+                     "actor identity changed")
             _require(state.release == release and state.commitment == commitment,
                      "enrollment mismatch")
         tx = JournalTx(store, state, pid, uid, release, commitment)

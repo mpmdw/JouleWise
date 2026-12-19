@@ -10,11 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 import re
-from uuid import UUID
 
 from scripts import gen_current, run_state_add, run_state_items as items
-from scripts import t17_launch as launch, t17_terminal as terminal
-from scripts.t17_terminal import absolute, digest, exact, integer, keys, require
+from scripts import t17_identity as identity, t17_launch as launch, t17_terminal as terminal
+from scripts.t17_terminal import digest, exact, integer, keys, require
 
 
 PROTOCOL = {
@@ -41,7 +40,7 @@ FIXED = dict(schema="joulewise.local.t17.s0.v1", attempt=terminal.ATTEMPT, count
 CLOCKS = ("issued", "earliest_setup", "setup_s", "last_arm", "expires_at", "recovery_s", "reserved_end")
 APPROVAL = ("main", "controller", "release_item", "state_sha256", "current_sha256",
             "release_sha256", "opening_sha256", "reviewed")
-PATHS = ("output", "packet", "repo", "python", "custody")
+PATHS = identity.ROLE_PATHS
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,13 +73,7 @@ def _evidence(record, *reserved):
 
 def _paths(paths):
     keys(paths, PATHS)
-    output, packet, repo, python, custody = checked = tuple(absolute(paths[k]) for k in PATHS)
-    require(output.name == terminal.ATTEMPT and output.parent.name == terminal.ROOT_NAME)
-    require(packet.name == "pilots-1217-v2" and repo.name == "t17-edge-f5cc50b7")
-    require(python.parts[-3:] == (".venv", "bin", "python") and custody.name == "magistrate")
-    for i, path in enumerate(checked):
-        for other in checked[:i]:
-            require(not path.is_relative_to(other) and not other.is_relative_to(path))
+    identity.role_paths(*(paths[k] for k in PATHS))
 
 
 def _timing(doc, now):
@@ -108,8 +101,8 @@ def _grant(a, raw, now):
         exact(doc[name], a[name])
     _evidence(doc, a["release_sha256"])
     require(doc["control_commit"] == a["controller"])
-    boot = UUID(doc["boot"])
-    require(boot.int and str(boot) == doc["boot"].lower() and 0 < integer(doc["uid"]) < 2**32)
+    identity.canonical_uuid(doc["boot"])
+    require(0 < integer(doc["uid"]) < 2**32)
     _paths(doc["paths"])
     _timing(doc, now)
     return doc
@@ -122,6 +115,7 @@ def _replay(text, current, doc, sha, now):
     first, second = parsed.items[:2]
     require(first.number == number and first.line == parsed.top_line + 2)
     states = items.derive(parsed, now)
+    require(items.derive(parsed, doc["reserved_end"])[810] == "ISSUED")
     require(states[number] == states[810] == "ISSUED" and states[813] == "CLOSED")
     for item in parsed.items:
         require(item.header["issued_epoch_s"] <= doc["issued"])

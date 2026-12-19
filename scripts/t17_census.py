@@ -8,9 +8,9 @@ See docs/design/physical-followups-t17-census.md.
 from __future__ import annotations
 
 import re
-import unicodedata
 from typing import NamedTuple
-from uuid import UUID
+
+from scripts import t17_identity as identity
 
 
 _ROUTES = "watchdog console remote login services"
@@ -72,15 +72,14 @@ def _scope(ctx, observed, stages) -> tuple[str, int]:
         _record(scope, "attempt stage boot uid session release_sha256 reservation_sha256")
         _require(_text(scope["attempt"]) == "T17-S0-a1")
         _require(_text(scope["stage"]) in stages)
-        boot = UUID(_text(scope["boot"]))
-        _require(bool(boot.int) and str(boot) == scope["boot"])
+        identity.canonical_uuid(_text(scope["boot"]), lower_only=True)
         _number(scope["uid"])
         _number(scope["session"])
-        _digest(scope["release_sha256"])
-        if scope["stage"] == "admission":
-            _require(scope["reservation_sha256"] is None)
-        else:
-            _digest(scope["reservation_sha256"])
+        identity.binding_digests(
+            scope["release_sha256"],
+            scope["reservation_sha256"],
+            require_reservation=scope["stage"] != "admission",
+        )
     _require(ctx["scope"] == observed["scope"])
     lower, upper = _pair(ctx["bounds_ns"])
     first, last = _pair(observed["span_ns"])
@@ -94,9 +93,9 @@ def _apps(entries) -> dict[str, dict]:
     for app in _list(entries):
         _record(app, "bundle path code_sha256 prior quit_sha256 plan")
         bundle, path = _text(app["bundle"]), _path(app["path"])
-        path_key = unicodedata.normalize("NFD", path.casefold())
-        _require(bundle.casefold() not in names and path_key not in paths)
-        names.add(bundle.casefold())
+        bundle_key, path_key = identity.fold_text(bundle), identity.fold_text(path)
+        _require(bundle_key not in names and path_key not in paths)
+        names.add(bundle_key)
         paths.add(path_key)
         _digest(app["code_sha256"])
         _require(_text(app["plan"]) in ("reopen", "leave_closed"))
@@ -136,19 +135,19 @@ def _denied(policy, apps) -> _Deny:
     groups = []
     for key in ("codes", "bundles", "names"):
         values = _list(policy[key])
-        group = {_digest(v) if key == "codes" else _text(v).casefold() for v in values}
+        group = {_digest(v) if key == "codes" else identity.fold_text(_text(v)) for v in values}
         _require(len(group) == len(values))
         groups.append(group)
     deny = _Deny(*groups)
     # The comparison surface is a basename. A full path here would never hit.
     _require(all("/" not in name and name not in (".", "..") for name in deny.names))
     deny.codes.update(a["code_sha256"] for a in apps.values())
-    deny.bundles.update(bundle.casefold() for bundle in apps)
+    deny.bundles.update(identity.fold_text(bundle) for bundle in apps)
     return deny
 
 
 def _check_name(path: str, deny: _Deny) -> str:
-    *parents, name = path.casefold().split("/")
+    *parents, name = identity.fold_text(path).split("/")
     _require(name not in deny.names)
     for part in parents:
         if part.endswith((".app", ".appex", ".xpc")):
@@ -163,7 +162,7 @@ def _image(image, deny: _Deny) -> tuple:
     code = _digest(image["code_sha256"])
     _require(code not in deny.codes)
     bundles = tuple(_text(b) for b in _list(image["bundles"]))
-    ids = {b.casefold() for b in bundles}
+    ids = {identity.fold_text(b) for b in bundles}
     _require(len(ids) == len(bundles) and ids.isdisjoint(deny.bundles))
     enclosing = sum(p.casefold().endswith((".app", ".appex", ".xpc"))
                     for p in executable.split("/")[:-1])
