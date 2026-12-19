@@ -100,6 +100,7 @@ from joulewise.calibration_bracketing import (  # noqa: E402
     acceptance_generation_operatives,
     load_calibration_acceptance_bound,
 )
+from joulewise.followup_calibration import restricted_build, restricted_sessions  # noqa: E402
 from joulewise.calibration_ledger import (  # noqa: E402
     DEFAULT_HEAD_PIN_PATH,
     DEFAULT_LEDGER_PATH,
@@ -445,6 +446,8 @@ def resolve_session(snapshot: Any, session_id: str) -> Any:
     session = snapshot.bracket_session_by_id.get(session_id)
     if session is None:
         raise EquivalenceRefusal(f"session {session_id} is not in the ledger")
+    if restricted_sessions(snapshot, (session_id,)):
+        raise EquivalenceRefusal("no equivalence look authorized for 25G429")
     if session.session_kind != SESSION_KIND_DERIVATION:
         raise EquivalenceRefusal(
             f"session {session_id} is kind {session.session_kind!r}, not "
@@ -460,10 +463,16 @@ def resolve_session(snapshot: Any, session_id: str) -> Any:
 
 
 def evaluate_session(
-    session: Any, session_id: str, envelope: Mapping[str, Any]
+    session: Any, session_id: str, envelope: Mapping[str, Any], *, snapshot: Any = None,
 ) -> dict[str, Any]:
-    """Apply the rule to one resolved, terminal derivation night."""
+    """Apply the rule only with the complete reservations used to resolve this night."""
 
+    if (snapshot is None or snapshot.refusal_reasons
+            or resolve_session(snapshot, session_id) is not session):
+        raise EquivalenceRefusal("complete session reservation snapshot required")
+    if any(restricted_build(row.identity_epoch, row.t1_bindings)
+           for row in session.finalized_slots.values()):
+        raise EquivalenceRefusal("no equivalence look authorized for 25G429")
     # Cold ruling BFG-D-PARSER-ESC-01 §5.1 (obligation R2-2): registration
     # Revision 5 does not take the equivalence look for epoch 25G83/v3, so a
     # session with any finalized row in that epoch is refused here, before
@@ -643,7 +652,7 @@ def run(args: argparse.Namespace) -> int:
     session = resolve_session(snapshot, args.session_id)
     if snapshot.refusal_reasons:
         raise EquivalenceRefusal("ledger: " + ", ".join(snapshot.refusal_reasons))
-    record = evaluate_session(session, args.session_id, envelope)
+    record = evaluate_session(session, args.session_id, envelope, snapshot=snapshot)
     for line in record_lines(record):
         print(line)
     args.out.parent.mkdir(parents=True, exist_ok=True)

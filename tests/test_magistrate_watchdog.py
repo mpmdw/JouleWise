@@ -2709,6 +2709,7 @@ class ContractTests(WatchdogTestCase):
         self.assertEqual(positions, sorted(positions))
         for pinned in (
             "scripts/magistrate_watchdog.py",
+            "scripts/quiet_interlock.py",
             "scripts/install_magistrate_watchdog.sh",
             "scripts/launch_align_r0.py",
             "scripts/run_align_r0_launchagent.sh",
@@ -2767,6 +2768,7 @@ class ContractTests(WatchdogTestCase):
         init_git_fixture(checkout, "-b", "main")
         pinned = (
             "scripts/magistrate_watchdog.py",
+            "scripts/quiet_interlock.py",
             "scripts/install_magistrate_watchdog.sh",
             "scripts/launch_align_r0.py",
             "scripts/run_align_r0_launchagent.sh",

@@ -119,9 +119,18 @@ from joulewise.calibration_dispositions import (  # noqa: E402
     DispositionRegistryError, parse_disposition_registry,
 )
 from joulewise.powermetrics_fiducial import PLATEAU_INSET_S  # noqa: E402
+from joulewise.followup_calibration import (  # noqa: E402
+    restricted_build,
+    restricted_metadata,
+    restricted_observation,
+    restricted_session_objects,
+    restricted_sessions,
+    usable_identifier,
+)
 from joulewise.calibration_ledger import (  # noqa: E402
     DEFAULT_HEAD_PIN_PATH,
     DEFAULT_LEDGER_PATH,
+    IDENTITY_EPOCH_FIELDS,
     LedgerObservation,
     SESSION_KIND_DERIVATION,
     artifact_hashes,
@@ -190,6 +199,58 @@ DRY_RUN_HEADER = "Registration dry run (counts and states only; no measured valu
 DRY_RUN_INADMISSIBLE_EXIT = 5
 
 
+def refuse_restricted_sessions(snapshot: Any, session_ids: Sequence[str] | None = None) -> None:
+    if restricted_sessions(snapshot, session_ids):
+        raise PrepareRefusal("no registration authorized for 25G429")
+
+
+def _refuse_restricted_target_epoch(target_epoch: Any) -> None:
+    if (not _complete_epoch(target_epoch)
+            or restricted_build(target_epoch, target_epoch)
+            or restricted_metadata(target_epoch)):
+        raise PrepareRefusal("no registration authorized for 25G429")
+
+
+def _refuse_restricted_declaration(declaration: Any, *, require_epoch: bool = True) -> None:
+    if not isinstance(declaration, Mapping) or restricted_metadata(declaration):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    if require_epoch or "identity_epoch" in declaration:
+        _refuse_restricted_target_epoch(declaration.get("identity_epoch"))
+
+
+def _refuse_restricted_session_objects(sessions: Any) -> tuple[Any, ...]:
+    if (isinstance(sessions, (str, bytes, bytearray, memoryview, Mapping))
+            or not isinstance(sessions, Iterable)):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    materialized = tuple(sessions)
+    if restricted_session_objects(materialized):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    return materialized
+
+
+def _refuse_restricted_observation(observation: Any) -> None:
+    if restricted_observation(observation):
+        raise PrepareRefusal("no registration authorized for 25G429")
+
+
+def _refuse_restricted_member_metadata(member: Any) -> None:
+    """Inspect a member mapping's metadata without reading its b_fiducial_s bound."""
+    if not isinstance(member, Mapping):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    if "os_build" in member and restricted_build(member, member):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    try:
+        for key in member:
+            if key == "b_fiducial_s":
+                continue
+            if restricted_metadata(member[key]):
+                raise PrepareRefusal("no registration authorized for 25G429")
+    except PrepareRefusal:
+        raise
+    except (AttributeError, KeyError, TypeError, RecursionError) as error:
+        raise PrepareRefusal("no registration authorized for 25G429") from error
+
+
 def registration_dry_run(
     snapshot: Any, session_ids: Sequence[str], *, repo_root: Path | None = None,
     preregistration_sha256: str | None = None, confounded_ids: Sequence[str] = (),
@@ -230,6 +291,14 @@ def registration_dry_run(
     """
 
     lines = ["", DRY_RUN_HEADER]
+    try:
+        refuse_restricted_sessions(snapshot)
+        refuse_restricted_sessions(snapshot, session_ids)
+        refuse_restricted_sessions(snapshot, confounded_ids)
+    except PrepareRefusal as refusal:
+        return DRY_RUN_INADMISSIBLE_EXIT, [
+            *lines, "registration admissible for prepare-candidate: no", f"  blocker: {refusal.reason}",
+        ]
     blockers: list[str] = []
     by_id = snapshot.bracket_session_by_id
     root = Path(snapshot.ledger_path).resolve().parent.parent if repo_root is None else Path(repo_root)
@@ -433,15 +502,17 @@ def check(args: argparse.Namespace) -> int:
     # watch table on a mismatch and break the byte-identity of the watch's own
     # output, which is the property the flag must never touch.
     preregistration_failed = False
+    preregistration_target_error: str | None = None
     text = ""
     if args.preregistration is not None:
         try:
             preregistration_bytes = Path(args.preregistration).read_bytes()
             text = preregistration_bytes.decode("utf-8")
-            _, registered_powermetrics = preregistration_epoch_pins(text)
+            _, registered_powermetrics = legacy_registration_target(text)
         except (OSError, UnicodeDecodeError, PrepareRefusal) as error:
             preregistration_lines.append(f"pre-registration: unusable ({error})")
             preregistration_failed = True
+            preregistration_target_error = str(error)
         else:
             agrees = observed.get("powermetrics_sha256") == registered_powermetrics
             preregistration_lines.append(
@@ -483,7 +554,17 @@ def check(args: argparse.Namespace) -> int:
               and not any(line.startswith("pre-registration: unusable")
                           or "sha256: MISMATCH" in line for line in preregistration_lines)
               else None)
-    if args.preregistration is not None and "# Revision 6 (" in text:
+    if preregistration_target_error is not None:
+        if "# Revision 6 (" in text:
+            dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [
+                "", "Revision 6 blind count rule", f"  blocker: {preregistration_target_error}",
+            ]
+        else:
+            dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [
+                "", DRY_RUN_HEADER, "registration admissible for prepare-candidate: no",
+                f"  blocker: {preregistration_target_error}",
+            ]
+    elif args.preregistration is not None and "# Revision 6 (" in text:
         try:
             if digest is None:
                 raise PrepareRefusal("Revision 6 requires authenticated preregistration")
@@ -1127,6 +1208,23 @@ def preregistration_epoch_pins(text: str) -> tuple[str, str]:
     return pins[0], pins[1]
 
 
+def legacy_registration_target(text: str) -> tuple[str, str]:
+    """Authenticate an explicit registration file's target build and sampler pins."""
+    if not isinstance(text, str):
+        raise PrepareRefusal("pre-registration text must be a string")
+    registered_os_build, registered_powermetrics = preregistration_epoch_pins(text)
+    if restricted_build({"os_build": registered_os_build}, {"os_build": registered_os_build}):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    if "# Revision 6 (" in text:
+        declaration = revision_six_declaration(text)
+        declared_build = declaration["identity_epoch"]["os_build"]
+        if registered_os_build.strip() != declared_build:
+            raise PrepareRefusal(
+                "pre-registration: os_build pin disagrees with Revision 6 declaration"
+            )
+    return registered_os_build, registered_powermetrics
+
+
 def rederivation_triggers(corpus_doubling_trigger: str) -> set[str]:
     """The trigger set the production validator demands for a given row.
 
@@ -1199,6 +1297,8 @@ def revision_six_declaration(text: str) -> Mapping[str, Any]:
         raise PrepareRefusal("Revision 6 requires exactly one JSON declaration")
     try:
         declaration = _revision_six_json(blocks[0].encode("utf-8"), "declaration")
+        if restricted_metadata(declaration):
+            raise PrepareRefusal("no registration authorized for 25G429")
         if declaration["schema"] != "joulewise-registration-windows/v1":
             raise ValueError("unrecognized schema")
         if declaration["registration"] != "D-079 epoch 25G83 Revision 6":
@@ -1269,6 +1369,9 @@ def revision_six_sessions(
     *, allow_empty: bool = False,
 ) -> tuple[Any, ...]:
     """Bind every prospective session to the pinned ledger prefix, blind."""
+    _refuse_restricted_declaration(declaration)
+    refuse_restricted_sessions(snapshot)
+    refuse_restricted_sessions(snapshot, session_ids)
     head = declaration["pins"]["ledger_head_pin_at_first_window"]
     sequence = head["sequence"]
     if (sequence > len(snapshot.receipts)
@@ -1308,7 +1411,7 @@ def _revision_six_json(raw: bytes, label: str) -> Mapping[str, Any]:
         if not isinstance(record, dict):
             raise ValueError("not an object")
         return record
-    except (UnicodeError, ValueError, TypeError) as error:
+    except (UnicodeError, ValueError, TypeError, RecursionError) as error:
         raise PrepareRefusal(f"Revision 6 {label}: malformed JSON: {error}") from error
 
 
@@ -1364,6 +1467,11 @@ def revision_six_records(harvest_paths: Sequence[Path], sessions: Sequence[Any],
     The interface fixes the record paths and hashes, not the enclosing harvest
     key names. Find the unique path/hash references, preserving that distinction.
     """
+    sessions = _refuse_restricted_session_objects(sessions)
+    _refuse_restricted_declaration(
+        declaration,
+        require_epoch=any(session.finalized_slots for session in sessions),
+    )
     records = {}
     by_id = {session.session_id: session for session in sessions}
     def references(value, wanted):
@@ -1380,6 +1488,8 @@ def revision_six_records(harvest_paths: Sequence[Path], sessions: Sequence[Any],
     for locator in harvest_paths:
         try:
             harvest = _revision_six_json(Path(locator).read_bytes(), "harvest")
+            if restricted_metadata(harvest):
+                raise PrepareRefusal("no registration authorized for 25G429")
             if harvest.get("schema") != "joulewise.harvest_window.v1":
                 raise ValueError("unrecognized harvest schema")
             root = Path(harvest["custody_root"])
@@ -1391,6 +1501,8 @@ def revision_six_records(harvest_paths: Sequence[Path], sessions: Sequence[Any],
                 raise ValueError("harvest must uniquely name the per-window records")
             path, raw = _revision_six_bytes(root, r9_refs[0])
             r9 = _revision_six_json(raw, "R9 record")
+            if restricted_metadata(r9):
+                raise PrepareRefusal("no registration authorized for 25G429")
             sid = r9["session_id"]
             if sid not in by_id or sid in records:
                 raise ValueError("R9 session missing, foreign or repeated")
@@ -1402,6 +1514,8 @@ def revision_six_records(harvest_paths: Sequence[Path], sessions: Sequence[Any],
             if start_refs:
                 start_path, start_raw = _revision_six_bytes(root, start_refs[0])
                 start = _revision_six_json(start_raw, "start-condition record")
+                if restricted_metadata(start):
+                    raise PrepareRefusal("no registration authorized for 25G429")
                 # run_night.py writes the night plan's id; the ledger session
                 # carries the calibration plan's id, which the harvest bound to
                 # this night plan when it wrote the record.
@@ -1517,6 +1631,9 @@ def _revision_six_window_timing(start: Mapping[str, Any], harvest: Mapping[str, 
 
 def revision_six_start_conditions(record: Mapping[str, Any], root: Path,
                                   declaration: Mapping[str, Any]) -> None:
+    _refuse_restricted_declaration(declaration)
+    if not isinstance(record, Mapping) or restricted_metadata(record):
+        raise PrepareRefusal("no registration authorized for 25G429")
     try:
         admitted = _revision_six_clock(record.get("chain_start_admitted"), record.get("boot_id"), "chain start")
         evidence = record["evidence"]
@@ -1585,6 +1702,7 @@ def revision_six_start_conditions(record: Mapping[str, Any], root: Path,
 def _revision_six_anchor_outcome(row):
     # Blind projection: no caller receives or accesses a B field. The file
     # digest is checked before its stored anchor outcome is interpreted.
+    _refuse_restricted_observation(row)
     raw = _read_nofollow_bytes(Path(row.custody_locator), "instrument_evidence.json")
     if hashlib.sha256(raw).hexdigest() != row.artifact_sha256.get("instrument_evidence.json"):
         raise PrepareRefusal("Revision 6 stored anchor evidence digest disagreement")
@@ -1599,6 +1717,10 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
     Only ledger dispositions, authenticated stored anchor outcomes, and R9's
     blind fields are used. Never access a bound lexeme here.
     """
+    sessions = _refuse_restricted_session_objects(sessions)
+    _refuse_restricted_declaration(declaration)
+    if not isinstance(records, Mapping) or restricted_metadata(records):
+        raise PrepareRefusal("no registration authorized for 25G429")
     if any(session.state not in TERMINAL_SESSION_STATES for session in sessions):
         raise PrepareRefusal("Revision 6 count replay requires terminal sessions; B stays unread")
     counted_total = members_total = valid_total = counting_windows = adverse_windows = windows = 0
@@ -1747,6 +1869,10 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
 
 def revision_six_campaign_record(sessions, records, declaration, replay):
     """The single sealed §4 record, assembled without consulting any B."""
+    sessions = _refuse_restricted_session_objects(sessions)
+    _refuse_restricted_declaration(declaration)
+    if not isinstance(records, Mapping) or restricted_metadata(records):
+        raise PrepareRefusal("no registration authorized for 25G429")
     windows, clock_refusals = [], []
     captures = []
     for session in sessions:
@@ -1788,6 +1914,10 @@ def revision_six_campaign_record(sessions, records, declaration, replay):
 
 def revision_six_close_record(args, sessions, records, declaration, replay):
     """Publish blind CLOSE evidence, then require its commit before reading B."""
+    sessions = _refuse_restricted_session_objects(sessions)
+    _refuse_restricted_declaration(declaration)
+    if not isinstance(records, Mapping) or restricted_metadata(records):
+        raise PrepareRefusal("no registration authorized for 25G429")
     root = Path(args.repo_root)
     paths = {"chain": root / "scripts/night_chains/calibration_derivation_only.zsh",
              "validator": root / "scripts/validate_powermetrics_fiducial.py",
@@ -1829,6 +1959,10 @@ def revision_six_dry_run(snapshot, session_ids, declaration, harvest_paths, *, r
     lines = ["", "Revision 6 blind count rule"]
     try:
         refuse_ledger(snapshot)
+        _refuse_restricted_declaration(declaration)
+        refuse_restricted_sessions(snapshot)
+        refuse_restricted_sessions(snapshot, session_ids)
+        refuse_restricted_sessions(snapshot, confounded_ids)
         refuse_named_both(session_ids, confounded_ids)
         sessions = revision_six_sessions(snapshot, (*session_ids, *confounded_ids), declaration,
                                          allow_empty=True)
@@ -1862,6 +1996,7 @@ def _read_member_evidence(observation: LedgerObservation) -> tuple[Mapping[str, 
     rather than becoming a corpus member.
     """
 
+    _refuse_restricted_observation(observation)
     custody = Path(observation.custody_locator)
     try:
         observed = artifact_hashes(custody)
@@ -2041,6 +2176,8 @@ def _select_members(
     excluded: list[dict[str, str]] = []
     comparisons: list[dict[str, Any]] = []
     ordered = sorted(observations, key=lambda row: row.sequence)
+    for row in ordered:
+        _refuse_restricted_observation(row)
     corpus_paths = {}
     if corpus_root is not None:
         # Check every valid row's path before opening any member evidence.
@@ -2127,6 +2264,13 @@ def _battery_computed_set(
     registration session.
     """
 
+    # predates_battery_float opens the primary evidence. Even its input
+    # selection must wait until we know the complete history is permissible.
+    _refuse_restricted_target_epoch(target_epoch)
+    if (not isinstance(registration_ids, (set, frozenset))
+            or any(not usable_identifier(session_id) for session_id in registration_ids)):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    refuse_restricted_sessions(snapshot)
     foreign_owners = {
         observation.bracket_session_id
         for observation in snapshot.observations
@@ -2159,6 +2303,7 @@ def registration_target_epoch(snapshot: Any, session_ids: Sequence[str]) -> dict
     named sessions that are present and terminal.  Refuses 'registration: its sessions hold no
     observations' when there are none and 'registration: rows disagree on the identity epoch'
     when they differ.  Both texts are the issuer's existing ones."""
+    refuse_restricted_sessions(snapshot, session_ids)
     by_id = snapshot.bracket_session_by_id
     sessions = {session_id for session_id in session_ids
                 if by_id.get(session_id) is not None
@@ -2169,6 +2314,7 @@ def registration_target_epoch(snapshot: Any, session_ids: Sequence[str]) -> dict
         raise PrepareRefusal("registration: its sessions hold no observations")
     if any(epoch != epochs[0] for epoch in epochs):
         raise PrepareRefusal("registration: rows disagree on the identity epoch")
+    _refuse_restricted_target_epoch(epochs[0])
     return epochs[0]
 
 
@@ -2211,6 +2357,9 @@ def authenticate_battery_epoch(
     """
     refuse_ledger(snapshot)
     by_id = snapshot.bracket_session_by_id
+    _refuse_restricted_target_epoch(target_epoch)
+    refuse_restricted_sessions(snapshot)
+    refuse_restricted_sessions(snapshot, registration_ids)
     registration = set(registration_ids)
     verdicts: dict[str, battery_float.AuthenticatedVerdict] = {}
 
@@ -2242,6 +2391,9 @@ def unauthenticated_battery_epoch(
     snapshot: Any, registration_ids: Sequence[str], target_epoch: Mapping[str, Any],
 ) -> AuthenticatedBatteryEpoch:
     """A generation without the battery obligation: no verdict, and A-7 over no registry."""
+    _refuse_restricted_target_epoch(target_epoch)
+    refuse_restricted_sessions(snapshot)
+    refuse_restricted_sessions(snapshot, registration_ids)
     return AuthenticatedBatteryEpoch(
         target_epoch=types.MappingProxyType(dict(target_epoch)),
         computed_ids=frozenset(), eligible_ids=frozenset(), verdicts=(), non_pass_ids=frozenset(),
@@ -2322,6 +2474,10 @@ def _derivation_frame_cadence(
     members: Sequence[Mapping[str, Any]], observations: Sequence[LedgerObservation],
 ) -> dict[str, float]:
     """Summarize authenticated native frames of retained derivation members."""
+    if restricted_metadata(members):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    for row in observations:
+        _refuse_restricted_observation(row)
     by_id = {row.attempt_id: row for row in observations}
     lengths: list[float] = []
     for member in members:
@@ -2428,15 +2584,65 @@ def within_window_prediction(
 
 def revision_six_dependence(members, observations, records, screen, within, ceiling_terms):
     """Report-only window and adjacent-slot diagnostics from the fixed corpus."""
-    by_id = {row.attempt_id: row for row in observations}
+    if (isinstance(members, (str, bytes, bytearray, memoryview, Mapping))
+            or not isinstance(members, Iterable)
+            or isinstance(observations, (str, bytes, bytearray, memoryview, Mapping))
+            or not isinstance(observations, Iterable)
+            or not isinstance(records, Mapping)
+            or not isinstance(within, Mapping)
+            or not isinstance(ceiling_terms, Mapping)):
+        raise PrepareRefusal("revision_six_dependence requires sequence inputs and mapping records")
+    member_list = tuple(members)
+    observation_list = tuple(observations)
+    if (restricted_metadata(records) or restricted_metadata(within)
+            or restricted_metadata(ceiling_terms)):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    if not member_list:
+        raise PrepareRefusal("revision_six_dependence requires at least one member")
+    for sid, rec in records.items():
+        if not usable_identifier(sid) or not isinstance(rec, Mapping):
+            raise PrepareRefusal("revision_six_dependence: malformed window record")
+    by_id: dict[str, Any] = {}
+    for row in observation_list:
+        _refuse_restricted_observation(row)
+        attempt_id = getattr(row, "attempt_id", None)
+        if not usable_identifier(attempt_id) or attempt_id in by_id:
+            raise PrepareRefusal("revision_six_dependence: invalid or duplicate observation attempt_id")
+        if row.identity_epoch["os_build"].strip() != row.t1_bindings["os_build"].strip():
+            raise PrepareRefusal("revision_six_dependence: conflicting observation build identity")
+        by_id[attempt_id] = row
+    resolved_members: list[tuple[Mapping[str, Any], Any]] = []
+    seen_members: set[str] = set()
+    member_builds: set[str] = set()
+    for member in member_list:
+        _refuse_restricted_member_metadata(member)
+        member_id = member.get("member_id")
+        if not usable_identifier(member_id) or member_id in seen_members or member_id not in by_id:
+            raise PrepareRefusal("revision_six_dependence: invalid, duplicate or missing member_id")
+        seen_members.add(member_id)
+        row = by_id[member_id]
+        if (not usable_identifier(getattr(row, "bracket_session_id", None))
+                or not usable_identifier(getattr(row, "bracket_slot", None))):
+            raise PrepareRefusal("revision_six_dependence: observation lacks session or slot binding")
+        row_build = row.identity_epoch["os_build"].strip()
+        if "os_build" in member and member["os_build"].strip() != row_build:
+            raise PrepareRefusal("revision_six_dependence: member os_build disagrees with observation")
+        for field in ("identity_epoch", "t1_bindings"):
+            if field in member:
+                binding = member[field]
+                if restricted_build(binding, binding) or binding["os_build"].strip() != row_build:
+                    raise PrepareRefusal(f"revision_six_dependence: member {field} disagrees with observation")
+        member_builds.add(row_build)
+        resolved_members.append((member, row))
+    if len(member_builds) != 1:
+        raise PrepareRefusal("revision_six_dependence: conflicting member build identities")
     grouped = {}
-    for member in members:
-        row = by_id[member["member_id"]]
+    for member, row in resolved_members:
         grouped.setdefault(row.bracket_session_id, []).append((row, Decimal(member["b_fiducial_s"])))
     diagnostics, medians, pairs = [], [], []
     with localcontext() as context:
         context.prec = DECIMAL_WORK_PRECISION
-        n, k = len(members), len(grouped)
+        n, k = len(member_list), len(grouped)
         mean = sum((value for group in grouped.values() for _, value in group), Decimal(0)) / n
         ssb = Decimal(0)
         for sid in records:
@@ -2525,6 +2731,11 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
             f"pre-registration sha256 {preregistration_sha256} does not match the "
             f"pinned {args.preregistration_sha256}"
         )
+    try:
+        preregistration_text = preregistration_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise PrepareRefusal(f"pre-registration is not valid UTF-8: {error}") from error
+    legacy_registration_target(preregistration_text)
     snapshot = load_calibration_ledger_snapshot(
         args.ledger, args.head_pin, require_committed_pin=False,
         verify_custody=False, mode="read_replay", repo_root=repo_root,
@@ -2532,6 +2743,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
     if Path(args.head_pin).resolve() != (repo_root / battery_float.LEDGER_HEAD_PIN).resolve():
         raise PrepareRefusal("head pin must be configs/calibration/calibration_ledger_head.json")
     refuse_ledger(snapshot)
+    refuse_restricted_sessions(snapshot)
     session = snapshot.bracket_session_by_id.get(args.session_id)
     if session is None:
         raise PrepareRefusal(f"session {args.session_id} is not in the ledger")
@@ -2544,6 +2756,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
     if not any(dict(row.identity_epoch) == REVISION_FIVE_EPOCH
                for row in session.finalized_slots.values()):
         raise PrepareRefusal(f"session {args.session_id} holds no Revision 5 epoch row")
+    refuse_restricted_sessions(snapshot, (args.session_id,))
     if battery_float.predates_battery_float(session):
         raise PrepareRefusal("pre-A-R5b session")
     try:
@@ -2624,7 +2837,7 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
             f"pre-registration sha256 {preregistration_sha256} does not match the "
             f"pinned {args.preregistration_sha256}; not issued"
         )
-    registered_os_build, registered_powermetrics = preregistration_epoch_pins(preregistration_text)
+    registered_os_build, registered_powermetrics = legacy_registration_target(preregistration_text)
 
     snapshot = load_calibration_ledger_snapshot(
         args.ledger,
@@ -2639,6 +2852,9 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
     refuse_repeated_sessions(session_ids)
     refuse_repeated_sessions(named_confounded)
     refuse_named_both(session_ids, named_confounded)
+    refuse_restricted_sessions(snapshot)
+    refuse_restricted_sessions(snapshot, session_ids)
+    refuse_restricted_sessions(snapshot, named_confounded)
     refuse_open_registration(snapshot, session_ids)
     refuse_open_registration(snapshot, named_confounded)
     refuse_ledger(snapshot)
@@ -3339,9 +3555,12 @@ def _verify_corpus_member(
     by that id instead of the session id.
     """
 
+    if (not isinstance(member, Mapping) or restricted_metadata(member)
+            or restricted_metadata(prior_rows)):
+        return False
     member_id = member.get("member_id")
     stored = member.get("source_directory")
-    if not isinstance(member_id, str) or not member_id or not isinstance(stored, str):
+    if not usable_identifier(member_id) or not isinstance(stored, str):
         return False
     try:
         parts = _canonical_relative_parts(stored, f"member {member_id}")
@@ -3389,15 +3608,75 @@ def _verify_corpus_member(
         return False
 
 
+def _complete_epoch(epoch: Any) -> bool:
+    if not isinstance(epoch, Mapping) or set(epoch) != set(IDENTITY_EPOCH_FIELDS):
+        return False
+    interval = epoch["sampling_interval_ms"]
+    return (type(interval) is int and interval > 0
+            and all(isinstance(value, str) and value.strip()
+                    for key, value in epoch.items() if key != "sampling_interval_ms"))
+
+
+def _check_corpus_identities(
+    artifact: Mapping[str, Any], members: list[Any], prior_rows: list[Any],
+) -> None:
+    """Check all visible member identities before opening the first primary file."""
+    if (not isinstance(artifact, Mapping)
+            or not isinstance(members, Sequence)
+            or isinstance(members, (str, bytes, bytearray, memoryview))
+            or not members
+            or not isinstance(prior_rows, Sequence)
+            or isinstance(prior_rows, (str, bytes, bytearray, memoryview))):
+        raise ValueError("malformed corpus tables")
+    epoch = artifact["identity_epoch"]
+    catalog = artifact["prior_observation_set"]["epoch_catalog"]
+    if (not isinstance(catalog, Mapping) or not _complete_epoch(epoch)
+            or restricted_build(epoch, epoch)
+            or restricted_metadata(artifact)
+            or restricted_metadata(members)
+            or restricted_metadata(prior_rows)):
+        raise ValueError("unsupported corpus identity")
+
+    def check_binding(record: Any) -> None:
+        if not isinstance(record, Mapping):
+            raise ValueError("invalid corpus record")
+        other = record.get("identity_epoch", epoch)
+        t1 = record.get("t1_bindings", epoch)
+        if (not _complete_epoch(other) or other != epoch or not isinstance(t1, Mapping)
+                or t1.get("os_build") != epoch["os_build"]):
+            raise ValueError("inconsistent corpus identity")
+
+    check_binding(artifact)
+    check_binding(artifact.get("registered_generation_row", {}))
+    for member in members:
+        check_binding(member)
+        member_id = member.get("member_id")
+        if not usable_identifier(member_id):
+            raise ValueError("missing or malformed member identifier")
+        matches = [row for row in prior_rows if isinstance(row, Mapping)
+                   and isinstance(row.get("attempt_id"), str)
+                   and row.get("attempt_id") == member_id]
+        if len(matches) != 1 or matches[0].get("disposition") != "valid":
+            raise ValueError("missing or ambiguous prior observation")
+        check_binding(matches[0])
+        epoch_id = matches[0].get("epoch_id")
+        if not usable_identifier(epoch_id) or epoch_id not in catalog:
+            raise ValueError("missing or malformed member epoch id")
+        selected = catalog[epoch_id]
+        if not _complete_epoch(selected) or selected != epoch:
+            raise ValueError("inconsistent member epoch")
+
+
 def verify_members(args: argparse.Namespace) -> int:
     """Read-only primary-file verification; this does not issue an artifact."""
 
     try:
-        artifact = json.loads(Path(args.artifact).read_text(encoding="utf-8"))
+        artifact = _revision_six_json(Path(args.artifact).read_bytes(), "member artifact")
         members = artifact["derivation_corpus"]["members"]
         prior_rows = artifact["prior_observation_set"]["observations"]
         if not isinstance(members, list) or not members or not isinstance(prior_rows, list):
             raise ValueError("malformed corpus tables")
+        _check_corpus_identities(artifact, members, prior_rows)
         night_plan_ids = None
         row = artifact.get("registered_generation_row")
         if isinstance(row, Mapping) and row.get("registration_revision") == 6:
@@ -3406,7 +3685,7 @@ def verify_members(args: argparse.Namespace) -> int:
                 raise ValueError("malformed Revision 6 records")
             night_plan_ids = {sid: record.get("plan_id") for sid, record in records.items()
                               if isinstance(record, Mapping)}
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, PrepareRefusal, RecursionError) as error:
         print(f"REFUSED: artifact unreadable or malformed ({type(error).__name__})")
         return 3
     member_ids = [member.get("member_id") if isinstance(member, Mapping) else None

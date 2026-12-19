@@ -19,6 +19,7 @@ from typing import Any, Mapping, Sequence
 from joulewise.authentication_io import read_authentication_input
 from joulewise import calibration_bracketing as acceptance_module
 from joulewise.calibration_bracketing import EPOCH_CONTINUATION_REGISTRY
+from joulewise.followup_calibration import terminal_in_prefix
 from joulewise.calibration_ledger import (
     IDENTITY_EPOCH_FIELDS, LEDGER_SCHEMA, SESSION_KIND_DERIVATION,
     CalibrationLedgerSnapshot, content_id_from_artifact_hashes,
@@ -323,6 +324,8 @@ def authenticate_epoch_continuation(
                      and row.exact_bound_lexeme_s == slot["b_fiducial_s"], "acknowledged_row_disagrees")
             if slot["disposition"] == "valid" and slot["anchor_v3_resolved"]:
                 _require(dict(row.identity_epoch) == epoch, "acknowledged_identity_epoch")
+        _require(terminal_in_prefix(ledger_snapshot, session, ledger["head_sequence"],
+                                    ledger["head_digest"]), "ledger_terminal_prefix_mismatch")
         cross_check = (
             "verified_terminal_derivation_session_past_stale_pin"
             if past_stale_pin
