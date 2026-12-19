@@ -224,6 +224,15 @@ class EquivalenceWitnessJoin(unittest.TestCase):
     def test_finalized_row_missing_from_the_observation_list_refuses(self):
         self.assert_refused(replace(self.snapshot, observations=self.snapshot.observations[:-1]))
 
+    def test_observation_coordinates_must_have_exact_integer_sequences(self):
+        row, *rest = self.snapshot.observations
+        changed = replace(row, sequence=float(row.sequence))
+        self.assert_refused(replace(self.snapshot, observations=(changed, *rest)))
+
+    def test_opening_position_must_bind_the_sessions_own_receipt(self):
+        self.assert_refused(reopened(self.snapshot, lambda opening: {
+            **opening, "receipt_digest": sha("another opening")}))
+
     def test_continuation_requires_the_same_consistent_view(self):
         args = SimpleNamespace(acceptance="/synthetic/prior", session_id="alias")
         snapshot = view(self.snapshot, bracket_session_by_id={"alias": self.session},
