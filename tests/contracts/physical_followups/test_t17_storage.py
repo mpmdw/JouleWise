@@ -90,6 +90,7 @@ def before():
     x = snapshot(START, END + 60 * NS)
     x["unmount"] = operation("ordinary_unmount", END - NS)
     x["sample"]["settled_s"] = 60
+    x["preflight_begin_ns"] = END + 61 * NS
     x["census_begin_ns"] = END + 62 * NS
     return x
 
@@ -312,6 +313,17 @@ class StorageContract(unittest.TestCase):
                              (("comparison", "state"), "CONTINUOUS"),
                              (("comparison", "power_index_changed"), 0),
                              (("comparison", "counter_delta", 2), False)])
+
+    def test_preflight_must_still_fit_three_samples(self):
+        self.reject("pre", [(("preflight_begin_ns",), True),
+                            (("preflight_begin_ns",), END - 20 * NS - 1),
+                            (("preflight_begin_ns",), END + 62 * NS + 1),
+                            (("census_begin_ns",), END + (61 + 3420) * NS + 1)])
+        e = evidence()
+        e["pre"]["census_begin_ns"] = END + (61 + 3420) * NS
+        self.check("prepared", [e["ctx"], e["original"], e["pre"]], True)
+        # A locally feasible time can still fall after this fixture's runner start.
+        self.assess(e)
 
     def test_post_must_follow_positive_terminal_stop(self):
         e = evidence()

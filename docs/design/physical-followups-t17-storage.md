@@ -1,4 +1,4 @@
-# T17 S0 storage evidence, contract v1
+# T17 S0 storage evidence, contract v2
 
 Tier 2, physical_followups. Freeze this contract and its synthetic tests before
 implementation. Applies only to T17 S0 attempt 1, the twelve uncounted requests
@@ -61,6 +61,12 @@ No deserialized approvals, desktop summaries or user-supplied pass flags.
    Require `settled_s` equal to the floor of that interval in seconds.
    The snapshot's final tick cannot pay any of this wait. Finish before the
    final quiet census. Keep the full soak. No launch follows a failed check.
+   Version 2 adds the authenticated preflight begin tick to this projection.
+   It falls within the reservation and no later than the census start.
+   Allow at most 3,420 s between those starts, leaving the three required
+   60 s samples within the existing 3,600 s preflight bound. Bind both
+   starts again to actual launch evidence. The independent post check owns
+   chronology against the runner and close, which are unknowable at setup.
 3. `assessed(ctx, original, pre, post, feed)` repeats preparation. Require
    census start before runner start, ordered complete runner records,
    independently verified terminal stop after runner end, then the entire
