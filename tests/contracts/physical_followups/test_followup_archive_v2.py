@@ -230,11 +230,14 @@ class TestArchiveV2Contract(unittest.TestCase):
             ("mid_mismatch", "archive_mismatch", {}),
             ("late_body_eof", "archive_unavailable", {}),
             ("late_stream_after_end", "archive_unavailable", {}),
+            ("member_after_end", "archive_unavailable", {}),
+            ("bad_close_property", "archive_budget", {"max_body_bytes": 0}),
+            ("interrupted_close", "archive_reference", {}),
         ]
         for mode, expected_code, extra in cases:
             with self.subTest(mode=mode):
                 self.p = deepcopy(self.base)
-                route = self.p.loose if mode in ("budget_declared", "mid_budget") else self.p.packed
+                route = self.p.loose if mode in ("budget_declared", "mid_budget", "bad_close_property") else self.p.packed
                 base_items = list(self.p.streams[route])
                 _, r_path, _, r_chunks = base_items[0]
                 r_bytes = b"".join(r_chunks)
@@ -294,6 +297,21 @@ class TestArchiveV2Contract(unittest.TestCase):
 
                         yield ("member", pth, len(raw), late_body())
                         yield from items[1:]
+                    elif m == "member_after_end":
+                        yield from items
+                        n, body = suspended_faulty_body(m, raw)
+                        yield ("member", pth, n, body)
+                    elif m == "bad_close_property":
+                        class Fault:
+                            @property
+                            def close(self):
+                                raise OSError("private-close-lookup")
+                        yield ("member", pth, len(raw), Fault())
+                    elif m == "interrupted_close":
+                        class Fault:
+                            def close(self):
+                                raise BaseException("private-close-interrupt")
+                        yield ("member", "../fault", len(raw), Fault())
                     elif m == "late_stream_after_end":
                         yield from items
                         raise OSError("private-late-stream-fault")
