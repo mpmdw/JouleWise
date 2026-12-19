@@ -65,11 +65,12 @@ class RevisionSixDeclarationTests(unittest.TestCase):
                 self.assertEqual(issuer.revision_six_declaration(registration(block)), block)
 
     def test_exact_session_set_order_prefix_pin_and_null_session_are_ledger_bound(self):
-        first, second = session(1), session(2, state="finalized", finalized={"s1": object()})
+        first = session(1)
         # This exercises session order and first-window binding. Supply the
         # historical identity for the only finalized observation explicitly.
-        member = SimpleNamespace(bracket_session_id=second.session_id,
+        member = SimpleNamespace(bracket_session_id=session(2).session_id,
                                  identity_epoch={"os_build": "25G83"}, t1_bindings={"os_build": "25G83"})
+        second = session(2, state="finalized", finalized={"s1": member})
         snapshot = SimpleNamespace(bracket_sessions=(second, first), receipts=(), observations=(member,))
         ids = (first.session_id, second.session_id)
         block = declaration()
