@@ -348,14 +348,26 @@ class ServicePermit:
     _prefix: bytes = field(repr=False)
     _open: bool = field(default=True, init=False)
 
+    def revoke(self) -> None:
+        self._open = False
+
     def valid(self, root: Path | None = None) -> bool:
-        if not self._open or (root is not None and self._store.root != root):
+        # No transition back to True, even if an I/O failure was transient.
+        # A supervisor and its probe thread share this activation.
+        if not self._open:
             return False
         try:
             with _custody_errors():
-                return self._store.inspect().raw == self._prefix
+                if root is not None and self._store.root != root:
+                    raise Hold("wrong service origin")
+                if self._store.inspect().raw != self._prefix:
+                    raise Hold("service custody changed")
         except Hold:
-            return False
+            self.revoke()
+        except BaseException:
+            self.revoke()
+            raise
+        return self._open
 
 
 @contextmanager
@@ -371,4 +383,4 @@ def service(root: Path) -> Iterator[ServicePermit]:
         finally:
             # After fork, each copy owns this flag and its inherited flock.
             # The old permit must not revive on descriptor number reuse.
-            permit._open = False
+            permit.revoke()
