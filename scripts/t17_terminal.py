@@ -11,10 +11,11 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import math
-from pathlib import PurePosixPath
 import random
 import re
-from uuid import UUID
+
+from scripts import t17_identity as identity
+from scripts.t17_identity import absolute, digest
 
 
 PIN = "f5cc50b711504dab290e6336ba6ef36654a10c86"
@@ -77,19 +78,6 @@ def integer(value):
 def real(value):
     require(type(value) is float and math.isfinite(value))
     return value
-
-
-def digest(value):
-    require(type(value) is str and re.fullmatch("[0-9a-f]{64}", value))
-    return value
-
-
-def absolute(value):
-    require(type(value) is str and value.startswith("/") and not value.startswith("//"))
-    require(value.isprintable() and "\\" not in value)
-    path = PurePosixPath(value)
-    require(path.as_posix() == value and ".." not in path.parts and path.name)
-    return path
 
 
 def _sha(raw):
@@ -163,10 +151,8 @@ def context(ctx, extra, names):
         digest(value)
     require(ctx["attempt"] == ATTEMPT and ctx["pin"] == PIN
             and ctx["kit_sha256"] == KIT and ctx["schedule_sha256"] == SCHEDULE)
-    boot = UUID(ctx["boot"])
-    require(boot.int != 0 and str(boot) == ctx["boot"].lower())
-    digest(ctx["release_sha256"])
-    digest(ctx["reservation_sha256"])
+    identity.canonical_uuid(ctx["boot"])
+    identity.binding_digests(ctx["release_sha256"], ctx["reservation_sha256"])
     out = absolute(ctx["output"])
     require(out.name == ATTEMPT and out.parent.name == ROOT_NAME)
     t0, arm, mtime, checked = (integer(ctx[k]) for k in ("t0", "armed_at", "receipt_mtime", "checked_at"))
@@ -365,6 +351,19 @@ def _display(display, errors):
         require(integer(total) > 0 and integer(external) <= total)
 
 
+def _memsize(free_bytes, percent):
+    """Whether one positive 64-bit hw.memsize reproduces the pin's fallback share."""
+    # (free_pages * page_size / memsize) * 100.0 never rises with memsize.
+    low, high = 1, 2**64 - 1
+    while low < high:
+        middle = (low + high) // 2
+        if (free_bytes / middle) * 100.0 > percent:
+            low = middle + 1
+        else:
+            high = middle
+    return (free_bytes / low) * 100.0 == percent
+
+
 def _memory(snapshot, errors):
     mem = snapshot["memory"]
     counts = ("page_size_bytes", "pages_free", "pageins", "pageouts", "pages_occupied_by_compressor",
@@ -386,6 +385,7 @@ def _memory(snapshot, errors):
         require(all(mem[k] is None for k in counts))
     else:
         size = integer(mem["page_size_bytes"])
+        require(size > 0)
         for k in counts:
             if mem[k] is not None:
                 integer(mem[k])
@@ -394,19 +394,23 @@ def _memory(snapshot, errors):
         require(not fallback or mem["pages_free"] is not None)
     free = snapshot["memory_free_percent"]
     require((free is None) == (fallback and missing))
-    exact(snapshot["memory_pressure_percent"], None if free is None else 100.0 - real(free))
+    if free is not None:
+        # memory_pressure prints an unsigned decimal. The fallback divides the
+        # free bytes by the one integer that hw.memsize returned. Neither can
+        # give a negative zero. Direct page counters stay an independent probe.
+        require(math.copysign(1.0, real(free)) > 0 and free <= 100)
+        require(not fallback or _memsize(mem["pages_free"] * size, free))
+    exact(snapshot["memory_pressure_percent"], None if free is None else 100.0 - free)
 
 
-def _host_diagnostics(s, errors):
+def _host_diagnostics(s, errors, step):
     require(s["thermal_probe_reason"] is None)
     for name in ("battery_state", "screensaver_module", "product_name"):
         require(s[name] is None or type(s[name]) is str)
     if s["battery_percent"] is not None:
-        integer(s["battery_percent"])
+        require(integer(s["battery_percent"]) <= 100)
     else:
         require(s["battery_state"] is None)
-    if "pmset_batt" in errors:
-        require(errors["pmset_batt"] == "parse" and s["battery_percent"] is None)
     prevented = s["display_sleep_prevented"]
     require(prevented is None or ("pmset_assertions" not in errors and type(prevented) is bool))
     power = s["power"]
@@ -422,18 +426,24 @@ def _host_diagnostics(s, errors):
     require(delay == 0 or (idle is not None and idle < float(delay)))
 
     boot, uptime = s["boot_time_s"], s["uptime_s"]
-    if "sysctl_kern_boottime" in errors:
-        require(uptime is None and (boot is None or errors["sysctl_kern_boottime"] == "parse"))
-    else:
-        require(real(uptime) >= 0 and boot is not None)
     if boot is not None:
         integer(boot)
+    if "sysctl_kern_boottime" in errors:
+        # Once the boot second is assigned, only an integer beyond the float
+        # range can fail the pin's subtraction and leave uptime unset.
+        require(uptime is None and (boot is None or (
+            errors["sysctl_kern_boottime"] == "parse" and _beyond_float(boot))))
+    else:
+        # max(0.0, time.time() - boot_time_s), read between the step's stamps.
+        require(boot is not None)
+        low, high = (max(0.0, step[edge]["epoch_s"] - boot) for edge in ("started", "ended"))
+        require(low <= real(uptime) <= high)
 
     # These parsers can fail after assigning a prefix of their observations.
     if "sysctl_host" in errors:
         require(errors["sysctl_host"] == "parse" and s["logical_cpu_count"] is s["cpu_brand"] is None)
     else:
-        require(type(s["logical_cpu_count"]) is int and type(s["cpu_brand"]) is str)
+        require(integer(s["logical_cpu_count"]) > 0 and type(s["cpu_brand"]) is str)
     loads = [s[k] for k in ("load_average_1m", "load_average_5m", "load_average_15m")]
     n = sum(v is not None for v in loads)
     require(all(real(v) >= 0 for v in loads[:n]) and all(v is None for v in loads[n:]))
@@ -442,10 +452,19 @@ def _host_diagnostics(s, errors):
         require(errors["uptime"] == "parse")
 
 
-def _diagnostics(s):
+def _beyond_float(value):
+    try:
+        float(value)
+    except OverflowError:
+        return True
+    return False
+
+
+def _diagnostics(s, step):
     """Validate the pinned collector's successful projection, including optional failures."""
     errors = s["errors"]
-    possible = {"pmset_batt", "pmset_assertions", "memory_pressure", "vm_stat", "sysctl_hw_memsize",
+    # Each gated field has one writer. Its probe error cannot coexist with a pass.
+    possible = {"pmset_assertions", "memory_pressure", "vm_stat", "sysctl_hw_memsize",
                 "sysctl_vm_swapusage", "ioreg_hid_idle", "ioreg_framebuffer_pipes",
                 "sysctl_kern_boottime", "pgrep_timed", "uptime", "sysctl_host"}
     require(type(errors) is dict and errors.keys() <= possible)
@@ -455,7 +474,7 @@ def _diagnostics(s):
             require(reason != "parse")
     _display(s["display"], errors)
     _memory(s, errors)
-    _host_diagnostics(s, errors)
+    _host_diagnostics(s, errors, step)
     clock, error = s["clock_sync"], errors.get("pgrep_timed")
     running = clock["timed_running"]
     require(type(running) is bool and (error is None or (not running and error != "returncode_1")))
@@ -489,7 +508,7 @@ def _environment(doc, step, sealed):
                     "product_version build_version hw_model logical_cpu_count cpu_brand errors").split())
     power = snapshot["power"]
     keys(power, ("external_connected", "adapter_watts", "adapter_description", "is_charging", "fully_charged"))
-    _diagnostics(snapshot)
+    _diagnostics(snapshot, step)
     expected = (
         ("power_source_not_ac", "power_source", "AC Power"),
         ("external_power_not_connected", "power.external_connected", True),
@@ -571,8 +590,10 @@ def _volumes(rows, steps):
             keys(mount, ("device", "mount_point", "fs_type", "class"))
             device, point, fs = (mount[k] for k in ("device", "mount_point", "fs_type"))
             require(all(type(v) is str and v.strip() for v in (device, point, fs)))
-            require(point.startswith("/") and point not in seen)
-            seen.add(point)
+            require(point.startswith("/"))
+            folded = identity.fold_text(point)
+            require(folded not in seen)
+            seen.add(folded)
             if fs in {"devfs", "autofs", "nullfs", "fdesc"} or device == "devfs":
                 require(mount["class"] == "pseudo" and point != "/")
             else:
