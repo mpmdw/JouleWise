@@ -1,6 +1,6 @@
 {
   "armed": null,
-  "next_observable": "Air lead disposition for the Dec 18 morning T17 smoke band after controller review and host readiness, plus independent I17 guard status. No arm here.",
+  "next_observable": "Air lead ruling after ordinary installer release and recovery checks, reviewed agent-free T17 ownership and close, and independent I17 readiness. No arm under this item.",
   "open_items": [
     {
       "expires_epoch_s": null,
@@ -449,11 +449,11 @@
   ],
   "owner": "research_lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "811",
-  "source_item_heading_date": "2026-12-17",
+  "source_item": "812",
+  "source_item_heading_date": "2026-12-18",
   "wait": {
-    "deadline_epoch_s": 1797590100,
+    "deadline_epoch_s": 1797676500,
     "observable": "ruling_recorded",
-    "on_early_or_refused": "Keep the Pro idle. Preserve refusal evidence and reassess the next legal band with fresh checks. A deadline or a quiet census alone never grants a release."
+    "on_early_or_refused": "Keep the Pro out of collection and preserve user work. Reassess only with fresh recovery and controller evidence. Neither elapsed time nor missing evidence authorizes an arm."
   }
 }

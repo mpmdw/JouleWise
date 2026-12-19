@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+812. **Air lead (2026-12-18) • T17 pre-arm hold, I17 calibration and guard pending**
+
+```pointer
+owner: research_lead
+wait: ruling_recorded
+deadline: 2026-12-19T02:35:00-08:00
+on_early_or_refused: Keep the Pro out of collection and preserve user work. Reassess only with fresh recovery and controller evidence. Neither elapsed time nor missing evidence authorizes an arm.
+next_observable: Air lead ruling after ordinary installer release and recovery checks, reviewed agent-free T17 ownership and close, and independent I17 readiness. No arm under this item.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797650981, "number": 812, "owner": "research_lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "CLOSED", "supersedes": []}
+```
+
+The Dec 18 morning band passed without an arm. The evening desk check also refuses both pilots before arm. Neither pilot spent an attempt. No job or retry is scheduled. Item 810 and the adopted storage condition remain in force. The clean checkout and packet checks passed. Both installer volumes remained busy at rehearsal. Installed app recovery succeeded, but the system still held files on the images. Leave the mounts intact until the holders clear. Require ordinary unmount and verified restoration, with no forced action or unattended reboot.
+
+The existing watchdog check alone does not exclude a new agent if a controller dies while a child survives or its deadline lapses. Require reviewed model-free handoff, exclusion through terminal close and recovery, a bound storage receipt pair, fresh host checks and a separate typed release. Keep Tailscale up. No Pro agents or SSH during isolation. Never reuse the historical A4 command sequence. Only the twelve uncounted T17 requests may enter the first release. No counted work, original N1 publication, BYTES or fillers.
+
+The I17 measurement checkout lacks its default ledger. A historical 402-record chain matched the committed head in a structural check. No ledger was adopted or approved. Require current calibration authority, custody and NEG8 evidence, an independently reviewed whole-session guard, a bounded schedule including recovery, and separate release. No overlap. Recompute both timing plans on any fresh assessment. Queue expiry remains Dec 24 at 11:00 Pacific.
+
 811. **Air lead (2026-12-17) • evening T17 refused before arm, I17 remains at desk**
 
 ```pointer
