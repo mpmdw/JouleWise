@@ -1,5 +1,5 @@
 """T17 intake v2. Synthetic callbacks and temporary custody with mocked identities and sync."""
-from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from contextlib import ExitStack, contextmanager, redirect_stderr, redirect_stdout
 from copy import deepcopy
 from dataclasses import replace
 from importlib import import_module
@@ -784,6 +784,42 @@ class LockedAdmission(unittest.TestCase):
                 self.assertIsNone(self.reserve(s))
                 self.assertEqual(s.events, [])
                 self.journal("provision")
+
+    def test_no_reader_lookup_before_admission_or_on_contention(self):
+        source = self.fixture()
+        accessed = []
+
+        class Device:
+            approved = source.approved
+            local = source.local
+            seal = source.seal
+
+            @property
+            def remote(self):
+                accessed.append("remote")
+                return source.remote
+
+        # A method lookup must not itself contact a source while the service owns the mutex.
+        with q.service(self.root):
+            self.assertIsNone(self.m.reserve_once(source.release, Device()))
+        self.assertEqual(accessed, [])
+        self.assertEqual(source.events, [])
+        self.journal("provision")
+
+    def test_lost_binding_on_context_exit_preserves_reservation_without_return(self):
+        source = self.fixture()
+        real_open = q.open_tx
+
+        @contextmanager
+        def late(*args, **kwargs):
+            with real_open(*args, **kwargs) as tx:
+                yield tx
+            source.refs["completed"][0] += 1
+
+        with patch.object(q, "open_tx", late):
+            self.assertIsNone(self.reserve(source))
+        self.assertEqual(source.events, PHASES)
+        self.journal("provision", "admit", "reserve")
 
     def test_late_discovery_spends_without_seal_or_reservation(self):
         s = self.fixture()
