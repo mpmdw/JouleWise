@@ -85,7 +85,7 @@ class HarvestBuildGate(unittest.TestCase):
         self.runs.mkdir(parents=True)
         self.sessions, self.observations, self.receipts = {}, [], []
         self.snapshot = SimpleNamespace(
-            refusal_reasons=(), bracket_session_by_id=self.sessions, receipts=self.receipts,
+            refusal_reasons=(), bracket_sessions=(), bracket_session_by_id=self.sessions, receipts=self.receipts,
             observations=self.observations, head_sequence=7, head_digest="d" * 64)
         self.calls = []
         self.evidence_reads = {}
@@ -161,6 +161,7 @@ class HarvestBuildGate(unittest.TestCase):
             session_id=name, state="finalized", session_kind="derivation", declared_slots=SLOTS,
             finalized_slots=rows, capability_sequence=sequence, plan_id="plan-derivation",
             plan_sha256=harvest.digest(self.plan_bytes), runs_root=str(self.runs), abort_reason=None)
+        self.snapshot.bracket_sessions = tuple(self.sessions.values())
         self.observations.extend(rows.values())
         return self.sessions[name]
 
@@ -576,6 +577,7 @@ class HarvestBuildGate(unittest.TestCase):
         """Empty the ledger and captures between subtests."""
         import shutil
         self.sessions.clear()
+        self.snapshot.bracket_sessions = ()
         self.observations.clear()
         self.receipts.clear()
         self.calls.clear()
