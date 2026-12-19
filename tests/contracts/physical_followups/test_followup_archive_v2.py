@@ -9,6 +9,7 @@ import gc
 import io
 import json
 import unittest
+from unittest.mock import patch
 
 from joulewise import calibration_ledger as ledger
 from joulewise import followup_calibration as fcal
@@ -70,6 +71,28 @@ class TestArchiveV2Controls(unittest.TestCase):
 
     def setUp(self):
         self.p = deepcopy(self.base)
+
+    def test_bounds_never_reach_the_build_scan(self):
+        scan = fcal.restricted_metadata
+        calls = 0
+
+        def checked(value):
+            nonlocal calls
+            calls += 1
+            pending = [value]
+            while pending:
+                item = pending.pop()
+                if isinstance(item, Mapping):
+                    self.assertNotIn("exact_bound_lexeme_s", item)
+                    self.assertNotIn("custody_locator", item)
+                    pending.extend(item.values())
+                elif isinstance(item, (tuple, list)):
+                    pending.extend(item)
+            return scan(value)
+
+        with patch.object(fcal, "restricted_metadata", checked):
+            verify_references(**self.p.inputs())
+        self.assertGreater(calls, 0)
 
     def _refuse(self, expected_code: str, **changes):
         out = io.StringIO()
