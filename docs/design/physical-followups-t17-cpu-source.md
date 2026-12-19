@@ -160,6 +160,26 @@ bounds). Any defective boundary refuses the entire sequence.
   independently, and run `t17_census`, `t17_storage`, `t17_owner` and
   `t17_launch`.
 
+### What the offline comparison cannot establish
+
+The source list commits to exactly the supplied order. Withholding a boundary
+changes the list and sequence digest, but a sufficiently spaced subset can
+still be internally consistent. The installation must independently preserve
+the ordered intake count, every original boundary and its digest from the
+start, including refusals, and compare the complete sequence before use.
+No caller may discard a reading, renumber a suffix or restart after a gap.
+
+Replay compares the process and parent rows within each boundary. Its
+cross-boundary checks address PID and birth, reaping, CPU accounting and
+the UID rules above. They do not reconstruct every exec, credential or
+parent transition between observations. Keep the raw fields for independent
+verification. Do not infer a transition was possible because replay succeeded.
+
+This offline API returns None on SystemExit as well as ordinary errors.
+The PID acquisition reader has a different interruption contract. The
+caller must treat either refusal or interruption as terminal. No retry or
+presumed completeness follows from a missing result.
+
 ## Separate qualification before use
 
 On the Pro with build 25G429 qualify timestamps (including PID 0 `p_starttime >

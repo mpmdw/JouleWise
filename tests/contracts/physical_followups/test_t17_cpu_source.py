@@ -344,11 +344,52 @@ class Sequence(unittest.TestCase):
             self.assertIsNotNone(t17_cpu.project(ctx, snaps))
             self.assertEqual(self.call(ctx, recs) is not None, should_pass, f"extra_ns={extra_ns}")
 
-        # Inter-boundary raw reversal or < 60 s gap or boot mismatch refuses.
+        # A boot mismatch refuses even if every time interval is sound.
         ctx, recs = boundaries(3)
         bad_boot = deepcopy(recs)
         bad_boot[2]["boot_after"] = "00000000-0000-4000-a000-000000000001"
         self.assertIsNone(self.call(ctx, bad_boot))
+
+    def test_minimum_window_on_each_clock_in_nanoseconds(self):
+        for k in (0, 1):
+            for delta in (-1, 0):
+                with self.subTest(clock=k, delta=delta):
+                    ctx, records = boundaries(3)
+                    records[1]["started"][k] += delta
+                    gap = records[1]["started"][k] - records[0]["finished"][k]
+                    self.assertEqual(gap, 60_000_000_000 + delta)
+                    self.assertTrue(all(source.snapshot(ctx, r) is not None for r in records))
+                    self.assertEqual(self.call(ctx, records) is not None, delta == 0)
+        ctx, records = boundaries(3)
+        records[1]["started"][2] = records[0]["finished"][2] - 1
+        self.assertIsNone(self.call(ctx, records))
+
+    def test_consecutive_live_pid_replacement_checks_the_prior_reap_time(self):
+        for delta_us in (-1, 0, 1):
+            with self.subTest(delta_us=delta_us):
+                ctx, records = boundaries(3)
+                old = records[0]["started"][0] // 1000 - 10_000
+                new = records[0]["reaped"][0] // 1000 + delta_us
+                self.assertGreater(new, old)
+                for i, rec in enumerate(records):
+                    extra = kernel(920, 1, UID, new if i else old)
+                    rec["before"] += extra
+                    rec["after"] += extra
+                    rec["stdout"] += b" 920 1 901 0:00.00 0.0\n"
+                snaps = [source.snapshot(ctx, rec) for rec in records]
+                self.assertTrue(all(s is not None for s in snaps))
+                self.assertIsNotNone(t17_cpu.project(ctx, snaps))
+                self.assertEqual(self.call(ctx, records) is not None, delta_us >= 0)
+
+    def test_fewer_boundaries_change_the_authenticated_sequence(self):
+        # A long gap alone does not tell the adapter an interior record is missing.
+        ctx, records = boundaries(5)
+        full = self.call(ctx, records)
+        short = self.call(ctx, records[:2] + records[3:])
+        self.assertIsNotNone(full)
+        self.assertIsNotNone(short)
+        self.assertEqual(short["sources"], full["sources"][:2] + full["sources"][3:])
+        self.assertNotEqual(full["sequence_sha256"], short["sequence_sha256"])
 
     def test_reaped_observer_never_reappears_and_strict_pid_reuse(self):
         # S1's observer PID 921 prints 30.0%, is reaped and absent from S1.after.
