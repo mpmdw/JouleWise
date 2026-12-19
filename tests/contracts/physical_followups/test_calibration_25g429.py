@@ -75,7 +75,7 @@ class DisposableLedger(unittest.TestCase):
                            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
                            GIT_TERMINAL_PROMPT="0")
         self.enterContext(patch.dict(os.environ, environment, clear=True))
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
 
     def make_night(self, first=GOOD, *, record=True, **kwargs):
         t1 = {**fixture.T1_BINDINGS, **SUCCESSOR,

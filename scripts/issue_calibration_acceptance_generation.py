@@ -119,6 +119,7 @@ from joulewise.calibration_dispositions import (  # noqa: E402
     DispositionRegistryError, parse_disposition_registry,
 )
 from joulewise.powermetrics_fiducial import PLATEAU_INSET_S  # noqa: E402
+from joulewise.followup_calibration import restricted_build, restricted_sessions  # noqa: E402
 from joulewise.calibration_ledger import (  # noqa: E402
     DEFAULT_HEAD_PIN_PATH,
     DEFAULT_LEDGER_PATH,
@@ -190,6 +191,11 @@ DRY_RUN_HEADER = "Registration dry run (counts and states only; no measured valu
 DRY_RUN_INADMISSIBLE_EXIT = 5
 
 
+def refuse_restricted_sessions(snapshot: Any, session_ids: Sequence[str]) -> None:
+    if restricted_sessions(snapshot, session_ids):
+        raise PrepareRefusal("no registration authorized for 25G429")
+
+
 def registration_dry_run(
     snapshot: Any, session_ids: Sequence[str], *, repo_root: Path | None = None,
     preregistration_sha256: str | None = None, confounded_ids: Sequence[str] = (),
@@ -230,6 +236,12 @@ def registration_dry_run(
     """
 
     lines = ["", DRY_RUN_HEADER]
+    try:
+        refuse_restricted_sessions(snapshot, (*session_ids, *confounded_ids))
+    except PrepareRefusal as refusal:
+        return DRY_RUN_INADMISSIBLE_EXIT, [
+            *lines, "registration admissible for prepare-candidate: no", f"  blocker: {refusal.reason}",
+        ]
     blockers: list[str] = []
     by_id = snapshot.bracket_session_by_id
     root = Path(snapshot.ledger_path).resolve().parent.parent if repo_root is None else Path(repo_root)
@@ -1269,6 +1281,7 @@ def revision_six_sessions(
     *, allow_empty: bool = False,
 ) -> tuple[Any, ...]:
     """Bind every prospective session to the pinned ledger prefix, blind."""
+    refuse_restricted_sessions(snapshot, session_ids)
     head = declaration["pins"]["ledger_head_pin_at_first_window"]
     sequence = head["sequence"]
     if (sequence > len(snapshot.receipts)
@@ -2159,6 +2172,7 @@ def registration_target_epoch(snapshot: Any, session_ids: Sequence[str]) -> dict
     named sessions that are present and terminal.  Refuses 'registration: its sessions hold no
     observations' when there are none and 'registration: rows disagree on the identity epoch'
     when they differ.  Both texts are the issuer's existing ones."""
+    refuse_restricted_sessions(snapshot, session_ids)
     by_id = snapshot.bracket_session_by_id
     sessions = {session_id for session_id in session_ids
                 if by_id.get(session_id) is not None
@@ -2544,6 +2558,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
     if not any(dict(row.identity_epoch) == REVISION_FIVE_EPOCH
                for row in session.finalized_slots.values()):
         raise PrepareRefusal(f"session {args.session_id} holds no Revision 5 epoch row")
+    refuse_restricted_sessions(snapshot, (args.session_id,))
     if battery_float.predates_battery_float(session):
         raise PrepareRefusal("pre-A-R5b session")
     try:
@@ -2639,6 +2654,7 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
     refuse_repeated_sessions(session_ids)
     refuse_repeated_sessions(named_confounded)
     refuse_named_both(session_ids, named_confounded)
+    refuse_restricted_sessions(snapshot, (*session_ids, *named_confounded))
     refuse_open_registration(snapshot, session_ids)
     refuse_open_registration(snapshot, named_confounded)
     refuse_ledger(snapshot)
@@ -3398,6 +3414,9 @@ def verify_members(args: argparse.Namespace) -> int:
         prior_rows = artifact["prior_observation_set"]["observations"]
         if not isinstance(members, list) or not members or not isinstance(prior_rows, list):
             raise ValueError("malformed corpus tables")
+        if any(restricted_build(item.get("identity_epoch", {}), item.get("t1_bindings", {}))
+               for item in (artifact, *members) if isinstance(item, Mapping)):
+            raise ValueError("no member verification authorized for 25G429")
         night_plan_ids = None
         row = artifact.get("registered_generation_row")
         if isinstance(row, Mapping) and row.get("registration_revision") == 6:

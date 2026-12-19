@@ -39,6 +39,7 @@ from joulewise.calibration_epoch_continuation import (  # noqa: E402
     authenticate_epoch_continuation, continuation_rule, equivalence_statistics,
     envelope_holds_over_all_valid,
 )
+from joulewise.followup_calibration import restricted_sessions  # noqa: E402
 from joulewise.calibration_ledger import (  # noqa: E402
     DEFAULT_HEAD_PIN_PATH, SESSION_KIND_DERIVATION,
     content_id_from_artifact_hashes, load_calibration_ledger_snapshot,
@@ -78,6 +79,8 @@ def derive_record(args: argparse.Namespace) -> tuple[dict[str, Any], Mapping[str
     snapshot = _load_snapshot(args)
     session = snapshot.bracket_session_by_id.get(args.session_id)
     _refuse(session is None, "session_absent")
+    _refuse(restricted_sessions(snapshot, (args.session_id,)),
+            "no continuation authorized for 25G429")
     # Obligation R2-10 (refuter M-3): registration Revision 5 registers no
     # continuation branch for epoch 25G83/v3 ("no PASS continuation branch or
     # FAIL branch for this epoch"), so such a session is refused outright,
