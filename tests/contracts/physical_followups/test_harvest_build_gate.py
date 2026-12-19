@@ -371,8 +371,8 @@ class HarvestBuildGate(unittest.TestCase):
         """Fixed refusal after the stewardship inventory, with the ledger never loaded."""
         self.evidence_reads.clear()
         self.inventory.reset_mock()
-        with patch.object(self.load, "side_effect", AssertionError("unexpected ledger load")), \
-             self.assertRaises(harvest.HarvestRefusal) as caught:
+        self.load.side_effect = AssertionError("unexpected ledger load")
+        with self.assertRaises(harvest.HarvestRefusal) as caught:
             self.run_harvest()
         self.assertEqual(str(caught.exception), REFUSAL)
         self.assertIsNone(caught.exception.__cause__)
@@ -393,8 +393,8 @@ class HarvestBuildGate(unittest.TestCase):
                 self.registration(revision6=False)
                 self.window()
                 self.write_registration("# Revision 5 (synthetic)\n" + text)
-                with patch.object(self.replay, "side_effect", AssertionError("unexpected replay")):
-                    self.assert_closed()
+                self.replay.side_effect = AssertionError("unexpected replay")
+                self.assert_closed()
 
     def test_registration_naming_or_hiding_the_build_refuses_before_the_ledger(self):
         for label, text in self.REFUSED_REGISTRATIONS:
