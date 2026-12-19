@@ -395,6 +395,7 @@
     "tests.contracts.physical_followups.test_t17_close": 3.307,
     "tests.contracts.physical_followups.test_t17_close_faults": 1.582,
     "tests.contracts.physical_followups.test_t17_control": 0.463,
+    "tests.contracts.physical_followups.test_t17_control_edges": 0.529,
     "tests.contracts.physical_followups.test_t17_cpu": 0.146,
     "tests.contracts.physical_followups.test_t17_cpu_edges": 0.135,
     "tests.contracts.physical_followups.test_t17_intake": 1.301,
