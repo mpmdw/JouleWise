@@ -15,7 +15,8 @@ and bind the complete outer inventory and executed bytes separately. A dict
 cannot represent duplicate input paths. No path lookup, sorting fallback, JSON
 normalization of input bytes, caller-provided key, threshold or policy override.
 
-Exactly 70 files belong to this projection of the v2 packet. Limit each key to
+Supply 69 files from the v2 packet (the plan, four manifests and 64 configs)
+plus the repository policy at the execution pin. Limit each key to
 128 characters and each value to 32 KiB before hashing. Authenticate the exact
 raw plan and B5 policy via the adopted SHA-256 pins **before** parsing. Validate
 all 64 config digests using that plan. Reconstruct the four offline-only order
