@@ -30,16 +30,32 @@ def restricted_build(epoch: Mapping[str, Any], t1: Mapping[str, Any]) -> bool:
         if not isinstance(binding, Mapping):
             return True
         build = binding.get("os_build")
-        if not isinstance(build, str) or not build.strip() or build.strip().upper() == "25G429":
+        if not isinstance(build, str) or not build.strip() or "25g429" in build.casefold():
             return True
     return False
 
 
 def restricted_metadata(value: Any) -> bool:
     """Look for the build even outside the expected registration and catalog fields."""
+    def unsupported(node: Any) -> bool:
+        return (not isinstance(node, (str, bytes)) and
+                (isinstance(node, Iterable) or hasattr(type(node), "__getitem__")))
+
+    # A Mapping's values() may implement lookup of every scalar. Walk
+    # metadata first, without looking up a lazy member's bound. A deferred
+    # scalar also cannot smuggle a container through the metadata pass.
+    deferred = []
+
+    def children_of(mapping):
+        for key in mapping:
+            if key == "b_fiducial_s":
+                deferred.append(mapping)
+            else:
+                yield mapping[key]
+
     try:
         if not isinstance(value, (Mapping, list, tuple)):
-            return False
+            return unsupported(value)
         active: set[int] = set()
         # Maps id(container) -> (container, max_child_depth) once proven clean.
         # Retaining the container prevents id() reuse during traversal and avoids
@@ -64,7 +80,7 @@ def restricted_metadata(value: Any) -> bool:
             if isinstance(node, Mapping):
                 if "os_build" in node and restricted_build(node, node):
                     return True
-                children = iter(node.values())
+                children = iter(node.values()) if isinstance(node, dict) else children_of(node)
             else:
                 children = iter(node)
             active.add(marker)
@@ -84,10 +100,13 @@ def restricted_metadata(value: Any) -> bool:
                 if stack:
                     stack[-1][2] = max(stack[-1][2], sub_height + 1)
                 continue
-            if isinstance(child, (Mapping, list, tuple)) and enter(child):
+            if isinstance(child, (Mapping, list, tuple)):
+                if enter(child):
+                    return True
+            elif unsupported(child):
                 return True
-        return False
-    except (AttributeError, KeyError, TypeError, RecursionError):
+        return any(unsupported(owner["b_fiducial_s"]) for owner in deferred)
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
         return True
 
 

@@ -119,6 +119,7 @@ from joulewise.calibration_dispositions import (  # noqa: E402
     DispositionRegistryError, parse_disposition_registry,
 )
 from joulewise.powermetrics_fiducial import PLATEAU_INSET_S  # noqa: E402
+from joulewise.followup_members import checked_member_tables, matching_t1  # noqa: E402
 from joulewise.followup_calibration import (  # noqa: E402
     restricted_build,
     restricted_metadata,
@@ -3672,10 +3673,8 @@ def verify_members(args: argparse.Namespace) -> int:
 
     try:
         artifact = _revision_six_json(Path(args.artifact).read_bytes(), "member artifact")
-        members = artifact["derivation_corpus"]["members"]
+        members, _ = checked_member_tables(artifact)
         prior_rows = artifact["prior_observation_set"]["observations"]
-        if not isinstance(members, list) or not members or not isinstance(prior_rows, list):
-            raise ValueError("malformed corpus tables")
         _check_corpus_identities(artifact, members, prior_rows)
         night_plan_ids = None
         row = artifact.get("registered_generation_row")
