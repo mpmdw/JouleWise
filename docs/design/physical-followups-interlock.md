@@ -1,0 +1,74 @@
+# T17 S0 watchdog exclusion, contract v1
+
+Tier 2. The Air integration lead owns the physical_followups cluster. This is the
+persistence and watchdog part of item 813. No release, installation, launcher,
+monitor, signature authority, clock change or permission to collect. The S0
+execution checkout and launcher stay frozen. Run every cluster change against
+`tests/contracts/physical_followups/`.
+
+## Boundary
+
+A clean local controller and a separate local close verifier are the only
+authorized writers. The persistence API has **no CLI**. The trusted installer
+provisions the existing, private, empty regular service mutex and a new peer
+file offline before the changed watchdog runs. Enrollment never runs at tick,
+boot, failure or recovery. No lock replacement or truncation. Hold the service
+flock from before the admission callback until the last durable write, or
+refuse immediately on contention. The callback must verify the separate typed
+release, policy, stop and veto sources, final live census, absence of any
+controller, resident, job, SSH, old probe and restoration debt, and provide
+fresh bounded epoch and monotonic observations. It runs synchronously in the
+original process. Admission is a prerequisite to persistence. The first
+potentially irreversible host action must follow **successful** durable return.
+An attempted arm evaluation is independently recorded even on refusal.
+
+1. `provision(root, release, opening_sha256)` binds a single authorized T17
+   S0 attempt to the exact trusted release digest, a commitment to a fresh
+   independent 32-byte recovery witness and both store identities. This
+   commitment is supplied by the independent closer. The opening is never
+   available to the setup owner. No defaults or re-provision over old custody.
+2. `reserve(root, release, admit)` accepts only that release, in unused
+   state, with a verified Admission including same-boot identity, the evidence
+   digest, observed clocks and a precomputed latest end. Durable reservation
+   spans preparation, dispatch, capture, all failure paths and recovery. There
+   is no deadline, PID, fence-file or reboot escape. A partial write is held.
+3. `resolve(root, release, verify)` requires the same service lock and release,
+   the original opening and **separate** positive local verification. Its
+   callback receives the exact reservation and returns a Clearance binding
+   the reservation digest, boot, independently verified terminal and restored
+   custody digests and observed clocks. Require both elapsed and wall time to
+   reach the reserved end. Reject ambiguous, incomplete or replayed evidence.
+   A verified safe recovery is distinct from successful data collection.
+   Never resolve on timeout, loss of contact, an rc, a lone receipt, or a
+   self-reported success flag. Opening is one-use and burned at resolution.
+   Boot changes, damage and unavailable proof require separately supervised
+   recovery. No repair, override, force-release, re-arm or second intent.
+4. Use canonical, bounded, hash-linked append-only records in mirrored files.
+   Require an absolute, owned, non-aliased root, regular private unlinked
+   files on its device with stable identities, no-follow opens and nonblocking
+   lock. Sync new names and data, using full sync for Darwin data. Refuse a
+   torn write, divergent copies, bad identity, malformed or missing state.
+   A failed sync never authorizes host action. Under uncertain persistence
+   retain all evidence and require inspection. Trust the installed code,
+   dedicated local verifier, filesystem and user account. Mirroring detects
+   individual loss, not coordinated malicious replacement or rollback by
+   that account. Keep independent Air release and attempt records.
+5. On the installed machine the fixed production path is authoritative,
+   independent of HOME, cwd, config and rehearsal roots. No alternate root
+   bypass. On a non-deployed machine isolated rehearsal roots retain their
+   ordinary behavior. Before any probe, supervisor, adoption, version check
+   or spawn, acquire and check the service mutex even in dry-run. Retain
+   through the original fork and supervisor lifetime. Revalidate before the
+   remote and child edges. A reserved or indeterminate store suppresses all
+   ticks without mutation, peer contact, agent work or signal. Read-only
+   handoff inventories remain available. Normal checks resume only with
+   positive unused or resolved state. Do not bypass the ordinary desk fence,
+   plans, STOP or stand-down. No new periodic job or polling.
+
+Caller obligations are enforceable at the controller integration boundary, not
+claims about caller-supplied bytes. This storage layer cannot on its own
+validate the physical facts, sign a release, close a window, transmit clearance
+or authorize access to results. Deployment requires separate integration,
+tests of authentic admission and close evidence, a reviewed recovery route,
+verified clean service handoff, independent executing review, cold pass and
+lead acceptance. Never activate it with an old service or an active resident.
