@@ -39,7 +39,10 @@ from joulewise.calibration_epoch_continuation import (  # noqa: E402
     authenticate_epoch_continuation, continuation_rule, equivalence_statistics,
     envelope_holds_over_all_valid,
 )
-from joulewise.followup_calibration import restricted_sessions  # noqa: E402
+from joulewise.followup_calibration import (  # noqa: E402
+    consistent_named_session,
+    restricted_sessions,
+)
 from joulewise.calibration_ledger import (  # noqa: E402
     DEFAULT_HEAD_PIN_PATH, SESSION_KIND_DERIVATION,
     content_id_from_artifact_hashes, load_calibration_ledger_snapshot,
@@ -91,6 +94,8 @@ def derive_record(args: argparse.Namespace) -> tuple[dict[str, Any], Mapping[str
             "branch for epoch 25G83/v3; this tool does not judge it")
     _refuse(session.session_kind != SESSION_KIND_DERIVATION, "session_not_derivation")
     _refuse(session.state not in TERMINAL_STATES, "session_not_terminal")
+    _refuse(consistent_named_session(snapshot, args.session_id) is not session,
+            "session_view_inconsistent")
     _refuse(len(session.declared_slots) != DECLARED_SLOT_COUNT, "session_requires_12_declared_slots")
     _refuse(bool(snapshot.refusal_reasons), "ledger: " + ", ".join(snapshot.refusal_reasons))
     for name, observation in session.finalized_slots.items():
