@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Inexact, Rounded, localcontext
 from pathlib import Path
 import unittest
-from zoneinfo import ZoneInfo
+from zoneinfo import TZPATH, ZoneInfo
 
 from joulewise import followup_timing
 from joulewise.followup_timing import project_timing
@@ -110,7 +110,17 @@ class TimingEdges(unittest.TestCase):
         self.refuse(days=Pair(self.days))
         self.refuse(days=(Record(self.day),))
         self.refuse(zone=Zone("America/Los_Angeles"))
-        self.refuse(zone=ZoneInfo("US/Pacific"))
+        # Minimal systems may omit backward links. Keep the same Pacific
+        # transition bytes and change only the key presented to the verifier.
+        for root in TZPATH:
+            zone_file = Path(root) / fx.ZONE
+            if zone_file.is_file():
+                break
+        else:
+            from importlib.resources import files
+            zone_file = files("tzdata.zoneinfo.America").joinpath("Los_Angeles")
+        with zone_file.open("rb") as stream:
+            self.refuse(zone=ZoneInfo.from_file(stream, key="US/Pacific"))
         for key, value in (("registration", Text(self.seal["registration"])),
                            ("build", Text("25G429")), ("zone", Text(fx.ZONE)),
                            ("base", Pair(self.seal["base"])),
