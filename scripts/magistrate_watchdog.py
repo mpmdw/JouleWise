@@ -299,16 +299,22 @@ class Storage:
 
     def __init__(self, root: Path, *, dry_run: bool = False) -> None:
         self.permit: quiet_interlock.ServicePermit | None = None
+        self.requested_root = root
         self.root = root.expanduser().resolve(strict=False)
         self.dry_run = dry_run
         self.would_write: list[str] = []
 
-    def _write_path(self, path: Path) -> Path:
-        if self.permit is not None and _quiet_hold(self):
-            raise quiet_interlock.Hold("service interlock before write")
+    def _write_path(self, path: Path, *, abandonment: NightPlan | None = None) -> Path:
         resolved = path.expanduser().resolve(strict=False)
-        if resolved != self.root and self.root not in resolved.parents:
+        if abandonment is not None:
+            # The sole sibling write. It stays on this service's permit.
+            custody = Path(abandonment.custody_root)
+            if (custody.parent != self.root.parent or custody == self.root
+                    or resolved != path or path != _night_dir(abandonment) / LAUNCH_ABANDONED_NAME):
+                raise RuntimeError("invalid plan abandonment path")
+        elif resolved != self.root and self.root not in resolved.parents:
             raise RuntimeError(f"refusing write outside custody root: {resolved}")
+        _require_service(self)
         return resolved
 
     def exists(self, path: Path) -> bool:
@@ -343,6 +349,20 @@ class Storage:
         data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
         self.atomic_bytes(path, data)
 
+    def _write_and_close(self, descriptor: int, data: bytes) -> None:
+        try:
+            view = memoryview(data)
+            while view:
+                _require_service(self)
+                written = os.write(descriptor, view)
+                if written <= 0:
+                    raise OSError("service write made no progress")
+                view = view[written:]
+            _require_service(self)
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
     def atomic_bytes(self, path: Path, data: bytes) -> None:
         path = self._write_path(path)
         if self.dry_run:
@@ -350,52 +370,36 @@ class Storage:
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+        _require_service(self)
         descriptor = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        try:
-            view = memoryview(data)
-            while view:
-                written = os.write(descriptor, view)
-                view = view[written:]
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        self._write_and_close(descriptor, data)
+        _require_service(self)
         os.replace(temporary, path)
         self._fsync_dir(path.parent)
 
-    def exclusive_json(self, path: Path, value: Mapping[str, Any]) -> None:
-        path = self._write_path(path)
+    def exclusive_json(self, path: Path, value: Mapping[str, Any],
+                       *, abandonment: NightPlan | None = None) -> None:
         data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
+        path = self._write_path(path, abandonment=abandonment)
         if self.dry_run:
             self.would_write.append(f"exclusive_write {path} ({len(data)} bytes)")
             return
         path.parent.mkdir(parents=True, exist_ok=True)
+        _require_service(self)
         descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        try:
-            view = memoryview(data)
-            while view:
-                written = os.write(descriptor, view)
-                view = view[written:]
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        self._write_and_close(descriptor, data)
         self._fsync_dir(path.parent)
 
     def append_jsonl(self, path: Path, value: Mapping[str, Any]) -> None:
-        path = self._write_path(path)
         data = (json.dumps(value, sort_keys=True) + "\n").encode("utf-8")
+        path = self._write_path(path)
         if self.dry_run:
             self.would_write.append(f"append {path} ({len(data)} bytes)")
             return
         path.parent.mkdir(parents=True, exist_ok=True)
+        _require_service(self)
         descriptor = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
-        try:
-            view = memoryview(data)
-            while view:
-                written = os.write(descriptor, view)
-                view = view[written:]
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        self._write_and_close(descriptor, data)
 
     def unlink(self, path: Path) -> None:
         path = self._write_path(path)
@@ -461,7 +465,8 @@ def production_driver_probe() -> CensusObservation:
     )
 
 
-def remote_stop_probe(*, probe_allowed: Callable[[], bool] | None = None) -> StopObservation:
+def remote_stop_probe(*, probe_allowed: Callable[[], bool] | None = None,
+                      storage: Storage | None = None) -> StopObservation:
     argv = (
         "/usr/bin/git",
         "-c",
@@ -479,6 +484,7 @@ def remote_stop_probe(*, probe_allowed: Callable[[], bool] | None = None) -> Sto
     try:
         if probe_allowed is not None and not probe_allowed():
             return skipped
+        _require_service(storage)
         result = subprocess.run(
             argv, check=False, capture_output=True, text=True, timeout=10, env=environment,
         )
@@ -1085,12 +1091,11 @@ def _write_launch_abandoned(
 ) -> None:
     """Create night/launch_abandoned.json once (interface J4; P2-DRV reads it)."""
 
-    custody = Storage(Path(plan.custody_root), dry_run=storage.dry_run)
     path = _night_dir(plan) / LAUNCH_ABANDONED_NAME
     if storage.exists(path):
         return
     try:
-        custody.exclusive_json(path, {
+        storage.exclusive_json(path, {
             "schema": LAUNCH_ABANDONED_SCHEMA,
             "plan_id": plan.plan_id,
             "receipt_class": plan.receipt_class,
@@ -1105,7 +1110,9 @@ def _write_launch_abandoned(
                        "re-checks for this marker and refuses before the arm if present. The "
                        "watchdog writes this marker first and then re-checks for driver "
                        "records, and the release lapses once any driver record appears."),
-        })
+        }, abandonment=plan)
+    except quiet_interlock.Hold:
+        raise
     except (OSError, RuntimeError):
         # FileExistsError: another tick wrote it. Anything else: no marker,
         # so no key and no release on this tick.
@@ -1954,6 +1961,7 @@ def desk_fence_active(
     path = storage.root / DESK_FENCE_NAME
     if not storage.exists(path):
         return None
+    _require_service(storage)
     with desk_fence_lock(storage.root, dry_run=storage.dry_run):
         record = read_desk_fence(storage.root)
         if record is None:
@@ -1961,7 +1969,7 @@ def desk_fence_active(
         why = "deadline passed"
         if record["deadline"] > now_epoch_s:
             try:
-                rows = deps.processes.snapshot()
+                rows = _observe(storage, deps.processes.snapshot)
             except Exception as exc:
                 raise RuntimeError(f"desk process table unavailable: {exc}") from exc
             if any(row.pid == record["pid"] and "<defunct>" not in row.command.casefold()
@@ -2008,11 +2016,30 @@ def _requires_interlock(root: Path) -> bool:
 
 
 def _quiet_hold(storage: Storage) -> bool:
-    if storage.permit is not None:
-        return (storage.root != PRODUCTION_CUSTODY
-                or type(storage.permit) is not quiet_interlock.ServicePermit
-                or not storage.permit.valid(storage.root))
-    return _requires_interlock(storage.root)
+    permit = storage.permit
+    if permit is None:
+        return _requires_interlock(storage.root)
+    if type(permit) is not quiet_interlock.ServicePermit:
+        return True
+    if storage.root != PRODUCTION_CUSTODY or storage.root != storage.requested_root:
+        permit.revoke()
+        return True
+    return not permit.valid(storage.root)
+
+
+def _require_service(storage: Storage | None) -> None:
+    held = _requires_interlock(REPO_ROOT) if storage is None else _quiet_hold(storage)
+    if held:
+        raise quiet_interlock.Hold("service interlock before effect")
+
+
+def _observe(storage: Storage | None, read: Callable[[], Any]) -> Any:
+    """Guard a blocking service observation and discard its result on loss."""
+    _require_service(storage)
+    try:
+        return read()
+    finally:
+        _require_service(storage)
 
 
 def _remote_probe_allowed(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> bool:
@@ -2029,15 +2056,19 @@ def _remote_probe_allowed(storage: Storage, deps: Dependencies, state: Mapping[s
     return not any(
         plan_span_active(plan, now.timestamp(), storage, state)
         for plan in snapshot.plans
-    )
+    ) and not _quiet_hold(storage)
 
 
 def _probe_remote_stop(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> StopObservation:
     if _quiet_hold(storage):
         return StopObservation("NOT_PROBED", "service interlock")
     if deps.git_probe is remote_stop_probe:
-        return remote_stop_probe(probe_allowed=lambda: _remote_probe_allowed(storage, deps, state))
-    return deps.git_probe()
+        observation = remote_stop_probe(
+            storage=storage, probe_allowed=lambda: _remote_probe_allowed(storage, deps, state),
+        )
+        _require_service(storage)
+        return observation
+    return _observe(storage, deps.git_probe)
 
 
 def _launch_fence(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> Decision | None:
@@ -2066,6 +2097,7 @@ def decide(
     *,
     plan_snapshot: PlanSnapshot | None = None,
 ) -> Decision:
+    _require_service(storage)
     wall = deps.wall_now().astimezone()
     monotonic = deps.monotonic()
     reset_backoff_after_reboot(storage, state, wall)
@@ -2137,8 +2169,8 @@ def decide(
     release_driver: CensusObservation | None = None
     release_held = False
     if pending or pending_terminal or pending_liveness:
-        release_census = deps.census()
-        release_driver = (deps.driver_probe() if deps.driver_probe is not None else
+        release_census = _observe(storage, deps.census)
+        release_driver = (_observe(storage, deps.driver_probe) if deps.driver_probe is not None else
                           CensusObservation(False, -1, "", "driver probe unavailable"))
         append_census_event(storage, state, wall, release_census, release_driver)
         release_held = not (release_census.empty and release_driver.empty)
@@ -2146,7 +2178,7 @@ def decide(
             released = sorted(set(released) | {key for _plan, key in pending})
         if not release_held and (pending_terminal or pending_liveness):
             try:
-                process_rows: Sequence[ProcessInfo] | None = deps.processes.snapshot()
+                process_rows: Sequence[ProcessInfo] | None = _observe(storage, deps.processes.snapshot)
             except Exception:  # noqa: BLE001 - an unreadable table never releases
                 process_rows = None
             newly: list[tuple[NightPlan, str, str]] = []
@@ -2199,7 +2231,7 @@ def decide(
     owner: ProcessInfo | None = None
     if lock is not None:
         try:
-            process_snapshot = deps.processes.snapshot()
+            process_snapshot = _observe(storage, deps.processes.snapshot)
         except Exception as exc:
             return Decision("HOLD_UNSAFE", f"process table unavailable: {exc}")
         if not valid_lock_pair(lock):
@@ -2236,7 +2268,7 @@ def decide(
     if storage.exists(storage.root / "STOP"):
         stop = StopObservation("STOPPED", "local STOP file present")
     if active_plans:
-        census = release_census or deps.census()
+        census = release_census or _observe(storage, deps.census)
         if release_census is None:
             append_census_event(storage, state, wall, census)
         if release_census is not None and release_held:
@@ -2319,7 +2351,8 @@ def session_argv(binary: Path, prompt: str, activation_id: str) -> tuple[str, ..
     )
 
 
-def stable_descendants(processes: ProcessTable, root_pid: int) -> list[int]:
+def stable_descendants(processes: ProcessTable, root_pid: int,
+                       *, storage: Storage | None = None) -> list[int]:
     """Walk ppid edges repeatedly; process groups are deliberately irrelevant."""
 
     seen = {root_pid}
@@ -2327,7 +2360,7 @@ def stable_descendants(processes: ProcessTable, root_pid: int) -> list[int]:
     for _ in range(8):
         snapshot = [
             process
-            for process in processes.snapshot()
+            for process in _observe(storage, processes.snapshot)
             if "<defunct>" not in process.command.casefold()
         ]
         before = set(seen)
@@ -2347,10 +2380,12 @@ def stable_descendants(processes: ProcessTable, root_pid: int) -> list[int]:
     return sorted(seen, reverse=True)
 
 
-def signal_owned_tree(processes: ProcessTable, root_pid: int, signum: int) -> list[int]:
-    pids = stable_descendants(processes, root_pid)
+def signal_owned_tree(processes: ProcessTable, root_pid: int, signum: int,
+                      *, storage: Storage | None = None) -> list[int]:
+    pids = stable_descendants(processes, root_pid, storage=storage)
     # Descendants are signalled before the root so they cannot be orphaned first.
     for pid in [item for item in pids if item != root_pid] + [root_pid]:
+        _require_service(storage)
         processes.send_signal(pid, signum)
     return pids
 
@@ -2452,8 +2487,9 @@ class ResidentSupervisor:
                     name="magistrate-remote-stop-probe",
                     daemon=True,
                 )
-                self._remote_probe_thread = thread
+                _require_service(self.storage)
                 thread.start()
+                self._remote_probe_thread = thread
             observed_monotonic = self._remote_stop_observed_monotonic
             self.state["remote_stop"] = {
                 "state": observation.state,
@@ -2548,14 +2584,14 @@ class ResidentSupervisor:
     def _forced_hold(self, now: dt.datetime) -> bool:
         owner_gone = False
         for _ in range(SUPERVISOR_POLL_S):
-            if self.child.poll() is not None:
+            if _observe(self.storage, self.child.poll) is not None:
                 owner_gone = True
                 break
-            if owned_process(self.lock_record, self.deps.processes.snapshot()) is None:
+            if owned_process(self.lock_record, _observe(self.storage, self.deps.processes.snapshot)) is None:
                 owner_gone = True
                 break
             self.deps.sleep(1)
-        census = self.deps.census()
+        census = _observe(self.storage, self.deps.census)
         append_census_event(self.storage, self.state, now, census)
         if owner_gone:
             self.storage.unlink(self.storage.root / "magistrate.lock")
@@ -2595,10 +2631,10 @@ class ResidentSupervisor:
             )
         elif phase == "TERM":
             if self.state.get("standdown_phase") != "TERM":
-                owner = owned_process(self.lock_record, self.deps.processes.snapshot())
+                owner = owned_process(self.lock_record, _observe(self.storage, self.deps.processes.snapshot))
                 if owner is None:
                     return self._forced_hold(now)
-                pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGTERM)
+                pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGTERM, storage=self.storage)
                 self._record_signal(now, signal.SIGTERM, pids)
                 self.state["standdown_phase"] = "TERM"
             transition(
@@ -2609,10 +2645,10 @@ class ResidentSupervisor:
                 now,
             )
         elif phase == "KILL":
-            owner = owned_process(self.lock_record, self.deps.processes.snapshot())
+            owner = owned_process(self.lock_record, _observe(self.storage, self.deps.processes.snapshot))
             if owner is None:
                 return self._forced_hold(now)
-            pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGKILL)
+            pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGKILL, storage=self.storage)
             self._record_signal(now, signal.SIGKILL, pids)
             return self._forced_hold(now)
         self.storage.atomic_json(self.storage.root / "state.json", self.state)
@@ -2665,21 +2701,21 @@ class ResidentSupervisor:
                 and self.state.get("standdown_phase") != "TERM"
                 and (drain_state is None or drain_state.get("stage") != "TERM")
             ):
-                owner = owned_process(self.lock_record, self.deps.processes.snapshot())
+                owner = owned_process(self.lock_record, _observe(self.storage, self.deps.processes.snapshot))
                 if owner is None:
                     return self._forced_hold(now)
                 term_pids = signal_owned_tree(
-                    self.deps.processes, owner.pid, signal.SIGTERM
+                    self.deps.processes, owner.pid, signal.SIGTERM, storage=self.storage
                 )
                 self._record_signal(now, signal.SIGTERM, term_pids)
                 self.state["standdown_phase"] = "TERM"
             if drain_state is not None:
                 drain_state["stage"] = "KILL"
                 self.state["resident_hold_drain"] = drain_state
-            owner = owned_process(self.lock_record, self.deps.processes.snapshot())
+            owner = owned_process(self.lock_record, _observe(self.storage, self.deps.processes.snapshot))
             if owner is None:
                 return self._forced_hold(now)
-            pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGKILL)
+            pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGKILL, storage=self.storage)
             self._record_signal(now, signal.SIGKILL, pids)
             return self._forced_hold(now)
         if (
@@ -2687,10 +2723,10 @@ class ResidentSupervisor:
             and self.state.get("standdown_phase") != "TERM"
             and (drain_state is None or drain_state.get("stage") != "TERM")
         ):
-            owner = owned_process(self.lock_record, self.deps.processes.snapshot())
+            owner = owned_process(self.lock_record, _observe(self.storage, self.deps.processes.snapshot))
             if owner is None:
                 return self._forced_hold(now)
-            pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGTERM)
+            pids = signal_owned_tree(self.deps.processes, owner.pid, signal.SIGTERM, storage=self.storage)
             self._record_signal(now, signal.SIGTERM, pids)
             self.state["standdown_phase"] = "TERM"
             if drain_state is not None:
@@ -2704,12 +2740,13 @@ class ResidentSupervisor:
         return True
 
     def step(self) -> bool:
+        _require_service(self.storage)
         now = self.deps.wall_now().astimezone()
         monotonic = self.deps.monotonic()
         # The email acknowledgement is durable evidence and must win even if
         # the child exits between resident polls.
         consume_notice_ack(self.storage, self.state, now)
-        exit_code = self.child.poll()
+        exit_code = _observe(self.storage, self.child.poll)
         if exit_code is not None:
             return self._finish_child(exit_code, now)
 
@@ -2810,12 +2847,18 @@ class ResidentSupervisor:
         return True
 
     def run(self) -> None:
-        while True:
-            started = self.deps.monotonic()
-            if not self.step():
-                return
-            elapsed = max(0.0, self.deps.monotonic() - started)
-            self.deps.sleep(max(0.0, SUPERVISOR_POLL_S - elapsed))
+        try:
+            while True:
+                started = self.deps.monotonic()
+                if not self.step():
+                    return
+                elapsed = max(0.0, self.deps.monotonic() - started)
+                self.deps.sleep(max(0.0, SUPERVISOR_POLL_S - elapsed))
+        finally:
+            # Do not drop the inherited mutex underneath an outstanding read.
+            # Join outside the cache lock so its worker can finish publishing.
+            if self.storage.permit is not None and self._remote_probe_thread is not None:
+                self._remote_probe_thread.join()
 
 
 def start_session(
@@ -2841,7 +2884,7 @@ def start_session(
             "kind": "fixture_orphan_census",
             "activation_id": activation_id,
             "epoch_s": now.timestamp(),
-            "fixture_orphans": dict(deps.fixture_census()),
+            "fixture_orphans": dict(_observe(storage, deps.fixture_census)),
         })
     requested_binary = binary_path or Path(
         os.environ.get(SESSION_BIN_ENV, str(DEFAULT_SESSION_BIN))
@@ -2849,7 +2892,7 @@ def start_session(
     binary = resolve_session_binary(requested_binary)
     if _quiet_hold(storage):
         return None
-    binary_version = deps.version_probe(binary)
+    binary_version = _observe(storage, lambda: deps.version_probe(binary))
     prompt = render_prompt(storage, state, now)
     attempt_dir = storage.root / "attempts" / activation_id
     storage.mkdir(attempt_dir)
@@ -2858,7 +2901,7 @@ def start_session(
     stderr_path = attempt_dir / f"attempt-{state['attempt']}.stderr.log"
     storage.atomic_bytes(prompt_path, prompt.encode("utf-8"))
     argv = session_argv(binary, prompt, activation_id)
-    supervisor_process = process_by_pid(deps.processes.snapshot(), os.getpid())
+    supervisor_process = process_by_pid(_observe(storage, deps.processes.snapshot), os.getpid())
     starting_lock = {
         "schema": LOCK_SCHEMA,
         "activation_id": activation_id,
@@ -2896,7 +2939,7 @@ def start_session(
 
     process: ProcessInfo | None = None
     for _ in range(20):
-        process = process_by_pid(deps.processes.snapshot(), child.pid)
+        process = process_by_pid(_observe(storage, deps.processes.snapshot), child.pid)
         if process is not None:
             break
         deps.sleep(0.1)
@@ -2959,8 +3002,9 @@ def start_session_guarded(
 def adopt_session(
     storage: Storage, deps: Dependencies, state: dict[str, Any]
 ) -> ResidentSupervisor:
+    _require_service(storage)
     lock_record = read_lock(storage)
-    process_snapshot = deps.processes.snapshot()
+    process_snapshot = _observe(storage, deps.processes.snapshot)
     owner = owned_process(lock_record, process_snapshot)
     if lock_record is None or owner is None:
         raise RuntimeError("owned session disappeared before supervisor adoption")
@@ -3005,6 +3049,7 @@ def adopt_recorded_session_for_drain(
 ) -> ResidentSupervisor | None:
     """Adopt one state-recorded child for a single durable drain step."""
 
+    _require_service(storage)
     current_lock = read_lock(storage)
     if current_lock is not None and not valid_lock_pair(current_lock):
         # A corrupt-lock refusal must retain the durable recovery record, even
@@ -3017,12 +3062,12 @@ def adopt_recorded_session_for_drain(
     pid = lock_record.get("pid")
     start_time = lock_record.get("start_time")
     activation = str(lock_record.get("activation_id") or state.get("activation_id"))
-    owner = owned_process(lock_record, deps.processes.snapshot())
+    owner = owned_process(lock_record, _observe(storage, deps.processes.snapshot))
     now = deps.wall_now().astimezone()
     if owner is None:
         if any(handoff_process_role(row.command) == "resumed_twin"
                and "<defunct>" not in row.command.casefold()
-               for row in deps.processes.snapshot()):
+               for row in _observe(storage, deps.processes.snapshot)):
             # Preserve the ownership evidence even when a plan hold takes precedence
             # over the named dead-lock refusal in decide().
             return None
@@ -3091,6 +3136,8 @@ def adopt_recorded_session_for_drain(
 
 @contextlib.contextmanager
 def service_lock(storage: Storage) -> Iterable[int | None]:
+    if storage.permit is not None or _requires_interlock(storage.root):
+        raise quiet_interlock.Hold("rehearsal lock unavailable on deployed host")
     storage.mkdir(storage.root)
     path = storage._write_path(storage.root / "watchdog.lock")
     descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
@@ -3185,9 +3232,9 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
     if pid:
         return decision
     try:
+        _require_service(storage)
         os.setsid()
-        if _quiet_hold(storage):
-            os._exit(0)
+        _require_service(storage)
         supervisor = (
             start_session_guarded(storage, deps, state)
             if decision.launch
@@ -3196,18 +3243,26 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
         if supervisor is not None:
             supervisor.run()
     except BaseException as exc:
-        failed_now = deps.wall_now().astimezone()
-        apply_backoff(
-            storage,
-            state,
-            failed_now,
-            deps.monotonic(),
-            "generic_error",
-            f"supervisor start failed: {type(exc).__name__}: {exc}",
-        )
-        storage.atomic_json(storage.root / "state.json", state)
+        if not _quiet_hold(storage):
+            failed_now = deps.wall_now().astimezone()
+            apply_backoff(
+                storage,
+                state,
+                failed_now,
+                deps.monotonic(),
+                "generic_error",
+                f"supervisor start failed: {type(exc).__name__}: {exc}",
+            )
+            storage.atomic_json(storage.root / "state.json", state)
     finally:
-        os._exit(0)
+        # Never fall through into the original tick after fork, even if
+        # inspection itself is interrupted. An exit does not clear custody.
+        status = 3
+        try:
+            if not _quiet_hold(storage):
+                status = 0
+        finally:
+            os._exit(status)
 
 
 def build_parser() -> argparse.ArgumentParser:
