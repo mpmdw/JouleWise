@@ -205,6 +205,26 @@ class LockedStore(unittest.TestCase):
             gate.resolve(self.root, SHA, self.safe)
         self.tick()
 
+    def test_changed_filesystem_identity_requires_supervised_recovery(self):
+        self.prepare()
+        original = gate._Store.identity
+        for key in ("device", "directory"):
+            def changed(store, key=key):
+                values = original(store)
+                values[key] += 1
+                return values
+
+            with self.subTest(key=key), mock.patch.object(gate._Store, "identity", changed):
+                self.tick()
+                self.tick(dry=True)
+                with self.assertRaises(gate.Hold):
+                    self.reserve()
+        self.tick(allowed=True)
+        self.reserve()
+        with mock.patch.object(gate._Store, "identity", changed), self.assertRaises(gate.Hold):
+            gate.resolve(self.root, SHA, self.safe)
+        self.tick()
+
     def test_valid_looking_aliases_and_permissive_files_are_held(self):
         self.prepare()
         self.peer.chmod(0o644)
