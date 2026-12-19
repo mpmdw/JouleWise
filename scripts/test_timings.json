@@ -386,6 +386,7 @@
     "tests.contracts.physical_followups.test_calibration_25g429": 19.386,
     "tests.contracts.physical_followups.test_calibration_custody": 7.21,
     "tests.contracts.physical_followups.test_harvest_build_gate": 0.371,
+    "tests.contracts.physical_followups.test_i17_assignments": 0.494,
     "tests.contracts.physical_followups.test_interlock": 0.489,
     "tests.contracts.physical_followups.test_member_build_gate": 0.13,
     "tests.contracts.physical_followups.test_registration_calls": 2.804,
