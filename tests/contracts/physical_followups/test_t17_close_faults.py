@@ -300,7 +300,7 @@ class SplitClose(unittest.TestCase):
                 self.assertEqual(a.calls, expected)
 
     def test_final_census_excludes_every_known_incarnation_even_on_quarantine(self):
-        for role in ("wrapper", "owner", "recovery", "recycled"):
+        for role in ("wrapper", "owner", "transfer", "recovery", "recycled"):
             with self.subTest(role=role):
                 a = t.attempted(self)
                 scope = a.s["scope"]
@@ -313,6 +313,10 @@ class SplitClose(unittest.TestCase):
                     pid, birth = scope["owner_pid"], scope["owner_birth_us"]
                     for obj in (a.s, a.r, a.f):
                         obj["scope"]["owner_birth_us"] += 1
+                elif role == "transfer":
+                    # A conflicting owner only in the transfer is still a known identity.
+                    pid = 73
+                    a.e["transfer"]["scope"].update(owner_pid=pid, owner_birth_us=birth)
                 elif role == "recycled":
                     birth += 1
                 self.recorded(a, pid=71)
@@ -347,6 +351,28 @@ class SplitClose(unittest.TestCase):
                     self.assertEqual(fn(a.release, a.held, a), "HOLD")
                 self.assertEqual(a.calls[-1:], [phase])
                 self.assertFalse((a.root / "quiet-resolve.commit").exists())
+
+    def test_typed_authority_stays_bound_across_every_installation_call(self):
+        # A frozen record alone does not protect a retained reference to its fields.
+        for phase in ("stop", "recover", "recorded_recovery", "evidence", "read", "finish", "opening"):
+            with self.subTest(phase=phase):
+                a = t.attempted(self)
+                recovering = phase in ("stop", "recover")
+                if not recovering:
+                    self.recorded(a)
+                original = getattr(a, phase)
+
+                def drift(*args):
+                    result = original(*args)
+                    if phase == "finish":
+                        object.__setattr__(a.release, "main", "6" * 40)
+                    else:
+                        vars(a.held.admission)["monotonic_ns"] += 1
+                    return result
+
+                setattr(a, phase, drift)
+                self.call(a, "recover_once" if recovering else "resolve", "HOLD")
+                self.assertEqual(a.calls[-1:], [phase])
 
     def test_lost_recovery_reply_is_spent(self):
         a = t.attempted(self)

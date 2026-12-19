@@ -13,6 +13,7 @@ import io
 import json
 import os
 import stat
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -76,6 +77,12 @@ def lines(a):
 
 def kinds(a):
     return tuple(json.loads(row)["kind"] for row in lines(a))
+
+
+def legacy(kind, fields):
+    """The v1 sidecar bytes for the same fields. Never a v2 record."""
+    record = dict(fields, schema=f"joulewise.t17.s0.a1.{kind}.v1")
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False).encode() + b"\n"
 
 
 def journal(a, spend=None):
@@ -242,11 +249,10 @@ class Once(Base):
         self.assertIs(self.owner.dispatched(*args, state=state), True)
         with self.assertRaises(TypeError):
             self.owner.dispatched(*args)
-        v1 = lambda kind, fields: json.dumps(
-            dict(fields, schema=f"joulewise.t17.s0.a1.{kind}.v1"), sort_keys=True, separators=(",", ":")).encode() + b"\n"
         for name, bad in (("evaluation", rows[3] + b"\n"), ("intent", rows[4] + b"\n"),
                           ("evaluation", rows[4]), ("intent", rows[3]),
-                          ("evaluation", v1("evaluate", evaluation)), ("intent", v1("intent", intent["fields"])),
+                          ("evaluation", legacy("evaluate", evaluation)),
+                          ("intent", legacy("intent", intent["fields"])),
                           ("intent", q._line("dispatch", rows[3], intent["fields"])),
                           ("evaluation", rows[3].decode()), ("intent", f.sha(rows[4]))):
             with self.subTest(record=name, bad=bad[:40]):
@@ -271,8 +277,17 @@ class Once(Base):
         self.run_one(other, "ATTEMPTED")
         self.assertNotEqual(lines(other)[3], rows[3])
         payloads = state.payloads
+        forged = q._line("dispatch", reserved + rows[3], dict(intent["fields"], argv_sha256=close.OTHER))
+        shape = dict(raw=state.raw, stages=state.stages, stage=state.stage, digests=state.digests,
+                     payloads=payloads, release=state.release, commitment=state.commitment,
+                     held=state.held, resolved=False)
         for label, bad in (("absent", None), ("reserve", early), ("another enrollment", journal(other)),
-                           ("raw", state.raw), ("map", dict(raw=state.raw, stage="dispatch")),
+                           ("raw", state.raw), ("map", shape), ("look-alike", SimpleNamespace(**shape)),
+                           ("other line", replace(state, raw=reserved + rows[3] + forged)),
+                           ("other digest", replace(state, digests=dict(state.digests, dispatch=f.sha(forged)))),
+                           ("other link", replace(state, digests=dict(state.digests, evaluate=close.OTHER))),
+                           ("truncated", replace(state, raw=reserved + rows[3], stages=state.stages[:4],
+                                                 stage="evaluate")),
                            ("stage", replace(state, stage="resolve")),
                            ("bytes", replace(state, raw=state.raw + b"\n")),
                            ("held", replace(state, held=other.held)),
@@ -310,6 +325,10 @@ class Once(Base):
         self.run_one(a, uid=p.UID + 1)
         self.run_one(a, held=replace(a.held, digest=close.OTHER))
         self.run_one(a, held=replace(a.held, owner_pid=l.OWNER + 1), pid=l.OWNER + 1)
+        # The true digest does not carry a different clock pair past the enrolled reservation.
+        moved = replace(a.held.admission, monotonic_ns=a.held.admission.monotonic_ns + 1)
+        self.assertIsNotNone(self.owner.admission(a.release, replace(a.held, admission=moved)))
+        self.run_one(a, held=replace(a.held, admission=moved))
         self.run_one(a, pre="")
         self.run_one(a, pre="0" * 64)
         self.run_one(a, release=replace(a.release, document=a.release.document + b" "))
@@ -453,8 +472,8 @@ class Once(Base):
                 self.spent(a, ["evaluate", "confirm"], ("evaluate", "dispatch"))
         # A v1 standalone record hash is not the intent. Only the real dispatch line digest is.
         a = Local(self)
-        a.change = lambda: a.final.update(intent_sha256=f.sha(json.dumps(
-            json.loads(lines(a)[4])["fields"], sort_keys=True, separators=(",", ":")).encode() + b"\n"))
+        a.change = lambda: a.final.update(
+            intent_sha256=f.sha(legacy("intent", json.loads(lines(a)[4])["fields"])))
         self.run_one(a)
         self.assertFalse(a.sent)
         # The final stamp is strictly after the preparation check and leaves the whole 180 s
@@ -524,6 +543,30 @@ class Once(Base):
                 a.change = lambda: change(a)
                 self.run_one(a)
                 self.assertEqual((a.calls, a.sent), (["evaluate", "confirm"], []))
+        # The same holds after confirm has returned and passed its gate. The pure final checks
+        # run in that window, so the hook below changes state from inside one of them.
+        real = t17_census.clean
+        for label, change in (
+                ("typed", lambda a: vars(a.held).update(owner_pid=l.OWNER + 1)),
+                ("final", lambda a: a.final.update(source_sha256=close.OTHER)),
+                ("data", lambda a: a.data.update(source_sha256=close.OTHER)),
+                ("proof mode", lambda a: proof(a, 0o600)),
+                ("peer", lambda a: (a.root / PEER).write_bytes(b"".join(lines(a)[:4]))),
+                ("legacy name", lambda a: (a.root / LEGACY[0]).touch()),
+                ("pid", lambda a: setattr(a.who, "pid", l.OWNER + 1))):
+            with self.subTest(before_send=label):
+                a = Local(self)
+                seen = []
+
+                def late(*args):
+                    result = real(*args)
+                    seen.append(result)
+                    change(a)
+                    return result
+
+                with patch.object(t17_census, "clean", late):
+                    self.run_one(a)
+                self.assertEqual((seen, a.calls, a.sent), ([True], ["evaluate", "confirm"], []))
         # After the boundary nothing can take the attempt back, and nothing is appended.
         for label, change in (("final", lambda a: a.final.update(vetoes=["late"])),
                               ("data", lambda a: a.data.update(source_sha256=close.OTHER)),
@@ -625,9 +668,8 @@ class Joint(Base):
                 self.run_one(a, "ATTEMPTED")
                 rows = lines(a)
                 if altered == "v1":
-                    a.proof = lambda: dict(evaluation=rows[3], data=a.data, final=a.final, intent=json.dumps(
-                        dict(json.loads(rows[4])["fields"], schema="joulewise.t17.s0.a1.intent.v1"),
-                        sort_keys=True, separators=(",", ":")).encode() + b"\n")
+                    a.proof = lambda: dict(evaluation=rows[3], data=a.data, final=a.final,
+                                           intent=legacy("intent", json.loads(rows[4])["fields"]))
                 elif altered:
                     good = a.proof()
                     a.proof = lambda: dict(good, **{altered: good[altered] + b"x"})
