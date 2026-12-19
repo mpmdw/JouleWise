@@ -178,7 +178,10 @@ class TimingEdges(unittest.TestCase):
             old = owner[key]
             for inner in ((Hostile(),) * len(old), (Hostile(),), ()):
                 owner[key] = inner
-                self.assertIn(None, self.facts(), key)
+                if owner is self.row and key == "pin" and len(inner) != 2:
+                    self.refuse()
+                else:
+                    self.assertIn(None, self.facts(), key)
             owner[key] = Hostile()
             self.refuse()
             owner[key] = old
