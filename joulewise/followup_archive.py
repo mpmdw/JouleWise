@@ -531,94 +531,178 @@ def _close_quiet(resource) -> None:
             close()
 
 
-def _read(iterable):
-    """Exhaust once. On early refusal, keep a failing close out of stderr."""
-    # Only the two calls into the reader translate interruptions to
-    # a fixed terminal refusal. Never publish an account or retry.
+def _close_normal(resource) -> None:
     try:
-        iterator = iter(iterable)
+        close = getattr(resource, "close", None)
+        if callable(close):
+            close()
     except BaseException:
         raise _Refusal("archive_unavailable") from None
+
+
+def _retire_pair(resource, iterator, *, normal: bool) -> None:
+    """Retire a transferred resource and any distinct acquired iterator once."""
+    if normal:
+        if iterator is not None and iterator is not resource:
+            try:
+                _close_normal(iterator)
+            except BaseException:
+                _close_quiet(resource)
+                raise
+        _close_normal(resource)
+    else:
+        if iterator is not None and iterator is not resource:
+            _close_quiet(iterator)
+        _close_quiet(resource)
+
+
+def _retire_remaining(resources, retired_ids: set[int]) -> None:
+    """Quietly retire each remaining distinct route reader by object identity."""
+    for resource in resources:
+        rid = id(resource)
+        if rid not in retired_ids:
+            retired_ids.add(rid)
+            _close_quiet(resource)
+
+
+def _transferred_body(event):
+    """Identify body ownership transferred at index 3 of exact tuple/list member events."""
+    if (
+        (type(event) is tuple or type(event) is list)
+        and len(event) >= 4
+        and type(event[0]) is str
+        and event[0] == "member"
+    ):
+        return True, event[3]
+    return False, None
+
+
+_BARE_STREAM = (str, bytes, bytearray, memoryview, Mapping)
+
+
+def _validate_reader(reader) -> None:
     try:
+        bare = isinstance(reader, _BARE_STREAM)
+    except BaseException:
+        raise _Refusal("archive_unavailable") from None
+    _require(not bare)
+
+
+def _member(size, chunks, remaining, expected, protected_ids):
+    iterator = None
+    retired = False
+    try:
+        _require(type(size) is int and size >= 0)
+        _validate_reader(chunks)
+        _require(size <= remaining, "archive_budget")
+        try:
+            iterator = iter(chunks)
+        except BaseException:
+            raise _Refusal("archive_unavailable") from None
+        if iterator is not chunks and id(iterator) in protected_ids:
+            iterator = None
+            raise _Refusal("archive_input")
+        digest = sha256()
         while True:
             try:
-                item = next(iterator)
+                chunk = next(iterator)
             except StopIteration:
-                return
+                break
             except BaseException:
                 raise _Refusal("archive_unavailable") from None
-            yield item
-    except GeneratorExit:
-        _close_quiet(iterator)
-        return
-    except BaseException:
-        _close_quiet(iterator)
-        raise
-
-
-def _member(size, chunks, remaining, expected):
-    _require(type(size) is int and size >= 0)
-    _require(not isinstance(chunks, (str, bytes, bytearray, memoryview, Mapping)))
-    _require(size <= remaining, "archive_budget")
-    digest = sha256()
-    chunk_stream = _read(chunks)
-    try:
-        for chunk in chunk_stream:
             _require(type(chunk) is bytes and chunk)
             remaining -= len(chunk)
             size -= len(chunk)
             _require(remaining >= 0, "archive_budget")
             _require(size >= 0, "archive_mismatch")
             digest.update(chunk)
-    finally:
-        chunk_stream.close()
-    observed = digest.hexdigest()
-    _require(size == 0 and observed == expected, "archive_mismatch")
+        observed = digest.hexdigest()
+        _require(size == 0 and observed == expected, "archive_mismatch")
+        retired = True
+        _retire_pair(chunks, iterator, normal=True)
+    except BaseException:
+        if not retired:
+            _retire_pair(chunks, iterator, normal=False)
+        raise
     return observed, remaining
 
 
-def _streams(streams, mappings, requested, finals, remaining):
+def _streams(streams, mappings, requested, finals, remaining, retired_routes: set[int]):
     _require(mappings.keys() <= streams.keys(), "archive_unavailable")
     _require(streams.keys() == mappings.keys(), "archive_reference")
+    # Check identities without hashing readers or looking up a close method
+    # before retirement. Reusing an empty tuple still means missing events.
+    protected_ids: set[int] = set()
+    for events in streams.values():
+        _validate_reader(events)
+        if type(events) is tuple and not events:
+            continue
+        _require(id(events) not in protected_ids)
+        protected_ids.add(id(events))
     observed = {}
-    try:
-        for route, events in streams.items():
-            ended = False
-            event_stream = _read(events)
+    for route, events in streams.items():
+        ended = False
+        rid = id(events)
+        iterator = None
+        route_retired = False
+        try:
             try:
-                for event in event_stream:
-                    if ended:
-                        # A reader can already have suspended a body at a
-                        # private resource before yielding the surplus member.
-                        if (type(event) is tuple and len(event) == 4
-                                and type(event[0]) is str and event[0] == "member"):
-                            _close_quiet(event[3])
-                        raise _Refusal("archive_unavailable")
-                    _require(type(event) is tuple and len(event) == 4 and type(event[0]) is str)
-                    if event[0] == "end":
-                        _, kind, proof, archive = event
-                        _require(type(kind) is str and _digest(proof)
-                                 and (archive is None or _digest(archive)))
-                        _require(event == mappings[route][2], "archive_reference")
-                        ended = True
-                        continue
-                    _require(event[0] == "member")
-                    _, path, size, chunks = event
+                iterator = iter(events)
+            except BaseException:
+                raise _Refusal("archive_unavailable") from None
+            if iterator is not events and id(iterator) in protected_ids:
+                # Distinct wrapper yielded an aliased route resource.
+                iterator = None
+                raise _Refusal("archive_input")
+            protected_ids.add(id(iterator))
+            while True:
+                try:
+                    event = next(iterator)
+                except StopIteration:
+                    break
+                except BaseException:
+                    raise _Refusal("archive_unavailable") from None
+                has_body, body = _transferred_body(event)
+                if has_body:
+                    body_retired = False
                     try:
+                        if id(body) in protected_ids:
+                            body_retired = True
+                            raise _Refusal("archive_input")
+                        _require(not ended, "archive_unavailable")
+                        _require(type(event) is tuple and len(event) == 4)
+                        _, path, size, chunks = event
                         _parts(path, relative=True)
                         key = route, path
                         _require(key in requested and key not in observed, "archive_reference")
-                        observed[key], remaining = _member(size, chunks, remaining, requested[key][2])
+                        body_retired = True
+                        observed[key], remaining = _member(
+                            size, chunks, remaining, requested[key][2], protected_ids
+                        )
                     except BaseException:
-                        _close_quiet(chunks)
+                        if not body_retired:
+                            _close_quiet(body)
                         raise
-            finally:
-                event_stream.close()
+                    continue
+                _require(not ended, "archive_unavailable")
+                _require(type(event) is tuple and len(event) == 4 and type(event[0]) is str)
+                _require(event[0] == "end")
+                _, kind, proof, archive = event
+                _require(type(kind) is str and _digest(proof)
+                         and (archive is None or _digest(archive)))
+                _require(event == mappings[route][2], "archive_reference")
+                ended = True
             _require(ended, "archive_unavailable")
-    except BaseException:
-        for route_events in streams.values():
-            _close_quiet(route_events)
-        raise
+            route_retired = True
+            retired_routes.add(rid)
+            _retire_pair(events, iterator, normal=True)
+            if iterator is not events:
+                protected_ids.discard(id(iterator))
+        except BaseException:
+            if not route_retired:
+                retired_routes.add(rid)
+                _retire_pair(events, iterator, normal=False)
+            raise
     _require(observed.keys() == requested.keys(), "archive_unavailable")
     for content, primary in finals:
         hashes = {name: observed[key] for name, key in primary.items()}
@@ -629,20 +713,28 @@ def verify_references(*, seed, sources, references, expected_sha256, proofs, rou
                       max_metadata, max_records, max_members, max_body_bytes) -> ArchiveByteAccount:
     """Verify supplied references and read all requested members before returning an account."""
     code = "archive_input"
+    # The caller keeps the exact dict stable during verification. Take
+    # responsibility for its values now, before copying or comparing keys.
+    transferred = streams if type(streams) is dict else None
+    retired_routes: set[int] = set()
     try:
         _limits(seed, sources, references, expected_sha256, proofs, routes, streams,
                 max_metadata, max_records, max_members, max_body_bytes)
+        transferred = streams.copy()  # All keys have now passed exact digest validation.
         docs, mappings = _metadata(seed, sources, references, expected_sha256, proofs, routes)
         code = "archive_ledger"
         account, requested, finals = _replay(
             seed, sources, docs, expected_sha256, mappings, max_members
         )
         code = "archive_unavailable"
-        _streams(streams.copy(), mappings, requested, finals, max_body_bytes)
+        _streams(transferred, mappings, requested, finals, max_body_bytes, retired_routes)
         return account
     except _Refusal as error:
         code = error.args[0]
     except (TypeError, ValueError, LookupError, OverflowError, RecursionError):
         pass
+    finally:
+        if transferred is not None:
+            _retire_remaining(transferred.values(), retired_routes)
     # Outside the handlers so even __context__ contains no private reader details.
     raise ValueError(code) from None
