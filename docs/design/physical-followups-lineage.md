@@ -26,3 +26,59 @@ Return a deterministic JSON-compatible report. The only authority field is `auth
 * Return sorted distinct ordinal lists. `attempt_conflicts` covers inconsistent epoch or T1 bindings and differing finalized content or classification per attempt. `content_conflicts` covers different epoch or classification per content. `copies` names content with multiple distinct attempts. A copy of a ledger creates no new attempt.
 
 The synthetic contract tests fix field names and boundary cases. The inventory cannot establish completeness outside supplied exports. Resolve every divergent or incomplete history under the applicable authority before any future use.
+
+## Complete diagnostic inventory v2
+
+Independent tests found unlocated conflicts, duplicate reservations shown as
+active and malformed tails obscuring earlier evidence. Keep all existing
+restrictions. The byte limit includes the baseline once, plus all triple bytes
+with multiplicity. Enforce it before parsing that baseline. The record limit
+still counts every physical line once per distinct ledger, including residue.
+
+Use one physical scan per distinct ledger. Only this private inventory may
+opt into containing a malformed candidate line at its actual offset. Invalid
+types, unrepresentable numbers, excessive nesting or failure to canonicalize
+a candidate must leave the preceding verifiable prefix visible. Apply the
+same containment to candidate controls during a bridge search. Do not alter
+the ordinary ledger reader, repair, reference checker or approval behavior.
+Require the existing complete bridge proof. Preserve existing intent semantics
+including the distinction between contiguous and nonempty quarantine. A
+physical receipt, a matched pin and a clean suffix grant no authority.
+
+For each source, keep the original fields and add six fields.
+
+* `bridges` lists the sequence `at` and authenticated residue length
+  `bytes` for every admitted abandonment. A contiguous one has zero bytes.
+  Do not present quarantined bytes as business evidence.
+* `suffix` is null for missing data. Otherwise report the residue length in
+  `bytes` and a `status` of malformed for invalid trailing data, unresolved
+  for chain or protocol failures or an outstanding intent, and clean otherwise.
+  Keep all structural reasons, including any from the prefix.
+* `session_ordinals` aligns with the session openings and uses the full
+  canonical session identity. `attempt_origins` aligns with reservation
+  rows and distinguishes historical imports from live declarations.
+* `finals` locates every admitted finalization in receipt order, including
+  orphans and duplicates. Record `at`, the opaque attempt, content, artifact
+  vector, epoch, T1 and session ordinals, declared slot position, origin,
+  disposition and accepted or disputed status. Use each actual finalization's
+  bindings, even when they contradict the reservation. Use null for absent
+  content, empty vectors or inapplicable coordinates. Never invent a reservation.
+* `claims` records each slot claim's sequence, opaque session, attempt and
+  claim ordinals, declared slot position and accepted or disputed status.
+  A durable intent alone creates no claim or finalization.
+
+Give ordinals in first-seen order by input, sequence and declared slot.
+For session rows require an accepted matching opening, identity and slot
+before assigning a slot position. Mark claims and finals accepted only when
+the business reducer admits that exact event. Include finalized slots while
+the session is open. Preserve a claim on an unused aborted slot. Rejected
+openings and reservations remain visible as rejected, never active or
+pending at any prefix. Compute state at every prefix using accepted
+reservations and their actual completion or abort boundaries.
+
+Keep every conflict witness visible. A single attempt must also agree on
+origin and the full artifact digest vector across its finalizations. Two
+different attempts with identical content need not have identical auxiliary
+artifacts. Retain the original content and copy rules. No comparison of
+bound values, raw identifiers or custody locators is introduced. Preserve
+all original files for separate adjudication.

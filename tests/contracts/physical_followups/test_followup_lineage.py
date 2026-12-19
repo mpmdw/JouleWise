@@ -379,7 +379,7 @@ class LineageInventory(unittest.TestCase):
     def test_budget_and_duplicate_export_accounting_precede_replay(self):
         item = export(night())
         inputs = (item,) * 6
-        limits = dict(max_bytes=6 * sum(map(len, item)), max_records=5, max_pairs=15)
+        limits = dict(max_bytes=6 * sum(map(len, item)) + len(pin([])), max_records=5, max_pairs=15)
         with patch.object(ledger, "_scan_physical_ledger", wraps=ledger._scan_physical_ledger) as scan:
             for field in limits:
                 with self.subTest(limit=field), self.assertRaisesRegex(ValueError, "lineage_budget"):

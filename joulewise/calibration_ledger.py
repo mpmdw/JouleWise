@@ -1502,6 +1502,27 @@ def _decode_line(raw: bytes, start: int, end: int) -> Mapping[str, Any] | None:
     return value if isinstance(value, Mapping) else None
 
 
+_CANDIDATE_ERRORS = (TypeError, ValueError, OverflowError, RecursionError, KeyError, IndexError)
+
+
+def _physical_candidate(
+    raw: bytes, start: int, end: int, *, control_only: bool, inventory: bool,
+) -> Mapping[str, Any] | None:
+    """Contain corrupt candidate lines only for the blind prefix inventory.
+
+    A historical reader must still refuse any input it could not previously
+    validate, even when a later quarantine receipt authenticates the gap.
+    """
+    validate = _valid_control_receipt_shape if control_only else _valid_receipt_shape
+    try:
+        value = _decode_line(raw, start, end)
+        return value if value is not None and validate(value) else None
+    except _CANDIDATE_ERRORS:
+        if not inventory:
+            raise
+        return None
+
+
 def _matching_abandonment_bridge(
     raw: bytes,
     *,
@@ -1509,6 +1530,7 @@ def _matching_abandonment_bridge(
     expected_sequence: int,
     predecessor_digest: str,
     active_intent: Mapping[str, Any] | None,
+    inventory: bool = False,
 ) -> tuple[Mapping[str, Any], int, int] | None:
     candidate = raw.find(b"\n", residue_start)
     while candidate >= 0 and candidate + 1 < len(raw):
@@ -1516,10 +1538,11 @@ def _matching_abandonment_bridge(
         line_end = raw.find(b"\n", receipt_offset)
         if line_end < 0:
             return None
-        value = _decode_line(raw, receipt_offset, line_end)
+        value = _physical_candidate(
+            raw, receipt_offset, line_end, control_only=True, inventory=inventory,
+        )
         if (
             value is not None
-            and _valid_control_receipt_shape(value)
             and value.get("event") == ABANDONMENT_EVENT
             and value.get("sequence") == expected_sequence
             and value.get("predecessor_digest") == predecessor_digest
@@ -1543,7 +1566,8 @@ def _matching_abandonment_bridge(
     return None
 
 
-def _scan_physical_ledger(raw: bytes) -> _PhysicalLedger:
+def _scan_physical_ledger(raw: bytes, *, inventory: bool = False) -> _PhysicalLedger:
+    """Scan once. Only the non-authoritative inventory may opt into prefix salvage."""
     receipts: list[Mapping[str, Any]] = []
     offsets: list[int] = []
     reasons: set[str] = set()
@@ -1556,8 +1580,10 @@ def _scan_physical_ledger(raw: bytes) -> _PhysicalLedger:
     terminal_failure = "calibration_ledger_malformed"
     while offset < len(raw):
         line_end = raw.find(b"\n", offset)
-        value = _decode_line(raw, offset, line_end) if line_end >= 0 else None
-        shape_valid = value is not None and _valid_receipt_shape(value)
+        value = _physical_candidate(
+            raw, offset, line_end, control_only=False, inventory=inventory,
+        ) if line_end >= 0 else None
+        shape_valid = value is not None
         chain_valid = bool(
             shape_valid
             and value["sequence"] == expected_sequence
@@ -1567,15 +1593,22 @@ def _scan_physical_ledger(raw: bytes) -> _PhysicalLedger:
         state_valid = False
         next_intent = active_intent
         if chain_valid:
-            state_valid, next_intent = _control_state_admits(
-                value,
-                receipts=receipts,
-                offset=offset,
-                active_intent=active_intent,
-                protocol_active=protocol_active,
-                expected_sequence=expected_sequence,
-                predecessor_digest=predecessor,
-            )
+            try:
+                state_valid, next_intent = _control_state_admits(
+                    value,
+                    receipts=receipts,
+                    offset=offset,
+                    active_intent=active_intent,
+                    protocol_active=protocol_active,
+                    expected_sequence=expected_sequence,
+                    predecessor_digest=predecessor,
+                )
+            except _CANDIDATE_ERRORS:
+                if not inventory:
+                    raise
+                # The embedded target could not be evaluated. Never consume
+                # this transition or clear an existing intent on exception.
+                shape_valid = chain_valid = False
         if chain_valid and state_valid:
             receipts.append(value)
             offsets.append(offset)
@@ -1604,6 +1637,7 @@ def _scan_physical_ledger(raw: bytes) -> _PhysicalLedger:
             expected_sequence=expected_sequence,
             predecessor_digest=predecessor,
             active_intent=active_intent,
+            inventory=inventory,
         )
         if bridge is None:
             break

@@ -1,6 +1,6 @@
 {
   "armed": null,
-  "next_observable": "Air lead decision on the reviewed model-free S0 handoff, watchdog exclusion and close evidence. Separate I17 calibration and guard ruling pending.",
+  "next_observable": "Air lead ruling after item 814 on T17 S0 service exclusion, local handoff and independent exit proof. Separate I17 and calibration rulings remain pending.",
   "open_items": [
     {
       "expires_epoch_s": null,
@@ -449,11 +449,11 @@
   ],
   "owner": "research_lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "813",
-  "source_item_heading_date": "2026-12-18",
+  "source_item": "814",
+  "source_item_heading_date": "2026-12-19",
   "wait": {
-    "deadline_epoch_s": 1797676500,
+    "deadline_epoch_s": 1797714900,
     "observable": "ruling_recorded",
-    "on_early_or_refused": "Preserve the hold and all attempts. Report missing evidence. No elapsed deadline, reboot, fixture result or silence authorizes an arm."
+    "on_early_or_refused": "Record missing evidence and preserve the hold. No deadline, silence, fixture success or code merge authorizes a launch."
   }
 }
