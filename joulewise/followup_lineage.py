@@ -33,10 +33,12 @@ _SESSION_FIELDS = tuple(sorted(ledger._SESSION_IDENTITY_KEYS))
 
 
 def _length(items: Sequence) -> int:
-    """A range may be a sequence while its length exceeds Py_ssize_t."""
+    """Reject scalar buffers and lengths outside the sequence domain."""
+    if not isinstance(items, Sequence) or isinstance(items, (str, bytes, bytearray, memoryview)):
+        return -1
     try:
         return len(items)
-    except OverflowError:
+    except (TypeError, ValueError, OverflowError):
         return -1
 
 
@@ -48,27 +50,27 @@ def _check_inputs(
     max_pairs: int,
 ) -> list[_Export]:
     """Finish all limits before decoding any JSON or allocating a pair table."""
+    count = _length(sources)
     if (
-        not isinstance(sources, Sequence)
-        or isinstance(sources, (str, bytes, bytearray, memoryview))
-        or _length(sources) <= 0
+        count <= 0
         or type(baseline) is not bytes
         or any(type(n) is not int or n < 0 for n in (max_bytes, max_records, max_pairs))
     ):
         raise ValueError("lineage_input")
     exports = []
     for item in sources:
-        if (
-            not isinstance(item, Sequence)
-            or isinstance(item, (str, bytes, bytearray, memoryview))
-            or _length(item) != 3
-        ):
+        if len(exports) >= count or _length(item) != 3:
             raise ValueError("lineage_input")
-        raw, committed, working = item
+        try:
+            raw, committed, working = item
+        except (TypeError, ValueError):
+            raise ValueError("lineage_input") from None
         if any(value is not None and type(value) is not bytes for value in (raw, committed, working)):
             raise ValueError("lineage_input")
         exports.append((raw, committed, working))
-    if len(exports) * (len(exports) - 1) // 2 > max_pairs:
+    if len(exports) != count:
+        raise ValueError("lineage_input")
+    if count * (count - 1) // 2 > max_pairs:
         raise ValueError("lineage_budget")
     max_bytes -= len(baseline)
     if max_bytes < 0:
