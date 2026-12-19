@@ -69,8 +69,8 @@ process across all UIDs, including the observer:
    for every row in `B["processes"]` (no `int()` truncation; `30.0` fails).
 2. **Fixed-60 s `TIME`-delta conjunct:** Identify processes by `(pid, birth_us)`.
    * Surviving `(pid, birth_us)`: if `B.cpu_ns < A.cpu_ns` (zombie regression),
-     interval is unmeasurable (`qualifies = False`, never skipped like
-     `contention.Dwell`). Otherwise `delta_ns = B.cpu_ns - A.cpu_ns`.
+     refuse the projection. Never skip the counter. Otherwise
+     `delta_ns = B.cpu_ns - A.cpu_ns`.
    * New `(pid, birth_us)`: reject PID 0 as new; reject pre-existing process
      missed by `A` (`birth_us * 1000 + 1000 <= A.started[0]` → `None`); else
      `delta_ns = B.cpu_ns`. Same-PID reuse requires `b_after > b_before` and is
