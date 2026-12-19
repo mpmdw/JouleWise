@@ -1801,6 +1801,56 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
         raise PrepareRefusal("no registration authorized for 25G429")
     if any(session.state not in TERMINAL_SESSION_STATES for session in sessions):
         raise PrepareRefusal("Revision 6 count replay requires terminal sessions; B stays unread")
+    if (isinstance(adverse_ids, (str, bytes, bytearray, memoryview, Mapping))
+            or not isinstance(adverse_ids, Iterable)):
+        raise PrepareRefusal("Revision 6 adverse_ids must be an iterable of session identifiers")
+    adverse_set: set[str] = set()
+    for name in adverse_ids:
+        if not usable_identifier(name):
+            raise PrepareRefusal("Revision 6 adverse_ids contains an unusable session identifier")
+        adverse_set.add(name)
+    seen_sessions: set[str] = set()
+    seen_attempts: set[str] = set()
+    r9_by_session: dict[str, Mapping[str, Any]] = {}
+    declared_index_by_session: dict[str, dict[Any, int]] = {}
+    for session in sessions:
+        sid = getattr(session, "session_id", None)
+        if not usable_identifier(sid) or sid in seen_sessions:
+            raise PrepareRefusal("Revision 6 count replay requires unique usable session identifiers")
+        seen_sessions.add(sid)
+        entry = records.get(sid)
+        r9 = entry.get("r9") if isinstance(entry, Mapping) else None
+        if not isinstance(r9, Mapping):
+            raise PrepareRefusal("Revision 6 R9 record missing or malformed")
+        if "session_id" in r9 and (not usable_identifier(r9["session_id"]) or r9["session_id"] != sid):
+            raise PrepareRefusal("Revision 6 R9 record session_id disagrees with session")
+        r9_by_session[sid] = r9
+        declared = getattr(session, "declared_slots", None)
+        if (isinstance(declared, (str, bytes, bytearray, memoryview, Mapping))
+                or not isinstance(declared, Sequence)):
+            raise PrepareRefusal("Revision 6 session declared_slots malformed")
+        declared_slots = tuple(declared)
+        try:
+            declared_index = {slot: idx for idx, slot in enumerate(declared_slots, 1)}
+        except TypeError as error:
+            raise PrepareRefusal("Revision 6 session declared_slots malformed") from error
+        if len(declared_index) != len(declared_slots):
+            raise PrepareRefusal("Revision 6 session declared_slots contains duplicates")
+        declared_index_by_session[sid] = declared_index
+        for slot, row in session.finalized_slots.items():
+            try:
+                in_declared = slot in declared_index
+            except TypeError as error:
+                raise PrepareRefusal("Revision 6 finalized slot is malformed") from error
+            if not in_declared:
+                raise PrepareRefusal("Revision 6 finalized slot is not declared on session")
+            attempt_id = getattr(row, "attempt_id", None)
+            if not usable_identifier(attempt_id) or attempt_id in seen_attempts:
+                raise PrepareRefusal("Revision 6 count replay requires unique usable attempt identifiers")
+            seen_attempts.add(attempt_id)
+            if (getattr(row, "bracket_session_id", None) != sid
+                    or getattr(row, "bracket_slot", None) != slot):
+                raise PrepareRefusal("Revision 6 finalized row session or slot disagrees with session")
     counted_total = members_total = valid_total = counting_windows = adverse_windows = windows = 0
     previous_null = False
     decision = "NEXT_WINDOW"
@@ -1808,7 +1858,7 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
     for session in sessions:
         if decision != "NEXT_WINDOW":
             raise PrepareRefusal(f"Revision 6 session exists after {decision}")
-        r9 = records[session.session_id]["r9"]
+        r9 = r9_by_session[session.session_id]
         try:
             if (type(r9["slots"]) is not int or r9["slots"] != 12
                     or r9["harness_sha256"] != declaration["pins"]["harness_sha256"]
@@ -1820,7 +1870,7 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
             null = not session.finalized_slots
             stops = []
             counted = valid = members = 0
-            adverse = session.session_id in adverse_ids
+            adverse = session.session_id in adverse_set
             if null:
                 if captures or r9.get("abort_reason") != session.abort_reason or session.state not in TERMINAL_SESSION_STATES:
                     raise ValueError("null session must list its ledger abort reason and no slots")
@@ -1831,7 +1881,8 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
                 windows += 1
                 adverse_windows += int(adverse)
                 counting_windows += int(not adverse)
-                expected = {session.declared_slots.index(slot) + 1: row
+                slot_numbers = declared_index_by_session[session.session_id]
+                expected = {slot_numbers[slot]: row
                             for slot, row in session.finalized_slots.items()}
                 seen, frames = set(), []
                 for capture in captures:
@@ -2680,14 +2731,27 @@ def revision_six_dependence(members, observations, records, screen, within, ceil
     for sid, rec in records.items():
         if not usable_identifier(sid) or not isinstance(rec, Mapping):
             raise PrepareRefusal("revision_six_dependence: malformed window record")
+        if "timing" not in rec or (rec["timing"] is not None and not isinstance(rec["timing"], Mapping)):
+            raise PrepareRefusal("revision_six_dependence: malformed window timing")
     by_id: dict[str, Any] = {}
+    seen_slots: set[tuple[str, str]] = set()
     for row in observation_list:
         _refuse_restricted_observation(row)
         attempt_id = getattr(row, "attempt_id", None)
         if not usable_identifier(attempt_id) or attempt_id in by_id:
             raise PrepareRefusal("revision_six_dependence: invalid or duplicate observation attempt_id")
-        if row.identity_epoch["os_build"].strip() != row.t1_bindings["os_build"].strip():
+        if (row.identity_epoch["os_build"].strip() != row.t1_bindings["os_build"].strip()
+                or not matching_t1(row.identity_epoch, row.t1_bindings)):
             raise PrepareRefusal("revision_six_dependence: conflicting observation build identity")
+        row_sid = getattr(row, "bracket_session_id", None)
+        if row_sid is not None:
+            row_slot = getattr(row, "bracket_slot", None)
+            if not usable_identifier(row_sid) or not usable_identifier(row_slot):
+                raise PrepareRefusal("revision_six_dependence: malformed observation session or slot")
+            slot_key = (row_sid, row_slot)
+            if slot_key in seen_slots:
+                raise PrepareRefusal("revision_six_dependence: duplicate observation session and slot")
+            seen_slots.add(slot_key)
         by_id[attempt_id] = row
     resolved_members: list[tuple[Mapping[str, Any], Any]] = []
     seen_members: set[str] = set()
@@ -2702,13 +2766,17 @@ def revision_six_dependence(members, observations, records, screen, within, ceil
         if (not usable_identifier(getattr(row, "bracket_session_id", None))
                 or not usable_identifier(getattr(row, "bracket_slot", None))):
             raise PrepareRefusal("revision_six_dependence: observation lacks session or slot binding")
+        if row.bracket_session_id not in records or records[row.bracket_session_id]["timing"] is None:
+            raise PrepareRefusal("revision_six_dependence: selected member window lacks timing record")
         row_build = row.identity_epoch["os_build"].strip()
         if "os_build" in member and member["os_build"].strip() != row_build:
             raise PrepareRefusal("revision_six_dependence: member os_build disagrees with observation")
         for field in ("identity_epoch", "t1_bindings"):
             if field in member:
                 binding = member[field]
-                if restricted_build(binding, binding) or binding["os_build"].strip() != row_build:
+                if (restricted_build(binding, binding)
+                        or binding["os_build"].strip() != row_build
+                        or not matching_t1(binding, getattr(row, field))):
                     raise PrepareRefusal(f"revision_six_dependence: member {field} disagrees with observation")
         member_builds.add(row_build)
         resolved_members.append((member, row))
