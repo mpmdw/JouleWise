@@ -100,7 +100,12 @@ from joulewise.calibration_bracketing import (  # noqa: E402
     acceptance_generation_operatives,
     load_calibration_acceptance_bound,
 )
-from joulewise.followup_calibration import restricted_build, restricted_sessions  # noqa: E402
+from joulewise.followup_calibration import (  # noqa: E402
+    consistent_named_session,
+    restricted_build,
+    restricted_sessions,
+    usable_identifier,
+)
 from joulewise.calibration_ledger import (  # noqa: E402
     DEFAULT_HEAD_PIN_PATH,
     DEFAULT_LEDGER_PATH,
@@ -443,6 +448,8 @@ def resolve_session(snapshot: Any, session_id: str) -> Any:
     complaint instead of the specific, actionable "the night has not closed".
     """
 
+    if not usable_identifier(session_id):
+        raise EquivalenceRefusal("session name is not a usable identifier")
     session = snapshot.bracket_session_by_id.get(session_id)
     if session is None:
         raise EquivalenceRefusal(f"session {session_id} is not in the ledger")
@@ -459,6 +466,10 @@ def resolve_session(snapshot: Any, session_id: str) -> Any:
             f"session {session_id} is {session.state!r}, not terminal; the "
             "rule applies AFTER the night closes"
         )
+    # After the open-night diagnostic, so that message is kept: the name, the
+    # listed session, its one opening and its finalized rows are one session.
+    if consistent_named_session(snapshot, session_id) is not session:
+        raise EquivalenceRefusal("complete session reservation snapshot required")
     return session
 
 

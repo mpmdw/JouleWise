@@ -33,6 +33,12 @@ def _check_binding(row: Any, epoch: Mapping[str, Any]) -> None:
         raise ValueError
 
 
+def matching_t1(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    """Compare only explicit bindings attached to the same record."""
+    return all(type(left[k]) is type(right[k]) and left[k] == right[k]
+               for k in left if k in right)
+
+
 def checked_member_tables(
     artifact: Mapping[str, Any],
 ) -> tuple[list[Mapping[str, Any]], dict[str, Mapping[str, Any]]]:
@@ -53,7 +59,8 @@ def checked_member_tables(
                 or sum(v == epoch for v in catalog.values()) != 1):
             raise ValueError
         _check_binding(artifact, epoch)
-        _check_binding(artifact.get("registered_generation_row", {}), epoch)
+        registration = artifact.get("registered_generation_row", {})
+        _check_binding(registration, epoch)
 
         # Check even excluded rows, against their own (possibly predecessor) epoch.
         by_attempt, by_content = {}, {}
@@ -79,8 +86,11 @@ def checked_member_tables(
                 "instrument_evidence.json": member["instrument_evidence_sha256"],
             })
             row = by_attempt[name]
+            member_t1 = member.get("t1_bindings", {})
             if (content is None or by_content[content] is not row
-                    or row["disposition"] != "valid" or catalog[row["epoch_id"]] != epoch):
+                    or row["disposition"] != "valid" or catalog[row["epoch_id"]] != epoch
+                    or any(not matching_t1(member_t1, other.get("t1_bindings", {}))
+                           for other in (row, registration, artifact))):
                 raise ValueError
         return members, by_content
     except (KeyError, TypeError, AttributeError, ValueError, RecursionError):

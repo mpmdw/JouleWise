@@ -403,7 +403,8 @@ class Storage:
                 if not allow_root:
                     raise RuntimeError(f"refusing write outside custody root: {candidate}")
             elif deployed and (
-                self._is_reserved_interlock_name(relative.parts[0])
+                unicodedata.normalize("NFC", relative.parts[0]).casefold() == ".desk-fence.lock"
+                or self._is_reserved_interlock_name(relative.parts[0])
                 or self._is_reserved_interlock_name(candidate.name)
             ):
                 raise RuntimeError(f"refusing write outside custody root: {candidate}")
@@ -642,6 +643,47 @@ class Storage:
                 raise RuntimeError(f"refusing write outside custody root: {expected_path}")
             close_on_fail.pop_all()
         return descriptor
+
+    @contextlib.contextmanager
+    def desk_mutex(self) -> Iterable[None]:
+        """Join the launcher's existing fence lock without publishing anything."""
+        _require_service(self)
+        if self.permit is None:
+            with desk_fence_lock(self.root, dry_run=self.dry_run):
+                yield
+            return
+        with contextlib.ExitStack() as scope:
+            try:
+                target = self.root / ".desk-fence.lock"
+                parent, inodes = self._open_existing_parent_dir(scope, target)
+                if parent is None:
+                    _recovery_hold(self, "missing desk directory")
+                info = os.fstat(parent)
+                if not self._check_existing_leaf(
+                    parent, target.name, info, deployed=True, allow_existing=True,
+                    interlock_inodes=inodes,
+                ):
+                    _recovery_hold(self, "missing desk mutex")
+                fd = self._open_verified(
+                    parent, target.name, target, info, os.O_RDWR, deployed=True,
+                    interlock_inodes=inodes,
+                )
+                scope.callback(os.close, fd)
+                before = os.fstat(fd)
+                if before.st_mode & 0o022:
+                    _recovery_hold(self, "unprotected desk mutex")
+                _require_service(self)
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                _require_service(self)
+                current = os.stat(target.name, dir_fd=parent, follow_symlinks=False)
+                if (not os.path.samestat(before, current) or current.st_nlink != 1
+                        or current.st_uid != os.geteuid() or current.st_mode & 0o022
+                        or target.name not in os.listdir(parent)):
+                    _recovery_hold(self, "changed desk mutex")
+                _require_service(self)
+            except (OSError, RuntimeError, ValueError):
+                _recovery_hold(self, "desk mutex unavailable")
+            yield
 
     def validate_write_path(
         self,
@@ -2472,17 +2514,18 @@ def desk_fence_active(
     tick's decide() removes it and queues the notice.
     """
     path = storage.root / DESK_FENCE_NAME
-    if not storage.exists(path):
+    if not _observe(storage, lambda: storage.exists(path)):
         return None
-    _require_service(storage)
-    with desk_fence_lock(storage.root, dry_run=storage.dry_run):
-        record = read_desk_fence(storage.root)
+    with storage.desk_mutex():
+        record = _observe(storage, lambda: read_desk_fence(storage.root))
         if record is None:
             return None
         why = "deadline passed"
         if record["deadline"] > now_epoch_s:
             try:
                 rows = _observe(storage, deps.processes.snapshot)
+            except quiet_interlock.Hold:
+                raise
             except Exception as exc:
                 raise RuntimeError(f"desk process table unavailable: {exc}") from exc
             if any(row.pid == record["pid"] and "<defunct>" not in row.command.casefold()
@@ -3413,6 +3456,18 @@ class ResidentSupervisor:
                 self._remote_probe_thread.join()
 
 
+@contextlib.contextmanager
+def _publishing_session(storage: Storage) -> Iterable[None]:
+    """Revocation must precede even the supervisor's outer failure handler."""
+    try:
+        yield
+        _require_service(storage)
+    except BaseException:
+        if storage.permit is not None:
+            storage.permit.revoke()
+        raise
+
+
 def start_session(
     storage: Storage,
     deps: Dependencies,
@@ -3422,6 +3477,8 @@ def start_session(
 ) -> ResidentSupervisor | None:
     if _quiet_hold(storage):
         return None
+    if storage.permit is not None and read_lock(storage) is not None:
+        _recovery_hold(storage, "existing session at direct start")
     now = deps.wall_now().astimezone()
     activation_id = str(uuid.uuid4())
     activation_spawn_epoch_s = now.timestamp()
@@ -3472,6 +3529,8 @@ def start_session(
     # spawn. With no desk file, the existing plan path does no extra work.
     try:
         desk = desk_fence_active(storage, deps, deps.wall_now().timestamp())
+    except quiet_interlock.Hold:
+        raise
     except (OSError, ValueError, OverflowError, RuntimeError) as exc:
         fence = Decision("HOLD_UNSAFE", f"desk_fence: {exc}")
     else:
@@ -3480,54 +3539,55 @@ def start_session(
         transition(storage, state, fence.state, fence.reason, deps.wall_now().astimezone())
         storage.atomic_json(storage.root / "state.json", state)
         return None
-    storage.exclusive_json(storage.root / "magistrate.lock", starting_lock)
-    try:
-        _require_service(storage)
-        spawn = deps.spawn
-        if spawn is real_spawn:
-            spawn = partial(real_spawn, storage=storage)
-        child = _observe(storage, lambda: spawn(argv, CANONICAL_REPO, stdout_path, stderr_path))
-    except Exception:
-        if storage.permit is not None:
-            _recovery_hold(storage, "unconfirmed child start")
-        storage.unlink(storage.root / "magistrate.lock")
-        raise
+    with _publishing_session(storage):
+        storage.exclusive_json(storage.root / "magistrate.lock", starting_lock)
+        try:
+            _require_service(storage)
+            spawn = deps.spawn
+            if spawn is real_spawn:
+                spawn = partial(real_spawn, storage=storage)
+            child = _observe(storage, lambda: spawn(argv, CANONICAL_REPO, stdout_path, stderr_path))
+        except Exception:
+            if storage.permit is not None:
+                _recovery_hold(storage, "unconfirmed child start")
+            storage.unlink(storage.root / "magistrate.lock")
+            raise
 
-    process: ProcessInfo | None = None
-    for _ in range(20):
-        process = process_by_pid(_observe(storage, deps.processes.snapshot), child.pid)
-        if process is not None:
-            break
-        deps.sleep(0.1)
-    if process is None:
-        raise RuntimeError(f"spawned pid {child.pid} absent from process table")
-    lock_record = {
-        "schema": LOCK_SCHEMA,
-        "activation_id": activation_id,
-        "activation_spawn_epoch_s": activation_spawn_epoch_s,
-        "pid": child.pid,
-        "start_time": process.start_time,
-        "supervisor_pid": os.getpid(),
-        "launch_epoch_s": now.timestamp(),
-        "binary_symlink": str(binary),
-        "binary_version": binary_version,
-        "status": "ACTIVE",
-    }
-    storage.atomic_json(storage.root / "magistrate.lock", lock_record)
-    state["resident_session"] = lock_record
-    state["standdown_phase"] = None
-    state["clock_drain"] = False
-    transition(storage, state, "ACTIVE", f"spawned activation {activation_id}", now)
-    storage.atomic_json(storage.root / "state.json", state)
-    return ResidentSupervisor(
-        storage,
-        deps,
-        state,
-        child,
-        lock_record,
-        stdout_path,
-        stderr_path,
-    )
+        process: ProcessInfo | None = None
+        for _ in range(20):
+            process = process_by_pid(_observe(storage, deps.processes.snapshot), child.pid)
+            if process is not None:
+                break
+            deps.sleep(0.1)
+        if process is None:
+            raise RuntimeError(f"spawned pid {child.pid} absent from process table")
+        lock_record = {
+            "schema": LOCK_SCHEMA,
+            "activation_id": activation_id,
+            "activation_spawn_epoch_s": activation_spawn_epoch_s,
+            "pid": child.pid,
+            "start_time": process.start_time,
+            "supervisor_pid": os.getpid(),
+            "launch_epoch_s": now.timestamp(),
+            "binary_symlink": str(binary),
+            "binary_version": binary_version,
+            "status": "ACTIVE",
+        }
+        storage.atomic_json(storage.root / "magistrate.lock", lock_record)
+        state["resident_session"] = lock_record
+        state["standdown_phase"] = None
+        state["clock_drain"] = False
+        transition(storage, state, "ACTIVE", f"spawned activation {activation_id}", now)
+        storage.atomic_json(storage.root / "state.json", state)
+        return ResidentSupervisor(
+            storage,
+            deps,
+            state,
+            child,
+            lock_record,
+            stdout_path,
+            stderr_path,
+        )
 
 
 def start_session_guarded(
@@ -3540,6 +3600,8 @@ def start_session_guarded(
     try:
         return start_session(storage, deps, state, binary_path=binary_path)
     except Exception as exc:
+        if isinstance(exc, quiet_interlock.Hold) and storage.permit is not None:
+            storage.permit.revoke()
         if _quiet_hold(storage):
             return None
         now = deps.wall_now().astimezone()
@@ -3710,6 +3772,8 @@ def service_lock(storage: Storage) -> Iterable[int | None]:
 
 def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Decision:
     _require_service(storage)
+    if storage.permit is not None:
+        read_lock(storage)  # Refuse before even plan diagnostics can write.
     state = load_state(storage)
     observed_wall = deps.wall_now().astimezone()
     snapshot = load_plans(storage, now_epoch_s=observed_wall.timestamp())

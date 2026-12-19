@@ -119,6 +119,7 @@ from joulewise.calibration_dispositions import (  # noqa: E402
     DispositionRegistryError, parse_disposition_registry,
 )
 from joulewise.powermetrics_fiducial import PLATEAU_INSET_S  # noqa: E402
+from joulewise.followup_members import checked_member_tables, matching_t1  # noqa: E402
 from joulewise.followup_calibration import (  # noqa: E402
     restricted_build,
     restricted_metadata,
@@ -128,6 +129,7 @@ from joulewise.followup_calibration import (  # noqa: E402
     usable_identifier,
 )
 from joulewise.calibration_ledger import (  # noqa: E402
+    BRACKET_SESSION_OPEN_EVENT,
     DEFAULT_HEAD_PIN_PATH,
     DEFAULT_LEDGER_PATH,
     IDENTITY_EPOCH_FIELDS,
@@ -503,12 +505,14 @@ def check(args: argparse.Namespace) -> int:
     # output, which is the property the flag must never touch.
     preregistration_failed = False
     preregistration_target_error: str | None = None
+    target_pins = None
     text = ""
     if args.preregistration is not None:
         try:
             preregistration_bytes = Path(args.preregistration).read_bytes()
             text = preregistration_bytes.decode("utf-8")
-            _, registered_powermetrics = legacy_registration_target(text)
+            target_pins = legacy_registration_target(text)
+            _, registered_powermetrics = target_pins
         except (OSError, UnicodeDecodeError, PrepareRefusal) as error:
             preregistration_lines.append(f"pre-registration: unusable ({error})")
             preregistration_failed = True
@@ -547,13 +551,24 @@ def check(args: argparse.Namespace) -> int:
     # An empty `--session-ids` value leaves the historical watch unchanged.
     # A named Revision 6 registration also authenticates its prospective
     # zero-session state before the first window.
-    named = [session_id for session_id in args.session_ids if session_id]
+    try:
+        named = list(_session_names(args.session_ids, watch=True))
+        confounded = list(_session_names(getattr(args, "battery_confounded_session_id", ())))
+    except PrepareRefusal as refusal:
+        print(f"  blocker: {refusal.reason}")
+        return DRY_RUN_INADMISSIBLE_EXIT
     if not named and not (args.preregistration is not None and "# Revision 6 (" in text):
         return 3 if errors or mismatches or preregistration_failed else 0
     digest = (args.preregistration_sha256 if args.preregistration is not None
               and not any(line.startswith("pre-registration: unusable")
                           or "sha256: MISMATCH" in line for line in preregistration_lines)
               else None)
+    if target_pins is not None:
+        try:
+            refuse_restricted_sessions(snapshot)
+            require_registration_pins(snapshot, named + confounded, target_pins)
+        except PrepareRefusal as refusal:
+            preregistration_target_error = refusal.reason
     if preregistration_target_error is not None:
         if "# Revision 6 (" in text:
             dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [
@@ -572,14 +587,13 @@ def check(args: argparse.Namespace) -> int:
             dry_run_code, lines = revision_six_dry_run(snapshot, named, declaration,
                 getattr(args, "harvest_record", ()), repo_root=Path(args.repo_root),
                 preregistration_sha256=digest,
-                confounded_ids=getattr(args, "battery_confounded_session_id", ()))
+                confounded_ids=confounded)
         except PrepareRefusal as refusal:
             dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [f"  blocker: {refusal}"]
     else:
         dry_run_code, lines = registration_dry_run(
             snapshot, named, repo_root=args.repo_root, preregistration_sha256=digest,
-            confounded_ids=[session_id for session_id
-                            in getattr(args, "battery_confounded_session_id", ()) if session_id])
+            confounded_ids=confounded)
     for line in lines:
         print(line)
     if preregistration_failed and digest is None and dry_run_code == 0:
@@ -1183,9 +1197,23 @@ def envelope_ceiling(predecessor_ceiling: Decimal, own_q99: Decimal) -> Decimal:
 # registration.  They are parsed out of the file the caller names, by strict
 # patterns, so the campaign's own text is the authority rather than a constant
 # restated here.  Exactly one match each: absent or ambiguous refuses.
-_PREREGISTRATION_OS_BUILD = re.compile(r"os_build:\s*([A-Za-z0-9._-]+)")
+# Keep one canonical prose declaration in the historical registration.
+# Additional assignments in Markdown or JSON cannot contradict that pin.
+_PIN_START = r"(?<![\w./-])"
+_PIN_END = r"(?=$|[\s,;)}\]]|\.(?=\s|$))"
+_BUILD_TOKEN = r"[A-Za-z0-9._-]+"
+_PREREGISTRATION_OS_BUILD = re.compile(
+    _PIN_START + r"os_build:[ \t]*(" + _BUILD_TOKEN + ")" + _PIN_END
+)
+_SAMPLER_KEY = "/usr/bin/powermetrics sha256 in force is"
 _PREREGISTRATION_POWERMETRICS = re.compile(
-    r"/usr/bin/powermetrics sha256 in force is\s+([0-9a-f]{64})"
+    _PIN_START + re.escape(_SAMPLER_KEY) + r"\s+([0-9a-f]{64})" + _PIN_END
+)
+_BUILD_ASSIGNMENT = re.compile(
+    _PIN_START + r"([\"'\x60]?)os_build\1[ \t]*[:=][ \t]*"
+)
+_BUILD_VALUE = re.compile(
+    r"([\"'\x60]?)(" + _BUILD_TOKEN + r")\1" + _PIN_END
 )
 
 
@@ -1205,7 +1233,57 @@ def preregistration_epoch_pins(text: str) -> tuple[str, str]:
                 + "; the registration's machine identity cannot be established"
             )
         pins.append(found.pop())
+    for assignment in _BUILD_ASSIGNMENT.finditer(text):
+        value = _BUILD_VALUE.match(text, assignment.end())
+        if value is None or value.group(2) != pins[0]:
+            raise PrepareRefusal("pre-registration: ambiguous or malformed os_build pin")
+    if text.count(_SAMPLER_KEY) != len(_PREREGISTRATION_POWERMETRICS.findall(text)):
+        raise PrepareRefusal("pre-registration: malformed sampler pin")
     return pins[0], pins[1]
+
+
+def _session_names(values: Any, *, watch: bool = False) -> tuple[str, ...]:
+    if (not isinstance(values, Sequence)
+            or isinstance(values, (str, bytes, bytearray, memoryview))):
+        raise PrepareRefusal("registration requires a sequence of session identifiers")
+    names = tuple(values)
+    if watch and names == ("",):
+        return ()
+    if not all(usable_identifier(name) for name in names):
+        raise PrepareRefusal("registration requires usable session identifiers")
+    refuse_repeated_sessions(names)
+    return names
+
+
+def require_registration_pins(
+    snapshot: Any, session_ids: Sequence[str], pins: tuple[str, str],
+) -> None:
+    """Reconcile the explicit target with named rows, including unused slots."""
+    build, sampler = pins
+
+    def check(epoch, t1):
+        if (not isinstance(epoch, Mapping) or not isinstance(t1, Mapping)
+                or epoch.get("os_build") != build or t1.get("os_build") != build):
+            raise PrepareRefusal(
+                f"registration os_build is not the pre-registered {build!r}; the registration is void"
+            )
+        if t1.get("powermetrics_sha256") != sampler:
+            raise PrepareRefusal(
+                f"registration powermetrics sha256 is not the pre-registered {sampler}; "
+                "the registration is void"
+            )
+
+    names = set(session_ids)
+    for receipt in snapshot.receipts:
+        if (receipt.get("session_id") in names
+                and receipt.get("event") == BRACKET_SESSION_OPEN_EVENT):
+            for reservation in receipt["slots"].values():
+                check(reservation["identity_epoch"], reservation["t1_bindings"])
+    for name in names:
+        session = snapshot.bracket_session_by_id.get(name)
+        if session is not None:
+            for row in session.finalized_slots.values():
+                check(row.identity_epoch, row.t1_bindings)
 
 
 def legacy_registration_target(text: str) -> tuple[str, str]:
@@ -1723,6 +1801,56 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
         raise PrepareRefusal("no registration authorized for 25G429")
     if any(session.state not in TERMINAL_SESSION_STATES for session in sessions):
         raise PrepareRefusal("Revision 6 count replay requires terminal sessions; B stays unread")
+    if (isinstance(adverse_ids, (str, bytes, bytearray, memoryview, Mapping))
+            or not isinstance(adverse_ids, Iterable)):
+        raise PrepareRefusal("Revision 6 adverse_ids must be an iterable of session identifiers")
+    adverse_set: set[str] = set()
+    for name in adverse_ids:
+        if not usable_identifier(name):
+            raise PrepareRefusal("Revision 6 adverse_ids contains an unusable session identifier")
+        adverse_set.add(name)
+    seen_sessions: set[str] = set()
+    seen_attempts: set[str] = set()
+    r9_by_session: dict[str, Mapping[str, Any]] = {}
+    declared_index_by_session: dict[str, dict[Any, int]] = {}
+    for session in sessions:
+        sid = getattr(session, "session_id", None)
+        if not usable_identifier(sid) or sid in seen_sessions:
+            raise PrepareRefusal("Revision 6 count replay requires unique usable session identifiers")
+        seen_sessions.add(sid)
+        entry = records.get(sid)
+        r9 = entry.get("r9") if isinstance(entry, Mapping) else None
+        if not isinstance(r9, Mapping):
+            raise PrepareRefusal("Revision 6 R9 record missing or malformed")
+        if "session_id" in r9 and (not usable_identifier(r9["session_id"]) or r9["session_id"] != sid):
+            raise PrepareRefusal("Revision 6 R9 record session_id disagrees with session")
+        r9_by_session[sid] = r9
+        declared = getattr(session, "declared_slots", None)
+        if (isinstance(declared, (str, bytes, bytearray, memoryview, Mapping))
+                or not isinstance(declared, Sequence)):
+            raise PrepareRefusal("Revision 6 session declared_slots malformed")
+        declared_slots = tuple(declared)
+        try:
+            declared_index = {slot: idx for idx, slot in enumerate(declared_slots, 1)}
+        except TypeError as error:
+            raise PrepareRefusal("Revision 6 session declared_slots malformed") from error
+        if len(declared_index) != len(declared_slots):
+            raise PrepareRefusal("Revision 6 session declared_slots contains duplicates")
+        declared_index_by_session[sid] = declared_index
+        for slot, row in session.finalized_slots.items():
+            try:
+                in_declared = slot in declared_index
+            except TypeError as error:
+                raise PrepareRefusal("Revision 6 finalized slot is malformed") from error
+            if not in_declared:
+                raise PrepareRefusal("Revision 6 finalized slot is not declared on session")
+            attempt_id = getattr(row, "attempt_id", None)
+            if not usable_identifier(attempt_id) or attempt_id in seen_attempts:
+                raise PrepareRefusal("Revision 6 count replay requires unique usable attempt identifiers")
+            seen_attempts.add(attempt_id)
+            if (getattr(row, "bracket_session_id", None) != sid
+                    or getattr(row, "bracket_slot", None) != slot):
+                raise PrepareRefusal("Revision 6 finalized row session or slot disagrees with session")
     counted_total = members_total = valid_total = counting_windows = adverse_windows = windows = 0
     previous_null = False
     decision = "NEXT_WINDOW"
@@ -1730,7 +1858,7 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
     for session in sessions:
         if decision != "NEXT_WINDOW":
             raise PrepareRefusal(f"Revision 6 session exists after {decision}")
-        r9 = records[session.session_id]["r9"]
+        r9 = r9_by_session[session.session_id]
         try:
             if (type(r9["slots"]) is not int or r9["slots"] != 12
                     or r9["harness_sha256"] != declaration["pins"]["harness_sha256"]
@@ -1742,7 +1870,7 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
             null = not session.finalized_slots
             stops = []
             counted = valid = members = 0
-            adverse = session.session_id in adverse_ids
+            adverse = session.session_id in adverse_set
             if null:
                 if captures or r9.get("abort_reason") != session.abort_reason or session.state not in TERMINAL_SESSION_STATES:
                     raise ValueError("null session must list its ledger abort reason and no slots")
@@ -1753,7 +1881,8 @@ def revision_six_count_replay(sessions: Sequence[Any], records: Mapping[str, Any
                 windows += 1
                 adverse_windows += int(adverse)
                 counting_windows += int(not adverse)
-                expected = {session.declared_slots.index(slot) + 1: row
+                slot_numbers = declared_index_by_session[session.session_id]
+                expected = {slot_numbers[slot]: row
                             for slot, row in session.finalized_slots.items()}
                 seen, frames = set(), []
                 for capture in captures:
@@ -2602,14 +2731,27 @@ def revision_six_dependence(members, observations, records, screen, within, ceil
     for sid, rec in records.items():
         if not usable_identifier(sid) or not isinstance(rec, Mapping):
             raise PrepareRefusal("revision_six_dependence: malformed window record")
+        if "timing" not in rec or (rec["timing"] is not None and not isinstance(rec["timing"], Mapping)):
+            raise PrepareRefusal("revision_six_dependence: malformed window timing")
     by_id: dict[str, Any] = {}
+    seen_slots: set[tuple[str, str]] = set()
     for row in observation_list:
         _refuse_restricted_observation(row)
         attempt_id = getattr(row, "attempt_id", None)
         if not usable_identifier(attempt_id) or attempt_id in by_id:
             raise PrepareRefusal("revision_six_dependence: invalid or duplicate observation attempt_id")
-        if row.identity_epoch["os_build"].strip() != row.t1_bindings["os_build"].strip():
+        if (row.identity_epoch["os_build"].strip() != row.t1_bindings["os_build"].strip()
+                or not matching_t1(row.identity_epoch, row.t1_bindings)):
             raise PrepareRefusal("revision_six_dependence: conflicting observation build identity")
+        row_sid = getattr(row, "bracket_session_id", None)
+        if row_sid is not None:
+            row_slot = getattr(row, "bracket_slot", None)
+            if not usable_identifier(row_sid) or not usable_identifier(row_slot):
+                raise PrepareRefusal("revision_six_dependence: malformed observation session or slot")
+            slot_key = (row_sid, row_slot)
+            if slot_key in seen_slots:
+                raise PrepareRefusal("revision_six_dependence: duplicate observation session and slot")
+            seen_slots.add(slot_key)
         by_id[attempt_id] = row
     resolved_members: list[tuple[Mapping[str, Any], Any]] = []
     seen_members: set[str] = set()
@@ -2624,13 +2766,17 @@ def revision_six_dependence(members, observations, records, screen, within, ceil
         if (not usable_identifier(getattr(row, "bracket_session_id", None))
                 or not usable_identifier(getattr(row, "bracket_slot", None))):
             raise PrepareRefusal("revision_six_dependence: observation lacks session or slot binding")
+        if row.bracket_session_id not in records or records[row.bracket_session_id]["timing"] is None:
+            raise PrepareRefusal("revision_six_dependence: selected member window lacks timing record")
         row_build = row.identity_epoch["os_build"].strip()
         if "os_build" in member and member["os_build"].strip() != row_build:
             raise PrepareRefusal("revision_six_dependence: member os_build disagrees with observation")
         for field in ("identity_epoch", "t1_bindings"):
             if field in member:
                 binding = member[field]
-                if restricted_build(binding, binding) or binding["os_build"].strip() != row_build:
+                if (restricted_build(binding, binding)
+                        or binding["os_build"].strip() != row_build
+                        or not matching_t1(binding, getattr(row, field))):
                     raise PrepareRefusal(f"revision_six_dependence: member {field} disagrees with observation")
         member_builds.add(row_build)
         resolved_members.append((member, row))
@@ -2735,7 +2881,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
         preregistration_text = preregistration_bytes.decode("utf-8")
     except UnicodeDecodeError as error:
         raise PrepareRefusal(f"pre-registration is not valid UTF-8: {error}") from error
-    legacy_registration_target(preregistration_text)
+    target_pins = legacy_registration_target(preregistration_text)
     snapshot = load_calibration_ledger_snapshot(
         args.ledger, args.head_pin, require_committed_pin=False,
         verify_custody=False, mode="read_replay", repo_root=repo_root,
@@ -2757,6 +2903,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
                for row in session.finalized_slots.values()):
         raise PrepareRefusal(f"session {args.session_id} holds no Revision 5 epoch row")
     refuse_restricted_sessions(snapshot, (args.session_id,))
+    require_registration_pins(snapshot, (args.session_id,), target_pins)
     if battery_float.predates_battery_float(session):
         raise PrepareRefusal("pre-A-R5b session")
     try:
@@ -2827,7 +2974,10 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
         preregistration_bytes = preregistration.read_bytes()
     except OSError as error:
         raise PrepareRefusal(f"pre-registration unreadable: {error}") from error
-    preregistration_text = preregistration_bytes.decode("utf-8", errors="replace")
+    try:
+        preregistration_text = preregistration_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise PrepareRefusal("pre-registration is not valid UTF-8") from error
     preregistration_sha256 = hashlib.sha256(preregistration_bytes).hexdigest()
     # B-3: the arm materials carry the digest of the text the campaign was armed
     # under.  Without this pin the tool would derive against whatever the file
@@ -2847,10 +2997,8 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
         mode="read_replay",
         repo_root=Path(args.repo_root),
     )
-    session_ids = tuple(args.registration_session_id)
-    named_confounded = tuple(getattr(args, "battery_confounded_session_id", ()))
-    refuse_repeated_sessions(session_ids)
-    refuse_repeated_sessions(named_confounded)
+    session_ids = _session_names(args.registration_session_id)
+    named_confounded = _session_names(getattr(args, "battery_confounded_session_id", ()))
     refuse_named_both(session_ids, named_confounded)
     refuse_restricted_sessions(snapshot)
     refuse_restricted_sessions(snapshot, session_ids)
@@ -2858,6 +3006,9 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
     refuse_open_registration(snapshot, session_ids)
     refuse_open_registration(snapshot, named_confounded)
     refuse_ledger(snapshot)
+    require_registration_pins(
+        snapshot, session_ids + named_confounded, (registered_os_build, registered_powermetrics),
+    )
     revision_six = "# Revision 6 (" in preregistration_text
     declaration = None
     rev6_records = rev6_replay = None
@@ -3672,10 +3823,8 @@ def verify_members(args: argparse.Namespace) -> int:
 
     try:
         artifact = _revision_six_json(Path(args.artifact).read_bytes(), "member artifact")
-        members = artifact["derivation_corpus"]["members"]
+        members, _ = checked_member_tables(artifact)
         prior_rows = artifact["prior_observation_set"]["observations"]
-        if not isinstance(members, list) or not members or not isinstance(prior_rows, list):
-            raise ValueError("malformed corpus tables")
         _check_corpus_identities(artifact, members, prior_rows)
         night_plan_ids = None
         row = artifact.get("registered_generation_row")

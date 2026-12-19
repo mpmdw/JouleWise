@@ -72,7 +72,8 @@ def epoch(build=OLD):
 
 
 def bindings(build=OLD):
-    return {**{name: "synthetic" for name in ledger.T1_FIELDS}, "os_build": build}
+    return {**{name: "synthetic" for name in ledger.T1_FIELDS},
+            "os_build": build, "powermetrics_sha256": SAMPLER_PIN}
 
 
 class HarvestBuildGate(unittest.TestCase):
@@ -351,6 +352,12 @@ class HarvestBuildGate(unittest.TestCase):
     REFUSED_REGISTRATIONS = (
         ("restricted build", pins(NEW)),
         ("restricted build, lower case", pins("25g429")),
+        ("sentence end", pins("25G429.")),
+        ("suffix", pins("25g429-x")),
+        ("predecessor only", pins(OLD).replace("os_build:", "predecessor_os_build:")),
+        ("glued sampler", pins(OLD, samplers=(SAMPLER_PIN + "0",))),
+        ("conflicting quotation", pins(OLD) + 'os_build: "25G429"\n'),
+        ("glued Unicode", pins(OLD + "\uff27")),
         ("no build pin", pins()),
         ("two build pins", pins(OLD, NEW)),
         ("two old-looking build pins", pins(OLD, "25G84")),
@@ -364,6 +371,7 @@ class HarvestBuildGate(unittest.TestCase):
         """Fixed refusal after the stewardship inventory, with the ledger never loaded."""
         self.evidence_reads.clear()
         self.inventory.reset_mock()
+        self.load.side_effect = AssertionError("unexpected ledger load")
         with self.assertRaises(harvest.HarvestRefusal) as caught:
             self.run_harvest()
         self.assertEqual(str(caught.exception), REFUSAL)
@@ -376,6 +384,17 @@ class HarvestBuildGate(unittest.TestCase):
         self.assertEqual([call[0] for call in self.calls], ["git"], "no uninstall")
         self.assertFalse(self.archive.exists())
         self.assertFalse(self.archive.with_name("archive.harvest-lock").exists())
+
+    def test_explicit_registration_must_agree_before_harvest_reads(self):
+        for label, text in (("old build", pins("25G72")), ("old punctuation", pins(OLD + ".")),
+                            ("sampler", pins(OLD, samplers=("4" * 64,)))):
+            with self.subTest(case=label):
+                self.reset()
+                self.registration(revision6=False)
+                self.window()
+                self.write_registration("# Revision 5 (synthetic)\n" + text)
+                self.replay.side_effect = AssertionError("unexpected replay")
+                self.assert_closed()
 
     def test_registration_naming_or_hiding_the_build_refuses_before_the_ledger(self):
         for label, text in self.REFUSED_REGISTRATIONS:

@@ -242,3 +242,46 @@ reader needs an explicit disposition. Line movement alone changes no policy.
 | `joulewise/b5_analysis/sensitivity.py` | `derive_pack` | 1 | ARCHIVE |
 | `scripts/produce_b5_disclosures.py` | `build_disclosure_inputs.contrast_observations` | 1 | ARCHIVE |
 | `joulewise/b5_analysis/dry_run.py` | `_step_results` | 1 | ARCHIVE |
+
+### Direct inputs and the first look, v4 review clarification
+
+A caller may supply a view assembled from the ordinary record types.
+Before any interpretation, establish the loader properties used by
+that entry from the supplied metadata. At direct S9 evaluation, its
+continuation check and authenticated harvest, a name must identify the
+same single session in the list and map. Require one opening for it,
+with an exact integer capability sequence, the declared slots, and the
+corresponding usable attempt IDs. Its finalized rows must agree with
+the listed observations. A refusal list is binding even if a caller also
+supplies a positive validity flag. Preserve the specific open-session
+diagnostic. An entry that loads its own ledger may rely on the checked
+loader for reconstruction. Omitted history, a consistently fabricated
+view and objects with dishonest accessors cannot be detected this way.
+Independent custody and isolation remain mandatory.
+
+Visible metadata supports scalars, mappings, lists and tuples. Reject
+other iterables before interpreting values. Receiving an opaque object
+during traversal is distinct from converting, comparing, branching on or
+emitting its value. Avoid even fetching a member bound while checking
+the rest of a mapping. Check metadata without trusting a container in a
+scalar slot. Enforce unique usable session and attempt IDs in direct
+count replay. Require the corresponding record and, if supplied, the
+same session ID inside it. An empty prospective prefix or extra records
+for later windows remain valid. Validate the selector before converting
+it. For dependence, require unique session and slot pairs and a record
+with timing for every selected member. Keep legitimate zero-member null
+windows, unselected invalid observations and existing arithmetic.
+
+Match explicit T1 fields on the same pair by value and type, including
+the sampler. Omission on historical data stays permissible. No agreement
+across unrelated members is inferred. Apply the complete member-table
+checks to the issuer's verify-members entry as well. On P8 reconstruction
+mismatch withhold observed statistics and individual result rows.
+
+A registration pin is a whole token, including repeated targets written
+in the historical prose, Markdown or JSON forms. A predecessor field
+does not name the target. Reject undecodable or ambiguous input, partial
+tokens and builds containing the restricted name regardless of case.
+Where both are available, reconcile the explicit registration pins with
+the named rows before replay. Preserve the independent declaration and
+digest checks. Nothing here opens a new build or changes an estimator.

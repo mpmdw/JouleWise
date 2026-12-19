@@ -178,3 +178,33 @@ proof or spend record. An exclusive file left by interruption cannot be
 overwritten, removed without permission or interpreted as completed.
 Unrelated concurrent writes remain outside the trust model. Require
 exclusive custody before installation.
+
+## Service recovery boundaries after the first v4 review
+
+An installed service checks its launch marker before tick diagnostics.
+A direct start requires an absent marker. Beginning exclusive publication
+of STARTING commits the service to either a confirmed transition through
+ACTIVE and the supervisor handoff or a recovery hold. This includes a
+missing child, a failed process observation and interrupted marker or
+state publication. Preserve the last evidence, invalidate the permit
+before backoff, and stop with the existing service hold. An ACTIVE
+marker still permits the normal guarded adoption check on a later tick.
+
+Enrollment and quiet admission require an absent launch marker under
+the permanent mutex. Inspect the entry without following it, including
+before creating a peer and on both sides of the admission callback.
+An unreadable name, dangling link or any marker, even an apparently
+valid ACTIVE marker, requires independent reconciliation. Absence still
+does not prove that the host is clean. A complete independent clearance
+and the ordinary restoration checks remain mandatory.
+
+For an installed service that finds a desk fence, take the launcher's
+existing separate lock through the checked custody directory. Never
+create or replace this lock from the service, even on stale cleanup.
+Require an owned, single-link, canonical ordinary file, a nonblocking
+exclusive lock and the same path identity after acquisition. Recheck
+permission after acquisition, after reading the fence and after each
+census. Hold on uncertainty. Preserve the service hold across error
+handlers and close descriptors on every exit. A read-only check or dry
+run cannot publish or remove a fence. The ordinary launcher still owns
+publication. Keep isolated rehearsal behavior unchanged.

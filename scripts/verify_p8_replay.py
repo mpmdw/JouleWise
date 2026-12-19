@@ -80,7 +80,7 @@ def check_members(root: Path, artifact: dict) -> dict:
         raise ValueError('no banked reconstruction') from None
     rows = []
     report = {'check': 'N-1', 'estimator_code_sha256': bracket._current_estimator_code_sha256(),
-              'cap': fiducial.DETECTION_PROJECTION_CELL_BUDGET, 'members': rows, 'result': 'STOP'}
+              'cap': fiducial.DETECTION_PROJECTION_CELL_BUDGET, 'members': [], 'result': 'STOP'}
     for member in members:
         row = {'member_id': member['member_id'], 'stored_b_fiducial_s': member['b_fiducial_s']}
         rows.append(row)
@@ -100,17 +100,22 @@ def check_members(root: Path, artifact: dict) -> dict:
                              row['replayed_b_fiducial_s'] == member['b_fiducial_s'] else 'DIFF')
         except (OSError, ValueError, KeyError) as exc:
             row.update(result='NOT_EXECUTED', error=str(exc))
-        print(json.dumps(row, sort_keys=True), flush=True)
         if row['result'] != 'EQUAL':
+            if row['result'] == 'NOT_EXECUTED':
+                report['members'] = [{'result': 'NOT_EXECUTED'}]
             return report
     observed = statistics(rows)
     expected = {k: v for k, v in banked.items() if k != 'stored_lexeme_is_member_value'}
-    report['statistics'] = {k: str(v) if isinstance(v, Decimal) else v for k, v in observed.items()}
     report['statistics_equal'] = observed == expected
     # The preserved decimal derivation and registered operatives are validated
     # independently by the production validator, rather than redefined here.
     report['r7_valid_acceptance_bound'] = bracket._valid_acceptance_bound(artifact)
-    report['result'] = 'PASS' if observed == expected and report['r7_valid_acceptance_bound'] else 'STOP'
+    if report['statistics_equal'] and report['r7_valid_acceptance_bound']:
+        report['statistics'] = {k: str(v) if isinstance(v, Decimal) else v for k, v in observed.items()}
+        report['members'] = rows
+        report['result'] = 'PASS'
+        for row in rows:
+            print(json.dumps(row, sort_keys=True), flush=True)
     return report
 
 

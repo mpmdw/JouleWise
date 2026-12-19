@@ -58,6 +58,43 @@ class LockedStore(unittest.TestCase):
     def admit(self):
         return gate.Admission(BOOT, "2" * 64, T0, 500, END)
 
+    def test_no_enrollment_around_unresolved_service_marker(self):
+        (self.root / "magistrate.lock").write_bytes(b'{"status":"STARTING"}')
+        with self.assertRaises(gate.Hold):
+            self.prepare()
+        self.assertFalse(self.peer.exists())
+        self.assertEqual(self.lock.read_bytes(), b"")
+
+    def test_reservation_requires_absence_before_admission(self):
+        self.prepare()
+        marker = self.root / "magistrate.lock"
+        original = self.lock.read_bytes()
+        for raw in (b"", b'{"status":"ACTIVE"}', b'{"status":"STARTING"}'):
+            with self.subTest(raw=raw):
+                marker.write_bytes(raw)
+                with self.assertRaises(gate.Hold):
+                    gate.reserve(self.root, SHA, lambda: self.fail("admitted with marker"))
+                self.assertEqual(self.lock.read_bytes(), original)
+                self.assertEqual(marker.read_bytes(), raw)
+        marker.unlink()
+        marker.symlink_to(self.root / "absent")
+        with self.assertRaises(gate.Hold):
+            self.reserve()
+        self.assertEqual(self.lock.read_bytes(), original)
+
+    def test_marker_appearing_during_admission_refuses_reservation(self):
+        self.prepare()
+        original = self.lock.read_bytes()
+
+        def appearing():
+            (self.root / "magistrate.lock").touch()
+            return self.admit()
+
+        with self.assertRaises(gate.Hold):
+            gate.reserve(self.root, SHA, appearing)
+        self.assertEqual(self.lock.read_bytes(), original)
+        self.assertEqual(self.peer.read_bytes(), original)
+
     def safe(self, reservation):
         return gate.Clearance(reservation.digest, BOOT, "3" * 64, "4" * 64,
                               END, 500 + DURATION, OPEN)

@@ -30,16 +30,32 @@ def restricted_build(epoch: Mapping[str, Any], t1: Mapping[str, Any]) -> bool:
         if not isinstance(binding, Mapping):
             return True
         build = binding.get("os_build")
-        if not isinstance(build, str) or not build.strip() or build.strip().upper() == "25G429":
+        if not isinstance(build, str) or not build.strip() or "25g429" in build.casefold():
             return True
     return False
 
 
 def restricted_metadata(value: Any) -> bool:
     """Look for the build even outside the expected registration and catalog fields."""
+    def unsupported(node: Any) -> bool:
+        return (not isinstance(node, (str, bytes)) and
+                (isinstance(node, Iterable) or hasattr(type(node), "__getitem__")))
+
+    # A Mapping's values() may implement lookup of every scalar. Walk
+    # metadata first, without looking up a lazy member's bound. A deferred
+    # scalar also cannot smuggle a container through the metadata pass.
+    deferred = []
+
+    def children_of(mapping):
+        for key in mapping:
+            if key == "b_fiducial_s":
+                deferred.append(mapping)
+            else:
+                yield mapping[key]
+
     try:
         if not isinstance(value, (Mapping, list, tuple)):
-            return False
+            return unsupported(value)
         active: set[int] = set()
         # Maps id(container) -> (container, max_child_depth) once proven clean.
         # Retaining the container prevents id() reuse during traversal and avoids
@@ -64,7 +80,7 @@ def restricted_metadata(value: Any) -> bool:
             if isinstance(node, Mapping):
                 if "os_build" in node and restricted_build(node, node):
                     return True
-                children = iter(node.values())
+                children = iter(node.values()) if isinstance(node, dict) else children_of(node)
             else:
                 children = iter(node)
             active.add(marker)
@@ -84,10 +100,13 @@ def restricted_metadata(value: Any) -> bool:
                 if stack:
                     stack[-1][2] = max(stack[-1][2], sub_height + 1)
                 continue
-            if isinstance(child, (Mapping, list, tuple)) and enter(child):
+            if isinstance(child, (Mapping, list, tuple)):
+                if enter(child):
+                    return True
+            elif unsupported(child):
                 return True
-        return False
-    except (AttributeError, KeyError, TypeError, RecursionError):
+        return any(unsupported(owner["b_fiducial_s"]) for owner in deferred)
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
         return True
 
 
@@ -376,6 +395,96 @@ def _same_attempts(
         return False
 
 
+def consistent_named_session(snapshot: Any, session_id: Any) -> Any | None:
+    """Return the one session a name identifies in every supplied view, else None.
+
+    A loader builds the session map, the session list, the opening receipt and
+    the observation list from the same receipts. A direct caller may not have.
+    This reads identifiers, slot names and receipt coordinates only. It opens
+    nothing and never compares whole observations, which would consult a bound.
+    """
+    try:
+        if not usable_identifier(session_id):
+            return None
+        by_id = snapshot.bracket_session_by_id
+        listed = snapshot.bracket_sessions
+        receipts = snapshot.receipts
+        observations = snapshot.observations
+        if (not isinstance(by_id, Mapping) or not _is_non_string_iterable(listed)
+                or not _is_non_string_iterable(receipts)
+                or not _is_non_string_iterable(observations)):
+            return None
+        session = by_id.get(session_id)
+        if session is None or session.session_id != session_id:
+            return None
+        # The name is the session's own identifier, once in the map and once in the list.
+        if [key for key, item in by_id.items()
+                if item is session or item.session_id == session_id] != [session_id]:
+            return None
+        same = [item for item in listed if item is session or item.session_id == session_id]
+        if len(same) != 1 or same[0] is not session:
+            return None
+        # Exactly one opening, at the capability sequence, declaring every slot.
+        first = session.capability_sequence
+        declared = session.declared_slots
+        if (type(first) is not int or first <= 0 or not _is_non_string_iterable(declared)):
+            return None
+        declared = tuple(declared)
+        if (not declared or len(set(declared)) != len(declared)
+                or not all(usable_identifier(slot) for slot in declared)):
+            return None
+        openings = [
+            (index, receipt) for index, receipt in enumerate(receipts, 1)
+            if receipt.get("event") == ledger.BRACKET_SESSION_OPEN_EVENT
+            and receipt.get("session_id") == session_id
+        ]
+        if len(openings) != 1:
+            return None
+        index, opening = openings[0]
+        slots = opening["slots"]
+        if (index != first or type(opening.get("sequence")) is not int
+                or opening["sequence"] != first
+                or not usable_identifier(session.capability_receipt_digest)
+                or opening["receipt_digest"] != session.capability_receipt_digest
+                or ledger.declared_slots_of_open_receipt(opening) != declared
+                or not isinstance(slots, Mapping) or len(slots) != len(declared)
+                or set(slots) != set(declared)):
+            return None
+        reserved = {slot: slots[slot]["attempt_id"] for slot in declared}
+        if (not all(usable_identifier(attempt) for attempt in reserved.values())
+                or len(set(reserved.values())) != len(declared)
+                or not isinstance(session.slot_attempt_ids, Mapping)
+                or dict(session.slot_attempt_ids) != reserved):
+            return None
+        # The finalized rows are exactly the listed observations for this session.
+        finalized = session.finalized_slots
+        if not isinstance(finalized, Mapping):
+            return None
+        expected = set()
+        for slot, row in finalized.items():
+            if (slot not in reserved or row.bracket_slot != slot
+                    or row.bracket_session_id != session_id
+                    or row.attempt_id != reserved[slot]
+                    or type(row.sequence) is not int or not usable_identifier(row.receipt_digest)):
+                return None
+            expected.add((slot, row.attempt_id, row.sequence, row.receipt_digest))
+        attempts = set(reserved.values())
+        listed_rows = [
+            row for row in observations
+            if row.bracket_session_id == session_id or row.attempt_id in attempts
+        ]
+        found = [
+            (row.bracket_slot, row.attempt_id, row.sequence, row.receipt_digest)
+            for row in listed_rows if row.bracket_session_id == session_id and type(row.sequence) is int
+        ]
+        if (len(listed_rows) != len(expected) or len(found) != len(expected)
+                or set(found) != expected):
+            return None
+        return session
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError, RecursionError):
+        return None
+
+
 def authenticate_harvest(
     root: Path | str, *, snapshot: ledger.CalibrationLedgerSnapshot,
     session_id: str, preregistration_sha256: str,
@@ -389,7 +498,10 @@ def authenticate_harvest(
         return battery_float.BatteryVerdictRefusal("record_unauthenticated", session_id, reason)
 
     try:
-        session = snapshot.bracket_session_by_id.get(session_id) if usable_identifier(session_id) else None
+        # A refusal list binds whatever validity flag a caller also supplies, and
+        # the name must identify one consistent session before the replay.
+        session = (None if snapshot.refusal_reasons
+                   else consistent_named_session(snapshot, session_id))
         if (not snapshot.valid or snapshot.ledger_schema != ledger.LEDGER_SCHEMA
                 or session is None or session.session_kind != ledger.SESSION_KIND_DERIVATION
                 or session.state not in ("finalized", "aborted") or not session.finalized_slots):

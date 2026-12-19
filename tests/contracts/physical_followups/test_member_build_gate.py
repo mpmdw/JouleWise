@@ -1,5 +1,6 @@
 """Synthetic member gates. No ledger, issued corpus, archive or live estimator."""
 
+from collections import UserDict, UserList, deque
 from contextlib import redirect_stderr, redirect_stdout
 from decimal import Decimal
 import hashlib
@@ -8,9 +9,11 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from joulewise.calibration_ledger import content_id_from_artifact_hashes
+from scripts import issue_calibration_acceptance_generation as issuer
 from scripts import reissue_calibration_acceptance as reissue, verify_p8_replay as p8
 from tests import verify_calibration_acceptance_corpus as corpus
 
@@ -134,6 +137,116 @@ class MemberBuildGate(unittest.TestCase):
                 for token in (*VALUES, *VALUES.values(), "sample_sd", "mean_s",
                               "PRIMARY_EVIDENCE_HASH_CROSSCHECK"):
                     self.assertNotIn(token, stream.getvalue() + str(caught.exception))
+
+    def _issuer_verify(self, expected_ok):
+        self.files[INPUT] = json.dumps(self.artifact).encode()
+        stream = io.StringIO()
+        with patch.object(issuer, "_verify_corpus_member", return_value=True) as verify, \
+             redirect_stdout(stream):
+            result = issuer.verify_members(SimpleNamespace(artifact=INPUT, corpus_root=ROOT))
+        if expected_ok:
+            self.assertEqual(result, 0)
+            self.assertEqual(verify.call_count, 2)
+            self.assertEqual(stream.getvalue().count("PASS"), 2)
+        else:
+            self.assertEqual(result, 3)
+            verify.assert_not_called()
+            for token in (*VALUES, "PASS", "FAIL"):
+                self.assertNotIn(token, stream.getvalue())
+
+    def test_verify_members_checks_complete_table_before_selecting(self):
+        self._issuer_verify(True)
+        for label, row, change in (
+            ("inline", self.members[-1], {"os_build": "25G72"}),
+            ("T1", self.members[-1], {"t1_bindings": dict(EPOCH, sampling_interval_ms=101)}),
+            ("catalog", self.catalog, {"stale": {"os_build": "25G83"}}),
+            ("earlier", self.prior[0], {"epoch_id": "absent"}),
+            ("content", self.prior[-1], {"content_id": digest(b"unrelated")}),
+            ("repeated", self.prior[0], {"content_id": self.prior[-1]["content_id"]}),
+        ):
+            with self.subTest(label=label), patch.dict(row, change):
+                self._issuer_verify(False)
+
+    def test_pairwise_t1_agreement_precedes_first_member(self):
+        registration = self.artifact["registered_generation_row"] = {}
+        for field, actual, reported in (
+            ("powermetrics_sha256", "3" * 64, "4" * 64),
+            ("mlx_version", "v1", "v2"),
+            ("explicit_id", 1, True),
+        ):
+            for label, other in (("prior", self.prior[-1]), ("registration", registration)):
+                with self.subTest(field=field, source=label), \
+                     patch.dict(self.members[-1], t1_bindings={**EPOCH, field: actual}), \
+                     patch.dict(other, t1_bindings={**EPOCH, field: reported}):
+                    self._issuer_verify(False)
+                    self.refuse()
+                # refuse() installs blind accesses on the current members.
+                self.members[:] = [dict(row) for row in self.members]
+                self.members[-1].pop("t1_bindings", None)
+
+    def test_agreement_is_per_member_and_allows_omissions(self):
+        for i, member in enumerate(self.members, 1):
+            member["t1_bindings"] = {**EPOCH, "powermetrics_sha256": str(i) * 64}
+            self.prior[i]["t1_bindings"] = dict(member["t1_bindings"])
+        self.prior[-1]["t1_bindings"].pop("powermetrics_sha256")
+        self._issuer_verify(True)
+        with redirect_stdout(self.output):
+            self.assertEqual(self.authenticate().observed_b_fiducial_by_member, VALUES)
+            self.assertEqual(self.check()["result"], "PASS")
+
+    def test_unrecognized_metadata_containers_precede_interpretation(self):
+        for value in (UserList([RESTRICTED]), deque([RESTRICTED]), {"extra"}):
+            with self.subTest(kind=type(value).__name__), \
+                 patch.dict(self.artifact, extra=value):
+                self.reads.clear()
+                self.replay.reset_mock()
+                for call, refusal in ((self.check, ValueError),
+                                      (self.authenticate, reissue.ReissueCandidateError)):
+                    with self.subTest(entry=call.__name__), redirect_stdout(self.output):
+                        with self.assertRaises(refusal):
+                            call()
+                        self.assertEqual(self.reads, [])
+                        self.replay.assert_not_called()
+
+    def test_extra_mapping_cannot_fetch_a_bound_ahead_of_last_member(self):
+        class Guarded(UserDict):
+            def __getitem__(self, key):
+                if key == "b_fiducial_s":
+                    raise AssertionError("early member lookup")
+                return super().__getitem__(key)
+
+        self.members[0] = Guarded(self.members[0])
+        self.members[-1]["t1_bindings"] = dict(RESTRICTED)
+        for call, refusal in ((self.check, ValueError),
+                              (self.authenticate, reissue.ReissueCandidateError)):
+            with self.subTest(entry=call.__name__), self.assertRaises(refusal):
+                call()
+        self.assertEqual(self.reads, [])
+
+    def test_p8_does_not_publish_partial_or_mismatched_reconstruction(self):
+        for mode in ("count", "evidence", "file", "issue"):
+            with self.subTest(mode=mode):
+                stream = io.StringIO()
+                with (patch.dict(p8.EXPECTED_BY_ACCEPTANCE_ID["synthetic"],
+                                 n=19 if mode == "count" else 2),
+                      patch.object(p8.bracket, "_valid_acceptance_bound", return_value=mode != "issue"),
+                      patch.dict(self.files),
+                      patch.dict(self.members[-1]),
+                      redirect_stdout(stream)):
+                    if mode == "evidence":
+                        self.members[-1]["b_fiducial_s"] = "0.25"
+                    if mode == "file":
+                        path = ROOT / self.members[-1]["source_directory"] / "manifest.json"
+                        self.files[path] = b"damaged"
+                    report = self.check()
+                self.assertEqual(report["result"], "STOP")
+                # Retain only the existing anonymous failure status if a
+                # primary could not even be replayed.
+                expected = [{"result": "NOT_EXECUTED"}] if mode == "file" else []
+                self.assertEqual(report["members"], expected)
+                self.assertNotIn("statistics", report)
+                for token in (*VALUES, *VALUES.values(), "sample_sd_s", "stored_b_fiducial_s"):
+                    self.assertNotIn(token, stream.getvalue() + str(report))
 
     def test_restricted_target_even_when_catalog_agrees(self):
         self.artifact["identity_epoch"] = self.catalog["old"] = RESTRICTED
