@@ -36,6 +36,7 @@ AGENTS = "censuses.jsonl"
 VOLUMES = "volume_censuses.jsonl"
 METER = "meter_supervision.jsonl"
 STREAM = "hazards/meter/stream-001.jsonl"
+PSEUDO = {"devfs", "autofs", "nullfs", "fdesc"}
 METER_FILES = ("meter.stdout.log", "meter.stderr.log", STREAM)
 FILES = (RECEIPT, PLAN, STAGES, ENV, AGENTS, VOLUMES, METER)
 BINDINGS = ("attempt", "boot", "release_sha256", "reservation_sha256")
@@ -577,28 +578,42 @@ def _host(receipt, steps, plan):
                                   marker=None, marker_removed=False))
 
 
+def _mounts(mounts, *, excluded=(), target=None):
+    """Check the same four-column projection at endpoints and in the frozen feed."""
+    require(type(mounts) is list)
+    seen = set()
+    for row in mounts:
+        keys(row, ("device", "mount_point", "fs_type", "class"))
+        device, point, fs = (row[k] for k in ("device", "mount_point", "fs_type"))
+        for text in (device, fs):
+            require(type(text) is str and text.isprintable() and text.strip() == text and text)
+        if point != "/":
+            absolute(point)
+        folded = identity.fold_path(point)
+        require(folded not in seen)
+        if target is not None:
+            require(not folded.is_relative_to(target))
+        seen.add(folded)
+        require(fs == fs.lower() and fs not in {"smbfs", "afpfs", "webdav", "cifs", "disk image"})
+        require(not fs.startswith("nfs") and "fuse" not in fs)
+        if fs in PSEUDO:
+            require(row["class"] == "pseudo" and point != "/")
+            require(not device.startswith(("/dev/disk", "/dev/rdisk", "//")) and ":/" not in device)
+            require((device == "devfs") == (fs == "devfs"))
+        else:
+            disk = re.fullmatch(r"/dev/disk([0-9]+)(?:s[0-9]+)*", device)
+            require(row["class"] == "internal" and disk and int(disk[1]) not in excluded)
+    require(identity.fold_path("/") in seen)
+
+
 def _volumes(rows, steps):
     names = ("start-volumes", "before-soak-volumes",
              *(f"before-{leg}-volumes" for leg in LEGS), "close-volumes")
     for name, row in zip(names, rows, strict=True):
-        seen = set()
         _within(steps[name], real(row["epoch_s"]), integer(row["monotonic_ns"]))
         exact(steps[name]["result"], {"rc": 0})
         mounts = row["mounts"]
-        require(type(mounts) is list)
-        for mount in mounts:
-            keys(mount, ("device", "mount_point", "fs_type", "class"))
-            device, point, fs = (mount[k] for k in ("device", "mount_point", "fs_type"))
-            require(all(type(v) is str and v.strip() for v in (device, point, fs)))
-            require(point.startswith("/"))
-            folded = identity.fold_text(point)
-            require(folded not in seen)
-            seen.add(folded)
-            if fs in {"devfs", "autofs", "nullfs", "fdesc"} or device == "devfs":
-                require(mount["class"] == "pseudo" and point != "/")
-            else:
-                require(mount["class"] == "internal" and device.startswith("/dev/disk"))
-        require("/" in seen)
+        _mounts(mounts)
         exact(row, dict(epoch_s=row["epoch_s"], monotonic_ns=row["monotonic_ns"], point="r1-smoke",
                         verdict="PASS", reasons=[], external=[], mounts=mounts))
 
@@ -681,6 +696,8 @@ def _feed_receipts(receipt, steps):
         require(type(feed["files"]) is list)
         for entry, path in zip(feed["files"], names, strict=True):
             exact(entry, dict(path=path, sha256=digest(entry["sha256"])))
+            if path in (METER, STREAM, AGENTS, VOLUMES):
+                require(entry["sha256"] != _sha(b""))
         exact(steps["start-" + name]["result"], {"rc": 0})
         stop = steps["stop-" + name]["result"]
         exact(feed["stop"], stop)

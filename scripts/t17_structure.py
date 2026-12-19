@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import random
 
-from scripts import t17_terminal as terminal
+from scripts import t17_identity as identity, t17_terminal as terminal
 from scripts.t17_terminal import absolute, digest, exact, integer, keys, real, require
 
 
@@ -42,14 +42,17 @@ def _clearance(ctx):
     root = absolute(ctx["production_root"])
     kit = absolute(ctx["kit_path"])
     output = absolute(ctx["output"])
-    require(root == output.parent and output not in kit.parents)
+    require(root == output.parent)
+    identity.require_disjoint_paths((output, kit))
     require(kit.name == f"n1-edge-smoke-{terminal.KIT}.json")
     require(integer(ctx["free_bytes"]) >= 25_000_000_000)
     require(ctx["checked_at"] >= ctx["t0"] + 10970)
     # The later approved reservation includes the complete recovery allowance.
     # The independent resolution must have reached it on each admission clock.
     last, recovery, end = (integer(ctx[k]) for k in ("last_arm", "recovery_s", "reserved_end"))
-    require(last >= ctx["armed_at"] and recovery > 0 and end >= last + 600 + 10970 + recovery)
+    require(ctx["armed_at"] <= last <= ctx["t0"] + 600)
+    require(last + 180 <= terminal.EXPIRES and terminal._legal_plan(last + 600))
+    require(recovery > 0 and end >= last + 600 + 10970 + recovery)
     proof = ctx["clearance"]
     wall, tick = _clock_pair(proof["reservation_begin"])
     wall_end, tick_end = _clock_pair(proof["reservation_end"])
@@ -100,9 +103,13 @@ def _phase(timing, stamps, spec):
     require(0 < left <= start < right)
     fraction = real(support["fraction"])
     require(0 <= fraction < 1 and fraction == (start - left) / (right - left))
-    # Bounds referring to this same support can extend across an adjacent record.
-    require(real(support["same_support_lower_fraction"]) <= fraction
-            <= real(support["same_support_upper_fraction"]))
+    # The bounded anchor brackets the first-sample point. Even with zero
+    # anchor offsets the pin includes the prefill stamp's own uncertainty.
+    # Keep the producer's operation order. Adjacent supports are allowed.
+    p = timing["timing"]["prefill_start"]
+    half = p["wall_resolution_s"] + (p["monotonic_after_s"] - p["monotonic_before_s"]) / 2
+    require(real(support["same_support_lower_fraction"]) <= (start - left - half) / (right - left))
+    require(real(support["same_support_upper_fraction"]) >= (start - left + half) / (right - left))
     return fallback, fraction
 
 
@@ -201,6 +208,7 @@ def _member(index, spec, row, check, step, wall, docs):
     exact(timing["config_sha256"], CONFIGS[cell])
     exact(timing["output_tokens"], 512)
     token_hash = digest(timing["token_ids_sha256"])
+    require(token_hash != terminal._sha(b"[]"))
     cooldown = "first_run_exempt" if index == 1 else "recovered"
     require(timing["cooldown"] == cooldown)
     order = _ordering(timing, arm, step)

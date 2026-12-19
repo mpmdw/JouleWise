@@ -7,7 +7,6 @@ The evidence here can establish consistency only at observed boundaries.
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
 import re
 
 from scripts import t17_identity as identity, t17_terminal as terminal
@@ -20,7 +19,6 @@ TOOLS = "e22f4a3392aa9335cea4fafa97a129cf94501ac2b17c0ed9c69da47d4eb9442d"
 FILES = (terminal.RECEIPT, terminal.VOLUMES)
 DISK = ("physical", "container", "volume", "driver")
 INVENTORY = (*DISK, "mount", "io")
-PSEUDO = {"devfs", "autofs", "nullfs", "fdesc"}
 
 
 def _positive(value):
@@ -116,31 +114,8 @@ def _operation(ctx, op, kind, after):
 
 
 def _mounts(ctx, mounts):
-    """Check the same four-column projection at endpoints and in the frozen feed."""
-    require(type(mounts) is list)
-    seen = set()
     excluded = {int(ctx[name][4:]) for name in ("physical", "container")}
-    target = identity.fold_path(ctx["mount"])
-    for row in mounts:
-        keys(row, ("device", "mount_point", "fs_type", "class"))
-        device, point, fs = (row[k] for k in ("device", "mount_point", "fs_type"))
-        _text(device)
-        _text(fs)
-        if point != "/":
-            absolute(point)
-        folded = identity.fold_path(point)
-        require(folded not in seen and not folded.is_relative_to(target))
-        seen.add(folded)
-        require(fs == fs.lower() and fs not in {"smbfs", "afpfs", "webdav", "cifs", "disk image"})
-        require(not fs.startswith("nfs") and "fuse" not in fs)
-        if fs in PSEUDO:
-            require(row["class"] == "pseudo" and point != "/")
-            require(not device.startswith(("/dev/disk", "/dev/rdisk", "//")) and ":/" not in device)
-            require((device == "devfs") == (fs == "devfs"))
-        else:
-            disk = re.fullmatch(r"/dev/disk([0-9]+)(?:s[0-9]+)*", device)
-            require(row["class"] == "internal" and disk and int(disk[1]) not in excluded)
-    require(PurePosixPath("/") in seen)
+    terminal._mounts(mounts, excluded=excluded, target=identity.fold_path(ctx["mount"]))
 
 
 def _snapshot(ctx, record, point, unmounted=None):
