@@ -28,6 +28,11 @@ B_LEXEME = re.compile(r"b_fiducial_s|exact_bound_lexeme_s")
 
 # file -> (classification, gate, and for a refusal the test that proves it).
 READERS = {
+    "joulewise/followup_archive.py": (
+        "blind custody comparison only", "names exact_bound_lexeme_s only to exclude it and "
+        "custody_locator from the build scan. Hashes whole records, never interprets a bound "
+        "or authorizes a capture. See test_bounds_never_reach_the_build_scan and "
+        "test_blind_lexeme_change_has_no_visible_effect"),
     "scripts/independent_recompute_b5.py": (
         "independent recompute (comparison only)", "reads calibration captures' and members' stored "
         "b_fiducial_s to compute b_op for an offline cross-check; issues, pins and gates nothing"),
