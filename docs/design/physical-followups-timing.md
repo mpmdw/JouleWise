@@ -49,3 +49,22 @@ A prospective pinned launch owner records one pair immediately **before** starti
 Darwin's `clock_gettime(3)` describes `CLOCK_UPTIME_RAW` as awake time equivalent to converted Mach absolute time. `CLOCK_MONOTONIC_RAW` includes sleep and avoids frequency corrections. Darwin `CLOCK_MONOTONIC` also advances during sleep. Do not substitute it, an approximate clock, a wall clock, or a same-named clock from another platform. Compare only the two elapsed intervals in the reducer. Their difference can reflect sleep or staggered reads and scheduling delay. It does not establish cause, validate wall time or replace the registered drift and boot checks. Preserve either sign and every nanosecond. Qualify the exact Darwin APIs and pinned runtime before relying on this interpretation.
 
 The current [driver](../../scripts/run_night.py#L1053) starts the child before filling `chain.started`. Its [exit marker](../../scripts/run_night.py#L481) also lacks the pair. Neither existing marker certifies this contract. A separately reviewed boundary writer, authenticated importer and frozen zone rules remain necessary. No historical backfill.
+
+## Representation limits and ambiguous evidence
+
+A malformed outer container, including a non-tuple pin, source or artifact
+list, refuses the projection. A tuple with unusable witness data leaves
+only its corresponding fact unknown. A missed entry after an open session
+has two unknown facts. No further real session can link through that open
+session. Check all receipt digests across the complete supplied prefix.
+A repeated opening or terminal refuses. A d01 pin whose digest also occurs
+on a receipt boundary or another d01 supplies no date to any claimant.
+Recompute the full prefix, preserve earlier decisions and hold any conflict.
+
+Use nonnegative JSON decimal tokens of at most 64 characters with no
+leading sign. Signed exponents are allowed. Compare exact decimal values
+and floor to a UTC second in 0 through 253402300799 inclusive. Apply the
+existing event tolerance separately to the writer's float representation,
+including signed zero as zero. The two elapsed clocks use unsigned 64-bit
+nanoseconds. These are representation bounds. No timing tolerance changes.
+Unexpected projection failure yields the same opaque input error.
