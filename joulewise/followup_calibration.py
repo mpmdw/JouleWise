@@ -10,6 +10,14 @@ from typing import Any
 
 from joulewise import authentication_io, battery_float, calibration_ledger as ledger
 
+_MAX_METADATA_DEPTH = 128
+_MISSING = object()
+
+
+def _is_non_string_iterable(value: Any) -> bool:
+    return (not isinstance(value, (str, bytes, bytearray, memoryview, Mapping))
+            and isinstance(value, Iterable))
+
 
 def usable_identifier(value: Any) -> bool:
     """Return True only for a non-empty, non-blank string identifier."""
@@ -29,13 +37,58 @@ def restricted_build(epoch: Mapping[str, Any], t1: Mapping[str, Any]) -> bool:
 
 def restricted_metadata(value: Any) -> bool:
     """Look for the build even outside the expected registration and catalog fields."""
-    if isinstance(value, Mapping):
-        if "os_build" in value and restricted_build(value, value):
+    try:
+        if not isinstance(value, (Mapping, list, tuple)):
+            return False
+        active: set[int] = set()
+        # Maps id(container) -> (container, max_child_depth) once proven clean.
+        # Retaining the container prevents id() reuse during traversal and avoids
+        # exponential re-traversal on shared DAG structures.
+        checked: dict[int, tuple[Any, int]] = {}
+        # Stack frame: [container, child_iterator, max_child_height]
+        stack: list[list[Any]] = []
+
+        def enter(node: Any) -> bool:
+            marker = id(node)
+            depth = len(stack)
+            if marker in active or depth >= _MAX_METADATA_DEPTH:
+                return True
+            cached = checked.get(marker)
+            if cached is not None:
+                sub_height = cached[1]
+                if depth + sub_height >= _MAX_METADATA_DEPTH:
+                    return True
+                if stack:
+                    stack[-1][2] = max(stack[-1][2], sub_height + 1)
+                return False
+            if isinstance(node, Mapping):
+                if "os_build" in node and restricted_build(node, node):
+                    return True
+                children = iter(node.values())
+            else:
+                children = iter(node)
+            active.add(marker)
+            stack.append([node, children, 0])
+            return False
+
+        if enter(value):
             return True
-        return any(restricted_metadata(v) for v in value.values())
-    if isinstance(value, (list, tuple)):
-        return any(restricted_metadata(v) for v in value)
-    return False
+        while stack:
+            node, children, sub_height = stack[-1]
+            child = next(children, _MISSING)
+            if child is _MISSING:
+                stack.pop()
+                marker = id(node)
+                active.discard(marker)
+                checked[marker] = (node, sub_height)
+                if stack:
+                    stack[-1][2] = max(stack[-1][2], sub_height + 1)
+                continue
+            if isinstance(child, (Mapping, list, tuple)) and enter(child):
+                return True
+        return False
+    except (AttributeError, KeyError, TypeError, RecursionError):
+        return True
 
 
 def restricted_observation(row: Any) -> bool:
@@ -55,8 +108,7 @@ def restricted_session_objects(sessions: Iterable[Any]) -> bool:
     reservations; this supplements, and never replaces, the whole-snapshot gate.
     """
     try:
-        if (isinstance(sessions, (str, bytes, bytearray, memoryview, Mapping))
-                or not isinstance(sessions, Iterable)):
+        if not _is_non_string_iterable(sessions):
             return True
         for session in sessions:
             slots = session.finalized_slots
@@ -84,7 +136,10 @@ def restricted_sessions(snapshot: ledger.CalibrationLedgerSnapshot,
                 if not usable_identifier(name):
                     return True
                 named.add(name)
-        for receipt in snapshot.receipts:
+        receipts = snapshot.receipts
+        if not _is_non_string_iterable(receipts):
+            return True
+        for receipt in receipts:
             if named is not None and receipt.get("session_id") not in named:
                 continue
             if receipt.get("event") == ledger.BRACKET_SESSION_OPEN_EVENT:
@@ -96,16 +151,43 @@ def restricted_sessions(snapshot: ledger.CalibrationLedgerSnapshot,
                             or restricted_metadata(slot["identity_epoch"])
                             or restricted_metadata(slot["t1_bindings"])):
                         return True
+                if restricted_metadata(receipt):
+                    return True
             elif receipt.get("event") == ledger.BRACKET_SESSION_FINALIZATION_EVENT:
                 if (restricted_build(receipt["identity_epoch"], receipt["t1_bindings"])
                         or restricted_metadata(receipt["identity_epoch"])
-                        or restricted_metadata(receipt["t1_bindings"])):
+                        or restricted_metadata(receipt["t1_bindings"])
+                        or restricted_metadata(receipt)):
                     return True
             elif restricted_metadata(receipt):
                 return True
-        return any(restricted_observation(row)
-                   for row in snapshot.observations
-                   if named is None or row.bracket_session_id in named)
+        observations = snapshot.observations
+        if not _is_non_string_iterable(observations):
+            return True
+        if any(restricted_observation(row)
+               for row in observations
+               if named is None or row.bracket_session_id in named):
+            return True
+        sessions = snapshot.bracket_sessions
+        if not _is_non_string_iterable(sessions):
+            return True
+        selected = [
+            session for session in sessions
+            if named is None or session.session_id in named
+        ]
+        if restricted_session_objects(selected):
+            return True
+        by_id = getattr(snapshot, "bracket_session_by_id", None)
+        if by_id is not None:
+            if not isinstance(by_id, Mapping):
+                return True
+            mapped = [
+                session for key, session in by_id.items()
+                if named is None or key in named or session.session_id in named
+            ]
+            if restricted_session_objects(mapped):
+                return True
+        return False
     except (AttributeError, KeyError, TypeError, RecursionError):
         return True
 
@@ -117,38 +199,99 @@ def terminal_in_prefix(
     digest: str,
 ) -> bool:
     """Bind to an actual prefix of the checked physical chain, allowing later appends."""
-    first = session.capability_sequence
-    committed = snapshot.committed_head_sequence
-    if (type(sequence) is not int or type(first) is not int or type(committed) is not int
-            or not 0 < first < sequence <= committed <= snapshot.head_sequence
-            or not ledger._physical_chain_contains_pin(snapshot.receipts, (sequence, digest))
-            or not ledger._physical_chain_contains_pin(snapshot.receipts, (
-                first, session.capability_receipt_digest))
-            or not ledger._physical_chain_contains_pin(snapshot.receipts, (
-                committed, snapshot.committed_head_digest))):
-        return False
-    opening = snapshot.receipts[first - 1]
-    if (opening.get("event") != ledger.BRACKET_SESSION_OPEN_EVENT
-            or opening.get("session_id") != session.session_id):
-        return False
-    if session.state == "finalized":
-        last = session.finalized_slots.get(session.terminal_slot)
-        if last is None:
+    try:
+        first = session.capability_sequence
+        committed = snapshot.committed_head_sequence
+        if (type(sequence) is not int or type(first) is not int or type(committed) is not int
+                or not 0 < first < sequence <= committed <= snapshot.head_sequence
+                or not ledger._physical_chain_contains_pin(snapshot.receipts, (sequence, digest))
+                or not ledger._physical_chain_contains_pin(snapshot.receipts, (
+                    first, session.capability_receipt_digest))
+                or not ledger._physical_chain_contains_pin(snapshot.receipts, (
+                    committed, snapshot.committed_head_digest))):
             return False
-        terminal = last.receipt_digest
-        event = ledger.BRACKET_SESSION_FINALIZATION_EVENT
-    elif session.state == "aborted":
-        terminal = session.abort_receipt_digest
-        event = ledger.BRACKET_SESSION_ABORT_EVENT
-    else:
+        opening = snapshot.receipts[first - 1]
+        if (opening.get("event") != ledger.BRACKET_SESSION_OPEN_EVENT
+                or opening.get("session_id") != session.session_id):
+            return False
+        if session.state == "finalized":
+            last = session.finalized_slots.get(session.terminal_slot)
+            if last is None:
+                return False
+            terminal = last.receipt_digest
+            event = ledger.BRACKET_SESSION_FINALIZATION_EVENT
+        elif session.state == "aborted":
+            last = None
+            terminal = session.abort_receipt_digest
+            event = ledger.BRACKET_SESSION_ABORT_EVENT
+        else:
+            return False
+        if not terminal:
+            return False
+        terminal_indices = [
+            index
+            for index, receipt in enumerate(snapshot.receipts[first:sequence], first + 1)
+            if receipt.get("receipt_digest") == terminal
+            and receipt.get("session_id") == session.session_id
+            and receipt.get("event") == event
+            and type(receipt.get("sequence")) is int
+            and receipt.get("sequence") == index
+            and (session.state == "aborted"
+                 or (receipt.get("slot") == session.terminal_slot
+                     and receipt.get("attempt_id") == last.attempt_id))
+        ]
+        if len(terminal_indices) != 1:
+            return False
+        terminal_index = terminal_indices[0]
+        # Every finalized slot must appear in strict declared order within
+        # (first, terminal_index] (strictly before abort, and ending at terminal_slot).
+        slot_indices: dict[str, int] = {}
+        for slot, row in session.finalized_slots.items():
+            matches = [
+                index
+                for index, receipt in enumerate(snapshot.receipts[first:terminal_index], first + 1)
+                if receipt.get("event") == ledger.BRACKET_SESSION_FINALIZATION_EVENT
+                and receipt.get("session_id") == session.session_id
+                and receipt.get("slot") == slot
+                and receipt.get("attempt_id") == row.attempt_id
+                and receipt.get("receipt_digest") == row.receipt_digest
+                and type(receipt.get("sequence")) is int
+                and receipt.get("sequence") == index
+            ]
+            if len(matches) != 1:
+                return False
+            idx = matches[0]
+            if session.state == "aborted":
+                if not idx < terminal_index:
+                    return False
+            elif slot == session.terminal_slot:
+                if idx != terminal_index:
+                    return False
+            elif not idx < terminal_index:
+                return False
+            slot_indices[slot] = idx
+        declared = session.declared_slots
+        if (set(slot_indices) != set(declared[:len(slot_indices)])
+                or (session.state == "finalized" and len(slot_indices) != len(declared))):
+            return False
+        ordered_indices = [slot_indices[slot] for slot in declared[:len(slot_indices)]]
+        if any(earlier >= later for earlier, later in zip(ordered_indices, ordered_indices[1:])):
+            return False
+        slot_index_set = set(ordered_indices)
+        for index, receipt in enumerate(snapshot.receipts, 1):
+            if receipt.get("session_id") != session.session_id:
+                continue
+            kind = receipt.get("event")
+            if kind == ledger.BRACKET_SESSION_OPEN_EVENT and index != first:
+                return False
+            if kind == ledger.BRACKET_SESSION_FINALIZATION_EVENT and index not in slot_index_set:
+                return False
+            if kind == ledger.BRACKET_SESSION_ABORT_EVENT:
+                if session.state != "aborted" or index != terminal_index:
+                    return False
+        return True
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError, RecursionError):
         return False
-    return bool(terminal) and any(
-        receipt.get("receipt_digest") == terminal
-        and receipt.get("session_id") == session.session_id
-        and receipt.get("event") == event
-        and (session.state == "aborted" or receipt.get("slot") == session.terminal_slot)
-        for receipt in snapshot.receipts[session.capability_sequence:sequence]
-    )
 
 
 def _same_attempts(
@@ -172,6 +315,8 @@ def _same_attempts(
                 or set(opening["slots"]) != set(declared)):
             return False
         reserved = {slot: opening["slots"][slot]["attempt_id"] for slot in declared}
+        if len(set(reserved.values())) != len(declared):
+            return False
         finalized = {slot: row.attempt_id for slot, row in session.finalized_slots.items()}
         if (reserved != session.slot_attempt_ids or len(verdict.slots) != len(finalized)
                 or {row.slot: row.attempt_id for row in verdict.slots} != finalized
@@ -179,14 +324,17 @@ def _same_attempts(
                 or (session.state == "finalized") != (len(finalized) == len(declared))):
             return False
         expected_rows: set[tuple[str, str, int, str]] = set()
-        for slot, row in session.finalized_slots.items():
+        previous_sequence = session.capability_sequence
+        for slot in declared[:len(finalized)]:
+            row = session.finalized_slots[slot]
             if (row.bracket_session_id != session.session_id or row.bracket_slot != slot
                     or row.attempt_id != reserved[slot]
                     or type(row.sequence) is not int
-                    or row.sequence <= session.capability_sequence
+                    or row.sequence <= previous_sequence
                     or not ledger._physical_chain_contains_pin(snapshot.receipts, (
                         row.sequence, row.receipt_digest))):
                 return False
+            previous_sequence = row.sequence
             receipt = snapshot.receipts[row.sequence - 1]
             if (receipt["event"] != ledger.BRACKET_SESSION_FINALIZATION_EVENT
                     or receipt["session_id"] != session.session_id
