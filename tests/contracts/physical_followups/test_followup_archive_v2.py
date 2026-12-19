@@ -233,6 +233,8 @@ class TestArchiveV2Contract(unittest.TestCase):
             ("member_after_end", "archive_unavailable", {}),
             ("bad_close_property", "archive_budget", {"max_body_bytes": 0}),
             ("interrupted_close", "archive_reference", {}),
+            ("reader_cancel", "archive_unavailable", {}),
+            ("reader_init_fault", "archive_unavailable", {}),
         ]
         for mode, expected_code, extra in cases:
             with self.subTest(mode=mode):
@@ -312,6 +314,16 @@ class TestArchiveV2Contract(unittest.TestCase):
                             def close(self):
                                 raise BaseException("private-close-interrupt")
                         yield ("member", "../fault", len(raw), Fault())
+                    elif m in ("reader_cancel", "reader_init_fault"):
+                        class Reader:
+                            def __iter__(self):
+                                if m == "reader_init_fault":
+                                    raise BaseException("private-reader-init")
+                                return self
+
+                            def __next__(self):
+                                raise BaseException("private-reader-cancel")
+                        yield ("member", pth, len(raw), Reader())
                     elif m == "late_stream_after_end":
                         yield from items
                         raise OSError("private-late-stream-fault")
