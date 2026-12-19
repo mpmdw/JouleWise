@@ -254,3 +254,27 @@ is nonpositive and the upper offset is nonnegative. Set both to zero
 only to compute the narrowest possible reported interval using the same
 operations as the producer. Allow a wider interval, even when it extends
 beyond the support. Do not infer an unobserved anchor or a narrower error.
+
+For the same attempt, keep slot, phase wait and paired stamps on their
+monotonic clock. Enforce the existing outer duration cap too. Check
+setup and cooldown before prefill, the actual wait and overshoot before
+the prefill stamp closes, and export after decode. Allow only the rounding
+of the producer's operations and the conversion of the step to integer
+nanoseconds. Compare stage and request wall intervals on their own clock.
+Sequential stages must fit the step and the measured stage, if supplied,
+must contain the request. A missing optional duration supplies no time.
+
+Reproduce the pinned parser's available string groups, nonnegative signs,
+integer nanosecond idle observation and possible error categories. Apply
+the unsigned 64-bit size bound to inferred free bytes even when rounding
+would display exactly 100 percent. No new assumed CPU count or clock
+precision. Retain the step bounds on uptime. An observer must establish
+event order independently of the displayed capture timestamp.
+
+Every digest used as affirmative evidence of a nonempty process, route
+control, application, stop or storage record must differ from an all-zero
+placeholder, the empty digest and the release or reservation. Distinct
+roles with different mandatory record types cannot reuse one record.
+Identical commands, application images or a shared route-control document
+can legitimately have the same digest. Keep optional absences explicit.
+No syntactic digest test replaces custody or authentication.
