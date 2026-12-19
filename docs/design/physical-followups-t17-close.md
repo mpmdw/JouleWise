@@ -147,14 +147,18 @@ re-enter an intact recover prefix after an early refusal.
    to stop. Before any read match terminal context to launch bindings, T0,
    arm, output and pin. Match the grant, launch, transfer, terminal context
    and independent witness sampler digests to the reviewed 25G429 identity.
-   Match the witness to the serialized stop time, exits and exact approved
+   Require exact integer equality between the independent witness field
+   `close_at_ns` and the stop wall instant `at[0]`. Reject even a one-nanosecond
+   discrepancy before any operational read. Match the exits and exact approved
    Python and repository meter invocation. Require stop by the
    T0 + 10,970 s fence on both clocks. Use the original terminal
    reducer for the full witness, clock, journal, soak and receipt requirements.
 6. Call `t17_terminal.clean(terminal_ctx, read)` with a cache around
    `install.read(key)`. Only its seven logical names may be read, once each.
    Require actual owner exit by receipt start on both clocks and receipt end
-   by stop. Compare serialized epochs exactly in nanoseconds using
+   no later than the wall stop and strictly before the monotonic stop,
+   matching storage. Reject a monotonic tie before consulting the storage
+   assessment. Compare serialized epochs exactly in nanoseconds using
    `Fraction(str(epoch_s)) * 10**9`. Never round an integer nanosecond
    through float division for these ordering decisions.
    Supply `t17_storage.assessed` the same authenticated receipt and volume
