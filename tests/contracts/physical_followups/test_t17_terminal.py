@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from datetime import datetime, timezone
+from fractions import Fraction
 import hashlib
 import importlib
 import io
@@ -23,6 +24,7 @@ CAMPAIGN = "n1-edge-smoke"
 LEGS = [f"L{i:03d}" for i in range(1, 13)]
 T0 = 1_797_678_000  # Synthetic 03:00 Pacific.
 D = T0 + 10_970
+NS = 10**9
 BOOT = "10101010-1010-4010-8010-101010101010"
 ROOT = "/fixture/t17-edge-exploratory-v1"
 OUTPUT = ROOT + "/T17-S0-a1"
@@ -251,7 +253,8 @@ def operational():
     ctx["sampler_sha256"] = SAMPLER
     ctx["witness"] = dict(boot=BOOT, sampler_sha256=SAMPLER, release_sha256=ctx["release_sha256"],
                           reservation_sha256=ctx["reservation_sha256"], attempt=ctx["attempt"],
-                          close_at=t + 12.0, build="25G429", product="26.7.4", model="Mac15,9",
+                          close_at_ns=int(Fraction(str(t + 12.0)) * NS),
+                          build="25G429", product="26.7.4", model="Mac15,9",
                           wrapper_exit=0, runner_exit=0, ac_powermode=0, frequency_word=0,
                           service_gone=True, fence_gone=True, spotlight_restored=True, groups_empty=True,
                           no_power_debt=True, boot_stable=True, clocks_ok=True, handoff_ok=True,
@@ -321,7 +324,8 @@ class OfflineFixture(unittest.TestCase):
         self.assertEqual(len(docs[STAGES]), 88)
         self.assertEqual(len(docs[VOLUMES]), 15)
         self.assertEqual(len(docs[RECEIPT]["legs"]), 12)
-        self.assertTrue(docs[RECEIPT]["ended"]["epoch_s"] < ctx["witness"]["close_at"] < D)
+        end_ns = Fraction(str(docs[RECEIPT]["ended"]["epoch_s"])) * NS
+        self.assertTrue(end_ns < ctx["witness"]["close_at_ns"] < D * NS)
         self.assertTrue(ctx["armed_at"] < ctx["receipt_mtime"] < ctx["checked_at"])
         for key, raw in Probe(ctx, docs).data.items():
             rows = [json.loads(row) for row in raw.splitlines()] if key.endswith(".jsonl") else json.loads(raw)
@@ -335,6 +339,39 @@ class TerminalContract(unittest.TestCase):
 
     def test_complete(self):
         Probe(*operational()).check(self, self.clean, True)
+
+    def test_integer_close_bracket_before_read(self):
+        ctx, _ = operational()
+        lo, hi = ctx["receipt_mtime"] * NS, ctx["checked_at"] * NS
+        for ns in (lo, lo + 123_456_789, hi, lo - 1, hi + 1, float(lo), True, str(lo), -1, 0, 2**63):
+            with self.subTest(ns=ns):
+                c, files = operational()
+                if ns == 2**63:
+                    c["checked_at"] = ns // NS + 1
+                c["witness"]["close_at_ns"] = ns
+                valid = type(ns) is int and lo <= ns <= hi
+                Probe(c, files).check(self, self.clean, valid, before_read=not valid)
+        for both in (False, True):
+            with self.subTest(both=both):
+                c, files = operational()
+                w = c["witness"]
+                w["close_at"] = w["close_at_ns"] / NS
+                if not both:
+                    del w["close_at_ns"]
+                Probe(c, files).check(self, self.clean, False, before_read=True)
+
+    def test_close_orders_receipt_end_without_rounding(self):
+        for delta in (-1, 0, 1):
+            with self.subTest(delta=delta):
+                c, files = operational()
+                end = files[RECEIPT]["ended"]["epoch_s"]
+                stop = int(Fraction(str(end)) * NS) + delta
+                self.assertEqual(stop / NS, end)  # All three alias in float seconds.
+                c["receipt_mtime"] = int(end)
+                c["witness"]["close_at_ns"] = stop
+                probe = Probe(c, files)
+                probe.check(self, self.clean, delta >= 0)
+                self.assertEqual(set(probe.reads), set(files))
 
     def test_witness_before_read(self):
         ctx, _ = operational()

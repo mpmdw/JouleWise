@@ -187,7 +187,7 @@ def _handoff(doc, release, held, state, stop, e):
     exact(transfer["scope"]["sampler_sha256"], sampler)
     exact(term["sampler_sha256"], sampler)
     exact(witness["sampler_sha256"], sampler)
-    require(Fraction(str(terminal.real(witness["close_at"]))) * NS == stop["at"][0])
+    exact(_positive(witness["close_at_ns"]), stop["at"][0])
     exact(witness["wrapper_exit"], stop["wrapper"]["exit_rc"])
     exact(witness["runner_exit"], stop["runner_exit"])
     exact(witness["meter_argv"], [ctx["python"], "-B", ctx["repo"] + "/scripts/km003c_monitor.py",
@@ -226,7 +226,7 @@ def _operational(doc, release, held, state, stop, recovery, e, reader):
     start_ns = Fraction(str(terminal.real(start["epoch_s"]))) * NS
     finish_ns = Fraction(str(terminal.real(finish["epoch_s"]))) * NS
     require(exit_wall <= start_ns and exit_tick <= start["monotonic_ns"])
-    require(finish_ns <= stop["at"][0] and finish["monotonic_ns"] <= stop["at"][1])
+    require(finish_ns <= stop["at"][0] and finish["monotonic_ns"] < stop["at"][1])
     ctx = recovery["storage_ctx"]
     feed = dict(bound=ctx["bound"], records={k: cache[k] for k in storage.FILES},
                 sha256={k: term["sha256"][k] for k in storage.FILES})
