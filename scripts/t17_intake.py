@@ -1,4 +1,4 @@
-"""One T17 S0 local admission, under the enrolled service mutex (contract v2).
+"""One T17 S0 local admission, under the enrolled service mutex (contract v3).
 
 Import only. The trusted installation supplies authenticated, synchronous
 observations. There is no host reader, setup, job or recovery command here.
@@ -6,8 +6,8 @@ observations. There is no host reader, setup, job or recovery command here.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import asdict
-from inspect import getattr_static
 import json
 import os
 import re
@@ -15,7 +15,7 @@ import types
 from uuid import UUID
 
 from scripts import quiet_interlock as q
-from scripts import t17_census as census, t17_launch as launch, t17_owner as owner
+from scripts import t17_census as census, t17_identity, t17_launch as launch, t17_owner as owner
 from scripts import t17_release as grant, t17_terminal as terminal
 from scripts.magistrate_watchdog import PRODUCTION_CUSTODY
 from scripts.t17_terminal import integer, keys, require
@@ -154,6 +154,26 @@ def _positive_main(main):
     return main.encode("ascii") + b"\trefs/heads/main\n"
 
 
+def _bound_digests(doc, orig_release, authority, enrolled):
+    """Keep the independent provision distinct from every earlier input."""
+    used = {
+        terminal._sha(b""), terminal._sha(bytes(32)),
+        terminal._sha(_positive_main(orig_release[0])), orig_release[1],
+        authority["state_sha256"], authority["current_sha256"],
+        doc["opening_sha256"], doc["sampler_sha256"],
+        *doc["reviewed"].values(), *doc["protocol"].values(),
+    }
+    prefix = enrolled["prefix_sha256"]
+    require(prefix not in used)
+    return used | {prefix}
+
+
+def _check_reservation(held, release_digest, used):
+    t17_identity.binding_digests(release_digest, held.digest)
+    require(len(set(held.digest)) > 1 and held.digest not in used
+            and held.digest != held.admission.evidence_sha256)
+
+
 def _check_edge(doc, orig_release, a, state, current, document, begin, stamp, verified_seconds):
     """Check one post-begin observation against setup budget, monotonic end and full grant."""
     wall, mono = launch._pair(stamp)
@@ -170,7 +190,8 @@ def _check_edge(doc, orig_release, a, state, current, document, begin, stamp, ve
     return deltas, latest
 
 
-def _local(doc, orig_release, enrolled, a, begin, completed, live):
+def _local(doc, orig_release, enrolled, used, begin, completed, live):
+    """Verify the local observation and extend the set of consumed evidence digests."""
     terminal._valid_tree(live)
     _no_zero_digest(live)
     _plain_keys(live, LIVE)
@@ -187,23 +208,10 @@ def _local(doc, orig_release, enrolled, a, begin, completed, live):
     require(control.int != 0 and str(control) == control_id and control != _boot(doc["boot"]))
 
     _plain_keys(live["sources"], SOURCES)
-    forbidden = {
-        terminal._sha(b""),
-        terminal._sha(bytes(32)),
-        terminal._sha(_positive_main(orig_release[0])),
-        orig_release[1],
-        a["state_sha256"],
-        a["current_sha256"],
-        enrolled["prefix_sha256"],
-        doc["opening_sha256"],
-        doc["sampler_sha256"],
-        *doc["reviewed"].values(),
-        *doc["protocol"].values(),
-    }
-    seen = set()
+    seen = set(used)
     for value in live["sources"].values():
         owner._hash(value)
-        require(len(set(value)) > 1 and value not in forbidden and value not in seen)
+        require(len(set(value)) > 1 and value not in seen)
         seen.add(value)
 
     at = live["at"]
@@ -223,20 +231,32 @@ def _local(doc, orig_release, enrolled, a, begin, completed, live):
     require(1 < integer(pid) < 2**31 and 0 < integer(birth) * 1000 <= begin[0])
     low, high = launch._pair(policy["bounds_ns"])
     require(completed[1] <= low < high <= at[1])
+    return seen
 
 
-def _is_data_descriptor(obj):
-    cls = type(obj)
-    return (
-        getattr_static(cls, "__set__", _MISSING) is not _MISSING
-        or getattr_static(cls, "__delete__", _MISSING) is not _MISSING
-    )
+def _namespaces(cls):
+    """Validate keys before even looking up a descriptor or a reader name."""
+    require(type(cls) is type)
+    result = []
+    for base in type.__dict__["__mro__"].__get__(cls):
+        require(type(base) is type and base is not type)
+        namespace = type.__dict__["__dict__"].__get__(base)
+        require(all(type(key) is str for key in namespace))
+        result.append(namespace)
+    return result
 
 
-def _bind_reader(source, cls, inst_dict, name):
-    """Resolve one reader statically without invoking descriptors or __getattribute__."""
-    cls_raw = getattr_static(cls, name, _MISSING)
-    require(cls_raw is _MISSING or not _is_data_descriptor(cls_raw))
+def _lookup(namespaces, name):
+    return next((ns[name] for ns in namespaces if name in ns), _MISSING)
+
+
+def _bind_reader(source, namespaces, inst_dict, name):
+    """Resolve supported bindings without running any reader-provided hook."""
+    cls_raw = _lookup(namespaces, name)
+    if cls_raw is not _MISSING:
+        attr_type = _namespaces(type(cls_raw))
+        require(_lookup(attr_type, "__set__") is _MISSING
+                and _lookup(attr_type, "__delete__") is _MISSING)
     if type(inst_dict) is dict and name in inst_dict:
         raw = inst_dict[name]
         require(any(type(raw) is t for t in _PLAIN_CALLABLES))
@@ -252,7 +272,7 @@ def _bind_reader(source, cls, inst_dict, name):
     if kind is classmethod:
         fn = cls_raw.__func__
         require(type(fn) is types.FunctionType)
-        return types.MethodType(fn, cls)
+        return types.MethodType(fn, type(source))
     require(kind is types.MethodType or kind is types.BuiltinFunctionType)
     return cls_raw
 
@@ -260,35 +280,58 @@ def _bind_reader(source, cls, inst_dict, name):
 def _callbacks(source):
     """Bind all four readers statically; refuse properties, custom descriptors and proxies."""
     # isinstance would ask the reader for __class__ before admission.
-    cls = type(source)
-    require(type(cls) is type and not issubclass(cls, type))
-    descriptor = getattr_static(cls, "__dict__", _MISSING)
-    require(descriptor is _MISSING or any(type(descriptor) is t for t in _DICT_DESCRIPTORS))
-    try:
-        inst_dict = object.__getattribute__(source, "__dict__")
-    except AttributeError:
-        inst_dict = None
-    require(inst_dict is None or (
-        type(inst_dict) is dict and all(type(key) is str for key in inst_dict)
-    ))
-    return tuple(_bind_reader(source, cls, inst_dict, name) for name in READERS)
+    namespaces = _namespaces(type(source))
+    descriptor = _lookup(namespaces, "__dict__")
+    inst_dict = None
+    if descriptor is not _MISSING:
+        require(any(type(descriptor) is t for t in _DICT_DESCRIPTORS))
+        require(descriptor.__name__ == "__dict__")
+        inst_dict = descriptor.__get__(source, type(source))
+        require(type(inst_dict) is dict and all(type(key) is str for key in inst_dict))
+    return tuple(_bind_reader(source, namespaces, inst_dict, name) for name in READERS)
+
+
+def _retain(value, checks, tx):
+    """Consume a private copy. Keep both the original values and their bindings."""
+    # The journal's typed snapshot first validates the complete plain tree,
+    # including bytes, numeric types and cycles, before copying any input.
+    snapshot = q._snapshot_value(value, set())
+    bindings = []
+
+    def visit(container):
+        entries = container.items() if type(container) is dict else enumerate(container)
+        for key, child in entries:
+            if type(child) in (list, dict, tuple):
+                bindings.append((container, key, child))
+                visit(child)
+
+    visit(value)
+    owned = deepcopy(value)
+
+    def unchanged():
+        require(q._snapshot_value(value, set()) == snapshot)
+        require(all(parent[key] is child for parent, key, child in bindings))
+
+    checks.append(unchanged)
+    if tx is not None:
+        tx.snapshot(value)
+    return owned
 
 
 def _admit(release, source, enrollment, *, installed, tx=None, pid=None, uid=None,
            doc=None, orig_release=None, fns=None):
     if doc is None or orig_release is None:
         doc, orig_release = _static_grant(release)
-    enrolled = _canonical(enrollment)
     _plain_keys(enrollment, ENROLLMENT)
     _exact(enrollment, _enrollment(doc, orig_release[1], enrollment["prefix_sha256"]))
+    checks = []
+    # The installed path already registered enrollment before spending admit.
+    enrollment = _retain(enrollment, checks, None)
     approved_fn, remote_fn, local_fn, seal_fn = _callbacks(source) if fns is None else fns
     _exact(_release_values(release), orig_release)
 
-    checks = []
-
     def recheck(stage="admit"):
         _exact(_release_values(release), orig_release)
-        require(_canonical(enrollment) == enrolled)
         if installed:
             _exact(os.getpid(), pid)
             _exact(os.geteuid(), uid)
@@ -316,7 +359,7 @@ def _admit(release, source, enrollment, *, installed, tx=None, pid=None, uid=Non
 
     approved = call(approved_fn)
     require(type(approved) is tuple and len(approved) == 6)
-    a, state, current, document, begin, prefix = approved
+    a, state, current, document, begin, prefix = _retain(approved, checks, tx)
     b_wall, b_mono = launch._pair(begin)
     require(b_wall + doc["setup_s"] * NS < doc["allowed_t0"][1] * NS)
     launch._positive(b_mono + orig_release[3] - b_wall)
@@ -327,16 +370,11 @@ def _admit(release, source, enrollment, *, installed, tx=None, pid=None, uid=Non
     _exact(document, orig_release[2])
     expected = _enrollment(doc, orig_release[1], prefix)
     _exact(enrollment, expected)
-    require(_canonical(expected) == enrolled)
-    orig_approved = _canonical([a, begin])
-    if tx is not None:
-        tx.snapshot(a)
-        tx.snapshot(begin)
-    checks.append(lambda: require(_canonical([a, begin]) == orig_approved))
+    used = _bound_digests(doc, orig_release, a, expected)
     verified_seconds = {b_wall // NS}
     recheck()
 
-    refs = call(remote_fn)
+    refs = _retain(call(remote_fn), checks, tx)
     main = _positive_main(orig_release[0])
     _plain_keys(refs, REMOTE)
     _exact(refs["rc"], 0)
@@ -344,24 +382,16 @@ def _admit(release, source, enrollment, *, installed, tx=None, pid=None, uid=Non
     _exact(refs["err"], b"")
     completed = refs["completed"]
     _check_edge(doc, orig_release, a, state, current, document, begin, completed, verified_seconds)
-    orig_completed = tuple(completed)
-    expected_refs = dict(rc=0, out=main, err=b"", completed=list(orig_completed))
-    if tx is not None:
-        tx.snapshot(refs)
-    checks.append(lambda: _exact(refs, expected_refs))
     recheck()
 
-    live = call(local_fn)
-    _local(doc, orig_release, expected, a, begin, completed, live)
+    live = _retain(call(local_fn), checks, tx)
+    used = _local(doc, orig_release, expected, used, begin, completed, live)
     _check_edge(doc, orig_release, a, state, current, document, begin, live["at"], verified_seconds)
     if installed:
         _exact(live["actor"][0], pid)
     envelope = dict(schema=SCHEMA, authority=a, begin=begin, remote_sha256=terminal._sha(main),
                     completed=completed, local=live)
     raw = _canonical(envelope)
-    if tx is not None:
-        tx.snapshot(live)
-    checks.append(lambda: require(_canonical(envelope) == raw))
     recheck()
 
     sealed = call(seal_fn, raw)
@@ -370,13 +400,13 @@ def _admit(release, source, enrollment, *, installed, tx=None, pid=None, uid=Non
 
     result = q.Admission(doc["boot"], terminal._sha(raw), *live["at"], orig_release[3])
     result.check()
-    return result, recheck
+    return result, recheck, used
 
 
 def admit(release, source, enrollment):
     """Check one trusted observation stream. A result is never a reservation."""
     try:
-        result, _ = _admit(release, source, enrollment, installed=False)
+        result, _, _ = _admit(release, source, enrollment, installed=False)
         return result
     except (Exception, SystemExit):
         return None
@@ -408,7 +438,7 @@ def reserve_once(release, source):
             expected = _enrollment(doc, orig_release[1], q._sha(state.raw))
             tx.snapshot(expected)
             tx.spend("admit", {"owner_pid": pid})
-            result, recheck = _admit(
+            result, recheck, used = _admit(
                 release, source, expected, installed=True, tx=tx,
                 pid=pid, uid=uid, doc=doc, orig_release=orig_release, fns=fns,
             )
@@ -437,6 +467,7 @@ def reserve_once(release, source):
                 result.wall_ns, result.monotonic_ns, result.end_ns,
             )
             _exact(_reservation_values(held), expected_held)
+            _check_reservation(held, orig_release[1], used)
             _exact(_reservation_values(tx.state.held), expected_held)
         recheck(None)
         _exact(_reservation_values(held), expected_held)
@@ -479,7 +510,9 @@ def matches(release, held, raw, scope, *, enrollment=None, state=None, current=N
         _exact(record["remote_sha256"], terminal._sha(_positive_main(orig_release[0])))
         _check_edge(doc, orig_release, a, state, current, orig_release[2],
                     begin, completed, verified_seconds)
-        _local(doc, orig_release, expected, a, begin, completed, live)
+        used = _bound_digests(doc, orig_release, a, expected)
+        used = _local(doc, orig_release, expected, used, begin, completed, live)
+        _check_reservation(held, orig_release[1], used)
         _check_edge(doc, orig_release, a, state, current, orig_release[2],
                     begin, live["at"], verified_seconds)
         _exact(live["at"], [adm.wall_ns, adm.monotonic_ns])
