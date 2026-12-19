@@ -82,6 +82,17 @@ class _Row(NamedTuple):
     exec_flag: bool
 
 
+class _FreshErrno:
+    """Reader-local view of the library: errno is cleared before every physical sysctl call."""
+
+    def __init__(self, sysctl_fn: Any) -> None:
+        self._sysctl = sysctl_fn
+
+    def sysctl(self, *args: Any) -> Any:
+        ctypes.set_errno(0)
+        return self._sysctl(*args)
+
+
 def _is_darwin_lp64_le() -> bool:
     return (
         sys.platform == "darwin"
@@ -114,7 +125,7 @@ def _bind_library() -> tuple[SysctlDarwinProcessReader, Any]:
         pidpath_fn.restype = ctypes.c_int
     except (AttributeError, TypeError) as exc:
         raise _Hold from exc
-    return SysctlDarwinProcessReader(platform_name="darwin", libc=lib), pidpath_fn
+    return SysctlDarwinProcessReader(platform_name="darwin", libc=_FreshErrno(sysctl_fn)), pidpath_fn
 
 
 def _read_all(reader: SysctlDarwinProcessReader, *, allow_resize: bool) -> bytes:
@@ -190,11 +201,11 @@ def _parse_table(payload: bytes) -> tuple[tuple[_Row, ...], dict[int, _Row]]:
             user_rows.append(row)
 
     sentinel = by_pid.get(0)
-    if sentinel is not None and (sentinel.ppid != 0 or sentinel.euid != 0):
+    if sentinel is not None and (sentinel.ppid, sentinel.euid, sentinel.ruid, sentinel.svuid) != (0, 0, 0, 0):
         raise _Hold
 
     root = by_pid.get(1)
-    if root is None or root.ppid != 0 or root.euid != 0:
+    if root is None or (root.ppid, root.euid, root.ruid, root.svuid) != (0, 0, 0, 0):
         raise _Hold
 
     children: dict[int, list[int]] = {}
@@ -298,5 +309,5 @@ def sample() -> tuple[tuple[int, int, int, int, int, str], ...] | None:
             )
             for row in user_rows
         )
-    except (_Hold, ctypes.ArgumentError, OSError, MemoryError):
+    except Exception:
         return None
