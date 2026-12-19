@@ -119,10 +119,11 @@ from joulewise.calibration_dispositions import (  # noqa: E402
     DispositionRegistryError, parse_disposition_registry,
 )
 from joulewise.powermetrics_fiducial import PLATEAU_INSET_S  # noqa: E402
-from joulewise.followup_calibration import restricted_build, restricted_sessions  # noqa: E402
+from joulewise.followup_calibration import restricted_build, restricted_metadata, restricted_sessions  # noqa: E402
 from joulewise.calibration_ledger import (  # noqa: E402
     DEFAULT_HEAD_PIN_PATH,
     DEFAULT_LEDGER_PATH,
+    IDENTITY_EPOCH_FIELDS,
     LedgerObservation,
     SESSION_KIND_DERIVATION,
     artifact_hashes,
@@ -191,7 +192,7 @@ DRY_RUN_HEADER = "Registration dry run (counts and states only; no measured valu
 DRY_RUN_INADMISSIBLE_EXIT = 5
 
 
-def refuse_restricted_sessions(snapshot: Any, session_ids: Sequence[str]) -> None:
+def refuse_restricted_sessions(snapshot: Any, session_ids: Sequence[str] | None = None) -> None:
     if restricted_sessions(snapshot, session_ids):
         raise PrepareRefusal("no registration authorized for 25G429")
 
@@ -237,7 +238,7 @@ def registration_dry_run(
 
     lines = ["", DRY_RUN_HEADER]
     try:
-        refuse_restricted_sessions(snapshot, (*session_ids, *confounded_ids))
+        refuse_restricted_sessions(snapshot)
     except PrepareRefusal as refusal:
         return DRY_RUN_INADMISSIBLE_EXIT, [
             *lines, "registration admissible for prepare-candidate: no", f"  blocker: {refusal.reason}",
@@ -1842,6 +1843,7 @@ def revision_six_dry_run(snapshot, session_ids, declaration, harvest_paths, *, r
     lines = ["", "Revision 6 blind count rule"]
     try:
         refuse_ledger(snapshot)
+        refuse_restricted_sessions(snapshot)
         refuse_named_both(session_ids, confounded_ids)
         sessions = revision_six_sessions(snapshot, (*session_ids, *confounded_ids), declaration,
                                          allow_empty=True)
@@ -2140,6 +2142,9 @@ def _battery_computed_set(
     registration session.
     """
 
+    # predates_battery_float opens the primary evidence. Even its input
+    # selection must wait until we know the complete history is permissible.
+    refuse_restricted_sessions(snapshot)
     foreign_owners = {
         observation.bracket_session_id
         for observation in snapshot.observations
@@ -2225,6 +2230,7 @@ def authenticate_battery_epoch(
     """
     refuse_ledger(snapshot)
     by_id = snapshot.bracket_session_by_id
+    refuse_restricted_sessions(snapshot)
     registration = set(registration_ids)
     verdicts: dict[str, battery_float.AuthenticatedVerdict] = {}
 
@@ -2654,7 +2660,7 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
     refuse_repeated_sessions(session_ids)
     refuse_repeated_sessions(named_confounded)
     refuse_named_both(session_ids, named_confounded)
-    refuse_restricted_sessions(snapshot, (*session_ids, *named_confounded))
+    refuse_restricted_sessions(snapshot)
     refuse_open_registration(snapshot, session_ids)
     refuse_open_registration(snapshot, named_confounded)
     refuse_ledger(snapshot)
@@ -3405,18 +3411,58 @@ def _verify_corpus_member(
         return False
 
 
+def _complete_epoch(epoch: Any) -> bool:
+    if not isinstance(epoch, Mapping) or set(epoch) != set(IDENTITY_EPOCH_FIELDS):
+        return False
+    interval = epoch["sampling_interval_ms"]
+    return (type(interval) is int and interval > 0
+            and all(isinstance(value, str) and value.strip()
+                    for key, value in epoch.items() if key != "sampling_interval_ms"))
+
+
+def _check_corpus_identities(
+    artifact: Mapping[str, Any], members: list[Any], prior_rows: list[Any],
+) -> None:
+    """Check all visible member identities before opening the first primary file."""
+    epoch = artifact["identity_epoch"]
+    catalog = artifact["prior_observation_set"]["epoch_catalog"]
+    if (not isinstance(catalog, Mapping) or not _complete_epoch(epoch)
+            or restricted_metadata(artifact)):
+        raise ValueError("unsupported corpus identity")
+
+    def check_binding(record: Any) -> None:
+        if not isinstance(record, Mapping):
+            raise ValueError("invalid corpus record")
+        other = record.get("identity_epoch", epoch)
+        t1 = record.get("t1_bindings", epoch)
+        if (not _complete_epoch(other) or other != epoch or not isinstance(t1, Mapping)
+                or t1.get("os_build") != epoch["os_build"]):
+            raise ValueError("inconsistent corpus identity")
+
+    check_binding(artifact)
+    check_binding(artifact.get("registered_generation_row", {}))
+    for member in members:
+        check_binding(member)
+        matches = [row for row in prior_rows if isinstance(row, Mapping)
+                   and row.get("attempt_id") == member.get("member_id")]
+        if len(matches) != 1 or matches[0].get("disposition") != "valid":
+            raise ValueError("missing or ambiguous prior observation")
+        check_binding(matches[0])
+        selected = catalog[matches[0]["epoch_id"]]
+        if not _complete_epoch(selected) or selected != epoch:
+            raise ValueError("inconsistent member epoch")
+
+
 def verify_members(args: argparse.Namespace) -> int:
     """Read-only primary-file verification; this does not issue an artifact."""
 
     try:
-        artifact = json.loads(Path(args.artifact).read_text(encoding="utf-8"))
+        artifact = _revision_six_json(Path(args.artifact).read_bytes(), "member artifact")
         members = artifact["derivation_corpus"]["members"]
         prior_rows = artifact["prior_observation_set"]["observations"]
         if not isinstance(members, list) or not members or not isinstance(prior_rows, list):
             raise ValueError("malformed corpus tables")
-        if any(restricted_build(item.get("identity_epoch", {}), item.get("t1_bindings", {}))
-               for item in (artifact, *members) if isinstance(item, Mapping)):
-            raise ValueError("no member verification authorized for 25G429")
+        _check_corpus_identities(artifact, members, prior_rows)
         night_plan_ids = None
         row = artifact.get("registered_generation_row")
         if isinstance(row, Mapping) and row.get("registration_revision") == 6:
@@ -3425,7 +3471,7 @@ def verify_members(args: argparse.Namespace) -> int:
                 raise ValueError("malformed Revision 6 records")
             night_plan_ids = {sid: record.get("plan_id") for sid, record in records.items()
                               if isinstance(record, Mapping)}
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, PrepareRefusal, RecursionError) as error:
         print(f"REFUSED: artifact unreadable or malformed ({type(error).__name__})")
         return 3
     member_ids = [member.get("member_id") if isinstance(member, Mapping) else None

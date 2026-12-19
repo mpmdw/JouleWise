@@ -304,6 +304,8 @@ class Storage:
         self.would_write: list[str] = []
 
     def _write_path(self, path: Path) -> Path:
+        if self.permit is not None and _quiet_hold(self):
+            raise quiet_interlock.Hold("service interlock before write")
         resolved = path.expanduser().resolve(strict=False)
         if resolved != self.root and self.root not in resolved.parents:
             raise RuntimeError(f"refusing write outside custody root: {resolved}")
@@ -1989,7 +1991,12 @@ def desk_fence_active(
 def _requires_interlock(root: Path) -> bool:
     if root == PRODUCTION_CUSTODY or REPO_ROOT == CANONICAL_REPO:
         return True
-    for path in (CANONICAL_REPO, INSTALLED_SERVICE):
+    try:
+        if root.expanduser().resolve(strict=False) == PRODUCTION_CUSTODY:
+            return True
+    except (OSError, RuntimeError, ValueError):
+        return True
+    for path in (PRODUCTION_CUSTODY, CANONICAL_REPO, INSTALLED_SERVICE):
         try:
             path.lstat()
         except FileNotFoundError:
@@ -2002,7 +2009,9 @@ def _requires_interlock(root: Path) -> bool:
 
 def _quiet_hold(storage: Storage) -> bool:
     if storage.permit is not None:
-        return not storage.permit.valid()
+        return (storage.root != PRODUCTION_CUSTODY
+                or type(storage.permit) is not quiet_interlock.ServicePermit
+                or not storage.permit.valid(storage.root))
     return _requires_interlock(storage.root)
 
 
@@ -2932,6 +2941,8 @@ def start_session_guarded(
     try:
         return start_session(storage, deps, state, binary_path=binary_path)
     except Exception as exc:
+        if _quiet_hold(storage):
+            return None
         now = deps.wall_now().astimezone()
         apply_backoff(
             storage,

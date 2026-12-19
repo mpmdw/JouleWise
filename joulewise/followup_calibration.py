@@ -11,25 +11,52 @@ from joulewise import authentication_io, battery_float, calibration_ledger as le
 
 
 def restricted_build(epoch: Mapping[str, Any], t1: Mapping[str, Any]) -> bool:
-    """Legacy registrations have no authority for this build."""
-    return any(isinstance(binding, Mapping) and binding.get("os_build") == "25G429"
-               for binding in (epoch, t1))
-
-
-def restricted_sessions(snapshot: ledger.CalibrationLedgerSnapshot, session_ids: Sequence[str]) -> bool:
-    """Look at every named reservation and finalization before filtering rows."""
-    named = set(session_ids)
-    for receipt in snapshot.receipts:
-        if receipt.get("session_id") not in named:
-            continue
-        if receipt.get("event") == ledger.BRACKET_SESSION_OPEN_EVENT:
-            for slot in receipt["slots"].values():
-                if restricted_build(slot["identity_epoch"], slot["t1_bindings"]):
-                    return True
-        elif receipt.get("event") == ledger.BRACKET_SESSION_FINALIZATION_EVENT:
-            if restricted_build(receipt["identity_epoch"], receipt["t1_bindings"]):
-                return True
+    """Missing, malformed and restricted build identities cannot authorize a legacy read."""
+    for binding in (epoch, t1):
+        if not isinstance(binding, Mapping):
+            return True
+        build = binding.get("os_build")
+        if not isinstance(build, str) or not build.strip() or build.strip().upper() == "25G429":
+            return True
     return False
+
+
+def restricted_metadata(value: Any) -> bool:
+    """Look for the build even outside the expected registration and catalog fields."""
+    if isinstance(value, Mapping):
+        if "os_build" in value and restricted_build(value, value):
+            return True
+        return any(restricted_metadata(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(restricted_metadata(v) for v in value)
+    return False
+
+
+def restricted_sessions(snapshot: ledger.CalibrationLedgerSnapshot,
+                        session_ids: Sequence[str] | None = None) -> bool:
+    """Scan either named reservations or every possible registration input, without I/O."""
+    named = None if session_ids is None else set(session_ids)
+    try:
+        for receipt in snapshot.receipts:
+            if named is not None and receipt.get("session_id") not in named:
+                continue
+            if receipt.get("event") == ledger.BRACKET_SESSION_OPEN_EVENT:
+                slots = receipt["slots"]
+                if not slots or not isinstance(slots, Mapping):
+                    return True
+                for slot in slots.values():
+                    if restricted_build(slot["identity_epoch"], slot["t1_bindings"]):
+                        return True
+            elif receipt.get("event") == ledger.BRACKET_SESSION_FINALIZATION_EVENT:
+                if restricted_build(receipt["identity_epoch"], receipt["t1_bindings"]):
+                    return True
+            elif named is None and restricted_metadata(receipt):
+                return True
+        return any(restricted_build(row.identity_epoch, row.t1_bindings)
+                   for row in snapshot.observations
+                   if named is None or row.bracket_session_id in named)
+    except (AttributeError, KeyError, TypeError, RecursionError):
+        return True
 
 
 def terminal_in_prefix(
@@ -39,8 +66,19 @@ def terminal_in_prefix(
     digest: str,
 ) -> bool:
     """Bind to an actual prefix of the checked physical chain, allowing later appends."""
-    if (type(sequence) is not int or sequence <= 0 or sequence > snapshot.head_sequence
-            or not ledger._physical_chain_contains_pin(snapshot.receipts, (sequence, digest))):
+    first = session.capability_sequence
+    committed = snapshot.committed_head_sequence
+    if (type(sequence) is not int or type(first) is not int or type(committed) is not int
+            or not 0 < first < sequence <= committed <= snapshot.head_sequence
+            or not ledger._physical_chain_contains_pin(snapshot.receipts, (sequence, digest))
+            or not ledger._physical_chain_contains_pin(snapshot.receipts, (
+                first, session.capability_receipt_digest))
+            or not ledger._physical_chain_contains_pin(snapshot.receipts, (
+                committed, snapshot.committed_head_digest))):
+        return False
+    opening = snapshot.receipts[first - 1]
+    if (opening.get("event") != ledger.BRACKET_SESSION_OPEN_EVENT
+            or opening.get("session_id") != session.session_id):
         return False
     if session.state == "finalized":
         last = session.finalized_slots.get(session.terminal_slot)
