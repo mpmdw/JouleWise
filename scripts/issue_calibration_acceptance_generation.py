@@ -233,6 +233,24 @@ def _refuse_restricted_observation(observation: Any) -> None:
         raise PrepareRefusal("no registration authorized for 25G429")
 
 
+def _refuse_restricted_member_metadata(member: Any) -> None:
+    """Inspect a member mapping's metadata without reading its b_fiducial_s bound."""
+    if not isinstance(member, Mapping):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    if "os_build" in member and restricted_build(member, member):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    try:
+        for key in member:
+            if key == "b_fiducial_s":
+                continue
+            if restricted_metadata(member[key]):
+                raise PrepareRefusal("no registration authorized for 25G429")
+    except PrepareRefusal:
+        raise
+    except (AttributeError, KeyError, TypeError, RecursionError) as error:
+        raise PrepareRefusal("no registration authorized for 25G429") from error
+
+
 def registration_dry_run(
     snapshot: Any, session_ids: Sequence[str], *, repo_root: Path | None = None,
     preregistration_sha256: str | None = None, confounded_ids: Sequence[str] = (),
@@ -484,15 +502,17 @@ def check(args: argparse.Namespace) -> int:
     # watch table on a mismatch and break the byte-identity of the watch's own
     # output, which is the property the flag must never touch.
     preregistration_failed = False
+    preregistration_target_error: str | None = None
     text = ""
     if args.preregistration is not None:
         try:
             preregistration_bytes = Path(args.preregistration).read_bytes()
             text = preregistration_bytes.decode("utf-8")
-            _, registered_powermetrics = preregistration_epoch_pins(text)
+            _, registered_powermetrics = legacy_registration_target(text)
         except (OSError, UnicodeDecodeError, PrepareRefusal) as error:
             preregistration_lines.append(f"pre-registration: unusable ({error})")
             preregistration_failed = True
+            preregistration_target_error = str(error)
         else:
             agrees = observed.get("powermetrics_sha256") == registered_powermetrics
             preregistration_lines.append(
@@ -534,7 +554,17 @@ def check(args: argparse.Namespace) -> int:
               and not any(line.startswith("pre-registration: unusable")
                           or "sha256: MISMATCH" in line for line in preregistration_lines)
               else None)
-    if args.preregistration is not None and "# Revision 6 (" in text:
+    if preregistration_target_error is not None:
+        if "# Revision 6 (" in text:
+            dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [
+                "", "Revision 6 blind count rule", f"  blocker: {preregistration_target_error}",
+            ]
+        else:
+            dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [
+                "", DRY_RUN_HEADER, "registration admissible for prepare-candidate: no",
+                f"  blocker: {preregistration_target_error}",
+            ]
+    elif args.preregistration is not None and "# Revision 6 (" in text:
         try:
             if digest is None:
                 raise PrepareRefusal("Revision 6 requires authenticated preregistration")
@@ -1178,6 +1208,23 @@ def preregistration_epoch_pins(text: str) -> tuple[str, str]:
     return pins[0], pins[1]
 
 
+def legacy_registration_target(text: str) -> tuple[str, str]:
+    """Authenticate an explicit registration file's target build and sampler pins."""
+    if not isinstance(text, str):
+        raise PrepareRefusal("pre-registration text must be a string")
+    registered_os_build, registered_powermetrics = preregistration_epoch_pins(text)
+    if restricted_build({"os_build": registered_os_build}, {"os_build": registered_os_build}):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    if "# Revision 6 (" in text:
+        declaration = revision_six_declaration(text)
+        declared_build = declaration["identity_epoch"]["os_build"]
+        if registered_os_build.strip() != declared_build:
+            raise PrepareRefusal(
+                "pre-registration: os_build pin disagrees with Revision 6 declaration"
+            )
+    return registered_os_build, registered_powermetrics
+
+
 def rederivation_triggers(corpus_doubling_trigger: str) -> set[str]:
     """The trigger set the production validator demands for a given row.
 
@@ -1251,7 +1298,7 @@ def revision_six_declaration(text: str) -> Mapping[str, Any]:
     try:
         declaration = _revision_six_json(blocks[0].encode("utf-8"), "declaration")
         if restricted_metadata(declaration):
-            raise ValueError("restricted build in declaration")
+            raise PrepareRefusal("no registration authorized for 25G429")
         if declaration["schema"] != "joulewise-registration-windows/v1":
             raise ValueError("unrecognized schema")
         if declaration["registration"] != "D-079 epoch 25G83 Revision 6":
@@ -1364,7 +1411,7 @@ def _revision_six_json(raw: bytes, label: str) -> Mapping[str, Any]:
         if not isinstance(record, dict):
             raise ValueError("not an object")
         return record
-    except (UnicodeError, ValueError, TypeError) as error:
+    except (UnicodeError, ValueError, TypeError, RecursionError) as error:
         raise PrepareRefusal(f"Revision 6 {label}: malformed JSON: {error}") from error
 
 
@@ -2537,15 +2584,65 @@ def within_window_prediction(
 
 def revision_six_dependence(members, observations, records, screen, within, ceiling_terms):
     """Report-only window and adjacent-slot diagnostics from the fixed corpus."""
-    by_id = {row.attempt_id: row for row in observations}
+    if (isinstance(members, (str, bytes, bytearray, memoryview, Mapping))
+            or not isinstance(members, Iterable)
+            or isinstance(observations, (str, bytes, bytearray, memoryview, Mapping))
+            or not isinstance(observations, Iterable)
+            or not isinstance(records, Mapping)
+            or not isinstance(within, Mapping)
+            or not isinstance(ceiling_terms, Mapping)):
+        raise PrepareRefusal("revision_six_dependence requires sequence inputs and mapping records")
+    member_list = tuple(members)
+    observation_list = tuple(observations)
+    if (restricted_metadata(records) or restricted_metadata(within)
+            or restricted_metadata(ceiling_terms)):
+        raise PrepareRefusal("no registration authorized for 25G429")
+    if not member_list:
+        raise PrepareRefusal("revision_six_dependence requires at least one member")
+    for sid, rec in records.items():
+        if not usable_identifier(sid) or not isinstance(rec, Mapping):
+            raise PrepareRefusal("revision_six_dependence: malformed window record")
+    by_id: dict[str, Any] = {}
+    for row in observation_list:
+        _refuse_restricted_observation(row)
+        attempt_id = getattr(row, "attempt_id", None)
+        if not usable_identifier(attempt_id) or attempt_id in by_id:
+            raise PrepareRefusal("revision_six_dependence: invalid or duplicate observation attempt_id")
+        if row.identity_epoch["os_build"].strip() != row.t1_bindings["os_build"].strip():
+            raise PrepareRefusal("revision_six_dependence: conflicting observation build identity")
+        by_id[attempt_id] = row
+    resolved_members: list[tuple[Mapping[str, Any], Any]] = []
+    seen_members: set[str] = set()
+    member_builds: set[str] = set()
+    for member in member_list:
+        _refuse_restricted_member_metadata(member)
+        member_id = member.get("member_id")
+        if not usable_identifier(member_id) or member_id in seen_members or member_id not in by_id:
+            raise PrepareRefusal("revision_six_dependence: invalid, duplicate or missing member_id")
+        seen_members.add(member_id)
+        row = by_id[member_id]
+        if (not usable_identifier(getattr(row, "bracket_session_id", None))
+                or not usable_identifier(getattr(row, "bracket_slot", None))):
+            raise PrepareRefusal("revision_six_dependence: observation lacks session or slot binding")
+        row_build = row.identity_epoch["os_build"].strip()
+        if "os_build" in member and member["os_build"].strip() != row_build:
+            raise PrepareRefusal("revision_six_dependence: member os_build disagrees with observation")
+        for field in ("identity_epoch", "t1_bindings"):
+            if field in member:
+                binding = member[field]
+                if restricted_build(binding, binding) or binding["os_build"].strip() != row_build:
+                    raise PrepareRefusal(f"revision_six_dependence: member {field} disagrees with observation")
+        member_builds.add(row_build)
+        resolved_members.append((member, row))
+    if len(member_builds) != 1:
+        raise PrepareRefusal("revision_six_dependence: conflicting member build identities")
     grouped = {}
-    for member in members:
-        row = by_id[member["member_id"]]
+    for member, row in resolved_members:
         grouped.setdefault(row.bracket_session_id, []).append((row, Decimal(member["b_fiducial_s"])))
     diagnostics, medians, pairs = [], [], []
     with localcontext() as context:
         context.prec = DECIMAL_WORK_PRECISION
-        n, k = len(members), len(grouped)
+        n, k = len(member_list), len(grouped)
         mean = sum((value for group in grouped.values() for _, value in group), Decimal(0)) / n
         ssb = Decimal(0)
         for sid in records:
@@ -2634,6 +2731,11 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
             f"pre-registration sha256 {preregistration_sha256} does not match the "
             f"pinned {args.preregistration_sha256}"
         )
+    try:
+        preregistration_text = preregistration_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise PrepareRefusal(f"pre-registration is not valid UTF-8: {error}") from error
+    legacy_registration_target(preregistration_text)
     snapshot = load_calibration_ledger_snapshot(
         args.ledger, args.head_pin, require_committed_pin=False,
         verify_custody=False, mode="read_replay", repo_root=repo_root,
@@ -2641,6 +2743,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
     if Path(args.head_pin).resolve() != (repo_root / battery_float.LEDGER_HEAD_PIN).resolve():
         raise PrepareRefusal("head pin must be configs/calibration/calibration_ledger_head.json")
     refuse_ledger(snapshot)
+    refuse_restricted_sessions(snapshot)
     session = snapshot.bracket_session_by_id.get(args.session_id)
     if session is None:
         raise PrepareRefusal(f"session {args.session_id} is not in the ledger")
@@ -2734,9 +2837,7 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
             f"pre-registration sha256 {preregistration_sha256} does not match the "
             f"pinned {args.preregistration_sha256}; not issued"
         )
-    registered_os_build, registered_powermetrics = preregistration_epoch_pins(preregistration_text)
-    if restricted_build({"os_build": registered_os_build}, {"os_build": registered_os_build}):
-        raise PrepareRefusal("no registration authorized for 25G429")
+    registered_os_build, registered_powermetrics = legacy_registration_target(preregistration_text)
 
     snapshot = load_calibration_ledger_snapshot(
         args.ledger,

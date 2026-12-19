@@ -32,6 +32,14 @@ _HISTORICAL = {
 _SESSION_FIELDS = tuple(sorted(ledger._SESSION_IDENTITY_KEYS))
 
 
+def _length(items: Sequence) -> int:
+    """A range may be a sequence while its length exceeds Py_ssize_t."""
+    try:
+        return len(items)
+    except OverflowError:
+        return -1
+
+
 def _check_inputs(
     sources: Sequence[_Export],
     baseline: bytes,
@@ -43,7 +51,7 @@ def _check_inputs(
     if (
         not isinstance(sources, Sequence)
         or isinstance(sources, (str, bytes, bytearray, memoryview))
-        or not sources
+        or _length(sources) <= 0
         or type(baseline) is not bytes
         or any(type(n) is not int or n < 0 for n in (max_bytes, max_records, max_pairs))
     ):
@@ -53,7 +61,7 @@ def _check_inputs(
         if (
             not isinstance(item, Sequence)
             or isinstance(item, (str, bytes, bytearray, memoryview))
-            or len(item) != 3
+            or _length(item) != 3
         ):
             raise ValueError("lineage_input")
         raw, committed, working = item
