@@ -63,8 +63,8 @@ def absolute(value: object) -> PurePosixPath:
 
 
 def fold_text(value: str) -> str:
-    """Conservative APFS-style comparison key (NFD after Unicode casefold)."""
-    return unicodedata.normalize("NFD", value.casefold())
+    """Canonical caseless match. Reorder nonstarters before folding can change their class."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", value).casefold())
 
 
 def fold_path(path: str | PurePosixPath) -> PurePosixPath:

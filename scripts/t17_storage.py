@@ -7,7 +7,7 @@ The evidence here can establish consistency only at observed boundaries.
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
+import hashlib
 import re
 
 from scripts import t17_identity as identity, t17_terminal as terminal
@@ -17,10 +17,11 @@ from scripts.t17_terminal import absolute, digest, exact, integer, keys, require
 # Item 810 public specification and complete tools manifest.
 SPEC = "c2a2797712fdd65613600c5e91e18fb10f99009e992b02f5f036c2c9f97b01d6"
 TOOLS = "e22f4a3392aa9335cea4fafa97a129cf94501ac2b17c0ed9c69da47d4eb9442d"
+_ZERO = "0" * 64
+_EMPTY = hashlib.sha256(b"").hexdigest()
 FILES = (terminal.RECEIPT, terminal.VOLUMES)
 DISK = ("physical", "container", "volume", "driver")
 INVENTORY = (*DISK, "mount", "io")
-PSEUDO = {"devfs", "autofs", "nullfs", "fdesc"}
 
 
 def _positive(value):
@@ -34,6 +35,17 @@ def _text(value):
 
 def _uuid(value):
     return identity.canonical_uuid(value)
+
+
+def _grants(ctx):
+    bound = ctx["bound"]
+    return bound["release_sha256"], bound["reservation_sha256"]
+
+
+def _auxiliary(value, forbidden):
+    digest(value)
+    require(value != _ZERO and value != _EMPTY and value not in forbidden)
+    return value
 
 
 def _bound(ctx, actual):
@@ -51,6 +63,8 @@ def _context(ctx):
     keys(bound, (*terminal.BINDINGS, "control_id"))
     require(bound["attempt"] == terminal.ATTEMPT)
     identity.binding_digests(bound["release_sha256"], bound["reservation_sha256"])
+    require(bound["release_sha256"] not in (_EMPTY, SPEC, TOOLS)
+            and bound["reservation_sha256"] not in (_EMPTY, SPEC, TOOLS))
     _positive(ctx["reserved_ns"])
     identities = (bound["boot"], bound["control_id"], ctx["volume_uuid"], ctx["store_uuid"])
     require(len({_uuid(identity) for identity in identities}) == len(identities))
@@ -116,31 +130,8 @@ def _operation(ctx, op, kind, after):
 
 
 def _mounts(ctx, mounts):
-    """Check the same four-column projection at endpoints and in the frozen feed."""
-    require(type(mounts) is list)
-    seen = set()
     excluded = {int(ctx[name][4:]) for name in ("physical", "container")}
-    target = identity.fold_path(ctx["mount"])
-    for row in mounts:
-        keys(row, ("device", "mount_point", "fs_type", "class"))
-        device, point, fs = (row[k] for k in ("device", "mount_point", "fs_type"))
-        _text(device)
-        _text(fs)
-        if point != "/":
-            absolute(point)
-        folded = identity.fold_path(point)
-        require(folded not in seen and not folded.is_relative_to(target))
-        seen.add(folded)
-        require(fs == fs.lower() and fs not in {"smbfs", "afpfs", "webdav", "cifs", "disk image"})
-        require(not fs.startswith("nfs") and "fuse" not in fs)
-        if fs in PSEUDO:
-            require(row["class"] == "pseudo" and point != "/")
-            require(not device.startswith(("/dev/disk", "/dev/rdisk", "//")) and ":/" not in device)
-            require((device == "devfs") == (fs == "devfs"))
-        else:
-            disk = re.fullmatch(r"/dev/disk([0-9]+)(?:s[0-9]+)*", device)
-            require(row["class"] == "internal" and disk and int(disk[1]) not in excluded)
-    require(PurePosixPath("/") in seen)
+    terminal._mounts(mounts, excluded=excluded, target=identity.fold_path(ctx["mount"]))
 
 
 def _snapshot(ctx, record, point, unmounted=None):
@@ -195,8 +186,9 @@ def _stop(ctx, close, *, recovery):
     require(kind == "terminal" or (recovery and kind == "undispatched"))
     stop = _positive(close["stopped_ns"])
     require(stop > ctx["reserved_ns"])
+    witness = _auxiliary(close["witness_sha256"], (*_grants(ctx), SPEC, TOOLS))
     exact(close, dict(bound=close["bound"], kind=kind, stopped_ns=stop,
-                      witness_sha256=digest(close["witness_sha256"]),
+                      witness_sha256=witness,
                       active_groups=[], pending_jobs=[], fences=[]))
     return stop
 
@@ -214,8 +206,9 @@ def _coverage(ctx, pre, post, feed):
     hashes, data = feed["sha256"], feed["records"]
     _mapping(hashes, FILES)
     _mapping(data, FILES)
+    forbidden = (*_grants(ctx), SPEC, TOOLS, post["close"]["witness_sha256"])
     for name in FILES:
-        digest(hashes[name])
+        _auxiliary(hashes[name], forbidden)
     exact(post["receipt_sha256"], hashes[terminal.RECEIPT])
     # Both records are already in memory. Reuse the terminal verifier's
     # authenticate-before-parse routine, without any external reader.
@@ -303,7 +296,8 @@ def restored(ctx, recovery) -> bool:
         stop = _stop(ctx, recovery["close"], recovery=True)
         record = recovery["post_record"]
         keys(record, ("record_sha256", "status", "ended_ns"))
-        digest(record["record_sha256"])
+        _auxiliary(record["record_sha256"],
+                   (*_grants(ctx), SPEC, TOOLS, recovery["close"]["witness_sha256"]))
         require(record["status"] in ("captured", "failed") and stop < _positive(record["ended_ns"]))
         end = _operation(ctx, recovery["remount"], "mount_by_uuid", record["ended_ns"])
         _mounted(ctx, recovery["observed"], original=False)

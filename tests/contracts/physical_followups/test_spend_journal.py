@@ -135,6 +135,100 @@ class SpendJournal(TestCase):
             self.assertEqual(self.lock.read_bytes(), b"")
             self.assertFalse(self.peer.exists())
 
+    def test_launch_marker_blocks_enrollment(self):
+        marker = self.root / "magistrate.lock"
+        marker.touch()
+        with self.assertRaises(q.Hold):
+            q.provision(self.root, GRANT, PIN)
+        self.assertFalse(self.peer.exists())
+        self.assertEqual(self.lock.read_bytes(), b"")
+
+    def test_launch_marker_blocks_admission_before_any_reader(self):
+        for kind in ("starting", "dangling"):
+            with self.subTest(kind=kind):
+                self.fresh()
+                before = self.lock.read_bytes()
+                marker = self.root / "magistrate.lock"
+                if kind == "dangling":
+                    marker.symlink_to(self.root / "missing")
+                else:
+                    marker.write_bytes(b'{"status":"STARTING"}')
+                reader = Mock(return_value=ADM)
+                with self.assertRaises(q.Hold):
+                    self.reserve(reader)
+                reader.assert_not_called()
+                self.assertEqual(self.lock.read_bytes(), before)
+                self.assertEqual(self.peer.read_bytes(), before)
+                self.assertTrue(os.path.lexists(marker))
+                self.service()  # The service still has to reconcile its own marker.
+
+    def test_marker_arriving_in_a_reader_preserves_only_the_admit_spend(self):
+        self.fresh()
+        marker = self.root / "magistrate.lock"
+        with self.tx() as tx:
+            admitted = self.push(tx, "admit")
+            with self.assertRaises(q.Hold):
+                tx.call(marker.touch)
+            with self.assertRaises(q.Hold):
+                tx.call(self.fail, "reader ran after loss")
+        self.assertEqual(self.lock.read_bytes(), admitted.raw)
+        self.assertEqual(self.peer.read_bytes(), admitted.raw)
+        self.assertFalse(self.proof("reserve").exists())
+        self.assertTrue(marker.exists())
+        self.service()
+
+    def test_owning_transaction_checks_the_marker_before_dispatch(self):
+        self.fresh()
+        self.reserve()
+        with self.tx() as tx:
+            evaluated = self.push(tx, "evaluate")
+            (self.root / "magistrate.lock").touch()
+            with self.assertRaises(q.Hold):
+                tx.spend("dispatch", self.fields("dispatch"))
+            with self.assertRaises(q.Hold):
+                tx.call(self.fail, "sent after conflict")
+        self.assertEqual(self.lock.read_bytes(), evaluated.raw)
+        self.assertEqual(self.peer.read_bytes(), evaluated.raw)
+        self.service(q.Occupied)
+
+    def test_late_marker_keeps_both_mirrors_and_only_allows_independent_recovery(self):
+        for edge in ("between_writes", "before_unlock", "after_return"):
+            with self.subTest(edge=edge):
+                self.fresh()
+                marker = self.root / "magistrate.lock"
+                if edge == "between_writes":
+                    write, primary = os.write, self.lock.stat().st_ino
+
+                    def mark(fd, data):
+                        count = write(fd, data)
+                        if os.fstat(fd).st_ino == primary and json.loads(data)["kind"] == "reserve":
+                            marker.touch()
+                        return count
+
+                    with patch.object(os, "write", mark), self.assertRaises(q.Hold):
+                        self.reserve()
+                elif edge == "before_unlock":
+                    with self.assertRaises(q.Hold), self.tx() as tx:
+                        self.push(tx, "admit")
+                        self.push(tx, "reserve")
+                        marker.touch()
+                else:
+                    self.reserve()
+                    marker.touch()
+                self.assertTrue(marker.exists())
+                raw = self.lock.read_bytes()
+                self.assertEqual(self.peer.read_bytes(), raw)
+                self.assertEqual([json.loads(row)["kind"] for row in raw.splitlines()],
+                                 ["provision", "admit", "reserve"])
+                self.service(q.Occupied)
+                with self.assertRaises(q.Hold), self.tx() as tx:
+                    self.fail("owner reentered with unresolved service launch")
+                with self.tx(RECOVER) as tx:
+                    self.assertEqual(tx.state.raw, raw)
+                    self.push(tx, "recover")
+                self.assertTrue(marker.exists())
+                self.service(q.Occupied)
+
     def test_complete_v1_never_reads_as_idle(self):
         self.peer.touch(mode=0o600)
         parent = self.root.stat()

@@ -62,6 +62,10 @@ def request(spec, attempt, *, gap_ns, overshoot, fraction, fallback):
                   fence_call_s=wall(finish - 0.001) if synced else None)
     points = dict(prefill_start=point(first), host_first_token=point(submit + 0.002),
                   decode_end=point(end + 0.001))
+    if overshoot == 0.0:
+        # sleep_until cannot finish before its deadline. A zero overshoot
+        # puts both reads of this synthetic start stamp at the deadline.
+        points["prefill_start"]["monotonic_before_s"] = first
     ordering = gap = preparation = submit_call = None
     if synced:
         points.update(prefill_submit=point(finish - 0.5), prefill_fence_enter=point(finish - 0.001),

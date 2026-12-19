@@ -269,14 +269,17 @@ class NestedPlaceholdersAndReplayHygiene(_CustodyCase):
             with self.subTest(field=name):
                 _, lock, s = self.make_custody()
                 mutate(s)
-                # Confirm t17_census alone accepts ZERO64; t17_intake must refuse it.
-                self.assertIs(t17_census.clean(s.live["census_ctx"], s.live["census"]), True)
-                self.assertIsNone(self.silent_admit(s.release, deepcopy(s), deepcopy(s.verified)))
-                self.assertIsNone(self.silent_reserve(s.release, s))
-                self.assertEqual(s.events, base.PHASES[:3])
-                self.assertEqual(s.written, [])
-                self.assertEqual(self.stages(lock), ["provision", "admit"])
-                self.assertIs(self.match_rehashed(s), False)
+                # Both layers reject the placeholder. Intake must catch it before
+                # delegating to the census, even on replay of a rehashed record.
+                self.assertIs(t17_census.clean(s.live["census_ctx"], s.live["census"]), False)
+                with patch.object(t17_census, "clean", wraps=t17_census.clean) as checked:
+                    self.assertIsNone(self.silent_admit(s.release, deepcopy(s), deepcopy(s.verified)))
+                    self.assertIsNone(self.silent_reserve(s.release, s))
+                    self.assertEqual(s.events, base.PHASES[:3])
+                    self.assertEqual(s.written, [])
+                    self.assertEqual(self.stages(lock), ["provision", "admit"])
+                    self.assertIs(self.match_rehashed(s), False)
+                checked.assert_not_called()
 
     def test_f4a_degenerate_prefix_sha256_refused_in_admit_and_matches(self):
         s0 = base.Sources()

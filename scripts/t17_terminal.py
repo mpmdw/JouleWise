@@ -37,6 +37,7 @@ AGENTS = "censuses.jsonl"
 VOLUMES = "volume_censuses.jsonl"
 METER = "meter_supervision.jsonl"
 STREAM = "hazards/meter/stream-001.jsonl"
+PSEUDO = {"devfs", "autofs", "nullfs", "fdesc"}
 METER_FILES = ("meter.stdout.log", "meter.stderr.log", STREAM)
 FILES = (RECEIPT, PLAN, STAGES, ENV, AGENTS, VOLUMES, METER)
 BINDINGS = ("attempt", "boot", "release_sha256", "reservation_sha256")
@@ -354,6 +355,33 @@ def _display(display, errors):
         require(integer(total) > 0 and integer(external) <= total)
 
 
+def _capture(value, banned="", *, stripped=True, line=False, empty=True):
+    """A string in the range of one pinned parser group or line."""
+    require(type(value) is str and not set(banned) & set(value))
+    require(not stripped or value == value.strip())
+    require(not line or len(value.splitlines()) <= 1)
+    require(empty or value != "")
+
+
+def _unsigned(value):
+    """A finite float without a minus sign. No expression of the pin gives -0.0."""
+    require(math.copysign(1.0, real(value)) > 0)
+    return value
+
+
+def _nanoseconds(value):
+    """Whether one HIDIdleTime count divided by 1_000_000_000.0 is this float."""
+    # The quotient never falls as the count rises, up to the largest float.
+    low, high = 0, int(math.nextafter(math.inf, 0.0))
+    while low < high:
+        middle = (low + high) // 2
+        if middle / 1_000_000_000.0 < value:
+            low = middle + 1
+        else:
+            high = middle
+    return low / 1_000_000_000.0 == value
+
+
 def _memsize(free_bytes, percent):
     """Whether one positive 64-bit hw.memsize reproduces the pin's fallback share."""
     # (free_pages * page_size / memsize) * 100.0 never rises with memsize.
@@ -377,7 +405,10 @@ def _memory(snapshot, errors):
         require(swap is None)
     else:
         keys(swap, ("total", "used", "free"))
-        require(all(type(value) is str for value in swap.values()))
+        # Three ([^ ]+) groups. Only the last is stripped.
+        _capture(swap["total"], " ", stripped=False, empty=False)
+        _capture(swap["used"], " ", stripped=False, empty=False)
+        _capture(swap["free"], " ")
     # After memory_pressure fails, the pin needs both vm_stat and hw.memsize
     # to parse any counters or supply the fallback percentage.
     fallback = "memory_pressure" in errors
@@ -402,14 +433,22 @@ def _memory(snapshot, errors):
         # free bytes by the one integer that hw.memsize returned. Neither can
         # give a negative zero. Direct page counters stay an independent probe.
         require(math.copysign(1.0, real(free)) > 0 and free <= 100)
-        require(not fallback or _memsize(mem["pages_free"] * size, free))
+        # Free bytes above every 64-bit memory size are a share over 100 that
+        # the quotient can round to exactly 100.
+        require(not fallback or (mem["pages_free"] * size < 2**64
+                                 and _memsize(mem["pages_free"] * size, free)))
+        _unsigned(snapshot["memory_pressure_percent"])
     exact(snapshot["memory_pressure_percent"], None if free is None else 100.0 - free)
 
 
 def _host_diagnostics(s, errors, step):
     require(s["thermal_probe_reason"] is None)
-    for name in ("battery_state", "screensaver_module", "product_name"):
-        require(s[name] is None or type(s[name]) is str)
+    # Two stripped groups and one stripped line. Each may be empty.
+    for name, rule in (("battery_state", dict(banned=";")),
+                       ("screensaver_module", dict(banned=";\n\"'")),
+                       ("product_name", dict(line=True))):
+        if s[name] is not None:
+            _capture(s[name], **rule)
     if s["battery_percent"] is not None:
         require(integer(s["battery_percent"]) <= 100)
     else:
@@ -419,13 +458,15 @@ def _host_diagnostics(s, errors, step):
     power = s["power"]
     if power["adapter_watts"] is not None:
         integer(power["adapter_watts"])
-    require(power["adapter_description"] is None or type(power["adapter_description"]) is str)
+    if power["adapter_description"] is not None:
+        # "([^"]+)", not stripped.
+        _capture(power["adapter_description"], '"', stripped=False, empty=False)
     for name in ("is_charging", "fully_charged"):
         require(power[name] is None or type(power[name]) is bool)
     delay, idle = integer(s["screensaver_delay_s"]), s["hid_idle_s"]
     require((idle is None) == ("ioreg_hid_idle" in errors))
     if idle is not None:
-        require(real(idle) >= 0)
+        require(_nanoseconds(_unsigned(idle)))
     require(delay == 0 or (idle is not None and idle < float(delay)))
 
     boot, uptime = s["boot_time_s"], s["uptime_s"]
@@ -440,16 +481,17 @@ def _host_diagnostics(s, errors, step):
         # max(0.0, time.time() - boot_time_s), read between the step's stamps.
         require(boot is not None)
         low, high = (max(0.0, step[edge]["epoch_s"] - boot) for edge in ("started", "ended"))
-        require(low <= real(uptime) <= high)
+        require(low <= _unsigned(uptime) <= high)
 
     # These parsers can fail after assigning a prefix of their observations.
     if "sysctl_host" in errors:
         require(errors["sysctl_host"] == "parse" and s["logical_cpu_count"] is s["cpu_brand"] is None)
     else:
-        require(integer(s["logical_cpu_count"]) > 0 and type(s["cpu_brand"]) is str)
+        require(integer(s["logical_cpu_count"]) > 0)
+        _capture(s["cpu_brand"], line=True, empty=False)
     loads = [s[k] for k in ("load_average_1m", "load_average_5m", "load_average_15m")]
     n = sum(v is not None for v in loads)
-    require(all(real(v) >= 0 for v in loads[:n]) and all(v is None for v in loads[n:]))
+    require(all(_unsigned(v) >= 0 for v in loads[:n]) and all(v is None for v in loads[n:]))
     require((n < 3) == ("uptime" in errors))
     if 0 < n < 3:
         require(errors["uptime"] == "parse")
@@ -473,7 +515,7 @@ def _diagnostics(s, step):
     require(type(errors) is dict and errors.keys() <= possible)
     for name, reason in errors.items():
         require(re.fullmatch(r"not_found|timeout|failed|parse|returncode_-?[1-9][0-9]*", reason))
-        if name in ("sysctl_hw_memsize", "pgrep_timed"):
+        if name in ("pmset_assertions", "sysctl_hw_memsize", "pgrep_timed"):
             require(reason != "parse")
     _display(s["display"], errors)
     _memory(s, errors)
@@ -580,28 +622,42 @@ def _host(receipt, steps, plan):
                                   marker=None, marker_removed=False))
 
 
+def _mounts(mounts, *, excluded=(), target=None):
+    """Check the same four-column projection at endpoints and in the frozen feed."""
+    require(type(mounts) is list)
+    seen = set()
+    for row in mounts:
+        keys(row, ("device", "mount_point", "fs_type", "class"))
+        device, point, fs = (row[k] for k in ("device", "mount_point", "fs_type"))
+        for text in (device, fs):
+            require(type(text) is str and text.isprintable() and text.strip() == text and text)
+        if point != "/":
+            absolute(point)
+        folded = identity.fold_path(point)
+        require(folded not in seen)
+        if target is not None:
+            require(not folded.is_relative_to(target))
+        seen.add(folded)
+        require(fs == fs.lower() and fs not in {"smbfs", "afpfs", "webdav", "cifs", "disk image"})
+        require(not fs.startswith("nfs") and "fuse" not in fs)
+        if fs in PSEUDO:
+            require(row["class"] == "pseudo" and point != "/")
+            require(not device.startswith(("/dev/disk", "/dev/rdisk", "//")) and ":/" not in device)
+            require((device == "devfs") == (fs == "devfs"))
+        else:
+            disk = re.fullmatch(r"/dev/disk([0-9]+)(?:s[0-9]+)*", device)
+            require(row["class"] == "internal" and disk and int(disk[1]) not in excluded)
+    require(identity.fold_path("/") in seen)
+
+
 def _volumes(rows, steps):
     names = ("start-volumes", "before-soak-volumes",
              *(f"before-{leg}-volumes" for leg in LEGS), "close-volumes")
     for name, row in zip(names, rows, strict=True):
-        seen = set()
         _within(steps[name], real(row["epoch_s"]), integer(row["monotonic_ns"]))
         exact(steps[name]["result"], {"rc": 0})
         mounts = row["mounts"]
-        require(type(mounts) is list)
-        for mount in mounts:
-            keys(mount, ("device", "mount_point", "fs_type", "class"))
-            device, point, fs = (mount[k] for k in ("device", "mount_point", "fs_type"))
-            require(all(type(v) is str and v.strip() for v in (device, point, fs)))
-            require(point.startswith("/"))
-            folded = identity.fold_text(point)
-            require(folded not in seen)
-            seen.add(folded)
-            if fs in {"devfs", "autofs", "nullfs", "fdesc"} or device == "devfs":
-                require(mount["class"] == "pseudo" and point != "/")
-            else:
-                require(mount["class"] == "internal" and device.startswith("/dev/disk"))
-        require("/" in seen)
+        _mounts(mounts)
         exact(row, dict(epoch_s=row["epoch_s"], monotonic_ns=row["monotonic_ns"], point="r1-smoke",
                         verdict="PASS", reasons=[], external=[], mounts=mounts))
 
@@ -684,6 +740,8 @@ def _feed_receipts(receipt, steps):
         require(type(feed["files"]) is list)
         for entry, path in zip(feed["files"], names, strict=True):
             exact(entry, dict(path=path, sha256=digest(entry["sha256"])))
+            if path in (METER, STREAM, AGENTS, VOLUMES):
+                require(entry["sha256"] != _sha(b""))
         exact(steps["start-" + name]["result"], {"rc": 0})
         stop = steps["stop-" + name]["result"]
         exact(feed["stop"], stop)
