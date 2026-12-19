@@ -227,3 +227,30 @@ The long-step cooperative-poll check is conservative. A step includes
 startup and teardown, both outside the child's polling loop. A missing
 required poll refuses, even when this could be explained by overhead.
 Retain independent exclusion evidence. Do not insert new polls.
+
+### Cross-checks at the boundary of two projections
+
+When the release has not expired at arm time, its latest possible arm can
+still be at most 600 seconds after the chosen T0. The complete 180-second
+exit allowance must fit before queue expiry. Check the plan at that latest
+arm plus 600 seconds before any structural read. Continue to authenticate
+the full original grant separately.
+
+Check kit and output paths for equality or ancestry in either direction.
+For comparison only, normalize to NFD before Unicode case folding and once
+more afterwards. Retain the supplied spelling in every receipt. Apply one
+mount grammar to both the operational and storage views, including the
+root, canonical absolute paths, unique mounts, filesystem and device class.
+Only the authenticated storage view can exclude the enrolled target.
+
+Reject an empty stream digest alongside healthy polls or the compact
+empty list digest alongside 512 tokens. Empty stdout and stderr are legal.
+These checks use the supplied commitments alone. They do not authorize
+stream or token reads and cannot prove source integrity.
+
+The same-support interval must contain at least the uncertainty of the
+prefill stamp. At the pinned first-sample point the lower anchor offset
+is nonpositive and the upper offset is nonnegative. Set both to zero
+only to compute the narrowest possible reported interval using the same
+operations as the producer. Allow a wider interval, even when it extends
+beyond the support. Do not infer an unobserved anchor or a narrower error.
