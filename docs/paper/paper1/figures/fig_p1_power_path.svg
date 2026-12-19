@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-label="Power path from the wall to the processor, with the points at which energy is measured (schematic)">
+<title>Power path and measurement points, schematic</title>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
+.t{font-size:15px;font-weight:bold}.s{font-size:12px}.sb{font-size:12px;font-weight:bold}.xs{font-size:10.5px}
+.note{font-size:10.5px;font-style:italic;fill:#555}
+.eq{font-size:12.5px;font-weight:bold}
+.box{fill:#f2f4f7;stroke:#4a5568;stroke-width:1.2}.blue{fill:#dbe8f7;stroke:#2b6cb0;stroke-width:1.6}
+.orange{fill:#fff6ea;stroke:#c05621;stroke-width:1.2}.green{fill:#dcf2e3;stroke:#2f855a;stroke-width:1.6}
+.grey{fill:#e2e8f0;stroke:#4a5568;stroke-width:1.2}.gb{fill:#e2e8f0;stroke:#2b6cb0;stroke-width:1.6}
+.arrow{stroke:#333;stroke-width:1.4;fill:none;marker-end:url(#ah)}
+.both{stroke:#333;stroke-width:1.4;fill:none;marker-end:url(#ah);marker-start:url(#ah)}
+.lead{stroke:#777;stroke-width:1;stroke-dasharray:3 3;fill:none}
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect width="900" height="380" fill="#ffffff"/>
+<text x="20" y="26" class="t">Where power flows and where it is measured</text>
+
+<!-- chain outside the laptop -->
+<rect x="20" y="96" width="84" height="56" class="box" rx="4"/>
+<text x="62" y="120" class="s" text-anchor="middle">Wall outlet</text>
+<text x="62" y="137" class="xs" text-anchor="middle">(AC)</text>
+
+<path d="M104,124 L138,124" class="arrow"/>
+
+<rect x="140" y="96" width="112" height="56" class="box" rx="4"/>
+<text x="196" y="120" class="s" text-anchor="middle">140 W adapter</text>
+<text x="196" y="137" class="xs" text-anchor="middle">AC to DC</text>
+
+<path d="M252,124 L286,124" class="arrow"/>
+
+<rect x="288" y="96" width="128" height="56" class="blue" rx="4"/>
+<text x="352" y="118" class="sb" text-anchor="middle">USB-C power meter</text>
+<text x="352" y="135" class="xs" text-anchor="middle">voltage × current,</text>
+<text x="352" y="147" class="xs" text-anchor="middle">50 samples per second</text>
+
+<text x="449" y="140" class="xs" text-anchor="middle">MagSafe</text>
+<text x="449" y="152" class="xs" text-anchor="middle">cable</text>
+
+<!-- laptop -->
+<rect x="482" y="50" width="400" height="258" class="orange" rx="8"/>
+<text x="494" y="70" class="sb">Laptop (Apple M3 Max)</text>
+<path d="M416,124 L500,124" class="arrow"/>
+
+<rect x="502" y="96" width="104" height="56" class="box" rx="4"/>
+<text x="554" y="120" class="s" text-anchor="middle">Power</text>
+<text x="554" y="136" class="s" text-anchor="middle">conversion</text>
+
+<rect x="502" y="222" width="104" height="56" class="gb" rx="4"/>
+<text x="554" y="241" class="sb" text-anchor="middle">Battery</text>
+<text x="554" y="255" class="xs" text-anchor="middle">charges or</text>
+<text x="554" y="268" class="xs" text-anchor="middle">discharges</text>
+<path d="M554,222 L554,154" class="both"/>
+
+<rect x="650" y="82" width="214" height="84" class="green" rx="4"/>
+<text x="757" y="100" class="sb" text-anchor="middle">Processor power rails</text>
+<rect x="662" y="110" width="58" height="30" class="box" rx="3"/><text x="691" y="130" class="s" text-anchor="middle">CPU</text>
+<rect x="728" y="110" width="58" height="30" class="box" rx="3"/><text x="757" y="130" class="s" text-anchor="middle">GPU</text>
+<rect x="794" y="110" width="58" height="30" class="box" rx="3"/><text x="823" y="130" class="s" text-anchor="middle">ANE</text>
+<text x="757" y="157" class="xs" text-anchor="middle">read by the powermetrics sampler</text>
+
+<rect x="650" y="206" width="214" height="80" class="grey" rx="4"/>
+<text x="757" y="226" class="sb" text-anchor="middle">Everything else</text>
+<text x="757" y="244" class="xs" text-anchor="middle">memory, storage, fans,</text>
+<text x="757" y="258" class="xs" text-anchor="middle">conversion losses inside the laptop</text>
+<text x="757" y="276" class="note" text-anchor="middle">no sensor of its own</text>
+
+<path d="M606,116 L648,116" class="arrow"/>
+<path d="M606,138 C628,138 624,240 648,240" class="arrow"/>
+
+<!-- quantities -->
+<path d="M196,152 L196,330" class="lead"/>
+<text x="196" y="346" class="note" text-anchor="middle">conversion loss here</text>
+<text x="196" y="360" class="note" text-anchor="middle">is not measured</text>
+
+<path d="M352,152 L352,330" class="lead"/>
+<text x="352" y="346" class="eq" text-anchor="middle">E<tspan dy="4" font-size="9.5">USB</tspan><tspan dy="-4">&#8202;</tspan></text>
+<text x="352" y="360" class="xs" text-anchor="middle">USB-C input (measured)</text>
+
+<path d="M554,278 L554,330" class="lead"/>
+<text x="554" y="346" class="eq" text-anchor="middle">E<tspan dy="4" font-size="9.5">batt</tspan><tspan dy="-4">&#8202;</tspan></text>
+<text x="554" y="360" class="xs" text-anchor="middle">battery term (+ when discharging)</text>
+
+<text x="757" y="346" class="eq" text-anchor="middle">E<tspan dy="4" font-size="9.5">rem</tspan><tspan dy="-4">&#8202;</tspan> = E<tspan dy="4" font-size="9.5">DC</tspan><tspan dy="-4">&#8202;</tspan> − E<tspan dy="4" font-size="9.5">rails</tspan><tspan dy="-4">&#8202;</tspan></text>
+<text x="757" y="360" class="xs" text-anchor="middle">remainder (computed, not measured)</text>
+<path d="M757,286 L757,330" class="lead"/>
+
+<text x="757" y="42" class="eq" text-anchor="middle">E<tspan dy="4" font-size="9.5">rails</tspan><tspan dy="-4">&#8202;</tspan> (measured)</text>
+<path d="M757,46 L757,82" class="lead"/>
+
+<text x="300" y="66" class="eq" text-anchor="middle">E<tspan dy="4" font-size="9.5">DC</tspan><tspan dy="-4">&#8202;</tspan> = E<tspan dy="4" font-size="9.5">USB</tspan><tspan dy="-4">&#8202;</tspan> + E<tspan dy="4" font-size="9.5">batt</tspan><tspan dy="-4">&#8202;</tspan></text>
+<text x="300" y="80" class="xs" text-anchor="middle">DC input: energy the laptop consumes, after the adapter</text>
+</svg>
