@@ -630,7 +630,20 @@ class Control(unittest.TestCase):
                 )
                 self.assertIsNone(self.join(io))
                 self.assertEqual(len(io.requests), 1)
-                self.assertEqual(io.source.events, [])
+                # The local call supplies the bounds being compared. This is the
+                # same refusal point as LockedAdmission's overlap check.
+                self.assertEqual(io.source.events, ["local"])
+                self.assertEqual(io.source.written, [])
+
+    def test_refusal_does_not_carry_an_ambient_private_exception(self):
+        reader = self.reader(Inputs())
+        try:
+            raise RuntimeError("caller detail")
+        except RuntimeError:
+            with self.assertRaisesRegex(ValueError, "^T17_CONTROL_UNBOUND$") as exc:
+                reader.remote()
+        self.assertIsNone(exc.exception.__context__)
+        self.assertIsNone(exc.exception.__cause__)
 
     def test_canonical_caseless_nfd_and_suffix_collisions(self):
         # Positive control: single valid NFC non-ASCII path without alias passes.
