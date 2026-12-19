@@ -32,6 +32,19 @@ def canonical(value):
                       allow_nan=False).encode()
 
 
+@contextmanager
+def fail_reverification_at(second):
+    """Exercise a fresh verifier refusal after valid approval on the joined API."""
+    real = grant.verify
+
+    def verify(authority, state, current, document, now):
+        checked = real(authority, state, current, document, now)
+        return None if now >= second else checked
+
+    with patch.object(grant, "verify", side_effect=verify) as seen:
+        yield seen
+
+
 class Sources:
     """Synthetic trusted reader. Every source call must be single-use."""
 
@@ -395,13 +408,25 @@ class Admission(unittest.TestCase):
             self.check(s)
             self.assertEqual(s.events, PHASES[:2])
 
-    def test_grant_can_expire_at_projected_discovery_before_local(self):
+    def test_storage_expiry_during_reservation_refuses_before_discovery(self):
+        for at in (r.AT + 1, r.AT + 4, r.private()["reserved_end"]):
+            with self.subTest(at=at):
+                s = Sources()
+                s.expire_storage(at)
+                self.assertIsNone(grant.verify(*s.approval[:4], r.AT))
+                self.check(s)
+                self.assertEqual(s.events, PHASES[:1])
         s = Sources()
-        s.expire_storage(r.AT + 1)
+        s.expire_storage(s.doc["reserved_end"] + 1)
+        self.check(s, valid=True)
+
+    def test_reverification_can_fail_at_projected_discovery_before_local(self):
+        s = Sources()
         s.refs["completed"][0] -= 1
-        self.assertEqual(grant.verify(*s.approval[:4], r.AT), s.release)
-        self.assertIsNone(grant.verify(*s.approval[:4], r.AT + 1))
-        self.check(s)
+        self.assertEqual(grant.verify(*s.approval[:4], r.AT + 1), s.release)
+        with fail_reverification_at(r.AT + 1) as seen:
+            self.check(s)
+        self.assertEqual([call.args[-1] for call in seen.call_args_list], [r.AT, r.AT + 1])
         self.assertEqual(s.events, PHASES[:2])
 
     def test_completion_pair_cannot_change_inside_local_or_seal(self):
@@ -420,18 +445,18 @@ class Admission(unittest.TestCase):
                 self.assertEqual(s.events, PHASES[:PHASES.index(phase) + 1])
                 self.assertTrue(s.written == ([raw] if phase == "seal" else []))
 
-    def test_replay_refuses_expiry_on_either_clock_before_seal(self):
+    def test_replay_refuses_failed_reverification_on_either_clock_before_seal(self):
         for wall, mono in ((0, 0), (-1, 0), (0, -1), (-1, -1)):
             with self.subTest(wall=wall, mono=mono):
                 s = Sources()
-                s.expire_storage(r.AT + 4)
                 at = s.live["at"]
                 at[0] += wall
                 at[1] += mono
-                self.assertEqual(grant.verify(*s.approval[:4], r.AT), s.release)
-                self.assertIsNone(grant.verify(*s.approval[:4], r.AT + 4))
+                self.assertEqual(grant.verify(*s.approval[:4], r.AT + 4), s.release)
                 valid = wall == mono == -1
-                self.check(s, valid=valid)
+                with fail_reverification_at(r.AT + 4) as seen:
+                    self.check(s, valid=valid)
+                self.assertEqual(seen.call_args.args[-1], r.AT + (3 if valid else 4))
                 self.assertEqual(s.events, PHASES if valid else PHASES[:3])
 
     def test_exact_release_and_plain_remote_keys(self):
@@ -759,7 +784,8 @@ class LockedAdmission(unittest.TestCase):
         for case in ("pid", "uid", "main", "end", "boot", "custody"):
             with self.subTest(case=case):
                 s = self.fixture(wrong_path=case == "custody",
-                                 boot="aAAAAAAA-1010-4010-8010-101010101010" if case == "boot" else None)
+                                 invalid={"boot": "aAAAAAAA-1010-4010-8010-101010101010"}
+                                 if case == "boot" else None)
                 if case == "pid":
                     self.pid.return_value = 1
                 if case == "uid":
@@ -829,11 +855,20 @@ class LockedAdmission(unittest.TestCase):
         self.assertFalse(s.written)
         self.journal("provision", "admit")
 
-    def test_projected_expiry_is_spent_but_never_sealed(self):
+    def test_short_storage_authority_stops_at_approval_after_spend(self):
         s = self.fixture()
         s.expire_storage(r.AT + 4)
-        s.live["at"][0] -= 1
         self.assertIsNone(self.reserve(s))
+        self.assertEqual(s.events, PHASES[:1])
+        self.assertFalse(s.written)
+        self.journal("provision", "admit")
+
+    def test_failed_projected_reverification_is_spent_but_never_sealed(self):
+        s = self.fixture()
+        s.live["at"][0] -= 1
+        with fail_reverification_at(r.AT + 4) as seen:
+            self.assertIsNone(self.reserve(s))
+        self.assertEqual(seen.call_args.args[-1], r.AT + 4)
         self.assertEqual(s.events, PHASES[:3])
         self.assertFalse(s.written)
         self.journal("provision", "admit")

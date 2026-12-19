@@ -19,8 +19,12 @@ if str(REPO_ROOT) not in sys.path:
 
 from joulewise import battery_float
 from joulewise.calibration_ledger import SESSION_KIND_DERIVATION, load_calibration_ledger_snapshot
+from joulewise.followup_calibration import restricted_sessions
 
 STOP_THRESHOLD_MS = 150.0
+# This legacy 25G83 look never becomes the 25G429 look. Fixed text: no
+# session, path or value.
+RESTRICTED_BUILD_REFUSAL = "no cadence look authorized for 25G429"
 
 
 def native_intervals_ms(raw: bytes) -> list[float]:
@@ -70,6 +74,10 @@ def report_window(label: str, window: Path, *, ledger: Path, session_id: str,
     )
     if snapshot.refusal_reasons:
         raise ValueError("ledger: " + ", ".join(snapshot.refusal_reasons))
+    # The whole supplied history, then the named session, on this one loaded
+    # snapshot. Before the session lookup, verdict replay, path scan or read.
+    if restricted_sessions(snapshot) or restricted_sessions(snapshot, (session_id,)):
+        raise ValueError(RESTRICTED_BUILD_REFUSAL)
     session = snapshot.bracket_session_by_id.get(session_id)
     if session is None:
         raise ValueError(f"session {session_id} is not in the ledger")

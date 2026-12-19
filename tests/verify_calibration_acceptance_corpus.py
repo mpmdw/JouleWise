@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from joulewise.calibration_ledger import content_id_from_artifact_hashes
+from joulewise.followup_members import checked_member_tables
 
 
 # Banked per GENERATION.  `stored_lexeme_is_member_value` records the
@@ -85,21 +86,31 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return result
+
+
 def verify(repo_root: Path, artifact_path: Path) -> None:
+    try:
+        artifact = json.loads(
+            artifact_path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object
+        )
+    except (ValueError, RecursionError):
+        raise ValueError("invalid calibration corpus artifact") from None
+    members, prior = checked_member_tables(artifact)
+    try:
+        banked = EXPECTED_BY_ACCEPTANCE_ID[artifact["acceptance_id"]]
+    except (KeyError, TypeError):
+        raise ValueError("no banked reconstruction") from None
     repo_root = repo_root.resolve(strict=True)
-    artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
-    banked = EXPECTED_BY_ACCEPTANCE_ID.get(artifact["acceptance_id"])
-    if banked is None:
-        raise ValueError(f"no banked reconstruction for {artifact['acceptance_id']}")
     expected = {key: item for key, item in banked.items()
                 if key != "stored_lexeme_is_member_value"}
     stored_is_member = banked["stored_lexeme_is_member_value"]
     values: list[tuple[str, Decimal]] = []
-    prior = {
-        row["content_id"]: row
-        for row in artifact["prior_observation_set"]["observations"]
-    }
-    for member in artifact["derivation_corpus"]["members"]:
+    for member in members:
         directory = (repo_root / member["source_directory"]).resolve(strict=True)
         directory.relative_to(repo_root)
         manifest_path = directory / "manifest.json"
@@ -166,7 +177,7 @@ def verify(repo_root: Path, artifact_path: Path) -> None:
             ),
         }
     if observed != expected:
-        raise ValueError(f"banked reconstruction mismatch: {observed!r}")
+        raise ValueError("banked reconstruction mismatch")
     print(f"n={observed['n']} min={minimum[1]} ({minimum[0]})")
     print(f"max={maximum[1]} ({maximum[0]}) range={observed['range_s']}")
     print(f"mean={observed['mean_s']} sample_sd={observed['sample_sd_s']}")

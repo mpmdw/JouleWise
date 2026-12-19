@@ -35,6 +35,7 @@ from joulewise.calibration_bracketing import (  # noqa: E402
 from joulewise.calibration_ledger import (  # noqa: E402
     content_id_from_artifact_hashes,
 )
+from joulewise.followup_members import checked_member_tables  # noqa: E402
 from joulewise.powermetrics_fiducial import (  # noqa: E402
     PROTOCOL_ID,
     protocol_sha256,
@@ -130,19 +131,10 @@ def authenticate_derivation_corpus(
     """Re-open and authenticate all issued derivation-corpus members."""
 
     try:
-        members = artifact["derivation_corpus"]["members"]
-        prior_rows = artifact["prior_observation_set"]["observations"]
-    except (KeyError, TypeError) as exc:
-        raise ReissueCandidateError(
-            "acceptance artifact lacks its corpus tables"
-        ) from exc
-    if not isinstance(members, list) or not isinstance(prior_rows, list):
-        raise ReissueCandidateError("acceptance artifact corpus tables are malformed")
-
+        members, prior_by_content_id = checked_member_tables(artifact)
+    except ValueError as error:
+        raise ReissueCandidateError(str(error)) from None
     root = Path(corpus_root).resolve(strict=True)
-    prior_by_content_id = {
-        row.get("content_id"): row for row in prior_rows if isinstance(row, Mapping)
-    }
     reports: list[dict[str, Any]] = []
     for member in members:
         if not isinstance(member, Mapping):

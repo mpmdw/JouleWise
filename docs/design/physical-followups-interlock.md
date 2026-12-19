@@ -155,3 +155,26 @@ descendant and outstanding launch, establish safe recovery and prove
 clean exclusion before any measurement admission. An elapsed timer, a
 quiet tick, a missing file or restored access proves none of these.
 No recovery action, installation or release is enabled by this contract.
+
+## Service recovery and writer cases for contract v4
+
+Retain the v3 one-activation rule. A missing first inspection or subsequent
+loss in a tick reports a service hold with exit 3. A positively occupied
+reservation stays quiet. An unreadable, partial, nonregular or unresolved
+launch marker on an installed host requires independent reconciliation.
+The starting supervisor can disappear while its child is still alive.
+An uncertain spawn must never erase the marker or authorize a fresh
+launch, drain or adoption. A valid, identified active child remains
+eligible for the existing guarded adoption path. A read-only handoff
+inventory remains available. The legacy reaper is not an inventory and
+cannot run on a deployed host. There is no new handoff procedure here.
+
+Apply the same production permission to each effect within nested service
+calls. This includes boot probes, separate log opens, child creation, each
+write and each directory sync. Close open descriptors unconditionally.
+Refuse aliases, including links, alternate parent paths, case or Unicode
+spellings and collisions with the service mutex, its peer or any interlock
+proof or spend record. An exclusive file left by interruption cannot be
+overwritten, removed without permission or interpreted as completed.
+Unrelated concurrent writes remain outside the trust model. Require
+exclusive custody before installation.

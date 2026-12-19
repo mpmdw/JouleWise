@@ -169,6 +169,10 @@ def _durations(timing, wall):
     keys(phases, ("setup", "cooldown", "benchmark", "export"))
     require(all(real(value) >= 0 for value in phases.values()))
     require(0 < phases["benchmark"] and sum(phases.values()) <= wall)
+    # The frozen producer brackets run_benchmark with two monotonic stamps.
+    points = timing["timing"]
+    require(points["decode_end"]["monotonic_after_s"]
+            - points["prefill_start"]["monotonic_before_s"] <= phases["benchmark"])
     stages = timing["stage_wall_s"]
     allowed = {"validate", "prepare", "idle_baseline", "warmup", "measured_run",
                "idle_drift_sentinel", "cleanup", "reduce"}
@@ -237,6 +241,9 @@ def _check(ctx, docs, specs):
                        sync1000_gap_pass=True, runs=runs))
     receipt = docs[terminal.RECEIPT]
     steps = terminal.receipt_steps(ctx, receipt, specs)
+    proof = ctx["clearance"]
+    require(proof["reservation_begin"][1] < receipt["started"]["monotonic_ns"]
+            <= receipt["ended"]["monotonic_ns"] <= proof["finished_at"][1])
     tokens, spread = {}, {}
     # The first observed epoch is persisted once for the entire span.
     origins = set()
@@ -250,6 +257,13 @@ def _check(ctx, docs, specs):
         spread.setdefault((cell, arm), []).append(fraction)
     require(len(spread) == 6 and tokens.keys() == CONFIGS.keys())
     require(len(origins) <= 1)
+    if origins:
+        # All attempts use the first successful sampler parse, even if the
+        # first leg itself used a projected clock map.
+        first = specs[0]["leg_id"]
+        first_timing = docs[_members(first)[1]]
+        require(steps[first + ".a1"]["started"]["epoch_s"] <= next(iter(origins))
+                <= first_timing["stamps"]["prefill_start_s"])
     for first, second in spread.values():
         distance = abs(first - second)
         require(min(distance, 1 - distance) >= 0.25)

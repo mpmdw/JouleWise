@@ -96,7 +96,15 @@ def _typed(value):
     return ["scalar", value]
 
 
+def _source(value, *other):
+    """Reject placeholders and visible role collisions before the next effect."""
+    require(len(set(digest(value))) > 1)
+    require(value not in (terminal._sha(b""), terminal._sha(bytes(32)), *other))
+    return value
+
+
 def _evaluation(release, held, preflight):
+    _source(preflight, release.digest, held.digest, held.admission.evidence_sha256)
     return dict(main=release.main, release_sha256=release.digest,
                 admission_sha256=held.admission.evidence_sha256, reservation_sha256=held.digest,
                 owner_pid=held.owner_pid, preflight_sha256=_hash(preflight))
@@ -119,7 +127,8 @@ def _prepare(release, held, preflight, data, evaluation_sha256):
     keys(data, ("scope", "preflight_sha256", "source_sha256", "ctx", "preparation",
                 "storage_ctx", "original", "pre", "vetoes", "failures"))
     _empty(data)
-    require(data["source_sha256"] != held.admission.evidence_sha256)
+    _source(data["source_sha256"], held.admission.evidence_sha256,
+            release.digest, held.digest, preflight, evaluation_sha256)
     exact(data["preflight_sha256"], preflight)
     ctx, prep, disk, pre = data["ctx"], data["preparation"], data["storage_ctx"], data["pre"]
     require(bound(release, held, ctx))
@@ -149,7 +158,9 @@ def _confirm(data, final, intent_sha256, argv):
                  "intent_sha256", "failures", "vetoes"))
     _empty(final)
     scope = data["scope"]
-    require(final["source_sha256"] not in (data["source_sha256"], scope["admission_sha256"]))
+    _source(final["source_sha256"], data["source_sha256"], data["preflight_sha256"],
+            scope["admission_sha256"], scope["release_sha256"], scope["reservation_sha256"],
+            intent_sha256)
     exact(final["scope"], scope)
     exact(final["intent_sha256"], intent_sha256)
     ctx, prep, stamp = data["ctx"], data["preparation"], final["at"]
@@ -171,6 +182,10 @@ def _enrollment(state, doc, release, held):
     exact(state.commitment, doc["opening_sha256"])
     require(type(state.held) is q.Reservation and type(state.held.admission) is q.Admission)
     exact(asdict(state.held), asdict(held))
+    if "evaluate" in state.stages:
+        # The release digest alone does not pin the evaluated revision.
+        evaluation = state.payloads["evaluate"]
+        exact(evaluation, _evaluation(release, held, evaluation["preflight_sha256"]))
 
 
 def _lines(state, doc, release, held):
@@ -181,6 +196,8 @@ def _lines(state, doc, release, held):
     exact(state.stages, order)
     payloads = state.payloads
     keys(payloads, order)
+    keys(payloads["provision"], ("root", "device", "directory", "files", "uid",
+                                 "release", "opening_sha256"))
     exact(payloads["provision"]["release"], release.digest)
     exact(payloads["provision"]["opening_sha256"], state.commitment)
     exact(payloads["provision"]["root"], doc["paths"]["custody"])
@@ -197,6 +214,10 @@ def _lines(state, doc, release, held):
             exact(terminal._sha(prefix), held.digest)
     exact(prefix, state.raw)
     exact(digests, dict(state.digests))
+    if state.stage == "recover":
+        q._validate_stage("recover", payloads["recover"], stages=order[:-1],
+                          digests=digests, payloads=payloads, release=release.digest,
+                          commitment=state.commitment, held=held)
     return lines, payloads
 
 
@@ -222,31 +243,49 @@ def dispatched(release, held, ctx, dispatch, evidence, *, state):
         return False
 
 
-def _bound_call(tx, release, held):
-    """Recheck typed inputs inside each gate, even on the last read or send."""
-    def values():
-        require(type(release) is grant.Release and type(held) is q.Reservation)
-        adm = held.admission
-        require(type(adm) is q.Admission)
-        keys(vars(held), ("admission", "owner_pid", "digest"))
-        keys(vars(adm), ("boot", "evidence_sha256", "wall_ns", "monotonic_ns", "end_ns"))
-        return (release.main, release.digest, release.document, release.reserved_end_ns,
-                held.digest, held.owner_pid, adm.boot, adm.evidence_sha256,
-                adm.wall_ns, adm.monotonic_ns, adm.end_ns)
+def _authority(release, held):
+    """Capture scalar authority before acquiring any lock or reading adapter roles."""
+    require(type(release) is grant.Release and type(held) is q.Reservation)
+    adm = held.admission
+    require(type(adm) is q.Admission)
+    keys(vars(held), ("admission", "owner_pid", "digest"))
+    keys(vars(adm), ("boot", "evidence_sha256", "wall_ns", "monotonic_ns", "end_ns"))
+    return (release.main, release.digest, release.document, release.reserved_end_ns,
+            held.digest, held.owner_pid, adm.boot, adm.evidence_sha256,
+            adm.wall_ns, adm.monotonic_ns, adm.end_ns)
 
-    original = values()
+
+def _bound_call(tx, release, held, original, pid):
+    """Check the entry actor and authority inside each transaction gate."""
+    def unchanged():
+        exact(os.getpid(), pid)
+        exact(_authority(release, held), original)
+
+    unchanged()
     tx.snapshot(original)
 
     def call(action, *args):
         def checked():
-            exact(values(), original)
+            unchanged()
             result = action(*args)
-            exact(values(), original)
+            unchanged()
             return result
 
-        return tx.call(checked)
+        result = tx.call(checked)
+        unchanged()
+        return result
 
     return call
+
+
+def _roles(call, install, *names):
+    """Resolve each required role under its own gate, before using any of them."""
+    roles = []
+    for name in names:
+        role = call(getattr, install, name)
+        require(callable(role))
+        roles.append(role)
+    return roles
 
 
 def dispatch_once(release, held, preflight_sha256, install):
@@ -256,19 +295,18 @@ def dispatch_once(release, held, preflight_sha256, install):
         doc = admission(release, held)
         require(doc is not None)
         evaluation = _evaluation(release, held, preflight_sha256)
-        original = (asdict(release), asdict(held))
+        original = _authority(release, held)
         root = Path(doc["paths"]["custody"])
         with q.open_tx(root, expected_release=release.digest,
                        expected_commitment=doc["opening_sha256"], expected_uid=doc["uid"]) as tx:
             state = tx.state
             _enrollment(state, doc, release, held)
             require(state.stage == "reserve" and os.getpid() == held.owner_pid)
-            call = _bound_call(tx, release, held)
-            evaluate, confirm, send = install.evaluate, install.confirm, install.send
-            require(all(map(callable, (evaluate, confirm, send))))
+            call = _bound_call(tx, release, held, original, held.owner_pid)
+            evaluate, confirm, send = _roles(call, install, "evaluate", "confirm", "send")
 
             def unchanged():
-                exact((asdict(release), asdict(held)), original)
+                exact(_authority(release, held), original)
                 require(admission(release, held) == doc)
 
             unchanged()

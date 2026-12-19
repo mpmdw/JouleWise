@@ -194,3 +194,36 @@ For all legs using the fallback phase reference, require exactly one common
 first observed epoch over the whole span. Keep per-leg period, seeded phase
 and recomputed target checks. A projected map need not have that epoch.
 The first-record source is shared by the pinned runner.
+
+### Coherence cases for the v2 review
+
+Check the same producer at every entry. The nonzero release and reservation
+digests must differ wherever both exist. Admission has no reservation yet.
+Require a consistent canonical upper or lower boot UUID spelling for each
+source, preserving the census requirement for lowercase. Item 810 must
+remain issued through the reserved end. Reject overlapping role paths and
+mount aliases under conservative NFD and case folding. This is only an
+early refusal. It cannot establish physical filesystem identity.
+
+Use ordinary physical domains for the collector fields when present.
+A share or battery percentage is in [0, 100]. A page size or logical CPU
+count is positive. A fallback share must be reproducible from the recorded
+free pages and page size and some positive unsigned 64-bit memory size by
+the collector's exact floating-point expression. A direct share comes from
+a different call. Do not infer it from the page counts. Check uptime against
+the collector's clamped difference over its own preflight step. None of
+these checks imposes a new performance threshold.
+
+After receipt authentication and before the smoke predicate, require its
+monotonic start strictly after the reservation began and end no later than
+the verified finish. Each benchmark duration must contain the interval
+from just before the prefill start stamp through just after the decode end
+stamp on the same monotonic clock. The shared fallback origin, even if
+only a late leg uses it, must fall in the first leg between its start and
+prefill. The first successful parse is stored even when the projected map
+is available. Use no additional raw stream or outcome access.
+
+The long-step cooperative-poll check is conservative. A step includes
+startup and teardown, both outside the child's polling loop. A missing
+required poll refuses, even when this could be explained by overhead.
+Retain independent exclusion evidence. Do not insert new polls.

@@ -81,7 +81,7 @@ def _entry(release, held):
     end = (admission.end_ns, admission.monotonic_ns + admission.end_ns - admission.wall_ns)
     _positive(end[1])
     root = Path(doc["paths"]["custody"])
-    return doc, pid, end, root
+    return doc, pid, end, root, owner._authority(release, held)
 
 
 def _observe(tx, call, action, *args, raw=False):
@@ -187,7 +187,7 @@ def _handoff(doc, release, held, state, stop, e):
     exact(transfer["scope"]["sampler_sha256"], sampler)
     exact(term["sampler_sha256"], sampler)
     exact(witness["sampler_sha256"], sampler)
-    exact(witness["close_at"], stop["at"][0] / NS)
+    require(Fraction(str(terminal.real(witness["close_at"]))) * NS == stop["at"][0])
     exact(witness["wrapper_exit"], stop["wrapper"]["exit_rc"])
     exact(witness["runner_exit"], stop["runner_exit"])
     exact(witness["meter_argv"], [ctx["python"], "-B", ctx["repo"] + "/scripts/km003c_monitor.py",
@@ -237,14 +237,38 @@ def _operational(doc, release, held, state, stop, recovery, e, reader):
 
 
 def _known_pair(mapping, pid_key, birth_key):
-    if type(mapping) is dict:
-        pid, birth = mapping.get(pid_key), mapping.get(birth_key)
-        if type(pid) is int and 1 < pid < 2**31 and type(birth) is int and 0 < birth < 2**63:
-            return (pid, birth)
-    return None
+    """A typed PID stays known when its birth is not. None stands for an unknown birth."""
+    if type(mapping) is not dict:
+        return None
+    pid, birth = mapping.get(pid_key), mapping.get(birth_key)
+    if type(pid) is not int or not 1 < pid < 2**31:
+        return None
+    return (pid, birth if type(birth) is int and 0 < birth < 2**63 else None)
+
+
+def _child(mapping, key):
+    return mapping.get(key) if type(mapping) is dict else None
+
+
+def _durable_sources(state):
+    """Commitments and explicit digests available even without a clean handoff."""
+    seen = {state.release, state.commitment, state.held.digest, state.held.admission.evidence_sha256,
+            *state.digests.values()}
+    if "evaluate" in state.stages:
+        seen.add(state.payloads["evaluate"]["preflight_sha256"])
+    return seen
+
+
+def _setup_sources(evidence):
+    # Quarantined evidence can still reveal a reused safety record.
+    proof = _child(evidence, "dispatch_evidence")
+    data, final = _child(proof, "data"), _child(proof, "final")
+    return {value for value in (_child(data, "source_sha256"), _child(final, "source_sha256"),
+                                 _child(data, "preflight_sha256")) if type(value) is str}
 
 
 def _collect_identities(stop, release_pid, release_birth, evidence=None):
+    """Every earlier incarnation named by stop, launch, transfer, setup or confirmation."""
     excluded = set()
     scope = stop["scope"]
     excluded.add((scope["owner_pid"], scope["owner_birth_us"]))
@@ -252,28 +276,20 @@ def _collect_identities(stop, release_pid, release_birth, evidence=None):
         excluded.add((stop["wrapper"]["pid"], stop["wrapper"]["birth_us"]))
     if (scope["closer_pid"], scope["closer_birth_us"]) != (release_pid, release_birth):
         excluded.add((scope["closer_pid"], scope["closer_birth_us"]))
-    if type(evidence) is dict:
-        for pair in (
-            _known_pair(evidence.get("launch_ctx"), "owner_pid", "owner_birth_us"),
-            _known_pair(evidence.get("transfer"), "wrapper_pid", "wrapper_birth_us"),
-        ):
-            if pair is not None:
-                excluded.add(pair)
-        transfer = evidence.get("transfer")
-        if type(transfer) is dict:
-            pair = _known_pair(transfer.get("scope"), "owner_pid", "owner_birth_us")
-            if pair is not None:
-                excluded.add(pair)
-        dispatch_evidence = evidence.get("dispatch_evidence")
-        if type(dispatch_evidence) is dict:
-            data = dispatch_evidence.get("data")
-            if type(data) is dict:
-                for pair in (
-                    _known_pair(data.get("scope"), "owner_pid", "owner_birth_us"),
-                    _known_pair(data.get("ctx"), "owner_pid", "owner_birth_us"),
-                ):
-                    if pair is not None:
-                        excluded.add(pair)
+    # The evidence may be the unprojected source. Read only plain shapes and never raise.
+    transfer = _child(evidence, "transfer")
+    proof = _child(evidence, "dispatch_evidence")
+    data, final = _child(proof, "data"), _child(proof, "final")
+    chain = _child(_child(final, "census_ctx"), "chain")
+    head = chain[0] if type(chain) in (list, tuple) and chain else None
+    if type(head) in (list, tuple):
+        head = dict(enumerate(head[:2]))
+    pairs = [_known_pair(transfer, "wrapper_pid", "wrapper_birth_us"), _known_pair(head, 0, 1)]
+    for record in (_child(evidence, "launch_ctx"), _child(transfer, "scope"), _child(data, "scope"),
+                   _child(data, "ctx"), _child(_child(data, "preparation"), "scope"),
+                   _child(final, "scope")):
+        pairs.append(_known_pair(record, "owner_pid", "owner_birth_us"))
+    excluded.update(pair for pair in pairs if pair is not None)
     return excluded
 
 
@@ -299,10 +315,12 @@ def _finish(stop, recovery, candidate, finish, end, release_pid, excluded):
                                  session=expected_scope["session"], stage="close"))
     exact(policy["chain"][0], [release_pid, release_birth])
     require(census.clean(policy, seen) is True)
-    # A later process may reuse a PID. Known prior incarnations must be gone.
-    live = {(row[0], row[1]) for row in seen["table"]}
-    for actor in excluded:
-        require(actor not in live)
+    # A later process may reuse a PID. Only a strictly later birth proves a different
+    # process. An earlier, equal or missing birth leaves liveness uncertain.
+    for row in seen["table"]:
+        for pid, birth in excluded:
+            if row[0] == pid:
+                require(birth is not None and row[1] > birth)
     require(recovery["at"][1] < policy["bounds_ns"][0] <= policy["bounds_ns"][1] <= tick)
     return "RECOVERED" if prior else candidate["status"]
 
@@ -310,20 +328,24 @@ def _finish(stop, recovery, candidate, finish, end, release_pid, excluded):
 def recover_once(release, held, install) -> str:
     """Validate stop, commit recover intent, and execute recovery at most once."""
     try:
-        doc, pid, _, root = _entry(release, held)
+        doc, pid, _, root, original = _entry(release, held)
         with interlock.open_tx(root, expected_release=release.digest,
                                expected_commitment=doc["opening_sha256"],
                                expected_uid=doc["uid"]) as tx:
             state = tx.state
             owner._enrollment(state, doc, release, held)
-            call = owner._bound_call(tx, release, held)
+            call = owner._bound_call(tx, release, held, original, pid)
+            used = _durable_sources(state)
             require(state.stage in ("reserve", "evaluate", "dispatch"))
             dispatched = "dispatch" in state.stages
-            stop = _observe(tx, call, install.stop, held)
+            stop_fn, recover_fn = owner._roles(call, install, "stop", "recover")
+            stop = _observe(tx, call, stop_fn, held)
             _stop(doc, release, held, pid, stop, dispatched=dispatched)
+            used.add(owner._source(stop["source_sha256"], *used))
             proof = terminal._canonical(stop)
             tx.spend("recover", dict(verifier_pid=pid, terminal_sha256=proof, stop_kind=stop["kind"]))
-            recovery = _observe(tx, call, install.recover, held, proof)
+            recovery = _observe(tx, call, recover_fn, held, proof)
+            owner._source(recovery["source_sha256"], *used)
             _recovered(doc, held.admission, stop, proof, recovery)
             tx.gate()
         return "RECOVERY_RECORDED"
@@ -334,26 +356,31 @@ def recover_once(release, held, install) -> str:
 def resolve(release, held, install) -> str:
     """Read-only release from an already-committed recover stage."""
     try:
-        doc, pid, end, root = _entry(release, held)
+        doc, pid, end, root, original = _entry(release, held)
         status = "HOLD"
         with interlock.open_tx(root, expected_release=release.digest,
                                expected_commitment=doc["opening_sha256"],
                                expected_uid=doc["uid"]) as tx:
             state = tx.state
             owner._enrollment(state, doc, release, held)
-            call = owner._bound_call(tx, release, held)
+            call = owner._bound_call(tx, release, held, original, pid)
+            used = _durable_sources(state)
             require(state.stage == "recover")
             rec = state.payloads["recover"]
             verifier_pid = _pid(rec["verifier_pid"])
             require(verifier_pid != held.owner_pid)
             dispatched = "dispatch" in state.stages
-            stop = _observe(tx, call, install.stop, held)
+            stop_fn, record_fn, finish_fn, opening_fn = owner._roles(
+                call, install, "stop", "recorded_recovery", "finish", "opening")
+            stop = _observe(tx, call, stop_fn, held)
             _stop(doc, release, held, verifier_pid, stop, dispatched=dispatched)
+            used.add(owner._source(stop["source_sha256"], *used))
             proof = terminal._canonical(stop)
             require(proof == rec["terminal_sha256"] and stop["kind"] == rec["stop_kind"])
             stop_arg = deepcopy(stop)
             tx.snapshot(stop_arg)
-            recovery = _observe(tx, call, install.recorded_recovery, held, stop_arg)
+            recovery = _observe(tx, call, record_fn, held, stop_arg)
+            used.add(owner._source(recovery["source_sha256"], *used))
             _recovered(doc, held.admission, stop, proof, recovery)
 
             # A proved stop and recorded restoration survive pure operational defects.
@@ -361,14 +388,18 @@ def resolve(release, held, install) -> str:
             archive = receipt = checked_at = None
             raw_evidence = evidence = None
             if dispatched and _eligible(stop, recovery, end):
+                evidence_fn, read_fn = owner._roles(call, install, "evidence", "read")
+                raw_evidence = call(evidence_fn, held)
+                tx.snapshot(raw_evidence)
+                setup_sources = _setup_sources(raw_evidence)
+                require(setup_sources.isdisjoint((stop["source_sha256"], recovery["source_sha256"])))
+                used.update(setup_sources)
                 try:
-                    source = call(install.evidence, held)
-                    tx.snapshot(source)
-                    raw_evidence = source
-                    evidence = _snapshot(source, raw=True)
+                    evidence = _snapshot(raw_evidence, raw=True)
+                    used.add(owner._source(evidence["archive_sha256"], *used))
 
                     def read(name):
-                        raw = call(install.read, name)
+                        raw = call(read_fn, name)
                         require(type(raw) is bytes)
                         return raw
 
@@ -387,7 +418,8 @@ def resolve(release, held, install) -> str:
                              archive_sha256=archive, receipt_sha256=receipt)
             sent = candidate.copy()
             tx.snapshot(sent)
-            finish = _observe(tx, call, install.finish, held, sent)
+            finish = _observe(tx, call, finish_fn, held, sent)
+            owner._source(finish["source_sha256"], *used)
             release_birth = _positive(finish["scope"]["closer_birth_us"])
             excluded = _collect_identities(
                 stop, pid, release_birth, evidence if evidence is not None else raw_evidence,
@@ -396,7 +428,7 @@ def resolve(release, held, install) -> str:
             if archive is not None:
                 require(checked_at * NS <= finish["at"][0])
             seal = terminal._canonical(dict(candidate=candidate, finish=finish, status=status))
-            opening = call(install.opening, held, seal)
+            opening = call(opening_fn, held, seal)
             require(type(opening) is bytes and len(opening) == 32)
             require(terminal._sha(opening) == doc["opening_sha256"])
             clearance = interlock.Clearance(
