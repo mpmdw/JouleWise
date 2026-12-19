@@ -6,6 +6,7 @@ obligations. The supplied smoke adapter alone owns the pinned CLI invocation.
 
 from __future__ import annotations
 
+from fractions import Fraction
 import math
 import random
 
@@ -29,6 +30,17 @@ def _members(leg):
 
 FILES = (terminal.RECEIPT, ROWS, CHECKS, *(key for leg in terminal.LEGS for key in _members(leg)))
 NS = 10**9
+PRE_STAGES = ("validate", "prepare", "idle_baseline", "warmup")
+POST_STAGES = ("idle_drift_sentinel", "cleanup", "reduce")
+ALLOWED_STAGES = frozenset((*PRE_STAGES, "measured_run", *POST_STAGES))
+
+
+def _half_ulp(value):
+    return Fraction(math.ulp(value)) / 2
+
+
+def _ns_ulp(ticks):
+    return Fraction(math.ulp(float(ticks))) / (2 * NS)
 
 
 def _clock_pair(pair):
@@ -171,26 +183,81 @@ def _ordering(timing, arm, step):
     return order
 
 
-def _durations(timing, wall):
+def _durations(timing, step, wall):
     phases = timing["slot_phase_wall_s"]
     keys(phases, ("setup", "cooldown", "benchmark", "export"))
     require(all(real(value) >= 0 for value in phases.values()))
+    # Retain the outer attempt limit, independently of monotonic containment.
     require(0 < phases["benchmark"] and sum(phases.values()) <= wall)
-    # The frozen producer brackets run_benchmark with two monotonic stamps.
-    points = timing["timing"]
-    require(points["decode_end"]["monotonic_after_s"]
-            - points["prefill_start"]["monotonic_before_s"] <= phases["benchmark"])
+    # slot_phase_wall_s, step monotonic_ns, timing monotonic_*_s, and start_phase
+    # wait/overshoot share the same monotonic clock domain. step monotonic_ns is
+    # floor-truncated via int(clock.monotonic() * 1e9).
+    points, stamps = timing["timing"], timing["stamps"]
+    s0, s1 = step["started"]["monotonic_ns"], step["ended"]["monotonic_ns"]
+    pre_before = points["prefill_start"]["monotonic_before_s"]
+    pre_after = points["prefill_start"]["monotonic_after_s"]
+    dec_after = points["decode_end"]["monotonic_after_s"]
+    eps_s0, eps_s1 = _ns_ulp(s0), _ns_ulp(s1)
+    # M1: total slot phases fit inside the monotonic step span.
+    require(sum(Fraction(v) for v in phases.values())
+            <= Fraction(s1 - s0 + 1, NS) + eps_s0 + eps_s1
+            + sum(_half_ulp(v) for v in phases.values()))
+    # M2a: setup + cooldown finish before prefill_start.monotonic_before_s.
+    setup, cooldown = phases["setup"], phases["cooldown"]
+    pre_sum = Fraction(setup) + Fraction(cooldown)
+    pre_err = eps_s0 + _half_ulp(setup) + _half_ulp(cooldown)
+    require(pre_sum <= Fraction(pre_before) - Fraction(s0, NS) + pre_err)
+    # M2b: setup + cooldown + start_phase monotonic wait + overshoot fit before prefill_start.monotonic_after_s.
+    wait_s = timing["start_target_epoch_s"] - stamps["quiet_start_s"]
+    require(wait_s >= 0)
+    overshoot_ms = timing["phase_wait_overshoot_ms"]
+    # sleep_until rechecks monotonic time before taking the first stamp.
+    # Thus deadline <= pre_before. Compute in the producer's operation order.
+    require((pre_after - pre_before) * 1000 <= overshoot_ms)
+    wait_err = (_half_ulp(pre_after)
+                + _half_ulp(overshoot_ms / 1000.0 + math.ulp(overshoot_ms) / 1000.0)
+                + Fraction(math.ulp(overshoot_ms)) / 2000)
+    require(pre_sum + Fraction(wait_s) + Fraction(overshoot_ms) / 1000
+            <= Fraction(pre_after) - Fraction(s0, NS) + pre_err + wait_err)
+    # M3: export starts at or after decode_end.monotonic_after_s and ends by step end.
+    export = phases["export"]
+    require(Fraction(export) <= Fraction(s1 + 1, NS) - Fraction(dec_after) + eps_s1 + _half_ulp(export))
+    # M4: the frozen producer brackets run_benchmark with two monotonic stamps.
+    # IEEE-754 subtraction monotonicity makes this exact without extra slack.
+    require(dec_after - pre_before <= phases["benchmark"])
+    # benchmark also encloses the initial quiet stamp and wait. Reuse the
+    # same allowance for rounding the deadline and converting the overshoot.
+    require(Fraction(dec_after) - Fraction(pre_after) + Fraction(wait_s) + Fraction(overshoot_ms) / 1000
+            <= Fraction(phases["benchmark"]) + _half_ulp(phases["benchmark"]) + wait_err)
+    # stage_wall_s and request_phase_wall_s are wall-clock (time.time()) differences
+    # checked strictly within the wall-clock domain against step/stamps/points epoch_s.
     stages = timing["stage_wall_s"]
-    allowed = {"validate", "prepare", "idle_baseline", "warmup", "measured_run",
-               "idle_drift_sentinel", "cleanup", "reduce"}
-    require(type(stages) is dict and stages and stages.keys() <= allowed)
+    require(type(stages) is dict and stages and stages.keys() <= ALLOWED_STAGES)
     require(all(0 <= real(value) <= wall for value in stages.values()))
     request = timing["request_phase_wall_s"]
     require(type(request) is dict and request.keys() <= {"tokenize", "generation_setup", "prefill", "decode"})
     require(all(0 <= real(value) <= wall for value in request.values()))
-    stamps = timing["stamps"]
     for name in ("prefill", "decode"):
         exact(request[name], stamps[name + "_end_s"] - stamps[name + "_start_s"])
+    w0, w1 = step["started"]["epoch_s"], step["ended"]["epoch_s"]
+    wq, wd = stamps["quiet_start_s"], points["decode_end"]["epoch_s"]
+    # W1: sequential stages fit inside the wall-clock step span.
+    require(sum(Fraction(v) for v in stages.values())
+            <= Fraction(w1) - Fraction(w0) + sum(_half_ulp(v) for v in stages.values()))
+    # W2: pre-measured_run stages + tokenize + generation_setup finish before quiet_start_s.
+    pre_wall = [stages[k] for k in PRE_STAGES if k in stages]
+    pre_req = [request[k] for k in ("tokenize", "generation_setup") if k in request]
+    require(sum(Fraction(v) for v in (*pre_wall, *pre_req))
+            <= Fraction(wq) - Fraction(w0) + sum(_half_ulp(v) for v in (*pre_wall, *pre_req)))
+    # W3: post-measured_run stages start after decode_end.epoch_s.
+    post_wall = [stages[k] for k in POST_STAGES if k in stages]
+    require(sum(Fraction(v) for v in post_wall)
+            <= Fraction(w1) - Fraction(wd) + sum(_half_ulp(v) for v in post_wall))
+    # W4: when measured_run is present, it encloses tokenize, generation_setup, and [quiet_start_s, decode_end].
+    if "measured_run" in stages:
+        measured = stages["measured_run"]
+        require(sum(Fraction(v) for v in pre_req) + (Fraction(wd) - Fraction(wq))
+                <= Fraction(measured) + _half_ulp(measured) + sum(_half_ulp(v) for v in pre_req))
 
 
 def _member(index, spec, row, check, step, wall, docs):
@@ -213,7 +280,7 @@ def _member(index, spec, row, check, step, wall, docs):
     require(timing["cooldown"] == cooldown)
     order = _ordering(timing, arm, step)
     fallback, fraction = _phase(timing, timing["stamps"], spec)
-    _durations(timing, wall)
+    _durations(timing, step, wall)
     run_id = f"{terminal.CAMPAIGN}-{leg.lower()}"
     exact(row, dict(schema=SCHEMA, kind="run", span_id="S0", seq=index, run_id=run_id,
                     model=spec["model"], workload=spec["workload"], arm=arm,
