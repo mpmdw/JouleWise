@@ -445,50 +445,56 @@ def reserve_once(release, source):
         return None
 
 
+def _replay_scope(release, held, raw, *, enrollment, state, current):
+    """Return only the original scope after verifying the entire admission."""
+    require(enrollment is not None and state is not None and current is not None)
+    require(type(raw) is bytes and type(state) is bytes and type(current) is bytes)
+    doc, orig_release = _static_grant(release)
+    checked_doc = owner.admission(release, held)
+    require(checked_doc is not None)
+    _exact(checked_doc, doc)
+    _reservation_values(held)
+    adm = held.admission
+    _exact(adm.boot, doc["boot"])
+    _exact(adm.end_ns, orig_release[3])
+    _exact(terminal._sha(raw), adm.evidence_sha256)
+    record = terminal._object(raw.decode("utf-8"))
+    _plain_keys(record, ENVELOPE)
+    require(_canonical(record) == raw)
+    _exact(record["schema"], SCHEMA)
+    a, begin, completed, live = (record["authority"], record["begin"],
+                                 record["completed"], record["local"])
+    _plain_keys(enrollment, ENROLLMENT)
+    expected = _enrollment(doc, orig_release[1], enrollment["prefix_sha256"])
+    _exact(enrollment, expected)
+    b_wall, b_mono = launch._pair(begin)
+    require(b_wall + doc["setup_s"] * NS < doc["allowed_t0"][1] * NS)
+    launch._positive(b_mono + orig_release[3] - b_wall)
+    checked = grant.verify(a, state, current, orig_release[2], b_wall // NS)
+    require(checked is not None)
+    _no_zero_digest(a)
+    _exact(_release_values(checked), orig_release)
+    verified_seconds = {b_wall // NS}
+    _exact(record["remote_sha256"], terminal._sha(_positive_main(orig_release[0])))
+    _check_edge(doc, orig_release, a, state, current, orig_release[2],
+                begin, completed, verified_seconds)
+    _local(doc, orig_release, expected, a, begin, completed, live)
+    _check_edge(doc, orig_release, a, state, current, orig_release[2],
+                begin, live["at"], verified_seconds)
+    _exact(live["at"], [adm.wall_ns, adm.monotonic_ns])
+    _exact(live["actor"][0], held.owner_pid)
+    return dict(attempt=doc["attempt"], uid=doc["uid"], boot=doc["boot"],
+                owner_pid=held.owner_pid, owner_birth_us=live["actor"][1],
+                release_sha256=orig_release[1], reservation_sha256=held.digest,
+                admission_sha256=adm.evidence_sha256, session=live["session"],
+                control_id=live["control_id"])
+
+
 def matches(release, held, raw, scope, *, enrollment=None, state=None, current=None):
     """Reconstruct the required dispatch scope from sealed private admission."""
     try:
-        require(enrollment is not None and state is not None and current is not None)
-        require(type(raw) is bytes and type(state) is bytes and type(current) is bytes)
-        doc, orig_release = _static_grant(release)
-        checked_doc = owner.admission(release, held)
-        require(checked_doc is not None)
-        _exact(checked_doc, doc)
-        _reservation_values(held)
-        adm = held.admission
-        _exact(adm.boot, doc["boot"])
-        _exact(adm.end_ns, orig_release[3])
-        _exact(terminal._sha(raw), adm.evidence_sha256)
-        record = terminal._object(raw.decode("utf-8"))
-        _plain_keys(record, ENVELOPE)
-        require(_canonical(record) == raw)
-        _exact(record["schema"], SCHEMA)
-        a, begin, completed, live = (record["authority"], record["begin"],
-                                     record["completed"], record["local"])
-        _plain_keys(enrollment, ENROLLMENT)
-        expected = _enrollment(doc, orig_release[1], enrollment["prefix_sha256"])
-        _exact(enrollment, expected)
-        b_wall, b_mono = launch._pair(begin)
-        require(b_wall + doc["setup_s"] * NS < doc["allowed_t0"][1] * NS)
-        launch._positive(b_mono + orig_release[3] - b_wall)
-        checked = grant.verify(a, state, current, orig_release[2], b_wall // NS)
-        require(checked is not None)
-        _no_zero_digest(a)
-        _exact(_release_values(checked), orig_release)
-        verified_seconds = {b_wall // NS}
-        _exact(record["remote_sha256"], terminal._sha(_positive_main(orig_release[0])))
-        _check_edge(doc, orig_release, a, state, current, orig_release[2],
-                    begin, completed, verified_seconds)
-        _local(doc, orig_release, expected, a, begin, completed, live)
-        _check_edge(doc, orig_release, a, state, current, orig_release[2],
-                    begin, live["at"], verified_seconds)
-        _exact(live["at"], [adm.wall_ns, adm.monotonic_ns])
-        _exact(live["actor"][0], held.owner_pid)
-        _exact(scope, dict(attempt=doc["attempt"], uid=doc["uid"], boot=doc["boot"],
-                           owner_pid=held.owner_pid, owner_birth_us=live["actor"][1],
-                           release_sha256=orig_release[1], reservation_sha256=held.digest,
-                           admission_sha256=adm.evidence_sha256, session=live["session"],
-                           control_id=live["control_id"]))
+        expected = _replay_scope(release, held, raw, enrollment=enrollment, state=state, current=current)
+        _exact(scope, expected)
         return True
     except (Exception, SystemExit):
         return False
