@@ -1,0 +1,575 @@
+"""T17 S0 operational evidence reducer. No host, launch or recovery authority.
+
+The trusted caller authenticates the release, independent witness and stable
+files. Never build a context by trusting flags from the measured process.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import math
+from pathlib import PurePosixPath
+import random
+import re
+from uuid import UUID
+
+
+PIN = "f5cc50b711504dab290e6336ba6ef36654a10c86"
+KIT = "54c351620f8148c860550d5cbb6e702ca749ef69d9a6e8ef25ad2d38ad4a0bd1"
+SCHEDULE = "39feed208fecee6aa34604bb03bce2df8b5cf8786210f2aa9d49b0d73a365b49"
+POLICY = "ba0f7b7f1538fe87f6281362efbba4b05f7dff74b4bfd78e84c98b9e8859bc60"
+SEED = "n1-edge-v1/2026-12-04"
+CAMPAIGN = "n1-edge-smoke"
+ATTEMPT = "T17-S0-a1"
+ROOT_NAME = "t17-edge-exploratory-v1"
+LEGS = tuple(f"L{i:03d}" for i in range(1, 13))
+RECEIPT = "runner_receipt.json"
+PLAN = "span_plan.json"
+STAGES = "chain-stages.jsonl"
+ENV = "n1-environment-preflight.json"
+AGENTS = "censuses.jsonl"
+VOLUMES = "volume_censuses.jsonl"
+METER = "meter_supervision.jsonl"
+STREAM = "hazards/meter/stream-001.jsonl"
+METER_FILES = ("meter.stdout.log", "meter.stderr.log", STREAM)
+FILES = (RECEIPT, PLAN, STAGES, ENV, AGENTS, VOLUMES, METER)
+BINDINGS = ("attempt", "boot", "release_sha256", "reservation_sha256")
+COMMON = (*BINDINGS, "t0", "armed_at", "receipt_mtime", "checked_at", "output",
+          "pin", "kit_sha256", "schedule_sha256", "sha256")
+# This packet's entire eligibility interval is in Pacific standard time.
+PST = timezone(timedelta(hours=-8))
+FIRST = datetime(2026, 12, 17, tzinfo=PST).timestamp()
+EXPIRES = datetime(2026, 12, 24, 11, tzinfo=PST).timestamp()
+
+
+def require(condition):
+    if not condition:
+        raise ValueError
+
+
+def keys(value, names):
+    require(type(value) is dict and value.keys() == set(names))
+
+
+def exact(actual, expected):
+    """JSON equality with no Python numeric or truth-value coercion."""
+    require(type(actual) is type(expected))
+    if type(expected) is dict:
+        keys(actual, expected)
+        for key, value in expected.items():
+            exact(actual[key], value)
+    elif type(expected) in (list, tuple):
+        for left, right in zip(actual, expected, strict=True):
+            exact(left, right)
+    else:
+        require(actual == expected)
+
+
+def integer(value):
+    require(type(value) is int and value >= 0)
+    return value
+
+
+def real(value):
+    require(type(value) is float and math.isfinite(value))
+    return value
+
+
+def digest(value):
+    require(type(value) is str and re.fullmatch("[0-9a-f]{64}", value))
+    return value
+
+
+def absolute(value):
+    require(type(value) is str and value.startswith("/") and not value.startswith("//"))
+    require(value.isprintable() and "\\" not in value)
+    path = PurePosixPath(value)
+    require(path.as_posix() == value and ".." not in path.parts and path.name)
+    return path
+
+
+def _sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _unique(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs))
+    return result
+
+
+def _valid_tree(value):
+    """Reject non-JSON context objects, invalid Unicode and overflowed exponents."""
+    if type(value) is dict:
+        for key, child in value.items():
+            require(type(key) is str)
+            key.encode("utf-8")
+            _valid_tree(child)
+    elif type(value) is list:
+        for child in value:
+            _valid_tree(child)
+    elif type(value) is str:
+        value.encode("utf-8")
+    elif type(value) is float:
+        real(value)
+    else:
+        require(value is None or type(value) in (bool, int))
+
+
+def _object(text):
+    value = json.loads(text, object_pairs_hook=_unique)
+    require(type(value) is dict)
+    _valid_tree(value)
+    return value
+
+
+def records(ctx, read, names):
+    # Authenticate the entire bounded inventory before parsing any record.
+    initial = deepcopy(ctx)
+    sealed = {}
+    for name in names:
+        raw = read(name)
+        require(type(raw) is bytes and _sha(raw) == initial["sha256"][name])
+        sealed[name] = raw
+    exact(ctx, initial)
+    docs = {}
+    for name, raw in sealed.items():
+        text = raw.decode("utf-8")
+        if name.endswith(".jsonl"):
+            require(text.endswith("\n") and "\r" not in text)
+            docs[name] = [_object(line) for line in text[:-1].split("\n")]
+        else:
+            docs[name] = _object(text)
+    return docs
+
+
+def _legal_plan(epoch):
+    # Pinned 02:00 batch minus 600 s quiet lead and 10,970 s span.
+    # No launch in the 55 minutes before the 11:45 soak blackout.
+    second = (epoch - FIRST) % 86400
+    return (2 * 3600 + 35 * 60 <= second <= 10 * 3600 + 50 * 60
+            or 13 * 3600 + 15 * 60 <= second <= 86400 + 110 * 60 - 10970)
+
+
+def context(ctx, extra, names):
+    _valid_tree(ctx)
+    keys(ctx, (*COMMON, *extra))
+    keys(ctx["sha256"], names)
+    for value in ctx["sha256"].values():
+        digest(value)
+    require(ctx["attempt"] == ATTEMPT and ctx["pin"] == PIN
+            and ctx["kit_sha256"] == KIT and ctx["schedule_sha256"] == SCHEDULE)
+    boot = UUID(ctx["boot"])
+    require(boot.int != 0 and str(boot) == ctx["boot"].lower())
+    digest(ctx["release_sha256"])
+    digest(ctx["reservation_sha256"])
+    out = absolute(ctx["output"])
+    require(out.name == ATTEMPT and out.parent.name == ROOT_NAME)
+    t0, arm, mtime, checked = (integer(ctx[k]) for k in ("t0", "armed_at", "receipt_mtime", "checked_at"))
+    require(FIRST <= t0 <= arm < EXPIRES and arm - t0 <= 600 and arm < mtime < checked)
+    require(_legal_plan(t0) and _legal_plan(arm + 600))
+
+
+def schedule():
+    """Reproduce the public S0 shuffle and verify its registered byte digest."""
+    rows = []
+    for block, (model, workload) in enumerate((("qwen3-1p7b", "P2048"), ("qwen3-8b", "D42"))):
+        phases = (0.0, 0.25, 0.5, 0.75)[block::2]
+        draws = [(a, p) for a in ("native", "sync0", "sync1000") for p in phases]
+        random.Random(int(_sha(f"{SEED}/S0/{block}".encode())[:16], 16)).shuffle(draws)
+        for arm, phase in draws:
+            seed = int(_sha(f"n1-edge-v1/{SEED}/0/{block}/0/{arm}/{phase}".encode())[:15], 16)
+            rows.append(dict(schema="joulewise.cadence_leg_spec.n1.v1", campaign_id=CAMPAIGN,
+                             leg_id=LEGS[len(rows)], model=model, workload=workload, arm=arm,
+                             seed=seed, phase_cmd=phase, gap_ms=1000 if arm == "sync1000" else 0,
+                             block=block + 1, round=1, start_band="q0"))
+    doc = dict(schema="joulewise.n1_edge_schedule.v1", master_seed=SEED, span=0, legs=rows)
+    require(_sha((json.dumps(doc, sort_keys=True, indent=2) + "\n").encode()) == SCHEDULE)
+    return rows
+
+
+def _witness(ctx):
+    w = ctx["witness"]
+    bound = {key: ctx[key] for key in BINDINGS}
+    close = real(w["close_at"])
+    require(ctx["receipt_mtime"] <= close <= ctx["checked_at"])
+    hashes = w["feed_digests"]
+    keys(hashes, METER_FILES)
+    for value in hashes.values():
+        digest(value)
+    argv = w["meter_argv"]
+    python, _, script, _, _ = argv
+    require(absolute(python).name == "python")
+    require(absolute(script).parts[-2:] == ("scripts", "km003c_monitor.py"))
+    exact(w, dict(bound, close_at=close, model="Mac15,9", product="26.7.4", build="25G429",
+                  wrapper_exit=0, runner_exit=0, ac_powermode=0, frequency_word=0,
+                  service_gone=True, fence_gone=True, spotlight_restored=True, groups_empty=True,
+                  no_power_debt=True, boot_stable=True, clocks_ok=True, handoff_ok=True,
+                  full_process_exclusion=True, off_policy=True, soak_verified=True, feed_digests=hashes,
+                  meter_argv=[python, "-B", script, "--out", ctx["output"] + "/" + STREAM]))
+
+
+def _plan(start, specs):
+    return dict(schema="joulewise.cadence_span_plan.v1", runner_kind="n1-edge-v1",
+                campaign_id=CAMPAIGN, t0_epoch_s=start, deadline_epoch_s=start + 9510,
+                worst_case_s=9510, expected_s=5550, soak_s=1950, fixed_overhead_s=1200,
+                leg_cap_s=530, redo_quota=0, blackout_clear=True, batch_windows=["02:00-02:35"],
+                time_model=dict(request_budget_s=200, cooldown_cap_s=300),
+                legs=[dict(spec, budget_s=200) for spec in specs])
+
+
+def _stamp(value):
+    keys(value, ("epoch_s", "monotonic_ns"))
+    return real(value["epoch_s"]), integer(value["monotonic_ns"])
+
+
+def _stages():
+    for name in ("deadline", "frozen", "night_agents", "ac_power", "condition13", "start-agents",
+                 "start-meter", "start-volumes", "read_power", "display", "dwell",
+                 "environment_preflight", "plan", "before-soak-volumes"):
+        yield name, "host", None
+    yield "soak", "soak", 1950.0
+    for leg in LEGS:
+        yield f"before-{leg}-volumes", "host", None
+        yield f"{leg}.a1", "leg", 530
+    for name in ("restore", "stop-volumes", "stop-meter", "stop-agents", "close-volumes"):
+        yield name, "close", None
+
+
+def _steps(receipt, journal):
+    previous, tick = _stamp(receipt["started"])
+    indexed = {}
+    if journal is not None:
+        require(len(journal) == 88)
+    require(type(receipt["steps"]) is list)
+    for i, ((name, kind, cap), step) in enumerate(zip(_stages(), receipt["steps"], strict=True)):
+        keys(step, ("name", "started", "ended", "rc", "result"))
+        require(step["name"] == name and type(step["result"]) is dict)
+        exact(step["rc"], 0)
+        start, before = _stamp(step["started"])
+        end, after = _stamp(step["ended"])
+        require(previous <= start <= end and tick <= before <= after)
+        if kind != "close":
+            require(end <= receipt["deadline"] - 370)
+        if cap:
+            require(start + cap <= receipt["deadline"] - 370)
+        if journal is not None:
+            begin, finish = journal[2 * i:2 * i + 2]
+            opened = real(begin["started_epoch_s"])
+            closed = real(finish["ended_epoch_s"])
+            require(start <= opened <= end <= closed)
+            shared = dict(stage_id=name, kind=kind, cap_s=cap, started_epoch_s=opened)
+            exact(begin, dict(shared, event="start", ended_epoch_s=None, rc=None))
+            exact(finish, dict(shared, event="end", ended_epoch_s=closed, rc=0))
+            previous = closed
+        else:
+            previous = end
+        tick = after
+        indexed[name] = step
+    last, final_tick = _stamp(receipt["ended"])
+    require(previous <= last and tick <= final_tick)
+    return indexed
+
+
+def _legs(receipt, specs, steps, journal):
+    require(type(receipt["legs"]) is list)
+    for i, (leg, spec) in enumerate(zip(receipt["legs"], specs, strict=True)):
+        name = spec["leg_id"]
+        step = steps[name + ".a1"]
+        exact(step["result"], {"leg_status": "complete"})
+        attempt, = leg["attempts"]
+        start = real(attempt["started_epoch_s"])
+        end = real(attempt["ended_epoch_s"])
+        finish = real(leg["summary"]["ended_epoch_s"])
+        preceding = steps[f"before-{name}-volumes"]["ended"]["epoch_s"]
+        following = "restore" if i == 11 else f"before-{LEGS[i+1]}-volumes"
+        require(preceding <= start <= step["started"]["epoch_s"] <= step["ended"]["epoch_s"]
+                <= end <= finish <= steps[following]["started"]["epoch_s"])
+        if journal is not None:
+            # After the volume stage journal is closed and before the leg stage opens.
+            index = 2 * (16 + 2 * i)
+            require(journal[index - 1]["ended_epoch_s"] <= start)
+            require(journal[index + 1]["ended_epoch_s"] <= end)
+        require(0 < end - start <= 530)
+        require(0 < step["ended"]["monotonic_ns"] - step["started"]["monotonic_ns"] <= 530 * 10**9)
+        expected = dict(attempt=1, started_epoch_s=start, ended_epoch_s=end, wall_s=end - start,
+                        os_batch_wait_s=0.0, contaminated=False, redo_reason=None, redone=False,
+                        os_load=dict(seconds=None, max_busy_cores=None, max_gap_s=None),
+                        leg_status="complete", output_dir=f"legs/{name}/runtime")
+        summary = dict(leg_id=name, seed=spec["seed"], start_band="q0", band_reached=False,
+                       g0_s=None, g0_outcome=None, wall_s=end - start, budget_s=200, attempts=1,
+                       contaminated_redos=0, redo_reasons=[], os_level_max=None, pm_nominal=None,
+                       started_epoch_s=start, ended_epoch_s=finish, admitted=True)
+        exact(leg, dict(leg_id=name, attempts=[expected], summary=summary, budget_s=200))
+
+
+def receipt_steps(ctx, receipt, specs, journal=None):
+    """Recheck the shared receipt and per-leg slot evidence in either phase."""
+    start, _ = _stamp(receipt["started"])
+    end, _ = _stamp(receipt["ended"])
+    deadline = float(ctx["t0"] + 10970)
+    require(ctx["armed_at"] <= start < EXPIRES and _legal_plan(start))
+    require(start <= end < ctx["receipt_mtime"] + 1 and end < deadline - 190)
+    fixed = dict(schema="joulewise.cadence_span_receipt.v1", runner_kind="n1-edge-v1", mock=False,
+                 deadline=deadline, work_reserve_s=370, rc=0, roster=list(LEGS),
+                 kit=dict(campaign_id=CAMPAIGN, sha256=KIT, frozen_commit=PIN), brackets=False,
+                 e3_status="not_estimable", legs_finished=12, legs_planned=12, load_redos_used=0,
+                 batch_windows=["02:00-02:35"], soak_reference=ctx["output"] + "/soak/soak_reference.json",
+                 span_result=dict(chain_exit_code=0, chain_outcome="COMPLETE", fault=False,
+                                  outcome="MEASURED_OK", verdict="12/12 legs run"))
+    keys(receipt, (*fixed, "started", "ended", "steps", "legs", "feeds", "meter"))
+    exact({k: receipt[k] for k in fixed}, fixed)
+    steps = _steps(receipt, journal)
+    _legs(receipt, specs, steps, journal)
+    _host(receipt, steps, _plan(start, specs))
+    _feed_receipts(receipt, steps)
+    meter = receipt["meter"]
+    polls, elapsed = integer(meter["polls"]), real(meter["elapsed_s"])
+    require(polls > 0 and 0 < elapsed <= end - start)
+    exact(meter, dict(present=True, proven_stopped=True, polls=polls,
+                      elapsed_s=elapsed, bad_polls=0, usb_errors=0))
+    return steps
+
+
+def _canonical(value, *, ascii_only=False):
+    return _sha(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=ascii_only, allow_nan=False).encode("utf-8"))
+
+
+def _within(step, epoch, tick=None):
+    require(step["started"]["epoch_s"] <= epoch <= step["ended"]["epoch_s"])
+    if tick is not None:
+        require(step["started"]["monotonic_ns"] <= tick <= step["ended"]["monotonic_ns"])
+
+
+def _environment(doc, step, sealed):
+    # The preflight file escapes non-ASCII, but its two inner hashes do not.
+    require(_canonical(doc, ascii_only=True) == sealed)
+    captured = doc["captured_at"]
+    recorded = datetime.fromisoformat(captured)
+    require(captured.endswith("Z") and recorded.isoformat().replace("+00:00", "Z") == captured)
+    _within(step, recorded.timestamp())
+    snapshot = doc["snapshot"]
+    keys(snapshot, ("power_source battery_percent battery_state low_power_mode display_sleep_prevented "
+                    "display_power_state screensaver_engaged screensaver_module screensaver_delay_s "
+                    "hid_idle_s thermal_pressure thermal_probe_reason memory_free_percent "
+                    "memory_pressure_percent memory display power uptime_s boot_time_s clock_sync "
+                    "python_packages load_average_1m load_average_5m load_average_15m product_name "
+                    "product_version build_version hw_model logical_cpu_count cpu_brand errors").split())
+    power = snapshot["power"]
+    keys(power, ("external_connected", "adapter_watts", "adapter_description", "is_charging", "fully_charged"))
+    expected = (
+        ("power_source_not_ac", "power_source", "AC Power"),
+        ("external_power_not_connected", "power.external_connected", True),
+        ("low_power_mode_enabled", "low_power_mode", False),
+        ("display_not_all_asleep", "display_power_state", "all_asleep"),
+        ("screensaver_engaged", "screensaver_engaged", False),
+        ("thermal_not_nominal", "thermal_pressure", "nominal"),
+    )
+    findings = []
+    for code, field, required in expected:
+        value = power["external_connected"] if field == "power.external_connected" else snapshot[field]
+        exact(value, required)
+        findings.append(dict(code=code, field=field, status="pass", actual=value,
+                             required=required, critical=True))
+    require(snapshot["build_version"] == "25G429" and snapshot["product_version"] == "26.7.4"
+            and snapshot["hw_model"] == "Mac15,9")
+    sd, fd = _canonical(snapshot), _canonical(findings)
+    loads = {name: snapshot[name] for name in ("load_average_1m", "load_average_5m", "load_average_15m")}
+    evaluation = dict(schema_version="joulewise.environment_evaluation.v1", eligible=True,
+                      snapshot_sha256=sd, findings_sha256=fd, findings=findings,
+                      load_average_evidence=dict(loads, admission_gate=False))
+    exact(doc, dict(schema_version="joulewise.campaign_environment_preflight.v1",
+                    captured_at=captured, policy_sha256=POLICY, snapshot=snapshot, evaluation=evaluation,
+                    initial_snapshot_sha256=sd, initial_findings_sha256=fd, override=None,
+                    admitted=True, enforced=True, arm_quiet_mode=dict(requested=False,
+                    countdown_s=None, command=None, command_returncode=None, verified_by_reprobe=False)))
+    exact(step["result"], dict(rc=0, admitted=True, path=ENV, sha256=sealed, policy_sha256=POLICY,
+                               snapshot_sha256=sd, not_passed=[]))
+
+
+def _host(receipt, steps, plan):
+    result = {name: step["result"] for name, step in steps.items()}
+    remaining = real(result["deadline"]["remaining_s"])
+    require(remaining > 0)
+    _within(steps["deadline"], receipt["deadline"] - 370 - remaining)
+    exact(result["deadline"], dict(rc=0, remaining_s=remaining))
+    for name in ("frozen", "condition13"):
+        exact(result[name], dict(rc=0, head=PIN, paths=490))
+    listing = result["night_agents"]["stdout"]
+    require(type(listing) is str and listing.strip() and
+            not re.search(r"(?:^|\s)com\.joulewise\.night\S*", listing))
+    exact(result["night_agents"], dict(rc=0, stdout=listing))
+    power = result["ac_power"]["stdout"]
+    require("Now drawing from 'AC Power'" in power.splitlines())
+    exact(result["ac_power"], dict(rc=0, stdout=power))
+    exact(result["read_power"], dict(rc=0, automatic=True, ac_powermode=0))
+    display = real(result["display"]["epoch_s"])
+    _within(steps["display"], display)
+    exact(result["display"], dict(rc=0, exit_code=0, stderr="", epoch_s=display,
+                                  argv=["/usr/bin/pmset", "displaysleepnow"]))
+    exact(result["dwell"], dict(rc=0, dwell_s=300))
+    dwell = steps["dwell"]
+    require(dwell["ended"]["epoch_s"] - dwell["started"]["epoch_s"] >= 300)
+    require(dwell["ended"]["monotonic_ns"] - dwell["started"]["monotonic_ns"] >= 300 * 10**9)
+    require(steps["plan"]["started"]["epoch_s"] + 8310 <= receipt["deadline"] - 370)
+    exact(result["plan"], dict(rc=0, deadline_epoch_s=plan["deadline_epoch_s"],
+                               worst_case_s=9510, expected_s=5550, legs=list(LEGS)))
+    exact(result["soak"], dict(rc=0, path=receipt["soak_reference"]))
+    soak = steps["soak"]
+    require(soak["ended"]["epoch_s"] - soak["started"]["epoch_s"] >= 1800)
+    require(soak["ended"]["monotonic_ns"] - soak["started"]["monotonic_ns"] >= 1800 * 10**9)
+    second = (soak["started"]["epoch_s"] - FIRST) % 86400
+    require(second + 1950 <= 11 * 3600 + 45 * 60 or second >= 13 * 3600 + 15 * 60)
+    exact(result["restore"], dict(rc=0, argv=["sudo", "-n", "/usr/bin/pmset", "-c", "powermode", "0"],
+                                  exit_code=0, stderr="", observed=0, ok=True,
+                                  marker=None, marker_removed=False))
+
+
+def _volumes(rows, steps):
+    names = ("start-volumes", "before-soak-volumes",
+             *(f"before-{leg}-volumes" for leg in LEGS), "close-volumes")
+    for name, row in zip(names, rows, strict=True):
+        seen = set()
+        _within(steps[name], real(row["epoch_s"]), integer(row["monotonic_ns"]))
+        exact(steps[name]["result"], {"rc": 0})
+        mounts = row["mounts"]
+        require(type(mounts) is list)
+        for mount in mounts:
+            keys(mount, ("device", "mount_point", "fs_type", "class"))
+            device, point, fs = (mount[k] for k in ("device", "mount_point", "fs_type"))
+            require(all(type(v) is str and v.strip() for v in (device, point, fs)))
+            require(point.startswith("/") and point not in seen)
+            seen.add(point)
+            if fs in {"devfs", "autofs", "nullfs", "fdesc"} or device == "devfs":
+                require(mount["class"] == "pseudo" and point != "/")
+            else:
+                require(mount["class"] == "internal" and device.startswith("/dev/disk"))
+        require("/" in seen)
+        exact(row, dict(epoch_s=row["epoch_s"], monotonic_ns=row["monotonic_ns"], point="r1-smoke",
+                        verdict="PASS", reasons=[], external=[], mounts=mounts))
+
+
+def _agents(rows, steps):
+    start = steps["start-agents"]
+    stop = steps["stop-agents"]
+    ticks = []
+    for row in rows:
+        tick = integer(row["monotonic_ns"])
+        require(not ticks or tick - ticks[-1] >= 30 * 10**9)
+        ticks.append(tick)
+        out, err = row["stdout"], row["stderr"]
+        require(type(out) is str and not out.strip() and type(err) is str)
+        # The pinned identity filter can annotate a no-match by listing ignored PIDs.
+        require(not err or re.fullmatch(
+            r"pgrep exit 0; agent census: [1-9][0-9]* listed process\(es\) ignored by executable "
+            r"identity or own tree: pid [1-9][0-9]* .+ executable=.+", err))
+        exact(row, dict(argv=["/usr/bin/pgrep", "-a", "-lf", "[c]odex|[c]laude"],
+                        exit_code=1, stdout=out, stderr=err, refusal=None, monotonic_ns=tick))
+    require(start["started"]["monotonic_ns"] <= ticks[0] <= start["ended"]["monotonic_ns"])
+    require(ticks[-1] <= stop["started"]["monotonic_ns"])
+    # Cooperative probes occur during these waits and children, not on a
+    # hard real-time grid. A missing whole long stage cannot be a pass.
+    for name in ("dwell", "soak", *(leg + ".a1" for leg in LEGS)):
+        lo = steps[name]["started"]["monotonic_ns"]
+        hi = steps[name]["ended"]["monotonic_ns"]
+        if hi - lo > 30 * 10**9:
+            require(any(lo <= t <= hi for t in ticks))
+
+
+def _meter_birth(text, first, last):
+    # ps lstart is normalized to C locale, UTC and whole seconds by the pin.
+    weekdays = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    weekday, month, day, clock, year = text.split(" ")
+    hour, minute, second = map(int, clock.split(":"))
+    stamp = datetime(int(year), months.index(month) + 1, int(day), hour, minute, second,
+                     tzinfo=timezone.utc)
+    require(weekday == weekdays[stamp.weekday()])
+    require(int(first) <= stamp.timestamp() <= int(last))
+
+
+def _meter_stop(rows, steps, argv):
+    schema = "joulewise.b5_monitor_supervision.v1"
+    first, last = rows
+    requested = last["requested"]
+    stamps = (first["at"], requested, last["at"])
+    for stamp, name in zip(stamps, ("start-meter", "stop-meter", "stop-meter"), strict=True):
+        keys(stamp, ("wall_s", "monotonic_ns", "monotonic_raw_ns"))
+        _within(steps[name], real(stamp["wall_s"]), integer(stamp["monotonic_ns"]))
+        integer(stamp["monotonic_raw_ns"])
+    for key in stamps[0]:
+        require(stamps[0][key] < stamps[1][key] <= stamps[2][key])
+    pid = integer(first["pid"])
+    require(pid > 1)
+    birth = first["start_time"]
+    require(re.fullmatch(r"[A-Z][a-z]{2} [A-Z][a-z]{2} [0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4}", birth))
+    _meter_birth(birth, steps["start-meter"]["started"]["epoch_s"], first["at"]["wall_s"])
+    exact(first, dict(schema=schema, event="start", at=first["at"], pid=pid, pgid=pid,
+                      start_time=birth, argv=argv))
+    stop = dict(requested=requested, was_running=True, returncode=0, group_absent=True,
+                group_census=[], proven_stopped=True)
+    exact(last, dict(stop, schema=schema, event="stop", at=last["at"]))
+    supervisor = dict(schema=schema, argv=argv, starts=1, restarts=0, start_failures=0,
+                      exits=[], gaps=[], stop=stop, journal=METER, errors=[], crash_loop=False)
+    return dict(rc=0, proven_stopped=True, supervisor=supervisor, group=dict(group_census=[], reaped=True))
+
+
+def _feed_receipts(receipt, steps):
+    # Check the sealed receipt even in the structural phase, which has no
+    # access to the full operational journals or the independent witness.
+    feeds = receipt["feeds"]
+    paths = {"meter": (METER, *METER_FILES), "agents": (AGENTS,), "volumes": (VOLUMES,)}
+    keys(feeds, paths)
+    for name, names in paths.items():
+        feed = feeds[name]
+        keys(feed, ("files", "stop"))
+        require(type(feed["files"]) is list)
+        for entry, path in zip(feed["files"], names, strict=True):
+            exact(entry, dict(path=path, sha256=digest(entry["sha256"])))
+        exact(steps["start-" + name]["result"], {"rc": 0})
+        stop = steps["stop-" + name]["result"]
+        exact(feed["stop"], stop)
+        if name == "meter":
+            keys(stop, ("rc", "proven_stopped", "group", "supervisor"))
+            exact(stop["rc"], 0)
+            require(stop["proven_stopped"] is True)
+            exact(stop["group"], dict(group_census=[], reaped=True))
+            require(stop["supervisor"]["stop"]["proven_stopped"] is True)
+        else:
+            exact(stop, dict(rc=0, proven_stopped=True))
+
+
+def _feeds(ctx, docs, steps):
+    witness = ctx["witness"]
+    _volumes(docs[VOLUMES], steps)
+    _agents(docs[AGENTS], steps)
+    meter_stop = _meter_stop(docs[METER], steps, witness["meter_argv"])
+    exact(steps["stop-meter"]["result"], meter_stop)
+    hashes = {**ctx["sha256"], **witness["feed_digests"]}
+    for feed in docs[RECEIPT]["feeds"].values():
+        for entry in feed["files"]:
+            require(hashes[entry["path"]] == entry["sha256"])
+
+
+def clean(ctx, read) -> bool:
+    """Check sealed operational evidence, returning no private diagnostics."""
+    try:
+        context(ctx, ("witness",), FILES)
+        _witness(ctx)
+        specs = schedule()
+        docs = records(ctx, read, FILES)
+        receipt = docs[RECEIPT]
+        steps = receipt_steps(ctx, receipt, specs, docs[STAGES])
+        require(receipt["ended"]["epoch_s"] <= ctx["witness"]["close_at"])
+        plan = _plan(receipt["started"]["epoch_s"], specs)
+        exact(docs[PLAN], plan)
+        _environment(docs[ENV], steps["environment_preflight"], ctx["sha256"][ENV])
+        _feeds(ctx, docs, steps)
+        return True
+    except (Exception, SystemExit):
+        # Adapter failures can include private payloads and paths.
+        return False
