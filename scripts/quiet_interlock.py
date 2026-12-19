@@ -24,6 +24,7 @@ import uuid
 _LOCK = "watchdog.lock"
 _PEER = "quiet-owner.log"
 _LIMIT = 16384
+_STAGES = ("provision", "reserve", "resolve")
 _SCHEMA = "joulewise.quiet_owner.t17_s0_a1.v1"
 
 
@@ -122,15 +123,18 @@ def _open(scope: ExitStack, name: str, flags: int, parent: int | None = None) ->
 def _directory(scope: ExitStack, root: Path) -> int:
     _require(root.is_absolute() and root.anchor == "/" and ".." not in root.parts,
              "ambiguous root")
-    current = _open(scope, "/", os.O_DIRECTORY | os.O_RDONLY)
-    for part in root.parts[1:]:
-        current = _open(scope, part, os.O_DIRECTORY | os.O_RDONLY, current)
+    _require(bool(root.name), "missing custody directory")
+    search = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+    current = _open(scope, "/", os.O_DIRECTORY | search)
+    for part in root.parts[1:-1]:
+        current = _open(scope, part, os.O_DIRECTORY | search, current)
+    current = _open(scope, root.name, os.O_DIRECTORY | os.O_RDONLY, current)
     return current
 
 
-def _regular(st: os.stat_result, device: int) -> None:
+def _regular(st: os.stat_result, device: int, mode: int = 0o600) -> None:
     _require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_uid == os.geteuid()
-             and st.st_dev == device and stat.S_IMODE(st.st_mode) == 0o600
+             and st.st_dev == device and stat.S_IMODE(st.st_mode) == mode
              and st.st_size <= _LIMIT, "unsafe custody file")
 
 
@@ -168,18 +172,61 @@ class _Store:
         self.identity()
         return a
 
-    def append(self, previous: bytes, line: bytes) -> None:
-        _require(self.read() == previous and len(previous) + len(line) <= _LIMIT,
-                 "custody changed")
-        for fd in (self.primary, self.peer):
-            _require(os.write(fd, line) == len(line), "short append")
-            _sync_data(fd)
-        _require(self.read() == previous + line, "lost append")
+    def _proof(self, stage: str, prefix: bytes, fd: int) -> bytes:
+        return _line("commit", prefix, {"stage": stage, "inode": os.fstat(fd).st_ino})
 
-    def inspect(self) -> _State:
+    def _proofs(self, lines: list[bytes], pending: int | None) -> None:
+        device = os.fstat(self.directory).st_dev
+        for i, stage in enumerate(_STAGES):
+            name = f"quiet-{stage}.commit"
+            if i >= len(lines):
+                try:
+                    os.stat(name, dir_fd=self.directory, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                raise Hold("partial transition or missing prefix")
+            staged = pending is not None and i == len(lines) - 1
+            mode = 0o600 if staged else 0o400
+            with ExitStack() as scope:
+                info = os.stat(name, dir_fd=self.directory, follow_symlinks=False)
+                _regular(info, device, mode)
+                fd = _open(scope, name, os.O_RDONLY, self.directory)
+                if staged:
+                    _require(os.path.samestat(info, os.fstat(pending)), "moved transition")
+                expected = self._proof(stage, b"".join(lines[:i + 1]), fd)
+                _require(os.pread(fd, _LIMIT + 1, 0) == expected, "bad completion proof")
+                for item in (os.fstat(fd), os.stat(name, dir_fd=self.directory, follow_symlinks=False)):
+                    _regular(item, device, mode)
+                    _require(os.path.samestat(info, item) and item.st_size == len(expected),
+                             "changed completion proof")
+
+    def append(self, previous: bytes, line: bytes) -> _State:
+        target = previous + line
+        _require(self.read() == previous and len(target) <= _LIMIT, "custody changed")
+        stage = _STAGES[len(previous.splitlines())]
+        name = f"quiet-{stage}.commit"
+        with ExitStack() as scope:
+            proof = _open(scope, name, os.O_RDWR | os.O_CREAT | os.O_EXCL, self.directory)
+            _regular(os.fstat(proof), os.fstat(self.directory).st_dev)
+            os.fsync(self.directory)
+            for fd in (self.primary, self.peer):
+                _require(os.write(fd, line) == len(line), "short append")
+                _sync_data(fd)
+            data = self._proof(stage, target, proof)
+            _require(os.write(proof, data) == len(data), "short proof")
+            _sync_data(proof)
+            state = self.inspect(pending=proof)
+            _require(state.raw == target and self.read() == target, "lost append")
+            # A readable pair is never enough. Publish last, only after all syncs
+            # and readback. Loss of this permission change leaves an invalid proof.
+            os.fchmod(proof, 0o400)
+            return state
+
+    def inspect(self, *, pending: int | None = None) -> _State:
         raw = self.read()
         lines = raw.splitlines(keepends=True)
         _require(1 <= len(lines) <= 3, "bad record count")
+        self._proofs(lines, pending)
         gen = json.loads(lines[0])["fields"]
         release = _digest(gen["release"])
         commitment = _digest(gen["opening_sha256"])
@@ -260,9 +307,7 @@ def provision(root: Path, release: str, opening_sha256: str) -> None:
         _digest(opening_sha256)
         with _locked(root, provision=True, write=True) as store:
             fields = {**store.identity(), "release": release, "opening_sha256": opening_sha256}
-            os.fsync(store.directory)
             store.append(b"", _line("provision", b"", fields))
-            store.inspect()
 
 
 def reserve(root: Path, release: str, admit: Callable[[], Admission]) -> Reservation:
@@ -275,8 +320,7 @@ def reserve(root: Path, release: str, admit: Callable[[], Admission]) -> Reserva
         _require(type(admission) is Admission and os.getpid() == owner, "admission missing")
         admission.check()
         fields = {"admission": asdict(admission), "owner_pid": owner}
-        store.append(previous.raw, _line("reserve", previous.raw, fields))
-        held = store.inspect().held
+        held = store.append(previous.raw, _line("reserve", previous.raw, fields)).held
         if held is None:
             raise Hold("lost reservation")
         return held
@@ -292,8 +336,8 @@ def resolve(root: Path, release: str, verify: Callable[[Reservation], Clearance]
         clearance = verify(held)
         _require(type(clearance) is Clearance and os.getpid() == verifier, "clearance missing")
         clearance.check(held, previous.commitment)
-        store.append(previous.raw, _line("resolve", previous.raw, _encode_close(clearance)))
-        _require(store.inspect().resolved, "lost resolution")
+        closed = store.append(previous.raw, _line("resolve", previous.raw, _encode_close(clearance)))
+        _require(closed.resolved, "lost resolution")
 
 
 @dataclass
@@ -304,12 +348,12 @@ class ServicePermit:
     _prefix: bytes = field(repr=False)
     _open: bool = field(default=True, init=False)
 
-    def valid(self) -> bool:
-        if not self._open:
+    def valid(self, root: Path | None = None) -> bool:
+        if not self._open or (root is not None and self._store.root != root):
             return False
         try:
             with _custody_errors():
-                return self._store.read() == self._prefix
+                return self._store.inspect().raw == self._prefix
         except Hold:
             return False
 
