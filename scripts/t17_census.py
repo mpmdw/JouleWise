@@ -8,6 +8,7 @@ See docs/design/physical-followups-t17-census.md.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import NamedTuple
 from uuid import UUID
 
@@ -19,8 +20,9 @@ _ACTORS = {"admission": "owner", "dispatch": "owner", "close": "closer"}
 # aliases and renamed executables still requires the reviewed code inventory.
 _RUNTIME = re.compile(
     r"(?:pythonw?|pypy|node(?:js)?|bunx?|deno|sh|bash|dash|ash|zsh|fish|t?csh|m?ksh|pwsh"
-    r"|env|osascript|perl|ruby|java|php|lua|tclsh|swift|jsc|npm|npx)"
-    r"(?:[-_.@]?v?[0-9]+(?:[._-][0-9]+)*[dt]?)?"
+    r"|env|osascript|perl|ruby|java|php|lua|tclsh|swift|jsc|npm|npx|ts-node|tsx"
+    r"|uvx?|pipx|electron|busybox|expect|wish|awk)"
+    r"(?:[-_.@]?v?[0-9]+(?:[._-][0-9]+)*(?:dt?|td?)?(?:-intel64|-c)?)?"
 )
 
 
@@ -92,9 +94,10 @@ def _apps(entries) -> dict[str, dict]:
     for app in _list(entries):
         _record(app, "bundle path code_sha256 prior quit_sha256 plan")
         bundle, path = _text(app["bundle"]), _path(app["path"])
-        _require(bundle.casefold() not in names and path not in paths)
+        path_key = unicodedata.normalize("NFD", path.casefold())
+        _require(bundle.casefold() not in names and path_key not in paths)
         names.add(bundle.casefold())
-        paths.add(path)
+        paths.add(path_key)
         _digest(app["code_sha256"])
         _require(_text(app["plan"]) in ("reopen", "leave_closed"))
         if app["prior"] is None:
@@ -148,8 +151,8 @@ def _check_name(path: str, deny: _Deny) -> str:
     *parents, name = path.casefold().split("/")
     _require(name not in deny.names)
     for part in parents:
-        if part.endswith(".app"):
-            _require(part[:-4] not in deny.names)
+        if part.endswith((".app", ".appex", ".xpc")):
+            _require(part.rsplit(".", 1)[0] not in deny.names)
     return name
 
 
@@ -293,7 +296,10 @@ def restored(ctx, observed) -> bool:
         _require(_digest(ctx["resolution_sha256"]) == _digest(observed["resolution_sha256"]))
         pending = _apps(ctx["apps"])
         prior = {a["prior"][0]: a["prior"][1] for a in pending.values() if a["prior"] is not None}
-        pids, records = set(), set()
+        pids = set()
+        records = {app["quit_sha256"] for app in pending.values() if app["prior"] is not None}
+        _require(ctx["resolution_sha256"] not in records)
+        records.add(ctx["resolution_sha256"])
         for event in _list(observed["events"]):
             _record(event, "bundle path code_sha256 plan current record_sha256")
             app = pending.pop(_text(event["bundle"]))

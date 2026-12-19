@@ -3,10 +3,12 @@
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from dataclasses import replace
+from fractions import Fraction
 import importlib
 import io
 import json
 from pathlib import Path
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -45,27 +47,101 @@ def make_operational(c, base):
     return term, files
 
 
+def synthetic_custody(case):
+    """Only the journal's private temporary files. No user or process lookup."""
+    if getattr(case, "_synthetic_custody", False):
+        return
+    case._synthetic_custody = True
+    case.enterContext(patch.object(q.os, "getpid", return_value=l.OWNER))
+    case.enterContext(patch.object(q.os, "geteuid", return_value=p.UID))
+    case.enterContext(patch.object(q, "_sync_data"))
+    case.enterContext(patch.object(q.os, "fsync"))
+
+    def owned(fn):
+        def project(*args, **kwargs):
+            info = fn(*args, **kwargs)
+            if fn is path_stat and kwargs.get("dir_fd") is None:
+                return info
+            fields = list(info)
+            fields[stat.ST_UID] = p.UID
+            return q.os.stat_result(fields)
+        return project
+
+    path_stat = q.os.stat
+    case.enterContext(patch.object(q.os, "stat", owned(path_stat)))
+    case.enterContext(patch.object(q.os, "fstat", owned(q.os.fstat)))
+
+
+def journal(a):
+    return q.open_tx(a.root, expected_release=a.release.digest,
+                     expected_commitment=json.loads(a.release.document)["opening_sha256"],
+                     expected_uid=p.UID)
+
+
+def attempted(case, *, stage="dispatch", **kwargs):
+    """Publish the selected synthetic prefix without a launcher or controller."""
+    a = Install(case, refusal_offset=40 if stage == "dispatch" else -150, **kwargs)
+    if stage == "reserve":
+        return a
+    held = a.held
+    with patch.object(q.os, "getpid", return_value=l.OWNER), journal(a) as tx:
+        fields = dict(main=a.release.main, release_sha256=a.release.digest, owner_pid=l.OWNER,
+                      admission_sha256=held.admission.evidence_sha256, reservation_sha256=held.digest,
+                      preflight_sha256=f.sha(b"synthetic preflight"))
+        ev = tx.spend("evaluate", fields)
+        if stage == "evaluate":
+            return a
+        case.assertEqual(stage, "dispatch")
+        # The replay double owns these two synthetic projection digests. The
+        # owner integration exercises the full typed data, argv and confirmation.
+        state = tx.spend("dispatch", dict(evaluation_sha256=ev.digests["evaluate"],
+                         evidence_sha256=f.sha(b"synthetic data"), argv_sha256=f.sha(b"synthetic argv")))
+        evaluation, intent = state.raw.splitlines(keepends=True)[-2:]
+        a.e["dispatch_evidence"].update(evaluation=evaluation, intent=intent,
+                                       final=dict(intent_sha256=state.digests["dispatch"]))
+    return a
+
+
+def close_pair(module, release, held, install):
+    """Use distinct locks. Check the intermediate state before asking for release."""
+    first = module.recover_once(release, held, install)
+    if first == "HOLD":
+        return first
+    if first != "RECOVERY_RECORDED" or install.calls != ["stop", "recover"]:
+        raise AssertionError("wrong recovery boundary")
+    with journal(install) as tx:
+        if (tx.state.stage != "recover" or tx.state.payloads["recover"] !=
+                dict(verifier_pid=install.s["scope"]["closer_pid"], terminal_sha256=h(install.s),
+                     stop_kind=install.s["kind"])):
+            raise AssertionError("wrong recover line")
+    return module.resolve(release, held, install)
+
+
 class Install:
     """Private capability double. Has no launch, service, application or structural method."""
 
-    def __init__(self, case, *, refused=False, untouched=False):
+    def __init__(self, case, *, refused=False, untouched=False, setup_s=None, refusal_offset=-150):
+        synthetic_custody(case)
         self.root = Path(case.enterContext(tempfile.TemporaryDirectory())).resolve() / "magistrate"
         self.root.mkdir(mode=0o700)
         (self.root / "watchdog.lock").touch(mode=0o600)
         doc = r.private()
+        if setup_s is not None:
+            doc["setup_s"] = setup_s
         doc["paths"]["custody"] = str(self.root)
         self.release = t17_release.verify(*r.inputs(doc))
         case.assertIsNotNone(self.release)
         q.provision(self.root, self.release.digest, doc["opening_sha256"])
         adm = q.Admission(f.BOOT, f.sha(b"independent admission"), *at(r.AT), self.release.reserved_end_ns)
         with patch.object(q.os, "getpid", return_value=l.OWNER):
-            self.held = q.reserve(self.root, self.release.digest, lambda: adm)
+            self.held = q.reserve(self.root, self.release.digest, lambda: adm,
+                                  expected_commitment=doc["opening_sha256"], expected_uid=doc["uid"])
         base = dict(attempt=doc["attempt"], boot=adm.boot, release_sha256=self.release.digest,
                     reservation_sha256=self.held.digest)
         end = at(doc["reserved_end"])
         c = dict(l.ctx(), **doc["paths"])
         c.update(base, reservation_begin=at(r.AT), reservation_end=end.copy(),
-                 last_arm=doc["last_arm"], expires_at=doc["expires_at"])
+                 allowed_t0=doc["allowed_t0"].copy(), last_arm=doc["last_arm"], expires_at=doc["expires_at"])
         with (patch.object(l, "at", at), patch.object(l, "CUSTODY", str(self.root)),
               patch.object(l, "JOB", str(self.root / "r0-launches" / l.TOKEN))):
             transfer = l.transfer(c)
@@ -89,7 +165,7 @@ class Install:
                      closer_pid=CLOSER, closer_birth_us=policy["chain"][0][1], control_id=st.CONTROL,
                      verifier_sha256=doc["reviewed"]["verifier"])
         self.s = dict(scope=scope, kind="undispatched" if refused else "terminal",
-                      at=at(f.T0 - 150 if refused else f.T0 + 4000), source_sha256=f.sha(b"stop"),
+                      at=at(f.T0 + (refusal_offset if refused else 4000)), source_sha256=f.sha(b"stop"),
                       storage_mode="untouched" if untouched else "unmounted", owner_exit=1 if refused else 0,
                       wrapper=None if refused else dict(pid=l.WRAPPER, birth_us=transfer["wrapper_birth_us"],
                                                         token=l.TOKEN, exit_rc=0),
@@ -120,7 +196,7 @@ class Install:
         # original projection, including the separate setup storage context.
         dispatch = dict(data=dict(scope={k: scope[k] for k in (*t17_terminal.BINDINGS, "uid", "session",
                              "control_id", "owner_pid", "owner_birth_us", "admission_sha256")},
-                                  storage_ctx=e["ctx"], original=e["original"], pre=e["pre"]))
+                                  ctx=c, storage_ctx=e["ctx"], original=e["original"], pre=e["pre"]))
         self.e = dict(launch_ctx=c, transfer=transfer, dispatch_evidence=deepcopy(dispatch),
                       terminal_ctx=self.probe.ctx, original=e["original"], pre=e["pre"], post=e["post"],
                       archive_sha256=f.sha(b"custody of independent operational records"))
@@ -128,6 +204,7 @@ class Install:
                       census_ctx=policy, census=seen, debts=[], faults=[], quarantine=[])
         self.calls, self.wrong, self.candidates, self.seals = [], [], [], []
         self.fault, self.key, self.intent = None, r.OPENING, True
+        self.recorded = None
 
     def rebind_stop(self):
         # Re-sign dependent synthetic records after an intentional change.
@@ -157,14 +234,33 @@ class Install:
         self.event("recover", held)
         if terminal_sha256 != h(self.s):
             self.wrong.append("wrong stop")
+        proof = self.root / "quiet-recover.commit"
+        last = json.loads((self.root / "quiet-owner.log").read_bytes().splitlines()[-1])
+        if (stat.S_IMODE(proof.stat().st_mode) != 0o400 or last["kind"] != "recover"
+                or last["fields"] != dict(verifier_pid=self.s["scope"]["closer_pid"],
+                                         stop_kind=self.s["kind"], terminal_sha256=terminal_sha256)):
+            self.wrong.append("recovery not committed first")
+        self.recorded = deepcopy(self.r)
         return self.r
+
+    def recorded_recovery(self, held, stop):
+        self.event("recorded_recovery", held)
+        if stop != self.s or self.recorded is None:
+            raise OSError(f.SENTINEL)
+        return self.recorded
 
     def evidence(self, held):
         self.event("evidence", held)
         return self.e
 
-    def dispatched(self, release, held, ctx, dispatch, evidence):
+    def dispatched(self, release, held, ctx, dispatch, evidence, *, state):
         self.event("dispatch", held)
+        raw = (self.root / "quiet-owner.log").read_bytes()
+        if type(state) is not q.JournalState or state.raw != raw or state.stage != "recover":
+            self.wrong.append("unbound journal replay")
+        if (raw.splitlines(keepends=True)[-3:-1] != [evidence["evaluation"], evidence["intent"]]
+                or evidence["final"]["intent_sha256"] != state.digests["dispatch"]):
+            return False
         if (release, ctx, dispatch, evidence) != (self.release, self.e["launch_ctx"],
                                                   self.e["transfer"]["dispatch"], self.e["dispatch_evidence"]):
             self.wrong.append("dispatch comparison")
@@ -187,8 +283,18 @@ class Install:
 
 class Fixture(unittest.TestCase):
     def test_invented_evidence_matches_existing_reducers(self):
-        a = Install(self)
+        a = attempted(self)
+        with journal(a) as tx:
+            self.assertEqual(tx.state.stage, "dispatch")
+            self.assertEqual(tx.state.held, a.held)
+            proof = a.e["dispatch_evidence"]
+            self.assertEqual(tx.state.digests["evaluate"], f.sha(proof["evaluation"]))
+            self.assertEqual(tx.state.digests["dispatch"], f.sha(proof["intent"]))
+            self.assertEqual(tx.state.digests["dispatch"], proof["final"]["intent_sha256"])
+        from scripts import t17_owner
+
         e, s = a.e, a.r["storage_ctx"]
+        self.assertIs(t17_owner.bound(a.release, a.held, e["launch_ctx"]), True)
         self.assertIs(t17_launch.claimed(e["launch_ctx"], e["transfer"]), True)
         self.assertIs(t17_terminal.clean(e["terminal_ctx"], a.probe.read), True)
         self.assertIs(t17_census.clean(a.f["census_ctx"], a.f["census"]), True)
@@ -209,6 +315,7 @@ class Resolution(unittest.TestCase):
                 raise
             self.fail("implement scripts.t17_close after contract freeze")
         self.owner = importlib.import_module("scripts.t17_owner")
+        self.assertTrue(callable(getattr(self.close, "recover_once", None)), "missing split recovery")
 
     def check(self, a, result, *, candidate=None, pid=CLOSER, release=None, held=None):
         release = release or a.release
@@ -219,7 +326,7 @@ class Resolution(unittest.TestCase):
         with (patch.object(q.os, "getpid", return_value=pid),
               patch.object(self.owner, "dispatched", a.dispatched),
               redirect_stdout(stream), redirect_stderr(stream)):
-            actual = self.close.resolve(release, held, a)
+            actual = close_pair(self.close, release, held, a)
         self.assertEqual(stream.getvalue(), "")
         self.assertEqual(inputs, before)
         self.assertEqual(a.wrong, [])
@@ -235,7 +342,7 @@ class Resolution(unittest.TestCase):
             return
         with q.service(a.root) as permit:
             self.assertTrue(permit.valid())
-        self.assertEqual(a.calls[:2], ["stop", "recover"])
+        self.assertEqual(a.calls[:4], ["stop", "recover", "stop", "recorded_recovery"])
         self.assertEqual(a.calls[-2:], ["finish", "opening"])
         self.assertEqual(a.calls.count("recover"), 1)
         verdict = candidate or result
@@ -257,24 +364,41 @@ class Resolution(unittest.TestCase):
                                               opening=r.OPENING.hex()))
 
     def test_exact_end_and_no_second_opening(self):
-        a = Install(self)
+        a = attempted(self)
         self.check(a, "CLEAN")
-        self.assertEqual(a.calls, ["stop", "recover", "evidence", "dispatch"] + ["read"] * 7
+        self.assertEqual(a.calls, ["stop", "recover", "stop", "recorded_recovery", "evidence", "dispatch"]
+                         + ["read"] * 7
                          + ["finish", "opening"])
         self.assertCountEqual(a.probe.reads, t17_terminal.FILES)
+        # The separate #1067 structural proof can replay these precise coordinates.
+        # No structural file is opened and no extra fields enter the journal.
+        grant, ctx = json.loads(a.release.document), a.e["launch_ctx"]
+        with journal(a) as tx:
+            end, adm = tx.state.payloads["resolve"], tx.state.held.admission
+            self.assertEqual(end["recovery_sha256"], a.seals[0])
+            self.assertEqual(a.candidates[0]["receipt_sha256"], a.probe.ctx["sha256"][f.RECEIPT])
+            t17_terminal.exact(
+                [grant["last_arm"], grant["recovery_s"], grant["reserved_end"] * NS,
+                 [adm.wall_ns, adm.monotonic_ns], [adm.end_ns, adm.monotonic_ns + adm.end_ns - adm.wall_ns],
+                 [end["wall_ns"], end["monotonic_ns"]]],
+                [ctx["last_arm"], ctx["recovery_s"], adm.end_ns,
+                 ctx["reservation_begin"], ctx["reservation_end"], a.f["at"]])
         before = a.calls.copy()
         with patch.object(q.os, "getpid", return_value=CLOSER):
             self.assertEqual(self.close.resolve(a.release, a.held, a), "HOLD")
         self.assertEqual(a.calls, before)
 
+    def test_setup_budget_fits_at_admission_and_does_not_delay_an_actual_ready_attempt(self):
+        self.check(attempted(self, setup_s=f.T0 - r.AT + 1), "CLEAN")
+
     def test_stale_authority_forged_reservation_or_self_close(self):
-        a = Install(self)
+        a = attempted(self)
         with q._locked(a.root):
             self.check(a, "HOLD")
         self.assertEqual(a.calls, [])
         for key in ("main", "document", "reservation", "owner", "end", "self"):
             with self.subTest(key=key):
-                a = Install(self)
+                a = attempted(self)
                 release, held = a.release, a.held
                 if key == "main":
                     release = replace(release, main="0" * 40)
@@ -298,11 +422,11 @@ class Resolution(unittest.TestCase):
                              (("survivors",), [51]), (("unknown",), ["coverage"]),
                              (("runner_exit",), False), (("unauthenticated",), True)]:
             with self.subTest(route=route):
-                a = Install(self)
+                a = attempted(self)
                 f.amend(a.s, route, value)
                 self.check(a, "HOLD")
                 self.assertEqual(a.calls, ["stop"])
-        a = Install(self)
+        a = attempted(self)
         a.fault = "stop"
         self.check(a, "HOLD")
         self.assertEqual(a.calls, ["stop"])
@@ -312,24 +436,24 @@ class Resolution(unittest.TestCase):
             with self.subTest(untouched=untouched):
                 a = Install(self, refused=True, untouched=untouched)
                 self.check(a, "RECOVERED")
-                self.assertEqual(a.calls, ["stop", "recover", "finish", "opening"])
+                self.assertEqual(a.calls, ["stop", "recover", "stop", "recorded_recovery", "finish", "opening"])
         a = Install(self, refused=True, untouched=True)
         a.r["storage"]["tick"] = a.s["at"][1] - 1
         self.check(a, "HOLD")
         self.assertEqual(a.calls, ["stop", "recover"])
 
     def test_owner_death_requires_independent_stop_and_stays_failed(self):
-        a = Install(self)
+        a = attempted(self)
         a.s.update(owner_exit=-9, unknown=["job state"])
         self.check(a, "HOLD")
         self.assertEqual(a.calls, ["stop"])
         for route in (("owner_exit",), ("wrapper", "exit_rc"), ("runner_exit",)):
             with self.subTest(route=route):
-                a = Install(self)
+                a = attempted(self)
                 f.amend(a.s, route, -9)
                 a.rebind_stop()
                 self.check(a, "RECOVERED")
-                self.assertEqual(a.calls, ["stop", "recover", "finish", "opening"])
+                self.assertEqual(a.calls, ["stop", "recover", "stop", "recorded_recovery", "finish", "opening"])
 
     def test_recovery_evidence_is_independent_and_mandatory(self):
         for route, value in [(("terminal_sha256",), OTHER), (("scope", "control_id"), st.OTHER),
@@ -339,25 +463,25 @@ class Resolution(unittest.TestCase):
                              (("frequency_word",), 1), (("network_time",), "on"), (("low_power_mode",), True),
                              (("marker",), "foreign"), (("suspended",), [87]), (("debts",), ["restore"])]:
             with self.subTest(route=route):
-                a = Install(self)
+                a = attempted(self)
                 f.amend(a.r, route, value)
                 self.check(a, "HOLD")
                 self.assertEqual(a.calls, ["stop", "recover"])
-        a = Install(self)
+        a = attempted(self)
         a.fault = "recover"
         self.check(a, "HOLD")
         self.assertEqual(a.calls, ["stop", "recover"])
 
     def test_failed_post_record_still_restores_no_read(self):
-        a = Install(self)
+        a = attempted(self)
         a.r["storage"]["post_record"].update(status="failed", record_sha256=OTHER)
         self.check(a, "RECOVERED")
-        self.assertEqual(a.calls, ["stop", "recover", "finish", "opening"])
+        self.assertEqual(a.calls, ["stop", "recover", "stop", "recorded_recovery", "finish", "opening"])
 
     def test_intent_is_necessary_before_operational_read(self):
         for response in (False, None, 1, "missing", "fault"):
             with self.subTest(response=response):
-                a = Install(self)
+                a = attempted(self)
                 if response == "missing":
                     del a.e["dispatch_evidence"]
                 elif response == "fault":
@@ -373,40 +497,59 @@ class Resolution(unittest.TestCase):
         for route, value in [(("launch_ctx", "allowed_t0", 0), f.T0 - 31),
                              (("transfer", "plist"), b"junk"), (("terminal_ctx", "witness", "clocks_ok"), False),
                              (("terminal_ctx", "witness", "close_at"), float(f.T0 + 4001)),
+                             (("terminal_ctx", "sampler_sha256"), OTHER),
+                             (("terminal_ctx", "witness", "sampler_sha256"), OTHER),
+                             (("transfer", "scope", "sampler_sha256"), OTHER),
                              (("terminal_ctx", "armed_at"), f.T0 + 2), (("archive_sha256",), "0" * 64)]:
             with self.subTest(route=route):
-                a = Install(self)
+                a = attempted(self)
                 f.amend(a.e, route, value)
                 self.check(a, "RECOVERED")
                 self.assertEqual(a.probe.reads, [])
-        a = Install(self)
+        a = attempted(self)
         a.s["wrapper"]["birth_us"] += 1
         a.rebind_stop()
         self.check(a, "RECOVERED")
         self.assertEqual(a.probe.reads, [])
 
     def test_owner_exit_precedes_runner_start_on_both_clocks(self):
-        for axis in (0, 1):
+        for axis in (None, 0, 1):
             with self.subTest(axis=axis):
-                a = Install(self)
-                a.e["transfer"]["owner_exit"][axis] = at(f.T0 + 31)[axis]
+                a = attempted(self)
+                end = [n + NS // 4 for n in at(f.T0 + 30)]
+                if axis is not None:
+                    end[axis] += 1
+                a.e["transfer"]["owner_exit"] = end
                 self.assertIs(t17_launch.claimed(a.e["launch_ctx"], a.e["transfer"]), True)
-                self.check(a, "RECOVERED")
+                self.check(a, "CLEAN" if axis is None else "RECOVERED")
 
-    def test_read_and_evidence_failures_do_not_disable_safe_recovery(self):
+    def test_receipt_end_may_not_follow_stop_by_one_wall_nanosecond(self):
+        for early in (0, 1):
+            with self.subTest(early=early):
+                a = attempted(self)
+                end = json.loads(a.probe.data[f.RECEIPT])["ended"]["epoch_s"]
+                a.e["terminal_ctx"]["receipt_mtime"] = int(end)
+                a.e["terminal_ctx"]["witness"]["close_at"] = end
+                a.s["at"][0] = int(Fraction(str(end)) * NS) - early
+                a.rebind_stop()
+                self.check(a, "RECOVERED" if early else "CLEAN")
+
+    def test_callback_fault_holds_and_corrupt_bytes_quarantine(self):
         for fault in ("evidence", "read", "corrupt"):
             with self.subTest(fault=fault):
-                a = Install(self)
+                a = attempted(self)
                 if fault == "corrupt":
                     a.probe.data[f.METER] += b"\n"
                 else:
                     a.fault = fault
-                self.check(a, "RECOVERED")
+                self.check(a, "RECOVERED" if fault == "corrupt" else "HOLD")
+                if fault != "corrupt":
+                    self.assertEqual(a.calls[-1], fault)
 
     def test_post_bytes_and_measurements_must_match_recovery(self):
         for issue in ("digest", "counter", "tick", "power"):
             with self.subTest(issue=issue):
-                a = Install(self)
+                a = attempted(self)
                 record, post = a.r["storage"]["post_record"], a.e["post"]
                 if issue == "digest":
                     record["record_sha256"] = OTHER
@@ -428,7 +571,7 @@ class Resolution(unittest.TestCase):
                              (("census_ctx", "chain", 0, 0), 12), (("census", "span_ns", 1), 10**17),
                              (("at", 0), None), (("at", 1), None)]:
             with self.subTest(route=route):
-                a = Install(self)
+                a = attempted(self)
                 if value is None:
                     value = a.f["at"][route[-1]] - 1
                     a.f["census_ctx"]["bounds_ns"][1] -= 2
@@ -438,7 +581,7 @@ class Resolution(unittest.TestCase):
                 self.assertIn("recover", a.calls)
 
     def test_late_recovery_cannot_promote_clean_data(self):
-        a = Install(self)
+        a = attempted(self)
         a.r["at"] = [t + NS for t in a.f["at"]]
         a.f["at"] = [t + 10 * NS for t in a.f["at"]]
         for obj, key in ((a.f["census_ctx"], "bounds_ns"), (a.f["census"], "span_ns")):
@@ -446,14 +589,14 @@ class Resolution(unittest.TestCase):
         self.check(a, "RECOVERED")
 
     def test_recorded_quarantine_cannot_be_removed(self):
-        a = Install(self)
+        a = attempted(self)
         a.f["quarantine"].append(f.sha(b"prior operational failure"))
         self.check(a, "RECOVERED", candidate="CLEAN")
 
     def test_missing_clearance_or_bad_opening_never_reports_success(self):
         for phase in ("finish", "misbind", "opening", "wrong-key"):
             with self.subTest(phase=phase):
-                a = Install(self)
+                a = attempted(self)
                 if phase == "wrong-key":
                     a.key = b"X" * 32
                 else:

@@ -32,7 +32,7 @@ JOB = CUSTODY + "/r0-launches/" + TOKEN
 LABEL = "com.joulewise.align-r0." + TOKEN
 PURPOSE = "align-r0:" + TOKEN
 OWNER, WRAPPER = 301, 302
-SAMPLER = "60552886b843f3b4483a4f859b06a2a1a4e904d112ea0113d1db10beac116116"
+SAMPLER = fixture.SAMPLER
 PLAN_ID = "T17-cq-n1-edge-smoke-a1"
 WINDOW = "02:00-02:35"
 
@@ -62,7 +62,7 @@ def ctx(t=fixture.T0, age=1):
                 pin=fixture.PIN, sampler_sha256=SAMPLER, interpreter="3.13.1",
                 model="Mac15,9", os="26.7.4", build="25G429", part1_build="25G83",
                 reservation_begin=at(t - 1800), reservation_end=at(end), recovery_s=1200,
-                allowed_t0=[t - 30, t + 5], last_arm=a, expires_at=a + 600, t0=t, armed_at=a,
+                allowed_t0=[t, t], last_arm=a, expires_at=a + 600, t0=t, armed_at=a,
                 stream_caps_s={"leg": 530, "soak": 1950})
 
 
@@ -299,8 +299,8 @@ class Handoff(unittest.TestCase):
         self.assertTrue(all(v["passes"] for v in e["gates"].values()))
         self.check(c, e, False)
         e = prepared(c)
-        e["network_off"].update(epoch_s=float(e["dispatch"][0]/NS - 600),
-                                monotonic_s=float(e["dispatch"][1]/NS - 600))
+        e["network_off"].update(epoch_s=float(e["census"][0]["start"][0]/NS - 600),
+                                monotonic_s=float(e["census"][0]["start"][1]/NS - 600))
         self.check(c, e, True)
         e["network_off"]["monotonic_s"] += 0.000001
         self.check(c, e, False)
@@ -362,4 +362,4 @@ class Handoff(unittest.TestCase):
             d = transfer(c)
             d["owner_exit"][idx] = d["transfer"][idx] + 180*NS
             self.check(c, d, False, True)
-        self.check(c, dict(transfer(c), owner_exit=at(a + 183)), True, True)
+        self.check(c, dict(transfer(c), owner_exit=at(a + 181)), True, True)

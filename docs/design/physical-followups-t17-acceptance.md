@@ -134,3 +134,63 @@ Run `python3 -B -m unittest discover -s tests/contracts/physical_followups`
 for these contracts. Add independent adapter and cold review
 before any release. The fixture models supplied evidence. It cannot qualify
 the host, launch handoff, exclusion, clock, physical storage or recovery.
+
+## S0 acceptance amendment v2
+
+All requirements above remain in force. This amendment applies only to
+the first twelve uncounted engineering requests. The registered Part 1 build,
+execution pin, file lists, access order, clock checks and hold rules stay fixed.
+
+### Operational close
+
+Before reading any file, match both the authenticated release projection
+`sampler_sha256` and the independent close witness field of the same name
+to the 25G429 system sampler digest
+`60552886b843f3b4483a4f859b06a2a1a4e904d112ea0113d1db10beac116116`.
+The installation must verify provenance, stability and close observation
+independently. The close join must include the handoff sampler. Missing or
+changed identity precludes CLEAN. This confers no right to perform recovery.
+
+Require a snapshot the pinned environment collector could have produced.
+Retain the six literal checks. Preserve exact nested schemas and JSON types,
+including booleans distinct from numbers. Preserve nullable fields, finite
+load diagnostics, free and pressure complement, compressor arithmetic, swap
+strings, nominal thermal state and screensaver derivation. Check display
+counts, asleep evidence, framebuffer counts and their consistency. The
+successful profile can have zero explicit asleep flags on a system without
+the Graphics capability. Require a limited clock probe, matching timed error,
+package presence and version pairs, and the collector's short error forms.
+Partial optional probes and vm_stat fallback remain possible. Keep the
+pinned ASCII-escaped outer bytes and unescaped UTF-8 inner hashes separate.
+These diagnostics neither establish network time OFF nor add a load cutoff.
+
+Require every subsequent cooperative poll to belong to dwell, soak or
+an actual leg attempt. No polling occurs in environment preflight. Preserve
+the initial sample, stage coverage, order, separation and independent proof
+of continuous exclusion. The producer waits 30 seconds after completing a
+poll. That sets no maximum gap. A sparse journal alone cannot prove exclusion.
+
+### Structural access
+
+Require the original elapsed and clearance predicates plus the authenticated
+`last_arm`, `recovery_s`, `reserved_end` from the grant in whole seconds.
+Bind clearance to independent `reservation_begin`, `reservation_end` and
+`finished_at` pairs from the original reservation and successful resolution
+on the same boot, release, attempt, receipt and seal. Each pair contains
+positive signed-64-bit wall and monotonic nanoseconds in that order.
+
+For N = 1,000,000,000, beginning [w,m] and e = reserved_end × N, require
+
+* armed_at ≤ last_arm and positive recovery_s.
+* reserved_end ≥ last_arm + 600 + 10970 + recovery_s.
+* w < T0 × N and reservation_end exactly [e, m + e − w].
+* Each finish coordinate meets its own end and finish wall ≤ checked_at × N.
+
+A later approved end governs. Refuse before the first of 39 logical reads
+on any mismatch. The operational check can run earlier. Independent custody,
+grant and source authentication remain mandatory.
+
+For all legs using the fallback phase reference, require exactly one common
+first observed epoch over the whole span. Keep per-leg period, seeded phase
+and recomputed target checks. A projected map need not have that epoch.
+The first-record source is shared by the pinned runner.

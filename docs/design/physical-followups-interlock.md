@@ -116,3 +116,42 @@ partial one. Deployment requires a fresh, separately authorized enrollment.
   installation records admission refusals separately. The controller must
   consume its own durable evaluation record after reservation and **before**
   its first arm evaluation, even if it then refuses.
+
+## One service activation, contract v3
+
+The second review did not converge. The original lock and publication
+requirements stay in force. During one activation permission can only be
+lost. The first failed inspection, read error, wrong origin, mismatched
+prefix or closed context permanently invalidates that permit. A later
+successful filesystem read cannot revive it. A declined STOP check due to
+uncertain custody must never be interpreted as permission to proceed.
+A separately locked normal tick still requires an intact, positively
+verified unused or resolved store. Only that fresh tick may reassess
+ordinary service eligibility. There is no automatic arm retry.
+
+The installation boundary includes all service operations, including
+direct calls to the supervisor, adoption, the former rehearsal mutex and
+the writer. An installed service never creates a missing lock. Require a
+current permit on the one fixed service root for every mutation. Keep
+the plan-specific abandonment writer narrowly confined to the validated
+night path and require the same originating service permit. Never
+substitute arbitrary storage or an independent plan-root service permit.
+
+Check before each discrete effect, after intervening plan reads, clocks,
+censuses, identity and process-tree reads and blocking callbacks. Cover
+the remote check including dry runs, local census, executable version,
+fork, start, adoption, a previously requested stand-down and each
+individual process action. On an indeterminate permit stop the service
+path before the next effect, even in error handling. Keep non-installed
+rehearsal behavior. Model effects as synchronous calls. A permit cannot
+recall a call already issued or prevent a concurrent writer outside the
+trusted mutex. Installation requires exclusive control of those writers.
+
+A resident may survive permission loss. The service must not touch it,
+erase an uncertain starting marker or write a substitute success record.
+A service hold or unexpected supervisor exit is a recovery obligation.
+An independent local lead must account for the session, every possible
+descendant and outstanding launch, establish safe recovery and prove
+clean exclusion before any measurement admission. An elapsed timer, a
+quiet tick, a missing file or restored access proves none of these.
+No recovery action, installation or release is enabled by this contract.

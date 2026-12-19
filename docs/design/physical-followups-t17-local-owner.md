@@ -1,4 +1,4 @@
-# A single released T17 S0 local owner · contract v1
+# A single released T17 S0 local owner · contract v2
 
 Tier 2, physical_followups. Freeze first. No CLI to arm, no service
 installation or deployment, no relaxation of the frozen workload or of
@@ -71,9 +71,13 @@ latest stop and eligibility information. Never accept a path to a plugin,
 a claimed PID, arbitrary shell text or command-line overrides. Preserve
 the watchdog interlock and desk fence. Under the same nonblocking service
 mutex require an unresolved matching reservation and publish a fixed
-exclusive arm-evaluation record before the first evaluation. Its existence
+exclusive arm-evaluation record before the first evaluation. Use only
+the [mirrored v2 journal](physical-followups-t17-journal.md) for all
+spends including separate recover and resolve transactions. Its existence
 is a consumption record even on a refusal, crash, sync error or partial
-write. Keep confirmed intent in the independent Air record. This is a
+write. Preserve the independent Air attempt record before isolation.
+Seal confirmed intent locally and bind it into that record only after
+the authorized end of exclusion. No Air contact during isolation. This is a
 second barrier distinct from the reservation, which already consumed the
 release before setup. Do not reacquire or reopen for a second arm.
 
@@ -102,3 +106,21 @@ failed attempt remains visible even if safe recovery is established.
 Keep storage safety and application recovery distinct. No bridge launch,
 background controller, new job during testing, synthetic readiness,
 automatic restart, data access or remote re-entry.
+
+## Evidence separation and budget v2
+
+Every reviewed role requires its own authenticated, nonempty record.
+The review digests and opening commitment must be distinct. Reject
+uniform hexadecimal values, hashes of empty bytes and of 32 zero bytes,
+the grant digest, the system sampler digest, and any protocol digest as
+stand-ins. At authority intake also exclude the state and pointer digests.
+A format check cannot establish independence or prove the source. Replay
+still refuses any intervening open permission or hold. A later **closed**
+control item cannot itself authorize a release.
+
+Apply the complete v2 handoff timing rules, including positive remaining
+coverage for the 180-second handoff at the latest arm. At admission
+reserve the full approved setup budget through the last possible T0.
+Real setup must satisfy all actual wait and readiness checks. It may
+finish in less than the budget. This does not permit re-evaluation or
+reuse of any previous approval.

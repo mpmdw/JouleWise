@@ -199,3 +199,19 @@ An endpoint census and the original feed cannot prove continuous absence.
 The separate terminal verifier may rely on process exclusion only after
 this wider evidence is independently accepted. Synthetic tests establish
 none of these live conditions.
+
+## Boundary amendment v2
+
+Keep lowercase canonical boot spelling in this projection. Authenticate
+raw sources in their original spelling and compare parsed UUIDs before
+projecting. The storage comparator retains its required spelling.
+Treat case and canonical Unicode variants of managed paths as aliases,
+and apply the name exclusions to enclosing app, appex and xpc stems.
+Refuse restoration receipts reused across quit, resolution and restore.
+Add common compound interpreter suffixes and runtime wrappers to the
+supplementary name guard. The independent code inventory remains mandatory.
+
+No watchdog or interpreter exemption is added. A Python watchdog visible
+in the table cannot use a native service profile. Its presence at an
+incompatible boundary requires refusal. The running service must separately
+satisfy the reviewed interlock, including during admission and recovery.
