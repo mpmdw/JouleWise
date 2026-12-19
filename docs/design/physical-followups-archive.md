@@ -71,3 +71,29 @@ locators. Do not assemble a new ledger, treat a reserve as a result, skip an
 unavailable file or turn a referenced copy into an active head. A separate
 prospective ruling must govern how the inventory can be used. Keep the active
 predecessor and every original export unchanged.
+
+## Review clarifications for the second implementation
+
+A supplied exact stream dictionary transfers responsibility for each directly
+closable event reader at call entry. This includes readers on unknown routes
+and refusals before any read. A reader transfers its body at position four
+when an exact tuple or list with at least four positions begins with the
+exact string `member`, even if that event is malformed or late. Other shapes
+do not transfer bodies. The reader retains responsibility for bodies it has
+not handed over. Reject bare text, bytes, bytearray, memoryviews and mappings
+as event or chunk sources. Never enter an unused iterable to clean it up.
+
+Retire a transferred resource and any distinct iterator acquired from it
+exactly once. Include normal exhaustion before proceeding to another reader
+or reporting success. Require independent resources for distinct transfers.
+Failure at otherwise clean exhaustion, including close, is
+`archive_unavailable`. Cleanup cannot replace an earlier refusal. Never log
+a reader exception or let cleanup report private details at finalization.
+
+Match the ledger rule of one live session. From each opening through the
+terminal slot or governed abort, only that session's receipts and authorized
+append controls may intervene. Check the full history, including sessions
+that eventually closed and suffixes ahead of the seed. An exact pin is
+impossible with an open session, including a pin on a trailing control.
+Controls after terminal closure and standalone attempts outside sessions
+retain the existing pin policy. Preserve open sessions with the seed pin.
