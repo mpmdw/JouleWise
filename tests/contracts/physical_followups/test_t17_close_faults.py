@@ -114,7 +114,7 @@ class ChallengedClose(unittest.TestCase):
                 a = t.attempted(self)
                 if issue == "stop":
                     a.s["at"][0] = (t.f.T0 + 10970) * t.NS + 1
-                    a.e["terminal_ctx"]["witness"]["close_at"] = a.s["at"][0] / t.NS
+                    a.e["terminal_ctx"]["witness"]["close_at_ns"] = a.s["at"][0]
                     a.e["terminal_ctx"]["checked_at"] = t.f.T0 + 10980
                     a.r["at"][0] = a.s["at"][0] + 10 * t.NS
                     a.rebind_stop()

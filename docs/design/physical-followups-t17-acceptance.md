@@ -44,6 +44,13 @@ selection, inference, publication or automatic progression.
 ## Operational decision
 
 Before reading require the complete independent `witness` in the fixture.
+Its wall instant `close_at_ns` is the positive signed 64-bit integer epoch
+nanoseconds observed at stop, in the inclusive range from
+`receipt_mtime * 10**9` through `checked_at * 10**9`. Reject the superseded
+`close_at` spelling even if both are present. Never round, convert from a
+floating-point witness or infer this observation from a receipt. Check the
+existing runner's end separately after reading. Its serialized epoch
+`Fraction(str(ended["epoch_s"])) * 10**9` must not exceed this instant.
 Bind attempt, release, reservation, boot, verified handoff and actual close,
 Mac15,9, macOS 26.7.4 build 25G429, clock and OFF policy, zero kernel word,
 continuous process exclusion, observed clean wrapper and runner exits, no
