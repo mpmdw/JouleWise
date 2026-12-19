@@ -333,13 +333,19 @@ class MagistrateWatchdogCliTests(unittest.TestCase):
         self._write_valid(custody_parent, "active-plan")
         source = (
             "import sys\n"
+            "from pathlib import Path\n"
             "from unittest import mock\n"
             "from scripts import magistrate_watchdog as wd\n"
             "with mock.patch.object(wd, 'remote_stop_probe', side_effect=AssertionError('network')) as probe, "
+            "mock.patch.object(wd, 'real_dependencies', wraps=wd.real_dependencies) as factory, "
             "mock.patch.object(wd, 'production_census', return_value=wd.CensusObservation(True, 1, '', '')) as census:\n"
             " result=wd.main(sys.argv[1:])\n"
             " probe.assert_not_called()\n"
-            " census.assert_called_once_with()\n"
+            " factory.assert_called_once()\n"
+            " storage, = factory.call_args.args\n"
+            " if not isinstance(storage, wd.Storage) or storage.root != Path(sys.argv[-1]).resolve():\n"
+            "  raise AssertionError('wrong custody root')\n"
+            " census.assert_called_once_with(storage=storage)\n"
             " raise SystemExit(result)\n"
         )
         completed = subprocess.run(
@@ -481,14 +487,21 @@ class MagistrateWatchdogCliTests(unittest.TestCase):
             _truncate(plan_path, 0.4)
 
             cli_source = (
-                "import os, sys\n"
+                "import sys\n"
+                "from pathlib import Path\n"
                 "from scripts import magistrate_watchdog as wd\n"
                 "pid=int(sys.argv[1]); start=sys.argv[2]\n"
                 "class Table:\n"
                 " def snapshot(self): return [wd.ProcessInfo(pid, 1, start, 'stub resident')]\n"
-                " def send_signal(self, target, signum): os.kill(target, signum)\n"
-                "deps=wd.real_dependencies(); deps.processes=Table()\n"
-                "wd.real_dependencies=lambda:deps\n"
+                " def send_signal(self, target, signum): raise AssertionError('early signal')\n"
+                "factory=wd.real_dependencies\n"
+                "def recorded(storage):\n"
+                " if not isinstance(storage, wd.Storage) or storage.root != Path(sys.argv[-1]).resolve():\n"
+                "  raise AssertionError('wrong custody root')\n"
+                " deps=factory(storage)\n"
+                " deps.processes=Table()\n"
+                " return deps\n"
+                "wd.real_dependencies=recorded\n"
                 "raise SystemExit(wd.main(sys.argv[3:]))\n"
             )
             completed = subprocess.run(

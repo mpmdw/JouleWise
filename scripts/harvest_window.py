@@ -33,8 +33,12 @@ from scripts import cap_replay_harness
 from scripts.calibration_cadence_report import native_intervals_ms, STOP_THRESHOLD_MS
 from joulewise import battery_float
 from joulewise.calibration_ledger import artifact_hashes, load_calibration_ledger_snapshot
+from joulewise.followup_calibration import restricted_session_objects, restricted_sessions
 from joulewise.measurement_liveness import census as measurement_census
 from joulewise.night_gate import NightPlan, PlanError
+
+
+RESTRICTED_BUILD_REFUSAL = "no harvest authorized for 25G429"
 
 
 class HarvestRefusal(ValueError):
@@ -129,6 +133,8 @@ def coordinates(plan, night_root):
 
 def r9_window(session, battery_status, *, ledger_reasons=None):
     """Replay blind work fields; ledger disposition remains the count authority."""
+    if restricted_session_objects((session,)):
+        raise HarvestRefusal(RESTRICTED_BUILD_REFUSAL)
     counting = battery_status == "pass"
     captures = []
     stops = set()
@@ -203,6 +209,8 @@ def capture_rows(session, *, battery, r9_captures=None):
     Call the issuer's primary-byte and clock seams and the battery-verdict
     replay. Never access the ledger's bound lexeme or any evidence bound field.
     """
+    if restricted_session_objects((session,)):
+        raise HarvestRefusal(RESTRICTED_BUILD_REFUSAL)
     if session.session_kind != "derivation" or session.state not in {"finalized", "aborted"}:
         raise HarvestRefusal("session is not a finished derivation window")
     if not session.finalized_slots:
@@ -348,11 +356,19 @@ def harvest(args, *, runner=subprocess.run, census=measurement_census, now=time.
         if extra:
             raise HarvestRefusal("measurement HEAD changed unauthorized path: " + ", ".join(extra))
     preregistration = args.preregistration.resolve()
-    if digest(preregistration.read_bytes()) != args.preregistration_sha256:
+    preregistration_raw = preregistration.read_bytes()
+    if digest(preregistration_raw) != args.preregistration_sha256:
         raise HarvestRefusal("pre-registration authentication failed")
+    # The registration is an explicit target. Judge the bytes just
+    # authenticated, once, before the ledger or any evidence is interpreted.
+    try:
+        preregistration_text = preregistration_raw.decode("utf-8")
+        issuer.legacy_registration_target(preregistration_text)
+    except (UnicodeDecodeError, issuer.PrepareRefusal):
+        raise HarvestRefusal(RESTRICTED_BUILD_REFUSAL) from None
     start_path = night_root / "night/start_conditions.json"
-    revision6 = "# Revision 6 (" in preregistration.read_text()
-    declaration = issuer.revision_six_declaration(preregistration.read_text()) if revision6 else None
+    revision6 = "# Revision 6 (" in preregistration_text
+    declaration = issuer.revision_six_declaration(preregistration_text) if revision6 else None
     if plan.registration_path:
         registered = Path(plan.registration_path)
         if not registered.is_absolute():
@@ -387,6 +403,10 @@ def harvest(args, *, runner=subprocess.run, census=measurement_census, now=time.
         require_committed_pin=True, verify_custody=False, mode="read_replay", repo_root=root)
     issuer.refuse_ledger(snapshot)
     ids = args.session_ids or [exports["SESSION_ID"]]
+    # The hash inventory above is stewardship. Everything below interprets
+    # evidence: stop on the snapshot already loaded, whole history first.
+    if restricted_sessions(snapshot) or restricted_sessions(snapshot, ids):
+        raise HarvestRefusal(RESTRICTED_BUILD_REFUSAL)
     if len(ids) != len(set(ids)) or ids[-1] != exports["SESSION_ID"]:
         raise HarvestRefusal("session inventory must end with this window and contain no duplicates")
     if all(session_id in snapshot.bracket_session_by_id for session_id in ids) and ids != sorted(

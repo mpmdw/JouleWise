@@ -1505,24 +1505,6 @@ def _decode_line(raw: bytes, start: int, end: int) -> Mapping[str, Any] | None:
 _CANDIDATE_ERRORS = (TypeError, ValueError, OverflowError, RecursionError, KeyError, IndexError)
 
 
-def _physical_candidate(
-    raw: bytes, start: int, end: int, *, control_only: bool, inventory: bool,
-) -> Mapping[str, Any] | None:
-    """Contain corrupt candidate lines only for the blind prefix inventory.
-
-    A historical reader must still refuse any input it could not previously
-    validate, even when a later quarantine receipt authenticates the gap.
-    """
-    validate = _valid_control_receipt_shape if control_only else _valid_receipt_shape
-    try:
-        value = _decode_line(raw, start, end)
-        return value if value is not None and validate(value) else None
-    except _CANDIDATE_ERRORS:
-        if not inventory:
-            raise
-        return None
-
-
 def _matching_abandonment_bridge(
     raw: bytes,
     *,
@@ -1538,11 +1520,18 @@ def _matching_abandonment_bridge(
         line_end = raw.find(b"\n", receipt_offset)
         if line_end < 0:
             return None
-        value = _physical_candidate(
-            raw, receipt_offset, line_end, control_only=True, inventory=inventory,
-        )
+        # Keep the historical call depth on both decoder paths. An extra
+        # helper frame can change which deeply nested candidates are readable.
+        try:
+            value = _decode_line(raw, receipt_offset, line_end)
+            shape_valid = value is not None and _valid_control_receipt_shape(value)
+        except _CANDIDATE_ERRORS:
+            if not inventory:
+                raise
+            value = None
+            shape_valid = False
         if (
-            value is not None
+            shape_valid
             and value.get("event") == ABANDONMENT_EVENT
             and value.get("sequence") == expected_sequence
             and value.get("predecessor_digest") == predecessor_digest
@@ -1580,10 +1569,14 @@ def _scan_physical_ledger(raw: bytes, *, inventory: bool = False) -> _PhysicalLe
     terminal_failure = "calibration_ledger_malformed"
     while offset < len(raw):
         line_end = raw.find(b"\n", offset)
-        value = _physical_candidate(
-            raw, offset, line_end, control_only=False, inventory=inventory,
-        ) if line_end >= 0 else None
-        shape_valid = value is not None
+        try:
+            value = _decode_line(raw, offset, line_end) if line_end >= 0 else None
+            shape_valid = value is not None and _valid_receipt_shape(value)
+        except _CANDIDATE_ERRORS:
+            if not inventory:
+                raise
+            value = None
+            shape_valid = False
         chain_valid = bool(
             shape_valid
             and value["sequence"] == expected_sequence
