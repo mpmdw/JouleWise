@@ -398,5 +398,65 @@ class SpendJournal(TestCase):
                         tx.call(self.fail, "revived")
 
 
+    def test_no_spend_for_non_plain_field_names_or_nested_names(self):
+        class Alias(str):
+            pass
+
+        for kind in ("admit", "reserve"):
+            with self.subTest(kind=kind):
+                self.fresh()
+                with self.tx() as tx:
+                    if kind == "reserve":
+                        self.push(tx, "admit")
+                    fields = self.fields(kind)
+                    target = fields if kind == "admit" else fields["admission"]
+                    key = next(iter(target))
+                    target[Alias(key)] = target.pop(key)
+                    before = self.lock.read_bytes()
+                    with self.assertRaises(q.Hold):
+                        tx.spend(kind, fields)
+                    self.assertFalse(self.proof(kind).exists())
+                    self.assertEqual(self.lock.read_bytes(), before)
+                    with self.assertRaises(q.Hold):
+                        tx.gate()
+
+    def test_actor_must_survive_inspection_before_entry(self):
+        self.fresh()
+        checked = q._Store.inspect
+
+        def switch(store):
+            current = checked(store)
+            self.pid.return_value = OWNER + 1
+            return current
+
+        with patch.object(q._Store, "inspect", switch):
+            with self.assertRaises(q.Hold), self.tx():
+                self.fail("transaction yielded to a different actor")
+
+    def test_no_admission_diagnostic_contains_reader_text(self):
+        self.fresh()
+        sentinel = "private-admission-detail"
+
+        def refuses():
+            raise ValueError(sentinel)
+
+        with self.assertRaises(q.Hold) as failure:
+            self.reserve(refuses)
+        import traceback
+        self.assertNotIn(sentinel, "".join(traceback.format_exception(failure.exception)))
+
+    def test_state_views_cannot_edit_authoritative_payloads(self):
+        self.fresh()
+        with self.tx() as tx:
+            first = self.push(tx, "admit")
+            for view in first, tx.state:
+                # Even access to dataclass storage must not change the transaction.
+                for value in vars(view).values():
+                    if type(value) is dict and "admit" in value:
+                        value["admit"]["owner_pid"] += 1
+            self.assertEqual(tx.state.payloads["admit"], {"owner_pid": OWNER})
+            self.push(tx, "reserve")
+
+
 if __name__ == "__main__":
     main(verbosity=2)
