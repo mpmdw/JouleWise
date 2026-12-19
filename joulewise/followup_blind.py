@@ -458,6 +458,13 @@ def _scan_bound_void_witnesses(
     return found, witnessed_dates
 
 
+def _unresolved_header(anchor) -> bool:
+    # A missing detail prevents agreement, but does not erase the reason.
+    return anchor is not None and anchor[:4] == (
+        ANCHOR_METHOD, "unknown", False, ANCHOR_UNRESOLVED_REASON
+    )
+
+
 def _classify_anchor(
     anchor: tuple[str, str, bool, str | None, str | None] | None,
 ) -> tuple[str, str | None]:
@@ -473,13 +480,7 @@ def _classify_anchor(
         and detail is None
     ):
         return "resolved", None
-    if (
-        method == ANCHOR_METHOD
-        and status == "unknown"
-        and resolved is False
-        and reason == ANCHOR_UNRESOLVED_REASON
-        and detail is not None
-    ):
+    if _unresolved_header(anchor) and detail is not None:
         return "unresolved", detail
     return "inconsistent", None
 
@@ -521,7 +522,7 @@ def _check_void_and_trigger_stops(
         elif rep_trig == TRIGGER_WALL:
             if rep_cells >= CELL_BUDGET_LIMIT:
                 stops.add("STOP-EVIDENCE")
-            if capture == CAPTURE_NO_PROJECTION:
+            if capture == CAPTURE_NO_PROJECTION or capture == (TRIGGER_CELL, CELL_BUDGET_LIMIT):
                 stops.add("STOP-WALL-REPLAY")
             elif not (type(capture) is tuple and capture[0] == TRIGGER_WALL):
                 stops.add("STOP-EVIDENCE")
@@ -635,7 +636,7 @@ def _evaluate_final_row(
         is_unresolved_anchor = False
         if anchor is not None:
             anchor_state, anchor_detail = _classify_anchor(anchor)
-            is_unresolved_anchor = anchor_state == "unresolved"
+            is_unresolved_anchor = _unresolved_header(anchor)
             if anchor_state == "inconsistent":
                 stops.add("STOP-CLOCK-EXTREME")
                 if is_valid:
@@ -685,7 +686,7 @@ def _evaluate_final_row(
             stops.add("STOP-CANDIDATE-FRAME")
 
     anchor_state, anchor_detail = _classify_anchor(anchor)
-    is_unresolved_anchor = anchor_state == "unresolved"
+    is_unresolved_anchor = _unresolved_header(anchor)
     valid_contradictory_anchor = False
 
     if anchor_state == "inconsistent":
@@ -793,10 +794,16 @@ def _evaluate_evidence_agreement(
         stops.add("STOP-EVIDENCE")
         capture_ok = None
     else:
-        # Capture had WALL or CELL trigger (already recorded void stop).
-        if is_valid:
+        # Record the void separately. A contradictory trigger does not
+        # establish a known contribution to a cumulative floor.
+        trigger, cells = capture
+        if (is_valid
+                or (trigger == TRIGGER_CELL and cells != CELL_BUDGET_LIMIT)
+                or (trigger == TRIGGER_WALL and cells >= CELL_BUDGET_LIMIT)):
             stops.add("STOP-EVIDENCE")
-        capture_ok = False
+            capture_ok = None
+        else:
+            capture_ok = False
 
     replay_ok: bool | None
     if replay is None:
@@ -825,9 +832,10 @@ def _evaluate_replay_dict(
     fits = replay["fits"]
 
     if trig == TRIGGER_CELL:
-        if failed or fits or all_detected or is_valid:
+        if failed or fits or all_detected or is_valid or cells != CELL_BUDGET_LIMIT:
             stops.add("STOP-EVIDENCE")
-        return None if (is_valid or failed) else False
+            return None
+        return False
 
     if trig == TRIGGER_WALL:
         if not failed or fits or all_detected or is_valid:
@@ -843,7 +851,8 @@ def _evaluate_replay_dict(
     contradictory = (
         all_detected != expected_all
         or len(fits) > REQUIRED_FIT_COUNT
-        or (len(fits) == 0 and cells > 0)
+        or cells > CELL_BUDGET_LIMIT
+        or (not any(fits) and cells > 0)
         or (any(fits) and cells == 0)
     )
     if contradictory:

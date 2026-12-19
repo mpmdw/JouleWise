@@ -130,7 +130,8 @@ def _shape(day):
         _need(type(edge["pin"]) is tuple and type(edge["source"]) is tuple)
     if final is not None:
         _record(final, _FINAL)
-        _need(type(final["pin"]) is tuple and type(final["artifacts"]) is tuple)
+        _need(type(final["pin"]) is tuple and len(final["pin"]) == 2
+              and type(final["artifacts"]) is tuple)
         if final["proof"] is not None:
             _record(final["proof"], _PROOF)
             _need(type(final["proof"]["artifacts"]) is tuple)
@@ -233,16 +234,26 @@ def _project(seal, days, pacific):
             taken.append(terminal[1])
             prior = terminal
     # A d01 digest that repeats any receipt or another d01 identifies no start.
-    # An exact 2-tuple ending in a well-formed digest claims it even if the sequence is damaged.
-    taken += [day["d01"]["pin"][1] for day in days
-              if day is not None and day["d01"] is not None
-              and type(day["d01"]["pin"]) is tuple and len(day["d01"]["pin"]) == 2
-              and _digest(day["d01"]["pin"][1])]
+    # Even a swapped or damaged pair claims every exact digest it contains.
+    taken += [value for day in days if day is not None and day["d01"] is not None
+              for value in day["d01"]["pin"] if _digest(value)]
+    pairs = [None if day is None else _clocks(day) for day in days]
+    conflicts = set()
+    for later, interval in enumerate(pairs):
+        if interval is None:
+            continue
+        for earlier in range(later):
+            prior_pair = pairs[earlier]
+            if prior_pair is None or days[earlier]["boot"] != days[later]["boot"]:
+                continue
+            # Use the original intervals throughout, even after a conflict.
+            if any(start <= end for start, end in zip(interval[0], prior_pair[1])):
+                conflicts.update((earlier, later))
     return tuple(
         dict(scheduled=entry["scheduled"],
              actual=None if day is None else _actual(day, taken, pacific),
-             clocks=None if day is None else _clocks(day))
-        for entry, day in zip(roster, days))
+             clocks=None if i in conflicts else pairs[i])
+        for i, (entry, day) in enumerate(zip(roster, days)))
 
 
 def project_timing(seal, days, *, pacific):
