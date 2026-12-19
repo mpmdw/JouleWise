@@ -29,6 +29,7 @@ import uuid
 
 _LOCK = "watchdog.lock"
 _PEER = "quiet-owner.log"
+_LAUNCH_MARKER = "magistrate.lock"
 _LIMIT = 16384
 _STAGES = ("provision", "admit", "reserve", "evaluate", "dispatch", "recover", "resolve")
 _LEGACY = ("t17-s0-a1.admit", "t17-s0-a1.evaluate", "t17-s0-a1.intent")
@@ -599,8 +600,8 @@ def _locked(root: Path, *, provision: bool = False, write: bool = False) -> Iter
                 raise Occupied("busy service") from None
             if provision:
                 _require(os.fstat(primary).st_size == 0, "already enrolled")
-                for legacy in _LEGACY:
-                    _absent(directory, legacy)
+                for name in (*_LEGACY, _LAUNCH_MARKER):
+                    _absent(directory, name)
                 for stage in _STAGES:
                     _absent(directory, f"quiet-{stage}.commit")
                 flags |= os.O_CREAT | os.O_EXCL
@@ -624,6 +625,11 @@ class JournalTx:
         self._uid = uid
         self._release = release
         self._commitment = commitment
+        # Bind this to the entry role for the entire transaction. A later
+        # independent verifier must still be able to inspect and recover.
+        self._launch_guard = state.stage in ("provision", "admit") or (
+            state.stage == "reserve" and state.held.owner_pid == pid
+        )
         self._written: set[str] = set()
         self._snapshots: list[tuple[Any, tuple[Any, ...]]] = []
         self._open = True
@@ -632,6 +638,10 @@ class JournalTx:
         _require(self._open, "revoked transaction")
         _require(os.getpid() == self._pid and os.geteuid() == self._uid,
                  "actor identity changed")
+
+    def _check_launch(self) -> None:
+        if self._launch_guard:
+            _absent(self._store.directory, _LAUNCH_MARKER)
 
     @property
     def state(self) -> JournalState:
@@ -663,6 +673,7 @@ class JournalTx:
                          "custody changed")
                 for obj, snap in self._snapshots:
                     _require(_snapshot_value(obj, set()) == snap, "registered input mutated")
+                self._check_launch()
                 self._check_actor()
         except BaseException:
             self.revoke()
@@ -706,6 +717,11 @@ class JournalTx:
                     held=self._state.held, actor_pid=self._pid,
                 )
                 wire = _line(kind, self._prefix, clean)
+                # Keep checking actor identity between writes. Check the
+                # marker on either side of publication so its arrival alone
+                # cannot split the mirrors. The post-spend gate withholds
+                # the return even when both records have become durable.
+                self._check_launch()
                 published = self._store.append(
                     self._prefix, kind, wire, check_actor=self._check_actor
                 )
@@ -747,6 +763,8 @@ def open_tx(
         try:
             tx.gate()
             yield tx
+            if tx._open and tx._launch_guard:
+                tx.gate()
         finally:
             tx.revoke()
 
