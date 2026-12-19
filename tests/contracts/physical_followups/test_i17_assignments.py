@@ -137,6 +137,11 @@ class PacketTests(unittest.TestCase):
                     self.assertEqual((block, pos), (entry.block_index, entry.position_in_block))
                     cell = DESIGN[session - 1].split()[block - 1]
                     self.assertEqual(count, 576 if (pos in (1, 4)) == (cell[1] == "L") else 288)
+                    self.assertEqual((entry.run_id, entry.workload), (row[6], row[4]))
+                    self.assertEqual(entry.to_log(), dict(
+                        config=path.name, run_id=row[6], workload=row[4], index=index,
+                        block_index=block, position_in_block=pos, model_tag=None, rep=None,
+                    ))
                     self.assertEqual(row, (
                         session, index, block, pos, WORKLOAD[cell[0]], count, path.stem,
                         f"{folder}/{path.name}", digest(path.read_bytes()),
@@ -304,14 +309,19 @@ class PacketTests(unittest.TestCase):
             self.assertEqual(hashed.call_args_list[0].args[0], files[PLAN])
 
     def test_wrong_count_stops_before_entry_inspection(self):
-        oversized = {**self.files, "one_more": b""}
-
         def count_only(packet):
-            self.assertIs(packet, oversized)
+            self.assertIs(packet, wrong)
             return len(packet)
 
-        with patch("joulewise.i17_assignments.len", create=True, side_effect=count_only):
-            self.reject(oversized)
+        short = self.files.copy()
+        del short[PLAN]
+        for wrong in (short, {**self.files, "one_more": b""}):
+            with (self.subTest(count=len(wrong)),
+                  patch("joulewise.i17_assignments.len", create=True, side_effect=count_only) as count,
+                  patch("joulewise.i17_assignments.tuple", create=True,
+                        side_effect=AssertionError("materialized before count"))):
+                self.reject(wrong)
+                count.assert_called_once_with(wrong)
 
     def test_both_pins_precede_parsing(self):
         with patch("joulewise.i17_assignments.json.loads", side_effect=AssertionError("early parse")):
