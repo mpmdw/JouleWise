@@ -535,7 +535,7 @@ class _Store:
                 held = Reservation(extra["admission"], extra["owner_pid"], _sha(prefix))
 
         self._proofs(prefixes, stages[-1], pending)
-        assert release is not None and commitment is not None
+        _require(release is not None and commitment is not None, "missing enrollment")
         return JournalState(
             raw=raw,
             stages=tuple(stages),
