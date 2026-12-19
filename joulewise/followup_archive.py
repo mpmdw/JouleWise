@@ -500,9 +500,11 @@ def _close_quiet(resource) -> None:
 
 def _read(iterable):
     """Exhaust once. On early refusal, keep a failing close out of stderr."""
+    # Only the two calls into the reader translate interruptions to
+    # a fixed terminal refusal. Never publish an account or retry.
     try:
         iterator = iter(iterable)
-    except Exception:
+    except BaseException:
         raise _Refusal("archive_unavailable") from None
     try:
         while True:
@@ -510,7 +512,7 @@ def _read(iterable):
                 item = next(iterator)
             except StopIteration:
                 return
-            except Exception:
+            except BaseException:
                 raise _Refusal("archive_unavailable") from None
             yield item
     except GeneratorExit:
