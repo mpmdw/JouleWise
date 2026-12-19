@@ -58,6 +58,7 @@ from scripts.run_night import (  # noqa: E402
     make_probes,
 )
 from scripts.fixture_orphan_census import launch_observation  # noqa: E402
+from scripts import quiet_interlock  # noqa: E402
 from scripts.launch_align_r0 import (  # noqa: E402
     FENCE_NAME as DESK_FENCE_NAME,
     fence_lock as desk_fence_lock,
@@ -70,6 +71,10 @@ LOCK_SCHEMA = "joulewise.magistrate_lock.v1"
 EVENT_SCHEMA = "joulewise.magistrate_event.v1"
 DEFAULT_CUSTODY_ROOT = Path.home() / "night-custody" / "magistrate"
 CANONICAL_REPO = Path("/Users/edr/code/JouleWise")
+# An installed service has one authority, even in an alternate checkout or
+# with a different HOME, rehearsal environment or --custody-root.
+PRODUCTION_CUSTODY = Path("/Users/edr/night-custody/magistrate")
+INSTALLED_SERVICE = Path("/Users/edr/Library/LaunchAgents/com.joulewise.magistrate.plist")
 SESSION_BIN_ENV = "MAGISTRATE_SESSION_BIN"
 CUSTODY_ROOT_ENV = "MAGISTRATE_WATCHDOG_CUSTODY_ROOT"
 DEFAULT_SESSION_BIN = Path("/Users/edr/.local/bin/claude")
@@ -293,6 +298,7 @@ class Storage:
     """Filesystem seam and the single guarded writer for watchdog custody."""
 
     def __init__(self, root: Path, *, dry_run: bool = False) -> None:
+        self.permit: quiet_interlock.ServicePermit | None = None
         self.root = root.expanduser().resolve(strict=False)
         self.dry_run = dry_run
         self.would_write: list[str] = []
@@ -1980,7 +1986,29 @@ def desk_fence_active(
     return None
 
 
+def _requires_interlock(root: Path) -> bool:
+    if root == PRODUCTION_CUSTODY or REPO_ROOT == CANONICAL_REPO:
+        return True
+    for path in (CANONICAL_REPO, INSTALLED_SERVICE):
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True
+        return True
+    return False
+
+
+def _quiet_hold(storage: Storage) -> bool:
+    if storage.permit is not None:
+        return not storage.permit.valid()
+    return _requires_interlock(storage.root)
+
+
 def _remote_probe_allowed(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> bool:
+    if _quiet_hold(storage):
+        return False
     now = deps.wall_now().astimezone()
     if desk_fence_active(storage, deps, now.timestamp()):
         return False
@@ -1996,6 +2024,8 @@ def _remote_probe_allowed(storage: Storage, deps: Dependencies, state: Mapping[s
 
 
 def _probe_remote_stop(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> StopObservation:
+    if _quiet_hold(storage):
+        return StopObservation("NOT_PROBED", "service interlock")
     if deps.git_probe is remote_stop_probe:
         return remote_stop_probe(probe_allowed=lambda: _remote_probe_allowed(storage, deps, state))
     return deps.git_probe()
@@ -2003,6 +2033,8 @@ def _probe_remote_stop(storage: Storage, deps: Dependencies, state: Mapping[str,
 
 def _launch_fence(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> Decision | None:
     """Refresh plan and desk fence sources at each launch boundary."""
+    if _quiet_hold(storage):
+        return Decision("FENCED", "service interlock")
     try:
         now = deps.wall_now().astimezone()
         if desk_fence_active(storage, deps, now.timestamp()):
@@ -2784,6 +2816,8 @@ def start_session(
     *,
     binary_path: Path | None = None,
 ) -> ResidentSupervisor | None:
+    if _quiet_hold(storage):
+        return None
     now = deps.wall_now().astimezone()
     activation_id = str(uuid.uuid4())
     activation_spawn_epoch_s = now.timestamp()
@@ -2804,6 +2838,8 @@ def start_session(
         os.environ.get(SESSION_BIN_ENV, str(DEFAULT_SESSION_BIN))
     )
     binary = resolve_session_binary(requested_binary)
+    if _quiet_hold(storage):
+        return None
     binary_version = deps.version_probe(binary)
     prompt = render_prompt(storage, state, now)
     attempt_dir = storage.root / "attempts" / activation_id
@@ -2842,6 +2878,8 @@ def start_session(
         return None
     storage.exclusive_json(storage.root / "magistrate.lock", starting_lock)
     try:
+        if _quiet_hold(storage):
+            raise RuntimeError("service interlock before spawn")
         child = deps.spawn(argv, CANONICAL_REPO, stdout_path, stderr_path)
     except Exception:
         storage.unlink(storage.root / "magistrate.lock")
@@ -3057,6 +3095,8 @@ def service_lock(storage: Storage) -> Iterable[int | None]:
 
 
 def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Decision:
+    if _quiet_hold(storage):
+        return Decision("FENCED", "service interlock")
     state = load_state(storage)
     observed_wall = deps.wall_now().astimezone()
     snapshot = load_plans(storage, now_epoch_s=observed_wall.timestamp())
@@ -3105,6 +3145,8 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
     storage.atomic_json(storage.root / "state.json", state)
     if dry_run:
         return decision
+    if _quiet_hold(storage):
+        return Decision("FENCED", "service interlock")
     if decision.state == "HOLD_UNSAFE":
         supervisor = adopt_recorded_session_for_drain(
             storage,
@@ -3126,11 +3168,15 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
             transition(storage, state, fence.state, fence.reason, now)
             storage.atomic_json(storage.root / "state.json", state)
             return fence
+    if _quiet_hold(storage):
+        return Decision("FENCED", "service interlock")
     pid = os.fork()
     if pid:
         return decision
     try:
         os.setsid()
+        if _quiet_hold(storage):
+            os._exit(0)
         supervisor = (
             start_session_guarded(storage, deps, state)
             if decision.launch
@@ -3216,9 +3262,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.adopt_pid or args.start:
         print("--adopt-pid/--start require handoff-inventory", file=sys.stderr)
         return 3
-    storage = Storage(args.custody_root, dry_run=args.dry_run)
+    if _requires_interlock(args.custody_root):
+        if args.custody_root != PRODUCTION_CUSTODY:
+            print("service interlock: noncanonical root", file=sys.stderr)
+            return 3
+        try:
+            with quiet_interlock.service(PRODUCTION_CUSTODY) as permit:
+                storage = Storage(PRODUCTION_CUSTODY, dry_run=args.dry_run)
+                storage.permit = permit
+                return _run_tick(storage)
+        except quiet_interlock.Occupied as exc:
+            if args.dry_run:
+                print(f"decision=FENCED reason={exc}\nWOULD_SPAWN none")
+            return 0
+        except quiet_interlock.Hold as exc:
+            print(f"service interlock: {exc}", file=sys.stderr)
+            return 3
+    return _run_tick(Storage(args.custody_root, dry_run=args.dry_run))
+
+
+def _run_tick(storage: Storage) -> int:
     deps = real_dependencies()
-    if args.dry_run:
+    if storage.dry_run:
         storage.mkdir(storage.root)
         storage.would_write.append(f"open_and_flock {storage.root / 'watchdog.lock'}")
         decision = tick(storage, deps, dry_run=True)
@@ -3233,6 +3298,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("WOULD_ADOPT owned session; supervisor adoption suppressed")
         else:
             print("WOULD_SPAWN none")
+        return 0
+    if storage.permit is not None:
+        # The production permit already holds watchdog.lock. The supervisor
+        # inherits it through fork. Never open a second file description here.
+        tick(storage, deps)
         return 0
     with service_lock(storage) as descriptor:
         if descriptor is None:

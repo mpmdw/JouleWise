@@ -194,6 +194,9 @@ class LockedStore(unittest.TestCase):
             self.peer.write_bytes(damaged)
             self.tick()
             self.tick(dry=True)
+        # Keep the unlinked file open so its ID cannot be recycled by the
+        # temporary filesystem between unlink and the replacement.
+        self.enterContext(self.peer.open("rb"))
         self.peer.unlink()
         self.tick()
         self.peer.write_bytes(committed)
@@ -237,3 +240,74 @@ class LockedStore(unittest.TestCase):
         deps.version_probe.assert_not_called()
         deps.spawn.assert_not_called()
         deps.git_probe.assert_not_called()
+
+    def test_installation_rejects_shadow_root_and_announces_corruption(self):
+        out = io.StringIO()
+        with mock.patch.object(wd, "tick") as tick, redirect_stderr(out):
+            rc = wd.main(["tick", "--custody-root", str(self.root)])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("interlock", out.getvalue())
+            self.prepare()
+            with mock.patch.dict(os.environ, {wd.CUSTODY_ROOT_ENV: str(self.root / "alt")}):
+                self.assertNotEqual(wd.main([]), 0)
+            tick.assert_not_called()
+        self.assertFalse((self.root / "alt").exists())
+
+    def test_unlocked_permit_cannot_be_reused(self):
+        self.prepare()
+        with gate.service(self.root) as permit:
+            self.assertTrue(permit.valid())
+        self.assertFalse(permit.valid())
+        with gate.service(self.root) as current:
+            self.assertTrue(current.valid())
+            self.assertFalse(permit.valid())
+
+    def test_tick_dry_run_and_child_share_the_actual_flock(self):
+        self.prepare()
+        def during_tick(storage, deps, **kwargs):
+            self.assertFalse(wd._quiet_hold(storage))
+            with self.assertRaises(gate.Hold):
+                self.reserve()
+            return wd.Decision("IDLE", "stub")
+        with mock.patch.object(wd, "tick", side_effect=during_tick) as tick, \
+             redirect_stdout(io.StringIO()):
+            for suffix in (["--dry-run"], []):
+                self.assertEqual(0, wd.main(["tick", "--custody-root", str(self.root), *suffix]))
+            self.assertEqual(tick.call_count, 2)
+        self.reserve()
+        self.tick()
+
+    def test_crash_after_durable_intent_remains_fenced(self):
+        self.prepare()
+        source = (
+            "import os,sys,pathlib\n"
+            "from scripts import quiet_interlock as g\n"
+            "g.reserve(pathlib.Path(sys.argv[1]), sys.argv[2], lambda: g.Admission("
+            f"{BOOT!r}, '2'*64, {T0}, 500, {END}))\n"
+            "os._exit(27)\n"
+        )
+        result = subprocess.run([sys.executable, "-B", "-c", source, str(self.root), SHA],
+                                cwd=Path(wd.__file__).resolve().parents[1], capture_output=True)
+        self.assertEqual(result.returncode, 27, result.stderr)
+        for synthetic_now in (0, 10**12):
+            with mock.patch.object(wd.time, "time", return_value=synthetic_now), \
+                 mock.patch.object(wd, "current_boot_id", return_value="different"):
+                self.tick()
+                self.tick(dry=True)
+        with self.assertRaises(gate.Hold):
+            self.reserve()
+
+    def test_torn_resolution_and_unknown_paths_permanently_hold(self):
+        self.prepare()
+        self.reserve()
+        with mock.patch.object(gate, "_sync_data", side_effect=OSError("sync")):
+            with self.assertRaises(gate.Hold):
+                gate.resolve(self.root, SHA, self.safe)
+        self.tick()
+        with self.assertRaises(gate.Hold):
+            gate.resolve(self.root, SHA, self.safe)
+        link = self.root / "loop"
+        link.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaises(gate.Hold):
+            with gate.service(link):
+                self.fail("accepted linked parent")
