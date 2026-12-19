@@ -18,7 +18,7 @@ from scripts.t17_terminal import absolute, digest, exact, integer, keys, require
 
 
 NS = 1_000_000_000
-SAMPLER = "60552886b843f3b4483a4f859b06a2a1a4e904d112ea0113d1db10beac116116"
+SAMPLER = terminal.SAMPLER
 QUEUE = "bc7ec0bce7bbaf45ff78d7bec5df89a43cfef015c1888e2a532b0df747928cf7"
 PLAN_ID = "T17-cq-n1-edge-smoke-a1"
 WINDOW = "02:00-02:35"
@@ -62,8 +62,9 @@ def _scope(ctx, data):
     require(ctx["sampler_sha256"] == SAMPLER and ctx["part1_build"] == "25G83")
     exact([ctx["model"], ctx["os"], ctx["build"]], ["Mac15,9", "26.7.4", "25G429"])
     require(ctx["interpreter"] == "3.13.1")
-    digest(ctx["release_sha256"])
-    digest(ctx["reservation_sha256"])
+    release = digest(ctx["release_sha256"])
+    reservation = digest(ctx["reservation_sha256"])
+    require(int(release, 16) and int(reservation, 16) and release != reservation)
     boot = UUID(ctx["boot"])
     require(boot.int != 0 and str(boot) == ctx["boot"].lower())
     require(1 < _positive(ctx["owner_pid"]) < 2**31 and _positive(ctx["uid"]) < 2**32)
@@ -82,15 +83,18 @@ def _scope(ctx, data):
     lo, hi = _pair(ctx["allowed_t0"])
     last = _positive(ctx["last_arm"])
     expires = _positive(ctx["expires_at"])
-    require(lo <= t <= hi and t <= a <= min(t + 600, last) < expires)
-    require(terminal.FIRST <= t <= a < terminal.EXPIRES)
+    require(terminal.FIRST <= lo <= t <= hi <= last and last - lo <= 600)
+    require(t <= a <= min(t + 600, last) and last + 180 <= expires <= terminal.EXPIRES)
+    require(terminal._legal_plan(lo) and terminal._legal_plan(last + 600))
     require(terminal._legal_plan(t) and terminal._legal_plan(a + 600))
-    require(ctx["reservation_begin"][0] < t * NS)
+    # T0 is the floor of the final CPU sample wall stamp.
+    require(ctx["reservation_begin"][0] + 780 * NS < (t + 1) * NS)
     horizon = last + 600 + 10970 + _positive(ctx["recovery_s"])
     require(min(_span(ctx, ctx["reservation_end"])) >= horizon * NS)
     for now in _span(ctx, data["dispatch"]):
-        require(a * NS <= now < min(a + 600, expires, terminal.EXPIRES) * NS)
-        require(now <= (t + 900) * NS)
+        require(a * NS <= now)
+        require(now + 180 * NS <= min(a + 600, expires, int(terminal.EXPIRES)) * NS)
+        require(now + 30 * NS <= (t + 900) * NS)
 
 
 def _files(ctx):
@@ -140,11 +144,12 @@ def _clocks(ctx, data):
     network_time_off.admit(off)
     require(off["plan_id"] == PLAN_ID and off["window_id"] == ctx["attempt"]
             and off["error"] is None and off["stderr"] == "")
-    wall, mono = _pair(data["dispatch"])
+    start = data["census"][0]["start"]
+    wall, mono = _pair(start)
     network_time_off.seconds_since_receipt(
         off, dict(epoch_s=wall / NS, monotonic_s=mono / NS, boot_id=ctx["boot"]))
     for key, before, after in zip(("epoch_s", "monotonic_s"), ctx["reservation_begin"],
-                                  data["dispatch"], strict=True):
+                                  start, strict=True):
         when = Fraction(str(off[key])) * NS
         require(before <= when <= after - 600 * NS)
     freq = kernel_clock.validate_probe(data["frequency"])
@@ -188,8 +193,8 @@ def prepared(ctx, evidence):
     try:
         keys(evidence, PREPARATION)
         _scope(ctx, evidence)
-        _clocks(ctx, evidence)
         _preflight(ctx, evidence)
+        _clocks(ctx, evidence)
         _plans(ctx, evidence)
         return _command(ctx)
     except Exception:
@@ -235,7 +240,11 @@ def claimed(ctx, transfer):
         require(max(_since(transfer["transfer"], transfer["dispatch"])) <= 30 * NS)
         _since(transfer["observed"], transfer["transfer"])
         _since(transfer["owner_exit"], transfer["observed"])
-        require(max(_since(transfer["owner_exit"], transfer["transfer"])) < 180 * NS)
+        # The wrapper can begin waiting before the launcher's reply.
+        require(max(_since(transfer["owner_exit"], transfer["dispatch"])) < 180 * NS)
+        require(max(_span(ctx, transfer["transfer"])) <= (ctx["t0"] + 900) * NS)
+        end = min(ctx["armed_at"] + 600, ctx["expires_at"], int(terminal.EXPIRES))
+        require(max(_span(ctx, transfer["owner_exit"])) < end * NS)
         exact(transfer["exit_rc"], 0)
         label, path, plist, runner = _job(ctx, token)
         exact(transfer["plist"], plist)

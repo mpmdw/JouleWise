@@ -60,10 +60,16 @@ def _authority(a, state, current, raw):
     require(a["controller"] != a["main"] and integer(a["release_item"]) > 813)
     for name, data in (("state_sha256", state), ("current_sha256", current), ("release_sha256", raw)):
         require(type(data) is bytes and terminal._sha(data) == a[name])
-    keys(a["reviewed"], REVIEWED)
-    for value in (*a["reviewed"].values(), a["opening_sha256"]):
-        require(int(digest(value), 16))
-    require(a["opening_sha256"] not in (*a["reviewed"].values(), terminal._sha(b""), terminal._sha(bytes(32))))
+    _evidence(a, a["release_sha256"], a["state_sha256"], a["current_sha256"])
+
+
+def _evidence(record, *reserved):
+    """Reject duplicate or placeholder identities even on direct grant replay."""
+    keys(record["reviewed"], REVIEWED)
+    seen = {*PROTOCOL.values(), *reserved, launch.SAMPLER, terminal._sha(b""), terminal._sha(bytes(32))}
+    for value in (*record["reviewed"].values(), record["opening_sha256"]):
+        require(len(set(digest(value))) > 1 and value not in seen)
+        seen.add(value)
 
 
 def _paths(paths):
@@ -84,7 +90,8 @@ def _timing(doc, now):
     arm = doc["last_arm"]
     require(doc["issued"] <= doc["earliest_setup"] <= integer(now))
     require(doc["setup_s"] >= 600 + 3 * 60 and now + doc["setup_s"] <= hi)
-    require(terminal.FIRST <= lo <= hi <= arm < doc["expires_at"] <= terminal.EXPIRES)
+    require(terminal.FIRST <= lo <= hi <= arm)
+    require(arm + 180 <= doc["expires_at"] <= terminal.EXPIRES)
     require(arm - lo <= 600)
     # The entire interval is shorter than either gap between planner bands.
     require(terminal._legal_plan(lo) and terminal._legal_plan(arm + 600))
@@ -99,6 +106,7 @@ def _grant(a, raw, now):
     exact({k: doc[k] for k in FIXED}, FIXED)
     for name in ("reviewed", "release_item", "opening_sha256"):
         exact(doc[name], a[name])
+    _evidence(doc, a["release_sha256"])
     require(doc["control_commit"] == a["controller"])
     boot = UUID(doc["boot"])
     require(boot.int and str(boot) == doc["boot"].lower() and 0 < integer(doc["uid"]) < 2**32)
