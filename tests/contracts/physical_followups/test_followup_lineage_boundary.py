@@ -1,6 +1,7 @@
 """Blind inventory must leave the ordinary ledger reader's recursion budget intact."""
 
 from collections import defaultdict
+import json
 import sys
 import unittest
 from unittest.mock import patch
@@ -11,7 +12,7 @@ from tests.contracts.physical_followups.test_followup_lineage import (
     LIMITS, capture, encode, pin, quarantine,
 )
 from tests.contracts.physical_followups.test_followup_lineage_complete import (
-    abort_session, bridge_with_residue, claim_slot, open_session, session_identity,
+    abort_session, bridge_with_residue, claim_slot, open_session, session_identity, standalone_res,
 )
 
 
@@ -94,3 +95,50 @@ class LineageBoundaries(unittest.TestCase):
         self.assertIsNone(source["sessions"][0]["terminal"])
         self.assertEqual(source["state"]["open"], [1])
         self.assertEqual(source["finals"], [])
+
+    def test_unstable_sequence_lengths_are_input_refusals_before_pin_parsing(self):
+        class DifferentLength(list):
+            def __len__(self):
+                return self.declared
+
+        triple = (b"", None, None)
+        for inner in (False, True):
+            for delta in (-1, 1):
+                with self.subTest(inner=inner, delta=delta):
+                    values = DifferentLength(triple if inner else [triple] * 2)
+                    if not inner:
+                        values.declared = 2 + delta
+                    else:
+                        values.declared = 3
+                        if delta < 0:
+                            values.pop()
+                        else:
+                            values.append(None)
+                    with patch.object(followup_lineage, "_pin", side_effect=AssertionError("parsed early")):
+                        with self.assertRaisesRegex(ValueError, "^lineage_input$"):
+                            inventory_lineage([values] if inner else values, baseline=pin([]), **LIMITS)
+
+    def test_salvage_is_private_to_inventory_at_both_secondary_parse_sites(self):
+        rows = capture()
+        # Bridge search attempts to validate this control before checking
+        # predecessor or sequence. Canonicalization must reject nonfinite JSON.
+        control = dict(ledger_schema=ledger.LEDGER_SCHEMA, schema_version=ledger.CONTROL_SCHEMA,
+                       predecessor_digest="0" * 64, receipt_digest="0" * 64, sequence=1, event="x",
+                       invalid=float("nan"))
+        candidate = b"junk\n" + json.dumps(control).encode() + b"\n"
+        # A valid intent envelope with an invalid field in its embedded target.
+        target = dict(standalone_res(rows, "private-target")[-1], disposition={})
+        core = ledger._target_core(target)
+        intent = ledger._new_append_intent(receipts=rows, byte_offset=len(encode(rows)),
+                                            target_core=core, operation_key=ledger._operation_key_for_core(core))
+        self.assertTrue(ledger._valid_control_receipt_shape(intent))
+        for residue, error in ((candidate, ValueError), (encode([intent]), TypeError)):
+            with self.subTest(error=error):
+                raw, bridged = bridge_with_residue(rows, residue)
+                report = inventory_lineage([(raw, pin(bridged), None)], baseline=pin(rows), **LIMITS)
+                self.assertEqual(report["authority"], "unresolved")
+                self.assertEqual(report["sources"][0]["head"], 3)
+                self.assertEqual(report["sources"][0]["bridges"], [{"at": 3, "bytes": len(residue)}])
+                with self.assertRaises(error):
+                    ledger._parse_ledger(raw)
+                self.assertIsNone(followup_lineage._scan(raw, followup_lineage._Identities()))
