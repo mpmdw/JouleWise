@@ -216,6 +216,28 @@ def _pin_receipt_is_terminal(receipts, sessions, seq: int) -> bool:
     return True
 
 
+def _sessions_are_serial(receipts, sessions) -> bool:
+    """One live session. From an accepted opening through its terminal receipt,
+    only that session's own receipts and append controls may appear."""
+    terminal = {s["at"]: s["terminal"] for s in sessions if s["state"] != "rejected"}
+    opening = end = None
+    for receipt in receipts:
+        if receipt.get("schema_version") == ledger.CONTROL_SCHEMA:
+            continue
+        sequence = receipt["sequence"]
+        if opening is None:
+            if sequence in terminal:
+                opening, end = receipt, terminal[sequence]
+            continue
+        if (receipt.get("schema_version") != ledger.BRACKET_SESSION_SCHEMA
+                or receipt.get("event") == ledger.BRACKET_SESSION_OPEN_EVENT
+                or not ledger._session_identity_matches(receipt, opening)):
+            return False
+        if sequence == end:
+            opening = None
+    return True
+
+
 def _register_sort_key(entry: RegisterEntry):
     return (
         entry.source,
@@ -244,6 +266,8 @@ class _Index(lineage._Identities):
         _require(history is not None and history.contains(pin), "archive_ledger")
         physical = ledger._scan_physical_ledger(raw)
         _require(len(physical.receipts) == history.head, "archive_ledger")
+        # Whole physical history, including sessions that later closed.
+        _require(_sessions_are_serial(physical.receipts, history.sessions), "archive_ledger")
         if seed is None:
             _require(not history.issues and history.head == pin[0] == _SEED, "archive_ledger")
             _require(_pin_receipt_is_terminal(physical.receipts, history.sessions, pin[0]),
@@ -254,6 +278,8 @@ class _Index(lineage._Identities):
             _require(raw.startswith(seed_raw) and history.contains(seed_pin), "archive_ledger")
             relation = history.relation(pin)
             if relation == "exact":
+                # No exact pin while a session is open, even on a trailing control.
+                _require(not history.state(history.head)["open"], "archive_ledger")
                 _require(_pin_receipt_is_terminal(physical.receipts, history.sessions, pin[0]),
                          "archive_ledger")
             elif relation == "physical_ahead":
