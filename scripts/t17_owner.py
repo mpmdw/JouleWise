@@ -7,11 +7,9 @@ nor this module provides an independent authority for physical action.
 
 from __future__ import annotations
 
-from contextlib import ExitStack
+from dataclasses import asdict
 from fractions import Fraction
-import json
 import os
-from os import geteuid
 from pathlib import Path
 import re
 
@@ -21,7 +19,7 @@ from scripts import t17_storage as storage, t17_terminal as terminal
 from scripts.t17_terminal import digest, exact, integer, keys, require
 
 NS = launch.NS
-EVALUATION, INTENT = "t17-s0-a1.evaluate", "t17-s0-a1.intent"
+_ORDER = ("provision", "admit", "reserve", "evaluate", "dispatch", "recover")
 
 
 def _hash(value):
@@ -53,7 +51,7 @@ def admission(release, held):
         a = dict(controller=control, release_sha256=release.digest, reviewed=doc["reviewed"],
                  release_item=doc["release_item"], opening_sha256=doc["opening_sha256"])
         grant._grant(a, raw, adm.wall_ns // NS)
-        require(adm.boot == doc["boot"] and
+        require(storage._uuid(adm.boot) == storage._uuid(doc["boot"]) and
                 integer(release.reserved_end_ns) == adm.end_ns == doc["reserved_end"] * NS)
         require(adm.wall_ns + doc["setup_s"] * NS <= doc["allowed_t0"][1] * NS)
         launch._positive(adm.monotonic_ns + adm.end_ns - adm.wall_ns)
@@ -75,7 +73,6 @@ def bound(release, held, ctx):
                         release_sha256=release.digest, reservation_sha256=held.digest,
                         owner_pid=held.owner_pid, owner_birth_us=ctx["owner_birth_us"],
                         t0=ctx["t0"], armed_at=ctx["armed_at"]))
-        require(integer(ctx["t0"]) * NS >= adm.wall_ns + doc["setup_s"] * NS)
         # Reuse the launch range checks at the earliest possible dispatch.
         wall = integer(ctx["armed_at"]) * NS
         launch._scope(ctx, dict(scope={k: ctx[k] for k in launch.SCOPE},
@@ -98,15 +95,16 @@ def _typed(value):
     return ["scalar", value]
 
 
-def _record(kind, **fields):
-    data = dict(schema="joulewise.t17.s0.a1." + kind + ".v1", **fields)
-    return json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False).encode() + b"\n"
-
-
 def _evaluation(release, held, preflight):
-    return _record("evaluate", main=release.main, release_sha256=release.digest,
-                   admission_sha256=held.admission.evidence_sha256, reservation_sha256=held.digest,
-                   owner_pid=held.owner_pid, preflight_sha256=_hash(preflight))
+    return dict(main=release.main, release_sha256=release.digest,
+                admission_sha256=held.admission.evidence_sha256, reservation_sha256=held.digest,
+                owner_pid=held.owner_pid, preflight_sha256=_hash(preflight))
+
+
+def _binding(actual, expected):
+    # Preserve the spelling in each signed projection.
+    require(storage._uuid(actual["boot"]) == storage._uuid(expected["boot"]))
+    exact(actual, dict(expected, boot=actual["boot"]))
 
 
 def _empty(record):
@@ -115,7 +113,7 @@ def _empty(record):
     _hash(record["source_sha256"])
 
 
-def _prepare(release, held, preflight, data):
+def _prepare(release, held, preflight, data, evaluation_sha256):
     projection = terminal._canonical(_typed(data))
     keys(data, ("scope", "preflight_sha256", "source_sha256", "ctx", "preparation",
                 "storage_ctx", "original", "pre", "vetoes", "failures"))
@@ -127,31 +125,30 @@ def _prepare(release, held, preflight, data):
     require(argv is not None and storage.prepared(disk, data["original"], pre) is True)
     scope = data["scope"]
     binding = {k: ctx[k] for k in terminal.BINDINGS}
-    exact(scope, dict(binding, owner_pid=held.owner_pid, owner_birth_us=ctx["owner_birth_us"],
-                      uid=ctx["uid"], session=launch._positive(scope["session"]),
-                      control_id=disk["bound"]["control_id"],
-                      admission_sha256=held.admission.evidence_sha256))
-    exact(disk["bound"], dict(binding, control_id=scope["control_id"]))
+    _binding(scope, dict(binding, owner_pid=held.owner_pid, owner_birth_us=ctx["owner_birth_us"],
+                         uid=ctx["uid"], session=launch._positive(scope["session"]),
+                         control_id=disk["bound"]["control_id"],
+                         admission_sha256=held.admission.evidence_sha256))
+    _binding(disk["bound"], dict(binding, control_id=scope["control_id"]))
     exact(disk["reserved_ns"], held.admission.monotonic_ns)
     start = prep["census"][0]["start"]
     exact(pre["preflight_begin_ns"], prep["begin"][1])
     exact(pre["census_begin_ns"], start[1])
     for key, first in zip(("epoch_s", "monotonic_s"), start, strict=True):
         require(Fraction(str(prep["network_off"][key])) * NS + 600 * NS <= first)
-    ev = _evaluation(release, held, preflight)
-    intent = _record("intent", evaluation_sha256=terminal._sha(ev), evidence_sha256=projection,
-                     argv_sha256=terminal._canonical(_typed(list(argv))))
-    return ev, intent, argv
+    intent = dict(evaluation_sha256=evaluation_sha256, evidence_sha256=projection,
+                  argv_sha256=terminal._canonical(_typed(list(argv))))
+    return intent, argv
 
 
-def _confirm(data, final, intent, argv):
+def _confirm(data, final, intent_sha256, argv):
     _typed(final)
     keys(final, ("scope", "at", "source_sha256", "census_ctx", "census",
                  "intent_sha256", "failures", "vetoes"))
     _empty(final)
     scope = data["scope"]
     exact(final["scope"], scope)
-    exact(final["intent_sha256"], terminal._sha(intent))
+    exact(final["intent_sha256"], intent_sha256)
     ctx, prep, stamp = data["ctx"], data["preparation"], final["at"]
     require(min(launch._since(stamp, prep["dispatch"])) > 0)
     policy = final["census_ctx"]
@@ -165,85 +162,104 @@ def _confirm(data, final, intent, argv):
     exact(launch.prepared(ctx, dict(prep, dispatch=stamp)), argv)
 
 
-def dispatched(release, held, ctx, dispatch, evidence):
-    """Reconstruct the two records and verify the final handoff gates without I/O."""
+def _enrollment(state, doc, release, held):
+    require(type(state) is q.JournalState and state.resolved is False)
+    exact(state.release, release.digest)
+    exact(state.commitment, doc["opening_sha256"])
+    require(type(state.held) is q.Reservation and type(state.held.admission) is q.Admission)
+    exact(asdict(state.held), asdict(held))
+
+
+def _lines(state, doc, release, held):
+    """Rebind the externally inspected journal, including the complete previous prefixes."""
+    _enrollment(state, doc, release, held)
+    require(type(state.stage) is str and state.stage in ("dispatch", "recover"))
+    order = _ORDER if state.stage == "recover" else _ORDER[:-1]
+    exact(state.stages, order)
+    payloads = state.payloads
+    keys(payloads, order)
+    exact(payloads["provision"]["release"], release.digest)
+    exact(payloads["provision"]["opening_sha256"], state.commitment)
+    exact(payloads["provision"]["root"], doc["paths"]["custody"])
+    exact(payloads["provision"]["uid"], doc["uid"])
+    exact(payloads["admit"], dict(owner_pid=held.owner_pid))
+    exact(payloads["reserve"], dict(owner_pid=held.owner_pid, admission=asdict(held.admission)))
+    prefix, lines, digests = b"", {}, {}
+    for kind in order:
+        line = q._line(kind, prefix, payloads[kind])
+        lines[kind] = line
+        digests[kind] = terminal._sha(line)
+        prefix += line
+        if kind == "reserve":
+            exact(terminal._sha(prefix), held.digest)
+    exact(prefix, state.raw)
+    exact(digests, dict(state.digests))
+    return lines, payloads
+
+
+def dispatched(release, held, ctx, dispatch, evidence, *, state):
+    """Check the exact two lines and confirmation against independent custody, without I/O."""
     try:
+        doc = admission(release, held)
+        require(doc is not None)
+        lines, payloads = _lines(state, doc, release, held)
         keys(evidence, ("evaluation", "intent", "data", "final"))
         data, final = evidence["data"], evidence["final"]
         exact(data["ctx"], ctx)
         exact(final["at"], dispatch)
-        ev, intent, argv = _prepare(release, held, data["preflight_sha256"], data)
-        exact(evidence["evaluation"], ev)
-        exact(evidence["intent"], intent)
-        _confirm(data, final, intent, argv)
+        exact(evidence["evaluation"], lines["evaluate"])
+        exact(evidence["intent"], lines["dispatch"])
+        preflight = data["preflight_sha256"]
+        exact(payloads["evaluate"], _evaluation(release, held, preflight))
+        intent, argv = _prepare(release, held, preflight, data, state.digests["evaluate"])
+        exact(payloads["dispatch"], intent)
+        _confirm(data, final, state.digests["dispatch"], argv)
         return True
     except Exception:
         return False
 
 
-def _enrolled(store, doc, release, held):
-    require(geteuid() == doc["uid"] and os.getpid() == held.owner_pid)
-    state = store.inspect()
-    require(state.release == release.digest and state.commitment == doc["opening_sha256"]
-            and not state.resolved and state.held == held)
-
-
-def _readback(store, fd, name, raw):
-    disk = os.fstat(store.directory).st_dev
-    for _ in range(2):
-        info = os.fstat(fd)
-        q._regular(info, disk)
-        require(info.st_size == len(raw))
-        path = os.stat(name, dir_fd=store.directory, follow_symlinks=False)
-        require(os.path.samestat(info, path))
-        require(os.pread(fd, len(raw) + 1, 0) == raw)
-
-
-def _publish(files, store, name, raw):
-    fd = q._open(files, name, os.O_RDWR | os.O_CREAT | os.O_EXCL, store.directory)
-    q._regular(os.fstat(fd), os.fstat(store.directory).st_dev)
-    require(os.write(fd, raw) == len(raw))
-    os.fsync(store.directory)
-    q._sync_data(fd)
-    _readback(store, fd, name, raw)
-    return fd
-
-
 def dispatch_once(release, held, preflight_sha256, install):
-    """One transaction. No return value authorizes retry or reopening the service."""
+    """One evaluation, then at most one send. Neither result authorizes retry."""
     result = "HOLD"
     try:
         doc = admission(release, held)
         require(doc is not None)
-        ev = _evaluation(release, held, preflight_sha256)
+        evaluation = _evaluation(release, held, preflight_sha256)
+        original = (asdict(release), asdict(held))
         root = Path(doc["paths"]["custody"])
-        with q._locked(root, write=True) as store, ExitStack() as files:
-            _enrolled(store, doc, release, held)
-            try:
-                os.stat(INTENT, dir_fd=store.directory, follow_symlinks=False)
-            except FileNotFoundError:
-                pass
-            else:
-                return result
-            first = _publish(files, store, EVALUATION, ev)
-            _enrolled(store, doc, release, held)
-            data = install.evaluate(held, preflight_sha256)
-            original = _prepare(release, held, preflight_sha256, data)
-            saved, intent, argv = original
-            exact(saved, ev)
-            _enrolled(store, doc, release, held)
-            _readback(store, first, EVALUATION, ev)
-            second = _publish(files, store, INTENT, intent)
-            sha = terminal._sha(intent)
-            final = install.confirm(held, sha)
-            exact(_prepare(release, held, preflight_sha256, data), original)
-            _confirm(data, final, intent, argv)
-            _readback(store, first, EVALUATION, ev)
-            _readback(store, second, INTENT, intent)
-            _enrolled(store, doc, release, held)
-            send = install.send
-            result = "ATTEMPTED"
-            send(held, argv, sha)
-    except (Exception, SystemExit):
+        with q.open_tx(root, expected_release=release.digest,
+                       expected_commitment=doc["opening_sha256"], expected_uid=doc["uid"]) as tx:
+            state = tx.state
+            _enrollment(state, doc, release, held)
+            require(state.stage == "reserve" and os.getpid() == held.owner_pid)
+            evaluate, confirm, send = install.evaluate, install.confirm, install.send
+            require(all(map(callable, (evaluate, confirm, send))))
+
+            def unchanged():
+                exact((asdict(release), asdict(held)), original)
+                require(admission(release, held) == doc)
+
+            unchanged()
+            state = tx.spend("evaluate", evaluation)
+            data = tx.call(evaluate, held, preflight_sha256)
+            tx.snapshot(data)
+            unchanged()
+            intent, argv = _prepare(release, held, preflight_sha256, data, state.digests["evaluate"])
+            state = tx.spend("dispatch", intent)
+            digest = state.digests["dispatch"]
+            final = tx.call(confirm, held, digest)
+            tx.snapshot(final)
+            unchanged()
+            _confirm(data, final, digest, argv)
+
+            def cross():
+                nonlocal result
+                result = "ATTEMPTED"
+                send(held, argv, digest)
+
+            tx.call(cross)
+    except BaseException:
+        # A failed post-send gate or a lost reply cannot unspend intent.
         pass
     return result
