@@ -684,8 +684,20 @@ class TestLineageV2Contract(unittest.TestCase):
     # --- R3: Authenticated quarantine bridge coordinate + byte count only ---
 
     def test_quarantine_bridge_marked_by_coordinate_and_byte_count_without_interpreting_residue(self):
-        base = capture(attempt="private-a1", tag="t1")
-        # Construct digest-valid conflicting receipts as quarantined residue
+        legacy = capture(attempt="private-a1", tag="t1")
+        # Under the legacy protocol such a continuation enters the physical
+        # chain. A later abandonment cannot retroactively hide it.
+        continuation = capture(legacy, attempt="private-a1", tag="other-content")
+        raw, alleged = bridge_with_residue(legacy, encode(continuation[len(legacy):]))
+        legacy_report = self.compare((raw, pin(alleged), pin(alleged)))
+        source = legacy_report["sources"][0]
+        self.assertEqual(source["head"], len(continuation))
+        self.assertIn("calibration_ledger_chain_conflict", source["issues"])
+        self.assertEqual(legacy_report["attempt_conflicts"], [1])
+        self.assertEqual(source["bridges"], [])
+        # With a governed prefix, the same kind of ungoverned continuation
+        # is inadmissible. Only an authenticated bridge may cross the gap.
+        base = append_operation(append_operation([], legacy[0]), legacy[1])
         conflict_receipts = capture(base, attempt="private-a1", tag="other-content")[len(base):]
         receipt_residue = encode(conflict_receipts)
         noise_residue = b"private-noise"
@@ -705,9 +717,9 @@ class TestLineageV2Contract(unittest.TestCase):
         self.assertIn("bridges", clean)
         self.assertIn("finals", clean)
         self.assertEqual(clean["bridges"], [])
-        self.assertEqual(noise["bridges"], [{"at": 3, "bytes": len(noise_residue)}])
-        self.assertEqual(bridged_receipts["bridges"], [{"at": 3, "bytes": len(receipt_residue)}])
-        self.assertEqual(contiguous["bridges"], [{"at": 3, "bytes": 0}])
+        self.assertEqual(noise["bridges"], [{"at": 5, "bytes": len(noise_residue)}])
+        self.assertEqual(bridged_receipts["bridges"], [{"at": 5, "bytes": len(receipt_residue)}])
+        self.assertEqual(contiguous["bridges"], [{"at": 5, "bytes": 0}])
         for src in (clean, noise, bridged_receipts, contiguous):
             self.assertEqual(src["issues"], [])
             self.assertEqual(src["attempts"], clean["attempts"])
