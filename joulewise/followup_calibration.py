@@ -444,6 +444,8 @@ def consistent_named_session(snapshot: Any, session_id: Any) -> Any | None:
         slots = opening["slots"]
         if (index != first or type(opening.get("sequence")) is not int
                 or opening["sequence"] != first
+                or not usable_identifier(session.capability_receipt_digest)
+                or opening["receipt_digest"] != session.capability_receipt_digest
                 or ledger.declared_slots_of_open_receipt(opening) != declared
                 or not isinstance(slots, Mapping) or len(slots) != len(declared)
                 or set(slots) != set(declared)):
@@ -473,7 +475,7 @@ def consistent_named_session(snapshot: Any, session_id: Any) -> Any | None:
         ]
         found = [
             (row.bracket_slot, row.attempt_id, row.sequence, row.receipt_digest)
-            for row in listed_rows if row.bracket_session_id == session_id
+            for row in listed_rows if row.bracket_session_id == session_id and type(row.sequence) is int
         ]
         if (len(listed_rows) != len(expected) or len(found) != len(expected)
                 or set(found) != expected):
