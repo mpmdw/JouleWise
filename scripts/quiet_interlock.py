@@ -275,6 +275,16 @@ def _custody_errors() -> Iterator[None]:
         raise Hold("custody unavailable or invalid") from exc
 
 
+def _require_no_launch(directory: int) -> None:
+    # A lost supervisor does not establish the status of its child. A
+    # dangling link or partial publication also requires reconciliation.
+    try:
+        os.stat("magistrate.lock", dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    raise Hold("service launch marker present")
+
+
 @contextmanager
 def _locked(root: Path, *, provision: bool = False, write: bool = False) -> Iterator[_Store]:
     with ExitStack() as scope:
@@ -291,6 +301,7 @@ def _locked(root: Path, *, provision: bool = False, write: bool = False) -> Iter
             except BlockingIOError as exc:
                 raise Occupied("busy service") from exc
             if provision:
+                _require_no_launch(directory)
                 _require(os.fstat(primary).st_size == 0, "already enrolled")
                 flags |= os.O_CREAT | os.O_EXCL
             else:
@@ -315,10 +326,12 @@ def reserve(root: Path, release: str, admit: Callable[[], Admission]) -> Reserva
         previous = store.inspect()
         _require(previous.release == _digest(release) and previous.held is None,
                  "wrong or consumed release")
+        _require_no_launch(store.directory)
         owner = os.getpid()
         admission = admit()
         _require(type(admission) is Admission and os.getpid() == owner, "admission missing")
         admission.check()
+        _require_no_launch(store.directory)
         fields = {"admission": asdict(admission), "owner_pid": owner}
         held = store.append(previous.raw, _line("reserve", previous.raw, fields)).held
         if held is None:
