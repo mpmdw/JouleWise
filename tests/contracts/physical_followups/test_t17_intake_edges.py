@@ -439,7 +439,7 @@ class StaticOnlyReaderBindings(_CustodyCase):
 
     def test_f2_no_getattribute_call_on_reader_objects(self):
         # Case 1: Regular methods on a class with a spying __getattribute__ must never
-        # have __getattribute__ invoked by t17_intake for any of the four reader names.
+        # have __getattribute__ invoked, including an indirect lookup of __class__ by isinstance.
         _, lock, s = self.make_custody()
         ga_hits = []
 
@@ -457,8 +457,7 @@ class StaticOnlyReaderBindings(_CustodyCase):
                 return s.seal(raw)
 
             def __getattribute__(self, name):
-                if name in READERS:
-                    ga_hits.append(name)
+                ga_hits.append(name)
                 return object.__getattribute__(self, name)
 
         spy = SpyGetattribute()
@@ -476,8 +475,8 @@ class StaticOnlyReaderBindings(_CustodyCase):
 
         class DynamicOnlyGetattribute:
             def __getattribute__(self, name):
+                dyn_hits.append(name)
                 if name in READERS:
-                    dyn_hits.append(name)
                     return getattr(s2, name)
                 return object.__getattribute__(self, name)
 
