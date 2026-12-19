@@ -205,6 +205,26 @@ class LockedStore(unittest.TestCase):
             gate.resolve(self.root, SHA, self.safe)
         self.tick()
 
+    def test_changed_filesystem_identity_requires_supervised_recovery(self):
+        self.prepare()
+        original = gate._Store.identity
+        for key in ("device", "directory"):
+            def changed(store, key=key):
+                values = original(store)
+                values[key] += 1
+                return values
+
+            with self.subTest(key=key), mock.patch.object(gate._Store, "identity", changed):
+                self.tick()
+                self.tick(dry=True)
+                with self.assertRaises(gate.Hold):
+                    self.reserve()
+        self.tick(allowed=True)
+        self.reserve()
+        with mock.patch.object(gate._Store, "identity", changed), self.assertRaises(gate.Hold):
+            gate.resolve(self.root, SHA, self.safe)
+        self.tick()
+
     def test_valid_looking_aliases_and_permissive_files_are_held(self):
         self.prepare()
         self.peer.chmod(0o644)
@@ -311,3 +331,140 @@ class LockedStore(unittest.TestCase):
         with self.assertRaises(gate.Hold):
             with gate.service(link):
                 self.fail("accepted linked parent")
+
+    def test_visible_but_unsynced_records_are_not_a_grant(self):
+        for step in range(3):
+            for fault in ("directory", "primary", "peer", "proof", "publish"):
+                with self.subTest(step=step, fault=fault):
+                    directory = self.root / f"case-{step}-{fault}"
+                    directory.mkdir()
+                    (directory / "watchdog.lock").touch(mode=0o600)
+                    actions = (lambda: gate.provision(directory, SHA, PIN),
+                               lambda: gate.reserve(directory, SHA, self.admit),
+                               lambda: gate.resolve(directory, SHA, self.safe))
+                    for previous in actions[:step]:
+                        previous()
+                    original = gate._sync_data
+                    count = 0
+
+                    def sync(fd):
+                        nonlocal count
+                        count += 1
+                        if ("primary", "peer", "proof")[count - 1] == fault:
+                            raise OSError("injected persistence failure")
+                        original(fd)
+
+                    with ExitStack() as stack:
+                        if fault == "directory":
+                            stack.enter_context(mock.patch.object(os, "fsync", side_effect=OSError("name")))
+                        if fault == "publish":
+                            stack.enter_context(mock.patch.object(os, "fchmod", side_effect=OSError("publish")))
+                        stack.enter_context(mock.patch.object(gate, "_sync_data", side_effect=sync))
+                        with self.assertRaises(gate.Hold):
+                            actions[step]()
+                    with self.assertRaises(gate.Hold):
+                        with gate.service(directory):
+                            self.fail("uncertain commit authorizes service")
+                    with self.assertRaises(gate.Hold):
+                        gate.reserve(directory, SHA, self.admit)
+                    with (mock.patch.object(wd, "PRODUCTION_CUSTODY", directory),
+                          mock.patch.object(wd, "tick") as tick,
+                          redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+                        for mode in ([], ["--dry-run"]):
+                            wd.main(["tick", "--custody-root", str(directory), *mode])
+                        tick.assert_not_called()
+
+    def test_interruption_before_publication_and_no_double_rollback(self):
+        self.prepare()
+        initial = self.peer.read_bytes()
+        self.reserve()
+        with mock.patch.object(os, "fchmod", side_effect=SystemExit(91)):
+            with self.assertRaises(SystemExit):
+                gate.resolve(self.root, SHA, self.safe)
+        self.assertEqual(self.lock.read_bytes(), self.peer.read_bytes())
+        self.tick()
+        for path in (self.lock, self.peer):
+            path.write_bytes(initial)
+        self.tick()
+        with self.assertRaises(gate.Hold):
+            self.reserve()
+
+    def test_commit_damage_invalidates_active_permit(self):
+        self.prepare()
+        proof = self.root / "quiet-provision.commit"
+        with gate.service(self.root) as permit:
+            self.assertTrue(permit.valid())
+            self.assertEqual(proof.stat().st_mode & 0o777, 0o400)
+            proof.chmod(0o600)
+            self.assertFalse(permit.valid())
+            proof.write_bytes(b"not a receipt")
+            proof.chmod(0o400)
+            self.assertFalse(permit.valid())
+        self.tick()
+
+    def test_rehearsal_alias_and_surviving_production_store(self):
+        none = self.root / "gone"
+        alias = self.root / "alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        with (mock.patch.multiple(wd, CANONICAL_REPO=none, INSTALLED_SERVICE=none,
+                                 REPO_ROOT=self.root / "alternate"),
+              mock.patch.object(wd, "tick", return_value=wd.Decision("IDLE", "synthetic")) as tick,
+              redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+            self.lock.unlink()
+            for path in (alias, self.root / ".." / self.root.name):
+                self.assertEqual(wd.main(["tick", "--custody-root", str(path)]), 3)
+            self.assertFalse(self.lock.exists())
+            self.lock.touch(mode=0o600)
+            self.prepare()
+            self.reserve()
+            self.tick(alternate=True)
+            self.tick(alternate=True, dry=True)
+            tick.assert_not_called()
+            with mock.patch.object(wd, "PRODUCTION_CUSTODY", none):
+                self.tick(alternate=True, allowed=True, dry=True)
+
+    def test_wrong_store_permit_cannot_be_reused_or_write_on_loss(self):
+        other = self.root / "another"
+        other.mkdir()
+        (other / "watchdog.lock").touch(mode=0o600)
+        gate.provision(other, SHA, PIN)
+        self.prepare()
+        storage = wd.Storage(self.root)
+        with gate.service(other) as storage.permit:
+            self.assertTrue(wd._quiet_hold(storage))
+        with gate.service(self.root) as storage.permit:
+            self.assertFalse(wd._quiet_hold(storage))
+            self.peer.write_bytes(b"uncertain")
+            self.assertTrue(wd._quiet_hold(storage))
+            with self.assertRaises(gate.Hold):
+                storage.atomic_json(self.root / "state.json", {"debt": True})
+            with mock.patch.object(wd, "start_session", side_effect=gate.Hold("lost")):
+                wd.start_session_guarded(storage, mock.Mock(), {})
+            self.assertFalse((self.root / "state.json").exists())
+            self.assertFalse((self.root / "events.jsonl").exists())
+
+    def test_read_only_peer_from_restrictive_umask_is_not_repaired(self):
+        old = os.umask(0o277)
+        try:
+            with self.assertRaises(gate.Hold):
+                self.prepare()
+        finally:
+            os.umask(old)
+        self.assertTrue(self.peer.exists())
+        self.tick()
+        with self.assertRaises(gate.Hold):
+            self.prepare()
+
+    @unittest.skipUnless(hasattr(os, "O_SEARCH") or hasattr(os, "O_PATH"), "search-only open unavailable")
+    def test_search_only_parent_keeps_leaf_protection(self):
+        parent = self.root / "private"
+        directory = parent / "owned"
+        directory.mkdir(parents=True)
+        (directory / "watchdog.lock").touch(mode=0o600)
+        parent.chmod(0o111)
+        try:
+            gate.provision(directory, SHA, PIN)
+            with gate.service(directory) as permit:
+                self.assertTrue(permit.valid())
+        finally:
+            parent.chmod(0o700)
