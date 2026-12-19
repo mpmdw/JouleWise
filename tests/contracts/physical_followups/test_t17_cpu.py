@@ -245,7 +245,9 @@ class CpuAdmissionContract(unittest.TestCase):
         self.assertEqual(lc["owner_pid"], ctx["owner"]["pid"])
         bw, bm = ctx["preflight_begin"]
         lc["reservation_begin"] = [bw - 500 * NS, bm - 500 * NS]
-        end_s = lc["armed_at"] + 600 + 10970 + lc["recovery_s"]
+        # Cover the complete permitted T0 range, even when this fixture arms early.
+        lc["last_arm"] = ctx["allowed_t0"][1]
+        end_s = lc["last_arm"] + 600 + 10970 + lc["recovery_s"]
         lc["reservation_end"] = [end_s * NS, bm - 500 * NS + (end_s * NS - (bw - 500 * NS))]
         lp = launch_fx.prepared(lc)
         lp["begin"], lp["done"], lp["census"] = list(ctx["preflight_begin"]), list(ctx["preflight_done"]), deepcopy(proj["census"])
@@ -253,6 +255,7 @@ class CpuAdmissionContract(unittest.TestCase):
         aw = lc["armed_at"] * NS
         am = proj["census"][2]["end"][1] + (aw - proj["census"][2]["end"][0])
         lp["at_arm"], lp["dispatch"] = [aw, am], [aw + 2 * NS, am + 2 * NS]
+        self.assertIsNone(t17_launch.prepared(dict(lc, last_arm=lc["armed_at"]), lp))
         self.assertEqual(t17_launch.prepared(lc, lp), launch_fx.expected(lc))
 
         sc, so, sp = storage_fx.context(), storage_fx.original(), storage_fx.before()
