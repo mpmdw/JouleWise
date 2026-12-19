@@ -1,6 +1,6 @@
 {
   "armed": null,
-  "next_observable": "Air lead ruling after ordinary installer release and recovery checks, reviewed agent-free T17 ownership and close, and independent I17 readiness. No arm under this item.",
+  "next_observable": "Air lead decision on the reviewed model-free S0 handoff, watchdog exclusion and close evidence. Separate I17 calibration and guard ruling pending.",
   "open_items": [
     {
       "expires_epoch_s": null,
@@ -449,11 +449,11 @@
   ],
   "owner": "research_lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "812",
+  "source_item": "813",
   "source_item_heading_date": "2026-12-18",
   "wait": {
     "deadline_epoch_s": 1797676500,
     "observable": "ruling_recorded",
-    "on_early_or_refused": "Keep the Pro out of collection and preserve user work. Reassess only with fresh recovery and controller evidence. Neither elapsed time nor missing evidence authorizes an arm."
+    "on_early_or_refused": "Preserve the hold and all attempts. Report missing evidence. No elapsed deadline, reboot, fixture result or silence authorizes an arm."
   }
 }

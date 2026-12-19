@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+813. **Air lead (2026-12-18) • T17 S0 only on 25G429, no arm or calibration transfer**
+
+```pointer
+owner: research_lead
+wait: ruling_recorded
+deadline: 2026-12-19T02:35:00-08:00
+on_early_or_refused: Preserve the hold and all attempts. Report missing evidence. No elapsed deadline, reboot, fixture result or silence authorizes an arm.
+next_observable: Air lead decision on the reviewed model-free S0 handoff, watchdog exclusion and close evidence. Separate I17 calibration and guard ruling pending.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797657932, "number": 813, "owner": "research_lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "CLOSED", "supersedes": []}
+```
+
+Prospective decision before either follow-up has observations. Adopt [the S0 build amendment](docs/design/physical-followups-25G429.md), SHA-256 41e4307b9638b53d77639241696ac99392bf9f64e05ad3468272f9ffabb53fa9. Ed authorized this path. The Air review confirmed separate historical and actual build fields, fixed S0 roster and unwired calibration bracket. The only exception is Mac15,9 build 25G429 for the first twelve uncounted T17 engineering requests. Keep Part 1 on 25G83, the packet immutable and item 810 in force. This is a closed decision. No arm, job, reservation, energy access or retry. No attempt spent.
+
+The update cleared the two installer mounts at desk inspection. Recheck locally. Watchdog reentry remains possible on owner death or expiry. Require reviewed non-model handoff, exclusion through close and recovery, independent boot and build checks, bound storage receipts, fresh D-186 evidence, all ordinary gates, both plans and a separate typed release. The Air stays out until reserved end and trusted close. No agents or SSH on the Pro inside the fence. The queue expires December 24 at 11 am Pacific.
+
+I17, calibration and counted T17 remain closed. The active predecessor d079_calibration_acceptance_v2_n24_25g83_r2 covers 25G83. The older optional S9 witness pins a different generation. Fixture success cannot qualify the new build. Resolve authority, lineage, battery replay, calibration acceptance, applicable NEG8 and full-window guard and budget before a separate I17 decision. No original N1, BYTES or fillers.
+
 812. **Air lead (2026-12-18) • T17 pre-arm hold, I17 calibration and guard pending**
 
 ```pointer
