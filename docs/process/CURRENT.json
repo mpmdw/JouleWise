@@ -1,6 +1,6 @@
 {
   "armed": null,
-  "next_observable": "Air lead ruling after item 814 on T17 S0 service exclusion, local handoff and independent exit proof. Separate I17 and calibration rulings remain pending.",
+  "next_observable": "A separate lead ruling on T17 S0 service exclusion, local admission and independent exit evidence after item 815. Calibration and I17 remain separate and closed.",
   "open_items": [
     {
       "expires_epoch_s": null,
@@ -449,11 +449,11 @@
   ],
   "owner": "research_lead",
   "schema": "joulewise.current_pointer.v2",
-  "source_item": "814",
+  "source_item": "815",
   "source_item_heading_date": "2026-12-19",
   "wait": {
-    "deadline_epoch_s": 1797714900,
+    "deadline_epoch_s": 1798138800,
     "observable": "ruling_recorded",
-    "on_early_or_refused": "Record missing evidence and preserve the hold. No deadline, silence, fixture success or code merge authorizes a launch."
+    "on_early_or_refused": "Read any earlier ruling first. Preserve the hold on missing or refused evidence. At expiry the queue is ineligible. No automatic extension, retry or launch."
   }
 }

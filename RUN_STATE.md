@@ -1052,6 +1052,26 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+815. **Research lead (2026-12-19) • T17 handoff still refused, calibration and I17 remain closed**
+
+```pointer
+owner: research_lead
+wait: ruling_recorded
+deadline: 2026-12-24T11:00:00-08:00
+on_early_or_refused: Read any earlier ruling first. Preserve the hold on missing or refused evidence. At expiry the queue is ineligible. No automatic extension, retry or launch.
+next_observable: A separate lead ruling on T17 S0 service exclusion, local admission and independent exit evidence after item 815. Calibration and I17 remain separate and closed.
+```
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1797708903, "number": 815, "owner": "research_lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "CLOSED", "supersedes": []}
+```
+
+Decision on item 814 before its deadline. Continue the hold. The service and history checks have unresolved test failures. Review of the local handoff found that a changed timestamp could hide overlapping checks and that reader code could run before admission. Require a revised contract and tests, fresh independent review, continuous service exclusion through recovery, a live non-model local owner and an independent record of transfer and actual process exits. A runner receipt or an absent job cannot establish a clean exit.
+
+Items 810, 813 and 814 still apply. No reservation, job, attempt, measurement, outcome access or automatic retry. Preserve all original bytes, deadlines, vetoes, storage, power and clock checks. Keep Tailscale up. No SSH, probes from the Air or agent sessions on the Pro in a measurement fence. Only a separate release can authorize the twelve uncounted T17 S0 engineering requests on 25G429. Counted work remains closed. The deadline is the existing queue expiry, with no extension.
+
+Calibration remains closed. The owner permits one prospective 25G429 history from the common prefix through receipt 402 only after all five original histories and their required evidence verify and every unfinished attempt is permanently quarantined and excluded. Missing, changed or conflicting evidence blocks use. Preserve the originals and their pins. The proposed three daily windows and first-sample limits still require timing validation, blind review, registration and a separate storage and release decision. No old generation or pilot storage exception transfers. I17 still requires its own build decision, applicable calibration, negative control, full-session guard, budget and release.
+
 814. **Air lead (2026-12-19) • T17 local handoff refused pending evidence, no pilot or calibration arm**
 
 ```pointer
