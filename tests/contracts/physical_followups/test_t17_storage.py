@@ -19,7 +19,7 @@ SPEC = "c2a2797712fdd65613600c5e91e18fb10f99009e992b02f5f036c2c9f97b01d6"
 TOOLS = "e22f4a3392aa9335cea4fafa97a129cf94501ac2b17c0ed9c69da47d4eb9442d"
 UUID = "ABCDEFAB-1234-4AAA-BCDE-000000000051"
 STORE = "ABCDEFAB-1234-4AAA-BCDE-000000000052"
-CONTROL = "ABCDEFAB-1234-4AAA-BCDE-000000000053"
+CONTROL = "abcdefab-1234-4aaa-bcde-000000000053"
 BOOT = "ABCDEFAB-1234-4AAA-BCDE-000000000054"
 OTHER = "ABCDEFAB-1234-4AAA-BCDE-000000000055"
 PORT = "IODeviceTree:/synthetic-only/slot-A"
@@ -291,6 +291,9 @@ class StorageContract(unittest.TestCase):
                              (("mount_events",), ["transient"]), (("receipt_sha256",), "f" * 64)])
 
     def test_cross_source_boot_case_and_disk_number_boundary(self):
+        e = evidence()
+        e["ctx"]["bound"]["control_id"] = CONTROL.upper()
+        self.assess(e)  # The boot spelling exception does not extend to control IDs.
         e = evidence()
         e["ctx"]["bound"]["boot"] = BOOT.lower()
         e["pre"]["census"]["mounts"][0]["device"] = "/dev/disk8010s2"
