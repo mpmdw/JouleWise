@@ -72,9 +72,13 @@ def boundary(stage="dispatch"):
                 quits=[dict(bundle=a["bundle"], prior=a["prior"], quit_sha256=a["quit_sha256"],
                             result="ordinary_exit") for a in inventory() if a["prior"]])
     case = ctx, seen
-    add(case, 1, 0, image(BIN + "launchd"), "init", 0)
-    add(case, 9, 1, image(BIN + "tailscaled"), "transport", 0)
-    add(case, 12, 1, image(BIN + "console-helper"), "base")
+    # System process profiles. The init role belongs to launchd at PID 1.
+    for pid, parent, program, role, uid in (
+        (1, 0, "launchd", "init", 0),
+        (9, 1, "tailscaled", "transport", 0),
+        (12, 1, "console-helper", "base", UID),
+    ):
+        add(case, pid, parent, image(BIN + program), role, uid)
     add(case, 41, 12, image(PYTHON, entry=BIN + actor + ".py"), actor)
     add(case, 52, 41, image(BIN + "zsh", entry="/Fixture/codex-notes/attempt3/check.sh"), "tool")
     return case
