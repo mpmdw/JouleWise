@@ -63,6 +63,36 @@ def boundary(i=0):
     return ctx, rec, dict(snap, processes=expected)
 
 
+def boundaries(intervals=3, *, child_pids=None, gap_ns=60 * fx.NS):
+    ctx, snaps = fx.make_sequence([0] * intervals, gap_ns=gap_ns)
+    pids = child_pids or [600 + i for i in range(intervals + 1)]
+    records = []
+    for i, snap in enumerate(snaps):
+        init, owner, foreign = snap["processes"]
+        a, b, c = (p["birth_us"] for p in (init, owner, foreign))
+        root, zero = kernel(1, 0, 0, a), kernel(0, 0, 0, a)
+        worker = kernel(410, 1, NOBODY, c)
+        pid = pids[i]
+        start = snap["started"]
+
+        def stamp(ns, base=start):
+            return [n + ns for n in base]
+
+        born = start[0] // 1000 + 1501
+        records.append(dict(
+            boot_before=fx.BOOT, boot_after=fx.BOOT, started=start,
+            spawn_before=stamp(1_000_987), spawn_after=stamp(2_000_123),
+            identified=stamp(3_000_000), reaped=stamp(19_000_000), finished=snap["finished"],
+            before=worker + root + kernel(301, 1, UID, b) + zero,
+            after=zero + kernel(301, 1, UID, b, state=3) + root + worker,
+            argv=["/bin/ps", "-Ao", "pid=,ppid=,uid=,time=,pcpu="],
+            env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, pid=pid,
+            child=kernel(pid, 301, 0, born, real=UID), waited=[pid, 0],
+            stdout=OWNER + f" {pid} 301 0 0:00.01 7.2\n".encode() + FOREIGN + INIT, stderr=b"",
+        ))
+    return ctx, records
+
+
 class ProjectionControl(unittest.TestCase):
     def test_expected_observer_rows_fit_unchanged_reducer(self):
         ctx, _, _ = boundary()
@@ -227,3 +257,223 @@ class Snapshot(unittest.TestCase):
             self.rec[key] = value
         self.ctx["network_off_ns"] = self.rec["started"][:2]
         self.assertIsNone(self.call())
+
+
+class Sequence(unittest.TestCase):
+    """Frozen v2 sequence contract for scripts.t17_cpu_source.sequence."""
+
+    SCHEMA = "joulewise.t17.s0.a1.cpu_source_sequence.v1"
+
+    def setUp(self):
+        self.assertIsNotNone(source, "missing scripts.t17_cpu_source")
+        self.seq = getattr(source, "sequence", None)
+        self.assertIsNotNone(self.seq, "missing scripts.t17_cpu_source.sequence")
+
+    def call(self, ctx, records):
+        saved = deepcopy((ctx, records))
+        buf = io.StringIO()
+        with ExitStack() as stack, redirect_stdout(buf), redirect_stderr(buf):
+            forbidden = fx.IMPURE + ("ctypes.CDLL", "time.clock_gettime_ns", "os.waitpid")
+            guards = [stack.enter_context(patch(k, side_effect=AssertionError(k))) for k in forbidden]
+            result = self.seq(ctx, records)
+        for guard in guards:
+            guard.assert_not_called()
+        self.assertEqual((ctx, records), saved)
+        self.assertEqual(buf.getvalue(), "")
+        return result
+
+    def test_sequence_success_provenance_isolation_and_bounds(self):
+        ctx, recs = boundaries(3)
+        snaps = [source.snapshot(ctx, r) for r in recs]
+        want_proj = t17_cpu.project(ctx, snaps)
+        want_sources = [s["source_sha256"] for s in snaps]
+        wire = json.dumps([self.SCHEMA, ctx, want_sources], sort_keys=True,
+                          separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("ascii")
+        want_sha = hashlib.sha256(wire).hexdigest()
+
+        result = self.call(ctx, recs)
+        self.assertEqual(result, dict(
+            schema=self.SCHEMA,
+            projection=want_proj,
+            sources=want_sources,
+            sequence_sha256=want_sha,
+        ))
+        # Mutating returned values never mutates inputs.
+        result["sources"].clear()
+        result["projection"]["census"][0]["start"][0] = 0
+        self.assertEqual(len(recs), 4)
+        self.assertGreater(recs[0]["finished"][0], 0)
+
+        # Any byte difference in raw evidence changes sources[i] and sequence_sha256.
+        alt = deepcopy(recs)
+        alt[1]["stdout"] = b" " + alt[1]["stdout"]
+        alt_res = self.call(ctx, alt)
+        self.assertIsNotNone(alt_res)
+        self.assertNotEqual(alt_res["sources"][1], want_sources[1])
+        self.assertNotEqual(alt_res["sequence_sha256"], want_sha)
+
+        # Require exact list of >= 4 valid records; no tuples, subclasses, duplicates or dropped boundaries.
+        class _SubList(list):
+            pass
+
+        for bad in (None, [], recs[:3], tuple(recs), _SubList(recs), recs + [deepcopy(recs[-1])]):
+            self.assertIsNone(self.call(ctx, bad))
+        bad_member = deepcopy(recs)
+        bad_member[2]["stderr"] = b"err"
+        self.assertIsNone(self.call(ctx, bad_member))
+
+    def test_global_inner_stamp_raw_minus_monotonic_cap_and_clocks(self):
+        # Strictly advancing clocks across 4 records; endpoints have 0 offset while S0 inner
+        # spawn_before is +50 ms and S1 inner identified is -50 ms (global range 100 ms passes, +1 ns refuses).
+        for extra_ns, should_pass in ((0, True), (1, False)):
+            ctx, recs = boundaries(3, gap_ns=61 * fx.NS)
+            # S0: spawn_before raw += 50 ms (+50 ms offset); spawn_after..finished mono,raw += 50 ms (0 offset).
+            recs[0]["spawn_before"][2] += 50_000_000
+            for key in ("spawn_after", "identified", "reaped", "finished"):
+                recs[0][key][1] += 50_000_000
+                recs[0][key][2] += 50_000_000
+            # S1: identified mono += 50 ms + extra (-50 ms - extra offset); reaped,finished raw += 50 ms + extra (0 offset).
+            shift = 50_000_000 + extra_ns
+            for key in ("identified", "reaped", "finished"):
+                recs[1][key][1] += shift
+            for key in ("reaped", "finished"):
+                recs[1][key][2] += shift
+            # Confirm every single boundary alone still passes snapshot() and unchanged t17_cpu.project().
+            snaps = [source.snapshot(ctx, r) for r in recs]
+            self.assertTrue(all(s is not None for s in snaps))
+            self.assertIsNotNone(t17_cpu.project(ctx, snaps))
+            self.assertEqual(self.call(ctx, recs) is not None, should_pass, f"extra_ns={extra_ns}")
+
+        # Inter-boundary raw reversal or < 60 s gap or boot mismatch refuses.
+        ctx, recs = boundaries(3)
+        bad_boot = deepcopy(recs)
+        bad_boot[2]["boot_after"] = "00000000-0000-4000-a000-000000000001"
+        self.assertIsNone(self.call(ctx, bad_boot))
+
+    def test_reaped_observer_never_reappears_and_strict_pid_reuse(self):
+        # S1's observer PID 921 prints 30.0%, is reaped and absent from S1.after.
+        # Repeating exact (921, birth_1) as a quiet live row in S2 fools t17_cpu.project alone,
+        # but sequence() must refuse it.
+        ctx, recs = boundaries(4, child_pids=[600, 921, 602, 603, 604])
+        recs[1]["stdout"] = recs[1]["stdout"].replace(b" 921 301 0 0:00.01 7.2\n", b" 921 301 0 0:00.01 30.0\n")
+        birth_921 = recs[1]["started"][0] // 1000 + 1501
+        zombie_clone = kernel(921, 301, 0, birth_921, real=UID, saved=0)
+        forged = deepcopy(recs)
+        forged[2]["before"] += zombie_clone
+        forged[2]["after"] += zombie_clone
+        forged[2]["stdout"] += b" 921 301 0 0:00.01 0.0\n"
+        snaps_forged = [source.snapshot(ctx, r) for r in forged]
+        self.assertTrue(all(s is not None for s in snaps_forged))
+        # Unchanged reducer alone sees survival and admits [1, 2, 3]; sequence() must reject!
+        self.assertIsNotNone(t17_cpu.project(ctx, snaps_forged))
+        self.assertIsNone(self.call(ctx, forged))
+
+        # Also test same-microsecond reap (spawn_before == spawn_after == identified == reaped ->
+        # birth_921 == reaped1_us), isolating the reaped-identity / strict b > dead_max_birth check
+        # from the b >= reaped_us floor.
+        same_us = deepcopy(recs)
+        t_us = list(same_us[1]["spawn_before"])
+        for k in ("spawn_after", "identified", "reaped"):
+            same_us[1][k] = list(t_us)
+        b_eq = t_us[0] // 1000
+        same_us[1]["child"] = kernel(921, 301, 0, b_eq, real=UID, saved=0)
+        clone_eq = kernel(921, 301, 0, b_eq, real=UID, saved=0)
+        same_us[2]["before"] += clone_eq
+        same_us[2]["after"] += clone_eq
+        same_us[2]["stdout"] += b" 921 301 0 0:00.01 0.0\n"
+        self.assertIsNotNone(t17_cpu.project(ctx, [source.snapshot(ctx, r) for r in same_us]))
+        self.assertIsNone(self.call(ctx, same_us))
+
+        # Delayed reappearance of a quiet reaped observer (S0 observer reappearing live in S2) also refuses.
+        ctx4, recs4 = boundaries(3)
+        birth_600 = recs4[0]["started"][0] // 1000 + 1501
+        reappear = deepcopy(recs4)
+        clone_600 = kernel(600, 301, 0, birth_600, real=UID, saved=0)
+        reappear[2]["before"] += clone_600
+        reappear[2]["after"] += clone_600
+        reappear[2]["stdout"] += b" 600 301 0 0:00.01 0.0\n"
+        self.assertIsNone(self.call(ctx4, reappear))
+
+        # Reusing prior observer PID with birth_us <= prior birth or < prior reaped_us refuses.
+        reaped0_us = recs4[0]["reaped"][0] // 1000
+        for bad_birth in (birth_600 - 1, birth_600, birth_600 + 1, reaped0_us - 1):
+            bad_reuse = deepcopy(recs4)
+            row_bad = kernel(600, 1, UID, bad_birth)
+            bad_reuse[1]["before"] += row_bad
+            bad_reuse[1]["after"] += row_bad
+            bad_reuse[1]["stdout"] += b" 600 1 901 0:00.00 0.0\n"
+            self.assertIsNone(self.call(ctx4, bad_reuse), f"bad_birth={bad_birth}")
+
+        # Genuine PID reuse of prior observer PID at birth_us == reaped0_us (> birth_600) passes!
+        good_reuse = deepcopy(recs4)
+        row_ok = kernel(600, 1, UID, reaped0_us)
+        for i in (1, 2, 3):
+            good_reuse[i]["before"] += row_ok
+            good_reuse[i]["after"] += row_ok
+            good_reuse[i]["stdout"] += b" 600 1 901 0:00.00 0.0\n"
+        self.assertIsNotNone(self.call(ctx4, good_reuse))
+
+        # Reusing the same observer PID across all 4 boundaries (strictly later births) passes when quiet,
+        # and still enforces carry-over departure veto when an earlier observer offended.
+        ctx_same, recs_same = boundaries(3, child_pids=[600, 600, 600, 600])
+        self.assertIsNotNone(self.call(ctx_same, recs_same))
+
+        ctx_hot5, recs_hot5 = boundaries(4, child_pids=[600, 600, 600, 600, 600])
+        recs_hot5[1]["stdout"] = recs_hot5[1]["stdout"].replace(b" 600 301 0 0:00.01 7.2\n", b" 600 301 0 0:17.99 7.2\n")
+        self.assertIsNone(self.call(ctx_hot5, recs_hot5))
+
+        ctx_hot6, recs_hot6 = boundaries(5, child_pids=[600, 600, 600, 600, 600, 600])
+        recs_hot6[1]["stdout"] = recs_hot6[1]["stdout"].replace(b" 600 301 0 0:00.01 7.2\n", b" 600 301 0 0:17.99 7.2\n")
+        res_hot6 = self.call(ctx_hot6, recs_hot6)
+        self.assertIsNotNone(res_hot6)
+        self.assertEqual(res_hot6["projection"]["qualifying_indices"], [2, 3, 4])
+
+    def test_history_collisions_observer_vs_prior_live_and_raw_pid0(self):
+        # Prior live process (920, b_live) departs before S1; S1's observer legitimately reuses PID 920
+        # with strictly later birth -> passes when quiet; refuses carry-over if (920, b_live) offended!
+        ctx, recs = boundaries(3, child_pids=[600, 920, 602, 603])
+        live_b = recs[0]["started"][0] // 1000 - 10_000
+        k920 = kernel(920, 1, UID, live_b)
+        recs[0]["before"] += k920
+        recs[0]["after"] += k920
+        recs[0]["stdout"] += b" 920 1 901 0:00.05 1.0\n"
+        self.assertIsNotNone(self.call(ctx, recs))
+
+        # Offending live (920, b_live) in S1 departs before S2 where S2's observer reuses PID 920 quietly ->
+        # interval 1 fails carry-over departure, so 5-record sequence refuses!
+        ctx5, recs5 = boundaries(4, child_pids=[600, 601, 920, 603, 604])
+        for i in (0, 1):
+            recs5[i]["before"] += k920
+            recs5[i]["after"] += k920
+            pcpu = b"30.0" if i == 1 else b"0.0"
+            recs5[i]["stdout"] += b" 920 1 901 0:00.05 " + pcpu + b"\n"
+        self.assertIsNone(self.call(ctx5, recs5))
+
+        # New live process absent from S0.after cannot predate S0.reaped (reaped0_us - 1 refuses, reaped0_us passes).
+        ctx_n, recs_n = boundaries(3)
+        reaped0_us = recs_n[0]["reaped"][0] // 1000
+        for b_us, should_pass in ((reaped0_us - 1, False), (reaped0_us, True)):
+            cand = deepcopy(recs_n)
+            k_new = kernel(777, 1, UID, b_us)
+            for i in (1, 2, 3):
+                cand[i]["before"] += k_new
+                cand[i]["after"] += k_new
+                cand[i]["stdout"] += b" 777 1 901 0:00.00 0.0\n"
+            self.assertEqual(self.call(ctx_n, cand) is not None, should_pass, f"b_us={b_us}")
+
+        # Raw kernel PID 0 sentinel continuity even when omitted from stdout across all boundaries.
+        ctx_z, recs_z = boundaries(3)
+        self.assertIsNotNone(self.call(ctx_z, recs_z))
+        # Drop PID 0 permanently from raw before/after in S1..S3 (omitted from stdout -> invisible to t17_cpu.project).
+        drop_z = deepcopy(recs_z)
+        for i in (1, 2, 3):
+            drop_z[i]["before"] = drop_z[i]["before"][:-648]
+            drop_z[i]["after"] = drop_z[i]["after"][648:]
+        self.assertIsNotNone(t17_cpu.project(ctx_z, [source.snapshot(ctx_z, r) for r in drop_z]))
+        self.assertIsNone(self.call(ctx_z, drop_z))
+        # Mutate raw PID 0 birth_us in S1 (still omitted from stdout).
+        drift_z = deepcopy(recs_z)
+        alt_zero = kernel(0, 0, 0, recs_z[0]["started"][0] // 1000 - 500)
+        drift_z[1]["before"] = drift_z[1]["before"][:-648] + alt_zero
+        drift_z[1]["after"] = alt_zero + drift_z[1]["after"][648:]
+        self.assertIsNone(self.call(ctx_z, drift_z))

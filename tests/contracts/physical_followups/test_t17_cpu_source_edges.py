@@ -211,14 +211,22 @@ class CpuSourceEdgeCases(unittest.TestCase):
         self.assertGreaterEqual(born, edge_us)
 
     def test_clock_ordering_cancelling_divergence_and_preflight_bounds(self):
-        # Cancelling +60 ms at spawn_before and -60 ms at reaped (spread 120 ms > 100 ms) refuses!
-        sb = list(self.rec["spawn_before"])
-        rp = list(self.rec["reaped"])
-        sb[2] += 60_000_000
-        rp[2] -= 60_000_000
-        self.assertIsNone(self.call(spawn_before=sb, reaped=rp))
+        # Strictly advancing inner stamps with 0 endpoint (started/finished) raw-mono spread:
+        # +50 ms at spawn_before and -50 ms (-extra) at identified -> 100 ms passes, 100 ms + 1 ns refuses.
+        # Kills endpoint-only spread mutants without reversing any clock axis.
+        for extra_ns, should_pass in ((0, True), (1, False)):
+            r_in = deepcopy(self.rec)
+            r_in["spawn_before"][2] += 50_000_000
+            r_in["spawn_after"][1] += 50_000_000
+            r_in["spawn_after"][2] += 50_000_000
+            r_in["identified"][1] += 100_000_000 + extra_ns
+            r_in["identified"][2] += 50_000_000
+            for key in ("reaped", "finished"):
+                r_in[key][1] += 100_000_000 + extra_ns
+                r_in[key][2] += 100_000_000 + extra_ns
+            self.assertEqual(self.call(rec=r_in) is not None, should_pass, f"extra_ns={extra_ns}")
 
-        # Exact 100_000_000 ns spread passes.
+        # Exact 100_000_000 ns endpoint spread passes.
         fn = list(self.rec["finished"])
         fn[2] += 100_000_000
         self.assertIsNotNone(self.call(finished=fn))
@@ -239,12 +247,94 @@ class CpuSourceEdgeCases(unittest.TestCase):
             c2 = deepcopy(self.ctx)
             c2["network_off_ns"][axis] = self.rec["started"][axis] - 600 * cpu_fx.NS + 1
             self.assertIsNone(self.call(ctx=c2))
-            c3 = deepcopy(self.ctx)
-            c3["preflight_begin"][axis] = self.rec["finished"][axis] - 3600 * cpu_fx.NS - 1
-            self.assertIsNone(self.call(ctx=c3))
+            # Keep ctx valid (owner_birth <= preflight_begin) and move finished to exact 3600 s vs +1 ns.
+            for over_ns, should_pass in ((0, True), (1, False)):
+                fn_lim = list(self.rec["finished"])
+                target = self.ctx["preflight_begin"][axis] + 3600 * cpu_fx.NS + over_ns
+                delta = target - fn_lim[axis]
+                fn_lim[axis] = target
+                if axis == 1:
+                    fn_lim[2] += delta  # Preserve raw - monotonic == 0.
+                self.assertEqual(self.call(finished=fn_lim) is not None, should_pass,
+                                 f"axis={axis} over_ns={over_ns}")
         c4 = deepcopy(self.ctx)
         c4["storage_pre_tick_ns"] = self.rec["started"][1]
         self.assertIsNone(self.call(ctx=c4))
+
+    def test_discriminating_single_boundary_guards_and_1073_ownership(self):
+        """Exercise identity and clock rules while retaining a consistent join."""
+        born = self.want["processes"][1]["birth_us"]
+        owner_b = self.ctx["owner"]["birth_us"]
+        raw = self.rec["stdout"]
+
+        # observer PID present as an older live row in BOTH before and after
+        # (so before == after holds), keeping one observer line in stdout -> refuses.
+        live_same_pid = src_fx.kernel(600, 1, src_fx.UID, owner_b)
+        self.assertIsNone(self.call(
+            before=self.rec["before"] + live_same_pid,
+            after=self.rec["after"] + live_same_pid,
+        ))
+
+        # observer euid != 0 consistently mirrored in stdout -> refuses.
+        self.assertIsNone(self.call(
+            child=src_fx.kernel(600, 301, src_fx.UID, born, real=src_fx.UID, saved=0),
+            stdout=raw.replace(b" 600 301 0 ", f" 600 301 {src_fx.UID} ".encode()),
+        ))
+
+        # observer ppid != owner_pid consistently mirrored in stdout -> refuses.
+        self.assertIsNone(self.call(
+            child=src_fx.kernel(600, 1, 0, born, real=src_fx.UID),
+            stdout=raw.replace(b" 600 301 0 ", b" 600 1 0 "),
+        ))
+
+        # single-axis monotonic step-back (wall and raw still advance) -> refuses.
+        id_mono_back = list(self.rec["identified"])
+        id_mono_back[1] = self.rec["spawn_after"][1] - 1
+        self.assertIsNone(self.call(identified=id_mono_back))
+
+        # single-axis raw step-back (wall and monotonic still advance) -> refuses.
+        id_raw_back = list(self.rec["identified"])
+        id_raw_back[2] = self.rec["spawn_after"][2] - 1
+        self.assertIsNone(self.call(identified=id_raw_back))
+
+        # mutate argv[1] and argv[2] with exact len == 3 and argv[0] == "/bin/ps" -> refuse.
+        self.assertIsNone(self.call(argv=["/bin/ps", "-eo", "pid=,ppid=,uid=,time=,pcpu="]))
+        self.assertIsNone(self.call(argv=["/bin/ps", "-ao", "pid=,ppid=,uid=,time=,pcpu="]))
+        self.assertIsNone(self.call(argv=["/bin/ps", "-Ao", "pid=,ppid=,uid=,pcpu=,time="]))
+        self.assertIsNone(self.call(argv=["/bin/ps", "-Ao", "pid,ppid,uid,time,pcpu"]))
+
+        # owner euid != scope_uid in BOTH tables AND mirrored in stdout -> refuses.
+        bad_owner = src_fx.kernel(301, 1, 0, owner_b, real=src_fx.UID, saved=src_fx.UID)
+        before, after = self.rec["before"], self.rec["after"]
+        self.assertIsNone(self.call(
+            before=before[:1296] + bad_owner + before[-648:],
+            after=after[:648] + bad_owner + after[1296:],
+            stdout=raw.replace(b" 301 1 901 ", b" 301 1 0 "),
+        ))
+
+        # PID 0 with sec=0 fails closed.
+        zero_sec0 = src_fx.row(0, 0, 0, 0, sec=0, real=0, saved=0)
+        self.assertIsNone(self.call(
+            before=before[:-648] + zero_sec0,
+            after=zero_sec0 + after[648:],
+        ))
+
+        # Non-observer setuid-root row (ruid=502, euid=0, svuid=0): printed euid 0 passes, ruid 502 refuses;
+        # mixed nobody (euid=NOBODY, ruid=0, svuid=0) refuses per #1073.
+        suid_row = src_fx.kernel(412, 1, 0, owner_b, real=502, saved=0)
+        self.assertIsNotNone(self.call(
+            before=before + suid_row, after=after + suid_row,
+            stdout=raw + b" 412 1 0 0:00.00 0.0\n",
+        ))
+        self.assertIsNone(self.call(
+            before=before + suid_row, after=after + suid_row,
+            stdout=raw + b" 412 1 502 0:00.00 0.0\n",
+        ))
+        mix_nobody = src_fx.kernel(414, 1, src_fx.NOBODY, owner_b, real=0, saved=0)
+        self.assertIsNone(self.call(
+            before=before + mix_nobody, after=after + mix_nobody,
+            stdout=raw + b" 414 1 -2 0:00.00 0.0\n",
+        ))
 
     def test_full_four_boundary_replay_with_sentinel_and_child_delta_cutoff(self):
         # 4 replayed boundaries with printed PID 0 sentinel pass unchanged t17_cpu.project,
