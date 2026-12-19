@@ -31,18 +31,43 @@ class Coverage(unittest.TestCase):
 
     def test_benchmark_encloses_the_identified_request(self):
         for slot in (1, 12):
-            for case in ("exact", "short", "impossible"):
+            for case in ("exact", "short", "prefill_only", "impossible"):
                 with self.subTest(slot=slot, case=case):
                     ctx, files = structure.structure()
                     sidecar = files[structure.sidecar(slot)]
                     timing = sidecar["timing"]
-                    minimum = (timing["decode_end"]["monotonic_after_s"]
-                               - timing["prefill_start"]["monotonic_before_s"])
+                    # The measured call starts no later than the quiet stamp.
+                    # At this fixture's uptime 1 ns exceeds all rounding errors.
+                    after = timing["prefill_start"]["monotonic_after_s"]
+                    end = timing["decode_end"]["monotonic_after_s"]
+                    wait = sidecar["start_target_epoch_s"] - sidecar["stamps"]["quiet_start_s"]
+                    minimum = end - after + wait + sidecar["phase_wait_overshoot_ms"] / 1000
                     sidecar["slot_phase_wall_s"]["benchmark"] = {
-                        "exact": minimum, "short": math.nextafter(minimum, 0.), "impossible": .001,
+                        "exact": minimum, "short": minimum - 1e-9,
+                        "prefill_only": end - timing["prefill_start"]["monotonic_before_s"],
+                        "impossible": .001,
                     }[case]
                     fx.Probe(ctx, files).check(self, t17_structure.clean, case == "exact",
                                                structure=True, invoked=case == "exact")
+
+    def test_deadline_precedes_the_prefill_stamp(self):
+        # Widen the uncertainty interval as well, to isolate the timer rule.
+        for valid in (True, False):
+            with self.subTest(valid=valid):
+                ctx, files = structure.structure()
+                sc = files[structure.sidecar(2)]
+                point = sc["timing"]["prefill_start"]
+                end = point["monotonic_after_s"]
+                deadline = end - .001
+                point["monotonic_before_s"] = deadline if valid else math.nextafter(deadline, 0.)
+                overshoot = (end - deadline) * 1000
+                sc["phase_wait_overshoot_ms"] = overshoot
+                files[structure.CHECKS]["runs"][1]["phase_wait_overshoot_ms"] = overshoot
+                support = sc["realized_start_support"]
+                support["same_support_lower_fraction"] -= .01
+                support["same_support_upper_fraction"] += .01
+                fx.Probe(ctx, files).check(self, t17_structure.clean, valid,
+                                           structure=True, invoked=valid)
 
     def test_single_late_fallback_uses_the_first_legs_origin(self):
         for offset, valid in ((2200, True), (120, False), (2700, False)):
