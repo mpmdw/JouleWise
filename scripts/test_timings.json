@@ -384,6 +384,8 @@
     "tests.contracts.description_looks.test_inst01_v22_p6": 247.915,
     "tests.contracts.physical_followups.test_calibration_25g429": 19.386,
     "tests.contracts.physical_followups.test_calibration_custody": 7.21,
+    "tests.contracts.physical_followups.test_followup_archive": 12.86,
+    "tests.contracts.physical_followups.test_followup_archive_extra": 3.567,
     "tests.contracts.physical_followups.test_followup_lineage": 0.485,
     "tests.contracts.physical_followups.test_interlock": 0.489,
     "tests.external.test_km003c_monitor": 0.383,
