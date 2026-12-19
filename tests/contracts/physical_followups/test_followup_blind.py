@@ -441,7 +441,15 @@ class BlindContract(unittest.TestCase):
                             bad[field] = (seq + delta, value)
                         else:
                             bad["rows"][0][field] += delta
-                        self.reject((seal, (bad,)))
+                        # Positive +1 at terminal is an authentic single-control
+                        # surplus (abort surplus or finalized trailing control),
+                        # which pauses with STOP-EVIDENCE; negative gaps and
+                        # unshifted +1 on opening/sequence (causing -1 on the
+                        # next receipt) remain impossible order and refuse.
+                        if field == "terminal" and delta == 1:
+                            self.check((seal, (bad,)), "PAUSE", "STOP-EVIDENCE")
+                        else:
+                            self.reject((seal, (bad,)))
 
     def test_reject_pin_reuse_and_contradictory_timestamp_order(self):
         seal, windows = series(2)

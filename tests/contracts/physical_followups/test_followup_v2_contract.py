@@ -663,6 +663,7 @@ class FollowupV2Contract(unittest.TestCase):
         windows[0]["rows"][0].update(recording=None, elapsed_ns=(FRAME, 160_000_000, 160_000_000))
         res = reduce_blind(seal, windows, pacific=PACIFIC)
         self.assertEqual((res["decision"], res["stops"]), ("PAUSE", ("STOP-CANDIDATE-FRAME", "STOP-EVIDENCE")))
+        self.assertEqual(res["slots"][0], "unresolved")
 
         # recording=None with extreme unresolved anchor -> STOP-CLOCK-EXTREME + STOP-EVIDENCE.
         seal, windows = series(1)

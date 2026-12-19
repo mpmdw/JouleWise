@@ -350,6 +350,69 @@ class TimingEdges(unittest.TestCase):
         self.row["pin"] = (opening + 10**9, digest("late final"))
         self.assertEqual(self.facts(days=(a,)), (SCHEDULE[0], None))
 
+    # A damaged claimant still claims its digest
+
+    def damaged_sequences(self, good):
+        # Labels keep an opaque value out of any subtest description.
+        return (("zero", 0), ("negative", -1), ("bool", True), ("past u64", 2**64),
+                ("float", float(good)), ("text", str(good)), ("none", None),
+                ("int subclass", Whole(good)), ("opaque", Hostile()))
+
+    def expect_unknown_starts(self, days, unknown, label):
+        expected = tuple(dict(scheduled=s, actual=None if i in unknown else s, clocks=PAIRS)
+                         for i, s in enumerate(SCHEDULE))
+        with self.subTest(label=label, unknown=sorted(unknown)):
+            self.assertEqual(self.run_all(days=days), expected)
+
+    def test_damaged_claimant_still_blocks_a_shared_d01_digest(self):
+        # One receipt digest on two d01 pins dates neither day. An unusable
+        # sequence on one claimant never settles the receipt for the other.
+        for damaged, intact in ((0, 1), (1, 0), (0, 2), (2, 0), (1, 2), (2, 1)):
+            sequence, shared = self.days[intact]["d01"]["pin"]
+            for label, value in self.damaged_sequences(sequence):
+                days = deepcopy(self.days)
+                days[damaged]["d01"]["pin"] = (value, shared)
+                self.expect_unknown_starts(days, {damaged, intact},
+                                           f"{label}, day {damaged} damaged, day {intact} intact")
+        # A legitimate odd offset on the intact claimant earns no exception.
+        for damaged, intact in ((0, 1), (1, 0)):
+            days = deepcopy(self.days)
+            shared = days[intact]["d01"]["pin"][1]
+            days[intact]["d01"]["pin"] = (days[intact]["opening"][0] + 1, shared)
+            days[damaged]["d01"]["pin"] = (0, shared)
+            self.expect_unknown_starts(days, {damaged, intact}, f"odd intact offset on day {intact}")
+        # Two damaged claimants and one intact claimant of the same digest.
+        days = deepcopy(self.days)
+        shared = days[2]["d01"]["pin"][1]
+        days[0]["d01"]["pin"], days[1]["d01"]["pin"] = (0, shared), (True, shared)
+        self.expect_unknown_starts(days, {0, 1, 2}, "two damaged claimants")
+        self.assertEqual(self.days, fx.invented_series()[1])
+
+    def test_only_an_exact_pair_ending_in_a_digest_claims_a_receipt(self):
+        # Independent control. The same damage under its own digest costs only that day.
+        for damaged in range(3):
+            sequence = self.days[damaged]["d01"]["pin"][0]
+            for label, value in self.damaged_sequences(sequence):
+                days = deepcopy(self.days)
+                days[damaged]["d01"]["pin"] = (value, digest("unshared receipt"))
+                self.expect_unknown_starts(days, {damaged}, f"{label}, own digest, day {damaged}")
+        # Anything other than an exact pair ending in an exact lowercase digest claims nothing.
+        for damaged, intact in ((0, 1), (1, 0), (2, 0)):
+            sequence, shared = self.days[intact]["d01"]["pin"]
+            for label, pin in (("triple", (sequence, shared, shared)), ("single", (shared,)),
+                               ("empty", ()), ("reversed", (shared, sequence)),
+                               ("uppercase", (sequence, shared.upper())),
+                               ("short", (sequence, shared[:63])),
+                               ("text subclass", (sequence, Text(shared)))):
+                days = deepcopy(self.days)
+                days[damaged]["d01"]["pin"] = pin
+                self.expect_unknown_starts(days, {damaged}, f"{label}, day {damaged}")
+        # Legitimate odd offsets with distinct digests keep every date.
+        days = deepcopy(self.days)
+        for day, offset in zip(days, (1, 3, 47), strict=True):
+            day["d01"]["pin"] = (day["opening"][0] + offset, day["d01"]["pin"][1])
+        self.expect_unknown_starts(days, set(), "odd offsets, distinct digests")
+
     # Decimal stamps
 
     def test_equal_decimals_in_any_json_spelling_agree(self):

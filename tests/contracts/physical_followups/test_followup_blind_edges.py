@@ -437,10 +437,19 @@ class BlindAdversarialEdges(unittest.TestCase):
         w["terminal"] = (w["terminal"][0] + 2, w["terminal"][1])
         self.assert_result((seal, windows), "PAUSE", stops=("STOP-EVIDENCE",))
 
-        # Finalized window with terminal != d12.sequence (+2) -> rejected.
+        # Finalized window with trailing control surplus (+2) -> PAUSE with STOP-EVIDENCE.
         seal, windows = make_series(1)
         w = windows[0]
         w["terminal"] = (w["terminal"][0] + 2, w["terminal"][1])
+        self.assert_result(
+            (seal, windows), "PAUSE", stops=("STOP-EVIDENCE",),
+            raw_valid=12, usable=12, supported=12,
+        )
+
+        # Finalized window with terminal before d12.sequence (-1) -> rejected.
+        seal, windows = make_series(1)
+        w = windows[0]
+        w["terminal"] = (w["terminal"][0] - 1, w["terminal"][1])
         self.assert_reject((seal, windows))
 
         # Aborted or open with 12 finals -> rejected.
@@ -481,12 +490,13 @@ class BlindAdversarialEdges(unittest.TestCase):
         self.assertNotIn("STOP-FUTILITY", res["stops"])
 
     def test_partial_replay_breach_and_anchor_and_replay_contradictions(self):
-        # Partial replay wall timeout with cells > 855_000 -> VOID (STOP-R9-RATIO + STOP-WALL-REPLAY).
+        # A ledger-valid row also lacks the required converged replay.
         seal, windows = make_series(1)
         windows[0]["rows"][0].update(
             replay=search(trigger=WALL, cells=855_001, failed=True, all_detected=False, fits=())
         )
-        self.assert_result((seal, windows), "VOID", stops=("STOP-R9-RATIO", "STOP-WALL-REPLAY"))
+        self.assert_result((seal, windows), "VOID",
+                           stops=("STOP-EVIDENCE", "STOP-R9-RATIO", "STOP-WALL-REPLAY"))
 
         # Replay wall timeout with failed=False -> contradictory (adds STOP-EVIDENCE).
         seal, windows = make_series(1)

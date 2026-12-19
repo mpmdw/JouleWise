@@ -66,7 +66,16 @@ has two unknown facts. No further real session can link through that open
 session. Check all receipt digests across the complete supplied prefix.
 A repeated opening or terminal refuses. A d01 pin whose digest also occurs
 on a receipt boundary or another d01 supplies no date to any claimant.
+An exact two-element tuple claims its second element when that element
+is a well-formed digest, even if the sequence number is damaged.
 Recompute the full prefix, preserve earlier decisions and hold any conflict.
+Attach all three timing fields by index in one pass. The verifier must
+independently recompute and compare the whole ordered projection before
+committing it. Across sessions on the same boot, require both start clocks
+to be strictly later than the preceding end pair. The writer must prove
+that its first clock tracks awake time and its second tracks continuous
+time on the pinned runtime. Qualify with a deliberate sleep that changes
+their difference by more than 100,000,000 ns before relying on this gate.
 
 Use nonnegative JSON decimal tokens of at most 64 characters with no
 leading sign. Signed exponents are allowed. Compare exact decimal values

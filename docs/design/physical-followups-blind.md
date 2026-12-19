@@ -93,13 +93,16 @@ passes. See the precedence rule below.
 * Count [intent and target receipts](../contracts/calibration_ledger_append.md).
   Opening is a sequence at prior plus two. Every claim adds two and every
   finalization adds two more. A clean full window adds 50 receipts. For
-  `finalized`, require twelve finalizations and the last final's pin.
+  `finalized`, require twelve finalizations. Normally the last final is the terminal pin.
   For `aborted`, require a nonempty abort_reason and the abort pin two
   after the last operation. For `open`, terminal is None. Non-aborted
   windows have abort_reason None. A dangling claim adds two and identifies
   the first pending slot by name in claimed. Otherwise claimed is None.
-  Odd gaps, regression or overlap are impossible. Even surplus receipts
-  pause, including repairs. A foreign abort, open session, missing d01,
+  A receipt before its minimum position is impossible and refuses. Any
+  positive surplus adds STOP-EVIDENCE and preserves all positions, counts
+  and independent stops. This includes an odd surplus from one abandon-tail
+  control and a terminal pin after the final receipt. Link the next day's
+  prior to that actual terminal pin. Never infer permission from a repair. A foreign abort, open session, missing d01,
   zero finals or dangling claim pauses. Keep any attempted but unfinished
   position pending. The only clean early end is an authenticated
   `aborted` with `window_exhausted`, one to eleven contiguous finals,
@@ -213,8 +216,13 @@ Oversize or malformed neighbors cannot erase a witness.
 1. Either search with `evaluated_cell_budget` gives `STOP-R9-CELL`.
    A count above 855,000 on either gives `STOP-R9-RATIO`, even on a partial
    search whose count already proves a breach. Equality at half of
-   1,710,000 passes. A cell trigger at another count also signals inconsistent
-   evidence. The original 120 s wall timeout gives `STOP-WALL-CAPTURE`.
+   1,710,000 passes. In either phase a cell trigger requires exactly
+   1,710,000, a wall deadline requires fewer, and any larger count is
+   inconsistent. A search may finish at the limit without another cell.
+   On replay the cell trigger must have failed=False and a wall deadline
+   must have failed=True. Contradictory trigger evidence or disagreement
+   about an anchor bypass adds STOP-EVIDENCE even on invalid rows.
+   Keep all independently established stops. The original 120 s wall timeout gives `STOP-WALL-CAPTURE`.
    **All three void the campaign.** Only affirmative exclusion of an original
    timeout permits a replay timeout to give `STOP-WALL-REPLAY`, a pause.
    No failed evidence counts. Never retry. See [detector](../../joulewise/powermetrics_fiducial.py#L527)
@@ -264,7 +272,11 @@ windows, `BEFORE_W1`, `AFTER_W1`, `AFTER_W2`, `BLIND_CLOSE`. Stops are
 sorted, distinct strings in a tuple. Every non-void stop pauses.
 Slots is a tuple of 36 labels from `pending, unused, ordinary-invalid,
 systematic-invalid, abandoned, unresolved, candidate, retained`. A valid
-contradictory anchor is unresolved. Other valid candidates remain visible.
+contradictory anchor is unresolved. When recording is unknown, an
+explicit series of fewer than two records or a proved out-of-range
+median also makes a valid position unresolved. Missing measurements
+alone do not prove a cadence fault. Preserve invalid dispositions and
+keep all other valid candidates visible.
 Use cumulative integer counts. Unknown contribution makes its total None.
 Never infer a shortfall from unknowns. Future positions stay pending.
 Retained stays None until blind close, when all candidates are retained.
