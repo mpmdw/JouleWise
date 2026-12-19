@@ -18,7 +18,14 @@ from zoneinfo import ZoneInfo
 REQUIRED_BUILD = "25G429"
 REQUIRED_ZONE_NAME = "America/Los_Angeles"
 REQUIRED_BASE_SEQUENCE = 402
-PACIFIC_ZONE = ZoneInfo(REQUIRED_ZONE_NAME)
+
+U64_LIMIT = 2**64
+MAX_ID_CHARS = 256
+MAX_ELAPSED_RECORDS = 65_536
+MAX_FITS_LEN = 64
+MAX_SALVAGE_WINDOWS = 16
+MAX_SALVAGE_ROWS = 64
+MAX_SALVAGE_DICT_KEYS = 64
 
 ANCHOR_METHOD = "powermetrics_native_second_rate_aware_set_membership_v1"
 ANCHOR_UNRESOLVED_REASON = "clock_anchor_unresolved"
@@ -53,6 +60,8 @@ FINAL_ROW_KEYS = frozenset({
     "recording", "elapsed_ns", "anchor", "capture", "replay",
 })
 REPLAY_KEYS = frozenset({"trigger", "cells", "failed", "all_detected", "fits"})
+_SALVAGE_WINDOW_KEYS = frozenset({"registration", "session", "rows"})
+_SALVAGE_ROW_KEYS = frozenset({"slot", "attempt", "content", "recording", "capture", "replay"})
 
 WINDOW_STATES = frozenset({"finalized", "aborted", "open"})
 BATTERY_STATUSES = frozenset({
@@ -94,8 +103,24 @@ def _fail_input() -> NoReturn:
     raise _BlindInputError()
 
 
+def _is_valid_pacific(pacific: Any) -> bool:
+    return (
+        type(pacific) is ZoneInfo
+        and type(pacific.key) is str
+        and pacific.key == REQUIRED_ZONE_NAME
+    )
+
+
+def _is_u64(value: Any) -> bool:
+    return type(value) is int and 0 <= value < U64_LIMIT
+
+
+def _is_pos_u64(value: Any) -> bool:
+    return type(value) is int and 0 < value < U64_LIMIT
+
+
 def _is_nonempty_str(value: Any) -> bool:
-    return type(value) is str and len(value.strip()) > 0
+    return type(value) is str and 0 < len(value) <= MAX_ID_CHARS and len(value.strip()) > 0
 
 
 def _is_digest(value: Any) -> bool:
@@ -106,8 +131,7 @@ def _is_pin(value: Any) -> bool:
     return (
         type(value) is tuple
         and len(value) == 2
-        and type(value[0]) is int
-        and value[0] > 0
+        and _is_pos_u64(value[0])
         and _is_digest(value[1])
     )
 
@@ -121,13 +145,15 @@ def _is_closed_dict(obj: Any, expected_keys: frozenset[str]) -> bool:
     return True
 
 
-def _has_only_str_keys(obj: Any) -> bool:
-    if type(obj) is not dict:
-        return False
-    for key in obj:
-        if type(key) is not str:
-            return False
-    return True
+def _extract_str_fields(obj: Any, wanted: frozenset[str]) -> dict[str, Any] | None:
+    """Extract exact-str keys from a bounded plain dict without hashing/comparing foreign keys."""
+    if type(obj) is not dict or len(obj) > MAX_SALVAGE_DICT_KEYS:
+        return None
+    extracted: dict[str, Any] = {}
+    for key, value in obj.items():
+        if type(key) is str and key in wanted:
+            extracted[key] = value
+    return extracted
 
 
 def _parse_date(value: Any) -> date | None:
@@ -142,7 +168,7 @@ def _parse_date(value: Any) -> date | None:
         return None
 
 
-def _parse_pacific_instant(value: Any) -> tuple[date, datetime] | None:
+def _parse_pacific_instant(value: Any, pacific: ZoneInfo) -> tuple[date, datetime] | None:
     """Validate canonical offset-bearing local ISO timestamp via UTC round-trip."""
     if type(value) is not str or len(value) != 25 or _ISO_LOCAL_RE.match(value) is None:
         return None
@@ -161,7 +187,7 @@ def _parse_pacific_instant(value: Any) -> tuple[date, datetime] | None:
     try:
         local_dt = datetime(year, month, day, hour, minute, second, tzinfo=offset)
         utc_dt = local_dt.astimezone(timezone.utc)
-        round_trip = utc_dt.astimezone(PACIFIC_ZONE)
+        round_trip = utc_dt.astimezone(pacific)
     except (ValueError, OverflowError):
         # Offset changes can cross a year boundary outside datetime's range.
         # Let ordinary validation preserve any separate bound void witness.
@@ -188,10 +214,10 @@ def _exact_median(values: Sequence[int | Fraction]) -> Fraction:
 def _validate_elapsed_ns(value: Any) -> tuple[int, ...] | None:
     if value is None:
         return None
-    if type(value) is not tuple:
+    if type(value) is not tuple or len(value) > MAX_ELAPSED_RECORDS:
         _fail_input()
     for item in value:
-        if type(item) is not int or item <= 0:
+        if not _is_pos_u64(item):
             _fail_input()
     return value
 
@@ -222,7 +248,7 @@ def _validate_capture_shape(value: Any) -> str | tuple[str, int] | None:
         return value
     if type(value) is tuple and len(value) == 2:
         trigger, cells = value
-        if type(trigger) is not str or type(cells) is not int or cells < 0:
+        if type(trigger) is not str or not _is_u64(cells):
             _fail_input()
         if trigger in SEARCH_TRIGGERS:
             return value
@@ -237,13 +263,12 @@ def _is_valid_replay_dict(value: Any) -> bool:
     trigger = value["trigger"]
     if trigger is not None and (type(trigger) is not str or trigger not in SEARCH_TRIGGERS):
         return False
-    cells = value["cells"]
-    if type(cells) is not int or cells < 0:
+    if not _is_u64(value["cells"]):
         return False
     if type(value["failed"]) is not bool or type(value["all_detected"]) is not bool:
         return False
     fits = value["fits"]
-    if type(fits) is not tuple:
+    if type(fits) is not tuple or len(fits) > MAX_FITS_LEN:
         return False
     for fit in fits:
         if type(fit) is not bool:
@@ -278,9 +303,10 @@ class _SealInfo:
     base_pin: tuple[int, str]
     roster: tuple[_RosterPlan, ...]
     by_session: dict[str, _RosterPlan]
+    index_by_session: dict[str, int]
 
 
-def _parse_seal(seal: Any) -> _SealInfo | None:
+def _parse_seal(seal: Any, pacific: ZoneInfo) -> _SealInfo | None:
     if not _is_closed_dict(seal, SEAL_KEYS):
         return None
     registration = seal["registration"]
@@ -317,7 +343,7 @@ def _parse_seal(seal: Any) -> _SealInfo | None:
             return None
         prev_date = planned_date
 
-        parsed_scheduled = _parse_pacific_instant(entry["scheduled"])
+        parsed_scheduled = _parse_pacific_instant(entry["scheduled"], pacific)
         if parsed_scheduled is None or parsed_scheduled[0] != planned_date:
             return None
 
@@ -343,47 +369,83 @@ def _parse_seal(seal: Any) -> _SealInfo | None:
         base_pin=base,
         roster=roster_tuple,
         by_session={plan.session: plan for plan in roster_tuple},
+        index_by_session={plan.session: idx for idx, plan in enumerate(roster_tuple)},
     )
 
 
-def _scan_bound_void_witnesses(seal_info: _SealInfo, windows: tuple[Any, ...]) -> set[str]:
-    """Extract proved void stops from exact typed witnesses on seal-bound rows."""
+def _scan_salvage_replay(replay: Any, found: set[str]) -> None:
+    if type(replay) is not dict or len(replay) > len(REPLAY_KEYS):
+        return
+    trigger: Any = None
+    has_trigger = False
+    cells: Any = None
+    has_cells = False
+    for key, value in replay.items():
+        if type(key) is not str or key not in REPLAY_KEYS:
+            return  # Foreign or non-str key disqualifies this replay record alone.
+        if key == "trigger":
+            trigger = value
+            has_trigger = True
+        elif key == "cells":
+            cells = value
+            has_cells = True
+    if not (has_trigger and has_cells):
+        return
+    if trigger is not None and (type(trigger) is not str or trigger not in SEARCH_TRIGGERS):
+        return
+    if not _is_u64(cells):
+        return
+    if trigger == TRIGGER_CELL:
+        found.add("STOP-R9-CELL")
+    if cells > CELL_RATIO_LIMIT:
+        found.add("STOP-R9-RATIO")
+
+
+def _scan_bound_void_witnesses(
+    seal_info: _SealInfo,
+    windows: tuple[Any, ...],
+) -> tuple[set[str], set[int]]:
+    """Extract proved void stops and witnessed roster dates via bounded scan."""
     found: set[str] = set()
+    witnessed_dates: set[int] = set()
     for window in windows:
-        if not _has_only_str_keys(window):
+        w_fields = _extract_str_fields(window, _SALVAGE_WINDOW_KEYS)
+        if w_fields is None:
             continue
-        reg = window.get("registration")
+        reg = w_fields.get("registration")
         if type(reg) is not str or reg != seal_info.registration:
             continue
-        session = window.get("session")
+        session = w_fields.get("session")
         if type(session) is not str or session not in seal_info.by_session:
             continue
-        plan = seal_info.by_session[session]
-        rows = window.get("rows")
-        if type(rows) is not tuple:
+        rows = w_fields.get("rows")
+        if type(rows) is not tuple or len(rows) > MAX_SALVAGE_ROWS:
             continue
+        plan = seal_info.by_session[session]
+        witnessed_dates.add(seal_info.index_by_session[session])
+
         for row in rows:
-            if not _has_only_str_keys(row):
+            r_fields = _extract_str_fields(row, _SALVAGE_ROW_KEYS)
+            if r_fields is None:
                 continue
-            slot = row.get("slot")
+            slot = r_fields.get("slot")
             if type(slot) is not str or slot not in SLOT_INDEX_BY_NAME:
                 continue
-            attempt = row.get("attempt")
+            attempt = r_fields.get("attempt")
             if type(attempt) is not str or attempt != plan.attempts[SLOT_INDEX_BY_NAME[slot]]:
                 continue
-            if not _is_digest(row.get("content")):
+            if not _is_digest(r_fields.get("content")):
                 continue
-            if row.get("recording") is False:
+            if r_fields.get("recording") is False:
                 continue
 
-            capture = row.get("capture")
+            capture = r_fields.get("capture")
             if type(capture) is tuple and len(capture) == 2:
                 cap_trig, cap_cells = capture
                 if (
                     type(cap_trig) is str
                     and cap_trig in SEARCH_TRIGGERS
-                    and type(cap_cells) is int
-                    and cap_cells >= 0
+                    and _is_u64(cap_cells)
                 ):
                     if cap_trig == TRIGGER_WALL:
                         found.add("STOP-WALL-CAPTURE")
@@ -392,15 +454,8 @@ def _scan_bound_void_witnesses(seal_info: _SealInfo, windows: tuple[Any, ...]) -
                     if cap_cells > CELL_RATIO_LIMIT:
                         found.add("STOP-R9-RATIO")
 
-            replay = row.get("replay")
-            if _is_valid_replay_dict(replay):
-                rep_trig = replay["trigger"]
-                rep_cells = replay["cells"]
-                if rep_trig == TRIGGER_CELL:
-                    found.add("STOP-R9-CELL")
-                if rep_cells > CELL_RATIO_LIMIT:
-                    found.add("STOP-R9-RATIO")
-    return found
+            _scan_salvage_replay(r_fields.get("replay"), found)
+    return found, witnessed_dates
 
 
 def _classify_anchor(
@@ -503,7 +558,7 @@ def _evaluate_final_row(
         _fail_input()
 
     sequence = row["sequence"]
-    if type(sequence) is not int or sequence <= 0:
+    if not _is_pos_u64(sequence):
         _fail_input()
     gap = sequence - (prev_seq + 4)
     if gap < 0 or gap % 2 != 0:
@@ -559,7 +614,34 @@ def _evaluate_final_row(
         rec_median: Fraction | None = None
         if elapsed_ns is not None and len(elapsed_ns) >= 2:
             rec_median = _exact_median(elapsed_ns[1:])
-        label = "candidate" if is_valid else disposition
+            if is_valid and not (CADENCE_MIN_NS <= rec_median <= CADENCE_MAX_NS):
+                stops.add("STOP-CANDIDATE-FRAME")
+
+        is_unresolved_anchor = False
+        valid_contradictory_anchor = False
+        if anchor is not None:
+            anchor_state, anchor_detail = _classify_anchor(anchor)
+            is_unresolved_anchor = anchor_state == "unresolved"
+            if anchor_state == "inconsistent":
+                stops.add("STOP-CLOCK-EXTREME")
+                if is_valid:
+                    valid_contradictory_anchor = True
+            elif anchor_state == "unresolved":
+                if anchor_detail not in CLUSTER_ANCHOR_DETAILS:
+                    stops.add("STOP-CLOCK-EXTREME")
+                if is_valid:
+                    valid_contradictory_anchor = True
+
+        if is_valid and (
+            replay == REPLAY_ANCHOR_UNRESOLVED
+            or (type(capture) is tuple and capture[0] == CAPTURE_ANCHOR_BYPASS)
+        ):
+            valid_contradictory_anchor = True
+
+        if is_valid:
+            label = "unresolved" if valid_contradictory_anchor else "candidate"
+        else:
+            label = disposition
         supported = _and_tri(battery_pass, None)
         usable = _and_tri(supported, is_valid)
         return _RowOutcome(
@@ -570,7 +652,7 @@ def _evaluate_final_row(
             recording_median=rec_median,
             has_missing_median=False,
             has_unknown_recording=True,
-            is_unresolved_anchor=False,
+            is_unresolved_anchor=is_unresolved_anchor,
             sequence=sequence,
         )
 
@@ -677,8 +759,8 @@ def _evaluate_evidence_agreement(
     if anchor_state == "inconsistent":
         if capture is None or replay is None:
             stops.add("STOP-EVIDENCE")
-        elif type(replay) is dict and replay["failed"] and replay["trigger"] is None:
-            stops.add("STOP-EVIDENCE")
+        if type(replay) is dict:
+            _evaluate_replay_dict(replay, is_valid=is_valid, stops=stops)
         return None
 
     # anchor_state == "resolved"
@@ -724,9 +806,9 @@ def _evaluate_replay_dict(
     fits = replay["fits"]
 
     if trig == TRIGGER_CELL:
-        if fits or all_detected:
+        if fits or all_detected or is_valid:
             stops.add("STOP-EVIDENCE")
-        return False
+        return None if is_valid else False
 
     if trig == TRIGGER_WALL:
         if not failed or fits or all_detected:
@@ -749,9 +831,6 @@ def _evaluate_replay_dict(
         stops.add("STOP-EVIDENCE")
         return None
 
-    if cells > CELL_RATIO_LIMIT:
-        return False
-
     is_complete_support = (
         1 <= cells <= CELL_RATIO_LIMIT
         and len(fits) == REQUIRED_FIT_COUNT
@@ -760,6 +839,17 @@ def _evaluate_replay_dict(
     )
     if is_complete_support:
         return True
+
+    if cells > CELL_RATIO_LIMIT:
+        is_converged_detection = (
+            len(fits) == REQUIRED_FIT_COUNT
+            and all_detected
+            and all(fits)
+        )
+        if is_valid and not is_converged_detection:
+            stops.add("STOP-EVIDENCE")
+            return None
+        return False
 
     if is_valid:
         stops.add("STOP-EVIDENCE")
@@ -786,7 +876,7 @@ def _validate_clocks(clocks: Any, stops: set[str]) -> None:
         _fail_input()
     a0, c0 = start
     a1, c1 = end
-    if any(type(v) is not int or v < 0 for v in (a0, c0, a1, c1)):
+    if any(not _is_u64(v) for v in (a0, c0, a1, c1)):
         _fail_input()
     if a1 <= a0 or c1 <= c0:
         _fail_input()
@@ -864,6 +954,7 @@ def _evaluate_window(
     seen_terminal_digests: set[str],
     seen_contents: set[str],
     prior_had_stop: bool,
+    pacific: ZoneInfo,
 ) -> _WindowOutcome:
     if not _is_closed_dict(window, WINDOW_KEYS):
         _fail_input()
@@ -881,7 +972,7 @@ def _evaluate_window(
         stops.add("STOP-EVIDENCE")
 
     opening = window["opening"]
-    if type(opening) is not int:
+    if not _is_pos_u64(opening):
         _fail_input()
     opening_gap = opening - (prior[0] + 2)
     if opening_gap < 0 or opening_gap % 2 != 0:
@@ -920,7 +1011,7 @@ def _evaluate_window(
     if actual is None:
         stops.add("STOP-EVIDENCE")
     else:
-        parsed_actual = _parse_pacific_instant(actual)
+        parsed_actual = _parse_pacific_instant(actual, pacific)
         if parsed_actual is None:
             _fail_input()
         actual_date, actual_utc = parsed_actual
@@ -1087,7 +1178,11 @@ def _apply_floor_stops(
             stops.add("STOP-MEMBERS")
 
 
-def _evaluate_prefix(seal_info: _SealInfo, windows: tuple[Any, ...]) -> dict[str, Any]:
+def _evaluate_prefix(
+    seal_info: _SealInfo,
+    windows: tuple[Any, ...],
+    pacific: ZoneInfo,
+) -> dict[str, Any]:
     stops: set[str] = set()
     slots: list[str] = []
     seen_terminal_digests: set[str] = {seal_info.base_pin[1]}
@@ -1109,6 +1204,7 @@ def _evaluate_prefix(seal_info: _SealInfo, windows: tuple[Any, ...]) -> dict[str
             seen_terminal_digests=seen_terminal_digests,
             seen_contents=seen_contents,
             prior_had_stop=prior_had_stop,
+            pacific=pacific,
         )
         stops.update(outcome.stops)
         slots.extend(outcome.slots)
@@ -1159,27 +1255,41 @@ def _evaluate_prefix(seal_info: _SealInfo, windows: tuple[Any, ...]) -> dict[str
     }
 
 
-def reduce_blind(seal: Any, windows: Any) -> dict[str, Any]:
+def reduce_blind(seal: Any, windows: Any, *, pacific: Any) -> dict[str, Any]:
     """Evaluate a complete blinded 25G429 calibration prefix without side effects."""
-    seal_info = _parse_seal(seal)
-    if seal_info is None or type(windows) is not tuple or len(windows) > 3:
-        raise ValueError("blind_input")
-
+    seal_info: _SealInfo | None = None
     try:
-        return _evaluate_prefix(seal_info, windows)
-    except _BlindInputError:
+        if _is_valid_pacific(pacific):
+            seal_info = _parse_seal(seal, pacific)
+        if seal_info is not None and type(windows) is tuple and len(windows) <= 3:
+            return _evaluate_prefix(seal_info, windows, pacific)
+    except Exception:
         pass
 
-    void_stops = _scan_bound_void_witnesses(seal_info, windows)
-    if void_stops:
-        supplied_slots = 12 * len(windows)
-        return {
-            "decision": "VOID",
-            "stops": tuple(sorted(void_stops | {"STOP-EVIDENCE"})),
-            "slots": ("unresolved",) * supplied_slots + ("pending",) * (36 - supplied_slots),
-            "raw_valid": None,
-            "usable": None,
-            "supported": None,
-            "retained": None,
-        }
-    raise ValueError("blind_input")
+    if (
+        seal_info is not None
+        and type(windows) is tuple
+        and 1 <= len(windows) <= MAX_SALVAGE_WINDOWS
+    ):
+        void_stops, witnessed_dates = _scan_bound_void_witnesses(seal_info, windows)
+        if void_stops:
+            max_covered = max(witnessed_dates | {min(len(windows), 3) - 1})
+            unresolved_slots = 12 * (max_covered + 1)
+            return {
+                "decision": "VOID",
+                "stops": tuple(sorted(void_stops | {"STOP-EVIDENCE"})),
+                "slots": (
+                    ("unresolved",) * unresolved_slots
+                    + ("pending",) * (36 - unresolved_slots)
+                ),
+                "raw_valid": None,
+                "usable": None,
+                "supported": None,
+                "retained": None,
+            }
+
+    try:
+        raise ValueError("blind_input") from None
+    except ValueError as exc:
+        exc.__context__ = None
+        raise

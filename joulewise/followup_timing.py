@@ -35,10 +35,12 @@ _INSTANT = re.compile(_DATE.pattern + r"T([0-9]{2}):([0-9]{2}):([0-9]{2})([+-])(
 _NUMBER = re.compile(r"(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?")
 _BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _NO_BOOT = "00000000-0000-0000-0000-000000000000"
+_ID_CHARS = 256
+_MAX_EDGES = 16
 _NUMBER_CHARS = 64  # far above any writer token, small enough to bound all work
 _LAST_SECOND = 253402300799  # 9999-12-31T23:59:59Z
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-_NS_LIMIT = 2**64  # one unsigned 64-bit nanosecond counter
+_NS_LIMIT = 2**64  # one unsigned 64-bit counter
 
 
 class _Refused(Exception):
@@ -65,7 +67,7 @@ def _same(value, known):
 
 
 def _text(value):
-    return type(value) is str and value != ""
+    return type(value) is str and 0 < len(value) <= _ID_CHARS and value.strip() != ""
 
 
 def _digest(value):
@@ -74,7 +76,7 @@ def _digest(value):
 
 def _pin(value):
     return (type(value) is tuple and len(value) == 2 and type(value[0]) is int
-            and value[0] > 0 and _digest(value[1]))
+            and 0 < value[0] < _NS_LIMIT and _digest(value[1]))
 
 
 def _civil(text, pacific):
@@ -122,7 +124,7 @@ def _shape(day):
     """Closed records and tuple containers. Witness contents are judged later."""
     _record(day, _DAY)
     final, edges = day["d01"], day["edges"]
-    _need(type(edges) is tuple)
+    _need(type(edges) is tuple and len(edges) <= _MAX_EDGES)
     for edge in edges:
         _record(edge, _EDGE)
         _need(type(edge["pin"]) is tuple and type(edge["source"]) is tuple)
@@ -246,4 +248,8 @@ def project_timing(seal, days, *, pacific):
         return _project(seal, days, pacific)
     except Exception:
         pass  # raise below, outside the handler, so no cause or context survives
-    raise ValueError("timing_input")
+    try:
+        raise ValueError("timing_input") from None
+    except ValueError as exc:
+        exc.__context__ = None
+        raise
