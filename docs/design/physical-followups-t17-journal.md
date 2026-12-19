@@ -46,6 +46,27 @@ supervisor flock and all v3 effect checks. A failed permit stays revoked
 throughout that activation, including error handling. A writer's same-PID
 rule does not apply to the watchdog's inherited service permit.
 
+### Service launch marker at the journal boundary
+
+Item 815 keeps the hold in force. Preserve the service rule on the
+transaction path. An earlier supervisor may have left a live child.
+Under the permanent mutex, require `magistrate.lock` to be absent before
+creating the peer, before each admission or owner dispatch callback,
+after it, at each spend boundary and at successful handoff. Refuse
+uncertainty and dangling links. Never alter the marker.
+
+A marker before admission means no spend or reader. One arriving during
+a reader stops the next call and leaves prior spends intact. Keep process
+identity checks inside each write. If a marker first appears between
+mirror writes, finish that publication while holding the lock, recheck
+before returning, and withhold the result. Never repair a torn pair.
+A published reservation without a successful return requires independent
+recovery. A recorded owner cannot start evaluation or dispatch while a
+marker remains. A later disappearance cannot supply the missing successful
+return. The installation must never rebuild launch authority from bytes.
+Keep fresh service adoption and separate authorized recovery possible
+under their own existing rules. Neither path grants a retry.
+
 ## Bytes and checks
 
 Use `joulewise.quiet_owner.t17_s0_a1.v2` for **every** log and proof line.
