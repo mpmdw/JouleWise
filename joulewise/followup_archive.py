@@ -6,19 +6,71 @@ Even complete byte agreement confers no custody, pin or issuing authority.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from contextlib import suppress
+from dataclasses import dataclass
 from hashlib import sha256
 from itertools import combinations
 import json
+from typing import Literal, NoReturn
 
-from joulewise import calibration_ledger as ledger, followup_lineage as lineage
+from joulewise import (
+    calibration_ledger as ledger,
+    followup_calibration as fcal,
+    followup_lineage as lineage,
+)
 
 
 _SEED = 402
 _VERSION = "joulewise.followup_archive.v1"
 _OPEN = {"calibration_ledger_pending", "calibration_ledger_bracket_session_open"}
 _FILES = frozenset(ledger.GOVERNED_ARTIFACTS)
+_PRIMARY = frozenset(ledger.CONTENT_ID_ARTIFACTS)
 _COORDINATES = ("at", "slot", "claim", "final")
+_EXCLUDED_TARGET_KEYS = frozenset({"exact_bound_lexeme_s", "custody_locator"})
+
+
+@dataclass(frozen=True)
+class AbortRecord:
+    at: int
+    reason: Literal["window_exhausted", "other"]
+
+
+@dataclass(frozen=True)
+class SourceAccount:
+    head: int
+    committed: int
+    pin_relation: Literal["exact", "physical_ahead"]
+    attempts: int
+    finals: int
+    open: tuple[int, ...]
+    pending: tuple[int, ...]
+    unused: int
+    unresolved: int
+    aborts: tuple[AbortRecord, ...]
+    target_seen: bool
+
+
+@dataclass(frozen=True)
+class RegisterEntry:
+    source: int
+    at: int | None
+    slot: int | None
+    flag: str
+
+
+@dataclass(frozen=True)
+class ArchiveByteAccount:
+    authority: Literal["unresolved"]
+    roster: tuple[str, ...]
+    distinct_attempts: int
+    distinct_contents: int
+    members: int
+    sources: tuple[SourceAccount, ...]
+    register: tuple[RegisterEntry, ...]
+
+    def __bool__(self) -> NoReturn:
+        raise TypeError("archive_account_not_boolean")
 
 
 class _Refusal(Exception):
@@ -121,6 +173,60 @@ def _metadata(seed, sources, references, expected, proofs, routes):
     return docs, mappings
 
 
+def _is_scalar(value) -> bool:
+    return value is None or type(value) in (str, int, float, bool)
+
+
+def _check_identity_vectors(row) -> None:
+    """Reject non-scalar container values and missing/blank os_build in epoch/T1."""
+    for field in ("identity_epoch", "t1_bindings"):
+        mapping = row[field]
+        _require(isinstance(mapping, Mapping), "archive_ledger")
+        build = mapping.get("os_build")
+        _require(type(build) is str and bool(build.strip()), "archive_ledger")
+        for val in mapping.values():
+            _require(_is_scalar(val), "archive_ledger")
+
+
+def _strip_excluded(value):
+    """Remove bound lexemes and custody locators before scanning build metadata."""
+    if isinstance(value, Mapping):
+        return {
+            key: _strip_excluded(item)
+            for key, item in value.items()
+            if key not in _EXCLUDED_TARGET_KEYS
+        }
+    if isinstance(value, (list, tuple)):
+        return [_strip_excluded(item) for item in value]
+    return value
+
+
+def _pin_receipt_is_terminal(receipts, sessions, seq: int) -> bool:
+    """A committed pin cannot land on an intent or a non-terminal session receipt."""
+    if seq < 1 or seq > len(receipts):
+        return False
+    receipt = receipts[seq - 1]
+    if receipt.get("event") == ledger.APPEND_INTENT_EVENT:
+        return False
+    if receipt.get("schema_version") == ledger.BRACKET_SESSION_SCHEMA:
+        return any(
+            s["state"] in ("finalized", "aborted") and s["terminal"] == seq
+            for s in sessions
+        )
+    return True
+
+
+def _register_sort_key(entry: RegisterEntry):
+    return (
+        entry.source,
+        entry.at is not None,
+        entry.at if entry.at is not None else -1,
+        entry.slot is not None,
+        entry.slot if entry.slot is not None else -1,
+        entry.flag,
+    )
+
+
 class _Index(lineage._Identities):
     """Retain this source's actual rows as the lineage scanner interns identities.
 
@@ -133,17 +239,30 @@ class _Index(lineage._Identities):
         raw, committed, working = triple
         pin = lineage._pin(committed)
         _require(working == committed and pin is not None, "archive_ledger")
+        # Strict replay only (default inventory=False).
         history = lineage._scan(raw, self)
         _require(history is not None and history.contains(pin), "archive_ledger")
+        physical = ledger._scan_physical_ledger(raw)
+        _require(len(physical.receipts) == history.head, "archive_ledger")
         if seed is None:
             _require(not history.issues and history.head == pin[0] == _SEED, "archive_ledger")
+            _require(_pin_receipt_is_terminal(physical.receipts, history.sessions, pin[0]),
+                     "archive_ledger")
         else:
+            seed_raw, seed_committed, seed_pin = seed
             _require(set(history.issues) <= _OPEN and history.head > _SEED, "archive_ledger")
-            _require(raw.startswith(seed[0]) and history.contains(seed[1]), "archive_ledger")
-            _require(pin[0] in (_SEED, history.head), "archive_ledger")
+            _require(raw.startswith(seed_raw) and history.contains(seed_pin), "archive_ledger")
+            relation = history.relation(pin)
+            if relation == "exact":
+                _require(_pin_receipt_is_terminal(physical.receipts, history.sessions, pin[0]),
+                         "archive_ledger")
+            elif relation == "physical_ahead":
+                _require(committed == seed_committed and pin[0] == _SEED, "archive_ledger")
+            else:
+                _require(False, "archive_ledger")
         _require((history.head, history.digests[-1]) == (binding["head"], binding["tip"]),
                  "archive_reference")
-        return history, pin
+        return history, pin, physical.receipts
 
     def identity(self, row):
         identity = super().identity(row)
@@ -154,7 +273,7 @@ class _Index(lineage._Identities):
         return identity
 
 
-def _links(occurrence, item):
+def _links(occurrence, item, owed_names):
     _fields(occurrence, *_COORDINATES, "links")
     for name in _COORDINATES:
         value = occurrence[name]
@@ -162,16 +281,19 @@ def _links(occurrence, item):
         _require(value == item[name], "archive_reference")
     links = occurrence["links"]
     _require(type(links) is dict and all(map(_digest, links.values())))
-    _require(links.keys() == (_FILES if item["final"] is not None else set()), "archive_reference")
+    _require(links.keys() == owed_names, "archive_reference")
     return links
 
 
-def _obligation(final, links, mappings, requested, max_members):
+def _obligation(final, owed_names, links, mappings, requested, max_members):
     artifacts = final["artifact_sha256"]
-    _require(artifacts.keys() == _FILES, "archive_ledger")
+    if not owed_names:
+        return None
     locator = _parts(final["custody_locator"])
     primary = {}
     for name in ledger.GOVERNED_ARTIFACTS:
+        if name not in owed_names:
+            continue
         route = links[name]
         _require(route in mappings, "archive_reference")
         origin, prefix, _ = mappings[route]
@@ -181,47 +303,171 @@ def _obligation(final, links, mappings, requested, max_members):
         obligation = locator, name, artifacts[name]
         _require(requested.setdefault(key, obligation) == obligation, "archive_reference")
         _require(len(requested) <= max_members, "archive_budget")
-        if name in ledger.CONTENT_ID_ARTIFACTS:
+        if name in _PRIMARY:
             primary[name] = key
-    return final["content_id"], primary
+    if primary.keys() == _PRIMARY:
+        return final["content_id"], primary
+    return None
 
 
-def _replay(seed, sources, docs, mappings, max_members):
+def _record_seed_attempts(index, seed_history, attempt_res_state, attempt_fin_state):
+    """Validate identity vectors and record cross-source baselines from the seed."""
+    for item in seed_history.attempts:
+        reservation = index.reservations[item["attempt"]]
+        _check_identity_vectors(reservation)
+        aid = reservation["attempt_id"]
+        res_sig = (
+            index.origin(reservation),
+            reservation["custody_locator"],
+            ledger.canonical_json_bytes(reservation["identity_epoch"]),
+            ledger.canonical_json_bytes(reservation["t1_bindings"]),
+        )
+        _require(attempt_res_state.setdefault(aid, res_sig) == res_sig, "archive_ledger")
+        if item["final"] is not None:
+            final = index.finals.pop(item["final"])
+            _check_identity_vectors(final)
+            _require(final["attempt_id"] == aid
+                     and final["custody_locator"] == reservation["custody_locator"]
+                     and index.origin(final) == index.origin(reservation),
+                     "archive_ledger")
+            artifacts = final["artifact_sha256"]
+            _require(set(artifacts) <= _FILES, "archive_ledger")
+            if final["disposition"] != "abandoned":
+                _require(set(artifacts) == _FILES, "archive_ledger")
+            fin_sig = (
+                final["disposition"],
+                final["content_id"],
+                ledger.canonical_json_bytes(artifacts),
+            )
+            _require(attempt_fin_state.setdefault(aid, fin_sig) == fin_sig, "archive_ledger")
+    _require(not index.finals, "archive_ledger")
+
+
+def _replay(seed, sources, docs, expected, mappings, max_members):
     index = _Index()
-    _, anchor = index.scan(seed, docs[0]["seed"])
-    histories, reports, finals = [], [], []
+    seed_history, anchor, _ = index.scan(seed, docs[0]["seed"])
+    attempt_res_state: dict[str, tuple[str, str, bytes, bytes]] = {}
+    attempt_fin_state: dict[str, tuple[str, str | None, bytes]] = {}
+    _record_seed_attempts(index, seed_history, attempt_res_state, attempt_fin_state)
+
+    histories, source_accounts, finals = [], [], []
+    register_entries: list[RegisterEntry] = []
     requested = {}
-    for triple, doc in zip(sources, docs, strict=True):
-        history, pin = index.scan(triple, doc["export"], (seed[0], anchor))
+    for source_idx, (triple, doc) in enumerate(zip(sources, docs, strict=True)):
+        history, pin, receipts = index.scan(triple, doc["export"], (seed[0], seed[1], anchor))
         histories.append(history)
         state = history.state(history.head)
         _require(state["intent"] is None, "archive_ledger")
         _require(len(history.attempts) == len(doc["attempts"]), "archive_reference")
+        pin_relation = history.relation(pin)
+        if pin_relation == "physical_ahead":
+            register_entries.append(RegisterEntry(source_idx, None, None, "pin_physical_ahead"))
+
+        session_by_open = {s["at"]: s for s in history.sessions}
         final_count = len(index.finals)
         unused = unresolved = 0
-        target = False
         for item, occurrence in zip(history.attempts, doc["attempts"], strict=True):
-            links = _links(occurrence, item)
+            at, slot, claim, final_seq = item["at"], item["slot"], item["claim"], item["final"]
             reservation = index.reservations[item["attempt"]]
-            for field in ("identity_epoch", "t1_bindings"):
-                build = reservation[field]["os_build"]
-                _require(type(build) is str and build.strip(), "archive_ledger")
-                target |= build.strip().upper() == "25G429"
-            unused += item["disposition"] == "unused"
-            unresolved += item["disposition"] in ("pending", "reserved", "unresolved")
-            if item["final"] is not None:
-                final = index.finals.pop(item["final"])
+            _check_identity_vectors(reservation)
+            aid = reservation["attempt_id"]
+            res_origin = index.origin(reservation)
+            res_sig = (
+                res_origin,
+                reservation["custody_locator"],
+                ledger.canonical_json_bytes(reservation["identity_epoch"]),
+                ledger.canonical_json_bytes(reservation["t1_bindings"]),
+            )
+            _require(attempt_res_state.setdefault(aid, res_sig) == res_sig, "archive_ledger")
+
+            if slot is None:
+                _require(claim is None, "archive_ledger")
+            else:
+                _require(at in session_by_open, "archive_ledger")
+
+            if pin_relation == "physical_ahead" and (
+                at > pin[0] or (final_seq is not None and final_seq > pin[0])
+            ):
+                register_entries.append(RegisterEntry(source_idx, at, slot, "uncommitted_suffix"))
+
+            if final_seq is not None:
+                final = index.finals.pop(final_seq)
+                _check_identity_vectors(final)
                 # The shared identity tables check full epoch and T1 by canonical
                 # bytes, including type differences hidden by Python equality.
-                _require(final["attempt_id"] == reservation["attempt_id"]
-                         and final["custody_locator"] == reservation["custody_locator"],
+                _require(final["attempt_id"] == aid
+                         and final["custody_locator"] == reservation["custody_locator"]
+                         and index.origin(final) == res_origin,
                          "archive_ledger")
-                finals.append(_obligation(final, links, mappings, requested, max_members))
+                artifacts = final["artifact_sha256"]
+                _require(set(artifacts) <= _FILES, "archive_ledger")
+                if final["disposition"] == "abandoned":
+                    owed_names = frozenset(artifacts)
+                    unresolved += 1
+                    register_entries.append(RegisterEntry(source_idx, at, slot, "abandoned"))
+                else:
+                    _require(set(artifacts) == _FILES, "archive_ledger")
+                    owed_names = _FILES
+                fin_sig = (
+                    final["disposition"],
+                    final["content_id"],
+                    ledger.canonical_json_bytes(artifacts),
+                )
+                _require(attempt_fin_state.setdefault(aid, fin_sig) == fin_sig, "archive_ledger")
+                links = _links(occurrence, item, owed_names)
+                check_item = _obligation(final, owed_names, links, mappings, requested, max_members)
+                if check_item is not None:
+                    finals.append(check_item)
+                if slot is not None and session_by_open[at]["state"] == "open":
+                    register_entries.append(RegisterEntry(source_idx, at, slot, "session_open"))
+            else:
+                _links(occurrence, item, frozenset())
+                if slot is None:
+                    _require(item["disposition"] == "pending", "archive_ledger")
+                    unresolved += 1
+                    register_entries.append(RegisterEntry(source_idx, at, None, "pending"))
+                else:
+                    sess_state = session_by_open[at]["state"]
+                    if sess_state == "open":
+                        unresolved += 1
+                        flag = "open_claimed" if claim is not None else "open_reserved"
+                        register_entries.append(RegisterEntry(source_idx, at, slot, flag))
+                    elif sess_state == "aborted":
+                        if claim is not None:
+                            unresolved += 1
+                            register_entries.append(
+                                RegisterEntry(source_idx, at, slot, "aborted_claimed")
+                            )
+                        else:
+                            unused += 1
+                    else:
+                        _require(False, "archive_ledger")
         _require(not index.finals, "archive_ledger")
-        reports.append(dict(head=history.head, committed=pin[0], pin_relation=history.relation(pin),
-                            attempts=len(history.attempts), finals=final_count,
-                            open=state["open"], pending=state["pending"], unused=unused,
-                            unresolved=unresolved, target_seen=target))
+
+        aborts = tuple(
+            AbortRecord(
+                at=int(row["sequence"]),
+                reason="window_exhausted" if row["reason"] == "window_exhausted" else "other",
+            )
+            for row in receipts
+            if row.get("event") == ledger.BRACKET_SESSION_ABORT_EVENT
+        )
+        target = any(fcal.restricted_metadata(_strip_excluded(row)) for row in receipts)
+        source_accounts.append(
+            SourceAccount(
+                head=history.head,
+                committed=pin[0],
+                pin_relation=pin_relation,
+                attempts=len(history.attempts),
+                finals=final_count,
+                open=tuple(state["open"]),
+                pending=tuple(state["pending"]),
+                unused=unused,
+                unresolved=unresolved,
+                aborts=aborts,
+                target_seen=target,
+            )
+        )
 
     conflicts = index.conflicts()
     _require(not conflicts["attempt_conflicts"] and not conflicts["content_conflicts"],
@@ -230,44 +476,67 @@ def _replay(seed, sources, docs, mappings, max_members):
     _require(all(p["relation"] == "fork" for p in pairs)
              and min(p["common"] for p in pairs) == _SEED, "archive_ledger")
     _require(mappings.keys() == {key[0] for key in requested}, "archive_reference")
-    report = dict(authority="unresolved", distinct_attempts=len(index.attempts),
-                  distinct_contents=len(index.contents), members=len(requested), sources=reports)
-    return report, requested, finals
+    register = tuple(sorted(set(register_entries), key=_register_sort_key))
+    account = ArchiveByteAccount(
+        authority="unresolved",
+        roster=expected,
+        distinct_attempts=len(index.attempts),
+        distinct_contents=len(index.contents),
+        members=len(requested),
+        sources=tuple(source_accounts),
+        register=register,
+    )
+    return account, requested, finals
+
+
+def _close_quiet(resource) -> None:
+    # Only on an active refusal or cancellation. Preserve that exception
+    # even if looking up the close method itself fails.
+    with suppress(BaseException):
+        close = getattr(resource, "close", None)
+        if callable(close):
+            close()
 
 
 def _read(iterable):
     """Exhaust once. On early refusal, keep a failing close out of stderr."""
     try:
         iterator = iter(iterable)
+    except Exception:
+        raise _Refusal("archive_unavailable") from None
+    try:
         while True:
             try:
                 item = next(iterator)
             except StopIteration:
                 return
-            try:
-                yield item
-            except GeneratorExit:
-                # Only during unwinding. A normal reader failure must refuse.
-                with suppress(Exception):
-                    close = getattr(iterator, "close", None)
-                    if close is not None:
-                        close()
-                return
-    except Exception:
-        raise _Refusal("archive_unavailable") from None
+            except Exception:
+                raise _Refusal("archive_unavailable") from None
+            yield item
+    except GeneratorExit:
+        _close_quiet(iterator)
+        return
+    except BaseException:
+        _close_quiet(iterator)
+        raise
 
 
 def _member(size, chunks, remaining, expected):
     _require(type(size) is int and size >= 0)
+    _require(not isinstance(chunks, (str, bytes, bytearray, memoryview, Mapping)))
     _require(size <= remaining, "archive_budget")
     digest = sha256()
-    for chunk in _read(chunks):
-        _require(type(chunk) is bytes and chunk)
-        remaining -= len(chunk)
-        size -= len(chunk)
-        _require(remaining >= 0, "archive_budget")
-        _require(size >= 0, "archive_mismatch")
-        digest.update(chunk)
+    chunk_stream = _read(chunks)
+    try:
+        for chunk in chunk_stream:
+            _require(type(chunk) is bytes and chunk)
+            remaining -= len(chunk)
+            size -= len(chunk)
+            _require(remaining >= 0, "archive_budget")
+            _require(size >= 0, "archive_mismatch")
+            digest.update(chunk)
+    finally:
+        chunk_stream.close()
     observed = digest.hexdigest()
     _require(size == 0 and observed == expected, "archive_mismatch")
     return observed, remaining
@@ -277,25 +546,44 @@ def _streams(streams, mappings, requested, finals, remaining):
     _require(mappings.keys() <= streams.keys(), "archive_unavailable")
     _require(streams.keys() == mappings.keys(), "archive_reference")
     observed = {}
-    for route, events in streams.items():
-        ended = False
-        for event in _read(events):
-            _require(not ended, "archive_unavailable")
-            _require(type(event) is tuple and len(event) == 4 and type(event[0]) is str)
-            if event[0] == "end":
-                _, kind, proof, archive = event
-                _require(type(kind) is str and _digest(proof)
-                         and (archive is None or _digest(archive)))
-                _require(event == mappings[route][2], "archive_reference")
-                ended = True
-                continue
-            _require(event[0] == "member")
-            _, path, size, chunks = event
-            _parts(path, relative=True)
-            key = route, path
-            _require(key in requested and key not in observed, "archive_reference")
-            observed[key], remaining = _member(size, chunks, remaining, requested[key][2])
-        _require(ended, "archive_unavailable")
+    try:
+        for route, events in streams.items():
+            ended = False
+            event_stream = _read(events)
+            try:
+                for event in event_stream:
+                    if ended:
+                        # A reader can already have suspended a body at a
+                        # private resource before yielding the surplus member.
+                        if (type(event) is tuple and len(event) == 4
+                                and type(event[0]) is str and event[0] == "member"):
+                            _close_quiet(event[3])
+                        raise _Refusal("archive_unavailable")
+                    _require(type(event) is tuple and len(event) == 4 and type(event[0]) is str)
+                    if event[0] == "end":
+                        _, kind, proof, archive = event
+                        _require(type(kind) is str and _digest(proof)
+                                 and (archive is None or _digest(archive)))
+                        _require(event == mappings[route][2], "archive_reference")
+                        ended = True
+                        continue
+                    _require(event[0] == "member")
+                    _, path, size, chunks = event
+                    try:
+                        _parts(path, relative=True)
+                        key = route, path
+                        _require(key in requested and key not in observed, "archive_reference")
+                        observed[key], remaining = _member(size, chunks, remaining, requested[key][2])
+                    except BaseException:
+                        _close_quiet(chunks)
+                        raise
+            finally:
+                event_stream.close()
+            _require(ended, "archive_unavailable")
+    except BaseException:
+        for route_events in streams.values():
+            _close_quiet(route_events)
+        raise
     _require(observed.keys() == requested.keys(), "archive_unavailable")
     for content, primary in finals:
         hashes = {name: observed[key] for name, key in primary.items()}
@@ -303,18 +591,20 @@ def _streams(streams, mappings, requested, finals, remaining):
 
 
 def verify_references(*, seed, sources, references, expected_sha256, proofs, routes, streams,
-                      max_metadata, max_records, max_members, max_body_bytes):
-    """Verify supplied references and read all requested members before returning counts."""
+                      max_metadata, max_records, max_members, max_body_bytes) -> ArchiveByteAccount:
+    """Verify supplied references and read all requested members before returning an account."""
     code = "archive_input"
     try:
         _limits(seed, sources, references, expected_sha256, proofs, routes, streams,
                 max_metadata, max_records, max_members, max_body_bytes)
         docs, mappings = _metadata(seed, sources, references, expected_sha256, proofs, routes)
         code = "archive_ledger"
-        report, requested, finals = _replay(seed, sources, docs, mappings, max_members)
+        account, requested, finals = _replay(
+            seed, sources, docs, expected_sha256, mappings, max_members
+        )
         code = "archive_unavailable"
         _streams(streams.copy(), mappings, requested, finals, max_body_bytes)
-        return report
+        return account
     except _Refusal as error:
         code = error.args[0]
     except (TypeError, ValueError, LookupError, OverflowError, RecursionError):
