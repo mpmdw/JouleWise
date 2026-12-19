@@ -66,7 +66,8 @@ class Base(unittest.TestCase):
     def attempt(self):
         a = o.Local(self)
         with o.Actor().on():
-            self.assertEqual(t17_owner.dispatch_once(a.release, a.held, o.PRE, a), "ATTEMPTED")
+            self.assertEqual(t17_owner.dispatch_once(a.release, a.held, o.PRE, a,
+                                                     retained=a.closer.retained), "ATTEMPTED")
         self.known = a.closer.s["scope"]["closer_birth_us"]
         return a
 

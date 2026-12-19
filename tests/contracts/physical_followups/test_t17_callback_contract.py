@@ -84,7 +84,7 @@ class RecoverCallbackContract(unittest.TestCase):
         with (patch.object(q.os, "getpid", return_value=pid),
               patch.object(q.os, "geteuid", return_value=t.p.UID),
               redirect_stdout(out), redirect_stderr(out)):
-            result = t17_close.recover_once(a.release, a.held, adapter)
+            result = t17_close.recover_once(a.release, a.held, adapter, retained=a.retained)
         self.assertEqual((type(result), out.getvalue(), a.wrong), (str, "", []))
         return result
 
@@ -155,7 +155,7 @@ class ResolveCallbackContract(unittest.TestCase):
               patch.object(q.os, "geteuid", return_value=t.p.UID),
               patch.object(t17_owner, "dispatched", a.dispatched),
               redirect_stdout(out), redirect_stderr(out)):
-            result = t17_close.resolve(a.release, a.held, adapter)
+            result = t17_close.resolve(a.release, a.held, adapter, retained=a.retained)
         self.assertEqual((type(result), out.getvalue(), a.wrong), (str, "", []))
         return result
 
@@ -257,7 +257,8 @@ class DetachedRecoverPayloadContract(unittest.TestCase):
     def _dispatched_fixture(self):
         local = to.Local(self)
         with to.Actor().on():
-            self.assertEqual(t17_owner.dispatch_once(local.release, local.held, to.PRE, local), "ATTEMPTED")
+            self.assertEqual(t17_owner.dispatch_once(local.release, local.held, to.PRE, local,
+                                                     retained=local.closer.retained), "ATTEMPTED")
         state = to.journal(local)
         return local, state
 

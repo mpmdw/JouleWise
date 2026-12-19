@@ -288,10 +288,37 @@ def _roles(call, install, *names):
     return roles
 
 
-def dispatch_once(release, held, preflight_sha256, install):
+def _retained_input(retained):
+    """Bind plain original data before lock acquisition, including nested fields."""
+    require(type(retained) is dict)
+    return q._snapshot_value(retained, set())
+
+
+def _original_scope(tx, release, held, doc, retained, original):
+    # Intake itself uses the owner grant checks. Defer this import until both
+    # modules are initialized. No live admission or discovery is repeated.
+    from scripts import t17_intake as intake
+
+    tx.snapshot(retained)
+    require(_retained_input(retained) == original)
+    keys(retained, ("admission", "state", "current", "enrollment"))
+    state = tx.state
+    provision = state.payloads["provision"]
+    exact(provision["uid"], doc["uid"])
+    expected = dict(custody=provision["root"], release_sha256=provision["release"],
+                    opening_sha256=provision["opening_sha256"], prefix_sha256=state.digests["provision"])
+    exact(retained["enrollment"], expected)
+    scope = intake._replay_scope(release, held, retained["admission"], enrollment=expected,
+                                 state=retained["state"], current=retained["current"])
+    tx.gate()
+    return scope
+
+
+def dispatch_once(release, held, preflight_sha256, install, *, retained=None):
     """One evaluation, then at most one send. Neither result authorizes retry."""
     result = "HOLD"
     try:
+        entry = _retained_input(retained)
         doc = admission(release, held)
         require(doc is not None)
         evaluation = _evaluation(release, held, preflight_sha256)
@@ -303,6 +330,7 @@ def dispatch_once(release, held, preflight_sha256, install):
             _enrollment(state, doc, release, held)
             require(state.stage == "reserve" and os.getpid() == held.owner_pid)
             call = _bound_call(tx, release, held, original, held.owner_pid)
+            scope = _original_scope(tx, release, held, doc, retained, entry)
             evaluate, confirm, send = _roles(call, install, "evaluate", "confirm", "send")
 
             def unchanged():
@@ -315,6 +343,7 @@ def dispatch_once(release, held, preflight_sha256, install):
             tx.snapshot(data)
             unchanged()
             intent, argv = _prepare(release, held, preflight_sha256, data, state.digests["evaluate"])
+            _binding(data["scope"], scope)
             unchanged()
             state = tx.spend("dispatch", intent)
             digest = state.digests["dispatch"]

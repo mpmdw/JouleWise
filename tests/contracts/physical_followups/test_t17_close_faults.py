@@ -71,7 +71,7 @@ class ChallengedClose(unittest.TestCase):
                                      stop_kind="undispatched"))
         a.recorded = deepcopy(a.r)
         with patch.object(q.os, "getpid", return_value=t.CLOSER):
-            self.assertEqual(t17_close.resolve(a.release, a.held, a), "HOLD")
+            self.assertEqual(t17_close.resolve(a.release, a.held, a, retained=a.retained), "HOLD")
         self.assertEqual(a.calls, [])
 
     def test_verifier_and_storage_identity(self):
@@ -80,9 +80,13 @@ class ChallengedClose(unittest.TestCase):
                              (("scope", "control_id"), "bad"), (("wrapper", "pid"), t.CLOSER),
                              (("wrapper", "pid"), t.l.OWNER), (("wrapper", "exit_rc"), 0.0),
                              (("wrapper", "token"), "f" * 32), (("wrapper",), None), (("storage_mode",), "untouched"),
-                             (("owner_exit",), False), (("source_sha256",), t.f.sha(b"independent admission"))]:
+                             (("owner_exit",), False), (("source_sha256",), None)]:
             with self.subTest(route=route):
                 a = t.attempted(self)
+                if route == ("source_sha256",):
+                    value = t.f.sha(a.retained["admission"])
+                    self.assertEqual(value, a.held.admission.evidence_sha256)
+                    self.assertNotEqual(value, a.s["source_sha256"])
                 t.f.amend(a.s, route, value)
                 self.check(a, "HOLD")
                 self.assertEqual(a.calls, ["stop"])
@@ -215,7 +219,7 @@ class ChallengedClose(unittest.TestCase):
                 return value
 
             a.stop = stop
-            self.assertEqual(t17_close.recover_once(a.release, a.held, a), "HOLD")
+            self.assertEqual(t17_close.recover_once(a.release, a.held, a, retained=a.retained), "HOLD")
         self.assertEqual(a.calls, ["stop"])
 
 
@@ -228,7 +232,7 @@ class SplitClose(unittest.TestCase):
               patch.object(q.os, "geteuid", return_value=uid),
               patch.object(t17_owner, "dispatched", a.dispatched),
               redirect_stdout(out), redirect_stderr(out)):
-            result = fn(a.release, a.held, a)
+            result = fn(a.release, a.held, a, retained=a.retained)
         self.assertEqual((type(result), result, out.getvalue(), a.wrong), (str, want, "", []))
         with t.journal(a) as tx:
             self.assertEqual(tx.state.resolved, want in ("CLEAN", "RECOVERED"))
@@ -348,7 +352,7 @@ class SplitClose(unittest.TestCase):
                 self.assertTrue(callable(fn), "missing " + action)
                 with (patch.object(q.os, "getpid", return_value=t.CLOSER),
                       patch.object(t17_owner, "dispatched", a.dispatched)):
-                    self.assertEqual(fn(a.release, a.held, a), "HOLD")
+                    self.assertEqual(fn(a.release, a.held, a, retained=a.retained), "HOLD")
                 self.assertEqual(a.calls[-1:], [phase])
                 self.assertFalse((a.root / "quiet-resolve.commit").exists())
 

@@ -325,9 +325,10 @@ def _finish(stop, recovery, candidate, finish, end, release_pid, excluded):
     return "RECOVERED" if prior else candidate["status"]
 
 
-def recover_once(release, held, install) -> str:
+def recover_once(release, held, install, *, retained=None) -> str:
     """Validate stop, commit recover intent, and execute recovery at most once."""
     try:
+        entry = owner._retained_input(retained)
         doc, pid, _, root, original = _entry(release, held)
         with interlock.open_tx(root, expected_release=release.digest,
                                expected_commitment=doc["opening_sha256"],
@@ -338,9 +339,11 @@ def recover_once(release, held, install) -> str:
             used = _durable_sources(state)
             require(state.stage in ("reserve", "evaluate", "dispatch"))
             dispatched = "dispatch" in state.stages
+            scope = owner._original_scope(tx, release, held, doc, retained, entry)
             stop_fn, recover_fn = owner._roles(call, install, "stop", "recover")
             stop = _observe(tx, call, stop_fn, held)
             _stop(doc, release, held, pid, stop, dispatched=dispatched)
+            _match({k: stop["scope"][k] for k in scope}, scope)
             used.add(owner._source(stop["source_sha256"], *used))
             proof = terminal._canonical(stop)
             tx.spend("recover", dict(verifier_pid=pid, terminal_sha256=proof, stop_kind=stop["kind"]))
@@ -353,9 +356,10 @@ def recover_once(release, held, install) -> str:
         return "HOLD"
 
 
-def resolve(release, held, install) -> str:
+def resolve(release, held, install, *, retained=None) -> str:
     """Read-only release from an already-committed recover stage."""
     try:
+        entry = owner._retained_input(retained)
         doc, pid, end, root, original = _entry(release, held)
         status = "HOLD"
         with interlock.open_tx(root, expected_release=release.digest,
@@ -370,10 +374,12 @@ def resolve(release, held, install) -> str:
             verifier_pid = _pid(rec["verifier_pid"])
             require(verifier_pid != held.owner_pid)
             dispatched = "dispatch" in state.stages
+            scope = owner._original_scope(tx, release, held, doc, retained, entry)
             stop_fn, record_fn, finish_fn, opening_fn = owner._roles(
                 call, install, "stop", "recorded_recovery", "finish", "opening")
             stop = _observe(tx, call, stop_fn, held)
             _stop(doc, release, held, verifier_pid, stop, dispatched=dispatched)
+            _match({k: stop["scope"][k] for k in scope}, scope)
             used.add(owner._source(stop["source_sha256"], *used))
             proof = terminal._canonical(stop)
             require(proof == rec["terminal_sha256"] and stop["kind"] == rec["stop_kind"])
