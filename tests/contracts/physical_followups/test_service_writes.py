@@ -526,6 +526,62 @@ class ServiceWritesContract(unittest.TestCase):
                 self.assertEqual(marker.read_bytes(), partial_bytes)
                 self._assert_custody_intact()
 
+    def test_refuse_noncanonical_parent_before_creating_any_descendant(self):
+        physical = self.root / "attempts"
+        physical.mkdir()
+        stat_parent = physical.stat()
+        target = physical / "pending"
+        canonical = self.storage._fd_canonical_path
+
+        def alias(fd):
+            if os.path.samestat(os.fstat(fd), stat_parent):
+                return str(self.root / "ATTEMPTS")
+            return canonical(fd)
+
+        with patch.object(self.storage, "_fd_canonical_path", side_effect=alias):
+            with self.assertRaises((RuntimeError, OSError)):
+                self.storage.validate_write_path(target / "stream")
+            with self.assertRaises((RuntimeError, OSError)):
+                self.storage.mkdir(target)
+        self.assertFalse(target.exists())
+
+    def test_rehearsal_never_syncs_a_search_only_directory(self):
+        # Simulate a platform with O_PATH/O_SEARCH under the temporary root.
+        # Such descriptors may support *at calls but are invalid for fsync.
+        marker = 1 << 58
+        search_only = set()
+        original, close = os.open, os.close
+
+        def opened(path, flags, *args, **kwargs):
+            fd = original(path, flags & ~marker, *args, **kwargs)
+            if flags & marker:
+                search_only.add(fd)
+            return fd
+
+        def closed(fd):
+            search_only.discard(fd)
+            close(fd)
+
+        synced = []
+
+        def sync(fd):
+            self.assertNotIn(fd, search_only)
+            synced.append(os.fstat(fd))
+
+        absent = self.base / "no-production-markers"
+        root = self.base / "practice" / "magistrate"
+        with (patch.multiple(wd, PRODUCTION_CUSTODY=absent / "custody",
+                             INSTALLED_SERVICE=absent / "plist", CANONICAL_REPO=absent / "repo",
+                             REPO_ROOT=self.base / "fixture"),
+              patch.object(os, "O_SEARCH", marker, create=True),
+              patch.object(os, "open", side_effect=opened),
+              patch.object(os, "close", side_effect=closed),
+              patch.object(os, "fsync", side_effect=sync)):
+            wd.Storage(root).mkdir(root)
+        self.assertTrue(root.is_dir())
+        self.assertTrue(any(os.path.samestat(st, root.parent.stat()) for st in synced))
+        self.assertFalse(search_only)
+
     def test_rehearsal_mode_remains_compatible(self) -> None:
         rehearsal_base = self.base / "rehearsal"
         rehearsal_root = rehearsal_base / "magistrate"
