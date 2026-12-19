@@ -115,7 +115,7 @@ def request(spec, attempt, *, gap_ns, overshoot, fraction, fallback):
 
 def structure(*, gap_ns=10**9, overshoot=1.0, spread=0.5, fallback=False):
     ctx, operational = fx.operational()
-    del ctx["witness"]
+    del ctx["witness"], ctx["sampler_sha256"]
     receipt = operational[fx.RECEIPT]
     header = dict(schema=SCHEMA, kind="span", span_id="S0", counted=False, kit_sha256=fx.KIT,
                   n1_pin=fx.PIN, master_seed=fx.SEED, os_build="25G429", part1_os_build="25G83",
@@ -137,7 +137,14 @@ def structure(*, gap_ns=10**9, overshoot=1.0, spread=0.5, fallback=False):
     checks["sync1000_gap_pass"] = all(x["sync1000_gap_pass"] is not False for x in checks["runs"])
     ctx.update(kit_path="/fixture/kits/n1-edge-smoke-" + fx.KIT + ".json",
                production_root=fx.ROOT, free_bytes=25_000_000_000)
-    ctx["clearance"] = dict(attempt=ctx["attempt"], boot=ctx["boot"], release_sha256=ctx["release_sha256"],
+    def pair(sec):
+        return [sec * 10**9, fx.stamp(sec)["monotonic_ns"]]
+
+    end = fx.T0 + 10 + 600 + 10970 + 1200
+    ctx.update(last_arm=fx.T0 + 10, recovery_s=1200, reserved_end=end)
+    ctx["clearance"] = dict(reservation_begin=pair(fx.T0 - 1800), reservation_end=pair(end),
+                            finished_at=pair(end),
+                            attempt=ctx["attempt"], boot=ctx["boot"], release_sha256=ctx["release_sha256"],
                             reservation_sha256=ctx["reservation_sha256"],
                             receipt_sha256=fx.sha(fx.encode(fx.RECEIPT, receipt)),
                             terminal_clean=True, custody_accepted=True, storage_accepted=True,

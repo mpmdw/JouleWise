@@ -32,7 +32,7 @@ JOB = CUSTODY + "/r0-launches/" + TOKEN
 LABEL = "com.joulewise.align-r0." + TOKEN
 PURPOSE = "align-r0:" + TOKEN
 OWNER, WRAPPER = 301, 302
-SAMPLER = "60552886b843f3b4483a4f859b06a2a1a4e904d112ea0113d1db10beac116116"
+SAMPLER = fixture.SAMPLER
 PLAN_ID = "T17-cq-n1-edge-smoke-a1"
 WINDOW = "02:00-02:35"
 
