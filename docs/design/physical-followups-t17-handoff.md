@@ -95,3 +95,36 @@ timeout or death. A failed transfer quarantines the attempt. No post hoc
 verification can guarantee a job has not started. No second launch. Require
 [separate terminal and structural checks](physical-followups-t17-acceptance.md)
 and lead acceptance. No energy, analysis or counted progression.
+
+## Handoff amendment v2
+
+For the first uncounted smoke only, use the reviewed 25G429 system
+sampler identity
+`60552886b843f3b4483a4f859b06a2a1a4e904d112ea0113d1db10beac116116`.
+An independent observation must match at admission, handoff and close.
+Keep the reviewed Part 1 identity. The release and reservation hashes
+must both be nonzero and distinct.
+
+Preserve the 600-second upper bound on last arm minus the earliest
+permitted T0, including at handoff. The grant covers every T0 through
+the latest T0 and every allowed arm through last arm. Check both outer
+plan edges and stay within the queue. Retain the separate arm age check.
+The latest arm plus 180 seconds must fit before or at grant expiry.
+
+The original OFF receipt must already be 600 seconds old on both clocks
+at the **start** of the first CPU sample. The three contiguous samples each
+take at least 60 seconds. Therefore reservation wall plus 780 seconds must
+be strictly earlier than the end of the integer T0 second. Keep the other
+freshness, setup and frequency checks. A setup budget must fit at admission.
+It sets no minimum duration above the mandatory waits and is no substitute
+for measured readiness.
+
+At dispatch, require room on both clocks for 30 seconds through T0 + 900
+and 180 seconds through the earliest of A + 600, grant expiry and queue
+expiry. Anchor elapsed time at the same reservation wall instant. Count
+the setup owner's **entire** exit interval from the dispatch evidence,
+strictly under 180 seconds on each clock, even if transfer is later.
+Transfer must fit through T0 + 900. Exit must precede each cutoff. These
+are necessary conditions only. A transfer or exit receipt cannot prove
+a timely runner start. Retain the independent start checks and withhold
+clearance for any indeterminate handoff.

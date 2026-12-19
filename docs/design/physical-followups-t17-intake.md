@@ -1,53 +1,173 @@
-# T17 S0 local admission and preflight · contract v1
+# T17 S0 local admission and preflight · contract v2
 
-Tier 2, physical_followups. PROVISIONAL. Item 813 is closed, item 810 remains in force and the v2 packet grants no permission. No release, reservation, installation, observation, setup, launch, retry, counted work, energy access or activation here. Scope covers T17-S0-a1, L001–L012 uncounted, Mac15,9 26.7.4 build 25G429, Part 1 still 25G83, only. Expiry is December 24, 2026 at 11 am Pacific. A deadline never confers authority.
+Tier 2, physical_followups. **PROVISIONAL.** Item 814 remains a closed hold.
+Preserve items 810 and 813, the immutable packet and all existing gates.
+Only T17-S0-a1, L001–L012 uncounted, Mac15,9 26.7.4 build 25G429, Part 1
+25G83. Queue expiry is December 24, 2026 at 11 am Pacific. This proposal
+grants no release, installation, enrollment, reservation, setup, launch,
+retry, counted work, energy access or activation.
 
-## Small contract for the uncovered admission check
+## One installed attempt
 
-The import-only checker is `scripts.t17_intake.admit(release, source, enrollment) -> quiet_interlock.Admission | None`. The installation calls it synchronously under the fixed service mutex. Only the [installed path](#locked-path) can create a reservation. Trusted installation fixes custody, controller and one enrolled release before entry. No CLI, plugins, caller-selected roots, direct I/O, output, host effects, nested lock, retry or second authority. Contract tests use only mocks. The exact closed projections are in `test_t17_intake.Sources`. Fail silently on unknowns, surplus fields, bad types including numeric aliases, mutation, timeouts, exceptions including SystemExit or readback errors. Never return an opening. Snapshot inputs by value at each boundary.
+Only a separately reviewed installation may call the import-only
+`scripts.t17_intake.reserve_once(release, source)`. Record the attempt
+independently before entry, including busy or refused entry. Nothing here
+permits retry. Use the [v2 journal](physical-followups-t17-journal.md)
+for every local spend. It supersedes all v1 sidecars and transition APIs.
 
-1. `source.approved()` supplies independently authenticated authority, exact RUN_STATE, CURRENT and private release bytes plus the current [epoch ns, monotonic ns] start and the independently retained original enrollment prefix digest. Require real typed `t17_release.verify` at the start second and exact equality, including integer reserved end, to the installed Release. Verify externally the issuer and current origin, reviewed code history, prior items and stop card, pending transitions, signed notice and consent, installed identities and permit to enter admission. No public digest manufactures approval.
-2. Only then, once, `source.remote()` supplies the final authenticated raw observation of current main and all ops/stop* refs at the approved origin, within the mutex **before isolation**. Require exact integer rc 0, empty byte stderr and stdout equal to the approved main OID followed by tab, refs/heads/main and LF. No second row, warning, stale cache, absent positive control or STOP. A positive main of the wrong revision refuses. The approved reader separately covers the owner veto, notices and competing authority and proves all network activity has ended. No contact after this boundary. A deployment that cannot meet the live-veto obligation without later network traffic holds.
-3. `source.local()` supplies independent live observations. Compare installed controller and all sixteen review bindings to the approved bytes. Require matching release, commitment and exact custody from the authenticated **unused** service enrollment. Match its nonzero prefix digest to that independent original. Compare the whole observed enrollment to the independently verified projection from the locked store before accepting the local evidence. Check the approved prefix against that projection before any remote operation. Never infer it from the release, reacquire the mutex, accept matching mirrors alone, or read the secret. Validate independent authenticated source coverage for the seven roles in the fixture, positive current PID and birth, control UUID, console, boot, uid, build, clock continuity, no known debt, empty vetoes and failures. Derive census policy from reviewed profiles and the preserved app inventory. Invoke `t17_census.clean` for admission, bind the exact actor at chain head, release, normalized boot, uid and session, null reservation and both ends of its monotonic bracket within admission. Recheck eligibility at the final pair, including wall ns plus the whole approved setup budget at or before the last T0. Keep separate elapsed time proof. After remote and through dispatch the dedicated local veto/stop path must remain current.
-4. `source.seal(raw)` is a private exclusive durable append with exact byte readback. Use the canonical UTF-8 envelope in `Sources.envelope` without LF. Bind source digests to the retained original bytes. The reader verifies physical freshness, evidence custody, fixed internal location, limits, sync, readback and stability, including during sealing. Return the actual boot, SHA-256 of those bytes, final observed pair and exact authorized end in Admission. A delayed or uncertain seal holds. A successful callback grants no action by itself. Require durable return, readback and continuing eligibility before any setup.
+1. Before any custody open, compare the approved canonical custody path
+   with the independently installed fixed production path. Only the latter
+   can ever reach an opener. Before spending or calling out, require an
+   exact `t17_release.Release`, plain fields, nonzero current main distinct
+   from the controller, exact canonical private document and digest,
+   opening commitment, positive UID, release scope, boot, reserved end
+   and all static [grant](physical-followups-t17-local-owner.md) checks.
+   Preserve the [handoff](physical-followups-t17-handoff.md) timing bounds,
+   including the full setup budget, both planner bands, 180 seconds of
+   coverage beyond last arm and the restoration horizon. Accept only
+   nonzero hyphenated boot UUIDs in all-lower or all-upper spelling.
+   Preserve the approved spelling. No time, identity or policy changes.
+2. Use one `q.open_tx(PRODUCTION_CUSTODY, expected_release=release.digest,
+   expected_commitment=doc["opening_sha256"], expected_uid=doc["uid"])`
+   with the actual current PID and effective UID. Start only at provision.
+   Save the original enrollment shown below using the SHA-256 of the
+   single inspected provision line including LF. Spend `admit` for that PID
+   before any source. Never create, migrate or tolerate a legacy marker.
+3. Keep the same transaction and lock continuously. Pass its gate to the
+   shared checker. Require the admit stage and owner and call each source
+   separately through `tx.call` in the order below. Register mutable inputs
+   and results with `tx.snapshot` before any next call or spend. Include
+   enrollment, approved authority and start, references including the
+   nested completion pair, and local evidence.
+   Recompare the installed Release fields to their original typed values
+   across callbacks and through publication, even though Release is frozen.
+   A changed object, custody, proof, PID or effective UID ends the sequence
+   before any next callback. Never re-read to repair an observation.
+4. Spend `reserve` with the same PID and exact checked Admission in that
+   transaction. Require the journal's post-publication verification and
+   a final check of retained inputs. Return its actual Reservation only
+   after a successful context exit. No second lock, direct append, helper
+   that nests a lock, or reservation from an earlier admission.
 
-This is the minimal join between authenticated sources. The installation owns provenance, real-time checks, complete acquisition, source authentication, local custody and race control. The hash and a synthetic object establish none of them. The outer installation records refused or interrupted admission separately. It never treats this as an arm evaluation. No automatic second attempt. After reservation any uncertain effect retains exclusion and goes to independent recovery.
+A static or busy refusal writes no journal stage and reaches no source.
+Return None silently on ordinary failures, including SystemExit. Revoke
+on every interruption. Other cancellation propagates after revocation.
+Any refusal, interruption or lost reply leaves the external attempt spent.
+Preserve all evidence. A missing return cannot distinguish a partial
+append from a complete reservation. Only a fresh locked inspection may
+classify it. A spent admission at rest can never reserve. Any outstanding
+reservation retains exclusion and goes to independent recovery on failure.
+Only a successful return followed by reinspection and continuing explicit
+eligibility could precede setup.
 
-## Locked path
+## Synchronous checker
 
-A separate reviewed installation alone may use `reserve_once(release, source)`.
-Use the fixed watchdog production custody root, the existing nonblocking flock
-and the same verified store from initial inspection to durable reservation.
-No alternate root, path from a command or callback, enrollment, restoration or
-setup here. Compare the unused authenticated enrollment, independently fixed
-release and exact opening commitment before contacting any source. Derive
-the original prefix digest from that store. Require the current uid and PID
-to match the verified operator and local actor. Never expose the recovery
-opening. Keep the existing interlock's low-level reserve contract for its
-other tests. Share the actual transition implementation.
+Keep `admit(release, source, enrollment) -> quiet_interlock.Admission | None`
+for pure checks. It has no direct I/O and cannot reserve. Both paths use
+one checker with the same validation, ordering and by-value comparisons.
+Honor exact built-in types recursively, including plain string keys,
+integer and boolean distinctions, bytes and list versus tuple. Reject
+unknown or surplus fields, numeric aliases, unsupported values, mutation,
+timeouts and ambiguous results. The fixture in `test_t17_intake.Sources`
+defines the exact closed projections. Each reader completes synchronously
+and leaves no work outstanding.
 
-Before observing a source, create, sync and read back an exclusive private
-`t17-s0-a1.admit` intent in that same directory. Bind the release, process
-and enrollment. A missing reply, exception or refusal spends this admission.
-Never replace an existing intent, including a partial one or one indicating
-an interrupted callback. Do not reuse leftover evaluation or dispatch records.
-Revalidate the intent, complete enrollment and owner before publishing the
-reservation. On error return None and preserve all evidence. A valid return
-is the actual durable Reservation. Only after this return, revalidation and
-continuing explicit eligibility may the trusted installation start setup.
-A failure with a reservation retains the service hold until safe resolution.
+1. `source.approved()` returns the existing six-tuple of independently
+   authenticated approval, exact RUN_STATE bytes, CURRENT bytes, private
+   document bytes, start pair and retained original provision digest.
+   Verify `grant.verify(a, state, current, document, begin[0] // NS)`
+   against the complete installed Release. Compare enrollment exactly to
+   `{custody, release_sha256, opening_sha256, prefix_sha256}` from the
+   approved document, verified release and independent original prefix.
+   Require a positive signed-64-bit wall and monotonic start pair in ns.
+   Require strictly positive remaining reader time before discovery,
+   `begin[0] + setup_s * NS < allowed_t0[1] * NS`.
+2. `source.remote()` returns exactly `{rc, out, err, completed}` for the
+   one final authenticated pre-isolation discovery. Require integer rc 0,
+   empty stderr bytes and stdout bytes equal to approved main, tab,
+   refs/heads/main and LF. Require one positive row, no warning or STOP,
+   full visibility of ops/stop*, and the approved origin. No further
+   network contact. Require the trusted control reader's final
+   `_edge(before)` observation after discovery and readback as `completed`,
+   a plain list of two positive signed-64-bit integer ns values on the
+   same boot. Never infer it from the raw transport, begin, local pair,
+   or an absent field. Require `begin <= completed` on **each** clock.
+   Before local, replay the full grant at the completion wall second
+   and its latest projected second as defined below. Reserve the full
+   setup budget at that latest instant. Keep the reader's stricter
+   discovery deadline. Snapshot the whole response including the pair,
+   rechecking it across local, seal and reservation publication.
+3. `source.local()` supplies actual local state. Compare enrollment again,
+   controller, all sixteen review bindings, boot and UID. Require empty
+   vetoes and failures. The control UUID must be nonzero, canonical lower
+   case and distinct from the boot as a UUID. Require the current owner
+   PID, positive birth no later than begin, and positive console session.
+   Run [census](physical-followups-t17-census.md) clean at admission.
+   Match chain head, attempt, lower-case boot, UID, session, release and
+   null reservation. Require `completed <= local.at` on **each** clock.
+   Require `completed[1] <= bounds_ns[0] < bounds_ns[1] <= local.at[1]`.
+   The entire authorized census bracket must follow discovery even if
+   the acquired span starts later. Require acquisition within that bracket
+   and independent freshness. The seven installation, clock, host,
+   operator, stops, census and exclusion digests identify role-specific authenticated records.
+   Require distinct nonzero lowercase SHA-256 values. Reject uniform hex,
+   SHA-256 of empty bytes or 32 zero bytes, or reuse of release, state,
+   pointer, original provision, opening, reviewed, sampler or protocol
+   digests. One authenticated acquisition may support several role records.
+   Digest separation proves neither authenticity nor independence.
 
-The independent preflight and dispatch verifier must validate the admission
-envelope bytes against the reserved evidence hash and compare the actor PID,
-birth, boot, uid, console, control UUID, authority and scope to their original
-admission. `matches(release, held, raw, scope)` checks this correspondence
-without I/O. It confers no authority. Reverify underlying provenance at each
-live boundary and the end of the seal, including time bounds. Any change in
-observed inputs during callbacks refuses.
+   Both final clock deltas must be strictly positive. For each of
+   `completed` and `local.at`, take deltas from the original begin pair
+   with exact integer ns. Let
+   `latest = begin[0] + max(delta_wall, delta_monotonic)`. Require
+   `latest + setup_s * NS <= allowed_t0[1] * NS` and a positive representable
+   monotonic projection of the immutable end. Before sealing repeat the
+   **full** grant verification on the original inputs at the final wall
+   second and at `latest // NS`. Equal seconds may share a check. Require
+   the same exact Release at every instant. Never substitute static grant
+   validation for replay of typed state and CURRENT.
+4. `source.seal(raw)` privately and exclusively appends and durably reads
+   back the exact canonical UTF-8 envelope in `Sources.envelope` with no LF.
+   Use schema `joulewise.t17.s0.a1.admission.v2` with exactly
+   `schema, authority, begin, remote_sha256, completed, local`. The remote
+   hash still covers the exact positive row. Seal the exact completion
+   pair at top level. No v1 envelope or inferred completion is accepted.
+   Require byte-for-byte readback. Refuse a delayed or uncertain seal.
+   Return a checked Admission with original boot spelling, SHA-256 of raw, observed final wall and
+   monotonic pair and exact authorized end. No opening is read or returned.
 
-Keep the [process census](physical-followups-t17-census.md),
-[dispatch](physical-followups-t17-dispatch.md) and
-[close verifier](physical-followups-t17-close.md) as separate obligations.
-Do not deploy these functions without live readers, independent verification
-of source authenticity and effect authority, clock and CPU qualification,
-a complete safe recovery path and all existing gate decisions.
+## Independent replay and deployment
+
+`matches(release, held, raw, scope, *, enrollment=None, state=None, current=None)`
+is pure and returns a strict bool. Missing inputs, including a four-argument
+call, return False. The installation supplies the independently retained
+original provision projection and exact authenticated historical state and
+pointer bytes. Compare them to the current fully inspected journal, release
+and original approval outside this helper. Never derive an expected prefix
+or opening commitment from the envelope being checked. Require the original
+reservation from that journal. A standalone Reservation cannot prove the
+history of its prefix.
+
+Recheck `t17_owner.admission`, the exact sealed bytes and evidence digest,
+canonical v2 envelope, approval and remote row digest, exact completion
+pair and ordering, grant replay at begin and the observed and projected
+seconds at both later edges, local checks, final pair and original actor.
+Match the entire dispatch scope in `dispatch_scope`, including session, owner birth, control UUID
+and all release, reservation and admission bindings. Never contact a source
+or repeat a seal. Historical consistency proves no present authority.
+
+The installation authenticates issuer, exact current origin and history,
+reviewed controller and deployment, actual loaded closure, prior items,
+stop card, pending transitions, notice, consent, ownership and original
+enrollment. It verifies identity and birth, current boot and build,
+complete source bytes, independent census policy, application inventory,
+no outstanding debt, cancellation, clock continuity, sleep and steps,
+reviewed elapsed, skew and freshness limits through seal and publication,
+and stable private custody with bounded sync and readback. Preserve the
+control reader's own absolute discovery deadline and cancellation checks.
+No universal census lifetime or new numeric skew allowance is inferred.
+Keep the local veto path current through dispatch. Hold if this would
+require further network contact. Require verified transport teardown,
+clock and CPU qualification, all existing [dispatch](physical-followups-t17-dispatch.md)
+and [close](physical-followups-t17-close.md) checks and safe recovery.
+No fixture or passing helper supplies any of these live assurances.

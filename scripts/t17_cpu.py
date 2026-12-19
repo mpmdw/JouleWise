@@ -273,6 +273,8 @@ def project(ctx, snapshots) -> dict | None:
                 pid0_birth = by_pid[0][0] if has_pid0 else None
                 for pid, row in by_pid.items():
                     last_birth[pid] = row[0]
+                    if row[3] >= THIRTY or _ceil_float(row[3]) >= 30.0:
+                        prev_offenders.add((pid, row[0]))
             else:
                 for k in (0, 1, 2):
                     _require(started[k] > prev_finished[k])

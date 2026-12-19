@@ -1,4 +1,4 @@
-# T17 S0 3×60 s CPU admission projection · Tier 2 contract v1
+# T17 S0 3×60 s CPU admission projection · Tier 2 contract v2
 
 PROVISIONAL for T17-S0-a1 uncounted only (items 810 and 813). Pure non-host
 projection feeding unchanged `scripts.t17_launch.prepared`, `scripts.t17_owner`,
@@ -60,8 +60,10 @@ contiguous intervals). Each snapshot has exact keys `boot`, `started`,
 
 Every snapshot pair `(A, B)` must be non-overlapping (`B.started > A.finished`),
 span at least 60 s on both wall and monotonic clocks (`B.started[k] - A.finished[k] >= 60 * NS`
-for `k in (0, 1)`), and show no excessive observed clock divergence (`|(B.finished[2] - B.finished[1]) - (A.started[2] - A.started[1])| <= 100_000_000`,
-matching `RUN_STATE.md` item 19, checked per interval and over `S_0..S_m`).
+for `k in (0, 1)`). Sleep divergence is one global bound: over **every supplied edge** (`started` and
+`finished` of each of `S_0..S_m`, including boundaries outside the census),
+`max(e[2] - e[1]) - min(e[2] - e[1]) <= 100_000_000` (`RUN_STATE.md` item 19). Any pair of edges
+beyond that bound refuses the whole input. This is the only skew bound in the reducer (v2).
 
 For each interval `(A, B)`, both independent conjuncts must hold over **every**
 process across all UIDs, including the observer:
@@ -78,6 +80,12 @@ process across all UIDs, including the observer:
    * Carry-forward departed offender: if `(pid, birth_us)` was `>= 30%` in the
      immediately preceding interval and departed before `B`, interval fails
      (`qualifies = False`).
+   * First-boundary seed (v2): `S_0` is an offender baseline for interval 0. A row of `S_0`
+     whose `pcpu` is exactly `>= 30`, or whose directed ceiling is `>= 30.0`, and whose
+     `(pid, birth_us)` is absent from `S_1` (including same-PID reuse) fails interval 0. `S_0`
+     has no delta, so only its endpoint figure seeds. The seed is never carried past interval 0
+     and never changes `top_foreign_pct`. A seeded row still present in `S_1` is judged only by
+     the two conjuncts at `S_1` (surviving endpoint semantics are unchanged).
    * Charge `(delta_ns + 10_000_000)` (`+0.01 s` Darwin `ps TIME` hundredths
      quantum) over the **fixed 60 s nominal denominator** (`Fraction(100 * (delta_ns + 10_000_000), 60 * NS)`).
      Charging all CPU over any longer interval to 60 s prevents stretching and
@@ -85,8 +93,10 @@ process across all UIDs, including the observer:
 
 Set `top_foreign_pct = ceil_float(max(endpoint_top_pcpu, interval_top_delta_pct))`
 using directed IEEE-754 ceiling (`Fraction(f) >= exact`, never rounding a fail
-to a pass). Interval `qualifies` iff no regression, no carried-over departure,
-exact max `< 30`, and `0.0 <= top_foreign_pct < 30.0`.
+to a pass). Interval `qualifies` iff no regression, no carried-over departure
+(for interval 0, no departed first-boundary offender), exact max `< 30`, and
+`0.0 <= top_foreign_pct < 30.0`. A non-qualifying early interval, including a vetoed
+interval 0, does not refuse the input: a genuine later final triple may still qualify.
 
 ## Sequence projection and guard interoperability
 
@@ -134,9 +144,9 @@ No process birth later than the finish of its observation. Never accept
 a UID change for a surviving PID and birth. Refuse inconsistent reuse
 across the entire history, including a return after apparent departure.
 Use signed 64-bit nonnegative CPU nanoseconds. Require all three clocks
-to advance between snapshots, and compare sleep divergence at each edge
-to its first value as well as over each interval. No clock adjustment or
-calibration is inferred here. All separate D-186 checks still apply.
+to advance between snapshots, and bound sleep divergence once, globally,
+over all supplied edges. No clock adjustment or calibration is inferred
+here. All separate D-186 checks still apply.
 
 Return only `schema` set to `joulewise.t17.s0.a1.cpu_census.v1`, a copy of
 `scope`, `t0`, `census_begin_ns`, the three-row `census`, zero-based
@@ -158,3 +168,30 @@ the exact decimal grammar on the actual build before use. The reader
 must include its own cost. Unexplained churn, dropped rows, incomplete
 coverage, a late sample, or an unobserved wall step cannot be excused by
 a clean projection. No automatic restart after a refusal.
+
+## v2 delta, remaining blind spots and separate live obligations
+
+v2 changes two things and nothing else. (1) The first-boundary seed above. (2) The sleep bound
+is stated as one global spread over all supplied edges. Thresholds, the fixed 60 s
+denominator, the directed ceiling, the `+0.01 s` quantum, surviving-row semantics, the output
+shape and every other gate are unchanged. v2 grants no observation, release or launch.
+
+Still not covered by a clean projection, by design of endpoint sampling:
+* CPU burned by any row that departs between two boundaries, when it was below 30 at the
+  earlier boundary (for `S_0`) or was not an offender in the preceding interval.
+* Processes born and gone between two boundaries, and work after a row was sampled.
+* A row hot at `S_0` that survives quietly into `S_1`. Its earlier load predates the census.
+
+Obligations of the trusted local adapter and of real D-186. This reducer does not check them
+and a returned dict never satisfies them:
+* **Wall continuity.** No wall-to-monotonic threshold exists here. A wall step between or
+  inside snapshots can still project and moves `t0`. Real D-186 clock evidence must refuse it.
+* **Snapshot duration and freshness.** `started <= finished` is the only bound on one
+  snapshot. The adapter must bound acquisition time and refuse a late or stale sample.
+* **Inner stamps.** Only `started` and `finished` reach the reducer. Any other stamp taken
+  during acquisition must be held to the same 100 ms spread by the adapter.
+* **Build 25G429 qualification before any use:** units, quantum and monotonicity of `ps` `TIME`
+  on this hardware, the exact `pcpu` grammar, the `ps` and `KERN_PROC_ALL` join, cross-UID
+  visibility and observer cost. The quantum allowance and the delta conjunct depend on these.
+* **PID 0 birth.** The reducer's `birth_us >= 0` for PID 0 is not a waiver. Rows joined from
+  `t17_pidreader` need a strictly positive start time, and that reader refuses otherwise.

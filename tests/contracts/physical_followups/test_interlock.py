@@ -8,6 +8,7 @@ import fcntl
 import hashlib
 import io
 import os
+import stat
 from pathlib import Path
 import subprocess
 import sys
@@ -29,11 +30,13 @@ PIN = hashlib.sha256(OPEN).hexdigest()
 T0 = 1_797_700_000_000_000_000
 DURATION = 11_570_000_000_000
 END = T0 + DURATION
+STOP_DIGEST = "3" * 64
 
 
 class LockedStore(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.uid = os.geteuid()
         self.lock = self.root / "watchdog.lock"
         self.lock.touch(mode=0o600)
         self.peer = self.root / "quiet-owner.log"
@@ -59,11 +62,44 @@ class LockedStore(unittest.TestCase):
         return gate.Admission(BOOT, "2" * 64, T0, 500, END)
 
     def safe(self, reservation):
-        return gate.Clearance(reservation.digest, BOOT, "3" * 64, "4" * 64,
+        return gate.Clearance(reservation.digest, BOOT, STOP_DIGEST, "4" * 64,
                               END, 500 + DURATION, OPEN)
 
-    def reserve(self):
-        return gate.reserve(self.root, SHA, self.admit)
+    def new_root(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory(dir=self.root)))
+        (directory / "watchdog.lock").touch(mode=0o600)
+        return directory
+
+    def reserve(self, admit=None, *, root=None, release=SHA):
+        return gate.reserve(root or self.root, release, self.admit if admit is None else admit,
+                            expected_commitment=PIN, expected_uid=self.uid)
+
+    def transaction(self, root=None, release=SHA):
+        return gate.open_tx(root or self.root, expected_release=release,
+                            expected_commitment=PIN, expected_uid=self.uid)
+
+    def recover(self, held, *, root=None, stop_kind="undispatched"):
+        verifier = 41 if held.owner_pid != 41 else 43
+        with mock.patch.object(os, "getpid", return_value=verifier), self.transaction(root) as tx:
+            self.assertEqual(tx.state.held, held)
+            tx.spend("recover", dict(verifier_pid=verifier, stop_kind=stop_kind,
+                                     terminal_sha256=STOP_DIGEST))
+
+    def resolve(self, held, fields=..., *, root=None, release=SHA):
+        closer = 42 if held.owner_pid != 42 else 44
+        with mock.patch.object(os, "getpid", return_value=closer), self.transaction(root, release) as tx:
+            self.assertEqual(tx.state.held, held)
+            tx.spend("resolve", gate._encode_close(self.safe(held)) if fields is ... else fields)
+
+    def check_sticky_permit(self, directory):
+        with gate.service(directory) as permit:
+            self.assertTrue(permit.valid(directory))
+            with mock.patch.object(os, "pread", side_effect=OSError("transient")):
+                self.assertFalse(permit.valid())
+            self.assertFalse(permit.valid())
+        with gate.service(directory) as fresh:
+            self.assertTrue(fresh.valid(directory))
+            self.assertFalse(permit.valid())
 
     def test_new_install_does_not_invent_idle(self):
         for alternate in (True, False):
@@ -91,10 +127,13 @@ class LockedStore(unittest.TestCase):
             self.tick(dry=dry, alternate=True)
         with self.assertRaises(gate.Hold):
             self.reserve()
-        gate.resolve(self.root, SHA, self.safe)
+        self.recover(hold)
+        self.tick()
+        self.resolve(hold)
+        self.check_sticky_permit(self.root)
         self.tick(allowed=True)
         with self.assertRaises(gate.Hold):
-            gate.resolve(self.root, SHA, self.safe)
+            self.resolve(hold)
         with self.assertRaises(gate.Hold):
             self.reserve()
         with self.assertRaises(gate.Hold):
@@ -103,46 +142,65 @@ class LockedStore(unittest.TestCase):
 
     def test_resolver_must_verify_exact_reservation_after_both_clocks(self):
         self.prepare()
-        self.reserve()
+        held = self.reserve()
+        self.recover(held)
         before = self.lock.read_bytes()
+        good = gate._encode_close(self.safe(held))
         for field, change in (
             ("reservation_sha256", "f" * 64), ("boot", BOOT.replace("1", "2")),
-            ("opening", bytes(32)), ("terminal_sha256", None), ("recovery_sha256", ""),
+            ("opening", bytes(32).hex()), ("terminal_sha256", None), ("recovery_sha256", ""),
             ("wall_ns", END - 1), ("monotonic_ns", 499 + DURATION), ("wall_ns", True),
         ):
             with self.subTest(field=field):
                 with self.assertRaises(gate.Hold):
-                    gate.resolve(self.root, SHA, lambda r: replace(self.safe(r), **{field: change}))
+                    self.resolve(held, dict(good, **{field: change}))
                 self.tick()
                 self.assertEqual(self.lock.read_bytes(), before)
         for invalid in (True, {}, None):
             with self.assertRaises(gate.Hold):
-                gate.resolve(self.root, SHA, lambda r: invalid)
+                self.resolve(held, invalid)
         with self.assertRaises(gate.Hold):
-            gate.resolve(self.root, "b" * 64, self.safe)
+            self.resolve(held, release="b" * 64)
         self.tick()
+        self.assertEqual(self.peer.read_bytes(), before)
+        self.resolve(held)
+        self.tick(allowed=True)
 
     def test_invalid_intent_never_becomes_approval(self):
         self.prepare()
         before = self.lock.read_bytes()
+        reader = mock.Mock(return_value=self.admit())
+        with self.assertRaises(gate.Hold):
+            self.reserve(reader, release="9" * 64)
+        reader.assert_not_called()
+        self.assertEqual(self.lock.read_bytes(), before)
         for field, change in (
             ("boot", "no-boot"), ("evidence_sha256", "?" * 64),
             ("wall_ns", END), ("monotonic_ns", False), ("end_ns", float("nan")),
+            (None, True),
         ):
-            with self.assertRaises(gate.Hold):
-                gate.reserve(self.root, SHA, lambda: replace(self.admit(), **{field: change}))
-        with self.assertRaises(gate.Hold):
-            gate.reserve(self.root, "9" * 64, self.admit)
-        with self.assertRaises(gate.Hold):
-            gate.reserve(self.root, SHA, lambda: True)
-        self.assertEqual(self.lock.read_bytes(), before)
+            with self.subTest(field=field):
+                directory = self.new_root()
+                gate.provision(directory, SHA, PIN)
+                bad = change if field is None else replace(self.admit(), **{field: change})
+                reader = mock.Mock(return_value=bad)
+                for _ in range(2):
+                    with self.assertRaises(gate.Hold):
+                        self.reserve(reader, root=directory)
+                reader.assert_called_once_with()
+                with self.transaction(directory) as tx:
+                    self.assertEqual(tx.state.stages, ("provision", "admit"))
+                    self.assertIsNone(tx.state.held)
+                self.check_sticky_permit(directory)
 
     def test_controller_and_real_process_exclude_one_another(self):
         self.prepare()
         with self.lock.open("rb") as lock:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            with self.assertRaises(gate.Hold):
-                gate.reserve(self.root, SHA, lambda: self.fail("admitted while busy"))
+            busy = mock.Mock(return_value=self.admit())
+            with self.assertRaises(gate.Occupied):
+                self.reserve(busy)
+            busy.assert_not_called()
             self.tick(dry=True)
             self.tick()
         def verify():
@@ -154,7 +212,7 @@ class LockedStore(unittest.TestCase):
             ], capture_output=True, check=False)
             self.assertEqual(out.returncode, 10, out.stderr)
             return self.admit()
-        gate.reserve(self.root, SHA, verify)
+        self.reserve(verify)
         self.tick()
 
     def test_fork_survivor_keeps_service_lock(self):
@@ -188,12 +246,15 @@ class LockedStore(unittest.TestCase):
     def test_mirror_damage_and_replay_stay_fenced(self):
         self.prepare()
         ready = self.peer.read_bytes()
-        self.reserve()
+        held = self.reserve()
         committed = self.lock.read_bytes()
         for damaged in (ready, committed[:-1], committed*2, b"{}", b"", b"x" * 65537):
             self.peer.write_bytes(damaged)
             self.tick()
             self.tick(dry=True)
+        self.peer.write_bytes(committed)
+        self.recover(held)
+        committed = self.lock.read_bytes()
         # Keep the unlinked file open so its ID cannot be recycled by the
         # temporary filesystem between unlink and the replacement.
         self.enterContext(self.peer.open("rb"))
@@ -202,7 +263,7 @@ class LockedStore(unittest.TestCase):
         self.peer.write_bytes(committed)
         self.peer.chmod(0o600)
         with self.assertRaises(gate.Hold):
-            gate.resolve(self.root, SHA, self.safe)
+            self.resolve(held)
         self.tick()
 
     def test_changed_filesystem_identity_requires_supervised_recovery(self):
@@ -220,9 +281,10 @@ class LockedStore(unittest.TestCase):
                 with self.assertRaises(gate.Hold):
                     self.reserve()
         self.tick(allowed=True)
-        self.reserve()
+        held = self.reserve()
+        self.recover(held)
         with mock.patch.object(gate._Store, "identity", changed), self.assertRaises(gate.Hold):
-            gate.resolve(self.root, SHA, self.safe)
+            self.resolve(held)
         self.tick()
 
     def test_valid_looking_aliases_and_permissive_files_are_held(self):
@@ -242,9 +304,14 @@ class LockedStore(unittest.TestCase):
 
     def test_torn_persistence_never_allows_an_arm(self):
         self.prepare()
-        with mock.patch.object(gate, "_sync_data", side_effect=OSError("fault")):
+        with ExitStack() as stack:
+            def fault_after_admit():
+                stack.enter_context(mock.patch.object(gate, "_sync_data", side_effect=OSError("fault")))
+                return self.admit()
+
             with self.assertRaises(gate.Hold):
-                self.reserve()
+                self.reserve(fault_after_admit)
+        self.assertTrue((self.root / "quiet-reserve.commit").exists())
         self.tick()
         with self.assertRaises(gate.Hold):
             self.reserve()
@@ -303,7 +370,8 @@ class LockedStore(unittest.TestCase):
             "import os,sys,pathlib\n"
             "from scripts import quiet_interlock as g\n"
             "g.reserve(pathlib.Path(sys.argv[1]), sys.argv[2], lambda: g.Admission("
-            f"{BOOT!r}, '2'*64, {T0}, 500, {END}))\n"
+            f"{BOOT!r}, '2'*64, {T0}, 500, {END}), "
+            f"expected_commitment={PIN!r}, expected_uid={self.uid})\n"
             "os._exit(27)\n"
         )
         result = subprocess.run([sys.executable, "-B", "-c", source, str(self.root), SHA],
@@ -319,68 +387,129 @@ class LockedStore(unittest.TestCase):
 
     def test_torn_resolution_and_unknown_paths_permanently_hold(self):
         self.prepare()
-        self.reserve()
+        held = self.reserve()
+        self.recover(held)
         with mock.patch.object(gate, "_sync_data", side_effect=OSError("sync")):
             with self.assertRaises(gate.Hold):
-                gate.resolve(self.root, SHA, self.safe)
+                self.resolve(held)
+        self.assertTrue((self.root / "quiet-resolve.commit").exists())
         self.tick()
         with self.assertRaises(gate.Hold):
-            gate.resolve(self.root, SHA, self.safe)
+            self.resolve(held)
         link = self.root / "loop"
         link.symlink_to(self.root, target_is_directory=True)
         with self.assertRaises(gate.Hold):
             with gate.service(link):
                 self.fail("accepted linked parent")
 
+    def through_stage(self, directory, stage):
+        gate.provision(directory, SHA, PIN)
+        if stage == "provision":
+            return
+        if stage == "admit":
+            with self.transaction(directory) as tx:
+                tx.spend("admit", dict(owner_pid=os.getpid()))
+            return
+        held = self.reserve(root=directory)
+        if stage == "reserve":
+            return
+        with self.transaction(directory) as tx:
+            evaluated = tx.spend("evaluate", dict(
+                main="a" * 40, release_sha256=SHA, reservation_sha256=held.digest,
+                admission_sha256=held.admission.evidence_sha256, owner_pid=held.owner_pid,
+                preflight_sha256="5" * 64))
+            if stage == "evaluate":
+                return
+            tx.spend("dispatch", dict(evaluation_sha256=evaluated.digests["evaluate"],
+                                      evidence_sha256="6" * 64, argv_sha256="7" * 64))
+        if stage == "dispatch":
+            return
+        self.recover(held, root=directory, stop_kind="terminal")
+        if stage == "resolve":
+            self.resolve(held, root=directory)
+
     def test_visible_but_unsynced_records_are_not_a_grant(self):
-        for step in range(3):
-            for fault in ("directory", "primary", "peer", "proof", "publish"):
-                with self.subTest(step=step, fault=fault):
-                    directory = self.root / f"case-{step}-{fault}"
-                    directory.mkdir()
-                    (directory / "watchdog.lock").touch(mode=0o600)
-                    actions = (lambda: gate.provision(directory, SHA, PIN),
-                               lambda: gate.reserve(directory, SHA, self.admit),
-                               lambda: gate.resolve(directory, SHA, self.safe))
-                    for previous in actions[:step]:
-                        previous()
-                    original = gate._sync_data
-                    count = 0
+        for stage in ("provision", "admit", "reserve", "evaluate", "dispatch", "recover", "resolve"):
+            for fault in ("directory", "primary", "peer", "proof", "pending", "publish", "mode", "readback"):
+                with self.subTest(stage=stage, fault=fault):
+                    self.check_publication_fault(stage, fault)
 
-                    def sync(fd):
-                        nonlocal count
-                        count += 1
-                        if ("primary", "peer", "proof")[count - 1] == fault:
-                            raise OSError("injected persistence failure")
-                        original(fd)
+    def check_publication_fault(self, stage, fault):
+        directory = self.new_root()
+        proof = directory / f"quiet-{stage}.commit"
+        sync, inspect = gate._sync_data, gate._Store.inspect
+        fsync, chmod = os.fsync, os.fchmod
+        hits = []
 
-                    with ExitStack() as stack:
-                        if fault == "directory":
-                            stack.enter_context(mock.patch.object(os, "fsync", side_effect=OSError("name")))
-                        if fault == "publish":
-                            stack.enter_context(mock.patch.object(os, "fchmod", side_effect=OSError("publish")))
-                        stack.enter_context(mock.patch.object(gate, "_sync_data", side_effect=sync))
-                        with self.assertRaises(gate.Hold):
-                            actions[step]()
-                    with self.assertRaises(gate.Hold):
-                        with gate.service(directory):
-                            self.fail("uncertain commit authorizes service")
-                    with self.assertRaises(gate.Hold):
-                        gate.reserve(directory, SHA, self.admit)
-                    with (mock.patch.object(wd, "PRODUCTION_CUSTODY", directory),
-                          mock.patch.object(wd, "tick") as tick,
-                          redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
-                        for mode in ([], ["--dry-run"]):
-                            wd.main(["tick", "--custody-root", str(directory), *mode])
-                        tick.assert_not_called()
+        def fail(where):
+            if where == fault and proof.exists():
+                hits.append(where)
+                raise OSError("injected persistence failure")
+
+        def name_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                fail("directory")
+            fsync(fd)
+
+        def data_sync(fd):
+            info = os.fstat(fd)
+            if proof.exists():
+                if os.path.samestat(info, proof.stat()):
+                    fail("mode" if stat.S_IMODE(info.st_mode) == 0o400 else "proof")
+                elif os.path.samestat(info, (directory / "watchdog.lock").stat()):
+                    fail("primary")
+                elif os.path.samestat(info, (directory / "quiet-owner.log").stat()):
+                    fail("peer")
+            sync(fd)
+
+        def publish(fd, mode):
+            fail("publish")
+            chmod(fd, mode)
+
+        def read(store, *, pending=None):
+            if pending is not None:
+                fail("pending")
+            elif proof.exists() and stat.S_IMODE(proof.stat().st_mode) == 0o400:
+                fail("readback")
+            return inspect(store, pending=pending)
+
+        with (mock.patch.object(os, "fsync", name_sync), mock.patch.object(os, "fchmod", publish),
+              mock.patch.object(gate, "_sync_data", data_sync), mock.patch.object(gate._Store, "inspect", read),
+              self.assertRaises(gate.Hold)):
+            self.through_stage(directory, stage)
+        self.assertEqual(hits, [fault])
+        visible = fault in ("mode", "readback")
+        allowed = visible and stage in ("provision", "admit", "resolve")
+        if visible:
+            with self.transaction(directory) as tx:
+                self.assertEqual(tx.state.stage, stage)
+        if allowed:
+            self.check_sticky_permit(directory)
+        else:
+            with self.assertRaises(gate.Hold) as exc, gate.service(directory):
+                self.fail("uncertain or occupied custody authorizes service")
+            self.assertIs(type(exc.exception), gate.Occupied if visible else gate.Hold)
+        if not (visible and stage == "provision"):
+            reader = mock.Mock(return_value=self.admit())
+            with self.assertRaises(gate.Hold):
+                self.reserve(reader, root=directory)
+            reader.assert_not_called()
+        with (mock.patch.object(wd, "PRODUCTION_CUSTODY", directory),
+              mock.patch.object(wd, "tick", return_value=wd.Decision("IDLE", "stub")) as tick,
+              redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+            for mode in ([], ["--dry-run"]):
+                tick.reset_mock()
+                wd.main(["tick", "--custody-root", str(directory), *mode])
+                self.assertEqual(tick.call_count, int(allowed))
 
     def test_interruption_before_publication_and_no_double_rollback(self):
         self.prepare()
         initial = self.peer.read_bytes()
-        self.reserve()
+        held = self.reserve()
+        self.recover(held)
         with mock.patch.object(os, "fchmod", side_effect=SystemExit(91)):
             with self.assertRaises(SystemExit):
-                gate.resolve(self.root, SHA, self.safe)
+                self.resolve(held)
         self.assertEqual(self.lock.read_bytes(), self.peer.read_bytes())
         self.tick()
         for path in (self.lock, self.peer):

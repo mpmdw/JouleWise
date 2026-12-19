@@ -78,8 +78,20 @@ class _EdgeLibrary:
         self.path_buf_ids: list[int] = []
         self.check_nonzero_fill = check_nonzero_fill
         self.hint = 0
-        self.sysctl = Mock(side_effect=self._sysctl)
-        self.proc_pidpath = Mock(side_effect=self._path)
+        self.failed: list = []
+        self.sysctl = Mock(side_effect=self._latched(self._sysctl))
+        self.proc_pidpath = Mock(side_effect=self._latched(self._path))
+
+    def _latched(self, call):
+        # sample() turns ordinary exceptions into None (contract v2), so a failed fixture
+        # assertion is latched here; otherwise it would read as a correct refusal.
+        def run(*args):
+            try:
+                return call(*args)
+            except AssertionError as exc:
+                self.failed.append(exc)
+                raise
+        return run
 
     def _next(self, action):
         self.calls.append(action)
@@ -174,6 +186,7 @@ class ProcessSourceEdges(unittest.TestCase):
                 )
             result = self.reader.sample()
         load.assert_called_once_with(LIB, use_errno=True)
+        self.assertEqual(lib.failed, [])
         self.assertEqual(lib.calls, [op for op, _ in script])
         if expected is None:
             self.assertIsNone(result)
@@ -463,6 +476,132 @@ class ProcessSourceEdges(unittest.TestCase):
         ):
             with self.subTest(uids=(euid, real, saved)):
                 self._run(_table(ROOT + _row(7, 1, euid, 1, real=real, saved=saved)))
+
+
+class _V2Library(_EdgeLibrary):
+    """Records errno at entry to every physical sysctl call and raises scripted exceptions."""
+
+    def __init__(self, case, script):
+        super().__init__(case, script)
+        self.entry_errno: list[int] = []
+
+    def _sysctl(self, *args):
+        self.entry_errno.append(ct.get_errno())
+        return super()._sysctl(*args)
+
+    def _next(self, action):
+        value = super()._next(action)
+        if isinstance(value, BaseException) and not isinstance(value, OSError):
+            raise value
+        return value
+
+
+class ProcessSourceV2Freeze(unittest.TestCase):
+    """Contract v2 acceptance scenarios (fresh errno, error boundary, root sentinel and init)."""
+
+    setUp = ProcessSourceEdges.setUp
+    tearDown = ProcessSourceEdges.tearDown
+    ONE = ((1, T, 0, 0, 0, "/sbin/launchd"),)
+
+    def _probe(self, script, *, stale=0):
+        """Run one sample against a script that may be longer than the calls actually made."""
+        lib = _V2Library(self, script)
+        with patch.object(sys, "platform", "darwin"), patch.object(sys, "byteorder", "little"), \
+                patch("ctypes.CDLL", return_value=lib):
+            ct.set_errno(stale)
+            result = self.reader.sample()
+        self.assertEqual(lib.failed, [])
+        return result, lib
+
+    def test_v2_errno_is_cleared_before_every_physical_attempt(self):
+        base = _single_root_steps()
+        eintr = lambda op: [(op, OSError(errno.EINTR, "intr"))] * 2
+        for index in (0, 1, 2, 4, 5, 7, len(base) - 2, len(base) - 1):
+            with self.subTest(index=index, op=base[index][0]):
+                script = base[:index] + eintr(base[index][0]) + base[index:]
+                result, lib = self._probe(script, stale=errno.EINTR)
+                self.assertEqual(result, self.ONE)
+                self.assertEqual(lib.calls, [op for op, _ in script])
+                self.assertEqual(set(lib.entry_errno), {0})
+
+    def test_v2_failure_without_a_fresh_errno_after_eintr_is_never_retried(self):
+        base = _single_root_steps()
+        for index in (0, 1, 2, 4, 5, 7, len(base) - 2, len(base) - 1):
+            op = base[index][0]
+            with self.subTest(index=index, op=op):
+                # EINTR, then -1 with errno untouched, then the good value that must stay unread.
+                script = base[:index] + [(op, OSError(errno.EINTR, "intr")), (op, "NO_ERRNO_FAIL")] + base[index:]
+                result, lib = self._probe(script)
+                self.assertIsNone(result)
+                self.assertEqual(lib.calls, [o for o, _ in script[:index + 2]])
+        # The same indeterminate failure after a permitted early ENOMEM resize also holds.
+        script = [(SIZE, 648), (TABLE, OSError(errno.ENOMEM, "grow")), (SIZE, 648), (TABLE, "NO_ERRNO_FAIL")] + base
+        result, lib = self._probe(script, stale=errno.ENOMEM)
+        self.assertIsNone(result)
+        self.assertEqual(len(lib.calls), 4)
+
+    def test_v2_ordinary_exceptions_at_every_boundary_are_silent_none(self):
+        kinds = (RuntimeError("private"), ValueError("private"), TypeError("private"),
+                 OverflowError("private"), LookupError("private"))
+        for exc in kinds:
+            with self.subTest(where="bind", kind=type(exc).__name__):
+                with patch.object(sys, "platform", "darwin"), patch("ctypes.CDLL", side_effect=exc) as load:
+                    self.assertIsNone(self.reader.sample())
+                load.assert_called_once_with(LIB, use_errno=True)
+        base = _single_root_steps()
+        for index in (0, 1, 2, 3, 4, 6, len(base) - 2, len(base) - 1):
+            for exc in kinds:
+                with self.subTest(index=index, op=base[index][0], kind=type(exc).__name__):
+                    script = base[:index] + [(base[index][0], exc)] + base[index + 1:]
+                    result, lib = self._probe(script)
+                    self.assertIsNone(result)
+                    self.assertEqual(len(lib.calls), index + 1)
+
+    def test_v2_signal_and_termination_propagate_and_never_become_a_sample(self):
+        base = _single_root_steps()
+        for index in (0, 2, 3, len(base) - 1):
+            for kind in (KeyboardInterrupt, SystemExit, GeneratorExit):
+                with self.subTest(index=index, kind=kind.__name__):
+                    script = base[:index] + [(base[index][0], kind())] + base[index + 1:]
+                    lib = _V2Library(self, script)
+                    with patch.object(sys, "platform", "darwin"), patch("ctypes.CDLL", return_value=lib):
+                        with self.assertRaises(kind):
+                            self.reader.sample()
+                    self.assertEqual(len(lib.calls), index + 1)
+
+    def test_v2_sentinel_and_init_require_root_real_saved_and_effective_uid(self):
+        nobody = 0xFFFFFFFE
+        for real, saved in ((502, 0), (0, 502), (502, 502), (0x7FFFFFFF, 0), (0, 1)):
+            for label, first, steps in (
+                ("pid1", _row(1, 0, 0, 0, real=real, saved=saved),
+                 _single_root_steps(root=_row(1, 0, 0, 0, real=real, saved=saved))),
+                ("pid0", _row(0, 0, 0, 0, real=real, saved=saved) + ROOT,
+                 _single_root_steps(sentinel=_row(0, 0, 0, 0, real=real, saved=saved))),
+            ):
+                with self.subTest(row=label, real=real, saved=saved):
+                    # A complete, otherwise valid script: refusal must come from table validation.
+                    result, lib = self._probe(steps)
+                    self.assertIsNone(result)
+                    self.assertEqual(lib.calls, [SIZE, TABLE])
+        # Positive control and the unchanged all-nobody refusal.
+        self.assertEqual(self._probe(_single_root_steps(sentinel=ZERO))[0], self.ONE)
+        self.assertIsNone(self._probe(_table(_row(1, 0, nobody, 0, real=nobody, saved=nobody)))[0])
+        # A non-root real or saved UID appearing only in the final table still vetoes.
+        good = _single_root_steps(sentinel=ZERO)
+        for late in (_row(1, 0, 0, 0, real=502, saved=0) + ZERO, ROOT + _row(0, 0, 0, 0, real=0, saved=502)):
+            self.assertIsNone(self._probe(good[:-2] + _table(late))[0])
+
+    def test_v2_strictly_positive_start_time_has_no_waiver_for_pid_zero(self):
+        for sec, usec in ((0, 0), (0, 5), (-1, 0)):
+            with self.subTest(sec=sec, usec=usec):
+                zero = _row(0, 0, 0, usec, real=0, saved=0, sec=sec)
+                result, lib = self._probe(_single_root_steps(sentinel=zero))
+                self.assertIsNone(result)
+                self.assertEqual(lib.calls, [SIZE, TABLE])
+                root = _row(1, 0, 0, usec, real=0, saved=0, sec=sec)
+                result, lib = self._probe(_single_root_steps(root=root))
+                self.assertIsNone(result)
+                self.assertEqual(lib.calls, [SIZE, TABLE])
 
 
 if __name__ == "__main__":

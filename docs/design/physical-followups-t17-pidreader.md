@@ -1,4 +1,4 @@
-# T17 S0 Darwin process source · Tier 2 contract v1
+# T17 S0 Darwin process source · Tier 2 contract v2
 
 PROVISIONAL for the first uncounted attempt only. This is the process input
 to [census v1](physical-followups-t17-census.md). Existing checks, pins,
@@ -10,6 +10,10 @@ The draft grants no observation, reservation, host change, launch or retry.
 `scripts.t17_pidreader.sample()` takes no arguments. Return a plain tuple
 of plain `(pid, birth_us, ppid, euid, parent_birth_us, executable)` tuples
 in first-table order. On any uncertainty return only `None`, silently.
+Every ordinary exception (any `Exception`) raised while binding, reading,
+decoding or resolving a path is such an uncertainty (v2). `KeyboardInterrupt`,
+`SystemExit` and every other non-`Exception` interrupt propagate unchanged,
+end the read at once and never yield a sample or a retry.
 Return exact integers and a string, with no roles, approvals, image digests
 or policy. A sample alone can never clear a gate. No work on import.
 One local read at an authorized boundary only. No subprocesses, filtering,
@@ -26,13 +30,17 @@ Keep buffers transient. Even this projection is private.
   without changing its behavior or reading `KERN_PROCARGS2`.
 * Use read-only four-int `sysctl` MIB `(1,14,0,0)` for KERN_PROC_ALL.
   Query a positive size, then allocate with headroom, at most 64 MiB.
-  Bound EINTR to three calls per operation. Only before first acceptance,
+  Bound EINTR to three calls per operation. Clear errno immediately before
+  every physical call, in a reader-local wrapper that leaves the shared
+  primitives unchanged (v2). Retry only a fresh EINTR. A failure that leaves
+  errno clear is indeterminate and ends the call. Only before first acceptance,
   a payload ENOMEM permits resizing, at most three acquisitions total.
   Consume only the returned length. Refuse empty, partial, full-capacity
   or oversized success. A malformed success never authorizes another try.
 * Darwin SDK layout below uses byte offsets in 648-byte `kinfo_proc`.
   Use `kp_proc.p_starttime` as signed seconds (64 at 0) and microseconds
-  (32 at 8). Require seconds positive, microseconds 0 through 999999.
+  (32 at 8). Require seconds positive, microseconds 0 through 999999, for
+  every row. PID 0 has no waiver for a zero start time (v2).
   Compute integer `sec * 1000000 + usec`. Read flags (32 at 32), status
   (byte 36), signed PID (32 at 40), signed `kp_eproc.e_ppid` (32 at 560)
   and unsigned effective `e_ucred.cr_uid` (32 at 420). Require nonnegative
@@ -47,9 +55,11 @@ Keep buffers transient. Even this projection is private.
   Refuse SIDL, SSTOP, SZOMB, unknown status or P_WEXIT (0x2000) anywhere.
   Compare the P_EXEC bit (0x4000) for change. Ignore scheduler noise.
 * Validate the complete table before path lookup. Reject duplicate PIDs.
-  Omit only an optional PID 0 with parent and effective UID zero after
-  validation. Require exactly one PID 1 with parent and effective UID
-  zero. Every other parent must be present, positive and born no later
+  Omit only an optional PID 0 with parent zero and real, saved and
+  effective UID all zero after validation. Require exactly one PID 1 with
+  parent zero and real, saved and effective UID all zero (v2). Any other
+  value there refuses before any path lookup, whether or not it is stable.
+  Every other parent must be present, positive and born no later
   than its child. Traverse iteratively from PID 1 and require full coverage.
   Parent birth comes from that table, zero for PID 1.
 * In each of two complete passes, in original order, bracket every
@@ -101,3 +111,23 @@ general process arguments. The later adapter must project columns 1–4 to
 `table` and independently checked rows, parent births and verified images to
 `details`, join all other genuine sources and run `t17_census.clean`.
 Until that proof exists every integration remains on hold.
+
+## v2 delta and live checks still required on 25G429
+
+v2 changes four things and nothing else: errno is fresh before every
+physical call and an indeterminate failure is never retried; every
+ordinary exception is a silent `None` while interrupts and termination
+propagate; PID 0 and PID 1 need root real, saved and effective UIDs; a
+zero start time has no waiver for PID 0. Layout, bounds, lifecycle
+rules, the two bracketed passes, the final veto table and the output
+tuple are unchanged. `t17_cpu_source` reuses this table validation and
+inherits the stricter PID 0 and PID 1 rule.
+
+Synthetic tests establish none of the following. Each needs a separately
+authorized live check on build 25G429 before any integration use:
+whether PID 0 is listed and reports a positive start time and SRUN or
+SSLEEP; that PID 0 and PID 1 report all three UIDs as zero; the 648-byte
+layout and offsets; cross-UID `proc_pidpath` without privilege; whether
+`sysctl` can fail there without setting errno; and the acquisition time
+of two full passes. A refusal on any of these is a hold, never a reason
+to relax the rule.

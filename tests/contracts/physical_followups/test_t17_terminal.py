@@ -18,6 +18,7 @@ KIT = "54c351620f8148c860550d5cbb6e702ca749ef69d9a6e8ef25ad2d38ad4a0bd1"
 SCHEDULE = "39feed208fecee6aa34604bb03bce2df8b5cf8786210f2aa9d49b0d73a365b49"
 POLICY = "ba0f7b7f1538fe87f6281362efbba4b05f7dff74b4bfd78e84c98b9e8859bc60"
 SEED = "n1-edge-v1/2026-12-04"
+SAMPLER = "60552886b843f3b4483a4f859b06a2a1a4e904d112ea0113d1db10beac116116"
 CAMPAIGN = "n1-edge-smoke"
 LEGS = [f"L{i:03d}" for i in range(1, 13)]
 T0 = 1_797_678_000  # Synthetic 03:00 Pacific.
@@ -59,7 +60,7 @@ def encode(key, doc):
     if key.endswith(".jsonl"):
         return b"".join((json.dumps(row, sort_keys=True) + "\n").encode() for row in doc)
     if key == ENV:
-        return canonical(doc)  # The span writes compact bytes without a trailing newline.
+        return json.dumps(doc, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     indent = 1 if key == PLAN else 2
     return (json.dumps(doc, sort_keys=True, indent=indent) + "\n").encode()
 
@@ -108,15 +109,19 @@ def environment(t):
                     screensaver_module=None, screensaver_delay_s=0, hid_idle_s=320.0,
                     thermal_probe_reason=None, memory_free_percent=75.0, memory_pressure_percent=25.0,
                     uptime_s=60_000 + (t - T0), boot_time_s=T0 - 60_000, product_name="macOS",
-                    logical_cpu_count=16, cpu_brand="fixture", clock_sync=dict(status="unavailable",
-                    timed_running=None, timed_probe_error=None), python_packages={
+                    logical_cpu_count=16, cpu_brand="fixture", clock_sync=dict(status="limited_without_admin",
+                    timed_running=False, timed_probe_error=None), python_packages={
                         pkg: dict(present=True, version=version) for pkg, version in (
                             ("mlx", "fixture"), ("mlx-lm", "0.31.3"), ("transformers", "fixture"))},
                     memory=dict.fromkeys("swap_usage page_size_bytes pages_free pageins pageouts "
                                          "pages_occupied_by_compressor pages_stored_in_compressor compressor_bytes".split()),
-                    display=dict.fromkeys("status probe reason active_displays external_display_count "
-                                          "built_in_display_count framebuffer_pipes_total "
-                                          "framebuffer_pipes_external_capable".split()))
+                    display=dict(status="ok", probe="system_profiler_spdisplays", reason=None,
+                                 active_displays=1, built_in_display_count=1, external_display_count=0,
+                                 asleep_evidence_count=1, asleep_display_count=1,
+                                 framebuffer_pipes_total=3, framebuffer_pipes_external_capable=2))
+    snapshot["memory"].update(page_size_bytes=16384, pages_free=10, pageins=4, pageouts=1,
+                              pages_occupied_by_compressor=2, pages_stored_in_compressor=4,
+                              compressor_bytes=32768, swap_usage=dict(total="1M", used="0M", free="1M"))
     sd, fd = sha(canonical(snapshot)), sha(canonical(findings))
     evaluation = dict(schema_version="joulewise.environment_evaluation.v1", eligible=True,
                       findings=findings, snapshot_sha256=sd, findings_sha256=fd,
@@ -243,7 +248,8 @@ def operational():
         entries = [dict(path=k, sha256=opaque[k] if k in opaque else sha(encode(k, files[k]))) for k in paths]
         receipt["feeds"][name] = dict(stop=deepcopy(meter if name == "meter" else stop), files=entries)
     ctx["receipt_mtime"] = int(t + 1.75)
-    ctx["witness"] = dict(boot=BOOT, release_sha256=ctx["release_sha256"],
+    ctx["sampler_sha256"] = SAMPLER
+    ctx["witness"] = dict(boot=BOOT, sampler_sha256=SAMPLER, release_sha256=ctx["release_sha256"],
                           reservation_sha256=ctx["reservation_sha256"], attempt=ctx["attempt"],
                           close_at=t + 12.0, build="25G429", product="26.7.4", model="Mac15,9",
                           wrapper_exit=0, runner_exit=0, ac_powermode=0, frequency_word=0,

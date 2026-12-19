@@ -28,10 +28,17 @@ def _members(leg):
 
 
 FILES = (terminal.RECEIPT, ROWS, CHECKS, *(key for leg in terminal.LEGS for key in _members(leg)))
+NS = 10**9
+
+
+def _clock_pair(pair):
+    require(type(pair) is list and len(pair) == 2 and all(0 < integer(v) < 2**63 for v in pair))
+    return pair
 
 
 def _clearance(ctx):
-    terminal.context(ctx, ("kit_path", "production_root", "free_bytes", "clearance"), FILES)
+    terminal.context(ctx, ("kit_path", "production_root", "free_bytes", "clearance",
+                           "last_arm", "recovery_s", "reserved_end"), FILES)
     root = absolute(ctx["production_root"])
     kit = absolute(ctx["kit_path"])
     output = absolute(ctx["output"])
@@ -39,10 +46,21 @@ def _clearance(ctx):
     require(kit.name == f"n1-edge-smoke-{terminal.KIT}.json")
     require(integer(ctx["free_bytes"]) >= 25_000_000_000)
     require(ctx["checked_at"] >= ctx["t0"] + 10970)
+    # The later approved reservation includes the complete recovery allowance.
+    # The independent resolution must have reached it on each admission clock.
+    last, recovery, end = (integer(ctx[k]) for k in ("last_arm", "recovery_s", "reserved_end"))
+    require(last >= ctx["armed_at"] and recovery > 0 and end >= last + 600 + 10970 + recovery)
+    proof = ctx["clearance"]
+    wall, tick = _clock_pair(proof["reservation_begin"])
+    wall_end, tick_end = _clock_pair(proof["reservation_end"])
+    finished = _clock_pair(proof["finished_at"])
+    require(wall < ctx["t0"] * NS and wall_end == end * NS and tick_end == tick + wall_end - wall)
+    require(wall_end <= finished[0] <= ctx["checked_at"] * NS and tick_end <= finished[1])
     bound = {k: ctx[k] for k in (*terminal.BINDINGS, "production_root", "output", "kit_path")}
-    exact(ctx["clearance"], dict(bound, receipt_sha256=ctx["sha256"][terminal.RECEIPT],
-                                 terminal_clean=True, custody_accepted=True, storage_accepted=True,
-                                 restoration_complete=True, reserved_end_elapsed=True, locally_cleared=True))
+    exact(proof, dict(bound, reservation_begin=[wall, tick], reservation_end=[wall_end, tick_end],
+                      finished_at=finished, receipt_sha256=ctx["sha256"][terminal.RECEIPT],
+                      terminal_clean=True, custody_accepted=True, storage_accepted=True,
+                      restoration_complete=True, reserved_end_elapsed=True, locally_cleared=True))
 
 
 def _clock(view):
@@ -201,7 +219,8 @@ def _member(index, spec, row, check, step, wall, docs):
                       sync1000_gap_pass=True if arm == "sync1000" else None,
                       phase_wait_overshoot_ms=timing["phase_wait_overshoot_ms"],
                       phase_wait_pass=True, quiet_records_pass=True, ordering=order))
-    return cell, arm, token_hash, fraction
+    origin = timing["phase_reference"]["epoch_s"] if fallback else None
+    return cell, arm, token_hash, fraction, origin
 
 
 def _check(ctx, docs, specs):
@@ -219,13 +238,18 @@ def _check(ctx, docs, specs):
     receipt = docs[terminal.RECEIPT]
     steps = terminal.receipt_steps(ctx, receipt, specs)
     tokens, spread = {}, {}
+    # The first observed epoch is persisted once for the entire span.
+    origins = set()
     for i, (spec, row, check, leg) in enumerate(zip(specs, rows[1:], runs, receipt["legs"], strict=True), 1):
         wall = leg["attempts"][0]["wall_s"]
         step = steps[spec["leg_id"] + ".a1"]
-        cell, arm, token_hash, fraction = _member(i, spec, row, check, step, wall, docs)
+        cell, arm, token_hash, fraction, origin = _member(i, spec, row, check, step, wall, docs)
+        if origin is not None:
+            origins.add(origin)
         require(tokens.setdefault(cell, token_hash) == token_hash)
         spread.setdefault((cell, arm), []).append(fraction)
     require(len(spread) == 6 and tokens.keys() == CONFIGS.keys())
+    require(len(origins) <= 1)
     for first, second in spread.values():
         distance = abs(first - second)
         require(min(distance, 1 - distance) >= 0.25)

@@ -18,6 +18,7 @@ from uuid import UUID
 
 
 PIN = "f5cc50b711504dab290e6336ba6ef36654a10c86"
+SAMPLER = "60552886b843f3b4483a4f859b06a2a1a4e904d112ea0113d1db10beac116116"
 KIT = "54c351620f8148c860550d5cbb6e702ca749ef69d9a6e8ef25ad2d38ad4a0bd1"
 SCHEDULE = "39feed208fecee6aa34604bb03bce2df8b5cf8786210f2aa9d49b0d73a365b49"
 POLICY = "ba0f7b7f1538fe87f6281362efbba4b05f7dff74b4bfd78e84c98b9e8859bc60"
@@ -193,6 +194,7 @@ def schedule():
 
 def _witness(ctx):
     w = ctx["witness"]
+    exact(ctx["sampler_sha256"], SAMPLER)
     bound = {key: ctx[key] for key in BINDINGS}
     close = real(w["close_at"])
     require(ctx["receipt_mtime"] <= close <= ctx["checked_at"])
@@ -204,7 +206,7 @@ def _witness(ctx):
     python, _, script, _, _ = argv
     require(absolute(python).name == "python")
     require(absolute(script).parts[-2:] == ("scripts", "km003c_monitor.py"))
-    exact(w, dict(bound, close_at=close, model="Mac15,9", product="26.7.4", build="25G429",
+    exact(w, dict(bound, sampler_sha256=SAMPLER, close_at=close, model="Mac15,9", product="26.7.4", build="25G429",
                   wrapper_exit=0, runner_exit=0, ac_powermode=0, frequency_word=0,
                   service_gone=True, fence_gone=True, spotlight_restored=True, groups_empty=True,
                   no_power_debt=True, boot_stable=True, clocks_ok=True, handoff_ok=True,
@@ -345,6 +347,132 @@ def _within(step, epoch, tick=None):
         require(step["started"]["monotonic_ns"] <= tick <= step["ended"]["monotonic_ns"])
 
 
+def _display(display, errors):
+    keys(display, ("status probe reason active_displays built_in_display_count external_display_count "
+                   "asleep_evidence_count asleep_display_count framebuffer_pipes_total "
+                   "framebuffer_pipes_external_capable").split())
+    require(display["status"] == "ok" and display["probe"] == "system_profiler_spdisplays"
+            and display["reason"] is None)
+    active = integer(display["active_displays"])
+    built_in = integer(display["built_in_display_count"])
+    require(active > 0 and active == built_in + integer(display["external_display_count"]))
+    # A systemstate without Graphics need not have explicit asleep flags.
+    require(integer(display["asleep_display_count"]) <= integer(display["asleep_evidence_count"]) <= active)
+    total, external = display["framebuffer_pipes_total"], display["framebuffer_pipes_external_capable"]
+    if "ioreg_framebuffer_pipes" in errors:
+        require(total is external is None)
+    else:
+        require(integer(total) > 0 and integer(external) <= total)
+
+
+def _memory(snapshot, errors):
+    mem = snapshot["memory"]
+    counts = ("page_size_bytes", "pages_free", "pageins", "pageouts", "pages_occupied_by_compressor",
+              "pages_stored_in_compressor", "compressor_bytes")
+    keys(mem, ("swap_usage", *counts))
+    swap = mem["swap_usage"]
+    if "sysctl_vm_swapusage" in errors:
+        require(swap is None)
+    else:
+        keys(swap, ("total", "used", "free"))
+        require(all(type(value) is str for value in swap.values()))
+    # After memory_pressure fails, the pin needs both vm_stat and hw.memsize
+    # to parse any counters or supply the fallback percentage.
+    fallback = "memory_pressure" in errors
+    if "sysctl_hw_memsize" in errors:
+        require(fallback and errors.get("vm_stat") != "parse")
+    missing = "vm_stat" in errors or "sysctl_hw_memsize" in errors
+    if missing:
+        require(all(mem[k] is None for k in counts))
+    else:
+        size = integer(mem["page_size_bytes"])
+        for k in counts:
+            if mem[k] is not None:
+                integer(mem[k])
+        pages = mem["pages_occupied_by_compressor"]
+        exact(mem["compressor_bytes"], None if pages is None else size * pages)
+        require(not fallback or mem["pages_free"] is not None)
+    free = snapshot["memory_free_percent"]
+    require((free is None) == (fallback and missing))
+    exact(snapshot["memory_pressure_percent"], None if free is None else 100.0 - real(free))
+
+
+def _host_diagnostics(s, errors):
+    require(s["thermal_probe_reason"] is None)
+    for name in ("battery_state", "screensaver_module", "product_name"):
+        require(s[name] is None or type(s[name]) is str)
+    if s["battery_percent"] is not None:
+        integer(s["battery_percent"])
+    else:
+        require(s["battery_state"] is None)
+    if "pmset_batt" in errors:
+        require(errors["pmset_batt"] == "parse" and s["battery_percent"] is None)
+    prevented = s["display_sleep_prevented"]
+    require(prevented is None or ("pmset_assertions" not in errors and type(prevented) is bool))
+    power = s["power"]
+    if power["adapter_watts"] is not None:
+        integer(power["adapter_watts"])
+    require(power["adapter_description"] is None or type(power["adapter_description"]) is str)
+    for name in ("is_charging", "fully_charged"):
+        require(power[name] is None or type(power[name]) is bool)
+    delay, idle = integer(s["screensaver_delay_s"]), s["hid_idle_s"]
+    require((idle is None) == ("ioreg_hid_idle" in errors))
+    if idle is not None:
+        require(real(idle) >= 0)
+    require(delay == 0 or (idle is not None and idle < float(delay)))
+
+    boot, uptime = s["boot_time_s"], s["uptime_s"]
+    if "sysctl_kern_boottime" in errors:
+        require(uptime is None and (boot is None or errors["sysctl_kern_boottime"] == "parse"))
+    else:
+        require(real(uptime) >= 0 and boot is not None)
+    if boot is not None:
+        integer(boot)
+
+    # These parsers can fail after assigning a prefix of their observations.
+    if "sysctl_host" in errors:
+        require(errors["sysctl_host"] == "parse" and s["logical_cpu_count"] is s["cpu_brand"] is None)
+    else:
+        require(type(s["logical_cpu_count"]) is int and type(s["cpu_brand"]) is str)
+    loads = [s[k] for k in ("load_average_1m", "load_average_5m", "load_average_15m")]
+    n = sum(v is not None for v in loads)
+    require(all(real(v) >= 0 for v in loads[:n]) and all(v is None for v in loads[n:]))
+    require((n < 3) == ("uptime" in errors))
+    if 0 < n < 3:
+        require(errors["uptime"] == "parse")
+
+
+def _diagnostics(s):
+    """Validate the pinned collector's successful projection, including optional failures."""
+    errors = s["errors"]
+    possible = {"pmset_batt", "pmset_assertions", "memory_pressure", "vm_stat", "sysctl_hw_memsize",
+                "sysctl_vm_swapusage", "ioreg_hid_idle", "ioreg_framebuffer_pipes",
+                "sysctl_kern_boottime", "pgrep_timed", "uptime", "sysctl_host"}
+    require(type(errors) is dict and errors.keys() <= possible)
+    for name, reason in errors.items():
+        require(re.fullmatch(r"not_found|timeout|failed|parse|returncode_-?[1-9][0-9]*", reason))
+        if name in ("sysctl_hw_memsize", "pgrep_timed"):
+            require(reason != "parse")
+    _display(s["display"], errors)
+    _memory(s, errors)
+    _host_diagnostics(s, errors)
+    clock, error = s["clock_sync"], errors.get("pgrep_timed")
+    running = clock["timed_running"]
+    require(type(running) is bool and (error is None or (not running and error != "returncode_1")))
+    exact(clock, dict(status="limited_without_admin", timed_running=running, timed_probe_error=error))
+    packages = s["python_packages"]
+    keys(packages, ("mlx", "mlx-lm", "transformers"))
+    for item in packages.values():
+        if item["present"] is True:
+            keys(item, ("present", "version"))
+            require(type(item["version"]) is str)
+        elif "error" in item:
+            require(type(item["error"]) is str and ": " in item["error"])
+            exact(item, dict(present=False, version=None, error=item["error"]))
+        else:
+            exact(item, dict(present=False, version=None))
+
+
 def _environment(doc, step, sealed):
     # The preflight file escapes non-ASCII, but its two inner hashes do not.
     require(_canonical(doc, ascii_only=True) == sealed)
@@ -361,6 +489,7 @@ def _environment(doc, step, sealed):
                     "product_version build_version hw_model logical_cpu_count cpu_brand errors").split())
     power = snapshot["power"]
     keys(power, ("external_connected", "adapter_watts", "adapter_description", "is_charging", "fully_charged"))
+    _diagnostics(snapshot)
     expected = (
         ("power_source_not_ac", "power_source", "AC Power"),
         ("external_power_not_connected", "power.external_connected", True),
@@ -471,13 +600,14 @@ def _agents(rows, steps):
                         exit_code=1, stdout=out, stderr=err, refusal=None, monotonic_ns=tick))
     require(start["started"]["monotonic_ns"] <= ticks[0] <= start["ended"]["monotonic_ns"])
     require(ticks[-1] <= stop["started"]["monotonic_ns"])
-    # Cooperative probes occur during these waits and children, not on a
-    # hard real-time grid. A missing whole long stage cannot be a pass.
-    for name in ("dwell", "soak", *(leg + ".a1" for leg in LEGS)):
-        lo = steps[name]["started"]["monotonic_ns"]
-        hi = steps[name]["ended"]["monotonic_ns"]
+    # After the start observation the pin polls only inside these waits and
+    # children. Its 30 s delay after a probe gives no maximum interval.
+    windows = [(steps[name]["started"]["monotonic_ns"], steps[name]["ended"]["monotonic_ns"])
+               for name in ("dwell", "soak", *(leg + ".a1" for leg in LEGS))]
+    require(all(any(lo <= t <= hi for lo, hi in windows) for t in ticks[1:]))
+    for lo, hi in windows:
         if hi - lo > 30 * 10**9:
-            require(any(lo <= t <= hi for t in ticks))
+            require(any(lo <= t <= hi for t in ticks[1:]))
 
 
 def _meter_birth(text, first, last):
@@ -558,7 +688,7 @@ def _feeds(ctx, docs, steps):
 def clean(ctx, read) -> bool:
     """Check sealed operational evidence, returning no private diagnostics."""
     try:
-        context(ctx, ("witness",), FILES)
+        context(ctx, ("witness", "sampler_sha256"), FILES)
         _witness(ctx)
         specs = schedule()
         docs = records(ctx, read, FILES)

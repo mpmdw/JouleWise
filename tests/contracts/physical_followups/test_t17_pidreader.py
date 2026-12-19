@@ -66,8 +66,20 @@ class Library:
 
     def __init__(self, case, script):
         self.case, self.script, self.calls = case, script, []
-        self.sysctl = Mock(side_effect=self._sysctl)
-        self.proc_pidpath = Mock(side_effect=self._path)
+        self.failed = []
+        self.sysctl = Mock(side_effect=self._latched(self._sysctl))
+        self.proc_pidpath = Mock(side_effect=self._latched(self._path))
+
+    def _latched(self, call):
+        # sample() turns ordinary exceptions into None (contract v2), so a failed fixture
+        # assertion is latched here; otherwise it would read as a correct refusal.
+        def run(*args):
+            try:
+                return call(*args)
+            except AssertionError as exc:
+                self.failed.append(exc)
+                raise
+        return run
 
     def _next(self, action):
         self.calls.append(action)
@@ -145,6 +157,7 @@ class ProcessSource(unittest.TestCase):
         with patch.object(sys, "platform", "darwin"), patch("ctypes.CDLL", return_value=lib) as load:
             result = self.reader.sample()
         load.assert_called_once_with(LIB, use_errno=True)
+        self.assertEqual(lib.failed, [])
         self.assertEqual(lib.calls, [op for op, _ in script])
         if expected is None:
             self.assertIsNone(result)
