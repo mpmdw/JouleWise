@@ -47,11 +47,20 @@ def _fold(path):
 def _manifest(pins):
     result = {}
     names = set()
+    dirs = {}
     for name, sha in _mapping(pins).items():
-        absolute(name)
+        path = absolute(name)
         folded = _fold(name)
         require(folded not in names and int(digest(sha), 16))
         names.add(folded)
+        for parent in path.parents:
+            raw_parent = str(parent)
+            folded_parent = _fold(raw_parent)
+            seen = dirs.get(folded_parent)
+            if seen is None:
+                dirs[folded_parent] = raw_parent
+            else:
+                require(seen == raw_parent)
         result[name] = sha
     require(_GIT in result)
     reader, = (p for p in result if p.endswith("/scripts/t17_control.py"))
@@ -61,8 +70,7 @@ def _manifest(pins):
     for suffix in _UNIQUE_SUFFIXES:
         require(sum(p.endswith(suffix) for p in names) == 1)
     # No file in this inventory can itself be an enclosing directory.
-    for path in names:
-        require(all(str(parent) not in names for parent in absolute(path).parents))
+    require(names.isdisjoint(dirs))
     return result
 
 
@@ -77,6 +85,12 @@ class Control:
         self._io = io
         self._step = "initial"
         self._mutex = Lock()
+        self._source = None
+        self._issued = None
+        self._seen_files = []
+        self._seen_reviews = []
+        self._env = None
+        self._raw_refs = None
 
     def _once(self, phase, following, fn):
         # Never hold the state lock across a callback. A competing call,
@@ -90,7 +104,7 @@ class Control:
                 require(self._step == "busy")
                 self._step = following
             return result
-        except (Exception, SystemExit):
+        except BaseException:
             with self._mutex:
                 self._step = "spent"
         try:
@@ -104,12 +118,14 @@ class Control:
             require(self._step == "busy")
 
     def _live(self):
+        self._unchanged()
         require(self._io.cancelled() is False)
-        self._active()
+        self._unchanged()
 
     def _stamp_raw(self):
+        self._unchanged()
         stamp = list(launch._pair(self._io.stamp()))
-        self._active()
+        self._unchanged()
         return stamp
 
     def _stamp_within(self, previous):
@@ -119,8 +135,9 @@ class Control:
         return now
 
     def _read(self, *, first=False):
+        self._unchanged()
         batch = self._io.read()
-        self._active()
+        self._unchanged()
         require(type(batch) is tuple)
         state, current, raw, reviews, files = batch
         exact(_hashes(files), self._pinned)
@@ -139,10 +156,10 @@ class Control:
         return state, current, raw
 
     def _approved(self):
-        self._live()
         self._begin = self._stamp_raw()
+        self._live()
         lead = self._io.lead()
-        self._active()
+        self._unchanged()
         require(type(lead) is tuple)
         raw, prefix, manifest, origin, limit = lead
         exact(origin, _ORIGIN)
@@ -161,23 +178,22 @@ class Control:
         require(0 < self._span < 2**63 - self._begin[1])
         require(self._begin[0] + self._span <= last < 2**63)
         self._originals = originals
-        self._env = None
-        self._raw_refs = None
         self._expected_refs = dict(rc=0, out=intake._positive_main(self._approval["main"]), err=b"")
         # Keep an independent copy for in-call mutation checks at both edges.
         self._issued = (terminal._object(raw.decode()), *originals, self._begin.copy(), prefix)
         self._live()
         self._last = self._stamp_within(self._begin)
-        self._unchanged()
         return self._issued
 
     def _unchanged(self):
         self._active()
-        exact(_manifest(self._source), self._pinned)
-        authority, _, _, _, begin, _ = self._issued
-        terminal._valid_tree(authority)
-        exact(authority, self._approval)
-        exact(begin, self._begin)
+        if self._source is not None:
+            exact(_manifest(self._source), self._pinned)
+        if self._issued is not None:
+            authority, _, _, _, begin, _ = self._issued
+            terminal._valid_tree(authority)
+            exact(authority, self._approval)
+            exact(begin, self._begin)
         for files in self._seen_files:
             exact(_mapping(files), self._file_bytes)
         for reviews in self._seen_reviews:
@@ -188,13 +204,10 @@ class Control:
             exact(_mapping(self._raw_refs), self._expected_refs)
 
     def _edge(self, previous):
-        self._unchanged()
         self._live()
         exact(self._read(), self._originals)
         self._live()
-        now = self._stamp_within(previous)
-        self._unchanged()
-        return now
+        return self._stamp_within(previous)
 
     def _remote(self):
         before = self._edge(self._last)
@@ -208,12 +221,10 @@ class Control:
             wall_deadline_ns=self._begin[0] + self._span,
             cancelled=self._io.cancelled,
         )
-        self._active()
-        exact(_mapping(environment), _environment())
+        self._unchanged()
         exact(_mapping(refs), self._expected_refs)
         self._raw_refs = refs
         completed = self._edge(before)
-        exact(_mapping(refs), self._expected_refs)
         return dict(rc=0, out=self._expected_refs["out"], err=b"", completed=completed.copy())
 
     def approved(self):

@@ -27,9 +27,11 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
+from functools import partial
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
+from typing import Any, BinaryIO, Callable, Iterable, Mapping, Protocol, Sequence
 from xml.parsers.expat import ExpatError
 
 
@@ -257,6 +259,9 @@ class Dependencies:
 class RealProcessTable:
     """A process table with a stable lstart token for PID-reuse protection."""
 
+    def __init__(self, storage: Storage | None = None) -> None:
+        self._storage = storage
+
     def snapshot(self) -> Sequence[ProcessInfo]:
         result = subprocess.run(
             ("/bin/ps", "-axo", "pid=,ppid=,lstart=,command="),
@@ -289,6 +294,7 @@ class RealProcessTable:
 
     def send_signal(self, pid: int, signum: int) -> None:
         try:
+            _require_service(self._storage)
             os.kill(pid, signum)
         except ProcessLookupError:
             pass
@@ -297,6 +303,14 @@ class RealProcessTable:
 class Storage:
     """Filesystem seam and the single guarded writer for watchdog custody."""
 
+    _RESERVED_INTERLOCK_NAMES = frozenset({
+        "watchdog.lock",
+        "quiet-owner.log",
+        "t17-s0-a1.admit",
+        "t17-s0-a1.evaluate",
+        "t17-s0-a1.intent",
+    })
+
     def __init__(self, root: Path, *, dry_run: bool = False) -> None:
         self.permit: quiet_interlock.ServicePermit | None = None
         self.requested_root = root
@@ -304,18 +318,391 @@ class Storage:
         self.dry_run = dry_run
         self.would_write: list[str] = []
 
-    def _write_path(self, path: Path, *, abandonment: NightPlan | None = None) -> Path:
-        resolved = path.expanduser().resolve(strict=False)
+    def _is_deployed(self) -> bool:
+        return self.permit is not None or _requires_interlock(self.root)
+
+    @classmethod
+    def _is_reserved_interlock_name(cls, name: str) -> bool:
+        folded = unicodedata.normalize("NFC", name).casefold()
+        if folded in cls._RESERVED_INTERLOCK_NAMES:
+            return True
+        if folded.startswith("quiet-") and folded.endswith(".commit"):
+            return True
+        if folded.startswith("t17-s0-a1."):
+            return True
+        dynamic = (
+            quiet_interlock._LOCK,
+            quiet_interlock._PEER,
+            *(f"quiet-{stage}.commit" for stage in quiet_interlock._STAGES),
+            *getattr(quiet_interlock, "_LEGACY", ()),
+        )
+        return any(folded == unicodedata.normalize("NFC", item).casefold() for item in dynamic)
+
+    @staticmethod
+    def _fd_canonical_path(descriptor: int) -> str | None:
+        getpath = getattr(fcntl, "F_GETPATH", None)
+        if getpath is None:
+            return None
+        raw = fcntl.fcntl(descriptor, getpath, b"\0" * 1024)
+        return os.fsdecode(raw.split(b"\0", 1)[0])
+
+    @staticmethod
+    def _is_syntactic_canonical(path: Path) -> bool:
+        text = str(path)
+        return (
+            path.is_absolute()
+            and path.anchor == "/"
+            and ".." not in path.parts
+            and "." not in path.parts
+            and "\\" not in text
+            and "\x00" not in text
+            and text == path.as_posix()
+        )
+
+    def _write_path(
+        self,
+        path: Path,
+        *,
+        abandonment: NightPlan | None = None,
+        allow_root: bool = False,
+    ) -> Path:
+        if not isinstance(path, Path):
+            raise RuntimeError("refusing write outside custody root: invalid path")
+        deployed = self._is_deployed()
+        candidate = path
+        if not deployed and not candidate.is_absolute():
+            candidate = candidate.expanduser()
+        if not deployed and self.requested_root != self.root:
+            try:
+                rel = candidate.relative_to(self.requested_root)
+            except ValueError:
+                pass
+            else:
+                candidate = self.root / rel
+        if not self._is_syntactic_canonical(candidate):
+            if abandonment is not None:
+                raise RuntimeError("invalid plan abandonment path")
+            raise RuntimeError(f"refusing write outside custody root: {path}")
         if abandonment is not None:
             # The sole sibling write. It stays on this service's permit.
             custody = Path(abandonment.custody_root)
-            if (custody.parent != self.root.parent or custody == self.root
-                    or resolved != path or path != _night_dir(abandonment) / LAUNCH_ABANDONED_NAME):
+            expected = _night_dir(abandonment) / LAUNCH_ABANDONED_NAME
+            if (
+                not self._is_syntactic_canonical(custody)
+                or custody.parent != self.root.parent
+                or custody == self.root
+                or candidate != expected
+            ):
                 raise RuntimeError("invalid plan abandonment path")
-        elif resolved != self.root and self.root not in resolved.parents:
-            raise RuntimeError(f"refusing write outside custody root: {resolved}")
+        else:
+            try:
+                relative = candidate.relative_to(self.root)
+            except ValueError:
+                raise RuntimeError(f"refusing write outside custody root: {candidate}") from None
+            if relative == Path("."):
+                if not allow_root:
+                    raise RuntimeError(f"refusing write outside custody root: {candidate}")
+            elif deployed and (
+                self._is_reserved_interlock_name(relative.parts[0])
+                or self._is_reserved_interlock_name(candidate.name)
+            ):
+                raise RuntimeError(f"refusing write outside custody root: {candidate}")
         _require_service(self)
-        return resolved
+        return candidate
+
+    def _check_parent_on_miss(self, parent: int, target: Path, depth: int) -> None:
+        # A missing leaf has no descriptor. Verify the last existing directory
+        # before accepting the spelling or creating anything underneath it.
+        actual = self._fd_canonical_path(parent)
+        expected = Path(*target.parts[:depth - 1])
+        if os.fstat(parent).st_uid != os.geteuid() or (actual is not None and actual != str(expected)):
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+
+    def _open_dir_nofollow(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        create_from: Path | None = None,
+        deployed: bool,
+    ) -> int:
+        if not self._is_syntactic_canonical(target) or not target.name:
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        search = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+        current = os.open("/", os.O_DIRECTORY | os.O_NOFOLLOW | search)
+        scope.callback(os.close, current)
+        create_depth = len(create_from.parts) if create_from is not None else None
+        parts = target.parts[1:]
+        for index, part in enumerate(parts):
+            depth = index + 2
+            is_last = index == len(parts) - 1
+            at_or_below_create = create_depth is not None and depth >= create_depth
+            want_rdonly = is_last or (deployed and at_or_below_create)
+            flags = os.O_DIRECTORY | os.O_NOFOLLOW | (os.O_RDONLY if want_rdonly else search)
+            try:
+                nxt = os.open(part, flags, dir_fd=current)
+            except FileNotFoundError:
+                if create_depth is None or depth <= create_depth:
+                    raise
+                if deployed:
+                    self._check_parent_on_miss(current, target, depth)
+                # A search-only parent works for mkdirat, but cannot be
+                # synchronized. Reopen the same directory through its handle.
+                parent = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=current)
+                try:
+                    _require_service(self)
+                    try:
+                        os.mkdir(part, 0o700, dir_fd=current)
+                    except FileExistsError:
+                        pass
+                    self._fsync_dir_fd(parent)
+                finally:
+                    os.close(parent)
+                nxt = os.open(part, flags, dir_fd=current)
+            scope.callback(os.close, nxt)
+            current = nxt
+        info = os.fstat(current)
+        if not stat.S_ISDIR(info.st_mode) or (deployed and info.st_uid != os.geteuid()):
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        if deployed:
+            canonical = self._fd_canonical_path(current)
+            if canonical is not None and canonical != str(target):
+                raise RuntimeError(f"refusing write outside custody root: {target}")
+        return current
+
+    def _open_existing_dir_nofollow(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        allow_missing_below: Path,
+        deployed: bool,
+    ) -> int | None:
+        if not self._is_syntactic_canonical(target) or not target.name:
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        search = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+        current = os.open("/", os.O_DIRECTORY | os.O_NOFOLLOW | search)
+        scope.callback(os.close, current)
+        missing_depth = len(allow_missing_below.parts)
+        parts = target.parts[1:]
+        for index, part in enumerate(parts):
+            depth = index + 2
+            is_last = index == len(parts) - 1
+            flags = os.O_DIRECTORY | os.O_NOFOLLOW | (os.O_RDONLY if is_last else search)
+            try:
+                nxt = os.open(part, flags, dir_fd=current)
+            except FileNotFoundError:
+                if depth > missing_depth:
+                    if deployed:
+                        self._check_parent_on_miss(current, target, depth)
+                    return None
+                raise
+            scope.callback(os.close, nxt)
+            current = nxt
+        info = os.fstat(current)
+        if not stat.S_ISDIR(info.st_mode) or (deployed and info.st_uid != os.geteuid()):
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        if deployed:
+            canonical = self._fd_canonical_path(current)
+            if canonical is not None and canonical != str(target):
+                raise RuntimeError(f"refusing write outside custody root: {target}")
+        return current
+
+    def _interlock_inodes(self, scope: contextlib.ExitStack) -> set[tuple[int, int]]:
+        inodes: set[tuple[int, int]] = set()
+        root_fd = self._open_dir_nofollow(scope, self.root, deployed=True)
+        for name in os.listdir(root_fd):
+            if not self._is_reserved_interlock_name(name):
+                continue
+            try:
+                st = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            inodes.add((st.st_dev, st.st_ino))
+        return inodes
+
+    def _verify_abandonment_custody(
+        self, scope: contextlib.ExitStack, custody: Path, *, deployed: bool
+    ) -> None:
+        root_parent_fd = self._open_dir_nofollow(scope, self.root.parent, deployed=deployed)
+        custody_parent_fd = self._open_dir_nofollow(scope, custody.parent, deployed=deployed)
+        custody_fd = self._open_dir_nofollow(scope, custody, deployed=deployed)
+        if not os.path.samestat(os.fstat(root_parent_fd), os.fstat(custody_parent_fd)):
+            raise RuntimeError("invalid plan abandonment path")
+        root_fd = (
+            self._open_dir_nofollow(scope, self.root, deployed=True)
+            if deployed
+            else self._open_existing_dir_nofollow(
+                scope, self.root, allow_missing_below=Path("/"), deployed=False
+            )
+        )
+        if root_fd is not None and os.path.samestat(os.fstat(custody_fd), os.fstat(root_fd)):
+            raise RuntimeError("invalid plan abandonment path")
+
+    def _open_parent_dir(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        abandonment: NightPlan | None = None,
+    ) -> tuple[int, set[tuple[int, int]]]:
+        deployed = self._is_deployed()
+        inodes = self._interlock_inodes(scope) if deployed else set()
+        if abandonment is not None:
+            custody = Path(abandonment.custody_root)
+            self._verify_abandonment_custody(scope, custody, deployed=deployed)
+            parent_fd = self._open_dir_nofollow(
+                scope, target.parent, create_from=custody, deployed=deployed
+            )
+            return parent_fd, inodes
+        create_from = self.root if deployed else Path("/")
+        parent_fd = self._open_dir_nofollow(
+            scope, target.parent, create_from=create_from, deployed=deployed
+        )
+        return parent_fd, inodes
+
+    def _open_existing_parent_dir(
+        self,
+        scope: contextlib.ExitStack,
+        target: Path,
+        *,
+        abandonment: NightPlan | None = None,
+    ) -> tuple[int | None, set[tuple[int, int]]]:
+        deployed = self._is_deployed()
+        inodes = self._interlock_inodes(scope) if deployed else set()
+        if abandonment is not None:
+            custody = Path(abandonment.custody_root)
+            self._verify_abandonment_custody(scope, custody, deployed=deployed)
+            parent_fd = self._open_existing_dir_nofollow(
+                scope, target.parent, allow_missing_below=custody, deployed=deployed
+            )
+            return parent_fd, inodes
+        allow_missing = self.root if deployed else Path("/")
+        parent_fd = self._open_existing_dir_nofollow(
+            scope, target.parent, allow_missing_below=allow_missing, deployed=deployed
+        )
+        return parent_fd, inodes
+
+    def _check_existing_leaf(
+        self,
+        parent_fd: int,
+        leaf: str,
+        parent_st: os.stat_result,
+        *,
+        deployed: bool,
+        allow_existing: bool,
+        interlock_inodes: set[tuple[int, int]],
+    ) -> bool:
+        try:
+            st = os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        if not allow_existing:
+            raise FileExistsError(leaf)
+        if (
+            not stat.S_ISREG(st.st_mode)
+            or st.st_nlink != 1
+            or st.st_dev != parent_st.st_dev
+            or (deployed and st.st_uid != os.geteuid())
+            or (st.st_dev, st.st_ino) in interlock_inodes
+            or (deployed and leaf not in os.listdir(parent_fd))
+        ):
+            raise RuntimeError(f"refusing write outside custody root: {leaf}")
+        return True
+
+    def _open_verified(
+        self,
+        parent_fd: int,
+        leaf: str,
+        expected_path: Path,
+        parent_st: os.stat_result,
+        flags: int,
+        *,
+        deployed: bool,
+        interlock_inodes: set[tuple[int, int]],
+    ) -> int:
+        _require_service(self)
+        descriptor = os.open(
+            leaf, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=parent_fd
+        )
+        with contextlib.ExitStack() as close_on_fail:
+            close_on_fail.callback(os.close, descriptor)
+            fst = os.fstat(descriptor)
+            lst = os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)
+            canonical = self._fd_canonical_path(descriptor) if deployed else None
+            if (
+                not stat.S_ISREG(fst.st_mode)
+                or fst.st_nlink != 1
+                or fst.st_dev != parent_st.st_dev
+                or not os.path.samestat(fst, lst)
+                or (deployed and fst.st_uid != os.geteuid())
+                or (fst.st_dev, fst.st_ino) in interlock_inodes
+                or (canonical is not None and canonical != str(expected_path))
+            ):
+                raise RuntimeError(f"refusing write outside custody root: {expected_path}")
+            close_on_fail.pop_all()
+        return descriptor
+
+    def validate_write_path(
+        self,
+        path: Path,
+        *,
+        abandonment: NightPlan | None = None,
+        allow_existing: bool = True,
+    ) -> Path:
+        """Validate a destination path (including launch logs) without mutating disk."""
+        target = self._write_path(path, abandonment=abandonment)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_existing_parent_dir(
+                scope, target, abandonment=abandonment
+            )
+            if parent_fd is not None:
+                self._check_existing_leaf(
+                    parent_fd,
+                    target.name,
+                    os.fstat(parent_fd),
+                    deployed=deployed,
+                    allow_existing=allow_existing,
+                    interlock_inodes=inodes,
+                )
+        _require_service(self)
+        return target
+
+    def open_append_file(self, path: Path) -> BinaryIO:
+        """Safely open an unbuffered append-only log file inside validated custody."""
+        target = self._write_path(path)
+        if self.dry_run:
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target)
+            parent_st = os.fstat(parent_fd)
+            existed = self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            descriptor = self._open_verified(
+                parent_fd,
+                target.name,
+                target,
+                parent_st,
+                os.O_APPEND | os.O_CREAT | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            with contextlib.ExitStack() as close_on_fail:
+                close_on_fail.callback(os.close, descriptor)
+                if not existed:
+                    self._fsync_dir_fd(parent_fd)
+                _require_service(self)
+                handle = os.fdopen(descriptor, "ab", buffering=0)
+                close_on_fail.pop_all()
+                return handle
 
     def exists(self, path: Path) -> bool:
         return path.exists() or path.is_symlink()
@@ -339,11 +726,14 @@ class Storage:
         return sorted(self.root.parent.glob("*/night_plan.json"))
 
     def mkdir(self, path: Path) -> None:
-        path = self._write_path(path)
+        target = self._write_path(path, allow_root=True)
         if self.dry_run:
-            self.would_write.append(f"mkdir {path}")
+            self.would_write.append(f"mkdir {target}")
             return
-        path.mkdir(parents=True, exist_ok=True)
+        deployed = self._is_deployed()
+        create_from = self.root if deployed else Path("/")
+        with contextlib.ExitStack() as scope:
+            self._open_dir_nofollow(scope, target, create_from=create_from, deployed=deployed)
 
     def atomic_json(self, path: Path, value: Mapping[str, Any]) -> None:
         data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
@@ -364,62 +754,150 @@ class Storage:
             os.close(descriptor)
 
     def atomic_bytes(self, path: Path, data: bytes) -> None:
-        path = self._write_path(path)
+        target = self._write_path(path)
         if self.dry_run:
-            self.would_write.append(f"atomic_write {path} ({len(data)} bytes)")
+            self.would_write.append(f"atomic_write {target} ({len(data)} bytes)")
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
-        _require_service(self)
-        descriptor = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        self._write_and_close(descriptor, data)
-        _require_service(self)
-        os.replace(temporary, path)
-        self._fsync_dir(path.parent)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target)
+            parent_st = os.fstat(parent_fd)
+            self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            tmp_name = f".{target.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
+            descriptor = self._open_verified(
+                parent_fd,
+                tmp_name,
+                target.with_name(tmp_name),
+                parent_st,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            self._write_and_close(descriptor, data)
+            self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            _require_service(self)
+            os.replace(tmp_name, target.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            self._fsync_dir_fd(parent_fd)
 
     def exclusive_json(self, path: Path, value: Mapping[str, Any],
                        *, abandonment: NightPlan | None = None) -> None:
         data = (json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")
-        path = self._write_path(path, abandonment=abandonment)
+        target = self._write_path(path, abandonment=abandonment)
         if self.dry_run:
-            self.would_write.append(f"exclusive_write {path} ({len(data)} bytes)")
+            self.would_write.append(f"exclusive_write {target} ({len(data)} bytes)")
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _require_service(self)
-        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        self._write_and_close(descriptor, data)
-        self._fsync_dir(path.parent)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target, abandonment=abandonment)
+            parent_st = os.fstat(parent_fd)
+            self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=False,
+                interlock_inodes=inodes,
+            )
+            descriptor = self._open_verified(
+                parent_fd,
+                target.name,
+                target,
+                parent_st,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            self._write_and_close(descriptor, data)
+            self._fsync_dir_fd(parent_fd)
 
     def append_jsonl(self, path: Path, value: Mapping[str, Any]) -> None:
         data = (json.dumps(value, sort_keys=True) + "\n").encode("utf-8")
-        path = self._write_path(path)
+        target = self._write_path(path)
         if self.dry_run:
-            self.would_write.append(f"append {path} ({len(data)} bytes)")
+            self.would_write.append(f"append {target} ({len(data)} bytes)")
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _require_service(self)
-        descriptor = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
-        self._write_and_close(descriptor, data)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_parent_dir(scope, target)
+            parent_st = os.fstat(parent_fd)
+            existed = self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            descriptor = self._open_verified(
+                parent_fd,
+                target.name,
+                target,
+                parent_st,
+                os.O_APPEND | os.O_CREAT | os.O_WRONLY,
+                deployed=deployed,
+                interlock_inodes=inodes,
+            )
+            self._write_and_close(descriptor, data)
+            if not existed:
+                self._fsync_dir_fd(parent_fd)
 
     def unlink(self, path: Path) -> None:
-        path = self._write_path(path)
+        target = self._write_path(path)
         if self.dry_run:
-            self.would_write.append(f"unlink {path}")
+            self.would_write.append(f"unlink {target}")
             return
-        path.unlink(missing_ok=True)
-        self._fsync_dir(path.parent)
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            parent_fd, inodes = self._open_existing_parent_dir(scope, target)
+            if parent_fd is None:
+                return
+            parent_st = os.fstat(parent_fd)
+            existed = self._check_existing_leaf(
+                parent_fd,
+                target.name,
+                parent_st,
+                deployed=deployed,
+                allow_existing=True,
+                interlock_inodes=inodes,
+            )
+            if not existed:
+                return
+            _require_service(self)
+            try:
+                os.unlink(target.name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                return
+            self._fsync_dir_fd(parent_fd)
 
-    @staticmethod
-    def _fsync_dir(path: Path) -> None:
-        descriptor = os.open(path, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+    def _fsync_dir_fd(self, descriptor: int) -> None:
+        _require_service(self)
+        os.fsync(descriptor)
+
+    def _fsync_dir(self, path: Path) -> None:
+        deployed = self._is_deployed()
+        with contextlib.ExitStack() as scope:
+            descriptor = self._open_dir_nofollow(scope, path, deployed=deployed)
+            self._fsync_dir_fd(descriptor)
 
 
-def _probe_runner(argv: tuple[str, ...]) -> ProbeResult:
+def _probe_runner(argv: tuple[str, ...], *, storage: Storage | None = None) -> ProbeResult:
+    _require_service(storage)
     started = time.monotonic_ns()
+    _require_service(storage)
     try:
         result = subprocess.run(
             argv,
@@ -445,8 +923,9 @@ def _probe_runner(argv: tuple[str, ...]) -> ProbeResult:
         )
 
 
-def production_census() -> CensusObservation:
-    result, refusal = agent_census(make_probes())
+def production_census(*, storage: Storage | None = None) -> CensusObservation:
+    probes = _observe(storage, make_probes)
+    result, refusal = _observe(storage, lambda: agent_census(probes))
     return CensusObservation(
         empty=refusal is None,
         exit_code=result.exit_code,
@@ -455,8 +934,9 @@ def production_census() -> CensusObservation:
     )
 
 
-def production_driver_probe() -> CensusObservation:
-    result = _probe_runner(DRIVER_PROBE_ARGV)
+def production_driver_probe(*, storage: Storage | None = None) -> CensusObservation:
+    run = _probe_runner if storage is None else partial(_probe_runner, storage=storage)
+    result = _observe(storage, lambda: run(DRIVER_PROBE_ARGV))
     return CensusObservation(
         empty=result.exit_code == 1,
         exit_code=result.exit_code,
@@ -516,25 +996,32 @@ def remote_stop_probe(*, probe_allowed: Callable[[], bool] | None = None,
     return StopObservation("CLEAR", "stop branch absent; positive control present")
 
 
-def real_spawn(argv: Sequence[str], cwd: Path, stdout_path: Path, stderr_path: Path) -> Child:
-    stdout_handle = stdout_path.open("ab", buffering=0)
-    stderr_handle = stderr_path.open("ab", buffering=0)
-    try:
-        return subprocess.Popen(
-            list(argv),
-            cwd=cwd,
-            stdin=subprocess.DEVNULL,
-            stdout=stdout_handle,
-            stderr=stderr_handle,
-            start_new_session=True,
-            close_fds=True,
-        )
-    finally:
-        stdout_handle.close()
-        stderr_handle.close()
+def real_spawn(argv: Sequence[str], cwd: Path, stdout_path: Path, stderr_path: Path,
+               *, storage: Storage | None = None) -> Child:
+    # These are three separate effects. Close earlier logs on any loss.
+    def open_log(path: Path) -> BinaryIO:
+        _require_service(storage)
+        if storage is not None:
+            return storage.open_append_file(path)
+        return path.open("ab", buffering=0)
+
+    with open_log(stdout_path) as stdout_handle:
+        with open_log(stderr_path) as stderr_handle:
+            command = list(argv)
+            _require_service(storage)
+            return subprocess.Popen(
+                command,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=stdout_handle,
+                stderr=stderr_handle,
+                start_new_session=True,
+                close_fds=True,
+            )
 
 
-def version_probe(binary: Path) -> str:
+def version_probe(binary: Path, *, storage: Storage | None = None) -> str:
+    _require_service(storage)
     result = subprocess.run(
         (str(binary), "--version"),
         check=False,
@@ -547,24 +1034,25 @@ def version_probe(binary: Path) -> str:
     return result.stdout.strip()
 
 
-def real_dependencies() -> Dependencies:
+def real_dependencies(storage: Storage | None = None) -> Dependencies:
     return Dependencies(
         wall_now=lambda: dt.datetime.now().astimezone(),
         monotonic=time.monotonic,
-        census=production_census,
-        driver_probe=production_driver_probe,
+        census=partial(production_census, storage=storage),
+        driver_probe=partial(production_driver_probe, storage=storage),
         git_probe=remote_stop_probe,
-        processes=RealProcessTable(),
+        processes=RealProcessTable(storage),
         spawn=real_spawn,
-        version_probe=version_probe,
+        version_probe=partial(version_probe, storage=storage),
         sleep=time.sleep,
-        fixture_census=launch_observation,
+        fixture_census=lambda: _observe(storage, launch_observation),
     )
 
 
-def current_boot_id() -> str:
+def current_boot_id(*, storage: Storage | None = None) -> str:
     """Return a stable identifier for this boot without writing machine state."""
 
+    _require_service(storage)
     try:
         result = subprocess.run(
             ("/usr/sbin/sysctl", "-n", "kern.boottime"),
@@ -1407,6 +1895,27 @@ def standdown_phase(plan: NightPlan, now_epoch_s: float) -> str | None:
 
 def read_lock(storage: Storage) -> dict[str, Any] | None:
     path = storage.root / "magistrate.lock"
+    if storage.permit is not None:
+        _require_service(storage)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            _require_service(storage)
+            return None
+        except OSError:
+            _recovery_hold(storage, "unreadable launch marker")
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            _recovery_hold(storage, "ambiguous launch marker")
+        try:
+            value = json.loads(storage.read_text(path))
+        except (OSError, ValueError, RecursionError):
+            _recovery_hold(storage, "incomplete launch marker")
+        _require_service(storage)
+        # STARTING identifies the supervisor. Its disappearance says nothing
+        # about a possibly live child. Never adopt, drain or retry from it.
+        if not valid_lock_pair(value) or value.get("status") != "ACTIVE":
+            _recovery_hold(storage, "unresolved launch marker")
+        return value
     if not storage.exists(path):
         return None
     try:
@@ -1560,6 +2069,9 @@ def reap_handoff(
     monotonic: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
     """Reap only recorded pairs, retaining each immediate pre-signal observation."""
+    # This legacy installer mutates process state without the service mutex.
+    # It is not the inventory command, and cannot run on a deployed host.
+    _require_service(None)
     owned = inventory["owned"]
     expected = {row["pid"]: row["start_time"] for row in owned}
     root = inventory["interactive_pid"]
@@ -1593,6 +2105,7 @@ def reap_handoff(
                         outcomes[str(pid)] = "already_gone" if observed is None else "reused_skipped"
                     continue
                 try:
+                    _require_service(None)
                     processes.send_signal(pid, signum)
                 except ProcessLookupError:
                     # It existed immediately before this signal, so it was not already gone.
@@ -1892,7 +2405,7 @@ def apply_backoff(
     state["backoff_index"] = min(index + 1, len(ladder) - 1)
     state["next_eligible_monotonic"] = monotonic + delay
     state["next_eligible_epoch_s"] = now.timestamp() + delay
-    state["backoff_boot_id"] = current_boot_id()
+    state["backoff_boot_id"] = _observe(storage, lambda: current_boot_id(storage=storage))
     state["last_exit_class"] = exit_class
     transition(
         storage,
@@ -1919,7 +2432,7 @@ def reset_backoff_after_reboot(
         epoch_deadline = 0.0
     if monotonic_deadline <= 0.0 and epoch_deadline <= 0.0:
         return
-    observed_boot_id = current_boot_id()
+    observed_boot_id = _observe(storage, lambda: current_boot_id(storage=storage))
     stored_boot_id = state.get("backoff_boot_id")
     if stored_boot_id == observed_boot_id:
         return
@@ -2033,11 +2546,21 @@ def _require_service(storage: Storage | None) -> None:
         raise quiet_interlock.Hold("service interlock before effect")
 
 
+def _recovery_hold(storage: Storage, reason: str) -> None:
+    if storage.permit is not None:
+        storage.permit.revoke()
+    raise quiet_interlock.Hold(reason)
+
+
 def _observe(storage: Storage | None, read: Callable[[], Any]) -> Any:
     """Guard a blocking service observation and discard its result on loss."""
     _require_service(storage)
     try:
         return read()
+    except quiet_interlock.Hold:
+        if storage is not None and storage.permit is not None:
+            storage.permit.revoke()
+        raise
     finally:
         _require_service(storage)
 
@@ -2060,8 +2583,7 @@ def _remote_probe_allowed(storage: Storage, deps: Dependencies, state: Mapping[s
 
 
 def _probe_remote_stop(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> StopObservation:
-    if _quiet_hold(storage):
-        return StopObservation("NOT_PROBED", "service interlock")
+    _require_service(storage)
     if deps.git_probe is remote_stop_probe:
         observation = remote_stop_probe(
             storage=storage, probe_allowed=lambda: _remote_probe_allowed(storage, deps, state),
@@ -2085,8 +2607,12 @@ def _launch_fence(storage: Storage, deps: Dependencies, state: Mapping[str, Any]
         now = deps.wall_now().astimezone()
         if any(plan_span_active(plan, now.timestamp(), storage, state) for plan in snapshot.plans):
             return Decision("FENCED", "plan span active at launch boundary")
+    except quiet_interlock.Hold:
+        raise
     except (OSError, ValueError, OverflowError, RuntimeError) as exc:
         return Decision("HOLD_UNSAFE", f"launch_fence: {exc}")
+    finally:
+        _require_service(storage)
     return None
 
 
@@ -2097,9 +2623,14 @@ def decide(
     *,
     plan_snapshot: PlanSnapshot | None = None,
 ) -> Decision:
-    _require_service(storage)
-    wall = deps.wall_now().astimezone()
-    monotonic = deps.monotonic()
+    return _observe(storage, lambda: _decide(storage, deps, state, plan_snapshot))
+
+
+def _decide(storage: Storage, deps: Dependencies, state: dict[str, Any],
+            plan_snapshot: PlanSnapshot | None) -> Decision:
+    lock = read_lock(storage) if storage.permit is not None else None
+    wall = _observe(storage, deps.wall_now).astimezone()
+    monotonic = _observe(storage, deps.monotonic)
     reset_backoff_after_reboot(storage, state, wall)
     if clock_uncertain(state, wall, monotonic):
         return Decision("CLOCK_UNCERTAIN", "wall and monotonic deltas disagree")
@@ -2109,14 +2640,19 @@ def decide(
     # PLAN2 yield C: file reads only; never changes the decision below.
     try:
         queue_yield_alerts(plans, storage, state, wall)
+    except quiet_interlock.Hold:
+        raise
     except Exception as exc:  # noqa: BLE001 - an alert is a notice, never a hold
         with contextlib.suppress(Exception):
             _note_yield_alert_errors(
                 storage, state, [f"reader: {type(exc).__name__}: {exc}"], wall.timestamp())
+    _require_service(storage)
     if snapshot.errors:
         return Decision("HOLD_UNSAFE", "; ".join(snapshot.errors))
     try:
         desk = desk_fence_active(storage, deps, wall.timestamp(), state)
+    except quiet_interlock.Hold:
+        raise
     except (OSError, ValueError, OverflowError, RuntimeError) as exc:
         return Decision("HOLD_UNSAFE", f"desk_fence: {exc}")
     # Delivery is only a candidate for release. The courier and driver can
@@ -2179,6 +2715,8 @@ def decide(
         if not release_held and (pending_terminal or pending_liveness):
             try:
                 process_rows: Sequence[ProcessInfo] | None = _observe(storage, deps.processes.snapshot)
+            except quiet_interlock.Hold:
+                raise
             except Exception:  # noqa: BLE001 - an unreadable table never releases
                 process_rows = None
             newly: list[tuple[NightPlan, str, str]] = []
@@ -2227,11 +2765,14 @@ def decide(
     if conflicts:
         return Decision("HOLD_UNSAFE", "plan_conflict: " + "; ".join(conflicts))
 
-    lock = read_lock(storage)
+    if storage.permit is None:
+        lock = read_lock(storage)
     owner: ProcessInfo | None = None
     if lock is not None:
         try:
             process_snapshot = _observe(storage, deps.processes.snapshot)
+        except quiet_interlock.Hold:
+            raise
         except Exception as exc:
             return Decision("HOLD_UNSAFE", f"process table unavailable: {exc}")
         if not valid_lock_pair(lock):
@@ -2258,6 +2799,8 @@ def decide(
     else:
         try:
             stop = _probe_remote_stop(storage, deps, state)
+        except quiet_interlock.Hold:
+            raise
         except Exception as exc:
             stop = StopObservation("NETWORK_UNCERTAIN", f"git probe exception: {exc}")
     state["remote_stop"] = {
@@ -2445,10 +2988,14 @@ class ResidentSupervisor:
     def _run_remote_probe(self) -> None:
         try:
             observation = _probe_remote_stop(self.storage, self.deps, self.state)
+        except quiet_interlock.Hold:
+            return
         except Exception as exc:
             observation = StopObservation("NETWORK_UNCERTAIN", f"git probe exception: {exc}")
         observed_monotonic = self.deps.monotonic()
         with self._remote_probe_lock:
+            if _quiet_hold(self.storage):
+                return
             if observation.state == "NOT_PROBED":
                 # Record the abandoned refresh without replacing the last
                 # completed remote observation or its freshness timestamp.
@@ -2472,6 +3019,8 @@ class ResidentSupervisor:
             due = monotonic - self._remote_probe_started_monotonic >= REMOTE_STOP_PROBE_CADENCE_S
             try:
                 allowed = _remote_probe_allowed(self.storage, self.deps, self.state)
+            except quiet_interlock.Hold:
+                raise
             except Exception as exc:
                 allowed = False
                 # An unreadable fence suppresses transport but keeps the cached
@@ -2480,6 +3029,7 @@ class ResidentSupervisor:
             else:
                 observation = (self._remote_stop if allowed else
                                StopObservation("NOT_PROBED", "remote stop probe skipped during plan span"))
+            _require_service(self.storage)
             if thread is None and due and allowed:
                 self._remote_probe_started_monotonic = monotonic
                 thread = threading.Thread(
@@ -2532,7 +3082,8 @@ class ResidentSupervisor:
                 self.state["generic_backoff_index"] = 0
                 self.state["next_eligible_monotonic"] = self.deps.monotonic() + 300
                 self.state["next_eligible_epoch_s"] = now.timestamp() + 300
-                self.state["backoff_boot_id"] = current_boot_id()
+                self.state["backoff_boot_id"] = _observe(
+                    self.storage, lambda: current_boot_id(storage=self.storage))
                 transition(self.storage, self.state, "IDLE", "clean activation exit", now)
             else:
                 apply_backoff(
@@ -2853,6 +3404,7 @@ class ResidentSupervisor:
                 if not self.step():
                     return
                 elapsed = max(0.0, self.deps.monotonic() - started)
+                _require_service(self.storage)
                 self.deps.sleep(max(0.0, SUPERVISOR_POLL_S - elapsed))
         finally:
             # Do not drop the inherited mutex underneath an outstanding read.
@@ -2930,10 +3482,14 @@ def start_session(
         return None
     storage.exclusive_json(storage.root / "magistrate.lock", starting_lock)
     try:
-        if _quiet_hold(storage):
-            raise RuntimeError("service interlock before spawn")
-        child = deps.spawn(argv, CANONICAL_REPO, stdout_path, stderr_path)
+        _require_service(storage)
+        spawn = deps.spawn
+        if spawn is real_spawn:
+            spawn = partial(real_spawn, storage=storage)
+        child = _observe(storage, lambda: spawn(argv, CANONICAL_REPO, stdout_path, stderr_path))
     except Exception:
+        if storage.permit is not None:
+            _recovery_hold(storage, "unconfirmed child start")
         storage.unlink(storage.root / "magistrate.lock")
         raise
 
@@ -3153,8 +3709,7 @@ def service_lock(storage: Storage) -> Iterable[int | None]:
 
 
 def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Decision:
-    if _quiet_hold(storage):
-        return Decision("FENCED", "service interlock")
+    _require_service(storage)
     state = load_state(storage)
     observed_wall = deps.wall_now().astimezone()
     snapshot = load_plans(storage, now_epoch_s=observed_wall.timestamp())
@@ -3203,8 +3758,7 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
     storage.atomic_json(storage.root / "state.json", state)
     if dry_run:
         return decision
-    if _quiet_hold(storage):
-        return Decision("FENCED", "service interlock")
+    _require_service(storage)
     if decision.state == "HOLD_UNSAFE":
         supervisor = adopt_recorded_session_for_drain(
             storage,
@@ -3226,8 +3780,7 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
             transition(storage, state, fence.state, fence.reason, now)
             storage.atomic_json(storage.root / "state.json", state)
             return fence
-    if _quiet_hold(storage):
-        return Decision("FENCED", "service interlock")
+    _require_service(storage)
     pid = os.fork()
     if pid:
         return decision
@@ -3348,11 +3901,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run_tick(storage: Storage) -> int:
-    deps = real_dependencies()
+    deps = real_dependencies(storage)
     if storage.dry_run:
         storage.mkdir(storage.root)
         storage.would_write.append(f"open_and_flock {storage.root / 'watchdog.lock'}")
         decision = tick(storage, deps, dry_run=True)
+        _require_service(storage)
         print(f"decision={decision.state} reason={decision.reason}")
         for action in storage.would_write:
             print(f"WOULD_WRITE {action}")
@@ -3369,6 +3923,7 @@ def _run_tick(storage: Storage) -> int:
         # The production permit already holds watchdog.lock. The supervisor
         # inherits it through fork. Never open a second file description here.
         tick(storage, deps)
+        _require_service(storage)
         return 0
     with service_lock(storage) as descriptor:
         if descriptor is None:

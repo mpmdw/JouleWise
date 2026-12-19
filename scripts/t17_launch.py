@@ -13,8 +13,8 @@ import plistlib
 from uuid import UUID
 
 from joulewise import kernel_clock, network_time_off
-from scripts import t17_terminal as terminal
-from scripts.t17_terminal import absolute, digest, exact, integer, keys, require
+from scripts import t17_identity as identity, t17_terminal as terminal
+from scripts.t17_terminal import exact, integer, keys, require
 
 
 NS = 1_000_000_000
@@ -62,20 +62,12 @@ def _scope(ctx, data):
     require(ctx["sampler_sha256"] == SAMPLER and ctx["part1_build"] == "25G83")
     exact([ctx["model"], ctx["os"], ctx["build"]], ["Mac15,9", "26.7.4", "25G429"])
     require(ctx["interpreter"] == "3.13.1")
-    release = digest(ctx["release_sha256"])
-    reservation = digest(ctx["reservation_sha256"])
-    require(int(release, 16) and int(reservation, 16) and release != reservation)
-    boot = UUID(ctx["boot"])
-    require(boot.int != 0 and str(boot) == ctx["boot"].lower())
+    identity.binding_digests(ctx["release_sha256"], ctx["reservation_sha256"])
+    identity.canonical_uuid(ctx["boot"])
     require(1 < _positive(ctx["owner_pid"]) < 2**31 and _positive(ctx["uid"]) < 2**32)
     require(_positive(ctx["owner_birth_us"]) * 1000 <= _pair(ctx["reservation_begin"])[0])
     exact(data["scope"], {name: ctx[name] for name in SCOPE})
-    output = absolute(ctx["output"])
-    require(output.name == terminal.ATTEMPT and output.parent.name == terminal.ROOT_NAME)
-    require(absolute(ctx["python"]).parts[-3:] == (".venv", "bin", "python"))
-    require(absolute(ctx["repo"]).name == "t17-edge-f5cc50b7")
-    require(absolute(ctx["packet"]).name == "pilots-1217-v2")
-    require(absolute(ctx["custody"]).name == "magistrate")
+    identity.role_paths(ctx["output"], ctx["packet"], ctx["repo"], ctx["python"], ctx["custody"])
     # Whole pinned stage caps are conservative ceilings on any one stream.
     # Never use the whole span or a typical request latency in this gate.
     exact(ctx["stream_caps_s"], {"leg": 530, "soak": 1950})

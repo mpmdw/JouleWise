@@ -11,6 +11,7 @@ from inspect import getattr_static
 import json
 import os
 import re
+import types
 from uuid import UUID
 
 from scripts import quiet_interlock as q
@@ -28,6 +29,18 @@ ENROLLMENT = ("custody", "release_sha256", "opening_sha256", "prefix_sha256")
 REMOTE = ("rc", "out", "err", "completed")
 READERS = ("approved", "remote", "local", "seal")
 NS = launch.NS
+
+_MISSING = object()
+_PLAIN_CALLABLES = (
+    types.FunctionType,
+    types.MethodType,
+    types.BuiltinFunctionType,  # Also BuiltinMethodType.
+)
+_DICT_DESCRIPTORS = (
+    types.GetSetDescriptorType,
+    types.MemberDescriptorType,
+)
+_ZERO64 = "0" * 64
 
 
 def _plain_keys(mapping, names):
@@ -47,6 +60,19 @@ def _exact(actual, expected):
             _exact(left, right)
     else:
         require(actual == expected)
+
+
+def _no_zero_digest(value):
+    """Reject all-zero 64-hex placeholder digests anywhere in a validated tree."""
+    if type(value) is dict:
+        for key, child in value.items():
+            require(key != _ZERO64)
+            _no_zero_digest(child)
+    elif type(value) in (list, tuple):
+        for child in value:
+            _no_zero_digest(child)
+    else:
+        require(value != _ZERO64)
 
 
 def _canonical(value):
@@ -78,6 +104,26 @@ def _release_values(release):
     return (main, dig, document, end_ns)
 
 
+def _reservation_values(held):
+    """Extract exact plain-typed Reservation and Admission scalars and reject extra attrs."""
+    require(type(held) is q.Reservation)
+    _plain_keys(vars(held), ("admission", "owner_pid", "digest"))
+    adm = held.admission
+    require(type(adm) is q.Admission)
+    _plain_keys(vars(adm), ("boot", "evidence_sha256", "wall_ns", "monotonic_ns", "end_ns"))
+    adm.check()
+    owner._hash(held.digest)
+    return (
+        held.owner_pid,
+        held.digest,
+        adm.boot,
+        adm.evidence_sha256,
+        adm.wall_ns,
+        adm.monotonic_ns,
+        adm.end_ns,
+    )
+
+
 def _static_grant(release):
     """Validate Release and static grant invariants before any custody open or read."""
     orig = _release_values(release)
@@ -88,14 +134,20 @@ def _static_grant(release):
     authority = dict(controller=control, release_sha256=dig, reviewed=doc["reviewed"],
                      release_item=doc["release_item"], opening_sha256=doc["opening_sha256"])
     grant._grant(authority, document, integer(doc["earliest_setup"]))
+    require(doc["earliest_setup"] + doc["setup_s"] < doc["allowed_t0"][1])
     _boot(doc["boot"])
     _exact(end_ns, doc["reserved_end"] * NS)
     return doc, orig
 
 
 def _enrollment(doc, release_digest, prefix):
-    return dict(custody=doc["paths"]["custody"], release_sha256=owner._hash(release_digest),
-                opening_sha256=doc["opening_sha256"], prefix_sha256=owner._hash(prefix))
+    rel = owner._hash(release_digest)
+    pref = owner._hash(prefix)
+    require(len(set(pref)) > 1 and pref not in (
+        terminal._sha(b""), terminal._sha(bytes(32)), rel, doc["opening_sha256"],
+    ))
+    return dict(custody=doc["paths"]["custody"], release_sha256=rel,
+                opening_sha256=doc["opening_sha256"], prefix_sha256=pref)
 
 
 def _positive_main(main):
@@ -120,6 +172,7 @@ def _check_edge(doc, orig_release, a, state, current, document, begin, stamp, ve
 
 def _local(doc, orig_release, enrolled, a, begin, completed, live):
     terminal._valid_tree(live)
+    _no_zero_digest(live)
     _plain_keys(live, LIVE)
     _exact(live["enrollment"], enrolled)
     _exact(live["reviewed"], doc["reviewed"])
@@ -137,6 +190,7 @@ def _local(doc, orig_release, enrolled, a, begin, completed, live):
     forbidden = {
         terminal._sha(b""),
         terminal._sha(bytes(32)),
+        terminal._sha(_positive_main(orig_release[0])),
         orig_release[1],
         a["state_sha256"],
         a["current_sha256"],
@@ -171,20 +225,63 @@ def _local(doc, orig_release, enrolled, a, begin, completed, live):
     require(completed[1] <= low < high <= at[1])
 
 
+def _is_data_descriptor(obj):
+    cls = type(obj)
+    return (
+        getattr_static(cls, "__set__", _MISSING) is not _MISSING
+        or getattr_static(cls, "__delete__", _MISSING) is not _MISSING
+    )
+
+
+def _bind_reader(source, cls, inst_dict, name):
+    """Resolve one reader statically without invoking descriptors or __getattribute__."""
+    cls_raw = getattr_static(cls, name, _MISSING)
+    require(cls_raw is _MISSING or not _is_data_descriptor(cls_raw))
+    if type(inst_dict) is dict and name in inst_dict:
+        raw = inst_dict[name]
+        require(any(type(raw) is t for t in _PLAIN_CALLABLES))
+        return raw
+    require(cls_raw is not _MISSING)
+    kind = type(cls_raw)
+    if kind is types.FunctionType:
+        return types.MethodType(cls_raw, source)
+    if kind is staticmethod:
+        fn = cls_raw.__func__
+        require(any(type(fn) is t for t in _PLAIN_CALLABLES))
+        return fn
+    if kind is classmethod:
+        fn = cls_raw.__func__
+        require(type(fn) is types.FunctionType)
+        return types.MethodType(fn, cls)
+    require(kind is types.MethodType or kind is types.BuiltinFunctionType)
+    return cls_raw
+
+
 def _callbacks(source):
-    fns = tuple(getattr(source, name, None) for name in READERS)
-    require(all(map(callable, fns)))
-    return fns
+    """Bind all four readers statically; refuse properties, custom descriptors and proxies."""
+    # isinstance would ask the reader for __class__ before admission.
+    cls = type(source)
+    require(type(cls) is type and not issubclass(cls, type))
+    descriptor = getattr_static(cls, "__dict__", _MISSING)
+    require(descriptor is _MISSING or any(type(descriptor) is t for t in _DICT_DESCRIPTORS))
+    try:
+        inst_dict = object.__getattribute__(source, "__dict__")
+    except AttributeError:
+        inst_dict = None
+    require(inst_dict is None or (
+        type(inst_dict) is dict and all(type(key) is str for key in inst_dict)
+    ))
+    return tuple(_bind_reader(source, cls, inst_dict, name) for name in READERS)
 
 
 def _admit(release, source, enrollment, *, installed, tx=None, pid=None, uid=None,
-           doc=None, orig_release=None):
+           doc=None, orig_release=None, fns=None):
     if doc is None or orig_release is None:
         doc, orig_release = _static_grant(release)
     enrolled = _canonical(enrollment)
     _plain_keys(enrollment, ENROLLMENT)
     _exact(enrollment, _enrollment(doc, orig_release[1], enrollment["prefix_sha256"]))
-    approved_fn, remote_fn, local_fn, seal_fn = _callbacks(source)
+    approved_fn, remote_fn, local_fn, seal_fn = _callbacks(source) if fns is None else fns
     _exact(_release_values(release), orig_release)
 
     checks = []
@@ -225,6 +322,7 @@ def _admit(release, source, enrollment, *, installed, tx=None, pid=None, uid=Non
     launch._positive(b_mono + orig_release[3] - b_wall)
     checked = grant.verify(a, state, current, document, b_wall // NS)
     require(checked is not None)
+    _no_zero_digest(a)
     _exact(_release_values(checked), orig_release)
     _exact(document, orig_release[2])
     expected = _enrollment(doc, orig_release[1], prefix)
@@ -292,10 +390,11 @@ def reserve_once(release, source):
         pid = os.getpid()
         uid = os.geteuid()
         require(1 < integer(pid) < 2**31 and integer(uid) == doc["uid"])
-        # Static lookup never evaluates a property on a busy or unadmitted path.
-        require(all(callable(getattr_static(source, name, None)) for name in READERS))
+        # Static-only binding never executes properties, descriptors or __getattribute__.
+        fns = _callbacks(source)
         _exact(_release_values(release), orig_release)
         held = None
+        expected_held = None
         with q.open_tx(
             PRODUCTION_CUSTODY,
             expected_release=orig_release[1],
@@ -311,22 +410,36 @@ def reserve_once(release, source):
             tx.spend("admit", {"owner_pid": pid})
             result, recheck = _admit(
                 release, source, expected, installed=True, tx=tx,
-                pid=pid, uid=uid, doc=doc, orig_release=orig_release,
+                pid=pid, uid=uid, doc=doc, orig_release=orig_release, fns=fns,
             )
             recheck("admit")
-            final_state = tx.spend("reserve", {"owner_pid": pid, "admission": asdict(result)})
+            expected_adm = asdict(result)
+            final_state = tx.spend("reserve", {"owner_pid": pid, "admission": expected_adm})
             recheck("reserve")
             tx.gate()
-            require(type(final_state) is q.JournalState and type(final_state.held) is q.Reservation)
-            require(type(final_state.held.admission) is q.Admission)
-            final_state.held.admission.check()
-            _exact(final_state.held.owner_pid, pid)
-            _exact(final_state.held.digest, q._sha(final_state.raw))
-            _exact(asdict(final_state.held.admission), asdict(result))
-            _exact(final_state.payloads["reserve"],
-                   {"owner_pid": pid, "admission": asdict(result)})
+            require(type(final_state) is q.JournalState and final_state.stage == "reserve"
+                    and final_state.stages == ("provision", "admit", "reserve")
+                    and final_state.resolved is False)
+            published_raw = final_state.raw
+            require(type(published_raw) is bytes)
+            _exact(tx.state.raw, published_raw)
+            published_digest = q._sha(published_raw)
+            published_lines = published_raw.splitlines(keepends=True)
+            require(len(published_lines) == 3)
+            published_rec = terminal._object(published_lines[-1].decode("ascii"))
+            _exact(published_rec["kind"], "reserve")
+            published_fields = published_rec["fields"]
+            _exact(published_fields, {"owner_pid": pid, "admission": expected_adm})
+            _exact(final_state.payloads["reserve"], published_fields)
             held = final_state.held
+            expected_held = (
+                pid, published_digest, result.boot, result.evidence_sha256,
+                result.wall_ns, result.monotonic_ns, result.end_ns,
+            )
+            _exact(_reservation_values(held), expected_held)
+            _exact(_reservation_values(tx.state.held), expected_held)
         recheck(None)
+        _exact(_reservation_values(held), expected_held)
         return held
     except (Exception, SystemExit):
         return None
@@ -341,6 +454,7 @@ def matches(release, held, raw, scope, *, enrollment=None, state=None, current=N
         checked_doc = owner.admission(release, held)
         require(checked_doc is not None)
         _exact(checked_doc, doc)
+        _reservation_values(held)
         adm = held.admission
         _exact(adm.boot, doc["boot"])
         _exact(adm.end_ns, orig_release[3])
@@ -359,6 +473,7 @@ def matches(release, held, raw, scope, *, enrollment=None, state=None, current=N
         launch._positive(b_mono + orig_release[3] - b_wall)
         checked = grant.verify(a, state, current, orig_release[2], b_wall // NS)
         require(checked is not None)
+        _no_zero_digest(a)
         _exact(_release_values(checked), orig_release)
         verified_seconds = {b_wall // NS}
         _exact(record["remote_sha256"], terminal._sha(_positive_main(orig_release[0])))
