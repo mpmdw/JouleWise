@@ -55,6 +55,11 @@ prefix. Do not use detached sidecars or the old record format.
 
 Gate each synchronous callback on both sides with tx.call. Keep every
 mutable result registered with tx.snapshot before any later callback.
+Require distinct digests for the admission envelope, the evaluated host
+record and the later confirmation record. They attest to different stages.
+The installation authenticates each source and its freshness. Refuse
+an all-zero 64-digit placeholder in either projection, including nested
+census evidence, before any send and on replay, as at close.
 Recheck all earlier signed inputs including the typed release and
 reservation at each edge. The actor and every live gate must still hold.
 Leave any partial spend intact, including on refusal, interruption,
