@@ -129,8 +129,13 @@ class Admission(unittest.TestCase):
                 raise
             self.fail("missing scripts.t17_intake.admit(release, source)")
 
-    def check(self, s, *, valid=False, sealed=False):
+    def check(self, s, *, valid=False, sealed=False, change_from_observer=False):
         before = deepcopy((s.release, s.approval, s.refs, s.live))
+        # Compare to the original sealed bytes. In mutation cases the reader
+        # itself writes one field after approval, and it must stay changed.
+        written = [s.envelope()] if sealed or valid else []
+        if change_from_observer:
+            before[1][0]["state_sha256"] = BAD
         out = StringIO()
         with ExitStack() as stack, redirect_stdout(out), redirect_stderr(out):
             guards = [stack.enter_context(patch(item, side_effect=AssertionError("unexpected effect")))
@@ -144,7 +149,7 @@ class Admission(unittest.TestCase):
         self.assertEqual(out.getvalue(), "")
         self.assertEqual((s.release, s.approval, s.refs, s.live), before)
         self.assertEqual(s.events, ["approved", "remote", "local", "seal"][:len(s.events)])
-        self.assertEqual(s.written, [s.envelope()] if (sealed or valid) else [])
+        self.assertEqual(s.written, written)
         if valid:
             self.assertEqual(s.events, ["approved", "remote", "local", "seal"])
             self.assertIs(type(got), q.Admission)
@@ -262,7 +267,7 @@ class Admission(unittest.TestCase):
                 return out
 
             setattr(s, phase, change)
-            self.check(s, sealed=phase == "seal")
+            self.check(s, sealed=phase == "seal", change_from_observer=True)
 
     def test_preexisting_enrollment_is_independent(self):
         for key in ("opening_sha256", "release_sha256", "prefix_sha256", "custody"):
