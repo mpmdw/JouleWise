@@ -92,6 +92,7 @@ def _typed(value):
     if type(value) is list:
         return ["array", [_typed(v) for v in value]]
     terminal._valid_tree(value)
+    require(value != "0" * 64)
     return ["scalar", value]
 
 
@@ -118,6 +119,7 @@ def _prepare(release, held, preflight, data, evaluation_sha256):
     keys(data, ("scope", "preflight_sha256", "source_sha256", "ctx", "preparation",
                 "storage_ctx", "original", "pre", "vetoes", "failures"))
     _empty(data)
+    require(data["source_sha256"] != held.admission.evidence_sha256)
     exact(data["preflight_sha256"], preflight)
     ctx, prep, disk, pre = data["ctx"], data["preparation"], data["storage_ctx"], data["pre"]
     require(bound(release, held, ctx))
@@ -147,6 +149,7 @@ def _confirm(data, final, intent_sha256, argv):
                  "intent_sha256", "failures", "vetoes"))
     _empty(final)
     scope = data["scope"]
+    require(final["source_sha256"] not in (data["source_sha256"], scope["admission_sha256"]))
     exact(final["scope"], scope)
     exact(final["intent_sha256"], intent_sha256)
     ctx, prep, stamp = data["ctx"], data["preparation"], final["at"]
