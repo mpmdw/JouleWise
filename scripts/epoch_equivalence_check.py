@@ -463,10 +463,13 @@ def resolve_session(snapshot: Any, session_id: str) -> Any:
 
 
 def evaluate_session(
-    session: Any, session_id: str, envelope: Mapping[str, Any]
+    session: Any, session_id: str, envelope: Mapping[str, Any], *, snapshot: Any = None,
 ) -> dict[str, Any]:
-    """Apply the rule to one resolved, terminal derivation night."""
+    """Apply the rule only with the complete reservations used to resolve this night."""
 
+    if (snapshot is None or snapshot.refusal_reasons
+            or resolve_session(snapshot, session_id) is not session):
+        raise EquivalenceRefusal("complete session reservation snapshot required")
     if any(restricted_build(row.identity_epoch, row.t1_bindings)
            for row in session.finalized_slots.values()):
         raise EquivalenceRefusal("no equivalence look authorized for 25G429")
@@ -649,7 +652,7 @@ def run(args: argparse.Namespace) -> int:
     session = resolve_session(snapshot, args.session_id)
     if snapshot.refusal_reasons:
         raise EquivalenceRefusal("ledger: " + ", ".join(snapshot.refusal_reasons))
-    record = evaluate_session(session, args.session_id, envelope)
+    record = evaluate_session(session, args.session_id, envelope, snapshot=snapshot)
     for line in record_lines(record):
         print(line)
     args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -1614,6 +1614,78 @@
     "seam": "none"
   },
   {
+    "file": "scripts/t17_launch.py",
+    "locator": "_job:0ad70fd971de1688",
+    "command": "kill",
+    "seam": "Expected job plist and runner bytes only. The handoff checker compares synthetic records without executing the job."
+  },
+  {
+    "file": "scripts/t17_launch.py",
+    "locator": "_job:502ee0a584ce0b0b",
+    "command": "launchctl",
+    "seam": "Expected job plist and runner bytes only. The handoff checker compares synthetic records without executing the job."
+  },
+  {
+    "file": "scripts/t17_launch.py",
+    "locator": "_job:541443a289d468bd",
+    "command": "pmset",
+    "seam": "Expected job plist and runner bytes only. The handoff checker compares synthetic records without executing the job."
+  },
+  {
+    "file": "scripts/t17_launch.py",
+    "locator": "_job:9dab2d7b9e986a67",
+    "command": "pmset",
+    "seam": "Expected job plist and runner bytes only. The handoff checker compares synthetic records without executing the job."
+  },
+  {
+    "file": "scripts/t17_launch.py",
+    "locator": "_job:ab5942cede39d811",
+    "command": "kill",
+    "seam": "Expected job plist and runner bytes only. The handoff checker compares synthetic records without executing the job."
+  },
+  {
+    "file": "scripts/t17_launch.py",
+    "locator": "_job:ab5942cede39d811",
+    "command": "launchctl",
+    "seam": "Expected job plist and runner bytes only. The handoff checker compares synthetic records without executing the job."
+  },
+  {
+    "file": "scripts/t17_launch.py",
+    "locator": "_job:ab5942cede39d811",
+    "command": "pmset",
+    "seam": "Expected job plist and runner bytes only. The handoff checker compares synthetic records without executing the job."
+  },
+  {
+    "file": "scripts/t17_terminal.py",
+    "locator": "_host:24e5e1c2bbef5653",
+    "command": "sudo",
+    "seam": "Expected display and restore arguments in terminal evidence only. The receipt checker has no host command interface."
+  },
+  {
+    "file": "scripts/t17_terminal.py",
+    "locator": "_host:541443a289d468bd",
+    "command": "pmset",
+    "seam": "Expected display and restore arguments in terminal evidence only. The receipt checker has no host command interface."
+  },
+  {
+    "file": "scripts/t17_terminal.py",
+    "locator": "_host:559db711a9b0c2ad",
+    "command": "pmset",
+    "seam": "Expected display and restore arguments in terminal evidence only. The receipt checker has no host command interface."
+  },
+  {
+    "file": "scripts/t17_terminal.py",
+    "locator": "_host:559db711a9b0c2ad",
+    "command": "sudo",
+    "seam": "Expected display and restore arguments in terminal evidence only. The receipt checker has no host command interface."
+  },
+  {
+    "file": "scripts/t17_terminal.py",
+    "locator": "_host:f679f0584e90bf28",
+    "command": "pmset",
+    "seam": "Expected display and restore arguments in terminal evidence only. The receipt checker has no host command interface."
+  },
+  {
     "file": "scripts/validate_powermetrics_fiducial.py",
     "locator": "main:004ec7e0892e7838",
     "command": "sudo",

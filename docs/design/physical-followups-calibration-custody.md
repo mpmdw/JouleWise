@@ -43,3 +43,43 @@ a new authority.
 
 Run the shared contracts, existing battery source-freeze, ledger, continuation,
 equivalence and generation tests. Keep every refusal and historical witness.
+
+## Evidence membership addendum v2
+
+Before the first member read, verdict replay, computed-set probe, statistics
+or output in a legacy registration, inspect the **entire** supplied history
+for a restricted identity, even on an unnamed, unused, ordinary-invalid or
+otherwise excluded row. Check openings, finalizations, T1, standalone
+metadata and the parsed observation list. In particular, the test for whether
+an unnamed owner predates battery recording itself opens primary evidence.
+Reject the registration before that test. Apply the same rule to computed
+battery sets and direct authenticated epoch calls. A pure metadata lookup
+of a named target alone can still describe its own epoch. The blind watch
+of host identity alone retains its original meaning.
+
+Refuse malformed session evidence without uncaught key errors. Also refuse
+case or outer-whitespace variants of the restricted build. No inference of
+approval for a different build from the absence of that string. Direct S9
+evaluation requires the same verified snapshot and terminal session as
+session resolution, including unused reservations. A terminal receipt must
+follow its actual positive opening position, and a claimed continuation
+pin may not be in an uncommitted suffix, even in the presence of a later
+open session. Preserve governed admission of previously committed prefixes.
+
+Legacy member verification must refuse duplicate JSON keys and restricted
+metadata wherever nested, including catalog and registration. Check each
+member's unique identity in the prior observations and require its catalog
+entry to agree with the declared target epoch **before** opening the first
+member. Preserve the original per-member content, custody and path checks.
+This protects visible metadata under an authenticated source assumption.
+A candidate without trustworthy provenance is never authority to open
+follow-up evidence, even if it carries an apparently consistent history.
+
+The authenticated harvest remains a check of the frozen window verdict,
+not the validation of capture-level battery identity. The latter is a
+separate prerequisite for any future registration. Include per-slot phase,
+session, slot, attempt and validation identity, timestamp ordering and
+nonnegative age even on invalid slots. Require independent proof of the
+original terminal harvest. A later pin containing the same prefix alone
+cannot establish contemporaneous recording. No change to historical
+battery policy or claimed qualification.

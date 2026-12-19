@@ -72,3 +72,47 @@ or authorize access to results. Deployment requires separate integration,
 tests of authentic admission and close evidence, a reviewed recovery route,
 verified clean service handoff, independent executing review, cold pass and
 lead acceptance. Never activate it with an old service or an active resident.
+
+## Durability and routing addendum v2
+
+R1 reproduced an unsafe case. The second file write is visible before its
+sync succeeds. Matching logs alone cannot grant permission. Use three
+distinct fixed completion records, one per transition, in the same private
+directory on the enrolled device. Hold the same exclusive flock throughout.
+Never migrate a pre-addendum store, recreate a missing record or erase a
+partial one. Deployment requires a fresh, separately authorized enrollment.
+
+* Create the transition record exclusively as private 0600 before changing
+  the logs. Reject a conflicting or later record. Synchronize the directory,
+  append and fully sync both mirrors and fully sync the canonical completion
+  bytes binding stage, file identity and exact resulting prefix. Read back
+  every identity and byte, including previous completions, before publishing.
+  Publish only after successful durability checks with a final descriptor
+  mode change to 0400. This last bit grants visibility of already synchronized
+  proof. Losing it after power loss **holds** the store. No permission relies
+  on a future sync. An interrupted writer can lose its reply after publication.
+  Never infer permission from the writer exit or retry a failed transition.
+* Inspect the complete set before any service use and on each permit
+  revalidation. Require exactly one published proof for each log prefix and
+  no other stage. Missing, moved, extra, permissive, uncommitted or malformed
+  proof, including at the next transition, means stop for inspection. Never
+  continue after a failed directory, either mirror or proof sync. Do not
+  silently repair mirrored truncation. Trust against coordinated rollback
+  still requires the independent record.
+* Existing production custody, including indeterminate or linked custody,
+  is a deployment marker independent of both the installation plist and
+  canonical checkout. Either of those markers still requires the interlock.
+  Reject aliases, including a path resolving to an absent production target.
+  Bind a live permit to both the actual storage root and fixed production
+  root. If the permit becomes invalid, suppress further service writes
+  including failure backoff, probes and child start. Preserve uncertain
+  state for supervision. Require search access to path components and
+  read access to the owned leaf, with no symlink traversal at any level.
+* A failed enrollment can leave an orphan and is never automatically
+  repaired. Changing device numbers, inodes or boot during quiet requires
+  separately supervised recovery. Validate those failure paths at deployment.
+  Only admission can precede reservation. A refused or interrupted admission
+  callback has no authority to evaluate an arm or perform setup. The outer
+  installation records admission refusals separately. The controller must
+  consume its own durable evaluation record after reservation and **before**
+  its first arm evaluation, even if it then refuses.
