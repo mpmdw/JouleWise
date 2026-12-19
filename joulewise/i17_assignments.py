@@ -12,7 +12,7 @@ _POLICY_SHA = "ba0f7b7f1538fe87f6281362efbba4b05f7dff74b4bfd78e84c98b9e8859bc60"
 
 def _require(ok: bool) -> None:
     if not ok:
-        raise ValueError("i17_packet")
+        raise ValueError("i17_packet") from None
 
 
 def _order_bytes(session: int, rows: list[dict]) -> bytes:
@@ -33,11 +33,14 @@ def verify_packet(
 ) -> tuple[tuple[int, int, int, int, str, int, str, str, str], ...]:
     """Require all 70 raw files. The caller must bind a unique, stable snapshot."""
     _require(type(files) is dict and len(files) == 70)
-    snapshot = files.copy()
-    _require(len(snapshot) == 70)
-    for key, value in snapshot.items():
+    # Copy only validated entries. Rebuilding a sparse dict can call
+    # equality on arbitrary colliding keys even when the dict is exact.
+    snapshot = {}
+    for key, value in files.items():
         _require(type(key) is str and len(key) <= 128)
         _require(type(value) is bytes and len(value) <= 32768)
+        snapshot[key] = value
+    _require(len(snapshot) == 70)
 
     # Only the exact authenticated plan is ever parsed. Its digest commits the
     # assignments, config digests, policy pin, seed and offline-only status.
