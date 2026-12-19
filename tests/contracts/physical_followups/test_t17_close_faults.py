@@ -80,9 +80,13 @@ class ChallengedClose(unittest.TestCase):
                              (("scope", "control_id"), "bad"), (("wrapper", "pid"), t.CLOSER),
                              (("wrapper", "pid"), t.l.OWNER), (("wrapper", "exit_rc"), 0.0),
                              (("wrapper", "token"), "f" * 32), (("wrapper",), None), (("storage_mode",), "untouched"),
-                             (("owner_exit",), False), (("source_sha256",), t.f.sha(b"independent admission"))]:
+                             (("owner_exit",), False), (("source_sha256",), None)]:
             with self.subTest(route=route):
                 a = t.attempted(self)
+                if route == ("source_sha256",):
+                    value = t.f.sha(a.retained["admission"])
+                    self.assertEqual(value, a.held.admission.evidence_sha256)
+                    self.assertNotEqual(value, a.s["source_sha256"])
                 t.f.amend(a.s, route, value)
                 self.check(a, "HOLD")
                 self.assertEqual(a.calls, ["stop"])

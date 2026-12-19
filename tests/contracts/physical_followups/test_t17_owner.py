@@ -561,13 +561,16 @@ class Once(Base):
 
                 def late(*args):
                     result = real(*args)
-                    seen.append(result)
-                    change(a)
+                    stage = args[0]["scope"]["stage"]
+                    seen.append((stage, result))
+                    if stage == "dispatch":
+                        change(a)
                     return result
 
                 with patch.object(t17_census, "clean", late):
                     self.run_one(a)
-                self.assertEqual((seen, a.calls, a.sent), ([True], ["evaluate", "confirm"], []))
+                self.assertEqual(seen, [("admission", True), ("dispatch", True)])
+                self.assertEqual((a.calls, a.sent), (["evaluate", "confirm"], []))
         # After the boundary nothing can take the attempt back, and nothing is appended.
         for label, change in (("final", lambda a: a.final.update(vetoes=["late"])),
                               ("data", lambda a: a.data.update(source_sha256=close.OTHER)),
