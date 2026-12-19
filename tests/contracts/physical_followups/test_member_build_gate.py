@@ -240,7 +240,10 @@ class MemberBuildGate(unittest.TestCase):
                         self.files[path] = b"damaged"
                     report = self.check()
                 self.assertEqual(report["result"], "STOP")
-                self.assertEqual(report["members"], [])
+                # Retain only the existing anonymous failure status if a
+                # primary could not even be replayed.
+                expected = [{"result": "NOT_EXECUTED"}] if mode == "file" else []
+                self.assertEqual(report["members"], expected)
                 self.assertNotIn("statistics", report)
                 for token in (*VALUES, *VALUES.values(), "sample_sd_s", "stored_b_fiducial_s"):
                     self.assertNotIn(token, stream.getvalue() + str(report))
