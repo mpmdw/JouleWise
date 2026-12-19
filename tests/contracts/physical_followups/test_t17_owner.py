@@ -431,13 +431,19 @@ class Once(Base):
                 if target == "route":
                     for row in (a.final["census_ctx"], a.final["census"]):
                         row["routes"]["login"] = "0" * 64
-                    self.assertTrue(t17_census.clean(a.final["census_ctx"], a.final["census"]))
+                    self.assertIs(t17_census.clean(a.final["census_ctx"], a.final["census"]), False)
                 elif target == "same":
                     a.final["source_sha256"] = a.data["source_sha256"]
                 else:
                     record = a.data if target == "evaluation" else a.final
                     record["source_sha256"] = a.held.admission.evidence_sha256
-                self.run_one(a)
+                with patch.object(t17_census, "clean", wraps=t17_census.clean) as checked:
+                    self.run_one(a)
+                if target == "route":
+                    # Retained admission may call the census. The malformed
+                    # confirmation must be rejected before its own census.
+                    self.assertFalse(any(call.args[0]["scope"]["stage"] == "dispatch"
+                                         for call in checked.call_args_list))
                 self.assertEqual(a.calls, ["evaluate"] if target == "evaluation" else ["evaluate", "confirm"])
                 self.assertFalse(a.sent)
 
