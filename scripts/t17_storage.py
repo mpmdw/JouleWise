@@ -7,10 +7,10 @@ The evidence here can establish consistency only at observed boundaries.
 
 from __future__ import annotations
 
+from pathlib import PurePosixPath
 import re
-from uuid import UUID
 
-from scripts import t17_terminal as terminal
+from scripts import t17_identity as identity, t17_terminal as terminal
 from scripts.t17_terminal import absolute, digest, exact, integer, keys, require
 
 
@@ -33,10 +33,7 @@ def _text(value):
 
 
 def _uuid(value):
-    require(type(value) is str)
-    parsed = UUID(value)
-    require(parsed.int and value in (str(parsed), str(parsed).upper()))
-    return parsed
+    return identity.canonical_uuid(value)
 
 
 def _bound(ctx, actual):
@@ -53,8 +50,7 @@ def _context(ctx):
     bound = ctx["bound"]
     keys(bound, (*terminal.BINDINGS, "control_id"))
     require(bound["attempt"] == terminal.ATTEMPT)
-    digest(bound["release_sha256"])
-    digest(bound["reservation_sha256"])
+    identity.binding_digests(bound["release_sha256"], bound["reservation_sha256"])
     _positive(ctx["reserved_ns"])
     identities = (bound["boot"], bound["control_id"], ctx["volume_uuid"], ctx["store_uuid"])
     require(len({_uuid(identity) for identity in identities}) == len(identities))
@@ -124,6 +120,7 @@ def _mounts(ctx, mounts):
     require(type(mounts) is list)
     seen = set()
     excluded = {int(ctx[name][4:]) for name in ("physical", "container")}
+    target = identity.fold_path(ctx["mount"])
     for row in mounts:
         keys(row, ("device", "mount_point", "fs_type", "class"))
         device, point, fs = (row[k] for k in ("device", "mount_point", "fs_type"))
@@ -131,8 +128,9 @@ def _mounts(ctx, mounts):
         _text(fs)
         if point != "/":
             absolute(point)
-        require(point not in seen and point != ctx["mount"])
-        seen.add(point)
+        folded = identity.fold_path(point)
+        require(folded not in seen and not folded.is_relative_to(target))
+        seen.add(folded)
         require(fs == fs.lower() and fs not in {"smbfs", "afpfs", "webdav", "cifs", "disk image"})
         require(not fs.startswith("nfs") and "fuse" not in fs)
         if fs in PSEUDO:
@@ -142,7 +140,7 @@ def _mounts(ctx, mounts):
         else:
             disk = re.fullmatch(r"/dev/disk([0-9]+)(?:s[0-9]+)*", device)
             require(row["class"] == "internal" and disk and int(disk[1]) not in excluded)
-    require("/" in seen)
+    require(PurePosixPath("/") in seen)
 
 
 def _snapshot(ctx, record, point, unmounted=None):

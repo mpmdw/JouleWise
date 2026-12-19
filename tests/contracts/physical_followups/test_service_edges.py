@@ -57,7 +57,7 @@ class Completion(TestCase):
 
         def opened(name, *args, **kwargs):
             descriptor = original(name, *args, **kwargs)
-            if name == path:
+            if name in (path, path.name):
                 fixture.proof.chmod(0o600)
             return descriptor
 
