@@ -607,14 +607,14 @@ class Once(Base):
 
 
 class Joint(Base):
-    """Needs the close partner's v2 API: recover_once, then an independent resolve."""
+    """Real controller, real journal lines and the unpatched replay, through the split close."""
 
-    def close(self, a):
+    def settle(self, a):
         from scripts import t17_close
         a.closer.e["dispatch_evidence"] = a.proof()
         with Actor(close.CLOSER).on():
-            self.assertEqual(t17_close.recover_once(a.release, a.held, a.closer), "RECOVERY_RECORDED")
-            result = t17_close.resolve(a.release, a.held, a.closer)
+            # One recovery, then an independent release on a fresh lock. No replay double.
+            result = close.close_pair(t17_close, a.release, a.held, a.closer)
         self.assertFalse(a.closer.wrong)
         return result
 
@@ -631,7 +631,7 @@ class Joint(Base):
                 elif altered:
                     good = a.proof()
                     a.proof = lambda: dict(good, **{altered: good[altered] + b"x"})
-                self.assertEqual(self.close(a), "RECOVERED" if altered else "CLEAN")
+                self.assertEqual(self.settle(a), "RECOVERED" if altered else "CLEAN")
                 with Actor().on(), q.service(a.root) as permit:
                     self.assertTrue(permit.valid())
                 before = list(a.calls)
@@ -661,5 +661,5 @@ class Joint(Base):
                             a.data[source]["chain"]["stores"] = [replacement["store_uuid"]]
                     a.data[field] = replacement
                 self.run_one(a, "ATTEMPTED")
-                self.assertEqual(self.close(a), "RECOVERED")
+                self.assertEqual(self.settle(a), "RECOVERED")
                 self.assertFalse(a.closer.probe.reads)
