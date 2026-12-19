@@ -248,6 +248,14 @@ class ProcessSourceEdges(unittest.TestCase):
                 script[0] = (SIZE, hint)
                 self._run(script, ((1, T, 0, 0, 0, "/sbin/launchd"),))
 
+    def test_abi_and_resource_exceptions_are_silent_refusals(self):
+        for exc in (MemoryError(), OSError(errno.EPERM, "do not emit"), ct.ArgumentError()):
+            with self.subTest(kind=type(exc).__name__):
+                # No library load or host calls, even on a Darwin test host.
+                with patch.object(self.reader, "_bind_library", side_effect=exc) as bind:
+                    self.assertIsNone(self.reader.sample())
+                bind.assert_called_once_with()
+
     def test_size_enomem_and_pid_enomem_never_retry(self):
         self._run([(SIZE, OSError(errno.ENOMEM, "size enomem"))])
         script = _single_root_steps()
