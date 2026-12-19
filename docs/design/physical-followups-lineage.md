@@ -106,3 +106,19 @@ all receipt positions, custody and source identity before any adjudication.
 The ordinary decode and shape checks retain their original call depth.
 An export or outer sequence with an unrepresentable length refuses with
 the same fixed input error as any other invalid shape.
+
+### Shape and interpreter limits
+
+Supply stable, finite sequences. Each export's three fields and the
+source count must agree with the sequence lengths throughout enumeration.
+On a count mismatch, refuse the entire input with the fixed shape error
+before parsing any ledger or pin. The caller owns data acquisition and
+must never supply untrusted executable adapters.
+
+A diagnostic can depend on the interpreter and remaining stack depth.
+An unreadable candidate, including an intent target or a candidate
+encountered while seeking an abandonment bridge, can be skipped only by
+the diagnostic. The ordinary reader must retain its exact behavior.
+A short prefix is never proof of a corrupt original. A clean diagnostic
+does not prove readability either. Any later reference needs a fresh
+strict replay of every original, and a disagreement prevents use.
