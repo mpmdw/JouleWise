@@ -67,6 +67,7 @@ class CadenceBuildGate(unittest.TestCase):
         self.stream_reads = []
         self.snapshot = SimpleNamespace(
             refusal_reasons=self.reasons, bracket_session_by_id=self.sessions,
+            bracket_sessions=self.sessions.values(),
             receipts=self.receipts, observations=self.observations,
         )
         self.load = self.enterContext(patch.object(

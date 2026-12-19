@@ -104,3 +104,141 @@ and receipt identities, even if a synthetic caller supplies inconsistent
 views. These are preconditions for using existing evidence. They make no
 change to the frozen battery source, calibration estimators, working
 registry, historical policy, or the policy for a future registration.
+
+## Inventory and evidence access, contract v4
+
+This revision closes the direct-call inventory as well as the ledger
+inventory. It carries forward v1–v3. It authorizes no registration, look
+at the new build, capture, release, installer change or historical edit.
+
+### Scope
+
+Stewardship includes inventory, preservation, hashing, timestamps, modes,
+ledger authentication and mechanical recovery accounting. It can require
+reading bytes. Interpretation includes parsing measurement values, selecting
+observations for analysis, comparing bounds, computing statistics, replaying
+a verdict and producing a cadence or continuation decision. A steward may
+not use those operations on a restricted input. The capture writer's own
+governed validation and finalization remain separate.
+
+The harvest command must keep the original inventory before authenticating
+the input. It must use one ledger snapshot. Refuse restricted history right
+after ledger authentication, then check the named sessions before ordering
+or interpretation, for either revision. On build refusal publish no
+inventory, counts, path, digest or archive. Never remove the source.
+Both the cadence report and the standalone historical battery writer check
+the entire ledger and the selected sessions before a legacy look, even if
+the selected session itself is old. This leaves no historical command
+authorized to produce a fresh verdict. A future producer and independent
+blind importer require separate design, review and qualification.
+
+An explicit registration target includes a supplied registration file.
+Apply the existing prose pin parser and, for Revision 6, the declaration
+checks. Reject missing, ambiguous, restricted or conflicting build pins and
+missing or ambiguous sampler pins before interpreting the evidence. Include
+the registered build and any declared identity in this check at `check`,
+`_prepare_candidate`, `harvest` and `_battery_verdict`. Preserve watch-only
+monitoring, existing dry-run refusals, issuance gates and the old-build
+positive controls. No positive allowlist or change to what an estimator
+counts. A digest alone contains no build. Keep the original digest-only
+interfaces and the independent ledger and verdict requirements.
+
+The following public entries must also defend direct calls.
+
+* In `r9_window` and `capture_rows`, inspect the session and **all** supplied
+  finalized observations before the first capture. In `revision_six_dependence`,
+  check every observation, including unused trailing entries, and all visible
+  member and record metadata before the first member bound access or decimal
+  conversion. Refuse ambiguous selectors, malformed containers, cycles and
+  excessive nesting by the existing refusal routes. Preserve the original
+  dependence arithmetic, thresholds and diagnostics for admissible evidence.
+* Apply the full corpus identity preflight at
+  `tests/verify_calibration_acceptance_corpus.py` (CLI and `verify`),
+  `scripts/reissue_calibration_acceptance.py` (`authenticate_derivation_corpus`)
+  and `scripts/verify_p8_replay.py` (`check_members`). Check all metadata,
+  including unused catalog epochs and priors, before reading a member file,
+  bound, statistic or result row. Match the six-field epoch, any registration
+  and any supplied member identity or T1. On these complete corpus inputs
+  match each unique, nonblank member ID to the same unique valid prior by
+  attempt and by the content ID derived from the manifest and evidence
+  digests. The selected catalog epoch must equal the target. A distinct
+  legitimate predecessor epoch on a nonmember remains possible.
+  Reject duplicate keys in artifact JSON at any depth. Callers supplying
+  mappings must enforce this at decode. Use fixed refusals without
+  identifiers or values. Omit observed statistics on a reconstruction
+  mismatch. Keep success output, byte verification, stored versus superseded
+  bound rules, banked controls and issued-byte gates intact.
+
+### Separation required before first capture
+
+An independent custodian must verify a dedicated fresh root outside every
+historical archive, campaign, alternate-copy search and directory scan.
+Keep archives read-only. Never point backfill, the bootstrap importer,
+`cap_replay_harness`, `rederive_artifact`, the G2-a clock scan or
+`verify_p8_replay.load_primary` at the new root. Such readers can locate a
+file before its identity is available. A missing isolation proof blocks the
+capture. Preserve the sealed battery source, pinned harness, registries,
+historical objects, manifests and original ledgers.
+
+Numeric helpers `_corpus_statistics`, `within_window_prediction`,
+`next_window` and `native_intervals_ms` only operate on caller-supplied
+inputs. Their callers own admission. Promotion, snapshot checks, window
+disposition checks and simulation confer no right to a look.
+
+### Ledger replay inventory
+
+Keys below use the existing file, function and call ordinal in
+`tests/fixtures/custody_read_replay_allowlist.json`. A newly discovered
+reader needs an explicit disposition. Line movement alone changes no policy.
+
+| Class | Rule |
+|---|---|
+| GATE | Check the whole history and named inputs before legacy interpretation. |
+| NAMED | The approved continuation or witness checks the selected sessions and their terminal prefix. |
+| WRITER | Governed ledger readiness, status or finalization, independent of permission to analyze. |
+| STEWARD | Recovery copy, audit or archive accounting with no interpreted output. |
+| CAMPAIGN | Other campaign under mandatory root separation. Its brackets exclude derivation sessions. |
+| BRACKET | Supplied snapshot, excluding derivation sessions before candidate selection. |
+| METADATA | Ledger or pin metadata only at this call. |
+| ARCHIVE | Historical Block 5 bracket from the archive, with an empty ledger view. |
+| FIXTURE | Synthetic test input only. |
+
+| Source | Function | Ordinal | Class |
+|---|---|---|---|
+| `joulewise/analysis_engine/__init__.py` | `analyze_claims` | 1 | CAMPAIGN |
+| `joulewise/calibration_ledger.py` | `calibration_readiness` | 1 | WRITER |
+| `joulewise/calibration_ledger.py` | `calibration_readiness` | 2 | WRITER |
+| `joulewise/calibration_ledger.py` | `calibration_session_status` | 1 | METADATA |
+| `joulewise/calibration_ledger.py` | `calibration_session_status` | 2 | WRITER |
+| `joulewise/calibration_ledger.py` | `resume_finalize_bracket_session` | 1 | WRITER |
+| `joulewise/window_duration_margins.py` | `_authenticate_b_operative` | 1 | CAMPAIGN |
+| `scripts/check_window_provenance.py` | `_run_assertions.check_f52` | 1 | BRACKET |
+| `scripts/epoch_equivalence_check.py` | `run` | 1 | NAMED |
+| `scripts/extract_detection_floors.py` | `main` | 1 | CAMPAIGN |
+| `scripts/harvest_g2a_window.py` | `harvest` | 1 | CAMPAIGN |
+| `scripts/harvest_g2a_window.py` | `harvest` | 2 | CAMPAIGN |
+| `scripts/harvest_g2a_window.py` | `harvest` | 3 | CAMPAIGN |
+| `scripts/harvest_g2a_window.py` | `harvest` | 4 | BRACKET |
+| `scripts/harvest_window.py` | `harvest` | 1 | GATE |
+| `scripts/issue_calibration_acceptance_generation.py` | `_prepare_candidate` | 1 | GATE |
+| `scripts/issue_calibration_acceptance_generation.py` | `check` | 1 | GATE |
+| `scripts/issue_calibration_acceptance_generation.py` | `_battery_verdict` | 1 | GATE |
+| `scripts/calibration_cadence_report.py` | `report_window` | 1 | GATE |
+| `scripts/issue_epoch_continuation.py` | `_load_snapshot` | 1 | NAMED |
+| `scripts/recover_calibration_ledger.py` | `recover_harvest_copy` | 1 | STEWARD |
+| `scripts/recover_calibration_ledger.py` | `main` | 1 | STEWARD |
+| `scripts/recover_calibration_ledger.py` | `main` | 2 | STEWARD |
+| `scripts/run_campaign.py` | `_load_calibration_snapshot_for_evaluation` | 1 | CAMPAIGN |
+| `scripts/run_campaign.py` | `_run_whole_window_verdict_locked` | 1 | BRACKET |
+| `scripts/run_campaign.py` | `_run_whole_window_verdict_locked` | 2 | BRACKET |
+| `tests/fixtures/epoch_bootstrap/revision6.py` | `build` | 1 | FIXTURE |
+| `joulewise/analysis_manifest_v3.py` | `_authenticate_finalization_inputs` | 1 | CAMPAIGN |
+| `scripts/check_window_provenance.py` | `_acceptance_replay_snapshot` | 1 | METADATA |
+| `scripts/harvest_v5_g2b_window.py` | `physical_snapshot` | 1 | CAMPAIGN |
+| `scripts/harvest_v5_g2b_window.py` | `bracket_assessment` | 1 | CAMPAIGN |
+| `joulewise/b5/plan.py` | `ledger_head_status` | 1 | METADATA |
+| `joulewise/b5/harvest.py` | `_Harvest._desk_pin_problem` | 1 | METADATA |
+| `joulewise/b5_analysis/sensitivity.py` | `_engine_contrasts` | 1 | ARCHIVE |
+| `joulewise/b5_analysis/sensitivity.py` | `derive_pack` | 1 | ARCHIVE |
+| `scripts/produce_b5_disclosures.py` | `build_disclosure_inputs.contrast_observations` | 1 | ARCHIVE |
+| `joulewise/b5_analysis/dry_run.py` | `_step_results` | 1 | ARCHIVE |
