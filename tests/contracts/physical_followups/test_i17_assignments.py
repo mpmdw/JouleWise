@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import warnings
 from unittest.mock import patch
 
 from joulewise.adapters.powermetrics import PowermetricsTelemetryAdapter
@@ -236,6 +237,81 @@ class PacketTests(unittest.TestCase):
             self.reject({**remainder, "a" * 129: body})
             self.reject({**self.files, key: b" " * 32769})
             self.reject({**self.files, key: bytearray(body)})
+
+    def test_validation_finishes_before_hashing_even_for_equal_builtin_values(self):
+        class Key(str):
+            pass
+
+        class Body(bytes):
+            pass
+
+        name = "idle/s4/order_manifest.json"
+        rest = self.files.copy()
+        value = rest.pop(name)
+        for key, content in ((Key(name), value), (7, value), (name, Body(value))):
+            packet = {**rest, key: content}
+            with self.subTest(key=type(key), content=type(content)), patch(
+                "joulewise.i17_assignments.sha256", side_effect=AssertionError("early hash")
+            ) as hashed:
+                self.reject(packet)
+                hashed.assert_not_called()
+
+    def test_sparse_text_subclass_refused_before_comparison(self):
+        class Text(str):
+            ready = False
+
+            def __hash__(self):
+                return 1
+
+            def __eq__(self, other):
+                if self.ready:
+                    raise AssertionError("unexpected comparison")
+                return self is other
+
+        files = {str(i): b"" for i in range(168)}
+        left, right = Text("left"), Text("right")
+        files[left] = files[right] = b""
+        for i in range(100):
+            del files[str(i)]
+        left.ready = right.ready = True
+        self.assertEqual(len(files), 70)
+        self.reject(files)
+
+    def test_sparse_builtin_collision_never_compared_during_copy(self):
+        # ASCII str and its bytes encode have the same hash in CPython.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", BytesWarning)
+            files = {str(i): b"" for i in range(600)}
+            files["same"] = files[b"same"] = b""
+            for i in range(532):
+                del files[str(i)]
+        self.assertEqual(len(files), 70)
+        with warnings.catch_warnings(), patch(
+            "joulewise.i17_assignments.sha256", side_effect=AssertionError("early hash")
+        ) as hashed:
+            warnings.simplefilter("error", BytesWarning)
+            self.reject(files)
+            hashed.assert_not_called()
+
+    def test_inclusive_shape_limits_reach_the_first_hash(self):
+        # The shape is valid. The altered inventory must still fail authentication.
+        files = self.files.copy()
+        files.pop("idle/s4/order_manifest.json")
+        files["k" * 128] = b"x" * 32768
+        with patch("joulewise.i17_assignments.sha256", wraps=sha256) as hashed:
+            self.reject(files)
+            hashed.assert_called()
+            self.assertEqual(hashed.call_args_list[0].args[0], files[PLAN])
+
+    def test_wrong_count_stops_before_entry_inspection(self):
+        oversized = {**self.files, "one_more": b""}
+
+        def count_only(packet):
+            self.assertIs(packet, oversized)
+            return len(packet)
+
+        with patch("joulewise.i17_assignments.len", create=True, side_effect=count_only):
+            self.reject(oversized)
 
     def test_both_pins_precede_parsing(self):
         with patch("joulewise.i17_assignments.json.loads", side_effect=AssertionError("early parse")):
