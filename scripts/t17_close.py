@@ -166,6 +166,13 @@ def _handoff(release, held, stop, e):
 
 def _operational(release, held, stop, recovery, e, reader):
     _handoff(release, held, stop, e)
+    setup = e["dispatch_evidence"]["data"]
+    roles = (*terminal.BINDINGS, "uid", "session", "control_id", "owner_pid",
+             "owner_birth_us", "admission_sha256")
+    _match(setup["scope"], {k: stop["scope"][k] for k in roles})
+    exact(setup["storage_ctx"], recovery["storage_ctx"])
+    exact(setup["original"], e["original"])
+    exact(setup["pre"], e["pre"])
     term, transfer = e["terminal_ctx"], e["transfer"]
     post, store = e["post"], recovery["storage"]
     record = store["post_record"]
