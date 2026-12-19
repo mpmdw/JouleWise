@@ -83,3 +83,24 @@ nonnegative age even on invalid slots. Require independent proof of the
 original terminal harvest. A later pin containing the same prefix alone
 cannot establish contemporaneous recording. No change to historical
 battery policy or claimed qualification.
+
+## Direct registration calls, contract v3
+
+Keep the whole-history gate before deriving any legacy member set. For
+every callable legacy registration and Revision 6 replay entry, refuse a
+restricted or malformed **explicit** target as well as any restricted
+identity on a supplied session, reserved slot or observation before
+verdict replay, harvest or primary reads. This applies even when a caller
+does not use the CLI. Reuse the existing identity rules for this check.
+A direct replay with only a collection of sessions cannot establish the
+absence of omitted history. It may never replace the whole-snapshot
+gate. Preserve controls with explicitly authorized historical inputs.
+
+A session selector must be a sequence of usable identifiers. Reject a
+bare string or malformed element. A missing or blank member identifier
+cannot match an absent prior. The authenticated harvest must account for
+exactly the session's finalized observations, with matching slot, attempt
+and receipt identities, even if a synthetic caller supplies inconsistent
+views. These are preconditions for using existing evidence. They make no
+change to the frozen battery source, calibration estimators, working
+registry, historical policy, or the policy for a future registration.
