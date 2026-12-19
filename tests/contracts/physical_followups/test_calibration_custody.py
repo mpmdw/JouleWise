@@ -223,7 +223,9 @@ class ExpandedMembership(DisposableLedger):
                         prior_observation_set=dict(epoch_catalog={"selected": SUCCESSOR},
                                                    observations=[prior]))
         path = self.root / "candidate.json"
-        for case in ("stale", "absent", "dangling", "different", "t1", "registered", "duplicate"):
+        for case in ("stale", "absent", "dangling", "different", "t1", "registered", "duplicate",
+                     "partial", "second_epoch", "unknown_row", "bad_header", "bad_t1",
+                     "wrong_t1", "bad_interval", "float_interval", "blank_field"):
             with self.subTest(case=case):
                 doc = copy.deepcopy(artifact)
                 if case == "absent":
@@ -231,6 +233,25 @@ class ExpandedMembership(DisposableLedger):
                 elif case != "stale":
                     catalog = doc["prior_observation_set"]["epoch_catalog"]
                     catalog["selected"] = fixture.TARGET_EPOCH
+                    if case == "bad_header":
+                        doc["registered_generation_row"] = None
+                    if case in ("bad_t1", "wrong_t1"):
+                        t1 = [] if case == "bad_t1" else {"os_build": "25B99"}
+                        doc["prior_observation_set"]["observations"][0]["t1_bindings"] = t1
+                    if case == "bad_interval":
+                        catalog["selected"] = doc["identity_epoch"] = dict(
+                            fixture.TARGET_EPOCH, sampling_interval_ms=True)
+                    if case == "float_interval":
+                        catalog["selected"] = dict(fixture.TARGET_EPOCH, sampling_interval_ms=100.0)
+                    if case == "blank_field":
+                        catalog["selected"] = doc["identity_epoch"] = dict(
+                            fixture.TARGET_EPOCH, power_policy=" ")
+                    if case == "partial":
+                        catalog["selected"] = doc["identity_epoch"] = {"os_build": "25G83"}
+                    if case == "second_epoch":
+                        doc["registered_generation_row"] = {"identity_epoch": CONTINUED_EPOCH}
+                    if case == "unknown_row":
+                        doc["prior_observation_set"]["observations"][0]["identity_epoch"] = CONTINUED_EPOCH
                     if case == "different":
                         catalog["selected"] = CONTINUED_EPOCH
                     if case == "dangling":
