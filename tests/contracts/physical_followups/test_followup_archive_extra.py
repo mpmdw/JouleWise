@@ -223,3 +223,16 @@ class ReferenceFaults(unittest.TestCase):
         p.docs[1]["attempts"][-1]["links"] = dict.fromkeys(arc.NAMES, p.loose)
         p.streams[p.packed] = [e for e in p.streams[p.packed] if "/right/" not in e[1]]
         self.refuse("reference")
+
+    def test_build_warning_consistent_with_legacy_reader_on_unfilled_slot(self):
+        for version in ("25g429", " 25G429\t", "25G4290"):
+            with self.subTest(version=version):
+                self.p = p = deepcopy(self.base)
+                rows = p.rows[3][:402]
+                for target in p.rows[3][403::2]:
+                    if target["event"] == ledger.BRACKET_SESSION_OPEN_EVENT:
+                        target["slots"]["post"]["t1_bindings"]["os_build"] = version
+                    rows = fx.append_operation(rows, target)
+                p.rows[3] = rows
+                p.replace_export(3)
+                self.assertIs(self.check()["sources"][3]["target_seen"], version != "25G4290")
