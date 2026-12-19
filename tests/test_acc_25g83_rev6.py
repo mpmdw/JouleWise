@@ -66,9 +66,19 @@ class RevisionSixDeclarationTests(unittest.TestCase):
 
     def test_exact_session_set_order_prefix_pin_and_null_session_are_ledger_bound(self):
         first, second = session(1), session(2, state="finalized", finalized={"s1": object()})
-        snapshot = SimpleNamespace(bracket_sessions=(second, first), receipts=())
+        # This exercises session order and first-window binding. Supply the
+        # historical identity for the only finalized observation explicitly.
+        member = SimpleNamespace(bracket_session_id=second.session_id,
+                                 identity_epoch={"os_build": "25G83"}, t1_bindings={"os_build": "25G83"})
+        snapshot = SimpleNamespace(bracket_sessions=(second, first), receipts=(), observations=(member,))
         ids = (first.session_id, second.session_id)
         block = declaration()
+        with self.assertRaisesRegex(issuer.PrepareRefusal, "no registration authorized"):
+            issuer.revision_six_sessions(SimpleNamespace(bracket_sessions=(second, first), receipts=()),
+                                         ids, block)
+        with patch.object(member, "t1_bindings", {"os_build": "25G429"}):
+            with self.assertRaisesRegex(issuer.PrepareRefusal, "no registration authorized"):
+                issuer.revision_six_sessions(snapshot, ids, block)
         result = issuer.revision_six_sessions(snapshot, ids, block)
         self.assertEqual(result, (first, second))
         self.assertFalse(result[0].finalized_slots)  # retained, never omitted by operator
@@ -95,7 +105,7 @@ class RevisionSixDeclarationTests(unittest.TestCase):
             first = session(1)
             snapshot = SimpleNamespace(
                 bracket_sessions=(first,), bracket_session_by_id={first.session_id: first},
-                receipts=(), valid=True, refusal_reasons=(),
+                receipts=(), observations=(), valid=True, refusal_reasons=(),
             )
             args = issuer.build_parser().parse_args([
                 "prepare-candidate", "--preregistration", str(path),
