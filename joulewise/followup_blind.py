@@ -160,10 +160,12 @@ def _parse_pacific_instant(value: Any) -> tuple[date, datetime] | None:
     offset = timezone(timedelta(minutes=sign * (off_h * 60 + off_m)))
     try:
         local_dt = datetime(year, month, day, hour, minute, second, tzinfo=offset)
-    except ValueError:
+        utc_dt = local_dt.astimezone(timezone.utc)
+        round_trip = utc_dt.astimezone(PACIFIC_ZONE)
+    except (ValueError, OverflowError):
+        # Offset changes can cross a year boundary outside datetime's range.
+        # Let ordinary validation preserve any separate bound void witness.
         return None
-    utc_dt = local_dt.astimezone(timezone.utc)
-    round_trip = utc_dt.astimezone(PACIFIC_ZONE)
     if round_trip.isoformat(timespec="seconds") != value:
         return None
     return round_trip.date(), utc_dt
