@@ -286,6 +286,64 @@ class TestArchiveReaderControls(_ReaderTestBase):
 class TestArchiveReaderContract(_ReaderTestBase):
     """Failing contract tests for reader cleanup, EOF close, and route defenses."""
 
+    def test_sparse_route_table_refuses_before_comparing_invalid_keys(self):
+        class Text(str):
+            ready = False
+
+            def __hash__(self):
+                return 1
+
+            def __eq__(self, other):
+                if self.ready:
+                    raise AssertionError("unexpected key comparison")
+                return self is other
+
+        streams = {str(i): () for i in range(168)}
+        left, right = Text("left"), Text("right")
+        readers = [_TrackingClosableIterator(()) for _ in range(2)]
+        streams[left], streams[right] = readers
+        for i in range(100):
+            del streams[str(i)]
+        left.ready = right.ready = True
+        self._refuse_quiet("archive_input", streams=streams)
+        for reader in readers:
+            self.assertEqual((reader.iter_calls, reader.close_count), (0, 1))
+
+    def test_first_close_lookup_fault_is_terminal(self):
+        class Reader(_TrackingClosableIterator):
+            lookups = 0
+
+            @property
+            def close(self):
+                self.lookups += 1
+                if self.lookups == 1:
+                    raise OSError("private-close-lookup")
+                return super().close
+
+        reader = Reader(self.packed_events)
+        other = _TrackingClosableIterator(self.loose_events)
+        self._refuse_quiet("archive_unavailable", streams={self.packed: reader, self.loose: other})
+        self.assertEqual(reader.lookups, 1)
+        self.assertEqual((other.iter_calls, other.close_count), (0, 1))
+
+    def test_reader_type_check_failure_never_leaks_private_text(self):
+        class Reader(_TrackingClosableIterator):
+            @property
+            def __class__(self):
+                raise OSError("private-reader-type")
+
+        for role in ("route", "body"):
+            with self.subTest(role=role):
+                reader = Reader(self.packed_events if role == "route" else (self.sample_raw,))
+                other = _TrackingClosableIterator(self.loose_events)
+                packed = reader if role == "route" else [
+                    ("member", self.sample_path, self.sample_size, reader),
+                    *self.packed_events[1:],
+                ]
+                self._refuse_quiet("archive_unavailable", streams={self.packed: packed, self.loose: other})
+                self.assertEqual(reader.close_count, 1)
+                self.assertEqual((other.iter_calls, other.close_count), (0, 1))
+
     def test_early_close_of_all_closable_event_readers_before_reads(self):
         bad_expected = (arc.H(b"wrong-pin"),) + self.base_inputs["expected_sha256"][1:]
         cases = (
