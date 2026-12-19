@@ -97,3 +97,17 @@ that eventually closed and suffixes ahead of the seed. An exact pin is
 impossible with an open session, including a pin on a trailing control.
 Controls after terminal closure and standalone attempts outside sessions
 retain the existing pin policy. Preserve open sessions with the seed pin.
+
+For every repeated attempt, include the exact historical import input digests
+and the reservation role in the cross-source agreement check. A standalone
+attempt cannot also stand for a session slot. For a slot, match the ledger's
+session identity, kind, position, name and expected time role. Receipt
+positions may differ across branches. A branch may preserve a reservation
+that later finalized elsewhere. Conflicting declarations refuse before any
+stream is read.
+
+Continue to refuse missing or blank build identity on a reservation or
+finalization. Exclude actual scalar locators and bound lexemes from the
+build scan. A slot with the same name as either field is still a slot. Scan
+structured metadata in every admitted control, including abandoned intents.
+A build warning withholds eligibility even if file hashes agree.
