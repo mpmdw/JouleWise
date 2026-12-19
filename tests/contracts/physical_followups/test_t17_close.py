@@ -38,7 +38,7 @@ def make_operational(c, base):
     term.update(base, checked_at=f.T0 + 4100)
     argv = [c["python"], "-B", c["repo"] + "/scripts/km003c_monitor.py", "--out",
             c["output"] + "/" + f.STREAM]
-    term["witness"].update(base, close_at=float(f.T0 + 4000), meter_argv=argv)
+    term["witness"].update(base, close_at_ns=(f.T0 + 4000) * NS, meter_argv=argv)
     receipt = files[f.RECEIPT]
     files[f.METER][0]["argv"] = argv.copy()
     receipt["feeds"]["meter"]["stop"]["supervisor"]["argv"] = argv.copy()
@@ -120,7 +120,7 @@ def close_pair(module, release, held, install):
 class Install:
     """Private capability double. Has no launch, service, application or structural method."""
 
-    def __init__(self, case, *, refused=False, untouched=False, setup_s=None, refusal_offset=-150):
+    def __init__(self, case, *, refused=False, untouched=False, setup_s=None, refusal_offset=-150, stop_tick=None):
         synthetic_custody(case)
         self.root = Path(case.enterContext(tempfile.TemporaryDirectory())).resolve() / "magistrate"
         self.root.mkdir(mode=0o700)
@@ -172,6 +172,8 @@ class Install:
                       runner_exit=None if refused else 0, active_groups=[], pending_jobs=[],
                       fences=[], survivors=[], unknown=[])
         term, files = make_operational(c, base)
+        if stop_tick is not None:
+            self.s["at"][1] = stop_tick
         tick = self.s["at"][1]
         with (patch.object(st, "BOOT", f.BOOT),
               patch.object(st, "binding", lambda: dict(base, control_id=st.CONTROL))):
@@ -496,7 +498,7 @@ class Resolution(unittest.TestCase):
     def test_cross_bind_authority_transfer_and_terminal(self):
         for route, value in [(("launch_ctx", "allowed_t0", 0), f.T0 - 31),
                              (("transfer", "plist"), b"junk"), (("terminal_ctx", "witness", "clocks_ok"), False),
-                             (("terminal_ctx", "witness", "close_at"), float(f.T0 + 4001)),
+                             (("terminal_ctx", "witness", "close_at_ns"), (f.T0 + 4001) * NS),
                              (("terminal_ctx", "sampler_sha256"), OTHER),
                              (("terminal_ctx", "witness", "sampler_sha256"), OTHER),
                              (("transfer", "scope", "sampler_sha256"), OTHER),
@@ -523,14 +525,35 @@ class Resolution(unittest.TestCase):
                 self.assertIs(t17_launch.claimed(a.e["launch_ctx"], a.e["transfer"]), True)
                 self.check(a, "CLEAN" if axis is None else "RECOVERED")
 
+    def test_witness_matches_subsecond_stop_before_read(self):
+        for delta in (-1, 0, 1):
+            with self.subTest(delta=delta):
+                a = attempted(self)
+                a.s["at"][0] += 123_456_789
+                a.e["terminal_ctx"]["witness"]["close_at_ns"] = a.s["at"][0] + delta
+                a.rebind_stop()
+                self.check(a, "RECOVERED" if delta else "CLEAN")
+                self.assertEqual(set(a.probe.reads), set() if delta else set(t17_terminal.FILES))
+
+    def test_receipt_must_precede_monotonic_stop_before_storage_assessment(self):
+        _, files = f.operational()
+        end = files[f.RECEIPT]["ended"]["monotonic_ns"]
+        for delta in (-1, 0, 1):
+            with self.subTest(delta=delta):
+                a = attempted(self, stop_tick=end + delta)
+                with patch.object(t17_storage, "assessed", wraps=t17_storage.assessed) as assess:
+                    self.check(a, "CLEAN" if delta > 0 else "RECOVERED")
+                self.assertEqual(set(a.probe.reads), set(t17_terminal.FILES))
+                self.assertEqual(assess.call_count, int(delta > 0))
+
     def test_receipt_end_may_not_follow_stop_by_one_wall_nanosecond(self):
         for early in (0, 1):
             with self.subTest(early=early):
                 a = attempted(self)
                 end = json.loads(a.probe.data[f.RECEIPT])["ended"]["epoch_s"]
                 a.e["terminal_ctx"]["receipt_mtime"] = int(end)
-                a.e["terminal_ctx"]["witness"]["close_at"] = end
                 a.s["at"][0] = int(Fraction(str(end)) * NS) - early
+                a.e["terminal_ctx"]["witness"]["close_at_ns"] = a.s["at"][0]
                 a.rebind_stop()
                 self.check(a, "RECOVERED" if early else "CLEAN")
 

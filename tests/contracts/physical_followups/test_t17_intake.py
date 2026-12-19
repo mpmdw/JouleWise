@@ -15,6 +15,7 @@ from unittest.mock import patch
 from scripts import quiet_interlock as q, t17_release as grant, t17_census, t17_owner
 from tests.contracts.physical_followups import test_t17_census as c
 from tests.contracts.physical_followups import test_t17_release as r
+from tests.contracts.physical_followups import test_t17_storage as storage
 
 NS = 10**9
 BAD = r.sha(b"other source")
@@ -192,6 +193,14 @@ class Admission(unittest.TestCase):
 
     def test_one_sealed_attempt(self):
         self.check(Sources(), valid=True)
+
+    def test_storage_and_dispatch_control_id_can_start_at_admission(self):
+        ident = storage.binding()["control_id"]
+        for value, admitted in ((ident, True), (ident.upper(), False)):
+            with self.subTest(value=value):
+                s = Sources()
+                s.live["control_id"] = value
+                self.check(s, valid=admitted)
 
     def test_release_replayed_before_remote(self):
         for i in range(4):
