@@ -1,6 +1,6 @@
 # Daily calibration timing for 25G429
 
-Tier 2 proposal for physical_followups. Freeze before implementation. This component grants no authority to collect, inspect values, issue, or advance a day. Item 813 and [the custody contract](physical-followups-calibration-custody.md) stand.
+Tier 2 v2 proposal for physical_followups. Freeze before implementation. This component grants no authority to collect, inspect values, issue, or advance a day. Items 813, 814 and [the custody contract](physical-followups-calibration-custody.md) stand.
 
 ## One job
 
@@ -10,12 +10,19 @@ The importer authenticates the registered bytes, exact launch and terminal prove
 
 ## Interface
 
-Use exact built-in types, closed dicts, tuples in physical order and every key below. IDs are nonempty strings. Digests are lowercase SHA-256 hex. Pins are `(positive_int_sequence, digest)` at actual receipt targets, including the intervening controls in the sequence count. A bool is never an integer. Reject foreign keys, wrong containers, malformed seal, schedule or day identity, and order or linkage errors with only `ValueError("timing_input")`. Preserve missing physical evidence as specified below. Never sort, substitute or pick the most favorable duplicate.
+Use exact built-in types, closed dicts, tuples in physical order and every key below. IDs have 1–256 characters and cannot be all whitespace. Digests are lowercase SHA-256 hex. Pins are `(positive_int_sequence, digest)` at actual receipt targets, including the intervening controls in the sequence count. A bool is never an integer. Reject foreign keys, wrong containers, malformed seal, schedule or day identity, and order or linkage errors with only `ValueError("timing_input")`. Preserve missing physical evidence as specified below. Never sort, substitute or pick the most favorable duplicate.
 
 * Use the blind seal `registration, build, zone, base, roster`. Require a registration digest, build `25G429`, zone `America/Los_Angeles`, a pin at 402 and three roster entries with `session, date, attempts, scheduled`. Require unique sessions, increasing distinct canonical Gregorian YYYY-MM-DD dates, and twelve globally unique attempt IDs per session in d01 through d12 order. Validate the entire seal even with zero days. The importer checks the frozen plan and reservation against the exact chain arguments for every slot, including unused ones.
-* `pacific` is the caller's preloaded `zoneinfo.ZoneInfo` with that key. The importer and reducer use the same registered IANA zone rules. Authenticate the zone file and retain its release and digest outside this function. A key alone cannot verify those bytes.
+* `pacific` is the caller's preloaded `zoneinfo.ZoneInfo` with that key. Reject subclasses, aliases and keyless objects. The importer supplies the identical authenticated object to both timing and blind decision checks. Neither module constructs a zone. Authenticate the zone file and retain its release and digest outside this function. A key alone cannot verify those bytes.
 * `days` is a tuple of zero through three elapsed assignments in roster order. An explicit `None` marks a missed session and returns its sealed schedule and two unknowns. Do not pad future assignments. Otherwise require `registration, session, scheduled, attempts, plan, prior, opening, terminal, boot, d01, edges`. Match the first four exactly to the seal and position. `plan` is the authenticated plan digest. `prior` is the base or preceding terminal pin, `opening` the later opening pin, `terminal` the still later final or abort pin or `None` for an open session. A missing session leaves the prior pin unchanged. No successor can link through an open one. The importer verifies actual chain membership, kind, state, all slot coordinates, abort reason and any dangling claim. Do not infer a terminal from row count.
 * `scheduled` is the sealed d01 instant, to whole seconds in the exact form `YYYY-MM-DDTHH:MM:SS±HH:MM`. Require its civil date to match its assignment and its full string to round-trip via UTC to Pacific. Both fall offsets are valid at a repeated hour. Reject gaps, wrong offsets, missing seconds, fractional seconds and alternate spellings. Return the sealed string even for a missed session.
+
+Use unsigned 64-bit integers and at most 16 clock edges. Oversize input
+holds the full inventory without truncation. Verify commissioning coverage
+of these representation bounds before registration. On refusal report
+only the fixed code, with no chained cause, context or private text, even
+inside an active exception handler. Keep the public entry as the innermost
+traceback frame. Never log traceback locals.
 
 ## Actual d01
 

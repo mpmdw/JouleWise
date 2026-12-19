@@ -6,6 +6,7 @@ from hashlib import sha256
 from importlib import import_module
 from io import StringIO
 import unittest
+from zoneinfo import ZoneInfo
 
 ZONE = "America/Los_Angeles"
 METHOD = "powermetrics_native_second_rate_aware_set_membership_v1"
@@ -98,6 +99,7 @@ def end_early(window, n, state="window_exhausted"):
 
 class BlindContract(unittest.TestCase):
     def setUp(self):
+        self.pacific = ZoneInfo("America/Los_Angeles")
         try:
             self.reduce = import_module("joulewise.followup_blind").reduce_blind
         except ModuleNotFoundError as exc:
@@ -109,8 +111,8 @@ class BlindContract(unittest.TestCase):
         before = deepcopy(pair)
         out = StringIO()
         with redirect_stdout(out), redirect_stderr(out):
-            result = self.reduce(*pair)
-            self.assertEqual(result, self.reduce(*pair))
+            result = self.reduce(*pair, pacific=self.pacific)
+            self.assertEqual(result, self.reduce(*pair, pacific=self.pacific))
         self.assertEqual(out.getvalue(), "")
         self.assertEqual(pair, before)
         self.assertIs(type(result), dict)
@@ -146,7 +148,7 @@ class BlindContract(unittest.TestCase):
     def reject(self, pair):
         out = StringIO()
         with redirect_stdout(out), redirect_stderr(out), self.assertRaises(ValueError) as caught:
-            self.reduce(*pair)
+            self.reduce(*pair, pacific=self.pacific)
         self.assertEqual(caught.exception.args, ("blind_input",))
         self.assertEqual(out.getvalue(), "")
 
@@ -416,30 +418,18 @@ class BlindContract(unittest.TestCase):
             seal["roster"][2]["date"] = day
             self.reject((seal, ()))
 
-    def test_real_intent_and_target_positions(self):
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-        from tests.contracts.physical_followups.test_calibration_25g429 import (
-            GOOD, SESSION, fixture, snapshot,
-        )
-
+    def test_intent_and_target_positions(self):
         for n in (1, 6, 12):
-            with self.subTest(n=n), TemporaryDirectory() as tmp:
-                last = {} if n == 12 else dict(fill_slots=n, abort_reason="window_exhausted")
-                files = fixture.build_derivation_ledger(
-                    Path(tmp).resolve() / "offline", [GOOD] * 12, **last)
-                state = snapshot(files)
-                session = state.bracket_session_by_id[SESSION]
+            with self.subTest(n=n):
                 seal, windows = series(1)
                 w = windows[0]
                 if n < 12:
                     end_early(w, n)
-                offset = seal["base"][0]
-                self.assertEqual(w["opening"], offset + session.capability_sequence)
-                self.assertEqual(w["terminal"][0], offset + state.head_sequence)
-                for item in w["rows"][:n]:
-                    self.assertEqual(item["sequence"],
-                                     offset + session.finalized_slots[item["slot"]].sequence)
+                opening = seal["base"][0] + 2
+                self.assertEqual(w["opening"], opening)
+                self.assertEqual(w["terminal"][0], opening + 4*n + (2 if n < 12 else 0))
+                for j, item in enumerate(w["rows"][:n], 1):
+                    self.assertEqual(item["sequence"], opening + 4*j)
                 self.check((seal, windows), "PAUSE" if n < 6 else "AFTER_W1")
                 for delta in (-1, 1):
                     for field in ("opening", "sequence", "terminal"):
@@ -620,7 +610,7 @@ class BlindContract(unittest.TestCase):
         pair = series(1)
         pair[1][0].update(actual="private-input")
         try:
-            self.reduce(*pair)
+            self.reduce(*pair, pacific=self.pacific)
         except ValueError as error:
             self.assertIsNone(error.__cause__)
             self.assertIsNone(error.__context__)

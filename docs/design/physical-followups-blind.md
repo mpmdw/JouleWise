@@ -1,6 +1,6 @@
 # Blind decisions for a proposed 25G429 calibration
 
-This Tier 2 proposal specifies a pure function in the physical_followups
+This Tier 2 v2 proposal specifies a pure function in the physical_followups
 cluster. [The closed decision](physical-followups-25G429.md) and
 [the custody refusal](physical-followups-calibration-custody.md) stand.
 No registration, capture, replay permission, value access, deployment,
@@ -15,11 +15,19 @@ the plan. Even a refusal that spends no capture earns no automatic retry.
 ## Boundary
 
 Use an import-only deterministic function
-`joulewise.followup_blind.reduce_blind(seal, windows)`. No host or file
+`joulewise.followup_blind.reduce_blind(seal, windows, *, pacific)`. No host or file
 interface, measurement, writer, time read, raw decoder, replay, issuer,
 logging or input mutation. Use the registration's pinned Pacific zone rules
 (the caller verifies the zone database independently). Return only the
 private labels and counts below. Recompute the complete prefix on each call.
+
+Both this reducer and [timing](physical-followups-timing.md) require
+the same preloaded exact ZoneInfo object keyed America/Los_Angeles.
+An alias, subclass, keyless object or missing zone cannot validate a seal.
+The importer authenticates the registered IANA release and zone file
+digest before construction from the file bytes. It binds all three
+scheduled instants to those rules. A key is just a label. Neither module
+constructs a zone, including at import.
 
 Before using this function the caller authenticates the seal, planned
 slots and complete physical receipt prefix. Verify the fresh line, the
@@ -53,12 +61,21 @@ Preserve all of them even if the blind review later voids the campaign.
 
 Use closed records, exact built-in dictionaries with exact string keys,
 tuples, integers, strings, booleans and explicit None where specified.
-No defaults, coercion, subclasses or bool as int. IDs are nonempty strings.
+No defaults, coercion, subclasses or bool as int. IDs have 1–256 characters and cannot be all whitespace.
+Use unsigned 64-bit integers throughout, with any stricter field rules
+below. Limit a recording to 65,536 elapsed intervals and a replay to
+64 fit flags. These are representation guards. An overflow holds the
+entire input and preserves the full inventory. Never truncate a series,
+drop a member, or infer a scientific failure from this refusal.
+Before use the registration owner must check that the fixed writer and
+importer fit these bounds, including failure paths.
 Digests are lowercase hex SHA-256 strings. A pin is a pair of positive
 sequence and digest. Never sort the input. Reject malformed types, shapes,
 unsealed identities, duplicate content, bad links, extra assignments and
 impossible order with only `ValueError("blind_input")` and no cause,
-context or input text. A protocol violation in authentic history instead
+context or input text, even inside another exception handler.
+The innermost traceback frame must be the public entry point. The importer
+records only the code and never logs locals or traceback objects. A protocol violation in authentic history instead
 gives `STOP-EVIDENCE` and preserves the inventory. Unknown evidence never
 passes. See the precedence rule below.
 
@@ -88,7 +105,16 @@ passes. See the precedence rule below.
   `aborted` with `window_exhausted`, one to eleven contiguous finals,
   no dangling claim and an explicit unused suffix. Open suffixes stay
   pending. An abort with a claim leaves that slot pending and the remaining
-  unattempted suffix unused. No subsequent window can cure a pause or void.
+  unattempted suffix unused. An open session has no terminal pin. A
+  successor cannot link and refuses, subject to the void rule below.
+  A successor linked to a closed stopped session adds STOP-EVIDENCE.
+  No subsequent window can cure a pause or void.
+  The clean early end rule also applies to date three. It still requires
+  all floors, a captured d01 and all other checks. Authenticate the
+  pinned chain's own exhaustion against the sealed start and end. An
+  operator or recovery abort cannot substitute for it. Start at the
+  registered instant, with no discretionary delay, and report all 36
+  assignments including the entire unused suffix. No top-ups.
 * Scheduled is the earliest allowed d01 instant fixed in the seal. Actual
   is d01 sampling start, including on an invalid recording, or None. Use
   canonical offset-bearing local ISO timestamps with seconds. Validate
@@ -140,16 +166,49 @@ passes. See the precedence rule below.
 ## Daily decision
 
 Collect all applicable stops, including on invalid rows and adverse days.
-A proved void dominates any pause. A supplied window after a daily stop
-adds `STOP-EVIDENCE` and all its evidence remains subject to void checks.
-A malformed sibling cannot erase an independently proved void. With a
-valid seal, preserve voids from exact typed trigger/count witnesses on
-otherwise bound rows (registration, session, slot, attempt and content).
-If normal validation of the rest fails, return VOID with those stops and
-`STOP-EVIDENCE`, unknown counts, unresolved positions for supplied windows
-and pending for future ones. Retain the original inventory externally.
-Never examine values via user-defined conversions. The operator also
-persists authenticated void evidence independently of reducer refusal.
+A proved void dominates any pause. Keep testing for independent stops
+when recording status is unknown. In particular, preserve a provable
+cadence or clock failure, give no credit and mark that slot unresolved.
+A ledger-valid attempt without consistent converged replay adds STOP-EVIDENCE.
+
+### Preserving an independently proved void
+
+When normal validation fails, refuse unless the following bounded scan
+proves a void. Verify the zone and entire seal first. Require an exact
+windows tuple of 1–16 entries for the scan. Refuse a larger or differently
+typed outer container without scanning. Visit every eligible element.
+Oversize or malformed neighbors cannot erase a witness.
+
+1. Take only plain window dictionaries with at most 64 keys, a matching
+   registration and a sealed session, and an exact tuple of at most 64
+   rows. Keep the roster date index for each such window. For each row
+   require a plain dictionary with at most 64 keys and the exact slot,
+   sealed attempt and lowercase content digest. Ignore a witness when
+   recording is explicitly False. Extract bindings by iterating items
+   and retaining only exact string keys. Never hash, compare, convert or
+   inspect a foreign key or read its value. Record foreign keys separately
+   as a blinding incident at the importer.
+2. A capture witness is an exact pair of a search trigger and a count.
+   The only search triggers are wall_deadline and evaluated_cell_budget.
+   A replay witness is an exact dictionary with only a subset of the five
+   registered string keys, including trigger and cells. Its trigger may
+   also be None. Both counts are exact unsigned 64-bit integers. Preserve
+   these witnesses regardless of missing or damaged sibling fields. A
+   foreign replay key disqualifies that replay alone. Do not salvage
+   bypass, unknown trigger, list, missing count or bool as count.
+3. Collect only the three irreversible stops in rule 1 below. A replay
+   wall deadline alone is insufficient. If any void is proved, add
+   STOP-EVIDENCE, return VOID, set all four counts to None and preserve
+   exactly 36 labels. Starting at date one mark unresolved through both
+   the number of windows supplied (capped at three) and the latest
+   eligible roster date, including dates without a witness row. Mark
+   only later dates pending. Do not replace committed inventory.
+4. The importer independently records void evidence even beyond scan
+   limits. Confirm attempt and content against it. Disagreement holds
+   for a written blind ruling. No automatic resumption follows either
+   a refusal or a void.
+
+### Stops and floors
 
 1. Either search with `evaluated_cell_budget` gives `STOP-R9-CELL`.
    A count above 855,000 on either gives `STOP-R9-RATIO`, even on a partial

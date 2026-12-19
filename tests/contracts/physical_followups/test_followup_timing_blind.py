@@ -32,7 +32,7 @@ class TimingBlind(unittest.TestCase):
         seal, days = invented_series()
         windows = paired(days, seal)
         for n, expected in enumerate(("BEFORE_W1", "AFTER_W1", "AFTER_W2", "BLIND_CLOSE")):
-            decision = reduce_blind(seal, windows[:n])
+            decision = reduce_blind(seal, windows[:n], pacific=PACIFIC)
             self.assertEqual(decision["decision"], expected)
             self.assertEqual(decision["retained"], 36 if n == 3 else None)
             self.assertEqual(decision["stops"], ())
@@ -42,7 +42,7 @@ class TimingBlind(unittest.TestCase):
         rows = windows[0]["rows"]
         rows[0]["disposition"], rows[6]["disposition"] = INVALID, "valid"
         rows[0]["replay"], rows[6]["replay"] = rows[6]["replay"], rows[0]["replay"]
-        result = reduce_blind(seal, windows)
+        result = reduce_blind(seal, windows, pacific=PACIFIC)
         self.assertEqual((result["decision"], result["retained"], result["supported"]),
                          ("BLIND_CLOSE", 19, 24))
         self.assertEqual(result["slots"][0], INVALID)
@@ -61,14 +61,14 @@ class TimingBlind(unittest.TestCase):
                 else:
                     days[0]["edges"][1]["monotonic_raw_ns"] += 100_000_001
                 windows = paired(days, seal)
-                result = reduce_blind(seal, windows)
+                result = reduce_blind(seal, windows, pacific=PACIFIC)
                 self.assertEqual(result["decision"], "PAUSE")
                 self.assertIsNone(result["retained"])
                 self.assertIn("STOP-EVIDENCE", result["stops"])
                 if failure == "sleep":
                     self.assertIn("STOP-CLOCK-SLEEP", result["stops"])
                 windows[-1]["rows"][-1]["capture"] = (WALL, 1)
-                adverse = reduce_blind(seal, windows)
+                adverse = reduce_blind(seal, windows, pacific=PACIFIC)
                 self.assertEqual(adverse["decision"], "VOID")
                 self.assertIn("STOP-WALL-CAPTURE", adverse["stops"])
 
@@ -78,10 +78,10 @@ class TimingBlind(unittest.TestCase):
                 seal, windows = series(2)
                 windows[0]["actual"] = text
                 with self.assertRaisesRegex(ValueError, "^blind_input$") as caught:
-                    reduce_blind(seal, windows)
+                    reduce_blind(seal, windows, pacific=PACIFIC)
                 self.assertIsNone(caught.exception.__context__)
                 windows[1]["rows"][1].update(capture=(WALL, 855_001))
-                verdict = reduce_blind(seal, windows)
+                verdict = reduce_blind(seal, windows, pacific=PACIFIC)
                 self.assertEqual(verdict["decision"], "VOID")
                 self.assertEqual(verdict["stops"],
                                  ("STOP-EVIDENCE", "STOP-R9-RATIO", "STOP-WALL-CAPTURE"))
@@ -92,5 +92,5 @@ class TimingBlind(unittest.TestCase):
         seal, _ = series(0)
         seal["roster"][-1].update(date="9999-12-31", scheduled="9999-12-31T23:00:00-08:00")
         with self.assertRaisesRegex(ValueError, "^blind_input$") as caught:
-            reduce_blind(seal, ())
+            reduce_blind(seal, (), pacific=PACIFIC)
         self.assertIsNone(caught.exception.__context__)

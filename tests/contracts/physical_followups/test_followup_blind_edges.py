@@ -11,6 +11,7 @@ from hashlib import sha256
 from importlib import import_module
 from io import StringIO
 import unittest
+from zoneinfo import ZoneInfo
 
 
 ZONE = "America/Los_Angeles"
@@ -178,13 +179,14 @@ def end_early(window, n: int, state: str = "window_exhausted") -> None:
 
 class BlindAdversarialEdges(unittest.TestCase):
     def setUp(self):
+        self.pacific = ZoneInfo("America/Los_Angeles")
         self.reduce = import_module("joulewise.followup_blind").reduce_blind
 
     def assert_reject(self, pair):
         out = StringIO()
         with redirect_stdout(out), redirect_stderr(out):
             try:
-                self.reduce(*pair)
+                self.reduce(*pair, pacific=self.pacific)
             except ValueError as exc:
                 self.assertEqual(exc.args, ("blind_input",))
                 self.assertIsNone(exc.__cause__)
@@ -197,8 +199,8 @@ class BlindAdversarialEdges(unittest.TestCase):
         before = deepcopy(pair)
         out = StringIO()
         with redirect_stdout(out), redirect_stderr(out):
-            res = self.reduce(*pair)
-            self.assertEqual(res, self.reduce(*pair))
+            res = self.reduce(*pair, pacific=self.pacific)
+            self.assertEqual(res, self.reduce(*pair, pacific=self.pacific))
         self.assertEqual(out.getvalue(), "")
         self.assertEqual(pair, before)
         self.assertEqual(res["decision"], decision)
@@ -265,7 +267,7 @@ class BlindAdversarialEdges(unittest.TestCase):
         key3 = CollidingKeyTrap("registration")
         corrupt_w1[key3] = Trap()
         key3.armed = True
-        res = self.reduce(seal, (windows[0], corrupt_w1))
+        res = self.reduce(seal, (windows[0], corrupt_w1), pacific=self.pacific)
         self.assertEqual(res["decision"], "VOID")
         self.assertEqual(res["stops"], ("STOP-EVIDENCE", "STOP-WALL-CAPTURE"))
         self.assertEqual(res["slots"], ("unresolved",) * 24 + ("pending",) * 12)
@@ -284,7 +286,7 @@ class BlindAdversarialEdges(unittest.TestCase):
         # Earlier window completely non-dict; later window has bound void witness.
         seal, windows = make_series(2)
         windows[1]["rows"][2].update(replay=search(cells=855_001))
-        res = self.reduce(seal, (None, windows[1]))
+        res = self.reduce(seal, (None, windows[1]), pacific=self.pacific)
         self.assertEqual(res["decision"], "VOID")
         self.assertEqual(res["stops"], ("STOP-EVIDENCE", "STOP-R9-RATIO"))
         self.assertEqual(res["slots"], ("unresolved",) * 24 + ("pending",) * 12)
@@ -293,7 +295,7 @@ class BlindAdversarialEdges(unittest.TestCase):
         seal, windows = make_series(1)
         windows[0]["rows"][3].update(disposition=INVALID, capture=(CELL, 1_710_000), replay=None)
         windows[0]["rows"] = windows[0]["rows"] + ({"extra": "junk"},)
-        res = self.reduce(seal, windows)
+        res = self.reduce(seal, windows, pacific=self.pacific)
         self.assertEqual(res["decision"], "VOID")
         self.assertEqual(res["stops"], ("STOP-EVIDENCE", "STOP-R9-CELL", "STOP-R9-RATIO"))
 
