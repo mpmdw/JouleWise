@@ -1,0 +1,136 @@
+# T17 S0 terminal and structural evidence, contract v1
+
+Tier 2, physical_followups cluster. Freeze this contract and both tests before
+implementation. Scope is the item 813 uncounted engineering attempt only. Keep
+the original protocol, item 810, the build amendment and service interlock.
+No release, host action, remote probe, new polling, instrument access, retry,
+selection, inference, publication or automatic progression.
+
+## Interfaces and trust
+
+* `scripts.t17_terminal.clean(ctx, read) -> bool` checks operational records
+  after a trusted local close witness. It has no recovery or unlock power.
+* `scripts.t17_structure.clean(ctx, read, smoke) -> bool` checks S0 structure
+  after independent clearance. Only the verified pinned smoke interface may
+  run, once, after all independent checks. Its result still needs lead review.
+* Importable Python only. No CLI, implicit filesystem, subprocess, host or
+  remote access. Never mutate inputs. Return literal False silently on any
+  defect, missing source, unexpected output, read error or timeout. Keep
+  private evidence at its authoritative source. No values, logs, exceptions,
+  paths, tokens, sample bytes or reader output may escape either interface.
+* A separate trusted local verifier derives `ctx` from authenticated,
+  immutable release, attempt, reservation, witness and custody records.
+  Never deserialize approvals from the runner, user input or an unsigned
+  file. The dictionaries in the fixtures specify the in-memory boundary.
+  Every digest, identity and claimed fact requires verification by the adapter.
+  A reducer alone cannot prove origin, elapsed time, absence or safe recovery.
+* Before reading, require exact S0 attempt 1, execution pin, kit and schedule
+  digests per the build amendment, current boot UUID, absolute canonical
+  approved paths, release and reservation bindings, integer T0, arm within
+  0–600 s, and `armed_at < receipt_mtime < checked_at` in integer epoch
+  seconds. Mtime is supplementary. No receipt means no structural Check.
+  The installer binds the actual output and production root. The tests use
+  an invented filesystem. Never accept a test root as production authority.
+* For each reducer require its exact logical key set in `ctx["sha256"]`.
+  `read(key) -> bytes` returns only the authorized record for that key.
+  Derive keys from the fixed roster. Check every digest before parsing.
+  The adapter bounds sizes, opens private stable single-link files without
+  following aliases, binds device and inode through the last access, and
+  prevents replacement during the pinned read. Refuse missing or surplus
+  records, invalid UTF-8, duplicate JSON keys, nonfinite numbers, malformed
+  JSONL, and wrong types including bool for an integer. Compare nested
+  values by schema and type. A zero exit alone never establishes acceptance.
+
+## Operational decision
+
+Before reading require the complete independent `witness` in the fixture.
+Bind attempt, release, reservation, boot, verified handoff and actual close,
+Mac15,9, macOS 26.7.4 build 25G429, clock and OFF policy, zero kernel word,
+continuous process exclusion, observed clean wrapper and runner exits, no
+service, fence, stopped Spotlight helper, surviving group or power debt, and
+live Automatic 0. Require a verified fresh production idle soak, including
+1,800 s idle, accepted load and settled 1,200 s tail. Validate the opaque
+meter stream and log digests and expected argv independently. Reconnection
+still requires verified storage recovery, both reserved-end clocks and the
+separate local resolution. A safely recovered failure stays a failed attempt.
+
+1. Read only the seven named records from `operational()`. Match the complete
+   `runner_receipt.json` shape, real v1 N1 runner, campaign, twelve ordered
+   legs, zero redos, no brackets, E3 not estimable, exact clean span result
+   and rc 0. Errors can occur after the span result was formed. The CLI
+   serializes deadline as float `T0 + 10970`, work reserve as int 370,
+   stamps as float epoch seconds plus integer monotonic ns. Require ordered
+   clocks through close. The actual runner's `span_plan.json` starts from
+   its own receipt start. Match the exact schedule, both budgets, all caps,
+   blackout and fit. Its work deadline is that start plus 9,510 s.
+2. Require the 44 ordered steps and 88 paired `chain-stages.jsonl` entries
+   in the fixture. Require adjacent start and end with same start, kind and
+   cap. Receipt start precedes journal start, then receipt end, journal end
+   and next receipt start, allowing equal timestamps from clock resolution.
+   Every step rc and journal end rc is integer zero. Journal start rc and
+   end time are null. No unexplained waits, omissions, duplicates or overlap.
+   Check both frozen passes, night agents, AC, Automatic, display sleep
+   success despite the nonfatal path, full 300 s dwell and subsequent
+   admitted, enforced, override-free B5 environment before soak. Authenticate
+   the compact no-newline preflight, six findings, snapshot and policy.
+   Match the absolute fresh soak reference. The soak stage cap is 1,950.0 s.
+3. Each ordered leg has one complete attempt in its own runtime directory,
+   no contamination or redo, positive consistent slot at most 530 s and
+   matching admitted summary. The N1 step result contains only leg_status.
+   Require the exact successful Automatic restore command, exit and readback
+   with null marker, no foreign marker and no skipped power read.
+4. Match all feed files and stop records against the steps. Require 15
+   timestamp-bound PASS entries in `volume_censuses.jsonl`, each r1-smoke,
+   at start, before soak, before each leg and after stop at close. Require
+   classified internal or pseudo mounts only and no reasons. Require an
+   ordered `censuses.jsonl` with the pinned pgrep, no-match exit 1, blank
+   stdout and null refusal. Its cooperative polling cannot establish full
+   process exclusion. Match `meter_supervision.jsonl` to one healthy start
+   and stop, no unexplained gap, crash or restart, reaping and empty group
+   evidence. Require positive integer polls, positive finite elapsed time,
+   zero bad polls and USB errors, and literal present and proven stopped.
+   No raw stream, power samples, sensor series or private log reads.
+
+## Structural decision
+
+Before any read require the authentic `clearance` binding the same receipt
+digest, attempt, release, reservation, boot, output, kit path and production
+root. Require terminal success, complete custody, storage acceptance,
+restoration, reserved end and local clearance. Require current free bytes
+on that root of at least 25,000,000,000. A failed or missing gate permits
+zero reads and zero calls to the pinned reader.
+
+1. Read exactly the sealed receipt, `n1_rows.jsonl`, `n1-smoke-checks.json`,
+   twelve runtime row copies, twelve timing sidecars and twelve restricted
+   clock views. The logical `clock/Lnnn.json` view is derived privately
+   from that canonical bundle's sealed metadata. Expose only anchor status
+   and optional clock_step_suspect. The latter is normally absent. Require
+   bounded status and no suspect clock. Never open other bundle members.
+2. Validate the header first, both distinct builds, clean uncounted S0,
+   null exclusion and unwired null bracket. Require twelve exact scheduled
+   rows in order, matching runtime copies and canonical relative paths,
+   unique IDs, position, model, workload, arm, phase, gap and configuration.
+   Require completion, 512 tokens and identical token hashes per cell.
+   No Part 1 exclusions. Preserve null quiet_cpu_ok and battery_assist as
+   unobserved. Preserve and cross-check phase fallback with its method.
+3. Require four literal true aggregate flags. Match all twelve ordered
+   summaries to their rows, sidecars and receipt slots before indexing.
+   Recheck positive slots, first cooldown exemption and later recovery,
+   at least three whole quiet records, 0–5 ms phase lateness, valid start
+   support and two realized fractions per cell and arm with circular
+   distance at least 0.25. Require native null ordering. For synchronized
+   arms recompute ordered host stamps from monotonic_after_s rounded to
+   ns, no early decode, and for sync1000 a gap of 995–1,005 ms inclusive.
+   Preserve the final 20 ms preparation allowance. Device start is unknown.
+4. `smoke(argv)` receives the exact tuple of three flag and path pairs
+   in `Probe.check`. The trusted adapter runs the unchanged pinned
+   `joulewise.n1_edge_analysis` smoke mode in the approved venv against
+   the same immutable input, verified kit and actual internal production
+   root. Require full pinned row preflight and all nine predicates through
+   that entry. Only the tuple `(0, b"", b"")` with integer rc succeeds.
+   Never use synthetic checks, collection or publication modes.
+
+Run `python3 -B -m unittest discover -s tests/contracts/physical_followups`
+for these contracts. Add independent adapter and cold review
+before any release. The fixture models supplied evidence. It cannot qualify
+the host, launch handoff, exclusion, clock, physical storage or recovery.
