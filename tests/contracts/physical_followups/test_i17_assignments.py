@@ -1,0 +1,197 @@
+"""I17 offline contracts. All inputs reconstructed from public design sources."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from joulewise.adapters.powermetrics import PowermetricsTelemetryAdapter
+from joulewise.schemas import BenchmarkConfig
+from scripts import run_campaign
+
+
+ROOT = Path(__file__).resolve().parents[3]
+PLAN = "idle-plan.json"
+POLICY = "configs/campaign_policies/quiet_mac_p2_b5.json"
+DESIGN = ("DL CL BS AS", "AS BL CS DL", "BL DS AL CS", "CL AL DS BS")
+WORKLOAD = {
+    "A": "qwen3-1p7b/P2048", "B": "qwen3-1p7b/D42",
+    "C": "qwen3-8b/P2048", "D": "qwen3-8b/D42",
+}
+
+
+def encode(document):
+    return (json.dumps(document, sort_keys=True, indent=2) + "\n").encode()
+
+
+def digest(raw):
+    return sha256(raw).hexdigest()
+
+
+def design_files():
+    files = {POLICY: (ROOT / POLICY).read_bytes()}
+    assignments = []
+    for session, order in enumerate(DESIGN, 1):
+        group = []
+        folder = f"idle/s{session}"
+        for block, (letter, arm) in enumerate(order.split(), 1):
+            key = WORKLOAD[letter]
+            template = key.lower().replace("/", "-") + ".json"
+            raw = (ROOT / "configs/campaigns/n1_edge_v1" / template).read_bytes()
+            counts = (576, 288, 288, 576) if arm == "L" else (288, 576, 576, 288)
+            for position, count in enumerate(counts, 1):
+                name = f"idle1217-s{session}-b{block}-p{position}"
+                cfg = json.loads(raw)
+                cfg["run_id"] = name
+                cfg["sampling"]["idle_seconds"] = count / 10
+                cfg["run_metadata"]["tags"] = [
+                    "idle-followup-v1", "exploratory", f"session-{session}",
+                    f"block-{block}", f"position-{position}",
+                ]
+                filename = name + ".json"
+                body = files[f"{folder}/{filename}"] = encode(cfg)
+                row = dict(
+                    index=len(group) + 1, run_id=name, config=filename,
+                    config_sha256=digest(body), block_index=block,
+                    position_in_block=position, workload=key, records=count,
+                )
+                group.append(row)
+                assignments.append(dict(session=session, **row))
+        files[f"{folder}/order_manifest.json"] = encode(dict(
+            schema_version="joulewise.order_manifest.v1", draft_status="offline_only",
+            manifest_id=f"idle1217-s{session}", planned_n_bundles=16, executed_order=group,
+        ))
+    files[PLAN] = encode(dict(
+        staged_only=True, seed="jw-idle-followup/2026-12-17/v1",
+        policy=dict(path=POLICY, sha256=digest(files[POLICY])), assignments=assignments,
+    ))
+    return files
+
+
+def check_packet(files):
+    from joulewise.i17_assignments import verify_packet
+
+    return verify_packet(files)
+
+
+class PacketTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = design_files()
+
+    def reject(self, packet):
+        with self.assertRaises(ValueError) as caught:
+            check_packet(packet)
+        self.assertEqual(caught.exception.args, ("i17_packet",))
+        self.assertIsNone(caught.exception.__context__)
+
+    def test_reconstruct_authority(self):
+        self.assertEqual(len(self.files), 70)
+        self.assertEqual(digest(self.files[PLAN]),
+                         "edfca7f30973b213d7a762f2a0f234b4833a3396d7883b4efd84cdac96d67696")
+        self.assertEqual(digest(self.files[POLICY]),
+                         "ba0f7b7f1538fe87f6281362efbba4b05f7dff74b4bfd78e84c98b9e8859bc60")
+        policy = json.loads(self.files[POLICY])
+        self.assertEqual(policy["post_window_sampling_dwell_s"], 1.0)
+        self.assertEqual(policy["idle_admission"],
+                         dict(enabled=True, on_fail="abort", retry_attempts=1))
+
+    def test_all_rows_immutable_and_match_runner(self):
+        packet = dict(reversed(self.files.items()))
+        items = check_packet(packet)
+        self.assertEqual(packet, self.files)
+        packet.clear()
+        self.assertIs(type(items), tuple)
+        self.assertEqual(len(items), 64)
+        self.assertEqual(len({item[6] for item in items}), 64)
+        for session in range(1, 5):
+            folder = f"idle/s{session}"
+            with tempfile.TemporaryDirectory() as tmp:
+                for key, body in self.files.items():
+                    if key.startswith(folder + "/"):
+                        (Path(tmp) / Path(key).name).write_bytes(body)
+                entries, issue = run_campaign.load_order_entries(Path(tmp))
+                self.assertIsNone(issue)
+                paths = sorted(Path(tmp).glob("idle*.json"), reverse=True)
+                ordered = run_campaign.apply_order_manifest(paths, entries)
+                self.assertEqual(len(ordered), 16)
+                for index, (path, entry) in enumerate(zip(ordered, entries, strict=True), 1):
+                    row = items[16 * (session - 1) + index - 1]
+                    self.assertIs(type(row), tuple)
+                    self.assertEqual(tuple(map(type, row)),
+                                     (int, int, int, int, str, int, str, str, str))
+                    self.assertIsNone(entry.role)
+                    self.assertEqual(index, entry.index)
+                    self.assertEqual(path.name, entry.config)
+                    cfg = BenchmarkConfig.from_mapping(json.loads(path.read_bytes()))
+                    self.assertFalse(cfg.config_warnings)
+                    count = PowermetricsTelemetryAdapter(None)._idle_count(cfg)
+                    block = (index - 1) // 4 + 1
+                    pos = (index - 1) % 4 + 1
+                    self.assertEqual((block, pos), (entry.block_index, entry.position_in_block))
+                    cell = DESIGN[session - 1].split()[block - 1]
+                    self.assertEqual(count, 576 if (pos in (1, 4)) == (cell[1] == "L") else 288)
+                    self.assertEqual(row, (
+                        session, index, block, pos, WORKLOAD[cell[0]], count, path.stem,
+                        f"{folder}/{path.name}", digest(path.read_bytes()),
+                    ))
+
+    def test_every_file_required_with_exact_content_and_path(self):
+        for key, raw in self.files.items():
+            missing = self.files.copy()
+            del missing[key]
+            self.reject(missing)
+            self.reject({**missing, "./" + key: raw})
+            self.reject({**self.files, key: raw + b"\n"})
+        self.reject({**self.files, "new": b""})
+        self.reject({**self.files, "idle/s2/../s1/order_manifest.json": b""})
+
+    def test_no_coordinated_substitution(self):
+        plan = json.loads(self.files[PLAN])
+        manifest = "idle/s1/order_manifest.json"
+        order = json.loads(self.files[manifest])
+        key = "idle/s1/" + order["executed_order"][0]["config"]
+        cfg = json.loads(self.files[key])
+        cfg["sampling"]["idle_seconds"] = 28.8
+        raw = encode(cfg)
+        for row in (plan["assignments"][0], order["executed_order"][0]):
+            row.update(records=288, config_sha256=digest(raw))
+        self.reject({**self.files, key: raw, PLAN: encode(plan), manifest: encode(order)})
+
+    def test_offline_order_and_raw_policy(self):
+        key = "idle/s4/order_manifest.json"
+        order = json.loads(self.files[key])
+        for change in (dict(role="primary"), dict(index=True), dict(block_index=1.0)):
+            altered = json.loads(self.files[key])
+            altered["executed_order"][0].update(change)
+            self.reject({**self.files, key: encode(altered)})
+        self.reject({**self.files, key: encode(dict(order, draft_status="live"))})
+        order["executed_order"].reverse()
+        self.reject({**self.files, key: encode(order)})
+        bad = self.files[PLAN].replace(b"{", b'{"staged_only":true,', 1)
+        self.reject({**self.files, PLAN: bad})
+        policy = json.loads(self.files[POLICY])
+        policy["post_window_sampling_dwell_s"] = 30.0
+        self.reject({**self.files, POLICY: encode(policy)})
+
+    def test_exact_builtin_types_and_limits(self):
+        class Foreign(dict):
+            def items(self):
+                raise AssertionError("unexpected mapping call")
+
+        class Key(str):
+            pass
+
+        class Body(bytes):
+            pass
+
+        for obj in [None, [], Foreign(self.files), self.files.items()]:
+            self.reject(obj)
+        for obj in [0, True, b"x" * 32769, b"\xff", bytearray(self.files[PLAN]),
+                    memoryview(self.files[PLAN]), Body(self.files[PLAN]), None]:
+            self.reject({**self.files, PLAN: obj})
+        for key in (Key(PLAN), b"plan", None, "\ud800", "k" * 129):
+            packet = self.files.copy()
+            packet[key] = packet.pop(PLAN)
+            self.reject(packet)
