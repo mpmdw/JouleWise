@@ -6,13 +6,15 @@ Even complete byte agreement confers no custody, pin or issuing authority.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, MappingView, Set
 from contextlib import suppress
 from dataclasses import dataclass
 from hashlib import sha256
+from inspect import getattr_static
 from itertools import combinations
 import json
 from typing import Literal, NoReturn
+from weakref import WeakValueDictionary
 
 from joulewise import (
     calibration_ledger as ledger,
@@ -360,6 +362,15 @@ def _bind_reservation(index, receipts, item, seen):
     return reservation
 
 
+def _final_signature(final) -> bytes:
+    # Only chronology and byte identity. The embedded bound stays blind.
+    return ledger.canonical_json_bytes({
+        field: final[field] for field in
+        ("disposition", "content_id", "artifact_sha256", "capture_wall_time_s")
+        if field in final
+    })
+
+
 def _record_seed_attempts(index, seed_history, receipts, attempt_res_state, attempt_fin_state):
     """Validate identity vectors and record cross-source baselines from the seed."""
     for item in seed_history.attempts:
@@ -376,11 +387,7 @@ def _record_seed_attempts(index, seed_history, receipts, attempt_res_state, atte
             _require(set(artifacts) <= _FILES, "archive_ledger")
             if final["disposition"] != "abandoned":
                 _require(set(artifacts) == _FILES, "archive_ledger")
-            fin_sig = (
-                final["disposition"],
-                final["content_id"],
-                ledger.canonical_json_bytes(artifacts),
-            )
+            fin_sig = _final_signature(final)
             _require(attempt_fin_state.setdefault(aid, fin_sig) == fin_sig, "archive_ledger")
     _require(not index.finals, "archive_ledger")
 
@@ -389,7 +396,7 @@ def _replay(seed, sources, docs, expected, mappings, max_members):
     index = _Index()
     seed_history, anchor, seed_receipts = index.scan(seed, docs[0]["seed"])
     attempt_res_state: dict[str, bytes] = {}
-    attempt_fin_state: dict[str, tuple[str, str | None, bytes]] = {}
+    attempt_fin_state: dict[str, bytes] = {}
     _record_seed_attempts(index, seed_history, seed_receipts, attempt_res_state, attempt_fin_state)
 
     histories, source_accounts, finals = [], [], []
@@ -441,11 +448,7 @@ def _replay(seed, sources, docs, expected, mappings, max_members):
                 else:
                     _require(set(artifacts) == _FILES, "archive_ledger")
                     owed_names = _FILES
-                fin_sig = (
-                    final["disposition"],
-                    final["content_id"],
-                    ledger.canonical_json_bytes(artifacts),
-                )
+                fin_sig = _final_signature(final)
                 _require(attempt_fin_state.setdefault(aid, fin_sig) == fin_sig, "archive_ledger")
                 links = _links(occurrence, item, owed_names)
                 check_item = _obligation(final, owed_names, links, mappings, requested, max_members)
@@ -533,9 +536,15 @@ def _close_quiet(resource) -> None:
 
 def _close_normal(resource) -> None:
     try:
-        close = getattr(resource, "close", None)
-        if callable(close):
-            close()
+        try:
+            close = resource.close
+        except AttributeError:
+            # getattr(..., default) masks a declared descriptor's failure.
+            missing = object()
+            if getattr_static(resource, "close", missing) is missing:
+                return
+            raise
+        close()
     except BaseException:
         raise _Refusal("archive_unavailable") from None
 
@@ -577,7 +586,29 @@ def _transferred_body(event):
     return False, None
 
 
-_BARE_STREAM = (str, bytes, bytearray, memoryview, Mapping)
+_BARE_STREAM = (str, bytes, bytearray, memoryview, Mapping, MappingView, Set)
+
+
+class _Readers:
+    """Remember transfers by identity without invoking reader hash or equality."""
+
+    def __init__(self):
+        self._weak = WeakValueDictionary()
+        self._held = {}
+
+    def claim(self, reader) -> bool:
+        if type(reader) is tuple and not reader:
+            return True
+        key = id(reader)
+        if key in self._weak or key in self._held:
+            return False
+        # IDs can be recycled as soon as the last reference goes away.
+        # Keep only a weak reference to ordinary streaming reader objects.
+        try:
+            self._weak[key] = reader
+        except TypeError:
+            self._held[key] = reader
+        return True
 
 
 def _validate_reader(reader) -> None:
@@ -588,7 +619,7 @@ def _validate_reader(reader) -> None:
     _require(not bare)
 
 
-def _member(size, chunks, remaining, expected, protected_ids):
+def _member(size, chunks, remaining, expected, readers):
     iterator = None
     retired = False
     try:
@@ -599,9 +630,11 @@ def _member(size, chunks, remaining, expected, protected_ids):
             iterator = iter(chunks)
         except BaseException:
             raise _Refusal("archive_unavailable") from None
-        if iterator is not chunks and id(iterator) in protected_ids:
-            iterator = None
-            raise _Refusal("archive_input")
+        if iterator is not chunks:
+            if not readers.claim(iterator):
+                iterator = None
+                raise _Refusal("archive_input")
+            _validate_reader(iterator)
         digest = sha256()
         while True:
             try:
@@ -632,13 +665,10 @@ def _streams(streams, mappings, requested, finals, remaining, retired_routes: se
     _require(streams.keys() == mappings.keys(), "archive_reference")
     # Check identities without hashing readers or looking up a close method
     # before retirement. Reusing an empty tuple still means missing events.
-    protected_ids: set[int] = set()
+    readers = _Readers()
     for events in streams.values():
         _validate_reader(events)
-        if type(events) is tuple and not events:
-            continue
-        _require(id(events) not in protected_ids)
-        protected_ids.add(id(events))
+        _require(readers.claim(events))
     observed = {}
     for route, events in streams.items():
         ended = False
@@ -650,11 +680,11 @@ def _streams(streams, mappings, requested, finals, remaining, retired_routes: se
                 iterator = iter(events)
             except BaseException:
                 raise _Refusal("archive_unavailable") from None
-            if iterator is not events and id(iterator) in protected_ids:
-                # Distinct wrapper yielded an aliased route resource.
-                iterator = None
-                raise _Refusal("archive_input")
-            protected_ids.add(id(iterator))
+            if iterator is not events:
+                if not readers.claim(iterator):
+                    iterator = None
+                    raise _Refusal("archive_input")
+                _validate_reader(iterator)
             while True:
                 try:
                     event = next(iterator)
@@ -666,7 +696,7 @@ def _streams(streams, mappings, requested, finals, remaining, retired_routes: se
                 if has_body:
                     body_retired = False
                     try:
-                        if id(body) in protected_ids:
+                        if not readers.claim(body):
                             body_retired = True
                             raise _Refusal("archive_input")
                         _require(not ended, "archive_unavailable")
@@ -677,7 +707,7 @@ def _streams(streams, mappings, requested, finals, remaining, retired_routes: se
                         _require(key in requested and key not in observed, "archive_reference")
                         body_retired = True
                         observed[key], remaining = _member(
-                            size, chunks, remaining, requested[key][2], protected_ids
+                            size, chunks, remaining, requested[key][2], readers
                         )
                     except BaseException:
                         if not body_retired:
@@ -696,8 +726,6 @@ def _streams(streams, mappings, requested, finals, remaining, retired_routes: se
             route_retired = True
             retired_routes.add(rid)
             _retire_pair(events, iterator, normal=True)
-            if iterator is not events:
-                protected_ids.discard(id(iterator))
         except BaseException:
             if not route_retired:
                 retired_routes.add(rid)
