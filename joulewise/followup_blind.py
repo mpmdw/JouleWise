@@ -502,6 +502,8 @@ def _check_void_and_trigger_stops(
         cap_trig, cap_cells = capture
         if cap_trig == TRIGGER_WALL:
             stops.add("STOP-WALL-CAPTURE")
+            if cap_cells >= CELL_BUDGET_LIMIT:
+                stops.add("STOP-EVIDENCE")
         elif cap_trig == TRIGGER_CELL:
             stops.add("STOP-R9-CELL")
             if cap_cells != CELL_BUDGET_LIMIT:
@@ -516,13 +518,17 @@ def _check_void_and_trigger_stops(
             stops.add("STOP-R9-CELL")
             if rep_cells != CELL_BUDGET_LIMIT:
                 stops.add("STOP-EVIDENCE")
-        if rep_cells > CELL_RATIO_LIMIT:
-            stops.add("STOP-R9-RATIO")
-        if rep_trig == TRIGGER_WALL:
+        elif rep_trig == TRIGGER_WALL:
+            if rep_cells >= CELL_BUDGET_LIMIT:
+                stops.add("STOP-EVIDENCE")
             if capture == CAPTURE_NO_PROJECTION:
                 stops.add("STOP-WALL-REPLAY")
             elif not (type(capture) is tuple and capture[0] == TRIGGER_WALL):
                 stops.add("STOP-EVIDENCE")
+        elif rep_cells > CELL_BUDGET_LIMIT:
+            stops.add("STOP-EVIDENCE")
+        if rep_cells > CELL_RATIO_LIMIT:
+            stops.add("STOP-R9-RATIO")
 
 
 @dataclass(frozen=True)
@@ -561,7 +567,7 @@ def _evaluate_final_row(
     if not _is_pos_u64(sequence):
         _fail_input()
     gap = sequence - (prev_seq + 4)
-    if gap < 0 or gap % 2 != 0:
+    if gap < 0:
         _fail_input()
     if gap > 0:
         stops.add("STOP-EVIDENCE")
@@ -612,34 +618,42 @@ def _evaluate_final_row(
     if recording is None:
         stops.add("STOP-EVIDENCE")
         rec_median: Fraction | None = None
-        if elapsed_ns is not None and len(elapsed_ns) >= 2:
-            rec_median = _exact_median(elapsed_ns[1:])
-            if is_valid and not (CADENCE_MIN_NS <= rec_median <= CADENCE_MAX_NS):
-                stops.add("STOP-CANDIDATE-FRAME")
+        has_missing_median = False
+        valid_proved_failure = False
+        if elapsed_ns is not None:
+            if len(elapsed_ns) < 2:
+                stops.add("STOP-R9-FRAME")
+                has_missing_median = True
+                if is_valid:
+                    valid_proved_failure = True
+            else:
+                rec_median = _exact_median(elapsed_ns[1:])
+                if is_valid and not (CADENCE_MIN_NS <= rec_median <= CADENCE_MAX_NS):
+                    stops.add("STOP-CANDIDATE-FRAME")
+                    valid_proved_failure = True
 
         is_unresolved_anchor = False
-        valid_contradictory_anchor = False
         if anchor is not None:
             anchor_state, anchor_detail = _classify_anchor(anchor)
             is_unresolved_anchor = anchor_state == "unresolved"
             if anchor_state == "inconsistent":
                 stops.add("STOP-CLOCK-EXTREME")
                 if is_valid:
-                    valid_contradictory_anchor = True
+                    valid_proved_failure = True
             elif anchor_state == "unresolved":
                 if anchor_detail not in CLUSTER_ANCHOR_DETAILS:
                     stops.add("STOP-CLOCK-EXTREME")
                 if is_valid:
-                    valid_contradictory_anchor = True
+                    valid_proved_failure = True
 
         if is_valid and (
             replay == REPLAY_ANCHOR_UNRESOLVED
             or (type(capture) is tuple and capture[0] == CAPTURE_ANCHOR_BYPASS)
         ):
-            valid_contradictory_anchor = True
+            valid_proved_failure = True
 
         if is_valid:
-            label = "unresolved" if valid_contradictory_anchor else "candidate"
+            label = "unresolved" if valid_proved_failure else "candidate"
         else:
             label = disposition
         supported = _and_tri(battery_pass, None)
@@ -650,7 +664,7 @@ def _evaluate_final_row(
             supported=supported,
             usable=usable,
             recording_median=rec_median,
-            has_missing_median=False,
+            has_missing_median=has_missing_median,
             has_unknown_recording=True,
             is_unresolved_anchor=is_unresolved_anchor,
             sequence=sequence,
@@ -759,6 +773,11 @@ def _evaluate_evidence_agreement(
     if anchor_state == "inconsistent":
         if capture is None or replay is None:
             stops.add("STOP-EVIDENCE")
+        else:
+            capture_bypass = type(capture) is tuple and capture[0] == CAPTURE_ANCHOR_BYPASS
+            replay_unresolved = replay == REPLAY_ANCHOR_UNRESOLVED
+            if capture_bypass != replay_unresolved:
+                stops.add("STOP-EVIDENCE")
         if type(replay) is dict:
             _evaluate_replay_dict(replay, is_valid=is_valid, stops=stops)
         return None
@@ -806,12 +825,12 @@ def _evaluate_replay_dict(
     fits = replay["fits"]
 
     if trig == TRIGGER_CELL:
-        if fits or all_detected or is_valid:
+        if failed or fits or all_detected or is_valid:
             stops.add("STOP-EVIDENCE")
-        return None if is_valid else False
+        return None if (is_valid or failed) else False
 
     if trig == TRIGGER_WALL:
-        if not failed or fits or all_detected:
+        if not failed or fits or all_detected or is_valid:
             stops.add("STOP-EVIDENCE")
         return None
 
@@ -975,7 +994,7 @@ def _evaluate_window(
     if not _is_pos_u64(opening):
         _fail_input()
     opening_gap = opening - (prior[0] + 2)
-    if opening_gap < 0 or opening_gap % 2 != 0:
+    if opening_gap < 0:
         _fail_input()
     if opening_gap > 0:
         stops.add("STOP-EVIDENCE")
@@ -1101,13 +1120,16 @@ def _evaluate_window(
     # Validate terminal sequence against last operation sequence.
     if state == "finalized":
         assert terminal is not None
-        if terminal[0] != prev_seq:
+        term_gap = terminal[0] - prev_seq
+        if term_gap < 0:
             _fail_input()
+        if term_gap > 0:
+            stops.add("STOP-EVIDENCE")
     elif state == "aborted":
         assert terminal is not None
         min_terminal_seq = prev_seq + (2 if claimed is not None else 0) + 2
         term_gap = terminal[0] - min_terminal_seq
-        if term_gap < 0 or term_gap % 2 != 0:
+        if term_gap < 0:
             _fail_input()
         if term_gap > 0:
             stops.add("STOP-EVIDENCE")

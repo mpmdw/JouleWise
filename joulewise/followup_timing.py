@@ -233,8 +233,11 @@ def _project(seal, days, pacific):
             taken.append(terminal[1])
             prior = terminal
     # A d01 digest that repeats any receipt or another d01 identifies no start.
+    # An exact 2-tuple ending in a well-formed digest claims it even if the sequence is damaged.
     taken += [day["d01"]["pin"][1] for day in days
-              if day is not None and day["d01"] is not None and _pin(day["d01"]["pin"])]
+              if day is not None and day["d01"] is not None
+              and type(day["d01"]["pin"]) is tuple and len(day["d01"]["pin"]) == 2
+              and _digest(day["d01"]["pin"][1])]
     return tuple(
         dict(scheduled=entry["scheduled"],
              actual=None if day is None else _actual(day, taken, pacific),
