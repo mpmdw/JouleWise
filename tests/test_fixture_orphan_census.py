@@ -139,7 +139,14 @@ class FixtureOrphanCensusTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["env"]["LC_ALL"], "C")
 
     def test_launch_record_is_informational(self) -> None:
-        storage = mock.Mock(root=Path("/unused-custody"))
+        # Exercise an uninstalled rehearsal. A bare Mock invents a permit
+        # on attribute access, which the launch interlock must refuse.
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.multiple(
+            watchdog, PRODUCTION_CUSTODY=base / "production",
+            CANONICAL_REPO=base / "checkout", INSTALLED_SERVICE=base / "service",
+        ))
+        storage = mock.Mock(root=base / "rehearsal", permit=None)
         child = mock.Mock(pid=300)
         processes = mock.Mock()
         processes.snapshot.return_value = [watchdog.ProcessInfo(300, os.getpid(), "start", "fake")]
