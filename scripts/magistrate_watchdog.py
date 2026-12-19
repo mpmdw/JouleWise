@@ -410,6 +410,14 @@ class Storage:
         _require_service(self)
         return candidate
 
+    def _check_parent_on_miss(self, parent: int, target: Path, depth: int) -> None:
+        # A missing leaf has no descriptor. Verify the last existing directory
+        # before accepting the spelling or creating anything underneath it.
+        actual = self._fd_canonical_path(parent)
+        expected = Path(*target.parts[:depth - 1])
+        if os.fstat(parent).st_uid != os.geteuid() or (actual is not None and actual != str(expected)):
+            raise RuntimeError(f"refusing write outside custody root: {target}")
+
     def _open_dir_nofollow(
         self,
         scope: contextlib.ExitStack,
@@ -436,13 +444,20 @@ class Storage:
             except FileNotFoundError:
                 if create_depth is None or depth <= create_depth:
                     raise
-                _require_service(self)
+                if deployed:
+                    self._check_parent_on_miss(current, target, depth)
+                # A search-only parent works for mkdirat, but cannot be
+                # synchronized. Reopen the same directory through its handle.
+                parent = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=current)
                 try:
-                    os.mkdir(part, 0o700, dir_fd=current)
-                except FileExistsError:
-                    pass
-                if deployed or want_rdonly:
-                    self._fsync_dir_fd(current)
+                    _require_service(self)
+                    try:
+                        os.mkdir(part, 0o700, dir_fd=current)
+                    except FileExistsError:
+                        pass
+                    self._fsync_dir_fd(parent)
+                finally:
+                    os.close(parent)
                 nxt = os.open(part, flags, dir_fd=current)
             scope.callback(os.close, nxt)
             current = nxt
@@ -478,6 +493,8 @@ class Storage:
                 nxt = os.open(part, flags, dir_fd=current)
             except FileNotFoundError:
                 if depth > missing_depth:
+                    if deployed:
+                        self._check_parent_on_miss(current, target, depth)
                     return None
                 raise
             scope.callback(os.close, nxt)
