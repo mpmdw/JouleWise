@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from joulewise import calibration_bracketing as bracket
 from joulewise import powermetrics_fiducial as fiducial
+from joulewise.followup_members import checked_member_tables
 from joulewise.uncertainty_evidence import CLOCK_METHOD_V3
 from scripts.paper_anchor_correction_quantified import _derive_anchors, _rederive_under
 from tests.verify_calibration_acceptance_corpus import EXPECTED_BY_ACCEPTANCE_ID
@@ -72,10 +73,15 @@ def statistics(members: list[dict]) -> dict:
 
 
 def check_members(root: Path, artifact: dict) -> dict:
+    members, _ = checked_member_tables(artifact)
+    try:
+        banked = EXPECTED_BY_ACCEPTANCE_ID[artifact['acceptance_id']]
+    except (KeyError, TypeError):
+        raise ValueError('no banked reconstruction') from None
     rows = []
     report = {'check': 'N-1', 'estimator_code_sha256': bracket._current_estimator_code_sha256(),
-              'cap': fiducial.DETECTION_PROJECTION_CELL_BUDGET, 'members': rows, 'result': 'STOP'}
-    for member in artifact['derivation_corpus']['members']:
+              'cap': fiducial.DETECTION_PROJECTION_CELL_BUDGET, 'members': [], 'result': 'STOP'}
+    for member in members:
         row = {'member_id': member['member_id'], 'stored_b_fiducial_s': member['b_fiducial_s']}
         rows.append(row)
         try:
@@ -94,18 +100,22 @@ def check_members(root: Path, artifact: dict) -> dict:
                              row['replayed_b_fiducial_s'] == member['b_fiducial_s'] else 'DIFF')
         except (OSError, ValueError, KeyError) as exc:
             row.update(result='NOT_EXECUTED', error=str(exc))
-        print(json.dumps(row, sort_keys=True), flush=True)
         if row['result'] != 'EQUAL':
+            if row['result'] == 'NOT_EXECUTED':
+                report['members'] = [{'result': 'NOT_EXECUTED'}]
             return report
     observed = statistics(rows)
-    expected = {k: v for k, v in EXPECTED_BY_ACCEPTANCE_ID[artifact['acceptance_id']].items()
-                if k != 'stored_lexeme_is_member_value'}
-    report['statistics'] = {k: str(v) if isinstance(v, Decimal) else v for k, v in observed.items()}
+    expected = {k: v for k, v in banked.items() if k != 'stored_lexeme_is_member_value'}
     report['statistics_equal'] = observed == expected
     # The preserved decimal derivation and registered operatives are validated
     # independently by the production validator, rather than redefined here.
     report['r7_valid_acceptance_bound'] = bracket._valid_acceptance_bound(artifact)
-    report['result'] = 'PASS' if observed == expected and report['r7_valid_acceptance_bound'] else 'STOP'
+    if report['statistics_equal'] and report['r7_valid_acceptance_bound']:
+        report['statistics'] = {k: str(v) if isinstance(v, Decimal) else v for k, v in observed.items()}
+        report['members'] = rows
+        report['result'] = 'PASS'
+        for row in rows:
+            print(json.dumps(row, sort_keys=True), flush=True)
     return report
 
 

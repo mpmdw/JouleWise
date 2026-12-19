@@ -1,6 +1,27 @@
 # Magistrate relaunch watchdog
 
-`com.joulewise.magistrate` is a user LaunchAgent that evaluates a short Python tick at load and every 300 seconds. A safe tick forks a new session and leaves a resident supervisor running at 10-second resolution. The service never writes a repository tree. Its default mutable root is `~/night-custody/magistrate/`; `MAGISTRATE_WATCHDOG_CUSTODY_ROOT` or `--custody-root` may replace that root for a rehearsal.
+`com.joulewise.magistrate` is a user LaunchAgent that evaluates a short Python tick at load and every 300 seconds. A safe tick forks a new session and leaves a resident supervisor running at 10-second resolution. The service never writes a repository tree. Its default mutable root is `~/night-custody/magistrate/`; `MAGISTRATE_WATCHDOG_CUSTODY_ROOT` or `--custody-root` may replace that root for a rehearsal on a machine without the installed service.
+
+## Before updating an installed copy
+
+The installed tick now requires a positively provisioned
+[service interlock](../design/physical-followups-interlock.md). **Do not
+update a live service checkout until its separately reviewed migration is
+ready.** A pull changes the next tick even without reinstalling the plist.
+The old installation sequence below does not perform that migration.
+Verify the incoming code in a separate tree, preserve the current installation
+and all user work, check for resident or in-flight work, acquire the existing
+service lock and provision exactly once before activation. Require the new
+module as well as the original digest set. Keep the workload checkout frozen.
+
+A reserved tick stays quiet, even across reboot, owner loss or dry run.
+The existing state file can be old throughout that period. Missing or damaged
+custody returns 3 and identifies the service interlock on standard error.
+Neither case permits a remote liveness probe, new session, replacement lock,
+manual deletion, forced release or rollback to a service that ignores the
+reservation. Preserve both files for supervised local reconciliation. Verify
+the terminal receipts, restoration and reserved end independently before
+resuming normal activity. A service permit never authorizes measurement.
 
 For the ALIGN R0 engineering desk, the magistrate can hand off to a one-shot
 LaunchAgent with a bounded [desk fence](R0_HEADLESS_LAUNCH.md). This also
@@ -225,7 +246,7 @@ No status branch, checkout, plan, night result, `courier.sent`, or repository fi
 
 Installation is authorized only after the built-artifact gauntlet and cold gate pass. The acting magistrate emails Ed the install notice, quotes the D-171 authorization and the stop instructions above, then follows this checklist without waiting for a reply. Do not arm any plan during this handoff.
 
-0. Land the watchdog branch on `main` through the normal gate ledger: replay the integration on `int/2026-09-04-watchdog`, open the PR, require CI and the merge gate, and merge only under the lead's authority. Then update the canonical checkout with `git -C /Users/edr/code/JouleWise pull --ff-only`. Before step 1 executes any pinned file, verify SHA-256 byte identity for the eight pinned files against the merge commit on `main` that landed this branch, not against the earlier packet exhibits. Run these exact commands, record both digest/path lines for every file, and stop if any command fails. Do not substitute this development worktree for the canonical checkout.
+0. Land the watchdog branch on `main` through the normal gate ledger: replay the integration on `int/2026-09-04-watchdog`, open the PR, require CI and the merge gate, and merge only under the lead's authority. Then update the canonical checkout with `git -C /Users/edr/code/JouleWise pull --ff-only`. Before step 1 executes any pinned file, verify SHA-256 byte identity for the eight pinned files and the service interlock against the merge commit on `main` that landed this branch, not against the earlier packet exhibits. Run these exact commands, record both digest/path lines for every file, and stop if any command fails. Do not substitute this development worktree for the canonical checkout.
 
    ```zsh
    cd /Users/edr/code/JouleWise
@@ -235,6 +256,7 @@ Installation is authorized only after the built-artifact gauntlet and cold gate 
    test "$(/usr/bin/git show -s --format=%P "$merge_sha" | /usr/bin/awk '{print NF}')" -eq 2 || { echo "STEP0_FAIL HEAD is not a merge commit" >&2; exit 3; }
    pinned_files=(
      scripts/magistrate_watchdog.py
+     scripts/quiet_interlock.py
      scripts/install_magistrate_watchdog.sh
      scripts/launch_align_r0.py
      scripts/run_align_r0_launchagent.sh

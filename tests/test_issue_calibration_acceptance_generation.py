@@ -3153,9 +3153,27 @@ class BatteryFloatRevisionFiveTests(unittest.TestCase):
         self.assertNotIn("battery", printed)
         seam.assert_not_called()
 
-    def test_r11_named_windows_of_two_epochs_refuse_on_both(self) -> None:
-        # §3.12 (xi).
+    def test_named_windows_with_conflicting_build_refuse_before_battery(self) -> None:
+        # Explicit registration pins now cover even the reserved slots.
         fixture = self.two_epochs_fixture()
+        reason = "registration os_build is not the pre-registered '25G83'; the registration is void"
+        with mock.patch.object(issuer.battery_float, "authenticate_committed_verdict",
+                               side_effect=AssertionError("battery gate ran")) as seam:
+            code, output = self.check_main(fixture, "H1", "W1")
+            self.assertEqual(code, 5, output)
+            self.assertIn(f"  blocker: {reason}", output)
+            code, printed, _ = self.prepare(fixture, registration=("H1", "W1"))
+            self.assertEqual((code, printed), (3, f"REFUSED: {reason}\n"))
+            seam.assert_not_called()
+
+    def test_r11_named_windows_of_two_epochs_refuse_on_both(self) -> None:
+        # §3.12 (xi). Keep the build and sampler pins identical so that
+        # the full identity comparison must still detect the disagreement.
+        fixture = self.scenario_fixture("two-epochs-same-build", lambda root: build_derivation_ledger(
+            root, self.values, session_id="H1",
+            session_epoch={**TARGET_EPOCH, "hardware_model": "Mac15,8"},
+            second_session=("W1", self.values), verdict_records=True,
+            preregistration_sha256=self.registration_sha))
         code, output = self.check_main(fixture, "H1", "W1")
         self.assertEqual(code, 5, output)
         self.assertIn("  blocker: registration: rows disagree on the identity epoch", output)

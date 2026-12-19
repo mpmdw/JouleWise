@@ -446,12 +446,18 @@ class IssuerCorpusRootTests(unittest.TestCase):
             members = payload["derivation_corpus"]["members"]
             members[1][field] = members[0][field]
             self.out.write_text(json.dumps(payload), encoding="utf-8")
-            # Isolate list uniqueness from the per-member authentication seam.
-            with mock.patch.object(issuer, "_verify_corpus_member", return_value=True):
+            # Duplicate identities invalidate the entire table before any
+            # file access. A duplicate path still fails both affected rows.
+            with mock.patch.object(issuer, "_verify_corpus_member", return_value=True) as verify:
                 code, report = self.verify(self.parent)
             with self.subTest(field=field):
                 self.assertEqual(code, 3, report)
-                self.assertEqual(report.count(": FAIL"), 2)
+                if field == "member_id":
+                    verify.assert_not_called()
+                    self.assertEqual(report, "REFUSED: artifact unreadable or malformed (ValueError)\n")
+                else:
+                    self.assertEqual(report.count(": FAIL"), 2)
+                    self.assertEqual(verify.call_count, len(members) - 2)
 
 
 if __name__ == "__main__":

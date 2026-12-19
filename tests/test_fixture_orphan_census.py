@@ -139,7 +139,17 @@ class FixtureOrphanCensusTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["env"]["LC_ALL"], "C")
 
     def test_launch_record_is_informational(self) -> None:
-        storage = mock.Mock(root=Path("/unused-custody"))
+        # Exercise an uninstalled rehearsal. A bare Mock invents a permit
+        # on attribute access, which the launch interlock must refuse.
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.multiple(
+            watchdog, PRODUCTION_CUSTODY=base / "production",
+            CANONICAL_REPO=base / "checkout", INSTALLED_SERVICE=base / "service",
+        ))
+        storage = mock.Mock(root=base / "rehearsal", permit=None)
+        # The final pre-spawn check must see this empty rehearsal, even
+        # when the caller's machine has an active desk fence.
+        storage.exists.side_effect = Path.exists
         child = mock.Mock(pid=300)
         processes = mock.Mock()
         processes.snapshot.return_value = [watchdog.ProcessInfo(300, os.getpid(), "start", "fake")]
@@ -161,6 +171,9 @@ class FixtureOrphanCensusTests(unittest.TestCase):
             self.assertEqual(events[-1]["fixture_orphans"]["count"], len(expected))
             self.assertEqual([r["pid"] for r in events[-1]["fixture_orphans"]["rows"]], [r["pid"] for r in expected])
         self.assertEqual(deps.spawn.call_count, 2)
+        self.assertEqual(storage.exists.call_args_list,
+                         [mock.call(storage.root / watchdog.DESK_FENCE_NAME)] * 2)
+        storage.desk_mutex.assert_not_called()
         deps.census.assert_not_called()
         processes.send_signal.assert_not_called()
 
