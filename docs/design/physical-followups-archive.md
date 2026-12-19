@@ -111,3 +111,23 @@ finalization. Exclude actual scalar locators and bound lexemes from the
 build scan. A slot with the same name as either field is still a slot. Scan
 structured metadata in every admitted control, including abandoned intents.
 A build warning withholds eligibility even if file hashes agree.
+
+### Reader and timing details
+
+For the same attempt in several exports, require exactly the same
+`capture_wall_time_s` on each final that exists, including its spelling
+and any absence. This is a chronology check. Never compare or use an
+embedded bound, even to resolve a disagreement. Never rewrite either
+receipt or attempt to choose the correct time.
+
+Reject a mapping returned by an iterable as well as a bare mapping.
+Reject mapping views and sets as readers. Check each acquired iterator
+before reading its first element. A declared close operation that cannot
+be obtained is a cleanup failure even on attribute lookup. If the same
+resource is supplied again, including via a distinct wrapper or on
+another route, refuse without entering or closing it a second time.
+The built-in empty tuple represents no reader state. Retain no list of
+delivered chunks. Use weak references where available to avoid pinning
+a streaming reader after retirement. Readers that cannot be weakly
+referenced may be retained for identity checking until return. Supply
+bounded reader objects that release their buffers on close.

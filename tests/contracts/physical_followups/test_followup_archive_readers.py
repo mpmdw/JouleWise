@@ -309,6 +309,107 @@ class TestArchiveReaderContract(_ReaderTestBase):
         for reader in readers:
             self.assertEqual((reader.iter_calls, reader.close_count), (0, 1))
 
+    def test_declared_close_is_not_optional_on_lookup_error(self):
+        class Reader(_TrackingClosableIterator):
+            lookups = 0
+
+            @property
+            def close(self):
+                self.lookups += 1
+                raise AttributeError("private-close")
+
+        for role in ("route", "body"):
+            with self.subTest(role=role):
+                reader = Reader(self.packed_events if role == "route" else [self.sample_raw])
+                route = reader if role == "route" else [
+                    (*self.packed_events[0][:3], reader), *self.packed_events[1:],
+                ]
+                other = _TrackingClosableIterator(self.loose_events)
+                self._refuse_quiet("archive_unavailable", streams={self.packed: route, self.loose: other})
+                self.assertEqual(reader.lookups, 1)
+                self.assertEqual((other.iter_calls, other.close_count), (0, 1))
+
+    def test_distinct_iterators_are_validated_before_the_first_element(self):
+        class Keys(_TrackingClosableIterator, Mapping):
+            def __len__(self):
+                return len(self._items)
+
+            def __getitem__(self, key):
+                return None
+
+        class Source(_TrackingClosableIterator):
+            def __iter__(self):
+                return inner
+
+        for role in ("route", "body"):
+            with self.subTest(role=role):
+                inner = Keys(self.packed_events if role == "route" else [self.sample_raw])
+                outer = Source([])
+                route = outer if role == "route" else [
+                    (*self.packed_events[0][:3], outer), *self.packed_events[1:],
+                ]
+                self._refuse_quiet("archive_input", streams={self.packed: route, self.loose: self.loose_events})
+                self.assertEqual((inner.next_calls, inner.close_count, outer.close_count), (0, 1, 1))
+
+    def test_reject_views_and_unordered_readers(self):
+        for route in (dict.fromkeys(self.packed_events).keys(),
+                      dict(enumerate(self.packed_events)).values()):
+            with self.subTest(kind=type(route).__name__):
+                self._refuse_quiet("archive_input", streams={self.packed: route, self.loose: self.loose_events})
+        route = [(*self.packed_events[0][:3], {self.sample_raw}), *self.packed_events[1:]]
+        self._refuse_quiet("archive_input", streams={self.packed: route, self.loose: self.loose_events})
+
+    def test_retired_identities_cannot_be_transferred_again(self):
+        class Wrapper(_TrackingClosableIterator):
+            def __iter__(self):
+                return held
+
+        for variant in ("body", "acquired-body", "route", "route-as-body", "bad-path"):
+            with self.subTest(variant=variant):
+                route_first = variant.startswith("route")
+                held = _TrackingClosableIterator(self.packed_events if route_first else [self.sample_raw])
+                first, second = Wrapper([]), Wrapper([])
+                packed, loose = list(self.packed_events), list(self.loose_events)
+                if route_first:
+                    packed = first
+                    if variant == "route":
+                        loose = second
+                    else:
+                        loose[0] = (*loose[0][:3], held)
+                else:
+                    # Equivalent payloads via independent routes are fine. A
+                    # second use of the same reader has no independent EOF.
+                    packed[0] = (*packed[0][:3], first if variant == "acquired-body" else held)
+                    i = next(i for i, event in enumerate(loose) if event[1] == "left/raw/powermetrics.plist")
+                    self.assertEqual(b"".join(loose[i][3]), self.sample_raw)
+                    loose[i] = (*loose[i][:3], second if variant == "acquired-body" else held)
+                    if variant == "bad-path":
+                        loose[i] = ("member", "../bad", self.sample_size, held)
+                self._refuse_quiet("archive_input", streams={self.packed: packed, self.loose: loose})
+                self.assertEqual(held.close_count, 1)
+                if variant in ("route", "acquired-body"):
+                    self.assertEqual((first.close_count, second.close_count), (1, 1))
+
+    def test_body_identity_checks_allow_retired_objects_to_expire(self):
+        import weakref
+
+        seen = []
+
+        def fresh():
+            for event in self.loose_events:
+                if event[0] == "end":
+                    yield event
+                    continue
+                body = _TrackingClosableIterator(event[3])
+                seen.append(weakref.ref(body))
+                yield (*event[:3], body)
+                if len(seen) == 12:
+                    gc.collect()
+                    self.assertIsNone(seen[0]())
+
+        result = verify_references(**self._inputs(streams={self.packed: self.packed_events, self.loose: fresh()}))
+        self.assertEqual(result.members, 1035)
+
     def test_first_close_lookup_fault_is_terminal(self):
         class Reader(_TrackingClosableIterator):
             lookups = 0

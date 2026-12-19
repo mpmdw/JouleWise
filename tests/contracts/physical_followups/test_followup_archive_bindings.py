@@ -95,6 +95,27 @@ class ReservationBindings(unittest.TestCase):
                     packet.replace_export(0)
                     self.check_build(packet, 0, True)
 
+    def test_cross_source_capture_time_must_agree_without_comparing_bounds(self):
+        for changed in (False, True):
+            with self.subTest(changed=changed):
+                packet = deepcopy(self.base)
+                other = arc.capture(packet.rows[1], "left", "copy")
+                final = other[-1]
+                final["exact_bound_lexeme_s"] = "uninterpreted"
+                if changed:
+                    final["capture_wall_time_s"] = "999"
+                final["receipt_digest"] = ledger._receipt_digest(final)
+                packet.rows[1] = other
+                packet.replace_export(1)
+                packet.docs[1]["attempts"].append(
+                    dict(at=405, slot=None, claim=None, final=406,
+                         links=dict.fromkeys(arc.NAMES, packet.loose))
+                )
+                if changed:
+                    self.refuse_before_read(packet)
+                else:
+                    self.assertEqual(verify_references(**packet.inputs()).authority, "unresolved")
+
     def test_import_inputs_agree_even_at_unrelated_receipt_positions(self):
         for field in (None, "disposition_table", "custody_manifest"):
             with self.subTest(changed=field):
