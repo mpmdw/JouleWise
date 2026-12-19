@@ -386,6 +386,7 @@
     "tests.contracts.physical_followups.test_calibration_custody": 7.21,
     "tests.contracts.physical_followups.test_followup_archive": 12.86,
     "tests.contracts.physical_followups.test_followup_archive_extra": 3.567,
+    "tests.contracts.physical_followups.test_followup_archive_v2": 9.757,
     "tests.contracts.physical_followups.test_followup_lineage": 0.485,
     "tests.contracts.physical_followups.test_followup_lineage_complete": 0.437,
     "tests.contracts.physical_followups.test_interlock": 0.489,
