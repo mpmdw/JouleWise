@@ -41,7 +41,8 @@ class Inputs:
         self.expected = {p: r.sha(b) for p, b in self.files.items()}
         self.origin, self.limit = ORIGIN, LIMIT
         self.now, self.stop = begin.copy(), False
-        self.result = self.source.refs.copy()
+        # Raw transport returns strictly the three-key map; Control binds completed.
+        self.result = {k: self.source.refs[k] for k in ("rc", "out", "err")}
         self.requests = []
         self.actions = []
         self.during = lambda: None
@@ -60,8 +61,8 @@ class Inputs:
     def cancelled(self):
         return self.stop
 
-    def discover(self, argv, *, cwd, env, deadline_ns, cancelled):
-        self.requests.append((argv, cwd, env, deadline_ns, cancelled))
+    def discover(self, argv, *, cwd, env, deadline_ns, cancelled, wall_deadline_ns=None):
+        self.requests.append((argv, cwd, env, deadline_ns, wall_deadline_ns, cancelled))
         self.actions.append("remote")
         self.now = [t + f.NS for t in self.now]
         self.during()
@@ -124,9 +125,13 @@ class Control(unittest.TestCase):
     def test_exact_request_and_existing_seal(self):
         io = Inputs()
         result = self.join(io)
+        self.assertIsNotNone(result)
         self.assertEqual(result.evidence_sha256, r.sha(io.source.envelope()))
         self.assertEqual(io.source.events, ["local", "seal"])
-        self.assertEqual(io.requests, [(ARGV, "/", ENV, io.source.begin[1] + LIMIT, io.cancelled)])
+        self.assertEqual(
+            io.requests,
+            [(ARGV, "/", ENV, io.source.begin[1] + LIMIT, io.source.begin[0] + LIMIT, io.cancelled)],
+        )
         self.assertEqual(io.actions.count("lead"), 1)
         self.assertEqual(io.actions[-1], "read")
         self.assertGreaterEqual(io.actions[:io.actions.index("remote")].count("read"), 2)
@@ -250,8 +255,9 @@ class Control(unittest.TestCase):
         reader = self.reader(io)
         reader.approved()
         io.now = [t + f.NS for t in io.now]
-        self.assertEqual(reader.remote(), io.result)
+        self.assertEqual(reader.remote(), dict(io.result, completed=io.now.copy()))
         self.assertEqual(io.requests[0][3], start[1] + last - start[0])
+        self.assertEqual(io.requests[0][4], last)
         for index in (0, 1):
             for delta in (-1, LIMIT):
                 io = Inputs()
@@ -299,7 +305,12 @@ class Control(unittest.TestCase):
         io = Inputs()
         reader = self.reader(io)
         self.assertEqual(reader.approved(), io.source.approval)
-        self.assertEqual(reader.remote(), io.result)
+        got = reader.remote()
+        expected_completed = io.now.copy()
+        self.assertEqual(got, dict(io.result, completed=expected_completed))
+        io.now[0] += 99
+        io.now[1] += 99
+        self.assertEqual(got["completed"], expected_completed)
         self.refused(reader.remote)
         self.refused(reader.approved)
         self.assertEqual(len(io.requests), 1)
@@ -353,3 +364,301 @@ class Control(unittest.TestCase):
             io.read = changed
             self.refused(reader.remote)
             self.assertEqual(len(io.requests), 1)
+
+    def test_h1_deadline_enforced_after_cancellation_on_both_clocks_and_at_entry(self):
+        # Pre-discovery and post-discovery cancellation checks advancing wall, mono, or both to exact limit.
+        for phase in ("pre", "post"):
+            for clocks in ((0,), (1,), (0, 1)):
+                with self.subTest(phase=phase, clocks=clocks):
+                    io = Inputs()
+                    io.limit = 2 * f.NS
+                    begin = io.now.copy()
+                    reader = self.reader(io)
+                    reader.approved()
+                    target_reads = 2 if phase == "pre" else 3
+                    fired = False
+
+                    def slow_cancel():
+                        nonlocal fired
+                        if not fired and io.actions.count("read") == target_reads:
+                            fired = True
+                            for idx in clocks:
+                                io.now[idx] = begin[idx] + io.limit
+                        return False
+
+                    io.cancelled = slow_cancel
+                    self.refused(reader.remote)
+                    self.refused(reader.remote)
+                    self.assertTrue(fired)
+                    self.assertEqual(len(io.requests), 0 if phase == "pre" else 1)
+
+        # Time spent inside approved() (e.g., lead/read/cancelled) reaching exact limit on either clock refuses.
+        for idx in (0, 1):
+            with self.subTest(approved_clock=idx):
+                io = Inputs()
+                io.limit = 2 * f.NS
+                orig_read = io.read
+
+                def slow_read():
+                    io.now[idx] += io.limit
+                    return orig_read()
+
+                io.read = slow_read
+                reader = self.reader(io)
+                self.refused(reader.approved)
+                self.refused(reader.remote)
+                self.assertEqual(io.requests, [])
+
+        # Transport receives both exact int deadlines and refuses on wall-only expiry at entry.
+        with self.subTest(transport="wall_deadline_at_entry"):
+            io = Inputs()
+            io.limit = 2 * f.NS
+            begin = io.now.copy()
+            seen = []
+            contacted = []
+
+            def strict_transport(argv, *, cwd, env, deadline_ns, cancelled, wall_deadline_ns=None):
+                seen.append((deadline_ns, wall_deadline_ns))
+                # Simulate wall expiry right at transport entry while monotonic is still below deadline_ns.
+                io.now[0] = begin[0] + io.limit
+                if (type(wall_deadline_ns) is int and io.now[0] >= wall_deadline_ns) or io.now[1] >= deadline_ns:
+                    raise TimeoutError("deadline reached at transport entry")
+                contacted.append(argv)
+                return io.result
+
+            io.discover = strict_transport
+            reader = self.reader(io)
+            reader.approved()
+            self.refused(reader.remote)
+            self.refused(reader.remote)
+            self.assertEqual(seen, [(begin[1] + io.limit, begin[0] + io.limit)])
+            self.assertEqual(contacted, [])
+
+    def test_h2_aliased_inventory_reviews_manifest_env_and_reentry_across_callbacks(self):
+        # Clearing read #3 files or reviews inside final stamp() must refuse (no seal).
+        for group in ("files", "reviews"):
+            with self.subTest(phase="post_read3_stamp", group=group):
+                io = Inputs()
+                seen = []
+                orig_read = io.read
+                orig_stamp = io.stamp
+
+                def tracked_read():
+                    batch = orig_read()
+                    seen.append(batch[4] if group == "files" else batch[3])
+                    return batch
+
+                def mutating_stamp():
+                    if io.actions.count("read") == 3:
+                        seen[-1].clear()
+                    return orig_stamp()
+
+                io.read = tracked_read
+                io.stamp = mutating_stamp
+                reader = self.reader(io)
+                reader.approved()
+                self.refused(reader.remote)
+                self.assertEqual(len(io.requests), 1)
+                self.assertEqual(io.actions.count("read"), 3)
+
+        # Clearing read #2 files or reviews inside pre-discovery stamp() must refuse BEFORE discover().
+        for group in ("files", "reviews"):
+            with self.subTest(phase="pre_read2_stamp", group=group):
+                io = Inputs()
+                seen = []
+                orig_read = io.read
+                orig_stamp = io.stamp
+
+                def tracked_read():
+                    batch = orig_read()
+                    seen.append(batch[4] if group == "files" else batch[3])
+                    return batch
+
+                def mutating_stamp():
+                    if io.actions.count("read") == 2 and not io.requests:
+                        seen[-1].clear()
+                    return orig_stamp()
+
+                io.read = tracked_read
+                io.stamp = mutating_stamp
+                reader = self.reader(io)
+                reader.approved()
+                self.refused(reader.remote)
+                self.assertEqual(io.requests, [])
+
+        # Distinct dict returned on read #1 mutated during final stamp() must also refuse.
+        for group in ("files", "reviews"):
+            with self.subTest(phase="earlier_read1_mutated_at_end", group=group):
+                io = Inputs()
+                first_maps = []
+                orig_stamp = io.stamp
+
+                def fresh_read():
+                    io.actions.append("read")
+                    revs = dict(io.reviews)
+                    files = dict(io.files)
+                    if not first_maps:
+                        first_maps.append(files if group == "files" else revs)
+                    return io.state, io.current, io.document, revs, files
+
+                def mutating_stamp():
+                    if io.actions.count("read") == 3:
+                        first_maps[0].clear()
+                    return orig_stamp()
+
+                io.read = fresh_read
+                io.stamp = mutating_stamp
+                reader = self.reader(io)
+                reader.approved()
+                self.refused(reader.remote)
+                self.assertEqual(len(io.requests), 1)
+
+        # Mutating transport env, manifest, or raw refs during post-discovery readback/final stamp must refuse.
+        for target in ("env", "manifest", "refs"):
+            with self.subTest(post_discovery_drift=target):
+                io = Inputs()
+                captured_env = []
+                orig_discover = io.discover
+                orig_stamp = io.stamp
+
+                def capture_discover(argv, *, cwd, env, deadline_ns, cancelled, wall_deadline_ns=None):
+                    captured_env.append(env)
+                    return orig_discover(argv, cwd=cwd, env=env, deadline_ns=deadline_ns,
+                                         cancelled=cancelled, wall_deadline_ns=wall_deadline_ns)
+
+                def mutating_stamp():
+                    if io.actions.count("read") == 3:
+                        if target == "env":
+                            captured_env[0]["GIT_DIR"] = "/tmp"
+                        elif target == "manifest":
+                            io.expected.clear()
+                        else:
+                            io.result["err"] = b"late drift"
+                    return orig_stamp()
+
+                io.discover = capture_discover
+                io.stamp = mutating_stamp
+                reader = self.reader(io)
+                reader.approved()
+                self.refused(reader.remote)
+                self.assertEqual(len(io.requests), 1)
+
+        # Swallowed reentry from stamp, lead, read, and cancelled poisons outer call without contacting origin.
+        for hook in ("stamp", "lead", "read", "cancelled"):
+            with self.subTest(reentry_hook=hook):
+                io = Inputs()
+                reader = self.reader(io)
+                original = getattr(io, hook)
+                entered = False
+
+                def reenter():
+                    nonlocal entered
+                    if not entered:
+                        entered = True
+                        try:
+                            reader.remote()
+                        except ValueError:
+                            pass
+                    return original()
+
+                setattr(io, hook, reenter)
+                self.refused(reader.approved)
+                self.assertTrue(entered)
+                self.assertEqual(io.requests, [])
+
+        # Swallowed reentry during post-discovery final stamp poisons remote() even after clean discovery.
+        with self.subTest(reentry_hook="final_stamp"):
+            io = Inputs()
+            reader = self.reader(io)
+            reader.approved()
+            orig_stamp = io.stamp
+            entered = False
+
+            def reenter_final():
+                nonlocal entered
+                if not entered and io.actions.count("read") == 3:
+                    entered = True
+                    try:
+                        reader.remote()
+                    except ValueError:
+                        pass
+                return orig_stamp()
+
+            io.stamp = reenter_final
+            self.refused(reader.remote)
+            self.assertTrue(entered)
+            self.assertEqual(len(io.requests), 1)
+
+    def test_h3_remote_binds_exact_completed_pair_and_rejects_transport_timestamp(self):
+        # Raw discovery supplying an extra completed key must be refused.
+        io = Inputs()
+        io.result["completed"] = io.now.copy()
+        reader = self.reader(io)
+        reader.approved()
+        self.refused(reader.remote)
+        self.refused(reader.remote)
+        self.assertEqual(len(io.requests), 1)
+
+        # Direct remote() returns exact 4-key map with fresh list copy decoupled from source stamp and refs.
+        io = Inputs()
+        reader = self.reader(io)
+        reader.approved()
+        got = reader.remote()
+        expected = dict(rc=0, out=io.result["out"], err=b"", completed=io.now.copy())
+        self.assertEqual(got, expected)
+        self.assertIs(type(got), dict)
+        self.assertIs(type(got["completed"]), list)
+        self.assertEqual(got["completed"][1], io.source.live["census_ctx"]["bounds_ns"][0])
+        io.now[0] += 777
+        io.now[1] += 777
+        io.result["out"] = b"mutated"
+        self.assertEqual(got, expected)
+
+    def test_h3_seam_completion_order_against_census_and_final(self):
+        # Seam ordering probes (1 ns overlap, ordinary overlap, post-final mono, post-final wall).
+        for label, delta in (
+            ("1ns_overlap", (f.NS + 1, f.NS + 1)),
+            ("ordinary_overlap", (2 * f.NS, 2 * f.NS)),
+            ("after_final_mono", (6 * f.NS, 6 * f.NS)),
+            ("after_final_wall", (5 * f.NS, f.NS)),
+        ):
+            with self.subTest(case=label):
+                io = Inputs()
+                # Shift remaining delta on top of Inputs.discover's +1s advance.
+                io.during = lambda d=delta: io.now.__setitem__(0, io.now[0] + d[0] - f.NS) or io.now.__setitem__(
+                    1, io.now[1] + d[1] - f.NS
+                )
+                self.assertIsNone(self.join(io))
+                self.assertEqual(len(io.requests), 1)
+                self.assertEqual(io.source.events, [])
+
+    def test_canonical_caseless_nfd_and_suffix_collisions(self):
+        # Positive control: single valid NFC non-ASCII path without alias passes.
+        io = Inputs()
+        nfc = "/Fixture/caf\u00e9"
+        io.files[nfc] = b"nfc ok"
+        io.expected[nfc] = r.sha(b"nfc ok")
+        self.assertIsNotNone(self.reader(io).approved())
+
+        # Case-variant suffix duplicates in another directory must be refused.
+        for alias in ("/Other/scripts/T17_CONTROL.PY", "/Other/Scripts/t17_control.py",
+                      "/Other/scripts/T17_INTAKE.PY", "/Other/GIT-REMOTE-HTTPS"):
+            with self.subTest(suffix_alias=alias):
+                io = Inputs()
+                io.files[alias] = b"other"
+                io.expected[alias] = r.sha(b"other")
+                self.refused(self.reader(io).approved)
+
+        # NFC vs NFD and canonical caseless U+0345 collisions (including enclosing dir) must be refused.
+        for left, right in (
+            ("/Fixture/caf\u00e9", "/Fixture/cafe\u0301"),
+            ("/Inst/\u03ac\u0345", "/Inst/\u03b1\u0345\u0301"),
+            ("/Inst/\u03ac\u0345", "/Inst/\u03b1\u0345\u0301/child"),
+        ):
+            with self.subTest(pair=(left, right)):
+                io = Inputs()
+                io.files[left] = b"left"
+                io.expected[left] = r.sha(b"left")
+                io.files[right] = b"right"
+                io.expected[right] = r.sha(b"right")
+                self.refused(self.reader(io).approved)

@@ -147,7 +147,8 @@ class CpuEdgeCases(unittest.TestCase):
         self.assertIsNone(self.call_pure(ctx, snaps))
 
     def test_signed_wall_steps_and_all_three_clocks_advance(self):
-        # Forward wall step +40 s while monotonic only advances 30 s cannot earn 60 s credit!
+        # Monotonic advancing only 30 s cannot earn 60 s credit, whatever the wall clock shows.
+        # (A wall step alone is not refused here: see CpuV2Freeze and the live D-186 duty.)
         ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
         for snap in snaps[1:]:
             snap["started"][0] += 40 * NS
@@ -307,6 +308,111 @@ class CpuEdgeCases(unittest.TestCase):
             ctx_b, snaps_b = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
             ctx_b["allowed_t0"] = bad_allowed
             self.assertIsNone(self.call_pure(ctx_b, snaps_b))
+
+
+class CpuV2Freeze(unittest.TestCase):
+    """Contract v2 acceptance scenarios (first-boundary offender, global sleep spread)."""
+
+    setUp = CpuEdgeCases.setUp
+    call_pure = CpuEdgeCases.call_pure
+
+    @staticmethod
+    def _hot(snap, pcpu, *, pid=555, birth_us=None, cpu_ns=50 * NS):
+        birth = (base.T0_BASE - 7200) * 10**6 if birth_us is None else birth_us
+        snap["processes"].append(dict(pid=pid, birth_us=birth, ppid=1, uid=0, pcpu=pcpu, cpu_ns=cpu_ns))
+
+    def test_v2_first_boundary_offender_that_departs_vetoes_interval_zero(self):
+        # S_0 is an offender baseline: exact >= 30 or directed ceiling >= 30.0, then absent from S_1.
+        for pcpu in ("95.0", "30", "30.0", "29.999999999999999", "400.0"):
+            with self.subTest(pcpu=pcpu):
+                ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+                self._hot(snaps[0], pcpu)
+                self.assertIsNone(self.call_pure(ctx, snaps))
+        # Strictly below 30 under the directed ceiling is not an offender (documented blind spot).
+        for pcpu in ("29.9", "29.999999999999996", "0.0"):
+            with self.subTest(pcpu=pcpu):
+                ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+                self._hot(snaps[0], pcpu)
+                self.assertIsNotNone(self.call_pure(ctx, snaps))
+
+    def test_v2_first_boundary_offender_replaced_on_the_same_pid_is_a_departure(self):
+        ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+        self._hot(snaps[0], "95.0")
+        reborn = snaps[0]["finished"][0] // US + 7
+        for snap in snaps[1:]:
+            self._hot(snap, "0.0", birth_us=reborn, cpu_ns=1_000_000)
+        self.assertIsNone(self.call_pure(ctx, snaps))
+        # Control: the same replacement without a hot first boundary is an ordinary reuse.
+        ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+        self._hot(snaps[0], "1.0")
+        for snap in snaps[1:]:
+            self._hot(snap, "0.0", birth_us=reborn, cpu_ns=1_000_000)
+        self.assertIsNotNone(self.call_pure(ctx, snaps))
+
+    def test_v2_later_genuine_triple_qualifies_after_first_boundary_veto(self):
+        ctx, snaps = base.make_sequence([3 * NS] * 4)
+        self._hot(snaps[0], "95.0")
+        res = self.call_pure(ctx, snaps)
+        self.assertIsNotNone(res)
+        self.assertEqual([i["qualifies"] for i in res["intervals"]], [False, True, True, True])
+        self.assertEqual(res["qualifying_indices"], [1, 2, 3])
+        # The veto keeps the maximum observed at S_1; the departed S_0 figure is never substituted.
+        self.assertEqual(res["intervals"][0]["top_foreign_pct"], base.ceil_float(Fraction(100 * (3 * NS + base.QUANTUM_NS), 60 * NS)))
+        self.assertEqual([c["start"] for c in res["census"]], [i["start"] for i in res["intervals"][1:]])
+        # The seed vetoes interval 0 only. It is not carried into interval 1.
+        ctx, snaps = base.make_sequence([3 * NS] * 5)
+        self._hot(snaps[0], "95.0")
+        res = self.call_pure(ctx, snaps)
+        self.assertEqual([i["qualifies"] for i in res["intervals"]], [False, True, True, True, True])
+        self.assertEqual(res["qualifying_indices"], [2, 3, 4])
+
+    def test_v2_surviving_first_boundary_row_keeps_endpoint_semantics(self):
+        # A hot S_0 row that is still present at S_1 is judged only by S_1's endpoint and delta.
+        ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+        for i, snap in enumerate(snaps):
+            self._hot(snap, "95.0" if i == 0 else "0.0", cpu_ns=50 * NS + i * NS)
+        res = self.call_pure(ctx, snaps)
+        self.assertIsNotNone(res)
+        self.assertEqual([i["qualifies"] for i in res["intervals"]], [True, True, True])
+        # Survives S_1 quietly, then departs before S_2: never an interval offender, so no veto.
+        ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+        self._hot(snaps[0], "95.0")
+        self._hot(snaps[1], "0.0", cpu_ns=50 * NS)
+        self.assertIsNotNone(self.call_pure(ctx, snaps))
+        # Survives into S_1 still hot: ordinary endpoint failure of interval 0 (trailing => refuse).
+        ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+        for i, snap in enumerate(snaps):
+            self._hot(snap, "95.0" if i <= 1 else "0.0", cpu_ns=50 * NS)
+        self.assertIsNone(self.call_pure(ctx, snaps))
+
+    def test_v2_global_raw_minus_monotonic_spread_over_every_supplied_edge(self):
+        cap = 100_000_000
+        # Any two edges, including both edges of one snapshot and boundaries outside the census.
+        for n, lo, hi in ((3, (0, "started"), (0, "finished")), (3, (0, "started"), (3, "finished")),
+                          (3, (1, "finished"), (2, "started")), (5, (0, "started"), (5, "finished")),
+                          (5, (0, "finished"), (1, "started")), (5, (1, "started"), (4, "finished"))):
+            for extra, ok in ((0, True), (1, False)):
+                with self.subTest(n=n, lo=lo, hi=hi, extra=extra):
+                    ctx, snaps = base.make_sequence([3 * NS] * n, duration_ns=2 * cap)
+                    snaps[lo[0]][lo[1]][2] -= cap // 2
+                    snaps[hi[0]][hi[1]][2] += cap // 2 + extra
+                    self.assertIs(self.call_pure(ctx, snaps) is not None, ok)
+
+    def test_v2_no_wall_to_monotonic_skew_threshold_in_the_projection(self):
+        # Ruling: no new threshold here. A supplied wall step with full monotonic spans still
+        # projects; the live adapter and D-186 own wall continuity. A clean result excuses nothing.
+        ctx, snaps = base.make_sequence([3 * NS, 3 * NS, 3 * NS])
+        step = 200 * NS
+        for snap in snaps[:2]:
+            snap["started"][0] -= step
+            snap["finished"][0] -= step
+        for key in ("preflight_begin", "preflight_done", "network_off_ns"):
+            ctx[key][0] -= step
+        res = self.call_pure(ctx, snaps)
+        self.assertIsNotNone(res)
+        self.assertEqual(res["t0"], base.T0_BASE)
+        self.assertEqual(res["census"][1]["end"][0] - res["census"][1]["start"][0],
+                         step + 60 * NS + 20_000_000)
 
 
 if __name__ == "__main__":
