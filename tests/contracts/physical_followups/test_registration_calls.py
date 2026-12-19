@@ -117,3 +117,18 @@ class DirectCalls(unittest.TestCase):
         fewer = replace(state, observations=state.observations[:-1])
         self.assertFalse(guard._same_attempts(fewer, partial, shorter))
         self.assertFalse(guard._same_attempts(fewer, session, verdict))
+
+    def test_membership_does_not_compare_bound_values(self):
+        class Blinded(str):
+            def __eq__(self, other):
+                raise AssertionError("comparison of a blind value")
+
+        root, state = self.ledger()
+        session = state.bracket_session_by_id[SESSION]
+        verdict = guard.authenticate_harvest(root, snapshot=state, session_id=SESSION,
+                                             preregistration_sha256=LEGACY_DIGEST)
+        views = tuple(replace(row, exact_bound_lexeme_s=Blinded("unavailable"))
+                      for row in state.observations)
+        self.assertTrue(guard._same_attempts(replace(state, observations=views), session, verdict))
+        duplicate = replace(state, observations=views + views)
+        self.assertFalse(guard._same_attempts(duplicate, session, verdict))
