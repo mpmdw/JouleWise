@@ -219,6 +219,33 @@ def dispatched(release, held, ctx, dispatch, evidence, *, state):
         return False
 
 
+def _bound_call(tx, release, held):
+    """Recheck typed inputs inside each gate, even on the last read or send."""
+    def values():
+        require(type(release) is grant.Release and type(held) is q.Reservation)
+        adm = held.admission
+        require(type(adm) is q.Admission)
+        keys(vars(held), ("admission", "owner_pid", "digest"))
+        keys(vars(adm), ("boot", "evidence_sha256", "wall_ns", "monotonic_ns", "end_ns"))
+        return (release.main, release.digest, release.document, release.reserved_end_ns,
+                held.digest, held.owner_pid, adm.boot, adm.evidence_sha256,
+                adm.wall_ns, adm.monotonic_ns, adm.end_ns)
+
+    original = values()
+    tx.snapshot(original)
+
+    def call(action, *args):
+        def checked():
+            exact(values(), original)
+            result = action(*args)
+            exact(values(), original)
+            return result
+
+        return tx.call(checked)
+
+    return call
+
+
 def dispatch_once(release, held, preflight_sha256, install):
     """One evaluation, then at most one send. Neither result authorizes retry."""
     result = "HOLD"
@@ -233,6 +260,7 @@ def dispatch_once(release, held, preflight_sha256, install):
             state = tx.state
             _enrollment(state, doc, release, held)
             require(state.stage == "reserve" and os.getpid() == held.owner_pid)
+            call = _bound_call(tx, release, held)
             evaluate, confirm, send = install.evaluate, install.confirm, install.send
             require(all(map(callable, (evaluate, confirm, send))))
 
@@ -242,13 +270,14 @@ def dispatch_once(release, held, preflight_sha256, install):
 
             unchanged()
             state = tx.spend("evaluate", evaluation)
-            data = tx.call(evaluate, held, preflight_sha256)
+            data = call(evaluate, held, preflight_sha256)
             tx.snapshot(data)
             unchanged()
             intent, argv = _prepare(release, held, preflight_sha256, data, state.digests["evaluate"])
+            unchanged()
             state = tx.spend("dispatch", intent)
             digest = state.digests["dispatch"]
-            final = tx.call(confirm, held, digest)
+            final = call(confirm, held, digest)
             tx.snapshot(final)
             unchanged()
             _confirm(data, final, digest, argv)
@@ -258,7 +287,7 @@ def dispatch_once(release, held, preflight_sha256, install):
                 result = "ATTEMPTED"
                 send(held, argv, digest)
 
-            tx.call(cross)
+            call(cross)
     except BaseException:
         # A failed post-send gate or a lost reply cannot unspend intent.
         pass
