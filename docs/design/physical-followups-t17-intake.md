@@ -1,11 +1,50 @@
-# T17 S0 local admission and preflight · contract v2
+# T17 S0 local admission and preflight · contract v3
 
-Tier 2, physical_followups. **PROVISIONAL.** Item 814 remains a closed hold.
+Tier 2, physical_followups. **PROVISIONAL.** Item 815 continues the hold in 814.
 Preserve items 810 and 813, the immutable packet and all existing gates.
 Only T17-S0-a1, L001–L012 uncounted, Mac15,9 26.7.4 build 25G429, Part 1
 25G83. Queue expiry is December 24, 2026 at 11 am Pacific. This proposal
 grants no release, installation, enrollment, reservation, setup, launch,
 retry, counted work, energy access or activation.
+
+## Revision 3 acceptance conditions
+
+Review of v2 found that replacing a nested list with an equal copy could
+leave a checked timestamp free to change, and that looking up a reader
+could call its own code before admission. This revision preserves the v2
+wire format and journal stages. The in-memory examples in
+[`test_t17_intake_replay`](../../tests/contracts/physical_followups/test_t17_intake_replay.py)
+use only the public intake calls and a simulated journal.
+
+* Resolve all four readers once before opening custody. Inspect plain class
+  namespaces throughout the inheritance chain and plain instance keys
+  before lookups. Refuse non-string or string-subclass keys and custom
+  metaclasses, including on the type of a reader attribute, without
+  invoking their hooks. A property or other data descriptor still takes
+  precedence over an instance value and must refuse. Preserve ordinary
+  inherited methods, plain functions and bound methods, the supported
+  built-ins, and exact static and class methods. No new callable forms.
+  Invalid readers must never enter the lock. A valid set of readers that
+  encounters a busy lock makes no call or spend. After admission the
+  resolved callbacks are trusted synchronous dependencies. These checks
+  cover the specified data and call sequence only.
+* Retain each checked container and its original parent binding. Use
+  checker-owned values for ordering, grant replay, the canonical envelope
+  and the returned admission. At callback boundaries, before and after
+  publication and after transaction exit, refuse value or type drift and
+  replacement of nested containers, even with equal copies. This includes
+  enrollment, approval, start, remote completion and every nested local
+  observation. Stop before the next callback. After a spend, withhold the
+  return and retain the exact journal for independent recovery. Never
+  infer that a refused return undid a spend. Changes made and restored
+  wholly inside one trusted callback are outside the observation boundary.
+* Use the common release and reservation binding checks in replay. The
+  provision and reservation digests must each identify their own record.
+  Reject placeholders and reuse of a known digest for another role,
+  including the control row, state, pointer, sampler, opening, protocol,
+  reviews, local sources, admission and release. Repeating a value in the
+  caller's scope cannot establish independence. The real journal, original
+  evidence and exit proofs still require independent verification.
 
 ## One installed attempt
 
