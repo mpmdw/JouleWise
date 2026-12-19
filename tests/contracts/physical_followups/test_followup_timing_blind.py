@@ -47,6 +47,17 @@ class TimingBlind(unittest.TestCase):
                          ("BLIND_CLOSE", 19, 24))
         self.assertEqual(result["slots"][0], INVALID)
 
+    def test_repeated_same_boot_interval_cannot_close(self):
+        seal, days = invented_series()
+        for day in days[1:]:
+            day["boot"] = days[0]["boot"]
+            for edge in day["edges"]:
+                edge["boot"] = day["boot"]
+        windows = paired(days, seal)
+        result = reduce_blind(seal, windows, pacific=PACIFIC)
+        self.assertEqual((result["decision"], result["retained"]), ("PAUSE", None))
+        self.assertIn("STOP-EVIDENCE", result["stops"])
+
     def test_missing_or_conflicting_stamp_cannot_be_repaired_by_other_days(self):
         for failure in ("stamp", "reused", "missing", "sleep"):
             with self.subTest(failure=failure):

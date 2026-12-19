@@ -593,6 +593,81 @@ class BlindContract(unittest.TestCase):
         row.update(capture=("invalid_anchor_bypass", 0))
         self.check(pair, "PAUSE", "STOP-EVIDENCE")
 
+    def test_wall_replay_after_an_independent_cell_stop(self):
+        pair = series(1)
+        row = pair[1][0]["rows"][0]
+        row.update(disposition=INVALID, capture=(CELL, 1_710_000),
+                   replay=search(cells=100, trigger=WALL, failed=True, fits=(), all_detected=False))
+        self.check(pair, "VOID", stops=("STOP-R9-CELL", "STOP-R9-RATIO", "STOP-WALL-REPLAY"))
+        row.update(capture=(CELL, 10))
+        self.check(pair, "VOID", stops=("STOP-EVIDENCE", "STOP-R9-CELL"))
+        row.update(capture=(WALL, 0))
+        self.check(pair, "VOID", stops=("STOP-WALL-CAPTURE",))
+
+    def test_a_contradiction_is_not_a_measured_shortfall(self):
+        for change, void in ((dict(capture=(WALL, 0)), "STOP-WALL-CAPTURE"),
+                             (dict(capture=(CELL, 1_710_000)), "STOP-R9-CELL"),
+                             (dict(capture=(CELL, 10)), "STOP-R9-CELL"),
+                             (dict(replay=search(cells=1_710_001)), "STOP-R9-RATIO")):
+            with self.subTest(change=change):
+                pair = series(1)
+                window = pair[1][0]
+                counts(window, 6, 12)
+                window["rows"][0].update(change)
+                result = self.check(pair, "VOID", void, "STOP-EVIDENCE", supported=None, usable=None)
+                self.assertNotIn("STOP-FUTILITY", result["stops"])
+                window["battery"] = "battery_float_evidence_missing"
+                self.check(pair, "VOID", void, "STOP-EVIDENCE", "STOP-BATTERY-FAIL",
+                           supported=0, usable=0)
+
+    def test_cell_trigger_flags_and_counts_cannot_invent_non_support(self):
+        for change in (dict(capture=(CELL, 10)), dict(capture=(WALL, 1_710_000)),
+                       dict(replay=search(trigger=CELL, cells=1_710_000)),
+                       dict(replay=search(trigger=CELL, cells=10, fits=(), all_detected=False))):
+            with self.subTest(change=change):
+                pair = series(2)
+                for w in pair[1]:
+                    counts(w, 6, 6)
+                row = pair[1][1]["rows"][5]
+                row.update(disposition=INVALID, **change)
+                result = self.check(pair, "VOID", "STOP-EVIDENCE", supported=None)
+                self.assertNotIn("STOP-SUPPORT", result["stops"])
+        # An ordinary-invalid capture with a real cell stop independently excludes support.
+        pair = series(1)
+        pair[1][0]["rows"][0].update(disposition=INVALID, capture=(CELL, 1_710_000))
+        self.check(pair, "VOID", "STOP-R9-CELL", supported=11, usable=11)
+
+    def test_unresolved_header_counts_even_when_detail_is_missing(self):
+        pair = series(1)
+        for row, reason in zip(pair[1][0]["rows"][:3], (*CLUSTER[:2], None)):
+            clock_failure(row, reason)
+        self.check(pair, "PAUSE", "STOP-CLOCK-CLUSTER", "STOP-CLOCK-EXTREME", supported=None)
+        pair[1][0]["rows"][2]["anchor"] = None
+        result = self.check(pair, "PAUSE", "STOP-CLOCK-EXTREME")
+        self.assertNotIn("STOP-CLOCK-CLUSTER", result["stops"])
+
+    def test_positive_work_requires_some_detection_without_a_trigger(self):
+        pair = series()
+        row = pair[1][-1]["rows"][-1]
+        row.update(disposition=INVALID, replay=search(cells=100_001, all_detected=False, fits=(False,) * 59))
+        self.check(pair, "PAUSE", "STOP-EVIDENCE", supported=None)
+        row["replay"]["cells"] = 0
+        self.check(pair, "BLIND_CLOSE", supported=35, retained=35)
+        row.update(replay=search(cells=1))
+        self.check(pair, "BLIND_CLOSE", supported=36, retained=35)
+
+    def test_later_passing_day_does_not_reenable_floors_after_nonpass(self):
+        for index in (0, 1):
+            with self.subTest(excluded=index):
+                pair = series()
+                first, second, third = pair[1]
+                counts(first, 6, 12)
+                counts(third, 5, 12)
+                pair[1][index]["battery"] = "battery_float_evidence_missing"
+                # The supplied continuation after a stop itself requires review.
+                self.check(pair, "PAUSE", stops=("STOP-BATTERY-FAIL", "STOP-EVIDENCE"), supported=24,
+                           usable=(17 if index == 0 else 11))
+
     def test_known_cell_count_contradictions_void_and_hold(self):
         pair = series(1)
         row = pair[1][0]["rows"][0]

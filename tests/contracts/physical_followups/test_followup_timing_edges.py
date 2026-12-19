@@ -388,7 +388,7 @@ class TimingEdges(unittest.TestCase):
         self.expect_unknown_starts(days, {0, 1, 2}, "two damaged claimants")
         self.assertEqual(self.days, fx.invented_series()[1])
 
-    def test_only_an_exact_pair_ending_in_a_digest_claims_a_receipt(self):
+    def test_either_position_of_a_pair_claims_an_exact_digest(self):
         # Independent control. The same damage under its own digest costs only that day.
         for damaged in range(3):
             sequence = self.days[damaged]["d01"]["pin"][0]
@@ -396,12 +396,17 @@ class TimingEdges(unittest.TestCase):
                 days = deepcopy(self.days)
                 days[damaged]["d01"]["pin"] = (value, digest("unshared receipt"))
                 self.expect_unknown_starts(days, {damaged}, f"{label}, own digest, day {damaged}")
-        # Anything other than an exact pair ending in an exact lowercase digest claims nothing.
+        # Bad arity is a shape failure. A reversed pair still claims its digest.
         for damaged, intact in ((0, 1), (1, 0), (2, 0)):
             sequence, shared = self.days[intact]["d01"]["pin"]
-            for label, pin in (("triple", (sequence, shared, shared)), ("single", (shared,)),
-                               ("empty", ()), ("reversed", (shared, sequence)),
-                               ("uppercase", (sequence, shared.upper())),
+            for pin in ((sequence, shared, shared), (shared,), ()):
+                days = deepcopy(self.days)
+                days[damaged]["d01"]["pin"] = pin
+                self.refuse(days=days)
+            days = deepcopy(self.days)
+            days[damaged]["d01"]["pin"] = (shared, sequence)
+            self.expect_unknown_starts(days, {intact, damaged}, "reversed pair")
+            for label, pin in (("uppercase", (sequence, shared.upper())),
                                ("short", (sequence, shared[:63])),
                                ("text subclass", (sequence, Text(shared)))):
                 days = deepcopy(self.days)
@@ -412,6 +417,30 @@ class TimingEdges(unittest.TestCase):
         for day, offset in zip(days, (1, 3, 47), strict=True):
             day["d01"]["pin"] = (day["opening"][0] + offset, day["d01"]["pin"][1])
         self.expect_unknown_starts(days, set(), "odd offsets, distinct digests")
+
+    # Largest representable inputs are accepted, not refused
+
+    def test_longest_identity_and_sixteen_edges_are_accepted(self):
+        for field in ("session", "attempt"):
+            for length, accepted in ((256, True), (257, False)):
+                with self.subTest(field=field, length=length):
+                    seal = deepcopy(self.seal)
+                    plan = seal["roster"][2]
+                    if field == "session":
+                        plan["session"] = "s" * length
+                    else:
+                        plan["attempts"] = plan["attempts"][:11] + ("a" * length,)
+                    if accepted:
+                        self.assertEqual(self.run_all(days=(), seal=seal), ())
+                    else:
+                        self.refuse(days=(), seal=seal)
+        # Sixteen edges repeat a boundary: the clock pair is unknown, the day still projects.
+        self.day["edges"] = (self.start, self.end) * 8
+        self.assertEqual(self.facts(), (SCHEDULE[0], None))
+        self.assertEqual(self.run_all()[1:], tuple(dict(scheduled=s, actual=s, clocks=PAIRS)
+                                                    for s in SCHEDULE[1:]))
+        self.day["edges"] += (self.start,)
+        self.refuse()
 
     # Decimal stamps
 
@@ -536,13 +565,50 @@ class TimingEdges(unittest.TestCase):
                 {**e, key: self.days[1]["boot"]} if e is edge else e for e in (self.start, self.end))},)),
                 (SCHEDULE[0], None))
 
+    def test_cross_session_conflicts_keep_dates_and_lose_both_clock_pairs(self):
+        # Keep all original pairs through the comparison. One bad pair
+        # cannot hide a second conflict by clearing an earlier result.
+        for axis in ("monotonic_ns", "monotonic_raw_ns"):
+            for gap in (-1, 0, 1):
+                with self.subTest(axis=axis, gap=gap):
+                    days = deepcopy(self.days)
+                    first, second, third = days
+                    second["boot"] = first["boot"]
+                    for edge in second["edges"]:
+                        edge["boot"] = first["boot"]
+                        for name in ("monotonic_ns", "monotonic_raw_ns"):
+                            edge[name] += PAIRS[1][0] + (gap if axis == name else 1)
+                    result = self.run_all(days=days)
+                    self.assertEqual([r["actual"] for r in result], list(SCHEDULE))
+                    self.assertEqual([r["clocks"] is None for r in result], [gap <= 0, gap <= 0, False])
+        for day in self.days:
+            day["boot"] = self.day["boot"]
+            for edge in day["edges"]:
+                edge["boot"] = self.day["boot"]
+        self.assertEqual([r["clocks"] for r in self.run_all()], [None] * 3)
+
+    def test_reappearing_boot_checks_across_a_different_or_missed_day(self):
+        a, b, c = self.days
+        c["boot"] = a["boot"]
+        for edge in c["edges"]:
+            edge["boot"] = a["boot"]
+        for middle in (b, None):
+            if middle is None:
+                c["prior"] = c["edges"][0]["pin"] = a["terminal"]
+            rows = self.run_all(days=(a, middle, c))
+            self.assertEqual([r["clocks"] for r in rows], [None, None if middle is None else PAIRS, None])
+
     def test_one_boot_may_span_sessions_and_swapped_pins_fail(self):
         boot = self.day["boot"]
-        for day in self.days:
+        step = PAIRS[1][0] + 1
+        for i, day in enumerate(self.days):
             day["boot"] = boot
             for edge in day["edges"]:
                 edge["boot"] = boot
-        self.assertEqual([r["clocks"] for r in self.run_all()], [PAIRS] * 3)
+                edge["monotonic_ns"] += i * step
+                edge["monotonic_raw_ns"] += i * step
+        self.assertEqual([r["clocks"] for r in self.run_all()],
+                         [tuple((m + i * step, r + i * step) for m, r in PAIRS) for i in range(3)])
         swapped = ({**self.start, "pin": self.end["pin"]}, {**self.end, "pin": self.start["pin"]})
         self.assertEqual(self.facts(days=({**self.day, "edges": swapped},)), (SCHEDULE[0], None))
         for pin in (self.day["opening"], self.row["pin"], (self.day["terminal"][0] - 1, self.day["terminal"][1])):

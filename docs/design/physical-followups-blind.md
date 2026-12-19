@@ -225,6 +225,9 @@ Oversize or malformed neighbors cannot erase a witness.
    Keep all independently established stops. The original 120 s wall timeout gives `STOP-WALL-CAPTURE`.
    **All three void the campaign.** Only affirmative exclusion of an original
    timeout permits a replay timeout to give `STOP-WALL-REPLAY`, a pause.
+   A consistent original cell-budget stop excludes an original wall
+   trigger just as `no_projection` does. It does not prove an elapsed
+   time below 120 seconds. The detector checks cells first.
    No failed evidence counts. Never retry. See [detector](../../joulewise/powermetrics_fiducial.py#L527)
    and [replay](../../scripts/cap_replay_harness.py#L191).
 2. A verified battery non-pass gives `STOP-BATTERY-FAIL`, excludes the
@@ -240,7 +243,10 @@ Oversize or malformed neighbors cannot erase a witness.
    Preserve its position.
 3. A change in continuous minus awake above 100,000,000 ns in absolute
    magnitude gives `STOP-CLOCK-SLEEP`. Three or more unresolved anchors
-   in a day give `STOP-CLOCK-CLUSTER`. The six cluster-only details are
+   in a day give `STOP-CLOCK-CLUSTER`. Count an exact unresolved method,
+   status, flag and reason even when the detail is missing. A missing
+   detail still means extreme clock error and unknown support. The six
+   cluster-only details are
    `affine_clock_fit_empty`, `rate_aware_native_set_empty`,
    `affine_clock_residual_exceeded`, `admissible_interval_empty`,
    `first_parse_lag_exceeded` and `effective_clock_anchor_bound_exceeded`.
@@ -253,14 +259,20 @@ Oversize or malformed neighbors cannot erase a witness.
    every fit detected and the overall flag true. An ordinary-invalid row
    can provide support. An incomplete search never does. A trigger-free
    partial set of fits or zero fits with zero work can be real non-support
-   on an invalid row. Contradictory flags, failed evidence, disagreement
+   on an invalid row. Positive work with no detected fit on a complete
+   trigger-free replay is contradictory. Keep the registered range for
+   complete detection. Independently match the full serialized result
+   against the detector when importing. Contradictory flags, failed evidence, disagreement
    between stored and replayed anchor status, or a valid member without
    consistent replay evidence pauses. No disagreement earns credit.
    Usable counts supported valid candidates. **No valid-row exclusion**
    is permitted on this build. The [writer](../../scripts/validate_powermetrics_fiducial.py#L2971)
    finalizes *every* unresolved anchor as ordinary-invalid, including affine.
    A valid unresolved row instead signals a contradiction and pauses.
-5. With known counts in passing windows, W1 usable below 6 or cumulative W2
+5. Apply floors only while every supplied day so far is a verified
+   battery pass. Keep all earlier stops and report cumulative counts
+   even after a non-pass. With known counts in passing windows,
+   W1 usable below 6 or cumulative W2
    usable below 7 gives `STOP-FUTILITY`. Cumulative W2 support below 12 or
    W3 support below 24 gives `STOP-SUPPORT`. W3 usable below 19 gives
    `STOP-MEMBERS`. W1 and W2 with 6 and 1 usable and 6 support each can
@@ -278,7 +290,12 @@ median also makes a valid position unresolved. Missing measurements
 alone do not prove a cadence fault. Preserve invalid dispositions and
 keep all other valid candidates visible.
 Use cumulative integer counts. Unknown contribution makes its total None.
-Never infer a shortfall from unknowns. Future positions stay pending.
+Never infer a shortfall from unknowns. Preserve each independently
+proved stop. A contradictory trigger, count or flag cannot by itself
+establish non-support. A valid row with a recorded capture trigger
+is contradictory. A separately established exclusion, including a
+battery non-pass, still contributes zero. An invalid disposition can
+never contribute a usable valid member. Future positions stay pending.
 Retained stays None until blind close, when all candidates are retained.
 
 Commit the blind inventory and decision before any further step. Separate

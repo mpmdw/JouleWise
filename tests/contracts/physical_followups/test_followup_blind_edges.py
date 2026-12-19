@@ -580,6 +580,161 @@ class BlindAdversarialEdges(unittest.TestCase):
             raw_valid=19, usable=19, supported=23, retained=None,
         )
 
+    # Exact thresholds, representation limits and structural pauses.
+    # Each case isolates one rule: nothing else in the input stops or refuses.
+
+    def beside_malformed_start(self, **row):
+        """One window whose start is malformed, so only the bounded scan can answer."""
+        seal, windows = make_series(1)
+        windows[0]["actual"] = 7
+        windows[0]["rows"][3].update(disposition=INVALID, **row)
+        return seal, windows
+
+    def stops_of(self, pair):
+        return self.reduce(*pair, pacific=self.pacific)["stops"]
+
+    def test_half_budget_equality_passes_in_reduction_and_scan(self):
+        for cells, breach in ((855_000, False), (855_001, True)):
+            with self.subTest(cells=cells):
+                seal, windows = make_series(1)
+                windows[0]["rows"][3].update(disposition=INVALID, capture=(WALL, cells))
+                res = self.assert_result((seal, windows), "VOID", required=("STOP-WALL-CAPTURE",))
+                self.assertEqual("STOP-R9-RATIO" in res["stops"], breach)
+                res = self.assert_result(self.beside_malformed_start(capture=(WALL, cells)),
+                                         "VOID", required=("STOP-WALL-CAPTURE",))
+                self.assertEqual("STOP-R9-RATIO" in res["stops"], breach)
+        # A trigger-free replay at exactly half is no witness at all.
+        self.assert_reject(self.beside_malformed_start(replay=search(cells=855_000)))
+        self.assert_result(self.beside_malformed_start(replay=search(cells=855_001)),
+                           "VOID", required=("STOP-R9-RATIO",))
+
+    def test_scan_accepts_exactly_64_rows_and_64_keys(self):
+        for extra, kept in ((52, True), (53, False)):
+            with self.subTest(rows=12 + extra):
+                seal, windows = self.beside_malformed_start(capture=(WALL, 1))
+                windows[0]["rows"] += tuple({"extra": i} for i in range(extra))
+                if kept:
+                    self.assert_result((seal, windows), "VOID", required=("STOP-WALL-CAPTURE",))
+                else:
+                    self.assert_reject((seal, windows))
+        for extra, kept in ((51, True), (52, False)):
+            with self.subTest(window_keys=13 + extra):
+                seal, windows = self.beside_malformed_start(capture=(WALL, 1))
+                windows[0].update({f"extra-{i}": None for i in range(extra)})
+                if kept:
+                    self.assert_result((seal, windows), "VOID", required=("STOP-WALL-CAPTURE",))
+                else:
+                    self.assert_reject((seal, windows))
+
+    def test_foreign_key_disqualifies_only_that_scanned_replay(self):
+        bound = {"trigger": CELL, "cells": 1_710_000}
+        self.assert_result(self.beside_malformed_start(replay=dict(bound)),
+                           "VOID", required=("STOP-R9-CELL",))
+        self.assert_reject(self.beside_malformed_start(replay={**bound, "extra": 1}))
+        # The capture witness on the same row still stands.
+        self.assert_result(
+            self.beside_malformed_start(capture=(WALL, 1), replay={**bound, "extra": 1}),
+            "VOID", stops=("STOP-EVIDENCE", "STOP-WALL-CAPTURE"))
+
+    def test_representation_limits_accept_the_largest_allowed_input(self):
+        seal, windows = make_series(1)
+        windows[0]["rows"][0]["elapsed_ns"] = (400_000_000,) + (FRAME,) * 65_535
+        self.assert_result((seal, windows), "AFTER_W1", stops=(), usable=12)
+        windows[0]["rows"][0]["elapsed_ns"] += (FRAME,)
+        self.assert_reject((seal, windows))
+
+        # 64 fit flags are representable. What they mean is decided elsewhere.
+        seal, windows = make_series(1)
+        windows[0]["rows"][0].update(disposition=INVALID, replay=search(fits=(True,) * 64))
+        self.assertEqual(len(self.reduce(seal, windows, pacific=self.pacific)["slots"]), 36)
+        windows[0]["rows"][0]["replay"] = search(fits=(True,) * 65)
+        self.assert_reject((seal, windows))
+
+        for field in ("session", "attempt"):
+            for length, accepted in ((256, True), (257, False)):
+                with self.subTest(field=field, length=length):
+                    seal, _ = make_series(0)
+                    plan = seal["roster"][2]
+                    if field == "session":
+                        plan["session"] = "s" * length
+                    else:
+                        plan["attempts"] = plan["attempts"][:11] + ("a" * length,)
+                    if accepted:
+                        self.assert_result((seal, ()), "BEFORE_W1", stops=())
+                    else:
+                        self.assert_reject((seal, ()))
+
+    def test_two_sessions_cannot_share_a_date(self):
+        seal, _ = make_series(0)
+        self.assert_result((seal, ()), "BEFORE_W1", stops=())
+        seal["roster"][1].update(date=DATES[0], scheduled=DATES[0] + "T09:00:00-08:00")
+        self.assert_reject((seal, ()))
+
+    def test_slow_cluster_starts_strictly_above_150_ms(self):
+        seal, windows = make_series(1)
+        for row in windows[0]["rows"][:2]:
+            row["elapsed_ns"] = (400_000_000, 150_000_000, 150_000_000)
+        self.assert_result((seal, windows), "AFTER_W1", stops=(), usable=12)
+        for row in windows[0]["rows"][:2]:
+            row.update(disposition=INVALID, elapsed_ns=(400_000_000, 150_000_000, 150_000_001))
+        self.assertIn("STOP-CADENCE-CLUSTER", self.stops_of((seal, windows)))
+
+    def test_day_median_is_never_taken_over_an_incomplete_or_adverse_day(self):
+        def slow_day(finals=12):
+            seal, windows = make_series(1)
+            for row in windows[0]["rows"][:7]:
+                row.update(disposition=INVALID, elapsed_ns=(400_000_000, 200_000_000, 200_000_000))
+            if finals < 12:
+                end_early(windows[0], finals)
+            return seal, windows
+
+        self.assertIn("STOP-CADENCE", self.stops_of(slow_day()))  # control: a complete passing day
+
+        seal, windows = slow_day()
+        windows[0]["battery"] = "battery_float_confounded"
+        self.assertNotIn("STOP-CADENCE", self.stops_of((seal, windows)))
+
+        seal, windows = slow_day()
+        windows[0]["rows"][11]["recording"] = None
+        self.assertNotIn("STOP-CADENCE", self.stops_of((seal, windows)))
+
+        seal, windows = slow_day(9)
+        windows[0].update(state="open", abort_reason=None, terminal=None)
+        for row in windows[0]["rows"][9:]:
+            row["disposition"] = "pending"
+        self.assertNotIn("STOP-CADENCE", self.stops_of((seal, windows)))
+
+        seal, windows = slow_day(9)
+        windows[0]["rows"][9]["disposition"] = "pending"
+        sequence, pin = windows[0]["terminal"]
+        windows[0].update(claimed="d10", terminal=(sequence + 2, pin))
+        self.assertNotIn("STOP-CADENCE", self.stops_of((seal, windows)))
+
+        for pair in (slow_day(), (seal, windows)):
+            self.assertIn("STOP-CADENCE-CLUSTER", self.stops_of(pair))
+
+    def test_open_session_and_empty_exhaustion_each_pause_on_their_own(self):
+        # Battery, clocks and the start are all supplied, so only the named rule can pause.
+        seal, windows = make_series(1)
+        end_early(windows[0], 5, "open")
+        windows[0]["battery"] = "pass"
+        self.assert_result((seal, windows), "PAUSE", stops=("STOP-EVIDENCE",))
+
+        seal, windows = make_series(2)
+        end_early(windows[1], 0)
+        windows[1].update(actual=windows[1]["scheduled"], battery="pass")
+        self.assert_result((seal, windows), "PAUSE", stops=("STOP-EVIDENCE",))
+        seal, windows = make_series(2)  # control: one final makes the same early end clean
+        end_early(windows[1], 1)
+        self.assert_result((seal, windows), "AFTER_W2", stops=())
+
+    def test_empty_day_with_unknown_battery_keeps_counts_unknown(self):
+        seal, windows = make_series(1)
+        end_early(windows[0], 0)
+        self.assertIsNone(windows[0]["battery"])
+        self.assert_result((seal, windows), "PAUSE", stops=("STOP-EVIDENCE",),
+                           raw_valid=0, usable=None, supported=None)
+
 
 if __name__ == "__main__":
     unittest.main()
