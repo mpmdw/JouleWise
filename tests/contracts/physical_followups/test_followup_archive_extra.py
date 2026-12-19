@@ -88,11 +88,11 @@ class ReferenceFaults(unittest.TestCase):
             doc["attempts"].insert(201, dict(at=403, slot=None, claim=None, final=None, links={}))
         self.refuse("ledger")
 
-    def test_pin_bytes_can_have_whitespace_but_only_seed_can_lag(self):
+    def test_only_byte_identical_seed_can_lag(self):
         p = self.p
         raw, pin, _ = p.sources[4]
         p.replace_export(4, (raw, pin + b"\n", pin + b"\n"))
-        self.assertEqual(self.check()["sources"][4]["pin_relation"], "physical_ahead")
+        self.refuse("ledger")
         later = fx.pin(p.rows[4][:408])
         p.replace_export(4, (raw, later, later))
         self.refuse("ledger")
@@ -104,7 +104,7 @@ class ReferenceFaults(unittest.TestCase):
         p.rows[0].append(json.loads(bridge))
         p.replace_export(0, triple)
         result = self.check()
-        self.assertEqual((result["sources"][0]["head"], result["members"]), (405, 1035))
+        self.assertEqual((result.sources[0].head, result.members), (405, 1035))
         p.replace_export(0, (triple[0].replace(bridge, b" " + bridge), *triple[1:]))
         self.refuse("ledger")
 
@@ -124,11 +124,11 @@ class ReferenceFaults(unittest.TestCase):
         opening["slots"]["d02"]["custody_locator"] = "vault/open-post"
         opening["slots"]["d02"]["identity_epoch"] = {**fx.EPOCH, "os_build": "25G429"}
         p.rows[3] = fx.append_operation(fx.append_operation(p.rows[3][:402], opening), final)
-        p.replace_export(3)
+        p.replace_export(3, (fx.encode(p.rows[3]), p.seed[1], p.seed[2]))
         item = p.docs[3]["attempts"][-2]
         item.update(claim=None, final=406)
-        source = self.check()["sources"][3]
-        self.assertEqual((source["open"], source["target_seen"], source["finals"]), ([404], True, 202))
+        source = self.check().sources[3]
+        self.assertEqual((source.open, source.target_seen, source.finals), ((404,), True, 202))
         item.update(claim=405)
         self.refuse("reference")
 
@@ -152,7 +152,7 @@ class ReferenceFaults(unittest.TestCase):
         final.update(disposition="abandoned", content_id=None, artifact_sha256={})
         final["receipt_digest"] = ledger._receipt_digest(final)
         p.replace_export(2)
-        self.refuse("ledger")
+        self.refuse("reference")  # unowed links for an empty abandoned final
 
     def test_absolute_origin_exact_match_and_zero_byte_primary(self):
         p = self.p
@@ -171,7 +171,7 @@ class ReferenceFaults(unittest.TestCase):
             body = () if name == "manifest.json" else (arc.payload("copy", name),)
             p.streams[route].append(("member", "copy/" + name, sum(map(len, body)), body))
         p.streams[route].append(("end", "loose", p.proof("copy"), None))
-        self.assertEqual(self.check()["distinct_contents"], 207)
+        self.assertEqual(self.check().distinct_contents, 207)
         p.reroute(route, origin="vault/left")
         self.refuse("reference")
 
@@ -234,5 +234,5 @@ class ReferenceFaults(unittest.TestCase):
                         target["slots"]["post"]["t1_bindings"]["os_build"] = version
                     rows = fx.append_operation(rows, target)
                 p.rows[3] = rows
-                p.replace_export(3)
-                self.assertIs(self.check()["sources"][3]["target_seen"], version != "25G4290")
+                p.replace_export(3, (fx.encode(p.rows[3]), p.seed[1], p.seed[2]))
+                self.assertIs(self.check().sources[3].target_seen, version != "25G4290")

@@ -269,17 +269,22 @@ class ReferenceContract(unittest.TestCase):
 
     def test_exact_blind_census_and_two_pin_disagreements(self):
         result = self.check()
-        self.assertEqual(result, dict(
-            authority="unresolved", distinct_attempts=208, distinct_contents=206,
-            members=1035, sources=[
-                dict(head=head, committed=head if i < 3 else 402,
-                     pin_relation="exact" if i < 3 else "physical_ahead",
-                     attempts=202 + int(i >= 3), finals=202 + int(i == 4),
-                     open=[404] if i == 3 else [], pending=[], unused=0,
-                     unresolved=int(i == 3), target_seen=False)
-                for i, head in enumerate((404, 404, 404, 408, 412))
-            ]))
-        self.assertNotRegex(json.dumps(result), r"private-|[a-f0-9]{32}|locator|lexeme|bound")
+        from dataclasses import asdict
+
+        self.assertEqual(result.authority, "unresolved")
+        self.assertEqual(result.roster, self.p.inputs()["expected_sha256"])
+        self.assertEqual((result.distinct_attempts, result.distinct_contents, result.members),
+                         (208, 206, 1035))
+        self.assertEqual([asdict(item) for item in result.sources], [
+            dict(head=head, committed=head if i < 3 else 402,
+                 pin_relation="exact" if i < 3 else "physical_ahead",
+                 attempts=202 + int(i >= 3), finals=202 + int(i == 4),
+                 open=(404,) if i == 3 else (), pending=(), unused=0, aborts=(),
+                 unresolved=int(i == 3), target_seen=False)
+            for i, head in enumerate((404, 404, 404, 408, 412))
+        ])
+        self.assertNotRegex(repr((result.sources, result.register)),
+                            r"private-|[a-f0-9]{32}|locator|lexeme|bound")
 
     def test_no_path_or_process_access_and_no_output(self):
         def forbidden(*args, **kwargs):
@@ -294,14 +299,14 @@ class ReferenceContract(unittest.TestCase):
                 stack.enter_context(patch(target, forbidden))
             stack.enter_context(redirect_stdout(out))
             stack.enter_context(redirect_stderr(out))
-            self.assertEqual(self.check()["authority"], "unresolved")
+            self.assertEqual(self.check().authority, "unresolved")
         self.assertEqual(out.getvalue(), "")
 
     def test_only_opaque_bytes_and_single_use_iterators_are_needed(self):
         streams = {}
         for k, events in self.p.streams.items():
             streams[k] = iter([(*e[:3], iter(e[3])) if e[0] == "member" else e for e in events])
-        self.assertEqual(self.check(streams=streams)["members"], 1035)
+        self.assertEqual(self.check(streams=streams).members, 1035)
         self.refuse(streams=streams)
 
     def test_routes_can_be_mixed_within_an_attempt_and_delivered_in_any_order(self):
@@ -311,7 +316,7 @@ class ReferenceContract(unittest.TestCase):
         p.streams[p.loose].insert(0, ("member", "right/" + NAMES[0], n, chunks))
         for events in p.streams.values():
             events[:-1] = events[-2::-1]
-        self.assertEqual(self.check()["members"], 1035)
+        self.assertEqual(self.check().members, 1035)
 
     def test_two_branches_can_share_later_receipts_without_becoming_copies(self):
         p = self.p
@@ -326,15 +331,19 @@ class ReferenceContract(unittest.TestCase):
             entries[-1].update(at=405, final=406)
             entries.insert(-1, deepcopy(added))
         report = self.check()
-        self.assertEqual((report["members"], report["distinct_attempts"],
-                          report["distinct_contents"]), (1040, 209, 207))
+        self.assertEqual((report.members, report.distinct_attempts,
+                          report.distinct_contents), (1040, 209, 207))
 
     def test_blind_lexeme_change_has_no_visible_effect(self):
         p = self.p
         first = self.check()
         p.rows[0] = capture(p.rows[0][:402], "left", "copy", bound="private-other-lexeme")
         p.replace_export(0)
-        self.assertEqual(self.check(), first)
+        # Whole-file commitments change. The blind projection must not.
+        from dataclasses import replace
+        after = self.check()
+        self.assertNotEqual(first.roster, after.roster)
+        self.assertEqual(replace(after, roster=first.roster), first)
 
     def test_all_five_required_even_when_remaining_three_have_exact_pins(self):
         data = self.p.inputs()
@@ -501,8 +510,8 @@ class ReferenceContract(unittest.TestCase):
         p.rows[3] = rows
         p.replace_export(3, (fx.encode(rows), p.seed[1], p.seed[2]))
         result = self.check()
-        self.assertTrue(result["sources"][3]["target_seen"])
-        self.assertEqual(result["authority"], "unresolved")
+        self.assertTrue(result.sources[3].target_seen)
+        self.assertEqual(result.authority, "unresolved")
 
     def test_pending_unused_and_abandoned_remain_distinct(self):
         p = self.p
@@ -514,11 +523,11 @@ class ReferenceContract(unittest.TestCase):
         p.replace_export(2)
         p.rows[3] = bracket(rows[:402], "open", "aborted")
         p.replace_export(3, (fx.encode(p.rows[3]), p.seed[1], p.seed[2]))
-        sources = self.check()["sources"]
-        self.assertEqual((sources[0]["pending"], sources[0]["unresolved"]), ([405], 1))
-        self.assertEqual((sources[2]["finals"], sources[2]["unresolved"]), (202, 1))
-        self.assertEqual((sources[3]["open"], sources[3]["unused"], sources[3]["unresolved"]),
-                         ([], 1, 0))
+        sources = self.check().sources
+        self.assertEqual((sources[0].pending, sources[0].unresolved), ((405,), 1))
+        self.assertEqual((sources[2].finals, sources[2].unresolved), (202, 1))
+        self.assertEqual((sources[3].open, sources[3].unused, sources[3].unresolved),
+                         ((), 1, 0))
 
     def test_same_content_across_sources_cannot_change_classification(self):
         p = self.p
@@ -637,7 +646,7 @@ class ReferenceContract(unittest.TestCase):
                       + sum(map(len, a["routes"].values())),
                       max_records=sum(triple[0].count(b"\n") for triple in fixed),
                       max_members=len(files), max_body_bytes=sum(e[2] for e in files))
-        self.assertEqual(self.check(**limits)["distinct_contents"], 206)
+        self.assertEqual(self.check(**limits).distinct_contents, 206)
         for key, cap in limits.items():
             self.refuse("archive_budget", **{key: cap - 1})
             self.refuse("archive_input", **{key: True})
