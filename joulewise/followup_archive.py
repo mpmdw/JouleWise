@@ -189,12 +189,12 @@ def _check_identity_vectors(row) -> None:
 
 
 def _strip_excluded(value):
-    """Remove bound lexemes and custody locators before scanning build metadata."""
+    """Omit scalar locators and bound lexemes, never a slot of the same name."""
     if isinstance(value, Mapping):
         return {
             key: _strip_excluded(item)
             for key, item in value.items()
-            if key not in _EXCLUDED_TARGET_KEYS
+            if key not in _EXCLUDED_TARGET_KEYS or not _is_scalar(item)
         }
     if isinstance(value, (list, tuple)):
         return [_strip_excluded(item) for item in value]
@@ -310,19 +310,35 @@ def _obligation(final, owed_names, links, mappings, requested, max_members):
     return None
 
 
-def _record_seed_attempts(index, seed_history, attempt_res_state, attempt_fin_state):
+def _bind_reservation(index, receipts, item, seen):
+    """Compare declarations by identity. Receipt positions can differ across forks."""
+    reservation = index.reservations[item["attempt"]]
+    _check_identity_vectors(reservation)
+    aid = reservation["attempt_id"]
+    role = None
+    slot = item["slot"]
+    if slot is not None:
+        opening = receipts[item["at"] - 1]
+        name = ledger.declared_slots_of_open_receipt(opening)[slot - 1]
+        role = (index.session(opening), ledger.session_kind_of_open_receipt(opening),
+                slot, name, reservation["expected_time_role"])
+    signature = ledger.canonical_json_bytes({
+        "origin": index.origin(reservation),
+        "locator": reservation["custody_locator"],
+        "epoch": reservation["identity_epoch"],
+        "bindings": reservation["t1_bindings"],
+        "import": reservation.get("historical_import_input_sha256"),
+        "role": role,
+    })
+    _require(seen.setdefault(aid, signature) == signature, "archive_ledger")
+    return reservation
+
+
+def _record_seed_attempts(index, seed_history, receipts, attempt_res_state, attempt_fin_state):
     """Validate identity vectors and record cross-source baselines from the seed."""
     for item in seed_history.attempts:
-        reservation = index.reservations[item["attempt"]]
-        _check_identity_vectors(reservation)
+        reservation = _bind_reservation(index, receipts, item, attempt_res_state)
         aid = reservation["attempt_id"]
-        res_sig = (
-            index.origin(reservation),
-            reservation["custody_locator"],
-            ledger.canonical_json_bytes(reservation["identity_epoch"]),
-            ledger.canonical_json_bytes(reservation["t1_bindings"]),
-        )
-        _require(attempt_res_state.setdefault(aid, res_sig) == res_sig, "archive_ledger")
         if item["final"] is not None:
             final = index.finals.pop(item["final"])
             _check_identity_vectors(final)
@@ -345,10 +361,10 @@ def _record_seed_attempts(index, seed_history, attempt_res_state, attempt_fin_st
 
 def _replay(seed, sources, docs, expected, mappings, max_members):
     index = _Index()
-    seed_history, anchor, _ = index.scan(seed, docs[0]["seed"])
-    attempt_res_state: dict[str, tuple[str, str, bytes, bytes]] = {}
+    seed_history, anchor, seed_receipts = index.scan(seed, docs[0]["seed"])
+    attempt_res_state: dict[str, bytes] = {}
     attempt_fin_state: dict[str, tuple[str, str | None, bytes]] = {}
-    _record_seed_attempts(index, seed_history, attempt_res_state, attempt_fin_state)
+    _record_seed_attempts(index, seed_history, seed_receipts, attempt_res_state, attempt_fin_state)
 
     histories, source_accounts, finals = [], [], []
     register_entries: list[RegisterEntry] = []
@@ -368,22 +384,13 @@ def _replay(seed, sources, docs, expected, mappings, max_members):
         unused = unresolved = 0
         for item, occurrence in zip(history.attempts, doc["attempts"], strict=True):
             at, slot, claim, final_seq = item["at"], item["slot"], item["claim"], item["final"]
-            reservation = index.reservations[item["attempt"]]
-            _check_identity_vectors(reservation)
-            aid = reservation["attempt_id"]
-            res_origin = index.origin(reservation)
-            res_sig = (
-                res_origin,
-                reservation["custody_locator"],
-                ledger.canonical_json_bytes(reservation["identity_epoch"]),
-                ledger.canonical_json_bytes(reservation["t1_bindings"]),
-            )
-            _require(attempt_res_state.setdefault(aid, res_sig) == res_sig, "archive_ledger")
-
             if slot is None:
                 _require(claim is None, "archive_ledger")
             else:
                 _require(at in session_by_open, "archive_ledger")
+            reservation = _bind_reservation(index, receipts, item, attempt_res_state)
+            aid = reservation["attempt_id"]
+            res_origin = index.origin(reservation)
 
             if pin_relation == "physical_ahead" and (
                 at > pin[0] or (final_seq is not None and final_seq > pin[0])
