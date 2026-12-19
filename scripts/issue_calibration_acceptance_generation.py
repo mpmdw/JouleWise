@@ -129,6 +129,7 @@ from joulewise.followup_calibration import (  # noqa: E402
     usable_identifier,
 )
 from joulewise.calibration_ledger import (  # noqa: E402
+    BRACKET_SESSION_OPEN_EVENT,
     DEFAULT_HEAD_PIN_PATH,
     DEFAULT_LEDGER_PATH,
     IDENTITY_EPOCH_FIELDS,
@@ -504,12 +505,14 @@ def check(args: argparse.Namespace) -> int:
     # output, which is the property the flag must never touch.
     preregistration_failed = False
     preregistration_target_error: str | None = None
+    target_pins = None
     text = ""
     if args.preregistration is not None:
         try:
             preregistration_bytes = Path(args.preregistration).read_bytes()
             text = preregistration_bytes.decode("utf-8")
-            _, registered_powermetrics = legacy_registration_target(text)
+            target_pins = legacy_registration_target(text)
+            _, registered_powermetrics = target_pins
         except (OSError, UnicodeDecodeError, PrepareRefusal) as error:
             preregistration_lines.append(f"pre-registration: unusable ({error})")
             preregistration_failed = True
@@ -548,13 +551,24 @@ def check(args: argparse.Namespace) -> int:
     # An empty `--session-ids` value leaves the historical watch unchanged.
     # A named Revision 6 registration also authenticates its prospective
     # zero-session state before the first window.
-    named = [session_id for session_id in args.session_ids if session_id]
+    try:
+        named = list(_session_names(args.session_ids, watch=True))
+        confounded = list(_session_names(getattr(args, "battery_confounded_session_id", ())))
+    except PrepareRefusal as refusal:
+        print(f"  blocker: {refusal.reason}")
+        return DRY_RUN_INADMISSIBLE_EXIT
     if not named and not (args.preregistration is not None and "# Revision 6 (" in text):
         return 3 if errors or mismatches or preregistration_failed else 0
     digest = (args.preregistration_sha256 if args.preregistration is not None
               and not any(line.startswith("pre-registration: unusable")
                           or "sha256: MISMATCH" in line for line in preregistration_lines)
               else None)
+    if target_pins is not None:
+        try:
+            refuse_restricted_sessions(snapshot)
+            require_registration_pins(snapshot, named + confounded, target_pins)
+        except PrepareRefusal as refusal:
+            preregistration_target_error = refusal.reason
     if preregistration_target_error is not None:
         if "# Revision 6 (" in text:
             dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [
@@ -573,14 +587,13 @@ def check(args: argparse.Namespace) -> int:
             dry_run_code, lines = revision_six_dry_run(snapshot, named, declaration,
                 getattr(args, "harvest_record", ()), repo_root=Path(args.repo_root),
                 preregistration_sha256=digest,
-                confounded_ids=getattr(args, "battery_confounded_session_id", ()))
+                confounded_ids=confounded)
         except PrepareRefusal as refusal:
             dry_run_code, lines = DRY_RUN_INADMISSIBLE_EXIT, [f"  blocker: {refusal}"]
     else:
         dry_run_code, lines = registration_dry_run(
             snapshot, named, repo_root=args.repo_root, preregistration_sha256=digest,
-            confounded_ids=[session_id for session_id
-                            in getattr(args, "battery_confounded_session_id", ()) if session_id])
+            confounded_ids=confounded)
     for line in lines:
         print(line)
     if preregistration_failed and digest is None and dry_run_code == 0:
@@ -1184,9 +1197,23 @@ def envelope_ceiling(predecessor_ceiling: Decimal, own_q99: Decimal) -> Decimal:
 # registration.  They are parsed out of the file the caller names, by strict
 # patterns, so the campaign's own text is the authority rather than a constant
 # restated here.  Exactly one match each: absent or ambiguous refuses.
-_PREREGISTRATION_OS_BUILD = re.compile(r"os_build:\s*([A-Za-z0-9._-]+)")
+# Keep one canonical prose declaration in the historical registration.
+# Additional assignments in Markdown or JSON cannot contradict that pin.
+_PIN_START = r"(?<![\w./-])"
+_PIN_END = r"(?=$|[\s,;)}\]]|\.(?=\s|$))"
+_BUILD_TOKEN = r"[A-Za-z0-9._-]+"
+_PREREGISTRATION_OS_BUILD = re.compile(
+    _PIN_START + r"os_build:[ \t]*(" + _BUILD_TOKEN + ")" + _PIN_END
+)
+_SAMPLER_KEY = "/usr/bin/powermetrics sha256 in force is"
 _PREREGISTRATION_POWERMETRICS = re.compile(
-    r"/usr/bin/powermetrics sha256 in force is\s+([0-9a-f]{64})"
+    _PIN_START + re.escape(_SAMPLER_KEY) + r"\s+([0-9a-f]{64})" + _PIN_END
+)
+_BUILD_ASSIGNMENT = re.compile(
+    _PIN_START + r"([\"'\x60]?)os_build\1[ \t]*[:=][ \t]*"
+)
+_BUILD_VALUE = re.compile(
+    r"([\"'\x60]?)(" + _BUILD_TOKEN + r")\1" + _PIN_END
 )
 
 
@@ -1206,7 +1233,57 @@ def preregistration_epoch_pins(text: str) -> tuple[str, str]:
                 + "; the registration's machine identity cannot be established"
             )
         pins.append(found.pop())
+    for assignment in _BUILD_ASSIGNMENT.finditer(text):
+        value = _BUILD_VALUE.match(text, assignment.end())
+        if value is None or value.group(2) != pins[0]:
+            raise PrepareRefusal("pre-registration: ambiguous or malformed os_build pin")
+    if text.count(_SAMPLER_KEY) != len(_PREREGISTRATION_POWERMETRICS.findall(text)):
+        raise PrepareRefusal("pre-registration: malformed sampler pin")
     return pins[0], pins[1]
+
+
+def _session_names(values: Any, *, watch: bool = False) -> tuple[str, ...]:
+    if (not isinstance(values, Sequence)
+            or isinstance(values, (str, bytes, bytearray, memoryview))):
+        raise PrepareRefusal("registration requires a sequence of session identifiers")
+    names = tuple(values)
+    if watch and names == ("",):
+        return ()
+    if not all(usable_identifier(name) for name in names):
+        raise PrepareRefusal("registration requires usable session identifiers")
+    refuse_repeated_sessions(names)
+    return names
+
+
+def require_registration_pins(
+    snapshot: Any, session_ids: Sequence[str], pins: tuple[str, str],
+) -> None:
+    """Reconcile the explicit target with named rows, including unused slots."""
+    build, sampler = pins
+
+    def check(epoch, t1):
+        if (not isinstance(epoch, Mapping) or not isinstance(t1, Mapping)
+                or epoch.get("os_build") != build or t1.get("os_build") != build):
+            raise PrepareRefusal(
+                f"registration os_build is not the pre-registered {build!r}; the registration is void"
+            )
+        if t1.get("powermetrics_sha256") != sampler:
+            raise PrepareRefusal(
+                f"registration powermetrics sha256 is not the pre-registered {sampler}; "
+                "the registration is void"
+            )
+
+    names = set(session_ids)
+    for receipt in snapshot.receipts:
+        if (receipt.get("session_id") in names
+                and receipt.get("event") == BRACKET_SESSION_OPEN_EVENT):
+            for reservation in receipt["slots"].values():
+                check(reservation["identity_epoch"], reservation["t1_bindings"])
+    for name in names:
+        session = snapshot.bracket_session_by_id.get(name)
+        if session is not None:
+            for row in session.finalized_slots.values():
+                check(row.identity_epoch, row.t1_bindings)
 
 
 def legacy_registration_target(text: str) -> tuple[str, str]:
@@ -2736,7 +2813,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
         preregistration_text = preregistration_bytes.decode("utf-8")
     except UnicodeDecodeError as error:
         raise PrepareRefusal(f"pre-registration is not valid UTF-8: {error}") from error
-    legacy_registration_target(preregistration_text)
+    target_pins = legacy_registration_target(preregistration_text)
     snapshot = load_calibration_ledger_snapshot(
         args.ledger, args.head_pin, require_committed_pin=False,
         verify_custody=False, mode="read_replay", repo_root=repo_root,
@@ -2758,6 +2835,7 @@ def _battery_verdict(args: argparse.Namespace) -> Path:
                for row in session.finalized_slots.values()):
         raise PrepareRefusal(f"session {args.session_id} holds no Revision 5 epoch row")
     refuse_restricted_sessions(snapshot, (args.session_id,))
+    require_registration_pins(snapshot, (args.session_id,), target_pins)
     if battery_float.predates_battery_float(session):
         raise PrepareRefusal("pre-A-R5b session")
     try:
@@ -2828,7 +2906,10 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
         preregistration_bytes = preregistration.read_bytes()
     except OSError as error:
         raise PrepareRefusal(f"pre-registration unreadable: {error}") from error
-    preregistration_text = preregistration_bytes.decode("utf-8", errors="replace")
+    try:
+        preregistration_text = preregistration_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise PrepareRefusal("pre-registration is not valid UTF-8") from error
     preregistration_sha256 = hashlib.sha256(preregistration_bytes).hexdigest()
     # B-3: the arm materials carry the digest of the text the campaign was armed
     # under.  Without this pin the tool would derive against whatever the file
@@ -2848,10 +2929,8 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
         mode="read_replay",
         repo_root=Path(args.repo_root),
     )
-    session_ids = tuple(args.registration_session_id)
-    named_confounded = tuple(getattr(args, "battery_confounded_session_id", ()))
-    refuse_repeated_sessions(session_ids)
-    refuse_repeated_sessions(named_confounded)
+    session_ids = _session_names(args.registration_session_id)
+    named_confounded = _session_names(getattr(args, "battery_confounded_session_id", ()))
     refuse_named_both(session_ids, named_confounded)
     refuse_restricted_sessions(snapshot)
     refuse_restricted_sessions(snapshot, session_ids)
@@ -2859,6 +2938,9 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
     refuse_open_registration(snapshot, session_ids)
     refuse_open_registration(snapshot, named_confounded)
     refuse_ledger(snapshot)
+    require_registration_pins(
+        snapshot, session_ids + named_confounded, (registered_os_build, registered_powermetrics),
+    )
     revision_six = "# Revision 6 (" in preregistration_text
     declaration = None
     rev6_records = rev6_replay = None

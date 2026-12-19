@@ -363,7 +363,7 @@ def harvest(args, *, runner=subprocess.run, census=measurement_census, now=time.
     # authenticated, once, before the ledger or any evidence is interpreted.
     try:
         preregistration_text = preregistration_raw.decode("utf-8")
-        issuer.legacy_registration_target(preregistration_text)
+        target_pins = issuer.legacy_registration_target(preregistration_text)
     except (UnicodeDecodeError, issuer.PrepareRefusal):
         raise HarvestRefusal(RESTRICTED_BUILD_REFUSAL) from None
     start_path = night_root / "night/start_conditions.json"
@@ -407,6 +407,10 @@ def harvest(args, *, runner=subprocess.run, census=measurement_census, now=time.
     # evidence: stop on the snapshot already loaded, whole history first.
     if restricted_sessions(snapshot) or restricted_sessions(snapshot, ids):
         raise HarvestRefusal(RESTRICTED_BUILD_REFUSAL)
+    try:
+        issuer.require_registration_pins(snapshot, ids, target_pins)
+    except issuer.PrepareRefusal:
+        raise HarvestRefusal(RESTRICTED_BUILD_REFUSAL) from None
     if len(ids) != len(set(ids)) or ids[-1] != exports["SESSION_ID"]:
         raise HarvestRefusal("session inventory must end with this window and contain no duplicates")
     if all(session_id in snapshot.bracket_session_by_id for session_id in ids) and ids != sorted(
