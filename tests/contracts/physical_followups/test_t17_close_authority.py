@@ -13,7 +13,8 @@ class Authority(TestCase):
     def attempted(self):
         a = fx.Local(self)
         with fx.Actor().on():
-            self.assertEqual(t17_owner.dispatch_once(a.release, a.held, fx.PRE, a), "ATTEMPTED")
+            self.assertEqual(t17_owner.dispatch_once(a.release, a.held, fx.PRE, a,
+                                                     retained=a.closer.retained), "ATTEMPTED")
         self.assertFalse(a.wrong)
         a.closer.e["dispatch_evidence"] = a.proof()
         return a
@@ -22,14 +23,14 @@ class Authority(TestCase):
         a = self.attempted()
         if entry is t17_close.resolve:
             with fx.Actor(fx.close.CLOSER).on():
-                self.assertEqual(t17_close.recover_once(a.release, a.held, a.closer),
+                self.assertEqual(t17_close.recover_once(a.release, a.held, a.closer, retained=a.closer.retained),
                                  "RECOVERY_RECORDED")
         a.closer.calls.clear()
         return a
 
     def held(self, a, entry, *, release=None):
         before = fx.lines(a)
-        self.assertEqual(entry(release or a.release, a.held, a.closer), "HOLD")
+        self.assertEqual(entry(release or a.release, a.held, a.closer, retained=a.closer.retained), "HOLD")
         self.assertEqual(a.closer.calls, [])
         self.assertFalse(a.closer.seals)
         self.assertEqual(fx.lines(a), before)
@@ -81,7 +82,8 @@ class Authority(TestCase):
                           reservation=a.held.digest, empty=fx.f.sha(b""),
                           zero=fx.f.sha(bytes(32)), uniform="1" * 64)[role]
             with self.subTest(role=role), fx.Actor().on():
-                self.assertEqual(t17_owner.dispatch_once(a.release, a.held, digest, a), "HOLD")
+                self.assertEqual(t17_owner.dispatch_once(a.release, a.held, digest, a,
+                                                         retained=a.closer.retained), "HOLD")
                 self.assertEqual((fx.kinds(a), a.calls), (fx.RESERVED, []))
 
     def test_host_and_confirmation_digests_have_distinct_roles(self):
@@ -93,7 +95,8 @@ class Authority(TestCase):
                         "preflight": fx.PRE, "reservation": a.held.digest, "release": a.release.digest,
                     }[key]
                     with fx.Actor().on():
-                        self.assertEqual(t17_owner.dispatch_once(a.release, a.held, fx.PRE, a), "HOLD")
+                        self.assertEqual(t17_owner.dispatch_once(a.release, a.held, fx.PRE, a,
+                                                                 retained=a.closer.retained), "HOLD")
                     self.assertFalse(a.sent)
                     self.assertEqual(a.calls, ["evaluate"] if name == "data" else ["evaluate", "confirm"])
 

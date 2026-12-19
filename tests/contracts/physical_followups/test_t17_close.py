@@ -13,9 +13,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts import quiet_interlock as q, t17_census, t17_launch, t17_release, t17_storage, t17_terminal
+from scripts import quiet_interlock as q, t17_census, t17_intake, t17_launch, t17_release, t17_storage, t17_terminal
 from tests.contracts.physical_followups import test_t17_census as p
 from tests.contracts.physical_followups import test_t17_launch as l
+from tests.contracts.physical_followups.test_t17_intake import Sources
 from tests.contracts.physical_followups import test_t17_release as r
 from tests.contracts.physical_followups import test_t17_storage as st
 from tests.contracts.physical_followups import test_t17_terminal as f
@@ -31,6 +32,45 @@ def h(value):
 
 def at(t):
     return [t * NS, f.stamp(t)["monotonic_ns"]]
+
+
+def census(ctx, stamp, stage="dispatch"):
+    policy, seen = p.boundary(stage)
+    binding = dict(policy["scope"], boot=ctx["boot"].lower(), release_sha256=ctx["release_sha256"],
+                   reservation_sha256=ctx["reservation_sha256"])
+    policy.update(scope=binding, bounds_ns=[stamp - l.NS, stamp])
+    seen.update(scope=binding.copy(), span_ns=[stamp - l.NS + 1, stamp - 1])
+    old, _ = policy["chain"][0]
+    pid, birth = ctx["owner_pid"], ctx["owner_birth_us"]
+    policy["chain"][0] = [pid, birth]
+    for row in seen["table"] + [d["row"] for d in seen["details"]]:
+        if row[0] == old:
+            row[:2] = pid, birth
+        elif row[2] == old:
+            row[1:3] = birth + 1, pid
+    for detail in seen["details"]:
+        if detail["row"][2] == pid:
+            detail["parent_birth_us"] = birth
+    return policy, seen
+
+
+def make_retained(doc, provision_sha256):
+    """Admit the same fictional actor and preserve all four original inputs."""
+    s = Sources(doc)
+    s.begin[:] = at(r.AT - 4)
+    s.refs["completed"] = at(r.AT - 3)
+    s.approval = (*s.approval[:-1], provision_sha256)
+    ctx = dict(l.ctx(), boot=doc["boot"], release_sha256=s.release.digest, reservation_sha256=None)
+    policy, seen = census(ctx, at(r.AT - 1)[1], "admission")
+    s.live.update(actor=policy["chain"][0].copy(), control_id=st.CONTROL, at=at(r.AT),
+                  census_ctx=policy, census=seen)
+    s.live["enrollment"]["prefix_sha256"] = provision_sha256
+    enrollment = deepcopy(s.live["enrollment"])
+    adm = t17_intake.admit(s.release, s, enrollment)
+    if adm is None or len(s.written) != 1:
+        raise ValueError("invalid synthetic admission")
+    return dict(admission=s.written[0], state=s.approval[1], current=s.approval[2],
+                enrollment=enrollment), adm
 
 
 def make_operational(c, base):
@@ -104,7 +144,7 @@ def attempted(case, *, stage="dispatch", **kwargs):
 
 def close_pair(module, release, held, install):
     """Use distinct locks. Check the intermediate state before asking for release."""
-    first = module.recover_once(release, held, install)
+    first = module.recover_once(release, held, install, retained=install.retained)
     if first == "HOLD":
         return first
     if first != "RECOVERY_RECORDED" or install.calls != ["stop", "recover"]:
@@ -114,13 +154,14 @@ def close_pair(module, release, held, install):
                 dict(verifier_pid=install.s["scope"]["closer_pid"], terminal_sha256=h(install.s),
                      stop_kind=install.s["kind"])):
             raise AssertionError("wrong recover line")
-    return module.resolve(release, held, install)
+    return module.resolve(release, held, install, retained=install.retained)
 
 
 class Install:
     """Private capability double. Has no launch, service, application or structural method."""
 
-    def __init__(self, case, *, refused=False, untouched=False, setup_s=None, refusal_offset=-150, stop_tick=None):
+    def __init__(self, case, *, refused=False, untouched=False, setup_s=None, refusal_offset=-150,
+                 stop_tick=None, prefix_sha256=None):
         synthetic_custody(case)
         self.root = Path(case.enterContext(tempfile.TemporaryDirectory())).resolve() / "magistrate"
         self.root.mkdir(mode=0o700)
@@ -132,7 +173,9 @@ class Install:
         self.release = t17_release.verify(*r.inputs(doc))
         case.assertIsNotNone(self.release)
         q.provision(self.root, self.release.digest, doc["opening_sha256"])
-        adm = q.Admission(f.BOOT, f.sha(b"independent admission"), *at(r.AT), self.release.reserved_end_ns)
+        if prefix_sha256 is None:
+            prefix_sha256 = f.sha((self.root / "watchdog.lock").read_bytes())
+        self.retained, adm = make_retained(doc, prefix_sha256)
         with patch.object(q.os, "getpid", return_value=l.OWNER):
             self.held = q.reserve(self.root, self.release.digest, lambda: adm,
                                   expected_commitment=doc["opening_sha256"], expected_uid=doc["uid"])
@@ -387,7 +430,7 @@ class Resolution(unittest.TestCase):
                  ctx["reservation_begin"], ctx["reservation_end"], a.f["at"]])
         before = a.calls.copy()
         with patch.object(q.os, "getpid", return_value=CLOSER):
-            self.assertEqual(self.close.resolve(a.release, a.held, a), "HOLD")
+            self.assertEqual(self.close.resolve(a.release, a.held, a, retained=a.retained), "HOLD")
         self.assertEqual(a.calls, before)
 
     def test_setup_budget_fits_at_admission_and_does_not_delay_an_actual_ready_attempt(self):

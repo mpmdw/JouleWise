@@ -138,6 +138,10 @@ and leaves no work outstanding.
 
 ## Independent replay and deployment
 
+[Retain the original inputs](physical-followups-t17-retention.md) in
+independent custody before any setup effect. Replay them against the actual
+journal at dispatch, recovery and resolution.
+
 `matches(release, held, raw, scope, *, enrollment=None, state=None, current=None)`
 is pure and returns a strict bool. Missing inputs, including a four-argument
 call, return False. The installation supplies the independently retained

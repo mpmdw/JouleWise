@@ -11,9 +11,10 @@ The Air lead owns integration and runs the complete cluster.
 ## Authority
 
 Both functions in `scripts.t17_close` are import-only and return plain strings.
-`recover_once(release, held, install)` returns **RECOVERY_RECORDED** only after
+`recover_once(release, held, install, *, retained=None)` returns
+**RECOVERY_RECORDED** only after
 an independently witnessed stop and a verified sealed recovery return.
-It cannot clear the reservation. `resolve(release, held, install)` takes a
+It cannot clear the reservation. `resolve(release, held, install, *, retained=None)` takes a
 fresh lock, performs no host action and returns **RECOVERED** after durable
 safe resolution of a refused, failed or quarantined attempt, **CLEAN** only
 after durable safe resolution with all operational evidence. Both return
@@ -50,6 +51,10 @@ Order each coordinate independently. The installation attests real timing,
 bounds and continuity. No clock reading can extend authority.
 
 ## Both transactions
+
+Require independent [retained admission](physical-followups-t17-retention.md)
+for both transactions, including a refusal or failed run. Replay before any
+role lookup. Compare each stop to that original scope before further action.
 
 1. Require the original typed admission objects, nonzero main revision,
    canonical release bytes matching its digest, approved absolute custody

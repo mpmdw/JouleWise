@@ -51,24 +51,7 @@ class Actor:
             yield self
 
 
-def census(ctx, stamp):
-    policy, seen = p.boundary()
-    binding = dict(policy["scope"], boot=ctx["boot"].lower(), release_sha256=ctx["release_sha256"],
-                   reservation_sha256=ctx["reservation_sha256"])
-    policy.update(scope=binding, bounds_ns=[stamp - l.NS, stamp])
-    seen.update(scope=binding.copy(), span_ns=[stamp - l.NS + 1, stamp - 1])
-    old, _ = policy["chain"][0]
-    pid, birth = ctx["owner_pid"], ctx["owner_birth_us"]
-    policy["chain"][0] = [pid, birth]
-    for row in seen["table"] + [d["row"] for d in seen["details"]]:
-        if row[0] == old:
-            row[:2] = pid, birth
-        elif row[2] == old:
-            row[1:3] = birth + 1, pid
-    for detail in seen["details"]:
-        if detail["row"][2] == pid:
-            detail["parent_birth_us"] = birth
-    return policy, seen
+census = close.census
 
 
 def lines(a):
@@ -195,7 +178,8 @@ class Base(unittest.TestCase):
         a.who = Actor(pid, uid)
         with a.who.on(), redirect_stdout(out), redirect_stderr(out):
             # Nothing may escape, including cancellation. The status is the whole result.
-            result = self.owner.dispatch_once(release or a.release, held or a.held, pre, install or a)
+            result = self.owner.dispatch_once(release or a.release, held or a.held, pre, install or a,
+                                              retained=a.closer.retained)
         self.assertIs(type(result), str)
         self.assertEqual(result, expected)
         self.assertEqual(out.getvalue(), "")
@@ -695,7 +679,8 @@ class Joint(Base):
                     self.assertTrue(permit.valid())
                 before = list(a.calls)
                 with Actor().on():
-                    self.assertEqual(self.owner.dispatch_once(a.release, a.held, PRE, a), "HOLD")
+                    self.assertEqual(self.owner.dispatch_once(a.release, a.held, PRE, a,
+                                                              retained=a.closer.retained), "HOLD")
                 self.assertEqual(a.calls, before)
 
     def test_clean_close_cannot_mix_two_separately_plausible_histories(self):
@@ -706,6 +691,9 @@ class Joint(Base):
                     for rec in (a.data, a.final, a.final["census_ctx"], a.final["census"]):
                         rec["scope"]["session"] = 310
                     a.final["census"]["sessions"][0][1] = 310
+                    self.run_one(a)
+                    self.spent(a, ["evaluate"], ("evaluate",))
+                    continue
                 else:
                     replacement = deepcopy(a.data[field])
                     if field == "pre":

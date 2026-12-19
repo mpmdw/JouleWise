@@ -33,7 +33,8 @@ Keep all raw evidence and approved identifiers private.
   admission plus the budget. Enforce the actual wait and launch limits
   in the v2 handoff contract, including the 780 s minimum to the last
   sample, and bind the entire allowed interval and grant boot spelling.
-* `dispatch_once(release, held, preflight_sha256, install)` accepts only the
+* `dispatch_once(release, held, preflight_sha256, install, *, retained=None)`
+  requires [retained admission](physical-followups-t17-retention.md), the
   one trusted synchronous local adapter and a digest of the independently
   authenticated preflight bytes, already sealed through the quiet census.
   No opening, dynamic plugin, command text, external communication or
@@ -41,7 +42,9 @@ Keep all raw evidence and approved identifiers private.
 
 ## Transaction
 
-Bind the three callable roles before committing the first spend. Use one
+Replay retained admission before binding the three callable roles or
+committing the first spend. Compare the actual evaluation scope to the
+replayed admission before dispatch intent. Use one
 exclusive [journal transaction](physical-followups-t17-journal.md) opened
 with the enrolled release and independent commitment and uid. The
 installation checks the production path against its independent origin
