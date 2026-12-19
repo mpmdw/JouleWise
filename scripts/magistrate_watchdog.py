@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 import uuid
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
 from xml.parsers.expat import ExpatError
@@ -257,6 +258,9 @@ class Dependencies:
 class RealProcessTable:
     """A process table with a stable lstart token for PID-reuse protection."""
 
+    def __init__(self, storage: Storage | None = None) -> None:
+        self._storage = storage
+
     def snapshot(self) -> Sequence[ProcessInfo]:
         result = subprocess.run(
             ("/bin/ps", "-axo", "pid=,ppid=,lstart=,command="),
@@ -289,6 +293,7 @@ class RealProcessTable:
 
     def send_signal(self, pid: int, signum: int) -> None:
         try:
+            _require_service(self._storage)
             os.kill(pid, signum)
         except ProcessLookupError:
             pass
@@ -418,8 +423,10 @@ class Storage:
             os.close(descriptor)
 
 
-def _probe_runner(argv: tuple[str, ...]) -> ProbeResult:
+def _probe_runner(argv: tuple[str, ...], *, storage: Storage | None = None) -> ProbeResult:
+    _require_service(storage)
     started = time.monotonic_ns()
+    _require_service(storage)
     try:
         result = subprocess.run(
             argv,
@@ -445,8 +452,9 @@ def _probe_runner(argv: tuple[str, ...]) -> ProbeResult:
         )
 
 
-def production_census() -> CensusObservation:
-    result, refusal = agent_census(make_probes())
+def production_census(*, storage: Storage | None = None) -> CensusObservation:
+    probes = _observe(storage, make_probes)
+    result, refusal = _observe(storage, lambda: agent_census(probes))
     return CensusObservation(
         empty=refusal is None,
         exit_code=result.exit_code,
@@ -455,8 +463,9 @@ def production_census() -> CensusObservation:
     )
 
 
-def production_driver_probe() -> CensusObservation:
-    result = _probe_runner(DRIVER_PROBE_ARGV)
+def production_driver_probe(*, storage: Storage | None = None) -> CensusObservation:
+    run = _probe_runner if storage is None else partial(_probe_runner, storage=storage)
+    result = _observe(storage, lambda: run(DRIVER_PROBE_ARGV))
     return CensusObservation(
         empty=result.exit_code == 1,
         exit_code=result.exit_code,
@@ -516,25 +525,32 @@ def remote_stop_probe(*, probe_allowed: Callable[[], bool] | None = None,
     return StopObservation("CLEAR", "stop branch absent; positive control present")
 
 
-def real_spawn(argv: Sequence[str], cwd: Path, stdout_path: Path, stderr_path: Path) -> Child:
-    stdout_handle = stdout_path.open("ab", buffering=0)
-    stderr_handle = stderr_path.open("ab", buffering=0)
-    try:
-        return subprocess.Popen(
-            list(argv),
-            cwd=cwd,
-            stdin=subprocess.DEVNULL,
-            stdout=stdout_handle,
-            stderr=stderr_handle,
-            start_new_session=True,
-            close_fds=True,
-        )
-    finally:
-        stdout_handle.close()
-        stderr_handle.close()
+def real_spawn(argv: Sequence[str], cwd: Path, stdout_path: Path, stderr_path: Path,
+               *, storage: Storage | None = None) -> Child:
+    # These are three separate effects. Closing descriptors on loss is mandatory.
+    _require_service(storage)
+    if storage is not None:
+        stdout_path = storage._write_path(stdout_path)
+    with stdout_path.open("ab", buffering=0) as stdout_handle:
+        _require_service(storage)
+        if storage is not None:
+            stderr_path = storage._write_path(stderr_path)
+        with stderr_path.open("ab", buffering=0) as stderr_handle:
+            command = list(argv)
+            _require_service(storage)
+            return subprocess.Popen(
+                command,
+                cwd=cwd,
+                stdin=subprocess.DEVNULL,
+                stdout=stdout_handle,
+                stderr=stderr_handle,
+                start_new_session=True,
+                close_fds=True,
+            )
 
 
-def version_probe(binary: Path) -> str:
+def version_probe(binary: Path, *, storage: Storage | None = None) -> str:
+    _require_service(storage)
     result = subprocess.run(
         (str(binary), "--version"),
         check=False,
@@ -547,24 +563,25 @@ def version_probe(binary: Path) -> str:
     return result.stdout.strip()
 
 
-def real_dependencies() -> Dependencies:
+def real_dependencies(storage: Storage | None = None) -> Dependencies:
     return Dependencies(
         wall_now=lambda: dt.datetime.now().astimezone(),
         monotonic=time.monotonic,
-        census=production_census,
-        driver_probe=production_driver_probe,
+        census=partial(production_census, storage=storage),
+        driver_probe=partial(production_driver_probe, storage=storage),
         git_probe=remote_stop_probe,
-        processes=RealProcessTable(),
+        processes=RealProcessTable(storage),
         spawn=real_spawn,
-        version_probe=version_probe,
+        version_probe=partial(version_probe, storage=storage),
         sleep=time.sleep,
-        fixture_census=launch_observation,
+        fixture_census=lambda: _observe(storage, launch_observation),
     )
 
 
-def current_boot_id() -> str:
+def current_boot_id(*, storage: Storage | None = None) -> str:
     """Return a stable identifier for this boot without writing machine state."""
 
+    _require_service(storage)
     try:
         result = subprocess.run(
             ("/usr/sbin/sysctl", "-n", "kern.boottime"),
@@ -1407,6 +1424,27 @@ def standdown_phase(plan: NightPlan, now_epoch_s: float) -> str | None:
 
 def read_lock(storage: Storage) -> dict[str, Any] | None:
     path = storage.root / "magistrate.lock"
+    if storage.permit is not None:
+        _require_service(storage)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            _require_service(storage)
+            return None
+        except OSError:
+            _recovery_hold(storage, "unreadable launch marker")
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            _recovery_hold(storage, "ambiguous launch marker")
+        try:
+            value = json.loads(storage.read_text(path))
+        except (OSError, ValueError, RecursionError):
+            _recovery_hold(storage, "incomplete launch marker")
+        _require_service(storage)
+        # STARTING identifies the supervisor. Its disappearance says nothing
+        # about a possibly live child. Never adopt, drain or retry from it.
+        if not valid_lock_pair(value) or value.get("status") != "ACTIVE":
+            _recovery_hold(storage, "unresolved launch marker")
+        return value
     if not storage.exists(path):
         return None
     try:
@@ -1560,6 +1598,9 @@ def reap_handoff(
     monotonic: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
     """Reap only recorded pairs, retaining each immediate pre-signal observation."""
+    # This legacy installer mutates process state without the service mutex.
+    # It is not the inventory command, and cannot run on a deployed host.
+    _require_service(None)
     owned = inventory["owned"]
     expected = {row["pid"]: row["start_time"] for row in owned}
     root = inventory["interactive_pid"]
@@ -1593,6 +1634,7 @@ def reap_handoff(
                         outcomes[str(pid)] = "already_gone" if observed is None else "reused_skipped"
                     continue
                 try:
+                    _require_service(None)
                     processes.send_signal(pid, signum)
                 except ProcessLookupError:
                     # It existed immediately before this signal, so it was not already gone.
@@ -1892,7 +1934,7 @@ def apply_backoff(
     state["backoff_index"] = min(index + 1, len(ladder) - 1)
     state["next_eligible_monotonic"] = monotonic + delay
     state["next_eligible_epoch_s"] = now.timestamp() + delay
-    state["backoff_boot_id"] = current_boot_id()
+    state["backoff_boot_id"] = _observe(storage, lambda: current_boot_id(storage=storage))
     state["last_exit_class"] = exit_class
     transition(
         storage,
@@ -1919,7 +1961,7 @@ def reset_backoff_after_reboot(
         epoch_deadline = 0.0
     if monotonic_deadline <= 0.0 and epoch_deadline <= 0.0:
         return
-    observed_boot_id = current_boot_id()
+    observed_boot_id = _observe(storage, lambda: current_boot_id(storage=storage))
     stored_boot_id = state.get("backoff_boot_id")
     if stored_boot_id == observed_boot_id:
         return
@@ -2033,11 +2075,21 @@ def _require_service(storage: Storage | None) -> None:
         raise quiet_interlock.Hold("service interlock before effect")
 
 
+def _recovery_hold(storage: Storage, reason: str) -> None:
+    if storage.permit is not None:
+        storage.permit.revoke()
+    raise quiet_interlock.Hold(reason)
+
+
 def _observe(storage: Storage | None, read: Callable[[], Any]) -> Any:
     """Guard a blocking service observation and discard its result on loss."""
     _require_service(storage)
     try:
         return read()
+    except quiet_interlock.Hold:
+        if storage is not None and storage.permit is not None:
+            storage.permit.revoke()
+        raise
     finally:
         _require_service(storage)
 
@@ -2060,8 +2112,7 @@ def _remote_probe_allowed(storage: Storage, deps: Dependencies, state: Mapping[s
 
 
 def _probe_remote_stop(storage: Storage, deps: Dependencies, state: Mapping[str, Any]) -> StopObservation:
-    if _quiet_hold(storage):
-        return StopObservation("NOT_PROBED", "service interlock")
+    _require_service(storage)
     if deps.git_probe is remote_stop_probe:
         observation = remote_stop_probe(
             storage=storage, probe_allowed=lambda: _remote_probe_allowed(storage, deps, state),
@@ -2085,8 +2136,12 @@ def _launch_fence(storage: Storage, deps: Dependencies, state: Mapping[str, Any]
         now = deps.wall_now().astimezone()
         if any(plan_span_active(plan, now.timestamp(), storage, state) for plan in snapshot.plans):
             return Decision("FENCED", "plan span active at launch boundary")
+    except quiet_interlock.Hold:
+        raise
     except (OSError, ValueError, OverflowError, RuntimeError) as exc:
         return Decision("HOLD_UNSAFE", f"launch_fence: {exc}")
+    finally:
+        _require_service(storage)
     return None
 
 
@@ -2097,9 +2152,14 @@ def decide(
     *,
     plan_snapshot: PlanSnapshot | None = None,
 ) -> Decision:
-    _require_service(storage)
-    wall = deps.wall_now().astimezone()
-    monotonic = deps.monotonic()
+    return _observe(storage, lambda: _decide(storage, deps, state, plan_snapshot))
+
+
+def _decide(storage: Storage, deps: Dependencies, state: dict[str, Any],
+            plan_snapshot: PlanSnapshot | None) -> Decision:
+    lock = read_lock(storage) if storage.permit is not None else None
+    wall = _observe(storage, deps.wall_now).astimezone()
+    monotonic = _observe(storage, deps.monotonic)
     reset_backoff_after_reboot(storage, state, wall)
     if clock_uncertain(state, wall, monotonic):
         return Decision("CLOCK_UNCERTAIN", "wall and monotonic deltas disagree")
@@ -2109,14 +2169,19 @@ def decide(
     # PLAN2 yield C: file reads only; never changes the decision below.
     try:
         queue_yield_alerts(plans, storage, state, wall)
+    except quiet_interlock.Hold:
+        raise
     except Exception as exc:  # noqa: BLE001 - an alert is a notice, never a hold
         with contextlib.suppress(Exception):
             _note_yield_alert_errors(
                 storage, state, [f"reader: {type(exc).__name__}: {exc}"], wall.timestamp())
+    _require_service(storage)
     if snapshot.errors:
         return Decision("HOLD_UNSAFE", "; ".join(snapshot.errors))
     try:
         desk = desk_fence_active(storage, deps, wall.timestamp(), state)
+    except quiet_interlock.Hold:
+        raise
     except (OSError, ValueError, OverflowError, RuntimeError) as exc:
         return Decision("HOLD_UNSAFE", f"desk_fence: {exc}")
     # Delivery is only a candidate for release. The courier and driver can
@@ -2179,6 +2244,8 @@ def decide(
         if not release_held and (pending_terminal or pending_liveness):
             try:
                 process_rows: Sequence[ProcessInfo] | None = _observe(storage, deps.processes.snapshot)
+            except quiet_interlock.Hold:
+                raise
             except Exception:  # noqa: BLE001 - an unreadable table never releases
                 process_rows = None
             newly: list[tuple[NightPlan, str, str]] = []
@@ -2227,11 +2294,14 @@ def decide(
     if conflicts:
         return Decision("HOLD_UNSAFE", "plan_conflict: " + "; ".join(conflicts))
 
-    lock = read_lock(storage)
+    if storage.permit is None:
+        lock = read_lock(storage)
     owner: ProcessInfo | None = None
     if lock is not None:
         try:
             process_snapshot = _observe(storage, deps.processes.snapshot)
+        except quiet_interlock.Hold:
+            raise
         except Exception as exc:
             return Decision("HOLD_UNSAFE", f"process table unavailable: {exc}")
         if not valid_lock_pair(lock):
@@ -2258,6 +2328,8 @@ def decide(
     else:
         try:
             stop = _probe_remote_stop(storage, deps, state)
+        except quiet_interlock.Hold:
+            raise
         except Exception as exc:
             stop = StopObservation("NETWORK_UNCERTAIN", f"git probe exception: {exc}")
     state["remote_stop"] = {
@@ -2445,10 +2517,14 @@ class ResidentSupervisor:
     def _run_remote_probe(self) -> None:
         try:
             observation = _probe_remote_stop(self.storage, self.deps, self.state)
+        except quiet_interlock.Hold:
+            return
         except Exception as exc:
             observation = StopObservation("NETWORK_UNCERTAIN", f"git probe exception: {exc}")
         observed_monotonic = self.deps.monotonic()
         with self._remote_probe_lock:
+            if _quiet_hold(self.storage):
+                return
             if observation.state == "NOT_PROBED":
                 # Record the abandoned refresh without replacing the last
                 # completed remote observation or its freshness timestamp.
@@ -2472,6 +2548,8 @@ class ResidentSupervisor:
             due = monotonic - self._remote_probe_started_monotonic >= REMOTE_STOP_PROBE_CADENCE_S
             try:
                 allowed = _remote_probe_allowed(self.storage, self.deps, self.state)
+            except quiet_interlock.Hold:
+                raise
             except Exception as exc:
                 allowed = False
                 # An unreadable fence suppresses transport but keeps the cached
@@ -2480,6 +2558,7 @@ class ResidentSupervisor:
             else:
                 observation = (self._remote_stop if allowed else
                                StopObservation("NOT_PROBED", "remote stop probe skipped during plan span"))
+            _require_service(self.storage)
             if thread is None and due and allowed:
                 self._remote_probe_started_monotonic = monotonic
                 thread = threading.Thread(
@@ -2532,7 +2611,8 @@ class ResidentSupervisor:
                 self.state["generic_backoff_index"] = 0
                 self.state["next_eligible_monotonic"] = self.deps.monotonic() + 300
                 self.state["next_eligible_epoch_s"] = now.timestamp() + 300
-                self.state["backoff_boot_id"] = current_boot_id()
+                self.state["backoff_boot_id"] = _observe(
+                    self.storage, lambda: current_boot_id(storage=self.storage))
                 transition(self.storage, self.state, "IDLE", "clean activation exit", now)
             else:
                 apply_backoff(
@@ -2853,6 +2933,7 @@ class ResidentSupervisor:
                 if not self.step():
                     return
                 elapsed = max(0.0, self.deps.monotonic() - started)
+                _require_service(self.storage)
                 self.deps.sleep(max(0.0, SUPERVISOR_POLL_S - elapsed))
         finally:
             # Do not drop the inherited mutex underneath an outstanding read.
@@ -2930,10 +3011,14 @@ def start_session(
         return None
     storage.exclusive_json(storage.root / "magistrate.lock", starting_lock)
     try:
-        if _quiet_hold(storage):
-            raise RuntimeError("service interlock before spawn")
-        child = deps.spawn(argv, CANONICAL_REPO, stdout_path, stderr_path)
+        _require_service(storage)
+        spawn = deps.spawn
+        if spawn is real_spawn:
+            spawn = partial(real_spawn, storage=storage)
+        child = _observe(storage, lambda: spawn(argv, CANONICAL_REPO, stdout_path, stderr_path))
     except Exception:
+        if storage.permit is not None:
+            _recovery_hold(storage, "unconfirmed child start")
         storage.unlink(storage.root / "magistrate.lock")
         raise
 
@@ -3153,8 +3238,7 @@ def service_lock(storage: Storage) -> Iterable[int | None]:
 
 
 def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Decision:
-    if _quiet_hold(storage):
-        return Decision("FENCED", "service interlock")
+    _require_service(storage)
     state = load_state(storage)
     observed_wall = deps.wall_now().astimezone()
     snapshot = load_plans(storage, now_epoch_s=observed_wall.timestamp())
@@ -3203,8 +3287,7 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
     storage.atomic_json(storage.root / "state.json", state)
     if dry_run:
         return decision
-    if _quiet_hold(storage):
-        return Decision("FENCED", "service interlock")
+    _require_service(storage)
     if decision.state == "HOLD_UNSAFE":
         supervisor = adopt_recorded_session_for_drain(
             storage,
@@ -3226,8 +3309,7 @@ def tick(storage: Storage, deps: Dependencies, *, dry_run: bool = False) -> Deci
             transition(storage, state, fence.state, fence.reason, now)
             storage.atomic_json(storage.root / "state.json", state)
             return fence
-    if _quiet_hold(storage):
-        return Decision("FENCED", "service interlock")
+    _require_service(storage)
     pid = os.fork()
     if pid:
         return decision
@@ -3348,11 +3430,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run_tick(storage: Storage) -> int:
-    deps = real_dependencies()
+    deps = real_dependencies(storage)
     if storage.dry_run:
         storage.mkdir(storage.root)
         storage.would_write.append(f"open_and_flock {storage.root / 'watchdog.lock'}")
         decision = tick(storage, deps, dry_run=True)
+        _require_service(storage)
         print(f"decision={decision.state} reason={decision.reason}")
         for action in storage.would_write:
             print(f"WOULD_WRITE {action}")
@@ -3369,6 +3452,7 @@ def _run_tick(storage: Storage) -> int:
         # The production permit already holds watchdog.lock. The supervisor
         # inherits it through fork. Never open a second file description here.
         tick(storage, deps)
+        _require_service(storage)
         return 0
     with service_lock(storage) as descriptor:
         if descriptor is None:
