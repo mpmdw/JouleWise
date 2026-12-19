@@ -116,6 +116,9 @@ before parsing any ledger or pin. The caller owns data acquisition and
 must never supply untrusted executable adapters.
 
 A diagnostic can depend on the interpreter and remaining stack depth.
+At a shallow margin even a valid baseline can receive an input refusal,
+or the entire prefix can be lost. At exhaustion an interpreter error
+can escape. Treat all three as inconclusive and preserve the originals.
 An unreadable candidate, including an intent target or a candidate
 encountered while seeking an abandonment bridge, can be skipped only by
 the diagnostic. The ordinary reader must retain its exact behavior.

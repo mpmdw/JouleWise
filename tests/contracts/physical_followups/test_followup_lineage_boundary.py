@@ -12,7 +12,7 @@ from tests.contracts.physical_followups.test_followup_lineage import (
     LIMITS, capture, encode, pin, quarantine,
 )
 from tests.contracts.physical_followups.test_followup_lineage_complete import (
-    abort_session, bridge_with_residue, claim_slot, open_session, session_identity, standalone_res,
+    abort_session, bridge_with_residue, claim_slot, finalize_slot, open_session, session_identity, standalone_res,
 )
 
 
@@ -142,3 +142,100 @@ class LineageBoundaries(unittest.TestCase):
                 with self.assertRaises(error):
                     ledger._parse_ledger(raw)
                 self.assertIsNone(followup_lineage._scan(raw, followup_lineage._Identities()))
+
+
+    def test_unfinished_record_and_declared_arity_count_before_parsing(self):
+        class Declared(tuple):
+            def __len__(self):
+                return arity
+
+        class Blob(bytes):
+            pass
+
+        def refuse(export, baseline, code="input", **changes):
+            with patch.object(followup_lineage, "_pin", side_effect=AssertionError("parsed early")):
+                with self.assertRaisesRegex(ValueError, "^lineage_" + code + "$"):
+                    inventory_lineage([export], baseline=baseline, **dict(LIMITS, **changes))
+
+        base = pin([])
+        empty = (b"", None, None)
+        for arity in (2, 4):
+            refuse(Declared(empty), base)
+        for key in LIMITS:
+            refuse(empty, base, **{key: True})
+        refuse((b"a\nb", None, None), base, "budget", max_records=1)
+        refuse(empty, Blob(base))
+        for idx in range(3):
+            parts = list(empty)
+            parts[idx] = Blob(b"")
+            refuse(tuple(parts), base)
+
+    def test_bridge_search_skips_nested_decoder_fault_without_losing_prefix(self):
+        rows = capture()
+        bad_line = b'{"a":' + b"[" * 200_000 + b"]" * 200_000 + b"}\n"
+        residue = b"junk\n" + bad_line
+        raw, _ = bridge_with_residue(rows, residue)
+        source = self._one(raw)
+        self.assertEqual((source["head"], source["suffix"]["status"]), (3, "clean"))
+        self.assertEqual(source["bridges"], [{"at": 3, "bytes": len(residue)}])
+
+    def _one(self, raw):
+        report = inventory_lineage([(raw, None, None)], baseline=pin([]), **LIMITS)
+        self.assertEqual(report["authority"], "unresolved")
+        return report["sources"][0]
+
+    @staticmethod
+    def _intent(rows, name, **changes):
+        target = standalone_res(rows, name)[-1]
+        core = dict(ledger._target_core(target), **changes)
+        return ledger._new_append_intent(
+            receipts=rows, byte_offset=len(encode(rows)), target_core=core,
+            operation_key=ledger._operation_key_for_core(core),
+        )
+
+    def test_malformed_target_never_erases_or_replaces_an_in_flight_intent(self):
+        rows = capture()
+        invalid = self._intent(rows, "private-bad", disposition={})
+        lone = self._one(encode([*rows, invalid]))
+        self.assertEqual((lone["head"], lone["suffix"]["status"]), (2, "malformed"))
+        self.assertIn("calibration_ledger_malformed", lone["issues"])
+
+        active = self._intent(rows, "private-active")
+        held = [*rows, active]
+        invalid = self._intent(held, "private-next", disposition={})
+        for named, head, status in ((None, 3, "malformed"), (active, 4, "unresolved")):
+            raw, _ = bridge_with_residue(held, encode([invalid]), active_intent=named)
+            source = self._one(raw)
+            self.assertEqual((source["head"], source["suffix"]["status"]), (head, status))
+            self.assertEqual(source["state"]["intent"], 3)
+            self.assertEqual(len(source["bridges"]), int(named is not None))
+
+        # A residue bridge preserves the original intent, even if it names it.
+        raw, _ = bridge_with_residue(held, b"torn", active_intent=active)
+        source = self._one(raw)
+        self.assertEqual((source["head"], source["state"]["intent"]), (4, 3))
+
+    def test_contiguous_abandonment_consumes_the_named_malformed_target_intent(self):
+        rows = capture()
+        invalid = self._intent(rows, "private-intent", disposition="private-invalid")
+        held = [*rows, invalid]
+        offset = len(encode(held))
+        close = ledger._new_abandonment_receipt(
+            receipts=held, residue_start_offset=offset, receipt_offset=offset,
+            residue=b"", reason_code="private-code", active_intent=invalid,
+            actor_type="operator", actor_identity="private-operator", attestation_reason="private-reason",
+        )
+        source = self._one(encode([*held, close]))
+        self.assertEqual((source["head"], source["state"]["intent"]), (4, None))
+        self.assertEqual(source["suffix"]["status"], "clean")
+
+    def test_an_unused_slot_cannot_be_claimed_after_session_abort(self):
+        identity = session_identity()
+        rows = open_session([], identity=identity)
+        rows = claim_slot(rows, identity=identity, slot="d01", attempt="private-s-d01", claim_id="c1")
+        rows = finalize_slot(rows, identity=identity, slot="d01", attempt="private-s-d01", tag="t")
+        rows = abort_session(rows, identity=identity, finalized_slots=["d01"], unused_slots=["d02"])
+        rows = claim_slot(rows, identity=identity, slot="d02", attempt="private-s-d02", claim_id="c2")
+        source = self._one(encode(rows))
+        self.assertEqual([c["status"] for c in source["claims"]], ["accepted", "disputed"])
+        self.assertIn("calibration_ledger_bracket_session_conflict", source["issues"])
