@@ -193,6 +193,48 @@ class Session(unittest.TestCase):
             self.assertTrue(permit.valid())
         self.retry_refused(a)
 
+    def test_watchdog_stays_fenced_between_recovery_and_independent_resolution(self):
+        from scripts import magistrate_watchdog as watchdog
+
+        a = Device(self)
+        self.invoke(a, "ATTEMPTED")
+        closer = Independent(a, a.held, False)
+        closer.e["dispatch_evidence"] = a.dispatch.proof()
+        permits = []
+
+        def inert_tick(storage):
+            watchdog._require_service(storage)
+            permits.append(storage.permit)
+            return 0
+
+        def check_tick(fenced):
+            for dry in (False, True):
+                count = len(permits)
+                argv = ["tick", "--custody-root", str(a.root)]
+                output = io.StringIO()
+                with redirect_stdout(output), redirect_stderr(output):
+                    rc = watchdog.main(argv + (["--dry-run"] if dry else []))
+                self.assertEqual(rc, 0)
+                self.assertEqual(len(permits), count if fenced else count + 1)
+                if fenced and dry:
+                    self.assertIn("decision=FENCED reason=quiet reservation active", output.getvalue())
+                self.assertTrue(all(not permit.valid() for permit in permits))
+
+        with (patch.multiple(watchdog, PRODUCTION_CUSTODY=a.root, _run_tick=inert_tick),
+              patch.object(watchdog, "real_dependencies", side_effect=AssertionError) as live):
+            check_tick(True)
+            with owner.Actor(close.CLOSER).on():
+                first = t17_close.recover_once(a.release, a.held, closer, retained=closer.retained)
+                self.assertEqual(first, "RECOVERY_RECORDED")
+                self.assertEqual(owner.kinds(a)[-1], "recover")
+                check_tick(True)
+                result = t17_close.resolve(a.release, a.held, closer, retained=closer.retained)
+            self.assertEqual((result, closer.wrong), ("CLEAN", []))
+            check_tick(False)
+            live.assert_not_called()
+        self.assertEqual(closer.calls.count("recover"), 1)
+        self.retry_refused(a)
+
     def test_closer_cannot_substitute_the_owner_copy_or_an_earlier_seal(self):
         for missing in (True, False):
             with self.subTest(missing=missing):
