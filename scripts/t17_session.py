@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 from scripts import quiet_interlock as q
 from scripts import t17_control as control, t17_intake as intake, t17_owner as owner
@@ -23,7 +24,9 @@ class _Readers:
         self.install = install
 
     def approved(self):
-        self.control = control.Control(self.install)
+        names = ("stamp", "cancelled", "lead", "read", "discover")
+        *device, self.observe, self.publish = intake._methods(self.install, (*names, "local", "seal"))
+        self.control = control.Control(SimpleNamespace(**dict(zip(names, device, strict=True))))
         approved = self.control.approved()
         _, self.state, self.current, _, _, self.prefix = approved
         return approved
@@ -35,11 +38,11 @@ class _Readers:
             del self.control
 
     def local(self):
-        return self.install.local()
+        return self.observe()
 
     def seal(self, raw):
         self.admission = raw
-        return self.install.seal(raw)
+        return self.publish(raw)
 
     def originals(self, doc, digest):
         return dict(admission=self.admission, state=self.state, current=self.current,
@@ -96,8 +99,38 @@ def _setup(release, held, doc, retained, install):
     return digest
 
 
+class _Dispatch:
+    """Bind the actual roles under dispatch's gates and remember a lost reply."""
+
+    def __init__(self, install):
+        self.install = install
+        self.attempted = False
+
+    @property
+    def evaluate(self):
+        return self.install.evaluate
+
+    @property
+    def confirm(self):
+        return self.install.confirm
+
+    @property
+    def send(self):
+        # Check and bind now. A deferred lookup could spend evaluate and
+        # dispatch before discovering a missing or substituted send.
+        send = self.install.send
+        require(callable(send))
+
+        def forward(held, argv, digest):
+            self.attempted = True
+            send(held, argv, digest)
+
+        return forward
+
+
 def run_once(release, install) -> str:
     """Consume only this call's admission. Neither outcome permits a retry."""
+    dispatch = None
     try:
         doc, grant = intake._static_grant(release)
         readers = _Readers(install)
@@ -107,6 +140,7 @@ def run_once(release, install) -> str:
         intake._exact(intake._release_values(release), grant)
         retained = readers.originals(doc, release.digest)
         preflight = _setup(release, held, doc, retained, install)
-        return owner.dispatch_once(release, held, preflight, install, retained=retained)
+        dispatch = _Dispatch(install)
+        return owner.dispatch_once(release, held, preflight, dispatch, retained=retained)
     except BaseException:
-        return "HOLD"
+        return "ATTEMPTED" if dispatch is not None and dispatch.attempted else "HOLD"

@@ -279,6 +279,11 @@ def _bind_reader(source, namespaces, inst_dict, name):
 
 def _callbacks(source):
     """Bind all four readers statically; refuse properties, custom descriptors and proxies."""
+    return _methods(source, READERS)
+
+
+def _methods(source, names):
+    """Bind a fixed set of device roles without invoking any source-provided hook."""
     # isinstance would ask the reader for __class__ before admission.
     namespaces = _namespaces(type(source))
     descriptor = _lookup(namespaces, "__dict__")
@@ -288,7 +293,7 @@ def _callbacks(source):
         require(descriptor.__name__ == "__dict__")
         inst_dict = descriptor.__get__(source, type(source))
         require(type(inst_dict) is dict and all(type(key) is str for key in inst_dict))
-    return tuple(_bind_reader(source, namespaces, inst_dict, name) for name in READERS)
+    return tuple(_bind_reader(source, namespaces, inst_dict, name) for name in names)
 
 
 def _retain(value, checks, tx):
