@@ -127,6 +127,15 @@ STOP_TERM_GRACE_S = 60
 CLOCK_SKEW_LIMIT_S = 60
 GENERIC_BACKOFF_S = (120, 300, 900, 1800, 3600)
 USAGE_BACKOFF_S = (900, 1800, 3600, 7200, 7200)
+# Ed, 2026-12-21: check about once an hour while nothing is scheduled; the
+# 10-minute relaunches found nothing to do and used about 144 sessions a day.
+# The wait starts at a clean exit. An armed plan, an active desk fence or a
+# queued notice cancels it, so work and faults keep the 5-minute relaunch. A
+# session that needs a prompt successor (or anyone wanting one) creates
+# RELAUNCH_SOON_NAME in the custody root; the watchdog removes it when used.
+IDLE_RELAUNCH_S = 3600
+IDLE_UNTIL_KEY = "idle_until_epoch_s"
+RELAUNCH_SOON_NAME = "relaunch.soon"
 
 # Keep this launch shape in one place.  The magistrate can change one tuple
 # after the owed permission-prompt bench without touching supervisor logic.
@@ -1910,6 +1919,7 @@ def reset_backoff_after_reboot(
         return
     state["next_eligible_monotonic"] = 0.0
     state["next_eligible_epoch_s"] = 0.0
+    state.pop(IDLE_UNTIL_KEY, None)
     state["backoff_boot_id"] = observed_boot_id
     storage.append_jsonl(
         storage.root / "events.jsonl",
@@ -2151,6 +2161,8 @@ def decide(
     except (OverflowError, ValueError) as exc:
         return Decision("HOLD_UNSAFE", f"night_plan_malformed: t0_epoch_s/window_max_s: {exc}")
     state["fenced_checkouts"] = fenced_checkout_rows(armed)
+    if armed or desk or state.get("notice_pending"):
+        state.pop(IDLE_UNTIL_KEY, None)
     if conflicts:
         return Decision("HOLD_UNSAFE", "plan_conflict: " + "; ".join(conflicts))
 
@@ -2227,6 +2239,12 @@ def decide(
             else "BACKOFF"
         )
         return Decision(waiting_state, "backoff has not expired")
+    if wall.timestamp() < float(state.get(IDLE_UNTIL_KEY, 0.0)):
+        soon = storage.root / RELAUNCH_SOON_NAME
+        if not storage.exists(soon):
+            return Decision("BACKOFF", "nothing scheduled; hourly idle wait has not expired")
+        storage.unlink(soon)
+        state.pop(IDLE_UNTIL_KEY, None)
     if lock is not None:
         return Decision("HOLD_UNSAFE", "magistrate.lock could not be cleared")
     return _launch_fence(storage, deps, state) or Decision("LAUNCHING", "all launch predicates clear", launch=True)
@@ -2436,6 +2454,7 @@ class ResidentSupervisor:
         self.state["resident_session"] = None
         self.state["clock_drain"] = False
         self.state["resident_hold_drain"] = None
+        self.state.pop(IDLE_UNTIL_KEY, None)
         if requested:
             self.storage.unlink(self.storage.root / "standdown.request")
             self.state["standdown_phase"] = "COMPLETE"
@@ -2455,6 +2474,7 @@ class ResidentSupervisor:
                 self.state["generic_backoff_index"] = 0
                 self.state["next_eligible_monotonic"] = self.deps.monotonic() + 300
                 self.state["next_eligible_epoch_s"] = now.timestamp() + 300
+                self.state[IDLE_UNTIL_KEY] = now.timestamp() + IDLE_RELAUNCH_S
                 self.state["backoff_boot_id"] = current_boot_id()
                 transition(self.storage, self.state, "IDLE", "clean activation exit", now)
             else:
