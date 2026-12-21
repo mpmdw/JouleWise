@@ -101,7 +101,7 @@ def _unsigned(field, upper):
     return value
 
 
-def _transcript(target, raw):
+def _transcript(target, raw, stderr):
     first, newline, rest = raw.partition(b"\n")
     prefix = b"JW-Q1 BEGIN " + target + b" "
     if not newline or not first.startswith(prefix):
@@ -119,13 +119,17 @@ def _transcript(target, raw):
     if _unsigned(size, len(text)) != len(text):
         raise ValueError
     rc, code = _unsigned(status, 255), _unsigned(requested, 255)
-    if rc:
-        if ((rc == 113 and re.search(rb"[Cc]ould not find service", text))
-                or (rc == 3 and re.search(rb"[Nn]o such process", text))):
-            return "SERVICE_MISSING"
-        if code != 2:
+    missing = ((rc == 113 and re.search(rb"[Cc]ould not find service", text))
+               or (rc == 3 and re.search(rb"[Nn]o such process", text)))
+    failed = b"LaunchAgent bootout failed for "
+    if rc and not missing:
+        if code != 2 or stderr != failed + target + b": " + text + b"\n":
             raise ValueError
         return "UNLOAD_FAILED"
+    if failed in stderr:
+        raise ValueError
+    if missing:
+        return "SERVICE_MISSING"
     if text or code:
         return "DIAGNOSTIC"
     return None
@@ -156,7 +160,7 @@ def inspect_trial(uid, token, record) -> str:
             raise ValueError
         if sent["rc"]:
             return "INCOMPLETE" if record["stdout"] or record["stderr"] else "SUBMISSION_FAILED"
-        result = _transcript(target, record["stdout"])
+        result = _transcript(target, record["stdout"], record["stderr"])
         if result is not None:
             return result
         if record["stderr"] or sent["err"] or sent["out"]:

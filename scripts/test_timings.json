@@ -410,7 +410,7 @@
     "tests.contracts.physical_followups.test_t17_cpu_edges": 0.135,
     "tests.contracts.physical_followups.test_t17_cpu_source": 0.219,
     "tests.contracts.physical_followups.test_t17_cpu_source_edges": 0.194,
-    "tests.contracts.physical_followups.test_t17_exit_check": 0.007,
+    "tests.contracts.physical_followups.test_t17_exit_check": 0.009,
     "tests.contracts.physical_followups.test_t17_identity_join": 0.176,
     "tests.contracts.physical_followups.test_t17_identity_union": 2.473,
     "tests.contracts.physical_followups.test_t17_intake": 1.301,
