@@ -1,5 +1,5 @@
 {
-  "analysis_commit": "1b958d692a1de3f6c68f6ad1b227599ba3c6767b",
+  "analysis_commit": "f5cc50b711504dab290e6336ba6ef36654a10c86",
   "configs": {
     "qwen3-1p7b/D42": {
       "path": "configs/campaigns/n1_edge_v1/qwen3-1p7b-d42.json",
@@ -20,27 +20,27 @@
   },
   "kits": {
     "S0": {
-      "path": "kits/n1-edge-smoke-f58e87d264f37363d341132e7f8404e4cc2644ff4d35171e6d8757101943db9b.json",
-      "sha256": "f58e87d264f37363d341132e7f8404e4cc2644ff4d35171e6d8757101943db9b"
+      "path": "kits/n1-edge-smoke-54c351620f8148c860550d5cbb6e702ca749ef69d9a6e8ef25ad2d38ad4a0bd1.json",
+      "sha256": "54c351620f8148c860550d5cbb6e702ca749ef69d9a6e8ef25ad2d38ad4a0bd1"
     },
     "S1": {
-      "path": "kits/n1-edge-s1-090ed2a72abecffe1385edade1a0faadc8320426c26dcac2897503eb9cea4445.json",
-      "sha256": "090ed2a72abecffe1385edade1a0faadc8320426c26dcac2897503eb9cea4445"
+      "path": "kits/n1-edge-s1-944003f1dd764c65681c1378738cedcc365e96a6e25cdc2bec3f72d518747b92.json",
+      "sha256": "944003f1dd764c65681c1378738cedcc365e96a6e25cdc2bec3f72d518747b92"
     },
     "S2": {
-      "path": "kits/n1-edge-s2-f2d905d94b686510dce134b8b8f63a97bec73b2bb6c4087759aee47b5fcbb4a8.json",
-      "sha256": "f2d905d94b686510dce134b8b8f63a97bec73b2bb6c4087759aee47b5fcbb4a8"
+      "path": "kits/n1-edge-s2-c925a09dc5e67cfb67c9d4e0db2d758e6653d482a0dd0ec3fcfb36ee46f738bc.json",
+      "sha256": "c925a09dc5e67cfb67c9d4e0db2d758e6653d482a0dd0ec3fcfb36ee46f738bc"
     },
     "S3": {
-      "path": "kits/n1-edge-s3-60ea1cca1c0461187fdaf64173bd857691b0b7227dc995eab708e0a6a32a2b67.json",
-      "sha256": "60ea1cca1c0461187fdaf64173bd857691b0b7227dc995eab708e0a6a32a2b67"
+      "path": "kits/n1-edge-s3-a873a6a53783dd39ba80dcf4937af256d6487b722082360678d52c26520d0bf9.json",
+      "sha256": "a873a6a53783dd39ba80dcf4937af256d6487b722082360678d52c26520d0bf9"
     },
     "S4": {
-      "path": "kits/n1-edge-s4-e022bd59cce7fe734da15ed129de2ca9285957e8357240ac1f4d39767b5a5717.json",
-      "sha256": "e022bd59cce7fe734da15ed129de2ca9285957e8357240ac1f4d39767b5a5717"
+      "path": "kits/n1-edge-s4-39acf0b632237298e7dbe040c81b53e926ed6b0350d584fbf3d8b84577373475.json",
+      "sha256": "39acf0b632237298e7dbe040c81b53e926ed6b0350d584fbf3d8b84577373475"
     }
   },
-  "n1_pin": "1b958d692a1de3f6c68f6ad1b227599ba3c6767b",
+  "n1_pin": "f5cc50b711504dab290e6336ba6ef36654a10c86",
   "part1_os_build": "25G83",
   "schema": "n1-edge-v1/freeze/1"
 }
