@@ -24,7 +24,10 @@ attempts and failures even before the first spend.
    No installation lookup or reader construction before the durable
    admission spend. Construct [Control](physical-followups-t17-control.md)
    inside the approved reader, use it for the single discovery and discard
-   it. Delegate the local observation and raw seal once. Preserve the exact
+   it. Inside that reader first bind the five control methods, local
+   observation and seal by the same inert lookup as admission v3. Reject
+   properties without running their getters. Delegate the local observation
+   and raw seal once. Preserve the exact
    approved state and pointer bytes, enrolled prefix and original sealed
    envelope supplied during this invocation. No further remote access.
    On any admission uncertainty stop. Never reopen a journal for setup if
@@ -48,10 +51,13 @@ attempts and failures even before the first spend.
    the actual nonempty immutable preflight bytes. Compute their digest
    locally. Recheck custody and authority through transaction exit. On
    failure leave the prefix intact and all recovery duties outstanding.
-4. Give the very same reservation, computed digest, installation and
+4. Give the very same reservation, computed digest, installation roles and
    admission originals to [dispatch_once](physical-followups-t17-dispatch.md).
    Require its fresh lock and complete evaluation, confirmation and single
-   send. Never duplicate its spend or infer a send from intent. The owner
+   send. Keep a local record of the actual send call even across interrupted
+   dispatch return. Resolve and bind each original callable under its
+   dispatch gate before evaluation. A missing send must fail before the
+   evaluate spend. Never duplicate a spend or infer a send from intent. The owner
    must exit promptly. No polling, further effects, outcomes, terminal reads,
    automatic recovery or service release on this path.
 

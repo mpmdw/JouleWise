@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts import quiet_interlock as q, t17_close, t17_control, t17_intake
+from scripts import quiet_interlock as q, t17_close, t17_control, t17_intake, t17_owner
 from tests.contracts.physical_followups import test_t17_close as close
 from tests.contracts.physical_followups import test_t17_control as control
 from tests.contracts.physical_followups import test_t17_owner as owner
@@ -22,7 +22,7 @@ class Independent(close.Install):
 
     def __init__(self, rig, held, refused):
         self.root, self.release, self.held = rig.root, rig.release, held
-        self.retained = deepcopy(rig.saved)
+        self.retained = deepcopy(rig.right)
         self.observations(rig.doc, refused, refused, -150, None)
 
 
@@ -106,10 +106,12 @@ class Device(control.Inputs):
     def evaluate(self, held, digest):
         self.history.append("evaluate")
         self.seen.append(digest)
+        self.during_role("evaluate")
         return self.dispatch.evaluate(held, digest)
 
     def confirm(self, held, digest):
         self.history.append("confirm")
+        self.during_role("confirm")
         return self.dispatch.confirm(held, digest)
 
     def send(self, held, argv, digest):
@@ -181,7 +183,7 @@ class Session(unittest.TestCase):
         self.retry_refused(a)
         with self.assertRaises(q.Hold), q.service(a.root):
             self.fail("service before independent release")
-        closer = a.dispatch.closer
+        closer = Independent(a, a.held, False)
         closer.e["dispatch_evidence"] = a.dispatch.proof()
         with owner.Actor(close.CLOSER).on():
             result = close.close_pair(t17_close, a.release, a.held, closer)
@@ -190,6 +192,23 @@ class Session(unittest.TestCase):
         with q.service(a.root) as permit:
             self.assertTrue(permit.valid())
         self.retry_refused(a)
+
+    def test_closer_cannot_substitute_the_owner_copy_or_an_earlier_seal(self):
+        for missing in (True, False):
+            with self.subTest(missing=missing):
+                a = Device(self)
+                self.invoke(a, "ATTEMPTED")
+                if missing:
+                    a.right = None
+                else:
+                    a.right["state"] += b"!"
+                closer = Independent(a, a.held, False)
+                closer.e["dispatch_evidence"] = a.dispatch.proof()
+                with owner.Actor(close.CLOSER).on():
+                    result = close.close_pair(t17_close, a.release, a.held, closer)
+                self.assertEqual((result, closer.calls), ("HOLD", []))
+                self.assertEqual(owner.kinds(a), (*owner.RESERVED, "evaluate", "dispatch"))
+                self.retry_refused(a)
 
     def test_no_installation_lookup_before_admit_or_with_service_in_progress(self):
         class Guard(Device):
@@ -231,6 +250,51 @@ class Session(unittest.TestCase):
                 self.assertNotIn("owner_copy", a.history)
                 self.assertIsNone(a.dispatch)
                 self.retry_refused(a)
+
+    def test_effectful_install_reader_property_cannot_run_or_seal_after_a_stop(self):
+        for role in ("stamp", "cancelled", "lead", "read", "discover", "local", "seal"):
+            with self.subTest(role=role):
+                ran = []
+
+                def trigger(device):
+                    ran.append(role)
+                    device.marker.touch()
+                    return getattr(Device, role).__get__(device)
+
+                device = type("Dynamic", (Device,), {role: property(trigger)})
+                a = device(self)
+                self.invoke(a)
+                self.assertEqual((ran, a.history, a.source.written), ([], [], []))
+                self.assertEqual(owner.kinds(a), owner.RESERVED[:-1])
+                self.retry_refused(a)
+
+    def test_each_readback_precedes_the_next_role_lookup_under_lock(self):
+        class Watch(Device):
+            def __getattribute__(self, name):
+                if name in {"owner_copy", "verifier_copy", "setup"}:
+                    locked = False
+                    try:
+                        with q.service(self.root):
+                            pass
+                    except q.Occupied as exc:
+                        locked = str(exc) == "busy service"
+                    except q.Hold:
+                        pass
+                    lookups.append((name, list(self.history), locked))
+                return super().__getattribute__(name)
+
+        for fail in ("owner_copy", "verifier_copy", None):
+            with self.subTest(fail=fail):
+                lookups = []
+                a = Watch(self)
+                if fail:
+                    def damage(left, right):
+                        (left if fail == "owner_copy" else right)["current"] += b"!"
+                    a.change = damage
+                self.invoke(a, "HOLD" if fail else "ATTEMPTED")
+                end = PREPARED.index(fail) + 1 if fail else len(PREPARED)
+                self.assertEqual(lookups, [(PREPARED[i], PREPARED[:i], True)
+                                           for i in range(len(ADMITTED), end)])
 
     def test_invalid_readback_never_starts_setup(self):
         for side in (0, 1):
@@ -292,6 +356,28 @@ class Session(unittest.TestCase):
         self.retry_refused(a)
         self.recover(a, owner.journal(a).held)
         self.assertTrue(a.marker.exists())
+
+    def test_missing_return_alone_never_reopens_for_setup(self):
+        a = Device(self)
+        issued = []
+        reserve = t17_intake.reserve_once
+
+        def drop(*args):
+            issued.append(reserve(*args))
+            return None
+
+        with (patch.object(t17_intake, "reserve_once", drop),
+              patch.object(q, "open_tx", wraps=q.open_tx) as opens):
+            self.invoke(a)
+        self.assertEqual(opens.call_count, 1)
+        self.assertFalse(a.marker.exists())
+        self.assertEqual(owner.kinds(a), owner.RESERVED)
+        self.assertEqual((a.history, a.held), (ADMITTED, None))
+        recovered = owner.journal(a).held
+        self.assertIsInstance(recovered, q.Reservation)
+        self.assertEqual(issued, [recovered])
+        self.retry_refused(a)
+        self.recover(a, recovered)
 
     def test_marker_arrives_at_each_setup_edge(self):
         for stage in ("owner_copy", "verifier_copy", "setup"):
@@ -369,8 +455,49 @@ class Session(unittest.TestCase):
         self.assertEqual(owner.kinds(a), (*owner.RESERVED, "evaluate", "dispatch"))
         self.retry_refused(a)
 
+    def test_lost_dispatch_return_preserves_actual_crossing_not_just_intent(self):
+        original = t17_owner.dispatch_once
+        for sent in (True, False):
+            with self.subTest(sent=sent):
+                a = Device(self)
+                returned = []
+
+                def interrupt(*args, **kwargs):
+                    returned.append(original(*args, **kwargs))
+                    raise KeyboardInterrupt("private cancellation on return")
+
+                if not sent:
+                    def veto(name):
+                        if name == "confirm":
+                            raise asyncio.CancelledError()
+                    a.during_role = veto
+                expected = "ATTEMPTED" if sent else "HOLD"
+                with patch.object(t17_owner, "dispatch_once", interrupt):
+                    self.invoke(a, expected)
+                self.assertEqual(returned, [expected])
+                self.assertEqual(len(a.dispatch.sent), int(sent))
+                self.assertEqual(owner.kinds(a), (*owner.RESERVED, "evaluate", "dispatch"))
+                self.retry_refused(a)
+
+    def test_send_is_validated_and_bound_before_evaluation(self):
+        a = Device(self)
+        a.send = None
+        self.invoke(a)
+        self.assertEqual((a.history, owner.kinds(a)), (PREPARED, owner.RESERVED))
+        b = Device(self)
+        replacement = []
+
+        def swap(name):
+            if name == "evaluate":
+                b.send = lambda *args: replacement.append(args)
+
+        b.during_role = swap
+        self.invoke(b, "ATTEMPTED")
+        self.assertEqual((b.history, replacement), (SENT, []))
+        self.assertEqual(len(b.dispatch.sent), 1)
+
     def test_cancellation_keeps_prefix_and_never_retries_or_leaks(self):
-        for stage in (*PREPARED, "send"):
+        for stage in SENT:
             with self.subTest(stage=stage):
                 a = Device(self)
 
@@ -380,8 +507,11 @@ class Session(unittest.TestCase):
 
                 a.during_role = cancel
                 self.invoke(a, "ATTEMPTED" if stage == "send" else "HOLD")
-                expected = SENT if stage == "send" else PREPARED[:PREPARED.index(stage) + 1]
-                self.assertEqual(a.history, expected)
+                self.assertEqual(a.history, SENT[:SENT.index(stage) + 1])
+                if stage in ("evaluate", "confirm", "send"):
+                    stages = ("evaluate",) if stage == "evaluate" else ("evaluate", "dispatch")
+                    self.assertEqual(owner.kinds(a), (*owner.RESERVED, *stages))
+                    self.assertEqual(len(a.dispatch.sent), int(stage == "send"))
                 self.retry_refused(a)
                 if stage == "owner_copy":
                     self.recover(a, owner.journal(a).held)
