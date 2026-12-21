@@ -29,8 +29,8 @@ LIMIT = 12 * f.NS
 class Inputs:
     """The independent approval is fixed before the local copy is presented."""
 
-    def __init__(self):
-        self.source = f.Sources()
+    def __init__(self, source=None):
+        self.source = f.Sources() if source is None else source
         a, self.state, self.current, self.document, begin, self.prefix = self.source.approval
         self.approval = f.canonical(a)
         self.reviews = {role: ("prior review " + role).encode() for role in grant.REVIEWED}

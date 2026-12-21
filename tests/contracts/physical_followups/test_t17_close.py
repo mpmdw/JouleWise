@@ -54,8 +54,8 @@ def census(ctx, stamp, stage="dispatch"):
     return policy, seen
 
 
-def make_retained(doc, provision_sha256):
-    """Admit the same fictional actor and preserve all four original inputs."""
+def admission_source(doc, provision_sha256):
+    """Observe the same fictional actor in the original admission and at dispatch."""
     s = Sources(doc)
     s.begin[:] = at(r.AT - 4)
     s.refs["completed"] = at(r.AT - 3)
@@ -65,6 +65,12 @@ def make_retained(doc, provision_sha256):
     s.live.update(actor=policy["chain"][0].copy(), control_id=st.CONTROL, at=at(r.AT),
                   census_ctx=policy, census=seen)
     s.live["enrollment"]["prefix_sha256"] = provision_sha256
+    return s
+
+
+def make_retained(doc, provision_sha256):
+    """Admit the same fictional actor and preserve all four original inputs."""
+    s = admission_source(doc, provision_sha256)
     enrollment = deepcopy(s.live["enrollment"])
     adm = t17_intake.admit(s.release, s, enrollment)
     if adm is None or len(s.written) != 1:
@@ -179,6 +185,11 @@ class Install:
         with patch.object(q.os, "getpid", return_value=l.OWNER):
             self.held = q.reserve(self.root, self.release.digest, lambda: adm,
                                   expected_commitment=doc["opening_sha256"], expected_uid=doc["uid"])
+        self.observations(doc, refused, untouched, refusal_offset, stop_tick)
+
+    def observations(self, doc, refused, untouched, refusal_offset, stop_tick):
+        """Build independent records for a specific existing reservation."""
+        adm = self.held.admission
         base = dict(attempt=doc["attempt"], boot=adm.boot, release_sha256=self.release.digest,
                     reservation_sha256=self.held.digest)
         end = at(doc["reserved_end"])

@@ -78,9 +78,9 @@ def journal(a, spend=None):
 
 
 class Local:
-    def __init__(self, case, final=2):
+    def __init__(self, case, final=2, *, closer=None):
         self.case = case
-        self.closer = a = close.Install(case)
+        self.closer = a = close.Install(case) if closer is None else closer
         self.root, self.release, self.held = a.root, a.release, a.held
         c = a.e["launch_ctx"]
         with patch.object(l, "at", at):
