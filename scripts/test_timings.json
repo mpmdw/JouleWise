@@ -424,7 +424,7 @@
     "tests.contracts.physical_followups.test_t17_pidreader_edges": 0.272,
     "tests.contracts.physical_followups.test_t17_release": 0.802,
     "tests.contracts.physical_followups.test_t17_retained_transactions": 1.573,
-    "tests.contracts.physical_followups.test_t17_session": 3.838,
+    "tests.contracts.physical_followups.test_t17_session": 4.18,
     "tests.contracts.physical_followups.test_t17_snapshot_coherence": 0.322,
     "tests.contracts.physical_followups.test_t17_snapshot_domain": 0.138,
     "tests.contracts.physical_followups.test_t17_storage": 2.558,

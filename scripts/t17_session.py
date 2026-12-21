@@ -141,6 +141,9 @@ def run_once(release, install) -> str:
         retained = readers.originals(doc, release.digest)
         preflight = _setup(release, held, doc, retained, install)
         dispatch = _Dispatch(install)
-        return owner.dispatch_once(release, held, preflight, dispatch, retained=retained)
+        owner.dispatch_once(release, held, preflight, dispatch, retained=retained)
     except BaseException:
-        return "ATTEMPTED" if dispatch is not None and dispatch.attempted else "HOLD"
+        pass
+    # The inner owner crosses into our forwarder. Only this local marker
+    # distinguishes cancellation at that entry from a lost device reply.
+    return "ATTEMPTED" if dispatch is not None and dispatch.attempted else "HOLD"
