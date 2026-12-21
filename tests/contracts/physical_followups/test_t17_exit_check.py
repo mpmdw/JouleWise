@@ -26,6 +26,10 @@ def output(rc=0, requested=0, text=b"", *, pid=302, target=TARGET):
     return BEGIN + f"JW-Q1 RETURN {target} {pid} {rc} {requested} {len(text)}\n".encode() + text
 
 
+def failure(text):
+    return b"LaunchAgent bootout failed for " + TARGET.encode() + b": " + text + b"\n"
+
+
 def evidence(code):
     plist, program = code.material(UID, TOKEN)
     before = [1_799_000_000 * 10**9, 500 * 10**9]
@@ -179,13 +183,28 @@ class Qualification(unittest.TestCase):
         for rc, message in ((113, b"Could not find service"), (3, b"no such process")):
             self.inspect(dict(data, stdout=output(rc, 0, message)), "SERVICE_MISSING")
             self.inspect(dict(data, stdout=output(rc, 0, b"other failure")))
-            self.inspect(dict(data, stdout=output(rc, 2, b"other failure")), "UNLOAD_FAILED")
+            self.inspect(dict(data, stdout=output(rc, 2, b"other failure"),
+                              stderr=failure(b"other failure")), "UNLOAD_FAILED")
         for rc in (2, 36, 137, 255):
-            self.inspect(dict(data, stdout=output(rc, 2, b"error\nsecond line")), "UNLOAD_FAILED")
+            text = b"error\nsecond line"
+            self.inspect(dict(data, stdout=output(rc, 2, text), stderr=failure(text)), "UNLOAD_FAILED")
             self.inspect(dict(data, stdout=output(rc, 0, b"error")))
         self.inspect(dict(data, stdout=output(0, 2)), "DIAGNOSTIC")
         self.inspect(dict(data, stdout=output(0, 0, b"warning")), "DIAGNOSTIC")
         self.inspect(dict(data, stderr=b"private text"), "DIAGNOSTIC")
+
+    def test_rejected_unload_must_preserve_the_matching_error(self):
+        data = evidence(self.code)
+        text = b"error\nsecond line"
+        data["stdout"] = output(2, 2, text)
+        raw = failure(text)
+        for stderr in (b"", raw[:-1], raw + raw, raw.replace(TOKEN.encode(), b"other"),
+                       failure(b"different"), b"unrelated\n"):
+            with self.subTest(stderr=stderr):
+                self.inspect(dict(data, stderr=stderr))
+        self.inspect(dict(data, stderr=raw), "UNLOAD_FAILED")
+        for clean in (output(), output(3, 0, b"no such process"), output(113, 0, b"Could not find service")):
+            self.inspect(dict(data, stdout=clean, stderr=raw))
 
     def test_no_ambiguous_or_partial_transcript(self):
         data = evidence(self.code)
