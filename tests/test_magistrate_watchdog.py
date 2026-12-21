@@ -1830,6 +1830,17 @@ class BackoffAndEventTests(WatchdogTestCase):
             with mock.patch.object(wd, "armed_plans", return_value=[]):
                 self.assertTrue(self.decide(state).launch)
 
+    def test_plan_released_on_the_deciding_tick_cancels_the_idle_wait(self) -> None:
+        state = self.clean_exit_then_wait(600)
+        plan = self.make_plan(t0=self.harness.clock.wall.timestamp() - 100)
+        with (mock.patch.object(wd, "_delivered_zero_capture_refusal", return_value=True),
+              mock.patch.object(wd, "plan_released", side_effect=lambda _p, _n, _s, st: bool(
+                  (st or {}).get("released_zero_capture_refusals"))),
+              mock.patch.object(wd, "_release_key", return_value=plan.plan_id)):
+            decision = self.decide(state)
+        self.assertEqual([plan.plan_id], state["released_zero_capture_refusals"])
+        self.assertTrue(decision.launch, decision)
+
     def test_relaunch_soon_file_cancels_the_idle_wait_until_the_launch_removes_it(self) -> None:
         soon = self.harness.storage.root / wd.RELAUNCH_SOON_NAME
         state = self.clean_exit_then_wait(299)

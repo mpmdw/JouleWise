@@ -2159,7 +2159,8 @@ def decide(
     except (OverflowError, ValueError) as exc:
         return Decision("HOLD_UNSAFE", f"night_plan_malformed: t0_epoch_s/window_max_s: {exc}")
     state["fenced_checkouts"] = fenced_checkout_rows(armed)
-    if armed or desk or state.get("notice_pending"):
+    # probe_span_active predates this tick's releases, so a plan released here counts.
+    if armed or probe_span_active or desk or state.get("notice_pending"):
         state.pop(IDLE_EXIT_KEY, None)
     if conflicts:
         return Decision("HOLD_UNSAFE", "plan_conflict: " + "; ".join(conflicts))
