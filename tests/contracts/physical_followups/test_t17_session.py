@@ -1,7 +1,7 @@
 """Controller through independent close with synthetic devices and real journal transactions."""
 
 import asyncio
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from copy import deepcopy
 import importlib
 import io
@@ -420,6 +420,36 @@ class Session(unittest.TestCase):
         self.assertEqual(issued, [recovered])
         self.retry_refused(a)
         self.recover(a, recovered)
+
+    def test_launch_conflict_between_owner_transactions_prevents_the_next_effect(self):
+        # Admission, setup and dispatch use separate locks. In either gap
+        # the durable reservation alone must exclude a service restart.
+        original = q.open_tx
+        for after in (ADMITTED, PREPARED):
+            with self.subTest(after=after[-1]):
+                a = Device(self)
+                gaps = []
+
+                @contextmanager
+                def unlock(*args, **kwargs):
+                    with original(*args, **kwargs) as tx:
+                        yield tx
+                    if a.history == after:
+                        try:
+                            with q.service(a.root):
+                                gaps.append("service admitted")
+                        except q.Occupied as exc:
+                            gaps.append(str(exc))
+                        a.marker.symlink_to(a.root / "absent")
+
+                with patch.object(q, "open_tx", unlock):
+                    self.invoke(a)
+                self.assertEqual(gaps, ["quiet reservation active"])
+                self.assertEqual((a.history, owner.kinds(a)), (after, owner.RESERVED))
+                self.assertEqual((a.root / owner.PEER).read_bytes(), (a.root / owner.LOG).read_bytes())
+                self.retry_refused(a)
+                self.recover(a, owner.journal(a).held)
+                self.assertEqual(a.marker.readlink(), a.root / "absent")
 
     def test_marker_arrives_at_each_setup_edge(self):
         for stage in ("owner_copy", "verifier_copy", "setup"):

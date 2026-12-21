@@ -23,6 +23,7 @@ from unittest import mock
 from scripts import init_attempt_ledger as init
 from scripts import launch_align_r0 as launcher
 from scripts import magistrate_watchdog as wd
+from tests.fixtures.watchdog import rehearsal_installation
 from tests.test_magistrate_watchdog import WatchdogTestCase
 
 
@@ -181,7 +182,9 @@ class DeskFenceCliTests(unittest.TestCase):
                 "wd=importlib.util.module_from_spec(spec); sys.modules[spec.name]=wd; spec.loader.exec_module(wd)\n"
                 "wd.RealProcessTable.snapshot=lambda self:[wd.ProcessInfo(os.getppid(),1,'fixture','synthetic desk owner')]\n"
                 "wd.remote_stop_probe=lambda **kwargs:wd.StopObservation('STOPPED','fixture network seam')\n"
-                "raise SystemExit(wd.main(sys.argv[2:]))\n"
+                "from tests.fixtures.watchdog import rehearsal_installation\n"
+                "with rehearsal_installation(wd):\n"
+                "    raise SystemExit(wd.main(sys.argv[2:]))\n"
             )
             result = subprocess.run([sys.executable, "-B", "-c", code, source, "tick", "--custody-root", str(custody)],
                                     cwd=REPO, env={**os.environ, "HOME": str(root / "home")},
@@ -216,6 +219,7 @@ class DisplayDwellTests(unittest.TestCase):
 
 class LaunchAgentTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(rehearsal_installation(wd))
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()

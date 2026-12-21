@@ -23,6 +23,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.fixtures.watchdog import rehearsal_installation
 from tests.git_fixture import init_git_fixture
 
 from joulewise.night_plan_writer import (
@@ -117,6 +118,7 @@ class WatchdogTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.temp = Path(self.temporary.name)
+        self.installation = self.enterContext(rehearsal_installation(wd))
         home_patch = mock.patch.object(wd.Path, "home", return_value=self.temp / "home")
         home_patch.start()
         self.addCleanup(home_patch.stop)
@@ -1080,6 +1082,22 @@ class FenceTests(WatchdogTestCase):
 
 
 class StopAndDecisionTests(WatchdogTestCase):
+    def test_each_installation_path_requires_a_permit_even_for_another_root(self) -> None:
+        storage, deps = self.harness.storage, self.harness.deps
+        state = wd.load_state(storage)
+        for path in (wd.PRODUCTION_CUSTODY, wd.CANONICAL_REPO, wd.INSTALLED_SERVICE):
+            with self.subTest(path=path.name):
+                self.assertEqual(path.parent, self.installation)
+                self.assertFalse(storage._is_deployed())
+                path.touch(exist_ok=False)
+                try:
+                    with mock.patch.object(deps, "wall_now", side_effect=AssertionError) as clock:
+                        with self.assertRaises(wd.quiet_interlock.Hold):
+                            wd.decide(storage, deps, state)
+                        clock.assert_not_called()
+                finally:
+                    path.unlink()
+
     def test_production_driver_probe_uses_bracketed_run_night_argv(self) -> None:
         observed = wd.ProbeResult(wd.DRIVER_PROBE_ARGV, 0, "123 run_night.py run", "", 1)
         with mock.patch.object(wd, "_probe_runner", return_value=observed) as run:

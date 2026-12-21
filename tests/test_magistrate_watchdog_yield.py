@@ -24,6 +24,7 @@ from unittest import mock
 from joulewise.b5 import driver as b5_driver
 from scripts import magistrate_watchdog as wd
 from tests import test_magistrate_watchdog as base
+from tests.fixtures.watchdog import rehearsal_installation
 from tests.test_b5_driver import Harness as DriverHarness
 
 
@@ -321,6 +322,9 @@ class YieldAlertReviewTests(base.WatchdogTestCase):
 
 class DriverRecordsToWatchdogTests(unittest.TestCase):
     """The real driver's custody directory read by the real watchdog."""
+
+    def setUp(self) -> None:
+        self.enterContext(rehearsal_installation(wd))
 
     def watchdog(self, driver: DriverHarness) -> base.Harness:
         # The watchdog finds plans as siblings of its own custody root.
