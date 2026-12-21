@@ -303,6 +303,27 @@ class Session(unittest.TestCase):
                 self.assertEqual(owner.kinds(a), owner.RESERVED)
                 self.retry_refused(a)
 
+    def test_equal_enrollment_replacement_cannot_join_independent_copies_late(self):
+        for edge in ("verifier_copy", "lookup", "setup"):
+            with self.subTest(edge=edge):
+                class Late(Device):
+                    def __getattribute__(self, key):
+                        if key == "setup" and edge == "lookup":
+                            self.right["enrollment"] = self.left["enrollment"]
+                        return super().__getattribute__(key)
+
+                a = Late(self)
+
+                def alter(name):
+                    if name == edge:
+                        a.left["enrollment"] = a.right["enrollment"]
+
+                a.during_role = alter
+                self.invoke(a)
+                self.assertEqual(a.history, PREPARED if edge == "setup" else PREPARED[:-1])
+                self.assertEqual(owner.kinds(a), owner.RESERVED)
+                self.retry_refused(a)
+
     def test_late_input_mutation_blocks_next_effect(self):
         for stage, field in (("verifier_copy", "owner"), ("setup", "verifier"),
                              ("verifier_copy", "release"), ("setup", "held")):
