@@ -127,6 +127,14 @@ STOP_TERM_GRACE_S = 60
 CLOCK_SKEW_LIMIT_S = 60
 GENERIC_BACKOFF_S = (120, 300, 900, 1800, 3600)
 USAGE_BACKOFF_S = (900, 1800, 3600, 7200, 7200)
+# Ed, 2026-12-21: check about once an hour while nothing is scheduled; the
+# 10-minute relaunches found nothing to do and used about 144 sessions a day.
+# A clean exit with no armed plan and no active desk fence adds this to the
+# 5-minute minimum. A plan, desk fence or notice seen later cancels it, and so
+# does the file RELAUNCH_SOON_NAME in the custody root, removed at each launch.
+IDLE_EXTRA_S = 3300
+IDLE_EXIT_KEY = "idle_exit"
+RELAUNCH_SOON_NAME = "relaunch.soon"
 
 # Keep this launch shape in one place.  The magistrate can change one tuple
 # after the owed permission-prompt bench without touching supervisor logic.
@@ -2151,6 +2159,9 @@ def decide(
     except (OverflowError, ValueError) as exc:
         return Decision("HOLD_UNSAFE", f"night_plan_malformed: t0_epoch_s/window_max_s: {exc}")
     state["fenced_checkouts"] = fenced_checkout_rows(armed)
+    # probe_span_active predates this tick's releases, so a plan released here counts.
+    if armed or probe_span_active or desk or state.get("notice_pending"):
+        state.pop(IDLE_EXIT_KEY, None)
     if conflicts:
         return Decision("HOLD_UNSAFE", "plan_conflict: " + "; ".join(conflicts))
 
@@ -2227,6 +2238,10 @@ def decide(
             else "BACKOFF"
         )
         return Decision(waiting_state, "backoff has not expired")
+    if (state.get(IDLE_EXIT_KEY) is True
+            and wall.timestamp() < float(state.get("next_eligible_epoch_s", 0.0)) + IDLE_EXTRA_S
+            and not storage.exists(storage.root / RELAUNCH_SOON_NAME)):
+        return Decision("BACKOFF", "nothing scheduled; hourly idle wait has not expired")
     if lock is not None:
         return Decision("HOLD_UNSAFE", "magistrate.lock could not be cleared")
     return _launch_fence(storage, deps, state) or Decision("LAUNCHING", "all launch predicates clear", launch=True)
@@ -2264,7 +2279,11 @@ def render_prompt(storage: Storage, state: Mapping[str, Any], now: dt.datetime) 
     }
     for old, new in replacements.items():
         text = text.replace(old, new)
-    return text
+    return text.rstrip("\n") + (
+        "\nWhile nothing is scheduled the watchdog starts the next session about an hour after a clean exit. "
+        "If you exit so that a successor can continue soon (for example after a canonical-root move made this "
+        f"supervisor stale, or with work left to do), create the empty file `{storage.root / RELAUNCH_SOON_NAME}` "
+        "just before you exit; the next session then starts within about 10 minutes.\n")
 
 
 def session_argv(binary: Path, prompt: str, activation_id: str) -> tuple[str, ...]:
@@ -2430,12 +2449,24 @@ class ResidentSupervisor:
                 pass
         return "\n".join(pieces)
 
+    def _nothing_scheduled(self, now: dt.datetime) -> bool:
+        """No armed plan and no desk fence; an unreadable source counts as scheduled."""
+        try:
+            if desk_fence_active(self.storage, self.deps, now.timestamp()):
+                return False
+            snapshot = load_plans(self.storage, now_epoch_s=now.timestamp())
+            return not snapshot.errors and not armed_plans(
+                snapshot.plans, now.timestamp(), self.storage, self.state)
+        except (OSError, ValueError, OverflowError, RuntimeError):
+            return False
+
     def _finish_child(self, exit_code: int, now: dt.datetime) -> bool:
         requested = self.storage.exists(self.storage.root / "standdown.request")
         self.storage.unlink(self.storage.root / "magistrate.lock")
         self.state["resident_session"] = None
         self.state["clock_drain"] = False
         self.state["resident_hold_drain"] = None
+        self.state.pop(IDLE_EXIT_KEY, None)
         if requested:
             self.storage.unlink(self.storage.root / "standdown.request")
             self.state["standdown_phase"] = "COMPLETE"
@@ -2455,6 +2486,7 @@ class ResidentSupervisor:
                 self.state["generic_backoff_index"] = 0
                 self.state["next_eligible_monotonic"] = self.deps.monotonic() + 300
                 self.state["next_eligible_epoch_s"] = now.timestamp() + 300
+                self.state[IDLE_EXIT_KEY] = self._nothing_scheduled(now)
                 self.state["backoff_boot_id"] = current_boot_id()
                 transition(self.storage, self.state, "IDLE", "clean activation exit", now)
             else:
@@ -2871,6 +2903,8 @@ def start_session(
     state["resident_session"] = lock_record
     state["standdown_phase"] = None
     state["clock_drain"] = False
+    state.pop(IDLE_EXIT_KEY, None)
+    storage.unlink(storage.root / RELAUNCH_SOON_NAME)
     transition(storage, state, "ACTIVE", f"spawned activation {activation_id}", now)
     storage.atomic_json(storage.root / "state.json", state)
     return ResidentSupervisor(

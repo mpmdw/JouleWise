@@ -1781,6 +1781,82 @@ class BackoffAndEventTests(WatchdogTestCase):
         self.assertEqual(self.base.timestamp() + delay, state["next_eligible_epoch_s"])
         self.assertEqual("current-boot-id", state["backoff_boot_id"])
 
+    def clean_exit_then_wait(self, seconds: float) -> dict[str, object]:
+        """State after a real clean child exit, ``seconds`` later."""
+        self.write_live_lock()
+        state = wd.initial_state()
+        state.update({"state": "ACTIVE", "activation_id": "activation-a"})
+        supervisor = wd.ResidentSupervisor(
+            self.harness.storage, self.harness.deps, state, self.harness.child, {},
+            self.harness.storage.root / "stdout", self.harness.storage.root / "stderr")
+        self.assertFalse(supervisor._finish_child(0, self.harness.clock.wall_now()))
+        self.harness.clock.wall += dt.timedelta(seconds=seconds)
+        self.harness.clock.mono += seconds
+        return wd.load_state(self.harness.storage)
+
+    def decide(self, state: dict[str, object]) -> wd.Decision:
+        return wd.decide(self.harness.storage, self.harness.deps, state)
+
+    def test_idle_clean_exit_relaunches_after_an_hour(self) -> None:
+        state = self.clean_exit_then_wait(300 + wd.IDLE_EXTRA_S - 1)
+        self.assertEqual("BACKOFF", self.decide(state).state)
+        self.harness.clock.wall += dt.timedelta(seconds=1)
+        self.harness.clock.mono += 1
+        self.assertTrue(self.decide(state).launch)
+
+    def test_scheduled_work_or_notice_cancels_the_idle_wait(self) -> None:
+        with self.subTest("notice"):
+            state = self.clean_exit_then_wait(300)
+            state["notice_pending"] = [{"id": "n", "kind": "launch_failure"}]
+            self.assertTrue(self.decide(state).launch)
+        with self.subTest("desk job that ended"):
+            state = self.clean_exit_then_wait(300)
+            with mock.patch.object(wd, "desk_fence_active", return_value={"purpose": "r0"}):
+                self.assertEqual("FENCED", self.decide(state).state)
+            self.assertTrue(self.decide(state).launch)
+        with self.subTest("armed plan"):
+            state = self.clean_exit_then_wait(300)
+            self.make_plan(t0=self.harness.clock.wall.timestamp() + 3000)
+            self.assertTrue(self.decide(state).launch)
+
+    def test_work_scheduled_at_exit_but_finished_before_the_next_tick_is_prompt(self) -> None:
+        with self.subTest("desk job"):
+            with mock.patch.object(wd, "desk_fence_active", return_value={"purpose": "r0"}):
+                state = self.clean_exit_then_wait(300)
+            self.assertTrue(self.decide(state).launch)
+        with self.subTest("plan"):
+            with mock.patch.object(wd, "armed_plans", return_value=[self.make_plan()]):
+                state = self.clean_exit_then_wait(300)
+            with mock.patch.object(wd, "armed_plans", return_value=[]):
+                self.assertTrue(self.decide(state).launch)
+
+    def test_plan_released_on_the_deciding_tick_cancels_the_idle_wait(self) -> None:
+        state = self.clean_exit_then_wait(600)
+        plan = self.make_plan(t0=self.harness.clock.wall.timestamp() - 100)
+        with (mock.patch.object(wd, "_delivered_zero_capture_refusal", return_value=True),
+              mock.patch.object(wd, "plan_released", side_effect=lambda _p, _n, _s, st: bool(
+                  (st or {}).get("released_zero_capture_refusals"))),
+              mock.patch.object(wd, "_release_key", return_value=plan.plan_id)):
+            decision = self.decide(state)
+        self.assertEqual([plan.plan_id], state["released_zero_capture_refusals"])
+        self.assertTrue(decision.launch, decision)
+
+    def test_relaunch_soon_file_cancels_the_idle_wait_until_the_launch_removes_it(self) -> None:
+        soon = self.harness.storage.root / wd.RELAUNCH_SOON_NAME
+        state = self.clean_exit_then_wait(299)
+        soon.touch()
+        self.assertEqual("BACKOFF", self.decide(state).state, "the 5-minute minimum still holds")
+        self.harness.clock.wall += dt.timedelta(seconds=1)
+        self.harness.clock.mono += 1
+        self.assertTrue(self.decide(state).launch)
+        self.assertTrue(soon.exists(), "a tick that dies before the launch must not lose the request")
+        self.harness.processes.rows = [wd.ProcessInfo(100, 99, "token-a", "session")]
+        with mock.patch.object(wd, "resolve_session_binary", return_value=self.temp / "claude"):
+            self.assertIsNotNone(wd.start_session(self.harness.storage, self.harness.deps, state))
+        self.assertFalse(soon.exists())
+        self.assertNotIn(wd.IDLE_EXIT_KEY, state)
+        self.assertIn(str(soon), self.harness.spawn_calls[-1][0][2], "the prompt names the file")
+
     def test_backoff_never_overrides_new_plan_span(self) -> None:
         self.make_plan(t0=self.base.timestamp() + wd.PLAN_LEAD_S)
         state = wd.initial_state()
