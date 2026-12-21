@@ -1798,7 +1798,7 @@ class BackoffAndEventTests(WatchdogTestCase):
         return wd.decide(self.harness.storage, self.harness.deps, state)
 
     def test_idle_clean_exit_relaunches_after_an_hour(self) -> None:
-        state = self.clean_exit_then_wait(wd.IDLE_RELAUNCH_S - 1)
+        state = self.clean_exit_then_wait(300 + wd.IDLE_EXTRA_S - 1)
         self.assertEqual("BACKOFF", self.decide(state).state)
         self.harness.clock.wall += dt.timedelta(seconds=1)
         self.harness.clock.mono += 1
@@ -1819,16 +1819,32 @@ class BackoffAndEventTests(WatchdogTestCase):
             self.make_plan(t0=self.harness.clock.wall.timestamp() + 3000)
             self.assertTrue(self.decide(state).launch)
 
-    def test_relaunch_soon_file_cancels_the_idle_wait_once(self) -> None:
+    def test_work_scheduled_at_exit_but_finished_before_the_next_tick_is_prompt(self) -> None:
+        with self.subTest("desk job"):
+            with mock.patch.object(wd, "desk_fence_active", return_value={"purpose": "r0"}):
+                state = self.clean_exit_then_wait(300)
+            self.assertTrue(self.decide(state).launch)
+        with self.subTest("plan"):
+            with mock.patch.object(wd, "armed_plans", return_value=[self.make_plan()]):
+                state = self.clean_exit_then_wait(300)
+            with mock.patch.object(wd, "armed_plans", return_value=[]):
+                self.assertTrue(self.decide(state).launch)
+
+    def test_relaunch_soon_file_cancels_the_idle_wait_until_the_launch_removes_it(self) -> None:
         soon = self.harness.storage.root / wd.RELAUNCH_SOON_NAME
         state = self.clean_exit_then_wait(299)
         soon.touch()
         self.assertEqual("BACKOFF", self.decide(state).state, "the 5-minute minimum still holds")
-        self.assertTrue(soon.exists())
         self.harness.clock.wall += dt.timedelta(seconds=1)
         self.harness.clock.mono += 1
         self.assertTrue(self.decide(state).launch)
+        self.assertTrue(soon.exists(), "a tick that dies before the launch must not lose the request")
+        self.harness.processes.rows = [wd.ProcessInfo(100, 99, "token-a", "session")]
+        with mock.patch.object(wd, "resolve_session_binary", return_value=self.temp / "claude"):
+            self.assertIsNotNone(wd.start_session(self.harness.storage, self.harness.deps, state))
         self.assertFalse(soon.exists())
+        self.assertNotIn(wd.IDLE_EXIT_KEY, state)
+        self.assertIn(str(soon), self.harness.spawn_calls[-1][0][2], "the prompt names the file")
 
     def test_backoff_never_overrides_new_plan_span(self) -> None:
         self.make_plan(t0=self.base.timestamp() + wd.PLAN_LEAD_S)
