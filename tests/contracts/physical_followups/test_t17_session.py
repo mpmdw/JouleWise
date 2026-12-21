@@ -479,6 +479,27 @@ class Session(unittest.TestCase):
                 self.assertEqual(owner.kinds(a), (*owner.RESERVED, "evaluate", "dispatch"))
                 self.retry_refused(a)
 
+    def test_interruption_on_entry_to_forwarder_does_not_report_a_device_send(self):
+        a = Device(self)
+        entered = []
+        role = self.session._Dispatch.send
+
+        def interrupted(adapter):
+            forward = role.__get__(adapter)
+
+            def before_entry(*args):
+                entered.append(forward)
+                raise KeyboardInterrupt("cancelled before forwarding to device")
+
+            return before_entry
+
+        with patch.object(self.session._Dispatch, "send", property(interrupted)):
+            self.invoke(a)
+        self.assertEqual(len(entered), 1)
+        self.assertEqual((a.history, a.dispatch.sent), (SENT[:-1], []))
+        self.assertEqual(owner.kinds(a), (*owner.RESERVED, "evaluate", "dispatch"))
+        self.retry_refused(a)
+
     def test_send_is_validated_and_bound_before_evaluation(self):
         a = Device(self)
         a.send = None
