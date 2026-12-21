@@ -1,4 +1,4 @@
-"""T17 intake v2 R1 follow-up. Replay guards, static refusal and the returned reservation.
+"""T17 intake. Replay guards, static refusal and the returned reservation.
 
 Synthetic only. The journal parser and JournalTx are real; the lock, store, actor and
 proofs are in-memory objects. No file, process, clock or host is observed.
@@ -59,6 +59,8 @@ class Memory:
         self.spends.append(stage)
         self.data += line
         self.published = self.inspect()
+        if stage == "reserve" and "publish" in self.hooks:
+            self.hooks["publish"]()
         return self.published
 
     @contextmanager
@@ -96,6 +98,160 @@ def typed(held):
     values = (held.owner_pid, held.digest, adm.boot, adm.evidence_sha256,
               adm.wall_ns, adm.monotonic_ns, adm.end_ns)
     return (type(held), type(adm), tuple(map(type, values)), values)
+
+
+def detach(parent, key, *, mutate=True):
+    """The enclosing record compares equal even after the old object changes."""
+    original = parent[key]
+    parent[key] = original.copy()
+    if mutate:
+        if type(original) is list:
+            original.append(1)
+        else:
+            original.clear()
+    return original
+
+
+class RetainedObservations(unittest.TestCase):
+    def test_checked_completion_cannot_move_while_reading_local_evidence(self):
+        for installed in (False, True):
+            for fault in ("pre_begin", "overlap", "unchecked_second", "equal_copy"):
+                with self.subTest(installed=installed, fault=fault):
+                    s = t.Sources()
+                    mem = Memory(s)
+                    if fault == "overlap":
+                        # The actual remote read ends after the census began.
+                        s.refs["completed"] = [v + 2 * t.NS for v in s.begin]
+
+                    def local():
+                        old = detach(s.refs, "completed", mutate=False)
+                        if fault == "pre_begin":
+                            old[:] = [1, 1]
+                        elif fault == "overlap":
+                            old[1] = s.live["census_ctx"]["bounds_ns"][0]
+                        elif fault == "unchecked_second":
+                            old[0] += t.NS
+                        return t.Sources.local(s)
+
+                    s.local = local
+                    result = mem.reserve() if installed else m.admit(s.release, s, s.verified)
+                    self.assertIsNone(result)
+                    self.assertEqual(s.events, t.PHASES[:3])
+                    self.assertEqual(s.written, [])
+                    self.assertEqual(mem.spends, ["admit"] if installed else [])
+
+    def test_detached_approval_stops_before_the_next_reader(self):
+        for installed in (False, True):
+            with self.subTest(installed=installed):
+                s = t.Sources()
+                mem = Memory(s)
+
+                def remote():
+                    detach(s.approval[0], "reviewed")
+                    return t.Sources.remote(s)
+
+                s.remote = remote
+                result = mem.reserve() if installed else m.admit(s.release, s, s.verified)
+                self.assertIsNone(result)
+                self.assertEqual(s.events, t.PHASES[:2])
+                self.assertEqual(mem.spends, ["admit"] if installed else [])
+
+    def test_nested_drift_during_seal_prevents_reservation(self):
+        for key in ("at", "vetoes", "sources", "census_ctx", "census", "enrollment"):
+            with self.subTest(key=key):
+                s = t.Sources()
+                mem = Memory(s)
+
+                def seal(raw):
+                    if key == "census_ctx":
+                        detach(s.live[key], "bounds_ns")
+                    elif key == "census":
+                        detach(s.live[key], "span_ns")
+                    else:
+                        detach(s.live, key)
+                    return t.Sources.seal(s, raw)
+
+                s.seal = seal
+                self.assertIsNone(mem.reserve())
+                self.assertEqual(s.events, t.PHASES)
+                self.assertEqual(mem.spends, ["admit"])
+
+    def test_drift_at_publication_or_exit_leaves_the_reservation_spent(self):
+        for stage in ("publish", "unlock"):
+            for field in ("reviewed", "completed", "sources", "span_ns"):
+                with self.subTest(stage=stage, field=field):
+                    s = t.Sources()
+                    mem = Memory(s)
+                    parent = dict(reviewed=s.approval[0], completed=s.refs,
+                                  sources=s.live, span_ns=s.live["census"])[field]
+                    observed = []
+
+                    def change():
+                        observed.append(tuple(mem.spends))
+                        detach(parent, field)
+
+                    mem.hooks[stage] = change
+                    self.assertIsNone(mem.reserve())
+                    self.assertEqual(observed, [("admit", "reserve")])
+                    self.assertEqual(mem.reservation_from_bytes().admission.evidence_sha256,
+                                     r.sha(s.written[0]))
+                    self.assertFalse(mem.active)
+
+
+class StaticResolution(unittest.TestCase):
+    def test_opaque_class_keys_and_attribute_types_refuse_without_lookup(self):
+        calls = []
+
+        class Key(str):
+            def __hash__(self):
+                calls.append("hash")
+                return str.__hash__(self)
+
+            def __eq__(self, other):
+                calls.append("eq")
+                return str.__eq__(self, other)
+
+        class Meta(type):
+            def __getattribute__(cls, name):
+                calls.append(name)
+                return super().__getattribute__(name)
+
+        class Attribute(metaclass=Meta):
+            def __get__(self, instance, owner):
+                calls.append("get")
+
+        keyed = type("Keyed", (t.Sources,), {Key("remote"): t.Sources.remote})
+        desc = type("Descriptor", (), {Key("__set__"): lambda *args: calls.append("set")})
+        cases = (keyed, type("Child", (keyed,), {}),
+                 type("WithMeta", (t.Sources,), {"remote": Attribute()}),
+                 type("WithDescriptor", (t.Sources,), {"remote": desc()}))
+        for cls in cases:
+            for shadow in (False, True):
+                with self.subTest(reader=cls.__name__, shadow=shadow):
+                    s = cls()
+                    mem = Memory(s)
+                    if shadow:
+                        vars(s)["remote"] = lambda: t.Sources.remote(s)
+                    calls.clear()
+                    self.assertIsNone(m.admit(s.release, s, s.verified))
+                    with patch.object(mem, "locked", side_effect=q.Hold("busy")) as lock:
+                        self.assertIsNone(mem.reserve())
+                        lock.assert_not_called()
+                    self.assertIsNone(mem.reserve())
+                    self.assertEqual((calls, s.events, mem.spends), ([], [], []))
+
+    def test_valid_inherited_readers_reach_busy_lock_and_no_callback(self):
+        class Reader(t.Sources):
+            pass
+
+        s = Reader()
+        mem = Memory(s)
+        with patch.object(mem, "locked", side_effect=q.Hold("busy")) as lock:
+            self.assertIsNone(mem.reserve())
+            lock.assert_called_once_with(mem.root, write=True)
+        self.assertEqual((s.events, mem.spends), ([], []))
+        self.assertIsNotNone(m.admit(s.release, s, s.verified))
+        self.assertEqual(s.events, t.PHASES)
 
 
 class ReturnedReservation(unittest.TestCase):
@@ -198,6 +354,28 @@ class SoleReplayGuards(unittest.TestCase):
 
     def test_control(self):
         self.assertIs(self.match(self.raw, self.held), True)
+
+    def test_repeated_scope_does_not_make_a_reservation_digest_independent(self):
+        s, held = self.s, self.held
+        for digest in (s.release.digest, "f" * 64, r.sha(b""), r.sha(bytes(32)),
+                       s.verified["prefix_sha256"], held.admission.evidence_sha256,
+                       s.live["sources"]["host"], s.doc["opening_sha256"]):
+            with self.subTest(digest=digest):
+                self.assertIs(self.match(self.raw, replace(held, digest=digest)), False)
+
+    def test_prefix_cannot_reuse_a_different_approved_digest(self):
+        s = self.s
+        for digest in (r.sha(s.approval[1]), r.sha(s.approval[2]), r.sha(s.refs["out"]),
+                       s.doc["sampler_sha256"], *s.doc["reviewed"].values(),
+                       *s.doc["protocol"].values()):
+            with self.subTest(digest=digest):
+                s.approval = (*s.approval[:-1], digest)
+                s.verified["prefix_sha256"] = s.live["enrollment"]["prefix_sha256"] = digest
+                raw = s.envelope()
+                self.assertIs(self.match(raw, self.rehashed(raw)), False)
+                self.assertIsNone(m.admit(s.release, s, s.verified))
+                self.assertEqual(s.events, ["approved"])
+                s.events.clear()
 
     def test_sealed_actor_is_the_reservation_owner(self):
         held = replace(self.held, owner_pid=42)
