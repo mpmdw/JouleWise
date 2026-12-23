@@ -92,3 +92,18 @@ requires Opus 5.6 to decide on the exact candidate. The PR records that
 decision, the reviewed commit and the full suite on the merge tree. Hosted
 CI runs the full shards and exclusive jobs. A local check cannot certify
 those jobs.
+
+## Final review
+
+Opus 5.6 approved `fad6c9d08` against `7998a3901` subject to the local quick
+suite, full hosted CI and merge-tree checks on the unchanged candidate.
+All 25 diagnostic tests passed. Its independent calculation agreed in
+24,000 cases, including 2,839 traces with a band endpoint at a join.
+The D-072 amendment records the approval role. The tier summary now
+points to section 6, and the ledger records the decision.
+
+[PR #1083](https://github.com/mpmdw/JouleWise/pull/1083) merged as
+`4fa0afe0b`. All 301 quick modules and 18 required checks passed. The
+[hosted suite](https://github.com/mpmdw/JouleWise/actions/runs/51304288159)
+reported 28,144 tests, 234 skips, no errors and no failures. The reviewed,
+hosted and landed trees all matched `048ecc011d063fbba0b4c9bdd4f239f747c47011`.
