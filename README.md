@@ -41,6 +41,10 @@ largest such movement is printed as the **attribution floor**.
 The example separates uncertainty about the clock from uncertainty about
 how power varied during each record. It runs offline without a model or a meter.
 
+[Compare power swings across two machines](docs/guides/power_variance.md).
+In a synthetic example, a slower meter reverses which placement appears
+steadier while preserving total energy.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/fig2-phase-split-dark.svg">
   <img alt="Figure 2: schematic trace of eight sampler records across a prefill and a decode phase, with the assigned edge and its timing band" src="docs/assets/readme/fig2-phase-split-light.svg" width="100%">
