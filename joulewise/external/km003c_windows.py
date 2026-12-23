@@ -62,16 +62,25 @@ def _validate(stream: meter.Stream) -> None:
             or not _finite(fit.b_ns_per_ms) or not 1 <= fit.b_ns_per_ms * step < 2**63):
         raise ValueError("invalid clock fit")
 
+    # Adjacent *unobserved* ticks must stay distinct too. Allow a conservative
+    # 16 binary64 spacings at the signed clock limit for counter conversion,
+    # multiplication, addition and rounding of both endpoints. At a crossing
+    # each clock operand is below 2**64 in magnitude. This resolution floor
+    # (32,768 ns) is well below the shortest nominal period (1,000,000 ns).
+    if fit.b_ns_per_ms * step < 16 * math.ulp(float(2**63)):
+        raise ValueError("insufficient clock precision for the fitted grid")
+
     dev, host = stream.samples.dev_ms, stream.host_ns
     if not len(dev) == len(host) == len(stream.watts) or dev[0] != 0:
         raise ValueError("inconsistent sample vectors")
-    previous_dev = previous_host = -1
+    # A strictly increasing fitted time also implies increasing counters.
+    previous_host = -1
     for counter, t in zip(dev, host):
-        if (type(counter) is not int or not previous_dev < counter < 2**63
+        if (type(counter) is not int or not 0 <= counter < 2**63
                 or counter % step or type(t) is not int or t <= previous_host
                 or fit.host_ns(counter) != t):
             raise ValueError("samples must follow one increasing fitted device grid")
-        previous_dev, previous_host = counter, t
+        previous_host = t
     polls = stream.poll_ns
     if (len(polls) != len(stream.smc) or any(not isinstance(row, dict) for row in stream.smc)
             or any(type(t) is not int or t < 0 for t in polls)

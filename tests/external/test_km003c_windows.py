@@ -159,6 +159,23 @@ class WindowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit_window(s, 2**57, 2**57 + NS)
 
+    def test_unobserved_grid_ticks_can_collapse_despite_distinct_samples(self):
+        for start, skip, boundary in ((10**16, 1, 10**16), (0, 0, 2**62)):
+            sim = Synthetic(start_ns=start, rate_idx=3, b_ns_per_ms=1., latency_ms=0.)
+            sim.poll(1, rtt_ms=0.)
+            sim.poll(1, rtt_ms=0., skip=skip)
+            payload = "".join(json.dumps(row) + "\n" for row in sim.lines)
+            s = meter.parse_bytes(payload.encode())
+            self.assertLess(s.host_ns[0], s.host_ns[1])
+            with self.assertRaisesRegex(ValueError, "precision"):
+                audit_window(s, boundary, boundary + 1)
+
+    def test_one_millisecond_grid_at_largest_supported_clock(self):
+        s = stream(rate_idx=3, start_ns=0, latency_ms=0., count=10)
+        end = 2**63 - 1
+        out = audit_window(s, end - 10**9, end)
+        self.assertEqual(out["expected_slots"], 1000)
+
     def test_bad_counters_and_inconsistent_vectors(self):
         for case in ("moved", "off_grid", "duplicate", "truncated", "polls", "unsorted"):
             s = stream()

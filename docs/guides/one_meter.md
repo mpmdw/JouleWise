@@ -95,7 +95,10 @@ origin before comparing runs. Moving it changes the question.
   parser's rounded fit. The grid extends before the first sample and
   after the last. The start is included and the stop excluded. Without a
   fit or with irregular off-grid counters, the calculation raises a
-  `ValueError`. Check the transport report separately.
+  `ValueError`. It also requires a fitted spacing of at least 32,768 ns
+  to keep adjacent positions distinguishable across the signed 64-bit
+  clock range. The shortest nominal period is 1,000,000 ns. This is
+  a numerical safeguard. Check the transport report separately.
 - `missing_slots` counts expected positions without a reading. When the
   interval contains no samples the three location counts are undefined
   (`None`), even when the interval is shorter than a sample period.
