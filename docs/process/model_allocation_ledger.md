@@ -524,6 +524,9 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PV-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | aligned power variance | fixed grouping roundoff, 4,000 reference cases passed | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
+| PV-1223-2 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | independent power and grid review | see PR for review of `5eefee7a9` | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
+| PV-1223-3 | 12-23 | Opus 5.6 | high | final code decision | 1 | power variance and review documentation | see PR for required final decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
 | PS-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | phase split and combined limits | 25 tests and 24,500 reference cases passed | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
 | PS-1223-2 | 12-23 | Astra 6.3 | xhigh | audit | 1 | initial split ranges | precision guard missing from guide, fixed | 1/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
 | PS-1223-3 | 12-23 | Opus 5.6 | high | audit | 1 | initial split ranges | same omission, fixed | 1/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
