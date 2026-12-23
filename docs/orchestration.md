@@ -20,11 +20,10 @@ lands in this repo.) Binding role and process changes live in
   opportunity. External-facing claims and merge authority derive from
   him (he granted the lead conditional self-merge authority on
   2026-07-08 once the review gate had proven itself).
-- **The designated lead** owns
-  decomposition, triage, design adjudication, every final diff gate,
-  all live/hardware verification, merge decisions, bookkeeping, and
-  process evolution. Other agents save lead capacity without inheriting
-  final authority; all escalation paths terminate at the lead.
+- **The designated lead** owns decomposition, triage, design adjudication,
+  final diff verification, live/hardware verification, merge execution,
+  bookkeeping and process evolution. Code entering `main` requires the
+  [final reviewer's approval of the candidate](process/PIPELINE.md#6-model-routing-and-approval-for-main).
 - **Independent implementation and review agents** do the heavy reading and
   writing: implementation against pinned specs, adversarial review
   lenses, test writing, test *auditing* (never of its own tests — a
@@ -41,24 +40,24 @@ lands in this repo.) Binding role and process changes live in
   recorded two lead designs overturned by an invited peer before
   implementation.
 
-### Current roles (Ed, 2026-09-29)
+### Current roles
 
-The current model for each seat is named in Ed's 2026-09-29 decision, the
-decision-log entry "Gates are anti-spiral, never a bar on refinement;
-network time stays OFF; the 09-29 team", which lands with the 2026-09-29
-records PR; it is not repeated here.
+The [pipeline](process/PIPELINE.md#6-model-routing-and-approval-for-main)
+names the current model for each role and the decision required before
+code enters `main`.
 
 - The **orchestrator** is the designated lead, working in an interactive
   session with Ed. It decomposes work, rules on design questions,
   dispositions review findings, reads the exact merge candidate, and holds
-  merge authority. The headless relaunch loop ("magistrate") runs only while
+  conditional merge authority under the approval rule above. The headless
+  relaunch loop ("magistrate") runs only while
   no stop is set: a local `STOP` file or a remote branch named `ops/stop*`
   holds it, and removing the stop releases it. When it runs, it follows the
   same rules as the orchestrator, from the step list that the top block of
   `RUN_STATE.md` names.
-- The **default execution seat** implements, audits, and serves as a
-  consult peer. Another model family is used only after a recorded,
-  noticeable weakness of the default seat.
+- The **default execution seat** implements and verifies the change.
+  A second family reviews it independently. The third makes the final
+  decision on code entering `main` as specified in the pipeline.
 - **Investigator agents** are dispatched at will for bounded reading and
   sweeps.
 - A **cold judge** is a fresh session that has not inherited the working
@@ -67,11 +66,9 @@ records PR; it is not repeated here.
   calibration or claims (ledger row 4). When a cold gate is convened is set
   out below under "Cold gates, councils and round limits".
 
-The lieutenant role and its list of things it could not decide alone are
-retired by that decision: the orchestrator decides everything except what
-is reserved to a cold gate or to Ed. These roles distribute reading and coordination;
-they do not transfer final verification, hardware operation, scientific
-scope, or publication authority.
+The lieutenant role is retired. Decisions reserved to the owner or a
+cold gate remain there. Code review grants no authority to operate
+hardware, change scientific scope or publish results.
 
 ### Cold gates, councils and round limits (process prune, 2026-09-29)
 
@@ -258,7 +255,8 @@ This procedure does not expand commit, push, merge, or deployment authority.
    rounds; (6) the Impact statement. Rows 1-5 take `RUN <sha-or-path>`
    evidence. **Final-head rule:** a commit that lands after review and
    touches number-bearing code gets a fresh review of that commit before
-   merge; a later docs, records or test-only commit needs only green CI.
+   merge. A change to the head of a code PR also requires renewed final
+   approval under [the pipeline](process/PIPELINE.md#6-model-routing-and-approval-for-main).
 
    **Rule TIER-01 (cold-gated by COUNCIL-407-01 §G5 on 2026-09-24; endorsed by Ed in GitHub issue #415 on 2026-09-25; light tier thinned 2026-09-29).**
    1. A change is FULL-TIER if it can alter any of: (i) a raw-bundle byte or recorded timestamp; (ii) a reduced energy, time, token count or correctness score; (iii) an admit, refuse, select or exclude decision over bundles, nights, blocks, envelopes or items; (iv) a unit or an uncertainty; (v) a registration, prospective manifest, analysis plan or estimator constant; (vi) a published number or sentence in the paper, README claims or claim renderers. This includes, without limiting (i)–(vi): `joulewise/clock.py`, `controller.py`, the night driver and chain, collectors and runtime adapters, calibration, scoring, packers, reducers, estimators, admission predicates, arm readiness and census, and everything under `configs/campaigns` and `configs/model_panels`. Any change to code or configs is FULL-TIER; docs, records and tests are LIGHT-TIER.
