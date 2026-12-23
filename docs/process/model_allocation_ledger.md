@@ -524,9 +524,19 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| OM-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | offline meter transport and pairing bounds | 579,018 pairings verified, 20 mutations detected | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-2 | 12-23 | Astra 6.3 | xhigh | desk analysis | 1 | USB reply timing | counterexample reproduced in transport tests | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-3 | 12-23 | Astra 6.3 | xhigh | desk analysis | 1 | handoff cost | 24,576 synthetic combinations checked | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-4 | 12-23 | Astra 6.3 | xhigh | desk analysis | 1 | energy beyond timing | synthetic sensitivity and drift controls | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-5 | 12-23 | Opus 5.6 | max | design | 1 | single-meter reference test | prospective, no hardware authority | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-6 | 12-23 | Opus 5.6 | max | design | 1 | log completeness controls | prospective, no outcome access | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-7 | 12-23 | Opus 5.6 | max | design | 1 | split inference study | prospective, no pairing authority | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-8 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | desk calculations | separate from code approval | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-9 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | meter transport and pairing bounds | see PR for review of `bf8c5b695` | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
+| OM-1223-10 | 12-23 | Opus 5.6 | high | final code decision | 1 | one-meter diagnostics | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
 | PV-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | aligned power variance | fixed grouping roundoff, 4,000 reference cases passed | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
-| PV-1223-2 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | independent power and grid review | see PR for review of `5eefee7a9` | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
-| PV-1223-3 | 12-23 | Opus 5.6 | high | final code decision | 1 | power variance and review documentation | see PR for required final decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
+| PV-1223-2 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | independent power and grid review | no findings at `5eefee7a9`, 13,333 cases verified | 0/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
+| PV-1223-3 | 12-23 | Opus 5.6 | high | final code decision | 1 | power variance and review documentation | approved `4ffdcb947` subject to checks, merged #1084 | 0/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-power-variance.md) |
 | PS-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | phase split and combined limits | 25 tests and 24,500 reference cases passed | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
 | PS-1223-2 | 12-23 | Astra 6.3 | xhigh | audit | 1 | initial split ranges | precision guard missing from guide, fixed | 1/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
 | PS-1223-3 | 12-23 | Opus 5.6 | high | audit | 1 | initial split ranges | same omission, fixed | 1/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |

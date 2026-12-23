@@ -1,7 +1,8 @@
-"""Offline time variance of simultaneous, non-overlapping power channels.
+"""Offline power variance for disjoint loads.
 
-Only complete interval means on an identical time grid are admissible.
-The caller establishes clock alignment, electrical boundaries and sensor
+Use audit_power_variance for simultaneous interval means on one grid.
+Use bound_unpaired_power for hypothetical pairings of fixed equal-width
+window means. The caller establishes timing, boundaries and sensor
 response. Nothing here estimates those properties or changes a run bundle.
 """
 
@@ -169,4 +170,100 @@ def audit_power_variance(
         _result(total_time), _result(energy), _result(mean), native, coarse,
         tuple(map(_result, individual)), _result(variance - sum(individual)),
         None if upper is None else _result(upper),
+    )
+
+
+@dataclass(frozen=True)
+class UnpairedPowerBounds:
+    """Extrema over every pairing of two fixed lists of equal-width means.
+
+    Each pair is (minimum, maximum). Different metrics can have different
+    witnesses. Fractions preserve exact comparisons on the supplied numbers.
+    """
+
+    windows: int
+    window_ns: int
+    mean_w: Fraction
+    variance_w2: tuple[Fraction, Fraction]
+    peak_mean_w: tuple[Fraction, Fraction]
+    threshold_w: Fraction | None
+    windows_over: tuple[int, int] | None
+
+    @property
+    def energy_j(self) -> Fraction:
+        return self.mean_w * self.windows * self.window_ns / 1_000_000_000
+
+
+def _ordered_watts(values: Iterable[float]) -> list[Fraction]:
+    ordered = sorted(_number(w, "window mean") for w in values)
+    if ordered and ordered[0] < 0:
+        raise ValueError("window means must be nonnegative")
+    return ordered
+
+
+def _over_counts(
+    left: list[Fraction], right: list[Fraction], threshold: Fraction
+) -> tuple[int, int]:
+    # Maximize hits. If the smallest left cannot beat the threshold with
+    # the largest remaining right, discard that left. Otherwise pair them:
+    # exchanging partners with a larger left cannot reduce the hit count.
+    largest = len(right) - 1
+    for x in left:
+        if x + right[largest] > threshold:
+            largest -= 1
+    maximum = len(right) - 1 - largest
+
+    # The dual greedy matching maximizes non-hits, including exact ties.
+    smallest = 0
+    for x in reversed(left):
+        if x + right[smallest] <= threshold:
+            smallest += 1
+    return len(right) - smallest, maximum
+
+
+def bound_unpaired_power(
+    first_w: Iterable[float],
+    second_w: Iterable[float],
+    *,
+    window_ns: int,
+    threshold_w: float | None = None,
+) -> UnpairedPowerBounds:
+    """Bound two loads' combined window statistics when coincidence is unknown.
+
+    Supply two equally long lists of nonnegative average watts. The caller
+    asserts that every entry represents one complete window of the same
+    width and that these are the two marginal distributions of interest.
+    Separate runs do not establish that premise. No timestamps, clock fit,
+    instantaneous peaks, or uncertainty in the marginals are inferred.
+
+    windows_over counts sums strictly greater than threshold_w, if supplied.
+    Sorting dominates the cost. The two inputs are never zipped in time.
+    """
+    if type(window_ns) is not int or window_ns <= 0:
+        raise ValueError("window_ns must be a positive integer")
+    left = _ordered_watts(first_w)
+    right = _ordered_watts(second_w)
+    n = len(left)
+    if n < 2 or n != len(right):
+        raise ValueError("need two equal lists of at least two window means")
+    threshold = None if threshold_w is None else _number(threshold_w, "threshold")
+    if threshold is not None and threshold < 0:
+        raise ValueError("threshold must be nonnegative")
+
+    # Rearrangement minimizes the cross product at opposite ranks and
+    # maximizes it at equal ranks. The mean and both marginal sums of
+    # squares are fixed. The same two pairings minimize and maximize peak.
+    mean = (sum(left) + sum(right)) / n
+
+    def variance(partners: Iterable[Fraction]) -> Fraction:
+        return sum((x + y - mean)**2 for x, y in zip(left, partners, strict=True)) / n
+
+    return UnpairedPowerBounds(
+        windows=n,
+        window_ns=window_ns,
+        mean_w=mean,
+        variance_w2=(variance(reversed(right)), variance(right)),
+        peak_mean_w=(max(x + y for x, y in zip(left, reversed(right))), left[-1] + right[-1]),
+        threshold_w=threshold,
+        windows_over=None if threshold is None else _over_counts(left, right, threshold),
     )

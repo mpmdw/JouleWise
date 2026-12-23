@@ -1,0 +1,130 @@
+# What can one USB-C meter tell us about two machines?
+
+Use the same meter on each machine for a first comparison. Keep each
+workload, schedule and measurement boundary fixed across repeats. One
+channel can tell us about **one input at a time**. It cannot say whether
+the two machines peaked together. Sometimes even the most unfavorable
+timing cannot change a decision. Check that before adding hardware.
+
+## First check the reader
+
+The KM003C [reader](../../scripts/km003c_monitor.py) requests one reply per
+poll. A [reply](../../joulewise/external/km003c_usb.py) holds at most 63
+samples. At the default 50 samples/s and 200 ms, about 10 readings arrive
+per poll. Changing only the rate to 1,000 samples/s would generate about
+200 per poll. Even perfect replies could retrieve only 315 per second.
+
+Run this from the repository root. It reads an existing parser test file.
+It never opens a USB device.
+
+```python
+from pathlib import Path
+from joulewise.external import km003c_parse
+from joulewise.external.km003c_transport import audit_transport, poll_margin
+
+print(poll_margin(1000, 0.2))  # -137 slots per poll
+print(poll_margin(1000, 0.04))  # 23 slots per poll
+path = Path("tests/fixtures/km003c/redelivery1000_slice.jsonl")
+report = audit_transport(km003c_parse.parse(path))
+print(report["kept"], report["duplicates"], report["full_replies"])
+print(report["cautions"])
+```
+
+This [short recording](../../tests/fixtures/km003c/provenance.json) has
+1,200 retained readings, 27 repeats and one full reply. There are no
+interior gaps in the retained counters. The slice has no trailer. It
+cannot establish sustained operation at this rate or coverage at the edges.
+
+The [transport diagnostic](../../joulewise/external/km003c_transport.py)
+compares the configured rate and actual reply spacing against capacity.
+The mean and longest gaps use host receipt times, including empty replies.
+A single long gap may be followed by catch-up. A full reply can contain
+repeats. Neither by itself proves that a sample was lost. A negative
+margin cannot be sustained indefinitely at the specified cadence.
+A zero margin leaves no room for jitter or repeats.
+
+Inspect the clock fit separately. The parser falls back to all available
+points when fewer than 20 usable fast, uncapped observations remain.
+An [invented backlog](../../tests/external/test_km003c_transport.py)
+returns 63 consecutive readings per poll at 200 ms spacing. A line fits
+the replies perfectly and the counters have no gaps, yet the fit stretches
+1.259 seconds of nominal device time to about 3.997 seconds. This
+illustrates one possible queue behavior. The meter's actual overflow
+policy is unknown. The diagnostic flags the fallback. If you independently
+know the allowable relative clock error, pass it as `max_abs_rate_ppm`.
+The default reports the rate without applying a tolerance.
+
+These checks supplement the parser's existing flags. They do not certify
+timing or change collection, fitting, admission or published results.
+A sample every millisecond does not establish a millisecond of averaging.
+Do **not** feed these raw readings to the next example as window means.
+
+## How much does unknown timing matter?
+
+Imagine two disjoint loads. For each, we know the same number of
+complete 50 ms window means. We know nothing about their pairing.
+Use invented values to try two placements.
+
+```python
+from joulewise.power_variance import bound_unpaired_power
+
+for name, watts in [("A", [60, 20] * 4), ("B", [50] * 4 + [30] * 4)]:
+    r = bound_unpaired_power(watts, watts, window_ns=50_000_000, threshold_w=110)
+    print(name, r.energy_j, tuple(map(float, r.variance_w2)),
+          tuple(map(float, r.peak_mean_w)), r.windows_over)
+```
+
+| Placement | Energy | Variance of sums | Largest window mean | Windows strictly above 110 W |
+|---|---:|---:|---:|---:|
+| A | 32 J | 0 to 1,600 W² | 80 to 120 W | 0 to 4 of 8 |
+| B | 32 J | 0 to 400 W² | 80 to 100 W | 0 of 8 |
+
+B meets the example limit for every pairing. A could exceed it for
+200 ms in total, or never. The variance ranges overlap, so this example
+cannot choose the steadier placement. The [simultaneous example](power_variance.md)
+shows what knowing the pairing adds and how a longer averaging interval
+can reverse the ranking.
+
+### Why these endpoints are attainable
+
+The [calculation](../../joulewise/power_variance.py) sorts both lists.
+The mean of the sum is fixed. To maximize variance, maximize the sum of
+pairwise products. For two values on each side, matching larger with
+larger instead of smaller increases that sum by the product of the two
+nonnegative differences. Repeated exchanges give equal ranks for the
+maximum and opposite ranks for the minimum. The same exchange toward
+opposite ranks cannot raise the largest sum. Equal ranks put the two
+largest values together.
+
+Threshold counts need their own calculation. Try the smallest remaining
+value on the left with the largest on the right. If even this misses the
+threshold, that left value cannot score a hit. Otherwise take the hit.
+Swapping that partner away from a larger left value cannot cost a hit
+overall. Reverse the roles of large and small and count sums **at or
+below** the threshold to get the smallest possible number of hits.
+With both lists equal to 0, 1, 2 W and a strict 2 W threshold, equal ranks
+give one hit. Pairing 1 with 2 twice gives two hits.
+
+### Conditions on every interpretation
+
+- Each input is a finite list of nonnegative integer or floating-point
+  watts. Lists must have equal length, at least two entries. The caller
+  attests that every mean spans the same positive integer `window_ns`
+  in nanoseconds. The function has no timestamps to verify this. It
+  cannot handle missing windows, point samples or unequal durations.
+- The bounds are exact for the supplied values over all permutations.
+  Results use Python fractions, including the exact binary values of
+  float inputs. Each endpoint has a witness. Intermediate values may
+  be impossible and different endpoints may require different pairings.
+  The threshold applies to the window mean, never the instantaneous peak.
+- These are conditional ranges. Moving a meter between runs does not prove
+  that either distribution would recur during a joint run. Scheduling,
+  backpressure, temperature, battery state, measurement error and changes
+  in bin origin can all change the lists. Assess those separately.
+  If the distributions fail to repeat, withdraw the comparison.
+- For total wall power, one suitable common upstream instrument can
+  observe both adapters and any included switch directly. Its boundary
+  includes conversion losses. For coincidence at the two USB-C inputs,
+  use independently validated, synchronized channels. The current reader
+  [selects by vendor and product](../../joulewise/external/km003c_usb.py),
+  with no selector for two identical devices on one host.

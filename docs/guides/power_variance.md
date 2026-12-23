@@ -81,6 +81,12 @@ across repetitions in J² and needs a different analysis.
   A meter average, an operating budget and a nameplate rating each need
   further evidence before serving as a hard limit.
 
+## When the pairings are missing
+
+[What can one meter tell us?](one_meter.md) bounds variance, peak window
+means and time over a limit if only the two lists of means are known.
+It also checks how quickly the host can retrieve the readings.
+
 ## Before using real traces
 
 [The diagnostic](../../joulewise/power_variance.py) accepts a single
