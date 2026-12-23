@@ -67,7 +67,13 @@ requires the user.
 Never present fixture-first or mock evidence as live hardware validation.
 Preserve PROVISIONAL labels until the owning live gate is actually satisfied.
 
-## Bidirectional Agent Bridge
+## Code entering main
+
+Follow [the three-model review process](docs/process/PIPELINE.md#6-model-routing-and-approval-for-main).
+Use T3 Code for cross-family work. Claude Opus 5.6 must approve the exact
+candidate before the lead can merge code into `main`.
+
+## Legacy bidirectional agent bridge
 
 This repository supports one bounded cross-model hop in either direction:
 
@@ -80,8 +86,8 @@ This repository supports one bounded cross-model hop in either direction:
   `.agents/skills/claude-consult`. Contract §8 owns the reverse-consult wire
   rules. The project allowlists and preapproves only this consult tool.
 
-Never delegate final verification or authority decisions. The top-level caller
-remains lead and adjudicates the peer's advice.
+The lead verifies the final diff and the required checks. A bridge consult
+cannot supply the approval required for code entering `main`.
 
 The ONE home for bridge wire policy is `docs/contracts/bridge_protocol.md`
 (`bridge-protocol/v1.1`); Claude-side launch procedure lives in
@@ -118,8 +124,8 @@ changes.
   multi-agent capabilities materially help the assigned task, use them under
   their own instructions and the same repository safety rules. Do not install,
   authorize, or publish external integrations without user authority.
-- The lead owns final diff review, live/hardware gates, merge decisions, and
-  adjudication of delegated findings, per `docs/orchestration.md`.
+- The lead owns final diff verification, live/hardware gates, merge execution
+  and adjudication of delegated findings, subject to the approval above.
 
 ## Handoff
 

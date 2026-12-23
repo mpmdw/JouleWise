@@ -27,3 +27,4 @@ Set the Tier line to `Tier: full` or `Tier: light`. Full tier: any PR that chang
 ## Verification
 
 <!-- Commands run and their outcomes. -->
+<!-- For code entering main, record the Neon review and the final Opus 5.6 decision with the reviewed head SHA. See docs/process/PIPELINE.md section 6. -->

@@ -524,6 +524,13 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PS-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | phase split and combined limits | 25 tests and 24,500 reference cases passed | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
+| PS-1223-2 | 12-23 | Astra 6.3 | xhigh | audit | 1 | initial split ranges | precision guard missing from guide, fixed | 1/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
+| PS-1223-3 | 12-23 | Opus 5.6 | high | audit | 1 | initial split ranges | same omission, fixed | 1/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
+| PS-1223-4 | 12-23 | Gemini 4 Neon | high | audit | 1 | initial split ranges | no finding | 0/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
+| PS-1223-5 | 12-23 | Astra 6.3 | xhigh | audit | 1 | joint power and timing limits | 8,976 cases, no finding | 0/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
+| PS-1223-6 | 12-23 | Gemini 4 Neon | high | audit | 1 | joint power and timing limits | 2,548 cases, no finding | 0/0/0 | 0 | unknown | 1 | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
+| PS-1223-7 | 12-23 | Opus 5.6 | high | final code decision | 1 | phase split and approval process | see PR for required final decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-phase-resolution.md) |
 | S-001 SEED | 11-14 | Mythos 5.2 | unknown | cold kit review | 2 | hp-01 kit at `a95812f14` | ADMIT WITH FIXES | unknown | unknown | unknown | 1 | unknown | RUN_STATE 334 |
 | S-002 SEED | 11-14 | Mythos 5.2 | unknown | delta review | 2 | hp-01 delta at `dd206025a` | ADMIT WITH FIXES; F1-F9 closed (accepted, not labeled) | unknown | unknown | unknown | 1 | unknown | RUN_STATE 334 |
 | S-003 SEED | 11-14 | Mythos 5.2 | unknown | delta review | 2 | #775 kit delta | ADMIT WITH FIXES; F3-F5 closed in item text | unknown | unknown | unknown | 1 | unknown | RUN_STATE 331 |

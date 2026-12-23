@@ -1,5 +1,11 @@
 # Claude Code Notes
 
+Use T3 Code for cross-family work. Follow [the three-model review process](docs/process/PIPELINE.md#6-model-routing-and-approval-for-main).
+Claude Opus 5.6 has the final decision on the exact candidate for any code
+entering `main`. The lead verifies the required checks before merging.
+
+## Legacy bridge
+
 This repository has a project-local Codex MCP server plus an audited script
 bridge. The script bridge was also the native pet-visible background route
 while the Codex desktop app was installed; it is not installed on the

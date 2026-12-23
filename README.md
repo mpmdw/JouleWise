@@ -37,6 +37,10 @@ full, and a record that straddles the edge counts in proportion. The result is a
 bound on the physical one. Moving the edge within the session's timing bound moves energy between the phases, and the
 largest such movement is printed as the **attribution floor**.
 
+[Try a phase split with three invented records](docs/guides/phase_resolution.md).
+The example separates uncertainty about the clock from uncertainty about
+how power varied during each record. It runs offline without a model or a meter.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/fig2-phase-split-dark.svg">
   <img alt="Figure 2: schematic trace of eight sampler records across a prefill and a decode phase, with the assigned edge and its timing band" src="docs/assets/readme/fig2-phase-split-light.svg" width="100%">

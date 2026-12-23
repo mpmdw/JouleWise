@@ -75,16 +75,25 @@ Cold gates are convened only for registrations, claim-bearing results, irreversi
 (moved here from the registry's "Convening triggers"). The judge follows `coldgate_charter.md`, whose bytes and digest
 are unchanged.
 
-## 6. Model routing: a measured hypothesis
+## 6. Model routing and approval for main
 
-The current defaults are hypotheses, not rules:
+**Owner decision, 2026-12-23.** Claude Opus 5.6 has the final say on code entering `main`.
+Use T3 Code for cross-family work. Codex Astra builds and verifies the change. Gemini 4 Neon
+reviews it independently. Give Opus the proposed head and base commits, the diff, test evidence
+and the disposition of review findings. Record the explicit Opus decision and reviewed head in
+the PR before merging. If Opus withholds approval, is unavailable, or the candidate changes,
+hold the merge until Opus approves the current candidate. This applies at every tier that includes
+code. The lead verifies the reviewed revision and all other required checks and executes the merge.
+Approval here grants no permission to run hardware, change a registration or publish results.
+
+The other assignments are defaults subject to the evidence in the ledger.
 
 | Role | Default |
 |---|---|
-| Design and spec | Opus 5.5 or Mythos 5.2 |
+| Design and spec | Opus 5.6 |
 | Paper-bound design | Fable 5.2 |
-| Build | Sol 6.2 xhigh |
-| Tier 1 review | one cross-family seat (Astra 6.2 high for a Claude build; Opus 5.5 or Mythos 5.2 for a Sol build) |
+| Build | Codex Astra |
+| Tier 1 review | Gemini 4 Neon and Opus 5.6 for an Astra build |
 | Tier 2 review | one executing seat from each family |
 | Mechanical work | Sonnet or Haiku |
 
