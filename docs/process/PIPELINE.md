@@ -5,11 +5,13 @@ small ("don't overbuild the meta-process"). Most changes need little checking; o
 
 ## 1. Tiers
 
-Each tier is a different amount of work, not a different degree of the same work.
+Every tier that includes code requires the [three-model review and final
+approval](#6-model-routing-and-approval-for-main) under D-072. The table
+lists the other conditions for each tier.
 
 | Tier | What | Steps | Merge when |
 |---|---|---|---|
-| **0** | Docs, records, RUN_STATE, briefs, tests, tooling, small fixes | build → CI → merge | CI green |
+| **0** | Docs, records, RUN_STATE, briefs, tests, tooling, small fixes | build → CI → review code if present → merge | CI green and any code approved under §6 |
 | **1** | Normal code, including code that cannot change a claim number | build → CI → **one cross-family review** → merge | CI green and no VERIFIED HIGH |
 | **2** | Code that **arms, measures, offloads or deletes on the MBP**; anything touching **blinding, custody or prereg**; code that computes, selects or excludes a claim number | spec → **spec freeze** → build → CI + contract tests → review (**≤ 3 rounds**, §3) → integration owner accepts → lead accepts → merge | all of §3 and §4 hold |
 
@@ -21,7 +23,7 @@ one-line reason in the PR body.
 manifests; physical-hazard refusals and the agent census during collection; registration before data; the independent
 recompute and its agreement bars; the #416 three-family audit, once per freeze of claim-collection code.
 
-**Cross-family** means the reviewer's model family (OpenAI or Anthropic) differs from the builder's.
+**Cross-family** means the reviewer belongs to a different model family from the builder. The three families are OpenAI, Google and Anthropic.
 
 ## 2. Findings (tiers 1 and 2)
 

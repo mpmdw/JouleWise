@@ -167,6 +167,8 @@ the second question open. The recorded mean tells us the total for the
 record. Assigning energy in proportion to time assumes that power stayed
 constant inside it. [Try the three-record example](phase_resolution.md)
 to see how two different power histories can give identical readings.
+The [power variance example](power_variance.md) shows how the duration
+of a reading affects comparisons between two placements of the same work.
 
 One warning about a second overloaded word. Everywhere above, a **boundary**
 is a moment in time — the instant a phase starts or stops. The next paragraph

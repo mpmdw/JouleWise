@@ -3976,6 +3976,23 @@ and landed) and the recurring session-open directory-normalization
 artifact (5th instance; TOOL-01 carries the defect). Recorded per the
 same adjudicated class as the 2026-07-15 approvals above.
 
+### D-072 amendment on code entering main, 2026-12-23
+
+The owner assigned the final code decision to Claude Opus 5.6. Codex Astra
+implements and verifies changes. Gemini 4 Neon reviews them independently.
+The lead checks the approved candidate and CI results before executing a
+merge. [Pipeline section 6](process/PIPELINE.md#6-model-routing-and-approval-for-main)
+defines how to record the decision and handle a changed candidate. This
+amends earlier role assignments, including D-121, only for code approval.
+
+**Options considered.** The lead could retain the final code decision or
+require a separate decision from Opus 5.6. The owner chose the latter.
+
+**Considerations.** A separate reviewer can withhold approval after
+examining the implementation and the independent review. All other merge
+conditions remain in force. Revisit the assignment if the owner changes
+it. Unavailability alone gives no other reviewer authority to approve.
+
 ## D-073: D-016 device-list amendment — Mac + 3080 Ti primary fleet, 12 GiB cap
 
 Date: 2026-07-16. Owner: Ed (ruled on the D-071 brief,
