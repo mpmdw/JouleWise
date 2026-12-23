@@ -158,13 +158,15 @@ raw record everything downstream is computed from. JouleWise integrates the
 three rails between operation boundaries: energy = sum of (average power ×
 interval duration).
 
-The samples that straddle a boundary are **clipped** — a sample whose
-interval is half inside the operation contributes half its energy to that
-operation and half to whatever came before or after. Clipping is the
-smallest, most obviously correct thing to do, and it is also exactly where
-the danger in section 3 enters: clipping is only right if you know where the
-boundary falls inside the sample, and knowing that requires the two clocks
-to agree.
+The calculation **clips** a record to the time it shares with the
+operation. If half of the record falls inside the operation, we assign
+half its energy to that operation. Two questions matter here. Where did
+the operation end on the sampler's clock? And how much power did the
+processor draw on each side of that instant? Even perfect clocks leave
+the second question open. The recorded mean tells us the total for the
+record. Assigning energy in proportion to time assumes that power stayed
+constant inside it. [Try the three-record example](phase_resolution.md)
+to see how two different power histories can give identical readings.
 
 One warning about a second overloaded word. Everywhere above, a **boundary**
 is a moment in time — the instant a phase starts or stops. The next paragraph
