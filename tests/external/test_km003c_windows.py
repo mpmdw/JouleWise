@@ -139,7 +139,7 @@ class WindowTests(unittest.TestCase):
 
     def test_invalid_boundaries_and_no_fit(self):
         s = stream()
-        for start, end in ((0, 0), (5, 4), (True, 1), (0, 2.), (-1, 1), (0, 2**63)):
+        for start, end in ((0, 0), (5, 4), (True, 2), (0, True), (0, 2.), (-1, 1), (0, 2**63)):
             with self.assertRaises(ValueError):
                 audit_window(s, start, end)
         for absent in (stream(1), meter.parse_bytes(b"")):
@@ -149,6 +149,15 @@ class WindowTests(unittest.TestCase):
             s.fit.b_ns_per_ms = bad
             with self.assertRaises(ValueError):
                 audit_window(s, 0, NS)
+
+    def test_rounding_collapses_distinct_device_ticks(self):
+        s = stream(rate_idx=3)
+        s.fit.a_ns = float(2**57)
+        s.fit.b_ns_per_ms = 1.
+        s.host_ns = [s.fit.host_ns(d) for d in s.samples.dev_ms]
+        self.assertEqual(s.host_ns[0], s.host_ns[1])
+        with self.assertRaises(ValueError):
+            audit_window(s, 2**57, 2**57 + NS)
 
     def test_bad_counters_and_inconsistent_vectors(self):
         for case in ("moved", "off_grid", "duplicate", "truncated", "polls", "unsorted"):
