@@ -59,6 +59,59 @@ timing or change collection, fitting, admission or published results.
 A sample every millisecond does not establish a millisecond of averaging.
 Do **not** feed these raw readings to the next example as window means.
 
+## Did the recording cover the requested interval?
+
+A recording can have perfect counters and still end early. Suppose a
+50/s meter records 30 W for the first ten seconds of a 20-second window
+and then stops. The [parser's sample mean](../../joulewise/external/km003c_parse.py)
+times 20 seconds gives 600 J. If the load then dropped to zero the actual
+total would be 300 J. If it rose to 80 W the total would be 1,100 J.
+The first 500 readings are identical in both cases.
+
+Check the target **and its baseline** on the raw monotonic clock. This
+[offline diagnostic](../../joulewise/external/km003c_windows.py) also
+accepts overlapping windows. This example compares two different start
+times for a 20-second interval on the same test recording.
+
+```python
+from joulewise.external import km003c_parse
+from joulewise.external.km003c_windows import audit_windows
+
+s = km003c_parse.parse("tests/fixtures/km003c/repo_live_50sps.jsonl")
+starts = [s.header["start_raw_ns"], s.host_ns[0]]
+for r in audit_windows(s, [(t, t + 20_000_000_000) for t in starts]):
+    print(r["samples"], r["expected_slots"], r["leading_missing"],
+          r["battery_pairs"], r["cautions"])
+```
+
+The window starting at the recorder's declared start contains 999 of
+1,000 expected timestamps. The first sample arrives on the fitted grid
+21.728 ms after that start, leaving one predicted position uncovered.
+Starting at the first fitted sample gives 1,000 of 1,000. This depends
+on the clock fit and does not establish a lost USB packet. Choose the
+origin before comparing runs. Moving it changes the question.
+
+- Each slot is a predicted timestamp, using the device step and the
+  parser's rounded fit. The grid extends before the first sample and
+  after the last. The start is included and the stop excluded. Without a
+  fit or with irregular off-grid counters, the calculation raises a
+  `ValueError`. Check the transport report separately.
+- `missing_slots` counts expected positions without a reading. When the
+  interval contains no samples the three location counts are undefined
+  (`None`), even when the interval is shorter than a sample period.
+  `max_sample_gap_ns` includes the distance from either edge to the nearest
+  sample inside the window. An empty window has a gap of its full width.
+- `battery_pairs` counts polls with finite current and positive finite
+  voltage. Zero current is a reading. `battery_unread` means no usable
+  pair and `battery_partial` means only some polls have a pair. Inspect
+  `max_battery_gap_ns` even when every poll has a pair. Polls can be sparse
+  or repeat a single gauge update. The parser can return a meter-only
+  energy difference when `battery_term_available` is false.
+- Timing coverage does not establish sensor accuracy, continuous physical
+  coverage, a battery correction or a host profile. A laptop using a
+  different adapter needs its own evidence for voltage and gain limits.
+  The diagnostic produces no energy estimates or admission decisions.
+
 ## How much does unknown timing matter?
 
 Imagine two disjoint loads. For each, we know the same number of

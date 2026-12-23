@@ -74,6 +74,14 @@ class TransportTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     audit_transport(s, max_abs_rate_ppm=bad)
 
+    def test_nonpositive_or_nonfinite_fitted_rate_is_invalid(self):
+        s = stream(size=40, period_ms=40, configured_ms=40)
+        for ppm in (-math.inf, math.nan, math.inf, -1_000_001, -1_000_000):
+            s.fit.stats["clock_rate_ppm"] = ppm
+            self.assertIn("invalid_clock_rate", audit_transport(s)["cautions"])
+        s.fit.stats["clock_rate_ppm"] = math.nextafter(-1_000_000., 0.)
+        self.assertNotIn("invalid_clock_rate", audit_transport(s)["cautions"])
+
     def test_gap_warning_survives_a_short_mean_spacing(self):
         s = stream(count=4, size=40, period_ms=40, configured_ms=40)
         s.batches[1]["tx"] += 25_000_000
