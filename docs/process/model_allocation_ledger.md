@@ -524,6 +524,14 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| MW-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | offline window timing and test coverage | 661,248 grid cases and 137,362 clock limit cases agreed | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
+| MW-1223-2 | 12-23 | Opus 5.6 | max | design | 1 | prospective readiness review | missing window edges and unread battery readings reproduced | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
+| MW-1223-3 | 12-23 | Astra 6.3 | xhigh | desk analysis | 1 | synthetic handoff evidence | scope limited to invented observations | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
+| MW-1223-4 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | desk sensor and throughput calculations | revised holdout support and modeled transfer blocking | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
+| MW-1223-5 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | window diagnostic at `5b5a2ce40` | two LOW findings fixed and tested | 2/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
+| MW-1223-6 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | test changes through `223947bca` | no defects reported | 0/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
+| MW-1223-7 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | window precision at `33a57e2f4` | see PR for verification | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
+| MW-1223-8 | 12-23 | Opus 5.6 | max | final code decision | 1 | window timing and tests | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
 | OM-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | offline meter transport and pairing bounds | 579,018 pairings verified, 20 mutations detected | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
 | OM-1223-2 | 12-23 | Astra 6.3 | xhigh | desk analysis | 1 | USB reply timing | counterexample reproduced in transport tests | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |
 | OM-1223-3 | 12-23 | Astra 6.3 | xhigh | desk analysis | 1 | handoff cost | 24,576 synthetic combinations checked | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-one-meter.md) |

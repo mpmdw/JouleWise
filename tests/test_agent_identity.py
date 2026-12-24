@@ -99,6 +99,20 @@ def _census_process_table(*rows: agent_identity.ProcessInfo):
         yield
 
 
+class CensusNoteTests(unittest.TestCase):
+    def test_census_note_is_bounded_while_decisions_are_complete(self):
+        ignored = [{"pid": i, "reason": "not_agent_executable", "executable": "/bin/zsh"}
+                   for i in range(1, 21)]
+        ignored.append({"pid": 21, "reason": "own_tree", "executable": "/bin/zsh"})
+        census = agent_identity.CensusFilter("", ignored=ignored)
+        note = census.note()
+        self.assertIn("21 listed process(es)", note)
+        self.assertIn("pid 20 not_agent_executable", note)
+        self.assertNotIn("pid 21 own_tree", note)
+        self.assertTrue(note.endswith("(+1 more)"))
+        self.assertEqual((census.ignored[-1]["pid"], census.ignored[-1]["reason"]), (21, "own_tree"))
+
+
 class AgentIdentityTests(unittest.TestCase):
     def setUp(self) -> None:
         if agent_identity.inspect(os.getpid()) is None:
@@ -451,6 +465,7 @@ class CodexAppServerCensusTests(unittest.TestCase):
 _ANCESTOR_CENSUS_CHILD = r"""
 import json, os, subprocess, sys, time
 from types import SimpleNamespace
+from unittest import mock
 from joulewise import agent_identity, night_gate
 from joulewise.hazards import arm, base
 from tests.test_agent_identity import _named_waiter, _reap
@@ -464,7 +479,19 @@ try:
                                       time.monotonic_ns())
 
     probes = SimpleNamespace(run=run, monotonic_ns=time.monotonic_ns)
-    gate, refusal = night_gate.agent_census(probes, own_tree_root=os.getpid())
+    # Observe the exact decision used by the gate. A second census could
+    # see different processes, and stderr only names the first 20 ignores.
+    original = agent_identity.filter_census
+    decisions = []
+
+    def record(*args, **kwargs):
+        result = original(*args, **kwargs)
+        decisions.append(result)
+        return result
+
+    with mock.patch.object(agent_identity, "filter_census", record):
+        gate, refusal = night_gate.agent_census(probes, own_tree_root=os.getpid())
+    decision, = decisions
 
     def ctx_run(argv, timeout):
         done = subprocess.run(argv, capture_output=True, timeout=timeout)
@@ -476,7 +503,9 @@ finally:
     _reap(own)
 print(json.dumps({"census_pid": os.getpid(), "chain_pid": os.getppid(), "own_pid": own.pid,
                   "gate": {"argv": list(gate.argv), "exit_code": gate.exit_code, "stdout": gate.stdout,
-                           "stderr": gate.stderr, "refusal": refusal.reason if refusal else None},
+                           "stderr": gate.stderr, "refusal": refusal.reason if refusal else None,
+                           "note": decision.note(),
+                           "ignored": [{"pid": i["pid"], "reason": i["reason"]} for i in decision.ignored]},
                   "hazard": {"argv": hazard["argv"], "stdout": hazard["stdout"], "clean": hazard["clean"],
                              "ignored": hazard.get("ignored", [])}}))
 """
@@ -560,15 +589,15 @@ class AncestorCensusLiveTests(unittest.TestCase):
                 self.assertNotIn(result["census_pid"], kept)
         gate = result["gate"]
         self.assertEqual("night_refused_agent_present", gate["refusal"])
-        self.assertIn(f"pid {result['own_pid']} own_tree", gate["stderr"])
-        self.assertIn(f"pid {result['chain_pid']} not_agent_executable", gate["stderr"])
-        self.assertIn(f"pid {foreign.pid} not_agent_executable", gate["stderr"])
-        hazard = result["hazard"]
-        self.assertFalse(hazard["clean"])
-        reasons = {item["pid"]: item["reason"] for item in hazard["ignored"]}
-        self.assertEqual("own_tree", reasons.get(result["own_pid"]))
-        self.assertEqual("not_agent_executable", reasons.get(result["chain_pid"]))
-        self.assertEqual("not_agent_executable", reasons.get(foreign.pid))
+        self.assertTrue(gate["note"])
+        self.assertIn(gate["note"], gate["stderr"])
+        self.assertFalse(result["hazard"]["clean"])
+        for name in ("gate", "hazard"):
+            with self.subTest(census=name):
+                reasons = {item["pid"]: item["reason"] for item in result[name]["ignored"]}
+                self.assertEqual("own_tree", reasons.get(result["own_pid"]))
+                self.assertEqual("not_agent_executable", reasons.get(result["chain_pid"]))
+                self.assertEqual("not_agent_executable", reasons.get(foreign.pid))
 
 
 if __name__ == "__main__":
