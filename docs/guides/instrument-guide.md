@@ -174,6 +174,9 @@ and asks what we can still learn without simultaneous measurements.
 The [energy consistency example](energy_consistency.md) shows how to
 check a reported total against mean power, elapsed time and energy per
 output token or response, including the rounding of each figure.
+The [counter interval example](counter_intervals.md) checks whether
+several counter changes and power readings can share a duration. It
+shows why a rising counter can still have wrapped.
 
 One warning about a second overloaded word. Everywhere above, a **boundary**
 is a moment in time — the instant a phase starts or stops. The next paragraph
