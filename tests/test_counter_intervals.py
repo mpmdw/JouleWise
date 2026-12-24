@@ -18,6 +18,24 @@ def point(value):
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_elapsed_endpoint_stays_open_at_an_equal_closed_power_limit(self):
+        channel = Channel(0, 3, Bounds(1, 2))
+        for elapsed in (Bounds(1500, 3000, low_closed=False),
+                        Bounds(1500, 3000, high_closed=False)):
+            with self.subTest(elapsed=elapsed):
+                result = one(channel, elapsed)
+                self.assertEqual(result.common, Windows(elapsed, elapsed))
+                self.assertEqual(result.common.overlap_ns, elapsed)
+
+    def test_only_one_falling_counter_can_leave_both_explanations_open(self):
+        inputs = {"fall": Channel(9, 3, 2, 10), "rise": Channel(0, 3, Bounds(1, 5))}
+        for names in (("fall", "rise"), ("rise", "fall")):
+            with self.subTest(names=names):
+                result = compare({k: inputs[k] for k in names}, Bounds(500, 3000),
+                                 clock="integer")
+                self.assertEqual(result.common, Windows(point(2000), point(750)))
+                self.assertEqual(result.verdict, "ambiguous")
+
     def test_shifted_clock_and_two_ordinary_anchors(self):
         inputs = {
             "x": Channel(0, 5, 2),
