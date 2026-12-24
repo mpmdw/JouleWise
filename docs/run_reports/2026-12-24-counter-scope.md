@@ -1,19 +1,20 @@
 # Counter scope and declaration tests
 
-24 December 2026. Synthetic checks only. The tests exercise public constructors
-and the single-counter power calculation. No production code, recorded data,
-release condition or measurement changes.
+24 December 2026. Synthetic checks only. The tests exercise public constructors,
+the counter budget audit and the single-counter power calculation. This change
+leaves production code, data, release conditions and measurements alone.
 
 ## What went uncovered
 
-The final Opus 5.6 review of [#1099](https://github.com/mpmdw/JouleWise/pull/1099)
+The final Opus 5.6 review (CF-1224-11) of [#1099](https://github.com/mpmdw/JouleWise/pull/1099)
 found that a one-sided scope comparison passed the tests. All the mismatched
 labels in the power tests sorted later than the reference label. The new case
 uses the same inlet name with an earlier-sorting clock label. The budget
 tests use each kind of mismatch on the left reading, right reading and
 declaration. Both calculations require identical scope labels.
 
-A second gap concerns allocations supplied by a caller. A declaration can
+Opus 5.6 (CL-1224-5) found a second gap in [#1098](https://github.com/mpmdw/JouleWise/pull/1098).
+It concerns allocations supplied by a caller. A declaration can
 exceed the energy available between two readings even when the total work
 fits. Each of these examples must identify the offending gap, starting at zero.
 
@@ -22,22 +23,39 @@ fits. Each of these examples must identify the offending gap, starting at zero.
 | 0, 1, 3 | 2, 0 | 0 |
 | 0, 1, 2 | 0, 2 | 1 |
 | 0, 1, 2, 3 | 0, 2, 0 | 1 |
+| 0, 2, 1, 3 | 1, 0, 1 | 1 |
+
+CL-1224-5 also caught a wording error in the earlier
+[report](2026-12-24-counter-limits.md#checks). The clock example added
+an input to an existing test. The other failures involved new tests or
+subtests. The earlier PR recorded this distinction.
+
+Neon (CS-1224-2) verified the original twelve edits and identified two
+omissions in this report and the ledger. We added the budget audit to the
+description and traced the prior findings to the two Opus decisions.
+Astra also followed up on two suggestions from that review. The fourth
+example catches a decrease even with no work declared in that gap. The
+power test now checks which reading had a different scope.
 
 ## Local checks
 
-Astra applied each of twelve changes separately in memory against the
-original and proposed tests. The new tests catch all twelve. Nine had
-passed the original tests.
+Astra applied each of sixteen changes separately in memory against the
+original and proposed tests. The new tests catch all sixteen. Thirteen
+had passed the original tests.
 
 - In the floor scope check, replace inequality with greater-than or
-  less-than. The original tests missed greater-than.
+  less-than. Separately, always name reading zero in the error. The
+  original tests missed greater-than and the wrong index.
 - In the budget scope equality chain, replace one equality at a time with
   either non-strict ordering. The original tests missed less-than or equal
   between the readings and greater-than or equal between the second reading
   and the budget.
 - In allocation validation, check only the first gap, only the last, only
-  the two ends, or only the total. Separately, report every bad gap as gap
-  zero, or multiply each index by ten. The original tests missed all six.
+  the two ends, or only the total. Replace each rise with the rise from
+  that gap's start to the final reading, the whole path's rise or the
+  absolute value of the local change. Separately, report every bad gap
+  as gap zero, or multiply each index by ten. The original tests missed
+  all nine.
   A word boundary after the index distinguishes gap 1 from gap 10.
 
 With the implementation unchanged, 36 budget tests and 44 floor tests

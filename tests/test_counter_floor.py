@@ -188,7 +188,7 @@ class InvalidInputs(unittest.TestCase):
         for scope in ("inlet A, auxiliary clock", "other inlet"):
             rows = readings([(0, 0), (1, 1)])
             rows.append(CounterLimits(2 * SECOND, 2, 2, scope=scope))
-            with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "scope"):
+            with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "reading 2 .*scope"):
                 minimum_counter_power(rows)
 
     def test_duplicate_or_reversed_edges(self):
