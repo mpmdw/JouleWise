@@ -69,6 +69,12 @@ attention with fp16 cache:
 bytes_per_token = 2 (K and V) × n_layers × n_kv_heads × head_dim × 2 (bytes, fp16)
 ```
 
+Use the formula only when every layer keeps full-length keys and
+values. The original `joulewise kv-size` command can return a plausible
+number for a hybrid such as Qwen3.5 while omitting its fixed recurrent
+state. For a supported Qwen layout, see the [saved prefix guide](cache_size.md).
+Check the actual writer at two widely separated saved lengths.
+
 Reference table (verify n_layers/n_kv_heads/head_dim against each chosen
 model's config.json when D-016 closes; correct this table if they differ).
 Verified 2026-07-06 for the provisional D-016 pick Qwen2.5-1.5B against the
