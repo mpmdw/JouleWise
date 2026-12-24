@@ -80,7 +80,7 @@ class ProbeCadenceTests(unittest.TestCase):
             f"    Path({str(term_marker)!r}).write_text('TERM relayed')\n"
             "    sys.exit(0)\nsignal.signal(signal.SIGTERM, on_term)")
         source = source.replace("for index in range(300):", "for index in range(220):")
-        source += f"\nPath({str(ready)!r}).touch()\ntime.sleep(15)\n"
+        source += f"\nPath({str(ready)!r}).touch()\ntime.sleep(5)\n"
         fake.write_text(source)
         fake.chmod(0o755)
         # Start the forced timeout only after the fake has installed its
@@ -100,7 +100,7 @@ class ProbeCadenceTests(unittest.TestCase):
 
         result = _probe_cadence(self.root, executable=str(fake), privilege_prefix=(),
                                 on_process_started=wait_for_frames, capture_timeout_s=0.5)
-        self.assertTrue(closed_before_timeout, "fake sampler did not close its output in time")
+        self.assertTrue(closed_before_timeout, f"fake sampler did not close its output in time: {result}")
         self.assertFalse(result["passed"])
         self.assertEqual((220, 248, 248, 248), tuple(result[k] for k in
             ("count", "median_ms", "p95_ms", "max_ms")))

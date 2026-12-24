@@ -265,13 +265,22 @@ class VarianceBoundsTests(unittest.TestCase):
             limits(trace(None, (0, 6, 1)), n=3)
 
     def test_bad_grid(self):
-        class WindowCount(int):
+        class DerivedInt(int):
             pass
 
-        # Unlike True, this reaches the two-window minimum. Only the
-        # requirement for a plain integer should reject it.
-        with self.assertRaisesRegex(ValueError, 'windows'):
-            limits(trace(2, (0, 4, 1)), n=WindowCount(2))
+        # Each value is valid as a plain integer. In particular, True
+        # alone would also fail the two-window minimum.
+        for key, value, field in (("n", 2, "windows"), ("start", 0, "start_ns"),
+                                  ("width", 2, "window_ns")):
+            with self.subTest(field=field):
+                rows = iter([I(0, 4, 1)])
+                with self.assertRaisesRegex(ValueError, field):
+                    limits(PowerChannel(2, rows), **{key: DerivedInt(value)})
+                self.assertEqual(list(rows), [I(0, 4, 1)])
+        for start, end in ((DerivedInt(0), 4), (0, DerivedInt(4))):
+            with self.subTest(start_type=type(start)), self.assertRaisesRegex(ValueError, "endpoints"):
+                limits(trace(2, (start, end, 1)))
+
         for params in ({'start':False}, {'start':0.0}, {'width':True}, {'width':0},
                        {'width':-1}, {'n':True}, {'n':2.0}, {'n':1}, {'n':-1}):
             with self.subTest(params=params), self.assertRaises(ValueError):
