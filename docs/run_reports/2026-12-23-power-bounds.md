@@ -59,7 +59,10 @@ of `PowerInterval`. We made the export explicit and added four tests
 including setup failures before reading a stream, repeated removal of
 corners and the worked example. The recheck at `31e06adc3` reported
 64 passing tests on each interpreter and agreement on another 120
-random cases. The PR records the final Opus 5.6 decision.
+random cases. Before push, [PR 1088](https://github.com/mpmdw/JouleWise/pull/1088)
+added a process note to main. We stopped the pending review, brought
+in that note and checked the unchanged implementation again. The PR
+records the fresh final Opus 5.6 decision on the updated candidate.
 
 ## Follow-up to earlier reviews
 
