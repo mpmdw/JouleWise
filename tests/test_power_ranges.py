@@ -181,8 +181,11 @@ class PowerRangeTests(unittest.TestCase):
         # A general missing reading [0, 80] surrounding an exact reading
         # cannot be treated as a smaller indication in one sort and a
         # larger one in the other.
+        # In the last example only the second pair is nested. Blindly
+        # keeping this order gives a maximum of 122/9 instead of 14 W².
         for bad in ([PowerRange(30, 30), PowerRange(0, 80)],
-                    [PowerRange(0, 10), PowerRange(2, 5), PowerRange(6, 12)]):
+                    [PowerRange(0, 10), PowerRange(2, 5), PowerRange(6, 12)],
+                    [PowerRange(0, 1), PowerRange(2, 9), PowerRange(3, 5)]):
             fixed = ranges([0] * len(bad))
             for a, b in ((bad, fixed), (fixed, bad)):
                 with self.assertRaisesRegex(ValueError, "nest"):
