@@ -271,13 +271,23 @@ class InvalidInputs(unittest.TestCase):
             EnergyBudget(0, 1, 1, 1, SCOPE)
 
     def test_reject_malformed_witnesses(self):
+        class Series(tuple):
+            pass
+
+        class Ratio(Fraction):
+            pass
+
         zero, one = Fraction(0), Fraction(1)
-        for path, work in (((), ()), ((zero, one), (one, zero)), ([zero, one], (one,)),
-                           ((zero, one), [one]), ((zero, one), (2 * one,)),
-                           ((zero, one), (-one,)), ((zero, 1), (zero,))):
+        for path, work in (
+            ((), ()), ((zero,), ()), ((zero, one), (one, zero)),
+            ([zero, one], (one,)), ((zero, one), [one]),
+            (Series((zero, one)), (one,)), ((zero, one), Series((one,))),
+            ((Ratio(0), one), (one,)), ((zero, one), (Ratio(1),)),
+            ((zero, one), (2 * one,)), ((zero, one), (-one,)), ((zero, 1), (zero,)),
+        ):
             with self.subTest(path=path, work=work), self.assertRaises(ValueError):
                 Allocation(path, work)
-        for span in ((1, 1, 1), (1, 0, 1), (0, 1, 0), (0, 1, -1), (True, 2, 1)):
+        for span in ((1, 1, 1), (1, 0, 1), (0, 1, 0), (0, 1, -1), (True, 2, 1), (0, True, 1)):
             with self.assertRaises(ValueError):
                 EnergySpan(*span)
         self.assertIs(type(EnergySpan(0, 1, 1).energy_j), Fraction)
@@ -297,7 +307,7 @@ class InvalidInputs(unittest.TestCase):
         for r, g in (([reading(0, 1, 1, "x"), rows[1]], gaps),
                      ([rows[0], reading(1, 2, 2, "x")], gaps),
                      (rows, [budget(0, 1, 0, 2, "x")])):
-            with self.assertRaisesRegex(ValueError, "scope"):
+            with self.assertRaisesRegex(ValueError, "gap 0.*scope"):
                 audit_counter_budget(r, g)
 
     def test_scope_cannot_be_empty(self):
@@ -310,10 +320,22 @@ class InvalidInputs(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     budget(0, 1, 0, 2, label)
 
+    def test_budget_requires_positive_duration(self):
+        for end in (2, 1):
+            with self.subTest(end=end), self.assertRaisesRegex(ValueError, "positive duration"):
+                budget(2, end, 0, 1)
+
+    def test_later_gap_index(self):
+        rows = [reading(i, i, i) for i in range(3)]
+        first = budget(0, 1, 0, 1)
+        with self.assertRaisesRegex(ValueError, "gap 1.*scope"):
+            audit_counter_budget(rows, [first, budget(1, 2, 0, 1, "x")])
+        with self.assertRaisesRegex(ValueError, "gap 1.*match"):
+            audit_counter_budget(rows, [first, budget(1, 3, 0, 1)])
+
     def test_gap_edges(self):
-        for a, b, x, y in ((1, 1, 0, 1), (1, 0, 0, 1), (0, 1, 1, 1),
-                           (0, 1, 1, 0), (0, 1, 0, 2), (0, 1, -1, 1)):
-            with self.subTest(edges=(a, b, x, y)), self.assertRaises(ValueError):
+        for a, b, x, y in ((1, 1, 0, 1), (1, 0, 0, 1), (0, 1, 0, 2), (0, 1, -1, 1)):
+            with self.subTest(edges=(a, b, x, y)), self.assertRaisesRegex(ValueError, "gap 0"):
                 audit_counter_budget([reading(a, 0, 2), reading(b, 0, 3)], [budget(x, y, 0, 1)])
 
     def test_invalid_records(self):

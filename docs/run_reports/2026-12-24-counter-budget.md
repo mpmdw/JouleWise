@@ -118,10 +118,17 @@ all sequence decisions and bounds after the localization change.
 The larger checks used local analysis programs. The committed suite
 includes a smaller independent enumeration.
 
-Both Python 3.13 and 3.14 passed the two examples, 209 focused tests and
-five shard partition checks. The 32 new tests detected each of 19
+Neon found two further gaps in the tests after integration. Direct
+duration checks now distinguish an empty gap from a backward gap.
+The tests also reject malformed assignments and check the index of an
+offending gap even when earlier inputs are valid. Eleven additional
+in-memory changes to validation and error messages went undetected
+before these revisions. The expanded tests catch all eleven.
+
+Both Python 3.13 and 3.14 passed the two examples, 211 focused tests and
+five shard partition checks. The 34 new tests detected each of 30
 isolated changes to the implementation made in memory. Five local Python
-3.13 processes took 0.307, 0.316, 0.322, 0.349 and 0.384 seconds under
+3.13 processes took 0.149, 0.155, 0.156, 0.168 and 0.180 seconds under
 development load. Their median sets the [scheduling weight](../../scripts/test_timings.json).
 The full sharded run belongs to hosted CI on this analysis machine.
 
