@@ -1,4 +1,5 @@
-"""Invented equal-width ranges only. No sensor or clock evidence."""
+"""Invented ranges on equal-duration windows. No sensor or clock evidence."""
+from dataclasses import FrozenInstanceError
 from decimal import Decimal, localcontext
 from fractions import Fraction as F
 from itertools import combinations_with_replacement, permutations, product
@@ -121,13 +122,16 @@ class PowerRangeTests(unittest.TestCase):
             self.assertEqual(out.windows_over, (min(hits), max(hits)))
 
     def test_invalid_requests_and_endpoints(self):
+        class IntSubclass(int):
+            pass
+
         valid = ranges([1, 2])
-        for width in (0, -1, True, 1.0, None):
+        for width in (0, -1, True, 1.0, None, IntSubclass(1)):
             with self.subTest(width=width), self.assertRaises(ValueError):
                 bounds(valid, valid, width=width)
         for value in (-1, True, False, nan, inf, -inf, Decimal("NaN"), Decimal("sNaN"),
                       Decimal("Infinity"), Decimal("-Infinity"), Decimal("-NaN"),
-                      Decimal("-sNaN"), F(-1, 2), "2"):
+                      Decimal("-sNaN"), F(-1, 2), "2", IntSubclass(1)):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     bounds(valid, valid, cap=value)
@@ -136,10 +140,29 @@ class PowerRangeTests(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             bounds(first, second)
         for bad in (None, [], valid[:1], [1, 2], [PowerRange(3, 2)] * 2, valid * 2):
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                bounds(bad, valid)
+            for first, second in ((bad, valid), (valid, bad)):
+                with self.subTest(first=first, second=second), self.assertRaises(ValueError):
+                    bounds(first, second)
         with self.assertRaises(ValueError):
             bounds(valid[:1], valid[:1])
+
+    def test_invalid_parameters_leave_both_inputs_unread(self):
+        valid = ranges([2, 3])
+        for options in ({"width": 0}, {"cap": -1}):
+            first, second = iter(valid), iter(valid)
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                bounds(first, second, **options)
+            self.assertEqual(list(first), valid)
+            self.assertEqual(list(second), valid)
+
+    def test_keyword_only_parameters_and_frozen_result(self):
+        valid = ranges([1, 2])
+        for args in ((10,), (10, 2)):
+            with self.assertRaises(TypeError):
+                bound_unpaired_ranges(valid, valid, *args)
+        result = bounds(valid, valid)
+        with self.assertRaises(FrozenInstanceError):
+            result.windows = 3
 
     def test_reject_shared_iterator_before_reading_and_preserve_other_stream(self):
         valid = ranges([2, 3])
@@ -158,11 +181,19 @@ class PowerRangeTests(unittest.TestCase):
         # A general missing reading [0, 80] surrounding an exact reading
         # cannot be treated as a smaller indication in one sort and a
         # larger one in the other.
-        bad = [PowerRange(30, 30), PowerRange(0, 80)]
-        fixed = ranges([0, 0])
-        for a, b in ((bad, fixed), (fixed, bad)):
-            with self.assertRaisesRegex(ValueError, "nest"):
-                bounds(a, b)
+        for bad in ([PowerRange(30, 30), PowerRange(0, 80)],
+                    [PowerRange(0, 10), PowerRange(2, 5), PowerRange(6, 12)]):
+            fixed = ranges([0] * len(bad))
+            for a, b in ((bad, fixed), (fixed, bad)):
+                with self.assertRaisesRegex(ValueError, "nest"):
+                    bounds(a, b)
+
+    def test_maximum_requires_three_lower_endpoints(self):
+        # The least dispersed choice is (1, 1, 1, 10). The unique most
+        # dispersed choice is (0, 0, 0, 20).
+        first = [PowerRange(0, 1)] * 3 + [PowerRange(10, 20)]
+        zero = ranges([0] * 4)
+        self.assertEqual(bounds(first, zero).variance_w2, (F(243, 16), 75))
 
     def test_non_dyadic_interior_and_fixed_ranges_on_both_sides(self):
         # With three pinned points 0, 6 and 7, the fourth settles at 13/3.
@@ -194,6 +225,11 @@ class PowerRangeTests(unittest.TestCase):
 
     def test_decimal_expansion_limit_for_readings_and_threshold(self):
         zero = ranges([0, 0])
+        for exp in (-10_000, 10_000):
+            value = Decimal(f"1e{exp}")
+            out = bounds([PowerRange(value, value)] * 2, zero, cap=value)
+            self.assertEqual(out.mean_w, (F(value),) * 2)
+            self.assertEqual(out.windows_over, (0, 0))
         for exp in (-10_001, 10_001):
             value = Decimal(f"1e{exp}")
             for record in (PowerRange(0, value), PowerRange(value, value)):

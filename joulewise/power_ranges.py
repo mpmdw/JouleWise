@@ -27,6 +27,7 @@ class PowerRange:
 class UnpairedRangeBounds:
     """Inclusive extrema over pairings and power choices for both channels.
 
+    Each pair is ordered (minimum, maximum).
     Variance is the population variance over the equal-duration windows.
     Different extrema may require different choices. Intermediate values
     need not be attainable.
