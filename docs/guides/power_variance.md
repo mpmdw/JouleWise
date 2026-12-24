@@ -81,6 +81,12 @@ across repetitions in J² and needs a different analysis.
   A meter average, an operating budget and a nameplate rating each need
   further evidence before serving as a hard limit.
 
+## When the allocation changes
+
+[Separate changes in configuration from fluctuations during a visit](power_stages.md)
+when the same loads stay in view. A server can return to an earlier
+allocation and draw a different mean power on the second visit.
+
 ## When the pairings are missing
 
 [What can one meter tell us?](one_meter.md) bounds variance, peak window
