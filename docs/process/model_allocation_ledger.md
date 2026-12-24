@@ -524,6 +524,13 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PRF-1223-1 | 12-23 | Astra 6.3 | persistent | build | 1 | offline comparison of two interval streams | 49 mutations detected and 163 focused tests per interpreter | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-reference.md) |
+| PRF-1223-2 | 12-23 | Opus 5.6 | max | design | 1 | matched window diagnostics | signed extremes and disagreement within pairs retained | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-reference.md) |
+| PRF-1223-3 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | initial comparison prototype | two MED and three LOW groups addressed | 5/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-reference.md) |
+| PRF-1223-4 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | numeric input shared with the range prototype | checked exponent expansion before conversion | 1/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-reference.md) |
+| PRF-1223-5 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | interval handling for the stage prototype | shared grid validation extracted | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-reference.md) |
+| PRF-1223-6 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | comparison at `407e95164` | no findings after independent execution | 0/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-reference.md) |
+| PRF-1223-7 | 12-23 | Opus 5.6 | max | final code decision | 1 | interval comparison and tests | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-reference.md) |
 | MW-1223-1 | 12-23 | Astra 6.3 | xhigh | build | 1 | offline window timing and test coverage | 661,248 grid cases and 137,362 clock limit cases agreed | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
 | MW-1223-2 | 12-23 | Opus 5.6 | max | design | 1 | prospective readiness review | missing window edges and unread battery readings reproduced | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
 | MW-1223-3 | 12-23 | Astra 6.3 | xhigh | desk analysis | 1 | synthetic handoff evidence | scope limited to invented observations | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-meter-windows.md) |
