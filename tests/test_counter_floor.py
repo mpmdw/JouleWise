@@ -12,6 +12,7 @@ from joulewise.counter_floor import CounterFloor, minimum_counter_power
 
 SECOND = 1_000_000_000
 SCOPE = "inlet A, common clock"
+OTHER_SCOPES = ("inlet A, auxiliary clock", "inlet B, common clock", SCOPE.lower(), "other inlet")
 
 
 def readings(bands, width=SECOND, start=0):
@@ -184,10 +185,12 @@ class InvalidInputs(unittest.TestCase):
                 minimum_counter_power(iter(rows))
 
     def test_last_reading_must_share_scope(self):
-        rows = readings([(0, 0), (1, 1)])
-        rows.append(CounterLimits(2 * SECOND, 2, 2, scope="other inlet"))
-        with self.assertRaisesRegex(ValueError, "scope"):
-            minimum_counter_power(rows)
+        # A different clock at the same inlet also changes the scope.
+        for scope in OTHER_SCOPES:
+            rows = readings([(0, 0), (1, 1)])
+            rows.append(CounterLimits(2 * SECOND, 2, 2, scope=scope))
+            with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "reading 2 .*scope"):
+                minimum_counter_power(rows)
 
     def test_duplicate_or_reversed_edges(self):
         for times in ((1, 1), (2, 1), (0, 1, 1), (0, 1, 0)):
@@ -310,9 +313,10 @@ class IntermediateObservations(unittest.TestCase):
                 minimum_counter_power(rows, window_ns=width)
         with self.assertRaisesRegex(ValueError, "missing grid edge"):
             minimum_counter_power(readings([(0, 0), (3, 3)], 10**40), window_ns=1)
-        rows[1] = CounterLimits(3, 1, 1, scope="other inlet")
-        with self.assertRaisesRegex(ValueError, "scope"):
-            minimum_counter_power(rows, window_ns=6)
+        for scope in OTHER_SCOPES:
+            rows[1] = CounterLimits(3, 1, 1, scope=scope)
+            with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "reading 1 .*scope"):
+                minimum_counter_power(rows, window_ns=6)
 
     def test_can_only_construct_a_solved_history(self):
         rows = readings([(0, 0), (0, 8), (2, 2)])
