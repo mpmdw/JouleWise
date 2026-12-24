@@ -298,6 +298,17 @@ class InvalidInputs(unittest.TestCase):
                 EnergySpan(*span)
         self.assertIs(type(EnergySpan(0, 1, 1).energy_j), Fraction)
 
+    def test_unused_energy_cannot_cover_a_different_gap(self):
+        # Each total fits, but one declaration exceeds its own increment.
+        for path, work, index in (
+            ((0, 1, 3), (2, 0), 0),
+            ((0, 1, 2), (0, 2), 1),
+            ((0, 1, 2, 3), (0, 2, 0), 1),
+        ):
+            with self.subTest(path=path, work=work):
+                with self.assertRaisesRegex(ValueError, rf"\bgap {index}\b"):
+                    Allocation(tuple(map(Fraction, path)), tuple(map(Fraction, work)))
+
     def test_missing_and_extra_budgets(self):
         for n, m in ((0, 0), (1, 0), (2, 0), (3, 1), (2, 2)):
             with self.subTest(n=n, m=m), self.assertRaises(ValueError):
@@ -310,11 +321,13 @@ class InvalidInputs(unittest.TestCase):
     def test_scope_must_agree_on_every_reading_and_budget(self):
         rows = [reading(0, 1, 1), reading(1, 2, 2)]
         gaps = [budget(0, 1, 0, 2)]
-        for r, g in (([reading(0, 1, 1, "x"), rows[1]], gaps),
-                     ([rows[0], reading(1, 2, 2, "x")], gaps),
-                     (rows, [budget(0, 1, 0, 2, "x")])):
-            with self.assertRaisesRegex(ValueError, "gap 0.*scope"):
-                audit_counter_budget(r, g)
+        for scope in ("inlet A, auxiliary clock", "x"):
+            for r, g in (([reading(0, 1, 1, scope), rows[1]], gaps),
+                         ([rows[0], reading(1, 2, 2, scope)], gaps),
+                         (rows, [budget(0, 1, 0, 2, scope)])):
+                with self.subTest(readings=r, budgets=g):
+                    with self.assertRaisesRegex(ValueError, "gap 0.*scope"):
+                        audit_counter_budget(r, g)
 
     def test_scope_cannot_be_empty(self):
         class Label(str):

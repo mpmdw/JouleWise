@@ -524,6 +524,9 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CS-1224-1 | 12-24 | Astra 6.3 | persistent | test | 0 | counter scope and allocations | 12 single edits caught, nine new | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-scope.md#local-checks) |
+| CS-1224-2 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | labels and declaration limits | see PR for independent review | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-scope.md#local-checks) |
+| CS-1224-3 | 12-24 | Opus 5.6 | max | final code decision | 0 | scope and allocation tests | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-scope.md#local-checks) |
 | CF-1224-1 | 12-24 | Opus 5.6 | max | design | 1 | monotone counter bands | shared solver and constant case | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-floor.md#implementation-checks) |
 | CF-1224-2 | 12-24 | Astra 6.3 | persistent | build | 1 | offline counter calculation | exact equal windows and an attaining path | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-floor.md#implementation-checks) |
 | CF-1224-3 | 12-24 | Astra 6.3 | persistent | test | 1 | observed edges | 625 band sets and first conflicting index verified | 1/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-floor.md#what-changed-during-review) |

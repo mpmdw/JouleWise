@@ -184,10 +184,12 @@ class InvalidInputs(unittest.TestCase):
                 minimum_counter_power(iter(rows))
 
     def test_last_reading_must_share_scope(self):
-        rows = readings([(0, 0), (1, 1)])
-        rows.append(CounterLimits(2 * SECOND, 2, 2, scope="other inlet"))
-        with self.assertRaisesRegex(ValueError, "scope"):
-            minimum_counter_power(rows)
+        # A different clock at the same inlet also changes the scope.
+        for scope in ("inlet A, auxiliary clock", "other inlet"):
+            rows = readings([(0, 0), (1, 1)])
+            rows.append(CounterLimits(2 * SECOND, 2, 2, scope=scope))
+            with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "scope"):
+                minimum_counter_power(rows)
 
     def test_duplicate_or_reversed_edges(self):
         for times in ((1, 1), (2, 1), (0, 1, 1), (0, 1, 0)):
