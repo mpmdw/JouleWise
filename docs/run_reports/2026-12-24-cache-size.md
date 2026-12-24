@@ -86,3 +86,13 @@ tests demonstrated that the initial projection accepted all 15 combinations
 of those keys and three supported input layouts. They now fail closed.
 The tests also require the older-model hint to specify tensor estimates
 and pin the accepted whitespace in a position list to ASCII.
+
+Neon rechecked the revised build and found no further issues. Opus
+identified three small follow-ups. The plan now explains both errors in
+the all-attention formula for the 4B hybrid. The guide spells out the
+Qwen3 restriction on explicit rotary settings. The tests check that a
+competing `n_layers` field fails, a default `rope_parameters` dictionary
+fails and a null value is allowed. On both Python versions I changed
+each of these behaviours independently in memory. The updated test
+caught all three changes. The production module is unchanged. The
+focused suite and the separate arithmetic checks passed again.

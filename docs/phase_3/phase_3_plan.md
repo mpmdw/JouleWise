@@ -70,9 +70,11 @@ bytes_per_token = 2 (K and V) × n_layers × n_kv_heads × head_dim × 2 (bytes,
 ```
 
 Use the formula only when every layer keeps full-length keys and
-values. The original `joulewise kv-size` command can return a plausible
-number for a hybrid such as Qwen3.5 while omitting its fixed recurrent
-state. For a supported Qwen layout, see the [saved prefix guide](cache_size.md).
+values. The original `joulewise kv-size` command counts all layers as
+attention and omits the fixed recurrent state. For Qwen3.5-4B it counts
+32 attention layers where only eight keep keys and values. That makes
+the projected tensor growth per position four times too large. The two
+errors can cancel at one length. See the [saved prefix guide](cache_size.md).
 Check the actual writer at two widely separated saved lengths.
 
 Reference table (verify n_layers/n_kv_heads/head_dim against each chosen

@@ -77,8 +77,9 @@ can replace the text tower before reading its dimensions.
 Missing dimensions stay errors. An explicit `mamba_ssm_dtype` must be
 `float32` on either level.
 
-This profile declines alternate RoPE scaling and custom Qwen3 position
-settings. Qwen3.5 uses interleaved multi-axis rotary positions. The
+This profile requires `rope_scaling` to be absent or null. For Qwen3 the
+same rule applies to `rope_parameters`, even for a dictionary that names
+the default settings. Qwen3.5 uses interleaved multi-axis rotary positions. The
 converter supplies default sections when omitted. Explicit sections must
 have two to four nonnegative integers with the first two positive. An
 explicit `mrope_interleaved` must be true. These checks limit accepted

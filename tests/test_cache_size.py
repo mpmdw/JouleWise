@@ -320,10 +320,17 @@ class CommandTests(unittest.TestCase):
         self.refuse(dict(qwen3(), linear_key_head_dim=128), "linear_key_head_dim")
         self.refuse(dict(qwen3(), num_kv_heads=1), "num_kv_heads")
         self.refuse(dict(qwen3(), n_kv_heads=1), "n_kv_heads")
+        # The pinned converter reads n_layers before num_hidden_layers.
+        self.refuse(dict(qwen3(), n_layers=24), "n_layers")
         self.refuse(dict(qwen3(), num_key_value_heads=3), "num_key_value_heads")
         self.refuse(dict(qwen3(), mtp_num_hidden_layers=1), "mtp_num_hidden_layers")
         self.refuse(dict(qwen3(), rope_scaling={"mrope_section": [1, 2, 3]}), "rope_scaling")
         self.refuse(dict(qwen3(), rope_parameters={"mrope_interleaved": True}), "rope_parameters")
+        self.refuse(dict(qwen3(), rope_parameters={"rope_type": "default"}), "rope_parameters")
+        self.assertEqual(
+            cache_size.project(dict(qwen3(), rope_parameters=None), 127, CARRIER),
+            cache_size.project(qwen3(), 127, CARRIER),
+        )
         self.refuse(dict(qwen3(), num_key_value_heads=2**20, num_attention_heads=2**20,
                          head_dim=2**12), "head_dim")
 
