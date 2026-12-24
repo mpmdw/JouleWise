@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import tempfile
+import time
 import unittest
 
 from scripts.run_night import _probe_cadence
@@ -70,6 +71,7 @@ class ProbeCadenceTests(unittest.TestCase):
 
     def test_timeout_retains_220_complete_slow_frames_after_term_delay(self):
         fake = self.root / "fake-partial-powermetrics"
+        ready = self.root / "frames-closed"
         term_marker = self.root / "term-grace-observed"
         source = FAKE.format(interval=248, spike=0, timeout=False)
         source = source.replace("import datetime, plistlib, sys, time",
@@ -78,11 +80,27 @@ class ProbeCadenceTests(unittest.TestCase):
             f"    Path({str(term_marker)!r}).write_text('TERM relayed')\n"
             "    sys.exit(0)\nsignal.signal(signal.SIGTERM, on_term)")
         source = source.replace("for index in range(300):", "for index in range(220):")
-        source += "\ntime.sleep(5)\n"
+        source += f"\nPath({str(ready)!r}).touch()\ntime.sleep(5)\n"
         fake.write_text(source)
         fake.chmod(0o755)
+        # Start the forced timeout only after the fake has installed its
+        # TERM handler and closed all 220 frames. A slow interpreter start
+        # otherwise tests an empty capture instead. Bound a broken fake
+        # without raising in the callback, so the probe still reaps it.
+        closed_before_timeout = False
+
+        def wait_for_frames(_pid):
+            nonlocal closed_before_timeout
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if ready.is_file():
+                    closed_before_timeout = True
+                    return
+                time.sleep(0.01)
+
         result = _probe_cadence(self.root, executable=str(fake), privilege_prefix=(),
-                                capture_timeout_s=0.5)
+                                on_process_started=wait_for_frames, capture_timeout_s=0.5)
+        self.assertTrue(closed_before_timeout, f"fake sampler did not close its output in time: {result}")
         self.assertFalse(result["passed"])
         self.assertEqual((220, 248, 248, 248), tuple(result[k] for k in
             ("count", "median_ms", "p95_ms", "max_ms")))

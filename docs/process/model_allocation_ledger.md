@@ -524,6 +524,10 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CFX-1224-1 | 12-24 | Astra 6.3 | persistent | build | 0 | sampler test synchronization and power grid regression | 33 tests and delayed fake on both interpreters | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-cadence-fixture.md) |
+| CFX-1224-2 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | first tests at `e4b8e0218` | two low diagnostic and coverage follow-ups verified and addressed | 2/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-cadence-fixture.md) |
+| CFX-1224-3 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | revised tests | see PR for recheck | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-cadence-fixture.md) |
+| CFX-1224-4 | 12-24 | Opus 5.6 | max | final code decision | 0 | revised tests and evidence | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-cadence-fixture.md) |
 | PBD-1223-1 | 12-23 | Astra 6.3 | persistent | build | 1 | limits on variance with free endpoints | [Guide](../guides/power_bounds.md) and both interpreter checks | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-bounds.md) |
 | PBD-1223-2 | 12-23 | Astra 6.3 | persistent | test | 1 | independent face and corner search | exact small cases with both ends free | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-bounds.md) |
 | PBD-1223-3 | 12-23 | Opus 5.6 | max | design | 1 | variance and peak with moving endpoints | proof and independent implementation | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-bounds.md) |
@@ -538,6 +542,7 @@ from fewer than 10 seats per (model, role).
 | PBD-1223-12 | 12-23 | Opus 5.6 | max | final code decision | 1 | interval bounds at `2c2fbf92f` | approved, both low findings reproduced and addressed | 2/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-bounds.md) |
 | PBD-1223-13 | 12-23 | Gemini 4 Neon | xhigh | audit | 1 | final edge regression and numbering at `32660937b` | both fixes verified, no findings | 0/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-bounds.md) |
 | PBD-1223-14 | 12-24 | Opus 5.6 | max | final code decision | 1 | revised bounds, final-edge and range tests | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-bounds.md) |
+| ↳ Correction to PBD-1223-14 | 2026-12-24 | — | — | — | — | V/R/U revised from unknown | approved 46a76a7cd with an integer-subclass test gap and an unexplained change of test selection | 2/0/0 | — | — | — | — | [PR 1091](https://github.com/mpmdw/JouleWise/pull/1091) |
 | PRG-1223-1 | 12-23 | Astra 6.3 | persistent | build | 1 | uncertain means with unrestricted pairing | [Guide](../guides/power_ranges.md) and both interpreter checks | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-ranges.md) |
 | PRG-1223-2 | 12-23 | Gemini 4 Neon | xhigh | design | 1 | rank bounds and clipping | supplied counterexamples to arbitrary aggregate allowances | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-ranges.md) |
 | PRG-1223-3 | 12-23 | Opus 5.6 | max | design | 1 | ordering within each input | checked split proof and zero-width cases | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-23-power-ranges.md) |
