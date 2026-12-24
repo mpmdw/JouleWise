@@ -3,6 +3,7 @@
 import json
 import math
 import unittest
+from dataclasses import replace
 
 from joulewise.external import km003c_parse as meter
 from joulewise.external.km003c_transport import audit_transport
@@ -19,6 +20,19 @@ def stream(polls=50, *, count=10, skip_at=None, smc=None, **clock):
 
 
 class WindowTests(unittest.TestCase):
+    def test_leading_gap_is_the_longest(self):
+        s = stream()
+        first = s.host_ns[0]
+        for slots in (3, 11, 47):
+            with self.subTest(slots=slots):
+                start = first - slots * 20_000_000
+                out = audit_window(s, start, first + 40_000_001)
+                self.assertEqual(out["leading_missing"], slots)
+                self.assertEqual(out["trailing_missing"], 0)
+                self.assertEqual(out["interior_missing"], 0)
+                self.assertEqual(out["max_sample_gap_ns"], first - start)
+                self.assertEqual(out["samples"], 3)
+
     def test_missing_tail_with_no_drops_or_transport_caution(self):
         s = stream(smc={})
         t = s.host_ns[0]
@@ -169,6 +183,33 @@ class WindowTests(unittest.TestCase):
             self.assertLess(s.host_ns[0], s.host_ns[1])
             with self.assertRaisesRegex(ValueError, "precision"):
                 audit_window(s, boundary, boundary + 1)
+
+    def test_spacing_at_the_precision_floor(self):
+        s = stream(rate_idx=3)
+        self.assertEqual(s.samples.step_ms, 1)
+        floor = 32_768.0
+        for step in (math.nextafter(floor, 0.0), floor, math.nextafter(floor, math.inf)):
+            with self.subTest(step=step):
+                fit = replace(s.fit, a_ns=2**43, b_ns_per_ms=step)
+                shifted = replace(s, fit=fit, host_ns=[fit.host_ns(t) for t in s.samples.dev_ms])
+                window = (shifted.host_ns[0], shifted.host_ns[21])
+                if step < floor:
+                    with self.assertRaisesRegex(ValueError, "precision"):
+                        audit_windows(shifted, [window])
+                else:
+                    out, = audit_windows(shifted, [window])
+                    self.assertEqual((out["samples"], out["expected_slots"]), (21, 21))
+
+    def test_batch_checks_stream_before_reading_windows(self):
+        def unexpected():
+            self.fail("invalid stream should fail before reading windows")
+            yield (1, 2)
+
+        s = stream()
+        for bad in (replace(s, fit=None), replace(s, watts=[]), replace(s, smc=s.smc[1:])):
+            for windows in ([], unexpected(), [(1, 2)]):
+                with self.assertRaises(ValueError):
+                    audit_windows(bad, windows)
 
     def test_one_millisecond_grid_at_largest_supported_clock(self):
         s = stream(rate_idx=3, start_ns=0, latency_ms=0., count=10)
