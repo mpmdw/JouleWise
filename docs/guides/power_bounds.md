@@ -28,8 +28,7 @@ before it, and has no known ceiling. Both ends of the span cut a reading
 of each load. Run from the repository root with Python 3.11 or later.
 
 ```python
-from joulewise.power_bounds import PowerChannel, bound_power_variance
-from joulewise.power_reference import PowerInterval
+from joulewise.power_bounds import PowerChannel, PowerInterval, bound_power_variance
 
 MS = 1_000_000
 

@@ -1,11 +1,12 @@
 """Sharp limits for complete interval readings that cross window edges."""
 
 import unittest
+from dataclasses import FrozenInstanceError
 from decimal import Decimal
 from fractions import Fraction as F
 from itertools import accumulate
 
-from joulewise.power_bounds import PowerChannel, bound_power_variance
+from joulewise.power_bounds import PowerChannel, PowerInterval, bound_power_variance
 from joulewise.power_reference import PowerInterval as I
 
 
@@ -146,6 +147,37 @@ class VarianceBoundsTests(unittest.TestCase):
         once = iter([I(0, 4, 1)])
         with self.assertRaisesRegex(ValueError, "share"):
             limits(PowerChannel(2, once), PowerChannel(1, once))
+
+    def test_validate_grid_and_channels_before_reading_any(self):
+        for fault in ("grid", "channel", "ceiling", "iterable", "shared"):
+            with self.subTest(fault=fault):
+                rows = (I(0, 2, 1), I(2, 4, 1))
+                a, b = iter(rows), iter(rows)
+                first = PowerChannel(1, a)
+                second = PowerChannel(1, b)
+                last = {
+                    "grid": PowerChannel(1, rows),
+                    "channel": rows,
+                    "ceiling": PowerChannel(-1, rows),
+                    "iterable": PowerChannel(1, None),
+                    "shared": PowerChannel(None, a),
+                }[fault]
+                with self.assertRaises(ValueError):
+                    limits(first, second, last, width=0 if fault == "grid" else 2)
+                self.assertEqual(tuple(a), rows)
+                self.assertEqual(tuple(b), rows)
+
+    def test_public_intervals_and_frozen_records(self):
+        self.assertIs(PowerInterval, I)
+        load = PowerChannel(None, (PowerInterval(0, 4, 1),))
+        result = limits(load)
+        with self.assertRaises(FrozenInstanceError):
+            load.ceiling_w = 0
+        with self.assertRaises(FrozenInstanceError):
+            result.windows = 1
+        with self.assertRaises(FrozenInstanceError):
+            result.maximum.before_j = F(0)
+        self.assertIsInstance(result.minimum.window_means_w, tuple)
 
     def test_invalid_bounds(self):
         for cap, power in [(2, 3), (1, F(2**60 + 1, 2**60)), (0, .001)]:

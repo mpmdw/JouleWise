@@ -151,6 +151,34 @@ class OuterBoundsTests(unittest.TestCase):
         self.assertEqual(r.minimum.before_j, (4 - d)/NS)
         self.assertEqual((r.minimum.variance_w2, r.maximum.variance_w2), (0, d*d/16))
 
+    def test_guide_example(self):
+        ms = 1_000_000
+
+        def samples(first, step, means):
+            return [((first + j*step)*ms, (first + (j+1)*step)*ms, w)
+                    for j, w in enumerate(means)]
+
+        a = 10, samples(-200, 1000, [4, 2, 8, 3, 5])
+        b = None, samples(-1000, 2000, [1, 0, 3])
+        r = self.check(a, b, width=NS, n=4)
+        self.assertEqual((r.minimum_energy_j, r.maximum_energy_j), (15, 27))
+        self.assertEqual((r.minimum_mean_w, r.maximum_mean_w), (F(15, 4), F(27, 4)))
+        self.assertEqual((r.minimum_peak_mean_w, r.maximum_peak_mean_w), (6, 11))
+        self.assertEqual((r.minimum.variance_w2, r.maximum.variance_w2), (F(1, 2), F(299, 16)))
+        self.assertEqual(r.minimum.window_means_w, (5, 4, 6, 5))
+        self.assertEqual(r.maximum.window_means_w, (8, 0, 10, 1))
+        self.assertEqual((r.minimum.before_j, r.maximum.before_j), (1, 0))
+
+    def test_one_constraint_can_force_multiple_corners_on_either_side(self):
+        # The 30 W reading is shared between two windows. The least peak
+        # forces 15 W in both, and each side has several changes of slope.
+        load = split_every_edge(None, [1, 2, 4, 8, 16, 1, 30, 1, 16, 8, 4, 2, 1])
+        r = bounds(load, n=12)
+        half = (3, 4, 8, F(17, 2), F(17, 2), 15)
+        self.assertEqual(r.minimum.window_means_w, half + half[::-1])
+        self.assertEqual(r.minimum.variance_w2, F(271, 18))
+        self.assertEqual(r.minimum_peak_mean_w, 15)
+
     def test_small_exhaustive_streams(self):
         for cap, powers in product((None, 3), product((0, 1, 3), repeat=4)):
             with self.subTest(cap=cap, powers=powers):

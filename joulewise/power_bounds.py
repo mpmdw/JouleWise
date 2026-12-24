@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from itertools import pairwise
 
-from joulewise._power_grid import PowerInterval, as_iterator
+from joulewise._power_grid import PowerInterval as PowerInterval, as_iterator
 from joulewise._power_value import Watts, exact_watts
 
 
