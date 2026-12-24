@@ -64,6 +64,26 @@ added a process note to main. We stopped the pending review, brought
 in that note and checked the unchanged implementation again. The PR
 records the fresh final Opus 5.6 decision on the updated candidate.
 
+## A reading across the last two edges
+
+Opus 5.6 approved `2c2fbf92f` with two low findings. We verified
+both before revising. The implementation already rejected a reading
+that crossed the last interior edge and the end of the span, but all
+47 tests still passed when we disabled that last check in memory.
+
+Take two windows of 2 ns starting at zero. A 1 W reading from 1 to
+5 ns carries 4 nJ. With a 0 W reading before it, neither window
+can average more than 2 W. The deliberately broken version accepted
+the input and returned a possible peak of 2.5 W. Three assertions now
+catch the error. A separate check catches the old numbering in errors.
+We now count readings from one like the other modules. Channel
+positions still start at zero.
+
+Neon verified both corrections at `32660937b` including the error
+paths and the deliberately broken version. The new candidate requires
+its own Opus decision. The [PR](https://github.com/mpmdw/JouleWise/pull/1091)
+records that decision before merge.
+
 ## Follow-up to earlier reviews
 
 [PR 1090](https://github.com/mpmdw/JouleWise/pull/1090) prompted a
@@ -78,7 +98,7 @@ in the [allocation ledger](../process/model_allocation_ledger.md).
 
 With the new tests alone, Python 3.13 and 3.14 both failed to import
 the absent module. Both passed 223 focused tests at `211a11ee1` and
-227 at `31e06adc3`, including the D-165 census and shard and split
+227 at `31e06adc3` and 230 at `32660937b`, including the D-165 census and shard and split
 checks. We verified the guide output, table, path examples and time
 scale calculation separately on both interpreters.
 
@@ -96,15 +116,26 @@ scale calculation separately on both interpreters.
 
 The first quick run with four workers failed in the unrelated simulated
 cadence test. Its subprocess reported zero frames. All six tests passed
-in isolation and directly on both interpreters. A startup delay is
-plausible. The cause remains unconfirmed. We left the test unchanged and
-used `python3.13 -B scripts/quick_suite.py --tier quick --workers 2`
-for the next two runs, at `211a11ee1` and `31e06adc3` respectively.
+in isolation and directly on both interpreters. The next two runs at
+`211a11ee1` and `31e06adc3` used two workers and passed.
+
+At `32660937b`, the reduced-priority two-worker run again saw zero
+frames. We reproduced the same failure on both interpreters by adding
+850 ms of startup delay to the fake sampler. Its forced timeout of
+500 ms begins before it writes the frames. A local test-only prototype
+waiting for the file to close passed with the delay and still failed
+with 219 frames in place of 220. This shows a timing race can produce
+the failure. It cannot establish the exact cause of either observed
+zero count. We left that test and production code unchanged here and
+repeated `python3.13 -B scripts/quick_suite.py --tier quick --workers 2`
+at normal priority.
 
 ```text
 QUICK SUMMARY tier=quick modules=310 excluded=269 failures=1 seconds=646.757 result=FAIL
 QUICK SUMMARY tier=quick modules=310 excluded=269 failures=0 seconds=922.894 result=PASS
 QUICK SUMMARY tier=quick modules=310 excluded=269 failures=0 seconds=830.867 result=PASS
+QUICK SUMMARY tier=quick modules=310 excluded=269 failures=1 seconds=963.003 result=FAIL
+QUICK SUMMARY tier=quick modules=310 excluded=269 failures=0 seconds=973.921 result=PASS
 ```
 
 The hosted suite checks the merge tree. The generated state, typed
