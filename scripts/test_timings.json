@@ -1,7 +1,7 @@
 {
   "_provenance": "RE-MEASURED 2026-10-05 from hosted CI (CI-12). Source: the per-module 'MODULE PASS <module> ... seconds=S' lines that scripts/shard_tests.py prints, harvested with 'gh run view <id> --log' from the 5 most recent successful full ci.yml push runs on main: 37402996922, 37402992313, 37402988115, 37397353773, 37397232989. Runner: GitHub-hosted ubuntu-latest, Python 3.13 (setup-python), JOULEWISE_FULL_CORPUS unset. The runs started 2026-10-06 01:03-02:12 UTC (2026-10-05 evening PDT, heads a6bafc26, ef08eff6, 67849a53, 53ac52af, 1b4eadc6); logs harvested and medians computed 2026-10-05 PDT. Statistic: the MEDIAN of the per-run observations for each module or unit. Why the median: a slow hosted runner slows every module in its job together, so taking each module's maximum stacks unrelated slow-runner outliers into every shard's estimate; the median is the expected cost and ignores one outlier run. Every one of 295 discovered modules has at least one hosted observation; modules added during the window have fewer than 5 observations: ['tests.test_analysis_engine_evidence_roots', 'tests.test_analysis_engine_v2_binding', 'tests.test_emit_floor_mint_pinset', 'tests.test_finalize_analysis_manifest', 'tests.test_mint_floor_artifact_generalized_d165', 'tests.test_mint_floor_v2_config_set', 'tests.test_paper_rendering_v5', 'tests.test_render_results_fills_live', 'tests.test_results_fill_adapter']. tests.test_calibration_exits comes from that exclusive job's 'Ran 48 tests in Xs' line (it runs under plain unittest, which prints no MODULE line). Split units are attributed as described in each split_modules entry; a split module's whole-module weight is the sum of its unit medians, not a serial observation. These are scheduling hints for packing shards, not hardware or claim evidence; no CI step asserts their values.",
   "unknown_module_weight_seconds": 26.98,
-  "_local_observation_2026_12_23_power_reference": "Five Python 3.13 process wall times in seconds for tests.test_power_reference on the Air were 0.087, 0.085, 0.083, 0.082, 0.082. Use their median until hosted timings are available.",
+  "_local_observation_2026_12_23_power_reference": "Five Python 3.13 process wall times in seconds for tests.test_power_reference on the Air were 0.080, 0.083, 0.081, 0.080, 0.080. Use their median until hosted timings are available.",
   "_local_observation_2026_12_23_meter_windows": "Five Python 3.13 process wall times in seconds for tests.external.test_km003c_windows on the Air were 0.111, 0.113, 0.113, 0.112, 0.113. Use their median until hosted timings are available.",
   "_local_observation_2026_12_23_one_meter": "Five Python 3.13 wall times in seconds on a MacBook Air. Use the medians until hosted timings are available. tests.external.test_km003c_transport [0.091, 0.092, 0.093, 0.093, 0.093]. tests.test_unpaired_power [0.128, 0.127, 0.128, 0.129, 0.13].",
   "_local_observation_2026_12_23_power_variance": "Five Python 3.13 wall times for tests.test_power_variance on a MacBook Air in seconds were 0.213, 0.204, 0.204, 0.205, 0.205. Use their median until hosted timings are available.",
@@ -766,7 +766,7 @@
     "tests.test_phase_resolution": 0.414,
     "tests.test_phase_share": 0.01,
     "tests.test_pipeline_smoke_tail": 6.674,
-    "tests.test_power_reference": 0.083,
+    "tests.test_power_reference": 0.080,
     "tests.test_power_variance": 0.205,
     "tests.test_powermetrics": 17.576,
     "tests.test_powermetrics_fiducial": 124.347,

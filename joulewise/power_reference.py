@@ -1,4 +1,4 @@
-"""Compare two measurements of one load on a declared, common time grid.
+"""Compare two measurements of one load over the same declared windows.
 
 This offline diagnostic accepts interval averages only. It cannot establish
 clock alignment, sensor response, electrical boundaries or reference accuracy.

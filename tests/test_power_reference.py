@@ -23,6 +23,15 @@ def compare(meter, reference, width=1, windows=2, start=0):
 
 
 class ReferenceTests(unittest.TestCase):
+    def test_paired_power_uses_elapsed_duration_at_any_origin(self):
+        for start in (-31, 23, 2**62 + 7):
+            with self.subTest(start=start):
+                out = compare(readings([17, 9], 5, start), readings([9, 11], 5, start),
+                              width=5, start=start)
+                self.assertEqual(out.mean_difference_w, 3)
+                self.assertEqual(out.paired_difference_variance_w2, 25)
+                self.assertEqual(out.mean_squared_difference_w2, 34)
+
     def test_equal_totals_and_variances_can_hide_opposite_swings(self):
         step = 100_000_000
         meter = readings([30, 10] * 10, step)
