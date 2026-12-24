@@ -312,9 +312,10 @@ class IntermediateObservations(unittest.TestCase):
                 minimum_counter_power(rows, window_ns=width)
         with self.assertRaisesRegex(ValueError, "missing grid edge"):
             minimum_counter_power(readings([(0, 0), (3, 3)], 10**40), window_ns=1)
-        rows[1] = CounterLimits(3, 1, 1, scope="other inlet")
-        with self.assertRaisesRegex(ValueError, "scope"):
-            minimum_counter_power(rows, window_ns=6)
+        for scope in ("inlet A, auxiliary clock", "other inlet"):
+            rows[1] = CounterLimits(3, 1, 1, scope=scope)
+            with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "reading 1 .*scope"):
+                minimum_counter_power(rows, window_ns=6)
 
     def test_can_only_construct_a_solved_history(self):
         rows = readings([(0, 0), (0, 8), (2, 2)])

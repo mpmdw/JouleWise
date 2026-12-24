@@ -348,9 +348,9 @@ class InvalidInputs(unittest.TestCase):
     def test_later_gap_index(self):
         rows = [reading(i, i, i) for i in range(3)]
         first = budget(0, 1, 0, 1)
-        with self.assertRaisesRegex(ValueError, "gap 1.*scope"):
+        with self.assertRaisesRegex(ValueError, r"\bgap 1\b.*scope"):
             audit_counter_budget(rows, [first, budget(1, 2, 0, 1, "x")])
-        with self.assertRaisesRegex(ValueError, "gap 1.*match"):
+        with self.assertRaisesRegex(ValueError, r"\bgap 1\b.*match"):
             audit_counter_budget(rows, [first, budget(1, 3, 0, 1)])
 
     def test_gap_edges(self):

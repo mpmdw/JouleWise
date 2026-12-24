@@ -39,17 +39,32 @@ power test now checks which reading had a different scope.
 
 ## Local checks
 
-Astra applied each of sixteen changes separately in memory against the
-original and proposed tests. The new tests catch all sixteen. Thirteen
-had passed the original tests.
+Astra (CS-1224-1) initially checked twelve single edits, nine of which
+had passed the original tests. Neon (CS-1224-2) confirmed them and noted
+the missing budget audit description and attribution. The earlier findings
+were from CF-1224-11 (scope ordering) and CL-1224-5 (multi-gap allocations
+and the clock example wording). See [the examples above](#what-went-uncovered).
+
+Astra (CS-1224-4) expanded the comparison to sixteen edits, thirteen
+missed before this change. Neon (CS-1224-5) reproduced all sixteen and
+asked for clearer ledger evidence and the original counts here. Its
+additional probes also prompted checks on the interior reading and
+the index in both messages for a later gap.
+
+In the final comparison Astra applied each of nineteen changes separately
+in memory against the original and proposed tests. The new tests catch
+all nineteen. Sixteen had passed the original tests.
 
 - In the floor scope check, replace inequality with greater-than or
-  less-than. Separately, always name reading zero in the error. The
-  original tests missed greater-than and the wrong index.
+  less-than. Try greater-than just on non-final readings as well.
+  Separately, always name reading zero in the error. The original tests
+  missed both greater-than changes and the wrong index.
 - In the budget scope equality chain, replace one equality at a time with
   either non-strict ordering. The original tests missed less-than or equal
   between the readings and greater-than or equal between the second reading
-  and the budget.
+  and the budget. Also multiply the gap index by ten in either of two
+  messages, one about scope and one about mismatched times. The original
+  tests missed both index errors.
 - In allocation validation, check only the first gap, only the last, only
   the two ends, or only the total. Replace each rise with the rise from
   that gap's start to the final reading, the whole path's rise or the
