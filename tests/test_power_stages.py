@@ -115,6 +115,23 @@ class PowerStagesTests(unittest.TestCase):
                 with self.subTest(channels=channels), self.assertRaises(ValueError):
                     report(*channels, window_ns=2)
 
+    def test_channel_reading_waits_for_all_iterators_then_advances_by_window(self):
+        seen = []
+
+        def channel(label):
+            for interval in windows([3, 4, 5], width_ns=1):
+                seen.append((label, interval.start_ns))
+                yield interval
+
+        with self.assertRaisesRegex(ValueError, "channel 1 must be iterable"):
+            report(channel("a"), None)
+        self.assertEqual(seen, [])
+
+        stages = [PowerStage("A", 1), PowerStage("B", 3)]
+        report(channel("a"), channel("b"), window_ns=1, stages=stages)
+        for i in range(3):
+            self.assertCountEqual(seen[2 * i:2 * i + 2], [("a", i), ("b", i)])
+
     def test_exhaust_all_inputs_even_when_last_window_closed(self):
         def invalid_tail():
             yield from windows([1, 4])
