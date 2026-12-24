@@ -71,6 +71,11 @@ class CounterBudgetTests(unittest.TestCase):
         self.assertEqual(result.over, (EnergySpan(0, 2, 4),))
         self.check_allocations(result, 4, 15)
 
+    def test_only_the_later_span_absorbs_two_forced_jumps(self):
+        result = audit([(0, 0), (2, 2), (4, 6), (9, 12)], [(0, 1)] * 3)
+        self.assertEqual(result.over, (EnergySpan(0, 1, 1), EnergySpan(1, 3, 5)))
+        self.check_allocations(result, 6, 12)
+
     def test_disjoint_spans_and_unused_allowance(self):
         result = audit([(x, x) for x in (4, 9, 10, 18, 26)],
                        [(0, 4), (0, 20), (0, 4), (0, 6)])
@@ -283,7 +288,8 @@ class InvalidInputs(unittest.TestCase):
             ([zero, one], (one,)), ((zero, one), [one]),
             (Series((zero, one)), (one,)), ((zero, one), Series((one,))),
             ((Ratio(0), one), (one,)), ((zero, one), (Ratio(1),)),
-            ((zero, one), (2 * one,)), ((zero, one), (-one,)), ((zero, 1), (zero,)),
+            ((zero, one), (2 * one,)), ((one, 2 * one), (2 * one,)),
+            ((zero, one), (-one,)), ((zero, 1), (zero,)),
         ):
             with self.subTest(path=path, work=work), self.assertRaises(ValueError):
                 Allocation(path, work)

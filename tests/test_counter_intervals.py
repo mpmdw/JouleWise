@@ -36,6 +36,18 @@ class ComparisonTests(unittest.TestCase):
                 self.assertEqual(result.common, Windows(point(2000), point(750)))
                 self.assertEqual(result.verdict, "ambiguous")
 
+    def test_single_microjoule_drop_uses_both_rollover_recipes(self):
+        result = one(Channel(3, 2, 2, 5), Bounds(1, 3000))
+        self.assertEqual(result.channels[0].delta_uj, -1)
+        self.assertEqual(result.common, Windows(point(2000), point(F(1000, 3))))
+        self.assertEqual(result.verdict, "ambiguous")
+
+    def test_one_microjoule_range_can_report_two_zeros(self):
+        result = one(Channel(0, 0, 0, 1))
+        self.assertEqual(result.out_of_range, ())
+        self.assertEqual(result.common, Windows(point(2000), point(2000)))
+        self.assertEqual(result.verdict, "ordinary")
+
     def test_shifted_clock_and_two_ordinary_anchors(self):
         inputs = {
             "x": Channel(0, 5, 2),
@@ -304,11 +316,14 @@ class ValidationTests(unittest.TestCase):
                     Bounds(value, 0)
 
     def test_invalid_time_ranges_and_missing_clock(self):
+        class Clock(str):
+            pass
+
         channel = Channel(0, 1, 2)
         for time in (None, 0, Bounds(0, 1), (-1, 2)):
             with self.assertRaises(ValueError):
                 one(channel, time)
-        for mode in (True, None, "nearest", "integer_ns", []):
+        for mode in (True, None, "nearest", "integer_ns", [], Clock("integer")):
             with self.assertRaises(ValueError):
                 one(channel, 1, mode)
         with self.assertRaises(TypeError):
@@ -333,6 +348,9 @@ class ValidationTests(unittest.TestCase):
                 compare(Readings(a=one_value[1], b=one_value[1]), 1000, clock="integer")
 
     def test_invalid_bounds_and_channel_map(self):
+        for flag, value in product(("low_closed", "high_closed"), (0, 1, None)):
+            with self.subTest(flag=flag, value=value), self.assertRaises(ValueError):
+                Bounds(1, 2, **{flag: value})
         for kwargs in ({"low_closed": 1}, {"high_closed": None},
                        {"low_closed": False}, {"high_closed": False}):
             with self.assertRaises(ValueError):
