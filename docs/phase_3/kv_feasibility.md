@@ -68,6 +68,11 @@ The overhead is a near-constant ~5.3 KiB safetensors header/metadata, i.e.
 the Stage 3.0.0 size model needs **no calibration factor** for mlx-lm beyond
 "+~5 KiB fixed"; payload-sweep planning can use the formula directly.
 
+This size check covers the full-attention model and writer tested here.
+A hybrid such as Qwen3.5 also saves recurrent state. See the
+[saved prefix guide](cache_size.md) for the separate llama.cpp projection.
+It cannot predict the mlx-lm header.
+
 Timings (1024-token run; feasibility indication only, not benchmark data):
 prefill 0.28 s, cache save 0.014 s, cache load 0.0004 s, resumed decode
 (64 tok) 0.32 s vs monolithic prefill+decode 0.54 s; model load ~0.35 s per

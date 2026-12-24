@@ -69,6 +69,14 @@ attention with fp16 cache:
 bytes_per_token = 2 (K and V) × n_layers × n_kv_heads × head_dim × 2 (bytes, fp16)
 ```
 
+Use the formula only when every layer keeps full-length keys and
+values. The original `joulewise kv-size` command counts all layers as
+attention and omits the fixed recurrent state. For Qwen3.5-4B it counts
+32 attention layers where only eight keep keys and values. That makes
+the projected tensor growth per position four times too large. The two
+errors can cancel at one length. See the [saved prefix guide](cache_size.md).
+Check the actual writer at two widely separated saved lengths.
+
 Reference table (verify n_layers/n_kv_heads/head_dim against each chosen
 model's config.json when D-016 closes; correct this table if they differ).
 Verified 2026-07-06 for the provisional D-016 pick Qwen2.5-1.5B against the
