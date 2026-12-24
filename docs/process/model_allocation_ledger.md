@@ -524,6 +524,13 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ENG-1224-1 | 12-24 | Opus 5.6 | max | design | 1 | energy and work summaries | shared-energy intervals and constructive witness | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
+| ENG-1224-2 | 12-24 | Astra 6.3 | persistent | build | 1 | implementation and first 12 tests | separate checker with explicit scopes | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
+| ENG-1224-3 | 12-24 | Astra 6.3 | persistent | audit | 1 | direct division | 230,496 small cases cross-checked | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
+| ENG-1224-4 | 12-24 | Gemini 4 Neon | xhigh | audit | 1 | first version and independent solver | one high, three medium and one low verified and addressed | 5/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
+| ENG-1224-5 | 12-24 | Astra 6.3 | persistent | integration | 1 | shared conversion, skipped rows and duration | 25 focused tests and eight mutations caught | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
+| ENG-1224-6 | 12-24 | Gemini 4 Neon | xhigh | audit | 1 | integrated candidate | see PR for recheck | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
+| ENG-1224-7 | 12-24 | Opus 5.6 | max | final code decision | 1 | integrated candidate | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
 | PFX-1224-1 | 12-24 | Opus 5.6 | max | design | 1 | projected file terms and CLI | separate module, carrier and tensor totals | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-cache-size.md) |
 | PFX-1224-2 | 12-24 | Astra 6.3 | persistent | build | 1 | first implementation | mocked reads and synthetic projections | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-cache-size.md) |
 | PFX-1224-3 | 12-24 | Gemini 4 Neon | xhigh | audit | 1 | early scope, reader and layout | two issues fixed and one scope clarification | 3/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-cache-size.md) |

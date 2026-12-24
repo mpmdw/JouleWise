@@ -171,6 +171,9 @@ The [power variance example](power_variance.md) shows how the duration
 of a reading affects comparisons between two placements of the same work.
 The [one-meter guide](one_meter.md) checks the USB reader's capacity
 and asks what we can still learn without simultaneous measurements.
+The [energy consistency example](energy_consistency.md) shows how to
+check a reported total against mean power, elapsed time and energy per
+output token or response, including the rounding of each figure.
 
 One warning about a second overloaded word. Everywhere above, a **boundary**
 is a moment in time — the instant a phase starts or stops. The next paragraph
