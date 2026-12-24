@@ -265,6 +265,13 @@ class VarianceBoundsTests(unittest.TestCase):
             limits(trace(None, (0, 6, 1)), n=3)
 
     def test_bad_grid(self):
+        class WindowCount(int):
+            pass
+
+        # Unlike True, this reaches the two-window minimum. Only the
+        # requirement for a plain integer should reject it.
+        with self.assertRaisesRegex(ValueError, 'windows'):
+            limits(trace(2, (0, 4, 1)), n=WindowCount(2))
         for params in ({'start':False}, {'start':0.0}, {'width':True}, {'width':0},
                        {'width':-1}, {'n':True}, {'n':2.0}, {'n':1}, {'n':-1}):
             with self.subTest(params=params), self.assertRaises(ValueError):
