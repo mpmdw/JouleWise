@@ -24,6 +24,8 @@ fits. Each of these examples must identify the offending gap, starting at zero.
 | 0, 1, 2 | 0, 2 | 1 |
 | 0, 1, 2, 3 | 0, 2, 0 | 1 |
 | 0, 2, 1, 3 | 1, 0, 1 | 1 |
+| 1, 0, 3 | 0, 1 | 0 |
+| 0, 3, 2 | 1, 0 | 1 |
 
 CL-1224-5 also caught a wording error in the earlier
 [report](2026-12-24-counter-limits.md#checks). The clock example added
@@ -51,7 +53,7 @@ asked for clearer ledger evidence and the original counts here. Its
 additional probes also prompted checks on the interior reading and
 the index in both messages for a later gap.
 
-In the final comparison Astra applied each of nineteen changes separately
+Astra (CS-1224-6) applied each of nineteen changes separately
 in memory against the original and proposed tests. The new tests catch
 all nineteen. Sixteen had passed the original tests.
 
@@ -72,6 +74,30 @@ all nineteen. Sixteen had passed the original tests.
   as gap zero, or multiply each index by ten. The original tests missed
   all nine.
   A word boundary after the index distinguishes gap 1 from gap 10.
+
+Neon (CS-1224-7) confirmed all nineteen at `a7a0b6e2d`. Opus
+(CS-1224-3) confirmed the counts and found a further gap. A regression
+confined to the second interval could miss a change in scope. The same
+review identified two ways to compare only part of a label and a gap in
+coverage for declines at either end. Existing production code rejected
+the invalid examples.
+
+Astra (CS-1224-8) extended the second interval to test its final reading,
+its declaration and a matching change to both. The new labels differ by
+clock, inlet or case. The last two rows in the table put the decline at
+each end in turn. We repeated the nineteen edits and added ten more.
+
+- For budget checks after the first gap, relax the first equality to
+  less-than or equal, relax the second equality in each direction, or
+  ignore the final reading.
+- In each calculation, compare only the part after the comma, or compare
+  case-insensitively.
+- Take the absolute change only in the first or only in the last gap.
+
+The tests now catch all 29. Of the ten additions, only permitting a
+larger declaration label already failed both earlier suites. The other
+nine passed both the original tests and those at `a7a0b6e2d`.
+Overall 25 of the 29 passed the tests at the base of this change.
 
 With the implementation unchanged, 36 budget tests and 44 floor tests
 passed on Python 3.13 and 3.14. The broader selection below includes those

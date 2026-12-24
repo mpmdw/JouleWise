@@ -12,6 +12,7 @@ from joulewise.counter_budget import (
 
 
 SCOPE = "inlet A, common clock"
+OTHER_SCOPES = ("inlet A, auxiliary clock", "inlet B, common clock", SCOPE.lower(), "x")
 
 
 def reading(at, low, high, scope=SCOPE):
@@ -305,6 +306,8 @@ class InvalidInputs(unittest.TestCase):
             ((0, 1, 2), (0, 2), 1),
             ((0, 1, 2, 3), (0, 2, 0), 1),
             ((0, 2, 1, 3), (1, 0, 1), 1),  # Even zero work cannot justify a drop.
+            ((1, 0, 3), (0, 1), 0),
+            ((0, 3, 2), (1, 0), 1),
         ):
             with self.subTest(path=path, work=work):
                 with self.assertRaisesRegex(ValueError, rf"\bgap {index}\b"):
@@ -322,7 +325,7 @@ class InvalidInputs(unittest.TestCase):
     def test_scope_must_agree_on_every_reading_and_budget(self):
         rows = [reading(0, 1, 1), reading(1, 2, 2)]
         gaps = [budget(0, 1, 0, 2)]
-        for scope in ("inlet A, auxiliary clock", "x"):
+        for scope in OTHER_SCOPES:
             for r, g in (([reading(0, 1, 1, scope), rows[1]], gaps),
                          ([rows[0], reading(1, 2, 2, scope)], gaps),
                          (rows, [budget(0, 1, 0, 2, scope)])):
@@ -348,8 +351,14 @@ class InvalidInputs(unittest.TestCase):
     def test_later_gap_index(self):
         rows = [reading(i, i, i) for i in range(3)]
         first = budget(0, 1, 0, 1)
-        with self.assertRaisesRegex(ValueError, r"\bgap 1\b.*scope"):
-            audit_counter_budget(rows, [first, budget(1, 2, 0, 1, "x")])
+        # A matching final reading and budget must still agree with the preceding reading.
+        for scope in OTHER_SCOPES:
+            for last, label in ((scope, SCOPE), (SCOPE, scope), (scope, scope)):
+                with self.subTest(last=last, label=label):
+                    limits = [*rows[:2], reading(2, 2, 2, last)]
+                    work = [first, budget(1, 2, 0, 1, label)]
+                    with self.assertRaisesRegex(ValueError, r"\bgap 1\b.*scope"):
+                        audit_counter_budget(limits, work)
         with self.assertRaisesRegex(ValueError, r"\bgap 1\b.*match"):
             audit_counter_budget(rows, [first, budget(1, 3, 0, 1)])
 
