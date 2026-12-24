@@ -180,6 +180,9 @@ shows why a rising counter can still have wrapped.
 The [counter budget example](counter_budget.md) finds a burst of
 unexplained energy that checking each second and the total would miss.
 It also shows when a shortfall makes any estimate of extra work invalid.
+The [power variation example](counter_floor.md) asks whether the window
+means could all be equal. Use the original observation times even when
+they fall between the chosen edges.
 
 One warning about a second overloaded word. Everywhere above, a **boundary**
 is a moment in time — the instant a phase starts or stops. The next paragraph
