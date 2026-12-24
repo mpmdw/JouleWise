@@ -524,12 +524,18 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CT-1224-1 | 12-24 | Astra 6.3 | persistent | build | 0 | counter regression tests | three injected errors caught by two new tests | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
+| CT-1224-2 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | arithmetic and test review | corrected the attribution of three prior review findings | 1/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
+| CT-1224-3 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | first attribution correction | verified missing ledger seat for this recheck | 1/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
+| CT-1224-4 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | integrated candidate | see PR for recheck | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
+| CT-1224-5 | 12-24 | Opus 5.6 | max | final code decision | 0 | final code decision | see PR | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
 | CNT-1224-1 | 12-24 | Astra 6.3 | persistent | build | 1 | offline shared duration check | two equations and exact endpoints | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-intervals.md) |
 | CNT-1224-2 | 12-24 | Gemini 4 Neon | xhigh | audit | 1 | independent arithmetic and API review | two interpretation risks and three API or reporting issues verified | 5/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-intervals.md) |
 | CNT-1224-3 | 12-24 | Astra 6.3 | persistent | integration | 1 | time and range provenance | 30 focused checks and independent numerical replay | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-intervals.md) |
 | CNT-1224-4 | 12-24 | Astra 6.3 | persistent | audit | 1 | three public CPU series | sensitivity to printed clock and rounding | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-intervals.md) |
 | CNT-1224-5 | 12-24 | Gemini 4 Neon | xhigh | audit | 1 | integrated candidate | see PR for recheck | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-intervals.md) |
 | CNT-1224-6 | 12-24 | Opus 5.6 | max | final code decision | 1 | integrated candidate | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-intervals.md) |
+| ↳ Correction to CNT-1224-6 | 2026-12-24 | — | — | — | — | V/R/U revised from unknown | three verified gaps in tests for equal bounds and counter direction | 3/0/0 | — | — | — | — | [PR 1095](https://github.com/mpmdw/JouleWise/pull/1095) |
 | ENG-1224-1 | 12-24 | Opus 5.6 | max | design | 1 | energy and work summaries | shared-energy intervals and constructive witness | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
 | ENG-1224-2 | 12-24 | Astra 6.3 | persistent | build | 1 | implementation and first 12 tests | separate checker with explicit scopes | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
 | ENG-1224-3 | 12-24 | Astra 6.3 | persistent | audit | 1 | direct division | 230,496 small cases cross-checked | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-energy-consistency.md) |
