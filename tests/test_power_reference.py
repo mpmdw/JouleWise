@@ -127,6 +127,7 @@ class ReferenceTests(unittest.TestCase):
             [good[0], good[0], good[1]],
             [PowerInterval(0, 0, 2), *good],
             [PowerInterval(0, -1, 2), *good],
+            [PowerInterval(0, -1, 2), PowerInterval(-1, 2, 0), good[1]],
         ):
             with self.subTest(sample=sample):
                 for pair in ((sample, good), (good, sample), (sample, sample)):
@@ -258,6 +259,8 @@ class ReferenceTests(unittest.TestCase):
             compare_power_windows(stream, stream, 0, 1, 2)
         out = compare(stream, stream)
         self.assertIsInstance(out.windows, tuple)
+        with self.assertRaises(FrozenInstanceError):
+            stream[0].mean_w = 2
         with self.assertRaises(FrozenInstanceError):
             out.meter_j = 1
         window = out.windows[1]
