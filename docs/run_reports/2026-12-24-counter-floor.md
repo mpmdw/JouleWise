@@ -85,6 +85,11 @@ clock or delay assumptions can change it.
 
 ## Implementation checks
 
+Opus 5.6 worked out the common-value case and how to include
+observations between edges (CF-1224-1 and CF-1224-5). Astra built
+the calculation (CF-1224-2). An independent Astra check (CF-1224-4)
+reconstructed the public limits and verified the two minima.
+
 A separate exploratory replay used 130 public spans, two sets of
 outlets, two widths, four assumed delays and three origins per span.
 These are repeated checks on the same data. All 6,240 pairs of minima
@@ -95,9 +100,9 @@ constraints made no difference to these particular minima. Synthetic
 tests cover cases where they do. The public data informed the design.
 They cannot establish calibration or general performance.
 
-The tests check the returned history and compare the variance derivative
+Astra's tests (CF-1224-3) check the returned history and compare the variance derivative
 against feasible integer directions on 625 small sets of limits.
-A separate exact check used dynamic programming on the original
+A separate Astra check (CF-1224-6) used dynamic programming on the original
 constraints of 610 synthetic records with intermediate observations.
 It verified 472 feasible cases and 138 conflicts. Removing the extra
 observations would have missed 46 conflicts. It also rejected 13
@@ -115,7 +120,7 @@ of 0, 0.5, 1 or 2 seconds and use 1 or 4 second windows. Of these
 Nine had a positive minimum under all 48. The settings are sensitivity
 checks on the same records. They do not count as independent trials.
 
-A separate synthetic check kept every input time and inserted a
+Another Astra check (CF-1224-9) kept every input time and inserted a
 variable at every missing edge. It minimized a linear function of the
 whole history to check the variance derivative, and used constraints
 on changes between readings to check the peak. It certified 910
@@ -125,6 +130,13 @@ small exhaustive comparisons. It accepted seven known histories and
 rejected four deliberately broken ones.
 
 ## What changed during review
+
+Astra (CF-1224-3) found the error in the reported index. Gemini 4
+Neon (CF-1224-7) identified the need for unobserved edges, the
+dependence on private helpers, late validation of the width, gaps in
+the guide and missing tests. Astra (CF-1224-8) reproduced those issues
+and revised the implementation. The 44 tests then caught all 48
+deliberate edits in the initial set.
 
 - A single counter can stay flat if all the limits overlap. The
   minimum in that case is zero for both quantities. We handle it
@@ -149,11 +161,21 @@ rejected four deliberately broken ones.
   invalid observations, changing the window width and the distinction
   between supplied and inferred values.
 
+Neon's integrated review (CF-1224-10) found a gap in the uniform
+grid test and imprecise evidence links. Replacing a comparison of
+unequal times with a check for late readings alone left the earlier
+tests green. Astra (CF-1224-12) confirmed that this would accept times
+of 0, 2, 3 and 6 ns as a regular grid. The revised tests reject both
+early and late interior readings even when the last observation is on
+schedule. They also check the specific diagnostic. The ledger now
+points to the relevant checks. The pull request records Neon's recheck
+(CF-1224-13) and the final Opus decision (CF-1224-11).
+
 ## Local verification
 
 Python 3.13 and 3.14 each passed 258 focused tests across ten modules
 and five additional partition checks. The 44 new tests caught all
-48 deliberate single edits to the new calculation. Both code examples
+50 deliberate single edits to the new calculation. Both code examples
 ran on both versions. The 3.14 partition check also reported the
 existing warning about a return inside a finally block in the cadence
 rehearsal.

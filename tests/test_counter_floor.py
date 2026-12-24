@@ -195,8 +195,11 @@ class InvalidInputs(unittest.TestCase):
                 minimum_counter_power(CounterLimits(t, 1, 2, scope=SCOPE) for t in times)
 
     def test_missing_edge_or_one_nanosecond_of_drift(self):
-        for times in ((0, 2, 6), (0, SECOND, 2 * SECOND + 1), (-4, -1, 1)):
-            with self.subTest(times=times), self.assertRaisesRegex(ValueError, "grid"):
+        # Put the last reading back on schedule after either an early
+        # or a late observation. The outer edges alone cannot reveal it.
+        for times in ((0, 2, 6), (0, SECOND, 2 * SECOND + 1), (-4, -1, 1),
+                      (0, 2, 3, 6), (0, 2, 5, 6)):
+            with self.subTest(times=times), self.assertRaisesRegex(ValueError, "uniform grid"):
                 minimum_counter_power(CounterLimits(t, 0, 1, scope=SCOPE) for t in times)
 
     def test_immediate_and_nonadjacent_falls(self):
