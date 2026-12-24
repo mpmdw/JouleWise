@@ -1,6 +1,7 @@
 """A power trace can move because of activity or a different allocation."""
 
 import unittest
+from dataclasses import FrozenInstanceError
 from decimal import Decimal
 from fractions import Fraction
 from enum import StrEnum
@@ -133,6 +134,33 @@ class PowerStagesTests(unittest.TestCase):
                        *((PowerStage(x, 2), b) for x in ("", " ", " A", "B ", None, 3, []))):
             with self.subTest(stages=stages), self.assertRaises(ValueError):
                 summarize_power_stages(untouched(), stages=stages, start_ns=0, window_ns=2)
+
+    def test_grid_types_when_each_value_would_fit(self):
+        class Integer(int):
+            pass
+
+        class Label(str):
+            pass
+
+        samples = windows([2, 3], width_ns=1)
+        for start, width, label, end in (
+            (0, 1, "A", True), (0, 1, "A", Integer(1)),
+            (Integer(0), 1, "A", 1), (0, Integer(1), "A", 1),
+            (0, 1, Label("A"), 1),
+        ):
+            stages = (PowerStage(label, end), PowerStage("B", 2))
+            with self.subTest(start=start, width=width, stages=stages), self.assertRaises(ValueError):
+                report(samples, start_ns=start, window_ns=width, stages=stages)
+
+    def test_schedule_and_results_are_immutable(self):
+        plan = (PowerStage("A", 1), PowerStage("B", 2))
+        s = report(windows([2, 3], width_ns=1), window_ns=1, stages=plan)
+        self.assertIsInstance(s.visits, tuple)
+        self.assertIsInstance(s.configurations, tuple)
+        for record, field in ((plan[0], "end_ns"), (s, "total"), (s.total, "windows"),
+                              (s.visits[0], "label"), (s.configurations[0], "label")):
+            with self.subTest(record=record), self.assertRaises(FrozenInstanceError):
+                setattr(record, field, getattr(record, field))
 
     def test_reader_errors_keep_their_original_type(self):
         def broken():
