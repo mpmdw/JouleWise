@@ -177,6 +177,9 @@ output token or response, including the rounding of each figure.
 The [counter interval example](counter_intervals.md) checks whether
 several counter changes and power readings can share a duration. It
 shows why a rising counter can still have wrapped.
+The [counter budget example](counter_budget.md) finds a burst of
+unexplained energy that checking each second and the total would miss.
+It also shows when a shortfall makes any estimate of extra work invalid.
 
 One warning about a second overloaded word. Everywhere above, a **boundary**
 is a moment in time — the instant a phase starts or stops. The next paragraph

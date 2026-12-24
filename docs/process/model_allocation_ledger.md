@@ -524,6 +524,13 @@ from fewer than 10 seats per (model, role).
 
 | Seat | Date | Model | Effort | Role | Tier | Task | Outcome | V/R/U | FP | Esc | Rounds | Wall | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BGT-1224-1 | 12-24 | Opus 5.6 | max | design | 1 | shared cumulative readings | limits on extra joules and disjoint spans | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-budget.md#implementation-checks) |
+| BGT-1224-2 | 12-24 | Astra 6.3 | persistent | build | 1 | offline counter budget | two scans and attainable assignments | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-budget.md#implementation-checks) |
+| BGT-1224-3 | 12-24 | Astra 6.3 | persistent | audit | 1 | independent arithmetic checks | 1,118,088 synthetic records | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-budget.md#implementation-checks) |
+| BGT-1224-4 | 12-24 | Gemini 4 Neon | xhigh | audit | 1 | prototype and public API | three medium and three low findings verified | 6/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-budget.md#implementation-checks) |
+| BGT-1224-5 | 12-24 | Astra 6.3 | persistent | integration | 1 | localization, diagnostics and replay | 32 new tests and 68 public counter sequences | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-budget.md#implementation-checks) |
+| BGT-1224-6 | 12-24 | Gemini 4 Neon | xhigh | audit | 1 | integrated candidate | see PR for recheck | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-budget.md#implementation-checks) |
+| BGT-1224-7 | 12-24 | Opus 5.6 | max | final code decision | 1 | integrated candidate | see PR for required decision | unknown | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-budget.md#implementation-checks) |
 | CT-1224-1 | 12-24 | Astra 6.3 | persistent | build | 0 | counter regression tests | three injected errors caught by two new tests | n/a | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
 | CT-1224-2 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | arithmetic and test review | corrected the attribution of three prior review findings | 1/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
 | CT-1224-3 | 12-24 | Gemini 4 Neon | xhigh | audit | 0 | first attribution correction | verified missing ledger seat for this recheck | 1/0/0 | unknown | unknown | unknown | unknown | [Report](../run_reports/2026-12-24-counter-regressions.md) |
