@@ -115,6 +115,15 @@ origin before comparing runs. Moving it changes the question.
   different adapter needs its own evidence for voltage and gain limits.
   The diagnostic produces no energy estimates or admission decisions.
 
+## Would a reference show the same changes in power?
+
+After establishing the averaging intervals on both channels, compare
+the readings over [the same complete windows](power_reference.md).
+Two channels can agree on total energy and variance while placing
+every high reading in a different window. Identical timestamps
+alone cannot establish agreement. The current raw KM003C
+timestamps do not tell us when each average began or ended.
+
 ## How much does unknown timing matter?
 
 Imagine two disjoint loads. For each, we know the same number of
