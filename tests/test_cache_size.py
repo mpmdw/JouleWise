@@ -187,6 +187,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual((status, out), (2, ""))
         self.assertIn("error:", err)
         self.assertIn(field, err)
+        return err
 
     def test_hybrid_output(self):
         status, out, err = self.invoke(
@@ -287,7 +288,24 @@ class CommandTests(unittest.TestCase):
 
     def test_older_model_guidance_is_for_tensors_only(self):
         for model in ("qwen2", "llama"):
-            self.refuse(dict(qwen3(), model_type=model), "kv-size")
+            error = self.refuse(dict(qwen3(), model_type=model), "kv-size")
+            self.assertIn("tensor estimates only", error)
+
+    def test_converter_alias_cannot_replace_the_text_tower(self):
+        alternate = dict(qwen35()["text_config"], num_key_value_heads=2)
+        for field in ("llm_config", "lm_config", "thinker_config", "language_config", "lfm"):
+            override = {"text_config": alternate} if field == "thinker_config" else alternate
+            for cfg in (qwen3(), qwen35(), qwen35()["text_config"]):
+                with self.subTest(model=cfg["model_type"], alias=field):
+                    self.refuse({**cfg, field: override}, field)
+
+    def test_position_list_allows_only_ascii_spacing(self):
+        self.assertEqual(
+            self.invoke(json.dumps(qwen3()), "--positions", " 127,\t129 "),
+            self.invoke(json.dumps(qwen3()), "--positions", "127,129"),
+        )
+        for invalid in ("1,\u00a02", "\u30001", "1\u2009", "1,\uff12"):
+            self.refuse(qwen3(), "--positions", "--positions", invalid)
 
     def test_unknown_or_ambiguous_layouts_are_refused(self):
         for model in (None, "qwen3_next", "qwen3_5_moe", []):

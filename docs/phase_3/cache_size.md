@@ -13,7 +13,8 @@ Run from the project’s `instrument/` directory with a local, raw Hugging Face
 numbers that overflow a finite float, and reserved `estimator_registration`
 keys. Supply the count of **positions actually saved**. For a
 1,024-token prompt with one token held back, use 1,023. The command makes
-no subtraction.
+no subtraction. Use ASCII digits and commas. Optional surrounding ASCII
+whitespace and leading zeroes do not affect the count.
 
 ```sh
 python3 -m joulewise.cache_size Qwen3-4B/config.json --positions 127,8191
@@ -70,6 +71,9 @@ the full layer map and corresponding interval, all five linear attention
 dimensions and the MTP layer count. The pinned graph requires equal linear
 key and value widths and an integral number of value heads per key head.
 The tool takes sizes from the text tower even if the wrapper repeats them.
+The tool rejects alternate wrapper keys such as `llm_config` because
+the [converter](https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/conversion/base.py#L1863-L1877)
+can replace the text tower before reading its dimensions.
 Missing dimensions stay errors. An explicit `mamba_ssm_dtype` must be
 `float32` on either level.
 

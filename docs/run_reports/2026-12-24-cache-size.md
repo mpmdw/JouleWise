@@ -65,7 +65,7 @@ python3 -B -m unittest tests.test_cache_size tests.test_kv_size \
 python3 -B -m joulewise.cache_size --version
 ~~~
 
-All 72 tests passed on Python 3.13 and 3.14. The lead also checked the
+All 74 tests passed on Python 3.13 and 3.14. The lead also checked the
 module in a clean interpreter on 14 public dense configs at 17 saved
 lengths each. A separate calculation summed every projected tensor row
 and packed field. All 238 byte totals agreed. Two mixture-of-experts
@@ -79,3 +79,10 @@ modes. Tests cover duplicate fields, nonfinite values, decoding and CRLF
 preservation. The hybrid layout checks conflicting rotary and precision
 declarations on both wrapper and text tower. The PR records the integrated
 review and final decision.
+
+On the integrated version Neon found two further issues. Five alternate
+wrapper keys in the pinned converter can replace the text tower. New
+tests demonstrated that the initial projection accepted all 15 combinations
+of those keys and three supported input layouts. They now fail closed.
+The tests also require the older-model hint to specify tensor estimates
+and pin the accepted whitespace in a position list to ASCII.

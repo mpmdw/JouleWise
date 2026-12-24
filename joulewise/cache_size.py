@@ -117,8 +117,10 @@ def _check_layout(config: Mapping[str, Any]) -> None:
             raise ValueError("unsupported rope_parameters override for qwen3 position records")
     else:
         _check_hybrid_parameters(config)
-    # Alternate geometry keys may take precedence during conversion.
+    # conversion/base.py can replace text_config via a wrapper alias
+    # before flattening the text tower. Geometry aliases can also win.
     for key in (
+        "llm_config", "lm_config", "thinker_config", "language_config", "lfm",
         "sliding_window_pattern", "sliding_window_size", "swa_window_size", "use_swa",
         "multi_query", "attention_types", "recurrent_layers", "mrope_section",
         "num_kv_heads", "n_kv_heads", "n_heads", "n_head", "n_layers", "n_layer",
@@ -270,7 +272,7 @@ def _read_config_text(path: Path) -> str:
 def _positions(value: str) -> list[int]:
     counts = []
     for field in value.split(","):
-        field = field.strip()
+        field = field.strip(" \t\r\n\v\f")
         digits = field.lstrip("0") or "0"
         if not field.isascii() or not field.isdecimal() or len(digits) > 10:
             raise ValueError("--positions requires comma-separated positive integers")
