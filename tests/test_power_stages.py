@@ -179,11 +179,18 @@ class PowerStagesTests(unittest.TestCase):
                 return super().__getattribute__(field)
 
         fields = set()
-        plan = [PowerStage("A", 1), Once("B", 2)]
-        s = report(windows([2, 4], width_ns=1), window_ns=1, stages=plan)
+
+        def plan():
+            yield Once("A", 1)
+            self.assertEqual(fields, {"end_ns", "label"})
+            fields.clear()
+            yield Once("B", 2)
+            self.assertEqual(fields, {"end_ns", "label"})
+
+        s = report(windows([2, 4], width_ns=1), window_ns=1, stages=plan())
+        self.assertEqual([v.label for v in s.visits], ["A", "B"])
         self.assertEqual(fields, {"end_ns", "label"})
         self.assertEqual(s.total.windows, 2)
-        self.assertEqual(s.visits[-1].label, "B")
 
     def test_visit_is_not_a_pooled_configuration(self):
         s = report(windows([0, 0]))
