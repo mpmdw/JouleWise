@@ -62,7 +62,7 @@ def _edges(
     total = Fraction()
     previous = None
     edge = start
-    for i, record in enumerate(records):
+    for i, record in enumerate(records, 1):
         where = f"{name} record {i}"
         if edge > stop:
             raise ValueError(f"{where} falls entirely after the requested span")

@@ -198,8 +198,21 @@ class OuterBoundsTests(unittest.TestCase):
     def test_outer_edges_count_even_for_zero_energy(self):
         for rows in ([(-1, 3, 0), (3, 4, 0)], [(0, 1, 0), (1, 5, 0)],
                      [(-1, 4, 0)], [(0, 5, 0)], [(-1, 5, 0)]):
-            with self.subTest(rows=rows), self.assertRaises(ValueError):
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "multiple"):
                 bounds((0, rows))
+
+    def test_double_cut_at_end_is_reported_before_any_later_reading(self):
+        # The second interval crosses 2 and 4 ns. Counting the next
+        # reading toward this span could raise the peak from 2 to 5/2 W.
+        def readings():
+            yield 0, 1, 0
+            yield 1, 5, 1
+            self.fail("read past the first invalid interval")
+
+        with self.assertRaisesRegex(ValueError, "channel 0 record 2 crosses multiple"):
+            bounds((None, readings()))
+        with self.assertRaisesRegex(ValueError, "channel 1 record 3 exceeds"):
+            bounds((None, [(0, 4, 1)]), (1, [(0, 1, 1), (1, 2, 1), (2, 4, 2)]))
 
     def test_validate_both_overhanging_means(self):
         for w in (True, -1, F(2) + F(1, 2**60)):
