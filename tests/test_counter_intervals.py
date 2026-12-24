@@ -348,8 +348,9 @@ class ValidationTests(unittest.TestCase):
                 compare(Readings(a=one_value[1], b=one_value[1]), 1000, clock="integer")
 
     def test_invalid_bounds_and_channel_map(self):
-        with self.assertRaises(ValueError):
-            Bounds(1, 2, high_closed=None)
+        for flag, value in product(("low_closed", "high_closed"), (0, 1, None)):
+            with self.subTest(flag=flag, value=value), self.assertRaises(ValueError):
+                Bounds(1, 2, **{flag: value})
         for kwargs in ({"low_closed": 1}, {"high_closed": None},
                        {"low_closed": False}, {"high_closed": False}):
             with self.assertRaises(ValueError):

@@ -3,8 +3,8 @@
 24 December 2026. This test-only follow-up covers six low severity findings
 from the Opus reviews of the [interval tests](https://github.com/mpmdw/JouleWise/pull/1096)
 and the [counter budget](https://github.com/mpmdw/JouleWise/pull/1097).
-I verified all six by introducing individual errors in memory. The existing
-implementations give the expected answers.
+Astra (CL-1224-1) verified all six by introducing individual errors in
+memory. The existing implementations give the expected answers.
 
 ## Counter budget
 
@@ -14,8 +14,9 @@ Two findings belong to seat BGT-1224-9.
   permits up to 1 J of declared work. The first gap requires at least
   1 J extra. The next two together require at least another 5 J.
   The path 0, 2, 4, 9 with 1 J declared per gap attains 6 J extra.
-  At the opposite extreme, 0, 2, 6, 12 with zero declared attains
-  12 J extra. Combining the new payment with the oldest pending span
+  At the opposite extreme the calculation returns 0, 2, 4, 12 with
+  zero declared, attaining 12 J extra. The exact reading of 2 J ends
+  the first span. Combining the last payment with that closed span
   instead of the most recent one gives the wrong breakdown.
 * For a rise from 1 to 2 J, declaring 2 J exceeds the increment.
   Comparing to the ending reading alone misses the error.
@@ -39,10 +40,19 @@ Four findings belong to seat CT-1224-5.
 
 ## Checks
 
-Each of these eight single edits triggers a failure or an unexpected
-error in a new test or subtest. Seven survived the prior 34 budget and
-32 interval tests. The change to range selection already failed a test
-for a missing rollover. Its new failure covers a supplied rollover.
+The six cases above cover eight single edits. Each triggers a failure
+or an unexpected error in a new test or subtest. Seven survived the
+prior 34 budget and 32 interval tests. The change to range selection
+already failed a test for a missing rollover. Its new failure covers
+a supplied rollover.
+
+In the independent review Neon (CL-1224-2) identified a ninth change
+that the first revision missed. Allowing any integer as an upper
+closure flag still rejected `None`. Astra (CL-1224-3) reproduced this gap and
+exercised both flags with `0`, `1` and `None` on a wide interval.
+This revision also clarifies the maximum path, the closed span and
+who verified the original suggestions.
+The revised tests catch all nine changes on both interpreters.
 
 Run each edit separately with the original tests and again with the
 revised tests. With the original implementation Python 3.13 and 3.14
