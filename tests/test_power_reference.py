@@ -128,6 +128,7 @@ class ReferenceTests(unittest.TestCase):
             [PowerInterval(0, 0, 2), *good],
             [PowerInterval(0, -1, 2), *good],
             [PowerInterval(0, -1, 2), PowerInterval(-1, 2, 0), good[1]],
+            [good[0], PowerInterval(2, 1, 2), PowerInterval(1, 4, 0)],  # reverses above zero
         ):
             with self.subTest(sample=sample):
                 for pair in ((sample, good), (good, sample), (sample, sample)):

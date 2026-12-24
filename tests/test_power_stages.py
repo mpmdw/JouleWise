@@ -49,6 +49,18 @@ class PowerStagesTests(unittest.TestCase):
         self.assertEqual(s.total.variance_w2,
                          s.within_visit_w2 + s.between_visits_w2 + s.between_configurations_w2)
 
+    def test_opposing_loads_cancel_within_one_visit(self):
+        # Neither input is steady during A, but the paired total is 7, 7, 2.
+        stages = [PowerStage("A", 2), PowerStage("B", 3)]
+        s = report(windows([0, 7, 1], width_ns=1), windows([7, 0, 1], width_ns=1),
+                   window_ns=1, stages=stages)
+        self.assertEqual([v.peak_mean_w for v in s.visits], [7, 2])
+        self.assertEqual([v.variance_w2 for v in s.visits], [0, 0])
+        self.assertEqual(s.total.peak_mean_w, 7)
+        self.assertEqual(s.total.variance_w2, Fraction(50, 9))
+        self.assertEqual(s.within_visit_w2, 0)
+        self.assertEqual(s.between_configurations_w2, Fraction(50, 9))
+
     def test_peak_can_precede_the_end_of_every_visit(self):
         plan = [PowerStage("A", 2), PowerStage("B", 4), PowerStage("A", 6)]
         s = report(windows([12, 1, 9, 4, 8, 2], width_ns=1), stages=plan, window_ns=1)

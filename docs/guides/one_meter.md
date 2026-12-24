@@ -170,6 +170,14 @@ below** the threshold to get the smallest possible number of hits.
 With both lists equal to 0, 1, 2 W and a strict 2 W threshold, equal ranks
 give one hit. Pairing 1 with 2 twice gives two hits.
 
+### What if each reading has an error allowance?
+
+Use [ranges for the individual means](power_ranges.md) when a defensible
+lower and upper value are available for every window. In a worked
+example, a change of 0.05 W in each allowance is enough to leave two
+placements in either order. Moving a meter also changes which run you
+observe. Neither calculation guarantees a repeated workload.
+
 ### Conditions on every interpretation
 
 - Each input is a finite list of nonnegative integer or floating-point
