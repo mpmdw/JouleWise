@@ -96,3 +96,24 @@ fails and a null value is allowed. On both Python versions I changed
 each of these behaviours independently in memory. The updated test
 caught all three changes. The production module is unchanged. The
 focused suite and the separate arithmetic checks passed again.
+
+## Scheduling the new tests
+
+The first hosted run failed the quick suite and shard 2. The log tails
+identified one failure in each. The shard schedule put the manifest
+test on the failing worker and in the quick suite. Running
+`ShardPartitionInvariantTests.test_every_discovered_module_has_timing_or_documented_exemption`
+locally reproduced a failure naming only `tests.test_cache_size`.
+The new module was missing a scheduling weight.
+
+All 26 tests in the module passed in five separate Python 3.13 processes
+on the Air. The [timing manifest](../../scripts/test_timings.json)
+records the five elapsed times and their median of 0.507 seconds.
+This hint admits the new tests to the quick suite. No exclusion,
+allowance or test changed. These are development timings under other
+load and have no bearing on inference performance.
+
+Adding `tests.test_shard_tests`, `tests.test_quick_suite` and
+`tests.test_docs_freshness` to the focused command gave 128 passing tests
+on each of Python 3.13 and 3.14. The manifest check now covers all
+580 discovered modules.
