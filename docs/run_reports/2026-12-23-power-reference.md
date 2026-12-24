@@ -53,7 +53,7 @@ Long coefficients and growing denominators can still be expensive.
 A second design review informed the move of interval validation into a
 [shared module](../../joulewise/_power_grid.py).
 
-## Verification
+## Original verification
 
 - The test module first failed to import on Python 3.13 and 3.14. All
   19 tests passed after implementation. At `407e95164` all 163 focused
@@ -77,6 +77,47 @@ A second design review informed the move of interval validation into a
 ```
 QUICK SUMMARY tier=quick modules=306 excluded=269 failures=0 seconds=370.832 result=PASS
 ```
+
+## Revised verification
+
+The original candidate at `c6bc5d6bc` had a failure on the Python 3.13
+worker assigned to shard 5. The available hosted log did not include
+the assertion. Running the worker's 25 units locally produced 662 tests,
+six skips and a single failure. The D-165 terminology census flagged a
+retired phrase in the new module docstring. **VERIFIED.** The docstring
+now describes the declared windows directly. No exception or change to
+the census was needed.
+
+Claude Opus 5.6 also identified a **VERIFIED LOW** gap in the first
+review. The implementation subtracts the start from the end correctly,
+but three incorrect duration expressions had survived the tests. A new
+regression at −31 ns, 23 ns and 2⁶² + 7 ns detects all three.
+
+At `ee04ceac8` the revised module has 20 tests. The paired, variance,
+unpaired, sharding and complete D-165 census checks passed together,
+111 tests per interpreter on Python 3.13 and 3.14. The latter also
+reported an existing warning about a return inside a finally block in
+`scripts/cadence_r1_rehearsal.py`. Both interpreters reproduced the
+9,216 and 12,000 direct comparisons, the 240,194 refusals and six
+acceptances, and detection of the original 49 mutations and three
+additional duration changes. State checks and all 16 pin families
+passed with the existing sealed-inventory warning.
+
+The new scheduling median is 0.080 seconds for five runs. The revised
+local quick result was
+
+```
+QUICK SUMMARY tier=quick modules=306 excluded=269 failures=0 seconds=231.674 result=PASS
+```
+
+Gemini 4 Neon repeated the independent review at `ee04ceac8`. Both
+interpreters passed 42 tests over the three power modules, guide
+reproduction and 1,500 randomized checks per interpreter. Its **VERIFIED
+LOW** documentation finding is addressed in this section and the
+allocation ledger. For clarity, negative nonzero readings are rejected
+even at supported decimal exponents, and the largest start in the
+new regression fits in a signed 64-bit integer. Approval of the first
+candidate does not carry over to the new head.
 
 ## Scope
 
