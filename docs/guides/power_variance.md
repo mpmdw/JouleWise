@@ -87,6 +87,15 @@ across repetitions in J² and needs a different analysis.
 when the same loads stay in view. A server can return to an earlier
 allocation and draw a different mean power on the second visit.
 
+## When a window cuts through a reading
+
+If the readings are complete means on a common clock, use the
+[bounds for windows that cut readings](power_bounds.md). They allow
+each load to have its own intervals. Each reading may cross at most
+one grid edge, including the start and end of the requested span.
+The bounds show how much the unknown split of energy could change
+the result. They require no assumption of steady power inside a reading.
+
 ## When the pairings are missing
 
 [What can one meter tell us?](one_meter.md) bounds variance, peak window

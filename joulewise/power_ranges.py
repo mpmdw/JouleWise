@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from itertools import pairwise
 
+from joulewise._power_grid import as_iterator
 from joulewise._power_value import Watts, exact_watts
 from joulewise.power_variance import _over_counts
 
@@ -45,13 +46,6 @@ class UnpairedRangeBounds:
     def energy_j(self) -> tuple[Fraction, Fraction]:
         seconds = Fraction(self.windows * self.window_ns, 1_000_000_000)
         return self.mean_w[0] * seconds, self.mean_w[1] * seconds
-
-
-def _stream(values: Iterable[PowerRange], label: str) -> Iterator[PowerRange]:
-    try:
-        return iter(values)
-    except TypeError as exc:
-        raise ValueError(f"{label} must be iterable") from exc
 
 
 def _ordered(values: Iterator[PowerRange], label: str) -> tuple[list[Fraction], list[Fraction]]:
@@ -124,8 +118,8 @@ def bound_unpaired_ranges(
     if type(window_ns) is not int or window_ns <= 0:
         raise ValueError("window_ns must be a positive integer")
     threshold = None if threshold_w is None else exact_watts(threshold_w, "threshold")
-    a = _stream(first, "first")
-    b = _stream(second, "second")
+    a = as_iterator("first", first)
+    b = as_iterator("second", second)
     if a is b:
         raise ValueError("channels cannot share one iterator")
     al, ah = _ordered(a, "first")
