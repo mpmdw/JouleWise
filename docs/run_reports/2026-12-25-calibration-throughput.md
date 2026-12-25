@@ -6,13 +6,24 @@ in up to four worker processes inside the same job. Other environments default t
 serial execution. All 48 existing test ids, all 73 cases and every time limit are
 unchanged. Five small tests cover the worker code.
 
-**The first hosted trial took 280.299 s, down from 779.444 s.** That is
-64.0% less time for the unittest step. The [first trial log](https://github.com/mpmdw/JouleWise/actions/runs/51730227737/job/159917546610)
-has one start and one pass for each of the same 73 cases. It lists the 48
-baseline test names and four new ones. The next revision adds one test of
-failure cleanup and checks worker exits with status zero. The PR tracks its
-hosted time separately. The earlier estimate below understates the observed
-gain on that first pair of runs. Load and scheduling vary.
+**The median hosted unittest step fell from 805.162 to 348.301 seconds**
+across four serial jobs and the first two parallel trials. That is 56.7% less
+active time for this job. This small comparison includes different runner loads
+and two revisions of the parallel tests. When other jobs finish later, a faster
+calibration step does not shorten the pull request's wait.
+
+| Hosted runs | Step duration in seconds | Test IDs |
+|---|---|---:|
+| Serial, identical module | [779.444](https://github.com/mpmdw/JouleWise/actions/runs/51717011610/job/159874630119), [524.723](https://github.com/mpmdw/JouleWise/actions/runs/51727248658/job/159907949054), [830.880](https://github.com/mpmdw/JouleWise/actions/runs/51729018647/job/159914404492), [840.275](https://github.com/mpmdw/JouleWise/actions/runs/51726194440/job/159904536642) | 48 |
+| Parallel, `5028a5fb7` | [280.299](https://github.com/mpmdw/JouleWise/actions/runs/51730227737/job/159917546610) | 52 |
+| Parallel with exit and cleanup checks, `fe889395b` | [416.303](https://github.com/mpmdw/JouleWise/actions/runs/51732445191/job/159924744800) | 53 |
+
+All six logs have the same 73 distinct codes, one start and one pass per
+code, and all 48 baseline test names. The serial module blob was
+`eebdbfcd67c940721745d04028df22010c3b7b04`. The first trial added four
+worker tests. The second added a failure cleanup test and strengthened
+checks on worker exits. Compare the current revision on its own as more
+runs finish. The PR records those timings.
 
 ## Where the time goes
 
@@ -32,7 +43,8 @@ and is unchanged, so the gain has to come from using more cores.
 
 ## What changed
 
-All code changes are in `tests/test_calibration_exits.py`.
+Only `tests/test_calibration_exits.py` changes execution. The two workflow
+comments describe why this job still needs its own runner.
 
 * `_run_in_processes` uses the standard library's `ProcessPoolExecutor` with
   spawned processes. It hands out one case per free worker and returns results in
@@ -57,14 +69,15 @@ leaves the parent process's serialization rules unchanged.
 
 | Event | Result |
 |---|---|
-| A case fails | Its own teardown runs as before. The parent fails with the original exception and the case, and starts nothing more. Running cases finish. |
+| A case fails | The parent stops scheduling cases and propagates the exception with case information. It wraps `SystemExit`, including status zero, in `RuntimeError` with the original cause. Running cases finish. |
 | A case leaves a writer running | The worker reads its own registries after the case and fails it. |
 | A worker process dies | The job fails with `BrokenProcessPool`. The executor also stops its other workers. |
 
 The scheduler uses the existing owned-group cleanup guard on both success
-and failure. It never chooses a process by name or command-line text. After a worker dies, writers it had
-started can keep running until they finish. On a hosted runner GitHub discards
-the machine. An earlier unpublished design relied on matching process text. That was
+and failure. It never chooses a process by name or command-line text. If a worker dies abruptly,
+the executor can stop its siblings before their cleanup runs. Writers started
+by any of these workers can outlive the pool until they finish or time out.
+GitHub discards the hosted machine at the end of the job. An earlier unpublished design relied on matching process text. That was
 insufficient proof of ownership and the design was withdrawn.
 
 ## Checks run on the M3 Max
@@ -73,16 +86,21 @@ At most two workers, low priority, fresh temporary directories.
 
 * Eight short synthetic cases gave the same codes, order, execution counts and
   preservation results serially and with two workers.
-* The new tests cover result order, read-only evidence, a failing case, a dead
-  worker, a leaked writer and the hosted-only default.
+* The first four worker tests covered result order, read-only evidence, a
+  failing case, a dead worker, a leaked writer and the hosted-only default.
 * Two deliberate faults were caught: queueing every case at once, and returning
   results in completion order.
 * The corpus owner, public-launch, receipt provenance, lease marker, session
   refusal and Git fixture tests passed.
-* No worker process or temporary file was left behind.
+* The standard executor passed the bounded cleanup checks. We cannot verify
+  the scope of all manual cleanup in an earlier, withdrawn prototype. That
+  prototype and its process selection logic are absent from this branch.
 
-The 14 long cases, the four tests that need all 73 cases and the complete module
-were not run with this version.
+The Pro comparison above did not run the full module. On the Air, eight
+focused checks passed under Python 3.13 and 3.14 on `fe889395b`, including
+failure cleanup, `SystemExit(0)` and bounds for missing or small CPU counts.
+All five worker tests also passed via direct module invocation on both
+versions. The hosted checks exercise the complete module.
 
 ## Hosted estimate
 
@@ -106,8 +124,8 @@ fast run was available.
 2. Rerun it at least four times and compare the median with earlier runs. Treat a
    new timeout as a defect in this change.
 3. Record the measured median here, including if it is below 2x.
-4. Then update the 820.019 s weight in `scripts/test_timings.json` and the
-   workflow comment that says the module runs sequentially. Keep the same 30-minute job limit.
+4. Revisit the 820.019 s weight in `scripts/test_timings.json` with the repeated
+   timings. It does not schedule this exclusive job. Keep the 30-minute limit.
 
 If the median falls short, the next step is to run the two independent captures
 of the producer-delay test side by side. That should save roughly 35 s on a slow
@@ -115,6 +133,10 @@ runner.
 
 ## Risks
 
+* Local runs default to one worker. For a manual parallel run, precompile the
+  test tree as CI does or use `python -B`. Copying the package while another
+  worker is writing temporary bytecode files can fail. Use a disposable
+  environment because an abrupt exit can leave writers behind.
 * The test writer reports other visible sampler processes at teardown. A sibling
   fixture can appear in this diagnostic. Parallel cases can have different
   stderr digests and event rows than serial cases. Each case must still meet

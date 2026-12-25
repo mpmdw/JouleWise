@@ -302,8 +302,8 @@ jobs:
 
   calibration-exits-exclusive:
     needs: [changes]
-    # Exclusive by design: this module already runs sequentially internally;
-    # colocating it with an ordinary shard only adds scheduler starvation.
+    # Hosted runs use up to four witness workers. Keep ordinary shards off
+    # this runner to protect the time limits of the synthetic writers.
     # The module watchdog ceiling is 10 minutes per child and this hosted job
     # retains the consult-dictated 30-minute absolute ceiling.
     runs-on: ubuntu-latest
