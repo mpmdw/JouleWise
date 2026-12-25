@@ -347,31 +347,12 @@ class ScoredReduceTests(unittest.TestCase):
             "envelope_index", "gross_j", "bundle_sha256", "energy_bound_terms_j",
         }))
         self.assertEqual(set(self.windows[0]), WINDOW_KEYS)
-        w = deepcopy(self.windows); w[0]["extra"] = 1
-        self._refuses("window_keys", windows=w)
-        w = deepcopy(self.windows); w[0].pop("energy_bound_terms_j")
-        self._refuses("window_keys", windows=w)
-        w = deepcopy(self.windows); w[0] = []
-        self._refuses("window_keys", windows=w)
 
-    def test_window_domain_zero_negative_nonfinite_bool_anchor(self):
-        for field, values in (("schema", ["bad", _EqualToSchema("joulewise.scored_window.v1")]),
-                              ("registration_sha256", [123, "bad"]),
-                              ("roster_sha256", [123, "bad"]),
-                              ("bundle_sha256", [123, "bad"]),
-                              ("block_id", [123, ""]),
-                              ("attempt", [-1, True, 0.0]),
-                              ("envelope_index", [-1, True, 0.0]),
-                              ("gross_j", [0, -1, -10**1000, float("nan"), float("inf"), True, "1"])):
-            for value in values:
-                label = "-10**1000" if type(value) is int and value == -10**1000 else value
-                with self.subTest(field=field, value=label):
-                    w = deepcopy(self.windows); w[0][field] = value
-                    self._refuses("window_domain", windows=w)
-        for anchor in [-1, -10**1000, float("nan"), float("inf"), True, "1"]:
-            w = deepcopy(self.windows)
-            w[0]["energy_bound_terms_j"]["E_clock_anchor_shift_bound_j"] = anchor
-            self._refuses("window_domain", windows=w)
+    def test_window_domain_string_anchor_extra_term_and_empty_list(self):
+        """Values that domain_witnesses() does not generate."""
+        w = deepcopy(self.windows)
+        w[0]["energy_bound_terms_j"]["E_clock_anchor_shift_bound_j"] = "1"
+        self._refuses("window_domain", windows=w)
         w = deepcopy(self.windows); w[0]["energy_bound_terms_j"]["extra"] = 1
         self._refuses("window_domain", windows=w)
         w = deepcopy(self.windows); w[0]["energy_bound_terms_j"] = []
@@ -379,6 +360,8 @@ class ScoredReduceTests(unittest.TestCase):
 
     def test_generated_one_fault_domain_witnesses(self):
         witnesses = domain_witnesses()
+        # A predicate can remain present after one of its boundary values disappears.
+        self.assertEqual(len(witnesses), 195)
         self.assertEqual({(record_type, predicate_id) for record_type, predicate_id, _, _ in witnesses},
                          frozenset({
                              ("window", "container"), ("window", "key_set"),
@@ -446,16 +429,10 @@ class ScoredReduceTests(unittest.TestCase):
         self._accepted(rows=rows)
 
     def test_extreme_values_refuse_not_crash(self):
-        for exponent in (400, 1000, 5000):
-            with self.subTest(field="gross_j", exponent=exponent):
-                windows = deepcopy(self.windows)
-                windows[0]["gross_j"] = 10**exponent
-                self._refuses("window_domain", windows=windows)
-        for exponent in (4300, 5000):
-            with self.subTest(field="anchor", exponent=exponent):
-                windows = deepcopy(self.windows)
-                windows[0]["energy_bound_terms_j"]["E_clock_anchor_shift_bound_j"] = 10**exponent
-                self._refuses("window_domain", windows=windows)
+        with self.subTest(field="anchor", exponent=5000):
+            windows = deepcopy(self.windows)
+            windows[0]["energy_bound_terms_j"]["E_clock_anchor_shift_bound_j"] = 10**5000
+            self._refuses("window_domain", windows=windows)
         with self.subTest(field="all_windows_gross_j", value="1e308"):
             windows = deepcopy(self.windows)
             for window in windows:
@@ -575,32 +552,6 @@ class ScoredReduceTests(unittest.TestCase):
                 self._refuses("missing_live_window", rows=rows, windows=windows[1:],
                               roster=roster, reg=reg, predictions=p,
                               detail_contains=repr((lost["block_id"], lost["attempt"])))
-
-    def test_row_keys(self):
-        rows = deepcopy(self.rows); rows[0].pop("prompt_tokens")
-        self._refuses("row_keys", rows=rows)
-        rows = deepcopy(self.rows); rows[0] = []
-        self._refuses("row_keys", rows=rows)
-
-    def test_row_domain_and_coherence(self):
-        for field, values in (("schema", ["bad", _EqualToSchema("joulewise.scored_row.v1")]),
-                              ("registration_sha256", [123, "bad"]),
-                              ("roster_sha256", [123, "bad"]),
-                              ("scorer_id", [123, ""]),
-                              ("block_id", [123, ""]),
-                              ("item_id", [123, ""]),
-                              ("stop_reason", [123, ""]),
-                              ("attempt", [-1, True, 0.0]),
-                              ("prompt_tokens", [-1, True, 0.0]),
-                              ("generated_tokens", [-1, True, 0.0]),
-                              ("scorer_match", [1]),
-                              ("extracted_answer", ["", 123])):
-            for value in values:
-                with self.subTest(field=field, value=value):
-                    rows = deepcopy(self.rows); rows[0][field] = value
-                    self._refuses("row_domain", rows=rows)
-        rows = deepcopy(self.rows); rows[0]["extracted_answer"] = None
-        self._refuses("row_domain", rows=rows)
 
     def test_row_stop_reason_unknown_incl_runtime_failed(self):
         for reason in ("runtime_failed", "malformed", "stream_exhausted"):

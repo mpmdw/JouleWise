@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from types import ModuleType, SimpleNamespace
+from types import CodeType, ModuleType, SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -1837,24 +1837,22 @@ def _relaxations(tree: ast.Module) -> list[tuple[ast.Raise, tuple[str, ...]]]:
             for site in _structural_raise_sites(tree)]
 
 
-def _relaxed_module(index: int, relaxation: str) -> ModuleType:
-    source = Path(battery_float.__file__).read_text()
-    tree = ast.parse(source)
+def _relaxed_code(index: int, relaxation: str) -> CodeType:
+    tree = ast.parse(Path(battery_float.__file__).read_text())
     site, _ = _relaxations(tree)[index]
     tree = ast.fix_missing_locations(_Relax(site, relaxation).visit(tree))
+    return compile(tree, battery_float.__file__, "exec")
+
+
+def _accepted(index: int, relaxation: str, code: CodeType, raw: bytes) -> bool:
     module = ModuleType(f"battery_float_relaxed_{index}_{relaxation}")
     module.__file__ = battery_float.__file__
-    # Registered while it executes: the module's dataclasses resolve their
-    # postponed annotations through ``sys.modules``.
+    # Dataclasses resolve postponed annotations through sys.modules at import.
     sys.modules[module.__name__] = module
     try:
-        exec(compile(tree, battery_float.__file__, "exec"), module.__dict__)
+        exec(code, module.__dict__)
     finally:
         del sys.modules[module.__name__]
-    return module
-
-
-def _accepted(module: ModuleType, raw: bytes) -> bool:
     try:
         module.parse(raw, REAL_UPDATE + 1)
     except Exception:
@@ -1865,21 +1863,23 @@ def _accepted(module: ModuleType, raw: bytes) -> bool:
 class GrammarMutationTests(unittest.TestCase):
     """Ruling §4 test list (refuter N-1): every structural refusal is load-bearing.
 
-    For each ``raise ProbeError`` in ``_structure``, enumerated by AST, some
-    relaxation of that one refusal must let at least one corpus negative be
-    accepted, so a future "helpful" relaxation cannot pass unnoticed.
+    Weakening each individual ``raise ProbeError`` in ``_structure`` must
+    let at least one corpus negative through.
     """
 
     def test_every_structural_refusal_site_is_caught_by_the_corpus(self):
         sites = _relaxations(ast.parse(Path(battery_float.__file__).read_text()))
-        # Enumerated by AST, not by a hand count: the ruling's classes as coded.
         self.assertEqual(len(sites), 20)
         negatives = corpus.negatives(REAL_UPDATE)
         for index, (site, relaxations) in enumerate(sites):
             with self.subTest(line=site.lineno, refusal=ast.unparse(site.exc)):
-                caught = [(relaxation, name) for relaxation in relaxations
-                          for name, raw in negatives.items()
-                          if _accepted(_relaxed_module(index, relaxation), raw)]
+                caught = []
+                for relaxation in relaxations:
+                    # Share only the compiled code. Each input still gets a fresh module.
+                    code = _relaxed_code(index, relaxation)
+                    for name, raw in negatives.items():
+                        if _accepted(index, relaxation, code, raw):
+                            caught.append((relaxation, name))
                 self.assertTrue(caught)
 
 

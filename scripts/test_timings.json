@@ -5,6 +5,7 @@
   "_local_observation_2026_12_25_mix": "Five Python 3.13 process wall times for tests.test_power_mix on the Air, in seconds. 0.110, 0.110, 0.111, 0.118, 0.124. Use their median until hosted timings are available.",
   "_local_observation_2026_12_24_prefix": "Five local Python 3.13 unittest process wall times for tests.test_cache_size on the Air, in seconds. 0.370, 0.479, 0.507, 0.692, 0.925. The median is a shard scheduling hint.",
   "_local_observation_2026_12_24_consistency": "Five local Python 3.13 unittest process wall times for tests.test_energy_consistency on the Air, in seconds. 0.253, 0.259, 0.263, 0.273, 0.285. The median is a shard scheduling hint.",
+  "_local_observation_2026_12_25_state_read": "Air Python 3.13 process wall time for 59 tests in tests.test_run_state_items. Five serial observations of 7.496, 7.395, 7.643, 7.736, 7.84 seconds give a median of 7.643 s. Local scheduling hint only.",
   "_local_observation_2026_12_24_sum": "Five local Python 3.13 unittest process wall times for tests.test_counter_sum (40 tests) on the Air under load, in seconds. 0.574, 0.623, 0.635, 0.656, 0.695. The median is a shard scheduling hint.",
   "_local_observation_2026_12_24_floor": "Five local Python 3.13 unittest process wall times for tests.test_counter_floor on the Air, in seconds. 0.309, 0.340, 0.373, 0.377, 0.406. The median is a shard scheduling hint.",
   "_local_observation_2026_12_24_budget": "Five local Python 3.13 unittest process wall times for tests.test_counter_budget on the Air, in seconds. 0.149, 0.155, 0.156, 0.168, 0.180. The median is a shard scheduling hint.",
@@ -64,10 +65,28 @@
     }
   },
   "_ci_scheduling_2026_12_24": "2026-12-24. For unsplit modules visible with matching counts in all three retained CI log tails (51633642256, 51647619359, 51706364816), update to the median MODULE PASS seconds where both hints are at least 5 s. No quick selection changes. Four split totals use the observations and estimates in split_modules. See docs/run_reports/2026-12-24-ci-full.md.",
+  "_battery_mutations_2026_12_25": "2026-12-25. The battery parser tests compile each isolated mutation once. The 114-test module took 8.476, 14.580 and 14.172 seconds on hosted ubuntu-26.04-arm and Python 3.13 in trials 51772999974, 51775953345 and 51780127995. Use the median solely for scheduling. See docs/run_reports/2026-12-25-duplicate-test-work.md.",
   "_ci_weights_2026_12_25": "2026-12-25. Replaces the 2026-12-24 split hints and every whole-module hint that was off by 20 s or more. Each weight is the mean of the MODULE seconds from hosted runs 51719073073, 51719073169, 51706364816, 51647619359 and 51633642256 after dividing out each runner's fitted speed (0.64 to 1.38). Split units are fitted to the sums the logs report. Hints under 5 s stay, so the quick tier selects the same modules.",
   "split_modules": {
     "_what_this_is": "Runner-only, opt-in test-granularity splits. Every declared test plus the computed remainder still runs once per suite/interpreter. Only previously audited independent splits remain enabled. tests.test_calibration_exits stays absent: its WitnessCorpusOwner executes the complete ordered witness sweep for every process-local cache, so distributing consumers duplicates work and separates generation-bound inventory checks. The old _WITNESS_RESULTS/alphabetical-priming explanation is superseded by that explicit owner.",
     "_why_declared_plus_remainder": "Only the heavy test ids are named. Everything else is gathered at run time into one remainder unit. A test ADDED to a split module therefore lands in the remainder automatically - it cannot be silently dropped from the suite. A DECLARED id that disappears (a rename) fails the build closed, which is the case a computed complement would otherwise absorb silently while handing one shard ~20 minutes of unaccounted work.",
+    "tests.test_night_agent_install": {
+      "granularity": "test",
+      "reason": "The fixture products use per-cell temporary directories or per-test setup and cleanup. The two retention products now split by transaction mode. Scheduling estimates scale observed gaps in runs 51727248658, 51727248682, 51740651739 and 51743599824 to the previous module weight and divide each retention estimate across three parts.",
+      "declared": {
+        "tests.test_night_agent_install.TransactionTests.test_retention_product_bootstrap_failure": 65.2,
+        "tests.test_night_agent_install.TransactionTests.test_retention_product_uninstall": 68.1,
+        "tests.test_night_agent_install.TransactionTests.test_retention_product_commit_refusal": 65.3,
+        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_bootstrap_failure": 62.9,
+        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_uninstall": 65.5,
+        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_commit_refusal": 62.9,
+        "tests.test_night_agent_install.TransactionTests.test_state_fault_product": 95,
+        "tests.test_night_agent_install.RecordPollTests.test_named_seam_signal_product": 70.8,
+        "tests.test_night_agent_install.RecordPollTests.test_uninstall_seam_signal_product": 31.6,
+        "tests.test_night_agent_install.CapabilityTests.test_liveness_signature_product": 46.7
+      },
+      "remainder_weight_seconds": 114.4
+    },
     "tests.b5_analysis.test_sources_replay": {
       "granularity": "test",
       "reason": "Each process builds its own synthetic source archive. Methods isolate cases and restore changes to cached inputs. The whole module took over 20 minutes on both recent hosted runs with visible totals.",
@@ -583,7 +602,7 @@
     "tests.test_b6_r3_table": 2.557,
     "tests.test_b6_registration": 0.182,
     "tests.test_b6_sleep_guard": 0.004,
-    "tests.test_battery_float": 244.0,
+    "tests.test_battery_float": 14.172,
     "tests.test_battery_float_consumers": 74.1,
     "tests.test_battery_float_sweep": 3.181,
     "tests.test_bench_replay_entrypoint": 0.006,
@@ -891,7 +910,7 @@
     "tests.test_run_night_probe_cadence": 4.811,
     "tests.test_run_night_probe_worker_cadence": 0.207,
     "tests.test_run_state_add": 4.864,
-    "tests.test_run_state_items": 0.025,
+    "tests.test_run_state_items": 7.643,
     "tests.test_s0_blocked_enumeration": 3.614,
     "tests.test_s0_line_audit_guard": 0.526,
     "tests.test_salvage_dangler": 0.129,

@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from joulewise.analysis_manifest_v3 import calculate_manifest_id
 from joulewise import dominance_closeout as core
@@ -138,38 +137,19 @@ class D165CloseoutReasonOwnershipTests(unittest.TestCase):
                 *replay_identity_sources
             ),
         }
+        for label, closeout in closeouts.items():
+            with self.subTest(label=label):
+                emitted = closeout["refusal_reason"]
+                self.assertIn(emitted, core.D165_CLOSEOUT_REFUSAL_CODES)
+                self.assertIn(emitted, core.D165_OR01_REASON_SENTENCES)
+
+    def test_refusal_codes_are_unique_and_match_the_sentence_registry(self) -> None:
         registry_codes = set(core.D165_OR01_REASON_SENTENCES)
         enumeration = set(core.D165_CLOSEOUT_REFUSAL_CODES)
         self.assertEqual(
             len(core.D165_CLOSEOUT_REFUSAL_ENUMERATION), len(enumeration)
         )
         self.assertEqual(enumeration, registry_codes)
-        for label, closeout in closeouts.items():
-            with self.subTest(label=label):
-                emitted = closeout["refusal_reason"]
-                self.assertIn(emitted, enumeration)
-                self.assertIn(emitted, registry_codes)
-
-    def test_registry_and_enumeration_fail_on_addition_to_either_side(self) -> None:
-        extra = "d165_paper_future_unmapped"
-        with mock.patch.object(
-            core,
-            "D165_CLOSEOUT_REFUSAL_CODES",
-            core.D165_CLOSEOUT_REFUSAL_CODES | {extra},
-        ):
-            self.assertNotEqual(
-                set(core.D165_OR01_REASON_SENTENCES),
-                core.D165_CLOSEOUT_REFUSAL_CODES,
-            )
-        with mock.patch.object(
-            core,
-            "D165_OR01_REASON_SENTENCES",
-            {**core.D165_OR01_REASON_SENTENCES, extra: "future sentence"},
-        ):
-            self.assertNotEqual(
-                set(core.D165_OR01_REASON_SENTENCES),
-                core.D165_CLOSEOUT_REFUSAL_CODES,
-            )
 
     def test_refusal_literals_have_one_enumeration_home(self) -> None:
         source = (ROOT / "joulewise/dominance_closeout.py").read_text(
