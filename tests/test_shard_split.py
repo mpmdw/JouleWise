@@ -1058,7 +1058,11 @@ class TestTimeoutTests(unittest.TestCase):
         self.assertEqual(events[-1], ("disarm",))
 
     def test_named_overrides_name_real_tests_and_replace_the_default(self):
-        self.assertTrue(shard_tests.TEST_TIMEOUT_OVERRIDES_SECONDS)
+        # Exercise both name forms even when the last real overrun is split.
+        synthetic = "tests.shard_split_fixture_alpha.FixtureTests.test_one"
+        with mock.patch.dict(shard_tests.TEST_TIMEOUT_OVERRIDES_SECONDS, {synthetic: 1234.0}):
+            for name in (synthetic, _import_name(synthetic)):
+                self.assertEqual(shard_tests._test_limit_seconds(name, 900.0), 1234.0)
         for test_id, seconds in shard_tests.TEST_TIMEOUT_OVERRIDES_SECONDS.items():
             with self.subTest(test_id=test_id):
                 module = test_id.rsplit(".", 2)[0]
@@ -1234,6 +1238,36 @@ class ShardWorkerTests(unittest.TestCase):
 
 class WorkflowShardSlotTests(unittest.TestCase):
     """Review F2: a matrix slot is retired only when it is above SHARD_COUNT."""
+
+    def test_both_workflows_cover_ordinary_units_once_across_workers(self):
+        import re
+
+        layouts = []
+        for name in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            job = text.split("\n  test:\n", 1)[1].split("\n  calibration-exits-exclusive:", 1)[0]
+            count = int(re.search(r'SHARD_COUNT: "(\d+)"', job).group(1))
+            workers = int(re.search(r'SHARD_WORKERS: "(\d+)"', job).group(1))
+            slots = [int(v) for v in re.search(r"shard: \[([\d, ]+)\]", job).group(1).split(",")]
+            self.assertEqual([v for v in slots if v <= count], list(range(1, count + 1)))
+            layouts.append((count, workers))
+        self.assertEqual(layouts[0], layouts[1])
+        exclusive = json.loads(shard_tests.DEFAULT_TIMINGS_PATH.read_text())["exclusive_modules"]
+        ordinary = set(shard_tests.discover_test_modules()) - set(exclusive)
+        splits = {m: d for m, d in shard_tests.load_split_declarations().items() if m in ordinary}
+        units, weights = shard_tests.expand_units(
+            ordinary, shard_tests.load_timing_map(), splits,
+            unknown_weight=shard_tests.conservative_unknown_weight(),
+        )
+        scheduled = []
+        for shard in shard_tests.partition_modules(units, weights, count):
+            for group in shard_tests.partition_modules(shard, weights, min(workers, len(shard))):
+                scheduled.extend(_resolved_test_ids(group, splits))
+                scheduled.extend(m for m in group if m in ordinary)
+        expected = list(ordinary - set(splits))
+        for module in splits:
+            expected.extend(shard_tests.discover_test_ids(module))
+        self.assertCountEqual(scheduled, expected)
 
     def test_slot_conditions_follow_shard_count_and_the_retired_step_checks_it(self):
         import re

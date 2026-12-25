@@ -189,17 +189,31 @@ class G2bAttachmentTests(unittest.TestCase):
                 runtime_powermetrics_sha256=self.evidence['bindings']['powermetrics_sha256'],
                 runtime_power_policy='ac_high_power', runs_root=root, config=config)
 
-    def test_tracked_bound_corpus_and_all_window_references_attach(self):
-        for external in self.auxiliary_inputs:
-            root = self.bound_runs if external['input_id'] == 'neg8_bound_corpus' else self.runs
-            for member in external['members']:
-                with self.subTest(config=member['path'], root=root.name):
-                    path = self.root / member['path']
-                    config = BenchmarkConfig.from_mapping(json.loads(path.read_bytes()))
-                    self.assertFalse(arm_readiness.launch_lineage_required(config.to_dict()))
-                    attachment = self.load_auxiliary(path, root, config=config)
-                    self.assertEqual(attachment.metadata['g2b_pre_slot']['session_id'], self.session_id)
-                    self.assertEqual(attachment.metadata['g2b_pre_slot']['plan_sha256'], self.plan_sha)
+    def _check_tracked_attachments(self, part):
+        # Stride across the full plan so added members are covered too.
+        # Each part gets a fresh launch, pack, ledger and capture in setUp.
+        cases = [
+            (member['path'], self.bound_runs if external['input_id'] == 'neg8_bound_corpus' else self.runs)
+            for external in self.auxiliary_inputs for member in external['members']
+        ][part::3]
+        self.assertTrue(cases)
+        for relative, root in cases:
+            with self.subTest(config=relative, root=root.name):
+                path = self.root / relative
+                config = BenchmarkConfig.from_mapping(json.loads(path.read_bytes()))
+                self.assertFalse(arm_readiness.launch_lineage_required(config.to_dict()))
+                attachment = self.load_auxiliary(path, root, config=config)
+                self.assertEqual(attachment.metadata['g2b_pre_slot']['session_id'], self.session_id)
+                self.assertEqual(attachment.metadata['g2b_pre_slot']['plan_sha256'], self.plan_sha)
+
+    def test_tracked_attachments_first(self):
+        self._check_tracked_attachments(0)
+
+    def test_tracked_attachments_second(self):
+        self._check_tracked_attachments(1)
+
+    def test_tracked_attachments_third(self):
+        self._check_tracked_attachments(2)
 
     def test_auxiliary_in_wrong_root_is_refused(self):
         for external in self.auxiliary_inputs:
@@ -383,6 +397,30 @@ class G2bAttachmentTests(unittest.TestCase):
         self.open_session(kind=ledger.SESSION_KIND_DERIVATION)
         with self.assertRaisesRegex(ValueError, 'finalized pre slot'):
             self.run_member()
+
+
+class AttachmentPartitionTests(unittest.TestCase):
+    def test_sweep_covers_each_planned_path_at_its_original_root_once(self):
+        # Observe just the dispatch to the attachment loader. The three real
+        # tests above exercise the loader and independently check its output.
+        sweep = G2bAttachmentTests()
+        inputs = sweep.auxiliary_plan_tree()['external_inputs']
+        if isinstance(inputs, dict):
+            inputs = inputs['manifests']
+        sweep.auxiliary_inputs = [item for item in inputs if 'members' in item]
+        sweep.root = ROOT
+        sweep.runs, sweep.bound_runs = Path('claim'), Path('bound')
+        sweep.session_id, sweep.plan_sha = 'session', 'plan'
+        expected = []
+        for external in sweep.auxiliary_inputs:
+            root = sweep.bound_runs if external['input_id'] == 'neg8_bound_corpus' else sweep.runs
+            expected.extend((ROOT / m['path'], root) for m in external['members'])
+        with patch.object(sweep, 'load_auxiliary') as load:
+            load.return_value.metadata = {'g2b_pre_slot': {'session_id': 'session', 'plan_sha256': 'plan'}}
+            for method in unittest.defaultTestLoader.getTestCaseNames(G2bAttachmentTests):
+                if method.startswith('test_tracked_attachments_'):
+                    getattr(sweep, method)()
+            self.assertCountEqual([call.args for call in load.call_args_list], expected)
 
 
 if __name__ == '__main__':
