@@ -12,7 +12,9 @@ every file is `bb9b283ca`. The original paths are:
   `tests/fixtures/synthetic_strict_bundle/`.
 - `tests/fixtures/d117_v2_production/custody_store/manifest.json` and
   `tests/fixtures/d117_v2_production/transport_descriptor.json`: the census and pointer for the
-  3.3 GB custody store, which stays in the GitHub release `fixture-d117-v2-production-v1`.
+  3.3 GB custody store, which stays in the GitHub release `fixture-d117-v2-production-v1` as
+  `d117_v2_production_custody_store.tar.zst`, SHA-256
+  `f1286bc814c9b392667a82443a2aa73df087ca126056d5046da597a310db9553`.
 - `.github/workflows/d117-production-proof.yml`, `scripts/hydrate_d117_fixture.py`,
   `scripts/package_d117_fixture.py`, `scripts/replay_d117_decisive.sh`,
   `tests/test_d117_fixture_transport.py` and `tests/test_decisive_reference_resolution.py`.
