@@ -1,7 +1,9 @@
 # Scan each source file once in the custody mode inventory test
 
 `tests/test_custody_mode_inventory.py` checks that every custody replay call in
-`joulewise/` and `scripts/` is on the reviewed allowlist. Most of its cases
+`joulewise/`, `scripts/` and one shared fixture,
+`tests/fixtures/epoch_bootstrap/revision6.py`, is on the reviewed allowlist. Most
+of its cases
 replace the text of one file and take the inventory again. Each of those
 inventories used to parse and scan every file, although only one had changed.
 
@@ -24,13 +26,14 @@ nice 19. Other work was running on the Mac, so CPU time is the steadier figure.
 | After (`07f254804`) | 3 | 6.77, 6.83, 7.62 | 6.62, 6.79, 7.41 |
 
 The median is 12.7 times faster by wall time and 12.5 times by CPU time. An
-earlier run of the old version took 81.17 s. The recorded hosted CI weight for
+earlier run of the old version took 81.17 s, and the prototype that led to this
+change took 6.31 s (median of 3). The independent reviewer measured 107.44 s
+before and 8.46 s after, one run each, also 12.7 times. The recorded hosted CI weight for
 this module is 88.5 s. The hosted time after the change has not been measured
 here, and `scripts/test_timings.json` is left alone.
 
 The remembered results keep the scanned source text in memory until the test
-process exits. A prototype of the same design peaked at 202 MB, against 175 MB
-before.
+process exits. The reviewer measured a peak of 201.8 MB, against 190.5 MB before.
 
 ## Checks
 
@@ -46,4 +49,21 @@ before.
   first scan made the allowlist assertion fail. Restoring the file made it pass.
 
 No test was added. The existing cases already give one path many different texts
-in the same process, so a cache keyed on the path alone would fail them.
+in the same process, so a cache keyed on the path alone fails them. The reviewer
+confirmed this with seven failures. The suite would not notice a cache that
+handled replacement text correctly but went stale for files edited on disk between
+two inventories. This version reads and compares the full text, and both the
+builder and the reviewer checked that case separately.
+
+Remembered results also assume that the scanner's own constants, such as
+`CUSTODY_CALLS`, do not change while the tests run. Nothing in the repository
+patches them. A future test that does must clear the cache with
+`_scan_source.cache_clear()`.
+
+## Review
+
+Neon refused the first record of this change, `47f2e89c6`. It found no fault in the
+scan for the text inputs the tests use. It found a prototype time in the
+allocation ledger that this report did not give, a time rounded down, an
+undecided review count marked as not applicable, and the shared fixture missing
+from the description above. All four are corrected here.
