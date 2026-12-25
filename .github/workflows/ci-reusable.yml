@@ -364,10 +364,14 @@ jobs:
           print("ORDINARY SHARD ESTIMATES", ",".join(f"{value:.3f}" for value in totals))
           index = int(os.environ["SHARD_INDEX"])
           assigned = partitions[index - 1]
-          # The frozen lm-inst-01 supplements validate stage 1 with jsonschema, and the three builder
-          # modules hold it against their own schema reader. Only the shards that run them install it
-          # (the pin PR #868 used).
+          # Keep optional schema checks independent of placement alongside
+          # the lm-inst-01 modules. Only shards with consumers pay for the pin.
           schema_modules = {
+              "tests.b5_analysis.test_runtime_identity_cells",
+              "tests.test_axi_schemas",
+              "tests.test_emit_floor_mint_pinset",
+              "tests.test_mint_floor_v2_config_set",
+              "tests.test_schemas",
               "tests.contracts.description_looks.test_inst01_rl190",
               "tests.contracts.description_looks.test_inst01_rl193",
               "tests.contracts.description_looks.test_inst01_builder",
