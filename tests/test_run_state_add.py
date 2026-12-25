@@ -429,10 +429,13 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
         self.commit_entries(("100644", "name\rwith-return", "a"))
         self.assertIsNone(add._checkout_subset(self.a, self.base, [Path("unrelated")]))
 
-    def test_partial_clone_settings_do_not_require_unrelated_files(self):
+    def test_partial_clone_and_branch_metadata_do_not_require_unrelated_files(self):
         # Exercise selection only. No object is absent and no download is requested.
         for key, value in (("remote.origin.promisor", "true"),
-                           ("remote.origin.partialclonefilter", "blob:none")):
+                           ("remote.origin.partialclonefilter", "blob:none"),
+                           ("branch.topic.t3-merge-base", self.base),
+                           ("branch.topic.t3-merge-base-ref", "refs/heads/main"),
+                           ("branch.topic.gh-merge-base", "main")):
             self.git(self.b, "config", key, value)
         self.assertEqual(set(self.subset()), {str(add.RUN_STATE), str(add.CURRENT)})
 

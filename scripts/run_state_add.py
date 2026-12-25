@@ -47,7 +47,8 @@ RELATIVE_SETTINGS = (
 REPOSITORY_SETTINGS = re.compile(
     r"core\.(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode"
     r"|symlinks|autocrlf|eol|safecrlf)|extensions\.(?:objectformat|partialclone|refstorage)"
-    r"|branch\..*\.(?:remote|pushremote|merge|rebase)|(?:user|author|committer)\.(?:name|email)"
+    r"|branch\..*\.(?:remote|pushremote|merge|rebase|t3-merge-base|t3-merge-base-ref|gh-merge-base)"
+    r"|(?:user|author|committer)\.(?:name|email)"
     r"|remote\..*\.(?:url|pushurl|fetch|tagopt|promisor|partialclonefilter)"
     r"|(?:gc|maintenance)\.auto(?:detach)?|init\.defaultbranch",
     re.IGNORECASE | re.DOTALL)
