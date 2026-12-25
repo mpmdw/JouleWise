@@ -25,7 +25,7 @@ Families:
   acceptance artifact therefore fails here. ``--write registry`` re-runs the
   census (new or moved literals); it never changes a pin. An era record's
   row (target ``<method>@<commit>:<path>``) is verified against the target's
-  bytes at that commit, read with ``git show``, not against today's tree.
+  bytes at that commit, read directly from Git.
 - A registry family name (``pinned_config_copy``, ``estimator_code``, ...)
   given to ``--write`` rewrites stale literal copies held in test files. It
   refuses for issued artifacts (re-issue them with their issuer) and for

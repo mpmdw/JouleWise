@@ -37,7 +37,7 @@ Era records (``ERA_RECORDS``) are documents that record bytes as they were at
 a commit they declare, either document-wide or for each literal. Literals in
 a record's declared scope resolve against
 the files at that commit instead of today's tree; their target key carries
-``@<commit>`` and ``repin.py --check`` re-reads the bytes with ``git show``.
+``@<commit>`` and ``repin.py --check`` re-reads the bytes from Git.
 
 Usage::
 
@@ -210,7 +210,7 @@ def parse_target_key(key: str) -> Target:
 # everything else is a flag", item 2: provenance digests are records). A
 # document that records the bytes of its own era declares the commit it
 # recorded them at. A literal inside its declared scope resolves against the
-# tree at that commit (``git show``), not today's, so a later edit to the
+# tree at that commit, so a later edit to the
 # recorded file leaves the record true while a tampered literal or a moved
 # declared commit still fails ``repin.py --check``.
 #   commit_pointer / commit_line  where the document declares its commit: a

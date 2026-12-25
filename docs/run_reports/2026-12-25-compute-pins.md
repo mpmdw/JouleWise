@@ -85,11 +85,12 @@ regenerated.
   Python files under 60 kB, as stored and with CRLF endings; 103,426 recorded
   segments) and on 295,819 random synthetic modules with form feeds, Unicode
   separators, non-ASCII text and all three line endings.
-- 22 single edits to the census code were tried against its new tests. Twenty were
-  caught. One survivor added a form feed to a pattern
-  that never sees one. The other removed the `kill` after a timeout. That
-  would change behavior if Git hung and remains a gap in the fault tests. An earlier round exposed a missing test for a name ending
-  in a carriage return, now added.
+- The first round caught 20 of 22 single edits to the census code. One
+  survivor added a form feed to a pattern that never sees one. The other
+  removed the call to stop Git before waiting for it to exit. The
+  interrupted-read test now checks that the process receives that call.
+  An earlier round exposed a missing test for a name ending in a carriage
+  return, now added.
 - Astra reran all 79 focused tests on Python 3.13 and 3.14 in the Pro
   checkout. Both runs passed. The full suite runs on GitHub Actions.
 

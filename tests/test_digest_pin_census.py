@@ -272,10 +272,13 @@ class CommittedFilesTests(unittest.TestCase):
     def test_an_interrupted_read_leaves_no_process_or_partial_answer(self) -> None:
         with census.CommittedFiles(self.root) as committed:
             committed.read("plain.txt", self.commit)
-            with patch.object(committed, "_BLOB") as header:
+            # An interrupted read can leave Git blocked on a full output pipe.
+            with (patch.object(committed, "_BLOB") as header,
+                  patch.object(self.process, "kill", wraps=self.process.kill) as stop):
                 header.fullmatch.side_effect = KeyboardInterrupt
                 with self.assertRaises(KeyboardInterrupt):
                     committed.read("large.bin", self.commit)
+                stop.assert_called_once()
             self.assertIsNotNone(self.process.returncode)
             self.assertEqual(committed.read("empty", self.commit), b"")
         with self.assertRaises(RuntimeError), census.CommittedFiles(self.root) as committed:
