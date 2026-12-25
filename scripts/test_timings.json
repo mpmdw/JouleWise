@@ -1,6 +1,7 @@
 {
   "_provenance": "RE-MEASURED 2026-10-05 from hosted CI (CI-12). Source: the per-module 'MODULE PASS <module> ... seconds=S' lines that scripts/shard_tests.py prints, harvested with 'gh run view <id> --log' from the 5 most recent successful full ci.yml push runs on main: 37402996922, 37402992313, 37402988115, 37397353773, 37397232989. Runner: GitHub-hosted ubuntu-latest, Python 3.13 (setup-python), JOULEWISE_FULL_CORPUS unset. The runs started 2026-10-06 01:03-02:12 UTC (2026-10-05 evening PDT, heads a6bafc26, ef08eff6, 67849a53, 53ac52af, 1b4eadc6); logs harvested and medians computed 2026-10-05 PDT. Statistic: the MEDIAN of the per-run observations for each module or unit. Why the median: a slow hosted runner slows every module in its job together, so taking each module's maximum stacks unrelated slow-runner outliers into every shard's estimate; the median is the expected cost and ignores one outlier run. Every one of 295 discovered modules has at least one hosted observation; modules added during the window have fewer than 5 observations: ['tests.test_analysis_engine_evidence_roots', 'tests.test_analysis_engine_v2_binding', 'tests.test_emit_floor_mint_pinset', 'tests.test_finalize_analysis_manifest', 'tests.test_mint_floor_artifact_generalized_d165', 'tests.test_mint_floor_v2_config_set', 'tests.test_paper_rendering_v5', 'tests.test_render_results_fills_live', 'tests.test_results_fill_adapter']. tests.test_calibration_exits comes from that exclusive job's 'Ran 48 tests in Xs' line (it runs under plain unittest, which prints no MODULE line). Split units are attributed as described in each split_modules entry; a split module's whole-module weight is the sum of its unit medians, not a serial observation. These are scheduling hints for packing shards, not hardware or claim evidence; no CI step asserts their values.",
   "unknown_module_weight_seconds": 26.98,
+  "_local_observation_2026_12_25_pipeline_report": "Five Python 3.13 process wall times for tests.test_pipeline_time_report on the Air were 2.577, 2.262, 2.083, 2.502, 2.193 s. Use the local median until hosted timings are available.",
   "_local_observation_2026_12_25_mix": "Five Python 3.13 process wall times for tests.test_power_mix on the Air, in seconds. 0.110, 0.110, 0.111, 0.118, 0.124. Use their median until hosted timings are available.",
   "_local_observation_2026_12_24_prefix": "Five local Python 3.13 unittest process wall times for tests.test_cache_size on the Air, in seconds. 0.370, 0.479, 0.507, 0.692, 0.925. The median is a shard scheduling hint.",
   "_local_observation_2026_12_24_consistency": "Five local Python 3.13 unittest process wall times for tests.test_energy_consistency on the Air, in seconds. 0.253, 0.259, 0.263, 0.273, 0.285. The median is a shard scheduling hint.",
@@ -831,6 +832,7 @@
     "tests.test_phase_resolution": 0.414,
     "tests.test_phase_share": 0.01,
     "tests.test_pipeline_smoke_tail": 6.674,
+    "tests.test_pipeline_time_report": 2.262,
     "tests.test_power_bounds": 0.211,
     "tests.test_power_mix": 0.111,
     "tests.test_power_ranges": 0.196,
