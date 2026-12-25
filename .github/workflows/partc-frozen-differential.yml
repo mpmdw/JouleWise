@@ -1,9 +1,9 @@
 name: partc-frozen-differential
 
 # Part C's frozen v4 acceptance runs (PR #809, RL-215). The suite is copied unchanged under tests/frozen/partc-v4
-# (see its README) and every job first verifies it against tests/frozen/partc-v4/SUITE-v4.sha256. RL-215 replaces
-# the direct v3.2 job: v3.2 stays committed as the baseline of 532654cf0, but its clean control (1,801 load
-# samples beside two battery rows) is refused by exact battery counting, by design, so it is no gate here.
+# (see its README) and every job first verifies it against tests/frozen/partc-v4/SUITE-v4.sha256. RL-215 replaced
+# the direct v3.2 job: its clean control (1,801 load samples beside two battery rows) is refused by exact battery
+# counting, by design. The v3.2 module was removed on 2026-12-25; its operands still run on the v4 control.
 #
 # Per shard i of sixteen, by each runner's own partition (sha256 of the case ID mod 16):
 #   - the 1,472 generated v4 cases (suite-v4/tests/align/test_partc_writer_v4.py) and the 25,300 inherited v3.2

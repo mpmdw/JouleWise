@@ -2298,7 +2298,7 @@ class FrozenDifferentialNamedCasesTests(unittest.TestCase):
     these tests skip. The 1,550 v4 cases and the 25,300 inherited operands run in hosted CI
     (.github/workflows/partc-frozen-differential.yml). RL-215 Q1: the v4 writer-produced control succeeds
     v3.2's, whose clean control (1,801 load samples beside two battery rows) exact battery counting refuses by
-    design; v3.2 stays committed as the baseline of 532654cf0 and is no longer run as a gate here. The named
+    design. The v3.2 module was removed on 2026-12-25 and its operands still run on the v4 control. The named
     audit reproductions run through the suite's own history runner, which holds the same 78 cases as the
     retired tests/align/partc_audit_probe.py on the v4 control.
     """
