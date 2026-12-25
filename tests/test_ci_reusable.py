@@ -61,13 +61,20 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
     def test_runner_order_does_not_hide_results_after_unrelated_failures(self):
         # The second dependency limits concurrent jobs. Only the first is needed to run.
         for workflow in (CI, REUSABLE):
-            for job, required, other in (("quick-parts", "changes", "build"),
+            for job, required, other in (("calibration-writer-crash-matrix-exclusive", "changes", "build"),
                                          ("installed-wheel", "build", "fences")):
                 with self.subTest(job=job):
                     block = job_text(job, workflow)
                     self.assertEqual(re.findall(r"(?m)^    needs: (.+)", block), [f"[{required}, {other}]"])
                     self.assertEqual(re.findall(r"(?m)^    if: (.+)", block),
                                      ["${{ !cancelled() && needs." + required + ".result == 'success' }}"])
+            for job in ("quick-parts", "test", "calibration-exits-module"):
+                with self.subTest(job=job):
+                    block = job_text(job, workflow)
+                    self.assertEqual(re.findall(r"(?m)^    needs: (.+)", block), ["[changes]"])
+                    self.assertNotRegex(block, r"(?m)^    (?:if|continue-on-error):")
+            for job in ("build", "fences"):
+                self.assertNotRegex(job_text(job, workflow), r"(?m)^    (?:needs|if|continue-on-error):")
 
     def test_quick_aggregates_all_parts_even_after_failure(self):
         for name in ("ci.yml", "ci-reusable.yml"):
