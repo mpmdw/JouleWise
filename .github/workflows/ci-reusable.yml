@@ -54,6 +54,48 @@ jobs:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true' && needs.changes.outputs.state != 'true'
         run: echo "No code changes in this range; tests skipped."
+      - name: Install zsh (tests invoke /bin/zsh)
+        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        run: &install_zsh |
+          set -euo pipefail
+          route=present
+          mirror=none
+          if [ ! -x /bin/zsh ]; then
+            route=apt
+            # From signed Ubuntu 26.04 arm64 indexes, 2026-12-25. To refresh pins:
+            # apt-get update && apt-cache show zsh zsh-common | grep -E '^(Package|Version|Depends|Filename|SHA256):'
+            if [ "$(dpkg --print-architecture)" = arm64 ] && [ "$(. /etc/os-release && echo "$VERSION_CODENAME")" = resolute ]; then
+              dir=$(mktemp -d "$RUNNER_TEMP/jw-zsh.XXXXXX")
+              cd "$dir"
+              common=zsh-common_5.9-8ubuntu3_all.deb
+              shell=zsh_5.9-8ubuntu3_arm64.deb
+              for mirror in https://azure.archive.ubuntu.com/ubuntu https://ports.ubuntu.com/ubuntu-ports; do
+                base=$mirror/pool/main/z/zsh
+                rm -f -- "$common" "$shell"
+                if curl -q -fsSL --proto '=https' --connect-timeout 3 --max-time 7 --fail-early \
+                     --remote-name-all "$base/$common" "$base/$shell"; then
+                  printf '%s  %s\n' \
+                    91eeb8ea91acb7fe46b252eb7ff44888906edaaaba4c3c46b06f503b1a5704f2 "$common" \
+                    83174bc886b1e9cff686a2d3a5e718c792d9c9f896535bb30c382e142fadc9cf "$shell" | sha256sum --check --strict || {
+                      echo "::error::zsh digest mismatch from $mirror"
+                      exit 1
+                    }
+                  sudo dpkg -i -- "$common" "$shell"
+                  route=pinned
+                  break
+                fi
+              done
+            fi
+            if [ "$route" = apt ]; then
+              mirror=none
+              echo "::warning::pinned zsh unavailable on this runner, using apt"
+              sudo apt-get update -q
+              sudo apt-get install -y -q zsh
+            fi
+          fi
+          test -x /bin/zsh
+          /bin/zsh -fc true
+          echo "JW-ZSH route=$route seconds=$SECONDS mirror=$mirror"
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
         with:
@@ -62,14 +104,6 @@ jobs:
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
         with:
           python-version: "3.13"
-      - name: Install zsh (the night driver, its installer, and the emitted G2-a chain are zsh; tests invoke /bin/zsh)
-        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
-        run: |
-          if [ ! -x /bin/zsh ]; then
-            sudo apt-get update -q
-            sudo apt-get install -y -q zsh
-          fi
-          test -x /bin/zsh
       - name: Preflight (this branch must carry the scripts main's CI calls)
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
         shell: bash
@@ -245,6 +279,9 @@ jobs:
             exit 1
           fi
           echo "Shard slot $SLOT is retired; the suite runs in shards 1-$SHARD_COUNT."
+      - name: Install zsh (tests invoke /bin/zsh)
+        if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
+        run: *install_zsh
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         with:
@@ -263,15 +300,6 @@ jobs:
           # Refresh Git's index once so concurrent source checks don't
           # repeatedly hash files written in the same second as checkout.
           git status --porcelain >/dev/null
-      - name: Install zsh (the night driver, its installer, and the emitted G2-a chain are zsh; tests invoke /bin/zsh)
-        if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
-        run: |
-          # Tests require /bin/zsh: /usr/bin/zsh without that symlink is insufficient.
-          if [ ! -x /bin/zsh ]; then
-            sudo apt-get update -q
-            sudo apt-get install -y -q zsh
-          fi
-          test -x /bin/zsh
       - name: Preflight (this branch must carry the scripts main's CI calls)
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         shell: bash
