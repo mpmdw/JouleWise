@@ -52,6 +52,42 @@ class Examples(unittest.TestCase):
         self.assertEqual(both.peak_span, (2, 3))
         self.assertEqual(both.edge_j[1], (0, 0, F(1, 2), F(1, 2), 1))
 
+    def test_separated_peaks_preserve_the_intervening_energy(self):
+        # The second counter has no readings between its equal endpoints.
+        # Removing both peaks must leave the original increments in the gap.
+        for readings, expected, variance in (
+            ((0, 2, 2, 3, 5), (2, 0, 1, 2), F(11, 16)),
+            ((0, 4, 5, 5, 9, 11), (4, 1, 0, 4, 2), F(64, 25)),
+        ):
+            with self.subTest(readings=readings):
+                n = len(expected)
+                idle = stream("B", 0, 0, width=n * SECOND)
+                result = solve(stream("A", *readings), idle, n=n)
+                self.assertEqual(result.window_means_w, expected)
+                self.assertEqual(result.minimum_variance_w2, variance)
+                self.assertEqual(result.minimum_peak_mean_w, max(expected))
+                self.assertEqual(result.edge_j, (readings, (0,) * (n + 1)))
+
+    def test_a_flat_run_can_extend_to_the_last_edge(self):
+        # Lowering the final reading on its own would run counter A backward.
+        with self.subTest(side="prefix"):
+            a = stream("A", 0, (0, 1), width=2 * SECOND)
+            b = stream("B", 0, 0, 2)
+            prefix = solve(a, b)
+            self.assertEqual(prefix.edge_j[0], (0, 1, 1))
+            self.assertEqual(prefix.window_means_w, (1, 2))
+            self.assertEqual(prefix.minimum_variance_w2, F(1, 4))
+            self.assertEqual(prefix.minimum_peak_mean_w, 2)
+
+        with self.subTest(side="suffix"):
+            a = stream("A", 0, 0, (2, 5), (2, 5))
+            b = stream("B", 0, 0, 0, 3)
+            suffix = solve(a, b, n=3)
+            self.assertEqual(suffix.edge_j[0], (0, 0, 2, 2))
+            self.assertEqual(suffix.window_means_w, (0, 2, 3))
+            self.assertEqual(suffix.minimum_variance_w2, F(14, 9))
+            self.assertEqual(suffix.minimum_peak_mean_w, 3)
+
     def test_first_flat_uses_full_allowance(self):
         a = stream("A", 5, 7, 8, 12, 13)
         for width, flat in ((F(799, 100), False), (8, True), (80, True)):

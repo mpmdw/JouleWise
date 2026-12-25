@@ -28,7 +28,7 @@ class CounterSeries:
 
     def __init__(self, readings: Iterable[CounterLimits], *, clock: str):
         if type(clock) is not str or not clock.strip():
-            raise ValueError("clock must identify the common time base")
+            raise ValueError("clock must name the shared time base")
         rows = tuple(readings)
         _observations(rows)
         object.__setattr__(self, "readings", rows)

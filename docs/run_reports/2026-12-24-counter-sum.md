@@ -134,10 +134,27 @@ removed a redundant check on the next edge. The other control
 still passes. All original 42 selected changes still fail.
 These counts only describe the specified edits.
 
+On `ed9b73840`, Opus identified two more cases the tests could miss.
+Astra reproduced them by changing the sign of an energy adjustment
+for each limit separately and by ending a scan of a flat run one edge
+early. The original solver passed all examples. The revised tests
+catch each of the three changes on both Python versions.
+
+- Pin an idle meter at the endpoints. Separate peaks in another meter
+  must leave all intervening increments intact, including a zero.
+- A constant suffix may reach the final edge. The two-window example
+  requires 1 W then 2 W. Lowering the first meter's last reading alone
+  would violate monotonicity.
+
+Hosted shard 5 failed on that revision. Local replay of its third
+worker found a diagnostic using wording retired under D-165.
+The new error for an empty clock label names the shared time base.
+The argument checks and the repository wording test are unchanged.
+
 ## Local verification
 
-Python 3.13 and 3.14 each passed 297 focused tests, including the
-38 new tests. The new tests also passed under optimization. The
+Python 3.13 and 3.14 each passed 299 focused tests, including the
+40 new tests. The new tests also passed under optimization. The
 examples in both guides ran. Five shard partition checks passed on
 each version after adding the measured scheduling weight for the
 new test module. Python 3.14 still reports the existing warning about
@@ -150,6 +167,7 @@ python3 -B -m unittest tests.test_counter_sum tests.test_counter_floor \
   tests.test_power_variance tests.test_power_stages tests.test_power_bounds \
   tests.test_power_ranges tests.test_outer_bounds
 python3 -BO -m unittest tests.test_counter_sum
+python3 -B -m unittest tests.test_d165_rationale_census
 python3 -B -m unittest tests.test_shard_tests.ShardPartitionInvariantTests
 ~~~
 
