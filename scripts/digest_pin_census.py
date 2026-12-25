@@ -52,6 +52,7 @@ from collections import Counter
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -577,6 +578,24 @@ def json_variants(raw: bytes) -> dict[str, bytes]:
             "canonical_json_ascii": ascii_compact, "canonical_json_ascii_nl": ascii_compact + b"\n"}
 
 
+# The parser ends a line only at \n, \r\n or \r. str.splitlines also splits at
+# form feeds and Unicode separators, which would misplace a node's line number.
+_PARSER_LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r|\Z)")
+
+
+def _source_segment(parser_lines: list[str], node: ast.stmt) -> str:
+    """``ast.get_source_segment`` over lines split once per file, not once per node.
+
+    A node's column offsets count UTF-8 bytes, so the end lines are cut as bytes.
+    """
+
+    first, last = node.lineno - 1, node.end_lineno - 1
+    if first == last:
+        return parser_lines[first].encode()[node.col_offset:node.end_col_offset].decode()
+    return "".join([parser_lines[first].encode()[node.col_offset:].decode(), *parser_lines[first + 1:last],
+                    parser_lines[last].encode()[:node.end_col_offset].decode()])
+
+
 def python_definitions(text: str) -> Iterator[tuple[str, str, str]]:
     """Yield (qualified name, method, source) for each definition in a module."""
 
@@ -585,6 +604,7 @@ def python_definitions(text: str) -> Iterator[tuple[str, str, str]]:
     except SyntaxError:
         return
     lines = text.splitlines(keepends=True)
+    parser_lines = _PARSER_LINE.findall(text)
 
     def visit(node: ast.AST, prefix: str, module_level: bool) -> Iterator[tuple[str, str, str]]:
         for child in ast.iter_child_nodes(node):
@@ -592,15 +612,13 @@ def python_definitions(text: str) -> Iterator[tuple[str, str, str]]:
                 name = f"{prefix}{child.name}"
                 first = min([child.lineno, *(item.lineno for item in child.decorator_list)])
                 yield name, "py_def", "".join(lines[first - 1:child.end_lineno])
-                segment = ast.get_source_segment(text, child)
-                if segment is not None:
-                    yield name, "py_segment", segment
+                yield name, "py_segment", _source_segment(parser_lines, child)
                 yield from visit(child, f"{name}.", False)
             elif module_level and isinstance(child, (ast.Assign, ast.AnnAssign)):
                 targets = child.targets if isinstance(child, ast.Assign) else [child.target]
-                segment = ast.get_source_segment(text, child)
+                segment = _source_segment(parser_lines, child)
                 for target in targets:
-                    if isinstance(target, ast.Name) and segment is not None:
+                    if isinstance(target, ast.Name):
                         yield f"{prefix}{target.id}", "py_segment", segment
 
     yield from visit(tree, "", True)
@@ -617,6 +635,82 @@ def _read_at(root: Path, path: str, commit: str | None) -> bytes | None:
     out = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{path}"],
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     return out.stdout if out.returncode == 0 else None
+
+
+class CommittedFiles:
+    """Read many files at commits through one ``git cat-file --batch`` process.
+
+    Use it as a context manager around one batch of reads: the process starts
+    at the first read and is gone when the block ends. Nothing is kept between
+    reads. Only a complete blob is taken from it. Every other request (one the
+    line protocol cannot carry, a missing path, a directory, a failed process)
+    goes to ``_read_at``, whose ``git show`` decides, so batching changes no result.
+    """
+
+    _BLOB = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64}) blob ([0-9]+)\n")
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._process: subprocess.Popen[bytes] | None = None
+
+    def __enter__(self) -> CommittedFiles:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        process, self._process = self._process, None
+        if process is None:
+            return
+        # It only reads, so killing it is safe and bounds the wait even mid-answer.
+        process.kill()
+        try:
+            process.stdin.close()
+        except OSError:
+            pass  # unsent request bytes to a process that already exited
+        process.stdout.close()
+        process.wait()
+
+    def read(self, path: str, commit: str | None) -> bytes | None:
+        """The same answer as ``_read_at(root, path, commit)``."""
+
+        raw = None
+        request = f"{commit}:{path}"
+        # Git ends a request at a newline and drops a carriage return before it.
+        if commit is not None and not re.search(r"[\0\r\n]", request):
+            try:
+                raw = self._batched(request)
+            except BaseException:
+                self.close()  # an unfinished answer must never be read as the next one
+                raise
+        return _read_at(self.root, path, commit) if raw is None else raw
+
+    def _batched(self, request: str) -> bytes | None:
+        if self._process is None:
+            # Git may keep up to 96 MiB of unpacked objects for reuse. These reads
+            # rarely reuse one: 4 MiB costs no time and halves the process's peak.
+            self._process = subprocess.Popen(["git", "-C", str(self.root), "-c", "core.deltaBaseCacheLimit=4m",
+                                              "cat-file", "--batch"],
+                                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                             stderr=subprocess.DEVNULL)
+        process = self._process
+        try:
+            process.stdin.write(os.fsencode(request) + b"\n")
+            process.stdin.flush()
+        except OSError:
+            self.close()
+            return None
+        header = process.stdout.readline()
+        blob = self._BLOB.fullmatch(header)
+        if blob is not None:
+            raw = process.stdout.read(int(blob.group(1)))
+            if process.stdout.read(1) == b"\n":  # absent if the process died inside the blob
+                return raw
+        elif header.endswith(b" missing\n"):
+            return None  # a complete one-line answer: the process stays usable
+        self.close()
+        return None
 
 
 def files_at(root: Path, commit: str) -> list[str]:
@@ -644,36 +738,41 @@ def build_index(root: Path, files: Iterable[str], commit: str | None = None) -> 
     def add(digest: str, path: str, method: str) -> None:
         index.setdefault(digest, []).append(Target(path, method, commit))
 
-    for path in files:
-        raw = _read_at(root, path, commit)
-        if raw is None:
-            continue
-        if len(raw) <= _TRIVIAL_TARGET_BYTES:
-            continue
-        add(_sha(raw), path, "file")
-        add(_sha(b"blob %d\0" % len(raw) + raw), path, "git_blob")
-        if path.endswith(".json"):
-            try:
-                for method, encoded in json_variants(raw).items():
-                    add(_sha(encoded), path, method)
-            except (ValueError, UnicodeDecodeError):
-                pass
-        if path.endswith(".py") and path.startswith(("joulewise/", "scripts/")):
-            try:
-                text = raw.decode("utf-8")
-            except UnicodeDecodeError:
+    with CommittedFiles(root) as committed:
+        for path in files:
+            raw = committed.read(path, commit)
+            if raw is None:
                 continue
-            for name, method, source in python_definitions(text):
-                if len(source.strip()) > _TRIVIAL_TARGET_BYTES:
-                    add(_sha(source.encode("utf-8")), f"{path}::{name}", method)
+            if len(raw) <= _TRIVIAL_TARGET_BYTES:
+                continue
+            add(_sha(raw), path, "file")
+            add(_sha(b"blob %d\0" % len(raw) + raw), path, "git_blob")
+            if path.endswith(".json"):
+                try:
+                    for method, encoded in json_variants(raw).items():
+                        add(_sha(encoded), path, method)
+                except (ValueError, UnicodeDecodeError):
+                    pass
+            if path.endswith(".py") and path.startswith(("joulewise/", "scripts/")):
+                try:
+                    text = raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    continue
+                for name, method, source in python_definitions(text):
+                    if len(source.strip()) > _TRIVIAL_TARGET_BYTES:
+                        add(_sha(source.encode("utf-8")), f"{path}::{name}", method)
     return index
 
 
-def target_digest(root: Path, target: Target) -> str | None:
-    """Recompute a target's digest by its method; None when the target is gone."""
+def target_digest(root: Path, target: Target, committed: CommittedFiles | None = None) -> str | None:
+    """Recompute a target's digest by its method; None when the target is gone.
+
+    Pass one ``committed`` reader when checking many era targets.
+    """
 
     path, _, name = target.path.partition("::")
-    raw = _read_at(root, path, target.commit)
+    raw = (_read_at(root, path, target.commit) if committed is None
+           else committed.read(path, target.commit))
     if raw is None:
         return None
     if target.method == "file":

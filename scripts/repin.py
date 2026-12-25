@@ -212,6 +212,12 @@ def _carries(files: _Files, path: str, pointer: str, digest: str) -> bool:
 def registry_stale(root: Path = REPO_ROOT, registry: dict | None = None) -> tuple[list[StaleRow], list[str]]:
     """Return (stale Kind-P rows, warnings). Warnings never fail the check."""
 
+    with census.CommittedFiles(root) as committed:
+        return _registry_stale(root, registry, committed)
+
+
+def _registry_stale(root: Path, registry: dict | None,
+                    committed: census.CommittedFiles) -> tuple[list[StaleRow], list[str]]:
     registry = census.load_registry(root) if registry is None else registry
     targets = registry["targets"]
     files = _Files(root)
@@ -247,7 +253,7 @@ def registry_stale(root: Path = REPO_ROOT, registry: dict | None = None) -> tupl
                 continue
             target = census.parse_target_key(key)
             if key not in digests:
-                digests[key] = census.target_digest(root, target)
+                digests[key] = census.target_digest(root, target, committed)
             digest = digests[key]
             remedy = census.regenerator(family, path, root) or family
             if target.commit is not None:

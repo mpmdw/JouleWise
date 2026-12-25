@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import ast
 from contextlib import redirect_stdout
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts import digest_pin_census as census
 from tests.git_fixture import init_git_fixture
@@ -130,6 +133,171 @@ class ResolutionTests(unittest.TestCase):
         best = census._best_target(targets, "configs/campaigns/b/plan_tree.json")
         self.assertEqual(best.path, "configs/campaigns/b/x.json")
         self.assertIsNone(census._best_target([census.Target("tests/t.py", "file")], "tests/t.py"))
+
+
+class SourceSegmentTests(unittest.TestCase):
+    def segments(self, text: str) -> dict[str, str]:
+        return {name: source for name, method, source in census.python_definitions(text) if method == "py_segment"}
+
+    def test_segments_are_cut_at_parser_lines_and_utf8_columns(self) -> None:
+        text = ("@decorate\r\n"
+                "def f(x='\u00e9'):\r\n"
+                "    return '\u2028\x0c\U0001f600'\r\n"
+                "\x0c\n"
+                "\u00e9 = '\u00e9\u00e9'; B = [\n"
+                "    1,  # \x0b\x85\n"
+                "    '\u00fc']; C: int = 3\n"
+                "class K:\n"
+                "    \u00f1 = 1\n"
+                "    async def g(self): return '\u00e9'  # tail\n"
+                "LAST = '\u00e9'")
+        self.assertEqual(self.segments(text), {
+            "f": "def f(x='\u00e9'):\r\n    return '\u2028\x0c\U0001f600'",
+            "\u00e9": "\u00e9 = '\u00e9\u00e9'",
+            "B": "B = [\n    1,  # \x0b\x85\n    '\u00fc']",
+            "C": "C: int = 3",
+            "K": "class K:\n    \u00f1 = 1\n    async def g(self): return '\u00e9'",
+            "K.g": "async def g(self): return '\u00e9'",
+            "LAST": "LAST = '\u00e9'",
+        })
+
+    def test_every_statement_matches_the_standard_library(self) -> None:
+        body = "x = '\u00e9'; y = (1,{e}  2){e}\x0c{e}def f():{e}    z = '''\u2028{e}\x1c'''{e}    return z{e}"
+        for name, ending in {"lf": "\n", "crlf": "\r\n", "cr": "\r"}.items():
+            for tail in ("", "w = 1"):
+                text = body.format(e=ending) + tail
+                lines = census._PARSER_LINE.findall(text)
+                nodes = [node for node in ast.walk(ast.parse(text)) if isinstance(node, ast.stmt)]
+                self.assertGreaterEqual(len(nodes), 5)
+                for node in nodes:
+                    with self.subTest(ending=name, tail=tail, line=node.lineno):
+                        self.assertEqual(census._source_segment(lines, node), ast.get_source_segment(text, node))
+
+    def test_definition_lines_keep_their_recorded_splitlines_form(self) -> None:
+        # Issued py_def digests were cut with str.splitlines, which also splits at a form feed.
+        text = "A = 1\n\x0c\ndef f():\n    return 1\n"
+        found = {method: source for name, method, source in census.python_definitions(text) if name == "f"}
+        self.assertEqual(found, {"py_def": "\ndef f():\n", "py_segment": "def f():\n    return 1"})
+
+
+class CommittedFilesTests(unittest.TestCase):
+    """The batched reader answers exactly as one ``git show`` per file does."""
+
+    FILES = {
+        "plain.txt": b"plain\n",
+        "empty": b"",
+        "no newline": b"no final newline",
+        "framing.bin": b"\n" + b"a" * 40 + b" blob 3\nabc\nx missing\n\0\xff\r\n",
+        "large.bin": bytes(range(256)) * 2048,
+        "d/\u00e9 x.json": b"{}\n",
+        "d/x missing": b"named like an error\n",
+        "d/line\nbreak": b"newline in the name\n",
+        "d/return\r": b"carriage return in the name\n",
+        "d/return": b"the name without it\n",
+    }
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory(dir="/tmp")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        for path, raw in self.FILES.items():
+            target = self.root / path
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(raw)
+        (self.root / "link").symlink_to("plain.txt")
+        init_git_fixture(self.root, "-q")
+        self.git("add", ".")
+        self.git("commit", "-qm", "files")
+        self.commit = self.git("rev-parse", "HEAD").decode().strip()
+        self.started: list[str] = []
+        popen = subprocess.Popen
+
+        def counted(argv, *args, **kwargs):
+            self.started.append("cat-file" if "cat-file" in argv else argv[3])
+            self.process = popen(argv, *args, **kwargs)
+            return self.process
+
+        patcher = patch.object(subprocess, "Popen", counted)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def git(self, *argv: str) -> bytes:
+        return subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t",
+                               "-c", "commit.gpgsign=false", *argv], check=True, capture_output=True).stdout
+
+    def test_one_process_reads_every_framing(self) -> None:
+        paths = [path for path in self.FILES if not set(path) & set("\r\n")]
+        with census.CommittedFiles(self.root) as committed:
+            self.assertEqual(self.started, [])
+            for path in [*paths, *reversed(paths)]:
+                self.assertEqual(committed.read(path, self.commit), self.FILES[path], path)
+            self.assertEqual(committed.read("link", self.commit), b"plain.txt")
+        self.assertEqual(self.started, ["cat-file"])
+        self.assertIsNotNone(self.process.returncode)
+        self.assertTrue(self.process.stdin.closed and self.process.stdout.closed)
+
+    def test_every_other_request_gets_the_git_show_answer(self) -> None:
+        requests = [("d/line\nbreak", self.commit), ("d/return\r", self.commit), ("gone", self.commit),
+                    ("plain.txt/gone", self.commit), ("d", self.commit), ("plain.txt", self.commit[:12]),
+                    ("plain.txt", "HEAD"), ("plain.txt", "0" * 40), ("plain.txt", None), ("gone", None)]
+        expected = [census._read_at(self.root, *request) for request in requests]
+        self.assertEqual(expected[:4], [self.FILES["d/line\nbreak"], self.FILES["d/return\r"], None, None])
+        self.assertIsNotNone(expected[4])  # git show lists a directory
+        self.assertEqual(expected[5:], [b"plain\n", b"plain\n", None, b"plain\n", None])
+        with census.CommittedFiles(self.root) as committed:
+            for request, answer in zip(requests, expected):
+                self.assertEqual(committed.read(*request), answer, request)
+                self.assertEqual(committed.read("framing.bin", self.commit), self.FILES["framing.bin"], request)
+
+    def test_a_missing_path_keeps_the_process_and_a_dead_one_is_replaced(self) -> None:
+        with census.CommittedFiles(self.root) as committed:
+            self.assertIsNone(committed.read("gone", self.commit))
+            self.assertEqual(committed.read("plain.txt", self.commit), b"plain\n")
+            self.assertEqual(self.started, ["cat-file", "show"])
+            committed._process.kill()
+            committed._process.wait()
+            self.assertEqual(committed.read("plain.txt", self.commit), b"plain\n")
+            self.assertEqual(committed.read("empty", self.commit), b"")
+        self.assertEqual(self.started, ["cat-file", "show", "show", "cat-file"])
+
+    def test_a_truncated_object_is_never_returned(self) -> None:
+        identity = self.git("rev-parse", f"{self.commit}:large.bin").decode().strip()
+        stored = self.root / ".git/objects" / identity[:2] / identity[2:]
+        os.chmod(stored, 0o644)
+        stored.write_bytes(stored.read_bytes()[:200])
+        with census.CommittedFiles(self.root) as committed:
+            self.assertIsNone(committed.read("large.bin", self.commit))
+            self.assertEqual(committed.read("plain.txt", self.commit), b"plain\n")
+
+    def test_an_interrupted_read_leaves_no_process_or_partial_answer(self) -> None:
+        with census.CommittedFiles(self.root) as committed:
+            committed.read("plain.txt", self.commit)
+            with patch.object(committed, "_BLOB") as header:
+                header.fullmatch.side_effect = KeyboardInterrupt
+                with self.assertRaises(KeyboardInterrupt):
+                    committed.read("large.bin", self.commit)
+            self.assertIsNotNone(self.process.returncode)
+            self.assertEqual(committed.read("empty", self.commit), b"")
+        with self.assertRaises(RuntimeError), census.CommittedFiles(self.root) as committed:
+            committed.read("plain.txt", self.commit)
+            raise RuntimeError
+        self.assertIsNotNone(self.process.returncode)
+
+    def test_an_index_at_a_commit_uses_one_process_and_ignores_later_edits(self) -> None:
+        paths = census.files_at(self.root, self.commit)
+        before = census.build_index(self.root, paths, self.commit)
+        (self.root / "plain.txt").write_bytes(b"edited\n")
+        self.started.clear()
+        self.assertEqual(census.build_index(self.root, ["plain.txt", "large.bin", "no newline"], self.commit),
+                         {digest: targets for digest, targets in before.items()
+                          if targets[0].path in {"plain.txt", "large.bin", "no newline"}})
+        self.assertEqual(self.started, ["cat-file"])
+        target = census.Target("plain.txt", "file", self.commit)
+        with census.CommittedFiles(self.root) as committed:
+            self.assertEqual(census.target_digest(self.root, target, committed), sha(b"plain\n"))
+            self.assertEqual(census.target_digest(self.root, census.Target("plain.txt", "file"), committed),
+                             sha(b"edited\n"))
+            self.assertIsNone(census.target_digest(self.root, census.Target("gone", "file", self.commit), committed))
 
 
 class ClassificationTests(unittest.TestCase):
@@ -310,6 +478,8 @@ class CommittedRegistryTests(unittest.TestCase):
 
     def test_every_scoped_block5_literal_resolves_at_its_own_declared_commit(self) -> None:
         rows = rows_by_path(self.registry)
+        committed = census.CommittedFiles(ROOT)
+        self.addCleanup(committed.close)
         for path in (Block5EraScopeTests.REGISTRATION,
                      "configs/campaigns/v5_claim_25g83/sealed_inventory.json"):
             raw = (ROOT / path).read_bytes()
@@ -327,7 +497,7 @@ class CommittedRegistryTests(unittest.TestCase):
                     # Source files outside the measurement core retain their
                     # existing Kind-B classification; their era still resolves.
                     self.assertIn(family, census.FAMILIES)
-                    self.assertEqual(census.target_digest(ROOT, target), literal.value)
+                    self.assertEqual(census.target_digest(ROOT, target, committed), literal.value)
 
     def test_l2_ruled_registrations_table_is_a_named_followup(self) -> None:
         self.assertIn({"path": "joulewise/night_gate.py", "symbol": "RULED_REGISTRATIONS", "lane": "L2",

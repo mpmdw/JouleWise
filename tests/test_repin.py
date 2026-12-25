@@ -448,17 +448,43 @@ class Block5EraRecordTests(unittest.TestCase):
         self.assertIn("no longer carries the target's digest at its recorded commit", out)
 
     def test_historical_target_bytes_are_actually_rechecked(self) -> None:
-        read_at = census._read_at
+        # Tamper with the committed object itself, so the check must fail however it
+        # reads history. The working copy and the registry keep their true bytes.
+        root, passed = self.tree.root, (0, "PASS 1 pin families current\n")
+        self.assertEqual(self.tree.check(), passed)
+        tampered = self.tree.path("tampered")
+        tampered.write_bytes(self.tree.path("joulewise/bundle.py").read_bytes() + b"# tampered historical byte\n")
+        original = _git(root, "rev-parse", f"{self.current}:joulewise/bundle.py")
+        _git(root, "replace", original, _git(root, "hash-object", "-w", str(tampered)))
+        stale, warnings = repin.registry_stale(root)
+        self.assertEqual(warnings, [])
+        self.assertEqual([(row.path, row.pointer, row.target, row.reason, row.expected) for row in stale], [
+            (self.INVENTORY, "/files/joulewise~1bundle.py", f"file@{self.current}:joulewise/bundle.py",
+             "no longer carries the target's digest at its recorded commit", sha(tampered.read_bytes()))])
+        self.assertEqual(self.tree.check()[0], 1)
+        # Nothing read during the failing check may outlive it.
+        _git(root, "replace", "-d", original)
+        self.assertEqual(self.tree.check(), passed)
 
-        def corrupt(root, path, commit):
-            raw = read_at(root, path, commit)
-            return raw + b"# tampered historical byte\n" if (
-                path == "joulewise/bundle.py" and commit == self.current) else raw
+    def test_one_reader_serves_a_check_and_ends_with_it(self) -> None:
+        started: list[tuple[list[str], subprocess.Popen]] = []
+        popen = subprocess.Popen
 
-        with patch.object(census, "_read_at", side_effect=corrupt):
-            code, out = self.tree.check()
-        self.assertEqual(code, 1)
-        self.assertIn(f"file@{self.current}:joulewise/bundle.py", out)
+        def record(argv, *args, **kwargs):
+            started.append((argv, popen(argv, *args, **kwargs)))
+            return started[-1][1]
+
+        def readers() -> list[subprocess.Popen]:
+            self.assertFalse([argv for argv, _ in started if "show" in argv])
+            return [process for argv, process in started if "cat-file" in argv]
+
+        with patch.object(subprocess, "Popen", record):
+            self.assertEqual(self.tree.check()[0], 0)
+            self.assertEqual(len(readers()), 1)  # both eras, three distinct targets
+            self.assertIsNotNone(readers()[0].returncode)
+            with patch.object(census, "regenerator", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+                repin.registry_stale(self.tree.root)
+            self.assertIsNotNone(readers()[-1].returncode)
 
     def test_moving_one_of_the_two_declared_commits_fails(self) -> None:
         self.tree.edit(self.REGISTRATION, f"first seal's H_claim, `{self.first}`",
