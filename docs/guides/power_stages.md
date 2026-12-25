@@ -91,3 +91,76 @@ mean**, energy and variance for the total, visits and pooled configurations.
 It cannot recover faster fluctuations, certify service, estimate a causal
 effect or infer a physical calibration. See the [scale comparison](power_variance.md)
 for timing and covariance limits.
+
+## What if the next shift has a different request mix?
+
+Suppose a short request gets one second and a long one gets four. You
+record two shorts and one long with each allocation. Both recordings
+give the same mean and variance. On the next shift one short for each
+long would favor keeping the work together. Four shorts for each long
+would favor splitting it. The change in ranking comes entirely from the
+request mix.
+
+Use one visit for **one assigned service slot**, including the idle time
+until the deadline. Here the labels are request classes. Make a separate
+report for each allocation, covering the same equipment. The example
+uses invented one-second means of the **sum** of all loads, and reuses
+`second` and `load` from above.
+
+```python
+from joulewise.power_stages import summarize_power_mix
+
+schedule = [PowerStage("short", second), PowerStage("long", 5 * second),
+            PowerStage("short", 6 * second)]
+recorded = {"together": [30, 10, 10, 10, 10, 30],
+            "split": [10, 30, 30, 10, 10, 10]}
+for label, means in recorded.items():
+    trace = summarize_power_stages(
+        load(means), start_ns=0, window_ns=second, stages=schedule,
+    )
+    for count in (2, 1, 4):
+        mix = summarize_power_mix(trace.visits, requests={"short": count, "long": 1})
+        print(label, count, mix.mean_slot_s, mix.energy_per_slot_j, mix.mean_w,
+              mix.within_slot_w2, mix.between_slots_w2, mix.variance_w2)
+```
+
+| Shorts per long | Allocation | Mean slot (s) | J per slot | Mean W | Within slots W² | Between slots W² | Variance W² |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | together | 2 | 100/3 | 50/3 | 0 | 800/9 | 800/9 |
+| 2 | split | 2 | 100/3 | 50/3 | 200/3 | 200/9 | 800/9 |
+| 1 | together | 5/2 | 35 | 14 | 0 | 64 | 64 |
+| 1 | split | 5/2 | 45 | 18 | 80 | 16 | 96 |
+| 4 | together | 8/5 | 32 | 20 | 0 | 100 | 100 |
+| 4 | split | 8/5 | 24 | 15 | 50 | 25 | 75 |
+
+**One short per long gives the long slot four fifths of the time.**
+Weighting both slots equally in watts would give 20 W together and
+15 W split, reversing the correct 14 W and 18 W. The opposite mistake
+is to ignore the differences between slot means. At four shorts per
+long, comparing only the within-slot column would favor keeping the
+work together even though its total variance is larger.
+
+For a label with weight `r` and `n` recorded visits, each visit
+represents `r / n` requests, even when the durations differ. Energy
+and duration average over those requests. The power mean, average
+within-slot variance and variance of slot means weight each visit
+by its request share times its duration. The last two variance terms
+add to the population variance over equal windows. The between-slot
+term includes differences across repeats and across labels.
+
+Use unmodified `VisitSummary` objects from the stage reports. All
+visits must share one averaging width. The weights must name every
+label exactly once, be finite and nonnegative, and give at least one
+label a positive weight. Explicit zero weights still require valid
+visits. Use counts, `Decimal` or `Fraction` for exact ratios. A binary
+float retains its exact stored value.
+
+Match the equipment, clock conventions, output quality requirements and
+deadlines by class. Check mean slot duration across allocations. Each
+recording can have its own time origin. Keep late and failed requests
+in the denominator. Report their outcomes and account separately for
+work after deadlines. A visit does not identify the devices it covered,
+show that its idle tail is complete or prove that two visits represent
+different observations. Reweighting assumes a slot is unchanged by its
+neighbors. It cannot predict queueing, batching, heat carried into the
+next request or fluctuations over longer windows.
