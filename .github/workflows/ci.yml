@@ -19,7 +19,7 @@ jobs:
   # in that tier (tests/test_ci_docs_only.py checks), and fences always runs.
   quick:
     needs: changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
@@ -147,7 +147,7 @@ jobs:
 
   test:
     needs: [changes]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     # RL-127: a shard has 60 minutes (the default is 360). The per-test limit
     # is shard_tests.py's watchdog: it prints TEST TIMEOUT <test id>, dumps
     # every thread's stack and fails the shard, so an overrun names its test.
@@ -289,11 +289,11 @@ jobs:
 
   calibration-exits-exclusive:
     needs: [changes]
-    # Exclusive by design: this module already runs sequentially internally;
-    # colocating it with an ordinary shard only adds scheduler starvation.
+    # Hosted runs use up to four witness workers. Keep ordinary shards off
+    # this runner to protect the time limits of the synthetic writers.
     # The module watchdog ceiling is 10 minutes per child and this hosted job
     # retains the consult-dictated 30-minute absolute ceiling.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
     strategy:
       matrix:
@@ -337,7 +337,7 @@ jobs:
     # verify_split_declaration below still fails closed if the declared
     # heavy test id disappears. The 120-minute ceiling stays as headroom.
     # See docs/process_traces/2026-08-23-speed/.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 120
     env:
       # Same per-test limit as the test job (1200 s; RL-127's figure is 900 s).

@@ -16,6 +16,8 @@ from unittest import mock
 
 from joulewise import whole_window as ww
 from tests.b5_analysis import fixtures as s0
+# Load the runner before any replay test patches its catalog loader.
+from tests import test_run_campaign as rc_tests
 
 ROOT = s0.ROOT
 _CACHE = {}
@@ -215,11 +217,10 @@ class Case:
         # admission failed. Real algorithms consume these synthetic bytes.
         self.mutate_metadata(bundle_id, lambda value: value["environment_admission"].update(
             critical_environment_passed=False, decision="flagged"))
-        from tests import test_run_campaign as tr
         from scripts import run_campaign as rc
         extension = ww.IdleAdmissionExtension.from_mapping(
             ww._registered_policy(self.row["campaign_policy"]["sha256"])["idle_admission_extension"], profile="production")
-        cpu = ww.evaluate_cpu_idle_admission(tr._clean_idle_records(300), extension.cpu_criteria, gpu_admitted=False)
+        cpu = ww.evaluate_cpu_idle_admission(rc_tests._clean_idle_records(300), extension.cpu_criteria, gpu_admitted=False)
         core = self.row["idle_admission_core"]
         next(item for item in core["members"] if item["bundle_id"] == bundle_id)["cpu_admission"] = cpu
         codes = set(cpu["conditions"]) | {"environment_admission_failed"}
@@ -258,7 +259,6 @@ def adapter_projection(case, *, metadata_edits=None):
     CPU/environment/adapter algorithms and validator execute; telemetry reads
     are the synthetic mock adapter's observations, as in fixtures.py.
     """
-    from tests import test_run_campaign as rc_tests
     from tests import test_harvest_b5_window as hb
     real_window = ww.BundleReader.measured_window
     real_environment = ww.current_environment_refusals
