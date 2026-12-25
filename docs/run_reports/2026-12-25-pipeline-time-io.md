@@ -20,7 +20,7 @@ data were used.
   `state_only_commits(repo, shas, runner=default_runner, batch_size=1000)`.
 - `state_only_commits` deduplicates inputs while preserving first-seen
   key order, batches full 40-hex SHAs with
-  `git -C <repo> diff-tree --stdin --always --format=tformat:%x00%H --name-only -r -m --first-parent`,
+  `git -C <repo> diff-tree --stdin --always --encoding=UTF-8 --format=tformat:%x00%H --name-only -r -m --first-parent`,
   and accumulates paths across repeated headers emitted for multi-parent
   merges (`-m`).
 - Singletons, non-40-hex revisions and IDs that also name local paths
@@ -43,8 +43,7 @@ data were used.
   runner could raise an internal `TypeError` only on the batched path.
   Git could also reject a command-line revision that names a local
   file even though its stdin parser succeeds. Both have regression tests.
-- Trimmed the CI test file from 790 lines to 348 lines of focused
-  regression coverage (root, empty, state/non-state/mixed, rename, merge,
+- Replaced the original 790-line draft with focused regression coverage (root, empty, state/non-state/mixed, rename, merge,
   odd-path, missing, uppercase/duplicate ordering, incomplete/non-git
   fallback, bad stdout/stderr and weird-runner fallbacks, and end-to-end
   `gather` + `report.build` byte parity and process counts).
@@ -178,3 +177,12 @@ The ranges were 8.482–14.890 s and 61.5–129.7 ms. Each comparison
 matched the 1,694 bytes of output, ordered classifications and summary.
 Git invocations fell from 562 to three on every repetition. These
 figures measure local processing with fixed responses from the forge.
+
+## Follow-up on output encoding
+
+The formatted batch header inherited Git's log encoding, unlike the old
+single-commit call. The Air reproduced decoding failures for UTF-16 and
+UTF-32, while both single-commit results were correct. Batch headers now
+request UTF-8 explicitly. One test sets UTF-16 on a real disposable
+repository. Another returns a nonzero status with no error text and
+plausible but wrong paths. The reader must discard that batch.

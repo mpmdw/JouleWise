@@ -177,6 +177,18 @@ class StateOnlyCommitsTests(unittest.TestCase):
         self.assertEqual(list(got_mixed.keys()), mixed_revs)
         self.assertEqual(got_mixed, exp_mixed)
 
+    def test_batch_classification_ignores_git_log_encoding(self):
+        def encoded(argv, timeout=60, input_text=None):
+            return alarms.default_runner(
+                ["git", "-c", "i18n.logOutputEncoding=UTF-16", *argv[1:]],
+                timeout=timeout, input_text=input_text,
+            )
+
+        shas = [self.c_state, self.c_code]
+        expected = {s: sources.state_only_commit(self.repo, s, encoded) for s in shas}
+        self.assertEqual(expected, {self.c_state: True, self.c_code: False})
+        self.assertEqual(sources.state_only_commits(self.repo, shas, encoded), expected)
+
     def test_incomplete_repo_and_non_git_fallbacks(self):
         with tempfile.TemporaryDirectory() as tmp:
             broken = Path(tmp) / "missing-parent"
@@ -228,8 +240,8 @@ class StateOnlyCommitsTests(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "internal runner bug"):
             sources.state_only_commits(Path("."), [s1, s2], runner=buggy_runner)
 
-        # Bad batch stdout, unexpected SHA, or non-empty stderr on rc=0 each fall back per-SHA.
         for bad_reply in (
+            (1, f"\x00{s1}\n\napp.py\n\x00{s2}\n\nRUN_STATE.md\n", ""),
             (0, "RUN_STATE.md\n", ""),
             (0, f"\x00{bogus}\n\nRUN_STATE.md\n", ""),
             (0, f"\x00{s1}\n\nRUN_STATE.md\n\x00{s2}\n\napp.py\n", "error: object problem\n"),

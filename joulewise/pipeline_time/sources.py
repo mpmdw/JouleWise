@@ -296,8 +296,8 @@ def state_only_commits(repo: Path | str, shas: Iterable[str], runner=default_run
     if len(unique) <= 1 or batch_size < 2:
         return {sha: state_only_commit(repo, sha, runner) for sha in unique}
 
-    argv = ["git", "-C", str(repo), "diff-tree", "--stdin", "--always", "--format=tformat:%x00%H",
-            "--name-only", "-r", "-m", "--first-parent"]
+    argv = ["git", "-C", str(repo), "diff-tree", "--stdin", "--always", "--encoding=UTF-8",
+            "--format=tformat:%x00%H", "--name-only", "-r", "-m", "--first-parent"]
     try:
         inspect.signature(runner).bind(argv, timeout=120, input_text="")
     except (TypeError, ValueError):
