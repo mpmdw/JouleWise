@@ -184,6 +184,49 @@ class RunnerTests(unittest.TestCase):
         self.assertRegex(output.getvalue().splitlines()[-1],
                          r"^QUICK SUMMARY tier=quick modules=2 excluded=1 failures=1 .* result=FAIL$")
 
+    def test_quick_parts_match_unsplit_invocations_and_propagate_failures(self):
+        # Capture the actual command stream, including mandatory serial work.
+        def exercise(args, fail=None):
+            calls = []
+
+            def run(name, command, rerun):
+                calls.append(name)
+                return quick.Result(name, int(name == fail), 0.1, "", rerun)
+
+            def submit(fn, *args):
+                future = Future()
+                future.set_result(fn(*args))
+                return future
+
+            with (mock.patch.object(quick, "run_command", side_effect=run),
+                  mock.patch.object(quick, "ProcessPoolExecutor") as pool,
+                  contextlib.redirect_stdout(io.StringIO())):
+                pool.return_value.__enter__.return_value.submit.side_effect = submit
+                status = quick.main(args)
+            self.assertEqual(status, int(fail is not None))
+            return calls
+
+        whole = exercise([])
+        self.assertEqual(whole[:2], ["gen_state", quick.DOCS_MODULE])
+        combined = []
+        for index in range(1, 4):
+            args = ["--part", str(index), "3"]
+            calls = exercise(args)
+            self.assertTrue(calls)
+            self.assertEqual(calls, exercise(args, fail=calls[-1]))
+            combined.extend(calls)
+        self.assertCountEqual(combined, whole)
+        self.assertEqual(len(combined), len(set(combined)))
+
+    def test_invalid_quick_part_fails_before_launch(self):
+        for args in (["--part", "0", "3"], ["--part", "4", "3"],
+                     ["--part", "1", "0"], ["--part", "1", "3", "--module", quick.DOCS_MODULE],
+                     ["--part", "1", "3", "--tier", "touched", "--since", "HEAD"]):
+            with (self.subTest(args=args), mock.patch.object(quick, "run_command") as run,
+                  contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit)):
+                quick.main(args)
+            run.assert_not_called()
+
     def test_module_command_calls_shard_runner_without_reimplementing_loader(self):
         module, command, rerun = quick.module_job("tests.test_example")
         self.assertEqual(command[:2], [sys.executable, "-c"])
