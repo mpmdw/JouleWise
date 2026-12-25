@@ -74,4 +74,10 @@ command and its tests. Large items still print in full unless `--head` is used.
 Actual token use by past sessions was not measured.
 
 Eight tests were added to `tests/test_run_state_items.py`, which is already in
-the quick tier. The PR records the integrated checks and hosted suite.
+the quick tier. Refreshing the old 0.025 s scheduling hint to 7.643 s initially
+dropped this module from the quick tier. The existing state-only workflow
+test caught it. The scheduler now keeps the three timed state readers
+regardless of duration, alongside the existing docs fence. An exclusive,
+split or untimed module still cannot enter quick through this rule. The
+new selection test exercises all three exclusions. The selected module set
+on this checkout stays the same. The PR records integrated checks.

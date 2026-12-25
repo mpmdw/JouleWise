@@ -29,6 +29,8 @@ else:
 
 ROOT = shard_tests.ROOT
 DOCS_MODULE = "tests.test_docs_freshness"
+# State-only changes rely on these live readers even when a timing hint grows.
+STATE_READERS = frozenset({"tests.test_gen_state", "tests.test_gen_current", "tests.test_run_state_items"})
 # A211 / TEST-CANONICAL-PATH-DEPENDENCY-01: these modules reach the canonical
 # checkout. Keep them out of all seat runs, including touched and replays,
 # until that lane removes their hardcoded interpreter/corpus dependencies.
@@ -84,7 +86,7 @@ def select_modules(modules, timings, exclusive, splits, *, max_seconds=5.0,
     """Return selected/excluded reason maps; unknown weights never mean cheap.
 
     Unknown modules are ALL included in touched, even without a textual match.
-    The docs fence is mandatory regardless of its measured weight.
+    The docs fence and timed, non-exclusive, unsplit live state readers ignore the time limit.
     """
     selected, excluded = {}, {}
     for module in sorted(modules):
@@ -102,6 +104,9 @@ def select_modules(modules, timings, exclusive, splits, *, max_seconds=5.0,
             reasons.append("split")
         if module == DOCS_MODULE:
             selected[module] = "docs fence"
+        elif (module in STATE_READERS and module in timings
+              and module not in exclusive and module not in splits):
+            selected[module] = "live state reader"
         elif tier == "touched" and (module in touched or module not in timings):
             selected[module] = "; ".join(
                 (["touched path"] if module in touched else []) + reasons
