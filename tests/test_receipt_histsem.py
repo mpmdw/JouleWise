@@ -371,6 +371,19 @@ class ReceiptHistoricalSemanticsTests(unittest.TestCase):
         )
         self.assertNotEqual(Path(freeze["pack_identity"]["pack_root"]), REPRESENTATIVE_PACK)
 
+    def test_floor_specs_match_the_digests_in_their_packs(self) -> None:
+        """The pinset holds each pack's bytes; the pack names its floor spec by digest."""
+
+        plans = sorted(ROOT.glob("configs/campaigns/d117_floor_qwen25_*/plan_tree.json"))
+        self.assertEqual(len(plans), 6)
+        for plan in plans:
+            spec = json.loads(plan.read_bytes())["downstream_contract"]["extraction_spec"]
+            with self.subTest(spec=spec["path"]):
+                self.assertEqual(
+                    hashlib.sha256((ROOT / spec["path"]).read_bytes()).hexdigest(),
+                    spec["sha256"],
+                )
+
     def test_required_refusal_granularity(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
