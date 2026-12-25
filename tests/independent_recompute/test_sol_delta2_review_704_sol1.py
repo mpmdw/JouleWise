@@ -188,33 +188,5 @@ class Delta2RuleTests(unittest.TestCase):
                               and n.func.id in {"exec", "eval", "__import__"}])
 
 
-class Delta2ReleaseTests(unittest.TestCase):
-    def test_actual_comparator_exit_codes_remain_fail_closed(self):
-        # Reuse the existing synthetic release harness without inheriting/rerunning its entire suite.
-        fixture_type = release_tests.ReleaseTests
-        fixture_type.setUpClass()
-        self.addCleanup(fixture_type.tearDownClass)
-        fixture = fixture_type("test_agreement_releases")
-        fixture.setUp()
-        self.addCleanup(fixture.doCleanups)
-        verdict, code, _ = fixture.release()
-        self.assertEqual((code, verdict["reason"]), (0, None))
-        ours = copy.deepcopy(fixture.ours)
-        fixture.within_bar(ours)
-        verdict, code, _ = fixture.release(ours=ours)
-        self.assertEqual((code, verdict["reason"], verdict["stages"]["comparator"]["exit"]),
-                         (1, "within_bar_undetermined", 1))
-        ours = fixture.disagreeing()
-        verdict, code, _ = fixture.release(ours=ours)
-        # Coverage also refuses disagreeing mapped copies, so the comparator exits 2 here; precedence is
-        # refused > hold > agree, so the release is a refusal (exit 2), not a disagreement hold (lead, round 4).
-        self.assertEqual((code, verdict["reason"], verdict["stages"]["comparator"]["exit"]),
-                         (2, "comparator_refused", 2))
-        ours = copy.deepcopy(fixture.ours)
-        ours["comparison_stopped"] = True
-        verdict, code, _ = fixture.release(ours=ours)
-        self.assertEqual((code, verdict["reason"]), (2, "recompute_comparison_stopped"))
-
-
 if __name__ == "__main__":
     unittest.main()

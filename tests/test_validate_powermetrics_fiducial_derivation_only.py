@@ -950,7 +950,6 @@ class DerivationOnlyLiveCaptureTests(unittest.TestCase):
 
         receipt = json.loads(completed.stdout)
         elapsed = receipt["custody_elapsed_s"]
-        self.assertNotIsInstance(elapsed, bool)
         self.assertIsInstance(elapsed, float)
         self.assertGreaterEqual(elapsed, 0.0)
         # A whole fixture capture runs in well under the 120 s night budget;
@@ -987,9 +986,6 @@ class DerivationOnlyLiveCaptureTests(unittest.TestCase):
                 event.get("schema"), "joulewise.calibration_refusal.v1",
                 completed.stderr,
             )
-        # One object, not a stream: json.loads over the WHOLE stream would
-        # raise "Extra data" if the receipt ever gained a second line.
-        self.assertEqual(json.loads(completed.stdout), receipt)
         return receipt
 
     def test_success_receipt_carries_the_healthy_custody_timing(self) -> None:

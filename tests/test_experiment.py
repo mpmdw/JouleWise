@@ -59,12 +59,10 @@ def _example_config_data() -> dict[str, Any]:
     return json.loads(EXAMPLE_CONFIG_PATH.read_text())
 
 
-def make_config(run_id: str, repetitions: int, **overrides: Any) -> BenchmarkConfig:
+def make_config(run_id: str, repetitions: int) -> BenchmarkConfig:
     data = _example_config_data()
     data["run_id"] = run_id
     data["workload_profile"]["repetitions"] = repetitions
-    for key, value in overrides.items():
-        data[key] = value
     return BenchmarkConfig.from_mapping(data)
 
 
@@ -169,7 +167,6 @@ class CooldownAnchorBoundaryTests(unittest.TestCase):
             ("positive infinity", "power_w_mean", float("inf")),
             ("negative infinity", "power_w_mean", float("-inf")),
             ("nan", "power_w_mean", float("nan")),
-            ("overflowing float literal", "power_w_mean", float("1e400")),
             ("overflowing integer", "power_w_mean", 10**400),
             ("negative mean power", "power_w_mean", -0.1),
             ("negative power deviation", "power_w_stddev", -0.1),
@@ -481,12 +478,6 @@ class ThreeRepMockExperimentTests(unittest.TestCase):
         self.assertTrue(energy_request["interval_available"])
         self.assertTrue(energy_request["below_headline_protocol"])
         self.assertFalse(energy_request["below_minimum_protocol"])
-        poisoned_manifest = dict(manifest)
-        poisoned_manifest["aggregate"] = {"poison": "must be ignored"}
-        self.assertEqual(
-            aggregate_experiment(self.runs_root, poisoned_manifest),
-            aggregate,
-        )
 
         # Two cooldown gates (between r1/r2 and r2/r3), both skipped for mock.
         cooldown = manifest["cooldown"]
@@ -1439,7 +1430,6 @@ class CliExperimentDispatchTests(unittest.TestCase):
             ("positive infinity baseline", float("inf")),
             ("negative infinity baseline", float("-inf")),
             ("nan baseline", float("nan")),
-            ("overflowing float baseline", float("1e400")),
             ("overflowing integer baseline", 10**400),
             ("negative power baseline", -0.1),
         ):

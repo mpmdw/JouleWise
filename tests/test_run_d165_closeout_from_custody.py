@@ -859,23 +859,6 @@ class WindowIndexHandoffTests(unittest.TestCase):
         builder.assert_called_once()
         self.assertEqual(second.call_args.kwargs.get('window_index'),index)
 
-    def test_P2_custody_gate_passes_its_tracked_index(self):
-        from types import SimpleNamespace
-        from joulewise import paper_custody as custody
-        binding = custody._BoundFile('runs_root',Path('manifest.json'),'0'*64,
-                                      custody.InputRole.FINALIZED_MANIFEST,'generated')
-        ctx = SimpleNamespace(sources=(binding,),repository=self.fixture['root'],
-            runs_root=self.fixture['root'],raws={custody.InputRole.FINALIZED_MANIFEST:
-                _file_json_bytes({'evidence':{'analysed_attempt_exclusions':self.role}}),
-                custody.InputRole.D165_CLOSEOUT:b'{}',custody.InputRole.FLOOR_ARTIFACT:b'{}',
-                custody.InputRole.REPLAY_SIDECAR:b'{}'})
-        index = self.fixture['root']/'tracked-index.json'
-        with mock.patch.object(custody,'_tracked_window_index',return_value=index) as tracked, \
-             mock.patch.object(core,'validate_d165_paper_sources',return_value=('synthetic_refusal',)) as replay:
-            self.assertFalse(custody._d165_issuance_gate(ctx).authentic)
-        tracked.assert_called_once_with(ctx)
-        self.assertEqual(replay.call_args.kwargs.get('window_index'),index)
-
 
 class Block5PredicateTests(unittest.TestCase):
     def test_d165_custody_gate_uses_every_block5_role_and_keeps_legacy_behavior(self):

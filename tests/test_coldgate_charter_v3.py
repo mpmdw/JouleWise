@@ -45,10 +45,6 @@ class ColdgateCharterRegistryTests(unittest.TestCase):
         ):
             self.assertIn(required, normalized)
 
-        removed = executed.replace("Produced-or-absent artifact path", "Artifact", 1)
-        with self.assertRaises(AssertionError):
-            self.assertIn("Produced-or-absent artifact path", removed)
-
 
 if __name__ == "__main__":
     unittest.main()

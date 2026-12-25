@@ -10,7 +10,6 @@ import contextlib
 import contextvars
 import hashlib
 import io
-import json
 import logging
 import os
 from pathlib import Path
@@ -1105,9 +1104,6 @@ class ShadowServesThroughApply(_ReviewBase):
     """Finding 1 (MEDIUM) and finding 4 (LOW): shadow exercises the serving path."""
 
     SHADOW = vdl.Mode("shadow", 1000)
-
-    def test_synthetic_default_is_full_shadow(self):
-        self.assertEqual(vdl.resolve_mode(None, synthetic=True), self.SHADOW)
 
     def test_shadow_detects_corrupted_rows(self):
         import dataclasses

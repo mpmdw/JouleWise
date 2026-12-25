@@ -47,10 +47,6 @@ class QuirkyFakeTokenizer:
     unk_token_id = 3
     special_token_ids = {0, 1, 2, 3}
     empty_decode_ids = {3901, 3902, 3903}
-    tokenizer_manifest = (
-        ("fake-tokenizer.json", "a" * 64),
-        ("fake-merges.txt", "b" * 64),
-    )
 
     def __init__(self) -> None:
         self.encode_inputs: list[tuple[str, bool]] = []

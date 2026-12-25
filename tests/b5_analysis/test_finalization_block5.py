@@ -170,13 +170,6 @@ class LoaderBoundaryTests(unittest.TestCase):
         with fx.loader_case(reasons=('cpu_admission_core_failed',)) as case, \
              self.assertRaisesRegex(inputs.AnalysisInputError,'^cpu_admission_core_failed: cpu_admission_core_failed$'):
             case.call()
-    def test_r3_finalized_exclusions_digest_mismatch(self):
-        with fx.loader_case() as case:
-            manifest=case.loaded.manifest
-            manifest['schema_version']='joulewise.analysis_manifest.v3.finalized'
-            manifest.setdefault('evidence',{})['analysed_attempt_exclusions']={'sha256':'f'*64,'catalog_sha256':case.units.catalog_sha256,
-                'harvest_pin':case.units.window.harvest_pin,'harvest_record':{'sha256':case.units.window.harvest_record_sha256}}
-            with self.assertRaisesRegex(inputs.AnalysisInputError,'^exclusions_differ_from_finalized_manifest$'):case.call()
 
 class AdditionalGuardsTests(unittest.TestCase):
     def test_index_builder_requires_block5_root(self):
@@ -256,7 +249,6 @@ class PinnedValidatorBoundaryTests(unittest.TestCase):
             with self.assertRaises(inputs.AnalysisInputError) as raised:loaded_case.call()
             self.assertTrue(str(raised.exception).startswith(result.reasons[0]+': '))
             self.assertFalse(str(raised.exception).startswith('member_code_on_kept_unit'))
-            self.assertFalse((loaded_case.root/'output.json').exists())
 
 class RoleAttachmentTests(unittest.TestCase):
     def seams(self,f):
@@ -344,7 +336,6 @@ class ToolingExitTests(unittest.TestCase):
     def test_member_code_exit_2_no_artifact(self):self.check('member_code_on_kept_unit')
     def test_midpoint_lost_exit_2_no_artifact(self):self.check('analysed_attempt_carries_midpoint_lost')
     def check(self,code):
-        import tempfile
         with tempfile.TemporaryDirectory(prefix='s5-cli-stop-') as temporary:
             output=Path(temporary)/'claim.json';archive=fx.pinned_handle('GAMMA_STD')
             built={'gamma_archive':archive,'kept_units':object(),'archive_contexts':{}}

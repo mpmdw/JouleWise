@@ -308,15 +308,6 @@ class AxiBurstReduceTests(unittest.TestCase):
                 source_identity=("mock:second" if second_source else "mock:target"),
             )
         all_events = globals_ + request_zero + request_one
-        all_events.sort(
-            key=lambda row: (
-                row["timestamp_s"],
-                0 if row["event_type"] == "sampling_started" else 2 if row["event_type"] in {"sampling_stopped", "run_finalized"} else 1,
-                row["metadata"].get("request_event_ordinal", -1),
-                row["metadata"].get("request_ordinal", -1),
-                row["event_type"],
-            )
-        )
         # At the shared final timestamp, sampling_stopped precedes run_finalized.
         all_events.sort(
             key=lambda row: (

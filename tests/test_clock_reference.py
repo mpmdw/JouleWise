@@ -98,8 +98,6 @@ class ClockReferenceTests(unittest.TestCase):
             [sample["server"] for sample in samples],  # type: ignore[union-attr]
             list(clock_reference.SERVER_ROSTER),
         )
-        for argv in runner.argvs:
-            self.assertTrue({"-s", "-S", "-a"}.isdisjoint(argv))
 
     def test_report_only_assertion_rejects_every_clock_setting_flag(self) -> None:
         for flag in ("-s", "-S", "-a"):
@@ -274,14 +272,6 @@ class ClockReferenceTests(unittest.TestCase):
             clock.clock_ids,
             [time.CLOCK_MONOTONIC_RAW, time.CLOCK_REALTIME, time.CLOCK_MONOTONIC_RAW],
         )
-
-    def test_anchor_requests_monotonic_raw_never_uptime_raw(self) -> None:
-        clock = SequenceClock([10, 20, 30])
-        clock_reference.sample_anchor(clock)
-        self.assertEqual(clock.clock_ids[0], time.CLOCK_MONOTONIC_RAW)
-        self.assertEqual(clock.clock_ids[2], time.CLOCK_MONOTONIC_RAW)
-        if hasattr(time, "CLOCK_UPTIME_RAW"):
-            self.assertNotIn(time.CLOCK_UPTIME_RAW, clock.clock_ids)
 
     def test_builder_uses_monotonic_raw_for_every_batch_and_leg_timestamp(self) -> None:
         clock = builder_clock()

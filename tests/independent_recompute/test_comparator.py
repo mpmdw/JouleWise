@@ -47,11 +47,6 @@ CONDITIONS = {DECODE: ("sw-decode-a-qwen3-1p7b", "sw-decode-b-qwen3-8b"),
               PREFILL: ("sw-prefill-p2048-a-qwen3-1p7b", "sw-prefill-p2048-b-qwen3-8b")}
 
 
-def extraction_cell_id(model, kind):
-    """The registered spelling (extraction_spec.json): d117-df-ph-...-absolute, d117-df-cmp-abba-ph-..."""
-    return f"d117-df-ph-decode-{model}-absolute" if kind == "absolute" else f"d117-df-cmp-abba-ph-decode-{model}"
-
-
 # The registered block ids of each contrast (analysis_manifest_v3 contrasts[*].block_ids): the fixture keeps blocks
 # 2-10 and leaves block 1 out, so each contrast's kept n is 9.
 BLOCKS = {DECODE: tuple(f"d117-decode-contrast-b{i:02d}" for i in range(1, 11)),

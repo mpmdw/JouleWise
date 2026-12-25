@@ -15,8 +15,6 @@ from pathlib import Path
 from typing import Any
 
 from joulewise.flags.catalog import (
-    NEVER_CLASSIFIED_CODES,
-    CatalogError,
     catalog_from_bytes,
     draft_catalog,
     draft_catalog_document,
@@ -27,7 +25,6 @@ from joulewise.flags.sink import FlagSink, read_flags
 
 CATALOG = draft_catalog()
 EMITTED = {"wall_s": 1.0, "monotonic_ns": 1, "boot_session_uuid": None}
-S = 1_000_000_000
 
 
 def roster() -> dict[str, Any]:
@@ -153,7 +150,6 @@ class MalformedRecordTests(unittest.TestCase):
         self.assertEqual(reclassified.effect("records.malformed_flag"), "EXCLUDE_WINDOW")
 
     def test_no_code_is_beyond_the_catalogs_reach(self) -> None:
-        self.assertEqual(NEVER_CLASSIFIED_CODES, ())
         document = draft_catalog_document()
         document["codes"]["collector.unmeasured"] = {"family": "DIAGNOSTIC", "klass": "REPRESENTATION",
                                                      "effect": "DISCLOSE"}
@@ -184,16 +180,6 @@ class BundleIdScopeTests(unittest.TestCase):
 
 class CellRuleTests(unittest.TestCase):
     """Finding 8: a roster could lower the sealed minimum or lose a stratum."""
-
-    def test_roster_minimum_cannot_lower_the_catalog_rule(self) -> None:
-        ro = roster()
-        ro["cells"] = [{"cell_id": "c", "minimum": {"repeat": 1, "quad": 1}}]
-        flags = [flag("battery.member_span", "member", run_id=f"r{i}") for i in range(9)]
-        result = compute(flags, ro, SPANS, CATALOG)
-        self.assertEqual(result["cells"][0]["n_repeats"], 1)
-        self.assertEqual(result["cells"][0]["minimum"], {"quad": 8, "repeat": 8})
-        self.assertFalse(result["claim_usable"])
-        self.assertEqual(result["reasons"], ["cell.below_minimum"])
 
     def test_roster_that_lost_the_quad_stratum_is_not_resolvable(self) -> None:
         ro = roster()

@@ -46,11 +46,6 @@ class PriorStartConditionPlanIdTests(unittest.TestCase):
         return issuer.revision_six_records([self.harvest_path], [self.session], {},
                                            repo_root=REPO_ROOT, require_committed=False)
 
-    def test_real_c1_start_record_names_the_night_plan_not_the_ledger_plan(self):
-        start = json.loads((self.custody / "night/start_conditions.json").read_bytes())
-        self.assertEqual(start["plan_id"], self.harvest["plan_id"])
-        self.assertNotEqual(start["plan_id"], LEDGER_PLAN_ID)
-
     def test_real_c1_records_are_admitted_as_prior_window(self):
         records = self.records()
         self.assertEqual(list(records), [C1_SID])

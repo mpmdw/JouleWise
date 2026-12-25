@@ -70,9 +70,6 @@ def old_key_set(c, custody, ours):
 
 class StepTwoUniverseTests(GateCase):
     """G7 on run_phase_energy_j."""
-    def code(self):
-        code, err, out = self.exit_code(CODED)
-        return code, err, out
 
     def test_role_table_from_the_sealed_plan_trees(self):
         registry = cmp.load_registry()
@@ -96,7 +93,7 @@ class StepTwoUniverseTests(GateCase):
                       {row.get("cell_id") for row in self.files[DISCLOSURE]["floors"]})
         with_neg8(self)
         with_references(self)
-        code, err, out = self.code()
+        code, err, out = self.exit_code(CODED)
         self.assertEqual((code, err), (0, ""))
         excluded = {(row["pack"], row["run_id"]): row for row in out["excluded_members"]}
         self.assertEqual(len(excluded), 3 * 19)
@@ -109,7 +106,7 @@ class StepTwoUniverseTests(GateCase):
         self.assertEqual(keys, {"alpha/run-a/" + phase for phase in ("prefill", "decode", "request")})
         # Counterfactual: 1134bbf58's key set (the union of the outputs) fails the same sound window.
         with mock.patch.object(cmp, "compare_runs", old_key_set):
-            code, _, out = self.code()
+            code, _, out = self.exit_code(CODED)
         self.assertEqual(code, 1)
         self.assertEqual(out["counts"]["run_phase_energy_j"]["fail"], 3 * 3 * 18)
 
@@ -117,18 +114,18 @@ class StepTwoUniverseTests(GateCase):
         self.ours["members"]["ALPHA"]["run-a"]["role"] = "science"
         self.ours["members"]["ALPHA"]["neg8-refcorpus-r01"] = {"role": "reference", "selected": True,
                                                                "E_j": {"prefill": 1.0, "decode": 1.0, "request": 1.0}}
-        code, err, out = self.code()
+        code, err, out = self.exit_code(CODED)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out["excluded_members"], [{"family": "run_phase_energy_j", "pack": "alpha",
                                                     "run_id": "neg8-refcorpus-r01", "role": "corpus", "selected": True,
                                                     "reason": "compared_in:corpus_counts"}])
         with mock.patch.object(cmp, "compare_runs", old_key_set):
-            self.assertEqual(self.code()[0], 1)
+            self.assertEqual(self.exit_code(CODED)[0], 1)
 
     def test_opus_g7_2_science_run_both_sides_omit_disagrees(self):
         self.files.pop("rereduced/alpha/run-a.rereduced.json")
         self.ours["members"]["ALPHA"]["run-a"]["selected"] = False
-        code, _, out = self.code()
+        code, _, out = self.exit_code(CODED)
         self.assertEqual(code, 1)
         self.assertEqual(self.fails(out), {"run_phase_energy_j": 3, "routing_id": 1})
         route = next(r for r in out["comparisons"] if r["key"] == "run/alpha/run-a")
@@ -136,7 +133,7 @@ class StepTwoUniverseTests(GateCase):
         # Counterfactual: a universe taken from the outputs (no kept-units runs) compares the run nowhere.
         with mock.patch.object(cmp, "step_2_universe", lambda custody: ({}, {p: {"exclusions_sha256": "e" * 64, "pack": p}
                                                                               for p in cmp.PACKS})):
-            code, _, out = self.code()
+            code, _, out = self.exit_code(CODED)
         self.assertEqual(code, 0)
         self.assertEqual(out["counts"]["run_phase_energy_j"], {"pass": 0, "fail": 0})
 
@@ -148,7 +145,7 @@ class StepTwoUniverseTests(GateCase):
                     self.files.pop("rereduced/alpha/run-a.rereduced.json")
                 else:
                     self.ours["members"]["ALPHA"]["run-a"]["selected"] = False
-                code, _, out = self.code()
+                code, _, out = self.exit_code(CODED)
                 self.assertEqual(code, 1)
                 # The run's routing_id row; its energies too where L9's are absent (the recompute's
                 # unselected member detail still carries its values, which then agree).
@@ -160,7 +157,7 @@ class StepTwoUniverseTests(GateCase):
     def test_run_both_sides_hold_outside_the_universe_disagrees(self):
         # L9 re-reduced it and the recompute selected it, but L9's step-2 selection does not keep it.
         self.files[ALPHA_KEPT] = test_comparator.kept_units_record("alpha", [])
-        code, _, out = self.code()
+        code, _, out = self.exit_code(CODED)
         self.assertEqual(code, 1)
         route = next(r for r in out["comparisons"] if r["key"] == "run/alpha/run-a")
         self.assertEqual((route["l9"], route["verdict"]), (None, "DISAGREE"))
@@ -168,7 +165,6 @@ class StepTwoUniverseTests(GateCase):
     def test_kept_reference_member_refuses(self):
         self.files[ALPHA_KEPT] = test_comparator.kept_units_record("alpha", ["run-a", "neg8-refcorpus-r01"])
         self.refused("kept_units_member_not_science:alpha")
-        self.files[ALPHA_KEPT] = test_comparator.kept_units_record("alpha", ["run-a", "gamma-interior-reference-decode-midpoint"])
         self.files[f"kept-units/{SHA}-gamma.json"] = test_comparator.kept_units_record(
             "gamma", ["gamma-interior-reference-decode-midpoint"])
         self.files[ALPHA_KEPT] = test_comparator.kept_units_record("alpha", ["run-a"])
@@ -180,7 +176,7 @@ class StepTwoUniverseTests(GateCase):
             with self.subTest(label):
                 self.setUp()
                 edit()
-                code, _, out = self.code()
+                code, _, out = self.exit_code(CODED)
                 self.assertEqual(code, 1)
                 self.assertIn("routing_id", self.fails(out))
                 row = next(r for r in out["comparisons"] if r["key"] == "run/alpha/kept_units/exclusions_sha256")
@@ -192,7 +188,7 @@ class StepTwoUniverseTests(GateCase):
             "phase_energy_j": {"prefill": 1.0, "decode": 1.0}, "gross_energy_j": 1.0}
         self.ours["members"]["ALPHA"]["neg8-refcorpus-r01"] = {"selected": True,
                                                                "E_j": {"prefill": 1.0, "decode": 1.0, "request": 1.0}}
-        code, _, out = self.code()
+        code, _, out = self.exit_code(CODED)
         self.assertEqual(code, 1)
         self.assertEqual(self.fails(out), {"routing_id": 1})
         route = next(r for r in out["comparisons"] if r["key"] == "run/alpha/neg8-refcorpus-r01")
@@ -204,7 +200,7 @@ class StepTwoUniverseTests(GateCase):
             with self.subTest(rid):
                 self.setUp()
                 self.ours["members"]["ALPHA"][rid] = {"selected": True, "E_j": {"prefill": 1.0, "decode": 1.0, "request": 1.0}}
-                code, _, out = self.code()
+                code, _, out = self.exit_code(CODED)
                 self.assertEqual(code, 1)
                 self.assertEqual(self.fails(out), {"routing_id": 1, "run_phase_energy_j": 3})
 
@@ -216,7 +212,7 @@ class StepTwoUniverseTests(GateCase):
                 self.setUp()
                 with_references(self, ("alpha",))
                 with_neg8(self, ("alpha",), start=start, deciding=deciding)
-                code, err, out = self.code()
+                code, err, out = self.exit_code(CODED)
                 self.assertEqual((code, err), (2, "refused=step11_unmapped_fill\n"))
                 self.assertEqual(self.fails(out), {"count": 1})
                 self.assertIn((f"disclosure:window_lines/alpha/{path}", "row_disagrees"), self.unbound(out))
@@ -227,7 +223,7 @@ class StepTwoUniverseTests(GateCase):
         with_neg8(self, ("alpha",))
         self.files[DISCLOSURE]["window_lines"]["alpha"] = [
             row for row in self.files[DISCLOSURE]["window_lines"]["alpha"] if row["line"] != "corpus_counts"]
-        code, _, out = self.code()
+        code, _, out = self.exit_code(CODED)
         self.assertEqual(code, 1)
         row = next(r for r in out["comparisons"] if r["key"] == "disclosure/window_lines/alpha/corpus_counts")
         self.assertEqual((row["l9"], row["verdict"]), (None, "DISAGREE"))

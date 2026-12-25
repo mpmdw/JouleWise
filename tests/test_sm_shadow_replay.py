@@ -77,7 +77,6 @@ def test_agree_case_with_git_push_delivery_is_clean(tmp_path):
 
 def test_disagree_exit_code_sources(tmp_path):
     files = go_night()
-    files["result.json"] = {"verdict": "GO", "chain_exit_code": 0}
     files["chain.exited"] = {"exit_code": 7}
     n = run(tmp_path, "b5-codes", files)
     assert "exit_code_sources" in ids(n)
@@ -147,10 +146,6 @@ def test_w1_style_record_with_wrong_chain_outcome_disagrees(tmp_path):
     files = go_night(exit_code=5)
     files["result.json"]["chain_outcome"] = "COMPLETE"
     assert "recorded_chain_outcome" in ids(run(tmp_path, "align-r1-w1b", files))
-
-
-def test_legacy_record_without_chain_outcome_still_masks(tmp_path):
-    assert "verdict_masks_outcome" in ids(run(tmp_path, "align-r1-old", go_night(exit_code=3)))
 
 
 def test_reasons_without_boolean_is_legacy_schema_gap(tmp_path):

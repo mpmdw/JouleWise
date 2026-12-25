@@ -458,7 +458,7 @@ class AuditFixTests(unittest.TestCase):
         return archive, rid, machine, old_stream, primary_stream, path, sample
 
     def test_adversarial_clock_fit_jitter_agrees_with_parser_within_coded_bar(self):
-        archive, rid, machine, old_stream, primary_stream, path, sample = self.adversarial_fit_window()
+        archive, rid, machine, _, primary_stream, path, _ = self.adversarial_fit_window()
         own_stream = r.MeterStream(path, r.Reader("synthetic", []))
         self.assertLessEqual(max(abs(a - b) for a, b in zip(own_stream.times, primary_stream.host_ns)), 1)
         _, out, _ = run_cli({"ALPHA": archive}, self.root / "fit-agreement.json")
@@ -468,12 +468,6 @@ class AuditFixTests(unittest.TestCase):
         self.assertTrue(own["recorded_comparison"]["matches"], own["recorded_comparison"])
         self.assertEqual(own["meter"]["n"], machine["meter"]["n"])
         self.assertLessEqual(abs(difference), agreement_bar(machine["meter"]["energy_J"]))
-        print("synthetic_fit_agreement=" + json.dumps({
-            "energy_difference_J": difference,
-            "agreement_bar_J": agreement_bar(machine["meter"]["energy_J"]),
-            "old_sample_time_difference_ns": old_stream.times[sample] - primary_stream.host_ns[sample],
-            "sample_time_difference_ns": own_stream.times[sample] - primary_stream.host_ns[sample]},
-            sort_keys=True))
 
     def test_counterfactual_old_clock_fit_bins_fail_the_coded_bar(self):
         archive, rid, machine, *_ = self.adversarial_fit_window()

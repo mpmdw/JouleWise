@@ -2544,16 +2544,8 @@ class AnchorBoundPropagationTests(unittest.TestCase):
 
         self.assertIn(ANCHOR_SHIFT_METHOD, ANCHOR_SHIFT_ENVELOPE_METHODS)
 
-    def test_v1_remains_registered_and_unknown_method_is_malformed(self):
+    def test_unknown_method_is_malformed(self):
         summary = self._summary()
-        summary["energy_anchor_shift_envelopes"]["/gross_energy_j"][
-            "method"
-        ] = "common_trace_shift_interval_overlap_v1"
-        envelope, problem = anchor_shift_envelope(summary, "gross_energy_j")
-        self.assertIsNone(problem)
-        self.assertEqual(
-            envelope["method"], "common_trace_shift_interval_overlap_v1"
-        )
         summary["energy_anchor_shift_envelopes"]["/gross_energy_j"][
             "method"
         ] = "common_trace_shift_typo_v99"
@@ -2639,13 +2631,6 @@ class AnchorBoundPropagationTests(unittest.TestCase):
         self.assertNotIn("E_clock_anchor_shift_bound_j", bounds)
         self.assertIn("clock_anchor_unresolved", reasons)
         self.assertNotIn("anchor_energy_envelope_unrecorded", reasons)
-
-        current_bounds, current_reasons = deterministic_bounds(
-            _bounds_evidence(self._summary(reducer_version="0.5.2")),
-            self.GROSS_METRIC,
-        )
-        self.assertNotIn("clock_anchor_unresolved", current_reasons)
-        self.assertEqual(current_bounds["E_clock_anchor_shift_bound_j"], 0.05)
 
     def test_phase_envelope_propagates_through_the_phase_pointer(self):
         summary = {

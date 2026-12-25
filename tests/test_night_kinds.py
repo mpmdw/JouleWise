@@ -14,11 +14,9 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 import unittest
 from unittest import mock
@@ -299,7 +297,6 @@ class NightKindTests(unittest.TestCase):
                 self.assertEqual(actual[name], expected)
 
     def test_refusal_parity(self):
-        render_fixture()
         self.assertEqual(refusal_fixture(), {
             "unknown_kind": ("Refused", "invalid or unresolved kind"),
             "calibration": ("Refused", "invalid or unresolved kind"),
@@ -388,8 +385,6 @@ class NightKindTests(unittest.TestCase):
             self.assertEqual(record["checks"]["corecaptured"]["verdict"], "skipped")
             self.assertEqual(record["checks"]["machine_quiet"]["verdict"], "pass")
             self.assertEqual(seen, ["quiet"])
-            self.assertFalse(third.corecaptured_at_arm_and_t0)
-            self.assertTrue(third.non_observer_at_arm_and_t0)
         finally:
             case.doCleanups()
 

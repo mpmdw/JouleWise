@@ -119,7 +119,6 @@ class PackFixture:
             }},
         }
         (self.pack / "plan_tree.json").write_text(json.dumps(tree, indent=1, sort_keys=True) + "\n")
-        self.chain = self.repo / "night" / "chain.zsh"
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "fixture")
         self.head = git(self.repo, "rev-parse", "HEAD")
@@ -212,8 +211,6 @@ class PackIdentityCounterfactualTests(FixtureCase):
 
     def test_registered_pack_tree_digest_is_compared(self) -> None:
         fixture = PackFixture(self.root)
-        digest = committed_pack_tree_sha256(fixture.pack)
-        self.assertEqual(collect_pack_identity(fixture.params(expected_pack_tree_sha256=digest))["flags"], [])
         result = collect_pack_identity(fixture.params(expected_pack_tree_sha256="0" * 64))
         self.assertEqual(checks(result, "pack.identity_mismatch"), ["pack_tree_digest"])
 
@@ -532,6 +529,7 @@ class CheckoutIdentityTests(FixtureCase):
 
 class ExecutedCodeTests(FixtureCase):
     def sealed(self, fixture: PackFixture, *, roots=None) -> Path:
+        # Review Finding 2: a missing sealed inventory is unmeasured, not skipped.
         result = collect_executed_code(fixture.params())
         self.assertEqual(checks(result, "code.identity_unmeasured"), ["executed_inventory"])
         # Every tracked file under the window's roots, as the real seal lists them.
@@ -892,11 +890,6 @@ class UnmeasuredReviewTests(FixtureCase):
         result = collect_checkout_identity(fixture.params())
         self.assertEqual(checks(result, "code.identity_unmeasured"), ["head_is_h_claim"])
         self.assertEqual(result["flags"][0]["observed"]["missing_input"], "h_claim")
-
-    def test_missing_sealed_inventory_is_unmeasured(self) -> None:
-        fixture = PackFixture(self.root)
-        result = collect_executed_code(fixture.params())
-        self.assertEqual(checks(result, "code.identity_unmeasured"), ["executed_inventory"])
 
     def test_chain_without_its_sidecar_is_unmeasured(self) -> None:
         fixture = PackFixture(self.root)

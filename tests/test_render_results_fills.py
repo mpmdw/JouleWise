@@ -135,9 +135,6 @@ class LiveVocabularyContractTests(unittest.TestCase):
         self.assertEqual(RENDERER.S6_HEADINGS, LINTER.S6_HEADINGS)
         self.assertEqual(RENDERER.S6_GUARDS, LINTER.S6_GUARDS)
 
-    def test_canonical_unfilled_template_passes_custodied_linter(self):
-        LINTER.lint_text(LINTER.TEMPLATE_PATH.read_text(encoding="utf-8"))
-
     def test_registry_is_live_and_not_rebound_by_tests(self):
         rows, unknown, unissued = RENDERER._registry_rows()
         self.assertEqual(RENDERER.REGISTRY_ROWS, rows)

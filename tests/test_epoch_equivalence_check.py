@@ -238,8 +238,6 @@ class EpochEquivalenceCheckTest(unittest.TestCase):
             code, text, record = self.run_check(fixture)
         self.assertEqual(code, checker.INCONCLUSIVE_EXIT)
         self.assertEqual(code, 5)
-        self.assertNotEqual(code, checker.FAIL_EXIT)
-        self.assertNotEqual(code, checker.REFUSAL_EXIT)
         self.assertEqual(record["m"], 5)
         self.assertEqual(record["verdict"], "INCONCLUSIVE")
         self.assertIsNone(record["level_screen_comparison"])

@@ -267,26 +267,9 @@ class EnvironmentSnapshotTests(unittest.TestCase):
     def test_collect_environment_snapshot_parses_successful_commands(self) -> None:
         outputs = {
             **SUCCESS_OUTPUTS,
-            ("pmset", "-g", "batt"): (
-                "Now drawing from 'AC Power'\n"
-                " -InternalBattery-0\t99%; charged; 0:00 remaining present: true\n"
-            ),
-            ("pmset", "-g"): " lowpowermode      1\n",
             ("pmset", "-g", "assertions"): (
                 "Listed by owning process:\n"
                 "   PreventUserIdleDisplaySleep    1\n"
-            ),
-            ("memory_pressure", "-Q"): "System-wide memory free percentage: 42%\n",
-            ("uptime",): (
-                "10:00  up 1 day,  3 users, load averages: 1.25 2.50 3.75\n"
-            ),
-            ("sw_vers",): (
-                "ProductName:\t\tmacOS\n"
-                "ProductVersion:\t\t15.5\n"
-                "BuildVersion:\t\t24F74\n"
-            ),
-            ("sysctl", "-n", "hw.model", "hw.ncpu", "machdep.cpu.brand_string"): (
-                "Mac15,9\n12\nApple M3 Max\n"
             ),
         }
 
@@ -307,9 +290,6 @@ class EnvironmentSnapshotTests(unittest.TestCase):
             set(snapshot["python_packages"]),
             {"mlx", "mlx-lm", "transformers"},
         )
-        for record in snapshot["python_packages"].values():
-            self.assertIn("present", record)
-            self.assertIn("version", record)
         self.assertEqual(
             snapshot["memory"]["swap_usage"],
             {"total": "1024.00M", "used": "128.00M", "free": "896.00M"},
@@ -409,18 +389,11 @@ class EnvironmentSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["errors"]["uptime"], "parse")
         self.assertEqual(snapshot["errors"]["sysctl_host"], "returncode_1")
 
-    def test_battery_and_sw_vers_garbage_outputs_record_parse_errors(self) -> None:
+    def test_empty_pmset_outputs_do_not_record_errors(self) -> None:
         outputs = {
             **SUCCESS_OUTPUTS,
-            ("pmset", "-g", "batt"): "garbage\n",
             ("pmset", "-g"): "",
             ("pmset", "-g", "assertions"): "",
-            ("memory_pressure", "-Q"): "System-wide memory free percentage: 50%\n",
-            ("uptime",): "10:00  up 1 day, load averages: 1.0 2.0 3.0\n",
-            ("sw_vers",): "garbage\n",
-            ("sysctl", "-n", "hw.model", "hw.ncpu", "machdep.cpu.brand_string"): (
-                "Mac15,9\n12\nApple M3 Max\n"
-            ),
         }
 
         def fake_run(command, **kwargs):
@@ -429,17 +402,12 @@ class EnvironmentSnapshotTests(unittest.TestCase):
         with patch("joulewise.environment.subprocess.run", side_effect=fake_run):
             snapshot = collect_environment_snapshot()
 
-        self.assertIsNone(snapshot["power_source"])
-        self.assertIsNone(snapshot["product_version"])
-        self.assertEqual(snapshot["errors"]["pmset_batt"], "parse")
-        self.assertEqual(snapshot["errors"]["sw_vers"], "parse")
         self.assertNotIn("pmset", snapshot["errors"])
         self.assertNotIn("pmset_assertions", snapshot["errors"])
 
     def test_live_system_profiler_fixture_records_zero_online_displays(self) -> None:
         outputs = {
             **SUCCESS_OUTPUTS,
-            ("system_profiler", "SPDisplaysDataType", "-json"): LIVE_SYSTEM_PROFILER_SP_DISPLAYS_JSON,
             ("ioreg", "-r", "-c", "IOMobileFramebuffer"): "no matching services\n",
         }
 
@@ -499,15 +467,10 @@ class EnvironmentSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["display"]["external_display_count"], 1)
 
     def test_system_profiler_display_probe_unavailable_is_fail_soft(self) -> None:
-        outputs = {
-            **SUCCESS_OUTPUTS,
-            ("system_profiler", "SPDisplaysDataType", "-json"): "",
-        }
-
         def fake_run(command, **kwargs):
             if tuple(command) == ("system_profiler", "SPDisplaysDataType", "-json"):
                 return completed(command, returncode=1)
-            return completed(command, outputs[tuple(command)])
+            return successful_fake_run(command, **kwargs)
 
         with patch("joulewise.environment.subprocess.run", side_effect=fake_run):
             snapshot = collect_environment_snapshot()

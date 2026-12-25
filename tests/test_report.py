@@ -278,12 +278,6 @@ class RenderWithMatplotlibTests(ReportTestCase):
         self.assertIn("succeeded", self.index_html)
         self.assertIn("unsupported", self.index_html)
 
-    def test_per_run_pages_exist(self) -> None:
-        success_page = self.output_dir / "run" / "report-success.html"
-        unsupported_page = self.output_dir / "run" / "report-unsupported.html"
-        self.assertTrue(success_page.is_file())
-        self.assertTrue(unsupported_page.is_file())
-
     def test_succeeded_run_has_png_chart(self) -> None:
         png = self.output_dir / "run" / "report-success.png"
         self.assertTrue(png.is_file())

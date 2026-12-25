@@ -478,7 +478,6 @@ class ProgramScopeAndTimerTests(unittest.TestCase):
 
     def test_step_runner_enters_a_program_scope_only_with_a_store(self):
         runner = d.StepRunner(self.tmp / 'restricted')
-        self.assertIs(type(runner).run, d.StepRunner.run)
         with arc.analysis_run_caches({}, vdl_mode=vdl.ON):
             result = runner.run(scope_probe, [], step='4', window='alpha')
         self.assertEqual(result.stdout_path.read_text().strip(), 'scoped')

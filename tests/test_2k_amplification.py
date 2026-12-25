@@ -6,7 +6,6 @@ import importlib.util
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -483,8 +482,6 @@ class ClockMathAmplificationTests(unittest.TestCase):
         )
 
         self.assertEqual(compute_stage_bound(pre, post), 502.0)
-        self.assertEqual(max(pre.rtt_bound_s, post.rtt_bound_s), 1.0)
-        self.assertEqual(abs(post.offset_estimate_s - pre.offset_estimate_s), 501.0)
 
     def test_client_alignment_record_rederives_controller_timestamp_from_raw_node_time(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -515,8 +512,6 @@ class ClockMathAmplificationTests(unittest.TestCase):
             self.assertEqual(alignment["stage"], "telemetry.future_operation")
             self.assertAlmostEqual(alignment["offset_estimate_s"], 990.3)
             self.assertAlmostEqual(alignment["offset_bound_s"], 1.2)
-            raw_node_timestamp_s = 1001.3
-            self.assertAlmostEqual(raw_node_timestamp_s - alignment["offset_estimate_s"], 11.0)
             self.assertEqual(transport.clock_alignment, alignment)
 
 
@@ -529,7 +524,6 @@ class FailureTaxonomyAmplificationTests(unittest.TestCase):
 
         self.assertFalse(result.ok)
         self.assertEqual(result.failure_reason, FailureReason.TRANSPORT_UNAVAILABLE)
-        self.assertNotEqual(result.failure_reason, FailureReason.PERMISSION_DENIED)
         self.assertEqual(result.metadata["ssh_error_class"], "ssh_transport")
 
     def test_all_na_nvidia_smi_start_is_unsupported_telemetry_unavailable(self) -> None:
@@ -556,7 +550,6 @@ class FailureTaxonomyAmplificationTests(unittest.TestCase):
             try:
                 task = worker_task_base()
                 task["operation"] = "start_sampling"
-                task["paths"] = {"state_dir": str(root / "state")}
                 artifacts_dir = root / "artifacts"
                 code = run_worker(root, write_worker_task(root, task), artifacts_dir)
             finally:

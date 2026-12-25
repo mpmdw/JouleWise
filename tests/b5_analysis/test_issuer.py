@@ -399,7 +399,6 @@ class IndexedCompositionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from tests.b5_analysis.test_floor_kept_units import indexed_fixture
-        from tests.b5_analysis import fixtures_s2 as s2
         cls.indexed=indexed_fixture()
         cls.reported=f.indexed_reported_fixture()
         # The S4 archived spec has two families, rather than a registered S8
