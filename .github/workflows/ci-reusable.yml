@@ -96,12 +96,55 @@ jobs:
           test -x /bin/zsh
           /bin/zsh -fc true
           echo "JW-ZSH route=$route seconds=$SECONDS mirror=$mirror"
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        id: deadline
+        shell: bash
+        run: &prepare_deadline |
+          set -euo pipefail
+          test "$(command -v git)" = /usr/bin/git
+          test -x /usr/bin/python3
+          shim=$(mktemp -d "$RUNNER_TEMP/ci-git.XXXXXXXX")
+          cat > "$shim/git" <<'SCRIPT'
+          #!/bin/bash
+          set -eu
+          export PATH=${PATH#"${0%/*}:"}
+          args=("$@")
+          while [[ ${1-} == -c || ${1-} == -C ]]; do shift 2; done
+          if [[ ${1-} != fetch ]]; then exec /usr/bin/git "${args[@]}"; fi
+          exec /usr/bin/python3 -IBS "${0%/*}/fetch.py" "${args[@]}"
+          SCRIPT
+          cat > "$shim/fetch.py" <<'PY'
+          import fcntl, os, signal, subprocess, sys, time
+
+          # The next attempt must not write alongside a surviving helper.
+          with open(__file__ + ".lock", "a") as lock:
+              try:
+                  fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+              except BlockingIOError:
+                  sys.exit("Previous checkout fetch is still active")
+              git = subprocess.Popen(["/usr/bin/git", *sys.argv[1:]], start_new_session=True,
+                                     pass_fds=(lock.fileno(),))
+              try:
+                  status = git.wait(timeout=60)
+              except subprocess.TimeoutExpired:
+                  # Keep the leader unreaped so its private group ID cannot be reused.
+                  try:
+                      os.killpg(git.pid, signal.SIGTERM)
+                      time.sleep(3)
+                      os.killpg(git.pid, signal.SIGKILL)
+                  except ProcessLookupError:
+                      pass
+                  git.wait()
+                  sys.exit(124)
+              sys.exit(status if status >= 0 else 128 - status)
+          PY
+          chmod 700 "$shim/git"
+          echo "path=$shim:$PATH" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
-        # Let Git end a stalled transfer so checkout can retry the fetch.
         env: &checkout_env
-          GIT_HTTP_LOW_SPEED_LIMIT: '1024'
-          GIT_HTTP_LOW_SPEED_TIME: '30'
+          PATH: ${{ steps.deadline.outputs.path }}
         timeout-minutes: 4
         with:
           fetch-depth: 0
@@ -157,7 +200,13 @@ jobs:
           # Main pushes and PRs use the production interpreter.
           pythons='["3.13"]'
           printf 'pythons=%s\n' "$pythons" >> "$GITHUB_OUTPUT"
+      - name: Bound each Git fetch so checkout can retry
+        continue-on-error: true
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
+        if: steps.deadline.outcome == 'success'
         id: source
         continue-on-error: true
         env: *checkout_env
@@ -204,6 +253,10 @@ jobs:
   fences:
     runs-on: ubuntu-latest
     steps:
+      - name: Bound each Git fetch so checkout can retry
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         env: *checkout_env
         timeout-minutes: 4
@@ -291,6 +344,11 @@ jobs:
       - name: Install zsh (tests invoke /bin/zsh)
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         run: *install_zsh
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         env: *checkout_env
@@ -480,6 +538,11 @@ jobs:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true'
         run: echo "No code changes in this range; tests skipped."
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true'
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true'
         env: *checkout_env
@@ -548,6 +611,11 @@ jobs:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true'
         run: echo "No code changes in this range; tests skipped."
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true'
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true'
         env: *checkout_env
@@ -681,6 +749,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Bound each Git fetch so checkout can retry
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         env: *checkout_env
         timeout-minutes: 4
