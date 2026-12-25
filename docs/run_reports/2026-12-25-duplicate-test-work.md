@@ -122,8 +122,8 @@ overall CI time would require this test to dominate the whole workflow.
 
 ### Failure controls
 
-I reversed the negative inputs and matched all 3,672 results. Then, one
-site at a time, I ran the actual mutation test with a wrapper that still
+We reversed the negative inputs and matched all 3,672 results. Then, one
+site at a time, we ran the actual mutation test with a wrapper that still
 executed every parse and suppressed positive results **only** for that
 site. Each of the 20 runs failed exactly the affected subtest, with the
 other 19 intact and all 3,672 underlying outcomes unchanged. The reversed
@@ -167,14 +167,32 @@ The full 114-test battery module took [90.094 s](https://github.com/mpmdw/JouleW
 and [137.744 s](https://github.com/mpmdw/JouleWise/actions/runs/51773695005/job/160057099337)
 in the two Arm workflows on #1116, before the change. The scheduling trials
 with the new battery test took [8.476 s](https://github.com/mpmdw/JouleWise/actions/runs/51772999974/job/160054616306),
-[14.580 s](https://github.com/mpmdw/JouleWise/actions/runs/51775953345)
+[14.580 s](https://github.com/mpmdw/JouleWise/actions/runs/51775953345/job/160064011030)
 and [14.172 s](https://github.com/mpmdw/JouleWise/actions/runs/51780127995/job/160077408724).
 All five runs reported 114 passes with no skips. These are separate runner
 observations. The scheduling trials changed other modules and their
 distribution, so they cannot isolate an effect on whole-workflow time.
 
-The timing map now uses the median of these three new measurements,
-14.172 seconds. The previous scheduling weight was 244 seconds. The
-module stays above the quick-tier cutoff and remains in the full suite.
-A worker formerly reserved for this module can now take other tests.
-The measurement captures the full module, including the unmodified cases.
+The timing map uses 14.172 seconds for the entire module, including
+unmodified cases. It remains above the quick-tier cutoff. On the 12-shard
+plan with four workers per shard, lowering this weight from 244 seconds
+reduces the estimate by 229.828 seconds. Replaying the schedule put
+the module alongside 14 other units before and 17 after. This is a
+scheduling adjustment. It does not predict a 230-second wall-time saving.
+
+## Local check of the seven changed modules
+
+On the Air, we ran the modules in the same order before and after the
+test changes. The baseline used the tree merged by #1117. Both runs
+had one skip and no failures on each interpreter.
+
+| Python | Before, 333 tests | After, 327 tests | Reduction |
+| --- | ---: | ---: | ---: |
+| 3.13 | 234.500 s | 162.039 s | 30.9% |
+| 3.14 | 220.910 s | 150.398 s | 31.9% |
+
+These are single comparisons on a shared machine. Another 99 checks of
+the registry, sharding, quick tier and documentation passed on each
+interpreter. The full-suite roster changed from 28,465 to 28,459 ordinary
+test methods. All 585 ordinary modules, 318 quick modules and 73 exclusive
+test methods remain on their respective lists.
