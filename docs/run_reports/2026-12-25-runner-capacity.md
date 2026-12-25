@@ -12,7 +12,7 @@ Only Arm scheduling estimates increase. The timing map records the source runs a
 
 ## Hosted comparison
 
-The first three rows are consecutive full primary pushes to main. The first followed the exit change, the second the temporary-path change and the third the crash change. The next three are consecutive isolated trials of the 32-shard layout. Each trial used a new branch with a read-only workflow, a checkout of its specified source commit and the classification job enabled. A new branch has no usable previous commit, so it takes the full path. The first trial predates an ordinary test of the crash preflight. The last trial uses the proposed job definitions. A later edit restores explanatory text in the timing map without changing any values used by the planner.
+The first three rows are consecutive full primary pushes to main. The first followed the exit change, the second the temporary-path change and the third the crash change. The next three are consecutive isolated trials of the 32-shard layout. Each trial used a new branch with a read-only workflow, a checkout of its specified source commit and the classification job enabled. A new branch has no usable previous commit, so it takes the full path. The first trial predates an ordinary test of the crash preflight. The last trial used the job definitions first merged in [#1129](https://github.com/mpmdw/JouleWise/pull/1129), where Quick waited for the build and the crash jobs did not. [Starting Quick first](#starting-quick-first) covers the current order. A later edit restores explanatory text in the timing map without changing any values used by the planner.
 
 | Shards | Run | Jobs | Ordinary tests | Crash tests | Wall | Runner seconds |
 |---:|---|---:|---:|---:|---:|---:|
@@ -23,12 +23,29 @@ The first three rows are consecutive full primary pushes to main. The first foll
 | 32 | [51839441646](https://github.com/mpmdw/JouleWise/actions/runs/51839441646) | 45 | 28,549 | 21 | 4m31s | 6,629 |
 | 32 | [51842870751](https://github.com/mpmdw/JouleWise/actions/runs/51842870751) | 45 | 28,549 | 21 | 4m19s | 7,293 |
 
-Each workflow passed on the first attempt. Every run covered 585 ordinary modules with the same 231 skips, all 318 Quick modules, both exit groups with 53 methods and 73 witness cases, and the crash suite. The per-run comparison used the exact expected test names for each source revision and normalized the temporary inode number when comparing skip reasons. The first two main runs predate the extra crash method. [The range-checkout revision](https://github.com/mpmdw/JouleWise/pull/1128) then added ten ordinary tests, taking the count from 28,533 to 28,543. This change adds six more.
+Each workflow passed on the first attempt. Every run covered 585 ordinary modules with the same 231 skips, all 318 Quick modules, both exit groups with 53 methods and 73 witness cases, and the crash suite. The per-run comparison used the exact expected test names for each source revision and normalized the temporary inode number when comparing skip reasons. The first two main runs predate the extra crash method. [The range-checkout revision](https://github.com/mpmdw/JouleWise/pull/1128) then added ten ordinary tests, taking the count from 28,533 to 28,543. #1129 added six more.
 
 Wall time runs from workflow creation to completion of the last job, including queues and the final check. Runner seconds sum job start to finish. The median wall time changed from **9m26s to 4m19s** (54.2% less). The different commits, changing runner speeds and branch creation make this an observational comparison. It cannot separate the effect of scheduling from other variations.
 
 At [130 full runs](2026-12-25-schedule-arm-workers.md) per 30 days, applying the group means gives **20.33 → 9.46 hours waiting** and **236.95 → 255.53 active runner hours**. The estimate assumes a single primary per run. It excludes the additional self-test, simultaneous PRs, short ranges and any other activity. Standard public runners give $0 marginal savings.
 
+## Starting Quick first
+
+#1129 made Quick wait for the build. That wait helps on a full run, where every slot is in use, and only costs time on a short range. The crash jobs have more slack, so they now wait instead. They still run if the build fails.
+
+Three short-range trials each ran three schedules side by side in one workflow, on the same source commit. All nine arms covered the same Quick modules. Times run from workflow creation to the last job of each arm.
+
+| Run | Before #1129 | #1129 | Quick first |
+|---|---:|---:|---:|
+| [51848254997](https://github.com/mpmdw/JouleWise/actions/runs/51848254997) | 2m41s | 2m28s | 2m18s |
+| [51848608477](https://github.com/mpmdw/JouleWise/actions/runs/51848608477) | 2m24s | 2m45s | 2m13s |
+| [51848977774](https://github.com/mpmdw/JouleWise/actions/runs/51848977774) | 2m30s | 2m17s | 2m07s |
+| Median | 2m30s | 2m28s | 2m13s |
+
+Quick first finished ahead of both other schedules in every trial, by 10 to 32 seconds against #1129. Only part of that comes from the order. The wait for the build after classification was 9 to 21 seconds, and runner speed varied between arms.
+
+A [full trial of the new order](https://github.com/mpmdw/JouleWise/actions/runs/51847698434) passed all 45 jobs in 4m34s with the same test names and skip reasons as main. The crash jobs finished at 3m05s, 78 seconds before the last ordinary job, so they did not set the finish time. The first [push of #1129 to main](https://github.com/mpmdw/JouleWise/actions/runs/51847003211) took 4m23s. One run of each cannot show a difference on the full route.
+
 ## Operational limits
 
-A runner that starts late, a slow checkout or one long worker can still set the completion time. In an [earlier 32-shard run](https://github.com/mpmdw/JouleWise/actions/runs/51835513340) a retry after a 60-second fetch timeout took the workflow to 5m12s. A [run before that timeout protection](https://github.com/mpmdw/JouleWise/actions/runs/51827188481) took 7m37s. Neither is a guarantee of future behavior. Track the actual primary and self-test times separately. On short ranges, Quick starts as soon as the range is known. The crash placeholders still wait for the build. Compare the short route separately. If queueing outweighs the saving, revert the scheduling change together with its matrix tests. No change to branch protection is needed.
+A runner that starts late, a slow checkout or one long worker can still set the completion time. In an [earlier 32-shard run](https://github.com/mpmdw/JouleWise/actions/runs/51835513340) a retry after a 60-second fetch timeout took the workflow to 5m12s. A [run before that timeout protection](https://github.com/mpmdw/JouleWise/actions/runs/51827188481) took 7m37s. Neither is a guarantee of future behavior. Track the actual primary and self-test times separately. On short ranges, Quick starts as soon as the range is known. The crash placeholders wait for the build, and the protected exit check waits for them. Compare the short route separately. If queueing outweighs the saving, revert the scheduling change together with its matrix tests. No change to branch protection is needed.
