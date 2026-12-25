@@ -1214,6 +1214,16 @@ _FINALIZED_FLOOR_KEYS = {
     "schema_version",
     "artifact_id",
 }
+_FINALIZED_CONTRAST_KEYS = {
+    *CONTRAST_KEYS,
+    "measurement_arm",
+    "target_precheck_path",
+    "difference_orientation",
+    "floor_estimator_registration",
+    "floor_dependency",
+    "prompt",
+}
+_FINALIZED_ENTRY_KEYS = {*ENTRY_KEYS, "bundle_path"}
 _WHOLE_WINDOW_SCHEMA = "joulewise.idle_admission_whole_window_verdict.v1"
 _WHOLE_WINDOW_BASIS_SCHEMA = "joulewise.idle_admission_evaluation_basis.v1"
 _WHOLE_WINDOW_OCCURRENCE_KEYS = {
