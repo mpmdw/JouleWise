@@ -35,6 +35,31 @@ CURRENT = Path("docs/process/CURRENT.json")
 TOP_MARKER = items.TOP_MARKER_PREFIX + " newest first. Add with scripts/run_state_add.py; never edit by hand. -->"
 LEGACY_MARKER = "<!-- RUN_STATE LEGACY ITEMS below: prose, not typed; cutover {} -->"
 RESERVED = {RUN_STATE.as_posix().casefold(), CURRENT.as_posix().casefold()}
+REGULAR_MODES = {"100644", "100755"}
+# Settings that may use files in the checkout. Any of these, wherever set, keeps the full checkout.
+CHECKOUT_SETTINGS = re.compile(
+    r"core\.(?:hookspath|excludesfile|attributesfile|fsmonitor|worktree|sparsecheckout"
+    r"|sshcommand|askpass|gitproxy|alternaterefscommand)"
+    r"|(?:hook|filter|gpg|includeif|protocol)\..*|(?:commit|push)\.gpgsign|user\.signingkey"
+    r"|remote\..*\.(?:receivepack|uploadpack|vcs)|gc\.recentobjectshook", re.IGNORECASE | re.DOTALL)
+# Key and value patterns for `git config --get-regexp`. A leading "!" finds the other values, so
+# Git reports a helper or file that may be relative without disclosing it.
+RELATIVE_SETTINGS = (
+    (r"^credential\.(.*\.)?helper$", "!^(osxkeychain|!/[A-Za-z0-9._/-]+/gh auth git-credential)?$"),
+    (r"^http\.(.*\.)?((proxy)?ssl(cert|key|cainfo)|sslcapath|cookiefile|pinnedpubkey)$", "!^/"),
+)
+# A setting for this repository may name a tracked file. Only these cannot, so any other keeps
+# the full checkout.
+REPOSITORY_SETTINGS = re.compile(
+    r"core\.(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode"
+    r"|symlinks|autocrlf|eol|safecrlf)|extensions\..*|branch\..*|(?:user|author|committer)\.(?:name|email)"
+    r"|remote\..*\.(?:url|pushurl|fetch|tagopt)|(?:gc|maintenance)\.auto(?:detach)?|init\.defaultbranch",
+    re.IGNORECASE | re.DOTALL)
+MACHINE_SCOPES = {"system", "global", "unknown"}  # Apple's bundled Git reports its own file as unknown.
+# Git settings in the environment that name no file or program Git will use here.
+# GIT_CONFIG_* values are listed by git config and checked there.
+GIT_ENVIRONMENT = re.compile(r"GIT_(?:(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL|DATE)|CONFIG_.*|(?:SEQUENCE_)?EDITOR"
+                             r"|PAGER|TERMINAL_PROMPT)")
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 SCP_REMOTE = re.compile(r"((?:[^@/:]+@)?(?:\[[^]]+\]|[^@/:]+)):(?!:)(.+)")
 
@@ -233,14 +258,84 @@ def _source_files(repo: Path, filenames: list[str]) -> dict[Path, Path]:
     return sources
 
 
+def _config_names(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    """Query setting names. Callers must not report them, since they can identify the user."""
+    return subprocess.run(["git", "-C", str(repo), "config", "--name-only", *args],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def _checkout_may_be_used(repo: Path) -> bool:
+    """Whether a hook, setting or variable could use files in the temporary checkout.
+
+    Only setting names are read, since values can hold credentials. An unexpected
+    status from git config counts as a yes.
+    """
+    if any(name == "SSH_ASKPASS" or name.startswith("GIT_") and not GIT_ENVIRONMENT.fullmatch(name)
+           for name in os.environ):
+        return True
+    if not all(map(os.path.isabs, os.environ.get("PATH", "").split(os.pathsep))):
+        return True
+    listed = _config_names(repo, "--list", "--show-scope", "-z")
+    if listed.returncode != 0 or any(  # Status 1 below means that no value matched.
+            _config_names(repo, "--get-regexp", *patterns).returncode != 1 for patterns in RELATIVE_SETTINGS):
+        return True
+    fields = listed.stdout.split("\0")
+    if any(CHECKOUT_SETTINGS.fullmatch(key)
+           or scope not in MACHINE_SCOPES and not REPOSITORY_SETTINGS.fullmatch(key)
+           for scope, key in zip(fields[::2], fields[1::2])):
+        return True
+    hooks = repo / _git(repo, "rev-parse", "--git-path", "hooks").rstrip("\n")
+    return hooks.is_dir() and any(path.suffix != ".sample" for path in hooks.iterdir())
+
+
+def _checkout_subset(repo: Path, base: str, wanted: list[Path]) -> list[str] | None:
+    """Return the files a partial checkout needs, or None to check out every file.
+
+    A partial checkout is allowed only where nothing is known to use the missing
+    files. Everything else keeps the full checkout and its existing refusals.
+    """
+    if _checkout_may_be_used(repo):
+        return None
+    modes, spellings = {}, {}
+    for entry in _git(repo, "ls-tree", "-r", "-t", "-z", base).split("\0"):
+        if entry:
+            details, _, name = entry.partition("\t")
+            modes[name] = details.split()[0]
+            spellings.setdefault(name.casefold(), set()).add(name)
+    if any(path.as_posix() not in modes for path in (RUN_STATE, CURRENT)):
+        return None  # A full checkout may still supply the parent folder.
+    needed = set()
+    for path in wanted:
+        name = path.as_posix()
+        parents = [parent.as_posix() for parent in path.parents[:-1]]
+        # A new path may be absent. An existing path must have the expected type.
+        # A second spelling could name the same file on a case-insensitive disk.
+        if (not name.isascii() or modes.get(name, "100644") not in REGULAR_MODES
+                or any(modes.get(parent, "040000") != "040000" for parent in parents)
+                or any(spellings.get(part.casefold(), {part}) != {part} for part in (name, *parents))):
+            return None
+        needed.add(name.casefold())
+        # Git reads .gitignore from disk, so omitting one would admit ignored files.
+        needed.update(f"{prefix}{control}".casefold() for control in (".gitignore", ".gitattributes")
+                      for prefix in ("", *(f"{parent}/" for parent in parents)))
+    return sorted(name for key in needed for name in spellings.get(key, ()))
+
+
 @contextmanager
-def _worktree(repo: Path, base: str):
+def _worktree(repo: Path, base: str, wanted: list[Path]):
+    subset = _checkout_subset(repo, base, wanted)
     with tempfile.TemporaryDirectory(prefix="joulewise-run-state-") as temp:
         path = Path(temp).resolve() / "worktree"
         try:
-            _git(repo, "worktree", "add", "--detach", str(path), base)
+            partial = [] if subset is None else ["--no-checkout"]
+            _git(repo, "worktree", "add", *partial, "--detach", str(path), base)
             if _sha(_git(path, "rev-parse", "HEAD")) != base:
                 raise GitFailure("detached worktree did not start at the fetched head")
+            if subset is not None:
+                # The index lists every base file, so the commit keeps the files
+                # that are not on disk. Only the needed files are written.
+                _git(path, "read-tree", base)
+                _git(path, "checkout-index", "--", *subset)
             yield path
         finally:
             if (path / ".git").is_file():
@@ -357,7 +452,7 @@ def _land(repo: Path, request: dict, remote: str, branch: str, attempts: int, *,
             ref_needs_cleanup = True
             base = _fetch(repo, remote, ref, private_ref)
             try:
-                with _worktree(repo, base) as path:
+                with _worktree(repo, base, [RUN_STATE, CURRENT, *sources]) as path:
                     number, updated, document = _prepare(_checked_base(path), request, header)
                     (path / RUN_STATE).write_text(updated, encoding="utf-8")
                     (path / CURRENT).write_bytes(document)

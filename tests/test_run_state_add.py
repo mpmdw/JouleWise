@@ -7,6 +7,7 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -131,9 +132,14 @@ class GitTests(unittest.TestCase):
             "GIT_AUTHOR_NAME": "Typed Fixture", "GIT_AUTHOR_EMAIL": "typed@example.invalid",
             "GIT_COMMITTER_NAME": "Typed Fixture", "GIT_COMMITTER_EMAIL": "typed@example.invalid",
         })
+        # Drop the caller's Git variables and user-level ignore file before setting the fixture's.
+        inherited = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")
+                     and name not in ("JW_RUN_STATE_SPOOL", "SSH_ASKPASS", "XDG_CONFIG_HOME")}
+        clean = mock.patch.dict(os.environ, inherited, clear=True)
+        clean.start()
+        self.addCleanup(clean.stop)
         env.start()
         self.addCleanup(env.stop)
-        os.environ.pop("JW_RUN_STATE_SPOOL", None)
         self.remote.mkdir()
         init_git_fixture(self.remote, "--bare", "--initial-branch=main")
         self.assertEqual(self.git(self.remote, "rev-parse", "--is-bare-repository").strip(), "true")
@@ -317,6 +323,273 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
         message = self.git(self.remote, "show", "-s", "--format=%B", "main").strip()
         self.assertEqual(message, "RUN_STATE 25: Explicit message\n\n" + "\n".join(trailers))
 
+    def commit_entries(self, *entries):
+        """Land (mode, path, content) entries on main without a checkout of them."""
+        for mode, path, content in entries:
+            blob = self.git(self.a, "hash-object", "-w", "--stdin", input=content).strip()
+            self.git(self.a, "update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}")
+        self.git(self.a, "commit", "-m", "Synthetic extra files")
+        self.git(self.a, "push", "origin", "HEAD:refs/heads/main")
+        self.base = self.remote_head()
+
+    def attach(self, *names, data=b"attached\n"):
+        for name in names:
+            path = self.b / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+    def land_both_ways(self, *names, probe=lambda path: None):
+        """Land one request from one base with each checkout; return both outcomes.
+
+        An outcome is the commit id, or the refusal with its temporary paths removed.
+        Each also reports which files were on disk when the tool built the commit.
+        """
+        commit, results = add._commit, []
+        for subset in (add._checkout_subset, lambda *_: None):
+            self.git(self.remote, "update-ref", "refs/heads/main", self.base)
+            on_disk = []
+
+            def observe(path, *args):
+                on_disk.append({str(p.relative_to(path)) for p in path.rglob("*")
+                                if not p.is_dir() and p.name != ".git"})
+                probe(path)
+                return commit(path, *args)
+
+            dates = {"GIT_AUTHOR_DATE": "1700000000 +0000", "GIT_COMMITTER_DATE": "1700000000 +0000"}
+            with mock.patch.dict(os.environ, dates), mock.patch.object(add, "_commit", observe), \
+                    mock.patch.object(add, "_checkout_subset", subset):
+                try:
+                    outcome = add.add_git(self.b, request(**{"with": list(names)}))
+                    self.assertEqual(outcome[1], self.remote_head())
+                except (ValueError, OSError, add.GitFailure) as error:
+                    self.assertEqual(self.remote_head(), self.base)
+                    outcome = type(error), re.sub(r"joulewise-run-state-\w+|; spooled at .*", "", str(error))
+            for queued in self.spool.glob("*.json"):
+                queued.unlink()
+            self.assertEqual(self.git(self.b, "worktree", "list", "--porcelain").count("worktree "), 1)
+            self.assertEqual(self.git(self.b, "for-each-ref", "refs/joulewise/"), "")
+            results.append((outcome, on_disk[-1] if on_disk else None))
+        (partial, partial_disk), (full, full_disk) = results
+        self.assertEqual(partial, full)
+        return partial, partial_disk, full_disk
+
+    def test_partial_checkout_makes_the_identical_commit_and_keeps_unrelated_files(self):
+        self.commit_entries(("100644", "unrelated/a.txt", "a"), ("100755", "unrelated/run.sh", "b"),
+                            ("120000", "unrelated/link", "a.txt"), ("100755", "docs/old.md", "old"),
+                            ("100644", ".gitattributes", "*.txt text\n"), ("100644", "docs/.gitignore", "*.log\n"))
+        self.attach("docs/old.md", "fresh/deep/new.md")
+        self.attach("docs/crlf.txt", data=b"one\r\ntwo\r\n")
+        extra = {"docs/old.md", "fresh/deep/new.md", "docs/crlf.txt"}
+        (_, head), partial, full = self.land_both_ways(*sorted(extra))
+        state = {str(add.RUN_STATE), str(add.CURRENT)}
+        self.assertEqual(partial, state | {"docs/old.md", ".gitattributes", "docs/.gitignore"})
+        self.assertLess({"unrelated/a.txt", "unrelated/run.sh", "unrelated/link"}, full)
+        changed = self.git(self.remote, "diff-tree", "-r", "--no-commit-id", "--name-only", head).splitlines()
+        self.assertEqual(set(changed), state | extra)
+        self.assertEqual(self.git(self.remote, "show", f"{head}:docs/crlf.txt"), "one\ntwo\n")
+        self.assertEqual(self.git(self.remote, "ls-tree", head, "unrelated/"),
+                         self.git(self.remote, "ls-tree", self.base, "unrelated/"))
+
+    def test_partial_checkout_still_refuses_ignored_files(self):
+        self.commit_entries(("100644", ".gitignore", "*.tmp\n"), ("100644", "docs/.gitignore", "*.log\n"),
+                            ("100644", "unrelated/a.txt", "a"))
+        for name in ("docs/deep/x.tmp", "docs/deep/x.log"):
+            with self.subTest(name=name):
+                self.attach(name)
+                (kind, message), partial, _ = self.land_both_ways(name)
+                self.assertIs(kind, add.GitFailure)
+                self.assertIn("ignored", message)
+                self.assertNotIn("unrelated/a.txt", partial)
+
+    def test_unusual_base_paths_use_the_full_checkout_and_keep_their_refusals(self):
+        self.commit_entries(("120000", "link.md", "RUN_STATE.md"), ("120000", "linkdir", "docs"),
+                            ("100644", "folder/a.md", "a"), ("100644", "file", "a"),
+                            ("100644", "Mixed/a.md", "a"), ("100644", "docs/Case.md", "a"))
+        for name, kind in (("link.md", ValueError), ("linkdir/new.md", ValueError),
+                           ("folder", ValueError), ("file/new.md", add.GitFailure),
+                           ("mixed/new.md", None), ("docs/case.md", None), ("docs/\u00e9.md", None)):
+            with self.subTest(name=name):
+                self.assertIsNone(add._checkout_subset(self.a, self.base, [Path(name)]))
+                self.attach(name)
+                outcome, _, _ = self.land_both_ways(name)
+                if kind is not None:
+                    self.assertIs(outcome[0], kind)
+                target = self.b / name
+                target.unlink()
+                if name in ("linkdir/new.md", "file/new.md", "mixed/new.md"):
+                    target.parent.rmdir()
+
+    def test_symlinked_state_uses_the_full_checkout_and_is_refused(self):
+        self.commit_entries(("120000", str(add.CURRENT), "../x.json"))
+        (kind, message), _, _ = self.land_both_ways()
+        self.assertIs(kind, add.InvalidBaseState)
+        self.assertIn("regular checkout paths", message)
+
+    def test_missing_current_is_still_created_beside_its_siblings(self):
+        self.git(self.a, "rm", "--cached", str(add.CURRENT))
+        self.commit_entries(("100644", "docs/process/other.md", "a"))
+        (number, head), _, _ = self.land_both_ways()
+        self.assertEqual(number, 25)
+        self.assertIn('"item": 25', self.git(self.remote, "show", f"{head}:{add.CURRENT}"))
+
+    def subset(self):
+        return add._checkout_subset(self.b, self.base, [add.RUN_STATE, add.CURRENT])
+
+    def machine_config(self, *settings):
+        """Use a synthetic user-level Git configuration."""
+        path = self.directory / "machine.gitconfig"
+        path.unlink(missing_ok=True)
+        path.touch()
+        for key, value in settings:
+            self.git(self.b, "config", "--file", str(path), "--add", key, value)
+        return mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(path)})
+
+    def test_fixture_ignores_the_developers_git_configuration(self):
+        fields = self.git(self.b, "config", "--list", "--name-only", "--show-scope", "-z").split("\0")
+        self.assertEqual(set(fields[:-1:2]), {"local"})
+
+    def test_ordinary_clone_with_keychain_helper_lands_from_a_partial_checkout(self):
+        self.commit_entries(("100644", "unrelated/a.txt", "a"))
+        self.git(self.b, "config", "branch.topic/x.remote", "origin")
+        self.git(self.b, "config", "user.name", "Synthetic")
+        with self.machine_config(("credential.helper", "osxkeychain"),
+                                 ("credential.https://example.invalid.helper", ""),
+                                 ("credential.https://example.invalid.helper",
+                                  "!/opt/example/bin/gh auth git-credential"),
+                                 ("http.sslCAInfo", "/opt/example/ca.pem"),
+                                 ("user.email", "typed@example.invalid"), ("init.defaultBranch", "main"),
+                                 ("pull.rebase", "false"), ("color.ui", "never")):
+            (number, _), partial, full = self.land_both_ways()
+        self.assertEqual(number, 25)
+        self.assertEqual(partial, {str(add.RUN_STATE), str(add.CURRENT)})
+        self.assertIn("unrelated/a.txt", full)
+
+    def test_settings_that_may_use_the_checkout_keep_the_full_one(self):
+        self.assertIsNotNone(self.subset())
+        anywhere = ("core.hooksPath", "core.sparseCheckout", "core.excludesFile", "core.attributesFile",
+                    "core.fsmonitor", "core.sshCommand", "core.askPass", "core.gitProxy", "filter.x.clean",
+                    "hook.x.command", "gpg.program", "gpg.ssh.program", "commit.gpgSign", "push.gpgSign",
+                    "user.signingKey", "includeIf.onbranch:x.path", "protocol.ext.allow",
+                    "remote.origin.receivepack", "remote.x.vcs", "gc.recentObjectsHook",
+                    "credential.helper", "http.sslCert")
+        # An unfamiliar key in the repository is assumed to need the checkout.
+        repository = ("credential.username", "http.proxy", "unknown.setting")
+        for key in anywhere + repository:
+            with self.subTest(key=key, scope="local"):
+                self.git(self.b, "config", key, "false")
+                self.assertIsNone(self.subset())
+                self.git(self.b, "config", "--unset", key)
+            with self.subTest(key=key, scope="command"), mock.patch.dict(os.environ, {
+                    "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": key, "GIT_CONFIG_VALUE_0": "false"}):
+                self.assertIsNone(self.subset())
+            with self.subTest(key=key, scope="global"), self.machine_config((key, "false")):
+                (self.assertIsNone if key in anywhere else self.assertIsNotNone)(self.subset())
+        for name in ("GIT_SSH_COMMAND", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_INDEX_FILE", "GIT_DIR"):
+            with self.subTest(variable=name), mock.patch.dict(os.environ, {name: "synthetic"}):
+                self.assertIsNone(self.subset())
+        with mock.patch.dict(os.environ, {"PATH": os.environ["PATH"] + os.pathsep + "tools"}):
+            self.assertIsNone(self.subset())
+        self.assertIsNotNone(self.subset())
+
+    def test_machine_wide_helpers_and_files_must_be_known_or_absolute(self):
+        gh = "!/opt/example/bin/gh auth git-credential"
+        cases = [(key, value, value in ("", "osxkeychain", gh))
+                 for key in ("credential.helper", "credential.https://example.invalid.helper")
+                 for value in ("", "osxkeychain", gh, "synthetic", "osxkeychain --x", "tools/helper", "!./tools/helper",
+                               "!gh auth git-credential", "!tools/gh auth git-credential",
+                               gh + "; ./tools/x", "/opt/example/helper", "store --file=tools/x")]
+        cases += [(f"http.{name}", value, value.startswith("/"))
+                  for name in ("sslCert", "sslKey", "sslCAInfo", "sslCAPath", "cookieFile", "pinnedPubkey",
+                               "proxySSLCert", "proxySSLKey", "proxySSLCAInfo", "https://example.invalid.sslCert")
+                  for value in ("/opt/example/file", "tools/file")]
+        for key, value, allowed in cases:
+            with self.subTest(key=key, value=value), self.machine_config((key, value)):
+                (self.assertIsNotNone if allowed else self.assertIsNone)(self.subset())
+
+    def test_unexpected_config_status_keeps_the_full_checkout(self):
+        query = add._config_names
+        for option, expected in (("--list", 0), ("--get-regexp", 1)):
+            for status in (0, 1, 2, 128, 129, -9):
+                def answer(repo, *args):
+                    result = query(repo, *args)
+                    if args[0] == option:
+                        result.returncode = status
+                    return result
+
+                with self.subTest(option=option, status=status), mock.patch.object(add, "_config_names", answer):
+                    (self.assertIsNotNone if status == expected else self.assertIsNone)(self.subset())
+
+    def test_project_commands_can_use_tracked_support_files(self):
+        """Each command reads tools/data.txt, as it could from the original checkout."""
+        self.commit_entries(
+            ("100644", "tools/data.txt", "tracked-data\n"), ("100644", ".gitattributes", "docs/*.up filter=up\n"),
+            ("100755", "tools/prepare-commit-msg", "#!/bin/sh\n{ echo; cat tools/data.txt; } >>\"$1\"\n"),
+            ("100755", "tools/clean", "#!/bin/sh\ncat\ncat tools/data.txt\n"),
+            ("100755", "tools/credential", "#!/bin/sh\necho username=$(cat tools/data.txt)\n"
+                                           "echo password=synthetic\n"),
+            ("100755", "tools/sign", "#!/bin/sh\ncat >/dev/null\necho '[GNUPG:] SIG_CREATED ' >&2\n"
+                                     "echo -----BEGIN PGP SIGNATURE-----\ncat tools/data.txt\n"
+                                     "echo -----END PGP SIGNATURE-----\n"))
+        self.attach("docs/note.up")
+
+        def lands_with(settings, probe=lambda path: None):
+            for key, value in settings.items():
+                self.git(self.b, "config", key, value)
+            (_, head), first, second = self.land_both_ways("docs/note.up", probe=probe)
+            self.assertEqual(first, second)
+            self.assertIn("tools/data.txt", first)
+            for key in settings:
+                self.git(self.b, "config", "--unset", key)
+            return head
+
+        with self.subTest(command="signing"):
+            head = lands_with({"commit.gpgSign": "true", "gpg.program": "./tools/sign"})
+            self.assertIn("tracked-data", self.git(self.remote, "cat-file", "commit", head))
+        with self.subTest(command="filter"):
+            head = lands_with({"filter.up.clean": "./tools/clean"})
+            self.assertEqual(self.git(self.remote, "show", f"{head}:docs/note.up"), "attached\ntracked-data\n")
+        with self.subTest(command="credential helper"):
+            replies = []
+
+            def ask(path):
+                replies.append(self.git(path, "credential", "fill",
+                                        input="protocol=https\nhost=example.invalid\n\n"))
+
+            lands_with({"credential.helper": "!./tools/credential"}, ask)
+            with self.machine_config(("credential.helper", "!./tools/credential")):
+                lands_with({}, ask)
+            self.assertEqual(len(replies), 4)
+            for reply in replies:
+                self.assertIn("username=tracked-data", reply)
+        with self.subTest(command="tracked hook"):
+            head = lands_with({"core.hooksPath": "tools"})
+            self.assertIn("tracked-data", self.git(self.remote, "show", "-s", "--format=%B", head))
+        with self.subTest(command="installed hook"):
+            hook = self.b / ".git/hooks/prepare-commit-msg"
+            hook.parent.mkdir(exist_ok=True)
+            hook.write_text("#!/bin/sh\nexec ./tools/prepare-commit-msg \"$@\"\n", encoding="utf-8")
+            hook.chmod(0o700)
+            head = lands_with({})
+            self.assertIn("tracked-data", self.git(self.remote, "show", "-s", "--format=%B", head))
+
+    def test_failed_partial_checkout_spools_the_request_and_cleans_up(self):
+        git = add._git
+        for step in ("ls-tree", "read-tree", "checkout-index"):
+            with self.subTest(step=step):
+                def fail(repo, *args):
+                    if args[0] == step:
+                        raise subprocess.CalledProcessError(128, ["git", *args], stderr="synthetic disk error")
+                    return git(repo, *args)
+
+                with mock.patch.object(add, "_git", side_effect=fail), \
+                        self.assertRaisesRegex(add.GitFailure, "synthetic disk error; spooled at"):
+                    add.add_git(self.a, request())
+                self.assertEqual(self.remote_head(), self.base)
+                self.assertEqual(self.git(self.a, "worktree", "list", "--porcelain").count("worktree "), 1)
+                self.assertEqual(self.git(self.a, "for-each-ref", "refs/joulewise/"), "")
+                queued, = self.spool.glob("*.json")
+                queued.unlink()
+
     def test_a11_legacy_remote_refuses_add(self):
         self.write_state(LEGACY)
         self.git(self.a, "push", "origin", "HEAD:refs/heads/main")
@@ -401,8 +674,8 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
         checked_out = []
 
         @contextmanager
-        def reissue_after_a_checks_out(repo, base):
-            with worktree(repo, base) as path:
+        def reissue_after_a_checks_out(repo, base, wanted):
+            with worktree(repo, base, wanted) as path:
                 if repo == self.a:
                     checked_out.append(base)
                     if base == armed_head:
