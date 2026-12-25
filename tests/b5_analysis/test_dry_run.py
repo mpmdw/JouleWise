@@ -1285,10 +1285,28 @@ class RealReaderDriverTests(unittest.TestCase):
         beta_records=d.step_3(beta,d.StepRunner(beta.restricted))
         self.assertEqual(beta_records[0].status,'ok',beta_records[0])
         self.assertEqual(len(beta_records[0].outputs),1)
-        records=d.step_3b(s,d.StepRunner(s.restricted))
-        # The unchanged S3B archive's synthetic capture is rejected by the
-        # frozen calibration pipeline; S2's capture adapter is a separate
-        # structural probe below, never represented as real re-reduction.
+        # The synthetic archive repeats the same three captures. Parse each
+        # distinct byte string for real and give every caller a private copy.
+        # All 57 alpha bundles must still reach the calibration assessment.
+        # Missing bindings there must not be confused with an earlier refusal.
+        from functools import lru_cache
+        from joulewise.adapters import powermetrics as pm
+        from joulewise.b5_analysis import bracket
+
+        decode = lru_cache(maxsize=3)(pm._powermetrics_documents)
+        assess = bracket._calibration_assessment
+        assessed = []
+
+        def observe(root, paths, policy, **kwargs):
+            result = assess(root, paths, policy, **kwargs)
+            assessed.append((len(paths), result[0]["status"], tuple(result[1])))
+            return result
+
+        with mock.patch.object(pm, "_powermetrics_documents", lambda data: deepcopy(decode(data))), \
+             mock.patch.object(bracket, "_calibration_assessment", observe):
+            records = d.step_3b(s, d.StepRunner(s.restricted))
+        self.assertEqual(assessed, [(57, "failed", ("instrument_calibration_bracket_missing",))])
+        self.assertEqual(decode.cache_info().misses, 3)
         self.assertEqual(records[0].status,'tooling_refusal')
         self.assertEqual(records[0].refusal,'window_bracket_not_passed')
 

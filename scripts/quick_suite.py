@@ -4,6 +4,7 @@
 Run from any directory. Each selection/exclusion is printed, followed by module
 results and one QUICK SUMMARY line. --module replays one failure with the same
 loader and temporary-directory isolation, without running the tier again.
+In CI, run all --part INDEX COUNT slices together (INDEX starts at 1).
 """
 
 from __future__ import annotations
@@ -29,6 +30,8 @@ else:
 
 ROOT = shard_tests.ROOT
 DOCS_MODULE = "tests.test_docs_freshness"
+# State-only changes rely on these live readers even when a timing hint grows.
+STATE_READERS = frozenset({"tests.test_gen_state", "tests.test_gen_current", "tests.test_run_state_items"})
 # A211 / TEST-CANONICAL-PATH-DEPENDENCY-01: these modules reach the canonical
 # checkout. Keep them out of all seat runs, including touched and replays,
 # until that lane removes their hardcoded interpreter/corpus dependencies.
@@ -84,7 +87,7 @@ def select_modules(modules, timings, exclusive, splits, *, max_seconds=5.0,
     """Return selected/excluded reason maps; unknown weights never mean cheap.
 
     Unknown modules are ALL included in touched, even without a textual match.
-    The docs fence is mandatory regardless of its measured weight.
+    The docs fence and timed, non-exclusive, unsplit live state readers ignore the time limit.
     """
     selected, excluded = {}, {}
     for module in sorted(modules):
@@ -102,6 +105,9 @@ def select_modules(modules, timings, exclusive, splits, *, max_seconds=5.0,
             reasons.append("split")
         if module == DOCS_MODULE:
             selected[module] = "docs fence"
+        elif (module in STATE_READERS and module in timings
+              and module not in exclusive and module not in splits):
+            selected[module] = "live state reader"
         elif tier == "touched" and (module in touched or module not in timings):
             selected[module] = "; ".join(
                 (["touched path"] if module in touched else []) + reasons
@@ -190,7 +196,14 @@ def main(argv=None) -> int:
     parser.add_argument("--max-seconds", type=positive_seconds, default=5.0)
     parser.add_argument("--workers", type=positive_int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--module", help="replay a single discovered module")
+    parser.add_argument("--part", type=positive_int, nargs=2, metavar=("INDEX", "COUNT"),
+                        help="CI quick tier only, one-based index and total parallel jobs")
     args = parser.parse_args(argv)
+    if args.part and (args.module or args.tier != "quick"):
+        parser.error("--part requires the quick tier without --module")
+    index, count = args.part or (1, 1)
+    if index > count:
+        parser.error("--part index exceeds job count")
     if args.tier == "touched" and not args.since and not args.module:
         parser.error("--tier touched requires --since")
     started = time.monotonic()
@@ -219,23 +232,36 @@ def main(argv=None) -> int:
         )
         if DOCS_MODULE not in selected:
             raise ValueError(f"required fence module not discovered: {DOCS_MODULE}")
+        # Each job discovers the same complete set from the same checkout.
+        # Keep the two serial fences on part 1 only. Every remaining quick
+        # module is timed and neither split nor exclusive by select_modules.
+        if count > 1:
+            parts = shard_tests.partition_modules(
+                set(selected) - {DOCS_MODULE}, timings, count
+            )
+            assigned = set(parts[index - 1])
+            if index == 1:
+                assigned.add(DOCS_MODULE)
+            print(f"QUICK PART {index}/{count} assigned={len(assigned)} total={len(selected)}")
+            selected = {m: selected[m] for m in assigned}
         for path in paths:
             print(f"CHANGED {path}")
         for module in modules:
             if module in selected:
                 print(f"SELECT {module}: {selected[module]}")
-            else:
+            elif module in excluded:
                 print(f"EXCLUDE {module}: {excluded[module]}")
         print(f"START tier={args.tier} modules={len(selected)} "
               f"excluded={len(excluded)} workers={args.workers}", flush=True)
-        command = [sys.executable, str(ROOT / "scripts/gen_state.py"), "--check"]
-        results = [run_command("gen_state", command, shlex.join(command))]
-        report(results[0])
-        # Keep the mandatory fence first; touched exclusive modules run alone
-        # after the ordinary pool, preserving their scheduling declaration.
-        docs = run_command(*module_job(DOCS_MODULE))
-        results.append(docs)
-        report(docs, timings.get(docs.name))
+        results = []
+        if index == 1:
+            command = [sys.executable, str(ROOT / "scripts/gen_state.py"), "--check"]
+            results.append(run_command("gen_state", command, shlex.join(command)))
+            report(results[0])
+            docs = run_command(*module_job(DOCS_MODULE))
+            results.append(docs)
+            report(docs, timings.get(docs.name))
+        # Touched exclusive modules run alone after the ordinary pool.
         pooled = set(selected) - {DOCS_MODULE} - set(exclusive)
         with ProcessPoolExecutor(max_workers=args.workers,
                                  mp_context=multiprocessing.get_context("spawn")) as pool:
