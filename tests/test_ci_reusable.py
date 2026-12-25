@@ -61,6 +61,65 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
                     self.assertEqual(status == 0, changes == result == "success",
                                      (name, changes, result))
 
+    def test_stalled_fetches_are_bounded_at_checkout_only(self):
+        guards = []
+        for name in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                self.assertEqual(text.count("actions/checkout@"), 7)
+                self.assertEqual(text.count("id: deadline\n"), 7)
+                self.assertEqual(text.count("id: source\n"), 1)
+                self.assertEqual(text.count("*checkout_env"), 6)
+                self.assertEqual(text.count("*prepare_deadline"), 6)
+                self.assertNotIn("GITHUB_PATH", text)
+                jobs = re.split(r"(?m)^  ([\w-]+):\n", text.split("\njobs:\n", 1)[1])
+                seen = set()
+                for job, body in zip(jobs[1::2], jobs[2::2]):
+                    steps = re.split(r"(?m)^      - ", body)[1:]
+                    for i, checkout in enumerate(steps):
+                        if not re.search(r"(?m)^(?:        )?uses: actions/checkout@", checkout):
+                            continue
+                        self.assertNotIn(job, seen)
+                        seen.add(job)
+                        self.assertGreater(i, 0)
+                        setup = steps[i - 1]
+                        self.assertIn("\n        id: deadline\n", setup)
+                        self.assertIn("\n        timeout-minutes: 4\n", checkout)
+                        if job == "quick-parts":
+                            self.assertIn("run: &prepare_deadline |\n", setup)
+                            guards.append(textwrap.dedent(setup.split("run: &prepare_deadline |\n", 1)[1]))
+                            env = checkout.split("        env: &checkout_env\n", 1)
+                            self.assertEqual(len(env), 2)
+                            values = re.split(r"(?m)^ {8}\S", env[1], maxsplit=1)[0].strip()
+                            self.assertEqual(values, "PATH: ${{ steps.deadline.outputs.path }}")
+                        else:
+                            self.assertIn("\n        run: *prepare_deadline\n", setup)
+                            self.assertIn("\n        env: *checkout_env\n", checkout)
+                        if job == "changes":
+                            self.assertIn("\n        id: source\n", checkout)
+                            self.assertIn("\n        if: steps.deadline.outcome == 'success'\n", checkout)
+                            self.assertIn("CHECKOUT_OUTCOME: ${{ steps.source.outcome }}", steps[i + 1])
+                            for step in (setup, checkout):
+                                self.assertIn("\n        continue-on-error: true\n", step)
+                        else:
+                            self.assertNotIn("continue-on-error:", setup + checkout)
+                            conditions = r"(?m)^        if: .+$"
+                            self.assertEqual(re.findall(conditions, setup), re.findall(conditions, checkout))
+                self.assertEqual(len(seen), 7)
+                self.assertIn("changes", seen)
+        self.assertEqual(len(guards), 2)
+        self.assertEqual(*guards)
+        subprocess.run(["bash", "-n"], input=guards[0], text=True, check=True)
+        launcher, code = guards[0].split("<<'PY'\n", 1)
+        script = launcher.split("<<'SCRIPT'\n", 1)[1].split("\nSCRIPT\n", 1)[0]
+        subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+        supervisor = code.split("\nPY\n", 1)[0]
+        compile(supervisor, "fetch.py", "exec")
+        self.assertIn("git.wait(timeout=60)", supervisor)
+        self.assertIn("start_new_session=True", supervisor)
+        self.assertIn("os.killpg(git.pid, signal.SIGKILL)", supervisor)
+        self.assertIn("fcntl.LOCK_EX | fcntl.LOCK_NB", supervisor)
+
     def test_every_shard_reads_the_one_merged_map(self):
         self.assertIn("main_sha: ${{ steps.main.outputs.main_sha }}", job_text("changes"))
         for job in ("test", "calibration-writer-crash-matrix-exclusive"):
@@ -101,8 +160,9 @@ class InstallZshTests(unittest.TestCase):
                 steps = re.split(r"(?m)^      - ", body)[1:]
                 [checkout] = [i for i, step in enumerate(steps) if step.startswith("uses: actions/checkout@")]
                 self.assertEqual([i for i, step in enumerate(steps) if step.startswith("name: Install zsh")],
-                                 [checkout - 1])
-                install = steps[checkout - 1].splitlines(keepends=True)
+                                 [checkout - 2])
+                self.assertIn("        id: deadline\n", steps[checkout - 1])
+                install = steps[checkout - 2].splitlines(keepends=True)
                 worker = next(step for step in steps if step.startswith("name: " + work))
                 condition = steps[checkout].splitlines(keepends=True)[1]
                 self.assertTrue(condition.startswith("        if: "))

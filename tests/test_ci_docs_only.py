@@ -284,6 +284,29 @@ class StateOnlyWorkflowTests(unittest.TestCase):
         self.assertIn("if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'\n"
                       "        run: python3 scripts/quick_suite.py --tier quick --workers 4", text)
 
+    def test_unsuccessful_checkout_runs_the_full_suite(self):
+        for path in (WORKFLOW, WORKFLOW.with_name("ci-reusable.yml")):
+            step = path.read_text(encoding="utf-8").split("      - name: Detect code changes\n", 1)[1]
+            script = step.split("        run: |\n", 1)[1].split("\n\n  #", 1)[0]
+            # A stale checkout could still contain a valid, state-only range.
+            git = 'git() { echo called >> git.calls; return 0; }\n'
+            for event in ("push", "pull_request"):
+                for outcome in ("failure", "cancelled", "skipped", ""):
+                    with self.subTest(workflow=path.name, event=event, outcome=outcome), \
+                            tempfile.TemporaryDirectory() as tmp:
+                        output = Path(tmp) / "outputs"
+                        env = {**os.environ, "GITHUB_EVENT_NAME": event, "CHECKOUT_OUTCOME": outcome,
+                               "PR_BASE_SHA": "1" * 40, "PR_HEAD_SHA": "2" * 40,
+                               "GITHUB_EVENT_BEFORE": "1" * 40, "GITHUB_SHA": "2" * 40,
+                               "GITHUB_OUTPUT": str(output)}
+                        subprocess.run(["bash", "-eo", "pipefail", "-c", git + script],
+                                       cwd=tmp, env=env, check=True)
+                        self.assertFalse((Path(tmp) / "git.calls").exists())
+                        values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                        self.assertEqual(values["code"], "true")
+                        self.assertEqual(values["state"], "false")
+                        self.assertEqual(values.get("extra", ""), "")
+
     def test_live_state_readers_are_in_the_quick_tier(self):
         import json
         import sys
