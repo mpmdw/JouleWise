@@ -129,6 +129,7 @@ class InstallZshTests(unittest.TestCase):
         stubs = r"""
         dpkg() { echo "$ARCH"; }
         mktemp() { echo "$RUNNER_TEMP"; }
+        rm() { echo "reset $*"; }
         curl() {
           echo "fetch $*"
           case "$CASE $*" in
@@ -137,8 +138,8 @@ class InstallZshTests(unittest.TestCase):
         }
         sha256sum() {
           echo "verify $*"
-          while read -r digest file; do echo "$digest $file"; done
-          [[ "$CASE" != corrupt ]]
+          while IFS= read -r line; do echo "$line"; done
+          [[ "$CASE" != *corrupt ]]
         }
         sudo() {
           echo "$*"
@@ -150,22 +151,26 @@ class InstallZshTests(unittest.TestCase):
         common = "zsh-common_5.9-8ubuntu3_all.deb"
         shell = "zsh_5.9-8ubuntu3_arm64.deb"
         urls = ["https://azure.archive.ubuntu.com/ubuntu", "https://ports.ubuntu.com/ubuntu-ports"]
-        fetch = [f"fetch -qfsSL --proto =https --connect-timeout 3 --max-time 7 --fail-early --remote-name-all "
+        reset = f"reset -f -- {common} {shell}"
+        fetch = [f"fetch -q -fsSL --proto =https --connect-timeout 3 --max-time 7 --fail-early --remote-name-all "
                  f"{url}/pool/main/z/zsh/{common} {url}/pool/main/z/zsh/{shell}" for url in urls]
         verify = ["verify --check --strict",
-                  f"91eeb8ea91acb7fe46b252eb7ff44888906edaaaba4c3c46b06f503b1a5704f2 {common}",
-                  f"83174bc886b1e9cff686a2d3a5e718c792d9c9f896535bb30c382e142fadc9cf {shell}"]
+                  f"91eeb8ea91acb7fe46b252eb7ff44888906edaaaba4c3c46b06f503b1a5704f2  {common}",
+                  f"83174bc886b1e9cff686a2d3a5e718c792d9c9f896535bb30c382e142fadc9cf  {shell}"]
         install = f"dpkg -i -- {common} {shell}"
         apt = ["apt-get update -q", "apt-get install -y -q zsh"]
+        first = [reset, fetch[0]]
+        both = [*first, reset, fetch[1]]
         for case, route, calls in (
             ("present", "present", []),
-            ("primary", "pinned", [fetch[0], *verify, install]),
-            ("secondary", "pinned", [*fetch, *verify, install]),
-            ("mirrors", "apt", [*fetch, *apt]),
+            ("primary", "pinned", [*first, *verify, install]),
+            ("secondary", "pinned", [*both, *verify, install]),
+            ("mirrors", "apt", [*both, *apt]),
             ("amd64", "apt", apt),
             ("noble", "apt", apt),
-            ("corrupt", None, [fetch[0], *verify]),
-            ("failed", None, [fetch[0], *verify, install]),
+            ("corrupt", None, [*first, *verify]),
+            ("secondary-corrupt", None, [*both, *verify]),
+            ("failed", None, [*first, *verify, install]),
         ):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
@@ -179,11 +184,14 @@ class InstallZshTests(unittest.TestCase):
                 done = subprocess.run(["/bin/bash", "--noprofile", "--norc", "-c", stubs + "\n" + script],
                                       env=env, cwd=tmp, capture_output=True, text=True, timeout=10)
                 self.assertEqual(done.returncode == 0, bool(route), done.stderr)
-                self.assertEqual("::error::zsh digest mismatch" in done.stdout, case == "corrupt")
+                mirror = urls[int(case.startswith("secondary"))]
+                self.assertEqual([x for x in done.stdout.splitlines() if x.startswith("::error::")],
+                                 [f"::error::zsh digest mismatch from {mirror}"] if case.endswith("corrupt") else [])
                 self.assertEqual("::warning::" in done.stdout, route == "apt")
                 lines = [line for line in done.stdout.splitlines() if not line.startswith("::")]
                 if route:
-                    self.assertTrue(lines.pop().startswith(f"JW-ZSH route={route} "))
+                    source = mirror if route == "pinned" else "none"
+                    self.assertRegex(lines.pop(), rf"^JW-ZSH route={route} seconds=[0-9]+ mirror={re.escape(source)}$")
                 self.assertEqual(lines, calls + (["zsh -fc true"] if route else []), done.stderr)
 
 

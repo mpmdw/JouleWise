@@ -34,7 +34,7 @@ jobs:
           if [ ! -x /bin/zsh ]; then
             route=apt
             # From signed Ubuntu 26.04 arm64 indexes, 2026-12-25. To refresh pins:
-            # apt-get update && apt-cache show zsh zsh-common | grep -E '^(Package|Version|Filename|SHA256):'
+            # apt-get update && apt-cache show zsh zsh-common | grep -E '^(Package|Version|Depends|Filename|SHA256):'
             if [ "$(dpkg --print-architecture)" = arm64 ] && [ "$(. /etc/os-release && echo "$VERSION_CODENAME")" = resolute ]; then
               dir=$(mktemp -d "$RUNNER_TEMP/jw-zsh.XXXXXX")
               cd "$dir"
@@ -42,7 +42,8 @@ jobs:
               shell=zsh_5.9-8ubuntu3_arm64.deb
               for mirror in https://azure.archive.ubuntu.com/ubuntu https://ports.ubuntu.com/ubuntu-ports; do
                 base=$mirror/pool/main/z/zsh
-                if curl -qfsSL --proto '=https' --connect-timeout 3 --max-time 7 --fail-early \
+                rm -f -- "$common" "$shell"
+                if curl -q -fsSL --proto '=https' --connect-timeout 3 --max-time 7 --fail-early \
                      --remote-name-all "$base/$common" "$base/$shell"; then
                   printf '%s  %s\n' \
                     91eeb8ea91acb7fe46b252eb7ff44888906edaaaba4c3c46b06f503b1a5704f2 "$common" \
@@ -57,6 +58,7 @@ jobs:
               done
             fi
             if [ "$route" = apt ]; then
+              mirror=none
               echo "::warning::pinned zsh unavailable on this runner, using apt"
               sudo apt-get update -q
               sudo apt-get install -y -q zsh
