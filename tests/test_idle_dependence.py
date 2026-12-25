@@ -259,7 +259,6 @@ class GovernedEvidenceTests(unittest.TestCase):
         self.assertEqual(
             result["cadence_p95_p05_ratio"], 1.0581313969037147
         )
-        self.assertEqual(round(result["cadence_p95_p05_ratio"], 10), 1.0581313969)
         self.assertEqual(result["lag_count"], 83)
 
     def test_final_interval_can_flip_cadence_eligibility(self) -> None:

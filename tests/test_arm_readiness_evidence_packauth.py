@@ -35,17 +35,15 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-if str(ROOT / "tests") not in sys.path:
-    sys.path.insert(0, str(ROOT / "tests"))
 
 import joulewise.arm_readiness as readiness  # noqa: E402
 import joulewise.arm_readiness_evidence as evidence  # noqa: E402
 from joulewise import identity_pins  # noqa: E402
-from test_arm_readiness_evidence_author import (  # noqa: E402
+from tests.test_arm_readiness_evidence_author import (  # noqa: E402
     commit_u11_projection,
     make_author_fixture,
 )
-from test_arm_readiness_lifecycle import git  # noqa: E402
+from tests.test_arm_readiness_lifecycle import git  # noqa: E402
 from tests.test_campaign_generator_core import (  # noqa: E402
     GENERATION_LEDGER_HEAD_BYTES,
     GENERATION_LEDGER_HEAD_SHA256,

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-import re
 import shlex
 import subprocess
 import sys
@@ -28,11 +27,6 @@ class PrewindowCheckTests(unittest.TestCase):
             "edr 105 0.0 0.0 0 0 ?? S 0:00.00 run_campaign",
             "edr 106 0.0 0.0 0 0 ?? S 0:00.00 window-chain",
         )
-        old_pattern = re.compile(
-            r"codex exec|codex-run|run_campaign|window-chain"
-        )
-        for process_line in process_lines[:3]:
-            self.assertIsNone(old_pattern.search(process_line))
 
         completed = self._check_lines(process_lines)
         self.assertEqual(

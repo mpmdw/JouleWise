@@ -93,10 +93,6 @@ EXPECTED_ROW_IDS = [
 class ArmReadinessRegistryTests(unittest.TestCase):
     maxDiff = None
 
-    def generation_repository(self) -> Path:
-        """Exercise working-tree generators with their generation-time head input."""
-        return generation_repository(self, ROOT)
-
     @classmethod
     def setUpClass(cls) -> None:
         cls.registry, cls.raw = load_registry(ROOT)
@@ -275,7 +271,7 @@ class ArmReadinessRegistryTests(unittest.TestCase):
 
     def test_generators_check_both_without_and_with_committed_freeze_receipts(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            frozen_clone = self.generation_repository()
+            frozen_clone = generation_repository(self)
             overlay = [
                 "joulewise/arm_readiness.py",
                 "joulewise/clock_reference.py",
@@ -424,7 +420,7 @@ class ArmReadinessRegistryTests(unittest.TestCase):
                     generated_path.read_bytes(),
                 )
 
-            clone = self.generation_repository()
+            clone = generation_repository(self)
             for relative in overlay:
                 target = clone / relative
                 target.parent.mkdir(parents=True, exist_ok=True)

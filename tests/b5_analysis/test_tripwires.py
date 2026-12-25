@@ -9,15 +9,8 @@ from joulewise.b5 import harvest
 from joulewise.b5_analysis import context as ctx
 from tests.b5_analysis import fixtures_s3b as fx
 
-_WINDOWS = {}
-
 
 class TripwireTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        if "BETA_STD" not in _WINDOWS:
-            _WINDOWS["BETA_STD"] = fx.cached()
-
     def case(self):
         case = fx.Case()
         self.addCleanup(case.close)

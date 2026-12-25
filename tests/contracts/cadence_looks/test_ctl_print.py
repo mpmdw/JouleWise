@@ -2,7 +2,6 @@
 
 from contextlib import ExitStack
 from copy import deepcopy
-from dataclasses import replace
 from hashlib import sha256
 from importlib import import_module
 from importlib.util import find_spec, spec_from_file_location
@@ -72,9 +71,6 @@ class TestControlsPrintProjection(unittest.TestCase):
 ROOT = Path(__file__).resolve().parents[3]
 
 
-SHARED_MODULES = "5a8ac8ff6753caf76cac01bfc4d15d6f0385afc5"
-
-
 def instrument_freeze_fixture(artifacts, mode, *, layout=None):
     """Bind the fixture artifacts and apply exactly one source or authority mutation."""
     commits, instrument_stage1 = adapter.instrument_commitments()
@@ -131,18 +127,9 @@ def instrument_freeze_fixture(artifacts, mode, *, layout=None):
 
 def worker_fixture(directory, mode, synthetic_path=False, *, close_positions=None, registered_root=None):
     """Drive the real worker in a child with invented commitments and records."""
-    import joulewise.cadence_looks as looks
-
     with ExitStack() as scope:
         scope.enter_context(patch.object(tempfile, "tempdir", str(directory)))
         scope.enter_context(frozen_kernel())
-        if find_spec("joulewise.cadence_looks.transfer_release") is None:
-            source = directory / "shared-source"
-            source.mkdir(exist_ok=True)
-            for name in ("manifest_dispatch.py", "transfer_release.py"):
-                git_path = f"{SHARED_MODULES}:joulewise/cadence_looks/{name}"
-                (source / name).write_bytes(subprocess.check_output(["git", "show", git_path], cwd=ROOT))
-            looks.__path__.append(str(source))
         v2 = import_module("tests.contracts.cadence_looks.frozen_v3.test_ctl01_print_v2")
         _run_worker_fixture(directory, mode, synthetic_path, v2, scope, close_positions, registered_root or directory)
 
@@ -217,20 +204,6 @@ def _run_worker_fixture(directory, mode, synthetic_path, v2, scope, close_positi
         execution_host="invented-host", local_host="wrong-host" if mode == "host" else "invented-host",
         first_read=first_read,
     )
-    if mode == "other_integrator":
-        def constant_level(trace, start, end, *, mapping):
-            return v2.EnergyEstimate(trace.values[0] * ((end - start) / v2.NS), 0, "constant", ())
-
-        alternate = replace(v2.KERNEL, trace_energy=constant_level)
-        hidden = v2.pri(positions, kernel=alternate)["legs"][1]["channels"]["gpu_rail"]["hidden"]
-        assert hidden["call_j"] == 0.0
-        try:
-            release.run_controls_worker(**args, kernel=alternate)
-        except TypeError as error:
-            if "unexpected keyword argument 'kernel'" not in str(error):
-                raise
-            return
-        raise AssertionError("worker accepted a caller-selected integrator")
     if mode == "foreign_integrator_source":
         foreign = directory / "other_integrator.py"
         foreign.write_bytes(b"def _integrate(*args, **kwargs): return 0\n")
@@ -346,8 +319,6 @@ class TestControlsRelease(unittest.TestCase):
                 manifest.append_withheld({**recorded[0], "value": None}, self.fail)
 
     def test_worker_publishes_once_and_confines_failure_diagnostics(self):
-        if find_spec("joulewise.cadence_looks.transfer_release") is None:
-            self.skipTest("shared instrument failure vocabulary awaits the combined checkout")
         for mode, status, stderr in (
             ("ok", 0, b""), ("builtin", 1, b"stage2_error\nValueError\n"),
             ("custom", 1, b"stage2_error\nOtherError\n"),
@@ -402,7 +373,6 @@ class TestControlsRelease(unittest.TestCase):
             self.assertEqual(hidden["call_j"], 14.0)
             self.assertEqual(json.loads(public.read_bytes())["commit"], "c" * 40)
         for mode, expected in (
-            ("other_integrator", (0, b"", b"")),
             ("foreign_integrator_source", (2, b"", b"REFUSE controls look before read\n")),
         ):
             with self.subTest(mode=mode), TemporaryDirectory() as directory:

@@ -35,7 +35,6 @@ from joulewise.calibration_bracketing import (
     _current_estimator_code_sha256,
 )
 from joulewise.whole_window import (
-    AuthenticatedConsumptionSession,
     _clamp_inverted_operative_envelopes,
     _clamped_corner_composed_anchor_shift_envelope,
     _rederive_operative_summary,

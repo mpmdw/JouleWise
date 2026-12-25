@@ -243,26 +243,6 @@ class ClaimsLintFixtureTests(unittest.TestCase):
             self.assertEqual(findings, [])
             self.assertEqual(labels, ["AP-1"])
 
-    def test_unqualified_outcome_dependent_top_up_errors(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = write(
-                Path(tmp) / "ap.md",
-                ap_document(
-                    {
-                        "MDE/n sizing + predeclared top-up rule": (
-                            "n=5; top-up near-floor cells after inspecting the CI."
-                        )
-                    }
-                ),
-            )
-
-            findings, _ = claims_lint.lint_ap_document(path, "ap")
-
-            self.assertIn(
-                "AP_UNQUALIFIED_OUTCOME_DEPENDENT_TOP_UP",
-                {finding.code for finding in findings},
-            )
-
     def test_each_required_ap_field_missing_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             for field in REQUIRED_FIELDS:

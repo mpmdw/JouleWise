@@ -1,8 +1,4 @@
-"""Independent PR #704 review probes; all inputs are synthetic.
-
-Expected failures mark demonstrated fail-open cases at 337e74b59. They assert
-the desired refusal, rather than blessing the current successful exit.
-"""
+"""Independent PR #704 review probes; all inputs are synthetic."""
 import copy
 import subprocess
 import types

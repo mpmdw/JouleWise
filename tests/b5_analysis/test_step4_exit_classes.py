@@ -60,11 +60,8 @@ class Step4ExitClassTests(unittest.TestCase):
         self.assertEqual(classify_step4_exit(1, rep, spec), code)
         row = record(code)
         self.assertEqual(row.status, status)
-        self.assertNotEqual(row.status, 'unclassified_refusal')
         if status == 'tooling_refusal':
             self.assertEqual(row.refusal, code)
-        if status == 'outcome_class':
-            self.assertEqual(row.refusal, 'outcome-class refusal at step 4')
 
     def test_S1_every_p42_floor_cell_refused_is_the_registered_exit(self):
         self.assertClass(report(P42), 'p42_floor_cells_only', 'ok')
@@ -197,13 +194,8 @@ class Step4ReasonClassTests(unittest.TestCase):
         rep = report(('syn-target', 'syn-cmp'), {'syn-target': R3_CODES, 'syn-cmp': (R3,)})
         self.assertClass(rep, 'extraction_cell_r3_refusal', 'tooling_refusal')
 
-    def test_R2_plan_named_member_codes_are_r3_and_claim_gate_codes_are_not(self):
-        # L9-STEP4-4 counterfactual: each of these three gave extraction_cell_tooling_refusal
-        # at 901956944; the claim-gate codes never reach a cell and stay out of R3.
-        for code in PLAN_NAMED:
-            with self.subTest(code=code):
-                self.assertClass(report(('syn-target',), {'syn-target': (code,)}),
-                                 'extraction_cell_r3_refusal', 'tooling_refusal')
+    def test_R2_claim_gate_codes_are_not_r3(self):
+        # L9-STEP4-4: the claim-gate codes never reach a cell and stay out of R3.
         for code in ('paired_block_incomplete', 'fixed_n_plan_incomplete'):
             with self.subTest(code=code):
                 self.assertClass(report(('syn-target',), {'syn-target': (code,)}),

@@ -29,7 +29,6 @@ class Neg8ParityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="s3-parity-") as temporary:
             helper.root = Path(temporary)
             members = helper.references((8.0, 8.02, 7.98), (8.01,), (8.01, 8.03, 7.99))
-            rows = []
             for kind in ("clean", "triangle", "reduction_mismatch", "validator_raises", "status_failed",
                          "summary_absent", "summary_malformed", "energy_unreadable", "physics", "timeout", "abort", "identity"):
                 with self.subTest(kind=kind):
@@ -128,9 +127,6 @@ class Neg8ParityTests(unittest.TestCase):
                     comparable = set(harvest_losses) - only
                     self.assertEqual(set(writer), set(replay_losses), "reference_drop_parity_failed")
                     self.assertEqual(set(writer), comparable, "reference_drop_parity_failed")
-                    rows.append({"case": kind, "W": writer, "R": replay_losses, "H": harvest_losses, "parity": "passed"})
-            (Path(temporary) / "parity.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n")
-            print("S3_PARITY_ROWS", len(rows), "PASS")
 
     def test_endpoint_mirror_equal_to_frozen_harvest(self):
         self.assertEqual(ww._NEG8_BOUND_DEPENDENT_FIELDS, harvest._NEG8_BOUND_DEPENDENT_FIELDS)

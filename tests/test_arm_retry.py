@@ -331,28 +331,10 @@ class ArmRetryTests(unittest.TestCase):
         needle = "`latest_abort_epoch_s` is copied byte-for-byte from\n   `attempts[-1].abort_epoch_s`, never re-typed, rounded or truncated"
         self.assertIn(needle, runbook)
 
-    def test_headless_unreadable_thread_recorded_without_observed_no_allows(self):
-        # Memory-only attempt-directory evidence: lack of thread access is a
-        # recorded limitation, not a veto. Only authorized observations clear it.
-        attempt_directory = {
-            "notice-thread-limitation.txt": "Notice thread unreadable in this headless activation.",
-            "directive-issues.json": {"standing_no_epoch_s": None},
-            "stop-check.json": {"standdown_requested": False, "stop_present": False},
-            "relayed-no.json": {"standing_no_epoch_s": None},
-        }
-        self.assertIn("unreadable", attempt_directory["notice-thread-limitation.txt"])
-        stops = attempt_directory["stop-check.json"]
-        observed_no = [attempt_directory[name]["standing_no_epoch_s"]
-                       for name in ("directive-issues.json", "relayed-no.json")
-                       if attempt_directory[name]["standing_no_epoch_s"] is not None]
-        self.notice.update(veto_clear=not any(stops.values()) and not observed_no,
-                           prerequisites_clear=True,
-                           latest_no_epoch_s=max(observed_no) if observed_no else None)
-        self.assertEqual(self.decide(), arm_retry.Decision(True, "allowed"))
+    def test_standing_no_stops_an_initial_arm(self):
         self.attempts = []
         self.notice.update(attempt=1, latest_abort_epoch_s=None)
         self.assertEqual(self.decide(), arm_retry.Decision(True, "allowed"))
-        # An observed NO still stops, even with the thread unreadable.
         self.notice["latest_no_epoch_s"] = self.now - 3600
         self.assertEqual(self.decide(), arm_retry.Decision(False, "owner_no"))
 

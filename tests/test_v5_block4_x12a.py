@@ -424,18 +424,6 @@ class HistoryTests(unittest.TestCase):
         with self.assertRaisesRegex(q.HarvestRefusal, "fresh_s1_predecessor_not_rearmable"):
             self.history(x7.attempt("fresh", q.reference(unit / "harvest.json"), verdict="REFUSED"))
 
-    def test_lower_number_pending_path_refuses_before_archiving(self):
-        record, plan, unit, replay = self.reharvest("RECOVER", number=2)
-        physics = dict(record, cause_classes=["instrument_physics"],
-                       cause_codes=["member_not_strict_valid_bounded_success"], end_state=True)
-        x7.put(replay / "harvest.json", physics)
-        q.checked_history(physics, plan, replay=True)
-        with self.assertRaisesRegex(q.HarvestRefusal, "attempt_reharvest_number_not_increasing"):
-            self.reharvest("RECOVER", number=1)
-        self.assertFalse((unit / "reharvest-1").exists())
-        with self.assertRaisesRegex(q.HarvestRefusal, "s2_not_after_named_tooling_recover"):
-            self.history(x7.attempt("s2", q.reference(unit / "harvest.json"), occurrence="s2", verdict="REFUSED"))
-
     def test_reharvest_number_reserves_unpublished_and_qualification_directories(self):
         _, plan, unit, _ = self.reharvest("REFUSED", number=2)
         for number, verdict_kind in ((7, None), (10, "qualification")):

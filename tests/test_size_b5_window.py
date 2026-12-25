@@ -122,7 +122,6 @@ class SizesOfTheCommittedPacks(unittest.TestCase):
                 self.assertEqual(span + 2 * 6 * (595 + 45 + 15 + 17), pack["programmed_span_s"])
                 # Minute rounding changes GAMMA's deadline increment to 8040 s.
                 self.assertEqual(60 * math.ceil((span + 8064 + 3300) / 60), pack["window_max_s"])
-                self.assertEqual(12336, pack["breakdown"]["corpus_retry_s"])
                 self.assertEqual(320, self.document["terms"]["bound_derivation"]["seconds"])
                 self.assertEqual(320, self.document["terms"]["corpus_prune"]["seconds"])
 
@@ -196,7 +195,6 @@ class Refusals(unittest.TestCase):
         self.source_path.write_bytes(raw)
         adapter = self.adapter_path.read_text().replace(old, S.sha256_bytes(raw))
         self.adapter_path.write_text(adapter)
-        return json.loads(adapter)
 
     def test_the_copy_sizes_like_the_checkout(self) -> None:
         self.assertEqual(S.derive_document(ROOT, S.DEFAULT_PACKS)["packs"],

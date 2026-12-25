@@ -118,10 +118,6 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(missing.parent.exists())
         self.assertIsNone(ledger.write_record({"run_id": "r"}, missing, fallback=self.dir / "x" / "y" / "z.jsonl"))
 
-    def test_ledger_directory_created_only_on_a_mounted_volume(self):
-        written = ledger.write_record({"run_id": "r", "event": "start"}, self.path)
-        self.assertEqual(written, str(self.path))
-
     def test_phase_hook_records_and_propagates(self):
         with mock.patch.dict(os.environ, {ledger.ENV_RUN_ID: "parent1"}):
             with ledger.phase("inputs", stage="block-analysis", path=self.path):

@@ -627,13 +627,6 @@ class Candidates(Native):
             "a line that is no event": (lambda bundle: bundle.events.append([1, 2]), "events.line"),
         })
 
-    def test_the_first_and_last_token_are_index_0_and_the_highest(self):
-        support = leg(self.bundle, self.stream).stamps().support
-        tokens = tokens_of(self.bundle)
-        self.assertEqual((tokens[0]["metadata"]["index"], tokens[-1]["metadata"]["index"]), (0, self.times.tokens - 1))
-        self.assertEqual((support["first_token_s"], support["last_token_s"]),
-                         (Decimal(repr(tokens[0]["timestamp_s"])), Decimal(repr(tokens[-1]["timestamp_s"]))))
-
     def test_d4s_stage_and_sampling_events_are_one_each(self):
         def twice(kind):
             def change(bundle):

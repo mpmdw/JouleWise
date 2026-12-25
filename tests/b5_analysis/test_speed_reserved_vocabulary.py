@@ -5,7 +5,6 @@ from collections import OrderedDict
 import json
 import random
 import sys
-import time
 import unittest
 from types import MappingProxyType
 from typing import Mapping
@@ -116,21 +115,6 @@ class ReservedVocabularyTests(unittest.TestCase):
                                      (depth, leaf))
         finally:
             sys.setrecursionlimit(limit)
-
-    def test_timing_ledger(self):
-        rng = random.Random(7)
-        rows = [{'run_id': f'r{i:04d}', 'cells': [{'cell_id': f'c{j}', 'values': [rng.random() for _ in range(20)],
-                 'meta': {'k': i, 'ok': True, 'names': ['a', 'b', 'c']}} for j in range(12)]} for i in range(400)]
-        value = {'schema_version': 'x', 'rows': rows}
-        started = time.perf_counter()
-        expected = located(value, 'doc')
-        before = time.perf_counter() - started
-        started = time.perf_counter()
-        actual = aio._reserved_vocabulary_path(value, 'doc')
-        after = time.perf_counter() - started
-        self.assertEqual(actual, expected)
-        print(f'\nreserved-key walk on a {len(json.dumps(value)) / 1e6:.1f} MB document: '
-              f'located {before:.3f} s, pre-checked {after:.3f} s')
 
 
 if __name__ == '__main__':

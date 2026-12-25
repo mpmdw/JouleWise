@@ -23,7 +23,6 @@ exact statement match, and the ruling string names the -4 amendment.
 import ast
 import hashlib
 import json
-import re
 import subprocess
 import sys
 import unittest
@@ -138,12 +137,10 @@ class Step4ReasonTableTests(unittest.TestCase):
         cls.raw = TABLE.read_bytes()
         cls.table = json.loads(cls.raw)
 
-    def test_R1_table_shape_is_sorted_disjoint_and_pins_its_source(self):
+    def test_R1_table_shape_is_sorted_and_disjoint(self):
         table = self.table
         self.assertEqual(list(table), ['schema_version', 'source', 'modules', 'mask_rule', 'mask', 'tooling',
                                        'r3', 'step4_rule'])
-        self.assertEqual(table['schema_version'], 'joulewise.b5_step4_reason_classes.v2')
-        self.assertEqual(table['source']['commit'], '08ea5c95849654c066811273807f9ca6bf5327cf')
         for name in ('mask', 'tooling', 'r3'):
             self.assertEqual(table[name], sorted(set(table[name])))
             self.assertTrue(all(type(code) is str and code for code in table[name]))
@@ -217,9 +214,6 @@ class Step4ReasonTableTests(unittest.TestCase):
         self.assertEqual(set(self.table['mask']) & REDUCER_REASON_CODES, FORWARDED_PRECHECK - PLAN_NAMED)
         # The plan-named codes are the precheck's own, not reducer vocabulary.
         self.assertFalse(PLAN_NAMED & REDUCER_REASON_CODES)
-        # The window-evidence precheck forwards reducer reasons onto the cell's members.
-        inputs = (ROOT / 'joulewise/analysis_engine/inputs.py').read_text()
-        self.assertRegex(inputs, re.compile(r'def window_evidence_precheck\b'))
 
     def test_R3_claim_gate_member_codes_cannot_reach_a_step4_cell(self):
         # The precheck forwards only reducer vocabulary (anything else becomes

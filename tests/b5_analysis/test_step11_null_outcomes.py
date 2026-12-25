@@ -30,7 +30,6 @@ from tests.b5_analysis import fixtures_s5 as s5
 from tests.b5_analysis.test_disclosures import Harness, items
 from tests.b5_analysis.test_sensitivity import EXAMPLE, PassHarness, pass_fixture
 
-ANCHOR = 'E_clock_anchor_shift_bound_j'
 LEGIT_PRODUCER_CODES = {'paper_claim_side_bound_cell_mismatch', 'paper_claim_side_bound_shape_invalid',
                         'paper_claim_side_bound_anchor_missing'}
 

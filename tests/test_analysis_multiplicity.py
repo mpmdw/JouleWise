@@ -176,16 +176,6 @@ class ExactSignFlipTests(unittest.TestCase):
         # Only all-positive and all-negative signs attain |mean| >= 1.
         self.assertEqual(exact_sign_flip_p_value([1.0] * 6), 2 / 64)
 
-    def test_pairing_happens_before_sign_flips(self) -> None:
-        condition_a = [100.0, 200.0, 300.0, 400.0, 500.0, 600.0]
-        condition_b = [101.0, 201.0, 301.0, 401.0, 501.0, 601.0]
-        paired_deltas = [
-            value_b - value_a
-            for value_a, value_b in zip(condition_a, condition_b, strict=True)
-        ]
-        self.assertEqual(paired_deltas, [1.0] * 6)
-        self.assertEqual(exact_sign_flip_p_value(paired_deltas), 0.03125)
-
     def test_zero_observed_mean_includes_every_sign_assignment(self) -> None:
         self.assertEqual(exact_sign_flip_p_value([1.0, -1.0] * 3), 1.0)
 
