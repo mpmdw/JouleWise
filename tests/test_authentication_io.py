@@ -274,6 +274,30 @@ class V2AuthenticationReadSessionTests(unittest.TestCase):
                 self.assertEqual(git_record.grammar, "json")
                 self.assertTrue(git_record.strict_parse_succeeded)
 
+    def test_inputs_over_one_mebibyte_are_read_to_the_end(self) -> None:
+        # These readers take 1 MiB at a time, and real power streams are longer.
+        raw = bytes(range(256)) * 4097 + b"tail"
+        self.assertGreater(len(raw), 1 << 20)
+        digest = hashlib.sha256(raw).hexdigest()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            path = root / "trace.plist"
+            path.write_bytes(raw)
+
+            def check() -> None:
+                self.assertEqual(sha256_authentication_input(path, label="trace"), digest)
+                self.assertEqual(
+                    read_authentication_input_nofollow(
+                        root, "trace.plist", grammar="raw", label="trace"
+                    ),
+                    raw,
+                )
+
+            with self.subTest("no session"):
+                check()
+            with self.subTest("session"), V2AuthenticationReadSession():
+                check()
+
     def test_nofollow_reader_registers_contained_input(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

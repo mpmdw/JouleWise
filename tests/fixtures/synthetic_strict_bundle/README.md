@@ -15,8 +15,12 @@ What changed from the retired bundle:
   time, thermal state, host fields, rail power and energy, and four GPU fields. The per-CPU
   tables and GPU state lists are gone. `parse_powermetrics_records` returns equal records for
   both versions.
-- `rich_telemetry*.jsonl`: the matching per-CPU and GPU state lists are empty.
+- `rich_telemetry*.jsonl`: the GPU state lists and CPU cluster lists are empty, except that each
+  row of `rich_telemetry_idle.jsonl` keeps the first CPU of the first cluster. The CPU idle check
+  reads it, and still returns the `cpu_admission` recorded in `metadata.json`
+  (`tests/test_idle_admission.py` checks this).
 - `summary_metrics.json`: re-reduced. Only `idle_mean_uncertainty.source_sha256` differs, because
   it hashes the idle plist.
 
-Every other file is byte-identical to the retired one.
+Every other file is byte-identical to the retired one, so `ready_bytes` in `metadata.json` still
+gives the old recording's size.
