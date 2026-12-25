@@ -1,5 +1,38 @@
 # Archive: retrieving retired repository files
 
+## Process records archive, 2026-12-25
+
+The owner approved moving finished process records off `main`. Their exact bytes are at commit
+`bb9b283caf5849539484ba2171213abc0dfa93dd`, which is in `main`'s history:
+
+```sh
+git show bb9b283ca:<path>
+git ls-tree -r --name-only bb9b283ca -- <directory>
+```
+
+The [archive-process-records-2026-12-25](https://github.com/mpmdw/JouleWise/releases/tag/archive-process-records-2026-12-25) release has one tarball per set. Its
+`SHA256SUMS` lists every file under its original path. 8 files with an e-mail address or machine
+name are only in Git history.
+
+| Set | What it held | Files | Lines | Files in release |
+|---|---|---:|---:|---:|
+| `b5-transfer` | File lists (path, size, SHA-256) for the Block 5 evidence tars. The rows a test needs are in `tests/fixtures/b5_transfer_manifest_rows.json` | 14 | 599,001 | 14 |
+| `rev6-windows` | Original harvest records of calibration windows C1 and C2. `tests/fixtures/rev6_harvest_identity.json` keeps their identity fields and digests | 8 | 148,468 | 8 |
+| `block3-checksums` | Generated `SHA256SUMS` lists for the Block 3 probe windows | 2 | 23,580 | 2 |
+| `block5-working-papers` | Block 5 briefs, reviews and desk scripts | 118 | 14,273 | 118 |
+| `session-notes` | Session records and briefs, August to November | 32 | 3,038 | 28 |
+| `run-reports` | Finished run reports, 7 to 24 November | 116 | 13,391 | 113 |
+| `b5-speed-plan` | The finished Block 5 speed plan and its ledgers | 8 | 7,094 | 8 |
+| `old-paper-notes` | September paper reviews and a generated projection JSON | 10 | 51,942 | 10 |
+| `legacy-synthesis` | August paper-portfolio synthesis | 1 | 11,245 | none |
+| `branch-prune-tables` | Tables behind the November branch prune | 7 | 48,248 | 7 |
+
+The branch-prune scripts (`scripts/ops/`) and `tests/test_prune_ops.py` were removed at the same time.
+
+The full D117 v2 test fixture is in the
+[archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1)
+release.
+
 ## Window-status publisher retirement, 2026-11-11
 
 `WINDOW_STATUS.md`, `scripts/window_status.sh`, and `tests/test_window_status_guard.py`
