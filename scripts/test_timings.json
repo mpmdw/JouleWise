@@ -159,14 +159,16 @@
     },
     "tests.test_controller_g2b_attachment": {
       "granularity": "test",
-      "reason": "The 27-member sweep exceeded 1200 seconds under four-worker contention in run 43473235567. Each method owns a fresh temporary launch, pack and attachment fixture. The three named methods stride over the plan without sharing writable state.",
+      "reason": "Keep each positive sweep together so it can verify one real fit on its own independent fixture. No writable state is shared between sweeps.",
       "declared": {
-        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_first": 345.6,
-        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_second": 317.6,
-        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_third": 376.7
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_first": 43.8,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_second": 43.9,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_third": 44.2,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_auxiliary_directories_are_read_from_authenticated_plan": 43.4,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_floor_plan_manifest_descriptors_assign_auxiliary_roots": 42.5
       },
-      "remainder_weight_seconds": 499.5,
-      "_attribution_note": "Estimate each nine-member group at a third of the 802 s four-worker observation in run 43463516682. This supersedes the 564.347 s hint for the undivided sweep. Contention and repeated setup can increase wall time. Refresh with hosted observations."
+      "remainder_weight_seconds": 99.8,
+      "_attribution_note": "Paired hosted run 51754129585, job 159993652036: 695.051 s before, 143.400 s after. Scale each new duration by the prior four-worker weight (1539.4 s) divided by 695.051 s. The remainder includes all other tests and setup."
     },
     "tests.test_bytes_analysis": {
       "granularity": "test",
@@ -645,7 +647,7 @@
     "tests.test_collector_analysis_manifest_id": 149.8,
     "tests.test_controller": 156.4,
     "tests.test_controller_battery_float": 10.763,
-    "tests.test_controller_g2b_attachment": 1539.4,
+    "tests.test_controller_g2b_attachment": 317.6,
     "tests.test_controller_hazard_flags": 416.2,
     "tests.test_controller_retry_backoff": 5.437,
     "tests.test_corecaptured_loop": 0.001,
