@@ -134,7 +134,7 @@ class GitTests(unittest.TestCase):
         })
         # Drop the caller's Git variables and user-level ignore file before setting the fixture's.
         inherited = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")
-                     and name not in ("JW_RUN_STATE_SPOOL", "SSH_ASKPASS", "XDG_CONFIG_HOME")}
+                     and name not in ("JW_RUN_STATE_SPOOL", "SSH_ASKPASS", "XDG_CONFIG_HOME", "GH_CONFIG_DIR")}
         clean = mock.patch.dict(os.environ, inherited, clear=True)
         clean.start()
         self.addCleanup(clean.stop)
@@ -506,12 +506,29 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
                 (self.assertIsNotNone if key == "credential.username" else self.assertIsNone)(self.subset())
         for name in ("GIT_SSH_COMMAND", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_INDEX_FILE", "GIT_DIR",
                      "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_UNCLASSIFIED",
-                     "HOME", "XDG_CONFIG_HOME"):
+                     "HOME", "XDG_CONFIG_HOME", "GH_CONFIG_DIR"):
             with self.subTest(variable=name), mock.patch.dict(os.environ, {name: "synthetic"}):
                 self.assertIsNone(self.subset())
         with mock.patch.dict(os.environ, {"PATH": os.environ["PATH"] + os.pathsep + "tools"}):
             self.assertIsNone(self.subset())
         self.assertIsNotNone(self.subset())
+
+    def test_uncertain_hook_directory_keeps_the_full_checkout(self):
+        # A linked worktree can use hooks outside its own root. _git replaces
+        # undecodable bytes and translates carriage returns to newlines.
+        for name in ("missing", "git\ufffddir", "git\ndir"):
+            parent = self.directory / name
+            if name != "missing":
+                parent.mkdir()  # Even a coincidental match is ambiguous.
+            with self.subTest(name=name), mock.patch.object(add, "_git", return_value=f"{parent}/hooks\n"):
+                self.assertTrue(add._checkout_may_be_used(self.b))
+        hooks = self.directory / "hooks"
+        with mock.patch.object(add, "_git", return_value=f"{hooks}\n"):
+            self.assertFalse(add._checkout_may_be_used(self.b))
+            hooks.mkdir()
+            self.assertFalse(add._checkout_may_be_used(self.b))
+            with mock.patch.object(Path, "iterdir", side_effect=PermissionError):
+                self.assertTrue(add._checkout_may_be_used(self.b))
 
     def test_machine_wide_helpers_and_files_must_be_known_or_absolute(self):
         gh = "!/opt/example/bin/gh auth git-credential"

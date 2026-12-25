@@ -276,7 +276,7 @@ def _checkout_may_be_used(repo: Path) -> bool:
            for name in os.environ):
         return True
     if any(name in os.environ and not os.path.isabs(os.environ[name])
-           for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "HOME", "XDG_CONFIG_HOME")):
+           for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "HOME", "XDG_CONFIG_HOME", "GH_CONFIG_DIR")):
         return True
     if not all(map(os.path.isabs, os.environ.get("PATH", "").split(os.pathsep))):
         return True
@@ -293,8 +293,17 @@ def _checkout_may_be_used(repo: Path) -> bool:
            and not (scope in MACHINE_SCOPES and MACHINE_SETTINGS.fullmatch(key))
            for scope, key in zip(fields[::2], fields[1::2])):
         return True
-    hooks = repo / _git(repo, "rev-parse", "--git-path", "hooks").rstrip("\n")
-    return hooks.is_dir() and any(path.suffix != ".sample" for path in hooks.iterdir())
+    raw = _git(repo, "rev-parse", "--git-path", "hooks").removesuffix("\n")
+    hooks = repo / raw
+    # A linked worktree can have a well-formed root but a lossy common path.
+    if "\ufffd" in raw or "\n" in raw or hooks.name != "hooks" or not hooks.parent.is_dir():
+        return True
+    try:
+        return hooks.is_symlink() or any(path.suffix != ".sample" for path in hooks.iterdir())
+    except FileNotFoundError:
+        return False  # Git need not create the default hooks directory.
+    except OSError:
+        return True
 
 
 def _checkout_subset(repo: Path, base: str, wanted: list[Path]) -> list[str] | None:
