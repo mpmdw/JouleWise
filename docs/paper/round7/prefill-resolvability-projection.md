@@ -17,6 +17,8 @@ Supporting material for reviewer-panel item D1.
 Every number in this document comes from
 `docs/paper/round7/prefill-resolvability-projection.json`, which is written by
 the script named below and carries the SHA-256 of every retained file it read.
+That JSON is archived, not on `main`: see set `old-paper-notes` in
+[ARCHIVE.md](../../ARCHIVE.md).
 
 ## Replay
 
