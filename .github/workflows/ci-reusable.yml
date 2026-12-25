@@ -308,7 +308,14 @@ jobs:
           lane_path = Path("scripts/test_timings.json")
           lane = json.loads(lane_path.read_text()) if lane_path.is_file() else {}
           merged = dict(lane)
-          merged["seconds_by_module"] = {**lane.get("seconds_by_module", {}), **main["seconds_by_module"]}
+          # Fold in each revision's scheduling overrides before giving main
+          # precedence, including for a lane runner that only knows the old key.
+          key = "shard_seconds_by_module"
+          merged["seconds_by_module"] = {
+              **lane.get("seconds_by_module", {}), **lane.get(key, {}),
+              **main["seconds_by_module"], **main.get(key, {}),
+          }
+          merged.pop(key, None)
           # The runner reads split declarations from the branch's own map, so keep them verbatim.
           merged["split_modules"] = lane.get("split_modules", {})
           # Main's workflow has exactly its own exclusive jobs; a lane-declared
@@ -375,9 +382,21 @@ jobs:
               ordinary, timings, splits, unknown_weight=unknown
           )
           count = int(os.environ["SHARD_COUNT"])
-          partitions = shard_tests.partition_modules(
-              units, weights, count, unknown_weight=unknown
-          )
+          workers = int(os.environ["SHARD_WORKERS"])
+          # A lane can predate the planner. Keep its two-stage packing
+          # until it has both the planner and the grouped worker runner.
+          if hasattr(shard_tests, "plan_worker_lanes"):
+              plan = shard_tests.plan_worker_lanes(
+                  units, weights, count, workers, unknown_weight=unknown,
+                  batches=shard_tests.split_worker_batches(splits, units),
+              )
+              partitions = [tuple(u for group in shard for u in group) for shard in plan]
+              options = {"groups": plan[int(os.environ["SHARD_INDEX"]) - 1]}
+          else:
+              partitions = shard_tests.partition_modules(
+                  units, weights, count, unknown_weight=unknown
+              )
+              options = {}
           totals = shard_tests.partition_totals(
               partitions, weights, unknown_weight=unknown
           )
@@ -403,7 +422,7 @@ jobs:
               subprocess.run([sys.executable, "-m", "pip", "install", "jsonschema==4.25.1"], check=True)
           raise SystemExit(shard_tests.run_units_in_workers(
               assigned, weights, count, index,
-              int(os.environ.get("SHARD_WORKERS", "1")), unknown_weight=unknown,
+              workers, unknown_weight=unknown, **options,
           ))
           PY
 
@@ -555,7 +574,14 @@ jobs:
           lane_path = Path("scripts/test_timings.json")
           lane = json.loads(lane_path.read_text()) if lane_path.is_file() else {}
           merged = dict(lane)
-          merged["seconds_by_module"] = {**lane.get("seconds_by_module", {}), **main["seconds_by_module"]}
+          # Fold in each revision's scheduling overrides before giving main
+          # precedence, including for a lane runner that only knows the old key.
+          key = "shard_seconds_by_module"
+          merged["seconds_by_module"] = {
+              **lane.get("seconds_by_module", {}), **lane.get(key, {}),
+              **main["seconds_by_module"], **main.get(key, {}),
+          }
+          merged.pop(key, None)
           # The runner reads split declarations from the branch's own map, so keep them verbatim.
           merged["split_modules"] = lane.get("split_modules", {})
           # Main's workflow has exactly its own exclusive jobs; a lane-declared

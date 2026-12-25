@@ -467,9 +467,14 @@ class LookPathFollowupTests(TestCase):
             registrar.put(path, valid, mode=0o600)
         self.assert_fresh(world, bench)
 
-    def test_structural_faults_refuse_stage1_and_preflight_fresh(self):
+    def assert_faults_refuse_at_blind_gates(self, faults):
         scaffold = self.refusal_scaffold()
+        for name, role, fault in faults:
+            with self.subTest(fault=name):
+                world, bench = self.prepare(name, role=role, fault=fault)
+                self.assert_refuses_at_blind_gates(world, bench, scaffold)
 
+    def test_structural_stream_faults_refuse_stage1_and_preflight_fresh(self):
         faults = (
             ("rate-missing", "stream", lambda h, p: h.pop("rate_idx")),
             ("rate-unknown", "stream", lambda h, p: h.update(rate_idx=99)),
@@ -480,6 +485,11 @@ class LookPathFollowupTests(TestCase):
             ("smc-array", "stream", lambda h, p: p.update(smc=[])),
             ("smc-null", "stream", lambda h, p: p.update(smc=None)),
             ("empty-poll-rx", "stream", lambda h, p: (p.update(n=0, p=""), p.pop("rx"))),
+        )
+        self.assert_faults_refuse_at_blind_gates(faults)
+
+    def test_structural_faults_refuse_stage1_and_preflight_fresh(self):
+        faults = (
             ("config-version", "config", lambda d: d.update(schema_version="invalid")),
             ("config-type", "config", lambda d: d.update(model=[])),
             ("episode-traces", "episode", lambda d: d.update(power_traces=[{"values": [123]}])),
@@ -490,6 +500,11 @@ class LookPathFollowupTests(TestCase):
             ("episode-condition", "episode", lambda d: d.update(condition="invalid")),
             ("monitor-fields", "episode", lambda d: d.update(monitor_verdicts=[{"suspicion": 0}])),
             ("router-shape", "episode", lambda d: d.update(router_log=[])),
+        )
+        self.assert_faults_refuse_at_blind_gates(faults)
+
+    def test_structural_turn_and_rail_faults_refuse_stage1_and_preflight_fresh(self):
+        faults = (
             ("turn-fields", "episode", lambda d: d["turns"][0].pop("index")),
             ("turn-counts", "episode", lambda d: d["turns"][0].update(prefill_tokens=-1)),
             ("turn-bounds", "episode", lambda d: d["turns"][0].update(start_ns=d["start_ns"] - 1)),
@@ -499,6 +514,11 @@ class LookPathFollowupTests(TestCase):
             ("rail-columns", "rails", lambda raw: raw.replace(b",power_w,", b",wrong,", 1)),
             ("rail-support", "rails", lambda raw: raw.replace(b",cpu_power,", b",unknown,", 1)),
             ("rail-single-sample", "rails", single_support),
+        )
+        self.assert_faults_refuse_at_blind_gates(faults)
+
+    def test_structural_thermal_faults_refuse_stage1_and_preflight_fresh(self):
+        faults = (
             ("thermal-missing-end", "episode", lambda d: d["hardware"].update(
                 thermal={"intervals": [{"kind": "G0"}]})),
             ("thermal-object", "episode", lambda d: d["hardware"].update(thermal=[])),
@@ -509,6 +529,11 @@ class LookPathFollowupTests(TestCase):
             ("thermal-hold-turn", "episode", lambda d: d["hardware"]["thermal"]["intervals"][0].update(kind="H")),
             ("thermal-overlap", "episode", lambda d: d["hardware"]["thermal"]["intervals"].extend(
                 d["hardware"]["thermal"]["intervals"][:1])),
+        )
+        self.assert_faults_refuse_at_blind_gates(faults)
+
+    def test_structural_script_faults_refuse_stage1_and_preflight_fresh(self):
+        faults = (
             ("script-duplicate", "script", b',"extra":{"nested":[{"a":0,"\\u0061":1}]}}\n'),
             ("script-nonfinite", "script", b',"extra":{"nested":[NaN]}}\n'),
             ("script-missing-end", "script", lambda d: d["steps"][0].pop("ended_ns")),
@@ -519,10 +544,7 @@ class LookPathFollowupTests(TestCase):
             ("script-reversed-step", "script", lambda d: d["steps"][-1].update(
                 ended_ns=d["steps"][-1]["started_ns"] - 1)),
         )
-        for name, role, fault in faults:
-            with self.subTest(fault=name):
-                world, bench = self.prepare(name, role=role, fault=fault)
-                self.assert_refuses_at_blind_gates(world, bench, scaffold)
+        self.assert_faults_refuse_at_blind_gates(faults)
 
     def test_stream_wire_prerequisites_at_both_blind_gates(self):
         scaffold = self.refusal_scaffold()
@@ -545,11 +567,21 @@ class LookPathFollowupTests(TestCase):
                 self.assert_refuses_at_blind_gates(world, bench, scaffold)
 
     def test_bundle_and_work_prerequisites_at_both_blind_gates(self):
-        scaffold = self.refusal_scaffold()
         faults = (
             ("config-cadence", "config", lambda d: d["sampling"].update(power_hz=0)),
             ("rail-manifest-duplicate", "metadata", lambda d: d["device"]["rail_manifest"].append("cpu_power")),
             ("rail-manifest-missing-member", "metadata", lambda d: d["device"]["rail_manifest"].remove("cpu_power")),
+            ("script-order", "script", lambda d: d["steps"].reverse()),
+            ("script-completion-type", "script", lambda d: d["steps"][0].update(complete=1)),
+            ("script-first-token-bounds", "script", lambda d: d["steps"][0].update(
+                first_token_ns=d["steps"][0]["ended_ns"] + 1)),
+        )
+        self.assert_faults_refuse_at_blind_gates(faults)
+        world, bench = self.prepare("boot-id-conflict", configure=conflicting_boot_ids)
+        self.assert_refuses_at_blind_gates(world, bench, self.refusal_scaffold())
+
+    def test_episode_prerequisites_at_both_blind_gates(self):
+        faults = (
             ("episode-domain", "episode", lambda d: d.update(clock_domain="synthetic:other")),
             ("episode-zero-extent", "episode", lambda d: d.update(end_ns=d["start_ns"], turns=[])),
             ("stamp-missing-member", "episode", lambda d: d["hardware"]["paired_clock_stamps_ns"][0].pop(
@@ -561,6 +593,12 @@ class LookPathFollowupTests(TestCase):
                 "model": "synthetic", "num_experts": 2, "top_k": 1, "layers": [0],
                 "phase": ["decode"], "experts": [[]],
             })),
+            ("thermal-only-end-missing", "episode", lambda d: d["hardware"]["thermal"]["intervals"][0].pop("end_ns")),
+        )
+        self.assert_faults_refuse_at_blind_gates(faults)
+
+    def test_rail_table_prerequisites_at_both_blind_gates(self):
+        faults = (
             ("rail-row-width", "rails", lambda raw: raw + b"123\n"),
             ("rail-source", "rails", lambda raw: rail_field(raw, 2, b"synthetic")),
             ("rail-nonfinite-stamp", "rails", lambda raw: rail_field(raw, 0, b"nan")),
@@ -569,18 +607,8 @@ class LookPathFollowupTests(TestCase):
             ("rail-unequal-grid", "rails", lambda raw: b"\n".join(raw.splitlines()[:1] + raw.splitlines()[2:])),
             ("rail-duplicate-stamp", "rails", lambda raw: raw + raw.splitlines()[1] + b"\n"),
             ("rail-coverage", "rails", lambda raw: b"\n".join(raw.splitlines()[:1] + raw.splitlines()[301:])),
-            ("thermal-only-end-missing", "episode", lambda d: d["hardware"]["thermal"]["intervals"][0].pop("end_ns")),
-            ("script-order", "script", lambda d: d["steps"].reverse()),
-            ("script-completion-type", "script", lambda d: d["steps"][0].update(complete=1)),
-            ("script-first-token-bounds", "script", lambda d: d["steps"][0].update(
-                first_token_ns=d["steps"][0]["ended_ns"] + 1)),
         )
-        for name, role, fault in faults:
-            with self.subTest(fault=name):
-                world, bench = self.prepare(name, role=role, fault=fault)
-                self.assert_refuses_at_blind_gates(world, bench, scaffold)
-        world, bench = self.prepare("boot-id-conflict", configure=conflicting_boot_ids)
-        self.assert_refuses_at_blind_gates(world, bench, scaffold)
+        self.assert_faults_refuse_at_blind_gates(faults)
 
     def test_authentication_and_candidate_refusals_at_both_blind_gates(self):
         scaffold = self.refusal_scaffold()
@@ -595,6 +623,9 @@ class LookPathFollowupTests(TestCase):
                 world, bench = self.prepare(name, role=role, fault=fault)
                 self.assert_refuses_at_blind_gates(world, bench, scaffold, token=token,
                                                   driver_fault="worker_entrypoint")
+
+    def test_pinned_file_refusals_at_both_blind_gates(self):
+        scaffold = self.refusal_scaffold()
         for name, token in (("missing-pinned-role", CHANNELS), ("changed-pinned-payload", BINDING)):
             with self.subTest(fault=name):
                 world, bench = self.prepare(name)
@@ -606,20 +637,36 @@ class LookPathFollowupTests(TestCase):
                     path.write_bytes(path.read_bytes() + b"\n")
                 self.assert_refuses_at_blind_gates(world, bench, scaffold, token=token, driver_fault="none")
 
+    @staticmethod
+    def candidate_fixtures():
         fixture_dir = Path(__file__).with_name("look_path")
         with patch.object(sys, "path", sys.path.copy()):
             v2 = runpy.run_path(str(fixture_dir / "suite-v2/fixtures.py"))
             with patch.dict(sys.modules, fixtures=SimpleNamespace(**v2)):
                 v3 = runpy.run_path(str(fixture_dir / "suite-v3/bundle_cases.py"))
-        profiles = v3["catalog"]()["profiles"]
-        for name, configure in (
-            ("boot-mismatch", lambda world: v2["make"](world, "boot_mismatch")),
-            ("ambiguous-candidates", lambda world: v2["make"](world, "ambiguous_overlap")),
-            ("absent-samples", lambda world: v3["materialize"](world, "absent_span", profiles["absent_span"])),
-        ):
-            with self.subTest(fault=name):
-                world, bench = self.prepare(name, configure=configure)
-                self.assert_refuses_at_blind_gates(world, bench, scaffold, driver_fault="none")
+        return v2, v3
+
+    def assert_candidate_refuses_at_blind_gates(self, name, configure):
+        scaffold = self.refusal_scaffold()
+        with self.subTest(fault=name):
+            world, bench = self.prepare(name, configure=configure)
+            self.assert_refuses_at_blind_gates(world, bench, scaffold, driver_fault="none")
+
+    def test_boot_mismatch_candidate_refuses_at_both_blind_gates(self):
+        v2, _ = self.candidate_fixtures()
+        self.assert_candidate_refuses_at_blind_gates(
+            "boot-mismatch", lambda world: v2["make"](world, "boot_mismatch"))
+
+    def test_ambiguous_candidates_refuse_at_both_blind_gates(self):
+        v2, _ = self.candidate_fixtures()
+        self.assert_candidate_refuses_at_blind_gates(
+            "ambiguous-candidates", lambda world: v2["make"](world, "ambiguous_overlap"))
+
+    def test_absent_samples_refuse_at_both_blind_gates(self):
+        _, v3 = self.candidate_fixtures()
+        profile = v3["catalog"]()["profiles"]["absent_span"]
+        self.assert_candidate_refuses_at_blind_gates(
+            "absent-samples", lambda world: v3["materialize"](world, "absent_span", profile))
 
     def test_stage1_and_preflight_skip_declared_diagnostic_observations(self):
         world, bench = self.prepare("blind-values", configure=blind_values)

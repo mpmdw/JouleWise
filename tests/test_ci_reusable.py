@@ -117,6 +117,18 @@ class TimingMergeTests(unittest.TestCase):
         self.assertEqual(merged["unknown_module_weight_seconds"], 26.98)
         self.assertIn("JW_TIMINGS_FILE=", env)
 
+    def test_main_scheduling_weights_override_lane_hints_without_replacing_its_splits(self):
+        splits = {"c": {"batches": [["c.test_a", "c.test_b"]]}}
+        lane = {"seconds_by_module": {"a": 1, "d": 4},
+                "shard_seconds_by_module": {"a": 5, "b": 3, "c": 9},
+                "split_modules": splits}
+        main = {"seconds_by_module": {"a": 2, "b": 4}, "shard_seconds_by_module": {"a": 6},
+                "exclusive_modules": []}
+        merged, _ = self.run_merge(lane, main)
+        self.assertEqual(merged["seconds_by_module"], {"a": 6, "b": 4, "c": 9, "d": 4})
+        self.assertNotIn("shard_seconds_by_module", merged)
+        self.assertEqual(merged["split_modules"], splits)
+
     def test_the_two_merge_heredocs_are_identical(self):
         def body(job):
             return job_text(job).split("Fetch main's timing map", 1)[1].split("python3 - <<'PY'\n", 1)[1].split("\n          PY\n")[0]
