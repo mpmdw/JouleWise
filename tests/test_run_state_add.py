@@ -419,6 +419,23 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
                 if name in ("linkdir/new.md", "file/new.md", "mixed/new.md"):
                     target.parent.rmdir()
 
+    def test_unusual_ignore_and_attribute_files_use_the_full_checkout(self):
+        self.commit_entries(("120000", "docs/.gitignore", "patterns"),
+                            ("100644", "other/.GitAttributes", "file text"))
+        for name in ("docs/a", "other/file", "bad\rname"):
+            with self.subTest(name=name):
+                self.assertIsNone(add._checkout_subset(self.a, self.base, [Path(name)]))
+        self.assertIsNotNone(add._checkout_subset(self.a, self.base, [Path("unrelated")]))
+        self.commit_entries(("100644", "name\rwith-return", "a"))
+        self.assertIsNone(add._checkout_subset(self.a, self.base, [Path("unrelated")]))
+
+    def test_partial_clone_settings_do_not_require_unrelated_files(self):
+        # Exercise selection only. No object is absent and no download is requested.
+        for key, value in (("remote.origin.promisor", "true"),
+                           ("remote.origin.partialclonefilter", "blob:none")):
+            self.git(self.b, "config", key, value)
+        self.assertEqual(set(self.subset()), {str(add.RUN_STATE), str(add.CURRENT)})
+
     def test_symlinked_state_uses_the_full_checkout_and_is_refused(self):
         self.commit_entries(("120000", str(add.CURRENT), "../x.json"))
         (kind, message), _, _ = self.land_both_ways()
@@ -483,8 +500,9 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
                     "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": key, "GIT_CONFIG_VALUE_0": "false"}):
                 self.assertIsNone(self.subset())
             with self.subTest(key=key, scope="global"), self.machine_config((key, "false")):
-                (self.assertIsNone if key in anywhere else self.assertIsNotNone)(self.subset())
-        for name in ("GIT_SSH_COMMAND", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_INDEX_FILE", "GIT_DIR"):
+                (self.assertIsNotNone if key == "credential.username" else self.assertIsNone)(self.subset())
+        for name in ("GIT_SSH_COMMAND", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_INDEX_FILE", "GIT_DIR",
+                     "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_UNCLASSIFIED"):
             with self.subTest(variable=name), mock.patch.dict(os.environ, {name: "synthetic"}):
                 self.assertIsNone(self.subset())
         with mock.patch.dict(os.environ, {"PATH": os.environ["PATH"] + os.pathsep + "tools"}):

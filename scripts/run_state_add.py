@@ -36,12 +36,6 @@ TOP_MARKER = items.TOP_MARKER_PREFIX + " newest first. Add with scripts/run_stat
 LEGACY_MARKER = "<!-- RUN_STATE LEGACY ITEMS below: prose, not typed; cutover {} -->"
 RESERVED = {RUN_STATE.as_posix().casefold(), CURRENT.as_posix().casefold()}
 REGULAR_MODES = {"100644", "100755"}
-# Settings that may use files in the checkout. Any of these, wherever set, keeps the full checkout.
-CHECKOUT_SETTINGS = re.compile(
-    r"core\.(?:hookspath|excludesfile|attributesfile|fsmonitor|worktree|sparsecheckout"
-    r"|sshcommand|askpass|gitproxy|alternaterefscommand)"
-    r"|(?:hook|filter|gpg|includeif|protocol)\..*|(?:commit|push)\.gpgsign|user\.signingkey"
-    r"|remote\..*\.(?:receivepack|uploadpack|vcs)|gc\.recentobjectshook", re.IGNORECASE | re.DOTALL)
 # Key and value patterns for `git config --get-regexp`. A leading "!" finds the other values, so
 # Git reports a helper or file that may be relative without disclosing it.
 RELATIVE_SETTINGS = (
@@ -52,14 +46,20 @@ RELATIVE_SETTINGS = (
 # the full checkout.
 REPOSITORY_SETTINGS = re.compile(
     r"core\.(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode"
-    r"|symlinks|autocrlf|eol|safecrlf)|extensions\..*|branch\..*|(?:user|author|committer)\.(?:name|email)"
-    r"|remote\..*\.(?:url|pushurl|fetch|tagopt)|(?:gc|maintenance)\.auto(?:detach)?|init\.defaultbranch",
+    r"|symlinks|autocrlf|eol|safecrlf)|extensions\.(?:objectformat|partialclone|refstorage)"
+    r"|branch\..*\.(?:remote|pushremote|merge|rebase)|(?:user|author|committer)\.(?:name|email)"
+    r"|remote\..*\.(?:url|pushurl|fetch|tagopt|promisor|partialclonefilter)"
+    r"|(?:gc|maintenance)\.auto(?:detach)?|init\.defaultbranch",
     re.IGNORECASE | re.DOTALL)
 MACHINE_SCOPES = {"system", "global", "unknown"}  # Apple's bundled Git reports its own file as unknown.
-# Git settings in the environment that name no file or program Git will use here.
-# GIT_CONFIG_* values are listed by git config and checked there.
-GIT_ENVIRONMENT = re.compile(r"GIT_(?:(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL|DATE)|CONFIG_.*|(?:SEQUENCE_)?EDITOR"
-                             r"|PAGER|TERMINAL_PROMPT)")
+# Only these additional machine settings may pass. Git checks helper and HTTP file values above.
+MACHINE_SETTINGS = re.compile(
+    r"credential\.(?:.*\.)?(?:helper|username)|pull\.rebase|color\.ui"
+    r"|http\.(?:.*\.)?(?:(?:proxy)?ssl(?:cert|key|cainfo)|sslcapath|cookiefile|pinnedpubkey)",
+    re.IGNORECASE | re.DOTALL)
+GIT_ENVIRONMENT = re.compile(
+    r"GIT_(?:(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL|DATE)|(?:SEQUENCE_)?EDITOR|PAGER|TERMINAL_PROMPT"
+    r"|CONFIG_(?:COUNT|(?:KEY|VALUE)_[0-9]+|PARAMETERS|GLOBAL|SYSTEM|NOSYSTEM))")
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 SCP_REMOTE = re.compile(r"((?:[^@/:]+@)?(?:\[[^]]+\]|[^@/:]+)):(?!:)(.+)")
 
@@ -273,6 +273,9 @@ def _checkout_may_be_used(repo: Path) -> bool:
     if any(name == "SSH_ASKPASS" or name.startswith("GIT_") and not GIT_ENVIRONMENT.fullmatch(name)
            for name in os.environ):
         return True
+    if any(name in os.environ and not os.path.isabs(os.environ[name])
+           for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM")):
+        return True
     if not all(map(os.path.isabs, os.environ.get("PATH", "").split(os.pathsep))):
         return True
     listed = _config_names(repo, "--list", "--show-scope", "-z")
@@ -280,8 +283,10 @@ def _checkout_may_be_used(repo: Path) -> bool:
             _config_names(repo, "--get-regexp", *patterns).returncode != 1 for patterns in RELATIVE_SETTINGS):
         return True
     fields = listed.stdout.split("\0")
-    if any(CHECKOUT_SETTINGS.fullmatch(key)
-           or scope not in MACHINE_SCOPES and not REPOSITORY_SETTINGS.fullmatch(key)
+    if fields[-1] or len(fields) % 2 != 1:
+        return True
+    if any(not REPOSITORY_SETTINGS.fullmatch(key)
+           and not (scope in MACHINE_SCOPES and MACHINE_SETTINGS.fullmatch(key))
            for scope, key in zip(fields[::2], fields[1::2])):
         return True
     hooks = repo / _git(repo, "rev-parse", "--git-path", "hooks").rstrip("\n")
@@ -300,6 +305,9 @@ def _checkout_subset(repo: Path, base: str, wanted: list[Path]) -> list[str] | N
     for entry in _git(repo, "ls-tree", "-r", "-t", "-z", base).split("\0"):
         if entry:
             details, _, name = entry.partition("\t")
+            # The text helper translates newlines and replaces undecodable bytes.
+            if "\n" in name or "\ufffd" in name:
+                return None
             modes[name] = details.split()[0]
             spellings.setdefault(name.casefold(), set()).add(name)
     if any(path.as_posix() not in modes for path in (RUN_STATE, CURRENT)):
@@ -310,15 +318,18 @@ def _checkout_subset(repo: Path, base: str, wanted: list[Path]) -> list[str] | N
         parents = [parent.as_posix() for parent in path.parents[:-1]]
         # A new path may be absent. An existing path must have the expected type.
         # A second spelling could name the same file on a case-insensitive disk.
-        if (not name.isascii() or modes.get(name, "100644") not in REGULAR_MODES
+        if (not name.isascii() or not name.isprintable() or modes.get(name, "100644") not in REGULAR_MODES
                 or any(modes.get(parent, "040000") != "040000" for parent in parents)
                 or any(spellings.get(part.casefold(), {part}) != {part} for part in (name, *parents))):
             return None
-        needed.add(name.casefold())
-        # Git reads .gitignore from disk, so omitting one would admit ignored files.
-        needed.update(f"{prefix}{control}".casefold() for control in (".gitignore", ".gitattributes")
+        needed.add(name)
+        # Omitted ignore files could admit ignored attachments. Attributes affect their bytes.
+        needed.update(f"{prefix}{control}" for control in (".gitignore", ".gitattributes")
                       for prefix in ("", *(f"{parent}/" for parent in parents)))
-    return sorted(name for key in needed for name in spellings.get(key, ()))
+    if any(modes.get(name, "100644") not in REGULAR_MODES
+           or spellings.get(name.casefold(), {name}) != {name} for name in needed):
+        return None
+    return sorted(needed.intersection(modes))
 
 
 @contextmanager
