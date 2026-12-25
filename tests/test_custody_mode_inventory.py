@@ -1,6 +1,7 @@
 """Executable census of custody replay opt-ins, including keyword dictionaries."""
 
 import ast
+import functools
 import inspect
 import json
 from pathlib import Path
@@ -134,6 +135,90 @@ def _keyword_modes(expression, scope, seen=frozenset(), *, keywords=False,
         yield expression
 
 
+@functools.cache
+def _scan_source(relative, source):
+    replay, violations = set(), []
+    tree = ast.parse(source, filename=relative)
+    aliases = {
+        alias.asname: alias.name
+        for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+        for alias in node.names if alias.asname
+    }
+    definitions = {node.name: node for node in ast.walk(tree)
+                   if isinstance(node, FUNCTIONS)}
+    calls = set(CUSTODY_CALLS)
+    # A local shared(mode) wrapper must also census its callers,
+    # including positional replay arguments and **kwargs forwarding.
+    while True:
+        aliases_changed = False
+        for assignment in ast.walk(tree):
+            targets = (assignment.targets if isinstance(assignment, ast.Assign)
+                       else [assignment.target] if isinstance(assignment, ast.AnnAssign)
+                       else [])
+            if not targets:
+                continue
+            value = _name(assignment.value)
+            resolved = aliases.get(value, value)
+            if resolved in calls:
+                for target in targets:
+                    if isinstance(target, ast.Name) and aliases.get(target.id) not in calls:
+                        aliases[target.id] = resolved
+                        aliases_changed = True
+        wrappers = {name for name, definition in definitions.items()
+                    if ("mode" in _parameters(definition) or definition.args.kwarg)
+                    and any(isinstance(node, ast.Call)
+                            and aliases.get(_name(node.func), _name(node.func)) in calls
+                            for node in _scope_nodes(definition))}
+        if wrappers <= calls and not aliases_changed:
+            break
+        calls.update(wrappers)
+
+    replay_ordinals = {}
+
+    def visit(node, names=(), scope=tree, class_scope=None):
+        if isinstance(node, ast.ClassDef):
+            names = (*names, node.name)
+            class_scope = node
+        elif isinstance(node, FUNCTIONS):
+            names = (*names, node.name)
+            scope = node
+        if isinstance(node, ast.Call):
+            called = aliases.get(_name(node.func), _name(node.func))
+            if called in calls:
+                modes = []
+                definition = definitions.get(called)
+                if definition is not None:
+                    positional = (*definition.args.posonlyargs, *definition.args.args)
+                    for parameter, argument in zip(positional, node.args):
+                        if parameter.arg == "mode":
+                            modes.extend(_keyword_modes(argument, scope,
+                                                       class_scope=class_scope))
+                for keyword in node.keywords:
+                    if keyword.arg in {"mode", None}:
+                        modes.extend(_keyword_modes(keyword.value, scope,
+                            keywords=keyword.arg is None, class_scope=class_scope))
+                has_replay = False
+                for mode in modes:
+                    if mode is FORWARDED_MODE:
+                        continue
+                    if isinstance(mode, ast.Constant) and mode.value == "issuing":
+                        continue
+                    if isinstance(mode, ast.Constant) and mode.value == "read_replay":
+                        has_replay = True
+                    else:
+                        violations.append(f"{relative}:{node.lineno}: {ast.unparse(mode)}")
+                if has_replay:
+                    function = ".".join(names) or "<module>"
+                    ordinal = replay_ordinals.get(function, 0) + 1
+                    replay_ordinals[function] = ordinal
+                    replay.add((relative, function, ordinal))
+        for child in ast.iter_child_nodes(node):
+            visit(child, names, scope, class_scope)
+
+    visit(tree)
+    return frozenset(replay), tuple(violations)
+
+
 def inventory(source_overrides=None):
     """Return replay (file, qualified function, replay-call ordinal) keys."""
     overrides = source_overrides or {}
@@ -143,84 +228,10 @@ def inventory(source_overrides=None):
                   [REPO_ROOT / relative for relative in GUARDED_TEST_FILES]):
         for path in sorted(paths):
             relative = path.relative_to(REPO_ROOT).as_posix()
-            tree = ast.parse(overrides.get(relative, path.read_text()), filename=relative)
-            aliases = {
-                alias.asname: alias.name
-                for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
-                for alias in node.names if alias.asname
-            }
-            definitions = {node.name: node for node in ast.walk(tree)
-                           if isinstance(node, FUNCTIONS)}
-            calls = set(CUSTODY_CALLS)
-            # A local shared(mode) wrapper must also census its callers,
-            # including positional replay arguments and **kwargs forwarding.
-            while True:
-                aliases_changed = False
-                for assignment in ast.walk(tree):
-                    targets = (assignment.targets if isinstance(assignment, ast.Assign)
-                               else [assignment.target] if isinstance(assignment, ast.AnnAssign)
-                               else [])
-                    if not targets:
-                        continue
-                    value = _name(assignment.value)
-                    resolved = aliases.get(value, value)
-                    if resolved in calls:
-                        for target in targets:
-                            if isinstance(target, ast.Name) and aliases.get(target.id) not in calls:
-                                aliases[target.id] = resolved
-                                aliases_changed = True
-                wrappers = {name for name, definition in definitions.items()
-                            if ("mode" in _parameters(definition) or definition.args.kwarg)
-                            and any(isinstance(node, ast.Call)
-                                    and aliases.get(_name(node.func), _name(node.func)) in calls
-                                    for node in _scope_nodes(definition))}
-                if wrappers <= calls and not aliases_changed:
-                    break
-                calls.update(wrappers)
-
-            replay_ordinals = {}
-
-            def visit(node, names=(), scope=tree, class_scope=None):
-                if isinstance(node, ast.ClassDef):
-                    names = (*names, node.name)
-                    class_scope = node
-                elif isinstance(node, FUNCTIONS):
-                    names = (*names, node.name)
-                    scope = node
-                if isinstance(node, ast.Call):
-                    called = aliases.get(_name(node.func), _name(node.func))
-                    if called in calls:
-                        modes = []
-                        definition = definitions.get(called)
-                        if definition is not None:
-                            positional = (*definition.args.posonlyargs, *definition.args.args)
-                            for parameter, argument in zip(positional, node.args):
-                                if parameter.arg == "mode":
-                                    modes.extend(_keyword_modes(argument, scope,
-                                                               class_scope=class_scope))
-                        for keyword in node.keywords:
-                            if keyword.arg in {"mode", None}:
-                                modes.extend(_keyword_modes(keyword.value, scope,
-                                    keywords=keyword.arg is None, class_scope=class_scope))
-                        has_replay = False
-                        for mode in modes:
-                            if mode is FORWARDED_MODE:
-                                continue
-                            if isinstance(mode, ast.Constant) and mode.value == "issuing":
-                                continue
-                            if isinstance(mode, ast.Constant) and mode.value == "read_replay":
-                                has_replay = True
-                            else:
-                                violations.append(f"{relative}:{node.lineno}: {ast.unparse(mode)}")
-                        if has_replay:
-                            function = ".".join(names) or "<module>"
-                            ordinal = replay_ordinals.get(function, 0) + 1
-                            replay_ordinals[function] = ordinal
-                            replay.add((relative, function, ordinal))
-                for child in ast.iter_child_nodes(node):
-                    visit(child, names, scope, class_scope)
-
-            visit(tree)
+            source = overrides.get(relative, path.read_text())
+            file_replay, file_violations = _scan_source(relative, source)
+            replay.update(file_replay)
+            violations.extend(file_violations)
     return replay, violations
 
 

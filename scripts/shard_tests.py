@@ -640,13 +640,7 @@ TEST_TIMEOUT_EXIT_CODE = 124
 
 # Named per-test limits that replace JW_TEST_TIMEOUT_SECONDS for one test.
 # Each entry is a known overrun, listed until the test is split or sped up.
-TEST_TIMEOUT_OVERRIDES_SECONDS = {
-    # 526 s with a runner to itself (lane run 43459892780), 802 s under four
-    # workers (run 43463516682), and over 1200 s under four workers (run
-    # 43473235567). RL-127 budgets a test at 10 minutes; split or speed it up.
-    "tests.test_controller_g2b_attachment.G2bAttachmentTests."
-    "test_tracked_bound_corpus_and_all_window_references_attach": 2400.0,
-}
+TEST_TIMEOUT_OVERRIDES_SECONDS: dict[str, float] = {}
 
 
 def _test_limit_seconds(test_id: str, default: float) -> float:
