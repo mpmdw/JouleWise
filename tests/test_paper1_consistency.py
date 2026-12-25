@@ -9,6 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 import textwrap
 import unittest
+from unittest import mock
 
 from docs.paper.paper1 import build_fill_index
 from scripts import paper1_consistency as checker
@@ -631,6 +632,59 @@ class CliTests(unittest.TestCase):
         self.assertEqual([f["message"] for f in report["findings"]], [
             "Table 1 has no manuscript target", "Table 3 has no manuscript target", "Table 2 is pending (PR #77)",
         ])
+
+    def test_commit_citations_share_one_git_lookup_and_fall_back_when_it_fails(self):
+        for number in (4827, 11742):  # The object IDs of these two blobs both start with 51d2738.
+            self.write(f"{number}.txt", f"{number}\n")
+        blob, replaced = (self.git("hash-object", "-w", f"{number}.txt") for number in (4827, 11742))
+        self.assertEqual((blob[:7], replaced[:7]), ("51d2738", "51d2738"))
+        # Honoring this replacement would make the second blob look like a commit.
+        self.git("update-ref", f"refs/replace/{replaced}", self.pin)
+        self.git("tag", "-am", "Annotated", "v1", self.pin)
+        tag, tree = self.git("rev-parse", "v1"), self.git("rev-parse", self.pin + "^{tree}")
+        good = [self.pin, self.pin[:9], self.pin[:7].upper()]
+        bad = [blob, "51d2738", "0" * 39 + "1", "deadbee1", tree, tag, replaced, "DEADBEE1", "deadbee1"]
+        documents = {
+            "paper1.md": "## 1. Body\n" + "".join(f"See commit {sha}.\n" for sha in [*bad, *good]),
+            "supplements/a.md": f"## S1. Extra\ncommit deadbee3, commit {good[0]}, commit 51d2738\n"
+                                "{{FILL: ONE | at commit deadbee2}}\n",
+        }
+        for name, text in documents.items():
+            self.write(checker.PAPER / name, text)
+        index, _ = build_fill_index.render_index(documents, "")
+        self.write(checker.PAPER / checker.INDEX, index)
+        index_line = next(i for i, line in enumerate(index.splitlines(), 1) if "deadbee2" in line)
+        expected = [
+            ("fill_index.md", index_line, "deadbee2"),
+            *(("paper1.md", i, sha) for i, sha in enumerate(bad, 2)),
+            *(("supplements/a.md", line, sha) for line, sha in ((2, "deadbee3"), (2, "51d2738"), (3, "deadbee2"))),
+        ]
+        unique = len({sha.lower() for _, _, sha in expected} | {sha.lower() for sha in good})
+
+        real_git = checker.git
+        batch_results = {
+            "answered": lambda result: result,
+            "failed": lambda result: subprocess.CompletedProcess(result.args, 128, result.stdout),
+            "cut short": lambda result: subprocess.CompletedProcess(result.args, 0, result.stdout[:40]),
+        }
+        for case, change in batch_results.items():
+            calls = []
+
+            def git(root, *args, **options):
+                result = real_git(root, *args, **options)
+                if args[0] != "cat-file" or args[1] == "blob":
+                    return result
+                calls.append(args[1])
+                return change(result) if args[1].startswith("--batch-check") else result
+
+            with self.subTest(batch=case), mock.patch.object(checker, "git", git):
+                rc, report, _ = self.audit()
+                self.assertEqual(rc, 1)
+                self.assertEqual(
+                    [(f["code"], f["file"], f["line"], f["message"]) for f in report["findings"]],
+                    [("commit-sha", file, line, f"{sha} does not uniquely resolve to a repository commit")
+                     for file, line, sha in expected])
+                self.assertEqual(calls, ["--batch-check=%(objecttype)"] + ["-t"] * (0 if case == "answered" else unique))
 
 
 if __name__ == "__main__":

@@ -42,6 +42,7 @@ For any substantial task:
 1. Read `CANONICAL.md`, then `RUN_STATE.md`'s top numbered item (the highest
    number) and `docs/process/CURRENT.json`. An active stop card overrides
    every other restart or queue pointer.
+   `python3 scripts/run_state_show.py [ITEM]` prints the stop card and that item.
 2. Follow `docs/process/POINTER_RULE.md` for the current observable, deadline,
    and refusal branch. Treat the state kernel and generated queue as backlog.
 3. Run Mission M0 in `docs/agent_playbook.md`. For delegation, review, or

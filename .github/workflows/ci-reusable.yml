@@ -49,7 +49,7 @@ jobs:
       matrix:
         part: [1, 2, 3]
     needs: changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     steps:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true' && needs.changes.outputs.state != 'true'
@@ -205,28 +205,19 @@ jobs:
 
   test:
     needs: [changes]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     # RL-127: a shard has 60 minutes (the default is 360). The per-test limit
     # is shard_tests.py's watchdog: it prints TEST TIMEOUT <test id>, dumps
     # every thread's stack and fails the shard, so an overrun names its test.
-    # The limit is 1200 s, not RL-127's 900 s (1.5 x the 10-minute unit
-    # budget), because four workers share a runner. test_controller_g2b_attachment.
-    # G2bAttachmentTests.test_tracked_bound_corpus_and_all_window_references_attach
-    # ran 802 s (run 43463516682) and then over 1200 s (run 43473235567) under
-    # that contention, so it has a named 2400 s limit in
-    # shard_tests.TEST_TIMEOUT_OVERRIDES_SECONDS until it is split or sped up.
+    # Four processes share the runner, hence 1200 s per test. The former
+    # 2400 s exception for the attachment sweep is now three independent tests.
     timeout-minutes: 60
     env:
       JW_TEST_TIMEOUT_SECONDS: "1200"
-      # CI-12 (2026-10-05): hosted runners are free for this public repo, so
-      # the ordinary suite is packed from hosted per-module medians
-      # (scripts/test_timings.json _provenance). Audit item 5.4 (2026-11-13):
-      # six shards, each dealing its units to four child processes
-      # (shard_tests.run_units_in_workers, one per hosted vCPU), instead of
-      # twelve one-process shards: fewer jobs queue for the account's job
-      # slots and each runner's cores are used. Each selected interpreter
-      # runs the full suite across ordinary and exclusive jobs.
-      SHARD_COUNT: "6"
+      # All twelve required contexts carry work. Each uses four processes,
+      # one per vCPU on the standard public Linux runner. Discovery decides
+      # coverage, and the timing map balances work within and across runners.
+      SHARD_COUNT: "12"
       SHARD_WORKERS: "4"
     strategy:
       # Preserve coverage and timing observations when another shard fails.
@@ -237,13 +228,8 @@ jobs:
         # local dev and is exercised by every seat's local module runs, not CI.
         python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    # Matrix slots above SHARD_COUNT (7-12 today) are retired but stay so the
-    # required contexts test (3.13, 7)..(3.13, 12) keep reporting; each runs
-    # only the retired-slot step below. Every condition compares against
-    # fromJSON(env.SHARD_COUNT), and the retired-slot step re-checks it and
-    # fails if its slot is not above SHARD_COUNT, so raising SHARD_COUNT
-    # cannot silently skip a shard. Drop the slots once branch protection
-    # drops those contexts (contexts first, then the matrix).
+    # If we lower the count, slots above it still report their required
+    # contexts. The retired step checks its own condition before skipping.
     steps:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true'
@@ -271,7 +257,11 @@ jobs:
       # Once-per-run state, receipt, and CLI/mock checks live in fences.
       - name: Compile Python sources
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
-        run: python -m compileall -q joulewise tests
+        run: |
+          python -m compileall -q joulewise tests
+          # Refresh Git's index once so concurrent source checks don't
+          # repeatedly hash files written in the same second as checkout.
+          git status --porcelain >/dev/null
       - name: Install zsh (the night driver, its installer, and the emitted G2-a chain are zsh; tests invoke /bin/zsh)
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         run: |
@@ -338,7 +328,7 @@ jobs:
         # test_calibration_exits AND test_calibration_writer_crash_matrix
         # are intentionally absent here (both carry exclusive_modules
         # declarations); each runs once in its exclusive job below, while
-        # the six ordinary shards (and each shard's four workers) keep
+        # the ordinary shards (and each shard's four workers) keep
         # deterministic LPT balance from the ordinary timing map. Timing weights are scheduling hints only, so
         # no step asserts their values; the guards kept here are coverage
         # guards (every declared split test id still exists; an exclusive
@@ -367,11 +357,8 @@ jobs:
           timings = shard_tests.load_timing_map(timings_file)
           ordinary = tuple(module for module in discovered if module not in exclusive)
 
-          # UNIT-atomic, not module-atomic. Modules in split_modules (today
-          # test_reduce and test_controller_g2b_attachment, each audited for
-          # per-test independence) are spread across shards at test
-          # granularity. BYTES and B6 declarations activate when their pending
-          # lanes arrive; see docs/perf/2026-11-08-eng-ci.md for the world split.
+          # Audited modules in split_modules are spread across workers
+          # and shards at test granularity. Other modules run whole.
           # A heavy individual test can still floor a shard. Splitting
           # skips nothing: expand_units emits one unit per declared heavy
           # test plus ONE remainder unit holding every other test in that
@@ -396,10 +383,14 @@ jobs:
           print("ORDINARY SHARD ESTIMATES", ",".join(f"{value:.3f}" for value in totals))
           index = int(os.environ["SHARD_INDEX"])
           assigned = partitions[index - 1]
-          # The frozen lm-inst-01 supplements validate stage 1 with jsonschema, and the three builder
-          # modules hold it against their own schema reader. Only the shards that run them install it
-          # (the pin PR #868 used).
+          # Keep optional schema checks independent of placement alongside
+          # the lm-inst-01 modules. Only shards with consumers pay for the pin.
           schema_modules = {
+              "tests.b5_analysis.test_runtime_identity_cells",
+              "tests.test_axi_schemas",
+              "tests.test_emit_floor_mint_pinset",
+              "tests.test_mint_floor_v2_config_set",
+              "tests.test_schemas",
               "tests.contracts.description_looks.test_inst01_rl190",
               "tests.contracts.description_looks.test_inst01_rl193",
               "tests.contracts.description_looks.test_inst01_builder",
@@ -417,11 +408,11 @@ jobs:
 
   calibration-exits-exclusive:
     needs: [changes]
-    # Exclusive by design: this module already runs sequentially internally;
-    # colocating it with an ordinary shard only adds scheduler starvation.
+    # Hosted runs use up to four witness workers. Keep ordinary shards off
+    # this runner to protect the time limits of the synthetic writers.
     # The module watchdog ceiling is 10 minutes per child and this hosted job
     # retains the consult-dictated 30-minute absolute ceiling.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
     strategy:
       matrix:
@@ -482,13 +473,10 @@ jobs:
     # verify_split_declaration below still fails closed if the declared
     # heavy test id disappears. The 120-minute ceiling stays as headroom.
     # See docs/process_traces/2026-08-23-speed/.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 120
     env:
       # Same per-test limit as the test job (1200 s; RL-127's figure is 900 s).
-      # Named exceptions such as test_controller_g2b_attachment...
-      # test_tracked_bound_corpus_and_all_window_references_attach live in
-      # shard_tests.TEST_TIMEOUT_OVERRIDES_SECONDS.
       JW_TEST_TIMEOUT_SECONDS: "1200"
     strategy:
       fail-fast: false

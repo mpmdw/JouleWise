@@ -36,6 +36,18 @@ class SelectionTests(unittest.TestCase):
         self.assertIn("tests.test_boundary", selected)
         self.assertNotIn("tests.test_heavy", selected)
 
+    def test_updated_timings_cannot_drop_required_state_readers(self):
+        readers = ("tests.test_gen_state", "tests.test_gen_current", "tests.test_run_state_items")
+        heavy = dict.fromkeys(readers, 9.5)
+        for tier in ("quick", "touched"):
+            selected, _ = quick.select_modules(readers, heavy, {}, {}, tier=tier)
+            self.assertEqual(set(selected), set(readers))
+        # The time override must leave scheduling constraints intact.
+        selected, excluded = quick.select_modules(
+            readers, {readers[0]: 0.1, readers[1]: 0.2}, {readers[0]}, {readers[1]})
+        self.assertFalse(selected)
+        self.assertEqual(set(excluded), set(readers))
+
     def test_exclusive_and_split_excluded_even_below_threshold(self):
         selected, excluded = self.select(max_seconds=100)
         self.assertNotIn("tests.test_exclusive", selected)

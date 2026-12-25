@@ -7,6 +7,7 @@ not a live G2-b validation. Captures are decompressed only into test scratch.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 import gzip
 import hashlib
 import json
@@ -17,10 +18,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from joulewise import adapters, arm_readiness, battery_float, calibration_ledger as ledger, controller
+from joulewise import adapters, arm_readiness, battery_float, calibration_ledger as ledger, controller, powermetrics_fiducial
 from joulewise.calibration_bracketing import REVISION_FIVE_EPOCH
 from joulewise.clock import FakeClock
 from joulewise.schemas import BenchmarkConfig, CampaignPolicy, RunStatus
@@ -28,6 +30,35 @@ from tests import test_arm_readiness as launch_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/fixtures/controller_g2b/block3-pre'
+
+
+class _CaptureFit:
+    """Reuse a successful refit only within a positive sweep over one capture.
+
+    Every member still authenticates its files, checks the protocol, and
+    compares the stored pulses with the real refit. The verifier uses
+    the larger of the stored and reconstructed bounds.
+    """
+
+    def __init__(self):
+        self._rederive = powermetrics_fiducial.rederive_detection_from_artifacts
+        self._last = None
+        self.calls = 0
+
+    def __call__(self, raw, events, anchor, **options):
+        self.calls += 1
+        # Snapshot the JSON anchor and all options. Keep digests instead of
+        # retaining another copy of the 82 MB capture between attachments.
+        key = (hashlib.sha256(raw).digest(), hashlib.sha256(events).digest(),
+               json.dumps([anchor, options], allow_nan=False))
+        if self._last is not None and self._last[0] == key:
+            return self._last[1]
+        result = self._rederive(raw, events, anchor, **options)
+        if (result.projection_disposition is None and result.all_pulses_detected
+                and result.spurious_plateau_count == 0 and not result.reasons
+                and result.b_fiducial_s is not None):
+            self._last = key, result
+        return result
 
 
 class G2bAttachmentTests(unittest.TestCase):
@@ -181,25 +212,47 @@ class G2bAttachmentTests(unittest.TestCase):
         self.assertEqual(summary.status, RunStatus.SUCCEEDED, summary.failure_message)
         self.assertEqual(json.loads((path / 'metadata.json').read_bytes())['instrument_calibration']['g2b_pre_slot']['session_id'], self.session_id)
 
-    def load_auxiliary(self, path, root, *, config=None, argv=None):
+    def load_auxiliary(self, path, root, *, config=None, argv=None, fit=None):
         config = config or BenchmarkConfig.from_mapping(json.loads(path.read_bytes()))
-        with patch.object(sys, 'argv', argv or ['joulewise', 'run', str(path)]):
-            return controller._load_instrument_calibration_attachment(
+        calls = fit.calls if fit else 0
+        with (
+            patch.object(sys, 'argv', argv or ['joulewise', 'run', str(path)]),
+            patch.object(powermetrics_fiducial, 'rederive_detection_from_artifacts', fit) if fit else nullcontext(),
+        ):
+            attachment = controller._load_instrument_calibration_attachment(
                 self.capture, power_policy='ac_high_power',
                 runtime_powermetrics_sha256=self.evidence['bindings']['powermetrics_sha256'],
                 runtime_power_policy='ac_high_power', runs_root=root, config=config)
+        if fit:
+            self.assertEqual(fit.calls, calls + 1)
+        return attachment
 
-    def test_tracked_bound_corpus_and_all_window_references_attach(self):
-        for external in self.auxiliary_inputs:
-            root = self.bound_runs if external['input_id'] == 'neg8_bound_corpus' else self.runs
-            for member in external['members']:
-                with self.subTest(config=member['path'], root=root.name):
-                    path = self.root / member['path']
-                    config = BenchmarkConfig.from_mapping(json.loads(path.read_bytes()))
-                    self.assertFalse(arm_readiness.launch_lineage_required(config.to_dict()))
-                    attachment = self.load_auxiliary(path, root, config=config)
-                    self.assertEqual(attachment.metadata['g2b_pre_slot']['session_id'], self.session_id)
-                    self.assertEqual(attachment.metadata['g2b_pre_slot']['plan_sha256'], self.plan_sha)
+    def _check_tracked_attachments(self, part):
+        # Stride across the full plan so added members are covered too.
+        # Each part gets a fresh launch, pack, ledger and capture in setUp.
+        cases = [
+            (member['path'], self.bound_runs if external['input_id'] == 'neg8_bound_corpus' else self.runs)
+            for external in self.auxiliary_inputs for member in external['members']
+        ][part::3]
+        self.assertTrue(cases)
+        fit = _CaptureFit()
+        for relative, root in cases:
+            with self.subTest(config=relative, root=root.name):
+                path = self.root / relative
+                config = BenchmarkConfig.from_mapping(json.loads(path.read_bytes()))
+                self.assertFalse(arm_readiness.launch_lineage_required(config.to_dict()))
+                attachment = self.load_auxiliary(path, root, config=config, fit=fit)
+                self.assertEqual(attachment.metadata['g2b_pre_slot']['session_id'], self.session_id)
+                self.assertEqual(attachment.metadata['g2b_pre_slot']['plan_sha256'], self.plan_sha)
+
+    def test_tracked_attachments_first(self):
+        self._check_tracked_attachments(0)
+
+    def test_tracked_attachments_second(self):
+        self._check_tracked_attachments(1)
+
+    def test_tracked_attachments_third(self):
+        self._check_tracked_attachments(2)
 
     def test_auxiliary_in_wrong_root_is_refused(self):
         for external in self.auxiliary_inputs:
@@ -262,10 +315,11 @@ class G2bAttachmentTests(unittest.TestCase):
         fixture.auxiliary_source_paths = sources
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
+        fit = _CaptureFit()
         for external in fixture.auxiliary_inputs:
             root = fixture.bound_runs if external['input_id'] == 'neg8_bound_corpus' else fixture.runs
             with self.subTest(input=external['input_id']):
-                attachment = fixture.load_auxiliary(fixture.root / external['members'][0]['path'], root)
+                attachment = fixture.load_auxiliary(fixture.root / external['members'][0]['path'], root, fit=fit)
                 self.assertEqual(attachment.metadata['g2b_pre_slot']['session_id'], fixture.session_id)
 
     def test_floor_plan_manifest_descriptors_assign_auxiliary_roots(self):
@@ -274,15 +328,25 @@ class G2bAttachmentTests(unittest.TestCase):
         fixture.auxiliary_plan_tree = lambda: tree
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
+        fit = _CaptureFit()
         for external in fixture.auxiliary_inputs:
             root = fixture.bound_runs if external['external_input_id'] == 'neg8_bound' else fixture.runs
             path = fixture.root / external['members'][0]['path']
             with self.subTest(input=external['external_input_id']):
-                attachment = fixture.load_auxiliary(path, root)
+                attachment = fixture.load_auxiliary(path, root, fit=fit)
                 self.assertEqual(attachment.metadata['g2b_pre_slot']['session_id'], fixture.session_id)
                 wrong_root = fixture.runs if root == fixture.bound_runs else fixture.bound_runs
                 with self.assertRaisesRegex(ValueError, 'revision_five'):
                     fixture.load_auxiliary(path, wrong_root)
+
+        # A hit saves reconstruction only. The controller must still compare
+        # the stored pulse intervals with the returned fit on this load.
+        key, result = fit._last
+        bad = replace(result.fits[0], delta_on_s=10.0)
+        fit._last = key, replace(result, fits=(bad, *result.fits[1:]))
+        with self.assertRaisesRegex(ValueError, 'does not reproduce the raw physics') as raised:
+            fixture.load_auxiliary(path, root, fit=fit)
+        self.assertIn('stored pulse residual does not contain the refit', str(raised.exception.__cause__))
 
     def test_foreign_session_refused_before_bundle_creation(self):
         self.ledger.unlink()
@@ -383,6 +447,60 @@ class G2bAttachmentTests(unittest.TestCase):
         self.open_session(kind=ledger.SESSION_KIND_DERIVATION)
         with self.assertRaisesRegex(ValueError, 'finalized pre slot'):
             self.run_member()
+
+
+class AttachmentPartitionTests(unittest.TestCase):
+    def test_refit_is_shared_only_for_identical_successful_reconstructions(self):
+        with patch.object(powermetrics_fiducial, 'rederive_detection_from_artifacts') as rederive:
+            success = SimpleNamespace(projection_disposition=None, all_pulses_detected=True,
+                                      spurious_plateau_count=0, reasons=(), b_fiducial_s=0.1)
+            stopped = SimpleNamespace(projection_disposition='stopped')
+            rejected = [
+                stopped,
+                SimpleNamespace(**(vars(success) | {'spurious_plateau_count': 1})),
+                SimpleNamespace(**(vars(success) | {'all_pulses_detected': False})),
+                SimpleNamespace(**(vars(success) | {'reasons': ('unexpected',)})),
+                SimpleNamespace(**(vars(success) | {'b_fiducial_s': None})),
+            ]
+            rederive.side_effect = [success] * 5 + [ValueError('refused'), *rejected, success]
+            fit = _CaptureFit()
+            anchor = {'clock': [1]}
+            fit(b'p', b'e', anchor, protocol_id='a')
+            self.assertIs(fit(b'p', b'e', anchor, protocol_id='a'), success)
+            self.assertEqual(rederive.call_count, 1)
+            fit(b'q', b'e', anchor, protocol_id='a')
+            fit(b'q', b'f', anchor, protocol_id='a')
+            anchor['clock'][0] += 1
+            fit(b'q', b'f', anchor, protocol_id='a')
+            fit(b'q', b'f', anchor, protocol_id='b')
+            self.assertEqual(rederive.call_count, 5)
+            with self.assertRaisesRegex(ValueError, 'refused'):
+                fit(b'r', b'f', anchor)
+            for result in rejected:
+                self.assertIs(fit(b'r', b'f', anchor), result)
+            self.assertIs(fit(b'r', b'f', anchor), success)
+
+    def test_sweep_covers_each_planned_path_at_its_original_root_once(self):
+        # Observe just the dispatch to the attachment loader. The three real
+        # tests above exercise the loader and independently check its output.
+        sweep = G2bAttachmentTests()
+        inputs = sweep.auxiliary_plan_tree()['external_inputs']
+        if isinstance(inputs, dict):
+            inputs = inputs['manifests']
+        sweep.auxiliary_inputs = [item for item in inputs if 'members' in item]
+        sweep.root = ROOT
+        sweep.runs, sweep.bound_runs = Path('claim'), Path('bound')
+        sweep.session_id, sweep.plan_sha = 'session', 'plan'
+        expected = []
+        for external in sweep.auxiliary_inputs:
+            root = sweep.bound_runs if external['input_id'] == 'neg8_bound_corpus' else sweep.runs
+            expected.extend((ROOT / m['path'], root) for m in external['members'])
+        with patch.object(sweep, 'load_auxiliary') as load:
+            load.return_value.metadata = {'g2b_pre_slot': {'session_id': 'session', 'plan_sha256': 'plan'}}
+            for method in unittest.defaultTestLoader.getTestCaseNames(G2bAttachmentTests):
+                if method.startswith('test_tracked_attachments_'):
+                    getattr(sweep, method)()
+            self.assertCountEqual([call.args for call in load.call_args_list], expected)
 
 
 if __name__ == '__main__':
