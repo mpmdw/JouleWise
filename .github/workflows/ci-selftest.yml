@@ -1,13 +1,9 @@
 name: ci-selftest
 
-# Tests a change to the CI definition itself. The required `ci` caller runs
-# MAIN's ci-reusable.yml (so a lane cannot rewrite its own gate), which means a
-# PR that edits ci-reusable.yml would otherwise be judged by the old copy. This
-# workflow calls the PR's own copy by local path and runs only when a CI file
-# changes. It is not a required check: a PR that touches these paths must not
-# merge until it is green (RL-144 step 1c). Its jobs report as
-# "selftest / <job>", which never collides with the required
-# "ci / <job>" names.
+# ci.yml defines the required jobs directly. This separate check exercises
+# the PR's reusable workflow when either CI definition or this caller changes.
+# The selftest / job names are distinct. Verify these results before merging
+# a CI change (RL-144 step 1c).
 
 on:
   pull_request:
