@@ -669,7 +669,8 @@ copy that differs from the verdict is not coverage.
 cases for R704-D1, D2 and D3), the within-bar tests of `test_floor_limit.py` and the hold tests of
 `test_release_b5.py` (one undetermined row exits 1 with the reason and the row keys; none leaves exit 0) cover the
 three dispositions. The delta-2 witnesses (`test_sol_delta2_review_704_sol1.py`, `_sol2.py`) are ordinary tests: the unprinted
-bound and the refusal precedence are fixed, and the transport-usability witnesses pin the disclosed proxy limit as fail-closed.
+bound and the refusal precedence are fixed, and the transport-usability witnesses
+(`test_sol_delta2_review_704_sol1.py`, `test_sol_delta3_review_704_sol1.py`) pin the disclosed proxy limit as fail-closed.
 
 ### Release condition
 

@@ -1133,10 +1133,6 @@ def _load_driver():
     return module
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class QuietPlanGeneratorTests(unittest.TestCase):
     def setUp(self):
         import contextlib
@@ -1243,3 +1239,7 @@ class QuietPlanGeneratorTests(unittest.TestCase):
                     with self.assertRaises(GEN.GenerationRefusal):
                         GEN.author_quiet_plan(template, policy, target, 'fresh-night')
                     self.assertFalse(target.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
