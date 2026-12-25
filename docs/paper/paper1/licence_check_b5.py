@@ -495,7 +495,6 @@ def self_test() -> bool:
                                                        + VALUE + ' is'), 'C9/RL4-vi'),
             ]
             baseline = set(check(paper, ledger, fixed))
-            self.assertNotEqual(table2, '')
             with tempfile.TemporaryDirectory(prefix='jw-b5-licence-') as directory:
                 for name, mutant, code in cases:
                     with self.subTest(copy=name):

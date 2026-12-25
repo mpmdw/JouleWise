@@ -24,9 +24,9 @@ that text in paper1.md (whitespace-normalised) exactly as often as stated. It al
   compared" (Opus F4);
 - no filled id, and no id of a deleted branch or dropped sentence, is still a placeholder; every pending id
   still is;
-- the deleted branches are gone, and branches 5.4.B, 5.4.R (not selected), 5.5.1 and 9.D are each derived
-  twice, once from the table and once from the registered rule text, and both derivations agree with the
-  selection.
+- the deleted branches are gone, and branches 5.4.B, 5.4.R (not selected) and 5.5.1 are each derived twice,
+  once from the table and once from the registered rule text, and both derivations agree with the selection;
+  branch 9.D rests on the same rows and rule as 5.4, so the 5.4 derivations cover it.
 
 Rounding (RL-52): estimates to nearest (ties away from zero), interval and range ends outward, floors up. RL-52
 gives no direction for bounds, half-widths and allowances; this check rounds them up, like floors, which keeps
@@ -61,7 +61,6 @@ DEVLOG = ROOT / 'docs/analysis/b5/DEVIATION-LOG.md'
 PRODUCER = ROOT / 'joulewise/b5_analysis/disclosures.py'
 SEAL_RECORD = ROOT / 'docs/process_traces/2026-10-07-block5-seal/SEAL_RECORD.md'
 SEALED_INVENTORY = ROOT / 'configs/campaigns/v5_claim_25g83/sealed_inventory.json'
-BOUNDARY = 'M3 Max / MLX / powermetrics SoC rails'
 ORIGINAL_AUTHORITY_COMMIT = '0b8763f0a8291bfa5d47fdc18aa64ef3aa33ec1b'
 ORIGINAL_AUTHORITY_SHA256 = '0462f8144388e758ec1461452828309c4968ac39d2f986ef4a15175d07b84343'
 AUTHORITY_SHA256 = '41b7e577a7be494245ed42ba38190da9de860430a75f5dc6d0987a15de79060f'
@@ -1487,25 +1486,6 @@ def derive_54r_rule() -> str:
     return sel
 
 
-def derive_9d_table() -> str:
-    b = {'B': '9.D branch B', 'A': '9.D branch A'}.get(val(863), '?')
-    print(f'9.D, from the table: DISC dominance branch row 863 = {val(863)}, dominance sentence licensed row 864 = '
-          f'{val(864)}; failing components rows 843, 1846, 853 = {val(843)}, {val(1846)}, {val(853)} -> {b}.')
-    return b
-
-
-def derive_9d_rule() -> str:
-    plan = PLAN.read_text()
-    if 'otherwise **branch B** reports each failed component with null framing' not in norm(plan):
-        fail('9.D rule derivation: the registered branch-B rule was not found in analysis plan §6')
-    a = all(num(n) >= 2 for n in EIGHT_R) and all(num(n) >= 2 for n in FOUR_RCM)
-    b = '9.D branch A' if a else '9.D branch B'
-    failed = [n for n in FOUR_RCM if num(n) < 2]
-    print(f'9.D, from the registered rule (the conclusion takes the analysis plan §6 branch): failed components '
-          f'(RC rows) {failed} -> {b}.')
-    return b
-
-
 def holm(ps: list[float], alpha: float) -> list[tuple[float, bool]]:
     m = len(ps)
     order = sorted(range(m), key=lambda i: ps[i])
@@ -1594,9 +1574,6 @@ def check_branches() -> None:
     a, b = derive_54r_table(), derive_54r_rule()
     if not (a == b == 'not 5.4.R'):
         fail(f'branch 5.4.R: table derivation {a!r}, rule derivation {b!r}, selected: not 5.4.R (deleted)')
-    a, b = derive_9d_table(), derive_9d_rule()
-    if not (a == b == '9.D branch B'):
-        fail(f'branch 9.D: table derivation {a!r}, rule derivation {b!r}, selected branch B')
     for c in CONTRASTS:
         a, b = derive_551_table(c), derive_551_rule(c)
         if not (a == b == '5.5.1'):

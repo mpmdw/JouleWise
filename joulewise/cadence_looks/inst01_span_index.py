@@ -78,7 +78,6 @@ import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import stat
 import sys
@@ -98,7 +97,6 @@ KITS = ("f2-inst-01", "f2-inst-02", "f2-inst-03")
 FROZEN_PIN = "2d347f721552fe03bdd19f113e7bad7a7c24908e"
 LEGS_PER_KIT = 12
 N_SPANS = 18
-N_LEGS = len(KITS) * LEGS_PER_KIT
 PIECE1 = "cq-f2-inst-p1-a1"
 ARG_NAMED = "13:14-13:15"
 LOADED = "not_qualified:loaded"
@@ -186,16 +184,11 @@ DRAW_RULING = "RL-232 section 2.1: draw_sample approved unamended; seed 230; the
 DRAW_SEED = 230
 DRAW_SAMPLE = ("cq-f2-inst-01-l009-l010-a1", "cq-f2-inst-02-l003-l004-a1", "cq-f2-inst-02-l005-l006-a1",
                "cq-f2-inst-03-l007-l008-a1", "cq-f2-inst-03-l011-l012-a1")
-PIECE1_KEYS = ("attempt_id", "check_item", "signed_item", "signed_issued_epoch_s", "issued_before",
-               "eligible_before", "first_issued_after", "deviation")
 MAX_DEPTH = 32          # the record nests about seven deep; anything far deeper is refused, never recursed into
 # The pin-A runner's receipt (2d347f721:scripts/cadence_legs_runner.py:318-323 and :396-397, written at :561) nests at
 # most about seven containers deep: receipt, legs[], a leg row, attempts[] or summary, cell, span_reference, a value;
 # a step's kept result adds about two. Sixteen is ample for that writer, and a receipt deeper is refused at row 7.
 RECEIPT_MAX_DEPTH = 16
-LOST_KEYS = ("attempt_id", "kit_id", "leg_id", "reason", "runner_flag", "check_item", "cause_items", "cause",
-             "flag_before_read", "cell", "remaining_in_cell")
-CELL_KEYS = ("nominal_prefill_tokens", "legs", "layout")
 REVIEW_KEYS = ("header", "spans", "receipts", "sources", "hand_tables")
 # RL-232 section 1.1 item 1: the header pins the brief and the sandbox profile as launched, and the seat's output
 # file, which review_record copies verbatim, each by sha256 (TODO_REVIEW_SEAT in a draft).
@@ -256,7 +249,6 @@ KIT_LABELS = tuple(re.compile(pattern + r"$") for pattern in (
     r"\bKit bytes from `[^`\n]+` \(`[0-9a-f]+`\) = the `[0-9a-f]+` working copy, sha `",
     r"/(?P<kit>f2-inst-0[1-3])\.v1\.1\.json`\), sha256 `",                   # RS474's kit path
 ))
-NAMED_KIT = re.compile(r"(f2-inst-0[1-3])(?:\.v[0-9]+(?:\.[0-9]+)*)?(?:\.json)?")
 KIT_TOKEN = re.compile(r"(?<![0-9a-z-])(f2-inst-0[1-3])(?![0-9])")
 # A pin the issue clause asserts (RS406's heading: "detached pin `2d347f72...`"), quoted or not, each a prefix of the
 # kits' own; the receipt line's commit the same way.
@@ -1849,13 +1841,12 @@ def main(argv=None):
             print(f"  {refusal['span']} row {refusal['row']}: {refusal['shape']}")
         return 2
     projection["input_record_sha256"] = hashlib.sha256(raw).hexdigest()
-    out = Path(args.out)
     try:
         _write_out(args.out, json.dumps(projection, indent=1, sort_keys=True) + "\n")
     except (OSError, ValueError) as error:
         print(f"REFUSED the output path is not a regular file that can be written: {type(error).__name__}")
         return 2
-    print(f"OK {projection['counts']['spans']} spans, {projection['counts']['legs']} legs -> {out}")
+    print(f"OK {projection['counts']['spans']} spans, {projection['counts']['legs']} legs -> {args.out}")
     return 0
 
 

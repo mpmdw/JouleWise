@@ -1549,7 +1549,6 @@ def is_nonstopping_outcome(row) -> bool:
 def _claim_open(s,argv):
     from joulewise import paper_custody as c
     from joulewise.analysis_engine.claim_side_bound import ClaimSideBoundRefusal, produce_claim_side_bound
-    before=set(s.outputs)
     manifest,floor=s.read('finalized_manifest'),s.read('floor_artifact')
     verdicts_raw=s.output('claim_verdicts').read_bytes()
     if claim_side_bound_not_issuable(verdicts_raw,finalized_manifest=manifest,floor_artifact=floor):
@@ -2286,7 +2285,6 @@ def run(mode,index,custody,*,workers=None,resume=False,_test_pack_table=None,_te
         # the record (after every decision above, so the rows are final).
         _commit_sidecars(s,record,vdl_mode_token(vdl_mode),salted=not synthetic or STEP_CODES_SALT_SYNTHETIC)
         validate_dry_run_record(record,index=s.index,kept_units=s.kept)
-        output=directory/('B5-BLIND-DRY-RUN-RECORD.json' if mode=='blind-dry-run' else 'B5-RELEASE-RECORD.json')
         with output.open('xb') as out:out.write(_canonical(record))
         checkpoints.finish()
         _write_vdl_counters(s)

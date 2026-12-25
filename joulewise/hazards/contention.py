@@ -221,9 +221,6 @@ class Snapshot:
     def midpoint_ns(self) -> int:
         return (self.started.monotonic_ns + self.finished.monotonic_ns) // 2
 
-    def stamp_json(self) -> dict[str, Any]:
-        return {"started": self.started.to_json(), "finished": self.finished.to_json()}
-
 
 _START_EPOCH_CACHE: dict[str, float] = {}
 # Each row line of the previous snapshot -> its parsed fields.  Most rows of

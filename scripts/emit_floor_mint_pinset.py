@@ -269,7 +269,6 @@ def _bootstrap_producer(pack: Path, runs: Path, report_path: Path, bracket_path:
                 acceptance, acceptance_hash, snapshot, relative, prefill_role, kept_units=kept_units)
     core = mint._fresh_original_core()
     tree, tree_hash = _read(pack / "plan_tree.json")
-    from joulewise.authentication_io import read_authentication_input
     tree_sidecar = read_authentication_input(pack / "plan_tree.sha256", grammar="raw", label="plan tree sidecar")
     _equal(tree_sidecar.decode().split(), [tree_hash, "plan_tree.json"], "plan tree sidecar")
     contract, contract_hash = _read(pack / "producer_contract.json")
@@ -518,7 +517,7 @@ def emit_indexed_pinset(*, window_index: Path, alpha_report: Path, beta_report: 
         mint.BLOCK5_PRODUCERS.update({str(entry.window.claim_runs_root.resolve()): entry for entry in producers.values()})
         with V2AuthenticationReadSession():
             bindings = _consumer_bindings(entries["gamma"].pack_path)
-            triples, manifest_rows, snapshots, plans, orders = [], [], {}, {}, {}
+            triples, manifest_rows, plans, orders = [], [], {}, {}
             from joulewise.b5_analysis import pack_parallel as pp
             from joulewise.b5_analysis.producer_parallel import prepare_producer, consume_prepared
             calls = [((producers[pack], report, out_dir, bindings, pack), {})
@@ -532,7 +531,6 @@ def emit_indexed_pinset(*, window_index: Path, alpha_report: Path, beta_report: 
                     pp.merge_census(entry.archive, census)
                 triples.append((contract, producer))
                 manifest_rows.append(row)
-                snapshots[entry.producer_plan_id] = entry.ledger_snapshot
                 plans[pack], orders[pack] = plan, order
             manifest = {"schema_version": mint.BLOCK5_INPUT_SCHEMA, "producer_plans": manifest_rows}
             contracts, rows = map(list, zip(*triples, strict=True))

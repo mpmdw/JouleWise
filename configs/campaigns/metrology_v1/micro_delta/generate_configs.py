@@ -150,12 +150,10 @@ def build_assembly(
                 run = {
                     "run_id": run_id,
                     "filename": f"{run_id}.json",
-                    "arm": arm,
                     "rep": block,
                     "role": "comparative_contrast_member",
                     "block_index": block,
                     "position_in_block": sequence_index,
-                    "k": k_value,
                     "output_tokens": output_tokens,
                     "condition_family_id": family_id(output_tokens),
                     "collection_tags": [

@@ -183,7 +183,6 @@ def single_bound_per_calibration(bundles: Sequence[Any]) -> bool:
     whose metadata cannot be read here keeps the caller serial.
     """
     import json
-    from pathlib import Path
 
     from joulewise.whole_window import _effective_bound_partition
 

@@ -618,8 +618,6 @@ def render_run_state(kernel) -> str:
                     f"- BLOCKED — {LANE_PREFIX[lane]}{t['rank']} `{t['id']}`"
                     f" (blocked on: {blockers}): {t['goal']}"
                 )
-            else:
-                lines.append("- NONE — no live task in this lane.")
     lines += ["", RS_END]
     return "\n".join(lines) + "\n"
 

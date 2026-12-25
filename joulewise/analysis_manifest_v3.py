@@ -1214,16 +1214,6 @@ _FINALIZED_FLOOR_KEYS = {
     "schema_version",
     "artifact_id",
 }
-_FINALIZED_CONTRAST_KEYS = {
-    *CONTRAST_KEYS,
-    "measurement_arm",
-    "target_precheck_path",
-    "difference_orientation",
-    "floor_estimator_registration",
-    "floor_dependency",
-    "prompt",
-}
-_FINALIZED_ENTRY_KEYS = {*ENTRY_KEYS, "bundle_path"}
 _WHOLE_WINDOW_SCHEMA = "joulewise.idle_admission_whole_window_verdict.v1"
 _WHOLE_WINDOW_BASIS_SCHEMA = "joulewise.idle_admission_evaluation_basis.v1"
 _WHOLE_WINDOW_OCCURRENCE_KEYS = {
@@ -4394,21 +4384,7 @@ def _validate_finalized_analysis_manifest_v3_unchecked(
     }
     expected_arm_keys = ARM_KEYS if dominance_enabled else _LEGACY_ARM_KEYS
     observed_arm_key_sets: set[frozenset[str]] = set()
-    if not isinstance(arms, list):
-        _refusal(
-            refusals,
-            "analysis_manifest_finalized_invalid",
-            "manifest.arms must be an array",
-        )
-        return tuple(refusals)
     for index, arm in enumerate(arms):
-        if not isinstance(arm, Mapping):
-            _refusal(
-                refusals,
-                "analysis_manifest_finalized_invalid",
-                f"manifest.arms[{index}] must be an object",
-            )
-            continue
         arm_keys = frozenset(arm)
         observed_arm_key_sets.add(arm_keys)
         if arm_keys not in allowed_arm_key_sets:

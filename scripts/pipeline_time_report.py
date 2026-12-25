@@ -39,7 +39,6 @@ def gather(args, runner=alarms.default_runner) -> report.Inputs:
     if end is None:
         raise SystemExit("--end must be ISO 8601 with an offset")
     start = end - args.days * 86400
-    text = None
     if args.run_state:
         text = Path(args.run_state).read_text()
     else:

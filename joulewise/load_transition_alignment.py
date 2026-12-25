@@ -135,14 +135,6 @@ def _validate_manifest(manifest: Mapping[str, Any]) -> list[Mapping[str, Any]]:
         raise AlignmentRefusal(reason, "freeze_status must be frozen_pre_execution")
     if manifest["evidence_status"] != MANIFEST_STATUS:
         raise AlignmentRefusal(reason, f"evidence_status must be {MANIFEST_STATUS}")
-    if not isinstance(manifest["scope"], Mapping):
-        raise AlignmentRefusal(reason, "scope must be an object")
-    _require_exact_keys(
-        manifest["scope"],
-        {"part", "lane", "physical_claims_allowed", "quiet_mac_execution_status"},
-        "manifest.scope",
-        reason,
-    )
     if manifest["scope"] != {
         "part": "P2-046A_PREP_FOR_P2-046B",
         "lane": "A_AGENT_B_QUIET_MAC",

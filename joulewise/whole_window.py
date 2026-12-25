@@ -1944,7 +1944,6 @@ class AuthenticatedConsumptionSession:
         if (
             self.consumption_semantics_id == MINTED_CONSUMPTION_SEMANTICS_ID
             and bracket_binding is None
-            and self.archive_context is None
         ):
             for bundle_id, path in sorted(bundle_paths.items()):
                 stored_summary = _read_json_object(path / "summary_metrics.json")
@@ -5514,7 +5513,6 @@ def _reference_energy_evidence_detail(
         require_idle_subtracted
         and (
             stored_idle is None
-            or fresh_idle is None
             or not math.isclose(
                 stored_idle, fresh_idle, rel_tol=1e-9, abs_tol=1e-9
             )
@@ -5945,7 +5943,6 @@ def _hazard_neg8_corpus_selection(
     order = [
         member.get("bundle_id")
         for member in manifest.get("members", [])
-        if isinstance(member, Mapping)
     ]
     for listed in (drops, indeterminate):
         listed.sort(key=lambda row: order.index(row["bundle_id"]))

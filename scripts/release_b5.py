@@ -542,8 +542,6 @@ def main(argv=None):
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except SystemExit:
-        raise
     except Exception as exc:
         # An exception's text can carry a value; stderr names only its type.
         print("error: internal " + type(exc).__name__, file=sys.stderr)

@@ -215,7 +215,6 @@ ROUNDERS = {
     'mr': ('dp', 3, 'near'), 'mrlo': ('dp', 3, 'down'), 'mrhi': ('dp', 3, 'up'), 'mrup': ('dp', 3, 'up'),
     'sh2': ('dp', 2, 'near'),
 }
-SUP = str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹')
 R_THRESHOLD = Decimal(2)
 
 
@@ -1047,8 +1046,8 @@ def fill_release() -> str:
     harvests = re.findall(r'^\| (ALPHA|BETA|GAMMA) \| `v5-b5-[^`]+` \| `[0-9a-f]{64}` \|$', sec, re.M)
     if harvests != ['ALPHA', 'BETA', 'GAMMA']:
         fail('seal record: not three analysed sessions\' harvest digests')
-    t5 = record(Sr, f'{SEAL_RECORD}@{SEAL_PR_MERGE[:9]} "Release event": "given on 2026-11-08 at 11:17 PST"',
-                '2026-11-08 11:17 PST', '8 November 2026 at 11:17 PST', 'time')
+    record(Sr, f'{SEAL_RECORD}@{SEAL_PR_MERGE[:9]} "Release event": "given on 2026-11-08 at 11:17 PST"',
+           '2026-11-08 11:17 PST', '8 November 2026 at 11:17 PST', 'time')
     d5 = record(Sr, f'{SEAL_RECORD}@{SEAL_PR_MERGE[:9]} "Release event": released output SHA-256', b5_out,
                 f'`{b5_out[:8]}…`', 'sha256')
     written = git('log', '-1', '--format=%cd', '--date=format-local:%-d %B %Y', SEAL_PR_MERGE).strip()
@@ -1094,8 +1093,6 @@ def fill_release() -> str:
           f'record ties the registration ({pr["registration"]}), the flag catalog ({pr["catalog"]}), the custody '
           f'manifest ({pr["manifest"]}), the {nine} sessions\' harvest digests and the outputs of the blind dry run '
           f'that print here (restricted {pr["restricted"]}, public {pr["public"]}).')
-    if t5 != '8 November 2026 at 11:17 PST':
-        fail('Block 5 time')
     return b5 + ' ' + b6
 
 

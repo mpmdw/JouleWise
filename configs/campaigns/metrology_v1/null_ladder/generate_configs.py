@@ -48,7 +48,6 @@ STAGES = tuple(
     {
         "subcampaign_id": f"{index:02d}_null_o{size:04d}",
         "role": f"null_ladder_o{size:04d}",
-        "output_tokens": size,
         "ordering_note": f"Five fixed contiguous same-condition A/B/B/A blocks at output_tokens={size}.",
     }
     for index, size in enumerate(SIZES, start=1)

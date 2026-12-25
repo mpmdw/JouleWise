@@ -1057,8 +1057,6 @@ def resolve_references(flat: 'Flattener', art: Artifact, exact, leaves: dict):
         elif (art.role.endswith(AGGREGATE_SUFFIX)
               and isinstance(_sub(value, 'provenance', 'producer_calibration_plans'), list)):
             _aggregate_floor(refs, value)
-    except ComparatorError:
-        raise
     except (KeyError, IndexError, TypeError, ValueError, AttributeError, binascii.Error) as exc:
         refs.fail(f'reference site is malformed: {type(exc).__name__}')
 

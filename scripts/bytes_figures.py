@@ -11,8 +11,6 @@ import json
 import math
 from pathlib import Path
 import re
-import sys
-import textwrap
 
 
 BOUNDARIES = {"rails": "Rails", "DC input": "DC input (USB-C input plus battery term)", "rest": "Rest"}
