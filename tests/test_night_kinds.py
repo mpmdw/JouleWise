@@ -261,7 +261,6 @@ class NightKindTests(unittest.TestCase):
             idle.kind = "other"
 
     def test_base_archive_byte_goldens(self):
-        self.assert_prepared_candidate_head()
         actual = render_fixture()
         self.assertEqual(set(actual), set(GOLDENS))
         base = {name: base64.b64decode(raw) for name, raw in GOLDENS.items()}
@@ -398,7 +397,6 @@ class NightKindTests(unittest.TestCase):
         self.assertTrue(kind_row("calibration").battery_brackets)
         self.assertTrue(kind_row("quiet_predicate_evidence").battery_brackets)
 
-    @unittest.skipUnless(Path("/bin/zsh").is_file(), "candidate sealing requires zsh")
     def test_prepare_authors_row_paths_and_seals_candidate_at_head(self):
         self.assert_prepared_candidate_head()
 
