@@ -630,17 +630,9 @@ jobs:
     # WO-CRASHMATRIX-RELIABILITY. Exclusivity buys FASTER ordinary-shard
     # signal; it does not shorten this module's own job.
     #
-    # The job is split in two (TEST-SPEED-01, 2026-08-23): one declared heavy
-    # test plus a remainder unit computed at run time that holds every other
-    # test in the module (split_modules in scripts/test_timings.json). The
-    # split is runner-side only, edits no test file, and skips nothing;
-    # independence was audited and the K=2 split was executed concurrently
-    # on one machine with both shards passing. The heavy method is
-    # indivisible by this runner, so K>2 buys nothing. Timing weights are
-    # scheduling hints and are no longer asserted here (CI-12, 2026-10-05);
-    # verify_split_declaration below still fails closed if the declared
-    # heavy test id disappears. The 120-minute ceiling stays as headroom.
-    # See docs/process_traces/2026-08-23-speed/.
+    # The two stage tests and the computed remainder each have their own
+    # exclusive runner. Each stage test prepares only its own cases.
+    # Reservation recovery stays serial within each fixture repository.
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 120
     env:
@@ -650,7 +642,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true'
@@ -755,7 +747,7 @@ jobs:
       - name: Compile calibration sources
         if: needs.changes.outputs.code == 'true' && steps.present.outputs.present == 'true'
         run: python -m compileall -q joulewise tests scripts/validate_powermetrics_fiducial.py
-      - name: Exclusive calibration-writer crash-matrix module (shard ${{ matrix.shard }} of 2)
+      - name: Exclusive calibration-writer crash-matrix module (shard ${{ matrix.shard }} of 3)
         if: needs.changes.outputs.code == 'true' && steps.present.outputs.present == 'true'
         env:
           SHARD_INDEX: ${{ matrix.shard }}
@@ -772,22 +764,19 @@ jobs:
           timings = shard_tests.load_timing_map(timings_file)
           splits = shard_tests.load_split_declarations(timings_file)
           unknown = shard_tests.conservative_unknown_weight(timings_file)
-          # expand_units runs verify_split_declaration, which fails closed if
-          # the declared heavy test id no longer exists. That is the case a
-          # computed remainder would otherwise absorb in silence, handing one
-          # shard ~20 minutes of unaccounted work while the weights disagree.
+          # Fail if a declared stage test disappears from discovery.
           units, weights = shard_tests.expand_units(
               (module,), timings, {module: splits[module]}, unknown_weight=unknown
           )
           partitions = shard_tests.partition_modules(
-              units, weights, 2, unknown_weight=unknown
+              units, weights, 3, unknown_weight=unknown
           )
           totals = shard_tests.partition_totals(
               partitions, weights, unknown_weight=unknown
           )
           print("CRASH-MATRIX SHARD ESTIMATES", ",".join(f"{v:.3f}" for v in totals))
           index = int(os.environ["SHARD_INDEX"])
-          raise SystemExit(shard_tests.run_units(partitions[index - 1], 2, index))
+          raise SystemExit(shard_tests.run_units(partitions[index - 1], 3, index))
           PY
 
   build:

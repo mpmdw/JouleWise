@@ -40,7 +40,11 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
         for job in JOB_IDS:
             self.assertIn(f"\n  {job}:\n", REUSABLE, job)
         self.assertIn("shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]", job_text("test"))
-        self.assertIn("shard: [1, 2]", job_text("calibration-writer-crash-matrix-exclusive"))
+        for workflow in (CI, REUSABLE):
+            job = job_text("calibration-writer-crash-matrix-exclusive", workflow)
+            self.assertIn("shard: [1, 2, 3]", job)
+            self.assertIn("units, weights, 3, unknown_weight=unknown", job)
+            self.assertIn("run_units(partitions[index - 1], 3, index)", job)
         for workflow in (CI, REUSABLE):  # only the barrier is named: elsewhere the check name is the job id
             for job in JOB_IDS:
                 self.assertEqual(re.findall(r"\n    name: (.*)", job_text(job, workflow)),

@@ -265,12 +265,13 @@
     },
     "tests.test_calibration_writer_crash_matrix": {
       "granularity": "test",
-      "reason": "Retain the TEST-SPEED-01 audited K=2 split, previously executed concurrently with both shards passing. 20 tests: one heavy test (hosted median 463.593 s) plus the other 19 (hosted median 236.753 s). K>=3 cannot shorten the indivisible heavy method, so additional shards buy no wall time. No test membership changes.",
+      "reason": "The three exclusive jobs each receive one unit. Split the 71 stage/slot cases into two balanced tests before setup. Keep the other 19 methods together.",
       "declared": {
-        "tests.test_calibration_writer_crash_matrix.CalibrationWriterCrashMatrixTests.test_every_exact_stage_pre_and_post_sigkill_reaches_fresh_governed_exit": 463.593
+        "tests.test_calibration_writer_crash_matrix.CalibrationWriterCrashMatrixTests.test_exact_stage_recovery_part_1": 231.797,
+        "tests.test_calibration_writer_crash_matrix.CalibrationWriterCrashMatrixTests.test_exact_stage_recovery_part_2": 231.797
       },
       "remainder_weight_seconds": 236.753,
-      "_cross_check": "CI-12 (2026-10-05) uses the partial 'MODULE PASS ... units=1/20' and 'units=19/20' seconds printed by the two exclusive jobs in runs 37402996922, 37402992313, 37402988115, 37397353773, 37397232989; median per unit."
+      "_cross_check": "Each stage weight estimates one half of the previous 463.593 s median. CI-12 (2026-10-05) uses the partial 'MODULE PASS ... units=1/20' and 'units=19/20' seconds printed by the two exclusive jobs in runs 37402996922, 37402992313, 37402988115, 37397353773, 37397232989; median per unit."
     },
     "tests.test_controller_g2b_attachment": {
       "granularity": "test",
