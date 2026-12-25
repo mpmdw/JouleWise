@@ -64,6 +64,7 @@
     }
   },
   "_ci_scheduling_2026_12_24": "2026-12-24. For unsplit modules visible with matching counts in all three retained CI log tails (51633642256, 51647619359, 51706364816), update to the median MODULE PASS seconds where both hints are at least 5 s. No quick selection changes. Four split totals use the observations and estimates in split_modules. See docs/run_reports/2026-12-24-ci-full.md.",
+  "_battery_mutations_2026_12_25": "2026-12-25. The battery parser tests compile each isolated mutation once. The 114-test module took 8.476, 14.580 and 14.172 seconds on hosted ubuntu-26.04-arm and Python 3.13 in trials 51772999974, 51775953345 and 51780127995. Use the median solely for scheduling. See docs/run_reports/2026-12-25-duplicate-test-work.md.",
   "_ci_weights_2026_12_25": "2026-12-25. Replaces the 2026-12-24 split hints and every whole-module hint that was off by 20 s or more. Each weight is the mean of the MODULE seconds from hosted runs 51719073073, 51719073169, 51706364816, 51647619359 and 51633642256 after dividing out each runner's fitted speed (0.64 to 1.38). Split units are fitted to the sums the logs report. Hints under 5 s stay, so the quick tier selects the same modules.",
   "split_modules": {
     "_what_this_is": "Runner-only, opt-in test-granularity splits. Every declared test plus the computed remainder still runs once per suite/interpreter. Only previously audited independent splits remain enabled. tests.test_calibration_exits stays absent: its WitnessCorpusOwner executes the complete ordered witness sweep for every process-local cache, so distributing consumers duplicates work and separates generation-bound inventory checks. The old _WITNESS_RESULTS/alphabetical-priming explanation is superseded by that explicit owner.",
@@ -583,7 +584,7 @@
     "tests.test_b6_r3_table": 2.557,
     "tests.test_b6_registration": 0.182,
     "tests.test_b6_sleep_guard": 0.004,
-    "tests.test_battery_float": 244.0,
+    "tests.test_battery_float": 14.172,
     "tests.test_battery_float_consumers": 74.1,
     "tests.test_battery_float_sweep": 3.181,
     "tests.test_bench_replay_entrypoint": 0.006,
