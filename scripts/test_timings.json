@@ -70,6 +70,23 @@
   "split_modules": {
     "_what_this_is": "Runner-only, opt-in test-granularity splits. Every declared test plus the computed remainder still runs once per suite/interpreter. Only previously audited independent splits remain enabled. tests.test_calibration_exits stays absent: its WitnessCorpusOwner executes the complete ordered witness sweep for every process-local cache, so distributing consumers duplicates work and separates generation-bound inventory checks. The old _WITNESS_RESULTS/alphabetical-priming explanation is superseded by that explicit owner.",
     "_why_declared_plus_remainder": "Only the heavy test ids are named. Everything else is gathered at run time into one remainder unit. A test ADDED to a split module therefore lands in the remainder automatically - it cannot be silently dropped from the suite. A DECLARED id that disappears (a rename) fails the build closed, which is the case a computed complement would otherwise absorb silently while handing one shard ~20 minutes of unaccounted work.",
+    "tests.test_night_agent_install": {
+      "granularity": "test",
+      "reason": "The fixture products use per-cell temporary directories or per-test setup and cleanup. The two retention products now split by transaction mode. Scheduling estimates scale observed gaps in runs 51727248658, 51727248682, 51740651739 and 51743599824 to the previous module weight and divide each retention estimate across three parts.",
+      "declared": {
+        "tests.test_night_agent_install.TransactionTests.test_retention_product_bootstrap_failure": 65.2,
+        "tests.test_night_agent_install.TransactionTests.test_retention_product_uninstall": 68.1,
+        "tests.test_night_agent_install.TransactionTests.test_retention_product_commit_refusal": 65.3,
+        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_bootstrap_failure": 62.9,
+        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_uninstall": 65.5,
+        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_commit_refusal": 62.9,
+        "tests.test_night_agent_install.TransactionTests.test_state_fault_product": 95,
+        "tests.test_night_agent_install.RecordPollTests.test_named_seam_signal_product": 70.8,
+        "tests.test_night_agent_install.RecordPollTests.test_uninstall_seam_signal_product": 31.6,
+        "tests.test_night_agent_install.CapabilityTests.test_liveness_signature_product": 46.7
+      },
+      "remainder_weight_seconds": 114.4
+    },
     "tests.b5_analysis.test_sources_replay": {
       "granularity": "test",
       "reason": "Each process builds its own synthetic source archive. Methods isolate cases and restore changes to cached inputs. The whole module took over 20 minutes on both recent hosted runs with visible totals.",

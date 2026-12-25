@@ -391,7 +391,7 @@ FIX_MAPPING = {
     "FIX-2 test_teardown_failure_matrix": "STATE_PRODUCT x FAULT_PRODUCT x prior/new",
     "FIX-2 test_failed_bootstrap_restores_overwritten_plist_bytes": "NIGHT_LOADED x FAILED x prior",
     "FIX-2 test_teardown_is_idempotent_after_restoring_prior_plists": "test_teardown_reentry_preserves_restored_priors",
-    "FIX-2 test_teardown_retains_plists_when_only_one_label_stays_loaded": "test_retention_product",
+    "FIX-2 test_teardown_retains_plists_when_only_one_label_stays_loaded": "test_retention_product_bootstrap_failure; test_retention_product_commit_refusal",
     "FIX-3 test_schedule_missing_malformed_fields_and_unrepresentable_windows_refuse": "unchanged tests.test_run_night owning assertion",
     "FIX-4 test_window_10_to_400_holds_unsafe_through_installed_and_discovered_plans": "unchanged tests.test_magistrate_watchdog owning assertion",
     "FIX-5 test_installer_refuses_132017_t0_instead_of_rendering_1320": "retained integration assertion",
@@ -407,7 +407,7 @@ FIX_MAPPING = {
     "test_success_removes_backup_without_teardown": "COMMITTED x FAILED (stdout)",
     "test_backup_removal_failure_after_commit_gate_preserves_verified_arm": "test_committed_cleanup_baseexception_preserves_arm",
     "test_clock_advancing_during_backup_removal_preserves_verified_arm": "test_control_clock_advances_during_cleanup",
-    "test_uninstall_retains_plists_when_bootout_leaves_loaded_labels": "test_retention_product (uninstall)",
+    "test_uninstall_retains_plists_when_bootout_leaves_loaded_labels": "test_retention_product_uninstall",
     "test_deadman_only_preloaded_refuses_install_without_bootstraps": "test_occupancy_product",
 }
 
@@ -1141,65 +1141,92 @@ class TransactionTests(unittest.TestCase):
                 self.assertIn("ADMITTED", trace["states"], result.stderr)
                 self.assert_tuple(second, result, 0, LABELS, "published")
 
-    def test_retention_product(self):
-        self.retention_product(marker_loaded=True,
-                               faults=(None, 9, 64, 112, "113-with-wrong-label", "hang"))
+    # One test per (entry, uninstall) pair, so the sharded runner can schedule
+    # each separately. test_retention_parts_cover_the_whole_product pins the set.
+    def test_retention_product_bootstrap_failure(self):
+        self.retention_product("bootstrap_failure", False, marker_loaded=True)
 
-    def test_absent_unknown_retention_product(self):
-        # Successful bootout removes both markers, but a failed query still
-        # cannot authorize rollback restoration or uninstall deletion (D2).
-        self.retention_product(marker_loaded=False,
-                               faults=(9, 64, 112, "113-with-wrong-label", "hang"))
+    def test_retention_product_uninstall(self):
+        self.retention_product("bootstrap_failure", True, marker_loaded=True)
 
-    def retention_product(self, *, marker_loaded, faults):
-        for entry in ("bootstrap_failure", "commit_refusal"):
-            # Uninstall has no commit gate; keep its existing product once.
-            for uninstall_mode in ((False, True) if entry == "bootstrap_failure" else (False,)):
-                for retained_labels in (LABELS[:1], LABELS[1:], LABELS):
-                    for fault in faults:
-                        for priors in (False, True):
-                            with self.subTest(entry=entry, uninstall=uninstall_mode, labels=retained_labels,
-                                              fault=fault, priors=priors, marker_loaded=marker_loaded), self.cell(priors) as fixture:
-                                if uninstall_mode:
-                                    # Begin from a complete successful publication.
-                                    self.assert_tuple(fixture, fixture.run(), 0, LABELS, "published")
-                                for label in retained_labels:
-                                    fixture.fake.directive(label, "bootout", rc=0, loaded=marker_loaded)
-                                    if fault is not None:
-                                        successful_queries = (0 if uninstall_mode else
-                                                              2 if entry == "commit_refusal" else 1)
-                                        fixture.fake.sequence(label, "print", [{}] * successful_queries +
-                                                              [{"fault": fault, "hang_s": FAKE_HANG_SECONDS}])
-                                if not uninstall_mode and entry == "bootstrap_failure":
-                                    fixture.fake.directive(LABELS[1], "bootstrap", rc=1, loaded=True)
-                                before = {item: (fixture.directory / (item + ".plist")).read_bytes()
-                                          for item in LABELS} if uninstall_mode else None
-                                result = fixture.run(uninstall=uninstall_mode, cross_two=entry == "commit_refusal")
-                                if entry == "commit_refusal":
-                                    trace = json.loads((fixture.root / "trace.json").read_text())
-                                    self.assertEqual("VERIFIED", trace["states"][-1], result.stderr)
-                                    self.assertEqual(1, len(trace["commits"]))
-                                    gate = trace["commits"][0]
-                                    self.assertFalse(gate["passed"])
-                                    self.assertGreaterEqual(gate["now"], gate["selected"])
-                                    self.assertIn("install_span_closed", result.stderr)
-                                self.assertEqual(
-                                    [{"label": label, "kind": ("UNKNOWN" if fault is not None else "LOADED")
-                                      if label in retained_labels else "ABSENT"} for label in LABELS],
-                                    fixture.fake.queries()[-2:])
-                                self.assert_tuple(fixture, result, 4,
-                                                  retained_labels if marker_loaded else (), "published")
-                                unknown_labels = [line.split()[1] for line in result.stderr.splitlines()
-                                                  if line.startswith("liveness_unknown: ")]
-                                self.assertCountEqual(retained_labels if fault is not None else (),
-                                                      unknown_labels)
-                                if before:
-                                    for item in LABELS:
-                                        self.assertEqual(before[item], (fixture.directory / (item + ".plist")).read_bytes())
-                                if priors and not uninstall_mode:
-                                    for item in LABELS:
-                                        prior = fixture.directory / (item + ".plist.prior")
-                                        self.assertEqual(fixture.prior[item], (prior.read_bytes(), prior.stat().st_mtime_ns))
+    def test_retention_product_commit_refusal(self):
+        self.retention_product("commit_refusal", False, marker_loaded=True)
+
+    # Successful bootout removes both markers, but a failed query still
+    # cannot authorize rollback restoration or uninstall deletion (D2).
+    def test_absent_unknown_retention_product_bootstrap_failure(self):
+        self.retention_product("bootstrap_failure", False, marker_loaded=False)
+
+    def test_absent_unknown_retention_product_uninstall(self):
+        self.retention_product("bootstrap_failure", True, marker_loaded=False)
+
+    def test_absent_unknown_retention_product_commit_refusal(self):
+        self.retention_product("commit_refusal", False, marker_loaded=False)
+
+    def test_retention_parts_cover_the_whole_product(self):
+        """A missing, repeated or misdirected part fails here, without running a cell."""
+        parts = []
+        # Shadow the product on this instance only.
+        self.retention_product = lambda entry, uninstall_mode, *, marker_loaded: parts.append(
+            (entry, uninstall_mode, marker_loaded))
+        for name in dir(type(self)):
+            if name.startswith(("test_retention_product_", "test_absent_unknown_retention_product_")):
+                getattr(self, name)()
+        # Uninstall has no commit gate, so it appears once, not under commit_refusal.
+        self.assertCountEqual([(entry, uninstall_mode, marker_loaded)
+                               for marker_loaded in (True, False)
+                               for entry, uninstall_mode in (("bootstrap_failure", False),
+                                                             ("bootstrap_failure", True),
+                                                             ("commit_refusal", False))], parts)
+
+    def retention_product(self, entry, uninstall_mode, *, marker_loaded):
+        # A label left loaded is also retained when its query succeeds (None).
+        faults = ((None,) if marker_loaded else ()) + (9, 64, 112, "113-with-wrong-label", "hang")
+        for retained_labels in (LABELS[:1], LABELS[1:], LABELS):
+            for fault in faults:
+                for priors in (False, True):
+                    with self.subTest(entry=entry, uninstall=uninstall_mode, labels=retained_labels,
+                                      fault=fault, priors=priors, marker_loaded=marker_loaded), self.cell(priors) as fixture:
+                        if uninstall_mode:
+                            # Begin from a complete successful publication.
+                            self.assert_tuple(fixture, fixture.run(), 0, LABELS, "published")
+                        for label in retained_labels:
+                            fixture.fake.directive(label, "bootout", rc=0, loaded=marker_loaded)
+                            if fault is not None:
+                                successful_queries = (0 if uninstall_mode else
+                                                      2 if entry == "commit_refusal" else 1)
+                                fixture.fake.sequence(label, "print", [{}] * successful_queries +
+                                                      [{"fault": fault, "hang_s": FAKE_HANG_SECONDS}])
+                        if not uninstall_mode and entry == "bootstrap_failure":
+                            fixture.fake.directive(LABELS[1], "bootstrap", rc=1, loaded=True)
+                        before = {item: (fixture.directory / (item + ".plist")).read_bytes()
+                                  for item in LABELS} if uninstall_mode else None
+                        result = fixture.run(uninstall=uninstall_mode, cross_two=entry == "commit_refusal")
+                        if entry == "commit_refusal":
+                            trace = json.loads((fixture.root / "trace.json").read_text())
+                            self.assertEqual("VERIFIED", trace["states"][-1], result.stderr)
+                            self.assertEqual(1, len(trace["commits"]))
+                            gate = trace["commits"][0]
+                            self.assertFalse(gate["passed"])
+                            self.assertGreaterEqual(gate["now"], gate["selected"])
+                            self.assertIn("install_span_closed", result.stderr)
+                        self.assertEqual(
+                            [{"label": label, "kind": ("UNKNOWN" if fault is not None else "LOADED")
+                              if label in retained_labels else "ABSENT"} for label in LABELS],
+                            fixture.fake.queries()[-2:])
+                        self.assert_tuple(fixture, result, 4,
+                                          retained_labels if marker_loaded else (), "published")
+                        unknown_labels = [line.split()[1] for line in result.stderr.splitlines()
+                                          if line.startswith("liveness_unknown: ")]
+                        self.assertCountEqual(retained_labels if fault is not None else (),
+                                              unknown_labels)
+                        if before:
+                            for item in LABELS:
+                                self.assertEqual(before[item], (fixture.directory / (item + ".plist")).read_bytes())
+                        if priors and not uninstall_mode:
+                            for item in LABELS:
+                                prior = fixture.directory / (item + ".plist.prior")
+                                self.assertEqual(fixture.prior[item], (prior.read_bytes(), prior.stat().st_mtime_ns))
 
     def test_retained_prior_refuses_without_writes(self):
         fixture = self.fixture()
