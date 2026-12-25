@@ -350,47 +350,14 @@ each component and the aggregate artifact. Evidence binding compares that
 block to the authenticated snapshot before re-binding member evidence;
 disclosure without equality is a refusal.
 
-#### Production fixture transport
+### Retired production regression
 
-The 38 content directories are hydrated working data, not Git-tracked
-authority. `transport_descriptor.json` pins the public release tag and asset,
-`tar.zst` format, archive SHA-256, 191 logical files and their byte total, and
-the committed census SHA-256. It contains no receipt locator or destination
-mapping. The archive is a delivery replica; the issued ledger remains senior.
-
-The governed packager emits sorted regular-file members with normalized tar
-metadata and refuses any path outside the census or unsafe source entry. The
-hydrator checks the archive digest before inspection; rejects absolute,
-noncanonical, duplicate, unexpected, missing, linked, device, socket, FIFO,
-and other non-regular members; requires the embedded census bytes to equal the
-committed census; and writes only to a caller-supplied destination outside the
-repository. The required `d117-production-proof` job caches only the compressed
-archive under its exact digest key, hydrates beneath runner temporary storage,
-re-authenticates the issued ledger and all 190 governed members, and runs the
-full no-substitution regression. An ordinary shard may skip that one proof only
-with the explicit label `full-fixture proof runs in d117-production-proof`;
-such a skip is never acceptance evidence.
-
-### No-substitution production regression
-
-The decisive D-117 regression invokes the production extractor and generalized
-v2 CLI in a clean temporary Git worktree. It may construct temporary files and
-commits with real filesystem and Git operations, but it may not patch or
-substitute extraction, strict validation, authentication, allowance
-derivation, ledger custody, committed-pin checks, Git state or containment,
-evidence binding, or output creation. In particular, a synthetic
-`_fresh_original_core` adapter cannot supply production-path evidence.
-
-The regression first proves an authentic mint succeeds. Its coordinated attack
-then exercises every memo-§8 leg, asserts the first owning refusal stage, checks
-genuine-source SHA inventories both after construction and after refusal, and
-proves that neither output exists. Shadow-removal variants must expose the
-step-9 report-cache refusal and step-10 frozen-pin refusal beneath the step-8
-unknown-key refusal. A separate mutation matrix must make each authenticated
-domain—acceptance, ledger, committed pin, binding, verdict, campaign, attempt
-custody, primary bundles, and report cache—refuse in its own domain. Synthetic
-adapters may support separately labelled unit tests, but may never become a
-replacement authority for this regression.
+The no-substitution D-117 regression ran the production extractor and v2 CLI, unpatched, against a
+3.3 GB custody store. It passed locally on 2026-08-11 and in hosted runs `31541829071` and
+`31518739878`, which closed D-130. It could not run on `main` after 2026-08-16 and was retired on
+2026-12-25 with its transport fixture; [docs/ARCHIVE.md](../ARCHIVE.md) says how to restore both.
+The remaining mint tests use synthetic evidence and patch the Git-state and bracket-binding seams,
+so they do not replace that end-to-end proof.
 
 Every v2 artifact carries the required provenance assurance profile
 `single_authority_hash_bound_replay.v1`, with

@@ -118,7 +118,7 @@
     ],
     "sample_variance_w2": null,
     "source_artifact": "raw/powermetrics_idle.plist",
-    "source_sha256": "1662c2f5ac4e1a02e1bc79f2da78387670c95c317491f93a0d90ce6ff12d9f94",
+    "source_sha256": "dabe9b27863fd3749211f5cffff00367aa6b57c4e4a4e1f40241949abbe8ad3c",
     "status": "not_estimable"
   },
   "idle_subtracted_energy_j": -0.031178922706709265,

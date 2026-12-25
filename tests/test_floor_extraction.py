@@ -5966,7 +5966,7 @@ class TelemetryIdentityGateTests(unittest.TestCase):
     def test_v2_anchor_member_refuses_capture_pipeline_superseded(self) -> None:
         """The floor lane pins the shared capture-era barrier independently."""
 
-        fixture = Path("tests/fixtures/d117_v2_production/strict_seed_bundle")
+        fixture = Path("tests/fixtures/synthetic_strict_bundle/bundle")
         with mock.patch(
             "joulewise.floor_extraction.window_evidence_precheck",
             return_value={"reasons": []},
@@ -5988,7 +5988,7 @@ class TelemetryIdentityGateTests(unittest.TestCase):
     def test_absent_anchor_member_refuses_capture_pipeline_absent(self) -> None:
         """The floor lane independently classifies absent presentation."""
 
-        fixture = Path("tests/fixtures/d117_v2_production/strict_seed_bundle")
+        fixture = Path("tests/fixtures/synthetic_strict_bundle/bundle")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             bundle = root / fixture.name

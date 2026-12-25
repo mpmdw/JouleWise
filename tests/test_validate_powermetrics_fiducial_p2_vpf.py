@@ -31,8 +31,8 @@ from tests import test_validate_powermetrics_fiducial_hazard as hazard_tests
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLIST_FIXTURES = (
     "tests/fixtures/d078_r01/raw/powermetrics.plist",
-    "tests/fixtures/d117_v2_production/strict_seed_bundle/raw/powermetrics.plist",
-    "tests/fixtures/d117_v2_production/strict_seed_bundle/raw/powermetrics_idle.plist",
+    "tests/fixtures/synthetic_strict_bundle/bundle/raw/powermetrics.plist",
+    "tests/fixtures/synthetic_strict_bundle/bundle/raw/powermetrics_idle.plist",
     "tests/fixtures/controller_g2b/block3-pre/raw/powermetrics.plist.gz",
     "tests/fixtures/powermetrics_sample.plist",
 )

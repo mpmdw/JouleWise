@@ -1,5 +1,32 @@
 # Archive: retrieving retired repository files
 
+## D-117 production-proof fixture, 2026-12-25
+
+The proof fixture under `tests/fixtures/d117_v2_production/` and the tooling that only it used
+were removed from `main`. Archived copy of the fixture files:
+[archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1). The last commit on `main` that holds
+every file is `bb9b283ca`. The original paths are:
+
+- `tests/fixtures/d117_v2_production/strict_seed_bundle/**`: a synthetic run bundle (mock model,
+  fake sampler; not a measurement). Tests now use the compact
+  `tests/fixtures/synthetic_strict_bundle/`.
+- `tests/fixtures/d117_v2_production/custody_store/manifest.json` and
+  `tests/fixtures/d117_v2_production/transport_descriptor.json`: the census and pointer for the
+  3.3 GB custody store, which stays in the GitHub release `fixture-d117-v2-production-v1`.
+- `.github/workflows/d117-production-proof.yml`, `scripts/hydrate_d117_fixture.py`,
+  `scripts/package_d117_fixture.py`, `scripts/replay_d117_decisive.sh`,
+  `tests/test_d117_fixture_transport.py` and `tests/test_decisive_reference_resolution.py`.
+- the proof itself, in `tests/test_mint_floor_artifact_generalized.py`
+  (`test_coordinated_report_and_pin_change_refuses_against_floor_evidence` and its fixture
+  builder).
+
+`tests/fixtures/d117_v2_production/issued/` stays, because live tests read it.
+
+```sh
+git show bb9b283ca:tests/fixtures/d117_v2_production/transport_descriptor.json
+git archive bb9b283ca tests/fixtures/d117_v2_production scripts/hydrate_d117_fixture.py | tar -x -C /tmp/jw-archive
+```
+
 ## Process records archive, 2026-12-25
 
 The owner approved moving finished process records off `main`. Their exact bytes are at commit
@@ -27,10 +54,6 @@ machine name are only in Git history.
 | `branch-prune-tables` | Tables behind the November branch prune | 7 | 48,248 | 7 |
 
 The branch-prune scripts (`scripts/ops/`) and `tests/test_prune_ops.py` were removed at the same time.
-
-The full D117 v2 test fixture is in the
-[archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1)
-release.
 
 ## Window-status publisher retirement, 2026-11-11
 

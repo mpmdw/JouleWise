@@ -385,9 +385,22 @@ def harvest_record(window) -> dict:
     return json.loads((window.archive / "harvest.json").read_bytes())
 
 
+# The harvest counts a member as raw_valid only when its power stream is at least
+# 1 MiB. The synthetic member's stream is smaller, so the yield tests set the
+# limit to exactly its size.
+STREAM_BYTES = (base.SEED / "raw/powermetrics.plist").stat().st_size
+
+
 class YieldSummaryTests(base.WindowTestCase):
     """PLAN2 2.2 F: counts only, overall and per stage, in harvest.json and window_flags.json."""
 
+    def test_raw_valid_needs_a_stream_at_the_registered_size(self):
+        self.assertEqual(h.RAW_VALID_MIN_STREAM_BYTES, 1 << 20)
+        valid = lambda size: h._Harvest._raw_valid(None, {"present": True, "files_missing": [], "stream_bytes": size})
+        self.assertTrue(valid(1 << 20))
+        self.assertFalse(valid((1 << 20) - 1))
+
+    @mock.patch.object(h, "RAW_VALID_MIN_STREAM_BYTES", STREAM_BYTES)
     def test_the_yield_block_and_the_cli_counts(self):
         window = self.window()
         __import__("shutil").rmtree(window.claim / "b5t-abs-r02")
@@ -525,6 +538,7 @@ class StageDispatchResolverTests(base.WindowTestCase):
         self.assertEqual(observed["stages"], ["b5t-science"])
         self.assertEqual(harvest_record(window)["yield"]["unresolved_collection_stages"], ["b5t-science"])
 
+    @mock.patch.object(h, "RAW_VALID_MIN_STREAM_BYTES", STREAM_BYTES)
     def test_the_resolver_supplies_the_stage_members_for_dispatch_and_yield(self):
         from joulewise.b5 import plan as b5_plan
         window = self.window()

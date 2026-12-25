@@ -20,9 +20,7 @@ from scripts.paper import partial_record_enclosure as enclosure
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-STRICT_SEED_BUNDLE = (
-    REPO_ROOT / "tests/fixtures/d117_v2_production/strict_seed_bundle"
-)
+STRICT_SEED_BUNDLE = REPO_ROOT / "tests/fixtures/synthetic_strict_bundle/bundle"
 
 
 class PartialRecordEnclosureTests(unittest.TestCase):
@@ -270,13 +268,7 @@ class PartialRecordEnclosureTests(unittest.TestCase):
                 )
 
     def test_tracked_bundle_derivation_leaves_summary_byte_identical(self) -> None:
-        bundle = (
-            REPO_ROOT
-            / "tests"
-            / "fixtures"
-            / "d117_v2_production"
-            / "strict_seed_bundle"
-        )
+        bundle = STRICT_SEED_BUNDLE
         summary_path = bundle / "summary_metrics.json"
         before = summary_path.read_bytes()
         stored_phase_points = json.loads(before)["phase_energy_j"]

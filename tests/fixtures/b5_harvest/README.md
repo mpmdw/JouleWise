@@ -70,7 +70,7 @@ same bytes. Regenerate from a tree that holds L1 with
 ## Synthetic windows
 
 The windows in the tests are built at run time from the committed
-strict-valid seed bundle `tests/fixtures/d117_v2_production/strict_seed_bundle`
+synthetic strict-valid bundle `tests/fixtures/synthetic_strict_bundle/bundle`
 (clones with their own run ids and shifted, re-derived clock stamps), the
 376-row acceptance-prefix ledger in `tests/fixtures/v5_qualification_harvest`,
 journals written line for line in L1's format (pinned to `l1_monitor/` by
