@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -240,10 +241,12 @@ class CommittedFilesTests(unittest.TestCase):
         requests = [("d/line\nbreak", self.commit), ("d/return\r", self.commit), ("gone", self.commit),
                     ("plain.txt/gone", self.commit), ("d", self.commit), ("plain.txt", self.commit[:12]),
                     ("plain.txt", "HEAD"), ("plain.txt", "0" * 40), ("plain.txt", None), ("gone", None)]
+        self.git("update-ref", "refs/heads/-topic", self.commit)
+        requests.append(("plain.txt", "-topic"))
         expected = [census._read_at(self.root, *request) for request in requests]
         self.assertEqual(expected[:4], [self.FILES["d/line\nbreak"], self.FILES["d/return\r"], None, None])
         self.assertIsNotNone(expected[4])  # git show lists a directory
-        self.assertEqual(expected[5:], [b"plain\n", b"plain\n", None, b"plain\n", None])
+        self.assertEqual(expected[5:], [b"plain\n", b"plain\n", None, b"plain\n", None, None])
         with census.CommittedFiles(self.root) as committed:
             for request, answer in zip(requests, expected):
                 self.assertEqual(committed.read(*request), answer, request)
@@ -259,6 +262,42 @@ class CommittedFilesTests(unittest.TestCase):
             self.assertEqual(committed.read("plain.txt", self.commit), b"plain\n")
             self.assertEqual(committed.read("empty", self.commit), b"")
         self.assertEqual(self.started, ["cat-file", "show", "show", "cat-file"])
+
+    def test_a_damaged_reply_does_not_consume_or_supply_another_reply(self) -> None:
+        # A Git process can stay alive after sending a blob whose actual
+        # contents are shorter or longer than its declared size.
+        script = r"""
+import sys
+header = b"a" * 40 + b" blob 3\n"
+tails = iter((b"foo\n"+header+b"old\n", b"fo\n", b"foo!"))
+for line in sys.stdin.buffer:
+    if line.startswith(b"?"):
+        answer = line[:-1] + b" missing\n"
+    elif line.endswith(b":plain.txt\n"):
+        answer = header + next(tails)
+    else:
+        answer = header + b"new\n"
+    sys.stdout.buffer.write(answer)
+    sys.stdout.buffer.flush()
+"""
+        popen = subprocess.Popen
+
+        def start(argv, **kwargs):
+            if "cat-file" in argv:
+                return popen([sys.executable, "-BIS", "-c", script], **kwargs)
+            return popen(argv, **kwargs)
+
+        with patch.object(subprocess, "Popen", start), census.CommittedFiles(self.root) as committed:
+            for _ in range(3):
+                self.assertEqual(committed.read("plain.txt", self.commit), b"plain\n")
+                self.assertEqual(committed.read("next", self.commit), b"new")
+
+    def test_no_more_batch_calls_after_a_stall(self) -> None:
+        with census.CommittedFiles(self.root) as committed:
+            with patch.object(committed, "_WAIT_SECONDS", 0):
+                self.assertEqual(committed.read("plain.txt", self.commit), b"plain\n")
+            self.assertEqual(committed.read("empty", self.commit), b"")
+            self.assertEqual(self.started, ["cat-file", "show", "show"])
 
     def test_a_truncated_object_is_never_returned(self) -> None:
         identity = self.git("rev-parse", f"{self.commit}:large.bin").decode().strip()

@@ -482,9 +482,18 @@ class Block5EraRecordTests(unittest.TestCase):
             self.assertEqual(self.tree.check()[0], 0)
             self.assertEqual(len(readers()), 1)  # both eras, three distinct targets
             self.assertIsNotNone(readers()[0].returncode)
-            with patch.object(census, "regenerator", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            original = census.regenerator
+
+            def after_read(family, path, root):
+                if path == self.INVENTORY:
+                    raise RuntimeError("after historical read")
+                return original(family, path, root)
+
+            with (patch.object(census, "regenerator", after_read),
+                  self.assertRaisesRegex(RuntimeError, "after historical read")):
                 repin.registry_stale(self.tree.root)
-            self.assertIsNotNone(readers()[-1].returncode)
+            self.assertEqual(len(readers()), 2)
+            self.assertIsNotNone(readers()[1].returncode)
 
     def test_moving_one_of_the_two_declared_commits_fails(self) -> None:
         self.tree.edit(self.REGISTRATION, f"first seal's H_claim, `{self.first}`",

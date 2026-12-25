@@ -55,8 +55,10 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import subprocess
 import sys
+import time
 from typing import Iterable, Iterator, TypedDict
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -643,15 +645,23 @@ class CommittedFiles:
     Use it as a context manager around one batch of reads: the process starts
     at the first read and is gone when the block ends. Nothing is kept between
     reads. Only a complete blob is taken from it. Every other request (one the
-    line protocol cannot carry, a missing path, a directory, a failed process)
-    goes to ``_read_at``, whose ``git show`` decides, so batching changes no result.
+    line protocol cannot carry, a missing path, a directory, a damaged object,
+    a failed process) goes to ``_read_at``, whose ``git show`` decides.
+
+    A damaged object can yield more or fewer bytes than its header promises, so
+    the promised count cannot say where an answer ends. Each request is followed
+    by a random name that cannot exist. Git answers in order, so its reply that
+    this name is missing ends the answer, whatever came before.
     """
 
-    _BLOB = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64}) blob ([0-9]+)\n")
+    _BLOB = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64}) blob ([0-9]{1,20})\n")
+    # A stalled batch falls back to git show for the rest of this check.
+    _WAIT_SECONDS = 30.0
 
     def __init__(self, root: Path) -> None:
         self.root = root
         self._process: subprocess.Popen[bytes] | None = None
+        self._stuck = False
 
     def __enter__(self) -> CommittedFiles:
         return self
@@ -665,10 +675,7 @@ class CommittedFiles:
             return
         # It only reads, so killing it is safe and bounds the wait even mid-answer.
         process.kill()
-        try:
-            process.stdin.close()
-        except OSError:
-            pass  # unsent request bytes to a process that already exited
+        process.stdin.close()
         process.stdout.close()
         process.wait()
 
@@ -678,7 +685,8 @@ class CommittedFiles:
         raw = None
         request = f"{commit}:{path}"
         # Git ends a request at a newline and drops a carriage return before it.
-        if commit is not None and not re.search(r"[\0\r\n]", request):
+        # git show takes a leading dash as an option, where cat-file would not.
+        if commit is not None and not self._stuck and not re.search(r"^-|[\0\r\n]", request):
             try:
                 raw = self._batched(request)
             except BaseException:
@@ -687,30 +695,52 @@ class CommittedFiles:
         return _read_at(self.root, path, commit) if raw is None else raw
 
     def _batched(self, request: str) -> bytes | None:
+        # No ref or path expression may start with "?", so Git looks nothing up.
+        name = b"?" + os.urandom(16).hex().encode()
+        lines = os.fsencode(request) + b"\n" + name + b"\n"
+        if not hasattr(select, "poll") or len(lines) > select.PIPE_BUF:
+            return None  # up to this size a write to an empty pipe cannot block
         if self._process is None:
             # Git may keep up to 96 MiB of unpacked objects for reuse. These reads
             # rarely reuse one: 4 MiB costs no time and halves the process's peak.
             self._process = subprocess.Popen(["git", "-C", str(self.root), "-c", "core.deltaBaseCacheLimit=4m",
                                               "cat-file", "--batch"],
                                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                             stderr=subprocess.DEVNULL)
-        process = self._process
-        try:
-            process.stdin.write(os.fsencode(request) + b"\n")
-            process.stdin.flush()
-        except OSError:
+                                             stderr=subprocess.DEVNULL, bufsize=0)
+        answer = self._answer(self._process, lines, name + b" missing\n")
+        if answer is None:
             self.close()
             return None
-        header = process.stdout.readline()
-        blob = self._BLOB.fullmatch(header)
-        if blob is not None:
-            raw = process.stdout.read(int(blob.group(1)))
-            if process.stdout.read(1) == b"\n":  # absent if the process died inside the blob
-                return raw
-        elif header.endswith(b" missing\n"):
-            return None  # a complete one-line answer: the process stays usable
-        self.close()
-        return None
+        # The process has said all it will: it stays usable even if this answer is refused.
+        start = answer.find(b"\n") + 1
+        blob = self._BLOB.fullmatch(answer[:start])
+        if blob is None or not answer.endswith(b"\n") or len(answer) != start + int(blob.group(1)) + 1:
+            return None
+        return bytes(memoryview(answer)[start:-1])
+
+    def _answer(self, process: subprocess.Popen[bytes], lines: bytes, end: bytes) -> bytearray | None:
+        """Everything Git wrote before ``end``; None if it exited or took too long."""
+
+        deadline = time.monotonic() + self._WAIT_SECONDS
+        try:
+            if os.write(process.stdin.fileno(), lines) != len(lines):
+                return None
+        except OSError:
+            return None
+        output = select.poll()
+        output.register(process.stdout, select.POLLIN)
+        answer = bytearray()
+        while not answer.endswith(end):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not output.poll(remaining * 1000):
+                self._stuck = True
+                return None
+            chunk = os.read(process.stdout.fileno(), 1 << 16)
+            if not chunk:
+                return None
+            answer += chunk
+        del answer[-len(end):]
+        return answer
 
 
 def files_at(root: Path, commit: str) -> list[str]:

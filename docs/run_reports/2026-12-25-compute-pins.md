@@ -11,7 +11,7 @@ every function, class and module-level assignment it hashed.
 
 - `CommittedFiles` sends its requests to one `git cat-file --batch`
   process. Git answers with the object's type and byte count, then the bytes,
-  so file contents cannot be mistaken for the next answer. The process starts
+  and a separate missing-name response marks the end. The process starts
   at the first read and is stopped when the `with` block ends, including after
   an error. It reads one file at a time and stores none.
 - Only a complete file is accepted from that process. A missing path, a
@@ -93,6 +93,31 @@ regenerated.
   return, now added.
 - Astra reran all 79 focused tests on Python 3.13 and 3.14 in the Pro
   checkout. Both runs passed. The full suite runs on GitHub Actions.
+
+## Recheck after review
+
+A fresh check on the Air ran both versions over the same tree, once per operation
+on Python 3.13.18 with lazy fetching disabled. This check uses the code from
+`f81ef0f11` as the baseline. The timings are observations during other work.
+
+| Operation | Before | Revised | Git processes | Comparison |
+|---|---:|---:|---:|---|
+| Render the census | 83.76 s | 22.36 s | 1,177 → 53 | All 2,880,006 bytes matched |
+| Check historical pins | 8.37 s | 3.16 s | 423 → 33 | Zero stale rows and one identical warning |
+
+Neon found that the error-path test could pass before the second reader
+started. It now interrupts the check after reading a historical target,
+requires two readers and checks that the second has exited.
+
+Three tests failed against the previous reader. They covered a leading dash
+on a revision, a stalled batch and extra data shaped like another reply.
+Git now receives an additional random invalid name after each path. Its
+missing-name reply marks the boundary, so the reader can check the actual
+length and final newline before accepting bytes. The pipe test also covers
+a short reply and a wrong terminator. The fallback remains `git show`.
+One 30-second batch deadline applies to the entire reply, including partial
+reads. If it expires, the rest of that check uses the original reader.
+This deadline does not bound the original Git command.
 
 ## Limits
 
