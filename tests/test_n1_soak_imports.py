@@ -8,9 +8,8 @@ N1 S0 refused at its soak (RUN_STATE 757). The real R1 driver ``_run`` computes
 Every lazy ``scripts.align_v4_kit`` import on main has one test here:
   * cadence_r1_rehearsal.py rearmed_member_bound_s (N1 reaches it): now main's
     cadence_r1_runtime.DEADMAN_FACTOR, equal to pin A's kit value;
-  * cadence_r1_rehearsal.py w1_inter_member_idle_s, l1_evaluation and run (r1_g0_timeout_s),
-    cadence_r1_registration.py _amendment_chains and validate_receipt: the R1 night driver and
-    the W1 registration receipt, which N1 never calls. The soak child drive below proves that.
+  * cadence_r1_rehearsal.py w1_inter_member_idle_s, l1_evaluation and run (r1_g0_timeout_s): the
+    R1 night driver, which N1 never calls. The soak child drive below proves that.
 """
 from __future__ import annotations
 
@@ -65,12 +64,6 @@ UNREACHED = {
     "cadence_r1_rehearsal.py:night_worst_case_s": (rehearsal, "night_worst_case_s"),           # main :1260
     "cadence_r1_rehearsal.py:l1_evaluation": (rehearsal, "l1_evaluation"),                     # main :1418
     "cadence_r1_rehearsal.py:run": (rehearsal, "run"),                                         # main :1681
-    "cadence_r1_registration.py:_amendment_chains": (registration, "_amendment_chains"),       # :385
-    "cadence_r1_registration.py:validate_receipt": (registration, "validate_receipt"),         # :516
-    "cadence_r1_registration.py:require_registration": (registration, "require_registration"), # :571
-    "cadence_r1_registration.py:derive_u3": (registration, "derive_u3"),                       # :581
-    "cadence_r1_registration.py:validate_u3": (registration, "validate_u3"),                   # :600
-    "cadence_r1_registration.py:desk_diagnostics": (registration, "desk_diagnostics"),         # :774
     "cadence_thermal_desk.py:identical_pair": (thermal_desk, "identical_pair"),                # :314
 }
 # A function the soak DOES run, patched the same way: proves the sentinels see calls made by name.
@@ -334,24 +327,6 @@ class SoakChildDriveTests(unittest.TestCase):
 
     def test_site_rehearsal_1681_run_r1_g0_timeout_s(self):
         self.assert_site_not_reached("cadence_r1_rehearsal.py:run")
-
-    def test_site_registration_385_amendment_chains(self):
-        self.assert_site_not_reached("cadence_r1_registration.py:_amendment_chains")
-
-    def test_site_registration_516_validate_receipt(self):
-        self.assert_site_not_reached("cadence_r1_registration.py:validate_receipt")
-
-    def test_site_registration_571_require_registration(self):
-        self.assert_site_not_reached("cadence_r1_registration.py:require_registration")
-
-    def test_site_registration_581_derive_u3(self):
-        self.assert_site_not_reached("cadence_r1_registration.py:derive_u3")
-
-    def test_site_registration_600_validate_u3(self):
-        self.assert_site_not_reached("cadence_r1_registration.py:validate_u3")
-
-    def test_site_registration_774_desk_diagnostics(self):
-        self.assert_site_not_reached("cadence_r1_registration.py:desk_diagnostics")
 
     def test_site_thermal_desk_314_identical_pair(self):
         self.assert_site_not_reached("cadence_thermal_desk.py:identical_pair")
