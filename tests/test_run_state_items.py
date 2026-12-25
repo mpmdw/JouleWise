@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from scripts import gen_current, render_item_packet as renderer, run_state_items as items
+from scripts import gen_current, gen_state, render_item_packet as renderer, run_state_items as items, run_state_show
 from scripts.run_state_add import LEGACY_MARKER, TOP_MARKER, render_item
 from tests.git_fixture import init_git_fixture
 
@@ -303,6 +303,86 @@ class RunStateItemsTests(unittest.TestCase):
         self.assertEqual(tuple(properties["sets"]["items"]["properties"]["status"]["enum"]), items.SETTABLE)
         epoch = schema["$defs"]["epoch"]
         self.assertEqual((epoch["minimum"], epoch["maximum"]), (gen_current.MIN_EPOCH, gen_current.MAX_EPOCH))
+
+
+class RunStateShowTests(unittest.TestCase):
+    CARD = "## ACTIVE_STOP_CARD\n\nStatus: ACTIVE — [card](docs/stop_cards/x.md)."
+    REGION = f"{gen_state.RS_BEGIN}\n{CARD}\n\n## Restart By Machine-State Lane\n\n{gen_state.RS_END}\n"
+    NESTED = "Before the list.\n1. **First step.** Do this.\n2. **Second step.** Then this."
+
+    def run_show(self, text, *args):
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch) / "RUN_STATE.md"
+            path.write_text(text, encoding="utf-8")
+            out, err = StringIO(), StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = run_state_show.main([*args, "--run-state", str(path)])
+        return code, out.getvalue(), err.getvalue()
+
+    def typed_doc(self):
+        return doc([item(22, supersedes=["21"]), item(21, body=self.NESTED, pointer=POINTER)]) + self.REGION
+
+    def test_default_prints_stop_card_then_highest_item(self):
+        code, out, _ = self.run_show(self.typed_doc())
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith(self.CARD + "\n\n[run_state_show] item 22 typed status=ISSUED lines="))
+        self.assertTrue(out.endswith("\n" + item(22, supersedes=["21"]).rstrip("\n") + "\n"))
+
+    def test_typed_item_keeps_a_numbered_list_in_its_body(self):
+        code, out, _ = self.run_show(self.typed_doc(), "21")
+        self.assertEqual(code, 0)
+        self.assertIn("item 21 typed status=SUPERSEDED superseded_by=22 ", out)
+        self.assertTrue(out.endswith("\n" + item(21, body=self.NESTED, pointer=POINTER).rstrip("\n") + "\n"))
+
+    def test_head_stops_after_the_header(self):
+        code, out, _ = self.run_show(self.typed_doc(), "21", "--head")
+        self.assertEqual(code, 0)
+        self.assertIn("(head only)\n", out)
+        self.assertTrue(out.endswith("\n" + item(21, pointer=POINTER).rstrip("\n") + "\n"))
+
+    def test_legacy_item_says_where_it_was_cut(self):
+        code, out, _ = self.run_show(self.typed_doc(), "20")
+        self.assertEqual(code, 0)
+        self.assertIn("item 20 legacy status=none (prose, end not marked; cut at heading 19) ", out)
+        self.assertTrue(out.endswith("\n20. **Legacy twenty**\n"))
+        _, out, _ = self.run_show(self.typed_doc(), "12")
+        self.assertIn("cut at the typed region) ", out)
+        self.assertTrue(out.endswith("\n12. **Old twelve**\n"))
+
+    def test_highest_legacy_item_without_a_typed_region(self):
+        code, out, _ = self.run_show(LEGACY + self.REGION)
+        self.assertEqual(code, 0)
+        self.assertIn("] item 20 legacy ", out)
+
+    def test_absent_and_ambiguous_numbers_have_their_own_codes(self):
+        # A list number inside a typed item names a line of that item, never an item.
+        text = self.typed_doc().replace("1. **Desks**", "18. **Desks**").replace("2. **Notes**\n", "")
+        for wanted, code, detail in (("2", 3, "no item 2"), ("99", 3, "no item 99"),
+                                     ("18", 4, "ambiguous: legacy headings on lines ")):
+            with self.subTest(wanted=wanted):
+                got, out, err = self.run_show(text, wanted)
+                self.assertEqual(got, code)
+                self.assertIn(detail, err)
+                self.assertNotIn("[run_state_show]", out)
+
+    def test_malformed_state_or_stop_card_prints_no_item(self):
+        good = self.typed_doc()
+        cases = (good.replace('"owner": "lead"', '"owner": "nobody"', 1), good.replace(self.REGION, ""),
+                 good.replace("Status: ACTIVE", "ACTIVE"), good + self.REGION)
+        for text in cases:
+            with self.subTest(tail=text[-60:]):
+                code, out, err = self.run_show(text)
+                self.assertEqual(code, 2)
+                self.assertTrue(err)
+                self.assertNotIn("[run_state_show]", out)
+
+    def test_live_highest_item_matches_the_file(self):
+        text = (gen_current.ROOT / "RUN_STATE.md").read_text(encoding="utf-8")
+        shown = run_state_show.show(text, None, ISSUED).partition("\n")[2]
+        parsed = items.parse(text)
+        self.assertTrue(shown.startswith(parsed.items[0].heading + "\n"))
+        self.assertIn("\n" + shown + "\n", text)
+        self.assertIn(items.canonical(parsed.items[0].header), shown)
 
 
 PACKET_SCRIPT = gen_current.ROOT / "scripts/render_item_packet.py"
