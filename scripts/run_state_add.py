@@ -262,7 +262,8 @@ def _source_files(repo: Path, filenames: list[str]) -> dict[Path, Path]:
 def _config_names(repo: Path, *args: str) -> subprocess.CompletedProcess:
     """Query setting names. Callers must not report them, since they can identify the user."""
     return subprocess.run(["git", "-C", str(repo), "config", "--name-only", *args],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env={**os.environ, "LC_ALL": "C"})
 
 
 def _checkout_may_be_used(repo: Path) -> bool:
@@ -275,12 +276,14 @@ def _checkout_may_be_used(repo: Path) -> bool:
            for name in os.environ):
         return True
     if any(name in os.environ and not os.path.isabs(os.environ[name])
-           for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM")):
+           for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "HOME", "XDG_CONFIG_HOME")):
         return True
     if not all(map(os.path.isabs, os.environ.get("PATH", "").split(os.pathsep))):
         return True
     listed = _config_names(repo, "--list", "--show-scope", "-z")
-    if listed.returncode != 0 or any(  # Status 1 below means that no value matched.
+    if listed.returncode != 0 or "\ufffd" in listed.stdout:
+        return True
+    if any(  # Status 1 below means that no value matched.
             _config_names(repo, "--get-regexp", *patterns).returncode != 1 for patterns in RELATIVE_SETTINGS):
         return True
     fields = listed.stdout.split("\0")

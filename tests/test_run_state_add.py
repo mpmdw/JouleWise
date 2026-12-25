@@ -505,7 +505,8 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
             with self.subTest(key=key, scope="global"), self.machine_config((key, "false")):
                 (self.assertIsNotNone if key == "credential.username" else self.assertIsNone)(self.subset())
         for name in ("GIT_SSH_COMMAND", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_INDEX_FILE", "GIT_DIR",
-                     "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_UNCLASSIFIED"):
+                     "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_UNCLASSIFIED",
+                     "HOME", "XDG_CONFIG_HOME"):
             with self.subTest(variable=name), mock.patch.dict(os.environ, {name: "synthetic"}):
                 self.assertIsNone(self.subset())
         with mock.patch.dict(os.environ, {"PATH": os.environ["PATH"] + os.pathsep + "tools"}):
@@ -526,6 +527,24 @@ git rev-parse --verify "$ref" >> fixture-raced-heads
         for key, value, allowed in cases:
             with self.subTest(key=key, value=value), self.machine_config((key, value)):
                 (self.assertIsNotNone if allowed else self.assertIsNone)(self.subset())
+
+    def test_undecodable_config_names_keep_the_full_checkout(self):
+        # The value is absolute, so only the ambiguous subsection name rules out the fast path.
+        path = self.directory / "machine.gitconfig"
+        path.write_bytes(b'[http "https://example.invalid/\xff"]\n\tsslCAInfo = /opt/example/ca.pem\n')
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(path)}):
+            self.assertIsNone(self.subset())
+
+    def test_config_queries_use_same_byte_locale_as_checkout(self):
+        with (
+            mock.patch.dict(os.environ, {"LC_ALL": "en_US.UTF-8"}),
+            mock.patch.object(add.subprocess, "run", wraps=subprocess.run) as run,
+        ):
+            self.assertIsNotNone(self.subset())
+        queries = [call for call in run.call_args_list if "config" in call.args[0]]
+        self.assertTrue(queries)
+        for call in queries:
+            self.assertEqual(call.kwargs.get("env", {}).get("LC_ALL"), "C")
 
     def test_unexpected_config_status_keeps_the_full_checkout(self):
         query = add._config_names
