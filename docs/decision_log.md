@@ -232,6 +232,8 @@ be re-derived by a future agent gets an entry here.
 | D-188 | BLOCK-5 ANALYSIS REWRITE UNDER RESULT EQUIVALENCE — a restructured analysis is accepted when every registered number and every decision (including refusal identity and position) equals the b5/analysis-r1 reference; audit artifacts may change; independent programs may authenticate by content hash; a blinded match-only comparator may run on block 5; a non-study engineering window may be collected; the analysis restarts fresh on the rewrite | ratified by Ed (2026-11-02, interactive session f978bd02; quote in body) |
 | D-189 | STEP-9B CLAIM-SIDE-BOUND NON-ISSUANCE IS A BLINDED, NON-STOPPING OUTCOME (ruling A) — when a block-5 verdict contrast is in a registered non-issuable state (a floor resolution outside exact/transported, a null CI95 or decision interval, no deterministic term, no anchor term) step 9b writes no D-178 sidecar, opens no claim-evidence custody and records one outcome-class code (`claim_side_bound_not_issuable`) that never says which state; steps 10 and 11 still run; any other producer refusal is a provenance defect and a tooling refusal under its own `paper_claim_side_bound_*` code | ratified by Ed (2026-11-04 UTC, interactive session f978bd02; quote in body) |
 | D-190 | STEP 11 CARRIES A REGISTERED NOT-RESOLVABLE OR NOT-ESTIMABLE CONTRAST AS NULL — the block-5 sensitivity pass (`joulewise/b5_analysis/sensitivity.py`) and disclosures (`joulewise/b5_analysis/disclosures.py`) accept the engine's refused floor (no floor value) and its not-estimable contrast (no estimate, interval or D) and print them as themselves; null stays null; any other null still refuses; every input that passed before gives the same output; this makes D-189 item 2 ("steps 10 and 11 still run") true and keeps step 11's public status the same in every non-issuable state | recorded (lead, 2026-11-04): a cited in-place rebind of `b5/analysis-r1` analysis code under Ed's 2026-10-30 frozen-components rule and D-189 (quotes in body); review of PR #642 |
+| D-191 | One prospective 25G429 calibration history from receipt 402 after verification and permanent quarantine across five histories | adjudicated (Ed, 2026-12-19, conditional scope of D-109) |
+| D-192 | Three proposed calibration windows of 158 minutes, first sample within 34 minutes and written timing review | proposed (Ed authorized the proposal on 2026-12-19, registration pending) |
 
 ---
 
@@ -12287,3 +12289,79 @@ Binding reading:
 3. **No harm to science or data.** Every engine-shaped input that passed step 11 before gives the same output byte for byte: the changed branches are reached only by inputs that refused before. The one tightening, a refused floor that carries a value, is a shape the verdict validator already refuses (`artifact.py`: "refused floor must have null values"). No number, outcome or decision is computed or changed. The engine (`joulewise/analysis_engine`), the claim-side-bound producer and the analyze-claims writer are unchanged. A not-resolvable or not-estimable contrast is the registered result (plan §3.1), already in step 9's verdicts. Step 11 now completes in every state D-189 calls not issuable, so its public status is the same in all of them.
 4. **Rebind.** The two files are part of the frozen analysis commit `b5/analysis-r1` (`081875292`) and have no registry pin (`scripts/repin.py --check` passes). The fix goes on main and, as an equal hunk, on `lane/b5-r1-9b-fix` (the equivalence reference, never merged). Like D-189, it needs a new analysis tag before the next dry-run attempt. The D-188 comparator needs no change: the sensitivity record, disclosures and fill input are outputs it already compares.
 5. **Regression tests.** `tests/b5_analysis/test_step11_null_outcomes.py` runs the real `sensitivity_pass`, `produce_disclosures` and `adapt_claim_verdicts` on the engine's shapes in each non-issuable state (refused floor with and without source cells, not estimable, no anchor term, no deterministic term), and checks that step 9b's eligibility check and the producer agree on each state.
+
+## D-191: One fresh 25G429 history with verified quarantine
+
+**Adjudicated by Ed on 2026-12-19.** For this calibration only, an
+unfinished attempt confined to an immutable historical branch need not
+block a new history forever. This resolves the scope of D-109 R1.2 and
+R2.3, R2.6–7 for off-chain evidence. It leaves the rules for the live
+ledger, prior generations and the common prefix in force.
+
+**Conditions.** Before sealing, independently verify the exact common
+prefix through receipt 402, its committed head and all five original
+histories, their pins, provenance and every required evidence file.
+Bind the ordered references and complete attempt inventory to the new
+registration. A copy contributes no extra observation. Preserve every
+original byte and pin. Never finish an old session, advance its pin,
+choose a preferred fork or splice the suffixes together.
+
+Record each unresolved occurrence and its permanent quarantine before
+the seal, including pending reservations, unfilled open slots, aborted
+claims without finals and abandoned attempts. Preserve any bytes owed
+even for an abandoned attempt. A finalized slot in an open session still
+owes all its evidence. Account for unused slots separately. Keep these
+records visible in the prior inventory by reference. Preserve independent
+trigger review for newly discovered evidence under D-109 R2.5. No historical
+suffix supplies a member, support count, bracket, calibration value or
+result. Quarantine cannot turn an attempt into a valid observation.
+
+Only **one** fresh 25G429 line may extend that exact prefix. Missing,
+changed or conflicting evidence blocks use. For implementation, verify
+the sealed account again before issuance. Hold for review if a historical
+suffix could already contain a target-build attempt or if an entry on
+the fresh line is unresolved. The [ledger contract](contracts/calibration_ledger.md)
+still requires a single authenticated chain, a committed matching head
+and complete custody. No existing issuer, registry, acceptance or storage
+exception transfers. Independent registration review, storage approval,
+release and issuance remain separate.
+
+**Options considered.** A permanent bar on every successor would make
+an immutable open branch impossible to resolve. Omitting a branch or
+repairing it retrospectively would lose evidence. Verified quarantine
+preserves the record and permits only prospective work.
+
+**Considerations and revisit triggers.** No actual history has been
+cleared by this ruling. Reopen the decision if the common prefix, roster,
+build scope, quarantined status or ability to replay the account changes.
+No additional history or exception follows automatically.
+
+## D-192: Timing proposal for three 25G429 calibration dates
+
+**Proposed.** On 2026-12-19 Ed authorized putting these limits forward
+and requiring written review while blind. They remain subject to measured
+timing checks and registration. They grant no release or runtime default.
+
+For each of three separate Pacific dates, fix the launch instant in advance,
+end the acquisition window **158 minutes** later and require the first
+recording to start within **34 minutes** of launch. A late start on any
+date or an early end with fewer than twelve completed slots on date three
+pauses for written review using timing evidence alone. Preserve stronger
+stops, including any irreversible void. Finishing all twelve before the
+deadline is ordinary completion. Keep all 36 assignments, the separate
+19 usable and 24 supporting recording floors, and the ban on replacement,
+automatic retry, date changes and outcome-driven extensions.
+
+**Options considered.** A same-date check alone can let a late launch
+reduce the number of attempts after earlier days meet the floors. A
+longer startup allowance could protect against unnecessary refusals at
+the cost of a longer reservation. Automatically accepting a shortened
+last day would rely on evidence of why the day ended. Ed chose a written
+review for that case.
+
+**Considerations and revisit triggers.** The [timing proposal](design/physical-followups-calibration-window.md)
+separates programmed intervals from estimated allowances. Verify real
+start latency, clock precision, recovery and schedule feasibility on the
+intended build before registering. If the estimates fail, return for a
+prospective decision without changing the dates or thresholds after
+seeing results. D-191 and all physical release conditions still apply.
