@@ -1,6 +1,6 @@
 # Pipeline-time report Git diff-tree batching
 
-25 December 2026. Base commit `4019ebc1c`. This change removes eager
+25 December 2026. The integration base is `f81ef0f11`. This change removes eager
 `dict.setdefault` recomputation in
 [`scripts/pipeline_time_report.py`](../../scripts/pipeline_time_report.py)
 and batches distinct `ci` push commit classifications through a single
@@ -23,10 +23,11 @@ data were used.
   `git -C <repo> diff-tree --stdin --always --format=tformat:%x00%H --name-only -r -m --first-parent`,
   and accumulates paths across repeated headers emitted for multi-parent
   merges (`-m`).
-- Any singleton chunk, non-40-hex revision, non-zero exit status,
-  non-empty stderr, unparseable batch stdout, or runner raising
-  `TypeError` on `input_text` falls back cleanly to per-SHA
-  `state_only_commit` without `inspect` or English Git stderr heuristics.
+- Singletons, non-40-hex revisions and IDs that also name local paths
+  use the original single-commit call. Nonzero status, warnings on stderr
+  or malformed batch output trigger that same fallback for the chunk.
+  Signature binding checks whether a runner accepts `input_text` before
+  invocation. Errors inside the runner still propagate.
 - [`pipeline_time_report.py`](../../scripts/pipeline_time_report.py)
   collects matching `ci`/`push` `headSha` values and delegates to
   `sources.state_only_commits(REPO, push_shas, runner)`.
@@ -38,15 +39,34 @@ data were used.
   hermetic under `GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0` by sanitizing
   only fixture-setup subprocess environments while preserving the
   caller's environment for code under test.
-- Simplified `sources.state_only_commits` (removing `inspect.signature`
-  and English Git error message matching; net +77 lines in `sources.py`).
-- Trimmed the CI test file from 790 lines to 333 lines of focused
+- Reproduced two cases where the first implementation diverged. A
+  runner could raise an internal `TypeError` only on the batched path.
+  Git could also reject a command-line revision that names a local
+  file even though its stdin parser succeeds. Both have regression tests.
+- Trimmed the CI test file from 790 lines to 345 lines of focused
   regression coverage (root, empty, state/non-state/mixed, rename, merge,
   odd-path, missing, uppercase/duplicate ordering, incomplete/non-git
   fallback, bad stdout/stderr and weird-runner fallbacks, and end-to-end
   `gather` + `report.build` byte parity and process counts).
 
-## Controlled local benchmark
+## Integrated candidate on the Air
+
+On Python 3.13.18 and Apple Git 2.50.1 the local median fell from
+**5.750 s to 47.9 ms** (about 120×) after both fixes. The baseline
+used the report loop from `f81ef0f11` and the same single-commit
+classifier. Over five alternating-order trials after one warm-up, the
+ranges were 5.647–6.467 s and 46.2–50.3 ms. The fixture used 350 known
+commits and ten missing IDs, 560 pushes among 1,000 records. All runs
+agreed on ordered classifications, summary and all 1,694 report bytes
+(SHA-256 prefix `568ef44bb6bd8f4b`). Real local Git invocations fell
+from 562 to three. The fixture used a packed local origin and fixed
+forge responses. This measures the local part of the report, so network
+time will reduce the speedup seen by an operator.
+
+## Earlier controlled benchmark on the Pro
+
+These measurements and parity checks used the initial implementation
+against `4019ebc1c`, before the two regression fixes above.
 
 ### Method and assumptions
 
@@ -114,7 +134,7 @@ on every case:
 - Any non-empty Git stderr (for example, a noisy global config warning or
   a non-commit 40-hex object in a batch) triggers safe per-SHA fallback
   for that chunk (`1 + N` processes instead of `1`), trading speedup for
-  correctness rather than guessing stderr prose.
+  correctness without interpreting specific error messages.
 - In a corrupt or missing-tree repository (`rc != 0`), fallback runs
   `1 + N` single calls for the affected chunk so intact commits still
   classify accurately.
@@ -124,7 +144,7 @@ on every case:
   stubs fall back automatically.
 - If a working tree literally has a root-level file named after an
   earlier commit's exact 40-hex SHA, single `git diff-tree <sha>` fails
-  as ambiguous whereas `--stdin` resolves the commit.
+  as ambiguous. The batch path detects this case and preserves that result.
 
 ## Local verification
 
@@ -136,5 +156,5 @@ GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 python3 -B -m unittest \
   tests.test_pipeline_time_report
 ```
 
-Results (serial, 1 worker): 86 tests in 2.49s (all 4 modules) and 5
+The earlier Pro run passed 86 tests in 2.49s (all four modules) and five
 tests in 2.13s under `GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0`.

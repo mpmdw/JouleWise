@@ -155,6 +155,16 @@ class StateOnlyCommitsTests(unittest.TestCase):
         self.assertIs(actual[self.c_odd], False)
         self.assertIsNone(actual["f" * 40])
 
+        # A path can make a command-line revision ambiguous, even for a full ID.
+        conflicting = self.repo / self.c_state
+        conflicting.touch()
+        try:
+            for_commit = sources.state_only_commit(self.repo, self.c_state)
+            self.assertEqual(sources.state_only_commits(self.repo, [self.c_state, self.c_code]),
+                             {self.c_state: for_commit, self.c_code: False})
+        finally:
+            conflicting.unlink()
+
         # Non-40-hex revisions and chunking retain exact parity and key order.
         mixed_revs = [self.c_state[:10], self.c_code, "not-a-sha", self.c_state, f"{self.c_state}\n", self.c_root]
         exp_mixed = {rev: sources.state_only_commit(self.repo, rev) for rev in mixed_revs}
@@ -206,7 +216,9 @@ class StateOnlyCommitsTests(unittest.TestCase):
 
         # Internal TypeError inside a buggy runner must still propagate.
         def buggy_runner(argv, timeout=60, input_text=None):
-            raise TypeError("internal runner bug")
+            if input_text is not None:
+                raise TypeError("internal runner bug")
+            return (0, "", "")
 
         with self.assertRaisesRegex(TypeError, "internal runner bug"):
             sources.state_only_commits(Path("."), [s1, s2], runner=buggy_runner)

@@ -16,6 +16,7 @@ walk), and optionally a short `sample` call stack on macOS.
 from __future__ import annotations
 
 from collections.abc import Iterable
+import inspect
 import json
 import os
 from pathlib import Path
@@ -295,42 +296,33 @@ def state_only_commits(repo: Path, shas: Iterable[str], runner=default_runner,
     if len(unique) <= 1 or batch_size < 2:
         return {sha: state_only_commit(repo, sha, runner) for sha in unique}
 
-    first_case: dict[str, str] = {}
-    for sha in unique:
-        if isinstance(sha, str) and _FULL_SHA_RE.fullmatch(sha):
-            first_case.setdefault(sha.lower(), sha)
-    lower_shas = list(first_case)
-    resolved: dict[str, bool | None] = {}
+    argv = ["git", "-C", str(repo), "diff-tree", "--stdin", "--always", "--format=tformat:%x00%H",
+            "--name-only", "-r", "-m", "--first-parent"]
+    try:
+        inspect.signature(runner).bind(argv, timeout=120, input_text="")
+    except (TypeError, ValueError):
+        return {sha: state_only_commit(repo, sha, runner) for sha in unique}
 
-    if len(lower_shas) == 1:
-        resolved[lower_shas[0]] = state_only_commit(repo, first_case[lower_shas[0]], runner)
-    elif len(lower_shas) > 1:
-        argv = ["git", "-C", str(repo), "diff-tree", "--stdin", "--always", "--format=tformat:%x00%H",
-                "--name-only", "-r", "-m", "--first-parent"]
-        accepts_input = True
-        for start in range(0, len(lower_shas), batch_size):
-            chunk = lower_shas[start:start + batch_size]
-            if len(chunk) == 1 or not accepts_input:
-                for sha in chunk:
-                    resolved[sha] = state_only_commit(repo, first_case[sha], runner)
-                continue
-            try:
-                rc, out, err = runner(argv, timeout=120, input_text="\n".join(chunk) + "\n")
-            except TypeError:
-                accepts_input = False
-                for sha in chunk:
-                    resolved[sha] = state_only_commit(repo, first_case[sha], runner)
-                continue
-            parsed = _parse_state_only_batch(out or "", set(chunk)) if rc == 0 and not (err or "").strip() else None
-            if parsed is None:
-                for sha in chunk:
-                    resolved[sha] = state_only_commit(repo, first_case[sha], runner)
-                continue
+    # Git's argument parser rejects a commit ID that also names a local
+    # path. Its stdin parser accepts it, so keep those on the original path.
+    batchable = {sha: sha.lower() for sha in unique if isinstance(sha, str)
+                 and _FULL_SHA_RE.fullmatch(sha) and not os.path.lexists(repo / sha)}
+    lower_shas = list(dict.fromkeys(batchable.values()))
+    resolved: dict[str, bool | None] = {}
+    for start in range(0, len(lower_shas), batch_size):
+        chunk = lower_shas[start:start + batch_size]
+        if len(chunk) == 1:
+            continue
+        rc, out, err = runner(argv, timeout=120, input_text="\n".join(chunk) + "\n")
+        if rc != 0 or (err or "").strip():
+            continue
+        parsed = _parse_state_only_batch(out or "", set(chunk))
+        if parsed is not None:
             for sha in chunk:
                 resolved[sha] = _state_only_paths(parsed[sha]) if sha in parsed else None
 
     return {
-        sha: resolved[sha.lower()] if isinstance(sha, str) and sha.lower() in resolved
+        sha: resolved[batchable[sha]] if batchable.get(sha) in resolved
         else state_only_commit(repo, sha, runner)
         for sha in unique
     }
