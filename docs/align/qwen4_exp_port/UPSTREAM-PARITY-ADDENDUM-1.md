@@ -36,6 +36,9 @@ in an otherwise released configuration and checks the refusal naming
 
 ## Offline reproduction
 
+The `scripts/qwen4_*` parity probes were retired from `main` on 2026-12-25.
+Run these commands in a checkout of commit `bb9b283ca`, which has them.
+
 `WORK` is the scratch directory with the existing `reference`, `mlx`, and
 `runtime` venvs. The `mlx` venv contains mlx-lm at `c4c9c76`. `GOLD` is the
 canonical checkout at `97d780d59`. Run from the JouleWise vendor checkout.
