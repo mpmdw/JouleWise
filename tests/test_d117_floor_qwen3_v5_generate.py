@@ -12,14 +12,20 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from copy import deepcopy
+from io import StringIO
 from pathlib import Path
+from unittest import mock
 
-from joulewise import arm_readiness, calibration_bracketing, identity_pins
+from joulewise import arm_readiness, calibration_bracketing, floor_extraction, identity_pins
 from joulewise.dominance_closeout import ABSOLUTE_COMMON_MODE_REASON
+from joulewise.floor_extraction import validate_extraction_spec
 from joulewise.provenance import prompt_token_ids_sha256
 from joulewise.paper_reported_energy import _validate_registered_spec, registration_sha256
 from scripts import issue_g2a_prefill_prompt_pin as issuer
 from scripts import select_g2a_prefill_length as selector
+from scripts.extract_detection_floors import main as extract_main
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1219,6 +1225,205 @@ class D117FloorQwen3V5PackTests(unittest.TestCase):
             self.assertEqual(
                 [(row["profile"], row["pack_id"]) for row in accepted["members"]],
                 [(profile, pack.name) for profile, pack in pack_roots],
+            )
+
+
+def _canonical_sha256(value: object) -> str:
+    raw = json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+class D179V5ReportedEnergyRegistrationTests(unittest.TestCase):
+    def test_allowance_rule_of_each_acceptance_generation(self):
+        rule = calibration_bracketing.acceptance_allowance_rule
+        for acceptance_id, expected in (
+            ("d079_calibration_acceptance_v2_n19", "max(observed_drift_s,0.010818)"),
+            ("d079_calibration_acceptance_v2_n17_r6", "max(observed_drift_s,0.009724)"),
+            ("d079_calibration_acceptance_v2_n24_25g83_r2", "max(observed_drift_s,0.014531)"),
+        ):
+            with self.subTest(acceptance_id):
+                self.assertEqual(rule(acceptance_id), expected)
+        spec = json.loads((ROOT / "configs/campaigns/d117_floor_qwen3-1p7b_v5/extraction_spec.json").read_bytes())
+        for cell in spec["cells"]:
+            basis = cell["calibration_basis"]
+            self.assertEqual(basis["allowance_rule"], rule(basis["issued_acceptance"]["acceptance_id"]))
+
+    def test_both_v5_generators_install_cell_bound_registrations_before_spec(self):
+        from joulewise.paper_reported_energy import (
+            _spec_prefill_length, reported_energy_registration, verify_registration_ordering,
+        )
+        temporary = tempfile.TemporaryDirectory(prefix="d179-v5-pin-")
+        self.addCleanup(temporary.cleanup)
+        pin = fixture_prefill_pin(Path(temporary.name))
+        for model in ("qwen3-1p7b", "qwen3-8b"):
+            with self.subTest(model=model):
+                generator = load_generator(f"d117_floor_{model}_v5")
+                generator.configure_prefill_pin(pin)
+                generator.load_and_verify_families()
+                absolute = [f"repeat-{i}" for i in range(10)]
+                blocks = [{"block_id": f"block-{i}", "members": {
+                    position: f"block-{i}-{position}" for position in ("A1", "B1", "B2", "A2")}}
+                    for i in range(10)]
+                p512_absolute = [f"p512-{item}" for item in absolute]
+                p512_blocks = [{"block_id": f"p512-{b['block_id']}", "members": {
+                    position: f"p512-{item}" for position, item in b["members"].items()}} for b in blocks]
+                ids = absolute + [v for b in blocks for v in b["members"].values()]
+                ids += p512_absolute + [v for b in p512_blocks for v in b["members"].values()]
+                rows = [{"bundle_id": item, "config_sha256": f"{i:064x}"} for i, item in enumerate(ids)]
+                spec = generator.build_extraction_spec(
+                    generator.decode_family_definition(), generator.prefill_family_definition(),
+                    generator.p512_family_definition(), absolute, blocks, p512_absolute,
+                    p512_blocks, rows, "a" * 64)
+                _validate_registered_spec(spec)
+                self.assertEqual(spec["reported_energy_registration"]["registration_sha256"],
+                                 registration_sha256(model))
+                pinned_digest = {
+                    "qwen3-1p7b": "d89011dbda01172c41ebaa200d2410b37419fc2ee626700945a811d51b136952",
+                    "qwen3-8b": "88e0f5c179a7ecccb1f048f209e25ed0f239772cc078cf650c50957beceab138",
+                }[model]
+                self.assertEqual(registration_sha256(model), pinned_digest)
+                self.assertIn(pinned_digest, (ROOT / "docs/contracts/paper_reported_energy.md").read_text())
+                self.assertEqual(spec["reported_energy_registration"]["registration_ordering"],
+                                 "registration_digest_must_predate_first_frozen_spec")
+                for cell in spec["reported_energy_cells"]:
+                    self.assertEqual(cell["projection_registration"], reported_energy_registration(cell["cell_id"]))
+                    self.assertEqual(cell["phase_ratio_estimand"], cell["projection_registration"]["phase_ratio_estimand"])
+                    self.assertIsNone(cell["numeric_value"])
+                # Counterfactual: removing a generator registration must refuse,
+                # while the independent frozen floor validator still accepts.
+                missing = deepcopy(spec)
+                del missing["reported_energy_cells"][0]["phase_ratio_estimand"]
+                with self.assertRaises(ValueError):
+                    _validate_registered_spec(missing)
+                self.assertEqual(validate_extraction_spec(missing), [])
+                self.assertEqual(spec["cells"], missing["cells"])
+                # The committed spec binds the pack's declared long-prefill
+                # length, independently of the synthetic p512 mutation fixture.
+                committed_spec = json.loads((ROOT / generator.SPEC_REL).read_bytes())
+                _validate_registered_spec(committed_spec)
+                proof = verify_registration_ordering(ROOT, model)
+                self.assertEqual(
+                    proof["registration_sha256"],
+                    registration_sha256(model, _spec_prefill_length(committed_spec)),
+                )
+                self.assertEqual(
+                    proof["registration_sha256"],
+                    committed_spec["reported_energy_registration"]["registration_sha256"],
+                )
+                self.assertNotEqual(proof["registration_commit"], proof["spec_commit"])
+
+    def test_reporting_section_does_not_change_floor_output(self) -> None:
+        spec_path = ROOT / "configs/campaigns/d117_floor_qwen3-1p7b_v5/extraction_spec.json"
+        spec = json.loads(spec_path.read_bytes())
+        floor_only = deepcopy(spec)
+        del floor_only["reported_energy_cells"]
+        del floor_only["reported_energy_registration"]
+        self.assertEqual(validate_extraction_spec(spec), validate_extraction_spec(floor_only))
+        self.assertEqual(
+            _canonical_sha256(spec["cells"]),
+            spec["reported_energy_registration"]["floor_projection_sha256"],
+        )
+
+        class FakeSession:
+            ready = False
+            refusal_reasons = ()
+
+            def provenance_for(self, bundle_id: str) -> None:
+                return None
+
+        def fake_report(**kwargs: object) -> floor_extraction.CellReport:
+            return floor_extraction.CellReport(
+                cell_id=str(kwargs["cell_id"]),
+                kind=(
+                    "absolute" if "members" in kwargs else "comparative"
+                ),
+                metric=str(kwargs["metric"]),
+                window_class=str(kwargs["window_class"]),
+                cap_hit_policy=str(kwargs["cap_hit_policy"]),
+                members=(),
+                excluded_slots=(),
+                n_planned=10,
+                n_admitted=0,
+                refusal_reasons=("synthetic_plan_test",),
+                floor=None,
+                anchor_shift_bound_max_j=None,
+            )
+
+        patches = (
+            mock.patch.object(
+                floor_extraction, "campaign_cooldown_evidence", return_value={}
+            ),
+            mock.patch.object(
+                floor_extraction,
+                "AuthenticatedConsumptionSession",
+                return_value=FakeSession(),
+            ),
+            mock.patch.object(
+                floor_extraction,
+                "_whole_window_extraction_refusals",
+                return_value=("synthetic_plan_test",),
+            ),
+            mock.patch.object(
+                floor_extraction, "extract_absolute_cell", side_effect=fake_report
+            ),
+            mock.patch.object(
+                floor_extraction, "extract_comparative_cell", side_effect=fake_report
+            ),
+        )
+        with tempfile.TemporaryDirectory(prefix="d117-floor-output-identity-") as temp:
+            temp_root = Path(temp)
+            with_reported_spec = temp_root / "with-reported.json"
+            floor_only_spec = temp_root / "floor-only.json"
+            shutil.copy2(spec_path, with_reported_spec)
+            floor_only_spec.write_text(
+                json.dumps(floor_only, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            with_reported_out = temp_root / "with-reported-output.json"
+            floor_only_out = temp_root / "floor-only-output.json"
+
+            with (
+                patches[0],
+                patches[1],
+                patches[2],
+                patches[3],
+                patches[4],
+                redirect_stderr(StringIO()),
+            ):
+                with_reported_status = extract_main(
+                    [
+                        "--runs-root",
+                        str(ROOT),
+                        "--spec",
+                        str(with_reported_spec),
+                        "--out",
+                        str(with_reported_out),
+                    ]
+                )
+                floor_only_status = extract_main(
+                    [
+                        "--runs-root",
+                        str(ROOT),
+                        "--spec",
+                        str(floor_only_spec),
+                        "--out",
+                        str(floor_only_out),
+                    ]
+                )
+
+            self.assertEqual(with_reported_status, floor_only_status)
+            with_reported_bytes = with_reported_out.read_bytes()
+            floor_only_bytes = floor_only_out.read_bytes()
+            self.assertEqual(with_reported_bytes, floor_only_bytes)
+            self.assertEqual(
+                hashlib.sha256(with_reported_bytes).hexdigest(),
+                hashlib.sha256(floor_only_bytes).hexdigest(),
             )
 
 
