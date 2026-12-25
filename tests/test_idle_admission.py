@@ -13,6 +13,7 @@ import copy
 import json
 import math
 import unittest
+from pathlib import Path
 
 from joulewise.idle_admission import (
     ADAPTER_CONTINUITY_SCHEMA,
@@ -291,6 +292,22 @@ class CpuIdleAdmissionTests(unittest.TestCase):
         )
         self.assertEqual(result["decision"], "admitted")
         self.assertEqual(result["cpu_busy_ratio_p95"], 0.0)
+
+
+class SyntheticStrictBundleTests(unittest.TestCase):
+    def test_recorded_cpu_admission_is_reproduced(self) -> None:
+        bundle = Path(__file__).parent / "fixtures/synthetic_strict_bundle/bundle"
+        metadata = json.loads((bundle / "metadata.json").read_text())
+        recorded = metadata["environment_admission"]["attempts"][0]["cpu_admission"]
+        lines = (bundle / "rich_telemetry_idle.jsonl").read_text().splitlines()
+        self.assertEqual(
+            evaluate_cpu_idle_admission(
+                [json.loads(line) for line in lines],
+                CpuAdmissionCriteria(**recorded["criteria"]),
+                gpu_admitted=recorded["gpu_admitted"],
+            ),
+            recorded,
+        )
 
 
 class AdapterWattageContinuityTests(unittest.TestCase):

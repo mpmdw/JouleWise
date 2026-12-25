@@ -34,8 +34,8 @@ is on the W1 line, branch `ops/2026-11-28-w1-receipt` at `73325d5cb`. The remove
 The owner no longer wants the public website, so its pages, sources, builder and hosting files
 were removed from `main`: `docs/site/`, `docs/site_src/`, `site_capsule/`,
 `scripts/build_site.py`, `scripts/pack_capsule.py`, `package.json` and `package-lock.json`. The
-capstone report (`docs/report_src/`, `scripts/build_capstone.py`) stays. The last commit that
-holds every file is `bb9b283ca`:
+capstone report (`docs/report_src/`, `scripts/build_capstone.py`) stays. Every file is
+intact at `bb9b283ca`:
 
 ```sh
 git archive bb9b283ca docs/site docs/site_src site_capsule scripts/build_site.py scripts/pack_capsule.py package.json package-lock.json | tar -x -C /tmp/jw-archive
@@ -46,7 +46,7 @@ git archive bb9b283ca docs/site docs/site_src site_capsule scripts/build_site.py
 The proof fixture under `tests/fixtures/d117_v2_production/` and the tooling that only it used
 were removed from `main`. Archived copy of the fixture files:
 [archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1).
-The last commit on `main` that holds every file is `bb9b283ca`. The original paths are:
+Every file is intact at `bb9b283ca`. The original paths are:
 
 - `tests/fixtures/d117_v2_production/strict_seed_bundle/**`: a synthetic run bundle (mock model,
   fake sampler; not a measurement). Tests now use the compact
@@ -60,8 +60,10 @@ The last commit on `main` that holds every file is `bb9b283ca`. The original pat
   `scripts/package_d117_fixture.py`, `scripts/replay_d117_decisive.sh`,
   `tests/test_d117_fixture_transport.py` and `tests/test_decisive_reference_resolution.py`.
 - the proof itself, in `tests/test_mint_floor_artifact_generalized.py`
-  (`test_coordinated_report_and_pin_change_refuses_against_floor_evidence` and its fixture
-  builder).
+  (`test_coordinated_report_and_pin_change_refuses_against_floor_evidence`, its fixture builder,
+  and the two tests of how the proof was split:
+  `test_d117_production_proof_registry_partition_is_exhaustive_and_disjoint` and
+  `test_d117_production_proof_split_partition`).
 
 `tests/fixtures/d117_v2_production/issued/` stays, because live tests read it.
 
@@ -72,8 +74,8 @@ git archive bb9b283ca tests/fixtures/d117_v2_production scripts/hydrate_d117_fix
 
 ## Tests of retired packs and unread fixtures, 2026-12-25
 
-Decision D-167 retired the Qwen2.5 packs, so the tests that regenerate them were removed. The last
-commit that holds these files is `bb9b283ca`:
+Decision D-167 retired the Qwen2.5 packs, so the tests that regenerate them were removed. The files
+are intact at `bb9b283ca`:
 
 - `tests/test_d117_decode_contrast_plan.py`, `tests/test_d117_floor_qwen25_1p5b_plan.py`,
   `tests/test_d117_floor_qwen25_7b_plan.py` and `tests/test_d117_v3_family.py`.
