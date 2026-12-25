@@ -21,9 +21,10 @@ Row   Test
       Checks printed as ``13:14-13:15`` pass on that window and are listed by name in the record (RL-232 section
       2.2; RL-192b, RLD:23045).
 7     The sha256 of the receipt bytes is that file's entry (``./runner_receipt.json``) in the span's offload
-      manifest, the manifest's own sha256 matches the Check item's printed digest in every printed character
-      (RL-194 condition 2, RL-194a section 2), and the manifest has as many lines as the Check printed files
-      (RL-232 section 2.3, RLD:25823).
+      manifest. The manifest's sha256 matches the Check's print in every printed character (RL-194 condition 2,
+      RL-194a section 2), or binds under ``MISPRINT_BOUND`` (RL-249) through the pinned inventory digest, close
+      marker and both outer lines. The manifest has as many lines as the Check printed files (RL-232 section 2.3,
+      RLD:25823).
 ====  =====================================================================================================
 
 One to one: 18 index rows, 18 receipts, and each of the 36 leg IDs has a leg row in exactly one receipt.
@@ -155,6 +156,16 @@ ROWS = (1, 2, 3, 4, 5, 6, 7)
 # RL-232 section 1.2: the span index is closed by hash. A record whose span_index has another canonical sha256
 # (canonical_sha256: sorted keys, no spaces, UTF-8) is refused.
 INDEX_SHA256 = "089434c2fecd9948421336e3e0a20b042f92c1085b3ca757e97feac9734bb62e"
+
+MISPRINT_RULING = "RL-249"  # Acting research lead 2026-12-05, confirmed by Mythos 2026-12-08.
+MISPRINT_BOUND = (
+    {"attempt_id": "cq-f2-inst-02-l007-l008-a1", "check_item": 469, "printed": "b6506ac9…e026",
+     "sums_sha256": "b6506ac928f25c9f4bc9a5620232ed3a76dbcbc11ebe472c15f68a9cdf26e025",
+     "enc_printed": "d149507d…0f9f", "ruling": MISPRINT_RULING},
+    {"attempt_id": "cq-f2-inst-03-l007-l008-a1", "check_item": 479, "printed": "ad362205…7c97",
+     "sums_sha256": "ad3622057e9cbb4b92b459ba3a8990bcec3f93365fe90c888460c17c40c97534",
+     "enc_printed": "aabea6df…04a4", "ruling": MISPRINT_RULING},
+)
 
 RECORD_KEYS = ("schema", "look_id", "status", "rulings", "sources", "span_index", "arg_named_spans", "chain", "pins",
                "row7", "lost_positions", "review_record", "todo")
@@ -289,6 +300,35 @@ def printed_matches(printed, full):
     match = PRINTED.fullmatch(printed)
     return (match is not None and len(match.group(1)) + len(match.group(2)) < 64
             and full.startswith(match.group(1)) and full.endswith(match.group(2)))
+
+
+def manifest_bound(row, digest, chain_entry):
+    """Whether the Check's print or a ruled close marker binds this inventory."""
+    attempt = row["attempt_id"]
+    printed = row["offload_manifest_sha256_printed"]
+    if printed_matches(printed, digest):
+        return True
+    if not isinstance(chain_entry, dict) or chain_entry.get("sums_sha256") != digest \
+            or chain_entry.get("marker_manifest_sha256") != digest:
+        return False
+    enc = chain_entry.get("marker_enc_sha256")
+    if not any(entry["attempt_id"] == attempt
+               and entry["check_item"] == row["check_item"]["number"]
+               and entry["printed"] == printed
+               and entry["sums_sha256"] == digest
+               and printed_matches(entry["enc_printed"], enc) for entry in MISPRINT_BOUND):
+        return False
+    outer = chain_entry.get("outer_sha256_lines")
+    if not isinstance(outer, list) or len(outer) != 2:
+        return False
+    outer_digests = {}
+    for line in outer:
+        match = OUTER_LINE.fullmatch(line) if isinstance(line, str) else None
+        if match is None:
+            return False
+        outer_digests[_outer_name(line)] = match.group(1)
+    return (outer_digests.get(f"{attempt}.SHA256SUMS") == digest
+            and outer_digests.get(f"{attempt}.tgz.enc") == enc)
 
 
 def printed_form(text):
@@ -564,7 +604,7 @@ def _chain_problems(doc, rows, holds):
         if sums != TODO_MAGISTRATE:
             if not _hex(sums):
                 problems.append(f"{at}.sums_sha256: 64 hex or {TODO_MAGISTRATE}")
-            elif not printed_matches(row["offload_manifest_sha256_printed"], sums):
+            elif not manifest_bound(row, sums, entry):
                 problems.append(f"{at}.sums_sha256: differs from the Check's printed digest in a printed character; "
                                 "the span is held for the research lead (RL-194a section 2 term 1)")
         count = entry["sums_line_count"]
@@ -693,7 +733,7 @@ def _pins_problems(doc, rows, final):
         chain = doc["chain"][index] if isinstance(doc["chain"], list) and index < len(doc["chain"]) else None
         if not isinstance(chain, dict) or span["offload_manifest_sha256"] != chain.get("sums_sha256"):
             problems.append(f"pins.spans[{number}].offload_manifest_sha256: the chain entry's sums_sha256")
-        if not printed_matches(row["offload_manifest_sha256_printed"], span["offload_manifest_sha256"]):
+        if not manifest_bound(row, span["offload_manifest_sha256"], chain):
             problems.append(f"pins.spans[{number}]: its offload manifest does not match the Check's printed digest")
         if len(span["files"]) != row["offload_manifest_files_printed"]:
             problems.append(f"pins.spans[{number}].files: as many pins as the Check printed files")
@@ -1435,15 +1475,15 @@ def _refusal(span, row, shape):
 
 
 def _chain_failure(row, candidate, chain_entry):
-    """Row 7, first: the inventory is the one the Check printed, with as many lines as the Check printed files (RL-232
-    section 2.3), and the receipt bytes are its entry. Returns a shape on the first failure, else None. Nothing of the
-    receipt is parsed here."""
+    """Row 7, first: the Check's print or ``MISPRINT_BOUND`` (RL-249) binds the inventory.
+    The inventory has as many lines as the Check printed files (RL-232 section 2.3), and the receipt bytes match
+    its entry. Returns a shape on the first failure, else None. Nothing of the receipt is parsed here."""
     if candidate.offload_manifest_bytes is None:
         return "the span's SHA256SUMS is missing, a symlink or not a regular file"
     if candidate.receipt_bytes is None:
         return f"{RECEIPT_ENTRY} is missing, a symlink or not a regular file"
     manifest_sha = hashlib.sha256(candidate.offload_manifest_bytes).hexdigest()
-    if not printed_matches(row["offload_manifest_sha256_printed"], manifest_sha):
+    if not manifest_bound(row, manifest_sha, chain_entry):
         return "the offload manifest's sha256 differs from the Check's printed digest"
     sums = chain_entry.get("sums_sha256") if isinstance(chain_entry, dict) else None
     if _hex(sums) and sums != manifest_sha:
