@@ -1,12 +1,14 @@
-"""Partition variation in simultaneous power into visits and configurations."""
+"""Partition simultaneous power by visit and configuration, and reweight service slots."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 
 from joulewise._power_grid import PowerInterval, as_iterator, interval_means
+from joulewise._power_value import Reading, nonnegative
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,22 @@ class StageVariance:
     within_visit_w2: Fraction
     between_visits_w2: Fraction  # Differences among visit means within labels.
     between_configurations_w2: Fraction
+
+
+@dataclass(frozen=True)
+class PowerMix:
+    """Power over equal windows and energy per assigned request in a chosen mix."""
+
+    mean_slot_s: Fraction
+    energy_per_slot_j: Fraction
+    mean_w: Fraction
+    within_slot_w2: Fraction
+    between_slots_w2: Fraction
+
+    @property
+    def variance_w2(self) -> Fraction:
+        """Include differences between slot means, even for repeated labels."""
+        return self.within_slot_w2 + self.between_slots_w2
 
 
 @dataclass
@@ -155,3 +173,75 @@ def summarize_power_stages(
     repeated = sum(v.windows * (v.mean_w - configurations[v.label].mean_w)**2 for v in visits) / count
     between = sum(c.windows * (c.mean_w - overall.mean_w)**2 for c in configurations.values()) / count
     return StageVariance(overall, tuple(visits), tuple(configurations.values()), within, repeated, between)
+
+
+def _slot_width(slot: VisitSummary) -> int:
+    if not isinstance(slot, VisitSummary):
+        raise ValueError("each slot must be a VisitSummary")
+    if type(slot.label) is not str or not slot.label or slot.label != slot.label.strip():
+        raise ValueError("each slot needs a nonempty label without surrounding whitespace")
+    n = slot.windows
+    if (type(n) is not int or n < 1 or type(slot.start_ns) is not int
+            or type(slot.end_ns) is not int or slot.end_ns <= slot.start_ns):
+        raise ValueError("each slot needs positive windows and increasing integer times")
+    duration = slot.end_ns - slot.start_ns
+    if duration % n:
+        raise ValueError("slot windows must span a whole number of nanoseconds")
+    values = (slot.mean_w, slot.variance_w2, slot.peak_mean_w, slot.energy_j)
+    if not all(type(x) is Fraction and x >= 0 for x in values):
+        raise ValueError("use exact nonnegative summaries from summarize_power_stages")
+    if slot.mean_w * duration != slot.energy_j * 1_000_000_000:
+        raise ValueError("energy must agree with the slot mean and length")
+    # One window attains the peak. At fixed sum the other windows have the
+    # least spread when equal, and the most when filled to the peak in turn.
+    total = n * slot.mean_w
+    peak = slot.peak_mean_w
+    if not slot.mean_w <= peak <= total:
+        raise ValueError("inconsistent slot peak")
+    low = peak**2 + (total - peak)**2 / max(1, n - 1)
+    full, rest = divmod(total, peak) if peak else (0, Fraction())
+    high = full * peak**2 + rest**2
+    if not low <= n * (slot.variance_w2 + slot.mean_w**2) <= high:
+        raise ValueError("inconsistent slot variance")
+    return duration // n
+
+
+def summarize_power_mix(
+    visits: Iterable[VisitSummary], *, requests: Mapping[str, Reading],
+) -> PowerMix:
+    """Reweight complete service slots from summarize_power_stages.
+
+    Each label's relative request count is split equally among its recorded
+    visits. Joules average over requests. Watts and variance average over time.
+    Supply one allocation at a time, including idle tails and failed slots.
+    Every slot must use the same equipment boundary and averaging width.
+    This calculation assumes that changing the mix leaves each slot unchanged.
+    """
+    slots = tuple(as_iterator("visits", visits))
+    if not slots:
+        raise ValueError("supply at least one visit")
+    if len({_slot_width(slot) for slot in slots}) != 1:
+        raise ValueError("all visits must share one averaging window width")
+    if not isinstance(requests, Mapping):
+        raise ValueError("requests must map labels to nonnegative weights")
+    repeats = Counter(v.label for v in slots)
+    weights = dict(requests)
+    if any(type(k) is not str for k in weights) or repeats.keys() != weights.keys():
+        raise ValueError("requests must name exactly the recorded labels")
+    share = {k: nonnegative(w, f"weight for {k!r}", "requests") / repeats[k]
+             for k, w in weights.items()}
+    assigned = sum(share[v.label] for v in slots)
+    if not assigned:
+        raise ValueError("at least one request weight must be positive")
+
+    times = [share[v.label] * (v.end_ns - v.start_ns) for v in slots]
+    total_ns = sum(times)
+
+    def over_time(values: Iterable[Fraction]) -> Fraction:
+        return sum(t * x for t, x in zip(times, values, strict=True)) / total_ns
+
+    seconds = total_ns / assigned / 1_000_000_000
+    mean = over_time(v.mean_w for v in slots)
+    within = over_time(v.variance_w2 for v in slots)
+    between = over_time((v.mean_w - mean)**2 for v in slots)
+    return PowerMix(seconds, mean * seconds, mean, within, between)
