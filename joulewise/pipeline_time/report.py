@@ -16,6 +16,10 @@ MBP utilisation is estimated from item stamps, not from a utilisation log:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import csv
+import io
+import math
+import re
 import statistics
 import time
 
@@ -33,6 +37,63 @@ class Inputs:
     prs: list | None
     run_state: runstate.RunState | None
     state_only: dict  # head sha -> bool
+    checks: list[CheckBoundary] | None = None
+    checks_complete: bool = False
+
+
+@dataclass(frozen=True)
+class CheckBoundary:
+    item: str
+    armed: float
+    closed: float
+    approximate: bool = False
+    pin: str | None = None
+    priority: bool | None = None
+    completed: bool | None = None
+    lawful_at: float | None = None
+    band_wait_s: float | None = None
+
+
+CHECK_COLUMNS = ("check_item", "armed_at", "closed_at", "approximate", "pin", "priority", "completed",
+                 "lawful_at", "band_wait_s")
+
+
+def check_boundary_columns(fieldnames):
+    if (not fieldnames or tuple(fieldnames[:3]) != CHECK_COLUMNS[:3]
+            or len(set(fieldnames)) != len(fieldnames) or not set(fieldnames) <= set(CHECK_COLUMNS)):
+        raise ValueError("invalid Check boundary columns")
+
+
+def read_check_boundaries(text: str) -> list[CheckBoundary]:
+    """Read a public timing-only CSV. Blank optional cells are unknown."""
+    reader = csv.DictReader(io.StringIO(text))
+    check_boundary_columns(reader.fieldnames)
+    checks = {}
+
+    def flag(value):
+        return {"true": True, "false": False, "": None}[value]
+
+    for row in reader:
+        try:
+            item = row["check_item"]
+            armed = runstate.parse_time(row["armed_at"])
+            closed = runstate.parse_time(row["closed_at"])
+            lawful_text = row.get("lawful_at", "")
+            lawful = runstate.parse_time(lawful_text)
+            wait_text = row.get("band_wait_s", "")
+            wait = float(wait_text) if wait_text else None
+            pin = row.get("pin", "") or None
+            if (None in row or None in row.values() or not re.fullmatch(r"[1-9]\d*[a-z]?", item)
+                    or item in checks or armed is None or closed is None or armed >= closed
+                    or (pin is not None and not re.fullmatch(r"[a-zA-Z0-9._-]+", pin))
+                    or (lawful_text and (lawful is None or lawful > armed))
+                    or (wait is not None and (not math.isfinite(wait) or wait < 0))):
+                raise ValueError
+            checks[item] = CheckBoundary(item, armed, closed, bool(flag(row.get("approximate", ""))), pin,
+                                         flag(row.get("priority", "")), flag(row.get("completed", "")), lawful, wait)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"invalid Check boundary on CSV line {reader.line_num}") from exc
+    return list(checks.values())
 
 
 def _h(seconds: float) -> str:
@@ -63,6 +124,50 @@ def clip(intervals, start, end):
 
 def total(intervals) -> float:
     return sum(hi - lo for lo, hi in merge_intervals(intervals))
+
+
+def check_metrics(checks: list[CheckBoundary], start: float, end: float):
+    """Occupancy is clipped; completions use close time, arm metrics use arm time."""
+    occupancy = total(clip([(check.armed, check.closed) for check in checks], start, end))
+    closes = [check for check in checks if start <= check.closed < end]
+    arms = [check for check in checks if start <= check.armed < end]
+    priority_count = sum(check.priority is True and check.completed is True for check in closes)
+    unknown_completions = sum(check.priority is not False and check.completed is not False
+                              and (check.priority is None or check.completed is None) for check in closes)
+    delays = [check.armed - check.lawful_at for check in arms if check.lawful_at is not None]
+    band_wait = {}
+    for pin in sorted({check.pin for check in arms if check.pin is not None}):
+        on_pin = [check.band_wait_s for check in arms if check.pin == pin]
+        known = [seconds for seconds in on_pin if seconds is not None]
+        band_wait[pin] = (sum(known) if known else None, len(on_pin) - len(known))
+    return occupancy, priority_count, unknown_completions, delays, arms, band_wait
+
+
+def _check_report(checks: list[CheckBoundary], start: float, end: float, *, complete: bool):
+    occupancy, completed, unknown, delays, arms, band_wait = check_metrics(checks, start, end)
+    approx = [check.item for check in checks if check.approximate and check.closed > start and check.armed < end]
+    priority = str(completed) if not unknown else f"{completed} confirmed, {unknown} UNKNOWN"
+    median, p90, worst = _stats(delays)
+    lines = ["## Public Check timing", ""]
+    if not complete:
+        lines += ["Partial Check coverage. These figures describe the observed rows. Weekly totals are UNKNOWN.", ""]
+    lines += [f"Observed armed occupancy from {len(checks)} Check boundaries, clipped to the report window: {_h(occupancy)} h.",
+             f"Priority sessions completed{' in observed rows' if not complete else ''}: {priority}.",
+             f"Could-lawfully-arm to armed: {len(delays)}/{len(arms)} starts timed "
+             f"(median {median}, p90 {p90}, max {worst} min); {len(arms) - len(delays)} UNKNOWN.", ""]
+    if approx:
+        lines += ["Approximate starts: Check items " + ", ".join(approx) + ".", ""]
+    lines += ["| Pin | Known band-wait h | Arms with unknown band wait |", "|---|---|---|"]
+    for pin, (seconds, missing) in band_wait.items():
+        lines.append(f"| {pin} | {_h(seconds) if seconds is not None else 'UNKNOWN'} | {missing} |")
+    if count := sum(check.pin is None for check in arms):
+        lines.append(f"| UNKNOWN | UNKNOWN | {count} |")
+    lines.append("")
+    if complete:
+        summary = f"public Checks: {_h(occupancy)} h armed, {priority} priority sessions completed"
+    else:
+        summary = f"public Checks: {_h(occupancy)} h observed armed, {priority} priority completions in partial coverage"
+    return lines, summary
 
 
 def mbp_intervals(rs: runstate.RunState, now: float):
@@ -220,16 +325,20 @@ def build(inp: Inputs) -> tuple[str, list[str]]:
 
     # MBP
     lines += ["## MBP utilisation (estimated from RUN_STATE item stamps)", ""]
-    if inp.run_state is None:
+    full_checks = inp.checks is not None and inp.checks_complete
+    if inp.run_state is None and not full_checks:
         lines += ["RUN_STATE unavailable.", ""]
     else:
-        sessions, work, gaps = mbp_intervals(inp.run_state, inp.end)
+        sessions, work, gaps = mbp_intervals(inp.run_state, inp.end) if inp.run_state else ([], [], [])
+        if full_checks:
+            sessions = [(check.armed, check.closed) for check in inp.checks]
         session_s = total(clip(sessions, inp.start, inp.end))
         busy_s = total(clip(sessions + work, inp.start, inp.end))
         work_s = busy_s - session_s
         idle_s = max(0.0, window - busy_s)
+        arm_label = "Armed session (public Check timing)" if full_checks else "Armed session (to its close or refusal item)"
         lines += ["| Share | Hours | Percent |", "|---|---|---|",
-                  f"| Armed session (to its close or refusal item) | {_h(session_s)} | {100 * session_s / window:.0f}% |",
+                  f"| {arm_label} | {_h(session_s)} | {100 * session_s / window:.0f}% |",
                   f"| Other magistrate work (smoke, Part A, dry runs) | {_h(work_s)} | {100 * work_s / window:.0f}% |",
                   f"| Idle or waiting | {_h(idle_s)} | {100 * idle_s / window:.0f}% |", ""]
         sinks.append((idle_s, "MBP idle or waiting"))
@@ -247,6 +356,14 @@ def build(inp: Inputs) -> tuple[str, list[str]]:
                 if over:
                     sinks.append((gap - budget, f"session gap after item {end_item.label} (excess over budget)"))
             lines.append("")
+
+    if inp.checks is None:
+        lines += ["## Public Check timing", "",
+                  "Priority completions, arm delay and band wait are UNKNOWN without public Check timing rows.", ""]
+    else:
+        check_lines, check_summary = _check_report(inp.checks, inp.start, inp.end, complete=full_checks)
+        lines += check_lines
+        summary.append(check_summary)
 
     # Top sinks
     lines += ["## Top five sinks", ""]
