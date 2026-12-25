@@ -107,13 +107,37 @@ logs are separate from the committed unit suite.
   detections still relied on which error surfaced first. A direct
   check of the certificate now rejects both before reconstructing
   observations. All 42 selected edits were caught on both versions
-  even when ignoring error text. Two equivalent edits passed. This
-  is a test of those specific changes only.
+  even when ignoring error text. With 33 tests, two changes intended
+  to preserve the public behavior passed as well.
+
+## Review follow-up
+
+On `9cef32ffa`, Neon found three gaps in the tests. Astra reproduced
+each on Python 3.13 and 3.14. Production code already checks these
+conditions. The revised tests cover the following cases.
+
+- Two different streams with the same scope must fail. Scope names
+  that differ only by case or trailing whitespace remain distinct.
+- Either end of the grid can fall outside the first stream as well
+  as the second. Check both inputs before allocating a large grid.
+- Reject clock changes in either direction on a third meter. Check
+  that invalid arguments leave the iterable alone. Reject subclasses
+  of the required types and malformed containers from the solver.
+
+Astra tried 25 targeted edits, including changes to reported indices
+and two guards for reconstructing the history. On both versions the
+old tests missed 24 and the revised tests caught all 25. The two
+sets of edits overlap. A new direct test gives the history helper
+an inconsistent path that cannot reach it via the public API.
+This also catches one of the original two control edits, which
+removed a redundant check on the next edge. The other control
+still passes. All original 42 selected changes still fail.
+These counts only describe the specified edits.
 
 ## Local verification
 
-Python 3.13 and 3.14 each passed 292 focused tests, including the
-33 new tests. The new tests also passed under optimization. The
+Python 3.13 and 3.14 each passed 297 focused tests, including the
+38 new tests. The new tests also passed under optimization. The
 examples in both guides ran. Five shard partition checks passed on
 each version after adding the measured scheduling weight for the
 new test module. Python 3.14 still reports the existing warning about

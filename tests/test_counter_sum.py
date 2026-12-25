@@ -9,7 +9,7 @@ from unittest.mock import patch
 from joulewise.counter_budget import CounterLimits
 from joulewise.counter_floor import minimum_counter_power
 from joulewise.counter_sum import (
-    CounterSeries, CounterSumFloor, _verify, minimum_total_counter_power,
+    CounterSeries, CounterSumFloor, _history, _verify, minimum_total_counter_power,
 )
 
 
@@ -169,6 +169,25 @@ class InvalidInputs(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 solve(*rows)
 
+    def test_scopes_use_exact_labels_not_series_identity(self):
+        also_a = stream("A", 1, 4, 8)
+        for i, rows in enumerate(((self.a, also_a), (self.a, self.b, also_a)), 1):
+            with self.subTest(i=i), self.assertRaisesRegex(ValueError, f"series {i}.*scope"):
+                solve(*rows)
+        result = solve(self.a, stream("a", 1, 2, 3), stream("A ", 3, 4, 5))
+        self.assertEqual(result.window_means_w, (4, 3))
+
+    def test_input_types_and_positions(self):
+        class DerivedSeries(CounterSeries):
+            pass
+
+        other = DerivedSeries(stream("C", 0, 1, 3).readings, clock="clock")
+        for i in range(3):
+            rows = [self.a, self.b]
+            rows.insert(i, other)
+            with self.subTest(i=i), self.assertRaisesRegex(ValueError, f"index {i}"):
+                solve(*rows)
+
     def test_clock(self):
         for clock in (None, "", " \t", True, b"a", 1):
             with self.assertRaisesRegex(ValueError, "clock"):
@@ -177,8 +196,9 @@ class InvalidInputs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "clock"):
                 solve(self.a, replace(self.b, clock=clock))
 
-        with self.assertRaisesRegex(ValueError, "clock"):
-            solve(self.a, self.b, stream("C", 0, 1, 2, clock="late"))
+        for clock in ("Clock", "late", "clock "):
+            with self.subTest(clock=clock), self.assertRaisesRegex(ValueError, "series 2.*clock"):
+                solve(self.a, self.b, stream("C", 0, 1, 2, clock=clock))
 
     def test_scope_and_order(self):
         rows = self.a.readings
@@ -202,13 +222,39 @@ class InvalidInputs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "window_ns"):
                 solve(self.a, self.b, width=x)
 
+    def test_invalid_parameters_do_not_consume_inputs(self):
+        class Label(str):
+            pass
+
+        class Count(int):
+            pass
+
+        def unread():
+            self.fail("attempted to read before validating arguments")
+            yield
+
+        for clock in ("", Label("clock")):
+            with self.assertRaisesRegex(ValueError, "clock"):
+                CounterSeries(unread(), clock=clock)
+        for key in ("start_ns", "window_ns", "windows"):
+            for x in (None, Count(1)):
+                params = dict(start_ns=0, window_ns=SECOND, windows=2)
+                params[key] = x
+                with self.subTest(key=key, x=x), self.assertRaisesRegex(ValueError, key):
+                    minimum_total_counter_power(unread(), **params)
+
     def test_each_stream_brackets_whole_grid_before_allocation(self):
         for offset in (1, -1):
-            with self.assertRaisesRegex(ValueError, "series 1.*bracket"):
-                solve(self.a, stream("b", 0, 1, 2, start=offset))
+            short = stream("B", 0, 1, 2, start=offset)
+            for i, pair in enumerate(((short, self.a), (self.a, short))):
+                with self.subTest(i=i, offset=offset), self.assertRaisesRegex(
+                        ValueError, f"series {i}.*bracket"):
+                    solve(*pair)
         huge = stream("X", 0, 1, width=10**40)
-        with self.assertRaisesRegex(ValueError, "bracket"):
-            solve(huge, self.b, n=10**40, width=1)
+        with patch("joulewise.counter_sum._edge_bands", side_effect=AssertionError):
+            for i, pair in enumerate(((self.b, huge), (huge, self.b))):
+                with self.assertRaisesRegex(ValueError, f"series {i}.*bracket"):
+                    solve(*pair, n=10**40, width=1)
 
 
 def _raw_cost(readings, grid, prices):
@@ -425,7 +471,29 @@ class CertificateFailures(unittest.TestCase):
             with self.subTest(span=span):
                 self.reject("peak interval", (2, 2, 2), (0, 0, 2, 4), span=span)
 
+    def test_invalid_extension_at_an_intermediate_reading(self):
+        # Exercise both guards independently of upstream certificate checks.
+        rows = stream("A", 1, 2, 4).readings
+        for path in ((F(3), F(4)), (F(1), F(1))):
+            with self.assertRaisesRegex(ArithmeticError, "extend"):
+                _history(rows[1:2], path, 0, 2 * SECOND)
+
+    def test_peak_indices_must_be_plain_integers(self):
+        class Index(int):
+            pass
+
+        # Use a valid single-window optimum so only the index type can fail.
+        path = (F(), F(1))
+        bands = ((path, path), (path, path))
+        _verify(bands, 1, (F(2),), (path, path), (0, 1))
+        for end in (True, Index(1)):
+            with self.assertRaisesRegex(ArithmeticError, "peak interval"):
+                _verify(bands, 1, (F(2),), (path, path), (0, end))
+
     def test_wrong_shape_type_or_count(self):
+        class OtherFraction(F):
+            pass
+
         value = F(4, 3)
         valid = (F(), value, 2 * value, 3 * value)
         mutable = ((value,) * 3, (valid, self.fixed), [0, 3])
@@ -433,6 +501,10 @@ class CertificateFailures(unittest.TestCase):
             with self.assertRaises(ArithmeticError):
                 solve(self.a, self.b, n=3)
         for loads, paths in (
+            ([value] * 3, (valid, self.fixed)),
+            ((value,) * 3, [valid, self.fixed]),
+            ((OtherFraction(4, 3),) * 3, (valid, self.fixed)),
+            ((value,) * 3, (valid, (OtherFraction(),) * 4)),
             ((value,) * 2, (valid, self.fixed)),
             ((value,) * 3, (valid,)),
             ((value,) * 3, (valid[:-1], self.fixed)),
