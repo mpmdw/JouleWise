@@ -175,9 +175,15 @@ def summarize_power_stages(
     return StageVariance(overall, tuple(visits), tuple(configurations.values()), within, repeated, between)
 
 
-def _slot_width(slot: VisitSummary) -> int:
+def _snapshot_visit(slot: VisitSummary) -> VisitSummary:
     if not isinstance(slot, VisitSummary):
         raise ValueError("each slot must be a VisitSummary")
+    # Read the input fields once. Validate and use exactly those same values.
+    return VisitSummary(slot.windows, slot.mean_w, slot.variance_w2, slot.peak_mean_w,
+                        slot.energy_j, slot.label, slot.start_ns, slot.end_ns)
+
+
+def _slot_width(slot: VisitSummary) -> int:
     if type(slot.label) is not str or not slot.label or slot.label != slot.label.strip():
         raise ValueError("each slot needs a nonempty label without surrounding whitespace")
     n = slot.windows
@@ -217,7 +223,7 @@ def summarize_power_mix(
     Every slot must use the same equipment boundary and averaging width.
     This calculation assumes that changing the mix leaves each slot unchanged.
     """
-    slots = tuple(as_iterator("visits", visits))
+    slots = tuple(_snapshot_visit(slot) for slot in as_iterator("visits", visits))
     if not slots:
         raise ValueError("supply at least one visit")
     if len({_slot_width(slot) for slot in slots}) != 1:
@@ -228,12 +234,12 @@ def summarize_power_mix(
     weights = dict(requests)
     if any(type(k) is not str for k in weights) or repeats.keys() != weights.keys():
         raise ValueError("requests must name exactly the recorded labels")
-    share = {k: nonnegative(w, f"weight for {k!r}", "requests") / repeats[k]
-             for k, w in weights.items()}
-    assigned = sum(share[v.label] for v in slots)
+    counts = {k: nonnegative(w, f"weight for {k!r}", "requests") for k, w in weights.items()}
+    assigned = sum(counts.values())
     if not assigned:
         raise ValueError("at least one request weight must be positive")
 
+    share = {k: counts[k] / n for k, n in repeats.items()}
     times = [share[v.label] * (v.end_ns - v.start_ns) for v in slots]
     total_ns = sum(times)
 

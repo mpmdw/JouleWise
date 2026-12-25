@@ -1,6 +1,7 @@
 """Reweight complete request slots and check against explicit schedule replay."""
 
 import unittest
+from collections import Counter
 from dataclasses import FrozenInstanceError, replace
 from decimal import Decimal
 from enum import StrEnum
@@ -10,7 +11,7 @@ from types import MappingProxyType
 
 from joulewise.power_reference import PowerInterval
 from joulewise.power_stages import (
-    PowerMix, PowerStage, summarize_power_mix, summarize_power_stages,
+    PowerMix, PowerStage, VisitSummary, summarize_power_mix, summarize_power_stages,
 )
 
 
@@ -143,6 +144,51 @@ class PowerMixTests(unittest.TestCase):
                   Decimal("sNaN"), F(-1, 2), Decimal("1e10001")):
             with self.subTest(w=w), self.assertRaises(ValueError):
                 summarize_power_mix(visits, requests={"a": 2, "b": w})
+
+    def test_snapshots_each_input_field_before_advancing_the_iterator(self):
+        counts = Counter()
+
+        class Once(VisitSummary):
+            def __getattribute__(self, name):
+                if name in VisitSummary.__dataclass_fields__:
+                    counts[name] += 1
+                    if counts[name] > 1:
+                        raise AssertionError(f"second read of {name}")
+                return super().__getattribute__(name)
+
+        a, b = capture([("a", [2, 4]), ("b", [6])]).visits
+
+        def source():
+            yield Once(**vars(a))
+            self.assertEqual(counts, Counter(vars(a).keys()))
+            yield b
+
+        self.assertEqual(summarize_power_mix(source(), requests={"a": 1, "b": 1}),
+                         summarize_power_mix([a, b], requests={"a": 1, "b": 1}))
+
+    def test_rejects_invalid_fields_even_when_moments_would_balance(self):
+        class Label(StrEnum):
+            A = "a"
+
+        class Count(int):
+            pass
+
+        class Power(F):
+            pass
+
+        a, idle = capture([("a", [1]), ("idle", [0, 0])]).visits
+        for change in [
+            dict(mean_w=F(-1), peak_mean_w=F(-1), energy_j=F(-1)),
+            dict(label=Label.A), dict(windows=Count(1)), dict(start_ns=Count(0)),
+            dict(end_ns=Count(a.end_ns)),
+            *({k: Power(v)} for k, v in vars(a).items() if type(v) is F),
+            *({k: float(v)} for k, v in vars(a).items() if type(v) is F),
+        ]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                summarize_power_mix([replace(a, **change)], requests={"a": 1})
+        for change in [dict(variance_w2=F(1)), dict(end_ns=idle.start_ns - 2 * 10**9)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                summarize_power_mix([replace(idle, **change)], requests={"idle": 1})
 
     def test_rejects_incompatible_or_inconsistent_visits_even_at_zero_weight(self):
         report = capture([("a", [1]), ("b", [2, 4])])

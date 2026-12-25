@@ -155,8 +155,9 @@ label a positive weight. Explicit zero weights still require valid
 visits. Use counts, `Decimal` or `Fraction` for exact ratios. A binary
 float retains its exact stored value.
 
-Compare the same service boundary and deadlines by class, and check
-the mean slot duration across allocations. Keep late and failed requests
+Match the equipment, clock conventions, output quality requirements and
+deadlines by class. Check mean slot duration across allocations. Each
+recording can have its own time origin. Keep late and failed requests
 in the denominator. Report their outcomes and account separately for
 work after deadlines. A visit does not identify the devices it covered,
 show that its idle tail is complete or prove that two visits represent
