@@ -397,7 +397,7 @@ class StateOnlyClassifierTests(unittest.TestCase):
         for path in ("docs/registrations/block6_freeze_by_commit_addendum.md", "docs/registrations/new.md",
                      "docs/contracts/c.md",
                      "docs/process/NIGHT_HANDBACK.md", "docs/process_traces/t/r.md", "docs/unseals/u.md",
-                     "docs/site/s.md", "docs/null/n.md", "docs/campaign_packs/p.md"):
+                     "docs/null/n.md", "docs/campaign_packs/p.md"):
             with self.subTest(path=path):
                 self.assertEqual(self.classify({path: "y\n"}), 1)
 

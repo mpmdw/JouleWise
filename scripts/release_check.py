@@ -3,9 +3,8 @@
 
 ``--dry-run`` is deliberately not a command preview.  It creates a temporary
 Git repository and executes the source-only capstone check, a deterministic
-mock run, transformed bundle-pack construction and verification, the local
-site build, and capsule packing.  It never regenerates from the private corpus,
-uses the network, reads credentials, or deploys the Lakebed site.
+mock run, and transformed bundle-pack construction and verification.  It never
+regenerates from the private corpus, uses the network, or reads credentials.
 """
 
 from __future__ import annotations
@@ -99,26 +98,6 @@ def initialize_snapshot(snapshot: Path) -> None:
     )
 
 
-def executable_boundary(
-    snapshot: Path, env_name: str, relative: str, label: str
-) -> None:
-    configured = os.environ.get(env_name)
-    candidate = Path(configured) if configured else snapshot / relative
-    if candidate.is_file() and os.access(candidate, os.X_OK):
-        print(
-            f"release_check: BOUNDARY {label}: AVAILABLE at {candidate}; "
-            "the pinned executable seam will be measured",
-            flush=True,
-        )
-    else:
-        print(
-            f"release_check: BOUNDARY {label}: UNAVAILABLE in the clean snapshot; "
-            "the repository's loud offline fallback/advisory will run, and no "
-            "pinned-tool measurement is claimed",
-            flush=True,
-        )
-
-
 def execute_smoke(snapshot: Path, scratch: Path) -> None:
     python = sys.executable
     runs = scratch / "fixture-runs"
@@ -137,20 +116,10 @@ def execute_smoke(snapshot: Path, scratch: Path) -> None:
         flush=True,
     )
     print(
-        "release_check: BOUNDARY credentials: CLOSED; no release or Lakebed "
-        "credential is read, and deployment is never invoked",
+        "release_check: BOUNDARY credentials: CLOSED; no release "
+        "credential is read",
         flush=True,
     )
-    executable_boundary(
-        snapshot, "JOULEWISE_MARKED_BIN", "node_modules/.bin/marked", "Node/Marked"
-    )
-    executable_boundary(
-        snapshot,
-        "JOULEWISE_LAKEBED_BIN",
-        "site_capsule/node_modules/.bin/lakebed",
-        "Node/Lakebed",
-    )
-
     run(
         [python, "scripts/build_capstone.py", "--profile", "rpt001", "--offline", "--check"],
         cwd=snapshot,
@@ -183,15 +152,8 @@ def execute_smoke(snapshot: Path, scratch: Path) -> None:
         [python, "scripts/package_bundle_pack.py", "--verify", str(pack)],
         cwd=snapshot,
     )
-    run([python, "scripts/build_site.py"], cwd=snapshot)
-    # D-135: packer advisory-budget warnings inherit stderr with exit zero;
-    # only its measured physical Lakebed-cap overrun may fail this smoke.
-    run([python, "scripts/pack_capsule.py"], cwd=snapshot)
 
     required = [
-        snapshot / "docs/site/build_manifest.json",
-        snapshot / "site_capsule/server/content/pages.ts",
-        snapshot / "site_capsule/server/content/buildinfo.ts",
         pack / "MANIFEST.json",
         pack / "TRANSFORMATION_MANIFEST.json",
     ]
@@ -207,14 +169,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "execute every non-secret publication seam in a temporary clean "
-            "snapshot; never print-only and never deploy"
+            "snapshot; never print-only"
         ),
     )
     args = parser.parse_args(argv)
     if not args.dry_run:
         parser.error(
-            "--dry-run is required; credentialed release and deployment are "
-            "manual checklist steps"
+            "--dry-run is required; the credentialed release is a "
+            "manual checklist step"
         )
 
     try:
@@ -228,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
             execute_smoke(snapshot, scratch)
         print(
             "release_check: PASS: every non-secret fixture/component seam "
-            "executed in a temporary directory; no deployment occurred"
+            "executed in a temporary directory"
         )
         return 0
     except ReleaseCheckError as exc:

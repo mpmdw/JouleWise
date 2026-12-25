@@ -64,4 +64,3 @@ On the measurement track, the stability sessions continue while qualification an
 - [Live project state](RUN_STATE.md) and [current campaign pointer](docs/process/CURRENT.json)
 - [Canonical map](CANONICAL.md) and [research agenda](docs/research/AGENDA.md)
 - [Work-selection kernel](docs/process/state_kernel.json)
-- Ed alone chooses whether to dispatch manual regeneration or deployment. [Retired status-site reference](docs/site/DRIFT.md)

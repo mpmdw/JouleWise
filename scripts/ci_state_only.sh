@@ -12,7 +12,7 @@
 #   TASK_QUEUE.md              the task queue
 #   docs/process/CURRENT.json  generated from RUN_STATE.md (scripts/gen_current.py)
 # Directories that are never class A, whatever greps say, because tests read them as data or by glob:
-#   docs/registrations docs/contracts docs/process docs/process_traces docs/null docs/site docs/site_src
+#   docs/registrations docs/contracts docs/process docs/process_traces docs/null
 #   docs/unseals docs/report_src docs/campaign_packs.
 # Paper text (docs/paper/**, the same file types) is class A with a declared extra test: the whole tree
 # is scanned by tests.test_d165_rationale_census (not in the quick tier, 17 s hosted), so the range runs
@@ -56,8 +56,8 @@ esc() { printf '%s' "$1" | sed -e 's/[][\.*^$+?(){}|\\/]/\\&/g'; }
 while IFS= read -r path; do
   case "$path" in
     RUN_STATE.md|TASK_QUEUE.md|docs/process/CURRENT.json) continue ;;
-    docs/registrations/*|docs/contracts/*|docs/process/*|docs/process_traces/*|docs/null/*|docs/site/*) exit 1 ;;
-    docs/site_src/*|docs/unseals/*|docs/report_src/*|docs/campaign_packs/*) exit 1 ;;
+    docs/registrations/*|docs/contracts/*|docs/process/*|docs/process_traces/*|docs/null/*) exit 1 ;;
+    docs/unseals/*|docs/report_src/*|docs/campaign_packs/*) exit 1 ;;
     docs/*.md|docs/*.svg|docs/*.png|docs/*.txt|docs/*.tsv) ;;
     */*) exit 1 ;;
     *.md) ;;

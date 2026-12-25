@@ -1,5 +1,16 @@
 # Archive: retrieving retired repository files
 
+## Public website, 2026-12-25
+
+The owner no longer wants the public website, so its pages, sources, builder and hosting files
+were removed from `main`: `docs/site/`, `docs/site_src/`, `site_capsule/`,
+`scripts/build_site.py`, `scripts/pack_capsule.py`, `package.json` and `package-lock.json`. The
+capstone report (`docs/report_src/`, `scripts/build_capstone.py`) stays. The last commit that
+holds every file is `bb9b283ca`:
+
+```sh
+git archive bb9b283ca docs/site docs/site_src site_capsule scripts/build_site.py scripts/pack_capsule.py package.json package-lock.json | tar -x -C /tmp/jw-archive
+
 ## D-117 production-proof fixture, 2026-12-25
 
 The proof fixture under `tests/fixtures/d117_v2_production/` and the tooling that only it used
