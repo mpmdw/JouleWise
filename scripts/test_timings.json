@@ -1,9 +1,11 @@
 {
   "_provenance": "RE-MEASURED 2026-10-05 from hosted CI (CI-12). Source: the per-module 'MODULE PASS <module> ... seconds=S' lines that scripts/shard_tests.py prints, harvested with 'gh run view <id> --log' from the 5 most recent successful full ci.yml push runs on main: 37402996922, 37402992313, 37402988115, 37397353773, 37397232989. Runner: GitHub-hosted ubuntu-latest, Python 3.13 (setup-python), JOULEWISE_FULL_CORPUS unset. The runs started 2026-10-06 01:03-02:12 UTC (2026-10-05 evening PDT, heads a6bafc26, ef08eff6, 67849a53, 53ac52af, 1b4eadc6); logs harvested and medians computed 2026-10-05 PDT. Statistic: the MEDIAN of the per-run observations for each module or unit. Why the median: a slow hosted runner slows every module in its job together, so taking each module's maximum stacks unrelated slow-runner outliers into every shard's estimate; the median is the expected cost and ignores one outlier run. Every one of 295 discovered modules has at least one hosted observation; modules added during the window have fewer than 5 observations: ['tests.test_analysis_engine_evidence_roots', 'tests.test_analysis_engine_v2_binding', 'tests.test_emit_floor_mint_pinset', 'tests.test_finalize_analysis_manifest', 'tests.test_mint_floor_artifact_generalized_d165', 'tests.test_mint_floor_v2_config_set', 'tests.test_paper_rendering_v5', 'tests.test_render_results_fills_live', 'tests.test_results_fill_adapter']. tests.test_calibration_exits comes from that exclusive job's 'Ran 48 tests in Xs' line (it runs under plain unittest, which prints no MODULE line). Split units are attributed as described in each split_modules entry; a split module's whole-module weight is the sum of its unit medians, not a serial observation. These are scheduling hints for packing shards, not hardware or claim evidence; no CI step asserts their values.",
   "unknown_module_weight_seconds": 26.98,
+  "_local_observation_2026_12_25_pipeline_report": "Five Python 3.13 process wall times for tests.test_pipeline_time_report on the Air were 2.577, 2.262, 2.083, 2.502, 2.193 s. Use the local median until hosted timings are available.",
   "_local_observation_2026_12_25_mix": "Five Python 3.13 process wall times for tests.test_power_mix on the Air, in seconds. 0.110, 0.110, 0.111, 0.118, 0.124. Use their median until hosted timings are available.",
   "_local_observation_2026_12_24_prefix": "Five local Python 3.13 unittest process wall times for tests.test_cache_size on the Air, in seconds. 0.370, 0.479, 0.507, 0.692, 0.925. The median is a shard scheduling hint.",
   "_local_observation_2026_12_24_consistency": "Five local Python 3.13 unittest process wall times for tests.test_energy_consistency on the Air, in seconds. 0.253, 0.259, 0.263, 0.273, 0.285. The median is a shard scheduling hint.",
+  "_local_observation_2026_12_25_state_read": "Air Python 3.13 process wall time for 59 tests in tests.test_run_state_items. Five serial observations of 7.496, 7.395, 7.643, 7.736, 7.84 seconds give a median of 7.643 s. Local scheduling hint only.",
   "_local_observation_2026_12_24_sum": "Five local Python 3.13 unittest process wall times for tests.test_counter_sum (40 tests) on the Air under load, in seconds. 0.574, 0.623, 0.635, 0.656, 0.695. The median is a shard scheduling hint.",
   "_local_observation_2026_12_24_floor": "Five local Python 3.13 unittest process wall times for tests.test_counter_floor on the Air, in seconds. 0.309, 0.340, 0.373, 0.377, 0.406. The median is a shard scheduling hint.",
   "_local_observation_2026_12_24_budget": "Five local Python 3.13 unittest process wall times for tests.test_counter_budget on the Air, in seconds. 0.149, 0.155, 0.156, 0.168, 0.180. The median is a shard scheduling hint.",
@@ -63,6 +65,7 @@
     }
   },
   "_ci_scheduling_2026_12_24": "2026-12-24. For unsplit modules visible with matching counts in all three retained CI log tails (51633642256, 51647619359, 51706364816), update to the median MODULE PASS seconds where both hints are at least 5 s. No quick selection changes. Four split totals use the observations and estimates in split_modules. See docs/run_reports/2026-12-24-ci-full.md.",
+  "_battery_mutations_2026_12_25": "2026-12-25. The battery parser tests compile each isolated mutation once. The 114-test module took 8.476, 14.580 and 14.172 seconds on hosted ubuntu-26.04-arm and Python 3.13 in trials 51772999974, 51775953345 and 51780127995. Use the median solely for scheduling. See docs/run_reports/2026-12-25-duplicate-test-work.md.",
   "_ci_weights_2026_12_25": "2026-12-25. Replaces the 2026-12-24 split hints and every whole-module hint that was off by 20 s or more. Each weight is the mean of the MODULE seconds from hosted runs 51719073073, 51719073169, 51706364816, 51647619359 and 51633642256 after dividing out each runner's fitted speed (0.64 to 1.38). Split units are fitted to the sums the logs report. Hints under 5 s stay, so the quick tier selects the same modules.",
   "split_modules": {
     "_what_this_is": "Runner-only, opt-in test-granularity splits. Every declared test plus the computed remainder still runs once per suite/interpreter. Only previously audited independent splits remain enabled. tests.test_calibration_exits stays absent: its WitnessCorpusOwner executes the complete ordered witness sweep for every process-local cache, so distributing consumers duplicates work and separates generation-bound inventory checks. The old _WITNESS_RESULTS/alphabetical-priming explanation is superseded by that explicit owner.",
@@ -176,14 +179,16 @@
     },
     "tests.test_controller_g2b_attachment": {
       "granularity": "test",
-      "reason": "The 27-member sweep exceeded 1200 seconds under four-worker contention in run 43473235567. Each method owns a fresh temporary launch, pack and attachment fixture. The three named methods stride over the plan without sharing writable state.",
+      "reason": "Keep each positive sweep together so it can verify one real fit on its own independent fixture. No writable state is shared between sweeps.",
       "declared": {
-        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_first": 345.6,
-        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_second": 317.6,
-        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_third": 376.7
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_first": 43.8,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_second": 43.9,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_tracked_attachments_third": 44.2,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_auxiliary_directories_are_read_from_authenticated_plan": 43.4,
+        "tests.test_controller_g2b_attachment.G2bAttachmentTests.test_floor_plan_manifest_descriptors_assign_auxiliary_roots": 42.5
       },
-      "remainder_weight_seconds": 499.5,
-      "_attribution_note": "Estimate each nine-member group at a third of the 802 s four-worker observation in run 43463516682. This supersedes the 564.347 s hint for the undivided sweep. Contention and repeated setup can increase wall time. Refresh with hosted observations."
+      "remainder_weight_seconds": 99.8,
+      "_attribution_note": "Paired hosted run 51754129585, job 159993652036: 695.051 s before, 143.400 s after. Scale each new duration by the prior four-worker weight (1539.4 s) divided by 695.051 s. The remainder includes all other tests and setup."
     },
     "tests.test_bytes_analysis": {
       "granularity": "test",
@@ -597,7 +602,7 @@
     "tests.test_b6_r3_table": 2.557,
     "tests.test_b6_registration": 0.182,
     "tests.test_b6_sleep_guard": 0.004,
-    "tests.test_battery_float": 244.0,
+    "tests.test_battery_float": 14.172,
     "tests.test_battery_float_consumers": 74.1,
     "tests.test_battery_float_sweep": 3.181,
     "tests.test_bench_replay_entrypoint": 0.006,
@@ -662,7 +667,7 @@
     "tests.test_collector_analysis_manifest_id": 149.8,
     "tests.test_controller": 156.4,
     "tests.test_controller_battery_float": 10.763,
-    "tests.test_controller_g2b_attachment": 1539.4,
+    "tests.test_controller_g2b_attachment": 317.6,
     "tests.test_controller_hazard_flags": 416.2,
     "tests.test_controller_retry_backoff": 5.437,
     "tests.test_corecaptured_loop": 0.001,
@@ -846,6 +851,7 @@
     "tests.test_phase_resolution": 0.414,
     "tests.test_phase_share": 0.01,
     "tests.test_pipeline_smoke_tail": 6.674,
+    "tests.test_pipeline_time_report": 2.262,
     "tests.test_power_bounds": 0.211,
     "tests.test_power_mix": 0.111,
     "tests.test_power_ranges": 0.196,
@@ -904,7 +910,7 @@
     "tests.test_run_night_probe_cadence": 4.811,
     "tests.test_run_night_probe_worker_cadence": 0.207,
     "tests.test_run_state_add": 4.864,
-    "tests.test_run_state_items": 0.025,
+    "tests.test_run_state_items": 7.643,
     "tests.test_s0_blocked_enumeration": 3.614,
     "tests.test_s0_line_audit_guard": 0.526,
     "tests.test_salvage_dangler": 0.129,

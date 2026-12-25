@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, replace
 from datetime import datetime
 import errno
 import fcntl
+import functools
 import hashlib
 import io
+from itertools import islice
 import json
+import multiprocessing
+from multiprocessing.reduction import ForkingPickler
 import os
 from pathlib import Path
 import re
@@ -1086,6 +1092,97 @@ class WitnessSandbox:
             self._cleanup_root()
         finally:
             self.closed = not self.root.exists()
+
+
+def _witness_workers() -> int:
+    """Four processes on a GitHub-hosted runner, otherwise serial."""
+
+    override = os.environ.get("JW_CALEXITS_WORKERS")
+    if override is not None:
+        if override not in ("1", "2", "3", "4"):
+            raise ValueError("JW_CALEXITS_WORKERS must be 1, 2, 3 or 4")
+        return int(override)
+    hosted = (
+        os.environ.get("GITHUB_ACTIONS") == "true"
+        and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+    )
+    return min(4, os.cpu_count() or 1) if hosted else 1
+
+
+def _read_only_mapping(value: dict) -> Mapping:
+    return MappingProxyType(value)
+
+
+def _register_evidence() -> None:
+    # Only a spawned worker needs to send read-only evidence back to the owner.
+    ForkingPickler.register(
+        MappingProxyType, lambda value: (_read_only_mapping, (dict(value),))
+    )
+
+
+def _run_in_processes(
+    function: Callable, items: Sequence, workers: int
+) -> list:
+    """Return ``function(item)`` for each item, in item order.
+
+    Processes, not threads: sandbox teardown checks a process-wide registry.
+    Nothing is queued ahead, so no item starts once a failure is seen; items
+    already running finish and clean up after themselves.
+    """
+
+    waiting = iter(enumerate(items))
+    results: dict[int, object] = {}
+    with ProcessPoolExecutor(
+        workers, mp_context=multiprocessing.get_context("spawn"), initializer=_register_evidence
+    ) as pool:
+        running = {
+            pool.submit(function, item): index
+            for index, item in islice(waiting, workers)
+        }
+        while running:
+            done, _ = wait(running, return_when=FIRST_COMPLETED)
+            for future in done:
+                index = running.pop(future)
+                try:
+                    results[index] = future.result()
+                except SystemExit as exc:
+                    # A worker exiting with code 0 must never end the test command successfully.
+                    raise RuntimeError(f"no result for {items[index]!r}: {exc!r}") from exc
+                except BaseException as exc:
+                    exc.add_note(f"no result for {items[index]!r}")
+                    raise
+            for index, item in islice(waiting, len(done)):
+                running[pool.submit(function, item)] = index
+    return [results[index] for index in range(len(items))]
+
+
+def _execute_case_in_worker(case: WitnessCase) -> WitnessResult:
+    try:
+        return PublicGovernedExitWitnessTests._execute_witness_case(case)
+    finally:
+        # The parent's tearDownModule cannot see the worker's registries.
+        try:
+            assert_no_owned_fake_sampler_survivors()
+            leaked = owned_thread_survivors()
+            if leaked:
+                raise AssertionError(f"owned writer survivors: {leaked}")
+        finally:
+            assert_no_owned_process_group_survivors()
+
+
+def _execute_cases_in_processes(
+    cases: Sequence[WitnessCase], workers: int
+) -> dict[RefusalCode, WitnessResult]:
+    # This case allows its lease holder two seconds to start, so it runs alone.
+    alone = [c for c in cases if c.code is RefusalCode.LIVE_WRITER_CONTENTION]
+    # The long cases sit late in the table; starting there leaves short ones
+    # to fill the end.
+    shared = [case for case in reversed(cases) if case not in alone]
+    results = [
+        PublicGovernedExitWitnessTests._execute_witness_case(case) for case in alone
+    ]
+    results += _run_in_processes(_execute_case_in_worker, shared, workers)
+    return {result.code: result for result in results}
 
 
 class PreservationGuard:
@@ -3689,6 +3786,11 @@ class PublicGovernedExitWitnessTests(unittest.TestCase):
                 cwd=self.repo,
                 check=True,
             )
+        # Copied bytecode stays on disk but need not be hashed into every commit.
+        exclude = self.repo / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        with exclude.open("a", encoding="utf-8") as stream:
+            stream.write("__pycache__/\n")
         subprocess.run(["git", "add", "."], cwd=self.repo, check=True)
         subprocess.run(["git", "commit", "-qm", "fixture"], cwd=self.repo, check=True)
         self.script = self.repo / "scripts" / "recover_calibration_ledger.py"
@@ -3739,9 +3841,17 @@ class PublicGovernedExitWitnessTests(unittest.TestCase):
         *,
         generation_id: int | None = None,
     ) -> WitnessCorpus:
+        execute = cls._execute_witness_case
+        workers = _witness_workers()
+        if workers > 1:
+            # The owner still asks case by case; the first request runs them all.
+            run_all = functools.cache(
+                lambda: _execute_cases_in_processes(WITNESS_CASES, workers)
+            )
+            execute = lambda case: run_all()[case.code]  # noqa: E731
         return _WITNESS_CORPUS_OWNER.get_or_execute(
             WITNESS_CASES,
-            cls._execute_witness_case,
+            execute,
             expected_generation_id=generation_id,
         )
 
@@ -6256,6 +6366,116 @@ def run_hung_stage_watchdog_proof() -> None:
         "SURVIVORS=0 REGISTRY_EMPTY=1",
         flush=True,
     )
+
+
+def _probe(item: tuple[str, float, str | None]) -> tuple[str, Mapping]:
+    """Act as one small synthetic case inside a worker."""
+
+    action, delay_s, marker = item
+    time.sleep(delay_s)
+    if action == "fail":
+        raise RuntimeError("probe failure")
+    if action == "die":
+        os._exit(3)
+    if action == "exit":
+        raise SystemExit(0)
+    if marker is not None:
+        Path(marker).touch()
+    return action, MappingProxyType({"pid": os.getpid()})
+
+
+class WitnessProcessTests(unittest.TestCase):
+    def test_results_keep_item_order_and_stay_read_only(self) -> None:
+        results = _run_in_processes(
+            _probe, [("slow", 0.5, None), ("fast", 0.0, None)], 2
+        )
+        self.assertEqual([action for action, _ in results], ["slow", "fast"])
+        for _, evidence in results:
+            self.assertNotEqual(evidence["pid"], os.getpid())
+            with self.assertRaises(TypeError):
+                evidence["pid"] = 0  # type: ignore[index]
+
+    def test_failed_or_dead_worker_fails_and_starts_nothing_more(self) -> None:
+        for action, error in (
+            ("fail", RuntimeError), ("die", BrokenProcessPool), ("exit", RuntimeError)
+        ):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as root:
+                later = Path(root) / "later"
+                # Whichever worker finishes first must fail, regardless of startup jitter.
+                items = [
+                    (action, 0.0, None),
+                    (action, 0.0, None),
+                    ("later", 0.0, str(later)),
+                ]
+                with self.assertRaises(error) as caught:
+                    _run_in_processes(_probe, items, 2)
+                if action == "exit":
+                    self.assertIn("no result for", str(caught.exception))
+                    self.assertIsInstance(caught.exception.__cause__, SystemExit)
+                else:
+                    self.assertIn("no result for", caught.exception.__notes__[-1])
+                self.assertFalse(later.exists())
+
+    def test_worker_checks_its_registries_even_if_the_case_raises(self) -> None:
+        with (
+            mock.patch.object(
+                PublicGovernedExitWitnessTests, "_execute_witness_case", side_effect=ValueError("case")
+            ),
+            mock.patch(f"{__name__}.assert_no_owned_fake_sampler_survivors") as samplers,
+            mock.patch(f"{__name__}.assert_no_owned_process_group_survivors") as groups,
+            mock.patch(f"{__name__}.owned_thread_survivors", return_value=()) as threads,
+        ):
+            with self.assertRaisesRegex(ValueError, "case"):
+                _execute_case_in_worker(WITNESS_CASES[0])
+            for check in (samplers, groups, threads):
+                check.assert_called_once_with()
+            samplers.side_effect = AssertionError("sampler survived")
+            with self.assertRaisesRegex(AssertionError, "sampler survived"):
+                _execute_case_in_worker(WITNESS_CASES[0])
+            self.assertEqual(groups.call_count, 2)
+
+    def test_worker_reports_a_writer_its_case_left_running(self) -> None:
+        sandbox = WitnessSandbox()
+        self.addCleanup(sandbox.close)
+
+        def leak(_case: WitnessCase) -> None:
+            sandbox.start_owned_writer_thread(lambda stop: stop.wait(), label="left")
+
+        with mock.patch.object(
+            PublicGovernedExitWitnessTests, "_execute_witness_case", leak
+        ):
+            with self.assertRaisesRegex(AssertionError, "survivors: .*left"):
+                _execute_case_in_worker(WITNESS_CASES[0])
+
+    def test_only_hosted_runners_use_processes_by_default(self) -> None:
+        hosted = {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
+        for env, expected in (
+            ({}, 1),
+            (hosted, 4),
+            (hosted | {"RUNNER_ENVIRONMENT": "self-hosted"}, 1),
+            (hosted | {"JW_CALEXITS_WORKERS": "1"}, 1),
+            ({"JW_CALEXITS_WORKERS": "2"}, 2),
+        ):
+            with (
+                self.subTest(env=env),
+                mock.patch.dict(os.environ, env, clear=True),
+                mock.patch.object(os, "cpu_count", return_value=8),
+            ):
+                self.assertEqual(_witness_workers(), expected)
+        for cpus, expected in ((2, 2), (None, 1)):
+            with (
+                self.subTest(cpus=cpus),
+                mock.patch.dict(os.environ, hosted, clear=True),
+                mock.patch.object(os, "cpu_count", return_value=cpus),
+            ):
+                self.assertEqual(_witness_workers(), expected)
+        for invalid in ("0", "-1", "5", "", "many"):
+            with (
+                self.subTest(invalid=invalid),
+                mock.patch.dict(os.environ, {"JW_CALEXITS_WORKERS": invalid}, clear=True),
+                self.assertRaisesRegex(ValueError, "JW_CALEXITS_WORKERS"),
+            ):
+                _witness_workers()
 
 
 class ResumeFinalizeAcceptanceUnderivableTests(unittest.TestCase):

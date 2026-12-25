@@ -3,6 +3,8 @@ import copy
 from dataclasses import replace
 import hashlib
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 from unittest import mock
 
@@ -15,6 +17,28 @@ from joulewise.campaign_provenance import load_authenticated_campaign_catalog
 from tests.b5_analysis import fixtures_s3b as fx
 
 _WINDOWS = {}
+
+
+class ProjectionImportTests(unittest.TestCase):
+    def test_projection_does_not_leave_the_runner_with_a_mock_catalog(self):
+        # Recreate a new worker whose first replay runs under a catalog patch.
+        # An earlier test in this interpreter may already have loaded the runner.
+        script = """
+from unittest import mock
+from joulewise.campaign_provenance import load_authenticated_campaign_catalog
+from tests.b5_analysis import fixtures_s3b
+
+with mock.patch("joulewise.campaign_provenance.load_authenticated_campaign_catalog", return_value=None):
+    with fixtures_s3b.adapter_projection(None):
+        pass
+
+from scripts import run_campaign
+from tests.test_run_campaign import run_campaign_module
+for runner in (run_campaign, run_campaign_module):
+    if runner.load_authenticated_campaign_catalog is not load_authenticated_campaign_catalog:
+        raise AssertionError(runner.__name__)
+"""
+        subprocess.run([sys.executable, "-B", "-c", script], cwd=fx.ROOT, check=True, timeout=60)
 
 
 class SourcesReplayTests(unittest.TestCase):

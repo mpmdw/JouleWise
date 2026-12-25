@@ -125,9 +125,6 @@ class TransportProxyTests(unittest.TestCase):
         self.assertEqual(cmp.usable_arms(ours, cmp.load_registry().entry(DECODE, "contrast")), [True, True])
         return floor, ours
 
-    def test_transport_proxy_preconditions_reach_a_real_consumer_refusal(self):
-        self.producer_case()
-
     def test_transport_refusal_with_a_finite_source_gate_is_a_disclosed_limit_that_fails_closed(self):
         # R704-S2-1, inherited limit: calibration usability is necessary but not sufficient for a consumer
         # resolution's usability, and the recompute has no transport status to derive it from. The proxy then

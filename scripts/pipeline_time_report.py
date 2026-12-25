@@ -51,10 +51,12 @@ def gather(args, runner=alarms.default_runner) -> report.Inputs:
                             "startedAt,updatedAt,attempt"])
     prs = gh_json(runner, ["gh", "pr", "list", "--repo", args.repo, "--state", "merged", "--limit", "300",
                            "--json", "number,createdAt,mergedAt,title"])
-    state_only = {}
-    for run in runs or []:
-        if run.get("workflowName") == "ci" and run.get("event") == "push" and run.get("headSha"):
-            state_only.setdefault(run["headSha"], sources.state_only_commit(REPO, run["headSha"], runner))
+    push_shas = [
+        run["headSha"]
+        for run in runs or []
+        if run.get("workflowName") == "ci" and run.get("event") == "push" and run.get("headSha")
+    ]
+    state_only = sources.state_only_commits(REPO, push_shas, runner)
     return report.Inputs(start=start, end=end, ledger_rows=ledger.read_ledger(args.ledger), ci_runs=runs, prs=prs,
                          run_state=runstate.read(text) if text else None, state_only=state_only)
 
