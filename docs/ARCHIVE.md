@@ -10,6 +10,7 @@ holds every file is `bb9b283ca`:
 
 ```sh
 git archive bb9b283ca docs/site docs/site_src site_capsule scripts/build_site.py scripts/pack_capsule.py package.json package-lock.json | tar -x -C /tmp/jw-archive
+```
 
 ## D-117 production-proof fixture, 2026-12-25
 
@@ -39,6 +40,19 @@ The last commit on `main` that holds every file is `bb9b283ca`. The original pat
 git show bb9b283ca:tests/fixtures/d117_v2_production/transport_descriptor.json
 git archive bb9b283ca tests/fixtures/d117_v2_production scripts/hydrate_d117_fixture.py | tar -x -C /tmp/jw-archive
 ```
+
+## Tests of retired packs and unread fixtures, 2026-12-25
+
+Decision D-167 retired the Qwen2.5 packs, so the tests that regenerate them were removed. The last
+commit that holds these files is `bb9b283ca`:
+
+- `tests/test_d117_decode_contrast_plan.py`, `tests/test_d117_floor_qwen25_1p5b_plan.py`,
+  `tests/test_d117_floor_qwen25_7b_plan.py` and `tests/test_d117_v3_family.py`.
+- `tests/fixtures/v5_qualification/sizing_allowance_source.json`: a draft summary of real runs,
+  replaced by
+  `configs/campaigns/v5_qualification_25g83/sizing_sources/sizing_source_v2.json`.
+- `tests/fixtures/results_prose_render/synthetic_c1_supplier_unknown_manifest.json` and
+  `synthetic_malformed_input.json.invalid`.
 
 ## Process records archive, 2026-12-25
 

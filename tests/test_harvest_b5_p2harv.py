@@ -12,6 +12,7 @@ strict validation, re-reduction and replays; fakes only at the named seams).
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -27,7 +28,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from joulewise import window_lineage
 from joulewise.b5 import harvest as h
+from joulewise.flags import collect as flag_collect
 from tests import test_harvest_b5_window as base
 
 ROOT = base.ROOT
@@ -399,6 +402,19 @@ class YieldSummaryTests(base.WindowTestCase):
         valid = lambda size: h._Harvest._raw_valid(None, {"present": True, "files_missing": [], "stream_bytes": size})
         self.assertTrue(valid(1 << 20))
         self.assertFalse(valid((1 << 20) - 1))
+
+    def test_streams_over_one_mebibyte_are_read_to_the_end(self):
+        # The compact test recording fits in one 1 MiB read; real ones do not.
+        raw = bytes(range(256)) * 4097 + b"tail"
+        self.assertGreater(len(raw), 1 << 20)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "powermetrics.plist"
+            path.write_bytes(raw)
+            digest = hashlib.sha256(raw).hexdigest()
+            self.assertEqual(h.sha256_file(path), digest)
+            self.assertEqual(flag_collect._sha256_file(path), digest)
+            with path.open("rb") as handle:
+                self.assertEqual(window_lineage._read_descriptor(handle.fileno()), raw)
 
     @mock.patch.object(h, "RAW_VALID_MIN_STREAM_BYTES", STREAM_BYTES)
     def test_the_yield_block_and_the_cli_counts(self):
