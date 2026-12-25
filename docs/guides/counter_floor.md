@@ -79,6 +79,9 @@ Other histories can fit the same readings.
   Adding simultaneous lower and upper limits from separate counters can
   give valid outer limits. They may allow histories impossible for the
   individual counters. A zero on the sum then leaves the question open.
+  With readings for distinct parts of one load on a shared clock, use
+  [the multiple-counter calculation](counter_sum.md) to keep those
+  constraints.
 - If you have known **mean power over intervals**, use the
   [interval method](power_bounds.md) under its own conditions. If you
   have a separate allowance for work in each gap, see the
