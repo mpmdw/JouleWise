@@ -40,7 +40,6 @@ ANALYSIS_CONSUMERS = {
     "joulewise/analysis_engine/inputs.py": 3,
     "joulewise/b5_analysis/dry_run.py": 1,
     "joulewise/paper_reported_energy_issuer.py": 1,
-    "joulewise/window_duration_margins.py": 1,
     "joulewise/floor_mint_estimator.py": 1,
     "joulewise/analysis_manifest_v3.py": 1,
     "scripts/mint_floor_artifact.py": 2,
