@@ -1098,12 +1098,6 @@
     "seam": "none"
   },
   {
-    "file": "scripts/floor_reconciliation_receipt.py",
-    "locator": "build_receipt:685741836c33233b",
-    "command": "shutdown",
-    "seam": "none"
-  },
-  {
     "file": "scripts/g10_clock_step_control.py",
     "locator": "<module>:2576cc7e140b3873",
     "command": "sudo",
