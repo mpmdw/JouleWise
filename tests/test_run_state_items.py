@@ -306,7 +306,8 @@ class RunStateItemsTests(unittest.TestCase):
 
 
 class RunStateShowTests(unittest.TestCase):
-    CARD = "## ACTIVE_STOP_CARD\n\nStatus: ACTIVE — [card](docs/stop_cards/x.md)."
+    GATES = "## Active Global Work-Selection Gates\n\nA global constraint applies."
+    CARD = "## ACTIVE_STOP_CARD\n\nStatus: ACTIVE — [card](docs/stop_cards/x.md).\n\n" + GATES
     REGION = f"{gen_state.RS_BEGIN}\n{CARD}\n\n## Restart By Machine-State Lane\n\n{gen_state.RS_END}\n"
     NESTED = "Before the list.\n1. **First step.** Do this.\n2. **Second step.** Then this."
 
@@ -339,6 +340,10 @@ class RunStateShowTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("(head only)\n", out)
         self.assertTrue(out.endswith("\n" + item(21, pointer=POINTER).rstrip("\n") + "\n"))
+        trailing = self.typed_doc().replace(self.NESTED, "```pointer\nextra: ignored\n```")
+        code, shorter, _ = self.run_show(trailing, "21", "--head")
+        self.assertEqual(code, 0)
+        self.assertTrue(shorter.endswith("\n" + item(21, pointer=POINTER).rstrip("\n") + "\n"))
 
     def test_legacy_item_says_where_it_was_cut(self):
         code, out, _ = self.run_show(self.typed_doc(), "20")
@@ -353,6 +358,10 @@ class RunStateShowTests(unittest.TestCase):
         code, out, _ = self.run_show(LEGACY + self.REGION)
         self.assertEqual(code, 0)
         self.assertIn("] item 20 legacy ", out)
+        code, out, _ = self.run_show(LEGACY + self.REGION, "18")
+        self.assertEqual(code, 0)
+        self.assertIn("cut at the generated region)", out)
+        self.assertTrue(out.endswith("\n18. **Legacy eighteen**\n"))
 
     def test_absent_and_ambiguous_numbers_have_their_own_codes(self):
         # A list number inside a typed item names a line of that item, never an item.
@@ -363,12 +372,18 @@ class RunStateShowTests(unittest.TestCase):
                 got, out, err = self.run_show(text, wanted)
                 self.assertEqual(got, code)
                 self.assertIn(detail, err)
-                self.assertNotIn("[run_state_show]", out)
+                self.assertEqual(out, self.CARD + "\n\n")
 
     def test_malformed_state_or_stop_card_prints_no_item(self):
         good = self.typed_doc()
         cases = (good.replace('"owner": "lead"', '"owner": "nobody"', 1), good.replace(self.REGION, ""),
-                 good.replace("Status: ACTIVE", "ACTIVE"), good + self.REGION)
+                 good.replace("Status: ACTIVE", "ACTIVE"), good + self.REGION,
+                 good.replace("Status: ACTIVE", "Status: MAYBE"),
+                 good.replace("[card](docs/stop_cards/x.md).", " "),
+                 good.replace(self.GATES, ""), good.replace("A global constraint applies.", " "),
+                 good.replace(self.GATES, self.GATES + "\n" + self.GATES),
+                 good.replace(self.REGION, "    " + self.REGION),
+                 good.replace(self.REGION, "\n```md\n" + self.REGION + "```\n"))
         for text in cases:
             with self.subTest(tail=text[-60:]):
                 code, out, err = self.run_show(text)
@@ -378,6 +393,10 @@ class RunStateShowTests(unittest.TestCase):
 
     def test_live_highest_item_matches_the_file(self):
         text = (gen_current.ROOT / "RUN_STATE.md").read_text(encoding="utf-8")
+        kernel, _ = gen_state.load_kernel(str(gen_current.ROOT / gen_state.KERNEL_REL))
+        card = run_state_show.stop_card(text, "RUN_STATE.md")
+        self.assertIn("\n".join(gen_state._render_global_gates(kernel)), card)
+        self.assertEqual(card, run_state_show.stop_card(gen_state.render_run_state(kernel), "generated"))
         shown = run_state_show.show(text, None, ISSUED).partition("\n")[2]
         parsed = items.parse(text)
         self.assertTrue(shown.startswith(parsed.items[0].heading + "\n"))

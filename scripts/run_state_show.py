@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print one RUN_STATE item and the current stop card from a validated file.
+"""Print the current stop card, global gates and one validated RUN_STATE item.
 
 With no argument, print the highest numbered item. The stop card and the global
 gates come first, because an active stop card overrides every item. Then one
@@ -7,7 +7,9 @@ gates come first, because an active stop card overrides every item. Then one
 the item's own lines follow. `--head` stops after the item's heading, pointer
 block and header.
 
-The command reads the whole file locally and prints just the requested part.
+The command prints the stop card and gates before looking up the item. They
+remain on stdout even when the lookup fails. Check the exit code before using
+the output. The file is read locally, including the unprinted items.
 The checks and item boundaries come from scripts/run_state_items.py. A legacy
 item (below the cutover) is prose with no marked end. It is printed up to the
 next numbered heading, which may be a list inside the item, so its summary line
@@ -41,8 +43,15 @@ def stop_card(text: str, path: str) -> str:
     """Return the generated stop card and global gates, or refuse if they cannot be found."""
     start, end = gen_state._find_region(text, gen_state.RS_BEGIN, gen_state.RS_END, path)
     card, lanes, _ = text[start + len(gen_state.RS_BEGIN):end].partition("\n## Restart By Machine-State Lane\n")
-    if not lanes or not card.startswith("\n## ACTIVE_STOP_CARD\n\nStatus: "):
-        raise ValueError("the generated stop-card section is missing or has an unknown form")
+    stop, gates, rules = card.partition("\n## Active Global Work-Selection Gates\n")
+    status = stop.removeprefix("\n## ACTIVE_STOP_CARD\n\nStatus: ").split("\n", 1)[0]
+    state, _, detail = status.partition(" — ")
+    if (not lanes or state not in {"ACTIVE", "NONE"} or not detail.strip()
+            or not gates or not rules.strip() or gates in rules):
+        raise ValueError("the stop card or global gates are missing or have an unknown form")
+    # A marker quoted in an example is not the generated region.
+    if not any(line.text == gen_state.RS_BEGIN for line in items._scan(text[:end])):
+        raise ValueError("the stop card is not in a visible generated region")
     return card.strip()
 
 
@@ -85,6 +94,8 @@ def show(text: str, wanted: str | None, as_of_epoch_s: int, head: bool = False) 
         stops = [(number, f"heading {key}") for number, key in legacy if number > start]
         if parsed.top_line and parsed.top_line > start:
             stops.append((parsed.top_line, "the typed region"))
+        stops.extend((line.number, "the generated region") for line in scan
+                     if line.number > start and line.text == gen_state.RS_BEGIN)
         end, stop = min(stops, default=(len(lines) + 1, "the end of the file"))
         kind = f"legacy status=none (prose, end not marked; cut at {stop})"
 
@@ -99,6 +110,8 @@ def show(text: str, wanted: str | None, as_of_epoch_s: int, head: bool = False) 
                 if line.kind not in ("pointer", "item"):
                     break
                 end = line.number + len(line.content) + 2
+                if line.kind == "item":
+                    break
         summary += " (head only)"
     return summary + "\n" + "\n".join(lines[start - 1:end - 1])
 

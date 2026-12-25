@@ -5,6 +5,11 @@
 `4019ebc1c`. The new read-only command
 [`scripts/run_state_show.py`](../../scripts/run_state_show.py) prints the stop
 card, the global gates and one item. It changes no item, rule or parser.
+The command refuses a missing gates section, an empty or unknown status,
+and an intake marker hidden inside a Markdown example. If the card is valid
+but the item lookup fails, the card and gates are still printed. Check the
+exit code before consuming an item. The state generator remains responsible
+for checking the contents against the current kernel.
 
 ```bash
 python3 scripts/run_state_show.py            # highest item
