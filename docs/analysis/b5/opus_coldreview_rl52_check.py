@@ -728,12 +728,16 @@ def resolve(src, key):
             cur = cur[int(tok)]; continue
         if isinstance(cur, dict) and tok in cur:
             cur = cur[tok]; continue
+        if isinstance(cur, dict) and tok.startswith('cause='):
+            return KeyError
         if isinstance(cur, list) and '=' in tok:
             conds = dict(c.split('=', 1) for c in tok.split(','))
             hits = [x for x in cur if isinstance(x, dict) and all(str(x.get(k)) == v for k, v in conds.items())]
             if len(hits) != 1:
                 return KeyError
             cur = hits[0]; continue
+        if isinstance(cur, dict) and '=' in tok and len(tok.split('=')) == 2:
+            return KeyError
         return KeyError
     return cur
 

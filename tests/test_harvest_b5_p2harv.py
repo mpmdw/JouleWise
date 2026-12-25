@@ -710,7 +710,7 @@ def _bare_harvest(**attrs):
     run.emitted, run.prior = [], []
     run.emit = lambda code, **kwargs: run.emitted.append((code, kwargs))
     run._prior_collector_error = lambda **kwargs: run.prior.append(kwargs)
-    run.collector_ok, run.collector_ok_runs = set(), []
+    run.collector_ok_runs = []
     run.__dict__.update(attrs)
     return run
 
