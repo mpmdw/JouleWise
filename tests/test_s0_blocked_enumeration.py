@@ -82,11 +82,12 @@ class S0BlockedEnumerationTests(unittest.TestCase):
         self.assertEqual(counts["S0-BLOCKED:"], 0)
         # FIXTURE-MODERNIZATION-01 removes the eighteen fixture-schema skips
         # (the original fourteen plus the four ACID cases unblocked after the
-        # SIGABRT cure) and reconstructs the historical-chain test.  Only the
-        # independent gate-shadowing and generator-chain cases remain.
-        self.assertEqual(counts["STRUCTURAL-BLOCKED:"], 2)
+        # SIGABRT cure) and reconstructs the historical-chain test.  The
+        # generator-chain case left with the retired Qwen2.5 packs' tests, so only
+        # the independent gate-shadowing case remains.
+        self.assertEqual(counts["STRUCTURAL-BLOCKED:"], 1)
         self.assertEqual(counts["CRASH-BLOCKED:"], 0)
-        self.assertEqual(len(blocked), 2)
+        self.assertEqual(len(blocked), 1)
         for test_id, reason, docstring in blocked:
             with self.subTest(test_id=test_id):
                 matching = [
