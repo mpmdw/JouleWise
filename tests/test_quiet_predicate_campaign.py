@@ -14,9 +14,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch, Mock
 from joulewise import battery_float, quiet_predicate_campaign as campaign
-# Refusals lazily import the driver. Bind ObservedProcess to the real Popen
+# Refusals lazily import the driver and the bundle writer. Bind their Popen
 # before exercise() replaces subprocess.Popen for the whole interpreter.
-from joulewise import night_gate, t0_rehearsal
+from joulewise import bundle, night_gate, t0_rehearsal
 from tests import test_battery_float as battery_float_tests
 from tests.test_battery_float import raw as battery_raw
 
@@ -767,6 +767,7 @@ class FrozenExecutorTests(unittest.TestCase):
     def test_dead_covariate_recorder_refuses_with_document(self):
         rc, summary, outcome, refusals, *_ = self.exercise(recorder_dead=True)
         self.assertTrue(issubclass(t0_rehearsal.ObservedProcess, subprocess.Popen))
+        self.assertIs(bundle._GIT_POPEN, subprocess.Popen)
         self.assertEqual(rc, 2)
         self.assertEqual(outcome['envelopes_attempted'], 1)
         self.assertEqual(refusals, 1)
