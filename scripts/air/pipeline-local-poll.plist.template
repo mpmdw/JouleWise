@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Independent Air poll. The RL-127 ledger watcher retains its own schedule. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>@LABEL@</string>
+  <key>ProgramArguments</key><array>
+    <string>@PYTHON@</string>
+    <string>-IB</string>
+    <string>@PROGRAM@</string>
+    <string>--state-dir</string>
+    <string>@STATEDIR@</string>
+    <string>@MODE@</string>
+  </array>
+  <key>WorkingDirectory</key><string>@STATEDIR@</string>
+  <key>StartInterval</key><integer>@INTERVAL@</integer>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>GIT_TERMINAL_PROMPT</key><string>0</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>Nice</key><integer>10</integer>
+  <key>StandardOutPath</key><string>@LOG@.@MODE@</string>
+  <key>StandardErrorPath</key><string>@LOG@.@MODE@</string>
+</dict></plist>
