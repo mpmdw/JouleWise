@@ -17,6 +17,7 @@ tags retain objects and provide discovery. Existing tags never move.
 
 The branch prune finished on 2026-11-10. The generated census tables named below are now in the
 archive: see set `branch-prune-tables` in [ARCHIVE.md](../ARCHIVE.md).
+The census scripts were removed after that; read them with `git show bb9b283ca:scripts/ops/<name>.py`.
 
 - [TAGS-TO-CREATE.tsv](TAGS-TO-CREATE.tsv): **33 named anchors** (12 existing names to
   verify/reuse, 21 proposed tags). No duplicate `pin/b5-analysis-r*` or
