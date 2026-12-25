@@ -72,9 +72,7 @@ class SshTransportTests(unittest.TestCase):
         self.assertEqual(argv[0], "ssh")
         self.assertIn("BatchMode=yes", argv)
         self.assertIn("ConnectTimeout=10", argv)
-        self.assertIn("gpu box", argv)
         separator_index = argv.index("--")
-        self.assertLess(separator_index, argv.index("gpu box"))
         self.assertEqual(argv[separator_index + 1], "gpu box")
         self.assertEqual(argv[separator_index + 2 :], ["python3", "-c", "print('x y')"])
 
@@ -152,7 +150,6 @@ class SshTransportTests(unittest.TestCase):
         self.assertIn("-r", argv)
         separator_index = argv.index("--")
         self.assertEqual(argv[separator_index + 1 :], ["gpu box:/remote/artifacts", "/local/artifacts"])
-        self.assertIn("gpu box:/remote/artifacts", argv)
 
 
 if __name__ == "__main__":

@@ -162,7 +162,6 @@ class AgentCensusConcurrencyTests(unittest.TestCase):
         control_hits = self._overlap_hits(old_argv)
         if not control_hits:
             self.skipTest("INCONCLUSIVE: 2 x 300 old-pattern probes had zero peer hits; scheduler did not expose overlap")
-        self.assertGreaterEqual(len(control_hits), 1)
 
     def test_stopped_peer_is_excluded_after_exec(self):
         """Old production argv matches even a stopped, already-execed sibling."""

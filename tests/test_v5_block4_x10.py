@@ -81,7 +81,6 @@ class StageAndStreamSizingTests(unittest.TestCase):
         sized = self.production()
         self.assertEqual(sized['longest_sampler_stream_s'], 335)
         self.assertEqual(sized['programmed_span_s'], 25434 - 3300 + 360)
-        self.assertEqual(sized['programmed_span_s'], 22494)
         self.assertEqual(sized['window_max_s'], 25800)
         self.assertEqual(sized['t0_stage_cap_s'], 3300)
         gate = kernel_clock.frequency_gate(frequency_probe(-207749), sized['longest_sampler_stream_s'])

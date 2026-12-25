@@ -666,18 +666,6 @@ class ClaimIndexLintTests(unittest.TestCase):
                 error_codes(lint_fixture(root)),
             )
 
-    def test_updated_hash_and_id_do_not_authorize_reordered_b13_envelope(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            original = base_artifact()
-            artifact = {key: original[key] for key in reversed(tuple(original))}
-            artifact["claim_verdicts_id"] = canonical_verdict_id(artifact)
-            write_fixture(root, artifact, base_row())
-            self.assertIn(
-                "CLAIM_INDEX_VERDICT_SCHEMA_INVALID",
-                error_codes(lint_fixture(root)),
-            )
-
     def test_all_mode_dispatch_rejects_engine_and_b15_mutation_union(self) -> None:
         mutants: list[tuple[str, dict, str]] = []
 

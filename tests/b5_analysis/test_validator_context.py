@@ -743,7 +743,6 @@ class ValidatorContextTests(unittest.TestCase):
         self.addCleanup(manager.__exit__, None, None, None)
         support.VerdictWriterSurvivorTests.setUpClass()
         helper = support.VerdictWriterSurvivorTests()
-        comparisons = []
         with tempfile.TemporaryDirectory(prefix="s3-neutrality-") as temporary:
             for block in (1, 2, 3):
                 root = Path(temporary) / "runs/v5" / f"block-{block}"
@@ -785,8 +784,6 @@ class ValidatorContextTests(unittest.TestCase):
                 old, current = probe(base), probe(ww)
                 self.assertEqual(current, old)
                 self.assertEqual(json.loads(current)["reasons"], [True, []])
-                comparisons.append({"block": block, "base": old, "current": current, "equal": True})
-        print("S3_PIN4_NEUTRALITY", len(comparisons), "PASS")
 
 
 class CatalogContextTests(unittest.TestCase):

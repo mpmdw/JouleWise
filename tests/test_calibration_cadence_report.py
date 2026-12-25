@@ -20,15 +20,6 @@ from scripts import calibration_cadence_report as report
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def write_capture(root: Path, name: str, lengths_ms: list[int]) -> None:
-    path = root / name / "raw" / "powermetrics.plist"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"\x00".join(
-        plistlib.dumps({"elapsed_ns": value * 1_000_000})
-        for value in lengths_ms
-    ) + b"\x00")
-
-
 class CadenceReportTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

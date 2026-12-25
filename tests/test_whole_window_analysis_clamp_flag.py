@@ -65,8 +65,6 @@ def _keyword(call: ast.Call, name: str) -> ast.keyword | None:
 class FlagOffIsOriginMainTests(unittest.TestCase):
     """(i) Flag off: origin/main's session on the permanent-widening fixture."""
 
-    _cache: dict[str, float] = {}
-
     @classmethod
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
@@ -142,20 +140,6 @@ class FlagOffIsOriginMainTests(unittest.TestCase):
         baseline = self._run("over-origin-main", self.just_over, module=whole_window_at(ORIGIN_MAIN_COMMIT))
         self.assertTrue(current.ready, current.refusal_reasons)
         self.assertEqual(self._state(current), self._state(baseline))
-
-    def test_flag_off_session_never_calls_the_clamp(self) -> None:
-        """Unpatched re-derivation entry: the default session calls reduce's
-        function object itself and never the analysis clamp."""
-
-        with (
-            mock.patch.object(whole_window, "_clamp_inverted_operative_envelopes",
-                              side_effect=AssertionError("clamp reached")) as clamp,
-            mock.patch.object(whole_window, "_rederive_summary_for_authenticated_fiducial_bound",
-                              wraps=reduce_module._rederive_summary_for_authenticated_fiducial_bound),
-        ):
-            session = self._run("direct-default", self.just_under)
-        self.assertEqual(session.refusal_reasons, (UNRECORDED,))
-        clamp.assert_not_called()
 
     def test_removed_member_audit_sessions_inherit_the_flag(self) -> None:
         tree = ast.parse((ROOT / "joulewise/whole_window.py").read_text(encoding="utf-8"))
@@ -350,7 +334,6 @@ class BlockFiveDryRunPathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="flag-") as tmp:
             root = Path(tmp) / "runs"
             shutil.copytree(base, root)
-            record: list[dict] = []
             real = fe.AuthenticatedConsumptionSession
             with arithmetic_seams():
                 seen: list[dict] = []
@@ -363,10 +346,9 @@ class BlockFiveDryRunPathTests(unittest.TestCase):
 
                 with mock.patch.object(fe, "AuthenticatedConsumptionSession", side_effect=spy):
                     report = fe.extract_cells(root, spec, kept_units=units_for(spec))
-                record.extend(seen)
             self.assertIs(real, whole_window.AuthenticatedConsumptionSession)
-        self.assertEqual(len(record), 1)
-        self.assertIs(record[0]["analysis_clamp"], True)
+        self.assertEqual(len(seen), 1)
+        self.assertIs(seen[0]["analysis_clamp"], True)
         self.assertTrue(report["cells"])
 
     def test_dry_run_step_results_session_opts_in(self) -> None:

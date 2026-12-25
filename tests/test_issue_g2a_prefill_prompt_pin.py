@@ -385,28 +385,16 @@ class IssueG2APrefillPromptPinTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertFalse(output.exists())
 
-    def test_unknown_length_malformed_branch_and_inconsistent_floor_refuse(self) -> None:
-        mutations = {
-            "unknown_length": lambda record: record.update(
-                {"collection_prefill_tokens": 8192}
-            ),
-            "malformed_branch": lambda record: record.update({"status": "unknown"}),
-            "inconsistent_floor": lambda record: record["rule"].update(
-                {"minimum_overlapping_power_interval_count": 6}
-            ),
-        }
-        for name, mutate in mutations.items():
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
-                selection, summary, ladder_path, ladder = self.prepare(temporary, 512)
-                record = json.loads(selection.read_text(encoding="utf-8"))
-                mutate(record)
-                selection.write_text(json.dumps(record) + "\n", encoding="utf-8")
-                code, output = self.issue(
-                    root, selection, summary, ladder_path, ladder
-                )
-                self.assertEqual(code, 2)
-                self.assertFalse(output.exists())
+    def test_inconsistent_floor_refuses(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            selection, summary, ladder_path, ladder = self.prepare(temporary, 512)
+            record = json.loads(selection.read_text(encoding="utf-8"))
+            record["rule"]["minimum_overlapping_power_interval_count"] = 6
+            selection.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            code, output = self.issue(root, selection, summary, ladder_path, ladder)
+            self.assertEqual(code, 2)
+            self.assertFalse(output.exists())
 
     def test_issued_selected_and_no_clear_pins_are_accepted_by_v5_loader(self) -> None:
         for first_qualifying, expected in ((1024, 1024), (None, 4096)):

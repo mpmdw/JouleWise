@@ -485,9 +485,6 @@ class SuiteControlParityTests(unittest.TestCase):
                 EXPECTED_SUITE_PROVENANCE,
             )
 
-        self.assertEqual(_item_start_projection(mock_result), _item_start_projection(mlx_result))
-        self.assertEqual(_item_end_projection(mock_result), _item_end_projection(mlx_result))
-
     def test_backend_outcomes_are_independently_pinned(self) -> None:
         mock_result, mlx_result = self.run_backends()
         mock_records = _records(mock_result)

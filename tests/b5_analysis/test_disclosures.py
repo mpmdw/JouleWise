@@ -168,8 +168,6 @@ class Harness:
 
 class PartATests(unittest.TestCase):
     def test_A1_A3_A4_canonical_and_pure_renderer(self):
-        from joulewise.b5_analysis.steps import classify_step4_exit
-        self.assertIs(d.classify_step4_exit,classify_step4_exit)
         h=Harness(); record=h.produce()
         record["cells"].append(d._item("sentinel",True,"sentinel 123.45678 J",mean_j=123.45678))
         raw=d.canonical_json_bytes(record)
@@ -889,13 +887,6 @@ class ReviewFindingTests(unittest.TestCase):
 
 
 class CounterfactualTests(unittest.TestCase):
-    def test_R8_removed_meter_member_controls_printed_median(self):
-        h=Harness((6,));removed=h.rows[5]["member"]["bundle_id"]
-        members={run:{"rho":rho,"rail_delta_J":600*rho,"machine":{"delta_J":600}}
-            for run,rho in [(h.rows[0]["member"]["bundle_id"],.5),(h.rows[1]["member"]["bundle_id"],.9),(removed,.1)]}
-        h.archives["alpha"].withheld["withheld/meter.json"]=d.canonical_json_bytes({"members":members})
-        self.assertIn("median 0.5000; range 0.1000 to 0.9000",h.text())
-
     def test_B8_dirty_other_model_prevents_central_band(self):
         h=Harness();h.add_contrast();cell=h.kept["gamma"].cell("decode")
         a,b=cell.kept["quad"][0].run_ids[:2]

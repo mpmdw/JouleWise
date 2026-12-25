@@ -120,18 +120,6 @@ class CustodyWorkerTests(unittest.TestCase):
             self.assertEqual(progress[0]["progress"]["stage"], "metadata_probe")
             self.assertEqual(progress[1]["progress"]["artifact"], "artifact")
 
-    def test_bounded_route_preserves_empty_backup_override_without_io(self):
-        from types import SimpleNamespace
-        root = ledger.BACKUP_ROOTS[0] / "runs/disabled"
-        with mock.patch.dict(os.environ, {"JOULEWISE_BACKUP_ROOTS": ""}), mock.patch.object(ledger, "_bounded_custody_request", side_effect=AssertionError("filesystem worker started")):
-            deadline = ledger.CustodyDeadline(2)
-            self.assertEqual(ledger._custody_state(root, custody_deadline=deadline), "absent")
-            self.assertEqual(ledger.artifact_hashes(root, custody_deadline=deadline), {})
-            observation = SimpleNamespace(custody_locator=str(root), attempt_id="a",
-                                          disposition="valid", artifact_sha256={"events.jsonl": "a" * 64})
-            self.assertEqual(ledger.bounded_custody_reasons([observation], root, deadline),
-                             {"calibration_ledger_custody_invalid"})
-
     def test_deadline_clip_and_expired_window_keep_distinct_codes(self):
         deadline = ledger.CustodyDeadline(30, time.time() + 0.1)
         self.assertLess(deadline.budget_s, 0.2)

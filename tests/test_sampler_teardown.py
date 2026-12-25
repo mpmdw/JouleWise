@@ -15,28 +15,17 @@ class FakeProcess:
     def __init__(self, pid: int = 123456) -> None:
         self.pid = pid
         self.returncode: int | None = None
-        self.terminate_calls = 0
-        self.kill_calls = 0
-        self.wait_calls = 0
 
     def poll(self) -> int | None:
         return self.returncode
 
-    def terminate(self) -> None:
-        self.terminate_calls += 1
-
     def kill(self) -> None:
-        self.kill_calls += 1
         self.returncode = -signal.SIGKILL
 
     def wait(self, timeout: float | None = None) -> int:
-        self.wait_calls += 1
         if self.returncode is None:
             self.returncode = -signal.SIGTERM
         return self.returncode
-
-    def communicate(self, *args, **kwargs):
-        return b"", b""
 
 
 class SamplerTeardownTests(unittest.TestCase):

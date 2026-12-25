@@ -51,10 +51,7 @@ class RevisionFiveBReaderTests(unittest.TestCase):
         for forbidden in ("identity_epoch", "battery_float"):
             with self.subTest(forbidden=forbidden):
                 directory = self.root / forbidden
-                directory.mkdir()
-                (directory / "manifest.json").write_text('{"artifacts": {}}')
                 evidence = self.evidence(forbidden)
-                (directory / "instrument_evidence.json").write_text(json.dumps(evidence))
                 with patch.object(backfill, "_json_object", side_effect=[
                     {"artifacts": {}}, BoundGuard(evidence),
                 ]):

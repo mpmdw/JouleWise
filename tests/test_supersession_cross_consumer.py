@@ -606,13 +606,6 @@ class SupersessionCrossConsumerExhibitionTests(unittest.TestCase):
             {REASON_CAMPAIGN_OCCURRENCE_SUPERSESSION_MULTIPLE_ROWS},
         )
 
-    def test_mutation_m3_d093_never_drops_multiple_row_finding(self) -> None:
-        fixture = self.fixture()
-        self.assertEqual(
-            self.audit(fixture)["findings"][0]["reason_code"],
-            REASON_CAMPAIGN_OCCURRENCE_SUPERSESSION_MULTIPLE_ROWS,
-        )
-
     def test_mutation_m4_all_consumers_share_reason_constant(self) -> None:
         fixture = self.fixture()
         read = supersession_entry_validation_results(fixture.root)

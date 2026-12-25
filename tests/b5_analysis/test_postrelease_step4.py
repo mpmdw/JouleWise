@@ -101,7 +101,6 @@ class Step4CleanupTests(unittest.TestCase):
         self.assert_prefix(2)
 
     def test_registered_refusal_still_stops_at_the_same_child(self):
-        self.s.specs = {'alpha': {}, 'beta': {}}
         with self.children(), mock.patch.object(d, 'classify_step4_exit', return_value='refused'):
             records = d._step_4_parallel(self.s, self.r, ('alpha', 'beta'))
         self.assertEqual(len(records), 1)

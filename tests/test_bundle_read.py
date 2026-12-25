@@ -823,9 +823,6 @@ class RuntimeCleanupQualityTests(ReaderTestCase):
 class RailAlignmentTests(ReaderTestCase):
     """D-027: per-rail rows for one sample instant must share one timestamp."""
 
-    def _write_trace(self, writer: RunBundleWriter, samples: list[PowerSample]) -> None:
-        writer.write_power_trace(samples)
-
     def test_aligned_multi_rail_sums_exactly(self) -> None:
         writer = self.make_bundle("aligned")
         self.write_metadata(writer, ["a", "b"])
@@ -833,7 +830,7 @@ class RailAlignmentTests(ReaderTestCase):
         for t in (0.0, 1.0, 2.0):
             samples.append(PowerSample(timestamp_s=t, power_w=3.0, source="m", rail="a"))
             samples.append(PowerSample(timestamp_s=t, power_w=4.0, source="m", rail="b"))
-        self._write_trace(writer, samples)
+        writer.write_power_trace(samples)
         curve = BundleReader(writer.path).summed_curve()
         self.assertEqual([point.t for point in curve], [0.0, 1.0, 2.0])
         for point in curve:
@@ -848,7 +845,7 @@ class RailAlignmentTests(ReaderTestCase):
             PowerSample(timestamp_s=1.0, power_w=3.0, source="m", rail="a"),
             PowerSample(timestamp_s=1.001, power_w=4.0, source="m", rail="b"),
         ]
-        self._write_trace(writer, samples)
+        writer.write_power_trace(samples)
         with self.assertRaises(BundleReadError) as ctx:
             BundleReader(writer.path).summed_curve()
         message = str(ctx.exception)
@@ -859,8 +856,7 @@ class RailAlignmentTests(ReaderTestCase):
     def test_single_rail_never_misaligns(self) -> None:
         writer = self.make_bundle("single-rail")
         self.write_metadata(writer, ["mock"])
-        self._write_trace(
-            writer,
+        writer.write_power_trace(
             [
                 PowerSample(timestamp_s=0.0, power_w=5.0, source="m", rail="mock"),
                 PowerSample(timestamp_s=1.0, power_w=5.0, source="m", rail="mock"),
@@ -873,8 +869,7 @@ class RailAlignmentTests(ReaderTestCase):
         # 2N.7: no consumer may invent a fallback summation policy.
         writer = self.make_bundle("empty-manifest")
         self.write_metadata(writer, [])
-        self._write_trace(
-            writer,
+        writer.write_power_trace(
             [
                 PowerSample(timestamp_s=0.0, power_w=5.0, source="m", rail="mock"),
                 PowerSample(timestamp_s=1.0, power_w=5.0, source="m", rail="mock"),
@@ -885,8 +880,7 @@ class RailAlignmentTests(ReaderTestCase):
     def test_non_manifest_rail_ignored(self) -> None:
         writer = self.make_bundle("extra-rail")
         self.write_metadata(writer, ["a"])
-        self._write_trace(
-            writer,
+        writer.write_power_trace(
             [
                 PowerSample(timestamp_s=0.0, power_w=3.0, source="m", rail="a"),
                 PowerSample(timestamp_s=0.5, power_w=99.0, source="m", rail="c"),
@@ -901,8 +895,6 @@ class ProblemsParityTests(ReaderTestCase):
     """BundleReader.problems is the validate-bundle policy (one home, D-025)."""
 
     def test_problems_matches_cli_validate_bundle(self) -> None:
-        from joulewise.cli import validate_bundle
-
         writer = self.make_bundle("parity")
         # Structurally broken on purpose: no metadata/summary yet.
         reader_problems = BundleReader(writer.path).problems()

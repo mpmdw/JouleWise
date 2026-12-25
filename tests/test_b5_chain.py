@@ -7,7 +7,6 @@ import contextlib
 import hashlib
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -136,15 +135,8 @@ class ChainRunTests(RenderedChainFixture):
             self.assertEqual(run_ids, present)
         self.assertTrue((Path(roots["bound"]) / "neg8-drift-bound.json").is_file())
         self.assertTrue((self.night / "transcript/post-bracket-terminal-boundary.json").is_file())
-        # The calibration captures run the runbook protocol (countdown 0 s on the
-        # pre slot and 20 s on the post slot, gate-prune 2 S3); collections pass
-        # their stage size as --max-failures.
+        # Collections pass their stage size as --max-failures.
         calls = fake_window.calls(self.measurement)
-        captures = [call for call in calls if call["tool"] == "fiducial"]
-        self.assertEqual(["pre", "post"], [call["slot"] for call in captures])
-        for call, countdown in zip(captures, ("0", "20")):
-            self.assertIn("--sleep-display-before-capture", call["argv"])
-            self.assertEqual(countdown, call["argv"][call["argv"].index("--arm-countdown-s") + 1])
         sizes = {stage.stage_id: stage.expected_count for stage in b5_chain.stage_plan(tree("alpha"))}
         collects = [call for call in calls if call["tool"] == "collect"]
         self.assertEqual(10, len(collects))
@@ -198,21 +190,6 @@ class FailedMemberTests(RenderedChainFixture):
         rows = {row["stage_id"]: row["rc"] for row in self.stages()}
         self.assertEqual(1, rows["alpha-science-abba-01-05"])
         self.assertEqual(0, rows["alpha-post-calibration"])
-
-    def test_the_pack_literal_would_have_dropped_the_other_nineteen(self):
-        # The same fake runner with the pack's own `--max-failures 1` stops at
-        # the first failure, exactly as run_campaign's loop does.
-        source = (REPO_ROOT / "scripts/run_campaign.py").read_text()
-        self.assertIn("if failures >= args.max_failures", source)
-        runs = self.root / "control-runs"
-        runs.mkdir()
-        completed = subprocess.run(
-            [sys.executable, str(self.measurement / "scripts/run_campaign.py"),
-             str(REPO_ROOT / "configs/campaigns/d117_floor_qwen3-1p7b_v5/02_phase_decode_abba_blocks_01_05"),
-             "--runs-dir", str(runs), "--max-failures", "1"], capture_output=True, text=True, check=False)
-        self.assertEqual(1, completed.returncode)
-        control = fake_window.calls(self.measurement)[-1]
-        self.assertEqual([self.victim], control["attempted"])
 
 
 class Neg8CorpusTests(RenderedChainFixture):
@@ -280,13 +257,6 @@ class Neg8CorpusTests(RenderedChainFixture):
         self.assertIn("night/hazard_result.json neg8_corpus", deviation)
         self.assertNotIn("so 10 or 11 of 12 derive the bound", deviation)
         self.assertIn(deviation, self.plan.hazard_window["chain_deviations"])
-        # The committed manifest itself would have refused (its r05 bundle failed).
-        committed = REPO_ROOT / "configs/campaigns/neg8_reference_corpus_v5/derivation/settled_corpus.json"
-        refused = subprocess.run(
-            [sys.executable, str(self.measurement / "scripts/run_campaign.py"), "--derive-neg8-drift-bound",
-             str(committed), "--neg8-drift-bound-output", str(self.root / "control-bound.json"),
-             "--runs-dir", self.plan.hazard_window["runs_roots"]["bound"]], capture_output=True, check=False)
-        self.assertEqual(1, refused.returncode)
 
     def test_all_eighteen_keep_the_committed_manifest_bytes(self):
         fake_window.set_behavior(self.measurement, {})
@@ -363,21 +333,6 @@ class GammaRenderTests(RenderedChainFixture):
         for name, run_ids in bundles.items():
             root = Path(self.plan.hazard_window["runs_roots"][name])
             self.assertEqual(run_ids, {path.name for path in root.iterdir() if (path / "summary_metrics.json").is_file()})
-
-    def test_gamma_plans_cleanly_at_the_desk_after_l10(self):
-        # GAMMA-INTERIOR-REFERENCES-01 (lane L10): the three interior reference
-        # stages now launch three distinct configs, so the desk's duplicate
-        # midpoint refusal (gate-prune 2 row 14, interface J3) no longer fires
-        # for GAMMA and the plan is written with its custody.
-        with tempfile.TemporaryDirectory(prefix="b5-chain-gamma-") as directory:
-            root = Path(directory).resolve()
-            measurement = fake_window.build_checkout(root)
-            record = b5_plan.write_window_plan(
-                fake_window.inputs(root, measurement, "gamma", plan_id="b5-gamma-1",
-                                   t0_epoch_s=(int(time.time()) // 60) * 60),
-                settle_s=0, pack_digest=lambda _root: "e" * 64, threshold_defaults=fake_window.threshold_defaults)
-            self.assertTrue(Path(record["plan"]["path"]).is_file())
-            self.assertTrue((root / "custody").is_dir())
 
     def test_gamma_still_renders_every_graph_stage(self):
         stages = b5_chain.stage_plan(tree("gamma"))

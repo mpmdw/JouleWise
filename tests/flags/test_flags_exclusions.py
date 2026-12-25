@@ -230,8 +230,6 @@ class SealedCellMinimumTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        from pathlib import Path
-
         from joulewise.flags.catalog import SEALED_CATALOG_RELATIVE_PATH, load_catalog
 
         sealed = Path(__file__).resolve().parents[2] / SEALED_CATALOG_RELATIVE_PATH

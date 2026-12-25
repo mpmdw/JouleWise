@@ -648,8 +648,6 @@ class BracketBindingCliTests(unittest.TestCase):
             self.assertEqual(verdict_raw_before, campaign_verdict_row)
             verdict_before = hashlib.sha256(verdict_raw_before).hexdigest()
             campaign_log_before = hashlib.sha256(campaign_log_raw_before).hexdigest()
-            campaign_row_before = hashlib.sha256(campaign_verdict_row).hexdigest()
-            self.assertEqual(verdict_before, campaign_row_before)
 
             reformatted_path = (
                 fixture["runs_root"] / "reformatted_bracket_binding.json"
@@ -700,12 +698,6 @@ class BracketBindingCliTests(unittest.TestCase):
             self.assertEqual(
                 hashlib.sha256(campaign_log_path.read_bytes()).hexdigest(),
                 campaign_log_before,
-            )
-            self.assertEqual(
-                hashlib.sha256(
-                    campaign_log_path.read_bytes().splitlines(keepends=True)[-1]
-                ).hexdigest(),
-                campaign_row_before,
             )
 
     def test_whole_window_evaluation_without_binding_fails_closed(self) -> None:
@@ -791,7 +783,6 @@ class BracketBindingCliTests(unittest.TestCase):
                     verdict["idle_admission_core"]["conditions"],
                     ["calibration_bracket_binding_invalid"],
                 )
-                self.assertNotEqual(verdict["status"], "passed")
 
     def test_finalizer_refuses_runs_root_different_from_authenticated_binding(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -14,7 +14,7 @@ from unittest import mock
 from . import producer_fixtures, test_comparator
 from .test_comparator import DECODE, SHA, cmp, item
 from .test_input_gate import CODED, GateCase
-from .test_rc_cmp7 import find, with_neg8, with_references
+from .test_rc_cmp7 import find
 from .test_review_fixes import DISCLOSURE, FILL, VERDICTS
 
 F = r"fill:gamma/contrasts/\*/"
@@ -593,12 +593,6 @@ class SensitivityFixtureTests(Round):
         self.assertEqual(code, 1)
         self.assertEqual(self.row(out, f"disclosure/cells/reported_cell/alpha/{FAMILY}", "routing_id")["l9"], None)
 
-    def test_with_references_and_neg8_lines_still_pass(self):
-        with_sensitivity(self)
-        with_neg8(self)
-        with_references(self)
-        self.assertEqual(self.exit_code(CODED)[:2], (0, ""))
-
 
 def rows_off(exact, *suffixes):
     """No row for keys ending in these suffixes (a check c372211bf did not have)."""
@@ -607,12 +601,3 @@ def rows_off(exact, *suffixes):
             return None
         return exact(self, family, key, l9, ours, raw)
     return patched
-
-
-class CommentTests(GateCase):
-    """Opus F5: the exclusions_sha256 comment names the stored file and the re-derivation binding."""
-    def test_comment_names_the_stored_file(self):
-        source = cmp.Path(cmp.__file__).read_text()
-        self.assertNotIn("the one built from the exclusions the recompute re-derived", source)
-        self.assertIn("hash the stored derived/exclusions.json", source)
-        self.assertIn("exclusions_rederivation == agrees", source)

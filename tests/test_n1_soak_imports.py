@@ -391,7 +391,6 @@ def missing_import_sites(path):
 STANDIN = textwrap.dedent('''
     """Test-only hardware stand-in for the R1 runtime grandchild (tests/test_n1_soak_imports.py)."""
     import os, sys
-    from pathlib import Path
     def _chain():
         here = os.path.dirname(os.path.abspath(__file__))
         for entry in sys.path:

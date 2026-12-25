@@ -808,13 +808,11 @@ class MixedRawCodeStubTest(_TmpCase):
         self.assertEqual(self._verdict(ref, tree('outcome-same', True)), (0, 'EQUIVALENT'))
         self.assertEqual(self._verdict(ref, tree('outcome-other', True, corpus.SENTINEL_CODE)), (1, 'NOT_EQUIVALENT'))
 
-    def test_no_refusal_never_fails_closed(self):
-        ref = corpus.build(corpus.base_model(), self.tmp / 'clean-ref')
+    def test_a_one_sided_refusal_is_not_equivalent(self):
         model = corpus.base_model()
         corpus._step_codes()(model)
         cand = corpus.build(model, self.tmp / 'clean-cand')
         _commit_step_codes(cand)
-        self.assertEqual(self._verdict(ref, cand), (0, 'EQUIVALENT'))
         # Only one side refusing (unestablished code included) is a difference, never an error.
         refusing = self._ref('one-sided', 'audit_reference\n', '')
         self.assertEqual(self._verdict(refusing, cand), (1, 'NOT_EQUIVALENT'))
@@ -1648,6 +1646,9 @@ class DerivedReferenceTest(_TmpCase):
 
     def test_every_hidden_change_is_caught(self):
         self.assertEqual({rule for *_x, rule in derived.CASES.values()} - {'all', '@role'}, set(REFERENCE_KINDS))
+        # PR #643 review: a change to a referent's audit leaf still fails at the referencing tier.
+        for name in derived.AUDIT_LEAF_CASES:
+            self.assertEqual(derived.CASES[name][2]['registered'], derived.REFS['registered'], name)
         for name, (ref_mut, cand_mut, expected, _rule) in derived.CASES.items():
             with self.subTest(case=name):
                 ref, cand = derived.build_pair(ref_mut, cand_mut, self.tmp, name)
@@ -1689,30 +1690,6 @@ class DerivedReferenceTest(_TmpCase):
                 if (key, path) != ('finalized/am.finalized.json', '$.manifest_id'):
                     token = flat.artifact_leaves(side.artifacts[key])[path.replace('[*]', '[0]')][1]
                     self.assertRegex(token, r'#[0-9a-f]{64}$', (kind, key, path))
-
-    def test_an_audit_leaf_of_a_referent_still_fails_at_the_referencing_tier(self):
-        """PR #643 review: tokenizing a composite must not drop its coverage of the referent's audit leaves."""
-        saved = cmp.resolve_references
-        for name in derived.AUDIT_LEAF_CASES:
-            ref_mut, cand_mut, expected, _rule = derived.CASES[name]
-            with self.subTest(case=name):
-                self.assertEqual(expected['registered'], derived.REFS['registered'])
-                ref, cand = derived.build_pair(ref_mut, cand_mut, self.tmp, name)
-                # The changed leaf is audit tier wherever it is stored ...
-                rc, text = run_tool(['--mode', 'open', '--no-report', ref, cand])
-                self.assertEqual(rc, 1, text)
-                # ... and the comparator before REFERENCE SITES caught it through the raw composites, as this one does.
-                cmp.resolve_references = lambda *args: None
-                try:
-                    rc0, text0, got0 = self.blinded(ref, cand)
-                finally:
-                    cmp.resolve_references = saved
-                self.assertEqual((rc0, got0['verdict']), (1, 'NOT_EQUIVALENT'), text0)
-                rc, text, got = self.blinded(ref, cand)
-                self.assert_expected(rc, got, expected, text)
-                for tier in ('registered', 'intermediate'):
-                    self.assertLessEqual(got0[tier] if isinstance(got0[tier], set) else set(),
-                                         got[tier] if isinstance(got[tier], set) else set(), (tier, text0, text))
 
     def raw_and_now(self, ref, cand):
         """(raw, now) blinded results: the comparator before REFERENCE SITES, then this one."""

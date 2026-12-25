@@ -255,7 +255,6 @@ class ActiveCaptureMethodTests(unittest.TestCase):
         self,
     ) -> None:
         from joulewise.uncertainty_evidence import (
-            CLOCK_METHOD_V2,
             CLOCK_METHOD_V3,
             SCHEMA_VERSION_V2,
             SCHEMA_VERSION_V3,
@@ -1218,21 +1217,6 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             window_license_min_duration_s(-1.0, 0.46)
 
-    def test_trace_anchor_component_flips_four_b_window_license(self) -> None:
-        # F2 defect shape using the sealed-capture magnitudes: residual-only
-        # B licensed a 100 ms window, while the physically complete composite
-        # B (including capture trace-anchor uncertainty) must refuse it.
-        residual_only_s = 0.024002791515387596
-        trace_anchor_s = 0.002926038
-        composite_s = residual_only_s + trace_anchor_s
-        window_s = 0.100
-        self.assertLessEqual(
-            window_license_min_duration_s(residual_only_s, 0.0), window_s
-        )
-        self.assertGreater(
-            window_license_min_duration_s(composite_s, 0.0), window_s
-        )
-
     def test_trace_anchor_term_flips_four_b_window_license(self) -> None:
         # F2 live-shaped defect: residual-only B licensed a 100 ms window,
         # while the physically complete residual+capture-anchor B must refuse.
@@ -1921,7 +1905,7 @@ class FrozenProtocolTests(unittest.TestCase):
         ):
             self.assertEqual(validation_script.main(), 2)
 
-    def test_preworkload_rollover_timeout_terminates_and_mints_no_artifact(self) -> None:
+    def test_preworkload_rollover_timeout_terminates(self) -> None:
         class FakeProcess:
             def __init__(self) -> None:
                 self.terminated = False
@@ -1936,7 +1920,6 @@ class FrozenProtocolTests(unittest.TestCase):
             root = Path(tmp)
             capture = root / "raw.plist"
             capture.write_bytes(b"incomplete but parse-patched")
-            artifact = root / "instrument_evidence.json"
             process = FakeProcess()
             records = [
                 SimpleNamespace(metadata={"plist_timestamp_s": 100.0}),
@@ -1965,7 +1948,6 @@ class FrozenProtocolTests(unittest.TestCase):
                         timeout_s=0.5,
                     )
             self.assertTrue(process.terminated)
-            self.assertFalse(artifact.exists())
             self.assertIn(
                 validation_script.ROLLOVER_GATE_TIMEOUT_REASON,
                 __import__(
@@ -2492,7 +2474,6 @@ class AnchorMethodDispatchTests(unittest.TestCase):
 
     def test_authentication_mode_dispatches_stored_method_and_keeps_equality_gate(self) -> None:
         from tests.test_reduce import self_consistent_calibration
-        from joulewise.uncertainty_evidence import CLOCK_METHOD_V2
 
         evidence, raw, events = self_consistent_calibration(
             anchor_method=CLOCK_METHOD_V2

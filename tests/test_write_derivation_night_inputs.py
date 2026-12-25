@@ -34,7 +34,6 @@ from scripts import gen_derivation_night as generator
 from scripts import generate_g2a_probe_inputs as probe_inputs
 from scripts import validate_powermetrics_fiducial as validation_script
 from scripts import write_derivation_night_inputs as script
-from tests.fixtures.epoch_bootstrap.build import TARGET_EPOCH
 from tests.fixtures.epoch_continuation.build import CONTINUED_EPOCH, registered_continuation
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

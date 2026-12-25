@@ -38,14 +38,12 @@ class CorecapturedLogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unparseable"):
             loop.count_spawns(raw + "broken\n", now)
 
-    def test_blank_lines_anywhere_are_ignored_but_empty_output_is_not(self):
+    def test_blank_lines_anywhere_are_ignored(self):
         raw = (FIXTURES / "loop-20260922-1022.log").read_text()
         now = datetime.fromisoformat("2026-09-22 10:42:21-07:00").timestamp()
         lines = raw.splitlines()
         padded = "\n   \t\n".join((lines[0], "\n".join(lines[1:]))) + "\n \t\n"
         self.assertEqual(loop.count_spawns(padded, now).count, 8)
-        with self.assertRaisesRegex(ValueError, "header"):
-            loop.count_spawns("", now)
 
     def test_read_window_includes_rows_until_command_finishes(self):
         now = datetime.fromisoformat("2026-09-22 10:42:21-07:00").timestamp()

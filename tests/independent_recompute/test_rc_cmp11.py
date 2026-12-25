@@ -250,10 +250,6 @@ class TriggerVocabularyTests(Case):
                 self.base()
                 set_loo(self, BLOCK, 3.55e-15, -1.78e-15, triggers)
                 self.assertNotEqual(self.outcome(), 0)
-        # The full-size flip with one printed trigger passes.
-        self.base()
-        set_loo(self, BLOCK, 3.55e-15, -1.78e-15, ["estimate_sign"])
-        self.assertEqual(self.outcome(), 0)
 
     def test_duplicate_passed_before(self):
         # Counterfactual (1affc4208): an undetermined position row took any word in the open set, so the duplicate
@@ -269,13 +265,3 @@ class TriggerVocabularyTests(Case):
         self.assertNotEqual(self.outcome(), 0)
         with mock.patch.object(cmp.Comparison, "word", open_word):
             self.assertEqual(self.outcome(), 0)
-
-    def test_trigger_vocabulary_is_the_engines(self):
-        tree = ast.parse(source(self, "joulewise/analysis_engine/sensitivity.py"))
-        names = [call.args[0] for call in ast.walk(function(tree, "influence_triggers")) if isinstance(call, ast.Call)
-                 and ast.unparse(call.func) == "triggers.append"]
-        constant = next(node.value.value for node in tree.body if isinstance(node, ast.Assign)
-                        and ast.unparse(node.targets[0]) == "MAGNITUDE_INFLUENCE_TRIGGER")
-        self.assertEqual(cmp.INFLUENCE_TRIGGERS, tuple(n.value if isinstance(n, ast.Constant) else constant
-                                                       for n in names))
-

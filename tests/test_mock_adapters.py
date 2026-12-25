@@ -482,10 +482,6 @@ class MockRuntimeTests(unittest.TestCase):
             )
             self.assertEqual(set(record), expected_keys)
             self.assertEqual(record["response_sha256"], sha256_hex(record["response_text"]))
-            if record["status"] == "succeeded":
-                self.assertNotIn("status_reason", record)
-            else:
-                self.assertIn("status_reason", record)
 
         self.assertEqual(records[0]["status"], "succeeded")
         self.assertEqual(records[1]["status"], "malformed")

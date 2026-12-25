@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from decimal import Decimal, ROUND_DOWN, Inexact, getcontext, localcontext
-import time
 import unittest
 from unittest import mock
 
@@ -87,21 +86,16 @@ class QuantileMemoTests(unittest.TestCase):
                 issuer.build_quantile_proof(df)
         self.assertEqual(issuer.build_quantile_proof(df), good)
 
-    def test_acceptance_validation_is_unchanged_and_timed(self):
+    def test_acceptance_validation_is_unchanged(self):
         from joulewise import calibration_bracketing as calibration
-        started = time.perf_counter()
         cold = calibration.load_calibration_acceptance_bound()
-        cold_s = time.perf_counter() - started
-        started = time.perf_counter()
         warm = calibration.load_calibration_acceptance_bound()
-        warm_s = time.perf_counter() - started
         with mock.patch.object(issuer, 'build_quantile_proof', issuer.build_quantile_proof.__wrapped__), \
                 mock.patch.object(issuer, 'student_t_quantile', issuer.student_t_quantile.__wrapped__):
             reference = calibration.load_calibration_acceptance_bound()
         self.assertIsNotNone(reference)
         self.assertEqual(cold, reference)
         self.assertEqual(warm, reference)
-        print(f'\nacceptance validation: cold {cold_s:.3f} s, warm {warm_s:.3f} s')
 
 
 if __name__ == '__main__':

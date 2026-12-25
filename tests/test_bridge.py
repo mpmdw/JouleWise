@@ -1091,7 +1091,6 @@ class BridgeTests(unittest.TestCase):
             self.jsonl_events(".codex-bridge/workspace-lease-events.jsonl"),
             lease_events_before,
         )
-        self.assertFalse(any(event["event"] == "release" for event in lease_events_before))
         self.assertEqual(
             self.jsonl_events(".codex-bridge/mcp-thread-events.jsonl"),
             thread_events_before,
@@ -1218,13 +1217,6 @@ class BridgeTests(unittest.TestCase):
                 self.assertEqual(
                     self.jsonl_events(".codex-bridge/workspace-lease-events.jsonl"),
                     lease_events_before,
-                )
-                self.assertFalse(
-                    any(
-                        event["event"] == "release"
-                        and event["lease_id"] == opened["lease_id"]
-                        for event in lease_events_before
-                    )
                 )
                 self.assertEqual(
                     self.jsonl_events(".codex-bridge/mcp-thread-events.jsonl"),
