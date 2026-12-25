@@ -1995,16 +1995,34 @@ with CalibrationWriterLease(ledger):
                 os.kill(holder.pid, signal.SIGKILL)
                 holder.communicate(timeout=10)
 
-    def test_every_exact_stage_pre_and_post_sigkill_reaches_fresh_governed_exit(self) -> None:
+    def test_exact_stage_recovery_part_1(self) -> None:
+        self._check_stage_recovery()
+
+    def test_exact_stage_recovery_part_2(self) -> None:
+        self._check_stage_recovery()
+
+    def _check_stage_recovery(self) -> None:
         self.assertEqual(len({stage.value for stage in WriterStage}), len(WriterStage))
-        expected = {
-            (stage, slot)
-            for stage in WriterStage
-            for slot in _applicable_slots(stage)
-        }
+        # Deal serial and parallel cases separately, before creating a fixture.
+        prefix = "test_exact_stage_recovery_part_"
+        names = [prefix + "1", prefix + "2"]
+        self.assertEqual(
+            [n for n in unittest.TestLoader().getTestCaseNames(type(self)) if n.startswith(prefix)],
+            names,
+        )
+        cases = [(s, slot) for s in WriterStage for slot in _applicable_slots(s)]
+        reservations = [c for c in cases if c[0] in _ACTUAL_RESERVATION]
+        others = [c for c in cases if c[0] not in _ACTUAL_RESERVATION]
+        parts = [reservations[i::2] + others[i::2] for i in range(2)]
+        self.assertCountEqual((case for part in parts for case in part), cases)
+        preserved = (WriterStage.DURING_MANIFEST_ARTIFACT, "pre")
+        self.assertIn(preserved, cases)
+        expected = set(parts[names.index(self._testMethodName)])
         prepared = []
         for stage in WriterStage:
             for slot in _applicable_slots(stage):
+                if (stage, slot) not in expected:
+                    continue
                 token = f"{stage.name.lower()}-{slot}"
                 _root, ledger, pin, plan, session_id, custody = self._case(
                     token,
@@ -2042,7 +2060,7 @@ with CalibrationWriterLease(ledger):
             )
             return stage, slot, outcome
 
-        # The seven reservation-stage cases keep serial execution on the main
+        # Each part runs its reservation-stage cases serially on its main
         # thread because their recovery may write and commit a synthetic Git
         # head pin into the ONE shared fixture repository.  Each of the other
         # sixty-four cases owns its cases/<token>/ root -- ledger, head pin,
@@ -2071,10 +2089,9 @@ with CalibrationWriterLease(ledger):
         witnessed = {(stage, slot) for stage, slot, _outcome in results}
         outcomes = {(stage, slot): outcome for stage, slot, outcome in results}
         self.assertEqual(witnessed, expected)
-        self.assertEqual(
-            outcomes[(WriterStage.DURING_MANIFEST_ARTIFACT, "pre")],
-            "night_stopped_preserved",
-        )
+        self.assertEqual(len(results), len(expected))
+        if preserved in expected:
+            self.assertEqual(outcomes[preserved], "night_stopped_preserved")
 
 
 if __name__ == "__main__":
