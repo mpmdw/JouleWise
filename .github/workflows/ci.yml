@@ -239,7 +239,7 @@ jobs:
           exclusive = frozenset(overlay["exclusive_modules"])
           discovered = shard_tests.discover_test_modules()
           assert exclusive <= set(discovered), (exclusive, discovered)
-          timings = shard_tests.load_timing_map()
+          timings = shard_tests.load_timing_map(scheduling=True)
           ordinary = tuple(module for module in discovered if module not in exclusive)
 
           # Audited modules in split_modules are spread across workers
@@ -259,9 +259,12 @@ jobs:
               ordinary, timings, splits, unknown_weight=unknown
           )
           count = int(os.environ["SHARD_COUNT"])
-          partitions = shard_tests.partition_modules(
-              units, weights, count, unknown_weight=unknown
+          workers = int(os.environ["SHARD_WORKERS"])
+          plan = shard_tests.plan_worker_lanes(
+              units, weights, count, workers, unknown_weight=unknown,
+              batches=shard_tests.split_worker_batches(splits, units),
           )
+          partitions = [tuple(u for group in shard for u in group) for shard in plan]
           totals = shard_tests.partition_totals(
               partitions, weights, unknown_weight=unknown
           )
@@ -287,7 +290,7 @@ jobs:
               subprocess.run([sys.executable, "-m", "pip", "install", "jsonschema==4.25.1"], check=True)
           raise SystemExit(shard_tests.run_units_in_workers(
               assigned, weights, count, index,
-              int(os.environ.get("SHARD_WORKERS", "1")), unknown_weight=unknown,
+              workers, unknown_weight=unknown, groups=plan[index - 1],
           ))
           PY
 

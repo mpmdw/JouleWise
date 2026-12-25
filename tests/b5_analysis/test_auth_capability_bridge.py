@@ -776,9 +776,7 @@ class RealLeafTracer(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp(prefix="authio2-leaves-"))
         cls.good, cls.refused = GOOD, REFUSED
         cls.runs = _extract_members(cls.tmp, (*GOOD, REFUSED))
-        # Calibration physics fits are shared across the class (a fit costs seconds); a warm and
-        # a cold fit register the same reads for these leaves, and both arms of every comparison
-        # below run against the same warm caches.
+        # Each worker has its own caches. Warm the shared fit before comparing the two traces.
         cls.physics, cls.session_physics = {}, {}
 
     @classmethod
@@ -806,34 +804,99 @@ class RealLeafTracer(unittest.TestCase):
                              float(bound) * 2 + 1e-3, metadata), {})
         return leaves
 
-    def test_every_session_registration_is_a_recorded_row(self):
+    def registration_members(self):
+        a2, b1, neg8 = self.good
+        return {"a1": self.refused, "a2": a2, "b1": b1, "neg8": neg8}
+
+    def test_registration_groups_cover_every_member_and_leaf_once(self):
+        members = self.registration_members()
+        self.assertCountEqual([p.name for p in self.runs.iterdir()], members.values())
+        expected = [(key, leaf) for key, run in members.items()
+                    for leaf in self.leaves(self.runs / run)]
+        seen = []
+
+        def record(key, *leaves):
+            seen.extend((key, leaf) for leaf in leaves)
+
+        with mock.patch.object(self, "check_registrations", record):
+            for name in unittest.TestLoader().getTestCaseNames(type(self)):
+                if name.startswith("test_every_session_registration_is_a_recorded_row_"):
+                    getattr(self, name)()
+        self.assertCountEqual(seen, expected)
+
+    def check_registrations(self, member_key, *names):
+        """Keep L1 and L2 together to reuse cached physics fits."""
+        member = self.runs / self.registration_members()[member_key]
+        leaves = self.leaves(member)
+        self.assertTrue(names)
+        self.assertFalse(set(names) - leaves.keys())
         capability_reads = 0
-        for member in sorted(self.runs.iterdir()):
-            for name, (fn, args, kwargs) in self.leaves(member).items():
-                with self.subTest(member=member.name, leaf=name):
-                    with arc.analysis_run_caches(self.physics):
-                        outcome(lambda: fn(*args, **kwargs))  # warm the shared physics
-                    with arc.analysis_run_caches(self.physics), traced_registrations() as registered:
-                        with session(self.session_physics):
-                            in_session = outcome(lambda: fn(*args, **kwargs))
-                    with arc.analysis_run_caches(self.physics), aio.recording_authentication_reads() as rows:
-                        sessionless = outcome(lambda: fn(*args, **kwargs))
-                    self.assertEqual(rows.unrepresented, [])
-                    recorded = mapped(rows)
-                    self.assertEqual(recorded[:len(registered)], registered)
-                    if in_session[0] == "ok":
-                        self.assertEqual(recorded, registered)
-                        self.assertEqual(sessionless[0], "ok")
-                    else:
-                        # The session refused at a strict parse: the next recorded read is the one a
-                        # bridged hit re-verifies, and it refuses identically.
-                        self.assertEqual(in_session[1], "V2AuthenticationInputError")
-                        identity, digest, grammar, label = recorded[len(registered)]
-                        raw = Path(identity).read_bytes()
-                        verdict = outcome(lambda: aio.ensure_grammar_verdict(raw, digest, grammar, False, label))
-                        self.assertEqual(verdict, in_session)
-                    capability_reads += sum(1 for row in registered if row[3].startswith("v2 path capability"))
-        self.assertGreater(capability_reads, 0)
+        for name, (fn, args, kwargs) in leaves.items():
+            if name not in names:
+                continue
+            with self.subTest(member=member.name, leaf=name):
+                with arc.analysis_run_caches(self.physics):
+                    outcome(lambda: fn(*args, **kwargs))  # warm the shared physics
+                with arc.analysis_run_caches(self.physics), traced_registrations() as registered:
+                    with session(self.session_physics):
+                        in_session = outcome(lambda: fn(*args, **kwargs))
+                with arc.analysis_run_caches(self.physics), aio.recording_authentication_reads() as rows:
+                    sessionless = outcome(lambda: fn(*args, **kwargs))
+                self.assertEqual(rows.unrepresented, [])
+                recorded = mapped(rows)
+                self.assertEqual(recorded[:len(registered)], registered)
+                if in_session[0] == "ok":
+                    self.assertEqual(recorded, registered)
+                    self.assertEqual(sessionless[0], "ok")
+                else:
+                    # The session refused at a strict parse: the next recorded read is the one a
+                    # bridged hit re-verifies, and it refuses identically.
+                    self.assertEqual(in_session[1], "V2AuthenticationInputError")
+                    identity, digest, grammar, label = recorded[len(registered)]
+                    raw = Path(identity).read_bytes()
+                    verdict = outcome(lambda: aio.ensure_grammar_verdict(raw, digest, grammar, False, label))
+                    self.assertEqual(verdict, in_session)
+                capability_reads += sum(1 for row in registered if row[3].startswith("v2 path capability"))
+        if member_key == "neg8":
+            # Each group reads this member's calibration through the capability path; a member that
+            # refuses early may make no such read, so the others are not required to.
+            self.assertGreater(capability_reads, 0)
+
+    def test_every_session_registration_is_a_recorded_row_a1_l1_l5_l2(self):
+        self.check_registrations("a1", "L1", "L5", "L2")
+
+    def test_every_session_registration_is_a_recorded_row_a1_l3(self):
+        self.check_registrations("a1", "L3")
+
+    def test_every_session_registration_is_a_recorded_row_a1_l6(self):
+        self.check_registrations("a1", "L6")
+
+    def test_every_session_registration_is_a_recorded_row_a2_l1_l5_l2(self):
+        self.check_registrations("a2", "L1", "L5", "L2")
+
+    def test_every_session_registration_is_a_recorded_row_a2_l3(self):
+        self.check_registrations("a2", "L3")
+
+    def test_every_session_registration_is_a_recorded_row_a2_l6(self):
+        self.check_registrations("a2", "L6")
+
+    def test_every_session_registration_is_a_recorded_row_b1_l1_l5_l2(self):
+        self.check_registrations("b1", "L1", "L5", "L2")
+
+    def test_every_session_registration_is_a_recorded_row_b1_l3(self):
+        self.check_registrations("b1", "L3")
+
+    def test_every_session_registration_is_a_recorded_row_b1_l6(self):
+        self.check_registrations("b1", "L6")
+
+    def test_every_session_registration_is_a_recorded_row_neg8_l1_l5_l2(self):
+        self.check_registrations("neg8", "L1", "L5", "L2")
+
+    def test_every_session_registration_is_a_recorded_row_neg8_l3(self):
+        self.check_registrations("neg8", "L3")
+
+    def test_every_session_registration_is_a_recorded_row_neg8_l6(self):
+        self.check_registrations("neg8", "L6")
 
     def test_real_leaf_bridged_hits_end_with_the_serial_session_records(self):
         member = self.runs / self.good[0]

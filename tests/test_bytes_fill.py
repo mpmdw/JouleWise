@@ -1,4 +1,5 @@
 """Paper fill and independent reader tests using a size-bounded synthetic release."""
+import ast
 from contextlib import redirect_stderr
 import hashlib
 import os
@@ -11,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from unittest import mock
 
@@ -27,24 +29,86 @@ if IN_LINEAGE:
     from tests.test_bytes_agreement import archive_campaign, compare_campaign, run_both
 
 
+SHARED_GROUP = "test_fill_and_directional"
+
+
 def load_tests(loader, suite, pattern):
-    if IN_LINEAGE:
-        return unittest.TestSuite(loader.loadTestsFromTestCase(case) for case in
-                                  (FillTests, DirectionalTests, GoldenCampaignTests))
     # The acquisition and synthetic campaign stack stays on its protected
-    # lineage. Run the unchanged assertions with this checkout's renderer
-    # in the pinned fixture tree, in an isolated process.
-    return loader.loadTestsFromTestCase(PinnedLineageTests)
+    # lineage. Elsewhere, run the unchanged assertions with this checkout's
+    # renderer in the pinned fixture tree, in isolated processes.
+    cases = inner_classes() if IN_LINEAGE else (PinnedLineageTests, LineageGroupTests)
+    return unittest.TestSuite(loader.loadTestsFromTestCase(case) for case in cases)
+
+
+def inner_classes():
+    """Every test class in this module, present or future, that belongs in the pinned tree."""
+    return [value for value in globals().values() if isinstance(value, type) and issubclass(value, unittest.TestCase)
+            and value not in (PinnedLineageTests, LineageGroupTests)]
+
+
+def lineage_groups():
+    """Map each PinnedLineageTests method to the inner tests it runs.
+
+    Each golden builds its own campaign, so it can run alone. Everything else
+    stays together to share the FillTests fixture.
+    """
+    loader = unittest.TestLoader()
+    groups = {SHARED_GROUP: []}
+    for case in inner_classes():
+        for method in loader.getTestCaseNames(case):
+            group = method if issubclass(case, GoldenCampaignTests) else SHARED_GROUP
+            groups.setdefault(group, []).append(f"tests.test_bytes_fill.{case.__name__}.{method}")
+    wrappers = loader.getTestCaseNames(PinnedLineageTests)
+    shared = groups[SHARED_GROUP]
+    if (sorted(wrappers) != sorted(groups) or not shared or len(shared) != len(set(shared))
+            or any(len(names) != 1 for group, names in groups.items() if group != SHARED_GROUP)):
+        raise AssertionError(f"Each inner test needs exactly one wrapper: wrappers {wrappers}, groups {groups}")
+    return groups
 
 
 class PinnedLineageTests(unittest.TestCase):
-    def test_renderer_on_pinned_campaigns(self):
-        run_lineage_suite()
+    """One method per lineage_groups() key, so that shards can run the groups in parallel."""
+
+    def test_fill_and_directional(self):
+        run_lineage_suite(self._testMethodName)
+
+    def test_refused_and_mixed_withholding_campaign(self):
+        run_lineage_suite(self._testMethodName)
+
+    def test_resident_campaign(self):
+        run_lineage_suite(self._testMethodName)
+
+    def test_withheld_campaign(self):
+        run_lineage_suite(self._testMethodName)
 
 
-def run_lineage_suite():
+class PassedResult(unittest.TextTestResult):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.passed = []
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.passed.append(test.id())
+
+
+def run_lineage_group(group, report):
+    """In the pinned tree's process, run one group and report the tests that passed."""
+    suite = unittest.defaultTestLoader.loadTestsFromNames(lineage_groups()[group])
+    result = unittest.TextTestRunner(resultclass=PassedResult, warnings="default").run(suite)
+    write(Path(report), result.passed)
+    return int(not result.wasSuccessful())
+
+
+def run_lineage_suite(group):
+    names = lineage_groups()[group]
     with tempfile.TemporaryDirectory(prefix="bytes-fill-lineage-") as tmp:
-        checkout = Path(tmp) / "source"
+        # The pinned export validator requires canonical archive paths. On macOS
+        # the default temporary root can be an alias under /var.
+        root = Path(tmp).resolve(strict=True)
+        # Git registers a worktree by its basename, so concurrent groups need different ones.
+        checkout = root / root.name
+        report = root / "passed.json"
         subprocess.run(["git", "worktree", "add", "--detach", "--quiet", str(checkout), LINEAGE],
                        cwd=ROOT, check=True)
         try:
@@ -56,13 +120,107 @@ def run_lineage_suite():
                 staged.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / path, staged)
             run = subprocess.run(
-                [sys.executable, "-B", "-m", "unittest", "tests.test_bytes_fill"], cwd=checkout,
-                env=os.environ | {"JW_B5_SYNTHETIC_ONLY": "1", "PYTHONPATH": str(checkout)}, capture_output=True, text=True, check=False)
-            if run.returncode:
-                raise AssertionError(run.stdout + run.stderr)
-            print(run.stderr, end="", file=sys.stderr)
+                [sys.executable, "-B", "-c", "import sys; from tests import test_bytes_fill as inner; "
+                 "sys.exit(inner.run_lineage_group(*sys.argv[1:]))", group, str(report)], cwd=checkout,
+                env=os.environ | {"JW_B5_SYNTHETIC_ONLY": "1", "PYTHONPATH": str(checkout), "TMPDIR": str(root)},
+                capture_output=True, text=True, check=False)
+            passed = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else None
+            if run.returncode or passed != names:
+                # Indent the inner log so its status lines cannot pass for the outer runner's.
+                raise AssertionError(f"{group} exited {run.returncode}: expected {names}, passed {passed}\n"
+                                     + textwrap.indent(run.stdout + run.stderr, "    "))
         finally:
             subprocess.run(["git", "worktree", "remove", "--force", str(checkout)], cwd=ROOT, check=True)
+
+
+class LineageGroupTests(unittest.TestCase):
+    """Check the grouping and its launcher without building a campaign."""
+    module = sys.modules[__name__]
+
+    def test_wrappers_run_every_default_loaded_test_once(self):
+        loader = unittest.TestLoader()
+        with mock.patch.object(self.module, "load_tests", lambda loader, suite, pattern: suite):
+            loaded = [case for suite in loader.loadTestsFromModule(self.module) for case in suite]
+        expected = [f"tests.test_bytes_fill.{type(case).__name__}.{case._testMethodName}" for case in loaded
+                    if type(case) not in (PinnedLineageTests, LineageGroupTests)]
+        with mock.patch.object(self.module, "run_lineage_suite") as launch:
+            result = loader.loadTestsFromTestCase(PinnedLineageTests).run(unittest.TestResult())
+        self.assertTrue(result.wasSuccessful(), result.failures + result.errors)
+        groups = lineage_groups()
+        self.assertCountEqual([name for call in launch.call_args_list for name in groups[call.args[0]]], expected)
+
+    def test_new_class_joins_the_shared_group(self):
+        new = type("NewTests", (unittest.TestCase,), {"test_new": lambda self: None})
+        with mock.patch.object(self.module, "NewTests", new, create=True):
+            self.assertIn("tests.test_bytes_fill.NewTests.test_new", lineage_groups()[SHARED_GROUP])
+
+    def test_bad_partition_stops_every_group_before_launch(self):
+        def noop(case):
+            pass
+
+        repeated = type("RepeatedGoldens", (GoldenCampaignTests,), {})
+        groups = lineage_groups()
+        for name, change in {
+            "golden without wrapper": mock.patch.object(GoldenCampaignTests, "test_new_world", noop, create=True),
+            "wrapper without golden": mock.patch.object(PinnedLineageTests, "test_old_world", noop, create=True),
+            "repeated class": mock.patch.object(self.module, "Alias", DirectionalTests, create=True),
+            "repeated goldens": mock.patch.object(self.module, "RepeatedGoldens", repeated, create=True),
+            "empty shared group": mock.patch.object(self.module, "inner_classes", lambda: [GoldenCampaignTests]),
+        }.items():
+            with change, mock.patch.object(subprocess, "run") as launch:
+                for group in groups:
+                    with self.subTest(name=name, group=group), self.assertRaisesRegex(AssertionError, "one wrapper"):
+                        run_lineage_suite(group)
+                launch.assert_not_called()
+
+    def test_no_definition_is_shadowed(self):
+        # The loader cannot see a test whose name a later definition reuses.
+        tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+        for scope in (tree, *(node for node in tree.body if isinstance(node, ast.ClassDef))):
+            names = [node.name for node in scope.body if isinstance(node, (ast.ClassDef, ast.FunctionDef))]
+            self.assertCountEqual(names, set(names))
+
+    def test_only_passing_tests_are_reported(self):
+        class Probe(unittest.TestCase):
+            def test_pass(self):
+                pass
+
+            def test_skip(self):
+                self.skipTest("synthetic")
+
+            def test_subtest_failure(self):
+                with self.subTest():
+                    self.fail("synthetic")
+
+        suite = unittest.TestLoader().loadTestsFromTestCase(Probe)
+        result = unittest.TextTestRunner(StringIO(), resultclass=PassedResult).run(suite)
+        self.assertEqual(result.passed, [Probe("test_pass").id()])
+
+    def test_launcher_requires_the_exact_report_and_stays_quiet(self):
+        names = lineage_groups()[SHARED_GROUP]
+        checkouts = []
+
+        def launch(reported, returncode=0):
+            def run(command, **kwargs):
+                if command[:3] == ["git", "worktree", "add"]:
+                    checkouts.append(Path(command[5]))
+                    (checkouts[-1] / "tests").mkdir(parents=True)
+                elif command[0] == sys.executable:
+                    if reported is not None:
+                        write(Path(command[-1]), reported)
+                    return subprocess.CompletedProcess(command, returncode, "", "Ran 1 test\n\nOK\n")
+                return subprocess.CompletedProcess(command, 0)
+
+            with mock.patch.object(subprocess, "run", run), redirect_stderr(StringIO()) as stderr:
+                run_lineage_suite(SHARED_GROUP)
+            self.assertEqual(stderr.getvalue(), "")
+
+        launch(names)
+        for reported, returncode in ((names[1:], 0), (names + names[:1], 0), ([], 0), (None, 0), (names, 1)):
+            with self.subTest(reported=reported, returncode=returncode), \
+                    self.assertRaisesRegex(AssertionError, r"(?m)^    OK$"):
+                launch(reported, returncode)
+        self.assertEqual(len({checkout.name for checkout in checkouts}), 6)
 
 
 PAPER1_INDEX = "6ee4cbd2f:docs/paper/paper1/fill_index.md"
