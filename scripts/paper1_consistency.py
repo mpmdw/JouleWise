@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
+from functools import cache, partial
 import json
 from pathlib import Path
 import re
@@ -422,11 +423,15 @@ def ruling_ids(line):
             yield match[0], group.start(1) + match.start() + 1
 
 
-def citation_findings(documents, ruling_text, is_commit, defining_commit=lambda _: None):
+def citation_findings(documents, ruling_text, is_commit, defining_commit=lambda _: None, prefetch=lambda _: None):
+    """Check ruling and commit citations; prefetch receives every name is_commit will be asked about, once each."""
     rulings = {m[1].lower() for m in RULING_HEADING.finditer(ruling_text)}
     ruling_lines = len(ruling_text.splitlines())
-    for name, text in documents.items():
-        for i, line in enumerate(FENCE.sub(lambda m: blank(m[0]), text).splitlines(), 1):
+    sources = {name: [(line, list(commits(line))) for line in FENCE.sub(lambda m: blank(m[0]), text).splitlines()]
+               for name, text in documents.items()}
+    prefetch(dict.fromkeys(sha.lower() for lines in sources.values() for _, cited in lines for sha, _, _ in cited))
+    for name, lines in sources.items():
+        for i, (line, cited) in enumerate(lines, 1):
             for ident, column in ruling_ids(line):
                 if ident.lower() in rulings:
                     continue
@@ -442,7 +447,7 @@ def citation_findings(documents, ruling_text, is_commit, defining_commit=lambda 
                     if not 1 <= lo <= hi <= ruling_lines:
                         yield Finding("error", "ruling-line", name, i, match.start() + 1,
                                       f"Ruling line span {lo}–{hi} is outside the pinned text")
-            for sha, start, _ in commits(line):
+            for sha, start, _ in cited:
                 if not is_commit(sha.lower()):
                     yield Finding("error", "commit-sha", name, i, start + 1,
                                   f"{sha} does not uniquely resolve to a repository commit")
@@ -765,8 +770,8 @@ def agrees(value, printed, places):
 
 
 def table_s10_findings(name, text):
-    lines = visible(text).splitlines()
-    s10 = caption_tables(lines, "S10")
+    find_table = cache(partial(caption_tables, visible(text).splitlines()))
+    s10 = find_table("S10")
     if s10 is None:
         return
     rows, caption = s10
@@ -775,7 +780,7 @@ def table_s10_findings(name, text):
         return Finding("error", "table-s10", name, caption + 1, 1, message)
 
     def by_cell(ident, *columns):
-        table = caption_tables(lines, ident)
+        table = find_table(ident)
         if table is None:
             raise LookupError(f"Table {ident} is missing")
         found = {(row.get("Model"), row.get("Phase")): row for _, row in table[0]}
@@ -788,7 +793,7 @@ def table_s10_findings(name, text):
         return values
 
     def table6(sub, quantity, column):
-        table = caption_tables(lines, "6")
+        table = find_table("6")
         if table is None:
             raise LookupError("Table 6 is missing")
         for label, row in table[0]:
@@ -826,7 +831,7 @@ def table_s10_findings(name, text):
                                                   for model, phase in S10_CELLS)]
 
     def contrast_over_gate():
-        table = caption_tables(lines, "5")
+        table = find_table("5")
         if table is None:
             raise LookupError("Table 5 is missing")
         contrasts = {row.get("Contrast (8B − 1.7B)"): number(row["d̄ (J)"]) for _, row in table[0]}
@@ -935,8 +940,8 @@ def n1_form_findings(name, text):
                       f"N1 sentences: {cell!r} against {section9!r}")
 
 
-def git(root, *args, binary=False):
-    return subprocess.run(["git", "--no-replace-objects", *args], cwd=root, text=not binary,
+def git(root, *args, binary=False, stdin=None):
+    return subprocess.run(["git", "--no-replace-objects", *args], cwd=root, text=not binary, input=stdin,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False)
 
 
@@ -952,6 +957,18 @@ def read_blob(root, revision, path, *, binary=False):
     if result.returncode:
         raise ValueError(f"Cannot read {path} at {revision}")
     return result.stdout
+
+
+def commit_lookups(root, names):
+    """Say which hex names are commits with one Git process, or return {} if it does not answer for every name."""
+    if not names:
+        return {}
+    result = git(root, "cat-file", "--batch-check=%(objecttype)", stdin="".join(f"{name}\n" for name in names))
+    # A missing or ambiguous name gets the line "<name> missing" or "<name> ambiguous" and does not stop the batch.
+    answers = result.stdout.splitlines()
+    if result.returncode or len(answers) != len(names):
+        return {}
+    return {name: answer == "commit" for name, answer in zip(names, answers)}
 
 
 def worktree_input(root, path):
@@ -1053,18 +1070,19 @@ def collect(root, revision, redact_numbers, pin, ruling_text, pr_numbers=()):
     else:
         generated, _ = build_fill_index.render_index(documents, read(build_fill_index.REGISTRY))
 
-    cache = {}
+    known = {}
 
     def is_commit(sha):
-        if sha not in cache:
-            cache[sha] = git(root, "cat-file", "-t", sha).stdout.strip() == "commit"
-        return cache[sha]
+        if sha not in known:
+            known[sha] = git(root, "cat-file", "-t", sha).stdout.strip() == "commit"
+        return known[sha]
 
     return [
         *findings,
         *index_findings(documents, checked, generated),
         *citation_findings({**manuscript, INDEX: checked}, ruling_text.decode("utf-8"), is_commit,
-                           later_ruling_lookup(root, pin, ruling_text)),
+                           later_ruling_lookup(root, pin, ruling_text),
+                           prefetch=lambda names: known.update(commit_lookups(root, names))),
         *prose_findings(manuscript, redact_numbers, upcoming_tables(root, pr_numbers)),
         *(table_s10_findings(MANUSCRIPT, documents[MANUSCRIPT]) if MANUSCRIPT in documents else ()),
         *(n1_form_findings(MANUSCRIPT, documents[MANUSCRIPT]) if MANUSCRIPT in documents else ()),
