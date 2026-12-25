@@ -17,7 +17,11 @@ jobs:
   # so this job still runs the quick tier. The modules that read the live
   # state files (test_gen_state, test_gen_current, test_docs_freshness) are
   # in that tier (tests/test_ci_docs_only.py checks), and fences always runs.
-  quick:
+  quick-parts:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     needs: changes
     runs-on: ubuntu-26.04-arm
     steps:
@@ -39,13 +43,24 @@ jobs:
           test -x /bin/zsh
       - name: Quick test tier
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
-        run: python3 scripts/quick_suite.py --tier quick --workers 4
+        run: python3 scripts/quick_suite.py --tier quick --workers 4 --part ${{ matrix.part }} ${{ strategy.job-total }}
       # Declared extra tests of a class A range (EXTRA_TESTS in scripts/ci_state_only.sh).
       - name: Class A extra tests
-        if: needs.changes.outputs.extra != ''
+        if: matrix.part == 1 && needs.changes.outputs.extra != ''
         env:
           EXTRA_TESTS: ${{ needs.changes.outputs.extra }}
         run: python3 -m unittest $EXTRA_TESTS
+
+  # Keep the protected check name and fail closed on any missing result.
+  quick:
+    needs: [changes, quick-parts]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every quick part
+        run: |
+          test "${{ needs.changes.result }}" = success
+          test "${{ needs.quick-parts.result }}" = success
 
   # Select interpreters and skip the shards only for proven class A ranges.
   changes:

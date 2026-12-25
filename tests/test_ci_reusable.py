@@ -41,6 +41,25 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
         for job in JOB_IDS:  # no job renamed: the check name is the job id
             self.assertNotRegex(job_text(job).split("\n    runs-on")[0], r"\n    name:")
 
+    def test_quick_aggregates_all_parts_even_after_failure(self):
+        for name in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            parts = text.split("\n  quick-parts:\n", 1)[1].split("\n  quick:\n", 1)[0]
+            self.assertIn("fail-fast: false", parts)
+            self.assertIn("part: [1, 2, 3]", parts)
+            self.assertIn("--part ${{ matrix.part }} ${{ strategy.job-total }}", parts)
+            gate = text.split("\n  quick:\n", 1)[1].split("\n  # Select interpreters", 1)[0]
+            self.assertIn("needs: [changes, quick-parts]", gate)
+            self.assertIn("if: always()", gate)
+            command = textwrap.dedent(gate.split("run: |\n", 1)[1])
+            for changes in ("success", "failure", "skipped", "cancelled"):
+                for result in ("success", "failure", "skipped", "cancelled"):
+                    script = command.replace("${{ needs.changes.result }}", changes)
+                    script = script.replace("${{ needs.quick-parts.result }}", result)
+                    status = subprocess.run(["bash", "-e", "-c", script]).returncode
+                    self.assertEqual(status == 0, changes == result == "success",
+                                     (name, changes, result))
+
     def test_every_shard_reads_the_one_merged_map(self):
         self.assertIn("main_sha: ${{ steps.main.outputs.main_sha }}", job_text("changes"))
         for job in ("test", "calibration-writer-crash-matrix-exclusive"):
@@ -53,7 +72,7 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
             self.assertNotIn('Path("scripts/test_timings.json").read_text', text, job)
 
     def test_lane_missing_pieces_are_named_not_crashed_on(self):
-        for job in ("quick", "fences", "test", "calibration-writer-crash-matrix-exclusive"):
+        for job in ("quick-parts", "fences", "test", "calibration-writer-crash-matrix-exclusive"):
             self.assertIn("Merge origin/main into this branch", job_text(job), job)
         for job, module in (("calibration-exits-exclusive", "test_calibration_exits"),
                             ("calibration-writer-crash-matrix-exclusive", "test_calibration_writer_crash_matrix")):

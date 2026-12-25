@@ -268,6 +268,7 @@ class StateOnlyWorkflowTests(unittest.TestCase):
         self.assertIn("if extra=$(classify ci_state_only.sh); then", text)
         self.assertIn("state: ${{ steps.paths.outputs.state || 'false' }}", text)
         self.assertIn("extra: ${{ steps.paths.outputs.extra || '' }}", text)
+        self.assertIn("if: matrix.part == 1 && needs.changes.outputs.extra != ''", text)
         self.assertIn("run: python3 -m unittest $EXTRA_TESTS", text)
         self.assertIn("if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'\n"
                       "        run: python3 scripts/quick_suite.py --tier quick --workers 4", text)
