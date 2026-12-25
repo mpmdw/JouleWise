@@ -1,5 +1,5 @@
 """The reusable CI definition (RL-144 step 1c): job names stay the ones branch protection requires
-(under the caller's `ci /` prefix), every shard reads ONE merged timing map, a PR's own CI edit has
+(prefixed for reusable calls), every shard reads ONE merged timing map, a PR's own CI edit has
 a self-test path, and the timing-map merge keeps the branch split block verbatim while main supplies weights."""
 import json
 import os
@@ -11,6 +11,8 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+
+from tests.git_fixture import clone_git_fixture, init_git_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 REUSABLE = (ROOT / ".github" / "workflows" / "ci-reusable.yml").read_text(encoding="utf-8")
@@ -188,6 +190,25 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
                     '        run: python -m tests.calibration_exit_parts "$PART"'))
                 self.assertNotIn("tests.test_calibration_exits", workflow)
 
+    def test_quick_preflight_identifies_an_older_branch(self):
+        step = job_text("quick-parts").split("      - name: Preflight ", 1)[1].split("\n      - name:", 1)[0]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "scripts"
+            scripts.mkdir()
+            (scripts / "shard_tests.py").touch()
+            for contents, expected in ((None, "is missing"), ("", "lacks --part"), ("--part", "")):
+                with self.subTest(contents=contents):
+                    if contents is not None:
+                        (scripts / "quick_suite.py").write_text(contents, encoding="utf-8")
+                    done = subprocess.run(["bash", "-eo", "pipefail", "-c", script], cwd=tmp,
+                                          text=True, capture_output=True)
+                    self.assertEqual(done.returncode, int(bool(expected)), done)
+                    if expected:
+                        self.assertIn(f"::error::scripts/quick_suite.py {expected}", done.stdout)
+                    else:
+                        self.assertEqual(done.stdout, "")
+
     def test_the_selftest_calls_the_prs_own_copy(self):
         self.assertIn("uses: ./.github/workflows/ci-reusable.yml", SELFTEST)
         self.assertNotIn("@main", SELFTEST)
@@ -312,13 +333,13 @@ class RequiredBarrierTests(unittest.TestCase):
     PREREQUISITES = ("changes", "test", "calibration-exits-module", "calibration-writer-crash-matrix-exclusive")
     OUTPUTS = {"code": "true", "state": "false", "pythons": '["3.13"]', "main_sha": "a" * 40}
 
-    def assert_barrier(self, name, passes, results=None, outputs=None):
+    def assert_barrier(self, name, passes, results=None, outputs=None, *, event='pull_request', target='main'):
         results = {**dict.fromkeys(self.PREREQUISITES, "success"), **(results or {})}
         outputs = {**self.OUTPUTS, **(outputs or {})}
         job = job_text(BARRIER, self.WORKFLOWS[name])
         declared = re.search(r"\n    needs: \[(.*)\]\n", job).group(1).split(", ")
         block, script = job.split("\n        env:\n", 1)[1].split("\n        run: |\n", 1)
-        env = {"PATH": os.environ["PATH"]}
+        env = {"PATH": os.environ["PATH"], "GITHUB_EVENT_NAME": event, "GITHUB_BASE_REF": target}
         for line in block.splitlines():
             match = re.fullmatch(r" +(\w+): \$\{\{ needs\.([\w-]+)\.(?:result|outputs\.(\w+)) \}\}", line)
             self.assertIsNotNone(match, line)
@@ -346,7 +367,14 @@ class RequiredBarrierTests(unittest.TestCase):
             self.assert_barrier(name, True, outputs={"code": "false", "state": "true"})
             self.assert_barrier(name, True, outputs={"pythons": '["3.13","3.14"]'})
         self.assert_barrier("ci.yml", False, outputs={"code": "false"})
-        self.assert_barrier("ci-reusable.yml", True, outputs={"code": "false"})
+        for event, target, ok in (("pull_request", "other", False), ("pull_request", "", False),
+                                  ("push", "", True), ("workflow_dispatch", "", False)):
+            self.assert_barrier("ci.yml", ok, outputs={"code": "false", "state": "true"},
+                                event=event, target=target)
+            self.assert_barrier("ci.yml", True, event=event, target=target)
+        for event, target, ok in (("push", "", False), ("push", "other", False), ("pull_request", "", False),
+                                  ("pull_request", "main", False), ("pull_request", "other", True)):
+            self.assert_barrier("ci-reusable.yml", ok, outputs={"code": "false"}, event=event, target=target)
 
     def test_every_prerequisite_must_succeed_in_code_and_class_a_ranges(self):
         for name in self.WORKFLOWS:
@@ -364,6 +392,124 @@ class RequiredBarrierTests(unittest.TestCase):
                 self.assert_barrier(name, False, outputs=outputs)
         for value in ("", "main", "a" * 39):
             self.assert_barrier("ci-reusable.yml", False, outputs={"main_sha": value})
+
+
+class MainCommitTests(unittest.TestCase):
+    """Runs the shell that resolves main's commit and reads its map, using only local repositories."""
+
+    # Like the real command, the fake `timeout` runs the git executable, not the shell function.
+    # The git function refuses any network command that has no deadline.
+    STUBS = r"""
+    git() {
+      case "$1" in fetch|ls-remote) echo "no deadline: git $1" >&2; return 99 ;; esac
+      command git "$@"
+    }
+    timeout() {
+      [[ "$1 $2" == "-k 5" && "$3" =~ ^(30|60)$ && "$GIT_TERMINAL_PROMPT" == 0 ]] || return 98
+      shift 3
+      echo "deadline $*" >&2
+      case "$CASE" in stalled) return 124 ;; empty) return 0 ;; esac
+      command "$@" || return
+      [[ "$CASE" != "fails after output" ]]
+    }
+    """
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.origin, self.lane = self.tmp / "origin", self.tmp / "lane"
+        self.origin.mkdir()
+        init_git_fixture(self.origin, "-q", "-b", "main")
+        self.old = self.commit("old")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.origin,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, text):
+        path = self.origin / "scripts" / "test_timings.json"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", text)
+        return self.git("rev-parse", "HEAD")
+
+    def run_shell(self, script, cwd, case="", **env):
+        # The step itself must turn prompts off; an inherited setting must not satisfy the fake `timeout`.
+        env = {**os.environ, "GIT_ALLOW_PROTOCOL": "file", "GIT_TERMINAL_PROMPT": "1",
+               "RUNNER_TEMP": str(self.tmp), "CASE": case, **env}
+        return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c",
+                               textwrap.dedent(self.STUBS) + textwrap.dedent(script)],
+                              cwd=cwd, env=env, capture_output=True, text=True, timeout=30)
+
+    def test_jobs_read_the_pinned_commit_and_fetch_only_when_it_is_missing(self):
+        scripts = [job_text(job).split("Fetch main's timing map", 1)[1].split("        run: |\n", 1)[1]
+                   .split("          python3 - <<'PY'\n", 1)[0]
+                   for job in ("test", "calibration-writer-crash-matrix-exclusive")]
+        self.assertEqual(*scripts)
+        clone_git_fixture(self.origin, self.lane, "-q")
+        self.git("config", "uploadpack.allowAnySHA1InWant", "true")  # as GitHub serves any commit
+        pinned = self.commit("pinned")
+        self.commit("newer")  # main moved on after the pin
+        folder = self.origin / "scripts" / "test_timings.json"
+        folder.unlink()
+        folder.mkdir()
+        (folder / "entry").write_text("x")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "folder")
+        no_map = self.git("rev-parse", "HEAD")
+        tree = self.git("rev-parse", f"{self.old}^{{tree}}")
+        output = self.tmp / "main_test_timings.json"
+        # why, main_sha, fake timeout, origin reachable, fetches, map read (None: the step must fail).
+        # The two fetches that deliver a commit are last, oldest first, because the clone is shared.
+        for why, sha, case, reachable, fetches, expected in (
+            ("already in the checkout", self.old, "", False, 0, "old"),
+            ("no output", "", "", True, 0, None),
+            ("branch name", "main", "", True, 0, None),
+            ("short sha", self.old[:39], "", True, 0, None),
+            ("not a commit", tree, "", True, 1, None),
+            ("deadline reached", pinned, "stalled", True, 1, None),
+            ("fetch succeeds without the commit", pinned, "empty", True, 1, None),
+            ("origin unreachable", pinned, "", False, 1, None),
+            ("fetched", pinned, "", True, 1, "pinned"),
+            ("map is not a file", no_map, "", True, 1, None),
+        ):
+            with self.subTest(why=why):
+                output.unlink(missing_ok=True)
+                url = self.origin if reachable else self.tmp / "gone"
+                self.git("-C", str(self.lane), "config", "remote.origin.url", str(url))
+                done = self.run_shell(scripts[0], self.lane, case, MAIN_SHA=sha)
+                self.assertEqual((done.returncode == 0, "::error::" in done.stdout),
+                                 (expected is not None, expected is None), done.stderr)
+                # No --depth: it would make the full-history checkout shallow.
+                self.assertEqual([line for line in done.stderr.splitlines() if line.startswith("deadline ")],
+                                 [f"deadline git fetch -q --no-tags --no-recurse-submodules origin {sha}"] * fetches,
+                                 done.stderr)
+                # A failed read leaves an empty file behind the redirection.
+                self.assertEqual((output.read_text() or None) if output.exists() else None, expected)
+
+    def test_main_is_resolved_under_a_deadline_or_the_step_fails(self):
+        step = job_text("changes").split("        id: main\n", 1)[1]
+        script = step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0]
+        # A branch named refs/heads/main also matches the ls-remote pattern. It must never become the pin.
+        tip = self.commit("tip")
+        self.git("update-ref", "refs/heads/refs/heads/main", self.old)
+        for case, expected in (("", f"main_sha={tip}\n"), ("stalled", ""), ("empty", ""),
+                               ("fails after output", ""), ("main is missing", "")):
+            with self.subTest(case=case):
+                if case == "main is missing":
+                    self.git("update-ref", "-d", "refs/heads/main")
+                output = self.tmp / "github_output"
+                output.write_text("")
+                # Git rewrites the GitHub URL to the local origin.
+                done = self.run_shell(script, self.tmp, case, GITHUB_OUTPUT=str(output), GITHUB_REPOSITORY="o/r",
+                                      GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.{self.origin}.insteadOf",
+                                      GIT_CONFIG_VALUE_0="https://github.com/o/r")
+                self.assertEqual((done.returncode == 0, "::error::" in done.stdout),
+                                 (bool(expected), not expected), done.stderr)
+                self.assertIn("deadline git ls-remote https://github.com/o/r refs/heads/main\n", done.stderr)
+                self.assertEqual(output.read_text(), expected)
 
 
 class TimingMergeTests(unittest.TestCase):
@@ -419,6 +565,87 @@ class TimingMergeTests(unittest.TestCase):
         main = {"seconds_by_module": {"a": 2.0}, "exclusive_modules": [], "split_modules": {}}
         merged, _ = self.run_merge(None, main)
         self.assertEqual(merged["seconds_by_module"], {"a": 2.0})
+
+
+class ExclusiveModuleGuardTests(unittest.TestCase):
+    """Runs each workflow's unit-test step against a fake runner: no map entry may drop a module without a job."""
+
+    EXITS, CRASH = OWNED = ("tests.test_calibration_exits", "tests.test_calibration_writer_crash_matrix")
+    ORDINARY = ("tests.test_a", "tests.test_new")
+    RUNNER = textwrap.dedent("""\
+        import json, os
+        def discover_test_modules(): return tuple(json.loads(os.environ["DISCOVERED"]))
+        def load_timing_map(path=None, scheduling=False): return {}
+        def load_split_declarations(path=None): return {}
+        def conservative_unknown_weight(path=None): return 1.0
+        def expand_units(modules, timings, splits, unknown_weight): return modules, dict.fromkeys(modules, 1.0)
+        def split_worker_batches(splits, units): return ()
+        def plan_worker_lanes(units, weights, count, workers, unknown_weight, batches): return ((units,),)
+        def partition_totals(partitions, weights, unknown_weight): return [1.0]
+        def _owning_module(unit, discovered): return unit
+        def run_units_in_workers(assigned, *args, **kwargs): print("ASSIGNED", *assigned); return 0
+        """)
+
+    def run_step(self, workflow, declared, discovered):
+        step = job_text("test", workflow).split("- name: Unit tests", 1)[1]
+        script = textwrap.dedent(step.split("python - <<'PY'\n", 1)[1].split("\n          PY\n")[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "scripts"
+            scripts.mkdir()
+            (scripts / "shard_tests.py").write_text(self.RUNNER)
+            timings = scripts / "test_timings.json"
+            timings.write_text(json.dumps({"exclusive_modules": dict.fromkeys(declared, {})}))
+            env = {**os.environ, "DISCOVERED": json.dumps(discovered), "JW_TIMINGS_FILE": str(timings),
+                   "SHARD_COUNT": "1", "SHARD_WORKERS": "1", "SHARD_INDEX": "1"}
+            # -O strips asserts, so a refusal here does not depend on one.
+            done = subprocess.run([sys.executable, "-O", "-c", script], cwd=tmp, env=env,
+                                  capture_output=True, text=True, timeout=30)
+        return done, [line.split()[1:] for line in done.stdout.splitlines() if line.startswith("ASSIGNED")]
+
+    def test_the_checked_in_map_names_exactly_the_modules_with_a_job(self):
+        timings = json.loads((ROOT / "scripts" / "test_timings.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(timings["exclusive_modules"]), set(self.OWNED))
+        for workflow in (CI, REUSABLE):  # the exits job is checked by test_both_workflows_run_both_calibration_exit_parts
+            self.assertIn(f'module = "{self.CRASH}"\n',
+                          job_text("calibration-writer-crash-matrix-exclusive", workflow))
+
+    def test_primary_refuses_any_mismatch_or_missing_module(self):
+        everything = (*self.ORDINARY, *self.OWNED)
+        done, assigned = self.run_step(CI, self.OWNED, everything)
+        self.assertEqual((done.returncode, assigned), (0, [list(self.ORDINARY)]), done.stderr)
+        for case, declared, discovered, named in (
+            ("extra key", (*self.OWNED, "tests.test_new"), everything, "tests.test_new"),
+            ("extra key, undiscovered", (*self.OWNED, "tests.test_gone"), everything, "tests.test_gone"),
+            ("key missing", (self.CRASH,), everything, self.EXITS),
+            ("no keys", (), everything, self.EXITS),
+            ("exits undiscovered", self.OWNED, (*self.ORDINARY, self.CRASH), f"not discovered: ['{self.EXITS}']"),
+            ("crash undiscovered", self.OWNED, (*self.ORDINARY, self.EXITS), f"not discovered: ['{self.CRASH}']"),
+        ):
+            with self.subTest(case=case):
+                done, assigned = self.run_step(CI, declared, discovered)
+                self.assertEqual((done.returncode, assigned), (1, []), done.stderr)
+                self.assertTrue(done.stderr.startswith("::error::exclusive_modules "), done.stderr)
+                self.assertIn(named, done.stderr)
+
+    def test_reusable_withholds_only_modules_with_a_job_and_reports_skew(self):
+        everything = (*self.ORDINARY, *self.OWNED)
+        for case, declared, discovered, skew in (
+            ("valid", self.OWNED, everything, None),
+            ("newer map adds a key", (*self.OWNED, "tests.test_new"), everything, ["tests.test_new"]),
+            ("map lacks a key", (self.CRASH,), everything, [self.EXITS]),
+            ("map has no keys", (), everything, list(self.OWNED)),
+            # The exclusive jobs' own presence steps decide whether a missing module is allowed.
+            ("old branch lacks one", self.OWNED, (*self.ORDINARY, self.CRASH), None),
+            ("old branch lacks both", self.OWNED, self.ORDINARY, None),
+            ("old branch, newer map", (*self.OWNED, "tests.test_new"), self.ORDINARY, ["tests.test_new"]),
+        ):
+            with self.subTest(case=case):
+                done, assigned = self.run_step(REUSABLE, declared, discovered)
+                self.assertEqual((done.returncode, assigned), (0, [list(self.ORDINARY)]), done.stderr)
+                notices = [line for line in done.stdout.splitlines() if line.startswith("::notice::")]
+                self.assertEqual(len(notices), 0 if skew is None else 1)
+                if skew is not None:
+                    self.assertIn(f"exclusive modules {skew};", notices[0])
 
 
 if __name__ == "__main__":

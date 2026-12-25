@@ -4,6 +4,7 @@ former docs-only classifier (scripts/ci_docs_only.sh, no tests at all) is retire
 import os
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from tests.git_fixture import clone_git_fixture, init_git_fixture
 
 STATE_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ci_state_only.sh"
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
+REUSABLE = WORKFLOW.with_name("ci-reusable.yml")
 
 
 class StateOnlyClassifierTests(unittest.TestCase):
@@ -136,6 +138,89 @@ class StateOnlyClassifierTests(unittest.TestCase):
                                            env=self.env, input=script + "\n", capture_output=True, text=True)
                     self.assertEqual((piped.returncode, piped.stdout.split()), expected, piped.stderr)
 
+    def test_push_step_fetches_a_missing_base_or_runs_everything(self):
+        # Runs each workflow's own script in a depth-2 clone, as on a push to main. The origin is a local path.
+        self.git("config", "uploadpack.allowAnySHA1InWant", "true")  # as GitHub serves any commit
+        self.write({"scripts/ci_state_only.sh": STATE_SCRIPT.read_text(encoding="utf-8")})
+        shas = [self.commit()]
+        for files in ({"joulewise/core.py": "x = 2\n"}, {"RUN_STATE.md": "1\n"}, {"RUN_STATE.md": "2\n"},
+                      {"RUN_STATE.md": "3\n"}):
+            self.write(files)
+            shas.append(self.commit())
+        before_code, base, _, parent, _ = shas
+        self.git("checkout", "-qb", "push-state")
+        # Two commits put the base outside the depth-2 clone. Only the older paper commit needs the census,
+        # so its extra test appears only when the whole range is classified.
+        for branch, commits in (("push-notes", ({"docs/notes.md": "1\n"}, {"docs/notes.md": "2\n"})),
+                                ("push-paper", ({"docs/paper/new.md": "1\n"}, {"docs/notes.md": "3\n"}))):
+            self.git("checkout", "-qb", branch, base)
+            for files in commits:
+                self.write(files)
+                self.commit()
+        origin, gone = str(self.repo), str(self.repo / "gone")
+        full, fast = ("true", "false", ""), ("false", "true", "")
+        census = ("false", "true", self.CENSUS)
+        # branch, before, forced, checkout outcome, origin, logged base, (code, state, extra)
+        cases = {
+            "several state commits": ("push-state", base, "false", "success", origin, "fetched", fast),
+            "one state commit needs no fetch": ("push-state", parent, "false", "success", gone, "local", fast),
+            "code earlier in the push": ("push-state", before_code, "false", "success", origin, "fetched", full),
+            "fetch error": ("push-state", base, "false", "success", gone, "fetch-failed", full),
+            "fetch timed out": ("push-state", base, "false", "success", origin, "fetch-failed", full),
+            "no commit after fetch": ("push-state", base, "false", "success", origin, "fetch-failed", full),
+            "unknown commit": ("push-state", "0123456789" * 4, "false", "success", origin, "fetch-failed", full),
+            "forced push": ("push-state", base, "true", "success", origin, "unusable", full),
+            "forced flag missing": ("push-state", base, "", "success", origin, "unusable", full),
+            "failed checkout": ("push-state", parent, "false", "failure", origin, "unusable", full),
+            "new branch": ("push-state", "0" * 40, "false", "success", origin, "unusable", full),
+            "malformed base": ("push-state", "HEAD~1", "false", "success", origin, "unusable", full),
+            "several notes commits": ("push-notes", base, "false", "success", origin, "fetched", fast),
+            "notes after code": ("push-notes", before_code, "false", "success", origin, "fetched", full),
+            "paper text earlier in the push": ("push-paper", base, "false", "success", origin, "fetched", census),
+            "paper text after code": ("push-paper", before_code, "false", "success", origin, "fetched", full),
+            "paper text, fetch error": ("push-paper", base, "false", "success", gone, "fetch-failed", full),
+            "paper text, forced push": ("push-paper", base, "true", "success", origin, "unusable", full),
+            "paper text, base missing": ("push-paper", "", "false", "success", origin, "unusable", full),
+        }
+        for workflow in (WORKFLOW, WORKFLOW.with_name("ci-reusable.yml")):
+            step = workflow.read_text(encoding="utf-8").split("        id: paths\n", 1)[1]
+            self.assertIn("PUSH_FORCED: ${{ github.event.forced }}\n", step)
+            script = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n\n", 1)[0])
+            # Run the actual local Git fetch behind a stand-in for the hosted Linux deadline.
+            # Simulate timeout and an apparently successful fetch that delivered no commit.
+            deadline = """
+                timeout() {
+                    [[ "$1 $2 $3 $4 $5" == "-k 5 30 git fetch" && "$GIT_TERMINAL_PROMPT" == 0 ]] || exit 2
+                    shift 3
+                    case "$FETCH_RESULT" in
+                        "fetch timed out") return 124 ;;
+                        "no commit after fetch") return 0 ;;
+                    esac
+                    "$@"
+                }
+            """
+            script = textwrap.dedent(deadline) + script
+            for why, (branch, before, forced, outcome, url, found, (code, state, extra)) in cases.items():
+                expected = [f"code={code}", f"state={state}", f"extra={extra}"]
+                with self.subTest(workflow=workflow.name, why=why), tempfile.TemporaryDirectory() as checkout:
+                    self.git("checkout", "-q", branch)
+                    after = self.git("rev-parse", "HEAD")
+                    clone_git_fixture(self.repo, Path(checkout), "--no-local", "--depth=2")
+                    self.assertEqual(self.git("-C", checkout, "rev-list", "HEAD").split(),
+                                     [after, self.git("rev-parse", "HEAD^")])
+                    self.git("-C", checkout, "config", "remote.origin.url", url)
+                    output = Path(checkout) / "github_output"
+                    env = {**self.env, "GITHUB_EVENT_NAME": "push", "GITHUB_EVENT_BEFORE": before,
+                           "GITHUB_SHA": after, "PUSH_FORCED": forced, "CHECKOUT_OUTCOME": outcome,
+                           "FETCH_RESULT": why,
+                           "GITHUB_OUTPUT": str(output)}
+                    result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+                                            cwd=checkout, env=env, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(output.read_text(encoding="utf-8").splitlines(), expected, result.stderr)
+                    logged = [line for line in result.stdout.splitlines() if line.startswith("JW-RANGE ")]
+                    self.assertEqual(logged, [" ".join([f"JW-RANGE base={found}", *expected])])
+
     def test_docs_only_classifier_is_retired(self):
         self.assertFalse((STATE_SCRIPT.parent / "ci_docs_only.sh").exists())
         self.assertNotIn("scripts/ci_docs_only", WORKFLOW.read_text(encoding="utf-8"))
@@ -219,6 +304,94 @@ class StateOnlyClassifierTests(unittest.TestCase):
         self.assertTrue((STATE_SCRIPT.parents[1] / "tests" / "test_d165_rationale_census.py").is_file())
         self.assertIn("'docs/paper/*|" + self.CENSUS + "'", STATE_SCRIPT.read_text(encoding="utf-8"))
 
+    def detect(self, workflow, before, after, stubs="", *, target="main"):
+        """What the workflow's own `Detect code changes` script writes to GITHUB_OUTPUT for a PR range."""
+        step = workflow.read_text(encoding="utf-8").split("      - name: Detect code changes\n", 1)[1]
+        script = stubs + textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n\n", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "output"
+            env = {**self.env, "GITHUB_OUTPUT": str(output), "GITHUB_EVENT_NAME": "pull_request",
+                   "CHECKOUT_OUTCOME": "success", "PR_BASE_SHA": before, "PR_HEAD_SHA": after,
+                   "GITHUB_BASE_REF": target}
+            done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+                                  cwd=self.repo, env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertNotIn("JW-RANGE ", done.stdout)
+            return output.read_text(encoding="utf-8")
+
+    def test_both_workflows_output_the_validated_extra_tests(self):
+        def outputs(code, state, extra=""):
+            return f"code={code}\nstate={state}\nextra={extra}\n"
+        full = outputs("true", "false")
+        ranges = []
+        self.write({"scripts/ci_state_only.sh": STATE_SCRIPT.read_text(encoding="utf-8")})
+        before = self.commit()
+        for why, path, expected in (("paper text", "docs/paper/new.md", outputs("false", "true", self.CENSUS)),
+                                    ("other documentation", "docs/notes.md", outputs("false", "true")),
+                                    ("code", "joulewise/core.py", full)):
+            self.write({path: "y = 1\n"})
+            after = self.commit()
+            ranges.append((why, before, after, expected))
+            before = after
+        for why, stub, expected in (
+                ("two modules", "printf 'tests.a\\ntests.b.c_2\\n'", outputs("false", "true", "tests.a tests.b.c_2")),
+                ("a line that is not a module", "printf 'tests.a\\ntests.b; id\\n'", full),
+                ("output before a refusal", "echo tests.a; exit 1", full)):
+            self.write({"scripts/ci_state_only.sh": stub + "\n"})
+            commit = self.commit()
+            ranges.append((why, commit, commit, expected))
+        for workflow in (WORKFLOW, REUSABLE):
+            for why, before, after, expected in ranges:
+                with self.subTest(workflow=workflow.name, why=why):
+                    self.assertEqual(self.detect(workflow, before, after), expected)
+
+    def test_pull_request_with_a_bad_endpoint_or_unreadable_classifier_runs_everything(self):
+        full = "code=true\nstate=false\nextra=\n"
+        # `git show` would print this directory as a listing whose last line is the command `true`.
+        self.write({"scripts/ci_state_only.sh/true": "x\n"})
+        folder = self.commit()
+        self.git("rm", "-rq", "scripts/ci_state_only.sh")
+        # This classifier accepts any range, so only the workflow's own checks can refuse one.
+        self.write({"scripts/ci_state_only.sh": "echo tests.a\n"})
+        good = self.commit()
+        self.write({"scripts/ci_state_only.sh": " \n"})
+        blank = self.commit()
+        # A read that delivers a runnable part of the classifier and then fails.
+        partial = """
+            git() {
+                if [[ "$1" == show || "$2" == blob ]]; then echo "touch ran; echo tests.a"; return 1; fi
+                command git "$@"
+            }
+        """
+        for workflow in (WORKFLOW, REUSABLE):
+            for why, before, after, stubs, expected in (
+                    ("valid", good, good, "", "code=false\nstate=true\nextra=tests.a\n"),
+                    ("base is a name", "HEAD", good, "", full),
+                    ("head is a name", good, "HEAD", "", full),
+                    ("short base", good[:39], good, "", full),
+                    ("short head", good, good[:39], "", full),
+                    ("no base", "", good, "", full),
+                    ("no head", good, "", "", full),
+                    ("unknown base", "0123456789" * 4, good, "", full),
+                    ("unknown head", good, "0123456789" * 4, "", full),
+                    ("blank classifier", blank, good, "", full),
+                    ("base without a classifier", self.base, good, "", full),
+                    ("classifier is a directory", folder, good, "", full),
+                    ("partial read", good, good, textwrap.dedent(partial), full)):
+                with self.subTest(workflow=workflow.name, why=why):
+                    self.assertEqual(self.detect(workflow, before, after, stubs), expected)
+        for target in ("", "older"):
+            self.assertEqual(self.detect(WORKFLOW, good, good, target=target), full)
+        self.assertFalse((self.repo / "ran").exists())
+
+    def test_reusable_keeps_the_docs_only_class_of_older_bases_without_extras(self):
+        self.write({"scripts/ci_docs_only.sh": "exit 0\n", "scripts/ci_state_only.sh": "echo tests.a\n"})
+        commit = self.commit()
+        self.assertEqual(self.detect(REUSABLE, commit, commit, target="older"), "code=false\nstate=false\nextra=\n")
+        for target in ("", "main"):
+            self.assertEqual(self.detect(REUSABLE, commit, commit, target=target),
+                             "code=false\nstate=true\nextra=tests.a\n")
+
     def test_registration_and_other_read_directories_run_everything(self):
         for path in ("docs/registrations/block6_freeze_by_commit_addendum.md", "docs/registrations/new.md",
                      "docs/contracts/c.md",
@@ -274,15 +447,20 @@ class StateOnlyWorkflowTests(unittest.TestCase):
                           "tests.test_run_state_items")
 
     def test_workflow_wires_the_classifier_into_the_quick_job(self):
-        text = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn('git show "$before:scripts/$1" | bash -s -- "$before" "$after"', text)
-        self.assertIn("if extra=$(classify ci_state_only.sh); then", text)
-        self.assertIn("state: ${{ steps.paths.outputs.state || 'false' }}", text)
-        self.assertIn("extra: ${{ steps.paths.outputs.extra || '' }}", text)
-        self.assertIn("if: matrix.part == 1 && needs.changes.outputs.extra != ''", text)
-        self.assertIn("run: python3 -m unittest $EXTRA_TESTS", text)
-        self.assertIn("if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'\n"
-                      "        run: python3 scripts/quick_suite.py --tier quick --workers 4", text)
+        for workflow in (WORKFLOW, REUSABLE):
+            with self.subTest(workflow=workflow.name):
+                text = workflow.read_text(encoding="utf-8")
+                self.assertIn("if extra=$(classify ci_state_only.sh); then", text)
+                self.assertIn("state: ${{ steps.paths.outputs.state || 'false' }}", text)
+                self.assertIn("extra: ${{ steps.paths.outputs.extra || '' }}", text)
+                quick = text.split("\n  quick-parts:\n", 1)[1].split("\n  quick:\n", 1)[0]
+                self.assertIn("\n      - name: Class A extra tests\n"
+                              "        if: matrix.part == 1 && needs.changes.outputs.extra != ''\n"
+                              "        env:\n"
+                              "          EXTRA_TESTS: ${{ needs.changes.outputs.extra }}\n"
+                              "        run: python3 -m unittest $EXTRA_TESTS\n", quick)
+                self.assertIn("if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'\n"
+                              "        run: python3 scripts/quick_suite.py --tier quick --workers 4", quick)
 
     def test_unsuccessful_checkout_runs_the_full_suite(self):
         for path in (WORKFLOW, WORKFLOW.with_name("ci-reusable.yml")):
@@ -296,8 +474,8 @@ class StateOnlyWorkflowTests(unittest.TestCase):
                             tempfile.TemporaryDirectory() as tmp:
                         output = Path(tmp) / "outputs"
                         env = {**os.environ, "GITHUB_EVENT_NAME": event, "CHECKOUT_OUTCOME": outcome,
-                               "PR_BASE_SHA": "1" * 40, "PR_HEAD_SHA": "2" * 40,
-                               "GITHUB_EVENT_BEFORE": "1" * 40, "GITHUB_SHA": "2" * 40,
+                               "PR_BASE_SHA": "1" * 40, "PR_HEAD_SHA": "2" * 40, "GITHUB_BASE_REF": "main",
+                               "GITHUB_EVENT_BEFORE": "1" * 40, "GITHUB_SHA": "2" * 40, "PUSH_FORCED": "false",
                                "GITHUB_OUTPUT": str(output)}
                         subprocess.run(["bash", "-eo", "pipefail", "-c", git + script],
                                        cwd=tmp, env=env, check=True)
