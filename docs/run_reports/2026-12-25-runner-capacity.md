@@ -12,7 +12,7 @@ Only Arm scheduling estimates increase. The timing map records the source runs a
 
 ## Hosted comparison
 
-The first three rows are consecutive full primary pushes to main. The first followed the exit change, the second the temporary-path change and the third the crash change. The next three are consecutive isolated trials of the 32-shard layout. Each trial used a new branch with a read-only workflow, a checkout of its specified source commit and the classification job enabled. A new branch has no usable previous commit, so it takes the full path. The first trial predates an ordinary test of the crash preflight. The last trial used the job definitions first merged in [#1129](https://github.com/mpmdw/JouleWise/pull/1129), where Quick waited for the build and the crash jobs did not. [Starting Quick first](#starting-quick-first) covers the current order. A later edit restores explanatory text in the timing map without changing any values used by the planner.
+The first three rows are consecutive full primary pushes to main. The first followed the exit change, the second the temporary-path change and the third the crash change. The next three are consecutive isolated trials of the 32-shard layout. Each trial used a new branch with a read-only workflow, a checkout of its specified source commit and the classification job enabled. A new branch has no usable previous commit, so it takes the full path. The first trial predates an ordinary test of the crash preflight. The last trial used the job definitions first merged in [#1129](https://github.com/mpmdw/JouleWise/pull/1129). In all three, Quick waited for the build and the crash jobs did not. [Starting Quick first](#starting-quick-first) covers the current order. A later edit restores explanatory text in the timing map without changing any values used by the planner.
 
 | Shards | Run | Jobs | Ordinary tests | Crash tests | Wall | Runner seconds |
 |---:|---|---:|---:|---:|---:|---:|
@@ -42,9 +42,11 @@ Three short-range trials each ran three schedules side by side in one workflow, 
 | [51848977774](https://github.com/mpmdw/JouleWise/actions/runs/51848977774) | 2m30s | 2m17s | 2m07s |
 | Median | 2m30s | 2m28s | 2m13s |
 
-Quick first finished ahead of both other schedules in every trial, by 10 to 32 seconds against #1129. Only part of that comes from the order. The wait for the build after classification was 9 to 21 seconds, and runner speed varied between arms.
+Quick first finished ahead of both other schedules in every trial, by 10 to 32 seconds against #1129. Only part of that comes from the order. The wait for the build after classification was 6 to 21 seconds, and runner speed varied between arms.
 
 A [full trial of the new order](https://github.com/mpmdw/JouleWise/actions/runs/51847698434) passed all 45 jobs in 4m34s with the same test names and skip reasons as main. The crash jobs finished at 3m05s, 78 seconds before the last ordinary job, so they did not set the finish time. The first [push of #1129 to main](https://github.com/mpmdw/JouleWise/actions/runs/51847003211) took 4m23s. One run of each cannot show a difference on the full route.
+
+A PR that changes the CI definition starts a second full workflow, which competes for the same slots. There the new order can be slower, because the crash jobs join the queue later. On [this change's own PR](https://github.com/mpmdw/JouleWise/actions/runs/51850288924) they waited 123 to 191 seconds for a runner and finished last, so the primary took 6m03s. The [same run for #1129](https://github.com/mpmdw/JouleWise/actions/runs/51844730587) took 4m18s. Both passed. Runner timing also differed, so one pair does not isolate the cause.
 
 ## Operational limits
 
