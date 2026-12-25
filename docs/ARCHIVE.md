@@ -7,7 +7,6 @@ These left `main` in the wide cleanup. Every file is at commit
 
 - Block 6 R12 rehearsal rig: `scripts/b6_r12_*` (except `b6_r12_verify.py`, which
   `scripts/b6_r3_table.py` reads), `scripts/b6_synthetic_dry_run.py`.
-- Shadow modules: `scripts/sm_shadow_replay.py`, `joulewise/host_effects.py`.
 - `tools/computer_use_mcp/` and `.codex-report/`.
 - Arm-era tools: `joulewise/scheduler_gates.py`, `scripts/reauthor_clean.py`,
   `joulewise/window_duration_margins.py`, `scripts/record_window_duration_margins.py`.
@@ -22,6 +21,14 @@ These left `main` in the wide cleanup. Every file is at commit
   `configs/pins/registry.json`. `tests/b5_analysis/test_frozen_files.py` now checks
   the inputs that released numbers rest on.
 
+## Part C evaluator for W1, 2026-12-25
+
+`main` held an older copy that nothing on `main` could launch: `scripts/align_r1_part_c.py`,
+`scripts/align_r1_part_c_evidence.py`, their two test files, `tests/align/`, `tests/frozen/` and
+`.github/workflows/partc-frozen-differential.yml`. The current version, with the full frozen v4 suite,
+is on the W1 line, branch `ops/2026-11-28-w1-receipt` at `73325d5cb`. The removed copy is at
+`bb9b283ca`.
+
 ## Public website, 2026-12-25
 
 The owner no longer wants the public website, so its pages, sources, builder and hosting files
@@ -32,6 +39,7 @@ holds every file is `bb9b283ca`:
 
 ```sh
 git archive bb9b283ca docs/site docs/site_src site_capsule scripts/build_site.py scripts/pack_capsule.py package.json package-lock.json | tar -x -C /tmp/jw-archive
+```
 
 ## D-117 production-proof fixture, 2026-12-25
 

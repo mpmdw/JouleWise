@@ -840,12 +840,6 @@
     "seam": "documentation only: README prose quoting the installer's launchctl bootstrap/bootout; not executed (install_air_watch.sh runs it, and only when Ed runs the installer)"
   },
   {
-    "file": "scripts/align_r1_part_c.py",
-    "locator": "_pinned_trace_problems:2bd56ab03eeb3e96",
-    "command": "python-isolated",
-    "seam": "subprocess.run, imported at call time (PinnedD018ClosureTests patches it); the child loads only the pinned D-018 closure from a private directory"
-  },
-  {
     "file": "scripts/b5_phase_report.py",
     "locator": "<module>:ccbdbae7ef024281",
     "command": "python-isolated",
