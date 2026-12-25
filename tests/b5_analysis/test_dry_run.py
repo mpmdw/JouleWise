@@ -608,21 +608,30 @@ class DriverAcceptanceTests(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaisesRegex(AnalysisRefusal,'^dry_run_record_invalid$'):
                 d.validate_dry_run_record(bad,index=index,kept_units=kept)
 
+    def assert_stdout_commitment(self,result):
+        """stdout is exactly the fixture's own record path and that file's SHA-256, one line."""
+        self.assertEqual(result.stdout,str(result.path)+' '+_hash(result.path)+'\n')
+
     def test_T2_driver_streams_are_one_commitment_and_closed_step_lines(self):
         result=self.execute();self.assertEqual(result.code,0,result.stderr)
-        self.assertRegex(result.stdout,r'^\S+ [0-9a-f]{64}\n$')
+        self.assert_stdout_commitment(result)
         for line in result.stderr.splitlines():
             self.assertRegex(line,r'^step (?:0|1|2|3|3b|4|5|8|6|9|9b|10|11) (?:alpha|beta|gamma|-) (?:ok|tooling_refusal|outcome_class|unclassified_refusal|not_run)$')
 
     def test_T3_every_unrestricted_byte_has_no_marker_or_float_token(self):
-        result=self.execute();self.assertEqual(result.code,0,result.stderr)
-        exposed=[result.stdout,result.stderr]
+        # Random paths such as m3v_1e51 can look like floats. Force both patterns in
+        # the input path and check the complete stdout line against the fixture.
+        custody=self.root/('custody-m7331_1e51-'+str(type(self).serial+1))
+        result=self.execute(custody=custody);self.assertEqual(result.code,0,result.stderr)
+        self.assert_stdout_commitment(result)
+        exposed=[result.stderr]
         for path in result.custody.rglob('*'):
-            if path.is_file() and 'restricted' not in path.parts:exposed.append(path.read_text())
+            if path.is_file() and not path.is_relative_to(result.path.parent/'restricted'):
+                exposed.append(path.read_text())
         import re
         for text in exposed:
-            # A random SHA-256 (the record's own digest on stdout) can contain
-            # the marker's digits; search the text with hex digests removed.
+            # A random SHA-256 in the record can contain the marker's digits;
+            # search the text with hex digests removed.
             self.assertNotIn('7331',re.sub(r'[0-9a-f]{64}','',text))
             # Hex digests are explicitly admitted tokens, including sequences
             # such as 1e9. Search numeric tokens, not substrings of hashes.
@@ -631,7 +640,8 @@ class DriverAcceptanceTests(unittest.TestCase):
     def test_T4_exception_and_tooling_detail_never_escape(self):
         import re
         def assertNoDetail(result):
-            text=result.path.read_text()+result.stdout+result.stderr
+            self.assert_stdout_commitment(result)
+            text=result.path.read_text()+result.stderr
             # Q7331Z cannot occur in hex; 7331 can occur inside a sha256 (T3), so strip digests first.
             self.assertNotIn(SENTINEL,text);self.assertNotIn('7331',re.sub(r'[0-9a-f]{64}','',text))
         DriverDouble.exception_at='9';result=self.execute()
