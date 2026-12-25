@@ -1,5 +1,27 @@
 # Archive: retrieving retired repository files
 
+## Unused source, 2026-12-25
+
+These left `main` in the wide cleanup. Every file is at commit
+`bb9b283ca`; read one with `git show bb9b283ca:<path>`.
+
+- Block 6 R12 rehearsal rig: `scripts/b6_r12_*` (except `b6_r12_verify.py`, which
+  `scripts/b6_r3_table.py` reads), `scripts/b6_synthetic_dry_run.py`.
+- Shadow modules: `scripts/sm_shadow_replay.py`, `joulewise/host_effects.py`.
+- `tools/computer_use_mcp/` and `.codex-report/`.
+- Arm-era tools: `joulewise/scheduler_gates.py`, `scripts/reauthor_clean.py`,
+  `joulewise/window_duration_margins.py`, `scripts/record_window_duration_margins.py`.
+- Block 5 rigs: `scripts/rehearse_b5_real.py`, `b5_e2e_synthetic.py`,
+  `benchmark_b5_speed_plan.py`, `benchmark_b5_pack_parallel.py`.
+- Draft tools: `scripts/paper_terms_lint.py`, `paper_renumber_refs.py`,
+  `paper_prefill_resolvability_projection.py`.
+- One-off tools: `scripts/qwen4_*` parity probes, `corpus_compat_receipt.py`,
+  `promote_calibration_candidate.py`, `floor_reconciliation_receipt.py`,
+  `reconcile_retained_powermetrics.py`, `land_window_records.py`.
+- Digest-pin system: `scripts/digest_pin_census.py`, `scripts/repin.py`,
+  `configs/pins/registry.json`. `tests/b5_analysis/test_frozen_files.py` now checks
+  the inputs that released numbers rest on.
+
 ## Public website, 2026-12-25
 
 The owner no longer wants the public website, so its pages, sources, builder and hosting files
