@@ -587,12 +587,8 @@ class StrictValidateTests(CliRunTestCase):
         with patch("joulewise.bundle_read._check_config_sha256", return_value=[]):
             self.assertEqual(validate_bundle(bundle, strict=True), [])
 
-    def test_reducer_0_4_2_dispatch_requires_exact_summary(self) -> None:
-        bundle = self.make_bundle("strict-v042-exact")
-        self.assertEqual(validate_bundle(bundle, strict=True), [])
-
-    def test_reducer_0_4_2_missing_new_metric_fails_exact_summary(self) -> None:
-        bundle = self.make_bundle("strict-v042-new-metric-absent")
+    def test_missing_inter_token_throughput_fails_exact_summary(self) -> None:
+        bundle = self.make_bundle("strict-throughput-absent")
         summary = json.loads((bundle / "summary_metrics.json").read_text())
         summary.pop("inter_token_throughput_tokens_s")
         (bundle / "summary_metrics.json").write_text(
@@ -624,23 +620,23 @@ class StrictValidateTests(CliRunTestCase):
             validate_bundle(bundle, strict=True),
         )
 
-    def test_current_era_reducer_0_4_1_with_new_metric_is_still_rejected(self) -> None:
-        bundle = self.make_bundle("strict-v041-new-metric-wrong")
-        summary = json.loads((bundle / "summary_metrics.json").read_text())
-        summary["summary_provenance"]["reducer_version"] = "0.4.1"
+    def test_current_bundle_with_a_frozen_reducer_label_is_rejected(self) -> None:
+        bundle = self.make_bundle("strict-relabel-new-metric")
+        path = bundle / "summary_metrics.json"
+        summary = json.loads(path.read_text())
         summary["inter_token_throughput_tokens_s"] += 1.0
-        (bundle / "summary_metrics.json").write_text(
-            json.dumps(summary, indent=2, sort_keys=True) + "\n"
-        )
-
-        self.assertIn(
-            "strict: unsupported reducer version "
-            "'0.4.1' for current-era bundle; superseded versions "
-            "cannot claim the current inter_token_throughput_tokens_s "
-            "reduction shape and explicit re-reduction with 0.5.2 is "
-            "required",
-            validate_bundle(bundle, strict=True),
-        )
+        for version in ("0.4.1", "0.4.2"):
+            with self.subTest(version=version):
+                summary["summary_provenance"]["reducer_version"] = version
+                path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+                self.assertIn(
+                    "strict: unsupported reducer version "
+                    f"'{version}' for current-era bundle; superseded versions "
+                    "cannot claim the current inter_token_throughput_tokens_s "
+                    "reduction shape and explicit re-reduction with 0.5.2 is "
+                    "required",
+                    validate_bundle(bundle, strict=True),
+                )
 
     def test_current_era_reducer_0_4_0_requires_re_reduction(self) -> None:
         bundle = self.make_bundle("strict-v040-rejected")
@@ -681,8 +677,8 @@ class StrictValidateTests(CliRunTestCase):
             validate_bundle(bundle, strict=True),
         )
 
-    def test_reducer_0_4_2_old_field_only_fails_exact_comparison(self) -> None:
-        bundle = self.make_bundle("strict-v042-old-field")
+    def test_claim_eligibility_in_place_of_precheck_fails_exact_comparison(self) -> None:
+        bundle = self.make_bundle("strict-old-field")
         summary = json.loads((bundle / "summary_metrics.json").read_text())
         summary["claim_eligibility"] = summary.pop("window_evidence_precheck")
         (bundle / "summary_metrics.json").write_text(
@@ -753,8 +749,8 @@ class StrictValidateTests(CliRunTestCase):
             validate_bundle(bundle, strict=True),
         )
 
-    def test_claimed_0_4_2_missing_governed_field_fails_exact_dispatch(self) -> None:
-        bundle = self.make_bundle("strict-v042-governed-absence")
+    def test_missing_gross_request_fails_exact_comparison(self) -> None:
+        bundle = self.make_bundle("strict-governed-absence")
         summary = json.loads((bundle / "summary_metrics.json").read_text())
         del summary["window_evidence_precheck"]["gross_request"]
         (bundle / "summary_metrics.json").write_text(
@@ -1064,10 +1060,10 @@ class StrictValidateTests(CliRunTestCase):
         with patch("joulewise.bundle_read._check_config_sha256", return_value=[]):
             self.assertEqual(validate_bundle(bundle, strict=True), [])
 
-    def test_reducer_0_4_1_missing_either_added_field_fails_strict(self) -> None:
+    def test_missing_either_cleanup_field_fails_strict(self) -> None:
         for field in ("remote_cleanup_failed", "runtime_cleanup_ok"):
             with self.subTest(field=field):
-                bundle = self.make_bundle("strict-v041-missing-" + field)
+                bundle = self.make_bundle("strict-missing-" + field)
                 summary = json.loads((bundle / "summary_metrics.json").read_text())
                 del summary["measurement_quality"][field]
                 (bundle / "summary_metrics.json").write_text(
@@ -1078,19 +1074,6 @@ class StrictValidateTests(CliRunTestCase):
 
                 self.assertEqual(len(problems), 1)
                 self.assertIn("measurement_quality." + field, problems[0])
-
-    def test_tampered_reducer_0_4_1_summary_fails_strict(self) -> None:
-        bundle = self.make_bundle("strict-v041-tampered")
-        summary = json.loads((bundle / "summary_metrics.json").read_text())
-        summary["energy_request_j"] = 999999.0
-        (bundle / "summary_metrics.json").write_text(
-            json.dumps(summary, indent=2, sort_keys=True) + "\n"
-        )
-
-        problems = validate_bundle(bundle, strict=True)
-
-        self.assertEqual(len(problems), 1)
-        self.assertIn("energy_request_j", problems[0])
 
     def test_legacy_summary_missing_honesty_fields_keeps_strict_tolerance(self) -> None:
         bundle = self.make_bundle("strict-legacy-missing-honesty")

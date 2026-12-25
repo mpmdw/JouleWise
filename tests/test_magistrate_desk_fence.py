@@ -270,7 +270,9 @@ with open(job['StandardOutPath'],'w') as out, open(job['StandardErrorPath'],'w')
                        env={**os.environ, **job['EnvironmentVariables']},
                        stdout=out, stderr=err, start_new_session=True)
 (root/'worker.pid').write_text(str(p.pid))
-(root/'worker.done').write_text(str(p.wait()))
+# Tests wait for worker.done to exist before reading the status.
+(root/'worker.done.tmp').write_text(str(p.wait()))
+os.replace(root/'worker.done.tmp', root/'worker.done')
 ''')
         self.pmset = self.script("pmset", '''
 import os, sys

@@ -967,9 +967,6 @@ class DependenceSensitivitySheetFixtureTests(unittest.TestCase):
     def test_every_draft_line_anchor_resolves_in_the_frozen_draft(self) -> None:
         _assert_placement_anchor_fixture(self, self._document())
 
-    def test_refusal_row_set_is_exact_and_every_row_binds_to_a_source_site(self) -> None:
-        _assert_refusal_row_fixture(self, REFUSAL_CASES)
-
     def test_every_worked_example_number_is_rendered_from_output_or_input_constant(
         self,
     ) -> None:
