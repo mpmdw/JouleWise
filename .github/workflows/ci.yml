@@ -67,7 +67,8 @@ jobs:
         id: source
         continue-on-error: true
         with:
-          fetch-depth: 0
+          # The PR merge commit has both endpoints as parents. A push can span many commits.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: Detect code changes
         id: paths
         shell: bash

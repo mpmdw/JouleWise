@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.git_fixture import init_git_fixture
+from tests.git_fixture import clone_git_fixture, init_git_fixture
 
 STATE_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ci_state_only.sh"
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
@@ -118,12 +118,23 @@ class StateOnlyClassifierTests(unittest.TestCase):
                 self.assertEqual(self.classify({path: "y\n"}), 0)
 
     def test_classifier_runs_from_stdin_as_the_workflow_runs_it(self):
-        self.git("checkout", "-q", self.base)
+        self.write({"scripts/ci_state_only.sh": STATE_SCRIPT.read_text(encoding="utf-8")})
+        before = self.commit()
         self.write({"docs/paper/new.md": "y\n"})
         after = self.commit()
-        piped = subprocess.run(["bash", "-s", "--", self.base, after], cwd=self.repo, env=self.env,
-                               input=STATE_SCRIPT.read_text(encoding="utf-8"), capture_output=True, text=True)
-        self.assertEqual((piped.returncode, piped.stdout.split()), (0, [self.CENSUS]))
+        self.git("checkout", "-qb", "base-of-pull", before)
+        self.git("merge", "-q", "--no-ff", "-m", "PR merge", after)
+        with tempfile.TemporaryDirectory() as checkout:
+            clone_git_fixture(self.repo, Path(checkout), "--no-local", "--depth=2")
+            self.assertEqual(self.git("-C", checkout, "rev-parse", "HEAD^1", "HEAD^2").split(),
+                             [before, after])
+            script = self.git("-C", checkout, "show", f"{before}:scripts/ci_state_only.sh")
+            # With only the merge and its parents, a missing range endpoint must run all tests.
+            for head, expected in ((after, (0, [self.CENSUS])), (self.base, (1, []))):
+                with self.subTest(head=head):
+                    piped = subprocess.run(["bash", "-s", "--", before, head], cwd=checkout,
+                                           env=self.env, input=script + "\n", capture_output=True, text=True)
+                    self.assertEqual((piped.returncode, piped.stdout.split()), expected, piped.stderr)
 
     def test_docs_only_classifier_is_retired(self):
         self.assertFalse((STATE_SCRIPT.parent / "ci_docs_only.sh").exists())
