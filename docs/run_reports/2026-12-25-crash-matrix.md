@@ -20,6 +20,8 @@ Median elapsed time fell from 4m34s to 2m52s (37.2%). The median within-pair sav
 
 ## Verification
 
+Neon found that a branch with the old single stage declaration would reach the three-way partitioner with only two units. The reusable workflow checks that the branch supplies at least two stage declarations before requesting runners' assignments. A regression test runs that check with the new split, the earlier single declaration and no entry. Both older configurations require merging main and fail before partitioning.
+
 Astra checked all 15 hosted logs. Each comparison ran the same 19 other methods once, with one stage method in the control and both new stage methods in the candidate. Every job passed without skips. The new stage test file matches the hosted comparison byte for byte. Opus 5.6 prepared the first split and reviewed the smaller two-part design. Astra integrated it with the existing required result check in both workflows.
 
 A separate local check compares the original method and both possible orders of the two new methods. It substitutes inert fixture, observation and recovery callbacks and compares all 213 callback records across the 71 cases, including arguments and main-thread ownership. It also requires a wrong preserved outcome to fail, then checks method removal against both discovery and dispatch. The pull request records the exact-commit results and whole-suite review. No live campaign or physical instrument is involved.

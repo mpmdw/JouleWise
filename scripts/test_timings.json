@@ -61,7 +61,7 @@
         708.097
       ],
       "fallback_rejection_threshold_seconds": 300,
-      "_evidence": "CI-12 (2026-10-05): seconds is the median heavy unit (463.593 s) plus the median remainder unit (236.753 s) over runs 37402996922, 37402992313, 37402988115, 37397353773, 37397232989; the two units run in separate exclusive jobs, so this sum is not a serial observation. evidence_range_seconds is the min and max of the per-run sums. Dedicated runners and the 120-minute ceiling are unchanged."
+      "_evidence": "CI-12 (2026-10-05): seconds is the median heavy unit (463.593 s) plus the median remainder unit (236.753 s) over runs 37402996922, 37402992313, 37402988115, 37397353773, 37397232989; those two units ran in separate exclusive jobs. The current split divides the heavy unit across two jobs and retains a separate remainder job. This sum is not a serial observation. evidence_range_seconds is the min and max of the per-run sums. Dedicated runners and the 120-minute ceiling are unchanged."
     }
   },
   "_ci_scheduling_2026_12_24": "2026-12-24. For unsplit modules visible with matching counts in all three retained CI log tails (51633642256, 51647619359, 51706364816), update to the median MODULE PASS seconds where both hints are at least 5 s. No quick selection changes. Four split totals use the observations and estimates in split_modules. See docs/run_reports/2026-12-24-ci-full.md.",

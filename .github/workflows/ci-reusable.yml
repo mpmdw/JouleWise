@@ -692,10 +692,14 @@ jobs:
           sys.path.insert(0, "scripts")
           import json
           import shard_tests
-          declared = json.load(open("scripts/test_timings.json")).get("split_modules", {})
-          if "tests.test_calibration_writer_crash_matrix" not in declared:
-              print("::error::scripts/test_timings.json on this branch has no split_modules entry for "
-                    "tests.test_calibration_writer_crash_matrix; main's CI needs it. Merge origin/main into this branch.")
+          with open("scripts/test_timings.json", encoding="utf-8") as source:
+              splits = json.load(source).get("split_modules", {})
+          module = "tests.test_calibration_writer_crash_matrix"
+          declared = splits.get(module, {}).get("declared", {})
+          # Two stage methods and the remainder supply the three runners.
+          if not isinstance(declared, dict) or len(declared) < 2:
+              print("::error::scripts/test_timings.json on this branch needs at least two declared tests for "
+                    f"{module} in split_modules. Merge origin/main into this branch.")
               raise SystemExit(1)
           need = ("load_timing_map", "load_split_declarations", "conservative_unknown_weight", "expand_units", "partition_modules", "partition_totals", "run_units")
           absent = [n for n in need if not hasattr(shard_tests, n)]

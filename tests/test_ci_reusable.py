@@ -148,6 +148,29 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
         self.assertRegex(job_text("calibration-exits-module"),
                          r"\[ -f tests/calibration_exit_parts\.py \] \|\| \{ .*Merge origin/main.*exit 1; \}")
 
+    def test_crash_preflight_requires_enough_units_before_partitioning(self):
+        job = job_text("calibration-writer-crash-matrix-exclusive")
+        step = job.split("Preflight (this branch", 1)[1].split("\n      - name:", 1)[0]
+        code = textwrap.dedent(step.split("<<'PY' || missing=1\n", 1)[1].split("\n          PY", 1)[0])
+        module = "tests.test_calibration_writer_crash_matrix"
+        splits = json.loads((ROOT / "scripts/test_timings.json").read_text(encoding="utf-8"))["split_modules"]
+        current = splits[module]
+        old = dict(current, declared={"single_stage_test": 463.593})
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "scripts"
+            scripts.mkdir()
+            shutil.copyfile(ROOT / "scripts/shard_tests.py", scripts / "shard_tests.py")
+            for entry, status in ((current, 0), (old, 1), (None, 1)):
+                with self.subTest(entry=entry):
+                    timings = {"split_modules": {module: entry} if entry else {}}
+                    (scripts / "test_timings.json").write_text(json.dumps(timings), encoding="utf-8")
+                    result = subprocess.run([sys.executable, "-I", "-"], cwd=tmp, input=code,
+                                            text=True, capture_output=True)
+                    self.assertEqual(result.returncode, status, result.stderr or result.stdout)
+                    if status:
+                        self.assertIn(module, result.stdout)
+                        self.assertIn("Merge origin/main", result.stdout)
+
     def test_both_workflows_run_both_calibration_exit_parts(self):
         condition = {"ci.yml": "needs.changes.outputs.code == 'true'"}
         condition["ci-reusable.yml"] = condition["ci.yml"] + " && steps.present.outputs.present == 'true'"
