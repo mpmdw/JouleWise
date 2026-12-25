@@ -105,7 +105,7 @@ Held, not canonical yet: the condition-waits lane (`align/2026-11-08-condition-w
 |---|---|---|
 | Full suite | `python3 scripts/shard_tests.py --workers N --split` (N concurrent shards, e.g. 8). Plain `--workers` does **not** enforce the timing map's `exclusive_modules`: the two calibration modules share the pool with everything else, where CI gives each its own job. On the analysis or measurement Mac, leave the full suite to CI | `python3 -m unittest discover -s tests` (sequential, about 3.2 h) |
 | Quick tier | `python3 scripts/quick_suite.py --tier quick --workers 4` (as CI runs it); `--tier touched --since <base>` adds modules related to a change | — |
-| CI workflows | Two newer: `.github/workflows/ci-reusable.yml` (the one CI definition, RL-144 step 1c: part B makes `ci.yml` a caller of it; until then `ci.yml` and it must be edited together) and `.github/workflows/ci-selftest.yml` (runs a PR's own copy when a CI file changes). The older three: `.github/workflows/ci.yml` (quick tier, fences, twelve ordinary `shard_tests.py` shards plus the two exclusive calibration jobs; docs-only ranges report success without running tests); `.github/workflows/gate-ledger.yml` + `scripts/check_gate_ledger.py` (**required** on `main`; validates the PR body's gate ledger); `.github/workflows/d117-production-proof.yml` (**dispatch-only**, `workflow_dispatch`, never runs on a PR) | — |
+| CI workflows | Two newer: `.github/workflows/ci-reusable.yml` (the one CI definition, RL-144 step 1c: part B makes `ci.yml` a caller of it; until then `ci.yml` and it must be edited together) and `.github/workflows/ci-selftest.yml` (runs a PR's own copy when a CI file changes). The older two: `.github/workflows/ci.yml` (quick tier, fences, twelve ordinary `shard_tests.py` shards plus the two exclusive calibration jobs; docs-only ranges report success without running tests); `.github/workflows/gate-ledger.yml` + `scripts/check_gate_ledger.py` (**required** on `main`; validates the PR body's gate ledger) | `d117-production-proof.yml` (retired 2026-12-25; see [docs/ARCHIVE.md](docs/ARCHIVE.md)) |
 | Pins | `python3 scripts/repin.py --check` (all families); `--write registry` after deleting or adding pinned files | Hand repins |
 | State kernel | `python3 scripts/gen_state.py --check` | — |
 | RUN_STATE typed items | `python scripts/run_state_items.py check` (fences) | — |
@@ -180,13 +180,12 @@ since its merge base.
 
 ## Kept but undecided (do not build on these without asking)
 
-- The public site and report pipeline (`scripts/build_site.py`, `scripts/pack_capsule.py`,
-  `scripts/release_check.py`, `scripts/build_capstone.py`, `scripts/claims_lint.py`,
-  `docs/site/`, `docs/report_src/`, `site_capsule/`). Last regenerated 2026-09-04. Kept as one
-  unit because `docs/paper/artifact-guide.md` still tells readers to run `build_capstone.py`.
-  Delete together if the site is no longer a deliverable.
-  **Held (research lead RL-27 (2), 2026-11-10):** until RL-3's gate passes, no `build_site.py`,
-  capsule or report build is published, and GitHub Pages is not enabled.
+- The report pipeline (`scripts/release_check.py`, `scripts/build_capstone.py`,
+  `scripts/claims_lint.py`, `docs/report_src/`). Kept because `docs/paper/artifact-guide.md`
+  still tells readers to run `build_capstone.py`. The public site was removed on 2026-12-25; see
+  [`docs/ARCHIVE.md`](docs/ARCHIVE.md).
+  **Held (research lead RL-27 (2), 2026-11-10):** until RL-3's gate passes, no report build is
+  published, and GitHub Pages is not enabled.
 - The scored-roster modules (`joulewise/scored_*.py` and their tests): dead code, but retiring
   them means closing TASK_QUEUE rows A291-A296.
 - `joulewise/load_transition_alignment.py` + `scripts/characterize_load_transition.py`: kept

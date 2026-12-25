@@ -12,6 +12,7 @@ strict validation, re-reduction and replays; fakes only at the named seams).
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -27,7 +28,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from joulewise import window_lineage
 from joulewise.b5 import harvest as h
+from joulewise.flags import collect as flag_collect
 from tests import test_harvest_b5_window as base
 
 ROOT = base.ROOT
@@ -385,9 +388,35 @@ def harvest_record(window) -> dict:
     return json.loads((window.archive / "harvest.json").read_bytes())
 
 
+# The harvest counts a member as raw_valid only when its power stream is at least
+# 1 MiB. The synthetic member's stream is smaller, so the yield tests set the
+# limit to exactly its size.
+STREAM_BYTES = (base.SEED / "raw/powermetrics.plist").stat().st_size
+
+
 class YieldSummaryTests(base.WindowTestCase):
     """PLAN2 2.2 F: counts only, overall and per stage, in harvest.json and window_flags.json."""
 
+    def test_raw_valid_needs_a_stream_at_the_registered_size(self):
+        self.assertEqual(h.RAW_VALID_MIN_STREAM_BYTES, 1 << 20)
+        valid = lambda size: h._Harvest._raw_valid(None, {"present": True, "files_missing": [], "stream_bytes": size})
+        self.assertTrue(valid(1 << 20))
+        self.assertFalse(valid((1 << 20) - 1))
+
+    def test_streams_over_one_mebibyte_are_read_to_the_end(self):
+        # The compact test recording fits in one 1 MiB read; real ones do not.
+        raw = bytes(range(256)) * 4097 + b"tail"
+        self.assertGreater(len(raw), 1 << 20)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "powermetrics.plist"
+            path.write_bytes(raw)
+            digest = hashlib.sha256(raw).hexdigest()
+            self.assertEqual(h.sha256_file(path), digest)
+            self.assertEqual(flag_collect._sha256_file(path), digest)
+            with path.open("rb") as handle:
+                self.assertEqual(window_lineage._read_descriptor(handle.fileno()), raw)
+
+    @mock.patch.object(h, "RAW_VALID_MIN_STREAM_BYTES", STREAM_BYTES)
     def test_the_yield_block_and_the_cli_counts(self):
         window = self.window()
         __import__("shutil").rmtree(window.claim / "b5t-abs-r02")
@@ -525,6 +554,7 @@ class StageDispatchResolverTests(base.WindowTestCase):
         self.assertEqual(observed["stages"], ["b5t-science"])
         self.assertEqual(harvest_record(window)["yield"]["unresolved_collection_stages"], ["b5t-science"])
 
+    @mock.patch.object(h, "RAW_VALID_MIN_STREAM_BYTES", STREAM_BYTES)
     def test_the_resolver_supplies_the_stage_members_for_dispatch_and_yield(self):
         from joulewise.b5 import plan as b5_plan
         window = self.window()

@@ -47,7 +47,7 @@ from scripts.run_campaign import assert_production_uncertainty
 
 V3_FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "p2038_v3_production"
 V3_FIXTURE_PROFILE = V3_FIXTURE_ROOT / "paired_clock_native_records.json"
-V2_REFUSAL_FIXTURE = Path(__file__).parent / "fixtures" / "d117_v2_production"
+V2_REFUSAL_FIXTURE = Path(__file__).parent / "fixtures/synthetic_strict_bundle/bundle"
 FIXTURE_PROCESS = V3_FIXTURE_ROOT / "fake_powermetrics_process.py"
 PRODUCTION_POLICY_PATH = (
     Path(__file__).resolve().parent.parent
@@ -581,16 +581,14 @@ class P2038ProductionPathTests(unittest.TestCase):
 
     def test_retained_v2_production_fixture_is_a_refusal_arm(self) -> None:
         metadata = json.loads(
-            (V2_REFUSAL_FIXTURE / "strict_seed_bundle" / "metadata.json").read_text(
-                encoding="utf-8"
-            )
+            (V2_REFUSAL_FIXTURE / "metadata.json").read_text(encoding="utf-8")
         )
         self.assertEqual(
             metadata["uncertainty_evidence"]["clock_anchor"]["method"],
             CLOCK_METHOD_V2,
         )
         self.assertEqual(
-            validate_bundle(V2_REFUSAL_FIXTURE / "strict_seed_bundle", strict=True),
+            validate_bundle(V2_REFUSAL_FIXTURE, strict=True),
             [],
         )
         self.assertEqual(capture_pipeline_refusal(metadata), "capture_pipeline_superseded")

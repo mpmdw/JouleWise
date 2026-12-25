@@ -16,8 +16,8 @@ other lane's own format:
 * the arm record (L1), executed inventory and driver flags (L2) in their
   writers' shapes; the process-group probe; the G3 and desk subprocesses.
 
-Members are clones of the committed strict-valid seed bundle
-(tests/fixtures/d117_v2_production/strict_seed_bundle).  Each clone gets its
+Members are clones of the committed, synthetic strict-valid bundle
+(tests/fixtures/synthetic_strict_bundle).  Each clone gets its
 own run id and its own monotonic span: the clock stamps are shifted and the
 clock-anchor evidence is re-derived from the unchanged raw plist, so every
 clone stays strict-valid.
@@ -61,7 +61,7 @@ from joulewise.schemas import BenchmarkConfig
 from joulewise.uncertainty_evidence import resolve_clock_evidence_deriver, stamp_from_mapping
 
 ROOT = Path(__file__).resolve().parents[1]
-SEED = ROOT / "tests/fixtures/d117_v2_production/strict_seed_bundle"
+SEED = ROOT / "tests/fixtures/synthetic_strict_bundle/bundle"
 FIXTURES = ROOT / "tests/fixtures/b5_harvest"
 L1_JOURNALS = FIXTURES / "l1_monitor"
 PREFIX = ROOT / "tests/fixtures/v5_qualification_harvest/acceptance-prefix-376.jsonl.zlib.b85"

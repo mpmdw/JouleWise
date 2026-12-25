@@ -280,11 +280,7 @@ This procedure does not expand commit, push, merge, or deployment authority.
    primary-deliverable check and §8 shipped-check before the session is
    considered done.
 9. **Post-landing verification and close-out** — landed work that can
-   change a number gets the lead's live verification. D-136 retires
-   the site lane from routine sessions: agents do not refresh, regenerate, or
-   deploy it. The retained `docs/site/DRIFT.md` file is only a reference if Ed
-   chooses the manual workflow dispatch; Ed deploys the site after that manual
-   regeneration.
+   change a number gets the lead's live verification.
 10. **Mechanism audit (the final step)** — the one pruning rule above: list
     each gate or check that ran this session and what it caught that
     touched a number; propose to Ed the deletion of any mechanism with no

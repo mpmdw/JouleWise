@@ -188,9 +188,9 @@ command's output is the current result.
 
 ## Release
 
-The ordered publication path, including private-corpus, network, Node/Lakebed and credential boundaries, is in
+The ordered publication path, including private-corpus, network and credential boundaries, is in
 [`docs/publication_release_checklist.md`](docs/publication_release_checklist.md). Its clean-clone gate is
-`python3 scripts/release_check.py --dry-run`, which performs real temporary-directory builds and never deploys.
+`python3 scripts/release_check.py --dry-run`, which performs real temporary-directory builds.
 
 ## Find your way around
 
@@ -207,8 +207,7 @@ The ordered publication path, including private-corpus, network, Node/Lakebed an
 
 The work queue is [`TASK_QUEUE.md`](TASK_QUEUE.md), generated from the state kernel. Risks live in
 [`docs/risk_register.md`](docs/risk_register.md) and cross-review sessions in
-[`docs/council_log.md`](docs/council_log.md). Under D-136, `docs/site/DRIFT.md` is a retained reference only: if Ed
-chooses the manual workflow dispatch, Ed deploys the resulting snapshot.
+[`docs/council_log.md`](docs/council_log.md).
 
 ## Licence
 

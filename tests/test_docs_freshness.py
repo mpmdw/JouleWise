@@ -39,14 +39,6 @@ DOC008_PATHS = (
     "docs/planning_reflection_protocol.md",
     "docs/project_status_history.md",
 )
-CAPSULE_DOC_PATHS = (
-    "site_capsule/AGENTS.md",
-    "site_capsule/CLAUDE.md",
-    "site_capsule/README.md",
-)
-GENERATED_SITE_PATHS = tuple(
-    str(path.relative_to(ROOT)) for path in sorted((ROOT / "docs/site").glob("*.html"))
-)
 
 DECISION_RULE_FLOOR = 170
 TERMINAL = {
@@ -82,14 +74,6 @@ FORBIDDEN_VOLATILE_FACTS = {
         r"\b(?:gpt-\d[\w.-]*|codex|claude|fable|opus)\b", re.IGNORECASE
     ),
 }
-
-SITE_PUBLISH_SUBJECT = re.compile(
-    r"\b(?:agents?|sessions?|workers?|automation)\b", re.IGNORECASE
-)
-SITE_CONTEXT = re.compile(r"\b(?:site|capsule)\b", re.IGNORECASE)
-SITE_REGENERATE = re.compile(r"\b(?:regenerat\w*|rebuild\w*)\b", re.IGNORECASE)
-SITE_DEPLOY = re.compile(r"\bdeploy\w*\b", re.IGNORECASE)
-NEGATION = r"(?:never|no\s+longer|must\s+(?:never|not)|do(?:es)?\s+not|don't|doesn't|may\s+not|cannot|can't)"
 
 
 def _read(path: str) -> str:
@@ -482,20 +466,6 @@ def _current_sections(docs: dict[str, str] | None = None) -> dict[str, str]:
     }
 
 
-def _site_publish_sections(docs: dict[str, str] | None = None) -> dict[str, str]:
-    """Return active source, nested-instruction, and generated site surfaces."""
-    sections = _current_sections(docs)
-    sections.update({path: _read(path) for path in CAPSULE_DOC_PATHS})
-    for path in GENERATED_SITE_PATHS:
-        text = _read(path)
-        if path == "docs/site/task_queue.html":
-            # The generated page also renders the explicitly historical
-            # completed-queue ledger. Check its live kernel projection.
-            text = _after(text, '<h2 id="current-queue">Current Queue</h2>')
-        sections[path] = text
-    return sections
-
-
 def _volatile_violations(sections: dict[str, str]) -> list[tuple[str, str, str]]:
     violations: list[tuple[str, str, str]] = []
     for section_name, section in sections.items():
@@ -504,37 +474,6 @@ def _volatile_violations(sections: dict[str, str]) -> list[tuple[str, str, str]]
             match = pattern.search(prose)
             if match:
                 violations.append((section_name, fact_name, match.group(0)))
-    return violations
-
-
-def _site_publish_instructions(
-    sections: dict[str, str],
-) -> list[tuple[str, str]]:
-    """Find positive agent instructions for either site regeneration or deploy."""
-    violations: list[tuple[str, str]] = []
-    for section_name, section in sections.items():
-        for match in re.finditer(r"[^.!?;]*(?:[.!?;]|$)", _without_code(section)):
-            clause = match.group(0).strip()
-            if not clause:
-                continue
-            if not SITE_PUBLISH_SUBJECT.search(clause) or not SITE_CONTEXT.search(clause):
-                continue
-            positive_action = False
-            for action in (SITE_REGENERATE, SITE_DEPLOY):
-                if not action.search(clause):
-                    continue
-                negated_action = re.search(
-                    rf"\b{NEGATION}\b[^.!?;]{{0,100}}{action.pattern}|"
-                    rf"\bno\s+(?:agents?|sessions?|workers?|automation)\b"
-                    rf"[^.!?;]{{0,120}}{action.pattern}",
-                    clause,
-                    re.IGNORECASE,
-                )
-                if negated_action is None:
-                    positive_action = True
-                    break
-            if positive_action:
-                violations.append((section_name, clause))
     return violations
 
 
@@ -1154,11 +1093,6 @@ class DocsFreshnessTests(unittest.TestCase):
     def test_current_sections_point_to_freshness_owners(self) -> None:
         readme = _between(_read("README.md"), "# JouleWise\n", "## Release\n")
         project = _read("PROJECT_STATUS.md")
-        orchestration = _between(
-            _read("docs/orchestration.md"),
-            "## The loop, end to end\n",
-            "### Stop cards and paused work\n",
-        )
 
         for section in (readme, project):
             self.assertIn("RUN_STATE.md", section)
@@ -1166,9 +1100,6 @@ class DocsFreshnessTests(unittest.TestCase):
         # The advisor-facing status document names the kernel file, not the
         # generated-region shorthand (advisor plain-language standing rule).
         self.assertIn("docs/process/state_kernel.json", project)
-        self.assertIn("docs/site/DRIFT.md", project)
-        self.assertIn("docs/site/DRIFT.md", orchestration)
-        self.assertIn("Ed deploys", orchestration)
 
         project_status = _current_sections()["PROJECT_STATUS"]
         # Freshness ownership: the status document defers live sequencing to
@@ -1192,46 +1123,6 @@ class DocsFreshnessTests(unittest.TestCase):
         self.assertNotIn("## Update Ledger", sections["PROJECT_STATUS"])
         self.assertNotIn("docs/project_status_history.md", sections)
 
-        # The historical archive may retain retired publication language
-        # without becoming an active instruction surface.
-        docs["docs/project_status_history.md"] = (
-            _read("docs/project_status_history.md")
-            + "\nAgents regenerate the site and deploy it.\n"
-        )
-        self.assertEqual([], _site_publish_instructions(_current_sections(docs)))
-
-    def test_site_closeout_is_drift_report_then_ed_deploy(self) -> None:
-        docs = _documents()
-        ed_deploy = re.compile(r"Ed.{0,80}deploy", flags=re.DOTALL)
-        for path, text in docs.items():
-            with self.subTest(path=path):
-                self.assertIn("docs/site/DRIFT.md", text)
-                self.assertIsNotNone(ed_deploy.search(text))
-        self.assertEqual([], _site_publish_instructions(_site_publish_sections(docs)))
-
-    def test_site_publish_checker_covers_actions_and_all_active_surfaces(self) -> None:
-        sections = _site_publish_sections()
-        for path in (*CAPSULE_DOC_PATHS, *GENERATED_SITE_PATHS):
-            self.assertIn(path, sections)
-
-        probes = (
-            "Agents deploy the site.",
-            "Agents regenerate the site.",
-            "Agents regenerate and deploy the site.",
-            "Sessions should rebuild this capsule.",
-            "Automation deploys the site after closeout.",
-        )
-        for surface in sections:
-            for probe in probes:
-                with self.subTest(surface=surface, probe=probe):
-                    self.assertTrue(_site_publish_instructions({surface: probe}))
-
-        ed_manual = (
-            "ED-MANUAL-ONLY: Ed regenerates and deploys the site manually. "
-            "Agents never run this runbook."
-        )
-        self.assertEqual([], _site_publish_instructions({"Ed runbook": ed_manual}))
-
     def test_checker_mutation_probes_are_rejected_on_current_sources(self) -> None:
         docs = _documents()
         probe = "9,999 tests; PR #999; Claude-99."
@@ -1244,26 +1135,6 @@ class DocsFreshnessTests(unittest.TestCase):
             {"suite result count", "pull-request literal", "orchestration model name"},
             {fact_name for _, fact_name, _ in violations},
         )
-
-        mutated = dict(docs)
-        mutated["README.md"] += "\nAgents regenerate the site and deploy it.\n"
-        self.assertTrue(_site_publish_instructions(_current_sections(mutated)))
-
-        for probe in ("Agents deploy the site.", "Agents regenerate the site."):
-            mutated = dict(docs)
-            mutated["README.md"] += "\n" + probe + "\n"
-            self.assertTrue(_site_publish_instructions(_current_sections(mutated)))
-
-    def test_checker_mutation_probes_are_rejected_and_history_is_ignored(self) -> None:
-        # Preserve the mission test identity while wave 2's renamed test above
-        # owns the active-surface mutation matrix.
-        self.test_checker_mutation_probes_are_rejected_on_current_sources()
-        mutated = _documents()
-        mutated["docs/project_status_history.md"] = (
-            _read("docs/project_status_history.md")
-            + "\nAgents regenerate the site and deploy it.\n"
-        )
-        self.assertEqual([], _site_publish_instructions(_current_sections(mutated)))
 
 
 if __name__ == "__main__":

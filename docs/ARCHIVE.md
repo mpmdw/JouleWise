@@ -1,5 +1,61 @@
 # Archive: retrieving retired repository files
 
+## Public website, 2026-12-25
+
+The owner no longer wants the public website, so its pages, sources, builder and hosting files
+were removed from `main`: `docs/site/`, `docs/site_src/`, `site_capsule/`,
+`scripts/build_site.py`, `scripts/pack_capsule.py`, `package.json` and `package-lock.json`. The
+capstone report (`docs/report_src/`, `scripts/build_capstone.py`) stays. Every file is
+intact at `bb9b283ca`:
+
+```sh
+git archive bb9b283ca docs/site docs/site_src site_capsule scripts/build_site.py scripts/pack_capsule.py package.json package-lock.json | tar -x -C /tmp/jw-archive
+```
+
+## D-117 production-proof fixture, 2026-12-25
+
+The proof fixture under `tests/fixtures/d117_v2_production/` and the tooling that only it used
+were removed from `main`. Archived copy of the fixture files:
+[archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1).
+Every file is intact at `bb9b283ca`. The original paths are:
+
+- `tests/fixtures/d117_v2_production/strict_seed_bundle/**`: a synthetic run bundle (mock model,
+  fake sampler; not a measurement). Tests now use the compact
+  `tests/fixtures/synthetic_strict_bundle/`.
+- `tests/fixtures/d117_v2_production/custody_store/manifest.json` and
+  `tests/fixtures/d117_v2_production/transport_descriptor.json`: the census and pointer for the
+  3.3 GB custody store, which stays in the GitHub release `fixture-d117-v2-production-v1` as
+  `d117_v2_production_custody_store.tar.zst`, SHA-256
+  `f1286bc814c9b392667a82443a2aa73df087ca126056d5046da597a310db9553`.
+- `.github/workflows/d117-production-proof.yml`, `scripts/hydrate_d117_fixture.py`,
+  `scripts/package_d117_fixture.py`, `scripts/replay_d117_decisive.sh`,
+  `tests/test_d117_fixture_transport.py` and `tests/test_decisive_reference_resolution.py`.
+- the proof itself, in `tests/test_mint_floor_artifact_generalized.py`
+  (`test_coordinated_report_and_pin_change_refuses_against_floor_evidence`, its fixture builder,
+  and the two tests of how the proof was split:
+  `test_d117_production_proof_registry_partition_is_exhaustive_and_disjoint` and
+  `test_d117_production_proof_split_partition`).
+
+`tests/fixtures/d117_v2_production/issued/` stays, because live tests read it.
+
+```sh
+git show bb9b283ca:tests/fixtures/d117_v2_production/transport_descriptor.json
+git archive bb9b283ca tests/fixtures/d117_v2_production scripts/hydrate_d117_fixture.py | tar -x -C /tmp/jw-archive
+```
+
+## Tests of retired packs and unread fixtures, 2026-12-25
+
+Decision D-167 retired the Qwen2.5 packs, so the tests that regenerate them were removed. The files
+are intact at `bb9b283ca`:
+
+- `tests/test_d117_decode_contrast_plan.py`, `tests/test_d117_floor_qwen25_1p5b_plan.py`,
+  `tests/test_d117_floor_qwen25_7b_plan.py` and `tests/test_d117_v3_family.py`.
+- `tests/fixtures/v5_qualification/sizing_allowance_source.json`: a draft summary of real runs,
+  replaced by
+  `configs/campaigns/v5_qualification_25g83/sizing_sources/sizing_source_v2.json`.
+- `tests/fixtures/results_prose_render/synthetic_c1_supplier_unknown_manifest.json` and
+  `synthetic_malformed_input.json.invalid`.
+
 ## Process records archive, 2026-12-25
 
 The owner approved moving finished process records off `main`. Their exact bytes are at commit
@@ -27,10 +83,6 @@ The [archive-process-records-2026-12-25](https://github.com/mpmdw/JouleWise/rele
 | `branch-prune-tables` | Tables behind the November branch prune | 7 | 48,248 | 7 |
 
 The branch-prune scripts (`scripts/ops/`) and `tests/test_prune_ops.py` were removed at the same time.
-
-The full D117 v2 test fixture is in the
-[archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1)
-release.
 
 ## Window-status publisher retirement, 2026-11-11
 

@@ -1,7 +1,7 @@
 """Synthetic two-pack evidence, minted by the real generalized v2 producer.
 
 No runtime, sampler, or launch is started. Immutable raw bytes come from the
-strict seed bundle; model/plan identities and calibration endpoints are fixtures.
+synthetic strict bundle; model/plan identities and calibration endpoints are fixtures.
 The mint, artifact validation, strict bundle validation, and loader are real.
 """
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import plistlib
 import shutil
 import tempfile
 import unittest
@@ -23,15 +22,13 @@ from unittest import mock
 from joulewise import detection_floor
 from joulewise.analysis_engine.inputs import load_analysis_inputs
 from joulewise.cli import validate_bundle
-from joulewise.adapters.powermetrics import rich_telemetry_jsonl
-from joulewise.reduce import reduce_bundle
 from joulewise.identity_pins import build_stack_identity, scientific_config_identity_sha256
 from scripts import generate_matrix, mint_floor_artifact_generalized as mint
 from tests import test_mint_floor_artifact_generalized as fixtures
 
 
 ROOT = Path(__file__).resolve().parents[3]
-SEED = ROOT / "tests/fixtures/d117_v2_production/strict_seed_bundle"
+SEED = ROOT / "tests/fixtures/synthetic_strict_bundle/bundle"
 ROOT_IDS = ("evidence-d117-floor-qwen3-1p7b-v5", "evidence-d117-floor-qwen3-8b-v5")
 RUNS_LEAVES = ("runs_d117_floor_qwen3-1p7b_v5", "runs_d117_floor_qwen3-8b_v5")
 
@@ -51,32 +48,14 @@ def _copy_seed(source: str, destination: str) -> str:
 
 
 def install(root: Path, *, folded_artifact: bool = False) -> SimpleNamespace:
-    # Preserve every record, time, power, energy and GPU state needed for the
-    # strict replay; omit the large unused CPU census from this synthetic seed.
     seed = root / "seed"
     shutil.copytree(SEED, seed)
-    for path in (seed / "raw").glob("*.plist"):
-        documents = [plistlib.loads(frame.strip()) for frame in path.read_bytes().split(b"\0") if frame.strip()]
-        compact = []
-        for document in documents:
-            projected = {key: document[key] for key in (
-                "timestamp", "elapsed_ns", "gpu", "thermal_pressure", "is_delta") if key in document}
-            projected["processor"] = {key: value for key, value in document["processor"].items()
-                                      if key.endswith("_power") or key.endswith("_energy")}
-            compact.append(plistlib.dumps(projected))
-        path.write_bytes(b"\0".join(compact) + b"\0")
     metadata = fixtures.load_json(seed / "metadata.json")
     if folded_artifact:
         metadata["workload_provenance"]["model"]["artifact_identity"] = fixtures.load_json(
             ROOT / "tests/fixtures/d078_r01/metadata.json"
         )["workload_provenance"]["model"]["artifact_identity"]
         write_json(seed / "metadata.json", metadata)
-    endpoint = metadata["uncertainty_evidence"]["clock_anchor"]["first_sample_end_point_epoch_s"]
-    (seed / "rich_telemetry.jsonl").write_text(rich_telemetry_jsonl(
-        (seed / "raw/powermetrics.plist").read_bytes(), first_record_endpoint_s=endpoint))
-    summary = fixtures.load_json(seed / "summary_metrics.json")
-    write_json(seed / "summary_metrics.json", reduce_bundle(
-        seed, reducer_version=summary["summary_provenance"]["reducer_version"]).to_dict())
     pinset, sources, _ = fixtures.synthetic_v2_fixture()
     inputs = {}
     receipts, observations, sessions = [], [], {}
