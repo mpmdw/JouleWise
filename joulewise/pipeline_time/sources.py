@@ -15,6 +15,7 @@ walk), and optionally a short `sample` call stack on macOS.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 import json
 import os
 from pathlib import Path
@@ -247,6 +248,29 @@ def gather(repo: Path, config: dict, state: dict, now: float | None = None, runn
 
 
 STATE_ONLY_PATHS = re.compile(r"^(RUN_STATE\.md|TASK_QUEUE\.md|docs/.*|.*\.md)$")
+_FULL_SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
+STATE_ONLY_BATCH_SIZE = 1000
+
+
+def _state_only_paths(paths: list[str]) -> bool:
+    return bool(paths) and all(STATE_ONLY_PATHS.match(path) for path in paths)
+
+
+def _parse_state_only_batch(out: str, expected: set[str]) -> dict[str, list[str]] | None:
+    parsed: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in out.splitlines():
+        if line.startswith("\x00"):
+            sha = line[1:]
+            if sha not in expected:
+                return None
+            current = sha
+            parsed.setdefault(current, [])
+        elif line.strip():
+            if current is None:
+                return None
+            parsed[current].append(line)
+    return parsed
 
 
 def state_only_commit(repo: Path, sha: str, runner=default_runner) -> bool | None:
@@ -255,8 +279,61 @@ def state_only_commit(repo: Path, sha: str, runner=default_runner) -> bool | Non
                          "--first-parent", sha], timeout=30)
     if rc != 0:
         return None
-    paths = [line for line in out.splitlines() if line.strip()]
-    return bool(paths) and all(STATE_ONLY_PATHS.match(path) for path in paths)
+    return _state_only_paths([line for line in out.splitlines() if line.strip()])
+
+
+def state_only_commits(repo: Path, shas: Iterable[str], runner=default_runner,
+                       batch_size: int = STATE_ONLY_BATCH_SIZE) -> dict[str, bool | None]:
+    """Classify commits with the same diff-tree rules as `state_only_commit`.
+
+    Deduplicates inputs preserving first-seen key order and batches full 40-hex
+    SHAs through `git diff-tree --stdin`, falling back to `state_only_commit` on
+    singletons, non-40-hex revisions, non-zero exit, stderr output, unparseable
+    output, or runners that do not accept `input_text`.
+    """
+    unique = list(dict.fromkeys(shas))
+    if len(unique) <= 1 or batch_size < 2:
+        return {sha: state_only_commit(repo, sha, runner) for sha in unique}
+
+    first_case: dict[str, str] = {}
+    for sha in unique:
+        if isinstance(sha, str) and _FULL_SHA_RE.fullmatch(sha):
+            first_case.setdefault(sha.lower(), sha)
+    lower_shas = list(first_case)
+    resolved: dict[str, bool | None] = {}
+
+    if len(lower_shas) == 1:
+        resolved[lower_shas[0]] = state_only_commit(repo, first_case[lower_shas[0]], runner)
+    elif len(lower_shas) > 1:
+        argv = ["git", "-C", str(repo), "diff-tree", "--stdin", "--always", "--format=tformat:%x00%H",
+                "--name-only", "-r", "-m", "--first-parent"]
+        accepts_input = True
+        for start in range(0, len(lower_shas), batch_size):
+            chunk = lower_shas[start:start + batch_size]
+            if len(chunk) == 1 or not accepts_input:
+                for sha in chunk:
+                    resolved[sha] = state_only_commit(repo, first_case[sha], runner)
+                continue
+            try:
+                rc, out, err = runner(argv, timeout=120, input_text="\n".join(chunk) + "\n")
+            except TypeError:
+                accepts_input = False
+                for sha in chunk:
+                    resolved[sha] = state_only_commit(repo, first_case[sha], runner)
+                continue
+            parsed = _parse_state_only_batch(out or "", set(chunk)) if rc == 0 and not (err or "").strip() else None
+            if parsed is None:
+                for sha in chunk:
+                    resolved[sha] = state_only_commit(repo, first_case[sha], runner)
+                continue
+            for sha in chunk:
+                resolved[sha] = _state_only_paths(parsed[sha]) if sha in parsed else None
+
+    return {
+        sha: resolved[sha.lower()] if isinstance(sha, str) and sha.lower() in resolved
+        else state_only_commit(repo, sha, runner)
+        for sha in unique
+    }
 
 
 # --- profiles ----------------------------------------------------------------------------

@@ -1,0 +1,140 @@
+# Pipeline-time report Git diff-tree batching
+
+25 December 2026. Base commit `4019ebc1c`. This change removes eager
+`dict.setdefault` recomputation in
+[`scripts/pipeline_time_report.py`](../../scripts/pipeline_time_report.py)
+and batches distinct `ci` push commit classifications through a single
+`git diff-tree --stdin` invocation per chunk in
+[`joulewise/pipeline_time/sources.py`](../../joulewise/pipeline_time/sources.py).
+
+Monitor `sources.gather`, pipeline watchers, the intentional second
+pointer fetch, report formatting, and `sources.state_only_commit`
+semantics are unchanged. No live forge, network, personal, or campaign
+data were used.
+
+## Implementation summary
+
+- [`sources.py`](../../joulewise/pipeline_time/sources.py) factors the
+  existing path predicate into `_state_only_paths` (shared by
+  `state_only_commit` and `state_only_commits`) and adds
+  `state_only_commits(repo, shas, runner=default_runner, batch_size=1000)`.
+- `state_only_commits` deduplicates inputs while preserving first-seen
+  key order, batches full 40-hex SHAs with
+  `git -C <repo> diff-tree --stdin --always --format=tformat:%x00%H --name-only -r -m --first-parent`,
+  and accumulates paths across repeated headers emitted for multi-parent
+  merges (`-m`).
+- Any singleton chunk, non-40-hex revision, non-zero exit status,
+  non-empty stderr, unparseable batch stdout, or runner raising
+  `TypeError` on `input_text` falls back cleanly to per-SHA
+  `state_only_commit` without `inspect` or English Git stderr heuristics.
+- [`pipeline_time_report.py`](../../scripts/pipeline_time_report.py)
+  collects matching `ci`/`push` `headSha` values and delegates to
+  `sources.state_only_commits(REPO, push_shas, runner)`.
+
+## Review adjustments
+
+- Made synthetic fixture creation in
+  [`tests/test_pipeline_time_report.py`](../../tests/test_pipeline_time_report.py)
+  hermetic under `GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0` by sanitizing
+  only fixture-setup subprocess environments while preserving the
+  caller's environment for code under test.
+- Simplified `sources.state_only_commits` (removing `inspect.signature`
+  and English Git error message matching; net +77 lines in `sources.py`).
+- Trimmed the CI test file from 790 lines to 333 lines of focused
+  regression coverage (root, empty, state/non-state/mixed, rename, merge,
+  odd-path, missing, uppercase/duplicate ordering, incomplete/non-git
+  fallback, bad stdout/stderr and weird-runner fallbacks, and end-to-end
+  `gather` + `report.build` byte parity and process counts).
+
+## Controlled local benchmark
+
+### Method and assumptions
+
+- **Environment:** macOS Apple Silicon host, Python `3.14.7`,
+  `git version 2.50.1 (Apple Git-155)`, caller env
+  `GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0`, serial execution (1 worker).
+- **Fixture:** Disposable local bare `origin.git` and `git gc`-packed
+  clone in `tempfile.TemporaryDirectory()` (cleaned up on exit), seeded
+  with ~500 tracked files across nested directories and 350 commits
+  (root, state-only, code, mixed, empty, 2-parent merges, renames, odd
+  paths) plus 10 missing 40-hex SHAs.
+- **Measured path:** End-to-end `gather()` + `report.build()` with fixed
+  report clock, stubbed `gh run list` and `gh pr list` JSON, and real
+  `git fetch`, `git show`, and `git diff-tree` via `alarms.default_runner`
+  (1 warmup + 5 timed trials per variant).
+- **Scope and exclusions:** Network latency for GitHub (`gh`) and remote
+  `git fetch` is excluded; wall times measure local Git and Python work
+  only over finite workloads of 100–360 distinct push SHAs (150–560 `ci`
+  push runs, 250–1,000 total runs matching default `--run-limit 1000`).
+
+### Results
+
+| Scenario (distinct / push / total runs) | Variant | Median (min–max) ms | Real Git procs (`fetch`/`show`/`diff-tree`) | `diff-tree` pipe I/O (in / out) | Report bytes (SHA-256 prefix) | Speedup vs `4019ebc1c` |
+|---|---|---:|---:|---:|---|---:|
+| **A:** 100 / 150 / 250 | `before_4019ebc1c` | 2,168.3 (2,143.5–2,200.4) | 152 (1 / 1 / 150) | 0 B / 4,123 B | 1,719 B (`e5e2407e5656d8f4`) | 1.0x |
+| | `dedupe_only` | 1,470.9 (1,446.3–1,489.1) | 102 (1 / 1 / 100) | 0 B / 2,763 B | 1,719 B (`e5e2407e5656d8f4`) | 1.5x |
+| | `after_batched` | **59.3** (57.5–60.7) | **3** (1 / 1 / 1) | 4,100 B / 7,482 B | 1,719 B (`e5e2407e5656d8f4`) | **36.5x** (24.8x vs dedupe) |
+| **B:** 250 / 400 / 650 | `before_4019ebc1c` | 5,749.1 (5,404.2–6,007.5) | 402 (1 / 1 / 400) | 0 B / 11,186 B | 1,725 B (`8a9ee286321aa695`) | 1.0x |
+| | `dedupe_only` | 3,447.5 (3,428.2–3,520.3) | 252 (1 / 1 / 250) | 0 B / 7,008 B | 1,725 B (`8a9ee286321aa695`) | 1.7x |
+| | `after_batched` | **58.8** (58.4–60.9) | **3** (1 / 1 / 1) | 10,250 B / 18,807 B | 1,725 B (`8a9ee286321aa695`) | **97.8x** (58.7x vs dedupe) |
+| **C:** 360 / 560 / 1,000 | `before_4019ebc1c` | 7,693.7 (7,615.0–7,740.2) | 562 (1 / 1 / 560) | 0 B / 15,431 B | 1,726 B (`13637f314165d4b2`) | 1.0x |
+| | `dedupe_only` | 5,185.4 (5,102.5–5,376.8) | 362 (1 / 1 / 360) | 0 B / 9,838 B | 1,726 B (`13637f314165d4b2`) | 1.5x |
+| | `after_batched` | **62.2** (61.6–62.4) | **3** (1 / 1 / 1) | 14,760 B / 26,357 B | 1,726 B (`13637f314165d4b2`) | **123.8x** (83.4x vs dedupe) |
+
+All three scenarios produced byte-identical report Markdown, identical
+summary lines, and identical `Inputs.state_only` dicts (keys, order,
+values), while reducing real Git subprocesses from 152–562 to 3
+(`gh` stub calls remained 2). Pipe I/O adds ~41 B/SHA on stdin and
+~43 B per commit/parent header on stdout (~41 KB total in Scenario C).
+
+## Offline extended parity evidence
+
+One-off parity checks were executed offline in disposable temporary
+repositories under `GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0` (temp
+directories cleaned up on exit) and matched `sources.state_only_commit`
+on every case:
+
+- 18 commit shapes: root, orphan empty root, base, mode-only (`chmod`)
+  doc/code changes, symlink add and deletion, doc-to-doc and doc-to-code
+  renames, `-s ours` doc merge, parent-2-identical merge, empty merge,
+  3-parent octopus merge, leading-dash/leading-space/trailing-space/
+  whitespace-only/newline/backslash paths, and missing 40-hex SHA.
+- Non-commit 40-hex objects (annotated tag, tree, blob) and bad CLI
+  tokens (`--root`, two space-separated SHAs) via stderr/non-40-hex
+  fallback.
+- Repo configs: `diff.renames=copies`, `core.quotePath=false`,
+  `format.pretty=fuller`, `core.abbrev=7`.
+- Incomplete repos: shallow `--depth 2` clone, missing tree object,
+  corrupt loose commit object, and partial clones (`--filter=blob:none`
+  and `--filter=tree:0 --no-checkout` with unreachable origin, cloned
+  with hermetic fixture env and queried under `GIT_NO_LAZY_FETCH=1`).
+
+## Risks and boundaries
+
+- Any non-empty Git stderr (for example, a noisy global config warning or
+  a non-commit 40-hex object in a batch) triggers safe per-SHA fallback
+  for that chunk (`1 + N` processes instead of `1`), trading speedup for
+  correctness rather than guessing stderr prose.
+- In a corrupt or missing-tree repository (`rc != 0`), fallback runs
+  `1 + N` single calls for the affected chunk so intact commits still
+  classify accurately.
+- A test runner stub that accepts `input_text` and returns `(0, "", "")`
+  for `--stdin` while only matching SHAs in `argv` looks identical to
+  all-missing 40-hex SHAs (`None`); 2-arg stubs and unformatted-output
+  stubs fall back automatically.
+- If a working tree literally has a root-level file named after an
+  earlier commit's exact 40-hex SHA, single `git diff-tree <sha>` fails
+  as ambiguous whereas `--stdin` resolves the commit.
+
+## Local verification
+
+```sh
+python3 -B -m unittest tests.test_pipeline_time_report \
+  tests.test_pipeline_time_detect tests.test_pipeline_time_alarms \
+  tests.test_pipeline_time_ledger
+GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 python3 -B -m unittest \
+  tests.test_pipeline_time_report
+```
+
+Results (serial, 1 worker): 86 tests in 2.49s (all 4 modules) and 5
+tests in 2.13s under `GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0`.
