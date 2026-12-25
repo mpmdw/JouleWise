@@ -17,6 +17,7 @@ from unittest import mock
 
 from joulewise.pipeline_time import alarms, report, sources
 from scripts import pipeline_time_report as rep
+from tests.git_fixture import clone_git_fixture, init_git_fixture
 from tests.test_pipeline_time_detect import HEADER, POINTER_ARMED, item
 
 _FIXTURE_STRIP_ENV = (
@@ -42,7 +43,8 @@ def _git_fixture(repo: Path | None, *args: str) -> str:
 
 def _init_repo(repo: Path) -> None:
     repo.mkdir(parents=True, exist_ok=True)
-    _git_fixture(repo, "init", "-b", "main")
+    with mock.patch.dict(os.environ, _fixture_git_env(), clear=True):
+        init_git_fixture(repo, "-b", "main")
     _git_fixture(repo, "config", "user.name", "Test")
     _git_fixture(repo, "config", "user.email", "test@example.invalid")
 
@@ -253,7 +255,9 @@ class PipelineTimeReportGatherTests(unittest.TestCase):
         cls.tmp = Path(cls._tmp.name)
 
         cls.origin = cls.tmp / "origin.git"
-        _git_fixture(None, "init", "--bare", "--quiet", "-b", "main", str(cls.origin))
+        cls.origin.mkdir()
+        with mock.patch.dict(os.environ, _fixture_git_env(), clear=True):
+            init_git_fixture(cls.origin, "--bare", "--quiet", "-b", "main")
         seed = cls.tmp / "seed"
         _init_repo(seed)
         _git_fixture(seed, "remote", "add", "origin", str(cls.origin))
@@ -266,7 +270,8 @@ class PipelineTimeReportGatherTests(unittest.TestCase):
         _git_fixture(seed, "push", "--quiet", "origin", "main")
 
         cls.local = cls.tmp / "local"
-        _git_fixture(None, "clone", "--quiet", str(cls.origin), str(cls.local))
+        with mock.patch.dict(os.environ, _fixture_git_env(), clear=True):
+            clone_git_fixture(cls.origin, cls.local, "--quiet")
         _git_fixture(None, *sources.fetch_argv(cls.local)[1:])
         cls.c_unfetched = _commit(seed, {"docs/unfetched.md": "later\n"}, "unpushed")
 
