@@ -21,7 +21,7 @@ CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
 # Job ids the required contexts are built from (matrix expansion adds the "(3.13, N)" part).
 BARRIER = "calibration-exits-exclusive"
-JOB_IDS = ("quick", "fences", "changes", "test", BARRIER, "calibration-exits-module",
+JOB_IDS = ("quick-parts", "quick", "fences", "changes", "test", BARRIER, "calibration-exits-module",
            "calibration-writer-crash-matrix-exclusive", "build", "installed-wheel")
 
 
@@ -51,6 +51,10 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
             self.assertNotRegex(job, r"\n +(?:exclude|include|continue-on-error):|\n    if:")
             job = job_text("calibration-writer-crash-matrix-exclusive", workflow)
             self.assertIn("shard: [1, 2, 3]", job)
+            self.assertIn("fail-fast: false", job)
+            self.assertNotRegex(job, r"\n +(?:exclude|include|continue-on-error):")
+            # No step may depend on the build, which this job waits for only to free a slot.
+            self.assertNotIn("needs.build", job)
             self.assertIn("units, weights, 3, unknown_weight=unknown", job)
             self.assertIn("run_units(partitions[index - 1], 3, index)", job)
         for workflow in (CI, REUSABLE):  # only the barrier is named: elsewhere the check name is the job id
@@ -61,13 +65,22 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
     def test_runner_order_does_not_hide_results_after_unrelated_failures(self):
         # The second dependency limits concurrent jobs. Only the first is needed to run.
         for workflow in (CI, REUSABLE):
-            for job, required, other in (("quick-parts", "changes", "build"),
+            for job, required, other in (("calibration-writer-crash-matrix-exclusive", "changes", "build"),
                                          ("installed-wheel", "build", "fences")):
-                with self.subTest(job=job):
+                with self.subTest(job=job, reusable=workflow is REUSABLE):
                     block = job_text(job, workflow)
+                    self.assertNotRegex(block, r"\n +continue-on-error:")
                     self.assertEqual(re.findall(r"(?m)^    needs: (.+)", block), [f"[{required}, {other}]"])
                     self.assertEqual(re.findall(r"(?m)^    if: (.+)", block),
                                      ["${{ !cancelled() && needs." + required + ".result == 'success' }}"])
+            for job in ("quick-parts", "test", "calibration-exits-module"):
+                with self.subTest(job=job, reusable=workflow is REUSABLE):
+                    block = job_text(job, workflow)
+                    self.assertEqual(re.findall(r"(?m)^    needs: (.+)", block), ["[changes]"])
+                    self.assertNotRegex(block, r"(?m)^    (?:if|continue-on-error):")
+            for job in ("changes", "build", "fences"):
+                with self.subTest(job=job, reusable=workflow is REUSABLE):
+                    self.assertNotRegex(job_text(job, workflow), r"(?m)^    (?:needs|if|continue-on-error|strategy):")
 
     def test_quick_aggregates_all_parts_even_after_failure(self):
         for name in ("ci.yml", "ci-reusable.yml"):
