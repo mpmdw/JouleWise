@@ -242,7 +242,11 @@ jobs:
       # Once-per-run state, receipt, and CLI/mock checks live in fences.
       - name: Compile Python sources
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
-        run: python -m compileall -q joulewise tests
+        run: |
+          python -m compileall -q joulewise tests
+          # Refresh Git's index once so concurrent source checks don't
+          # repeatedly hash files written in the same second as checkout.
+          git status --porcelain >/dev/null
       - name: Install zsh (the night driver, its installer, and the emitted G2-a chain are zsh; tests invoke /bin/zsh)
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         run: |
