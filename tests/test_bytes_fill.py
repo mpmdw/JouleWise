@@ -95,7 +95,8 @@ class PassedResult(unittest.TextTestResult):
 def run_lineage_group(group, report):
     """In the pinned tree's process, run one group and report the tests that passed."""
     suite = unittest.defaultTestLoader.loadTestsFromNames(lineage_groups()[group])
-    result = unittest.TextTestRunner(resultclass=PassedResult, warnings="default").run(suite)
+    warnings = None if sys.warnoptions else "default"
+    result = unittest.TextTestRunner(resultclass=PassedResult, warnings=warnings).run(suite)
     write(Path(report), result.passed)
     return int(not result.wasSuccessful())
 
@@ -145,7 +146,9 @@ class LineageGroupTests(unittest.TestCase):
                     if type(case) not in (PinnedLineageTests, LineageGroupTests)]
         with mock.patch.object(self.module, "run_lineage_suite") as launch:
             result = loader.loadTestsFromTestCase(PinnedLineageTests).run(unittest.TestResult())
-        self.assertTrue(result.wasSuccessful(), result.failures + result.errors)
+        self.assertTrue(result.wasSuccessful(), result.failures + result.errors + result.unexpectedSuccesses)
+        self.assertFalse(result.skipped)
+        self.assertFalse(result.expectedFailures)
         groups = lineage_groups()
         self.assertCountEqual([name for call in launch.call_args_list for name in groups[call.args[0]]], expected)
 

@@ -810,18 +810,25 @@ class RealLeafTracer(unittest.TestCase):
 
     def test_registration_groups_cover_every_member_and_leaf_once(self):
         members = self.registration_members()
+        self.assertEqual(members["neg8"], self.good[-1])
         self.assertCountEqual([p.name for p in self.runs.iterdir()], members.values())
         expected = [(key, leaf) for key, run in members.items()
                     for leaf in self.leaves(self.runs / run)]
         seen = []
 
-        def record(key, *leaves):
+        def record(case, key, *leaves):
             seen.extend((key, leaf) for leaf in leaves)
 
-        with mock.patch.object(self, "check_registrations", record):
+        # Run the dispatchers as unittest does, including skips and expected
+        # failures. A TestSuite would also tear down this class's shared fixture.
+        result = unittest.TestResult()
+        with mock.patch.object(type(self), "check_registrations", record):
             for name in unittest.TestLoader().getTestCaseNames(type(self)):
                 if name.startswith("test_every_session_registration_is_a_recorded_row_"):
-                    getattr(self, name)()
+                    type(self)(name).run(result)
+        self.assertTrue(result.wasSuccessful(), result.failures + result.errors + result.unexpectedSuccesses)
+        self.assertFalse(result.skipped)
+        self.assertFalse(result.expectedFailures)
         self.assertCountEqual(seen, expected)
 
     def check_registrations(self, member_key, *names):
