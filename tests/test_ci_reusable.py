@@ -41,8 +41,14 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
     def test_every_job_the_required_contexts_name_exists(self):
         for job in JOB_IDS:
             self.assertIn(f"\n  {job}:\n", REUSABLE, job)
-        self.assertIn("shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]", job_text("test"))
+        full, required = (json.dumps(list(range(1, n + 1)), separators=(",", ":")) for n in (32, 12))
         for workflow in (CI, REUSABLE):
+            # Contexts 1-12 exist for every range; only a full run adds the other slots.
+            job = job_text("test", workflow)
+            self.assertEqual(re.findall(r"\n        shard: (.*)", job), [
+                "${{ fromJSON(needs.changes.outputs.code == 'true' && "
+                f"'{full}' || '{required}') }}}}"])
+            self.assertNotRegex(job, r"\n +(?:exclude|include|continue-on-error):|\n    if:")
             job = job_text("calibration-writer-crash-matrix-exclusive", workflow)
             self.assertIn("shard: [1, 2, 3]", job)
             self.assertIn("units, weights, 3, unknown_weight=unknown", job)
@@ -52,12 +58,25 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
                 self.assertEqual(re.findall(r"\n    name: (.*)", job_text(job, workflow)),
                                  ["calibration-exits-exclusive (3.13)"] if job == BARRIER else [], job)
 
+    def test_runner_order_does_not_hide_results_after_unrelated_failures(self):
+        # The second dependency limits concurrent jobs. Only the first is needed to run.
+        for workflow in (CI, REUSABLE):
+            for job, required, other in (("quick-parts", "changes", "build"),
+                                         ("installed-wheel", "build", "fences")):
+                with self.subTest(job=job):
+                    block = job_text(job, workflow)
+                    self.assertEqual(re.findall(r"(?m)^    needs: (.+)", block), [f"[{required}, {other}]"])
+                    self.assertEqual(re.findall(r"(?m)^    if: (.+)", block),
+                                     ["${{ !cancelled() && needs." + required + ".result == 'success' }}"])
+
     def test_quick_aggregates_all_parts_even_after_failure(self):
         for name in ("ci.yml", "ci-reusable.yml"):
             text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
             parts = text.split("\n  quick-parts:\n", 1)[1].split("\n  quick:\n", 1)[0]
             self.assertIn("fail-fast: false", parts)
-            self.assertIn("part: [1, 2, 3]", parts)
+            self.assertEqual(re.findall(r"\n        part: (.*)", parts), [
+                "${{ fromJSON(needs.changes.outputs.code == 'true' && '[1,2]' || '[1,2,3]') }}"])
+            self.assertNotRegex(parts, r"\n +(?:exclude|include|continue-on-error):")
             self.assertIn("--part ${{ matrix.part }} ${{ strategy.job-total }}", parts)
             gate = text.split("\n  quick:\n", 1)[1].split("\n  # Select interpreters", 1)[0]
             self.assertIn("needs: [changes, quick-parts]", gate)
@@ -515,7 +534,8 @@ class MainCommitTests(unittest.TestCase):
 
 
 class TimingMergeTests(unittest.TestCase):
-    def run_merge(self, lane, main):
+    def run_step(self, lane, main):
+        """Return the finished process, then the merged map and GITHUB_ENV text (None if not written)."""
         step = job_text("test")
         body = step.split("Fetch main's timing map", 1)[1].split("python3 - <<'PY'\n", 1)[1].split("\n          PY\n")[0]
         script = textwrap.dedent(body)
@@ -529,8 +549,14 @@ class TimingMergeTests(unittest.TestCase):
             env = {**os.environ, "RUNNER_TEMP": str(tmp), "GITHUB_ENV": str(env_file)}
             done = subprocess.run([sys.executable, "-c", script], cwd=tmp, env=env,
                                   capture_output=True, text=True)
-            self.assertEqual(done.returncode, 0, done.stderr)
-            return json.loads((tmp / "merged_test_timings.json").read_text()), env_file.read_text()
+            merged = tmp / "merged_test_timings.json"
+            return (done, json.loads(merged.read_text()) if merged.exists() else None,
+                    env_file.read_text() if env_file.exists() else None)
+
+    def run_merge(self, lane, main):
+        done, merged, env = self.run_step(lane, main)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return merged, env
 
     def test_main_wins_lane_only_modules_survive_exclusive_is_mains(self):
         lane = {"seconds_by_module": {"a": 1.0, "lane_only": 9.0}, "exclusive_modules": ["lane_excl"],
@@ -548,15 +574,35 @@ class TimingMergeTests(unittest.TestCase):
 
     def test_main_scheduling_weights_override_lane_hints_without_replacing_its_splits(self):
         splits = {"c": {"batches": [["c.test_a", "c.test_b"]]}}
-        lane = {"seconds_by_module": {"a": 1, "d": 4},
+        lane = {"seconds_by_module": {"a": 1, "d": 4, "e": 1},
                 "shard_seconds_by_module": {"a": 5, "b": 3, "c": 9},
                 "split_modules": splits}
-        main = {"seconds_by_module": {"a": 2, "b": 4}, "shard_seconds_by_module": {"a": 6},
+        main = {"seconds_by_module": {"a": 2, "b": 4}, "shard_seconds_by_module": {"a": 6, "e": 7},
                 "exclusive_modules": []}
-        merged, _ = self.run_merge(lane, main)
-        self.assertEqual(merged["seconds_by_module"], {"a": 6, "b": 4, "c": 9, "d": 4})
+        done, merged, _ = self.run_step(lane, main)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(merged["seconds_by_module"], {"a": 6, "b": 4, "c": 9, "d": 4, "e": 7})
         self.assertNotIn("shard_seconds_by_module", merged)
         self.assertEqual(merged["split_modules"], splits)
+        # The counts include overlay-only modules: main weighs a, b and e; only the lane weighs c and d.
+        self.assertEqual(done.stdout, "merged timing map: main 3 modules, 2 lane-only keep lane weights\n")
+
+    def test_invalid_raw_weights_are_refused_before_folding_can_hide_them(self):
+        base, overlay = "seconds_by_module", "shard_seconds_by_module"
+        cases = [(owner, field, {"a": True}) for owner in ("lane", "main") for field in (base, overlay)]
+        cases += [("lane", base, {"a": value}) for value in (
+            None, "9", [9], 0, -1.0, float("nan"), float("inf"), 10**400)]
+        cases += [("lane", base, {"": 1.0}), ("lane", base, []), ("lane", overlay, None),
+                  ("main", base, {}), ("main", overlay, [])]
+        for owner, field, values in cases:
+            with self.subTest(owner=owner, field=field, values=str(values)[:60]):
+                maps = {name: {base: {"a": 1.0}, overlay: {"a": 2.0}, "exclusive_modules": []}
+                        for name in ("lane", "main")}
+                maps[owner][field] = values
+                done, merged, env = self.run_step(**maps)
+                self.assertEqual((done.returncode, merged, env), (1, None, None), done.stderr)
+                label = {"lane": "this branch's", "main": "main's"}[owner]
+                self.assertTrue(done.stderr.startswith(f"::error::{label} {field} "), done.stderr)
 
     def test_the_two_merge_heredocs_are_identical(self):
         def body(job):
@@ -574,30 +620,56 @@ class ExclusiveModuleGuardTests(unittest.TestCase):
 
     EXITS, CRASH = OWNED = ("tests.test_calibration_exits", "tests.test_calibration_writer_crash_matrix")
     ORDINARY = ("tests.test_a", "tests.test_new")
+    CRASH_JOB = "calibration-writer-crash-matrix-exclusive"
+    STEPS = {"test": "- name: Unit tests", CRASH_JOB: "- name: Exclusive calibration-writer crash-matrix module"}
+    # Same signatures as scripts/shard_tests.py. Each loader prints the map it was asked to read.
     RUNNER = textwrap.dedent("""\
         import json, os
+        MAP = "scripts/test_timings.json"
         def discover_test_modules(): return tuple(json.loads(os.environ["DISCOVERED"]))
-        def load_timing_map(path=None, scheduling=False): return {}
-        def load_split_declarations(path=None): return {}
-        def conservative_unknown_weight(path=None): return 1.0
-        def expand_units(modules, timings, splits, unknown_weight): return modules, dict.fromkeys(modules, 1.0)
-        def split_worker_batches(splits, units): return ()
-        def plan_worker_lanes(units, weights, count, workers, unknown_weight, batches): return ((units,),)
-        def partition_totals(partitions, weights, unknown_weight): return [1.0]
-        def _owning_module(unit, discovered): return unit
-        def run_units_in_workers(assigned, *args, **kwargs): print("ASSIGNED", *assigned); return 0
+        def load_timing_map(path=MAP, *, scheduling=False): print("READ", path, scheduling); return {}
+        def load_split_declarations(path=MAP):
+            print("READ", path); return {"tests.test_calibration_writer_crash_matrix": {}}
+        def conservative_unknown_weight(path=MAP): print("READ", path); return 1.0
+        def expand_units(modules, timings, splits, *, unknown_weight): return modules, dict.fromkeys(modules, 1.0)
+        def split_worker_batches(splits, units): return ("batch",)
+        def plan_worker_lanes(units, weights, shard_count, workers, *, unknown_weight, batches=()):
+            print("PLAN", *batches); return ((units,),)
+        def partition_modules(modules, timings, shard_count, *, unknown_weight=None): return (tuple(modules),)
+        def partition_totals(partitions, timings, *, unknown_weight=None): return [1.0]
+        def _owning_module(unit, known_modules): return unit
+        def run_units(units, shard_count, shard_index): print("ASSIGNED", *units); return 0
+        def run_units_in_workers(units, weights, shard_count, shard_index, workers, *, unknown_weight, groups=None):
+            print("ASSIGNED", *units); print("GROUPED", groups is not None); return 0
         """)
+    # Appended to RUNNER to give it an older branch's helpers.
+    NO_SCHEDULING = "new_load = load_timing_map\ndef load_timing_map(path=MAP): return new_load(path)\n"
+    NO_BATCHES = textwrap.dedent("""\
+        del split_worker_batches
+        new_plan = plan_worker_lanes
+        def plan_worker_lanes(units, weights, shard_count, workers, *, unknown_weight):
+            return new_plan(units, weights, shard_count, workers, unknown_weight=unknown_weight)
+        """)
+    NO_GROUPS = textwrap.dedent("""\
+        new_run = run_units_in_workers
+        def run_units_in_workers(units, weights, shard_count, shard_index, workers, *, unknown_weight):
+            return new_run(units, weights, shard_count, shard_index, workers, unknown_weight=unknown_weight)
+        """)
+    NO_PLANNER = NO_GROUPS + "del plan_worker_lanes, split_worker_batches\n"
 
-    def run_step(self, workflow, declared, discovered):
-        step = job_text("test", workflow).split("- name: Unit tests", 1)[1]
+    def run_step(self, workflow, declared, discovered, job="test", older=""):
+        step = job_text(job, workflow).split(self.STEPS[job], 1)[1]
         script = textwrap.dedent(step.split("python - <<'PY'\n", 1)[1].split("\n          PY\n")[0])
         with tempfile.TemporaryDirectory() as tmp:
             scripts = Path(tmp) / "scripts"
             scripts.mkdir()
-            (scripts / "shard_tests.py").write_text(self.RUNNER)
-            timings = scripts / "test_timings.json"
+            (scripts / "shard_tests.py").write_text(self.RUNNER + older)
+            # Only the map this workflow should read is usable: the branch's own is empty for the
+            # reusable workflow, and the merged one does not exist for the primary workflow.
+            (scripts / "test_timings.json").write_text("{}")
+            timings = Path(tmp) / ("merged.json" if workflow == REUSABLE else "scripts/test_timings.json")
             timings.write_text(json.dumps({"exclusive_modules": dict.fromkeys(declared, {})}))
-            env = {**os.environ, "DISCOVERED": json.dumps(discovered), "JW_TIMINGS_FILE": str(timings),
+            env = {**os.environ, "DISCOVERED": json.dumps(discovered), "JW_TIMINGS_FILE": "merged.json",
                    "SHARD_COUNT": "1", "SHARD_WORKERS": "1", "SHARD_INDEX": "1"}
             # -O strips asserts, so a refusal here does not depend on one.
             done = subprocess.run([sys.executable, "-O", "-c", script], cwd=tmp, env=env,
@@ -648,6 +720,44 @@ class ExclusiveModuleGuardTests(unittest.TestCase):
                 self.assertEqual(len(notices), 0 if skew is None else 1)
                 if skew is not None:
                     self.assertIn(f"exclusive modules {skew};", notices[0])
+
+    def test_every_job_schedules_with_the_overlay_from_its_own_map(self):
+        # Primary applies the overlay as it loads. The reusable merge step has already folded it in,
+        # and an older branch's loader may not accept `scheduling`.
+        for job, expected in (("test", self.ORDINARY), (self.CRASH_JOB, (self.CRASH,))):
+            for name, workflow, path, scheduling, older in (
+                ("ci.yml", CI, "scripts/test_timings.json", True, ""),
+                ("ci-reusable.yml", REUSABLE, "merged.json", False, ""),
+                ("ci-reusable.yml, older loader", REUSABLE, "merged.json", False, self.NO_SCHEDULING),
+            ):
+                with self.subTest(job=job, workflow=name):
+                    done, assigned = self.run_step(
+                        workflow, self.OWNED, (*self.ORDINARY, *self.OWNED), job, older)
+                    self.assertEqual((done.returncode, assigned), (0, [list(expected)]), done.stderr)
+                    self.assertEqual([line for line in done.stdout.splitlines() if line.startswith("READ")],
+                                     [f"READ {path} {scheduling}", f"READ {path}", f"READ {path}"])
+
+    def test_reusable_uses_only_the_planning_helpers_a_branch_has(self):
+        for case, older, plan, grouped in (
+            ("current", "", ["PLAN batch"], True),
+            ("planner without batches", self.NO_BATCHES, ["PLAN"], True),
+            ("planner without a grouped runner", self.NO_GROUPS, [], False),
+            ("no planner", self.NO_PLANNER, [], False),
+        ):
+            with self.subTest(case=case):
+                done, assigned = self.run_step(REUSABLE, self.OWNED, (*self.ORDINARY, *self.OWNED), older=older)
+                self.assertEqual((done.returncode, assigned), (0, [list(self.ORDINARY)]), done.stderr)
+                lines = done.stdout.splitlines()
+                self.assertEqual([line for line in lines if line.startswith("PLAN")], plan)
+                self.assertIn(f"GROUPED {grouped}", lines)
+
+    def test_preflight_requires_exactly_the_helpers_with_no_fallback(self):
+        optional = {"plan_worker_lanes", "split_worker_batches"}
+        for job in self.STEPS:
+            text = job_text(job)
+            [need] = re.findall(r"\n +need = \((.*)\)\n", text)
+            self.assertEqual(set(re.findall(r'"(\w+)"', need)),
+                             set(re.findall(r"\bshard_tests\.(\w+)\(", text)) - optional, job)
 
 
 if __name__ == "__main__":

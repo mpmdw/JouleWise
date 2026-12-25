@@ -78,7 +78,7 @@
         "tests.test_night_agent_install.RecordPollTests.test_named_seam_signal_product": 45.56,
         "tests.test_night_agent_install.RecordPollTests.test_uninstall_seam_signal_product": 22.486,
         "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_bootstrap_failure": 52.094,
-        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_commit_refusal": 54.207,
+        "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_commit_refusal": 66.765,
         "tests.test_night_agent_install.TransactionTests.test_absent_unknown_retention_product_uninstall": 58.652,
         "tests.test_night_agent_install.TransactionTests.test_retention_product_bootstrap_failure": 58.749,
         "tests.test_night_agent_install.TransactionTests.test_retention_product_commit_refusal": 56.78,
@@ -102,7 +102,7 @@
         "tests.b5_analysis.test_sources_replay.SourcesReplayTests.test_original_catalog_bytes_bound_to_archive_census": 86.608,
         "tests.b5_analysis.test_sources_replay.SourcesReplayTests.test_recompute_summary_status_strict_and_energy_losses": 73.314,
         "tests.b5_analysis.test_sources_replay.SourcesReplayTests.test_recovered_catalog_feeds_core_and_reference_rederivation": 158.293,
-        "tests.b5_analysis.test_sources_replay.SourcesReplayTests.test_reference_role_position_disagreement_is_not_a_passing_screen": 41.881,
+        "tests.b5_analysis.test_sources_replay.SourcesReplayTests.test_reference_role_position_disagreement_is_not_a_passing_screen": 47.561,
         "tests.b5_analysis.test_sources_replay.SourcesReplayTests.test_replay_problem_stops_builder_and_validator": 45.715,
         "tests.b5_analysis.test_sources_replay.SourcesReplayTests.test_replay_required_no_callable_or_empty_catalog_refuses": 87.8
       },
@@ -114,7 +114,7 @@
       "declared": {
         "tests.contracts.cadence_looks.test_ctl_dc_certificates.DcCertificateTests.test_a_disposition_against_these_certificates_is_the_one_stage1_accepts": 42.481,
         "tests.contracts.cadence_looks.test_ctl_dc_certificates.DcCertificateTests.test_a_torn_last_stream_line_is_an_unclosed_stream": 41.042,
-        "tests.contracts.cadence_looks.test_ctl_dc_certificates.DcCertificateTests.test_both_readers_accept_a_plan_row_without_budget": 28.777,
+        "tests.contracts.cadence_looks.test_ctl_dc_certificates.DcCertificateTests.test_both_readers_accept_a_plan_row_without_budget": 33.667,
         "tests.contracts.cadence_looks.test_ctl_dc_certificates.DcCertificateTests.test_both_readers_bind_every_genuine_spec_field": 41.772,
         "tests.contracts.cadence_looks.test_ctl_dc_certificates.DcCertificateTests.test_certificates_are_stage1_certificates_byte_for_byte": 63.377,
         "tests.contracts.cadence_looks.test_ctl_dc_certificates.DcCertificateTests.test_dc_in_left_under_four_hidden_legs_over_three_levels_goes_to_ed": 39.209,
@@ -154,7 +154,7 @@
         "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round6_battery_observations_are_opaque_at_both_blind_gates": 67.232,
         "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round6_matched_router_and_meter_controls_pass": 67.689,
         "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round6_router_and_request_faults_refuse_fresh": 49.458,
-        "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round8_blind_tool_sizes_do_not_change_typed_projection": 61.356,
+        "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round8_blind_tool_sizes_do_not_change_typed_projection": 66.76,
         "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round8_missing_and_reordered_steps_refuse_without_a_claim_or_read": 122.322,
         "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round8_short_recovery_is_ineligible_before_the_marker": 72.657,
         "tests.contracts.cadence_looks.test_look_path_followups.LookPathFollowupTests.test_round8_short_visible_call_cannot_supply_fourth_dc_leg": 75.169,
@@ -334,7 +334,7 @@
         "tests.b5_analysis.test_auth_capability_bridge.RealLeafTracer.test_every_session_registration_is_a_recorded_row_b1_l6": 30.803,
         "tests.b5_analysis.test_auth_capability_bridge.RealLeafTracer.test_every_session_registration_is_a_recorded_row_neg8_l1_l5_l2": 24.588,
         "tests.b5_analysis.test_auth_capability_bridge.RealLeafTracer.test_every_session_registration_is_a_recorded_row_neg8_l3": 31.836,
-        "tests.b5_analysis.test_auth_capability_bridge.RealLeafTracer.test_every_session_registration_is_a_recorded_row_neg8_l6": 30.255
+        "tests.b5_analysis.test_auth_capability_bridge.RealLeafTracer.test_every_session_registration_is_a_recorded_row_neg8_l6": 35.269
       },
       "remainder_weight_seconds": 91.224
     },
@@ -344,20 +344,20 @@
       "declared": {
         "tests.b5_analysis.test_dry_run.RealReaderDriverTests.test_real_step3_and_3b_boundary_reports_current_fixture_limits": 72.075
       },
-      "remainder_weight_seconds": 26.699
+      "remainder_weight_seconds": 39.274
     },
     "tests.b5_analysis.test_fixture_shapes": {
       "granularity": "test",
       "reason": "Independent temporary fixtures.",
       "declared": {
-        "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_all_exported_pin2_capture_pairs_use_marker": 44.344,
+        "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_all_exported_pin2_capture_pairs_use_marker": 89.907,
         "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_loading_uses_portable_temporary_base": 17.994,
         "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_named_removals_and_minimum_boundary": 17.994,
         "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_pin4_loading_ignores_tree_program_hashes_and_git": 17.994,
         "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_two_processes_load_both_standard_windows_together": 17.994,
         "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_validator_over_synthetic_archive_copy": 58.422
       },
-      "remainder_weight_seconds": 77.753,
+      "remainder_weight_seconds": 95.481,
       "batches": [
         [
           "tests.b5_analysis.test_fixture_shapes.FixtureShapeTests.test_loading_uses_portable_temporary_base",
@@ -388,7 +388,7 @@
         "tests.b5_analysis.test_parallel_steps.StepFourMemberTests.test_extract_cells_workers_1_and_n_are_identical": 54.802,
         "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_a_copy_out_refusal_follows_the_earlier_bundles": 24.447,
         "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_a_raising_member_is_recomputed_serially": 42.152,
-        "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_a_selection_that_disagrees_with_the_harvest_refuses_identically": 27.001,
+        "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_a_selection_that_disagrees_with_the_harvest_refuses_identically": 32.393,
         "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_a_stop_leaves_the_census_and_counts_no_later_observation": 37.802,
         "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_consumed_observations_fail_closed": 29.023,
         "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_selection_workers_1_and_n_are_identical": 27.013
@@ -677,7 +677,7 @@
       "granularity": "test",
       "reason": "Refresh tests verify separate temporary clones of the same historical pins.",
       "declared": {
-        "tests.test_receipt_histsem.ReceiptHistsemRefreshLaneTests.test_refresh_lane_is_idempotent_and_canonical": 45.174,
+        "tests.test_receipt_histsem.ReceiptHistsemRefreshLaneTests.test_refresh_lane_is_idempotent_and_canonical": 50.35,
         "tests.test_receipt_histsem.ReceiptHistsemRefreshLaneTests.test_refresh_lane_labels_preview_but_not_in_place_output": 52.488,
         "tests.test_receipt_histsem.ReceiptHistsemRefreshLaneTests.test_refresh_lane_print_and_write_test_pin": 30.914,
         "tests.test_receipt_histsem.ReceiptHistsemRefreshLaneTests.test_refresh_lane_turns_stale_row_refuse_into_pass": 32.891,
@@ -710,7 +710,7 @@
         "tests.test_run_campaign.RunCampaignTests.test_resumed_cooldown_hash_and_count_mismatches_block_readiness": 4.903,
         "tests.test_run_campaign.RunCampaignTests.test_skipped_experiment_with_failed_member_fails_campaign": 0.619
       },
-      "remainder_weight_seconds": 44.971
+      "remainder_weight_seconds": 51.779
     },
     "tests.test_validate_powermetrics_fiducial_derivation_only": {
       "granularity": "test",
@@ -757,7 +757,7 @@
       "declared": {
         "tests.b5_analysis.test_bracket.BracketTests.test_each_listed_assessment_field_must_match": 72.127
       },
-      "remainder_weight_seconds": 120.764
+      "remainder_weight_seconds": 140.661
     },
     "tests.test_whole_window_selection": {
       "granularity": "test",
@@ -770,12 +770,14 @@
   },
   "_local_observation_2026_12_11_paper_pdf": "tests.test_paper_pdf uses the median of five local /opt/homebrew/bin/python3.13 unittest runs (0.064 to 0.066 s) in desk mode with JW_B5_SYNTHETIC_ONLY=1. Ten tests passed and three Pandoc-dependent tests skipped without a PDF toolchain. This is a shard scheduling hint.",
   "_shard_seconds_source": "Full CI only. Arm Python 3.13 worker summaries, runs 51794210659, 51796343130, 51798978240, 51802089516, 51802617379. Median group duration adjusted for runner speed, floored at 0.001 s. A fixture batch is measured as a whole. Its members share the total equally up to rounding. Split module totals include repeated setup. The original seconds_by_module map still controls Quick.",
+  "_arm_repeated_overruns_2026_12_25": "Arm scheduling only. Runs 51813042638 and 51815541677. Divide each observed MODULE duration by the job median ratio to its weight (groups at least 5 s by weight), normalized to the median of the slower machines (ratio >= 0.835). For an indivisible item with both corrected observations at least 4 s and 8% above its old estimate, move 90% toward their mean. Keep relative weights within a batch, round to 1 ms. No reductions because adjacent modules can prewarm shared fixtures.",
+  "_arm_cross_placement_2026_12_25": "Arm scheduling only. Five original comparisons (51813042638, 51815541677, 51822716187, 51823390112, 51827188481) across three allocations. Allow a higher estimate only for groups exceeding the old value by both 10 s and 8% on at least two allocations after scaling by worker speed. Keep within-group proportions.",
   "shard_seconds_by_module": {
     "tests.b5_analysis.test_analysed_windows_index": 7.038,
     "tests.b5_analysis.test_analysis_commit_agreement": 0.952,
     "tests.b5_analysis.test_analysis_work_counts": 26.238,
-    "tests.b5_analysis.test_archive": 2.064,
-    "tests.b5_analysis.test_attempt_record": 4.321,
+    "tests.b5_analysis.test_archive": 9.33,
+    "tests.b5_analysis.test_attempt_record": 14.008,
     "tests.b5_analysis.test_auth_capability_bridge": 388.463,
     "tests.b5_analysis.test_auth_recorder_and_verdict_memo": 0.218,
     "tests.b5_analysis.test_bracket": 192.891,
@@ -784,7 +786,7 @@
     "tests.b5_analysis.test_chain_fixture": 1.45,
     "tests.b5_analysis.test_claim_gate_kept_quads": 2.078,
     "tests.b5_analysis.test_claim_replay": 60.162,
-    "tests.b5_analysis.test_context": 62.459,
+    "tests.b5_analysis.test_context": 92.548,
     "tests.b5_analysis.test_deadline_observer": 74.198,
     "tests.b5_analysis.test_deadline_tripwire": 113.566,
     "tests.b5_analysis.test_disclosures": 5.79,
@@ -822,9 +824,9 @@
     "tests.b5_analysis.test_removed_member_preparation": 3.34,
     "tests.b5_analysis.test_reported_cell": 0.085,
     "tests.b5_analysis.test_reported_parallel": 3.154,
-    "tests.b5_analysis.test_result_equivalence": 32.501,
-    "tests.b5_analysis.test_resume": 50.391,
-    "tests.b5_analysis.test_resume_correctness": 9.476,
+    "tests.b5_analysis.test_result_equivalence": 45.643,
+    "tests.b5_analysis.test_resume": 59.333,
+    "tests.b5_analysis.test_resume_correctness": 16.157,
     "tests.b5_analysis.test_row_selection_context": 52.422,
     "tests.b5_analysis.test_run_caches": 77.17,
     "tests.b5_analysis.test_runtime_identity_cells": 1.723,
@@ -853,7 +855,7 @@
     "tests.b5_analysis.test_vdl_sol_hunt2": 32.787,
     "tests.b5_analysis.test_vdl_sol_hunt3": 59.109,
     "tests.b5_analysis.test_vdl_sol_w2": 17.591,
-    "tests.b5_analysis.test_windows": 4.576,
+    "tests.b5_analysis.test_windows": 18.704,
     "tests.contracts.cadence_looks.test_align_packet_seat_tools": 0.481,
     "tests.contracts.cadence_looks.test_controls_analysis": 0.247,
     "tests.contracts.cadence_looks.test_ctl_dc_certificates": 617.631,
@@ -866,14 +868,14 @@
     "tests.contracts.cadence_looks.test_look_path_followups": 3156.894,
     "tests.contracts.description_looks.test_inst01_acceptance_p1": 93.424,
     "tests.contracts.description_looks.test_inst01_acceptance_p2": 107.584,
-    "tests.contracts.description_looks.test_inst01_acceptance_p3": 100.911,
+    "tests.contracts.description_looks.test_inst01_acceptance_p3": 115.098,
     "tests.contracts.description_looks.test_inst01_acceptance_p4": 129.747,
     "tests.contracts.description_looks.test_inst01_builder": 8.526,
     "tests.contracts.description_looks.test_inst01_native": 85.429,
-    "tests.contracts.description_looks.test_inst01_registered": 85.598,
+    "tests.contracts.description_looks.test_inst01_registered": 108.247,
     "tests.contracts.description_looks.test_inst01_rl190": 72.67,
-    "tests.contracts.description_looks.test_inst01_rl192b": 7.537,
-    "tests.contracts.description_looks.test_inst01_rl193": 25.345,
+    "tests.contracts.description_looks.test_inst01_rl192b": 13.797,
+    "tests.contracts.description_looks.test_inst01_rl193": 36.967,
     "tests.contracts.description_looks.test_inst01_v22_p1": 98.947,
     "tests.contracts.description_looks.test_inst01_v22_p2": 106.872,
     "tests.contracts.description_looks.test_inst01_v22_p3": 106.627,
@@ -894,7 +896,7 @@
     "tests.flags.test_flags_review_regressions": 0.017,
     "tests.flags.test_flags_schema": 0.003,
     "tests.flags.test_flags_sink": 0.226,
-    "tests.hazards.test_arm": 5.57,
+    "tests.hazards.test_arm": 21.389,
     "tests.hazards.test_arm_dwell_clean_run": 0.065,
     "tests.hazards.test_arm_identity": 2.391,
     "tests.hazards.test_battery": 1.312,
@@ -965,7 +967,7 @@
     "tests.test_arm_census": 0.136,
     "tests.test_arm_readiness": 9.83,
     "tests.test_arm_readiness_batch": 0.824,
-    "tests.test_arm_readiness_dry_run": 37.013,
+    "tests.test_arm_readiness_dry_run": 53.548,
     "tests.test_arm_readiness_evidence": 9.08,
     "tests.test_arm_readiness_evidence_author": 64.918,
     "tests.test_arm_readiness_evidence_packauth": 35.633,
@@ -1012,7 +1014,7 @@
     "tests.test_bench_replay_start_drift": 0.003,
     "tests.test_benchmark_import": 0.082,
     "tests.test_benchmark_import_math": 0.239,
-    "tests.test_bracket_binding_cli": 15.942,
+    "tests.test_bracket_binding_cli": 30.589,
     "tests.test_bridge": 30.038,
     "tests.test_build_capstone": 0.001,
     "tests.test_bundle": 3.229,
@@ -1071,7 +1073,7 @@
     "tests.test_custody_mode_inventory": 13.308,
     "tests.test_d078_reason_registry": 0.089,
     "tests.test_d117_contrast_v5_pack": 24.597,
-    "tests.test_d117_decode_contrast_plan": 26.165,
+    "tests.test_d117_decode_contrast_plan": 36.267,
     "tests.test_d117_fixture_transport": 0.6,
     "tests.test_d117_floor_qwen25_1p5b_plan": 9.165,
     "tests.test_d117_floor_qwen25_7b_plan": 10.156,
@@ -1095,7 +1097,7 @@
     "tests.test_envelope_gate": 8.518,
     "tests.test_environment": 0.049,
     "tests.test_environment_admission": 0.317,
-    "tests.test_epoch_continuation": 41.852,
+    "tests.test_epoch_continuation": 63.46,
     "tests.test_epoch_continuation_stale_pin": 3.765,
     "tests.test_epoch_equivalence_check": 8.643,
     "tests.test_evidence_night": 267.938,
@@ -1166,7 +1168,7 @@
     "tests.test_midcampaign_cure_generation_docs": 0.001,
     "tests.test_mint_analysis_admission": 1.112,
     "tests.test_mint_floor_artifact": 1.492,
-    "tests.test_mint_floor_artifact_generalized": 40.343,
+    "tests.test_mint_floor_artifact_generalized": 54.486,
     "tests.test_mint_floor_artifact_generalized_d165": 2.791,
     "tests.test_mint_floor_v2_config_set": 7.62,
     "tests.test_mint_policy_resolver_guard": 0.044,
@@ -1180,7 +1182,7 @@
     "tests.test_n1_edge_inputs": 0.013,
     "tests.test_n1_environment_preflight": 0.164,
     "tests.test_n1_soak_imports": 1.791,
-    "tests.test_neg8_corpus_cap": 55.574,
+    "tests.test_neg8_corpus_cap": 68.161,
     "tests.test_neg8_survivors": 107.128,
     "tests.test_network_time_off": 0.417,
     "tests.test_night_agent_install": 624.125,
@@ -1290,7 +1292,7 @@
     "tests.test_scheduler_gates": 0.465,
     "tests.test_schemas": 0.452,
     "tests.test_scored_ownership_forgery": 5.829,
-    "tests.test_scored_packer": 24.225,
+    "tests.test_scored_packer": 34.002,
     "tests.test_scored_packer_fuzz": 0.001,
     "tests.test_scored_packer_stress": 29.614,
     "tests.test_scored_reduce": 132.894,

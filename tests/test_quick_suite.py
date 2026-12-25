@@ -220,15 +220,18 @@ class RunnerTests(unittest.TestCase):
 
         whole = exercise([])
         self.assertEqual(whole[:2], ["gen_state", quick.DOCS_MODULE])
-        combined = []
-        for index in range(1, 4):
-            args = ["--part", str(index), "3"]
-            calls = exercise(args)
-            self.assertTrue(calls)
-            self.assertEqual(calls, exercise(args, fail=calls[-1]))
-            combined.extend(calls)
-        self.assertCountEqual(combined, whole)
-        self.assertEqual(len(combined), len(set(combined)))
+        for count in (2, 3):
+            combined = []
+            for index in range(1, count + 1):
+                args = ["--part", str(index), str(count)]
+                calls = exercise(args)
+                self.assertTrue(calls)
+                if index == 1:
+                    self.assertEqual(calls[:2], whole[:2])
+                self.assertEqual(calls, exercise(args, fail=calls[-1]))
+                combined.extend(calls)
+            self.assertCountEqual(combined, whole)
+            self.assertEqual(len(combined), len(set(combined)))
 
     def test_invalid_quick_part_fails_before_launch(self):
         for args in (["--part", "0", "3"], ["--part", "4", "3"],
@@ -283,6 +286,26 @@ class RunnerTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     quick.main(args)
                 self.assertEqual(raised.exception.code, 2)
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_quick_jobs_compile_first_and_a_compile_failure_stops_them(self):
+        # Exact text: no `continue-on-error`, `|| true` or status function can let
+        # the tier run after a failed compile, and both steps use one interpreter.
+        condition = ("        if: needs.changes.outputs.code == 'true' || "
+                     "needs.changes.outputs.state == 'true'\n")
+        compile_step = ("name: Compile quick-tier sources\n" + condition +
+                        "        run: python3 -m compileall -q -j 4 joulewise tests scripts/shard_tests.py\n")
+        for name in ("ci.yml", "ci-reusable.yml"):
+            with self.subTest(workflow=name):
+                text = (quick.ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+                job = text.split("\n  quick-parts:\n", 1)[1].split("\n  quick:\n", 1)[0]
+                self.assertNotIn("continue-on-error", job)
+                steps = job.split("\n      - ")
+                [tier] = [i for i, step in enumerate(steps) if step.startswith("name: Quick test tier\n")]
+                self.assertEqual(steps[tier - 1] + "\n", compile_step)
+                self.assertTrue(steps[tier].startswith(
+                    "name: Quick test tier\n" + condition + "        run: python3 scripts/quick_suite.py "))
 
 
 if __name__ == "__main__":

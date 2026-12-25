@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -251,16 +252,17 @@ class SplitDeclarationLoadingTests(unittest.TestCase):
             return shuffler.sample(values, len(values))
 
         # The checked-in map comes last: the coverage check below uses its plan.
-        for case, batch_source in (
-            ("every split batched", fully_batched),
-            ("checked-in batches", declarations),
+        for case, batch_source, shards in (
+            ("every split batched", fully_batched, 31),
+            ("odd shard count", declarations, 31),
+            ("checked-in batches", declarations, 32),
         ):
             with self.subTest(case=case):
                 batches = shard_tests.split_worker_batches(batch_source, ordinary)
                 plan = shard_tests.plan_worker_lanes(
-                    ordinary, weights, 31, 4, unknown_weight=unknown_weight, batches=batches
+                    ordinary, weights, shards, 4, unknown_weight=unknown_weight, batches=batches
                 )
-                self.assertEqual([len(shard) for shard in plan], [4] * 31)
+                self.assertEqual([len(shard) for shard in plan], [4] * shards)
                 lanes = [set(lane) for shard in plan for lane in shard]
                 self.assertTrue(all(lanes))
                 for batch in batches:
@@ -269,7 +271,7 @@ class SplitDeclarationLoadingTests(unittest.TestCase):
                 self.assertCountEqual(ordered, ordinary)
                 self.assertEqual(
                     shard_tests.plan_worker_lanes(
-                        shuffled(ordinary), dict(shuffled(weights.items())), 31, 4,
+                        shuffled(ordinary), dict(shuffled(weights.items())), shards, 4,
                         unknown_weight=unknown_weight,
                         batches=[shuffled(batch) for batch in shuffled(batches)],
                     ),
@@ -1409,19 +1411,28 @@ unittest.main()
 class WorkflowShardSlotTests(unittest.TestCase):
     """Review F2: a matrix slot is retired only when it is above SHARD_COUNT."""
 
-    def test_both_workflows_cover_ordinary_units_once_across_workers(self):
-        import re
+    def layout(self, name):
+        """Return a workflow's test job text, its shard and worker counts, and its
+        matrix slots for a full range and for a range that runs no shards."""
 
-        layouts = []
-        for name in ("ci.yml", "ci-reusable.yml"):
-            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
-            job = text.split("\n  test:\n", 1)[1].split("\n  calibration-exits-exclusive:", 1)[0]
-            count = int(re.search(r'SHARD_COUNT: "(\d+)"', job).group(1))
-            workers = int(re.search(r'SHARD_WORKERS: "(\d+)"', job).group(1))
-            slots = [int(v) for v in re.search(r"shard: \[([\d, ]+)\]", job).group(1).split(",")]
-            self.assertEqual([v for v in slots if v <= count], list(range(1, count + 1)))
-            layouts.append((count, workers))
+        text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        job = text.split("\n  test:\n", 1)[1].split("\n  calibration-exits-exclusive:\n", 1)[0]
+        count = int(re.search(r'SHARD_COUNT: "(\d+)"', job).group(1))
+        workers = int(re.search(r'SHARD_WORKERS: "(\d+)"', job).group(1))
+        matrix = re.search(
+            r"\n        shard: \$\{\{ fromJSON\(needs\.changes\.outputs\.code == 'true'"
+            r" && '(\[[\d,]+\])' \|\| '(\[[\d,]+\])'\) \}\}\n", job)
+        self.assertIsNotNone(matrix, name)
+        full, skipped = map(json.loads, matrix.groups())
+        return job, count, workers, full, skipped
+
+    def test_both_workflows_cover_ordinary_units_once_across_workers(self):
+        layouts = [self.layout(name)[1:] for name in ("ci.yml", "ci-reusable.yml")]
         self.assertEqual(layouts[0], layouts[1])
+        count, workers, slots, skipped = layouts[0]
+        self.assertEqual((count, workers), (32, 4))
+        self.assertEqual(slots, list(range(1, 33)))
+        self.assertEqual(skipped, list(range(1, 13)))
         exclusive = json.loads(shard_tests.DEFAULT_TIMINGS_PATH.read_text())["exclusive_modules"]
         ordinary = set(shard_tests.discover_test_modules()) - set(exclusive)
         splits = {m: d for m, d in shard_tests.load_split_declarations().items() if m in ordinary}
@@ -1433,9 +1444,10 @@ class WorkflowShardSlotTests(unittest.TestCase):
             units, weights, count, workers, unknown_weight=shard_tests.conservative_unknown_weight(),
             batches=shard_tests.split_worker_batches(splits, units),
         )
+        # Follow the matrix, not the plan: a shard without a slot would never run.
         scheduled = []
-        for shard in plan:
-            for group in shard:
+        for slot in slots:
+            for group in plan[slot - 1]:
                 scheduled.extend(_resolved_test_ids(group, splits))
                 scheduled.extend(m for m in group if m in ordinary)
         expected = list(ordinary - set(splits))
@@ -1444,20 +1456,23 @@ class WorkflowShardSlotTests(unittest.TestCase):
         self.assertCountEqual(scheduled, expected)
 
     def test_slot_conditions_follow_shard_count_and_the_retired_step_checks_it(self):
-        import re
-        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        job = text[text.index("\n  test:\n"):text.index("\n  calibration-exits-exclusive:\n")]
-        self.assertNotRegex(job, r"matrix\.shard\s*(<=|>|<|>=)\s*\d")
-        conditions = re.findall(r"if: (.*matrix\.shard.*)", job)
-        self.assertTrue(conditions)
-        for condition in conditions:
-            self.assertIn("fromJSON(env.SHARD_COUNT)", condition)
-        self.assertIn('if [ "$SLOT" -le "$SHARD_COUNT" ]; then', job)
-        self.assertIn("exit 1", job)
-        count = int(re.search(r'SHARD_COUNT: "(\d+)"', job).group(1))
-        slots = [int(v) for v in re.search(r"shard: \[([\d, ]+)\]", job).group(1).split(",")]
-        self.assertEqual(slots, list(range(1, len(slots) + 1)))
-        self.assertLessEqual(count, len(slots))
+        for name in ("ci.yml", "ci-reusable.yml"):
+            with self.subTest(workflow=name):
+                job, count, _, slots, skipped = self.layout(name)
+                self.assertNotRegex(job, r"matrix\.shard\s*(<=|>|<|>=)\s*\d")
+                # The short matrix must never run part of the plan: every step
+                # after the placeholder needs code == 'true', as the full matrix does.
+                conditions = re.findall(r"\n        if: (.*)", job)
+                self.assertEqual(len(conditions), job.count("\n      - "))
+                self.assertEqual(conditions[0], "needs.changes.outputs.code != 'true'")
+                live = "needs.changes.outputs.code == 'true' && matrix.shard "
+                self.assertEqual(conditions[1], live + "> fromJSON(env.SHARD_COUNT)")
+                self.assertEqual(set(conditions[2:]), {live + "<= fromJSON(env.SHARD_COUNT)"})
+                self.assertIn('if [ "$SLOT" -le "$SHARD_COUNT" ]; then', job)
+                self.assertIn("exit 1", job)
+                for values in (slots, skipped):
+                    self.assertEqual(values, list(range(1, len(values) + 1)))
+                self.assertLessEqual(count, len(slots))
 
 
 if __name__ == "__main__":

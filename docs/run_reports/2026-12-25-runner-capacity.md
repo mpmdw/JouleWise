@@ -1,0 +1,34 @@
+# Full CI on 32 Arm runners
+
+## Coverage and ordering
+
+A full primary workflow now schedules 32 ordinary jobs, each with four workers. A short range still reports the twelve required shard names. The protected `calibration-exits-exclusive (3.13)` check runs even when a prerequisite failed or was skipped and requires the ordinary, exit and crash matrices to succeed. The separately required Quick check covers both the two-part full path and the three-part short path. Tests of the matrix and the coverage of its partitions also run in Quick.
+
+The ordinary jobs can start as soon as the range is known. Full runs have 32 ordinary jobs, two exit jobs and three crash jobs that can start together. Build and fences start independently. Both Quick parts wait for the build to finish and still run on a failed build when classification succeeded. Wheel installation waits for build and fences and requires a successful build. This leaves room for the longest jobs on the observed 40-runner pool. Other workflows can still take those slots. A CI-definition PR runs a second complete workflow and can take considerably longer than one primary.
+
+Python compiles the same ordinary sources on four processes. Quick also prepares bytecode before its isolated module runs and verifies that the checkout stays clean. [Twelve paired runs](https://github.com/mpmdw/JouleWise/actions/runs/51813522718) put ordinary compilation at a median of 5.12 seconds on one process and 2.03 seconds on four. In [four two-part Quick comparisons](https://github.com/mpmdw/JouleWise/actions/runs/51823945720), compiling first reduced the slower part by a median of 14.1 seconds including compilation. These are step comparisons. They do not add directly to the workflow saving.
+
+Only Arm scheduling estimates increase. The timing map records the source runs and the rules. The first update used paired overruns. The second required evidence across multiple placements. Replaying those estimates on later runs gave mixed results, so the table below measures the combined workflow. Assignment still comes from discovery, including undeclared methods of a split module.
+
+## Hosted comparison
+
+The first three rows are consecutive full primary pushes to main after the exit, temporary-path and crash changes. The next three are consecutive isolated trials of the 32-shard layout. Each trial used a new branch with a read-only workflow, a checkout of its specified source commit and the classification job enabled. A new branch has no usable previous commit, so it takes the full path. The first trial predates an ordinary test of the crash preflight. The last trial uses the proposed job definitions. A later edit restores explanatory text in the timing map without changing any values used by the planner.
+
+| Shards | Run | Jobs | Ordinary tests | Crash tests | Wall | Runner seconds |
+|---:|---|---:|---:|---:|---:|---:|
+| 12 | [51833676588](https://github.com/mpmdw/JouleWise/actions/runs/51833676588) | 25 | 28,532 | 20 | 9m29s | 6,682 |
+| 12 | [51836188198](https://github.com/mpmdw/JouleWise/actions/runs/51836188198) | 25 | 28,532 | 20 | 9m26s | 6,703 |
+| 12 | [51840020843](https://github.com/mpmdw/JouleWise/actions/runs/51840020843) | 26 | 28,533 | 21 | 9m14s | 6,300 |
+| 32 | [51837320583](https://github.com/mpmdw/JouleWise/actions/runs/51837320583) | 45 | 28,548 | 21 | 4m16s | 7,307 |
+| 32 | [51839441646](https://github.com/mpmdw/JouleWise/actions/runs/51839441646) | 45 | 28,549 | 21 | 4m31s | 6,629 |
+| 32 | [51842870751](https://github.com/mpmdw/JouleWise/actions/runs/51842870751) | 45 | 28,549 | 21 | 4m19s | 7,293 |
+
+Each workflow passed on the first attempt. Every run covered 585 ordinary modules with the same 231 skips, all 318 Quick modules, both exit groups with 53 methods and 73 witness cases, and the crash suite. The per-run comparison used the exact expected test names for each source revision and normalized the temporary inode number when comparing skip reasons. The first two main runs predate the extra crash method. The change from the range-checkout revision to this one adds six ordinary tests.
+
+Wall time runs from workflow creation to completion of the last job, including queues and the final check. Runner seconds sum job start to finish. The median wall time changed from **9m26s to 4m19s** (54.2% less). The different commits, changing runner speeds and branch creation make this an observational comparison. It cannot separate the effect of scheduling from other variations.
+
+At [130 full runs](2026-12-25-schedule-arm-workers.md) per 30 days, applying the group means gives **20.33 → 9.46 hours waiting** and **236.95 → 255.53 active runner hours**. The estimate assumes a single primary per run. It excludes the additional self-test, simultaneous PRs, short ranges and any other activity. Standard public runners give $0 marginal savings.
+
+## Operational limits
+
+A runner that starts late, a slow checkout or one long worker can still set the completion time. In an [earlier 32-shard run](https://github.com/mpmdw/JouleWise/actions/runs/51835513340) a retry after a 60-second fetch timeout took the workflow to 5m12s. A [run before that timeout protection](https://github.com/mpmdw/JouleWise/actions/runs/51827188481) took 7m37s. Neither is a guarantee of future behavior. Track the actual primary and self-test times separately. If queueing outweighs the saving, revert the scheduling change together with its matrix tests. No change to branch protection is needed.

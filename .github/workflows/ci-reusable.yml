@@ -23,8 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
-    needs: changes
+        # Only a full run needs the extra slot for a test shard.
+        part: ${{ fromJSON(needs.changes.outputs.code == 'true' && '[1,2]' || '[1,2,3]') }}
+    needs: [changes, build]
+    if: ${{ !cancelled() && needs.changes.result == 'success' }}
     runs-on: ubuntu-26.04-arm
     steps:
       - name: Docs-only range (required contexts report success without running tests)
@@ -141,9 +143,18 @@ jobs:
             missing=1
           fi
           [ "$missing" -eq 0 ]
+      # Every quick module starts a new interpreter that never writes bytecode.
+      - name: Compile quick-tier sources
+        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        run: python3 -m compileall -q -j 4 joulewise tests scripts/shard_tests.py
       - name: Quick test tier
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
         run: python3 scripts/quick_suite.py --tier quick --workers 4 --part ${{ matrix.part }} ${{ strategy.job-total }}
+      - name: Verify Quick left the checkout clean
+        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        run: |
+          status=$(git status --porcelain)
+          test -z "$status"
       # Declared extra tests of a class A range (EXTRA_TESTS in scripts/ci_state_only.sh).
       - name: Class A extra tests
         if: matrix.part == 1 && needs.changes.outputs.extra != ''
@@ -335,10 +346,10 @@ jobs:
     timeout-minutes: 60
     env:
       JW_TEST_TIMEOUT_SECONDS: "1200"
-      # All twelve required contexts carry work. Each uses four processes,
-      # one per vCPU on the standard public Linux runner. Discovery decides
-      # coverage, and the timing map balances work within and across runners.
-      SHARD_COUNT: "12"
+      # Each shard uses four processes, one per vCPU on the standard public
+      # Linux runner. Discovery decides coverage, and the timing map balances
+      # work within and across runners.
+      SHARD_COUNT: "32"
       SHARD_WORKERS: "4"
     strategy:
       # Preserve coverage and timing observations when another shard fails.
@@ -348,7 +359,9 @@ jobs:
         # PRs and main pushes use production 3.13 only. 3.14 is
         # local dev and is exercised by every seat's local module runs, not CI.
         python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        # Slots 1-12 are required contexts, so a range that runs no shards still
+        # reports them. calibration-exits-exclusive (required) covers 13 and up.
+        shard: ${{ fromJSON(needs.changes.outputs.code == 'true' && '[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]' || '[1,2,3,4,5,6,7,8,9,10,11,12]') }}
     # If we lower the count, slots above it still report their required
     # contexts. The retired step checks its own condition before skipping.
     steps:
@@ -389,7 +402,7 @@ jobs:
       - name: Compile Python sources
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         run: |
-          python -m compileall -q joulewise tests
+          python -m compileall -q -j 4 joulewise tests
           # Refresh Git's index once so concurrent source checks don't
           # repeatedly hash files written in the same second as checkout.
           git status --porcelain >/dev/null
@@ -405,7 +418,7 @@ jobs:
           import sys
           sys.path.insert(0, "scripts")
           import shard_tests
-          need = ("discover_test_modules", "load_timing_map", "load_split_declarations", "conservative_unknown_weight", "expand_units", "partition_modules", "partition_totals", "run_units_in_workers")
+          need = ("discover_test_modules", "load_timing_map", "load_split_declarations", "conservative_unknown_weight", "expand_units", "partition_modules", "partition_totals", "_owning_module", "run_units_in_workers")
           absent = [n for n in need if not hasattr(shard_tests, n)]
           if absent:
               print("::error::scripts/shard_tests.py on this branch lacks " + ", ".join(absent)
@@ -429,20 +442,34 @@ jobs:
           git cat-file blob "$MAIN_SHA:scripts/test_timings.json" > "$RUNNER_TEMP/main_test_timings.json" ||
             { echo "::error::cannot read scripts/test_timings.json at main commit $MAIN_SHA"; exit 1; }
           python3 - <<'PY'
-          import json, os
+          import json, os, sys
           from pathlib import Path
 
           main = json.loads(Path(os.environ["RUNNER_TEMP"], "main_test_timings.json").read_text())
           lane_path = Path("scripts/test_timings.json")
           lane = json.loads(lane_path.read_text()) if lane_path.is_file() else {}
-          merged = dict(lane)
+          key = "shard_seconds_by_module"
+
           # Fold in each revision's scheduling overrides before giving main
           # precedence, including for a lane runner that only knows the old key.
-          key = "shard_seconds_by_module"
-          merged["seconds_by_module"] = {
-              **lane.get("seconds_by_module", {}), **lane.get(key, {}),
-              **main["seconds_by_module"], **main.get(key, {}),
-          }
+          # Check the raw maps first: folding can hide a weight that
+          # shard_tests.load_timing_map(scheduling=True) refuses in ci.yml.
+          def scheduling_weights(owner, payload):
+              for field in ("seconds_by_module", key):
+                  values = payload.get(field, {})
+                  if not isinstance(values, dict):
+                      raise SystemExit(f"::error::{owner} {field} must be a JSON object")
+                  for module, seconds in values.items():
+                      if not module or type(seconds) not in (int, float) or not 0 < seconds <= sys.float_info.max:
+                          raise SystemExit(f"::error::{owner} {field} has an invalid weight for {module!r}: {seconds!r:.60}")
+              return {**payload.get("seconds_by_module", {}), **payload.get(key, {})}
+
+          if not main.get("seconds_by_module"):
+              raise SystemExit("::error::main's seconds_by_module is missing or empty")
+          lane_weights = scheduling_weights("this branch's", lane)
+          main_weights = scheduling_weights("main's", main)
+          merged = dict(lane)
+          merged["seconds_by_module"] = {**lane_weights, **main_weights}
           merged.pop(key, None)
           # The runner reads split declarations from the branch's own map, so keep them verbatim.
           merged["split_modules"] = lane.get("split_modules", {})
@@ -453,8 +480,8 @@ jobs:
               merged["unknown_module_weight_seconds"] = main["unknown_module_weight_seconds"]
           out = Path(os.environ["RUNNER_TEMP"], "merged_test_timings.json")
           out.write_text(json.dumps(merged))
-          only_lane = sorted(set(lane.get("seconds_by_module", {})) - set(main["seconds_by_module"]))
-          print(f"merged timing map: main {len(main['seconds_by_module'])} modules, "
+          only_lane = lane_weights.keys() - main_weights.keys()
+          print(f"merged timing map: main {len(main_weights)} modules, "
                 f"{len(only_lane)} lane-only keep lane weights")
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write(f"JW_TIMINGS_FILE={out}\n")
@@ -475,6 +502,7 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
         run: |
           python - <<'PY'
+          import inspect
           import json
           import os
           from pathlib import Path
@@ -520,10 +548,15 @@ jobs:
           workers = int(os.environ["SHARD_WORKERS"])
           # A lane can predate the planner. Keep its two-stage packing
           # until it has both the planner and the grouped worker runner.
-          if hasattr(shard_tests, "plan_worker_lanes"):
+          # A planner older than batches runs without them; they only
+          # affect placement, not which tests run.
+          grouped = "groups" in inspect.signature(shard_tests.run_units_in_workers).parameters
+          if grouped and hasattr(shard_tests, "plan_worker_lanes"):
+              batching = {}
+              if hasattr(shard_tests, "split_worker_batches"):
+                  batching["batches"] = shard_tests.split_worker_batches(splits, units)
               plan = shard_tests.plan_worker_lanes(
-                  units, weights, count, workers, unknown_weight=unknown,
-                  batches=shard_tests.split_worker_batches(splits, units),
+                  units, weights, count, workers, unknown_weight=unknown, **batching
               )
               partitions = [tuple(u for group in shard for u in group) for shard in plan]
               options = {"groups": plan[int(os.environ["SHARD_INDEX"]) - 1]}
@@ -659,7 +692,7 @@ jobs:
           fi
       - name: Compile calibration-exit sources
         if: needs.changes.outputs.code == 'true' && steps.present.outputs.present == 'true'
-        run: python -m compileall -q joulewise tests scripts/validate_powermetrics_fiducial.py
+        run: python -m compileall -q -j 4 joulewise tests scripts/validate_powermetrics_fiducial.py
       - name: Exclusive calibration-exit module (${{ matrix.part }} part)
         if: needs.changes.outputs.code == 'true' && steps.present.outputs.present == 'true'
         env:
@@ -770,20 +803,34 @@ jobs:
           git cat-file blob "$MAIN_SHA:scripts/test_timings.json" > "$RUNNER_TEMP/main_test_timings.json" ||
             { echo "::error::cannot read scripts/test_timings.json at main commit $MAIN_SHA"; exit 1; }
           python3 - <<'PY'
-          import json, os
+          import json, os, sys
           from pathlib import Path
 
           main = json.loads(Path(os.environ["RUNNER_TEMP"], "main_test_timings.json").read_text())
           lane_path = Path("scripts/test_timings.json")
           lane = json.loads(lane_path.read_text()) if lane_path.is_file() else {}
-          merged = dict(lane)
+          key = "shard_seconds_by_module"
+
           # Fold in each revision's scheduling overrides before giving main
           # precedence, including for a lane runner that only knows the old key.
-          key = "shard_seconds_by_module"
-          merged["seconds_by_module"] = {
-              **lane.get("seconds_by_module", {}), **lane.get(key, {}),
-              **main["seconds_by_module"], **main.get(key, {}),
-          }
+          # Check the raw maps first: folding can hide a weight that
+          # shard_tests.load_timing_map(scheduling=True) refuses in ci.yml.
+          def scheduling_weights(owner, payload):
+              for field in ("seconds_by_module", key):
+                  values = payload.get(field, {})
+                  if not isinstance(values, dict):
+                      raise SystemExit(f"::error::{owner} {field} must be a JSON object")
+                  for module, seconds in values.items():
+                      if not module or type(seconds) not in (int, float) or not 0 < seconds <= sys.float_info.max:
+                          raise SystemExit(f"::error::{owner} {field} has an invalid weight for {module!r}: {seconds!r:.60}")
+              return {**payload.get("seconds_by_module", {}), **payload.get(key, {})}
+
+          if not main.get("seconds_by_module"):
+              raise SystemExit("::error::main's seconds_by_module is missing or empty")
+          lane_weights = scheduling_weights("this branch's", lane)
+          main_weights = scheduling_weights("main's", main)
+          merged = dict(lane)
+          merged["seconds_by_module"] = {**lane_weights, **main_weights}
           merged.pop(key, None)
           # The runner reads split declarations from the branch's own map, so keep them verbatim.
           merged["split_modules"] = lane.get("split_modules", {})
@@ -794,15 +841,15 @@ jobs:
               merged["unknown_module_weight_seconds"] = main["unknown_module_weight_seconds"]
           out = Path(os.environ["RUNNER_TEMP"], "merged_test_timings.json")
           out.write_text(json.dumps(merged))
-          only_lane = sorted(set(lane.get("seconds_by_module", {})) - set(main["seconds_by_module"]))
-          print(f"merged timing map: main {len(main['seconds_by_module'])} modules, "
+          only_lane = lane_weights.keys() - main_weights.keys()
+          print(f"merged timing map: main {len(main_weights)} modules, "
                 f"{len(only_lane)} lane-only keep lane weights")
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write(f"JW_TIMINGS_FILE={out}\n")
           PY
       - name: Compile calibration sources
         if: needs.changes.outputs.code == 'true' && steps.present.outputs.present == 'true'
-        run: python -m compileall -q joulewise tests scripts/validate_powermetrics_fiducial.py
+        run: python -m compileall -q -j 4 joulewise tests scripts/validate_powermetrics_fiducial.py
       - name: Exclusive calibration-writer crash-matrix module (shard ${{ matrix.shard }} of 3)
         if: needs.changes.outputs.code == 'true' && steps.present.outputs.present == 'true'
         env:
@@ -860,7 +907,8 @@ jobs:
           if-no-files-found: error
 
   installed-wheel:
-    needs: build
+    needs: [build, fences]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-python@v6
