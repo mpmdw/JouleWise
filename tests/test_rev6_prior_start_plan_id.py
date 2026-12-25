@@ -3,8 +3,8 @@
 The C2 harvest (2026-10-01) refused on the C1 records: the issuer compared the
 start-condition record's plan id (the night plan's, as run_night.py writes it)
 with the ledger session's plan id (the calibration plan's). These are the real
-C1 bytes as landed by PR #450; only the harvest record's custody root is
-rewritten to the test's copy.
+C1 records as landed by PR #450. The harvest record is reduced to its identity
+fields, and its custody root is rewritten to the test's copy.
 """
 from __future__ import annotations
 
@@ -19,7 +19,8 @@ from scripts import issue_calibration_acceptance_generation as issuer
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 C1_SID = "d079-epoch-25g83-r6-20261001T0617Z"
-C1_RECORDS = REPO_ROOT / "docs/process_traces/rev6-windows" / C1_SID
+C1_RECORDS = REPO_ROOT / "docs/process_traces/rev6-derivation-block1/packet/3-chain-logs-and-harvest/c1"
+HARVESTS = REPO_ROOT / "tests/fixtures/rev6_harvest_identity.json"
 # The calibration plan id the ledger carries for every Revision 6 session.
 LEDGER_PLAN_ID = "plan-d117-floor-qwen25-1p5b-decode-p128-prefill-rider-v3"
 
@@ -33,7 +34,7 @@ class PriorStartConditionPlanIdTests(unittest.TestCase):
         for relative in ("night/start_conditions.json", "harvest/r9_window.json"):
             (self.custody / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(C1_RECORDS / relative, self.custody / relative)
-        self.harvest = json.loads((C1_RECORDS / "harvest.json").read_bytes())
+        self.harvest = json.loads(HARVESTS.read_bytes())["records"][C1_SID]["harvest"]
         self.harvest["custody_root"] = str(self.custody)
         self.harvest_path = base / "harvest.json"
         self.harvest_path.write_text(json.dumps(self.harvest, sort_keys=True))
