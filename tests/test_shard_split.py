@@ -1236,6 +1236,44 @@ class ShardWorkerTests(unittest.TestCase):
             run_units.assert_not_called()
 
 
+class CalibrationExitPartitionTests(unittest.TestCase):
+    def test_complete_disjoint_parts_keep_all_corpus_checks_together(self):
+        from tests import calibration_exit_parts as parts
+
+        expected = unittest.defaultTestLoader.loadTestsFromModule(parts.exits)
+        corpus = list(parts.partition("corpus"))
+        separate = list(parts.partition("independent"))
+        self.assertCountEqual(
+            [case.id() for group in expected for case in group],
+            [case.id() for case in corpus + separate],
+        )
+        self.assertTrue({case.id() for case in corpus}.isdisjoint(case.id() for case in separate))
+        self.assertEqual(len(separate), 4)
+        self.assertLessEqual({
+            "test_parameterized_durable_public_cli_witnesses",
+            "test_correct_preflight_registry_executes_every_correction_surface",
+            "test_every_hard_stop_has_pre_handler_preservation_evidence",
+            "test_enum_inventory_and_discovered_executed_witnesses_are_exact_sets_per_class",
+        }, {case._testMethodName for case in corpus})
+
+    def test_package_first_import_still_guards_each_test(self):
+        # Unlike python -m unittest, the partition command imports tests first.
+        probe = """
+from tests import calibration_exit_parts, host_command_guard
+import unittest
+
+class Probe(unittest.TestCase):
+    def test_guard(self):
+        self.assertEqual(host_command_guard._active_test, self.id())
+
+unittest.main()
+"""
+        result = subprocess.run([sys.executable, "-B", "-c", probe], cwd=ROOT,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Ran 1 test", result.stderr)
+
+
 class WorkflowShardSlotTests(unittest.TestCase):
     """Review F2: a matrix slot is retired only when it is above SHARD_COUNT."""
 

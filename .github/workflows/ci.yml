@@ -287,7 +287,41 @@ jobs:
           ))
           PY
 
+  # Required check with a fixed name, so bad `changes` outputs cannot remove it.
+  # It always runs because GitHub counts a skipped required job as passed.
+  # A matrix job's result is success only when every leg succeeded.
   calibration-exits-exclusive:
+    name: calibration-exits-exclusive (3.13)
+    needs: [changes, test, calibration-exits-module, calibration-writer-crash-matrix-exclusive]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every test job and valid range outputs
+        shell: bash
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          TEST: ${{ needs.test.result }}
+          EXITS: ${{ needs.calibration-exits-module.result }}
+          CRASH: ${{ needs.calibration-writer-crash-matrix-exclusive.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          STATE: ${{ needs.changes.outputs.state }}
+          PYTHONS: ${{ needs.changes.outputs.pythons }}
+        run: |
+          ok=true
+          fail() { echo "::error::$1"; ok=false; }
+          for job in CHANGES TEST EXITS CRASH; do
+            [[ "${!job}" == success ]] || fail "$job result is '${!job}', not success"
+          done
+          # Full run, or class A (state records and unread documentation).
+          case "$CODE/$STATE" in
+            true/false | false/true) ;;
+            *) fail "invalid code/state outputs '$CODE/$STATE'" ;;
+          esac
+          [[ "$PYTHONS" =~ ^\[(\"3\.[0-9]+\",)*\"3\.13\"(,\"3\.[0-9]+\")*\]$ ]] || fail "pythons output '$PYTHONS' lacks 3.13 or is malformed"
+          [[ "$ok" == true ]]
+
+  calibration-exits-module:
     needs: [changes]
     # Hosted runs use up to four witness workers. Keep ordinary shards off
     # this runner to protect the time limits of the synthetic writers.
@@ -296,8 +330,13 @@ jobs:
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
     strategy:
+      # Report both parts even when one fails.
+      fail-fast: false
       matrix:
         python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
+        # Together the two parts run every test in the module once (tests/calibration_exit_parts.py).
+        # A range that runs no tests gets one placeholder leg; the runner refuses that part name.
+        part: ${{ fromJSON(needs.changes.outputs.code == 'true' && '["corpus","independent"]' || '["skipped"]') }}
     steps:
       - name: Class A range (required contexts report success; fences, quick and declared extras run in their own jobs)
         if: needs.changes.outputs.code != 'true'
@@ -313,9 +352,11 @@ jobs:
       - name: Compile calibration-exit sources
         if: needs.changes.outputs.code == 'true'
         run: python -m compileall -q joulewise tests scripts/validate_powermetrics_fiducial.py
-      - name: Exclusive calibration-exit module
+      - name: Exclusive calibration-exit module (${{ matrix.part }} part)
         if: needs.changes.outputs.code == 'true'
-        run: python -m unittest -v tests.test_calibration_exits
+        env:
+          PART: ${{ matrix.part }}
+        run: python -m tests.calibration_exit_parts "$PART"
 
   calibration-writer-crash-matrix-exclusive:
     needs: [changes]
