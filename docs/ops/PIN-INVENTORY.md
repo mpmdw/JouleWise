@@ -15,6 +15,10 @@ tags retain objects and provide discovery. Existing tags never move.
 
 ## Tables and reproducible refresh
 
+The branch prune finished on 2026-11-10. The generated census tables named below are now in the
+archive: see set `branch-prune-tables` in [ARCHIVE.md](../ARCHIVE.md).
+The census scripts were removed after that; read them with `git show bb9b283ca:scripts/ops/<name>.py`.
+
 - [TAGS-TO-CREATE.tsv](TAGS-TO-CREATE.tsv): **33 named anchors** (12 existing names to
   verify/reuse, 21 proposed tags). No duplicate `pin/b5-analysis-r*` or
   `pin/bytes-collection-*` tags and no `*-cited-<hex>` tag factory. The archive
@@ -24,12 +28,12 @@ tags retain objects and provide discovery. Existing tags never move.
   locally observed tag-object ID (or NOT_CREATED) and tree. PR number, required
   checks, exact-SHA conclusions and server JSON are **PENDING**. This offline
   task cannot invent those results. Complete and archive them before use.
-- [PIN-COMMITS.tsv](PIN-COMMITS.tsv): resolved source citations, coverage class,
+- `PIN-COMMITS.tsv`: resolved source citations, coverage class,
   sampled locations (up to 3 per identity) and complete location counts.
   MAIN/TAG means locally observed reachability, **not** server protection.
   HOLD-BUNDLE-ONLY/PR-BUNDLE-ONLY stays on HOLD until its entire retiring tip is
   protected; UNRETAINED blocks deletion pending recovery/disposition.
-- [PIN-UNRESOLVED.tsv](PIN-UNRESOLVED.tsv): unresolved textual hex candidates,
+- `PIN-UNRESOLVED.tsv`: unresolved textual hex candidates,
   including dates, external model revisions and synthetic hashes. Not all are
   repository commits. Numeric-only strings that resolve to no object are counted
   in `CENSUS.json` rather than expanding this table with fixture decimal values.
@@ -37,10 +41,10 @@ tags retain objects and provide discovery. Existing tags never move.
   context, so decimal fixture values do not accidentally become commit pins.
   Resolvable numeric-only commit prefixes in that context are retained. An owner must distinguish
   actual missing pins, including any contextual numeric-only reference.
-- [SOURCE-DIGESTS.tsv](SOURCE-DIGESTS.tsv): SHA-256 source literals in
+- `SOURCE-DIGESTS.tsv`: SHA-256 source literals in
   `joulewise/`, `scripts/`, **and `tools/`**, across the scanned tips. Tests/configs
   retain their existing digest registry; this table does not replace it.
-- [BRANCH-TRIAGE.tsv](BRANCH-TRIAGE.tsv): exact locally recorded origin tips.
+- `BRANCH-TRIAGE.tsv`: exact locally recorded origin tips.
   Only unchanged original merged candidates remain candidates; new/moved refs
   default HOLD. The release operator can reduce this set, never infer approval
   from the disposition label.

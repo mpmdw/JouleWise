@@ -26,7 +26,10 @@ from unittest.mock import patch
 from scripts import issue_calibration_acceptance_generation as issuer
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-WINDOWS = REPO_ROOT / "docs/process_traces/rev6-windows"
+# Identity fields of the two archived harvest records, and the small window
+# records as kept in the calibration gate packet.
+HARVESTS = json.loads((REPO_ROOT / "tests/fixtures/rev6_harvest_identity.json").read_bytes())["records"]
+PACKET = REPO_ROOT / "docs/process_traces/rev6-derivation-block1/packet/3-chain-logs-and-harvest"
 C1_SID = "d079-epoch-25g83-r6-20261001T0617Z"
 C2_SID = "d079-epoch-25g83-r6-20261001T2252Z"
 LEDGER_PLAN_ID = "plan-d117-floor-qwen25-1p5b-decode-p128-prefill-rider-v3"
@@ -34,6 +37,7 @@ REAL_CORPUS_ROOT = "/Users/edr/night-custody"
 REAL_LEDGER = Path(REAL_CORPUS_ROOT) / (
     "measurement/JouleWise-measurement-20261001T2252Z-r6-c2/runs/calibration_observation_ledger.jsonl")
 REAL_ARCHIVE = Path("/Users/edr/night-archive")
+ACCEPTANCE = REPO_ROOT / "configs/calibration/calibration_acceptance_d079_v2_n24_25g83_r2.json"
 
 # (session id, capture id, custody_locator) of every Revision 6 valid
 # finalization row in the calibration ledger at sequence 376 (head pin
@@ -71,7 +75,7 @@ def _rows(sid):
 
 
 class RealRevisionSixIdentityReplay(unittest.TestCase):
-    """C1 and C2 as recorded: committed harvest records plus ledger locators."""
+    """C1 and C2 as recorded: harvest identity fields plus ledger locators."""
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -82,13 +86,12 @@ class RealRevisionSixIdentityReplay(unittest.TestCase):
         # id; empty finalized_slots stops it at record identity, before any
         # evidence file this replay does not carry.
         harvests, sessions = [], []
-        for sid in (C1_SID, C2_SID):
+        for sid, window in ((C1_SID, "c1"), (C2_SID, "c2")):
             custody = self.base / sid / "custody-root"
             for relative in ("night/start_conditions.json", "harvest/r9_window.json"):
                 (custody / relative).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(WINDOWS / sid / relative, custody / relative)
-            harvest = json.loads((WINDOWS / sid / "harvest.json").read_bytes())
-            harvest["custody_root"] = str(custody)
+                shutil.copyfile(PACKET / window / relative, custody / relative)
+            harvest = {**HARVESTS[sid]["harvest"], "custody_root": str(custody)}
             path = self.base / sid / "harvest.json"
             path.write_text(json.dumps(harvest, sort_keys=True))
             harvests.append(path)
@@ -108,6 +111,11 @@ class RealRevisionSixIdentityReplay(unittest.TestCase):
             for name, raw in self.stub.items():
                 (directory / name).write_bytes(raw)
             self.locators.append((sid, attempt, str(directory), relative.as_posix()))
+
+    def test_harvest_fixture_names_the_records_the_acceptance_used(self):
+        records = json.loads(ACCEPTANCE.read_bytes())["derivation_notes"]["revision6_records"]
+        self.assertEqual({sid: (r["harvest_sha256"], r["plan_id"]) for sid, r in records.items()},
+                         {sid: (r["source_sha256"], r["harvest"]["plan_id"]) for sid, r in HARVESTS.items()})
 
     def test_harvest_plan_ids_name_the_custody_directories_not_the_sessions(self):
         self.assertEqual(self.plan_ids, {
@@ -156,7 +164,7 @@ class RealRevisionSixIdentityReplay(unittest.TestCase):
             self.assertFalse(issuer._verify_corpus_member(member, rows, self.corpus, {}))
 
     @unittest.skipUnless(REAL_LEDGER.is_file(), "measurement ledger not on this machine")
-    def test_literal_rows_equal_the_ledger_and_archive_equals_committed(self):
+    def test_literal_rows_equal_the_ledger_and_archive_equals_recorded(self):
         rows = []
         with REAL_LEDGER.open(encoding="utf-8") as handle:
             for line in handle:
@@ -168,7 +176,7 @@ class RealRevisionSixIdentityReplay(unittest.TestCase):
         self.assertEqual(tuple(rows), REAL_ROWS)
         for sid, plan in ((C1_SID, "c1-20261001T0617Z"), (C2_SID, "c2-20261001T2252Z")):
             archived = REAL_ARCHIVE / f"harvest-d079-epoch-25g83-r6-derivation-{plan}/harvest.json"
-            self.assertEqual(archived.read_bytes(), (WINDOWS / sid / "harvest.json").read_bytes())
+            self.assertEqual(hashlib.sha256(archived.read_bytes()).hexdigest(), HARVESTS[sid]["source_sha256"])
         for sid, attempt, locator in REAL_ROWS:
             self.assertEqual(issuer._corpus_relative_custody(
                 locator, attempt, sid, Path(REAL_CORPUS_ROOT), night_plan_id=self.plan_ids[sid]),

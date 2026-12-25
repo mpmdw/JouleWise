@@ -1,0 +1,39 @@
+{
+ "source_commit": "bb9b283ca",
+ "note": "Rows copied unchanged from the block-5 transfer manifests now in the cloud archive (docs/ARCHIVE.md, set b5-transfer). Each manifest keeps only the rows test_analysed_windows_index.py reads.",
+ "manifests": {
+  "v5-b5-alpha-a1-20261009T2312Z-harvest.manifest.json": {"source_sha256": "42114b6ecd1058f351d9b4b2d047789c894feabc130e5bd19a3a5826f030e1ae", "source_files": 23160, "data_root": "/Users/edr", "files": [
+   {"path": "night-archive/harvest-v5-b5-alpha-a1-20261009T2312Z/harvest.json", "size_bytes": 5262, "sha256": "baf397d620845bbd92e6efa69646daafa5c731d552e568e7a4be6b72ac797ab5"}
+  ]},
+  "v5-b5-alpha-a1-20261009T2312Z-runs.manifest.json": {"source_sha256": "0862ebcfd5a2704a1633e5cd531745d05f3648cb8310045aa9d0ff9064914a49", "source_files": 3737, "data_root": "/Users/edr", "files": [
+   {"path": "night-b5/v5-b5-alpha-a1-20261009T2312Z/runs_d117_floor_qwen3-1p7b_v5/.joulewise-launch-lineage.json", "size_bytes": 1702, "sha256": "c968e2e0505320dc654e2c5d8968db6e62c92510040960567cdb3fc2dac52e4b"},
+   {"path": "night-b5/v5-b5-alpha-a1-20261009T2312Z/runs_d117_floor_qwen3-1p7b_v5_bound/.joulewise-launch-lineage.json", "size_bytes": 1708, "sha256": "b26c4ec5acf2f1a4f6b20a2f563b2e8414adb3407b82f47f1497779df10ff7db"}
+  ]},
+  "v5-b5-alpha-a1-20261009T2312Z-custody.manifest.json": {"source_sha256": "05398966c59f4f569b3b6b4b0f4aed5900c9a35f456f06becf56e59543ad84fe", "source_files": 2675, "data_root": "/Users/edr", "files": [
+   {"path": "night-custody/v5-b5-alpha-a1-20261009T2312Z/b5-window-plan-record.json", "size_bytes": 16522, "sha256": "5ca1413ea5287c8b1b5f30873f4087309638d3e74498991ba339d0c116b5bbdf"}
+  ]},
+  "v5-b5-beta-a6-20261011T2011Z-harvest.manifest.json": {"source_sha256": "7dc227a56c6ea0449a498bfc2cda8dd8512042a97937481be9fafbec746ad47f", "source_files": 23813, "data_root": "/Users/edr", "files": [
+   {"path": "night-archive/harvest-v5-b5-beta-a6-20261011T2011Z/harvest.json", "size_bytes": 5988, "sha256": "80398a5deb1d55f19c13f8e4057debd296b8dbb30dfa4de914cacc11aa8a97fe"}
+  ]},
+  "v5-b5-beta-a6-20261011T2011Z-runs.manifest.json": {"source_sha256": "7910cfbaf572beb8f1a811ff366a8154619288b0a659d5b75f77a57874b57dd2", "source_files": 3704, "data_root": "/Users/edr", "files": [
+   {"path": "night-b5/v5-b5-beta-a6-20261011T2011Z/runs_d117_floor_qwen3-8b_v5/.joulewise-launch-lineage.json", "size_bytes": 1679, "sha256": "e0bc12d5e0ed40dae94a6d429f9448d69a76a28c24c3d94659a4d67d5798e4fa"},
+   {"path": "night-b5/v5-b5-beta-a6-20261011T2011Z/runs_d117_floor_qwen3-8b_v5_bound/.joulewise-launch-lineage.json", "size_bytes": 1685, "sha256": "39fee2445f4ab7888e60392aa5047223dc3737427d217f0db4ca41de5ef93927"}
+  ]},
+  "v5-b5-beta-a6-20261011T2011Z-custody.manifest.json": {"source_sha256": "2fd9b7f42bd485e2c29c27830875a9e19d73eac956f3174c39208dfd08b678c0", "source_files": 2734, "data_root": "/Users/edr", "files": [
+   {"path": "night-custody/v5-b5-beta-a6-20261011T2011Z/b5-window-plan-record.json", "size_bytes": 16287, "sha256": "e9ec25020e800443a69b7b0b0fea40e0aa9caf952095849d23e4ad941d9c62a1"}
+  ]},
+  "v5-b5-gamma-a1-20261012T0420Z-harvest.manifest.json": {"source_sha256": "405813c49e96b7d97c746c4cb8da73f8a8d53dd33016e416b3005067f5b95e96", "source_files": 22808, "data_root": "/Users/edr", "files": [
+   {"path": "night-archive/harvest-v5-b5-gamma-a1-20261012T0420Z/harvest.json", "size_bytes": 7685, "sha256": "4bb49435f33d481b8404c9e5540ea515a4ba2910cc98316e34467d2424a8d1c7"}
+  ]},
+  "v5-b5-gamma-a1-20261012T0420Z-runs.manifest.json": {"source_sha256": "e116ddee75040f2696252d8e8518808d64b296bd24a9e70a12150c761774e8ec", "source_files": 3135, "data_root": "/Users/edr", "files": [
+   {"path": "night-b5/v5-b5-gamma-a1-20261012T0420Z/runs_d117_contrast_qwen3-1p7b_vs_qwen3-8b_v5/.joulewise-launch-lineage.json", "size_bytes": 1807, "sha256": "b31ff104c477eddad27e235ef2efbe396b2df5ac6dfe9ae0b6de837e842a2e9b"},
+   {"path": "night-b5/v5-b5-gamma-a1-20261012T0420Z/runs_d117_contrast_qwen3-1p7b_vs_qwen3-8b_v5_bound/.joulewise-launch-lineage.json", "size_bytes": 1813, "sha256": "b48f156ba24f432ecc7700f75644c1eddbd369d2ecfd4cb562f192b8f79ce3c2"}
+  ]},
+  "v5-b5-gamma-a1-20261012T0420Z-custody.manifest.json": {"source_sha256": "684c8b0c6fe55655ff9f7bcf753a79d0ca10381dd44a64441d09d1d7ae620fe2", "source_files": 2266, "data_root": "/Users/edr", "files": [
+   {"path": "night-custody/v5-b5-gamma-a1-20261012T0420Z/b5-window-plan-record.json", "size_bytes": 17158, "sha256": "cac08d30aa4f01a76897f2e50c61c5f0faea91de23f5fd3a28d2ff66936d8230"}
+  ]},
+  "measurement-corpus18-data.manifest.json": {"source_sha256": "62e5959915438b4ed0e3471d196118f02c265fea9733aba9356c2cff97166400", "source_files": 8, "data_root": "/Users/edr", "files": [
+   {"path": "night-custody/measurement/JouleWise-measurement-20261009T1814Z-b5-corpus18/runs/calibration_observation_ledger.jsonl", "size_bytes": 1171623, "sha256": "49b2236d23fb5c6170c8edaf7dc2b68572a3f78977a1c6a5768a6056ce656e88"}
+  ]}
+ }
+}

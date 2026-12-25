@@ -1,0 +1,155 @@
+{
+ "note": "Identity fields copied unchanged from the two Revision 6 harvest records (docs/ARCHIVE.md, set rev6-windows). The file inventory and the per-session capture lists are left out.",
+ "source_commit": "bb9b283ca",
+ "records": {
+  "d079-epoch-25g83-r6-20261001T0617Z": {
+   "source_sha256": "b4c49a56ca94c1a603e9fa38933185f239c6e8e1ba081dbe73dc55200944d548",
+   "harvest": {
+    "boot_id": "cd5b815a-df9b-4fc7-921a-8e97d8aba867",
+    "custody_root": "/Users/edr/night-archive/harvest-d079-epoch-25g83-r6-derivation-c1-20261001T0617Z/custody-root",
+    "harvest_head": "029ec385900693ad7a73f2288e8888f1e470dc63",
+    "harvest_tool_sha256": "2f2435c9f3cb8779215efaf51f6450b14fe82ebbca6cac1fb301b06802652e1a",
+    "ledger_head": {
+     "head_digest": "335b4171e1c2b073f9b346fd56ace769c97c936ce25878844528f329b71bd6de",
+     "sequence": 326
+    },
+    "measurement_head": "f0e211cbb5b6715cd9c67c3d56dd2fa8c0e4e67a",
+    "next_window": {
+     "counted": 12,
+     "members": 12,
+     "sessions": [
+      {
+       "adverse": false,
+       "campaign_void": false,
+       "counted": 12,
+       "counted_total": 12,
+       "decision": "NEXT_WINDOW",
+       "members": 12,
+       "members_total": 12,
+       "null": false,
+       "session_id": "d079-epoch-25g83-r6-20261001T0617Z",
+       "stops": [],
+       "valid": 12,
+       "valid_total": 12,
+       "window_label": "C1"
+      }
+     ],
+     "verdict": "NEXT_WINDOW"
+    },
+    "next_window_sha256": "61273b093d22996fa49a09574367ccf6902991fef90f3a2a948bb188a62c838c",
+    "plan_id": "d079-epoch-25g83-r6-derivation-c1-20261001T0617Z",
+    "plan_sha256": "bee393575ac6129765619cb322f9c8ffbed4072232288838d02d94a303d4bdf8",
+    "preregistration_sha256": "d0034003a7e61683696b88662825d909dc4bb8ad23678edad6bbc8dfd4877b78",
+    "r9_window": {
+     "path": "harvest/r9_window.json",
+     "sha256": "32b2b111b59a24142fc291caaf0850a0e3b2f7f72f2d1c9d6dc0e034e9bb998e"
+    },
+    "registration_check": {
+     "admissible": true,
+     "exit_code": 0
+    },
+    "retained_captures": 12,
+    "schema": "joulewise.harvest_window.v1",
+    "start_conditions": {
+     "path": "night/start_conditions.json",
+     "sha256": "da1b4df0f3204c7b5c27425d45686b8e1c9a79a483f020dd989b1ddbf4070924"
+    },
+    "stop_flags": [],
+    "uninstall": {
+     "exit_code": 0
+    },
+    "valid_captures": 12,
+    "window_end": {
+     "epoch_s": 1790843479.532555,
+     "monotonic_s": 1065041.544433166,
+     "source": {
+      "path": "night/chain.exited",
+      "sha256": "2e2ddbdf4ceee74483ef2ca6d3804a3a92d7c220b5b02936ff84abe89a080568"
+     }
+    }
+   }
+  },
+  "d079-epoch-25g83-r6-20261001T2252Z": {
+   "source_sha256": "820a97f6b8728219474325b91abf541045a8ecfd36cba5f48ba0bdbe19d6fbdc",
+   "harvest": {
+    "boot_id": "cd5b815a-df9b-4fc7-921a-8e97d8aba867",
+    "custody_root": "/Users/edr/night-archive/harvest-d079-epoch-25g83-r6-derivation-c2-20261001T2252Z/custody-root",
+    "harvest_head": "3d7974853a2bd1c29e2e801ae33046e68a7d71e3",
+    "harvest_tool_sha256": "7ef7095198a5a1635b4abde1cd1bd241fcdd497120e8c6e0610a0496b7bdd4fb",
+    "ledger_head": {
+     "head_digest": "a5b825b7dd77856be8d612be759be84f925a32f6e671481c2662bb03cbf57014",
+     "sequence": 376
+    },
+    "measurement_head": "f54473f3acaf63aa2e329027bcb2e8bd83579db7",
+    "next_window": {
+     "counted": 24,
+     "members": 24,
+     "sessions": [
+      {
+       "adverse": false,
+       "campaign_void": false,
+       "counted": 12,
+       "counted_total": 12,
+       "decision": "NEXT_WINDOW",
+       "members": 12,
+       "members_total": 12,
+       "null": false,
+       "session_id": "d079-epoch-25g83-r6-20261001T0617Z",
+       "stops": [],
+       "valid": 12,
+       "valid_total": 12,
+       "window_label": "C1"
+      },
+      {
+       "adverse": false,
+       "campaign_void": false,
+       "counted": 12,
+       "counted_total": 24,
+       "decision": "CLOSE_AND_DERIVE",
+       "members": 12,
+       "members_total": 24,
+       "null": false,
+       "session_id": "d079-epoch-25g83-r6-20261001T2252Z",
+       "stops": [],
+       "valid": 12,
+       "valid_total": 24,
+       "window_label": "C2"
+      }
+     ],
+     "verdict": "CLOSE_AND_DERIVE"
+    },
+    "next_window_sha256": "a7fa4d3028f83979946c47ce042326a93efab9d2c8958fc7f4ad7b3b46268d0d",
+    "plan_id": "d079-epoch-25g83-r6-derivation-c2-20261001T2252Z",
+    "plan_sha256": "be05b87a5bfa0e8a7ef8858e1e6039cb73de7ca455c203a1529d11ab8c393728",
+    "preregistration_sha256": "d0034003a7e61683696b88662825d909dc4bb8ad23678edad6bbc8dfd4877b78",
+    "r9_window": {
+     "path": "harvest/r9_window.json",
+     "sha256": "fa490d32abec64d5d965885b4fa5b6ccb0926dec5a7d3935c46f575dfb6539f2"
+    },
+    "registration_check": {
+     "admissible": true,
+     "exit_code": 0
+    },
+    "retained_captures": 24,
+    "schema": "joulewise.harvest_window.v1",
+    "start_conditions": {
+     "path": "night/start_conditions.json",
+     "sha256": "e46d5fcedf00b8e0a4112c30c3aed15403b6d17f6af3348cd457dba257263eb5"
+    },
+    "stop_flags": [],
+    "uninstall": {
+     "exit_code": 0
+    },
+    "valid_captures": 24,
+    "window_end": {
+     "epoch_s": 1790903182.8195,
+     "monotonic_s": 1124745.02043475,
+     "source": {
+      "path": "night/chain.exited",
+      "sha256": "4a92a57932cde0ad021ac8127bc624236a2d0dfe780ae347c28770c7a0d20073"
+     }
+    }
+   }
+  }
+ }
+}

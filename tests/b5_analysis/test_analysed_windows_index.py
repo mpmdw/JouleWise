@@ -18,7 +18,8 @@ from joulewise.b5_analysis.windows import (SealPins, freeze, governing_pin, load
 
 ROOT = Path(__file__).resolve().parents[2]
 INDEX = ROOT / "configs/analysis/b5/analysed_windows.json"
-MANIFESTS = ROOT / "docs/process_traces/2026-10-27-l9-restart/b5-transfer"
+# Rows copied unchanged from the archived transfer manifests (docs/ARCHIVE.md, set b5-transfer).
+MANIFESTS = ROOT / "tests/fixtures/b5_transfer_manifest_rows.json"
 DATA_ROOT = Path("/Users/edr")
 ANALYSED = {"alpha": ("v5-b5-alpha-a1-20261009T2312Z", 1),
             "beta": ("v5-b5-beta-a6-20261011T2011Z", 6),
@@ -91,19 +92,18 @@ class AnalysedWindowsIndexTests(unittest.TestCase):
                         self.assertIn(value, text)
 
     def test_analysed_roots_and_harvest_records_match_the_transfer_manifests(self):
-        if not MANIFESTS.is_dir():
-            self.skipTest("transfer manifests are on main, not on this branch: " + str(MANIFESTS.relative_to(ROOT)))
+        manifests = json.loads(MANIFESTS.read_bytes())["manifests"]
         for pack, (plan, _) in ANALYSED.items():
             entry = next(e for e in self.index.entries if e.plan_id == plan)
             files = {}
             for item in ("harvest", "runs", "custody"):
-                manifest = json.loads((MANIFESTS / f"{plan}-{item}.manifest.json").read_bytes())
+                manifest = manifests[f"{plan}-{item}.manifest.json"]
                 self.assertEqual(manifest["data_root"], str(DATA_ROOT))
                 files.update({DATA_ROOT / row["path"]: row["sha256"] for row in manifest["files"]})
             self.assertEqual(files[entry.archive_root / "harvest.json"], entry.harvest_record_sha256)
             for field in ("archive_root", "claim_runs_root", "bound_runs_root", "custody_root"):
                 self.assertTrue(any(path.is_relative_to(getattr(entry, field)) for path in files), field)
-            ledger = json.loads((MANIFESTS / "measurement-corpus18-data.manifest.json").read_bytes())
+            ledger = manifests["measurement-corpus18-data.manifest.json"]
             self.assertIn(str((entry.measurement_root / "runs/calibration_observation_ledger.jsonl")
                               .relative_to(DATA_ROOT)), {row["path"] for row in ledger["files"]})
 
