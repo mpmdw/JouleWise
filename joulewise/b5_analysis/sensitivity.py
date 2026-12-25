@@ -238,7 +238,7 @@ def derive_pack(pack, window, kept, context, spec, primary_projection, primary_r
                 equal_bound, strict_validator, consumers):
     """One non-issuing pack derivation; contrasts and pass ordering stay in the caller.
 
-    Module-level in this file (not sensitivity_parallel) so the custody-mode
+    Module-level in this file so the custody-mode
     census (tests/test_custody_mode_inventory.py) resolves its read-replay
     ``consumers.extract`` call through this module's consumer wrappers.
     """

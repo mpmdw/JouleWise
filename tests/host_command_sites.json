@@ -846,36 +846,6 @@
     "seam": "subprocess.run, imported at call time (PinnedD018ClosureTests patches it); the child loads only the pinned D-018 closure from a private directory"
   },
   {
-    "file": "scripts/b5_e2e_synthetic.py",
-    "locator": "_production_interrupt.killing_run:d9f606b4af0199bb",
-    "command": "kill",
-    "seam": "none: synthetic KeyboardInterrupt \"kill\" in help/identifier text; no process kill"
-  },
-  {
-    "file": "scripts/b5_e2e_synthetic.py",
-    "locator": "_production_interrupt.killing_write:b4198bb121ccf7d9",
-    "command": "kill",
-    "seam": "none: synthetic KeyboardInterrupt \"kill\" in help/identifier text; no process kill"
-  },
-  {
-    "file": "scripts/b5_e2e_synthetic.py",
-    "locator": "_production_interrupt:a45b1658049dd7e4",
-    "command": "kill",
-    "seam": "none: synthetic KeyboardInterrupt \"kill\" in help/identifier text; no process kill"
-  },
-  {
-    "file": "scripts/b5_e2e_synthetic.py",
-    "locator": "main:d44cb7dba8deb224",
-    "command": "kill",
-    "seam": "none: synthetic KeyboardInterrupt \"kill\" in help/identifier text; no process kill"
-  },
-  {
-    "file": "scripts/b5_e2e_synthetic.py",
-    "locator": "main:d8099caa03814af5",
-    "command": "kill",
-    "seam": "none: synthetic KeyboardInterrupt \"kill\" in help/identifier text; no process kill"
-  },
-  {
     "file": "scripts/b5_phase_report.py",
     "locator": "<module>:ccbdbae7ef024281",
     "command": "python-isolated",
@@ -1274,48 +1244,6 @@
   {
     "file": "scripts/quiet_mac_prep.sh",
     "locator": "shell:dffbcfb056ceb5b2",
-    "command": "pmset",
-    "seam": "none"
-  },
-  {
-    "file": "scripts/rehearse_b5_real.py",
-    "locator": "<module>:0110c2c503cb7ee3",
-    "command": "pmset",
-    "seam": "none"
-  },
-  {
-    "file": "scripts/rehearse_b5_real.py",
-    "locator": "<module>:290cdce8fc49b1ce",
-    "command": "pmset",
-    "seam": "none"
-  },
-  {
-    "file": "scripts/rehearse_b5_real.py",
-    "locator": "<module>:290cdce8fc49b1ce",
-    "command": "sudo",
-    "seam": "none"
-  },
-  {
-    "file": "scripts/rehearse_b5_real.py",
-    "locator": "<module>:290cdce8fc49b1ce",
-    "command": "systemsetup",
-    "seam": "none"
-  },
-  {
-    "file": "scripts/rehearse_b5_real.py",
-    "locator": "<module>:90623fec8b16d827",
-    "command": "systemsetup",
-    "seam": "none"
-  },
-  {
-    "file": "scripts/rehearse_b5_real.py",
-    "locator": "<module>:a4e73e824dacbb98",
-    "command": "pmset",
-    "seam": "none"
-  },
-  {
-    "file": "scripts/rehearse_b5_real.py",
-    "locator": "write_shims:9d2be7ac15275504",
     "command": "pmset",
     "seam": "none"
   },
