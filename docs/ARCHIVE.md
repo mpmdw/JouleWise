@@ -4,8 +4,8 @@
 
 The proof fixture under `tests/fixtures/d117_v2_production/` and the tooling that only it used
 were removed from `main`. Archived copy of the fixture files:
-[archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1). The last commit on `main` that holds
-every file is `bb9b283ca`. The original paths are:
+[archive-d117-v2-production-tracked-fixture-v1](https://github.com/mpmdw/JouleWise/releases/tag/archive-d117-v2-production-tracked-fixture-v1).
+The last commit on `main` that holds every file is `bb9b283ca`. The original paths are:
 
 - `tests/fixtures/d117_v2_production/strict_seed_bundle/**`: a synthetic run bundle (mock model,
   fake sampler; not a measurement). Tests now use the compact
