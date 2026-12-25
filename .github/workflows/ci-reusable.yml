@@ -43,29 +43,115 @@ jobs:
   # so this job still runs the quick tier. The modules that read the live
   # state files (test_gen_state, test_gen_current, test_docs_freshness) are
   # in that tier (tests/test_ci_docs_only.py checks), and fences always runs.
-  quick:
+  quick-parts:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     needs: changes
     runs-on: ubuntu-26.04-arm
     steps:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true' && needs.changes.outputs.state != 'true'
         run: echo "No code changes in this range; tests skipped."
+      - name: Install zsh (tests invoke /bin/zsh)
+        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        run: &install_zsh |
+          set -euo pipefail
+          route=present
+          mirror=none
+          if [ ! -x /bin/zsh ]; then
+            route=apt
+            # From signed Ubuntu 26.04 arm64 indexes, 2026-12-25. To refresh pins:
+            # apt-get update && apt-cache show zsh zsh-common | grep -E '^(Package|Version|Depends|Filename|SHA256):'
+            if [ "$(dpkg --print-architecture)" = arm64 ] && [ "$(. /etc/os-release && echo "$VERSION_CODENAME")" = resolute ]; then
+              dir=$(mktemp -d "$RUNNER_TEMP/jw-zsh.XXXXXX")
+              cd "$dir"
+              common=zsh-common_5.9-8ubuntu3_all.deb
+              shell=zsh_5.9-8ubuntu3_arm64.deb
+              for mirror in https://azure.archive.ubuntu.com/ubuntu https://ports.ubuntu.com/ubuntu-ports; do
+                base=$mirror/pool/main/z/zsh
+                rm -f -- "$common" "$shell"
+                if curl -q -fsSL --proto '=https' --connect-timeout 3 --max-time 7 --fail-early \
+                     --remote-name-all "$base/$common" "$base/$shell"; then
+                  printf '%s  %s\n' \
+                    91eeb8ea91acb7fe46b252eb7ff44888906edaaaba4c3c46b06f503b1a5704f2 "$common" \
+                    83174bc886b1e9cff686a2d3a5e718c792d9c9f896535bb30c382e142fadc9cf "$shell" | sha256sum --check --strict || {
+                      echo "::error::zsh digest mismatch from $mirror"
+                      exit 1
+                    }
+                  sudo dpkg -i -- "$common" "$shell"
+                  route=pinned
+                  break
+                fi
+              done
+            fi
+            if [ "$route" = apt ]; then
+              mirror=none
+              echo "::warning::pinned zsh unavailable on this runner, using apt"
+              sudo apt-get update -q
+              sudo apt-get install -y -q zsh
+            fi
+          fi
+          test -x /bin/zsh
+          /bin/zsh -fc true
+          echo "JW-ZSH route=$route seconds=$SECONDS mirror=$mirror"
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        id: deadline
+        shell: bash
+        run: &prepare_deadline |
+          set -euo pipefail
+          test "$(command -v git)" = /usr/bin/git
+          test -x /usr/bin/python3
+          shim=$(mktemp -d "$RUNNER_TEMP/ci-git.XXXXXXXX")
+          cat > "$shim/git" <<'SCRIPT'
+          #!/bin/bash
+          set -eu
+          export PATH=${PATH#"${0%/*}:"}
+          args=("$@")
+          while [[ ${1-} == -c || ${1-} == -C ]]; do shift 2; done
+          if [[ ${1-} != fetch ]]; then exec /usr/bin/git "${args[@]}"; fi
+          exec /usr/bin/python3 -IBS "${0%/*}/fetch.py" "${args[@]}"
+          SCRIPT
+          cat > "$shim/fetch.py" <<'PY'
+          import fcntl, os, signal, subprocess, sys, time
+
+          # The next attempt must not write alongside a surviving helper.
+          with open(__file__ + ".lock", "a") as lock:
+              try:
+                  fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+              except BlockingIOError:
+                  sys.exit("Previous checkout fetch is still active")
+              git = subprocess.Popen(["/usr/bin/git", *sys.argv[1:]], start_new_session=True,
+                                     pass_fds=(lock.fileno(),))
+              try:
+                  status = git.wait(timeout=60)
+              except subprocess.TimeoutExpired:
+                  # Keep the leader unreaped so its private group ID cannot be reused.
+                  try:
+                      os.killpg(git.pid, signal.SIGTERM)
+                      time.sleep(3)
+                      os.killpg(git.pid, signal.SIGKILL)
+                  except ProcessLookupError:
+                      pass
+                  git.wait()
+                  sys.exit(124)
+              sys.exit(status if status >= 0 else 128 - status)
+          PY
+          chmod 700 "$shim/git"
+          echo "path=$shim:$PATH" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        env: &checkout_env
+          PATH: ${{ steps.deadline.outputs.path }}
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
         with:
           python-version: "3.13"
-      - name: Install zsh (the night driver, its installer, and the emitted G2-a chain are zsh; tests invoke /bin/zsh)
-        if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
-        run: |
-          if [ ! -x /bin/zsh ]; then
-            sudo apt-get update -q
-            sudo apt-get install -y -q zsh
-          fi
-          test -x /bin/zsh
       - name: Preflight (this branch must carry the scripts main's CI calls)
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
         shell: bash
@@ -77,7 +163,18 @@ jobs:
           [ "$missing" -eq 0 ]
       - name: Quick test tier
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
-        run: python3 scripts/quick_suite.py --tier quick --workers 4
+        run: python3 scripts/quick_suite.py --tier quick --workers 4 --part ${{ matrix.part }} ${{ strategy.job-total }}
+
+  # Keep the protected check name and fail closed on any missing result.
+  quick:
+    needs: [changes, quick-parts]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every quick part
+        run: |
+          test "${{ needs.changes.result }}" = success
+          test "${{ needs.quick-parts.result }}" = success
 
   # Select interpreters and skip expensive jobs only for proven docs-only ranges.
   changes:
@@ -103,11 +200,20 @@ jobs:
           # Main pushes and PRs use the production interpreter.
           pythons='["3.13"]'
           printf 'pythons=%s\n' "$pythons" >> "$GITHUB_OUTPUT"
+      - name: Bound each Git fetch so checkout can retry
+        continue-on-error: true
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
+        if: steps.deadline.outcome == 'success'
         id: source
         continue-on-error: true
+        env: *checkout_env
+        timeout-minutes: 4
         with:
-          fetch-depth: 0
+          # The PR merge commit has both endpoints as parents. A push can span many commits.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: Detect code changes
         id: paths
         shell: bash
@@ -147,7 +253,13 @@ jobs:
   fences:
     runs-on: ubuntu-latest
     steps:
+      - name: Bound each Git fetch so checkout can retry
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
@@ -229,8 +341,18 @@ jobs:
             exit 1
           fi
           echo "Shard slot $SLOT is retired; the suite runs in shards 1-$SHARD_COUNT."
+      - name: Install zsh (tests invoke /bin/zsh)
+        if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
+        run: *install_zsh
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           # Golden provenance sidecars replay `git archive` against their
           # pinned base commit; a shallow checkout lacks that object.
@@ -242,16 +364,11 @@ jobs:
       # Once-per-run state, receipt, and CLI/mock checks live in fences.
       - name: Compile Python sources
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
-        run: python -m compileall -q joulewise tests
-      - name: Install zsh (the night driver, its installer, and the emitted G2-a chain are zsh; tests invoke /bin/zsh)
-        if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         run: |
-          # Tests require /bin/zsh: /usr/bin/zsh without that symlink is insufficient.
-          if [ ! -x /bin/zsh ]; then
-            sudo apt-get update -q
-            sudo apt-get install -y -q zsh
-          fi
-          test -x /bin/zsh
+          python -m compileall -q joulewise tests
+          # Refresh Git's index once so concurrent source checks don't
+          # repeatedly hash files written in the same second as checkout.
+          git status --porcelain >/dev/null
       - name: Preflight (this branch must carry the scripts main's CI calls)
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
         shell: bash
@@ -288,7 +405,14 @@ jobs:
           lane_path = Path("scripts/test_timings.json")
           lane = json.loads(lane_path.read_text()) if lane_path.is_file() else {}
           merged = dict(lane)
-          merged["seconds_by_module"] = {**lane.get("seconds_by_module", {}), **main["seconds_by_module"]}
+          # Fold in each revision's scheduling overrides before giving main
+          # precedence, including for a lane runner that only knows the old key.
+          key = "shard_seconds_by_module"
+          merged["seconds_by_module"] = {
+              **lane.get("seconds_by_module", {}), **lane.get(key, {}),
+              **main["seconds_by_module"], **main.get(key, {}),
+          }
+          merged.pop(key, None)
           # The runner reads split declarations from the branch's own map, so keep them verbatim.
           merged["split_modules"] = lane.get("split_modules", {})
           # Main's workflow has exactly its own exclusive jobs; a lane-declared
@@ -355,9 +479,21 @@ jobs:
               ordinary, timings, splits, unknown_weight=unknown
           )
           count = int(os.environ["SHARD_COUNT"])
-          partitions = shard_tests.partition_modules(
-              units, weights, count, unknown_weight=unknown
-          )
+          workers = int(os.environ["SHARD_WORKERS"])
+          # A lane can predate the planner. Keep its two-stage packing
+          # until it has both the planner and the grouped worker runner.
+          if hasattr(shard_tests, "plan_worker_lanes"):
+              plan = shard_tests.plan_worker_lanes(
+                  units, weights, count, workers, unknown_weight=unknown,
+                  batches=shard_tests.split_worker_batches(splits, units),
+              )
+              partitions = [tuple(u for group in shard for u in group) for shard in plan]
+              options = {"groups": plan[int(os.environ["SHARD_INDEX"]) - 1]}
+          else:
+              partitions = shard_tests.partition_modules(
+                  units, weights, count, unknown_weight=unknown
+              )
+              options = {}
           totals = shard_tests.partition_totals(
               partitions, weights, unknown_weight=unknown
           )
@@ -383,7 +519,7 @@ jobs:
               subprocess.run([sys.executable, "-m", "pip", "install", "jsonschema==4.25.1"], check=True)
           raise SystemExit(shard_tests.run_units_in_workers(
               assigned, weights, count, index,
-              int(os.environ.get("SHARD_WORKERS", "1")), unknown_weight=unknown,
+              workers, unknown_weight=unknown, **options,
           ))
           PY
 
@@ -443,8 +579,15 @@ jobs:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true'
         run: echo "No code changes in this range; tests skipped."
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true'
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true'
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
@@ -512,8 +655,15 @@ jobs:
       - name: Docs-only range (required contexts report success without running tests)
         if: needs.changes.outputs.code != 'true'
         run: echo "No code changes in this range; tests skipped."
+      - name: Bound each Git fetch so checkout can retry
+        if: needs.changes.outputs.code == 'true'
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true'
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
@@ -579,7 +729,14 @@ jobs:
           lane_path = Path("scripts/test_timings.json")
           lane = json.loads(lane_path.read_text()) if lane_path.is_file() else {}
           merged = dict(lane)
-          merged["seconds_by_module"] = {**lane.get("seconds_by_module", {}), **main["seconds_by_module"]}
+          # Fold in each revision's scheduling overrides before giving main
+          # precedence, including for a lane runner that only knows the old key.
+          key = "shard_seconds_by_module"
+          merged["seconds_by_module"] = {
+              **lane.get("seconds_by_module", {}), **lane.get(key, {}),
+              **main["seconds_by_module"], **main.get(key, {}),
+          }
+          merged.pop(key, None)
           # The runner reads split declarations from the branch's own map, so keep them verbatim.
           merged["split_modules"] = lane.get("split_modules", {})
           # Main's workflow has exactly its own exclusive jobs; a lane-declared
@@ -636,7 +793,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Bound each Git fetch so checkout can retry
+        id: deadline
+        shell: bash
+        run: *prepare_deadline
       - uses: actions/checkout@v5
+        env: *checkout_env
+        timeout-minutes: 4
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"

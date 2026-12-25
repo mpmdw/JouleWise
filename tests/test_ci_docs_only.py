@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.git_fixture import init_git_fixture
+from tests.git_fixture import clone_git_fixture, init_git_fixture
 
 STATE_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ci_state_only.sh"
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
@@ -118,12 +118,23 @@ class StateOnlyClassifierTests(unittest.TestCase):
                 self.assertEqual(self.classify({path: "y\n"}), 0)
 
     def test_classifier_runs_from_stdin_as_the_workflow_runs_it(self):
-        self.git("checkout", "-q", self.base)
+        self.write({"scripts/ci_state_only.sh": STATE_SCRIPT.read_text(encoding="utf-8")})
+        before = self.commit()
         self.write({"docs/paper/new.md": "y\n"})
         after = self.commit()
-        piped = subprocess.run(["bash", "-s", "--", self.base, after], cwd=self.repo, env=self.env,
-                               input=STATE_SCRIPT.read_text(encoding="utf-8"), capture_output=True, text=True)
-        self.assertEqual((piped.returncode, piped.stdout.split()), (0, [self.CENSUS]))
+        self.git("checkout", "-qb", "base-of-pull", before)
+        self.git("merge", "-q", "--no-ff", "-m", "PR merge", after)
+        with tempfile.TemporaryDirectory() as checkout:
+            clone_git_fixture(self.repo, Path(checkout), "--no-local", "--depth=2")
+            self.assertEqual(self.git("-C", checkout, "rev-parse", "HEAD^1", "HEAD^2").split(),
+                             [before, after])
+            script = self.git("-C", checkout, "show", f"{before}:scripts/ci_state_only.sh")
+            # With only the merge and its parents, a missing range endpoint must run all tests.
+            for head, expected in ((after, (0, [self.CENSUS])), (self.base, (1, []))):
+                with self.subTest(head=head):
+                    piped = subprocess.run(["bash", "-s", "--", before, head], cwd=checkout,
+                                           env=self.env, input=script + "\n", capture_output=True, text=True)
+                    self.assertEqual((piped.returncode, piped.stdout.split()), expected, piped.stderr)
 
     def test_docs_only_classifier_is_retired(self):
         self.assertFalse((STATE_SCRIPT.parent / "ci_docs_only.sh").exists())
@@ -268,9 +279,33 @@ class StateOnlyWorkflowTests(unittest.TestCase):
         self.assertIn("if extra=$(classify ci_state_only.sh); then", text)
         self.assertIn("state: ${{ steps.paths.outputs.state || 'false' }}", text)
         self.assertIn("extra: ${{ steps.paths.outputs.extra || '' }}", text)
+        self.assertIn("if: matrix.part == 1 && needs.changes.outputs.extra != ''", text)
         self.assertIn("run: python3 -m unittest $EXTRA_TESTS", text)
         self.assertIn("if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'\n"
                       "        run: python3 scripts/quick_suite.py --tier quick --workers 4", text)
+
+    def test_unsuccessful_checkout_runs_the_full_suite(self):
+        for path in (WORKFLOW, WORKFLOW.with_name("ci-reusable.yml")):
+            step = path.read_text(encoding="utf-8").split("      - name: Detect code changes\n", 1)[1]
+            script = step.split("        run: |\n", 1)[1].split("\n\n  #", 1)[0]
+            # A stale checkout could still contain a valid, state-only range.
+            git = 'git() { echo called >> git.calls; return 0; }\n'
+            for event in ("push", "pull_request"):
+                for outcome in ("failure", "cancelled", "skipped", ""):
+                    with self.subTest(workflow=path.name, event=event, outcome=outcome), \
+                            tempfile.TemporaryDirectory() as tmp:
+                        output = Path(tmp) / "outputs"
+                        env = {**os.environ, "GITHUB_EVENT_NAME": event, "CHECKOUT_OUTCOME": outcome,
+                               "PR_BASE_SHA": "1" * 40, "PR_HEAD_SHA": "2" * 40,
+                               "GITHUB_EVENT_BEFORE": "1" * 40, "GITHUB_SHA": "2" * 40,
+                               "GITHUB_OUTPUT": str(output)}
+                        subprocess.run(["bash", "-eo", "pipefail", "-c", git + script],
+                                       cwd=tmp, env=env, check=True)
+                        self.assertFalse((Path(tmp) / "git.calls").exists())
+                        values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                        self.assertEqual(values["code"], "true")
+                        self.assertEqual(values["state"], "false")
+                        self.assertEqual(values.get("extra", ""), "")
 
     def test_live_state_readers_are_in_the_quick_tier(self):
         import json

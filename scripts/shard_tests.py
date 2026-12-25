@@ -28,6 +28,7 @@ test) and SHARD_WORKERS (child processes per shard; run_units_in_workers).
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import faulthandler
 import fnmatch
 import importlib
@@ -53,8 +54,16 @@ DISCOVERY_PATTERN = "test*.py"
 TIMINGS_RELATIVE_PATH = "scripts/test_timings.json"
 UNKNOWN_WEIGHT_KEY = "unknown_module_weight_seconds"
 SPLIT_MODULES_KEY = "split_modules"
+SHARD_SECONDS_KEY = "shard_seconds_by_module"
 SPLIT_DECLARATION_KEYS = frozenset(
-    {"granularity", "reason", "declared", "remainder_weight_seconds", "awaiting_lane"}
+    {
+        "granularity",
+        "reason",
+        "declared",
+        "remainder_weight_seconds",
+        "batches",
+        "awaiting_lane",
+    }
 )
 REMAINDER_SUFFIX = "::remainder"
 SHARD_SUMMARY_RE = re.compile(
@@ -106,25 +115,46 @@ def discover_test_modules(
     return tuple(modules)
 
 
-def load_timing_map(path: Path | str = DEFAULT_TIMINGS_PATH) -> dict[str, float]:
-    """Load and validate the checked-in module-to-seconds scheduling map."""
-
-    with Path(path).open(encoding="utf-8") as handle:
-        payload = json.load(handle)
-    values = payload.get("seconds_by_module")
-    if not isinstance(values, dict) or not values:
-        raise ValueError("timing map must contain a nonempty seconds_by_module object")
+def _module_seconds(values: dict, key: str) -> dict[str, float]:
+    """Validate one module-to-seconds object of the timing map."""
 
     timings = {}
     for module, seconds in values.items():
         if not isinstance(module, str) or not module:
             raise ValueError("timing map module names must be nonempty strings")
         if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
-            raise ValueError(f"timing for {module!r} must be numeric")
-        weight = float(seconds)
-        if not math.isfinite(weight) or weight <= 0:
-            raise ValueError(f"timing for {module!r} must be finite and positive")
-        timings[module] = weight
+            raise ValueError(f"timing for {module!r} must be numeric (in {key})")
+        # Compare before converting: float() overflows on a huge JSON integer.
+        if not 0 < seconds <= sys.float_info.max:
+            raise ValueError(
+                f"timing for {module!r} must be finite and positive (in {key})"
+            )
+        timings[module] = float(seconds)
+    return timings
+
+
+def load_timing_map(
+    path: Path | str = DEFAULT_TIMINGS_PATH, *, scheduling: bool = False
+) -> dict[str, float]:
+    """Load and validate the checked-in module-to-seconds map.
+
+    ``seconds_by_module`` also decides which modules the quick tier selects, so
+    reweighing a module there can change what that tier runs. The optional
+    ``shard_seconds_by_module`` object holds weights for packing full CI only:
+    with ``scheduling=True`` each of its entries replaces or adds that module's
+    weight. By default it is neither applied nor validated.
+    """
+
+    payload = _load_timings_payload(path)
+    values = payload.get("seconds_by_module")
+    if not isinstance(values, dict) or not values:
+        raise ValueError("timing map must contain a nonempty seconds_by_module object")
+    timings = _module_seconds(values, "seconds_by_module")
+    if scheduling and SHARD_SECONDS_KEY in payload:
+        overlay = payload[SHARD_SECONDS_KEY]
+        if not isinstance(overlay, dict):
+            raise ValueError(f"{SHARD_SECONDS_KEY} must be a JSON object")
+        timings.update(_module_seconds(overlay, SHARD_SECONDS_KEY))
     return timings
 
 
@@ -158,8 +188,7 @@ def conservative_unknown_weight(path: Path | str = DEFAULT_TIMINGS_PATH) -> floa
     overruns with nothing reporting a mistake.
 
     The timing map therefore carries an explicit ``unknown_module_weight_seconds``
-    (currently the arithmetic MEAN of the measured weights, which reserves the
-    cost of an average module rather than of a trivial one), and this function
+    (a conservative reservation for new modules), and this function
     reads it.  When the key is absent -- an older map -- it falls back to
     ``default_module_weight(load_timing_map(path))`` so nothing breaks.  A key
     that is present but not a finite positive number is a defect in the map and
@@ -178,6 +207,29 @@ def conservative_unknown_weight(path: Path | str = DEFAULT_TIMINGS_PATH) -> floa
     return weight
 
 
+def _split_batches(module: str, declaration: dict, declared) -> tuple[tuple[str, ...], ...]:
+    """Validate one split declaration's optional ``batches``; absent means none."""
+
+    if "batches" not in declaration:
+        return ()
+    what = f"{module!r} batches"
+    batches = _worker_groups(declaration["batches"], what)
+    if not batches or any(len(batch) < 2 for batch in batches):
+        raise ValueError(f"{what} must list one or more groups of at least 2 units")
+    counts = Counter(unit for batch in batches for unit in batch)
+    repeated = sorted(unit for unit, count in counts.items() if count > 1)
+    if repeated:
+        raise ValueError(f"{what} name units more than once: {', '.join(repeated)}")
+    remainder_id = f"{module}{REMAINDER_SUFFIX}"
+    foreign = sorted(set(counts) - {*declared, remainder_id})
+    if foreign:
+        raise ValueError(
+            f"{what} may name only this module's declared test ids or "
+            f"{remainder_id!r}; got {', '.join(foreign)}"
+        )
+    return batches
+
+
 def load_split_declarations(path: Path | str = DEFAULT_TIMINGS_PATH) -> dict[str, dict]:
     """Load the optional ``split_modules`` block, validating it strictly.
 
@@ -189,6 +241,8 @@ def load_split_declarations(path: Path | str = DEFAULT_TIMINGS_PATH) -> dict[str
             "reason": "<why splitting this module is safe>",
             "declared": {"tests.test_reduce.SomeClass.test_heavy_a": 252.9, ...},
             "remainder_weight_seconds": 264.0,
+            "batches": [["tests.test_reduce.SomeClass.test_heavy_a",
+                         "tests.test_reduce::remainder"], ...],
             "awaiting_lane": "<optional: branch that adds the module>"
           }
         }
@@ -199,6 +253,12 @@ def load_split_declarations(path: Path | str = DEFAULT_TIMINGS_PATH) -> dict[str
     automatically and no one has to hand-edit this file to keep the suite
     covered.  Enumerating every test id here instead would mean two hand-kept
     lists of the same thing, and the second one rots.
+
+    ``batches`` is optional.  Each entry lists two or more of the module's units
+    (declared ids or its remainder) that share expensive setup and so belong on
+    one worker; no unit may appear twice.  It loads as a tuple of tuples, empty
+    when absent.  ``split_worker_batches`` collects the scheduled ones for
+    ``plan_worker_lanes``.  ``partition_modules`` does not read them.
 
     ``awaiting_lane`` is optional.  It marks a FORWARD declaration: the module
     is added by another lane (named there) and is not in this tree yet, so the
@@ -315,6 +375,7 @@ def load_split_declarations(path: Path | str = DEFAULT_TIMINGS_PATH) -> dict[str
             "reason": reason,
             "declared": weights,
             "remainder_weight_seconds": remainder_seconds,
+            "batches": _split_batches(module, declaration, weights),
             "awaiting_lane": awaiting_lane,
         }
     return splits
@@ -573,6 +634,25 @@ def expand_units(
     return tuple(units), weights
 
 
+def split_worker_batches(splits: dict[str, dict], units) -> tuple[tuple[str, ...], ...]:
+    """Return the declared batches to pass to ``plan_worker_lanes`` for ``units``.
+
+    ``units`` is the expanded unit list being planned, not module names. A batch
+    is active when any of its units is in that list, so exclusive modules and
+    ``awaiting_lane`` modules not yet in the tree contribute nothing. A batch
+    only partly in the list (for example, one naming a remainder that no longer
+    holds any test) is returned whole, and ``plan_worker_lanes`` refuses it.
+    """
+
+    scheduled = set(units)
+    return tuple(
+        batch
+        for module in sorted(splits)
+        for batch in splits[module].get("batches", ())
+        if not scheduled.isdisjoint(batch)
+    )
+
+
 def partition_modules(
     modules,
     timings: dict[str, float],
@@ -619,6 +699,111 @@ def partition_totals(
         sum(float(timings.get(module, unknown_weight)) for module in partition)
         for partition in partitions
     )
+
+
+def _worker_units(units) -> list[str]:
+    if isinstance(units, (str, bytes, dict)):
+        raise ValueError("expected a sequence of unit ids")
+    result = list(units)
+    if not result or not all(isinstance(unit, str) and unit for unit in result):
+        raise ValueError("expected nonempty unit ids")
+    if len(result) != len(set(result)):
+        raise ValueError("unit list contains duplicates")
+    return result
+
+
+def _worker_groups(groups, what: str) -> tuple[tuple[str, ...], ...]:
+    if not isinstance(groups, (list, tuple)):
+        raise ValueError(f"{what} must be a list of groups")
+    for group in groups:
+        if not isinstance(group, (list, tuple)) or not all(
+            isinstance(unit, str) and unit for unit in group
+        ):
+            raise ValueError(f"each {what} entry must be a list of nonempty unit ids")
+        if not group:
+            raise ValueError(f"{what} entries must not be empty")
+    return tuple(map(tuple, groups))
+
+
+def _worker_weight(seconds: float) -> float:
+    if type(seconds) not in (int, float) or not 0 < seconds <= sys.float_info.max:
+        raise ValueError("worker weights must be finite and positive")
+    return float(seconds)
+
+
+def _check_exact_cover(groups, units, what: str) -> None:
+    """Raise unless nonempty ``groups`` hold every one of ``units`` exactly once."""
+
+    counts = Counter(unit for group in groups for unit in group)
+    problems = [
+        f"{label}: {', '.join(names)}"
+        for label, names in (
+            ("assigned more than once", sorted(u for u, n in counts.items() if n > 1)),
+            ("missing", sorted(set(units) - set(counts))),
+            ("not in the unit list", sorted(set(counts) - set(units))),
+        )
+        if names
+    ]
+    if problems:
+        raise ValueError(f"{what} do not match the unit list; {'; '.join(problems)}")
+
+
+def plan_worker_lanes(
+    units,
+    weights: dict[str, float],
+    shard_count: int,
+    workers: int,
+    *,
+    unknown_weight: float,
+    batches=(),
+) -> tuple[tuple[tuple[str, ...], ...], ...]:
+    """Pack every worker of every shard at once; return ``plan[shard][worker]``.
+
+    Packing shards first and workers second balances shard totals, but a job
+    ends with its slowest worker. This packs all ``shard_count * workers``
+    lanes with the same deterministic LPT packer. Deal lanes by total cost,
+    alternating direction each round so the slowest workers run on separate
+    machines and share them with lighter workers. Pass one shard's lanes to
+    ``run_units_in_workers(groups=...)`` to preserve those assignments.
+
+    ``batches`` lists groups of units that must share a worker process; each is
+    packed as one item weighing the sum of its units. Unbatched units run
+    independently, at ``unknown_weight`` when their timing is missing.
+    """
+
+    if any(type(n) is not int or n < 1 for n in (shard_count, workers)):
+        raise ValueError("shard count and worker count must be integers of at least 1")
+    _worker_weight(unknown_weight)
+    unit_list = _worker_units(units)
+    items = [tuple(sorted(item)) for item in _worker_groups(batches, "worker batches")]
+    batched = {unit for item in items for unit in item}
+    items.extend((unit,) for unit in unit_list if unit not in batched)
+    _check_exact_cover(items, unit_list, "worker batches")
+
+    lane_count = shard_count * workers
+    if lane_count > len(items):
+        raise ValueError(
+            f"{shard_count} shards of {workers} workers need {lane_count} units or "
+            f"batches; got {len(items)}, refusing to create empty workers"
+        )
+    # Items are disjoint, so each one's first unit names it for the packer.
+    members = {item[0]: item for item in items}
+    unit_weights = {u: _worker_weight(weights.get(u, unknown_weight)) for u in unit_list}
+    item_weights = {
+        name: _worker_weight(sum(unit_weights[u] for u in item))
+        for name, item in members.items()
+    }
+    packed = partition_modules(
+        members, item_weights, lane_count, unknown_weight=unknown_weight
+    )
+    lanes = [
+        tuple(sorted(unit for name in names for unit in members[name]))
+        for names in packed
+    ]
+    lanes.sort(key=lambda lane: (-sum(unit_weights[u] for u in lane), lane))
+    for start in range(shard_count, lane_count, 2 * shard_count):
+        lanes[start:start + shard_count] = reversed(lanes[start:start + shard_count])
+    return tuple(tuple(lanes[index::shard_count]) for index in range(shard_count))
 
 
 def _result_counts(result: unittest.TestResult) -> tuple[int, int, int, int]:
@@ -1138,6 +1323,7 @@ def run_units_in_workers(
     workers: int,
     *,
     unknown_weight: float,
+    groups=None,
 ) -> int:
     """Run one shard's units in ``workers`` concurrent child processes.
 
@@ -1150,16 +1336,32 @@ def run_units_in_workers(
     distinct modules). The shard passes only if every child printed a passing
     SHARD SUMMARY and exited 0. ``workers`` of 1, or a single unit, is exactly
     run_units in this process.
+
+    ``groups`` (one shard of ``plan_worker_lanes``) replaces that packing: group
+    K runs in worker K unchanged. There must be exactly ``workers`` nonempty
+    groups holding each of ``units`` once; anything else raises before a test
+    runs.
     """
 
-    unit_list = list(units)
+    unit_list = list(units) if groups is None else _worker_units(units)
     if workers < 1:
         raise ValueError("worker count must be at least 1")
+    if groups is not None:
+        _worker_weight(unknown_weight)
+        groups = _worker_groups(groups, "worker groups")
+        _check_exact_cover(groups, unit_list, "worker groups")
+        if len(groups) != workers:
+            raise ValueError(f"got {len(groups)} worker groups for {workers} workers")
+        for group in groups:
+            _worker_weight(sum(_worker_weight(weights.get(u, unknown_weight)) for u in group))
     workers = min(workers, len(unit_list))
     if workers <= 1:
         return run_units(unit_list, shard_count, shard_index)
 
-    groups = partition_modules(unit_list, weights, workers, unknown_weight=unknown_weight)
+    if groups is None:
+        groups = partition_modules(
+            unit_list, weights, workers, unknown_weight=unknown_weight
+        )
     totals = partition_totals(groups, weights, unknown_weight=unknown_weight)
     print("WORKER ESTIMATES", ",".join(f"{value:.3f}" for value in totals), flush=True)
     command_prefix = [sys.executable, "-B", os.fspath(Path(__file__).resolve())]

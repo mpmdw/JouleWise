@@ -15,6 +15,7 @@ import io
 import json
 import os
 from pathlib import Path
+import random
 import subprocess
 import sys
 import tempfile
@@ -216,24 +217,69 @@ class SplitDeclarationLoadingTests(unittest.TestCase):
         modules = shard_tests.discover_test_modules()
         # Forward declarations (awaiting_lane, module not in this tree) are
         # inert here exactly as in CI; the guard above polices them.
+        declarations = shard_tests.load_split_declarations()
         splits = {
             module: declaration
-            for module, declaration in shard_tests.load_split_declarations().items()
+            for module, declaration in declarations.items()
             if module in set(modules)
         }
         if not splits:
             self.skipTest("no split_modules declared in the checked-in timing map")
+        unknown_weight = shard_tests.conservative_unknown_weight()
         units, weights = shard_tests.expand_units(
             modules,
-            shard_tests.load_timing_map(),
+            shard_tests.load_timing_map(scheduling=True),
             splits,
-            unknown_weight=shard_tests.conservative_unknown_weight(),
+            unknown_weight=unknown_weight,
         )
+        exclusive = set(json.loads(shard_tests.DEFAULT_TIMINGS_PATH.read_text())["exclusive_modules"])
+        ordinary = [u for u in units if shard_tests._owning_module(u, modules) not in exclusive]
+        # Batch every split module whole, including exclusive and dormant ones,
+        # so batching real units is tested even if the map declares no batches.
+        fully_batched = {}
+        for module, declaration in declarations.items():
+            owned = tuple(
+                u for u in units if u == _remainder(module) or u.startswith(f"{module}.")
+            )
+            batch = owned or (*declaration["declared"], _remainder(module))
+            fully_batched[module] = {**declaration, "batches": (batch,)}
+        self.assertTrue(shard_tests.split_worker_batches(fully_batched, ordinary))
+        shuffler = random.Random(0)
+
+        def shuffled(values):
+            values = list(values)
+            return shuffler.sample(values, len(values))
+
+        # The checked-in map comes last: the coverage check below uses its plan.
+        for case, batch_source in (
+            ("every split batched", fully_batched),
+            ("checked-in batches", declarations),
+        ):
+            with self.subTest(case=case):
+                batches = shard_tests.split_worker_batches(batch_source, ordinary)
+                plan = shard_tests.plan_worker_lanes(
+                    ordinary, weights, 31, 4, unknown_weight=unknown_weight, batches=batches
+                )
+                self.assertEqual([len(shard) for shard in plan], [4] * 31)
+                lanes = [set(lane) for shard in plan for lane in shard]
+                self.assertTrue(all(lanes))
+                for batch in batches:
+                    self.assertEqual(sum(set(batch) <= lane for lane in lanes), 1, batch)
+                ordered = [unit for shard in plan for lane in shard for unit in lane]
+                self.assertCountEqual(ordered, ordinary)
+                self.assertEqual(
+                    shard_tests.plan_worker_lanes(
+                        shuffled(ordinary), dict(shuffled(weights.items())), 31, 4,
+                        unknown_weight=unknown_weight,
+                        batches=[shuffled(batch) for batch in shuffled(batches)],
+                    ),
+                    plan,
+                )
         for module, declaration in splits.items():
             with self.subTest(module=module):
                 owned = [
                     unit
-                    for unit in units
+                    for unit in (units if module in exclusive else ordered)
                     if unit == _remainder(module) or unit.startswith(f"{module}.")
                 ]
                 executed = shard_tests.resolve_units_to_test_ids(
@@ -306,6 +352,49 @@ class SplitDeclarationLoadingTests(unittest.TestCase):
             )
             loaded = shard_tests.load_split_declarations(path)
         self.assertIsNone(loaded[ALPHA]["remainder_weight_seconds"])
+
+    def test_batches_are_optional_and_round_trip(self):
+        one, three = _ids(ALPHA, ALPHA_METHODS[:2])
+        for batches in (None, [[_remainder(ALPHA), one]], [[one, three]]):
+            block = _declaration(ALPHA, ALPHA_METHODS[:2])
+            if batches is not None:
+                block[ALPHA]["batches"] = batches
+            with self.subTest(batches=batches), tempfile.TemporaryDirectory() as directory:
+                path = _write_timings(directory, split_modules=block)
+                self.assertEqual(
+                    shard_tests.load_split_declarations(path)[ALPHA]["batches"],
+                    tuple(map(tuple, batches or ())),
+                )
+
+    def test_malformed_batches_fail_closed(self):
+        one, three = _ids(ALPHA, ALPHA_METHODS[:2])
+        undeclared = f"{ALPHA}.FixtureTests.test_two"
+        foreign = "may name only this module's declared test ids"
+        for case, batches, pattern in (
+            ("null", None, "list of groups"),
+            ("mapping", {one: three}, "list of groups"),
+            ("no batches", [], "at least 2 units"),
+            ("flat list", [one, three], "list of nonempty unit ids"),
+            ("non-string", [[one, True]], "list of nonempty unit ids"),
+            ("blank", [[one, ""]], "list of nonempty unit ids"),
+            ("empty batch", [[]], "must not be empty"),
+            ("single unit", [[one]], "at least 2 units"),
+            ("repeat in a batch", [[one, one]], "more than once: .*test_one"),
+            ("overlap", [[one, three], [three, _remainder(ALPHA)]],
+             "more than once: .*test_three"),
+            ("undeclared test", [[one, undeclared]], foreign),
+            ("another module's test", [[one, *_ids(BETA, BETA_METHODS)]], foreign),
+            ("another module's remainder", [[one, _remainder(BETA)]], foreign),
+            ("whole module", [[one, ALPHA]], foreign),
+        ):
+            block = _declaration(ALPHA, ALPHA_METHODS[:2])
+            block[ALPHA]["batches"] = batches
+            # A forward declaration is dormant, but its batches must be valid too.
+            block[ALPHA]["awaiting_lane"] = "lane/example-adds-alpha"
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                path = _write_timings(directory, split_modules=block)
+                with self.assertRaisesRegex(ValueError, pattern):
+                    shard_tests.load_split_declarations(path)
 
     def test_documentation_keys_are_ignored(self):
         block = _declaration(ALPHA, ALPHA_HEAVY)
@@ -571,6 +660,49 @@ class UnitExpansionTests(unittest.TestCase):
         )
         self.assertEqual(units, (BETA,))
         self.assertEqual(weights, {BETA: 4.0})
+
+    def test_only_scheduled_batches_are_active_and_each_stays_on_one_worker(self):
+        dormant = "tests.shard_split_fixture_absent"
+        batch = (*_ids(ALPHA, ALPHA_HEAVY), _remainder(ALPHA))
+        splits = {
+            **_declaration(ALPHA, ALPHA_HEAVY),
+            **_declaration(dormant, ALPHA_HEAVY),
+        }
+        self.assertEqual(shard_tests.split_worker_batches(splits, batch), ())
+        splits[ALPHA]["batches"] = (batch,)
+        splits[dormant]["awaiting_lane"] = "lane/example-adds-absent"
+        splits[dormant]["batches"] = (
+            (*_ids(dormant, ALPHA_HEAVY), _remainder(dormant)),
+        )
+        with _installed(_make_fixture_module(ALPHA, ALPHA_METHODS)):
+            units, weights = shard_tests.expand_units(
+                (ALPHA, BETA), {BETA: 4.0}, splits, unknown_weight=9.0
+            )
+        batches = shard_tests.split_worker_batches(splits, units)
+        self.assertEqual(batches, (batch,))
+        self.assertEqual(
+            shard_tests.plan_worker_lanes(
+                units, weights, 1, 2, unknown_weight=9.0, batches=batches
+            ),
+            ((batch, (BETA,)),),
+        )
+        # An exclusive module's units are not in the ordinary unit list.
+        self.assertEqual(shard_tests.split_worker_batches(splits, (BETA,)), ())
+
+    def test_a_batch_naming_a_vanished_remainder_is_refused(self):
+        splits = _declaration(ALPHA, ALPHA_METHODS)
+        splits[ALPHA]["batches"] = (
+            (*_ids(ALPHA, ALPHA_HEAVY), _remainder(ALPHA)),
+        )
+        with _installed(_make_fixture_module(ALPHA, ALPHA_METHODS)):
+            units, weights = shard_tests.expand_units(
+                (ALPHA,), {}, splits, unknown_weight=9.0
+            )
+        with self.assertRaisesRegex(ValueError, "not in the unit list: .*::remainder"):
+            shard_tests.plan_worker_lanes(
+                units, weights, 1, 2, unknown_weight=9.0,
+                batches=shard_tests.split_worker_batches(splits, units),
+            )
 
     def test_every_test_id_lands_in_exactly_one_shard(self):
         splits = _declaration(ALPHA, ALPHA_HEAVY)
@@ -1294,12 +1426,16 @@ class WorkflowShardSlotTests(unittest.TestCase):
         ordinary = set(shard_tests.discover_test_modules()) - set(exclusive)
         splits = {m: d for m, d in shard_tests.load_split_declarations().items() if m in ordinary}
         units, weights = shard_tests.expand_units(
-            ordinary, shard_tests.load_timing_map(), splits,
+            ordinary, shard_tests.load_timing_map(scheduling=True), splits,
             unknown_weight=shard_tests.conservative_unknown_weight(),
         )
+        plan = shard_tests.plan_worker_lanes(
+            units, weights, count, workers, unknown_weight=shard_tests.conservative_unknown_weight(),
+            batches=shard_tests.split_worker_batches(splits, units),
+        )
         scheduled = []
-        for shard in shard_tests.partition_modules(units, weights, count):
-            for group in shard_tests.partition_modules(shard, weights, min(workers, len(shard))):
+        for shard in plan:
+            for group in shard:
                 scheduled.extend(_resolved_test_ids(group, splits))
                 scheduled.extend(m for m in group if m in ordinary)
         expected = list(ordinary - set(splits))

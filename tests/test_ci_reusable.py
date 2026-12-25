@@ -4,6 +4,7 @@ a self-test path, and the timing-map merge keeps the branch split block verbatim
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,84 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
                 self.assertEqual(re.findall(r"\n    name: (.*)", job_text(job, workflow)),
                                  ["calibration-exits-exclusive (3.13)"] if job == BARRIER else [], job)
 
+    def test_quick_aggregates_all_parts_even_after_failure(self):
+        for name in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            parts = text.split("\n  quick-parts:\n", 1)[1].split("\n  quick:\n", 1)[0]
+            self.assertIn("fail-fast: false", parts)
+            self.assertIn("part: [1, 2, 3]", parts)
+            self.assertIn("--part ${{ matrix.part }} ${{ strategy.job-total }}", parts)
+            gate = text.split("\n  quick:\n", 1)[1].split("\n  # Select interpreters", 1)[0]
+            self.assertIn("needs: [changes, quick-parts]", gate)
+            self.assertIn("if: always()", gate)
+            command = textwrap.dedent(gate.split("run: |\n", 1)[1])
+            for changes in ("success", "failure", "skipped", "cancelled"):
+                for result in ("success", "failure", "skipped", "cancelled"):
+                    script = command.replace("${{ needs.changes.result }}", changes)
+                    script = script.replace("${{ needs.quick-parts.result }}", result)
+                    status = subprocess.run(["bash", "-e", "-c", script]).returncode
+                    self.assertEqual(status == 0, changes == result == "success",
+                                     (name, changes, result))
+
+    def test_stalled_fetches_are_bounded_at_checkout_only(self):
+        guards = []
+        for name in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                self.assertEqual(text.count("actions/checkout@"), 7)
+                self.assertEqual(text.count("id: deadline\n"), 7)
+                self.assertEqual(text.count("id: source\n"), 1)
+                self.assertEqual(text.count("*checkout_env"), 6)
+                self.assertEqual(text.count("*prepare_deadline"), 6)
+                self.assertNotIn("GITHUB_PATH", text)
+                jobs = re.split(r"(?m)^  ([\w-]+):\n", text.split("\njobs:\n", 1)[1])
+                seen = set()
+                for job, body in zip(jobs[1::2], jobs[2::2]):
+                    steps = re.split(r"(?m)^      - ", body)[1:]
+                    for i, checkout in enumerate(steps):
+                        if not re.search(r"(?m)^(?:        )?uses: actions/checkout@", checkout):
+                            continue
+                        self.assertNotIn(job, seen)
+                        seen.add(job)
+                        self.assertGreater(i, 0)
+                        setup = steps[i - 1]
+                        self.assertIn("\n        id: deadline\n", setup)
+                        self.assertIn("\n        timeout-minutes: 4\n", checkout)
+                        if job == "quick-parts":
+                            self.assertIn("run: &prepare_deadline |\n", setup)
+                            guards.append(textwrap.dedent(setup.split("run: &prepare_deadline |\n", 1)[1]))
+                            env = checkout.split("        env: &checkout_env\n", 1)
+                            self.assertEqual(len(env), 2)
+                            values = re.split(r"(?m)^ {8}\S", env[1], maxsplit=1)[0].strip()
+                            self.assertEqual(values, "PATH: ${{ steps.deadline.outputs.path }}")
+                        else:
+                            self.assertIn("\n        run: *prepare_deadline\n", setup)
+                            self.assertIn("\n        env: *checkout_env\n", checkout)
+                        if job == "changes":
+                            self.assertIn("\n        id: source\n", checkout)
+                            self.assertIn("\n        if: steps.deadline.outcome == 'success'\n", checkout)
+                            self.assertIn("CHECKOUT_OUTCOME: ${{ steps.source.outcome }}", steps[i + 1])
+                            for step in (setup, checkout):
+                                self.assertIn("\n        continue-on-error: true\n", step)
+                        else:
+                            self.assertNotIn("continue-on-error:", setup + checkout)
+                            conditions = r"(?m)^        if: .+$"
+                            self.assertEqual(re.findall(conditions, setup), re.findall(conditions, checkout))
+                self.assertEqual(len(seen), 7)
+                self.assertIn("changes", seen)
+        self.assertEqual(len(guards), 2)
+        self.assertEqual(*guards)
+        subprocess.run(["bash", "-n"], input=guards[0], text=True, check=True)
+        launcher, code = guards[0].split("<<'PY'\n", 1)
+        script = launcher.split("<<'SCRIPT'\n", 1)[1].split("\nSCRIPT\n", 1)[0]
+        subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+        supervisor = code.split("\nPY\n", 1)[0]
+        compile(supervisor, "fetch.py", "exec")
+        self.assertIn("git.wait(timeout=60)", supervisor)
+        self.assertIn("start_new_session=True", supervisor)
+        self.assertIn("os.killpg(git.pid, signal.SIGKILL)", supervisor)
+        self.assertIn("fcntl.LOCK_EX | fcntl.LOCK_NB", supervisor)
+
     def test_every_shard_reads_the_one_merged_map(self):
         self.assertIn("main_sha: ${{ steps.main.outputs.main_sha }}", job_text("changes"))
         for job in ("test", "calibration-writer-crash-matrix-exclusive"):
@@ -57,7 +136,7 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
             self.assertNotIn('Path("scripts/test_timings.json").read_text', text, job)
 
     def test_lane_missing_pieces_are_named_not_crashed_on(self):
-        for job in ("quick", "fences", "test", "calibration-writer-crash-matrix-exclusive"):
+        for job in ("quick-parts", "fences", "test", "calibration-writer-crash-matrix-exclusive"):
             self.assertIn("Merge origin/main into this branch", job_text(job), job)
         for job, module in (("calibration-exits-module", "test_calibration_exits"),
                             ("calibration-writer-crash-matrix-exclusive", "test_calibration_writer_crash_matrix")):
@@ -87,6 +166,116 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
         self.assertNotIn("@main", SELFTEST)
         for path in ("ci-reusable.yml", "ci-selftest.yml", "ci.yml"):
             self.assertIn(f'".github/workflows/{path}"', SELFTEST)
+
+
+class InstallZshTests(unittest.TestCase):
+    def snippet(self):
+        # One anchor per file. Both jobs must use it before checkout and only when running tests.
+        snippets = []
+        for file in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / file).read_text(encoding="utf-8")
+            self.assertEqual((text.count("&install_zsh"), text.count("*install_zsh")), (1, 1))
+            self.assertLess(text.index("&install_zsh"), text.index("*install_zsh"))
+            for job, run, work in (("quick-parts", "&install_zsh |", "Quick test tier"),
+                                   ("test", "*install_zsh", "Unit tests")):
+                body = text.split(f"\n  {job}:\n", 1)[1]
+                body = re.split(r"(?m)^  [\w-]+:\n", body, maxsplit=1)[0]
+                steps = re.split(r"(?m)^      - ", body)[1:]
+                [checkout] = [i for i, step in enumerate(steps) if step.startswith("uses: actions/checkout@")]
+                self.assertEqual([i for i, step in enumerate(steps) if step.startswith("name: Install zsh")],
+                                 [checkout - 2])
+                self.assertIn("        id: deadline\n", steps[checkout - 1])
+                install = steps[checkout - 2].splitlines(keepends=True)
+                worker = next(step for step in steps if step.startswith("name: " + work))
+                condition = steps[checkout].splitlines(keepends=True)[1]
+                self.assertTrue(condition.startswith("        if: "))
+                self.assertIn(condition, worker)
+                self.assertEqual(install[1:3], [condition, f"        run: {run}\n"])
+                if job == "quick-parts":
+                    snippets.append(textwrap.dedent("".join(install[3:])))
+                else:
+                    self.assertEqual(install[3:], [])
+        self.assertEqual(*snippets)
+        return snippets[0]
+
+    def test_routes(self):
+        # Empty search path, fake package commands and a fake zsh. The only filesystem
+        # changes are inside the temporary directory. Check the command order as well as status.
+        script = self.snippet()
+        allowed = {"/bin/zsh", "/etc/os-release", "$RUNNER_TEMP/jw-zsh.XXXXXX",
+                   "https://azure.archive.ubuntu.com/ubuntu", "https://ports.ubuntu.com/ubuntu-ports",
+                   "$mirror/pool/main/z/zsh", "$base/$common", "$base/$shell"}
+        self.assertLessEqual(set(re.findall(r"""[^\s"'=;()]*/[^\s"'=;()]*""", script)), allowed)
+        self.assertNotRegex(script, r"\b(PATH|command)\b")
+        script = script.replace("/bin/zsh", '"$RUNNER_TEMP/zsh"').replace(
+            "/etc/os-release", '"$RUNNER_TEMP/release"')
+        stubs = r"""
+        dpkg() { echo "$ARCH"; }
+        mktemp() { echo "$RUNNER_TEMP"; }
+        rm() { echo "reset $*"; }
+        curl() {
+          echo "fetch $*"
+          case "$CASE $*" in
+            mirrors*|secondary*azure.archive*) return 28 ;;
+          esac
+        }
+        sha256sum() {
+          echo "verify $*"
+          while IFS= read -r line; do echo "$line"; done
+          [[ "$CASE" != *corrupt ]]
+        }
+        sudo() {
+          echo "$*"
+          # dpkg can fail after unpacking an executable.
+          if [[ "$1" == dpkg || "$2" == install ]]; then "$LINK" -s shell zsh; fi
+          [[ "$CASE" != failed ]]
+        }
+        """
+        common = "zsh-common_5.9-8ubuntu3_all.deb"
+        shell = "zsh_5.9-8ubuntu3_arm64.deb"
+        urls = ["https://azure.archive.ubuntu.com/ubuntu", "https://ports.ubuntu.com/ubuntu-ports"]
+        reset = f"reset -f -- {common} {shell}"
+        fetch = [f"fetch -q -fsSL --proto =https --connect-timeout 3 --max-time 7 --fail-early --remote-name-all "
+                 f"{url}/pool/main/z/zsh/{common} {url}/pool/main/z/zsh/{shell}" for url in urls]
+        verify = ["verify --check --strict",
+                  f"91eeb8ea91acb7fe46b252eb7ff44888906edaaaba4c3c46b06f503b1a5704f2  {common}",
+                  f"83174bc886b1e9cff686a2d3a5e718c792d9c9f896535bb30c382e142fadc9cf  {shell}"]
+        install = f"dpkg -i -- {common} {shell}"
+        apt = ["apt-get update -q", "apt-get install -y -q zsh"]
+        first = [reset, fetch[0]]
+        both = [*first, reset, fetch[1]]
+        for case, route, calls in (
+            ("present", "present", []),
+            ("primary", "pinned", [*first, *verify, install]),
+            ("secondary", "pinned", [*both, *verify, install]),
+            ("mirrors", "apt", [*both, *apt]),
+            ("amd64", "apt", apt),
+            ("noble", "apt", apt),
+            ("corrupt", None, [*first, *verify]),
+            ("secondary-corrupt", None, [*both, *verify]),
+            ("failed", None, [*first, *verify, install]),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "release").write_text("VERSION_CODENAME=" + ("noble" if case == "noble" else "resolute"))
+                (root / "shell").write_text('#!/bin/bash\necho "zsh $*"\n')
+                (root / "shell").chmod(0o700)
+                if case == "present":
+                    (root / "zsh").symlink_to("shell")
+                env = dict(PATH=str(root / "empty"), RUNNER_TEMP=tmp, CASE=case,
+                           LINK=shutil.which("ln"), ARCH="amd64" if case == "amd64" else "arm64")
+                done = subprocess.run(["/bin/bash", "--noprofile", "--norc", "-c", stubs + "\n" + script],
+                                      env=env, cwd=tmp, capture_output=True, text=True, timeout=10)
+                self.assertEqual(done.returncode == 0, bool(route), done.stderr)
+                mirror = urls[int(case.startswith("secondary"))]
+                self.assertEqual([x for x in done.stdout.splitlines() if x.startswith("::error::")],
+                                 [f"::error::zsh digest mismatch from {mirror}"] if case.endswith("corrupt") else [])
+                self.assertEqual("::warning::" in done.stdout, route == "apt")
+                lines = [line for line in done.stdout.splitlines() if not line.startswith("::")]
+                if route:
+                    source = mirror if route == "pinned" else "none"
+                    self.assertRegex(lines.pop(), rf"^JW-ZSH route={route} seconds=[0-9]+ mirror={re.escape(source)}$")
+                self.assertEqual(lines, calls + (["zsh -fc true"] if route else []), done.stderr)
 
 
 class RequiredBarrierTests(unittest.TestCase):
@@ -181,6 +370,18 @@ class TimingMergeTests(unittest.TestCase):
         self.assertEqual(merged["split_modules"], lane["split_modules"])
         self.assertEqual(merged["unknown_module_weight_seconds"], 26.98)
         self.assertIn("JW_TIMINGS_FILE=", env)
+
+    def test_main_scheduling_weights_override_lane_hints_without_replacing_its_splits(self):
+        splits = {"c": {"batches": [["c.test_a", "c.test_b"]]}}
+        lane = {"seconds_by_module": {"a": 1, "d": 4},
+                "shard_seconds_by_module": {"a": 5, "b": 3, "c": 9},
+                "split_modules": splits}
+        main = {"seconds_by_module": {"a": 2, "b": 4}, "shard_seconds_by_module": {"a": 6},
+                "exclusive_modules": []}
+        merged, _ = self.run_merge(lane, main)
+        self.assertEqual(merged["seconds_by_module"], {"a": 6, "b": 4, "c": 9, "d": 4})
+        self.assertNotIn("shard_seconds_by_module", merged)
+        self.assertEqual(merged["split_modules"], splits)
 
     def test_the_two_merge_heredocs_are_identical(self):
         def body(job):

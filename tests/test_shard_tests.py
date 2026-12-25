@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stdout
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -229,6 +230,194 @@ class ShardPartitionInvariantTests(unittest.TestCase):
         with self.subTest(case="more shards than modules"):
             with self.assertRaisesRegex(ValueError, "refusing to create empty shards"):
                 shard_tests.partition_modules(("tests.test_only",), {}, 2)
+
+
+class SchedulingOverlayTests(unittest.TestCase):
+    """shard_seconds_by_module reweighs full CI packing, never the quick tier."""
+
+    BASE = {"tests.test_a": 1.0, "tests.test_b": 3.0}
+
+    def read(self, payload, reader=shard_tests.load_timing_map, **options):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "timings.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            return reader(path, **options)
+
+    def test_overlay_is_opt_in_and_replaces_or_adds_only_named_modules(self):
+        payload = {
+            "seconds_by_module": self.BASE,
+            "shard_seconds_by_module": {"tests.test_b": 90, "tests.test_new": 7.5},
+        }
+        self.assertEqual(self.read(payload), self.BASE)
+        scheduled = self.read(payload, scheduling=True)
+        self.assertEqual(
+            scheduled, {"tests.test_a": 1.0, "tests.test_b": 90.0, "tests.test_new": 7.5}
+        )
+        self.assertTrue(all(type(weight) is float for weight in scheduled.values()))
+        # The median fallback for unmeasured modules keeps its meaning.
+        self.assertEqual(self.read(payload, shard_tests.conservative_unknown_weight), 2.0)
+
+    def test_absent_or_empty_overlay_leaves_the_base_weights(self):
+        for extra in ({}, {"shard_seconds_by_module": {}}):
+            with self.subTest(extra=extra):
+                payload = {"seconds_by_module": self.BASE, **extra}
+                self.assertEqual(self.read(payload, scheduling=True), self.BASE)
+
+    def test_checked_in_default_weights_are_seconds_by_module(self):
+        payload = json.loads(shard_tests.DEFAULT_TIMINGS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(shard_tests.load_timing_map(), payload["seconds_by_module"])
+
+    def test_malformed_overlay_is_refused_only_when_scheduling(self):
+        for overlay, pattern in (
+            (None, "shard_seconds_by_module must be a JSON object"),
+            ([], "shard_seconds_by_module must be a JSON object"),
+            (True, "shard_seconds_by_module must be a JSON object"),
+            ({"": 1.0}, "nonempty strings"),
+            *(({"tests.test_a": value}, "must be numeric .in shard_seconds_by_module")
+              for value in (True, False, None, "9", [9])),
+            *(({"tests.test_a": value}, "finite and positive .in shard_seconds_by_module")
+              for value in (0, -1.0, float("inf"), float("nan"), 10**400)),
+        ):
+            with self.subTest(overlay=str(overlay)[:60]):
+                payload = {
+                    "seconds_by_module": self.BASE,
+                    "shard_seconds_by_module": overlay,
+                }
+                self.assertEqual(self.read(payload), self.BASE)
+                with self.assertRaisesRegex(ValueError, pattern):
+                    self.read(payload, scheduling=True)
+
+    def test_overlay_cannot_stand_in_for_the_base_map(self):
+        for payload, pattern in (
+            ([], "must contain a JSON object"),
+            ({"shard_seconds_by_module": self.BASE}, "nonempty seconds_by_module"),
+            ({"seconds_by_module": {"tests.test_a": True}}, "must be numeric"),
+        ):
+            for scheduling in (False, True):
+                with self.subTest(payload=payload, scheduling=scheduling):
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        self.read(payload, scheduling=scheduling)
+
+
+class WorkerLanePlanTests(unittest.TestCase):
+    """plan_worker_lanes and the precomputed groups run_units_in_workers accepts."""
+
+    A, B, C, NEW = (f"tests.test_{name}" for name in ("a", "b", "c", "new"))
+    X, Y = "tests.test_m.T.test_x", "tests.test_m.T.test_y"
+    UNITS = (A, B, C, NEW, X, Y)
+    WEIGHTS = {A: 40.0, B: 35.0, C: 10.0, X: 30.0, Y: 20.0}  # NEW is unmeasured
+
+    def plan(self, batches=(), *, units=UNITS, weights=WEIGHTS, shards=2, workers=2):
+        return shard_tests.plan_worker_lanes(
+            units, weights, shards, workers, unknown_weight=9.0, batches=batches
+        )
+
+    def test_lanes_are_packed_globally_and_paired_by_total_cost(self):
+        # Pair the 50-second batch with the 19-second worker containing NEW.
+        expected = (((self.X, self.Y), (self.C, self.NEW)), ((self.A,), (self.B,)))
+        self.assertEqual(self.plan([[self.X, self.Y]]), expected)
+        self.assertEqual(
+            self.plan(
+                [(self.Y, self.X)],
+                units=reversed(self.UNITS),
+                weights=dict(reversed(self.WEIGHTS.items())),
+            ),
+            expected,
+        )
+
+    def test_two_heaviest_lanes_are_separate_even_if_the_packer_finishes_out_of_order(self):
+        weights = dict(zip(self.UNITS, [40, 35, 35, 34, 30, 20]))
+        # Initial bin order gives [40, 55, 35, 64]. A fixed stride puts 55 and 64 together.
+        totals = [[sum(weights[u] for u in lane) for lane in shard]
+                  for shard in self.plan(weights=weights)]
+        self.assertEqual(totals, [[64, 35], [55, 40]])
+
+    def test_invalid_fallback_is_rejected_even_when_every_timing_is_known(self):
+        for weight in (None, True, 0, -1, float("inf"), float("nan")):
+            with self.subTest(weight=weight), self.assertRaises(ValueError):
+                shard_tests.plan_worker_lanes([self.A], self.WEIGHTS, 1, 1, unknown_weight=weight)
+            with self.subTest(worker=weight), self.assertRaises(ValueError):
+                shard_tests.run_units_in_workers(
+                    [self.A], self.WEIGHTS, 1, 1, 1, unknown_weight=weight, groups=[[self.A]]
+                )
+
+    def test_bad_batches_and_layouts_are_refused(self):
+        malformed = "list of nonempty unit ids"
+        for case, batches, pattern in (
+            ("overlap", [[self.X, self.Y], [self.Y, self.A]], "more than once: .*test_y"),
+            ("repeat in a batch", [[self.X, self.X]], "more than once: .*test_x"),
+            ("typo", [[self.X, self.Y + "z"]], "not in the unit list: .*test_yz"),
+            ("flat list", [self.X, self.Y], malformed),
+            ("mapping", {(self.X, self.Y): 1}, "list of groups"),
+            ("empty", [[]], "must not be empty"),
+            ("non-string", [[self.X, 1]], malformed),
+            ("blank", [[self.X, ""]], malformed),
+        ):
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, pattern):
+                self.plan(batches)
+        for case, options, pattern in (
+            ("duplicate unit", {"units": (*self.UNITS, self.A)}, "duplicates"),
+            ("empty workers", {"shards": 4}, "refusing to create empty workers"),
+            ("no workers", {"workers": 0}, "at least 1"),
+            ("bad weight", {"weights": {self.A: 0.0}}, "finite and positive"),
+            ("boolean", {"weights": {self.A: True}}, "finite and positive"),
+            ("overflow", {"weights": {self.X: 1e308, self.Y: 1e308},
+                          "batches": [[self.X, self.Y]]}, "finite and positive"),
+        ):
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, pattern):
+                self.plan(**options)
+
+    def test_precomputed_groups_run_without_repacking(self):
+        # Install the host-command guard before Popen is replaced, not during.
+        shard_tests._ensure_import_paths()
+        launched = []
+
+        class FakePopen:
+            returncode = 0
+
+            def __init__(self, argv, **_kwargs):
+                path = Path(argv[argv.index("--units-file") + 1])
+                launched.append(json.loads(path.read_text(encoding="utf-8")))
+                self.stdout = io.StringIO(
+                    "SHARD SUMMARY index=1/2 modules=1 tests=1 failures=0 "
+                    "errors=0 skipped=0 result=PASS\n"
+                )
+
+            def wait(self):
+                return self.returncode
+
+        def run(groups, workers=2):
+            return shard_tests.run_units_in_workers(
+                assigned, self.WEIGHTS, 2, 1, workers, unknown_weight=9.0, groups=groups
+            )
+
+        groups = ((self.A, self.B), (self.Y,))
+        assigned = [unit for group in groups for unit in group]
+        output = io.StringIO()
+        with (
+            mock.patch.object(shard_tests.subprocess, "Popen", FakePopen),
+            mock.patch.object(shard_tests, "run_units", return_value=0) as run_units,
+            redirect_stdout(output),
+        ):
+            self.assertEqual(run(groups), 0)
+            # Repacking these units by weight would separate A (40) from B (35).
+            self.assertEqual(launched, [[self.A, self.B], [self.Y]])
+            self.assertIn("WORKER ESTIMATES 75.000,20.000", output.getvalue())
+            launched.clear()
+            for case, bad, pattern in (
+                ("missing", [[self.A], [self.Y]], "missing: .*test_b"),
+                ("repeated", [[self.A, self.B], [self.Y, self.B]], "more than once"),
+                ("foreign", [[self.A, self.B], [self.Y, self.C]], "not in the unit list"),
+                ("empty", [assigned, []], "must not be empty"),
+                ("mapping", dict.fromkeys(groups), "list of groups"),
+                ("wrong count", [assigned], "1 worker groups for 2 workers"),
+            ):
+                with self.subTest(case=case), self.assertRaisesRegex(ValueError, pattern):
+                    run(bad)
+            self.assertEqual(launched, [])
+            run_units.assert_not_called()
+            self.assertEqual(run([assigned], workers=1), 0)
+            run_units.assert_called_once_with(assigned, 2, 1)
 
 
 class NestedPackageDiscoveryTests(unittest.TestCase):
