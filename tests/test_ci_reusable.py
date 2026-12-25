@@ -372,6 +372,8 @@ class RequiredBarrierTests(unittest.TestCase):
             self.assert_barrier("ci.yml", ok, outputs={"code": "false", "state": "true"},
                                 event=event, target=target)
             self.assert_barrier("ci.yml", True, event=event, target=target)
+            self.assert_barrier("ci-reusable.yml", ok or (event == "pull_request" and bool(target)),
+                                outputs={"code": "false", "state": "true"}, event=event, target=target)
         for event, target, ok in (("push", "", False), ("push", "other", False), ("pull_request", "", False),
                                   ("pull_request", "main", False), ("pull_request", "other", True)):
             self.assert_barrier("ci-reusable.yml", ok, outputs={"code": "false"}, event=event, target=target)
@@ -624,8 +626,8 @@ class ExclusiveModuleGuardTests(unittest.TestCase):
             with self.subTest(case=case):
                 done, assigned = self.run_step(CI, declared, discovered)
                 self.assertEqual((done.returncode, assigned), (1, []), done.stderr)
-                self.assertTrue(done.stderr.startswith("::error::exclusive_modules "), done.stderr)
-                self.assertIn(named, done.stderr)
+                self.assertTrue(done.stdout.startswith("::error::exclusive_modules "), done.stdout)
+                self.assertIn(named, done.stdout)
 
     def test_reusable_withholds_only_modules_with_a_job_and_reports_skew(self):
         everything = (*self.ORDINARY, *self.OWNED)

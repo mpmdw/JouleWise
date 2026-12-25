@@ -231,7 +231,10 @@ jobs:
                 else before=; base=fetch-failed
                 fi
               fi ;;
-            pull_request) before=${PR_BASE_SHA:-}; after=${PR_HEAD_SHA:-} ;;
+            pull_request)
+              if [[ -n "${GITHUB_BASE_REF:-}" ]]; then
+                before=${PR_BASE_SHA:-}; after=${PR_HEAD_SHA:-}
+              fi ;;
           esac
           # Run the BASE commit's classifier so a range cannot rewrite its own gate.
           classify() {
@@ -252,8 +255,13 @@ jobs:
           elif extra=$(classify ci_state_only.sh); then
             code=false; state=true
             # Declared extra test modules, one per line; anything else fails closed.
-            if [[ -n "$extra" ]] && grep -qvE '^tests\.[A-Za-z0-9_.]+$' <<< "$extra"; then
-              code=true; state=false; extra=
+            if [[ -n "$extra" ]]; then
+              while IFS= read -r module; do
+                if [[ ! "$module" =~ ^tests\.[A-Za-z0-9_.]+$ ]]; then
+                  code=true; state=false; extra=
+                  break
+                fi
+              done <<< "$extra"
             fi
             extra=${extra//$'\n'/ }
           else
@@ -582,7 +590,11 @@ jobs:
           done
           # Only a PR into an older branch can have a docs-only classification.
           case "$CODE/$STATE" in
-            true/false | false/true) ;;
+            true/false) ;;
+            false/true)
+              [[ "$GITHUB_EVENT_NAME" == push ||
+                 ( "$GITHUB_EVENT_NAME" == pull_request && -n "${GITHUB_BASE_REF:-}" ) ]] ||
+                fail "state-only requires a push or PR with a known base" ;;
             false/false)
               [[ "$GITHUB_EVENT_NAME" == pull_request && -n "${GITHUB_BASE_REF:-}" && "$GITHUB_BASE_REF" != main ]] ||
                 fail "docs-only requires a non-main PR base" ;;

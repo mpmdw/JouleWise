@@ -224,8 +224,13 @@ jobs:
           if extra=$(classify ci_state_only.sh); then
             code=false; state=true
             # Declared extra test modules, one per line; anything else fails closed.
-            if [[ -n "$extra" ]] && grep -qvE '^tests\.[A-Za-z0-9_.]+$' <<< "$extra"; then
-              code=true; state=false; extra=
+            if [[ -n "$extra" ]]; then
+              while IFS= read -r module; do
+                if [[ ! "$module" =~ ^tests\.[A-Za-z0-9_.]+$ ]]; then
+                  code=true; state=false; extra=
+                  break
+                fi
+              done <<< "$extra"
             fi
             extra=${extra//$'\n'/ }
           else
@@ -380,9 +385,10 @@ jobs:
           owned = frozenset("tests." + name for name in (
               "test_calibration_exits", "test_calibration_writer_crash_matrix"))
           if exclusive != owned or not owned <= set(discovered):
-              raise SystemExit(
+              print(
                   f"::error::exclusive_modules {sorted(exclusive)} must equal the modules this workflow's "
                   f"exclusive jobs run, {sorted(owned)}; not discovered: {sorted(owned - set(discovered))}")
+              raise SystemExit(1)
           timings = shard_tests.load_timing_map(scheduling=True)
           ordinary = tuple(module for module in discovered if module not in exclusive)
 

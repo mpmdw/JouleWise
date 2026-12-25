@@ -335,6 +335,7 @@ class StateOnlyClassifierTests(unittest.TestCase):
             before = after
         for why, stub, expected in (
                 ("two modules", "printf 'tests.a\\ntests.b.c_2\\n'", outputs("false", "true", "tests.a tests.b.c_2")),
+                ("empty middle line", "printf 'tests.a\\n\\ntests.b\\n'", full),
                 ("a line that is not a module", "printf 'tests.a\\ntests.b; id\\n'", full),
                 ("output before a refusal", "echo tests.a; exit 1", full)):
             self.write({"scripts/ci_state_only.sh": stub + "\n"})
@@ -388,9 +389,9 @@ class StateOnlyClassifierTests(unittest.TestCase):
         self.write({"scripts/ci_docs_only.sh": "exit 0\n", "scripts/ci_state_only.sh": "echo tests.a\n"})
         commit = self.commit()
         self.assertEqual(self.detect(REUSABLE, commit, commit, target="older"), "code=false\nstate=false\nextra=\n")
-        for target in ("", "main"):
-            self.assertEqual(self.detect(REUSABLE, commit, commit, target=target),
-                             "code=false\nstate=true\nextra=tests.a\n")
+        self.assertEqual(self.detect(REUSABLE, commit, commit, target="main"),
+                         "code=false\nstate=true\nextra=tests.a\n")
+        self.assertEqual(self.detect(REUSABLE, commit, commit, target=""), "code=true\nstate=false\nextra=\n")
 
     def test_registration_and_other_read_directories_run_everything(self):
         for path in ("docs/registrations/block6_freeze_by_commit_addendum.md", "docs/registrations/new.md",
