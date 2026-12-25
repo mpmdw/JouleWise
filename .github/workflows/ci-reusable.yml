@@ -303,7 +303,7 @@ jobs:
         shell: bash
         run: |
           missing=0
-          for f in scripts/gen_state.py scripts/run_state_items.py scripts/repin.py scripts/verify_receipt_histsem.py configs/examples/mock_local.json configs/examples/mac_mlx_local.json; do
+          for f in scripts/gen_state.py scripts/run_state_items.py scripts/gen_g2_phase_d.py scripts/verify_receipt_histsem.py configs/examples/mock_local.json configs/examples/mac_mlx_local.json; do
             [ -f "$f" ] || { echo "::error::$f is missing on this branch; main's CI calls it. Merge origin/main into this branch."; missing=1; }
           done
           [ "$missing" -eq 0 ]
@@ -311,10 +311,11 @@ jobs:
         run: python scripts/gen_state.py --check
       - name: RUN_STATE typed items (uniqueness, schema, transitions, expiry, references)
         run: python scripts/run_state_items.py check
-      - name: Hard-coded pins that protect a number are current
-        # Kind-P pins (configs/pins/registry.json) and the generators' --check
-        # modes. A stale pin prints "run python scripts/repin.py --write <name>".
-        run: python scripts/repin.py --check
+      - name: Generated runsheet and paper fixture are current
+        # Pinned inputs of released numbers are checked by tests/b5_analysis/test_frozen_files.py.
+        run: |
+          python scripts/gen_g2_phase_d.py --check
+          python tests/fixtures/paper_custody/repin.py --check
       - name: Documentation freshness
         run: python -m unittest -v tests.test_docs_freshness
       - name: Historical receipt semantics

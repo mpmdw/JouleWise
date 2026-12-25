@@ -141,8 +141,9 @@ check for resolvable commits does not prove complete provenance retention.
 
 ## Digest and history-reader protection
 
-`configs/pins/registry.json` remains the existing literal authority for tests and
-configs: pack/config bytes, calibration acceptance/estimator, issued artifacts,
+`configs/pins/registry.json` was the literal authority for tests and configs until
+2026-12-25, when `tests/b5_analysis/test_frozen_files.py` replaced it (`docs/ARCHIVE.md`).
+It listed pack/config bytes, calibration acceptance/estimator, issued artifacts,
 sealed registrations, historical pins, evidence and synthetic fixture families.
 Preserve every original digest; do not repin changed bytes to make pruning pass.
 The source-digest TSV supplements this scope and records source blobs; external
