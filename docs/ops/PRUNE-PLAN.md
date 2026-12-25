@@ -42,7 +42,7 @@ pruning is proposed. Frozen B5 driver/registration semantics remain unchanged.
    server object**, not a missing-history finding. Resolve its full SHA after
    fetching PR heads. `050aaad13`, `6bcd90a3`, `9a6f8880` need recovery or explicit
    owner disposition; unresolved scientific pins cannot be waived as narrative.
-4. Refresh the census and review its diff. [BRANCH-TRIAGE.tsv](BRANCH-TRIAGE.tsv)
+4. Refresh the census and review its diff. `BRANCH-TRIAGE.tsv`
    records exact tips; new/moved refs default HOLD. Main plus **every HOLD tip**
    is scanned for eligible source text, including docs, tools, code/config/tests
    and registrations (fixture data payloads and sealed paths are excluded).
