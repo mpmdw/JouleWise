@@ -43,7 +43,7 @@ data were used.
   runner could raise an internal `TypeError` only on the batched path.
   Git could also reject a command-line revision that names a local
   file even though its stdin parser succeeds. Both have regression tests.
-- Trimmed the CI test file from 790 lines to 345 lines of focused
+- Trimmed the CI test file from 790 lines to 348 lines of focused
   regression coverage (root, empty, state/non-state/mixed, rename, merge,
   odd-path, missing, uppercase/duplicate ordering, incomplete/non-git
   fallback, bad stdout/stderr and weird-runner fallbacks, and end-to-end
@@ -158,3 +158,23 @@ GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 python3 -B -m unittest \
 
 The earlier Pro run passed 86 tests in 2.49s (all four modules) and five
 tests in 2.13s under `GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0`.
+
+### Recheck after review
+
+Astra reproduced and fixed two differences in the original batch path.
+An exception inside a runner now propagates and a revision that also
+names a file takes the original single-call path. Neon then found that
+the new module had no scheduling entry and that a string repository
+path failed only for a batch. The revised test combines a string path,
+an ambiguous revision and two batchable revisions. It checks the results
+and exactly two Git invocations. Five fresh processes gave a median
+2.262 s for the module, recorded in the timing map.
+
+On the Air all 86 tests passed again on Python 3.13 and 3.14, as did the
+five tests with lazy fetching and optional locks disabled. The same
+1,000-record fixture under concurrent desk load took 10.385 s with the
+old code and 90.9 ms with the revised code (medians after one warmup).
+The ranges were 8.482–14.890 s and 61.5–129.7 ms. Each comparison
+matched the 1,694 bytes of output, ordered classifications and summary.
+Git invocations fell from 562 to three on every repetition. These
+figures measure local processing with fixed responses from the forge.

@@ -160,8 +160,11 @@ class StateOnlyCommitsTests(unittest.TestCase):
         conflicting.touch()
         try:
             for_commit = sources.state_only_commit(self.repo, self.c_state)
-            self.assertEqual(sources.state_only_commits(self.repo, [self.c_state, self.c_code]),
-                             {self.c_state: for_commit, self.c_code: False})
+            runner = CountingRealRunner()
+            actual = sources.state_only_commits(
+                str(self.repo), [self.c_state, self.c_code, self.c_root], runner=runner)
+            self.assertEqual(actual, {self.c_state: for_commit, self.c_code: False, self.c_root: False})
+            self.assertEqual(runner.diff_tree_procs, 2)  # One batch plus the ambiguous revision.
         finally:
             conflicting.unlink()
 

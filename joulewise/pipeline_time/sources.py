@@ -274,7 +274,7 @@ def _parse_state_only_batch(out: str, expected: set[str]) -> dict[str, list[str]
     return parsed
 
 
-def state_only_commit(repo: Path, sha: str, runner=default_runner) -> bool | None:
+def state_only_commit(repo: Path | str, sha: str, runner=default_runner) -> bool | None:
     """True when every path the commit changes is RUN_STATE, TASK_QUEUE, docs or Markdown."""
     rc, out, _ = runner(["git", "-C", str(repo), "diff-tree", "--no-commit-id", "--name-only", "-r", "-m",
                          "--first-parent", sha], timeout=30)
@@ -283,7 +283,7 @@ def state_only_commit(repo: Path, sha: str, runner=default_runner) -> bool | Non
     return _state_only_paths([line for line in out.splitlines() if line.strip()])
 
 
-def state_only_commits(repo: Path, shas: Iterable[str], runner=default_runner,
+def state_only_commits(repo: Path | str, shas: Iterable[str], runner=default_runner,
                        batch_size: int = STATE_ONLY_BATCH_SIZE) -> dict[str, bool | None]:
     """Classify commits with the same diff-tree rules as `state_only_commit`.
 
@@ -305,8 +305,9 @@ def state_only_commits(repo: Path, shas: Iterable[str], runner=default_runner,
 
     # Git's argument parser rejects a commit ID that also names a local
     # path. Its stdin parser accepts it, so keep those on the original path.
+    root = Path(repo)
     batchable = {sha: sha.lower() for sha in unique if isinstance(sha, str)
-                 and _FULL_SHA_RE.fullmatch(sha) and not os.path.lexists(repo / sha)}
+                 and _FULL_SHA_RE.fullmatch(sha) and not os.path.lexists(root / sha)}
     lower_shas = list(dict.fromkeys(batchable.values()))
     resolved: dict[str, bool | None] = {}
     for start in range(0, len(lower_shas), batch_size):
