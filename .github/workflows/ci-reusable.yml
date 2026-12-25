@@ -98,6 +98,11 @@ jobs:
           echo "JW-ZSH route=$route seconds=$SECONDS mirror=$mirror"
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'
+        # Let Git end a stalled transfer so checkout can retry the fetch.
+        env: &checkout_env
+          GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+          GIT_HTTP_LOW_SPEED_TIME: '30'
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
@@ -155,6 +160,8 @@ jobs:
       - uses: actions/checkout@v5
         id: source
         continue-on-error: true
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           # The PR merge commit has both endpoints as parents. A push can span many commits.
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
@@ -198,6 +205,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
@@ -284,6 +293,8 @@ jobs:
         run: *install_zsh
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true' && matrix.shard <= fromJSON(env.SHARD_COUNT)
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           # Golden provenance sidecars replay `git archive` against their
           # pinned base commit; a shallow checkout lacks that object.
@@ -471,6 +482,8 @@ jobs:
         run: echo "No code changes in this range; tests skipped."
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true'
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
@@ -537,6 +550,8 @@ jobs:
         run: echo "No code changes in this range; tests skipped."
       - uses: actions/checkout@v5
         if: needs.changes.outputs.code == 'true'
+        env: *checkout_env
+        timeout-minutes: 4
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v6
@@ -667,6 +682,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        env: *checkout_env
+        timeout-minutes: 4
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"

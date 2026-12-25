@@ -61,6 +61,36 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
                     self.assertEqual(status == 0, changes == result == "success",
                                      (name, changes, result))
 
+    def test_stalled_fetches_are_bounded_at_checkout_only(self):
+        for name in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                self.assertEqual(text.count("GIT_HTTP_LOW_SPEED_"), 2)
+                self.assertEqual(text.count("&checkout_env"), 1)
+                self.assertEqual(text.count("*checkout_env"), 6)
+                steps = re.split(r"(?m)^      - ", text)
+                checkouts = [step for step in steps if step.startswith("uses: actions/checkout@")]
+                self.assertEqual(len(checkouts), 7)
+                for index, step in enumerate(checkouts):
+                    self.assertIn("\n        timeout-minutes: 4\n", step)
+                    if index == 0:
+                        self.assertIn("\n        env: &checkout_env\n", step)
+                        block = step.split("env: &checkout_env\n", 1)[1]
+                        settings = re.match(r"(?:          [^\n]+\n)+", block)
+                        self.assertIsNotNone(settings)
+                        self.assertCountEqual(settings.group().splitlines(), [
+                            "          GIT_HTTP_LOW_SPEED_LIMIT: '1024'",
+                            "          GIT_HTTP_LOW_SPEED_TIME: '30'",
+                        ])
+                    else:
+                        self.assertIn("\n        env: *checkout_env\n", step)
+                    if "\n        id: source\n" in step:
+                        self.assertIn("\n        continue-on-error: true\n", step)
+                    else:
+                        self.assertNotIn("continue-on-error:", step)
+                self.assertEqual(sum("\n        id: source\n" in step for step in checkouts), 1)
+                self.assertIn("CHECKOUT_OUTCOME: ${{ steps.source.outcome }}", text)
+
     def test_every_shard_reads_the_one_merged_map(self):
         self.assertIn("main_sha: ${{ steps.main.outputs.main_sha }}", job_text("changes"))
         for job in ("test", "calibration-writer-crash-matrix-exclusive"):
