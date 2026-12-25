@@ -43,7 +43,8 @@ class LedgerTests(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.path = self.dir / "ledger" / "timing.jsonl"
         self.fallback = self.dir / "fallback.jsonl"
-        patcher = mock.patch.object(ledger, "FALLBACK_LEDGER", self.fallback)
+        # write_record bound the real fallback path as a default when it was defined.
+        patcher = mock.patch.object(ledger.write_record, "__defaults__", (None, self.fallback))
         patcher.start()
         self.addCleanup(patcher.stop)
 

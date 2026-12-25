@@ -678,6 +678,17 @@ class IssueG2APrefillPromptPinTests(unittest.TestCase):
             with self.assertRaisesRegex(issuer.PromptPinError, "^live_root_path_outside_mapping$"):
                 issuer._read_bytes(self.live_root / "never-open.json", label="test")
 
+    def test_live_tree_is_refused_when_it_is_a_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            real, link = Path(temporary) / "volume", Path(temporary) / "night-g2a"
+            real.mkdir()
+            (real / "x.json").write_bytes(b"{}")
+            link.symlink_to(real)
+            with mock.patch.object(issuer, "LIVE_WINDOWS_ROOT", link):
+                for path in (link / "x.json", real / "x.json"):
+                    with self.assertRaisesRegex(issuer.PromptPinError, "^live_root_path_outside_mapping$"):
+                        issuer._read_bytes(path, label="test")
+
     def test_harvest_summary_is_authoritative_when_chain_differs(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             selection, summary, ladder_path, ladder = self.prepare(temporary, 512)

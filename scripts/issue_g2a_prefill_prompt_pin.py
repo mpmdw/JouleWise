@@ -67,7 +67,8 @@ END_STATE_SCHEMA = "joulewise.g2a_prefill_end_state.v1"
 
 def _read_bytes(path: Path, *, label: str) -> bytes:
     # Refuse even a direct CLI coordinate or a symlink into the live tree.
-    if path.resolve().is_relative_to(LIVE_WINDOWS_ROOT):
+    # The live tree may itself be a symlink to another volume.
+    if path.resolve().is_relative_to(LIVE_WINDOWS_ROOT.resolve()):
         raise PromptPinError("live_root_path_outside_mapping")
     try:
         return path.read_bytes()
