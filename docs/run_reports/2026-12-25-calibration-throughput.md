@@ -4,11 +4,15 @@ The exclusive `tests.test_calibration_exits` job runs 73 independent command-lin
 witness cases one after another. On a GitHub-hosted runner this change runs them
 in up to four worker processes inside the same job. Other environments default to
 serial execution. All 48 existing test ids, all 73 cases and every time limit are
-unchanged, and four small tests of the worker code are added.
+unchanged. Five small tests cover the worker code.
 
-**The hosted gain is an estimate until CI runs it.** The model below gives 1.7 to
-2.2 times faster. It reaches 2x only if four workers speed up CPU work by about
-2.6 times.
+**The first hosted trial took 280.299 s, down from 779.444 s.** That is
+64.0% less time for the unittest step. The [first trial log](https://github.com/mpmdw/JouleWise/actions/runs/51730227737/job/159917546610)
+has one start and one pass for each of the same 73 cases. It lists the 48
+baseline test names and four new ones. The next revision adds one test of
+failure cleanup and checks worker exits with status zero. The PR tracks its
+hosted time separately. The earlier estimate below understates the observed
+gain on that first pair of runs. Load and scheduling vary.
 
 ## Where the time goes
 
@@ -57,7 +61,8 @@ leaves the parent process's serialization rules unchanged.
 | A case leaves a writer running | The worker reads its own registries after the case and fails it. |
 | A worker process dies | The job fails with `BrokenProcessPool`. The executor also stops its other workers. |
 
-The candidate does no process scanning or manual signaling. After a worker dies, writers it had
+The scheduler uses the existing owned-group cleanup guard on both success
+and failure. It never chooses a process by name or command-line text. After a worker dies, writers it had
 started can keep running until they finish. On a hosted runner GitHub discards
 the machine. An earlier unpublished design relied on matching process text. That was
 insufficient proof of ownership and the design was withdrawn.
@@ -95,7 +100,7 @@ fast run was available.
 
 ## CI validation
 
-1. Run the unchanged job on a PR. Expect `Ran 52 tests`, with 73 `CASE START` and
+1. Run the unchanged job on a PR. Expect `Ran 53 tests`, with 73 `CASE START` and
    73 `CASE PASS` lines for distinct codes. Interleaved `CASE` lines show that the
    workers were used.
 2. Rerun it at least four times and compare the median with earlier runs. Treat a
@@ -110,6 +115,11 @@ runner.
 
 ## Risks
 
+* The test writer reports other visible sampler processes at teardown. A sibling
+  fixture can appear in this diagnostic. Parallel cases can have different
+  stderr digests and event rows than serial cases. Each case must still meet
+  its own assertions. The separate byte-equality test runs serially with its
+  own fixed census.
 * Four busy workers slow every stage. Pulse detection is silent for roughly 35 s
   on a slow runner alone and perhaps 70 s beside three others, against the
   unchanged 120 s idle limit. Exceeding it fails the job and hides nothing.

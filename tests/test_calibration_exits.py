@@ -1145,7 +1145,10 @@ def _run_in_processes(
                 index = running.pop(future)
                 try:
                     results[index] = future.result()
-                except Exception as exc:
+                except SystemExit as exc:
+                    # A worker exiting with code 0 must never end the test command successfully.
+                    raise RuntimeError(f"no result for {items[index]!r}: {exc!r}") from exc
+                except BaseException as exc:
                     exc.add_note(f"no result for {items[index]!r}")
                     raise
             for index, item in islice(waiting, len(done)):
@@ -1154,12 +1157,17 @@ def _run_in_processes(
 
 
 def _execute_case_in_worker(case: WitnessCase) -> WitnessResult:
-    result = PublicGovernedExitWitnessTests._execute_witness_case(case)
-    # tearDownModule checks only the parent's registry, so report leaks here.
-    leaked = (*owned_process_group_survivors(), *owned_thread_survivors())
-    if leaked:
-        raise AssertionError(f"owned writer survivors: {leaked}")
-    return result
+    try:
+        return PublicGovernedExitWitnessTests._execute_witness_case(case)
+    finally:
+        # The parent's tearDownModule cannot see the worker's registries.
+        try:
+            assert_no_owned_fake_sampler_survivors()
+            leaked = owned_thread_survivors()
+            if leaked:
+                raise AssertionError(f"owned writer survivors: {leaked}")
+        finally:
+            assert_no_owned_process_group_survivors()
 
 
 def _execute_cases_in_processes(
@@ -6369,6 +6377,8 @@ def _probe(item: tuple[str, float, str | None]) -> tuple[str, Mapping]:
         raise RuntimeError("probe failure")
     if action == "die":
         os._exit(3)
+    if action == "exit":
+        raise SystemExit(0)
     if marker is not None:
         Path(marker).touch()
     return action, MappingProxyType({"pid": os.getpid()})
@@ -6386,18 +6396,43 @@ class WitnessProcessTests(unittest.TestCase):
                 evidence["pid"] = 0  # type: ignore[index]
 
     def test_failed_or_dead_worker_fails_and_starts_nothing_more(self) -> None:
-        for action, error in (("fail", RuntimeError), ("die", BrokenProcessPool)):
+        for action, error in (
+            ("fail", RuntimeError), ("die", BrokenProcessPool), ("exit", RuntimeError)
+        ):
             with self.subTest(action=action), tempfile.TemporaryDirectory() as root:
                 later = Path(root) / "later"
+                # Whichever worker finishes first must fail, regardless of startup jitter.
                 items = [
                     (action, 0.0, None),
-                    ("running", 2.0, None),
+                    (action, 0.0, None),
                     ("later", 0.0, str(later)),
                 ]
                 with self.assertRaises(error) as caught:
                     _run_in_processes(_probe, items, 2)
-                self.assertIn("no result for", caught.exception.__notes__[-1])
+                if action == "exit":
+                    self.assertIn("no result for", str(caught.exception))
+                    self.assertIsInstance(caught.exception.__cause__, SystemExit)
+                else:
+                    self.assertIn("no result for", caught.exception.__notes__[-1])
                 self.assertFalse(later.exists())
+
+    def test_worker_checks_its_registries_even_if_the_case_raises(self) -> None:
+        with (
+            mock.patch.object(
+                PublicGovernedExitWitnessTests, "_execute_witness_case", side_effect=ValueError("case")
+            ),
+            mock.patch(f"{__name__}.assert_no_owned_fake_sampler_survivors") as samplers,
+            mock.patch(f"{__name__}.assert_no_owned_process_group_survivors") as groups,
+            mock.patch(f"{__name__}.owned_thread_survivors", return_value=()) as threads,
+        ):
+            with self.assertRaisesRegex(ValueError, "case"):
+                _execute_case_in_worker(WITNESS_CASES[0])
+            for check in (samplers, groups, threads):
+                check.assert_called_once_with()
+            samplers.side_effect = AssertionError("sampler survived")
+            with self.assertRaisesRegex(AssertionError, "sampler survived"):
+                _execute_case_in_worker(WITNESS_CASES[0])
+            self.assertEqual(groups.call_count, 2)
 
     def test_worker_reports_a_writer_its_case_left_running(self) -> None:
         sandbox = WitnessSandbox()
@@ -6425,6 +6460,13 @@ class WitnessProcessTests(unittest.TestCase):
                 self.subTest(env=env),
                 mock.patch.dict(os.environ, env, clear=True),
                 mock.patch.object(os, "cpu_count", return_value=8),
+            ):
+                self.assertEqual(_witness_workers(), expected)
+        for cpus, expected in ((2, 2), (None, 1)):
+            with (
+                self.subTest(cpus=cpus),
+                mock.patch.dict(os.environ, hosted, clear=True),
+                mock.patch.object(os, "cpu_count", return_value=cpus),
             ):
                 self.assertEqual(_witness_workers(), expected)
         for invalid in ("0", "-1", "5", "", "many"):
