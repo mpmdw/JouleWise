@@ -17,6 +17,26 @@ check exercises the actual unittest dispatchers, including skips and
 expected failures. Additional refusal tests keep the original cases and
 assertions but divide the work by fault family.
 
+## Test isolation under a new order
+
+In a [larger scheduling trial](https://github.com/mpmdw/JouleWise/actions/runs/51810137592/job/160173203308),
+a simulated recorder failure imported the driver while the test had
+replaced `subprocess.Popen`. The driver imported `t0_rehearsal` for the
+first time under that patch. Its `ObservedProcess` subclass became a
+mock even after the fixture restored `Popen`. Thirteen tests in the next
+module errored and the final gate failed. We exclude this run from
+successful timing estimates.
+
+The fixture now imports that subclass before installing its fakes and
+checks the inheritance after the refusal. In a fresh Python process,
+run the recorder failure first and only then load
+`test_v5_pack_rehearsal`. Loading both suites up front masks the defect.
+The old fixture gave one `ValueError` and twelve `StopIteration` errors
+on both Python 3.13 and 3.14. Both interpreters passed all 15 subsequent
+tests with the change. Running the entire preceding module first also
+passed with its four platform skips. The global patches still intercept
+the same calls.
+
 ## What the timings mean
 
 The full suite reads `shard_seconds_by_module` for scheduling.
