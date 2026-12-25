@@ -4,6 +4,7 @@ a self-test path, and the timing-map merge keeps the branch split block verbatim
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,107 @@ class ReusableWorkflowShapeTests(unittest.TestCase):
         self.assertNotIn("@main", SELFTEST)
         for path in ("ci-reusable.yml", "ci-selftest.yml", "ci.yml"):
             self.assertIn(f'".github/workflows/{path}"', SELFTEST)
+
+
+class InstallZshTests(unittest.TestCase):
+    def snippet(self):
+        # One anchor per file. Both jobs must use it before checkout and only when running tests.
+        snippets = []
+        for file in ("ci.yml", "ci-reusable.yml"):
+            text = (ROOT / ".github" / "workflows" / file).read_text(encoding="utf-8")
+            self.assertEqual((text.count("&install_zsh"), text.count("*install_zsh")), (1, 1))
+            self.assertLess(text.index("&install_zsh"), text.index("*install_zsh"))
+            for job, run, work in (("quick-parts", "&install_zsh |", "Quick test tier"),
+                                   ("test", "*install_zsh", "Unit tests")):
+                body = text.split(f"\n  {job}:\n", 1)[1]
+                body = re.split(r"(?m)^  [\w-]+:\n", body, maxsplit=1)[0]
+                steps = re.split(r"(?m)^      - ", body)[1:]
+                [checkout] = [i for i, step in enumerate(steps) if step.startswith("uses: actions/checkout@")]
+                self.assertEqual([i for i, step in enumerate(steps) if step.startswith("name: Install zsh")],
+                                 [checkout - 1])
+                install = steps[checkout - 1].splitlines(keepends=True)
+                worker = next(step for step in steps if step.startswith("name: " + work))
+                condition = steps[checkout].splitlines(keepends=True)[1]
+                self.assertTrue(condition.startswith("        if: "))
+                self.assertIn(condition, worker)
+                self.assertEqual(install[1:3], [condition, f"        run: {run}\n"])
+                if job == "quick-parts":
+                    snippets.append(textwrap.dedent("".join(install[3:])))
+                else:
+                    self.assertEqual(install[3:], [])
+        self.assertEqual(*snippets)
+        return snippets[0]
+
+    def test_routes(self):
+        # Empty search path, fake package commands and a fake zsh. The only filesystem
+        # changes are inside the temporary directory. Check the command order as well as status.
+        script = self.snippet()
+        allowed = {"/bin/zsh", "/etc/os-release", "$RUNNER_TEMP/jw-zsh.XXXXXX",
+                   "https://azure.archive.ubuntu.com/ubuntu", "https://ports.ubuntu.com/ubuntu-ports",
+                   "$mirror/pool/main/z/zsh", "$base/$common", "$base/$shell"}
+        self.assertLessEqual(set(re.findall(r"""[^\s"'=;()]*/[^\s"'=;()]*""", script)), allowed)
+        self.assertNotRegex(script, r"\b(PATH|command)\b")
+        script = script.replace("/bin/zsh", '"$RUNNER_TEMP/zsh"').replace(
+            "/etc/os-release", '"$RUNNER_TEMP/release"')
+        stubs = r"""
+        dpkg() { echo "$ARCH"; }
+        mktemp() { echo "$RUNNER_TEMP"; }
+        curl() {
+          echo "fetch $*"
+          case "$CASE $*" in
+            mirrors*|secondary*azure.archive*) return 28 ;;
+          esac
+        }
+        sha256sum() {
+          echo "verify $*"
+          while read -r digest file; do echo "$digest $file"; done
+          [[ "$CASE" != corrupt ]]
+        }
+        sudo() {
+          echo "$*"
+          # dpkg can fail after unpacking an executable.
+          if [[ "$1" == dpkg || "$2" == install ]]; then "$LINK" -s shell zsh; fi
+          [[ "$CASE" != failed ]]
+        }
+        """
+        common = "zsh-common_5.9-8ubuntu3_all.deb"
+        shell = "zsh_5.9-8ubuntu3_arm64.deb"
+        urls = ["https://azure.archive.ubuntu.com/ubuntu", "https://ports.ubuntu.com/ubuntu-ports"]
+        fetch = [f"fetch -qfsSL --proto =https --connect-timeout 3 --max-time 7 --fail-early --remote-name-all "
+                 f"{url}/pool/main/z/zsh/{common} {url}/pool/main/z/zsh/{shell}" for url in urls]
+        verify = ["verify --check --strict",
+                  f"91eeb8ea91acb7fe46b252eb7ff44888906edaaaba4c3c46b06f503b1a5704f2 {common}",
+                  f"83174bc886b1e9cff686a2d3a5e718c792d9c9f896535bb30c382e142fadc9cf {shell}"]
+        install = f"dpkg -i -- {common} {shell}"
+        apt = ["apt-get update -q", "apt-get install -y -q zsh"]
+        for case, route, calls in (
+            ("present", "present", []),
+            ("primary", "pinned", [fetch[0], *verify, install]),
+            ("secondary", "pinned", [*fetch, *verify, install]),
+            ("mirrors", "apt", [*fetch, *apt]),
+            ("amd64", "apt", apt),
+            ("noble", "apt", apt),
+            ("corrupt", None, [fetch[0], *verify]),
+            ("failed", None, [fetch[0], *verify, install]),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "release").write_text("VERSION_CODENAME=" + ("noble" if case == "noble" else "resolute"))
+                (root / "shell").write_text('#!/bin/bash\necho "zsh $*"\n')
+                (root / "shell").chmod(0o700)
+                if case == "present":
+                    (root / "zsh").symlink_to("shell")
+                env = dict(PATH=str(root / "empty"), RUNNER_TEMP=tmp, CASE=case,
+                           LINK=shutil.which("ln"), ARCH="amd64" if case == "amd64" else "arm64")
+                done = subprocess.run(["/bin/bash", "--noprofile", "--norc", "-c", stubs + "\n" + script],
+                                      env=env, cwd=tmp, capture_output=True, text=True, timeout=10)
+                self.assertEqual(done.returncode == 0, bool(route), done.stderr)
+                self.assertEqual("::error::zsh digest mismatch" in done.stdout, case == "corrupt")
+                self.assertEqual("::warning::" in done.stdout, route == "apt")
+                lines = [line for line in done.stdout.splitlines() if not line.startswith("::")]
+                if route:
+                    self.assertTrue(lines.pop().startswith(f"JW-ZSH route={route} "))
+                self.assertEqual(lines, calls + (["zsh -fc true"] if route else []), done.stderr)
 
 
 class TimingMergeTests(unittest.TestCase):
