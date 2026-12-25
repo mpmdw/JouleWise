@@ -36,7 +36,8 @@ class _CaptureFit:
     """Reuse a successful refit only within a positive sweep over one capture.
 
     Every member still authenticates its files, checks the protocol, and
-    compares each stored pulse and its bound with the real refit.
+    compares the stored pulses with the real refit. The verifier uses
+    the larger of the stored and reconstructed bounds.
     """
 
     def __init__(self):
@@ -223,7 +224,7 @@ class G2bAttachmentTests(unittest.TestCase):
                 runtime_powermetrics_sha256=self.evidence['bindings']['powermetrics_sha256'],
                 runtime_power_policy='ac_high_power', runs_root=root, config=config)
         if fit:
-            self.assertGreater(fit.calls, calls)
+            self.assertEqual(fit.calls, calls + 1)
         return attachment
 
     def _check_tracked_attachments(self, part):
@@ -338,6 +339,15 @@ class G2bAttachmentTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'revision_five'):
                     fixture.load_auxiliary(path, wrong_root)
 
+        # A hit saves reconstruction only. The controller must still compare
+        # the stored pulse intervals with the returned fit on this load.
+        key, result = fit._last
+        bad = replace(result.fits[0], delta_on_s=10.0)
+        fit._last = key, replace(result, fits=(bad, *result.fits[1:]))
+        with self.assertRaisesRegex(ValueError, 'does not reproduce the raw physics') as raised:
+            fixture.load_auxiliary(path, root, fit=fit)
+        self.assertIn('stored pulse residual does not contain the refit', str(raised.exception.__cause__))
+
     def test_foreign_session_refused_before_bundle_creation(self):
         self.ledger.unlink()
         self.open_session(session_id='foreign-session')
@@ -445,8 +455,14 @@ class AttachmentPartitionTests(unittest.TestCase):
             success = SimpleNamespace(projection_disposition=None, all_pulses_detected=True,
                                       spurious_plateau_count=0, reasons=(), b_fiducial_s=0.1)
             stopped = SimpleNamespace(projection_disposition='stopped')
-            spurious = SimpleNamespace(**(vars(success) | {'spurious_plateau_count': 1}))
-            rederive.side_effect = [success] * 5 + [ValueError('refused'), stopped, spurious, success]
+            rejected = [
+                stopped,
+                SimpleNamespace(**(vars(success) | {'spurious_plateau_count': 1})),
+                SimpleNamespace(**(vars(success) | {'all_pulses_detected': False})),
+                SimpleNamespace(**(vars(success) | {'reasons': ('unexpected',)})),
+                SimpleNamespace(**(vars(success) | {'b_fiducial_s': None})),
+            ]
+            rederive.side_effect = [success] * 5 + [ValueError('refused'), *rejected, success]
             fit = _CaptureFit()
             anchor = {'clock': [1]}
             fit(b'p', b'e', anchor, protocol_id='a')
@@ -460,8 +476,8 @@ class AttachmentPartitionTests(unittest.TestCase):
             self.assertEqual(rederive.call_count, 5)
             with self.assertRaisesRegex(ValueError, 'refused'):
                 fit(b'r', b'f', anchor)
-            self.assertIs(fit(b'r', b'f', anchor), stopped)
-            self.assertIs(fit(b'r', b'f', anchor), spurious)
+            for result in rejected:
+                self.assertIs(fit(b'r', b'f', anchor), result)
             self.assertIs(fit(b'r', b'f', anchor), success)
 
     def test_sweep_covers_each_planned_path_at_its_original_root_once(self):

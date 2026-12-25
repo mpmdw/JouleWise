@@ -12,11 +12,13 @@ power measurement.
 A test-local callable keeps one successful, immutable reconstruction. It
 compares both byte digests and a snapshot of the anchor and keyword options.
 The callable exists only for one sweep and replaces the refit function only
-during each positive load. Other tests and the wrong-root calls still use
-the real function directly. The caching rule excludes exceptions, stopped
+during the positive loads and one additional refusal control. Wrong-root
+calls fail before reconstruction. Separate uncached tests still exercise
+the original function. The caching rule excludes exceptions, stopped
 projections, missed pulses, spurious plateaus, recorded reasons and missing
-bounds. Each successful attachment in the five sweeps has to reach that
-function.
+bounds. Each successful load has to invoke the callable exactly once.
+The extra control changes one pulse in the cached result and repeats the
+last floor load. It must fail specifically on the stored residual interval.
 
 ## Evidence
 
@@ -26,8 +28,9 @@ function.
 - [Paired Linux job](https://github.com/mpmdw/JouleWise/actions/runs/51754129585/job/159993652036).
   On one runner, the original 26 tests took 695.051 s. The prototype ran
   those 26 in the same order plus one guard in 143.400 s. This was one
-  baseline-first module trial. The final guard also tests spurious plateaus
-  and the final timing map adds the two auxiliary sweeps as independent units.
+  baseline-first module trial. That timing predates the extra refusal load
+  and the added guard cases. The final timing map adds the two auxiliary
+  sweeps as independent units.
 - The previous four-worker estimate was 1,539.4 s. Scaling each measured
   duration by 1,539.4 / 695.051 gives a 317.6 s total scheduling hint.
   The sharder always discovers the remainder. That estimate is neither a
