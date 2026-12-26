@@ -2,8 +2,10 @@
 
 ## Unused source, 2026-12-25
 
-These left `main` in the wide cleanup. Every file is at commit
-`bb9b283ca`; read one with `git show bb9b283ca:<path>`.
+These left `main` in the wide cleanup, with their tests. Every file is at commit
+`bb9b283ca`; read one with `git show bb9b283ca:<path>`. The registry was trimmed once more before
+it left, so its last version is at `016fad709`. The groups below name the
+main files; PR #1133 lists every one.
 
 - Block 6 R12 rehearsal rig: `scripts/b6_r12_*` (except `b6_r12_verify.py`, which
   `scripts/b6_r3_table.py` reads), `scripts/b6_synthetic_dry_run.py`.
