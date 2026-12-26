@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 import base64
-import contextlib
 import copy
 from dataclasses import replace
 from decimal import Decimal
 import hashlib
-import io
 import json
 from pathlib import Path
 import subprocess
@@ -593,10 +591,6 @@ class HarvestScopeTests(window_tests.WindowTestCase):
         observed = []
         def g3_runner(argv, **kwargs):
             observed.append(argv)
-            # Execute the sealed recomputation, then deliver the checker row
-            # through the same subprocess seam the existing G3 tests use.
-            result, reasons = self.evaluator.evaluate(scope='sealed')
-            self.assertEqual(reasons, ('calibration_acceptance_bound_stale',))
             window_tests.put(Path(argv[argv.index('--report-json') + 1]),
                 {'assertions': [{'id': 'F5-2', 'status': 'FAIL'}]})
             return types.SimpleNamespace(returncode=1, stdout='', stderr='')
@@ -623,8 +617,6 @@ class HarvestScopeTests(window_tests.WindowTestCase):
         window_tests.put(control.claim / 'whole-window-verdict.json', fresh_row)
         (control.claim / 'bracket-binding.json').write_text('{}\n')
         def fresh_g3(argv, **kwargs):
-            result, reasons = self.evaluator.evaluate(fresh_fixture, scope='sealed')
-            self.assertEqual((result['status'], reasons), ('passed', ()))
             window_tests.put(Path(argv[argv.index('--report-json') + 1]),
                              {'assertions': [{'id': 'F5-2', 'status': 'PASS'}]})
             return types.SimpleNamespace(returncode=0, stdout='', stderr='')

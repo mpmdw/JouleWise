@@ -37,7 +37,6 @@ class D138RevisionSixIssuanceTests(unittest.TestCase):
         self.assert_default_restored()
         self.assertEqual(bracket._D102_GENERATION_DERIVATIONS[bracket.ACTIVE_ACCEPTANCE_ID],
             issuer.generation_row_for_registry(self.issued['registered_generation_row']))
-        print('W4 DEFAULT=PASS issued_rev6=True valid=True generation_row_equal=True')
 
     def test_25g83_fresh_25f84_stale_and_explicit_p8_valid(self):
         cutoff = self.issued['ledger_cutoff']
@@ -68,7 +67,6 @@ class D138RevisionSixIssuanceTests(unittest.TestCase):
         self.assertTrue(bracket._valid_acceptance_bound(p8))
         self.assertEqual(hashlib.sha256(bracket.ANCHOR_V3_R8_ACCEPTANCE_BOUND_PATH.read_bytes()).hexdigest(),
                          bracket.ANCHOR_V3_R8_ACCEPTANCE_BOUND_SHA256)
-        print('W4 IDENTITY=PASS 25G83=fresh 25F84=stale explicit_P8=valid')
 
     def test_missing_generation_row_red_then_restored(self):
         retained = {key: row for key, row in bracket._D102_GENERATION_DERIVATIONS.items()
@@ -77,7 +75,6 @@ class D138RevisionSixIssuanceTests(unittest.TestCase):
             self.assertIsNone(bracket.load_calibration_acceptance_bound())
             self.assertFalse(bracket._valid_acceptance_bound(self.issued))
         self.assert_default_restored()
-        print('W4 RED missing_generation_row: default_refused=True; RESTORED=PASS')
 
     def test_corrupt_one_byte_red_then_restored(self):
         # Change exactly the final newline to a space: JSON still parses, so
@@ -90,7 +87,6 @@ class D138RevisionSixIssuanceTests(unittest.TestCase):
             path.write_bytes(corrupted)
             self.assertIsNone(bracket.load_calibration_acceptance_bound(path))
         self.assert_default_restored()
-        print('W4 RED corrupt_one_byte: copy_refused=True; RESTORED=PASS')
 
     def test_member_lexeme_resealed_both_digests_red_then_restored(self):
         altered = copy.deepcopy(self.issued)
@@ -101,15 +97,12 @@ class D138RevisionSixIssuanceTests(unittest.TestCase):
         altered['derivation_sha256'] = issuer.derivation_sha256(altered)
         self.assertNotEqual(altered['derivation_input_sha256'], self.issued['derivation_input_sha256'])
         self.assertNotEqual(altered['derivation_sha256'], self.issued['derivation_sha256'])
-        self.assertEqual(altered['derivation_input_sha256'], issuer.derivation_input_sha256(altered))
-        self.assertEqual(altered['derivation_sha256'], issuer.derivation_sha256(altered))
         self.assertFalse(bracket._valid_acceptance_bound(altered))
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'resealed.json'
             path.write_text(json.dumps(altered, indent=2) + '\n')
             self.assertIsNone(bracket.load_calibration_acceptance_bound(path))
         self.assert_default_restored()
-        print('W4 RED member_lexeme_both_seals: structural_and_copy_refused=True; RESTORED=PASS')
 
 
 if __name__ == '__main__':

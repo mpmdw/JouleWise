@@ -137,7 +137,6 @@ LABELS = (
 # Labels entered only through span(): D-188 VDL paths and leaf hooks.
 SPAN_LABELS = ('pool.wait', 'dispatch.wait', 'k.vdl.verify', 'k.vdl.prefetch', 'k.vdl.hit',
                'k.vdl.ship', 'k.vdl.merge', 'k.prefill')
-WAIT_LABELS = frozenset({'pool.wait', 'dispatch.wait', 'w.future'})
 EXACT_WAIT_LABELS = ('pool.wait', 'dispatch.wait')
 
 # Program spans: main's module (and for joulewise.cli the closed argv[0]).
@@ -189,7 +188,6 @@ _RESTRICTED_KEYS = {
     'step_retry': frozenset({'event', 'step', 'attempt', 'elapsed_ms'}),
     'run_resume': frozenset({'event', 'step', 'elapsed_ms'}),
 }
-_RESTRICTED_EVENTS = frozenset(_RESTRICTED_KEYS)
 _GROUPS = ('driver', 'child', 'member')
 _LOAD_KEYS = frozenset({'start', 'end', 'max'})
 _PROGRAM_KEYS = frozenset({'count', 'wall_ms', 'cpu_ms', 'max_ms'})
@@ -201,7 +199,6 @@ _CHILDREN_KEYS = frozenset({'tasks', 'wall_ms', 'cpu_ms'})
 # refused by the validator, so the restricted tier never carries such a token.
 _QUALNAME_KEY = re.compile(r'[A-Za-z0-9_.<>/-]{1,199}:[A-Za-z0-9_.:<>/-]{1,199}')
 _OUTCOME_TOKEN = re.compile(r'(?i)refus|outcome|verdict|decision|accept|reject|deadline|unavailable|status')
-_SAFE = re.compile(r'[A-Za-z0-9_.:<>/-]{1,200}')
 _FLOAT_TOKEN = re.compile(r'(?<![A-Za-z0-9])(?:\d+\.\d+(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)(?![A-Za-z0-9])')
 _MAX_INT = 10 ** 15
 _TOP_N = 25

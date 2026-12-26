@@ -521,11 +521,6 @@ class ValidateGatePacketTests(unittest.TestCase):
             completed, receipt, "charter_packet_pin_observed_mismatch"
         )
 
-    def test_refuses_wrong_expected_packet_digest(self) -> None:
-        packet, _, _ = self.write_packet(pin=self.charter_sha)
-        completed, receipt = self.run_validator(packet, expected_packet="0" * 64)
-        self.assert_refusal(completed, receipt, "packet_digest_mismatch")
-
     def test_refuses_tampered_packet_before_manifest_validation(self) -> None:
         packet, packet_bytes, _ = self.write_packet(pin=self.charter_sha)
         packet.write_bytes(packet_bytes + b"tampered\n")

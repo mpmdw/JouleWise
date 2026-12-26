@@ -526,8 +526,6 @@ class NullReservationTests(unittest.TestCase):
                     "identity_epoch": {key: "fixture" for key in ledger.IDENTITY_EPOCH_FIELDS},
                     "t1_bindings": {key: "fixture" for key in ledger.T1_FIELDS},
                     "expected_time_role": role} for role in ("pre", "post")}
-        self.row = ledger._new_bracket_session_record(sequence=1, predecessor_digest=ledger.GENESIS_DIGEST,
-            event=ledger.BRACKET_SESSION_OPEN_EVENT, session_identity=self.identity, fields={"slots": self.slots})
         self.live = self.root / "ledger.jsonl"; self.live.write_bytes(b"")
         pin = self.root / "pin.json"; put(pin, self.pin)
         kwargs = dict(self.identity); kwargs["runs_root"] = Path(kwargs["runs_root"])
@@ -607,8 +605,6 @@ class NullReservationTests(unittest.TestCase):
         for role in ("pre", "post"):
             slots[role]["attempt_id"] = context[role + "_attempt_id"]
             slots[role]["custody_locator"] = str(Path(identity["runs_root"]) / "instrument_validation" / slots[role]["attempt_id"])
-        row = ledger._new_bracket_session_record(sequence=1, predecessor_digest=ledger.GENESIS_DIGEST,
-            event=ledger.BRACKET_SESSION_OPEN_EVENT, session_identity=identity, fields={"slots": slots})
         live = fixture.root / "attempt-ledger.jsonl"; live.write_bytes(b"")
         pin_path = fixture.root / "native-pin.json"; put(pin_path, self.pin)
         kwargs = dict(identity); kwargs["runs_root"] = Path(kwargs["runs_root"])

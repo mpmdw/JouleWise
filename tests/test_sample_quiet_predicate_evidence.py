@@ -2156,18 +2156,16 @@ class BenchReplayRecorderSeamTests(unittest.TestCase):
             self.assertEqual(out.read_bytes(), source.read_bytes())
             self.assertEqual(record["written_stream_sha256"], record["source_sha256"])
             self.assertEqual(record["label_shift_s"], 0)
-            # Cadence: each inter-frame write delta is that frame's own
-            # archived elapsed_ns, within the scheduler's jitter.
-            writes = record["write_monotonic_s"]
-            deltas = [b - a for a, b in zip(writes, writes[1:])]
-            self.assertEqual(len(deltas), 2)
-            for delta, elapsed_ns in zip(deltas, record["frame_elapsed_ns"][1:]):
-                # A wall-clock race under load: the assertion is that the
-                # feeder paces from the ARCHIVED elapsed_ns rather than from
-                # the declared interval (~260 ms against 100 ms), which 0.25 s
-                # still separates.  0.08 s was one scheduler hiccup from red
-                # on a machine at load 5-8 (17b NIT).
-                self.assertAlmostEqual(delta, elapsed_ns / 1e9, delta=0.25)
+            # Cadence: frame i is due at spawn plus the ARCHIVED elapsed_ns of
+            # frames 1..i (~260 ms each), not the declared 100 ms interval. A
+            # busy machine can only make a write late, so check each write
+            # against its due time: never early, and late only by a loose
+            # bound. Gaps between writes also shrink after a late write.
+            due_s = 0.0
+            for write_s, elapsed_ns in zip(record["write_monotonic_s"], record["frame_elapsed_ns"], strict=True):
+                due_s += elapsed_ns / 1e9
+                self.assertGreaterEqual(write_s - record["spawn_monotonic_s"], due_s - 0.02)
+                self.assertLess(write_s - record["spawn_monotonic_s"], due_s + 2.0)
             # And the production recorder's own finaliser parses it.
             frames, dropped = harness.parse_frames(out.read_bytes())
             self.assertEqual(len(frames), 3)

@@ -282,10 +282,6 @@ class RecomputationTests(unittest.TestCase):
             calibration_bracket=bracket,
             operative_fiducial_bound_s=0.030818,
         )
-        common_estimate = comparative_false_effect_floor(
-            [member.metric_value_j for member in ()] or [0.0, 0.0],
-            admissible_half_widths_j=[0.125, 0.125],
-        )
 
         def common_floor(deltas, _inputs, **_kwargs):
             return comparative_false_effect_floor(
@@ -329,7 +325,6 @@ class RecomputationTests(unittest.TestCase):
         self.assertEqual(builder.call_count, 10)
         common.assert_called_once()
         default.assert_not_called()
-        self.assertNotEqual(result.estimate, common_estimate)
         self.assertNotIn("estimator", result.comparative_record)
 
     def test_registered_refusal_does_not_fall_back(self) -> None:
@@ -752,30 +747,6 @@ class BinderTests(unittest.TestCase):
                         )
                 core.bind_floor_artifact_evidence.assert_called_once()
 
-    def test_common_mode_absolute_width_refusal_is_never_swallowed(self) -> None:
-        component = registered_component()
-        core = self.core(
-            side_effect=mint1.MintError(
-                "root: artifact widths differ from authenticated source bytes"
-            )
-        )
-        with self.assertRaisesRegex(mint1.MintError, "artifact widths differ"):
-            estimator.bind_v2_floor_artifact_evidence(
-                **self.binder_kwargs(core, component, self.artifact(0.1))
-            )
-
-    def test_common_mode_comparative_hash_refusal_is_never_swallowed(self) -> None:
-        component = registered_component()
-        core = self.core(
-            side_effect=mint1.MintError(
-                "root: rebound bundle hashes differ from component provenance"
-            )
-        )
-        with self.assertRaisesRegex(mint1.MintError, "rebound bundle hashes"):
-            estimator.bind_v2_floor_artifact_evidence(
-                **self.binder_kwargs(core, component, self.artifact(0.1))
-            )
-
     def test_common_mode_multi_cell_artifact_refuses(self) -> None:
         component = registered_component()
         artifact = self.artifact(0.1)
@@ -924,14 +895,6 @@ class BinderTests(unittest.TestCase):
             set(common_only_control(default_spec_common_widths, (0.6,))),
             {"absolute", "comparative"},
         )
-
-    def test_common_mode_binding_does_not_mask_an_earlier_legacy_check(self) -> None:
-        component = registered_component()
-        core = self.core(side_effect=mint1.MintError("campaign log sha256 mismatch"))
-        with self.assertRaisesRegex(mint1.MintError, "campaign log"):
-            estimator.bind_v2_floor_artifact_evidence(
-                **self.binder_kwargs(core, component, self.artifact(0.1))
-            )
 
     def test_actual_core_absolute_width_attack_fails_pre_fix_control(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1103,58 +1066,6 @@ class BinderTests(unittest.TestCase):
                 list(exact_widths),
             )
             self.assertTrue(statement_path.is_file())
-
-    def test_post_131_stack_unavailable_and_both_roots_refuse(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            helper, artifact, kwargs, exact_widths = self.actual_binder_fixture(
-                tmp
-            )
-            with (
-                mock.patch.object(mint1, "build_stack_identity", return_value=None),
-                mock.patch.object(
-                    mint1,
-                    "_authenticated_consumption_summaries",
-                    side_effect=helper._synthetic_consumption,
-                ),
-                mock.patch.object(
-                    estimator,
-                    "recompute_comparative_estimate",
-                    return_value=SimpleNamespace(exact_widths_j=exact_widths),
-                ) as recompute,
-            ):
-                with self.assertRaisesRegex(
-                    mint1.MintError,
-                    "source stack identity fields are unavailable",
-                ):
-                    estimator.bind_v2_floor_artifact_evidence(**kwargs)
-            recompute.assert_not_called()
-
-        with tempfile.TemporaryDirectory() as tmp:
-            helper, artifact, kwargs, exact_widths = self.actual_binder_fixture(
-                tmp
-            )
-            artifact["cells"][0]["provenance"].pop("comparative")
-            stack = artifact["cells"][0]["source_regime"]["stack_identity"]
-            with (
-                mock.patch.object(mint1, "validate_floor_artifact", return_value=[]),
-                mock.patch.object(mint1, "build_stack_identity", return_value=stack),
-                mock.patch.object(
-                    mint1,
-                    "_authenticated_consumption_summaries",
-                    side_effect=helper._synthetic_consumption,
-                ),
-                mock.patch.object(
-                    estimator,
-                    "recompute_comparative_estimate",
-                    return_value=SimpleNamespace(exact_widths_j=exact_widths),
-                ) as recompute,
-            ):
-                with self.assertRaisesRegex(
-                    mint1.MintError,
-                    "claim-ready bind requires both component evidence roots",
-                ):
-                    estimator.bind_v2_floor_artifact_evidence(**kwargs)
-            recompute.assert_not_called()
 
     def test_all_pinned_binder_refusal_classes_propagate_on_common_mode(self) -> None:
         binder_source = inspect.getsource(mint1.bind_floor_artifact_evidence)

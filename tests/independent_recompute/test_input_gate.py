@@ -11,7 +11,6 @@ place, the same bytes passing without it.
 """
 import ast
 import contextlib
-import copy
 import hashlib
 import io
 import json
@@ -102,7 +101,6 @@ class ProducerShapeTests(GateCase):
     def test_fill_rows_carry_the_24_adapter_keys(self):
         for row in self.files[FILL]["gamma"]["contrasts"]:
             self.assertEqual(set(row), self.ADAPTER_ROW)
-        self.assertEqual(len(self.ADAPTER_ROW), 24)
         self.assertEqual(set(self.files[FILL]), {"schema_version", "campaigns", "gamma", "characterization"})
         self.assertEqual(set(self.files[FILL]["gamma"]), {"claim_verdicts_id", "claim_verdicts_sha256", "evidence_class",
                                                           "limitations", "contrasts", "finalized_manifest",

@@ -99,7 +99,6 @@ def sizing_row(pack, members, registered_row, evidence, timings, disk_terms):
         **registered_row, "pack_id": pack, "programmed_span_s": float(seconds["member"] + overhead),
         "source": {"authority": "RL-245 DV6", "frozen_baseline_commit": oos.BASE,
                    "frozen_baseline_pack": registered_row["pack_id"], "kv_settle_seconds": 5},
-        "T_stream_max_s": registered_row["T_stream_max_s"],
         "disk_derivation": {
             **disk, "allowances_by_model": allowances,
             "stream_seconds": ratio(seconds["stream"]), "wall_seconds": ratio(seconds["member"]),

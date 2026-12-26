@@ -1086,74 +1086,10 @@ arming; they do not authorize the live night.
    retain their separate six-hour horizon;
    they do not extend the volatile evidence.
 
-   A reboot or any HEAD change voids the authored receipts. Before
-   re-authoring, use the governed cleaner for the exact three pack-specific T-0
-   namespaces so no no-clobber collision can masquerade as a retry. The command
-   authenticates `PACK_ROOT` as the committed
-   `configs/campaigns/$PACK_ID` pack, refuses a partial or anomalous namespace
-   set, and refuses before cleanup if the pack's current `_vN` generation has a
-   committed `freeze-NNNN.json`. There is no force mode:
-
-   ```sh
-   python3 scripts/reauthor_clean.py \
-     --pack-root "$PACK_ROOT" \
-     --namespace "$ARM_READINESS_CUSTODY_ROOT/$PACK_ID/arm_readiness.t0.sources" \
-     --namespace "$ARM_READINESS_CUSTODY_ROOT/$PACK_ID/arm_readiness.evidence" \
-     --namespace "$ARM_READINESS_CUSTODY_ROOT/$PACK_ID/arm_readiness.t0.inputs"
-   ```
-
-   Before the first namespace rename, the cleaner writes and fsyncs an immutable
-   `state-<state_id>.manifest.json` below
-   `$ARM_READINESS_CUSTODY_ROOT/$PACK_ID/reauthor-clean.operations/`. The state
-   ID is derived from a 32-byte random nonce plus the authenticated pack,
-   request paths, and custody/source inode anchors; wall-clock time is
-   informational only. Progress authority is a no-clobber, fsynced, hash-linked
-   sequence of individual event files, never mutable JSONL. Before any rename,
-   a disposable descriptor sentinel must prove immutable-flag set, clear,
-   post-unlink set, `st_flags` observation, and cleanup; there is no subprocess
-   or path-based fallback.
-
-   A successful clean prints the immutable terminal
-   `state-<state_id>.receipt.json` path and SHA-256. Record both. The receipt
-   binds the manifest, Git/plan/pack identity, exact request, frozen descriptor
-   inventory, and every durable post-unlink verification event. The receipt
-   claims **VERIFIED LOGICAL NAMESPACE DELETION**, never secure erase or
-   hostile-process exclusion. The four pack mint-custody
-   namespaces — `PACK_ROOT/arm_readiness.evidence`,
-   `PACK_ROOT/arm_readiness.freeze.receipts`,
-   `PACK_ROOT/arm_readiness.sources`, and
-   `PACK_ROOT/identity_pin_projection.receipts` — are not cleanup targets and
-   remain untouched; only the separately rooted T-0 `arm_readiness.evidence`
-   path listed above is removed.
-
-   A generation with its committed `freeze-NNNN.json` refuses cleanup because
-   frozen bytes are immutable; the lawful route is to create and commit a new
-   family generation, clean/re-author it before its freeze, and then freeze that
-   successor.
-
-   Cleanup atomically renames the three inode-anchored trees into
-   `$ARM_READINESS_CUSTODY_ROOT/$PACK_ID/.reauthor_clean.quarantine/<state_id>/`,
-   recursively sets `UF_IMMUTABLE` on every quarantined directory and regular
-   file, and inventories the frozen tree through descriptors. It then deletes
-   bottom-up with directory FDs and `O_NOFOLLOW`: each regular-file FD remains
-   open across `unlink`, is re-frozen, hashed through that descriptor, and is
-   closed only after its `DELETE_VERIFIED` event is durable. No `rmtree` is
-   permitted.
-
-   If interrupted before unlink, inspect the named state and repeat the same
-   command with `--resume-removal`; resume revalidates the canonical manifest,
-   current pack tree/unfrozen generation, custody/source/quarantine inode
-   anchors, exact source/quarantine location, complete event chain, and every
-   remaining frozen object. An intent whose object remains is safely re-frozen,
-   rehashed, and retried. An intent whose object is missing permanently returns
-   `reauthor_clean_destroyed_unverified` with an
-   `INCOMPLETE_DESTROYED_UNVERIFIED` incident receipt and never deletes the
-   remainder. A post-unlink hash difference similarly terminates as
-   `INCOMPLETE_DESTROYED_MISMATCH`; neither incomplete state can be upgraded by
-   retry. After all verified events, a missing terminal receipt is rebuilt
-   deterministically; after its fsync, rerun returns `ALREADY_COMPLETE` with the
-   same receipt hash. Legacy partial `rmtree` state is preserved as
-   destroyed-unverified incident custody and is never resumed.
+   A reboot or any HEAD change voids the authored receipts. The governed
+   cleaner that used to clear the three T-0 namespaces is retired with the
+   T-0 author chain (`docs/ARCHIVE.md`). Leave the voided namespaces where they
+   are and author under a new pack generation; never overwrite or delete them.
 
    Then repeat E-4 through E-9b; never reuse a pre-reboot or pre-HEAD-change
    receipt. **E-9c** is ARM followed by verify, and ARM must be the next new
@@ -2137,30 +2073,11 @@ settled by this run-book. Until Ed rules (§13.2), the standing instruction
 remains abort and repair outside the window, and any retry is a recorded
 deviation rather than a licensed step.
 
-## 11. Record duration margins, back up, then extract in the same custody session
+## 11. Back up, then extract in the same custody session
 
 Immediately after the finalized post-calibration slot and passing whole-window
-verdict, before backup or extraction, record the comparative-cell duration
-margins from the frozen pack and authenticated run bytes:
-
-```sh
-.venv/bin/python scripts/record_window_duration_margins.py \
-  --repository-root "$REPO" \
-  --pack-root "$PACK_ROOT" \
-  --runs-root "$RUNS_ROOT" \
-  --receipt-root "$WINDOW_CUSTODY_ROOT" \
-  --pack-identity "$WINDOW_ID"
-```
-
-`PACK_ROOT` is the frozen campaign pack containing `plan_tree.json`;
-`WINDOW_PLAN_ROOT` is not a valid substitute. The operator supplies only
-roots and the frozen pack identity. The recorder
-derives the registered cells, membership, evidence values, status, and
-deterministic output path. `REFUSE` stops close-out without writing a receipt.
-`PASS` means every registered member was uniquely found and every required
-value was derived from authenticated bytes; it does not require a positive
-margin. Preserve the reported receipt path and SHA-256 as their own close-out
-fields.
+verdict, back up and then extract. (The comparative-cell duration-margin receipt
+is retired; see `docs/ARCHIVE.md`.)
 
 Back up the claim corpus:
 
@@ -2256,8 +2173,6 @@ Record:
   midpoint value, both family screen results, and both allowances;
 - the whole-window evaluation-basis SHA-256 and member occurrence set;
 - every failed, quarantined, superseded, or waived occurrence;
-- the comparative-cell window-duration-margin receipt path and SHA-256,
-  recorded separately from bound-mint, backup, and extraction outputs;
 - backup destination and exit status;
 - extraction artifact path and result;
 - whether automatic network time was disabled for this window, when it was

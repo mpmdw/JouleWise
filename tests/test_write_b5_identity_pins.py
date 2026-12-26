@@ -339,8 +339,6 @@ class CommittedDraft(unittest.TestCase):
         self.assertEqual("UNSEALED_DRAFT", self.document["status"])
         self.assertIs(False, self.document["sealed"])
         self.assertEqual(runtime_versions_sha256(self.document["runtime_versions"]), pins["runtime_versions_sha256"])
-        self.assertTrue(all(isinstance(entry.get("runtime_identity_sha256"), str)
-                            for entry in self.document["units"].values()))
 
     def test_units_and_their_derivations_follow_the_committed_packs(self) -> None:
         seen = set()

@@ -436,12 +436,6 @@ class G2bAttachmentTests(unittest.TestCase):
             with self.assertRaises(arm_readiness.LaunchLineageError):
                 self.run_member()
 
-    def test_byte_identical_foreign_custody_refused(self):
-        other = self.runs / 'instrument_validation/foreign-copy'
-        shutil.copytree(self.capture, other)
-        with self.assertRaisesRegex(ValueError, 'finalized pre slot'):
-            self.run_member(capture=other)
-
     def test_derivation_session_cannot_use_lineage_route(self):
         self.ledger.unlink()
         self.open_session(kind=ledger.SESSION_KIND_DERIVATION)

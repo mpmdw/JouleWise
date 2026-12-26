@@ -368,7 +368,6 @@ class PublicationPrivacyTests(unittest.TestCase):
         self.assertEqual(summary["inter_token_throughput_tokens_s"], 20.0)
         self.assertEqual(summary["idle_mean_uncertainty"], IDLE_MEAN_UNCERTAINTY)
         self.assertIsNone(summary["window_evidence_precheck"])
-        metadata = json.loads((destination / "metadata.json").read_text())
         self.assertEqual(
             metadata["serialization_quarantine"],
             {

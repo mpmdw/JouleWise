@@ -318,7 +318,6 @@ class G2bStructureTests(unittest.TestCase):
         put(night_root / "night/chain.started", {"pid": 54321, "pgid": 54321})
         (night_root / "qualification-plan-record.json").write_text("malformed qualification-only bytes")
         shutil.rmtree(args.archive_root)
-        args.archive_root = Path(plan.block_archive_root) / "attempts" / plan.plan_id
         with mock.patch.object(q, "load_plan", return_value=plan), mock.patch.object(
                 q, "g10_sources", side_effect=AssertionError("structural harvest read G10")), mock.patch.object(
                 q, "replay_g10_custody", side_effect=AssertionError("structural harvest replayed G10")):
@@ -329,7 +328,6 @@ class G2bStructureTests(unittest.TestCase):
         put(night_root / "night/launch.pending", {"schema": "joulewise.launch_pending.v1", "pid": 54321,
             "pgid": 54321, "start_time": "fixture", "plan_id": "s1-fixture", "attempt_id": "one", "epoch_s": 1.0})
         shutil.rmtree(args.archive_root)
-        args.archive_root = Path(plan.block_archive_root) / "attempts" / plan.plan_id
         with mock.patch.object(q, "load_plan", return_value=plan), mock.patch.object(q.os, "killpg", return_value=None):
             # Bind the injected syscall explicitly; group_clear's default was
             # captured on import and must never contact a real process group.

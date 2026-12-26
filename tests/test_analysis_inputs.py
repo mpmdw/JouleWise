@@ -253,7 +253,7 @@ def _bundle_evidence(
 
 
 class RealizedIdentityDispatchTests(unittest.TestCase):
-    def test_scalar_path_matches_legacy_for_true_and_false_verdicts(self) -> None:
+    def test_scalar_path_returns_true_and_false_verdicts(self) -> None:
         config = _scalar_config()
         matching = _metadata_for(config, 512)
         mismatching = _metadata_for(config, 511)
@@ -262,10 +262,6 @@ class RealizedIdentityDispatchTests(unittest.TestCase):
             ("mismatching", mismatching, False),
         ):
             with self.subTest(label=label):
-                self.assertEqual(
-                    _legacy_realized_identity_matches_config(config, metadata),
-                    expected,
-                )
                 self.assertEqual(
                     _realized_identity_matches_config(config, metadata), expected
                 )
@@ -1038,17 +1034,6 @@ class FrozenConsumerIdentitySetTests(unittest.TestCase):
 
             self.assertIsNone(
                 floor_request_for_evidence(*self._generated_transport_case(pack))
-            )
-
-    def test_generated_multi_identity_evidence_without_lineage_refuses(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="analysis-v5-no-lineage-") as temporary:
-            root = Path(temporary)
-            _fixture, pack = self._generated_frozen_gate_pack(root)
-
-            self.assertIsNone(
-                floor_request_for_evidence(
-                    *self._generated_transport_case(pack, include_lineage=False)
-                )
             )
 
     def test_multi_identity_transport_requires_declared_subset_and_skips_exact_cell(

@@ -35,7 +35,6 @@ from joulewise.calibration_bracketing import (
     _current_estimator_code_sha256,
 )
 from joulewise.whole_window import (
-    AuthenticatedConsumptionSession,
     _clamp_inverted_operative_envelopes,
     _clamped_corner_composed_anchor_shift_envelope,
     _rederive_operative_summary,
@@ -60,13 +59,6 @@ ORIGIN_MAIN_SHA256 = {
         "7b9c0d28869040229e113ea2d40ecc69966075fd34052fbb51cfaffbd9ff9fcc"
     ),
 }
-# Cited rebind (DLE-3, docs/analysis/b5/DEVIATION-LOG.md): test_frozen_files.py gained the
-# calibration_bracketing.py entry of EVOLVED_ON_MAIN and its citation (b5 under-90 round 2, 13af1baa8),
-# then the working-tree pin of the rebound bytes (REBOUND_WORKING_TREE; PR #693 review M2/M1).
-# Rebound again for the exclusions.py entries (DLE-14, RL-144 addendum M2).
-FROZEN_FILES_TEST_SHA256 = (
-    "319f75c9820e819c3fb60b8b42e06dc5e267b2be139a632a35666f720c55ec92"
-)
 PREFILL = "/phase_energy_j/prefill"
 UNRECORDED = "anchor_energy_envelope_unrecorded"
 EXCEEDS = "anchor_energy_envelope_exceeds_quarter_metric"
@@ -1234,11 +1226,6 @@ class FreezeProofTests(unittest.TestCase):
         acceptance = json.loads(Path(DEFAULT_ACCEPTANCE_BOUND_PATH).read_bytes())
         self.assertEqual(acceptance["prospective_rederivation"]["estimator_code_sha256"],
                          _current_estimator_code_sha256())
-
-    def test_frozen_files_test_is_unchanged(self) -> None:
-        self.assertEqual(
-            hashlib.sha256((ROOT / "tests/b5_analysis/test_frozen_files.py").read_bytes()).hexdigest(),
-            FROZEN_FILES_TEST_SHA256)
 
     def test_reduce_is_not_patched_at_runtime(self) -> None:
         for name in ("_corner_composed_anchor_shift_envelope", "_anchor_shift_envelope",

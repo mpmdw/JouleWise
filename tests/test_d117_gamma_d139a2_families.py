@@ -500,7 +500,6 @@ class D117GammaD139A2FamiliesTests(unittest.TestCase):
         self.assertEqual(codes, ("analysis_prospective_multiplicity_invalid",))
 
     def test_empty_prefill_test_refuses_as_an_unresolved_slot(self) -> None:
-        # Pins analysis_manifest_v3.py:1928-1932: EMPTY/TODO is always refused.
         def mutation(manifest: dict[str, Any]) -> None:
             manifest["contrasts"][1]["test"] = (
                 "TODO(lead authority): ratify prefill inferential test"
@@ -510,7 +509,6 @@ class D117GammaD139A2FamiliesTests(unittest.TestCase):
         self.assertIn("analysis_prospective_unresolved_slot", codes)
 
     def test_empty_prefill_floor_dependency_refuses_as_unresolved(self) -> None:
-        # Pins analysis_manifest_v3.py:1928-1932 inside the floor-dependency region.
         def mutation(manifest: dict[str, Any]) -> None:
             manifest["contrasts"][1]["floor_dependency"][
                 "required_artifact_schema"
@@ -538,7 +536,6 @@ class D117GammaD139A2FamiliesTests(unittest.TestCase):
         )
 
     def test_missing_families_key_is_refused(self) -> None:
-        # Pins analysis_manifest_v3.py:1895-1902: exact prospective top keys.
         codes = self.validate_mutation(lambda manifest: manifest.pop("families"))
         self.assertIn("analysis_prospective_schema_invalid", codes)
 
@@ -572,13 +569,6 @@ class D117GammaD139A2FamiliesTests(unittest.TestCase):
             )
         v4 = manifests["_v4"]
         v5 = manifests["_v5"]
-        self.assertEqual(
-            [v4["families"][0]["metric_tag"], *EXPECTED_METRIC_TAGS],
-            [
-                v5["families"][0]["metric_tag"],
-                *[contrast["metric_tag"] for contrast in v5["contrasts"]],
-            ],
-        )
         for getter in (
             lambda value: value["manifest_id"],
             lambda value: value["plan"]["plan_id"],

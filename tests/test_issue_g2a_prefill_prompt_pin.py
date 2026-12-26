@@ -385,28 +385,16 @@ class IssueG2APrefillPromptPinTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertFalse(output.exists())
 
-    def test_unknown_length_malformed_branch_and_inconsistent_floor_refuse(self) -> None:
-        mutations = {
-            "unknown_length": lambda record: record.update(
-                {"collection_prefill_tokens": 8192}
-            ),
-            "malformed_branch": lambda record: record.update({"status": "unknown"}),
-            "inconsistent_floor": lambda record: record["rule"].update(
-                {"minimum_overlapping_power_interval_count": 6}
-            ),
-        }
-        for name, mutate in mutations.items():
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
-                selection, summary, ladder_path, ladder = self.prepare(temporary, 512)
-                record = json.loads(selection.read_text(encoding="utf-8"))
-                mutate(record)
-                selection.write_text(json.dumps(record) + "\n", encoding="utf-8")
-                code, output = self.issue(
-                    root, selection, summary, ladder_path, ladder
-                )
-                self.assertEqual(code, 2)
-                self.assertFalse(output.exists())
+    def test_inconsistent_floor_refuses(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            selection, summary, ladder_path, ladder = self.prepare(temporary, 512)
+            record = json.loads(selection.read_text(encoding="utf-8"))
+            record["rule"]["minimum_overlapping_power_interval_count"] = 6
+            selection.write_text(json.dumps(record) + "\n", encoding="utf-8")
+            code, output = self.issue(root, selection, summary, ladder_path, ladder)
+            self.assertEqual(code, 2)
+            self.assertFalse(output.exists())
 
     def test_issued_selected_and_no_clear_pins_are_accepted_by_v5_loader(self) -> None:
         for first_qualifying, expected in ((1024, 1024), (None, 4096)):
@@ -677,6 +665,17 @@ class IssueG2APrefillPromptPinTests(unittest.TestCase):
             self.assertIn((self.archive / "g2a-root/runs/g2a-small-p0512-r01/config.json").resolve(), opened)
             with self.assertRaisesRegex(issuer.PromptPinError, "^live_root_path_outside_mapping$"):
                 issuer._read_bytes(self.live_root / "never-open.json", label="test")
+
+    def test_live_tree_is_refused_when_it_is_a_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            real, link = Path(temporary) / "volume", Path(temporary) / "night-g2a"
+            real.mkdir()
+            (real / "x.json").write_bytes(b"{}")
+            link.symlink_to(real)
+            with mock.patch.object(issuer, "LIVE_WINDOWS_ROOT", link):
+                for path in (link / "x.json", real / "x.json"):
+                    with self.assertRaisesRegex(issuer.PromptPinError, "^live_root_path_outside_mapping$"):
+                        issuer._read_bytes(path, label="test")
 
     def test_harvest_summary_is_authoritative_when_chain_differs(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

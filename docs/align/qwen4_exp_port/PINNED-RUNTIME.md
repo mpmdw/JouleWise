@@ -74,6 +74,9 @@ export OPENBLAS_NUM_THREADS=1
 nice -n 10 "$WORK/venvs/runtime/bin/python" -B -m unittest tests.test_qwen4_upstream_model_file
 ```
 
+The `scripts/qwen4_*` parity probes were retired from `main` on 2026-12-25.
+Run these commands in a checkout of commit `bb9b283ca`, which has them.
+
 For release-structure parity, generate B and C in FP32 and BF16 with
 the released fixed values and their small dimensions. `PARITY` is the
 `scripts/qwen4_upstream_parity.py` path from the merged evidence checkout,

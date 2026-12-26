@@ -246,6 +246,13 @@ class SummarizeG2APrefillProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config_root, inventory, runs_root = self.copy_fixture(temporary)
+            member = runs_root / "g2a-small-p0512-r01"
+            metadata = json.loads((member / "metadata.json").read_text(encoding="utf-8"))
+            summary = json.loads((member / "summary_metrics.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(metadata), RETAINED_METADATA_KEYS)
+            self.assertEqual(set(summary), RETAINED_SUMMARY_KEYS)
+            self.assertNotIn("run_id", summary)
+            self.assertNotIn("workload_provenance", summary)
             self.rewrite_count(runs_root, "g2a-large-p0512-r01", 0)
             code, counts_path, summary_path = self.run_summary(
                 root, config_root, inventory, runs_root
@@ -312,21 +319,6 @@ class SummarizeG2APrefillProbeTests(unittest.TestCase):
             )
         self.assertEqual(code, 0)
         self.assertEqual(row["small_members"], 4)
-        self.assertEqual(row["small_minimum_count"], 0)
-        self.assertFalse(row["all_small_count_ge_5"])
-
-    def test_missing_summary_emits_zero_below_floor_row(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            config_root, inventory, runs_root = self.copy_fixture(temporary)
-            (runs_root / "g2a-small-p2048-r02" / "summary_metrics.json").unlink()
-            code, _counts, summary = self.run_summary(
-                root, config_root, inventory, runs_root
-            )
-            row = next(
-                item for item in json.loads(summary.read_text()) if item["length"] == 2048
-            )
-        self.assertEqual(code, 0)
         self.assertEqual(row["small_minimum_count"], 0)
         self.assertFalse(row["all_small_count_ge_5"])
 
@@ -475,17 +467,6 @@ class SummarizeG2APrefillProbeTests(unittest.TestCase):
             record = json.loads(selection.read_text(encoding="utf-8"))
         self.assertEqual((code, select_code), (0, 0))
         self.assertEqual(record["selected_prefill_tokens"], 512)
-
-    def test_fixture_copies_retained_top_level_artifact_shapes(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            _config_root, _inventory, runs_root = self.copy_fixture(temporary)
-            run_root = runs_root / "g2a-small-p0512-r01"
-            metadata = json.loads((run_root / "metadata.json").read_text())
-            summary = json.loads((run_root / "summary_metrics.json").read_text())
-        self.assertEqual(set(metadata), RETAINED_METADATA_KEYS)
-        self.assertEqual(set(summary), RETAINED_SUMMARY_KEYS)
-        self.assertNotIn("run_id", summary)
-        self.assertNotIn("workload_provenance", summary)
 
     def test_missing_metadata_refuses_by_name(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

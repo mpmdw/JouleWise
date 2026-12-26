@@ -1,7 +1,6 @@
 """Desk-only G2-a authoring and safe reservation inspection regressions."""
 from __future__ import annotations
 from contextlib import redirect_stdout
-from dataclasses import replace
 import hashlib
 import io
 import json

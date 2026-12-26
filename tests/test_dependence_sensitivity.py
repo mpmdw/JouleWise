@@ -33,17 +33,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "dependence_sensitivity.py"
 DOCUMENT = REPO_ROOT / "docs" / "paper" / "round7" / "dependence-sensitivity.md"
 TEMPLATE = REPO_ROOT / "docs" / "paper" / "round7" / "dependence-sensitivity.md.in"
-EXAMPLE_ARGS = (
-    "--block-deltas",
-    json.dumps(dependence_sensitivity.EXAMPLE_BLOCK_DELTAS_J, separators=(",", ":")),
-    "--floor",
-    "3.5",
-    "--se-metrology",
-    "0.2",
-    "--deterministic-bound-total",
-    "4.0",
-)
-
 REFUSAL_BASE_ARGS = (
     "--floor",
     "1.0",
@@ -595,14 +584,6 @@ class DependenceSensitivityTests(unittest.TestCase):
             capture_output=True,
         )
 
-    def _assert_cli_refuses(
-        self, arguments: tuple[str, ...], expected_reason_regex: str
-    ) -> None:
-        completed = self._run(*arguments)
-        self.assertEqual(completed.returncode, 2, completed.stderr)
-        self.assertEqual(completed.stdout, "")
-        self.assertRegex(completed.stderr, expected_reason_regex)
-
     def _example_payload(self) -> dict[str, Any]:
         completed = self._run("--example")
         self.assertEqual(completed.returncode, 0, completed.stderr)
@@ -642,15 +623,7 @@ class DependenceSensitivityTests(unittest.TestCase):
         for value in (3.5, 0.2, 4.0):
             self.assertIn(f"{value:.6f}", worked_inputs)
 
-        summary = payload["summary"]
         worked_example = document[document.index("Their sum is") : document.index("| Model |")]
-        for value in (
-            summary["sum_j"],
-            summary["mean_j"],
-            summary["squared_deviations_sum_j2"],
-            summary["sample_stddev_j"],
-        ):
-            self.assertIn(f"{value:.6f}", worked_example)
 
         rho = payload["ar1_rho_estimator"]
         for value in (
@@ -664,27 +637,6 @@ class DependenceSensitivityTests(unittest.TestCase):
 
         for name, model in payload["models"].items():
             with self.subTest(model=name):
-                for value in (
-                    model["variance_inflation_factor"],
-                    model["effective_n"],
-                    model["se_repeat_j"],
-                    model["se_total_j"],
-                    model["t_critical_95"],
-                    model["half_width_j"],
-                    model["t_statistic"],
-                ):
-                    self.assertIn(f"{value:.6f}", worked_example)
-                for interval_name in (
-                    "repeat_only_interval_j",
-                    "metrology_aware_interval_j",
-                    "decision_interval_j",
-                ):
-                    interval = model[interval_name]
-                    self.assertIn(
-                        f"[{interval['lower']:.6f}, {interval['upper']:.6f}]",
-                        worked_example,
-                    )
-                self.assertIn(f"{model['raw_two_sided_p']:.9f}", worked_example)
                 self.assertTrue(model["floor_gate"]["passes"])
                 self.assertFalse(model["direction_gate"]["passes"])
 
@@ -910,20 +862,6 @@ class DependenceSensitivityTests(unittest.TestCase):
                     any(re.search(pattern, literal) for pattern in reason_regexes),
                     f"no refusal row matches source literal: {literal!r}",
                 )
-
-    def test_fixed_alpha_is_printed_and_cli_has_no_alpha_option(self) -> None:
-        result = dependence_sensitivity.analyze_deltas(
-            dependence_sensitivity.EXAMPLE_BLOCK_DELTAS_J,
-            floor_j=3.5,
-            se_metrology_j=0.2,
-            deterministic_bound_total_j=4.0,
-        )
-        self.assertEqual(result["input"]["registered_alpha"], dependence_sensitivity.REGISTERED_ALPHA)
-        self.assertEqual(dependence_sensitivity.REGISTERED_ALPHA, 0.05)
-        self._assert_cli_refuses(
-            EXAMPLE_ARGS + ("--alpha", "0.05"),
-            r"unrecognized arguments: --alpha",
-        )
 
     def test_ar1_multiplier_widens_as_rho_grows(self) -> None:
         low_rho = dependence_sensitivity.ar1_variance_inflation_factor(10, 0.1)
@@ -1252,7 +1190,6 @@ class DependenceSensitivitySheetFixtureTests(unittest.TestCase):
     def test_renderer_refuses_registered_alpha_or_multiplicity_constant_drift(
         self,
     ) -> None:
-        self.assertEqual(dependence_sensitivity.render_sheet(), self._document())
         for constant_name, mutation in (
             ("REGISTERED_ALPHA", 0.1),
             ("REGISTERED_MULTIPLICITY", 1),

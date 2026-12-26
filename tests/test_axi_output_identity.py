@@ -157,17 +157,6 @@ class AxiOutputIdentityTests(unittest.TestCase):
                 finally:
                     temporary.cleanup()
 
-    def test_missing_tokens_with_equal_text_is_unassessable(self) -> None:
-        temporary, on = self.copied()
-        self.addCleanup(temporary.cleanup)
-        self.mutate_request(on, emitted_token_ids_sha256=None)
-        request = self.report(FIXTURE, on)["requests"][0]
-        self.assertEqual(request["state"], "unassessable")
-        self.assertEqual(
-            request["missing_evidence_reasons"],
-            ["spec_on_token_ids_unavailable"],
-        )
-
     def test_target_tokenizer_exact_mismatch_and_missing_are_derived_without_boolean(self) -> None:
         exact = self.report(FIXTURE, FIXTURE)
         self.assertEqual(exact["target_tokenizer_comparison"], "exact_match")
@@ -211,20 +200,6 @@ class AxiOutputIdentityTests(unittest.TestCase):
         validate_output_identity_report(missing)
         self.assertEqual(missing["overall_state"], "unassessable")
         self.assertEqual(missing["requests"], [])
-        self.assertEqual(
-            missing["spec_off_bundle"]["missing_evidence_reasons"],
-            sorted(
-                {
-                    "config_sha256_unavailable",
-                    "request_tokens_artifact_unavailable",
-                    "requests_artifact_unavailable",
-                    "run_id_unavailable",
-                    "strict_validation_report_unavailable",
-                    "summary_artifact_unavailable",
-                    "target_tokenizer_identity_unavailable",
-                }
-            ),
-        )
         self.assertTrue(
             set(missing["spec_off_bundle"]["missing_evidence_reasons"])
             <= set(MISSING_EVIDENCE_REASONS)

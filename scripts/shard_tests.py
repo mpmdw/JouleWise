@@ -1312,9 +1312,6 @@ def run_workers(worker_count: int, *, split: bool = False) -> int:
     return 0 if successful else 1
 
 
-SHARD_WORKERS_ENV = "SHARD_WORKERS"
-
-
 def run_units_in_workers(
     units,
     weights: dict[str, float],

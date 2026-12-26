@@ -666,18 +666,6 @@ class ClaimIndexLintTests(unittest.TestCase):
                 error_codes(lint_fixture(root)),
             )
 
-    def test_updated_hash_and_id_do_not_authorize_reordered_b13_envelope(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            original = base_artifact()
-            artifact = {key: original[key] for key in reversed(tuple(original))}
-            artifact["claim_verdicts_id"] = canonical_verdict_id(artifact)
-            write_fixture(root, artifact, base_row())
-            self.assertIn(
-                "CLAIM_INDEX_VERDICT_SCHEMA_INVALID",
-                error_codes(lint_fixture(root)),
-            )
-
     def test_all_mode_dispatch_rejects_engine_and_b15_mutation_union(self) -> None:
         mutants: list[tuple[str, dict, str]] = []
 
@@ -711,6 +699,7 @@ class ClaimIndexLintTests(unittest.TestCase):
                 self.assertTrue(
                     any(
                         finding["code"] == "CLAIM_INDEX_VERDICT_SCHEMA_INVALID"
+                        and finding["severity"] == "error"
                         and expected in finding["message"]
                         for finding in payload["findings"]
                     ),
@@ -722,6 +711,7 @@ class ClaimIndexLintTests(unittest.TestCase):
                     # reordered keys while the duplicated B15 validator rejected
                     # them. The --mode all row dispatch must retain that rejection.
                     self.assertEqual(validate_claim_verdicts(mutant), [])
+                    self.assertIn("CLAIM_INDEX_VERDICT_SCHEMA_INVALID", error_codes(lint_fixture(root)))
 
     def test_artifact_canonical_id_and_schema_are_validated(self) -> None:
         cases = (

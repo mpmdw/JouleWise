@@ -319,9 +319,6 @@ class Comparison:
             finally:
                 self.scope.pop()
 
-    def keys(self):
-        return {(row["family"], row["key"]) for row in self.rows}
-
     def counts(self):
         counts = {family: {"pass": 0, "fail": 0} for family in NUMERIC + METER + CATEGORICAL
                   if family not in METER or family in self.bars["families"]}
@@ -3989,7 +3986,6 @@ COVERAGE = (
     (D + r"block_lines/dominance_ratio/(?P<field>numerator_j|denominator_j)", "floor_j", "ratio/{ratio_label}/{field}"),
     (D + r"block_lines/dominance_ratio/n", "count", "ratio/{ratio_label}/n"),
     (D + r"block_lines/dominance_ratio/status", "outcome_word", "ratio/{ratio_label}/status"),
-    (D + r"block_lines/dominance_ratio/component", IDENTITY),
     (D + r"block_lines/dominance_branch/branch", "dominance_branch", "branch"),
     (D + r"block_lines/dominance_branch/dominance_sentence_licensed", "dominance_branch", "dominance_sentence_licensed"),
     (D + r"(block_lines/sensitivity_bmax|sensitivity/b_max)/value_s", "b_op_s", "sensitivity/B_max_s"),

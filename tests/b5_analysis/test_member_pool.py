@@ -167,7 +167,6 @@ class MemberPoolTests(unittest.TestCase):
         with arc.analysis_run_caches(store, workers=3):
             pool.account_outcomes([outcome])
         self.assertEqual(store, {'p': {'k': 0.5}})
-        self.assertNotIn('later', store['p'])
         pool.account_outcomes([late])  # outside a run: inert
         self.assertEqual(store, {'p': {'k': 0.5}})
 
@@ -223,7 +222,6 @@ class RealMemberTests(unittest.TestCase):
         cls.members = [Path(cls.tmp.name) / runs / n for n in names]
 
     def calls(self):
-        import json
         from joulewise import whole_window as ww
         out = []
         for member in self.members:
@@ -267,7 +265,6 @@ class DriverObserverTests(unittest.TestCase):
     def test_driver_refuses_a_step_whose_member_pool_could_not_observe(self):
         import contextlib
         import io
-        import json
         from joulewise.b5_analysis import dry_run as d
         from joulewise.b5_analysis.deadline_observer import OBSERVER_UNAVAILABLE
 

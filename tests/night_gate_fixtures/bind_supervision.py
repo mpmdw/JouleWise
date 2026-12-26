@@ -122,14 +122,12 @@ class Bench:
         self.registry = str(directory / 'workers')
         self.now = 400.0 if scenario.endswith('_late') else 0.0
         self.tasks, self.samples, self.census_ticks = [], 0, []
-        self.round_start = self.now
         self.source = FakeProbeSource()
         self.plan = dataclasses.replace(make_plan(), window_max_s=9600,
             quiet_admission=dict(POLICY, busy_core_max=0.05, consecutive_quiet_samples=1))
         self.probes = dataclasses.replace(self.source.probes(), now_epoch_s=lambda: 1000+self.now,
                                         monotonic_ns=lambda: int(self.now*1e9))
         night_gate.D166_REGISTRATION_SHA256 = hashlib.sha256(REGISTRATION_TEXT.encode()).hexdigest()
-        self.tick_cost = []
         self.chunk_early = []
         self.chunk_deadlines = []
         self.result_probes = []

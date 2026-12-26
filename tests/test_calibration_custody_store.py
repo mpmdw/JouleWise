@@ -216,19 +216,6 @@ class CalibrationCustodyStoreTests(unittest.TestCase):
                     ("calibration_ledger_custody_invalid",),
                 )
 
-    def test_store_never_falls_back_to_valid_legacy_locator(self) -> None:
-        custody = self._custody("attempt-a")
-        self._append_final("attempt-a", custody)
-        legacy = self._load()
-        self.assertTrue(legacy.valid)
-        store = self._make_store(legacy, {"attempt-a": custody})
-        shutil.rmtree(store / legacy.observations[0].content_id)
-        relocated = self._load(store=store)
-        self.assertEqual(
-            relocated.refusal_reasons,
-            ("calibration_ledger_custody_invalid",),
-        )
-
     def test_store_refuses_null_and_duplicate_content_identity(self) -> None:
         null_custody = self._custody("null-content")
         incomplete_hashes = artifact_hashes(null_custody)

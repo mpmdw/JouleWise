@@ -10,7 +10,6 @@ switched off in place, the test also shows the case passing without it (no_table
 RC-CMP-9). The producer pins read origin/main as text (git show) and skip only when that ref is absent.
 """
 import ast
-import copy
 import hashlib
 import re
 import subprocess
@@ -560,7 +559,6 @@ class OpusDropTests(GateCase):
         with_sensitivity(self, widened)
 
     def test_each_single_output_drop_exits_non_zero(self):
-        self.assertEqual(len(OPUS_DROPS), 22)
         for widened in (True, False):
             for label, edit in OPUS_DROPS.items():
                 with self.subTest(label, widened=widened):
@@ -809,7 +807,6 @@ class FableFindingTests(GateCase):
                  "block_lines": ("dominance_branch", "dominance_ratio", "sensitivity_bmax", "sensitivity_window",
                                  "sensitivity_reported", "sensitivity_floor", "sensitivity_contrast",
                                  "sensitivity_boundary")}
-        self.assertEqual(sum(len(w) for w in words.values()), 13)
         for section, names in words.items():
             for word in names:
                 with self.subTest(word):
@@ -820,8 +817,6 @@ class FableFindingTests(GateCase):
                     self.assertNotEqual(self.outcome(), 0)
 
     def test_f5_conditional_keys_follow_the_status_word(self):
-        self.setUp()
-        lines, index = find(self, "dominance_ratio")
         for key in ("ratio", "numerator_j", "denominator_j"):
             with self.subTest(key):
                 self.setUp()

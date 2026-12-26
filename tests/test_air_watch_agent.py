@@ -70,7 +70,6 @@ class MainCiTest(unittest.TestCase):
         self.assertEqual(self.check(state, [], {}), [])
 
     def test_gh_unavailable_is_one_info(self):
-        state = ci.load(self.tmp / "s.json")
         for failure in (FileNotFoundError(), subprocess.CompletedProcess([], 4, b"", b"auth")):
             state = ci.load(self.tmp / "missing.json")
             outcome = {"side_effect": failure} if isinstance(failure, Exception) else {"return_value": failure}
@@ -78,7 +77,6 @@ class MainCiTest(unittest.TestCase):
                 first, second = ci.check(state), ci.check(state)
             self.assertEqual([(e.level, e.code) for e in first], [("INFO", "GH_UNAVAILABLE")])
             self.assertEqual(second, [])
-        status = None
         with mock.patch.object(ci.subprocess, "run", side_effect=FileNotFoundError()):
             status = ci.run_once(self.tmp / "s2.json")
         self.assertEqual(status, ci.EXIT_CODES["quiet"])

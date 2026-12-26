@@ -81,7 +81,6 @@ class G2aNightChainTests(unittest.TestCase):
         for start, end, body in (blocks[3], blocks[4]):
             expected += f"\n# runsheet L{start}-{end}\n{body}"
         self.assertEqual(chain, expected)
-        self.assertNotEqual(chain + "# mutant line\n", expected)
 
     def test_date_substitution_is_confined_to_g2a_exports(self) -> None:
         blocks = _independent_fence_inventory(self.runsheet)

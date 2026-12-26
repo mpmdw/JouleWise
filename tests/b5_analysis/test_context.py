@@ -16,20 +16,8 @@ from joulewise.b5_analysis import context as ctx
 from joulewise.b5_analysis.windows import AnalysisRefusal
 from tests.b5_analysis import fixtures_s3b as fx
 
-_WINDOWS = {}
-
-
-def windows():
-    if "BETA_STD" not in _WINDOWS:
-        _WINDOWS["BETA_STD"] = fx.cached()
-    return _WINDOWS
-
 
 class ContextTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        windows()
-
     def case(self, **kwargs):
         case = fx.Case(**kwargs)
         self.addCleanup(case.close)
@@ -563,7 +551,6 @@ class ContextTests(unittest.TestCase):
 
     def test_both_loss_lists_and_basis_are_used(self):
         case = self.case()
-        archive, _units = case.inputs()
         refs = ctx.roster_references(case.roster())
         target = next(run for run, slot in refs.items() if slot == "end")
         screen = case.read("derived/neg8-screen.json")

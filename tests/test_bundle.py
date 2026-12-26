@@ -135,11 +135,6 @@ class GenerateRunIdTests(unittest.TestCase):
         run_id = generate_run_id(config, clock)
         self.assertEqual(run_id, "my-custom-run-id")
 
-    def test_config_run_id_gets_no_timestamp_or_suffix(self) -> None:
-        clock = FakeClock(start=1_768_000_000.0)
-        config = load_example_config()
-        self.assertEqual(generate_run_id(config, clock), "example-mock-local")
-
     def test_generated_id_matches_d010_pattern(self) -> None:
         clock = FakeClock(start=1_768_000_000.0)
         config = load_example_config(run_id=None)
@@ -562,7 +557,7 @@ class RunBundleWriterTests(unittest.TestCase):
         )
 
     def test_writer_creation_captures_tracked_change_outside_package_tree(self) -> None:
-        root, source_path, outside_path = self.make_source_checkout()
+        _, source_path, outside_path = self.make_source_checkout()
         outside_path.write_text("# changed outside package\n")
 
         with mock.patch.object(bundle_module, "__file__", str(source_path)):
@@ -578,7 +573,6 @@ class RunBundleWriterTests(unittest.TestCase):
             provenance["reason_codes"],
             ["start_tracked_dirty", "end_tracked_dirty"],
         )
-        self.assertEqual(root, source_path.parent.parent)
 
     def test_writer_creation_resolves_root_untracked_path_from_checkout_root(self) -> None:
         root, source_path, _ = self.make_source_checkout()

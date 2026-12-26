@@ -223,7 +223,6 @@ class DoctorTests(unittest.TestCase):
             run.call_args.args[0],
             ["sudo", "-n", "-l", "/usr/bin/powermetrics"],
         )
-        self.assertNotIn("--samplers", run.call_args.args[0])
 
     def test_thermal_probe_uses_unprivileged_pmset_and_fails_soft(self) -> None:
         with patch(

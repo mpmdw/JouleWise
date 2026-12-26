@@ -190,7 +190,6 @@ def _expected(g, roster, rows, windows, live, status):
             occupied = {placements[tuple(key)]["envelope_index"] for p in cp for key in p["window_keys"]}
             stage_counts = {stage: sum(item["retry_stage"] == stage for item in paired)
                             for stage in {item["retry_stage"] for item in paired}}
-            stage_counts = {stage: count for stage, count in stage_counts.items() if count}
             dropped = []
             for item in counted:
                 if not item["paired"]:

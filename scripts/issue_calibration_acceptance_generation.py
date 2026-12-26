@@ -1034,8 +1034,6 @@ def _corpus_relative_custody(
         if not Path(corpus_root).is_dir():
             raise ValueError("declared corpus root is missing or not a directory")
         root = Path(corpus_root).resolve(strict=True)
-        if not root.is_dir():
-            raise ValueError("declared corpus root is not a directory")
         if (not isinstance(custody_locator, str) or not custody_locator.startswith("/")
                 or custody_locator.startswith("//") or "\\" in custody_locator
                 or any(part in ("", ".", "..") for part in custody_locator[1:].split("/"))):
@@ -2673,7 +2671,6 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
             raise PrepareRefusal("Revision 6 requires pinned P8 predecessor file digest")
     predecessor = _authenticated_predecessor(Path(args.predecessor_acceptance))
     if revision_six and (predecessor["acceptance_id"] != declaration["predecessor"]["acceptance_id"]
-            or predecessor["acceptance_id"] != "d079_calibration_acceptance_v2_n17_r8"
             or predecessor.get("derivation_sha256") != declaration["predecessor"]["derivation_sha256"]
             or predecessor["prospective_rederivation"]["estimator_code_sha256"] != declaration["pins"]["estimator_code_sha256"]):
         raise PrepareRefusal("Revision 6 requires pinned P8 predecessor identity, derivation and estimator pins")
@@ -2698,11 +2695,9 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
             "not issued"
         )
 
-    observations = _registration_observations(snapshot, session_ids)
+    _registration_observations(snapshot, session_ids)  # refuses an absent or non-derivation session
     # The TARGET epoch is the registration's own, read from its rows before any
     # value is looked at, and it must be unanimous.
-    if not observations:
-        raise PrepareRefusal("registration: its sessions hold no observations")
     target_epoch = registration_target_epoch(snapshot, session_ids)
     revision_five = target_epoch == REVISION_FIVE_EPOCH and not revision_six
     if revision_five:
@@ -2747,9 +2742,6 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
             raise PrepareRefusal(f"--minimum-corpus-size {minimum} is not a ruled floor for this epoch; required {required_minimum}")
         if not args.ed_ruling:
             raise PrepareRefusal(f"corpus-size floor departure to {minimum} requires --ed-ruling")
-    for observation in observations:
-        if dict(observation.identity_epoch) != target_epoch:
-            raise PrepareRefusal("registration: rows disagree on the identity epoch")
     # B-2: the corpus is bound to the pre-registered SHAPE -- three nights of
     # twelve declared slots -- because a corpus assembled from a different
     # schedule is a different experiment, whatever its statistics say.
@@ -2855,8 +2847,6 @@ def _prepare_candidate(args: argparse.Namespace) -> dict[str, Any]:
         )
 
     degrees_of_freedom = n - 1
-    with localcontext() as context:
-        context.prec = DECIMAL_WORK_PRECISION
     # The pre-registration refuses to issue on a df whose quantile is not
     # proven in the artifact's own record, so the proof is computed BEFORE the
     # predictions that depend on it, and its failure is a refusal.

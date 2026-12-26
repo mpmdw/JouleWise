@@ -10,7 +10,6 @@ Counterfactuals are in place: the check this round adds is switched off (mock) a
 over-refusal, refuses as it did at f9f86869e). Fixture words come from the producers (producer_fixtures).
 """
 import ast
-import copy
 import hashlib
 import json
 from pathlib import Path
@@ -781,7 +780,7 @@ class ConditionalFamilyTests(Case):
 
 
 class FinalizedManifestTests(Case):
-    """FABLE F4: the fill's finalized manifest digest is bound (Fable's P8); Custody.step_ok is gone."""
+    """FABLE F4: the fill's finalized manifest digest is bound (Fable's P8)."""
     def test_p8_digest_differs(self):
         self.base()
         self.assertEqual(self.outcome(), 0)
@@ -799,9 +798,6 @@ class FinalizedManifestTests(Case):
         self.files[FILL]["gamma"]["finalized_manifest"]["file_sha256"] = hashlib.sha256(test_comparator.written(
             test_comparator.FINALIZED, self.files[test_comparator.FINALIZED])).hexdigest()
         self.assertNotEqual(self.outcome(), 0)
-
-    def test_step_ok_is_gone(self):
-        self.assertFalse(hasattr(cmp.Custody, "step_ok"))
 
 
 if __name__ == "__main__":

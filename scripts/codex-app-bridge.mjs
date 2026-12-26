@@ -256,7 +256,7 @@ await connected;
 const initialized = await request("initialize", { clientType: "claude-code-bridge" }, { timeout: 10_000 });
 clientId = initialized?.result?.clientId ?? initialized?.handledByClientId ?? clientId;
 
-let rolloutFile = findRollout(path.join(codexHome, "sessions"), threadId);
+const rolloutFile = findRollout(path.join(codexHome, "sessions"), threadId);
 if (!rolloutFile) throw new Error(`rollout not found for app thread ${threadId}`);
 const startOffset = fs.statSync(rolloutFile).size;
 const sandboxPolicy = sandbox === "read-only"
@@ -297,7 +297,6 @@ if (turnId) process.stdout.write(`turn id: ${turnId}\n`);
 const deadline = Date.now() + timeoutMs;
 let complete = null;
 while (Date.now() < deadline) {
-  rolloutFile ??= findRollout(path.join(codexHome, "sessions"), threadId);
   complete = taskCompleteSince(rolloutFile, startOffset, turnId);
   if (complete) break;
   await new Promise((resolve) => setTimeout(resolve, 250));

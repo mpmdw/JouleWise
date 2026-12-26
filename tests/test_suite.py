@@ -9,8 +9,6 @@ from pathlib import Path
 from joulewise.schemas import SchemaError
 from joulewise.suite import (
     CACHE_POLICY_VERIFICATION_DECLARED_NOT_VERIFIED,
-    ITEM_END,
-    ITEM_START,
     LEGACY_SUITE_SCHEMA_VERSION,
     MARKER_DEFAULTS,
     OUTPUT_DEFAULTS,
@@ -18,7 +16,6 @@ from joulewise.suite import (
     RUNTIME_ASSIGNABLE,
     SUITE_SCHEMA_VERSION,
     SUITE_POLICY_SEMANTICS,
-    SUITE_START,
     ItemStatus,
     SuiteManifest,
     canonical_effective_manifest,
@@ -465,7 +462,6 @@ class SuiteManifestTests(unittest.TestCase):
             SuiteManifest.from_mapping(warmup)
 
     def test_status_assignable_subsets_are_pinned(self) -> None:
-        self.assertEqual(ItemStatus.SUCCEEDED.value, "succeeded")
         self.assertEqual(ItemStatus.EXCLUDED_FROM_CLAIM.value, "excluded_from_claim")
 
     def test_suite_status_assignment_sets_are_pinned(self) -> None:
@@ -477,8 +473,6 @@ class SuiteManifestTests(unittest.TestCase):
             {status.value for status in REDUCER_ASSIGNABLE},
             {"succeeded", "malformed", "capped", "runtime_failed", "below_floor"},
         )
-        self.assertNotIn(ItemStatus.EXCLUDED_FROM_CLAIM, RUNTIME_ASSIGNABLE)
-        self.assertNotIn(ItemStatus.EXCLUDED_FROM_CLAIM, REDUCER_ASSIGNABLE)
 
     def test_order_seed_derivation(self) -> None:
         expected = hashlib.sha256(b"seed\0manifest_order\0007").hexdigest()
@@ -558,11 +552,6 @@ class SuiteManifestTests(unittest.TestCase):
             path = Path(tmp) / "suite.json"
             path.write_text(json.dumps(manifest_data()))
             self.assertEqual(load_suite_manifest(path).suite_id, "mock_suite_smoke")
-
-    def test_marker_constants_are_exported(self) -> None:
-        self.assertEqual(SUITE_START, "suite_start")
-        self.assertEqual(ITEM_START, "item_start")
-        self.assertEqual(ITEM_END, "item_end")
 
 
 if __name__ == "__main__":

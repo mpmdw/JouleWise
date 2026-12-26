@@ -16,8 +16,6 @@ from joulewise.b5_analysis.windows import AnalysisRefusal
 from joulewise.campaign_provenance import load_authenticated_campaign_catalog
 from tests.b5_analysis import fixtures_s3b as fx
 
-_WINDOWS = {}
-
 
 class ProjectionImportTests(unittest.TestCase):
     def test_projection_does_not_leave_the_runner_with_a_mock_catalog(self):
@@ -42,11 +40,6 @@ for runner in (run_campaign, run_campaign_module):
 
 
 class SourcesReplayTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        if "BETA_SOURCES_RECOVERED" not in _WINDOWS:
-            _WINDOWS["BETA_SOURCES_RECOVERED"] = fx.cached("BETA_SOURCES_RECOVERED")
-
     def case(self):
         case = fx.Case("BETA_SOURCES_RECOVERED")
         self.addCleanup(case.close)
@@ -333,7 +326,6 @@ class SourcesReplayTests(unittest.TestCase):
 
     def test_replay_problem_stops_builder_and_validator(self):
         case = self.case()
-        from joulewise.b5_analysis.windows import AnalysisRefusal
         with mock.patch.object(replay, "replay_claim_sources", return_value=replay.SourcesReplay("reference_not_in_roster")):
             with self.assertRaisesRegex(AnalysisRefusal, "^reference_not_in_roster$"):
                 case.build()

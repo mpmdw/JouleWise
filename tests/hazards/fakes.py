@@ -5,8 +5,6 @@ probe binary or the process table would answer.
 """
 from __future__ import annotations
 
-import json
-import os
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -52,7 +50,6 @@ class FakeClocks:
         # only, not stamps), one entry per read: a read preempted by another
         # process between its RAW, REALTIME and RAW reads (rehearsal R3-1).
         self.preempt_ns: list[int] = []
-        self.sleeps: list[float] = []
 
     # time base
     def advance(self, seconds: float) -> None:
@@ -99,7 +96,6 @@ class FakeClocks:
         return base.Stamp(wall_ns=wall, monotonic_ns=mono, monotonic_raw_ns=raw)
 
     def sleep(self, seconds: float) -> None:
-        self.sleeps.append(seconds)
         if seconds > 0:
             self.advance(seconds)
 
@@ -127,10 +123,8 @@ class FrequencyReader:
     def __init__(self, clocks: FakeClocks, *, fail: bool = False) -> None:
         self.clocks = clocks
         self.fail = fail
-        self.calls = 0
 
     def __call__(self) -> dict[str, Any]:
-        self.calls += 1
         if self.fail:
             raise OSError("ntp_adjtime failed")
         return frequency_probe(self.clocks.drift_word)
@@ -198,19 +192,15 @@ def registry_values(raw: bytes) -> dict[str, Any]:
 class FakeRegistry:
     """``battery.RegistryReader`` at the seam: the same fake gauge ioreg reads.
 
-    ``source()`` returns the bytes ioreg would print now; ``fail`` makes reads
-    raise as a missing service does.
+    ``source()`` returns the bytes ioreg would print now.
     """
 
     def __init__(self, source: Callable[[], bytes]) -> None:
         self.source = source
         self.calls = 0
-        self.fail = False
 
     def read(self) -> dict[str, Any]:
         self.calls += 1
-        if self.fail:
-            raise OSError("no AppleSmartBattery service in the IO registry")
         return registry_values(self.source())
 
 
@@ -226,13 +216,11 @@ class FakeSmc:
         self.start_raw_ns = clocks.raw_ns
         self.current = current
         self.fail = False
-        self.calls = 0
 
     def elapsed_s(self) -> float:
         return (self.clocks.raw_ns - self.start_raw_ns) / NS
 
     def read(self, keys: Sequence[str] = ("B0AC", "B0AV", "PDTR", "PSTR", "PPBR")) -> dict[str, Any]:
-        self.calls += 1
         if self.fail:
             return {"values": {key: None for key in keys},
                     "errors": {key: f"{key}: OSError: no AppleSMC service in the IO registry"
@@ -342,7 +330,3 @@ class FakeProcessTable:
             lines.append(f"{process.pid:5d} {process.ppid:5d} {start}  {int(minutes):5d}:{seconds:05.2f} "
                          f"{process.command:<16s}")
         return completed(argv, ("\n".join(lines) + "\n").encode())
-
-
-def write_json(path: Path, value: Any) -> None:
-    path.write_text(json.dumps(value))

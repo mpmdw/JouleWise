@@ -37,15 +37,8 @@ T = base.REGISTERED_HARVEST_THRESHOLDS
 L1Journal, parsed, battery_values = base.L1Journal, base.parsed, base.battery_values
 
 
-def setUpModule():  # noqa: N802 (unittest hook)
-    # The shared member template may have been removed by the other module's teardown.
-    if base._TEMPLATE is not None and not base._TEMPLATE.exists():
-        base._TEMPLATE = None
-
-
 def tearDownModule():  # noqa: N802 (unittest hook)
     base.tearDownModule()
-    base._TEMPLATE = None
 
 
 def smc_values(current_ma: int, counter: int, voltage_mv: int = 12500) -> dict:

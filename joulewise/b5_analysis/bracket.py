@@ -220,14 +220,7 @@ def _servable(assessment: Any, reasons: Any) -> bool:
 
 
 def _storable_value(value: Any) -> bool:
-    """Whether an L4 return value is the servable shape (a LeafSpec value predicate).
-
-    Today a non-servable fill is still stored (and exported), only never
-    served. The store has no per-leaf value predicate yet; this is the one the
-    L4 spec should reference (review of PR #634, finding 1: deferred to
-    AUTH-IO-2, which owns analysis_verified_store.py) so that a fill resting on
-    a negative or timed-out custody probe is never stored, exported or merged.
-    """
+    """Whether an L4 return value is the servable shape (a LeafSpec value predicate)."""
     return isinstance(value, tuple) and len(value) == 2 and _servable(*value)
 
 

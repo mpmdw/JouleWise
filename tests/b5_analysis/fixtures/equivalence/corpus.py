@@ -363,14 +363,6 @@ def recommit(root: Path, name: str, data: bytes) -> str:
     raise KeyError(name)
 
 
-def output_name(root: Path, prefix: str) -> str:
-    record = json.loads((root / 'dry-run' / RECORD).read_bytes())
-    hits = [o['name'] for row in record['steps'] for o in row['outputs'] if o['name'].startswith(prefix)]
-    if len(hits) != 1:
-        raise KeyError(prefix)
-    return hits[0]
-
-
 # ---------------------------------------------------------------------------
 # Mutations: each returns nothing and edits the model in place.
 # ---------------------------------------------------------------------------

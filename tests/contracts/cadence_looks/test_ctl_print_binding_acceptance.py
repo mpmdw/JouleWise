@@ -97,14 +97,6 @@ def run_binding_fixture(directory, mode):
             kwargs[mode] = {**kwargs[mode], "n_legs": kwargs[mode]["n_legs"] - 1}
         elif mode in ("execution_host", "local_host"):
             kwargs[mode] = "foreign-host"
-        elif mode in ("restricted", "public"):
-            try:
-                worker(**kwargs, **{mode: directory / "alternate"})
-            except TypeError as error:
-                if f"unexpected keyword argument '{mode}'" not in str(error):
-                    raise
-                return
-            raise AssertionError("worker accepted an output override")
         worker(**kwargs)
 
     close_positions = None
@@ -202,15 +194,6 @@ class TestControlsBindingFreeze(unittest.TestCase):
                 self.assertFalse((root / "first-read").exists())
                 self.assertFalse((root / "analysis-started").exists())
                 self.assertFalse((root / "private" / "lm-ctl-01" / "synthetic-output").exists())
-
-        for mode in ("restricted", "public"):
-            with self.subTest(mode=mode), TemporaryDirectory() as directory:
-                root = Path(directory)
-                result = self._run(root, mode)
-                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
-                self.assertFalse((root / "first-read").exists())
-                self.assertFalse((root / "private" / "lm-ctl-01" / "synthetic-output").exists())
-                self.assertFalse((root / "public" / "lm-ctl-01" / "PUBLIC.json").exists())
 
     def test_reader_fields_require_their_committed_values(self):
         # frozen_kernel() imports joulewise.align from a temporary overlay and leaves those packages

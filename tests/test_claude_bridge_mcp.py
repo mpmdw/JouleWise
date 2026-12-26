@@ -423,7 +423,6 @@ class ClaudeBridgeMcpTests(unittest.TestCase):
             )
             result = replies[0]["result"]
             report = self.assert_failed_envelope(result, "transport_failure", "high")
-            self.assertEqual(report["status"], "FAILED")
             self.assertIn("raw child failure must not escape", report["summary"])
 
     def test_missing_worker_envelope_synthesizes_protocol_failure(self) -> None:

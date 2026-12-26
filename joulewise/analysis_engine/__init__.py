@@ -52,7 +52,6 @@ from .inputs import (
     _floor_request_or_refusal,
     deterministic_bounds,
     floor_binding_reason_codes,
-    floor_request_for_evidence,
     governed_stochastic_variance,
     load_analysis_inputs,
     metric_value,
@@ -132,8 +131,6 @@ def _validate_output_separation(
         floor = Path(floor_artifact_path).resolve()
         runs = Path(runs_root).resolve()
         floor_evidence = tuple(path.resolve() for path in floor_evidence_paths)
-    except AnalysisInputError:
-        raise
     except (OSError, RuntimeError) as exc:
         raise AnalysisInputError(
             f"claim-verdict path_resolution_refused: {type(exc).__name__}"
@@ -743,7 +740,6 @@ def _prepare_contrast_v3(
             }
         )
         if usable:
-            assert all(values[position] is not None for position in position_bundle_ids)
             evidence_a = (
                 evidence_by_position["A1"],
                 evidence_by_position["A2"],

@@ -150,6 +150,8 @@ class ResultsTests(unittest.TestCase):
                 actual = codes(watcher.poll(1001))
                 if code:
                     self.assertIn("INVARIANT_VIOLATED:" + code, actual)
+                else:
+                    self.assertFalse(any(c.startswith("INVARIANT_VIOLATED:") for c in actual), actual)
         watcher, _ = running()
         self.assertFalse(any(c.startswith("INVARIANT_VIOLATED:") for c in codes(watcher.poll(1001))))
 

@@ -44,16 +44,6 @@ def main() -> int:
         parser.error("--no-sleep requires a bounded capture (-n)")
     # Test-only fault injection: reproduce the observed per-sample timer slack.
     sleep_scale = float(os.environ.get("FAKE_POWERMETRICS_SLEEP_SCALE", "1"))
-    mode = os.environ.get("P2038_FAKE_POWERMETRICS_MODE", "normal")
-    invocation = 0
-    state_path_text = os.environ.get("P2038_FAKE_POWERMETRICS_STATE")
-    if state_path_text:
-        state_path = Path(state_path_text)
-        try:
-            invocation = int(state_path.read_text()) + 1
-        except (FileNotFoundError, ValueError):
-            invocation = 1
-        state_path.write_text(str(invocation))
 
     fixture = Path(__file__).with_name("powermetrics_sample.plist")
     documents = [
@@ -72,8 +62,6 @@ def main() -> int:
     native_start = datetime.now(UTC)
     with output.open("wb", buffering=0) as handle:
         while args.n is None or index < args.n:
-            if index == 0 and args.n is None and mode == "wide":
-                time.sleep(1.2)
             if index == 0 and not args.no_sleep:
                 # Real powermetrics emits its first record only after one full
                 # averaging interval; record 0's window END must causally
@@ -111,30 +99,7 @@ def main() -> int:
                 if args.no_sleep
                 else datetime.now(UTC)
             )
-            if mode == "inconsistent":
-                native_timestamp += timedelta(seconds=60)
             document["timestamp"] = native_timestamp
-            if mode == "contaminated_post" and invocation >= 3:
-                gpu = dict(document.get("gpu", {}))
-                gpu["idle_ratio"] = 0.0
-                gpu["freq_hz"] = 1200.0
-                document["gpu"] = gpu
-            # Keep the pre-run admission capture complete so this mode proves
-            # CPU/GPU idle on merit.  Only the post-run sentinel is rail-only,
-            # which withholds the drift term without laundering admission.
-            if mode == "rail_only" and invocation >= 3:
-                document.pop("gpu", None)
-            if mode == "extreme_post" and invocation >= 4:
-                processor = dict(document["processor"])
-                for rail in ("cpu_power", "gpu_power", "ane_power"):
-                    processor[rail] = 1_000_000_000_000.0
-                    counter = rail.replace("_power", "_energy")
-                    processor[counter] = round(
-                        1_000_000_000_000.0
-                        * document["elapsed_ns"]
-                        / 1_000_000_000.0
-                    )
-                document["processor"] = processor
             if index:
                 handle.write(b"\0")
             handle.write(plistlib.dumps(document))

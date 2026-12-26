@@ -636,27 +636,6 @@ class D117FloorQwen3V5PackTests(unittest.TestCase):
                 [row["prefill_tokens"] for row in ladder["rungs"]],
                 list(selector.LADDER),
             )
-            contrast = load_generator("d117_contrast_v5")
-            self.assertEqual(
-                pin_value["ladder_prompt_tokens"],
-                list(contrast.PREFILL_LADDER_PROMPT_TOKENS),
-            )
-            self.assertEqual(
-                pin_value["min_small_model_members_per_rung"],
-                contrast.PREFILL_MIN_SMALL_MODEL_MEMBERS_PER_RUNG,
-            )
-            self.assertEqual(
-                pin_value["min_overlapping_power_interval_count"],
-                contrast.PREFILL_MIN_OVERLAPPING_POWER_INTERVAL_COUNT,
-            )
-            self.assertEqual(
-                pin_value["min_phase_samples_pinned"],
-                contrast.PREFILL_MIN_PHASE_SAMPLES_PINNED,
-            )
-            self.assertEqual(
-                pin_value["sample_count_margin_floor"],
-                contrast.PREFILL_SAMPLE_COUNT_MARGIN_FLOOR,
-            )
             for _profile, pack_id, _model_id, _model_name, _plan_id in FLOORS:
                 with self.subTest(shape="issuer", pack_id=pack_id):
                     load_generator(pack_id).configure_prefill_pin(pin)

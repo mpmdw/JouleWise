@@ -356,13 +356,6 @@ _FamilyRef = (
     | ClaimEvidenceRef
     | TransferProjectionRef
 )
-_VerifiedFamily = (
-    VerifiedReportedEnergyParents
-    | VerifiedD165Closeout
-    | VerifiedWholeWindowVerdict
-    | VerifiedClaimEvidence
-    | VerifiedTransferProjection
-)
 
 
 @dataclass(frozen=True)

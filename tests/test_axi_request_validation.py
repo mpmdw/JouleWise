@@ -233,13 +233,6 @@ class AxiRequestValidationTests(unittest.TestCase):
         _write_json(path / "summary_metrics.json", summary)
         self.assertEqual(axi_v2_validation_problems(BundleReader(path)), [])
 
-        terminal["metadata"]["cancelled_proposal_counters"]["tokens_proposed"] = 0
-        with self.assertRaisesRegex(AxiSchemaError, "tokens_proposed"):
-            enabled = SpeculationPolicy.from_mapping(
-                _load_json(FIXTURE / "config.json")["speculation"]
-            )
-            validate_v2_event(terminal, enabled)
-
     def test_failed_bundle_still_requires_terminal_for_every_admitted_request(self) -> None:
         def mutate(path: Path) -> None:
             summary = _load_json(path / "summary_metrics.json")

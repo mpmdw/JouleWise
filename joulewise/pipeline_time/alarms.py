@@ -17,7 +17,7 @@ Dedupe rules, per alarm key:
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -360,7 +360,3 @@ def deliver(actions: list[Action], now: float, jsonl_path: Path | None, channels
             rc, _, _ = runner(list(mail_cmd) + [alarm.line()], timeout=30, input_text=alarm.detail)
             log.append(f"mail {'ok' if rc == 0 else 'failed'} {action.kind} {action.key}")
     return log
-
-
-def alarm_dict(alarm: Alarm) -> dict:
-    return asdict(alarm)

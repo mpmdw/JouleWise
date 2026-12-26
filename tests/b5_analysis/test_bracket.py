@@ -408,10 +408,6 @@ class BracketTests(unittest.TestCase):
                 with self.assertRaisesRegex(AnalysisRefusal, "^window_bracket_differs_from_harvest$"):
                     self.evaluate(built)
 
-    def test_mapping_stand_in_for_window_bracket_refuses(self):
-        with self.assertRaisesRegex(AnalysisRefusal, "^operative_bound_not_the_window_bracket$"):
-            br.require_member_bound_is_window_bracket({"operative_fiducial_bound_s": .123}, {"b_fiducial_s": .123})
-
 
 class BlockBoundTests(unittest.TestCase):
     @classmethod

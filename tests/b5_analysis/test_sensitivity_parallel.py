@@ -8,8 +8,7 @@ import unittest
 from joulewise import analysis_run_cache as arc
 from joulewise.b5_analysis import pack_parallel as pp
 from joulewise.b5_analysis.deadline_observer import DeadlineObserver
-from joulewise.b5_analysis.sensitivity import SensitivityConsumers
-from joulewise.b5_analysis.sensitivity_parallel import derive_pack
+from joulewise.b5_analysis.sensitivity import SensitivityConsumers, derive_pack
 from joulewise.b5_analysis.windows import AnalysisRefusal
 
 

@@ -792,7 +792,6 @@ class WindowStateTests(unittest.TestCase):
 
     def test_cli_all_exit_classes_and_no_measurements(self):
         self.measured()
-        self.result(joules="NEVER_PRINT", ended_epoch_s=1)
         for extra, expected in (({}, 0), ({"fault": True}, 1), ({"verdict": "future"}, 2)):
             self.result(**extra, joules="NEVER_PRINT", ended_epoch_s=1)
             output = io.StringIO()

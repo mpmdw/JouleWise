@@ -11,7 +11,7 @@ parts. It is the smoke's reference only. ``--parts A`` stops after Part A
 (RL-89: Part A on the final night bytes; Part B is not re-run).
 ``--parts C --fresh-soak`` runs Part C (RL-145 addendum section 6): the fresh soak, the
 30B predecessor and a full step-D, the gated D_bank member seed 1 and X_G, judged by
-``scripts/align_r1_part_c.py``. It produces no slots and enters nothing.
+the Part C evaluator on the W1 line. It produces no slots and enters nothing.
 """
 from __future__ import annotations
 

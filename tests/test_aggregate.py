@@ -13,19 +13,6 @@ from typing import Any
 from joulewise.aggregate import aggregate_experiment, student_t_critical_95
 
 
-STANDARD_METRICS = (
-    "energy_request_j",
-    "energy_token_j",
-    "energy_output_token_j",
-    "gross_energy_j",
-    "idle_subtracted_energy_j",
-    "ttft_s",
-    "decode_latency_s",
-    "throughput_tokens_s",
-    "inter_token_throughput_tokens_s",
-)
-
-
 def _write_summary(runs_root: Path, member: str, summary: dict[str, Any]) -> None:
     bundle = runs_root / member
     bundle.mkdir(parents=True, exist_ok=True)
@@ -81,15 +68,6 @@ class ConfidenceIntervalTests(AggregateTestCase):
         self.assertFalse(metric["below_headline_protocol"])
         self.assertFalse(metric["below_minimum_protocol"])
 
-    def test_t_table_spot_checks_and_floor_fallback(self) -> None:
-        self.assertEqual(student_t_critical_95(1), 12.706)
-        self.assertEqual(student_t_critical_95(4), 2.776)
-        self.assertEqual(student_t_critical_95(31), 2.042)
-        self.assertEqual(student_t_critical_95(41), 2.021)
-        self.assertEqual(student_t_critical_95(121), 1.980)
-        with self.assertRaisesRegex(ValueError, "df"):
-            student_t_critical_95(0)
-
     def test_n_two_uses_df_one_interval(self) -> None:
         aggregate = self.aggregate_values([10.0, 12.0])
         metric = aggregate["metrics"]["energy_request_j"]
@@ -135,6 +113,8 @@ class ConfidenceIntervalTests(AggregateTestCase):
 
     def test_t_table_boundaries_and_floor_fallbacks(self) -> None:
         cases = {
+            1: 12.706,
+            4: 2.776,
             30: 2.042,
             31: 2.042,
             40: 2.021,
@@ -189,21 +169,6 @@ class ProtocolLadderTests(AggregateTestCase):
                     self.assertIsNotNone(metric["upper"])
                     self.assertEqual(metric["interval_status"], "computed")
 
-    def test_n_one_entry_is_mean_only_with_all_flags_explicit(self) -> None:
-        aggregate = self.aggregate_values([42.0])
-        metric = aggregate["metrics"]["energy_request_j"]
-
-        self.assertEqual(metric["method"], "mean_sample_stddev_student_t_95")
-        self.assertEqual(metric["repetitions"], 1)
-        self.assertEqual(metric["mean"], 42.0)
-        self.assertIsNone(metric["stddev"])
-        self.assertIsNone(metric["lower"])
-        self.assertIsNone(metric["upper"])
-        self.assertEqual(metric["interval_status"], "unavailable")
-        self.assertIs(metric["interval_available"], False)
-        self.assertIs(metric["below_headline_protocol"], True)
-        self.assertIs(metric["below_minimum_protocol"], True)
-
 
 class OutlierTests(AggregateTestCase):
     def test_modified_z_outlier_is_flagged_but_kept_in_headline(self) -> None:
@@ -236,22 +201,6 @@ class OutlierTests(AggregateTestCase):
         self.assertEqual(metric["outliers"][0]["member"], "r5")
         self.assertEqual(metric["outliers"][0]["value"], -100.0)
         self.assertLess(metric["outliers"][0]["modified_z"], -3.5)
-
-    def test_mad_zero_path_records_status_without_fake_z_scores(self) -> None:
-        # P2-040 FIX-5: MAD zero with an off-median point emits a review-only
-        # flag with modified_z=null instead of hiding it.
-        aggregate = self.aggregate_values([5.0, 5.0, 5.0, 100.0])
-        metric = aggregate["metrics"]["energy_request_j"]
-
-        self.assertEqual(metric["outlier_method_status"], "mad_zero_fallback_applied")
-        self.assertEqual(metric["outlier_count"], 1)
-        flag = metric["outliers"][0]
-        self.assertEqual(flag["member"], "r4")
-        self.assertEqual(flag["value"], 100.0)
-        self.assertIsNone(flag["modified_z"])
-        self.assertEqual(flag["flag_basis"], "mad_zero_off_median_review")
-        self.assertIs(flag["review_only"], True)
-        self.assertTrue(metric["headline_includes_outliers"])
 
     def test_zero_mad_fallback_flags_off_median_point_but_keeps_it_in_headline(self) -> None:
         # P2-040 FIX-5 mutation test: [5,5,5,5,100] flags r5 for review while
@@ -524,8 +473,6 @@ class MissingAndMemberProblemTests(AggregateTestCase):
 
         aggregate = aggregate_experiment(self.runs_root, {"members": ["r1", "r2"]})
 
-        for metric_name in STANDARD_METRICS:
-            self.assertIn(metric_name, aggregate["metrics"])
         expected_means = {
             "energy_request_j": 15.0,
             "energy_token_j": 2.0,

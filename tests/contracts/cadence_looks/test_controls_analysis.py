@@ -405,13 +405,6 @@ class TestEnvelopeDisclosure(unittest.TestCase):
             with self.subTest(fields=fields):
                 self.assert_refused(Turn(**fields))
 
-    def test_accepted_envelope_is_a_closed_visible_count_projection(self):
-        episode = Episode()
-        cpu = leg(episode, "L010", "cpu", cpu_steps())
-        row = calculate(synthetic_cpu_kernel(), cpu)["legs"][9]
-        self.assertEqual(row["disposition"], "admitted")
-        self.assertEqual(row["envelope"], {"prompt_tokens": 4000, "decode_tokens": 1024})
-
     def test_native_round_trip_hidden_token_count_is_admitted(self):
         kernel = native_kernel()
         from joulewise.align.records import Episode, from_json, to_json

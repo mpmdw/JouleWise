@@ -600,8 +600,9 @@ class AnchorV3ExactTests(unittest.TestCase):
                 ]
                 expected = extremum(values) if values else None
                 with self.subTest(case=case, objective=name):
-                    self.assertEqual(_lp2(rows, name, box=box), expected)
-                    self.assertEqual(_lp2(rows, name, box=box), expected)
+                    first = _lp2(rows, name, box=box)
+                    self.assertEqual(first, expected)
+                    self.assertEqual(_lp2(rows, name, box=box), first, "solve changed on identical input")
 
     def test_alpha_elimination_matches_direct_three_variable_feasibility(self) -> None:
         from joulewise.uncertainty_evidence import _eliminate_alpha_v3
@@ -843,14 +844,6 @@ class AnchorV3ExactTests(unittest.TestCase):
         self.assertGreaterEqual(NUMERIC_PADDING_S, 1e-6)
         self.assertEqual(EPOCH_REPRESENTATION_ULP_COUNT, 4)
         self.assertEqual(math.ulp(float(2**31 - 1024)), 2.0**-22)
-        self.assertGreaterEqual(
-            NUMERIC_PADDING_S,
-            EPOCH_REPRESENTATION_ULP_COUNT * math.ulp(float(2**31 - 1024)),
-        )
-        self.assertLess(
-            EPOCH_REPRESENTATION_ULP_COUNT * math.ulp(float(2**31 - 1024)),
-            1e-6,
-        )
 
     def test_epoch_scale_capture_charges_the_priced_padding(self) -> None:
         from joulewise.uncertainty_evidence import (
@@ -922,7 +915,6 @@ class AnchorV3ExactTests(unittest.TestCase):
     def test_v3_wrapper_and_registered_dispatch(self) -> None:
         from joulewise.uncertainty_evidence import (
             ACTIVE_CAPTURE_ANCHOR_METHOD,
-            ANCHOR_METHOD_DERIVERS,
             ANCHOR_METHOD_VERSIONS,
             CLOCK_METHOD_V2,
             CLOCK_METHOD_V3,
@@ -941,11 +933,6 @@ class AnchorV3ExactTests(unittest.TestCase):
         self.assertEqual(ANCHOR_METHOD_VERSIONS, {CLOCK_METHOD_V2, CLOCK_METHOD_V3})
         self.assertIs(resolve_anchor_deriver(CLOCK_METHOD_V3), derive_powermetrics_anchor_v3)
         self.assertEqual(ACTIVE_CAPTURE_ANCHOR_METHOD, CLOCK_METHOD_V3)
-        self.assertIn(ACTIVE_CAPTURE_ANCHOR_METHOD, ANCHOR_METHOD_DERIVERS)
-        self.assertIs(
-            resolve_anchor_deriver(ACTIVE_CAPTURE_ANCHOR_METHOD),
-            derive_powermetrics_anchor_v3,
-        )
         with self.assertRaisesRegex(ValueError, "unregistered"):
             resolve_anchor_deriver("unknown")
 

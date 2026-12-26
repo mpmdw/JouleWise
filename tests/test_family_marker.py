@@ -14,7 +14,6 @@ from pathlib import Path
 from unittest import mock
 
 from joulewise import arm_readiness as readiness
-from joulewise import scheduler_gates
 from tests.git_fixture import init_git_fixture
 
 
@@ -361,15 +360,14 @@ class FamilyMarkerSchemaTests(unittest.TestCase):
 
         A member with no raise site is a diagnostic the code can never emit,
         and the exactness test above would preserve it indefinitely.  This
-        counts raise sites mechanically across the library, the scheduler, and
-        the two custody tools.
+        counts raise sites mechanically across the library and the two custody
+        tools.
         """
 
         trees = [
             ast.parse((ROOT / relative).read_text(encoding="utf-8"))
             for relative in (
                 "joulewise/arm_readiness.py",
-                "joulewise/scheduler_gates.py",
                 "scripts/build_family_marker.py",
                 "scripts/verify_family_marker.py",
             )
@@ -426,9 +424,12 @@ class FamilyMarkerSchemaTests(unittest.TestCase):
                         for item in alternatives
                     ):
                         raised.update(item.value for item in alternatives)
+        # Only the retired scheduler gates raised ``family_incoherent``. The literal
+        # stays in arm_readiness.py because the registered Block 5 step-4 reason table
+        # (configs/analysis/b5/step4_reason_classes.json) is generated from that file.
         self.assertEqual(
             readiness.FAMILY_PUBLICATION_CHECK_IDS - raised,
-            set(),
+            {"family_incoherent"},
             "closed check-id set contains members nothing raises",
         )
 

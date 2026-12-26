@@ -203,12 +203,6 @@ def _install_s11_checker_fixture(root: Path, *, full_window: bool = False) -> di
         member["preceding_campaign_cooldown"] = cooldown
     _write_json(manifest_path, manifest)
 
-    policy_path = (
-        Path(__file__).resolve().parents[1]
-        / "configs"
-        / "campaign_policies"
-        / "quiet_mac_p2_production.json"
-    )
     _produce_whole_window_verdict(fixture)
 
     in_runs_binding = runs_root / "bracket_binding.json"
@@ -1039,9 +1033,6 @@ class CheckWindowProvenanceTests(unittest.TestCase):
             }
             verdict_raw = (json.dumps(verdict, sort_keys=True) + "\n").encode()
             fixture["verdict_path"].write_bytes(verdict_raw)
-            (fixture["runs_root"] / "campaign_log.jsonl").write_bytes(
-                (json.dumps(conflict, sort_keys=True) + "\n").encode() + verdict_raw
-            )
             import scripts.check_window_provenance as checker
 
             # The malformed supersession deliberately poisons the loader's

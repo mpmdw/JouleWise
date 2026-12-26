@@ -45,10 +45,6 @@ class SiblingPinsetTests(unittest.TestCase):
         with mock.patch('joulewise.detection_floor._FLOOR_MINT_PINSET_DIRECTORY',repository), \
              self.assertRaisesRegex(inputs.AnalysisInputError,'^floor_pinset_not_beside_floor:'):
             inputs.load_floor_artifact(self.floor,require_sibling_pinset=True)
-    def test_r9_directory_component(self):
-        self.value['provenance']['calibration_plan']['relative_path']='sub/pinset.json';self.write_floor()
-        with self.assertRaisesRegex(inputs.AnalysisInputError,'^floor_pinset_not_beside_floor:'):
-            inputs.sibling_floor_pinset(self.floor)
     def test_r9_symlink(self):
         target=self.root/'actual.json';self.sibling.rename(target);self.sibling.symlink_to(target)
         with self.assertRaisesRegex(inputs.AnalysisInputError,'^floor_pinset_not_beside_floor:'):
@@ -69,7 +65,6 @@ class FloorContextTests(unittest.TestCase):
                 inputs.bind_floor_artifact_evidence({},root/'floor.json',{'alpha':root},strict_validator=lambda *_:[])
     def test_floor_context_never_reads_live_ledger(self):
         from joulewise.whole_window import ArchiveContext
-        from types import SimpleNamespace
         value,raw=minted()
         with tempfile.TemporaryDirectory(prefix='s5-floor-bind-') as temporary:
             root=Path(temporary);floor=root/'floor.json';floor.write_text(json.dumps(value))
@@ -140,14 +135,12 @@ class RemainingSiblingNameTests(unittest.TestCase):
 
 class RemainingFloorDispatchTests(unittest.TestCase):
     def test_removed_floor_member_refuses_before_any_member_read(self):
-        from tests.b5_analysis import fixtures_s5 as fx
         with fx.floor_dispatch_case(removed=True) as case:
             with self.assertRaisesRegex(inputs.AnalysisInputError, '^floor_artifact_invalid: removed floor member$'):
                 case.call()
             case.readers.assert_not_called()
             self.assertEqual(case.sessions, {})
     def test_floor_context_selection_and_operative_summary_dispatch(self):
-        from tests.b5_analysis import fixtures_s5 as fx
         with fx.floor_dispatch_case() as case:
             result = case.call()
             self.assertEqual(case.seen, [42., 99.])

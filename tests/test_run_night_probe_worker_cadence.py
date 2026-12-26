@@ -1,7 +1,6 @@
 """The calibration probe worker preserves failed cadence timing in its receipt."""
 
 import json
-import sys
 import tempfile
 import time
 import unittest

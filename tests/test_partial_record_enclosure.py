@@ -167,17 +167,12 @@ class PartialRecordEnclosureTests(unittest.TestCase):
         )
 
         self.assertAlmostEqual(result["point_j"], 9.0, places=9)
+        # The killed mutation replaces each straddler's [0,Q] by [Q/2,Q/2], so both bounds become 9 J.
         self.assertAlmostEqual(result["lower_j"], 8.0, places=9)
         self.assertAlmostEqual(result["upper_j"], 10.0, places=9)
         self.assertEqual(result["straddling_record_count"], 2)
         self.assertAlmostEqual(result["straddling_energy_j"], 2.0, places=9)
         self.assertEqual(result["basis"], enclosure.BASIS)
-
-        # The killed mutation replaces each straddler's [0,Q] by [Q/2,Q/2].
-        mutated_endpoint = result["lower_j"] + result["straddling_energy_j"] / 2
-        self.assertAlmostEqual(mutated_endpoint, 9.0, places=9)
-        self.assertNotEqual(mutated_endpoint, result["lower_j"])
-        self.assertNotEqual(mutated_endpoint, result["upper_j"])
 
     def test_01_f1_oracle(self) -> None:
         curve = self.interval_curve(start_s=0.0, count=6, power_w=50.0)

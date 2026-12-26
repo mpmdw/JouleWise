@@ -6,8 +6,7 @@ Accepts the production argv (``-n N -b 0 -i 100 --samplers ... --format plist
 an archived real capture (``FAKE_PM_FIXTURE``, a cadence fixture JSON).
 Controls, all optional: ``FAKE_PM_EXIT`` (exit status), ``FAKE_PM_FRAMES``
 (frames to write instead of N), ``FAKE_PM_SLEEP_S`` (sleep before exiting),
-``FAKE_PM_ARGV_LOG`` (append the argv as one JSON line), ``FAKE_PM_SPAWN_ORPHAN``
-(leave a sleeping child in the process group).
+``FAKE_PM_SPAWN_ORPHAN`` (leave a sleeping child in the process group).
 """
 import datetime
 import json
@@ -19,9 +18,6 @@ import time
 
 
 def main(argv):
-    if os.environ.get("FAKE_PM_ARGV_LOG"):
-        with open(os.environ["FAKE_PM_ARGV_LOG"], "a") as handle:
-            handle.write(json.dumps(argv) + "\n")
     count = int(argv[argv.index("-n") + 1]) if "-n" in argv else 1
     output = argv[argv.index("-o") + 1]
     fixture = json.load(open(os.environ["FAKE_PM_FIXTURE"]))

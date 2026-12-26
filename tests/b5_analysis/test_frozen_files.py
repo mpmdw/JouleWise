@@ -52,7 +52,51 @@ def frozen_digests():
                       ("sealed_inventory.json", "inventory_sha256"), ("flag_catalog.json", "catalog_sha256"),
                       ("identity_pins.json", "identity_pins_sha256"), ("sizing_b5.json", "sizing_sha256")):
         digests[SEALED_DIR + name] = pins.sealed[key]
+    for number, subject in ((2, "sources"), (3, "trigger")):
+        path = f"docs/process_traces/2026-10-block5/{subject}-erratum/ERRATUM.md"
+        digests[path] = pins.sealed[f"erratum_{number}_sha256"]
     return digests
+
+
+# Files outside the packs that a released number still rests on. The three frozen plan trees, the sizing record
+# and the issued acceptance name their inputs with digests, so they are the list; nothing is copied here. This
+# replaced the digest-pin registry (configs/pins, scripts/repin.py; docs/ARCHIVE.md, 2026-12-25).
+ACCEPTANCE = "configs/calibration/calibration_acceptance_d079_v2_n24_25g83_r2.json"
+RECORDING_FILES = tuple(prefix + "plan_tree.json" for prefix in PACK_PREFIXES) + (SEALED_DIR + "sizing_b5.json",)
+PAPER1_SOURCES = {  # Paper 1's edge-excursion values are read from this committed result.
+    "docs/paper/round7/excursion-decomposition.json":
+        "21618026dfc677165b2a1acd511ff0d3130bd3837fa344c9ca9fbac95d7e058b",
+}
+
+
+def recorded_inputs(root=ROOT):
+    """{path: digest} for every repository file outside the packs that a recording file names with a digest."""
+    found = dict(PAPER1_SOURCES)
+
+    def walk(node):
+        if isinstance(node, dict):
+            path, digest = node.get("path"), node.get("sha256")
+            if (isinstance(path, str) and isinstance(digest, str) and path.startswith("configs/")
+                    and not path.startswith(PACK_PREFIXES)):
+                if found.setdefault(path, digest) != digest:
+                    raise AssertionError(f"recorded with two digests: {path}")
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    for name in RECORDING_FILES:
+        walk(json.loads((root / name).read_bytes()))
+    for row in json.loads((root / ACCEPTANCE).read_bytes())["derivation_notes"]["battery_verdict_records"]:
+        found[f"configs/calibration/battery_float_verdicts/{row['session_id']}.json"] = row["verdict_file_sha256"]
+    return found
+
+
+def recorded_input_mismatches(recorded, root=ROOT):
+    return sorted(path for path, digest in recorded.items()
+                  if not (root / path).is_file()
+                  or hashlib.sha256((root / path).read_bytes()).hexdigest() != digest)
 
 
 def _bytes(root, path):
@@ -89,6 +133,15 @@ def frozen_mismatches(root=ROOT):
 class FrozenFilesTests(unittest.TestCase):
     def test_frozen_files(self):
         self.assertEqual(frozen_mismatches(), [])
+
+    def test_inputs_the_released_packs_record_keep_their_bytes(self):
+        recorded = recorded_inputs()
+        self.assertEqual(recorded_input_mismatches(recorded), [])
+        for path in ("configs/campaign_policies/quiet_mac_p2_b5.json",
+                     "configs/campaigns/neg8_reference_corpus_v5/order_manifest.json",
+                     "configs/campaigns/window_references_v5/midpoint/neg8-window-midpoint.json"):
+            self.assertIn(path, recorded)
+        self.assertEqual(recorded_input_mismatches({**recorded, path: "0" * 64}), [path])
 
     def test_rebound_files_keep_their_rebound_bytes(self):
         self.assertEqual(rebound_mismatches(), [])

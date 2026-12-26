@@ -86,9 +86,8 @@ class AlphaFlagTests(unittest.TestCase):
         case=s1.Case(snapshot);self.addCleanup(case.close)
         archive=case.handle();units=load_kept_units(archive,sealed_catalog_sha256=s1.PINS.sealed['catalog_sha256'],planned_units=case.planned)
         self.assertEqual(units.cell('df-b5t-family').n_b,10)
-        context=ww.ArchiveContext(archive.window.archive_root,window_bracket={'status':'passed','b_fiducial_s':.02},
-                                 governed_e3=False,removed_bundle_ids=units.removed_run_ids())
-        self.assertIsInstance(context,ww.ArchiveContext)
+        ww.ArchiveContext(archive.window.archive_root,window_bracket={'status':'passed','b_fiducial_s':.02},
+                          governed_e3=False,removed_bundle_ids=units.removed_run_ids())
         with fx.loader_case() as gamma,mock.patch.object(inputs,'require_contrast_attempt_keeps_midpoint',wraps=inputs.require_contrast_attempt_keeps_midpoint) as guard:
             gamma.call()
         guard.assert_called_once_with(gamma.archive)

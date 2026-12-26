@@ -88,15 +88,11 @@ STAGES = (
     {
         "subcampaign_id": "01_decode_contrast_blocks_01_05",
         "role": "comparative_contrast_first_half",
-        "first_block": 1,
-        "last_block": 5,
         "ordering_note": "Fixed contiguous A/B/B/A blocks 1-5 of the cross-model decode contrast.",
     },
     {
         "subcampaign_id": "02_decode_contrast_blocks_06_10",
         "role": "comparative_contrast_second_half",
-        "first_block": 6,
-        "last_block": 10,
         "ordering_note": "Fixed contiguous A/B/B/A blocks 6-10 of the cross-model decode contrast.",
     },
 )

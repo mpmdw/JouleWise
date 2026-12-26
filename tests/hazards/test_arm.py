@@ -329,7 +329,6 @@ class ArmTests(unittest.TestCase):
 
     def test_frequency_word_change_at_the_end_of_the_dwell_refuses(self):
         original = self.rig.reader.__call__
-        self.rig.battery_after_s = None
 
         def reader():
             # A quiet Mac's dwell is READY 600 s in; re-disciplining starts just before.

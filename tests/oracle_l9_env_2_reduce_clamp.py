@@ -24,7 +24,6 @@ SOURCE_PATH = "joulewise/reduce.py"
 SOURCE_FILE_SHA256 = (
     "d37f731c07116c025a7670043e13c6a0f37bee74d2217ae08d160f4ac0074f8f"
 )
-FUNCTION_NAME = "_corner_composed_anchor_shift_envelope"
 FUNCTION_SOURCE_SHA256 = (
     "31ff400ab51881ec64c71e55d044d05f5b7a69d16d4ab351ae7883931772bf6e"
 )

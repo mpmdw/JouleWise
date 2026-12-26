@@ -1763,8 +1763,6 @@ def _validate_kept_units_binding(binding: object, cells: list) -> list[str]:
     if not isinstance(rows, Mapping) or set(rows) != {c.get("cell_id") for c in cells if isinstance(c, Mapping)}:
         return [*errors, "kept_units_binding.cells: must name every report cell"]
     for cell in cells:
-        if not isinstance(cell, Mapping):
-            continue
         where = f"kept_units_binding.cells.{cell.get('cell_id')}"
         row = rows[cell["cell_id"]]
         errors.extend(_d117_closed_keys(row, _KEPT_BINDING_CELL_KEYS, set(), where))
@@ -1809,8 +1807,6 @@ def _validate_kept_units_binding(binding: object, cells: list) -> list[str]:
                 or type(row.get("n_kept")) is not int or row["n_kept"] != len(kept)):
             errors.append(f"{where}: counts differ from units")
         for member in members:
-            if not isinstance(member, Mapping):
-                continue
             uid = member.get("bundle_id") if expected_stratum == "repeat" else member.get("block_id")
             if uid in removed and (member.get("excluded") is not True
                     or any(member.get(k) is not None for k in (

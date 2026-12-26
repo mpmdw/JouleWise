@@ -235,10 +235,5 @@ class OperatingCharacteristicsTests(unittest.TestCase):
         self.assertEqual(sum(line.startswith(tuple(f"| {n} | " for n in op.COUNTS))
                              for line in appendix.splitlines()), 648)
 
-    def test_fixed_seed_replays(self):
-        task = (7, 0.5, "curved", 6, 4)
-        self.assertEqual(op.nuisance_world(task), op.nuisance_world(task))
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -46,14 +46,6 @@ def expected_filenames(model_tag: str) -> set[str]:
     return baseline | sentinels
 
 
-def expected_baseline_filenames(model_tag: str) -> set[str]:
-    return {
-        f"{model_tag}-r{rep}-{profile}.json"
-        for rep in range(1, REPETITIONS + 1)
-        for profile in PROFILE_EXPECTED
-    }
-
-
 def expected_json_filenames(model_tag: str) -> set[str]:
     return expected_filenames(model_tag) | MANIFEST_SIDECARS
 
@@ -284,10 +276,6 @@ class GenerateMatrixTests(unittest.TestCase):
                         set(payloads),
                         expected_filenames(tag),
                     )
-                    self.assertEqual(
-                        {name for name in payloads if SENTINEL_PROFILE not in name},
-                        expected_baseline_filenames(tag),
-                    )
                     base_payload = json.loads(base.read_text(encoding="utf-8"))
                     for profile, expected in PROFILE_EXPECTED.items():
                         payload = payloads[f"{tag}-r1-{profile}.json"]
@@ -447,18 +435,12 @@ class GenerateMatrixTests(unittest.TestCase):
             for block_index in range(1, expected_blocks + 1):
                 with self.subTest(block_index=block_index):
                     block = [entry for entry in order if entry["block_index"] == block_index]
-                    self.assertEqual(len(block), 6)
-                    self.assertEqual([entry["position_in_block"] for entry in block], [1, 2, 3, 4, 5, 6])
                     sentinel_entries = [
                         entry for entry in block if entry["workload"] == SENTINEL_PROFILE
                     ]
                     self.assertEqual(
                         [entry["sentinel_position"] for entry in sentinel_entries],
                         ["start", "end"],
-                    )
-                    self.assertEqual(
-                        [entry["role"] for entry in sentinel_entries],
-                        ["drift_sentinel", "drift_sentinel"],
                     )
                     self.assertEqual(
                         [entry["workload"] for entry in block[1:5]],

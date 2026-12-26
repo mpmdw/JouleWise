@@ -33,6 +33,11 @@ LIVE_PINS = (
     ("harness_sha256", "scripts/cap_replay_harness.py"),
     ("roster_sha256", "docs/process_traces/2026-09-29-interactive-ff50b201/130-cap-roster.md"),
 )
+# Revision 5 specifies this order. Revision 6 retains both launch templates.
+LAUNCH_TEMPLATES = (
+    "configs/launchd/com.joulewise.night.plist.template",
+    "configs/launchd/com.joulewise.night-probe.plist.template",
+)
 
 
 def _git(*argv: str) -> subprocess.CompletedProcess:
@@ -80,6 +85,9 @@ class RevisionSixSealTests(unittest.TestCase):
         for key, relative in LIVE_PINS:
             with self.subTest(pin=key):
                 self.assertEqual(pins[key], hashlib.sha256((ROOT / relative).read_bytes()).hexdigest())
+        self.assertEqual(pins["launch_template_sha256"], [
+            hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() for relative in LAUNCH_TEMPLATES
+        ])
         predecessor = block["predecessor"]
         p8_raw = (ROOT / predecessor["path"]).read_bytes()
         p8 = json.loads(p8_raw)

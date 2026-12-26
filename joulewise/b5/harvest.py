@@ -528,10 +528,9 @@ CODES: dict[str, CodeSpec] = {
         ("records.auxiliary_match_raised", ("RECORDS", "REPRESENTATION")),
     )},
     # Gate-prune round 2 (PLAN2 sections 2.2 G and 3.1).  Written by other
-    # lanes' code and folded here (P2-RC member.timeout, P2-CTL
-    # calibration.refit_cache_miss, P2-DRV census, monitor and in-window
-    # yield codes, P2-CHAIN roster.horizon_truncated and member.retried):
-    "member.timeout": _spec("MEMBER_VALIDITY", "NUMBER"),
+    # lanes' code and folded here (P2-CTL calibration.refit_cache_miss,
+    # P2-DRV census, monitor and in-window yield codes, P2-CHAIN
+    # roster.horizon_truncated and member.retried):
     "census.unmeasured": _spec("DIAGNOSTIC", "PHYSICS"),
     "monitor.crash_loop": _spec("DIAGNOSTIC", "PHYSICS"),
     "calibration.refit_cache_miss": _spec("CALIBRATION", "REPRESENTATION"),
@@ -3053,8 +3052,6 @@ def _state_holes(times: Sequence[int], span: Sequence[int], gap_ns: int) -> list
     after = [stamp for stamp in times if stamp >= span[1]]
     sequence = ([before[-1]] if before else []) + [stamp for stamp in times if span[0] < stamp < span[1]] \
         + ([after[0]] if after else [])
-    if not sequence:
-        return [[None, None]]
     holes: list[list[int | None]] = []
     if not before and sequence[0] - span[0] > gap_ns:
         holes.append([None, sequence[0]])
@@ -4080,8 +4077,6 @@ class _Harvest:
         # Which arm-collector checks this harvest re-derived (PLAN2 row 12):
         # collector -> {check: ran}.  Filled by pack_identity and code_identity.
         self.identity_checks: dict[str, dict[str, bool]] = {}
-        # Arm collectors whose run ended with status ok, by stage.
-        self.collector_ok: set[tuple[str, str]] = set()
         # Each collector run record: its stage, ok collectors and start wall
         # time, so an ok row binds only to calls it could have come from.
         self.collector_ok_runs: list[dict[str, Any]] = []
@@ -4527,7 +4522,6 @@ class _Harvest:
             ledger, candidate_path, require_committed_pin=False, verify_custody=False, mode="issuing",
             repo_root=inputs.measurement_root, baseline_sequence=cutoff.get("sequence"),
             baseline_digest=cutoff.get("head_digest"))
-        self.snapshot = snapshot
         committed = load_calibration_ledger_snapshot(
             ledger, committed_pin, require_committed_pin=False, verify_custody=False, mode="issuing",
             repo_root=inputs.measurement_root, baseline_sequence=cutoff.get("sequence"),
@@ -4629,7 +4623,6 @@ class _Harvest:
             self.emit("calibration.binding_failed", level="window", collector="calibration",
                       observed={"error_type": type(exc).__name__})
             return
-        self.binding = binding
         self.outputs["derived/bracket-binding.json"] = write_once(
             self.derived / "bracket-binding.json", canonical_json_bytes(binding) + b"\n")
         policy_relative = (self.roster.get("campaign_policy") or {}).get("path")
@@ -4933,7 +4926,6 @@ class _Harvest:
             self.emit("neg8.screen_failed", level="window", collector="whole_window",
                       observed={"reasons": ["verdict_unreadable"], "decision": None, "conditions": []})
             return
-        authentic = False
         try:
             authentic = bool(len(matches) == 1 and matches[0] == raw
                              and validate_whole_window_verdict_row(row, runs, set(row.get("bundle_ids", []))).authentic)
@@ -5494,7 +5486,6 @@ class _Harvest:
                 bound = bracket.get("drift_bound_artifact")
             if bound is None:
                 problems.append("collected_bound_unavailable")
-        evaluated_at = None
         scope = row.get("evaluation_scope")
         for source, text in (("evaluation_scope.completed_at", scope.get("completed_at")
                                if isinstance(scope, Mapping) else None), ("timestamp", row.get("timestamp"))):
@@ -5857,7 +5848,6 @@ class _Harvest:
         transcript = (child.stdout or "") + (child.stderr or "")
         self._desk_transcript = transcript
         write_once(self.withheld / "transcripts" / "desk-verdict.txt", transcript.encode("utf-8", "replace"))
-        self.desk_run = record
         write_json_once(self.withheld / "desk-verdict-run.json", record)
         if record["timed_out"] or record["error"] is not None or record["survivors_after_exit"]:
             self.emit("whole_window.producer_failed", level="window", collector="desk",
@@ -7430,7 +7420,6 @@ class _Harvest:
         stage = record.get("stage") if isinstance(record.get("stage"), str) else "unknown"
         rows = record.get("collectors") if isinstance(record.get("collectors"), list) else []
         ok = {str(row.get("collector")) for row in rows if isinstance(row, Mapping) and row.get("status") == "ok"}
-        self.collector_ok |= {(stage, name) for name in ok}
         if not hasattr(self, "collector_ok_runs"):
             self.collector_ok_runs = []
         self.collector_ok_runs.append({"stage": stage, "ok": frozenset(ok),
@@ -7751,7 +7740,6 @@ class _Harvest:
         """
         calibration = {name for name in (self.inputs.pre_attempt_id, self.inputs.post_attempt_id) if name}
         assessed = {result["bundle_path"]: result for result in self.members.values()}
-        chain = None
         try:
             chain = read_json(self.inputs.night_dir / "chain.started")
         except (OSError, ValueError):

@@ -43,7 +43,8 @@ class LedgerTests(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.path = self.dir / "ledger" / "timing.jsonl"
         self.fallback = self.dir / "fallback.jsonl"
-        patcher = mock.patch.object(ledger, "FALLBACK_LEDGER", self.fallback)
+        # write_record bound the real fallback path as a default when it was defined.
+        patcher = mock.patch.object(ledger.write_record, "__defaults__", (None, self.fallback))
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -117,10 +118,6 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(written, str(self.fallback))
         self.assertFalse(missing.parent.exists())
         self.assertIsNone(ledger.write_record({"run_id": "r"}, missing, fallback=self.dir / "x" / "y" / "z.jsonl"))
-
-    def test_ledger_directory_created_only_on_a_mounted_volume(self):
-        written = ledger.write_record({"run_id": "r", "event": "start"}, self.path)
-        self.assertEqual(written, str(self.path))
 
     def test_phase_hook_records_and_propagates(self):
         with mock.patch.dict(os.environ, {ledger.ENV_RUN_ID: "parent1"}):

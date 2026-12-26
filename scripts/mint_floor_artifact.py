@@ -31,8 +31,6 @@ from joulewise.authentication_io import (  # noqa: E402
     sha256_authentication_input,
 )
 from joulewise.detection_floor import (  # noqa: E402
-    ATTRIBUTION_FLOOR_SOURCE,
-    ATTRIBUTION_LIMIT_CLASS,
     CONDITION_FAMILY_DOMAIN,
     absolute_false_effect_floor,
     abba_delta,
@@ -856,15 +854,6 @@ def _authenticated_evaluation_basis(
             f"campaign log must contain exactly one evaluation basis {expected_sha256}"
         )
     return matching_bases[0]
-
-
-def _evaluation_basis_members(
-    rows: Sequence[Mapping[str, Any]], expected_sha256: str
-) -> frozenset[str]:
-    basis = _authenticated_evaluation_basis(rows, expected_sha256)
-    return frozenset(
-        item["bundle_id"] for item in basis["member_occurrences"]
-    )
 
 
 def _order_manifest_ids(order_manifest: Mapping[str, Any]) -> list[str]:

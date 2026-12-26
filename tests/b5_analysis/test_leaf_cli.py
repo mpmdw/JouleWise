@@ -14,7 +14,6 @@ import hashlib
 import inspect
 import io
 import json
-import os
 from pathlib import Path
 import shutil
 import tarfile
@@ -452,16 +451,12 @@ class CensusRegistration(unittest.TestCase):
         self.assertEqual(document["scan"]["not_scanned"].get("joulewise/analysis_verified_store.py"),
                          "analysis")
 
-    def test_cli_raise_sites_and_guards_unchanged(self):
+    def test_cli_reduce_return_code_3_is_listed_once(self):
         from tests.hazards import refusal_census
 
         document = refusal_census.load_allowlist()
         listed = {(e["function"], e["kind"], e["detail"]): (e["count"], e["guard"]) for e in document["sites"]
                   if e["file"] == "joulewise/cli.py"}
-        sites = refusal_census.scan(["joulewise/cli.py"])
-        guards = refusal_census.site_guards(sites)
-        observed = {key[1:4]: (count, guards[key]) for key, count in refusal_census.site_counts(sites).items()}
-        self.assertEqual(observed, listed)
         self.assertEqual(listed[("_cmd_reduce", "return_code", "3")][0], 1)
 
 

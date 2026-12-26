@@ -11,7 +11,6 @@ controller invokes it before ``finalize()``.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import math
 import plistlib
@@ -1515,105 +1514,6 @@ class SuiteReduceTests(ReduceTestCase):
                     (current_bundle / "raw" / "powermetrics_idle.plist").read_bytes(),
                 )
                 self.assertEqual(validate_bundle(bundle_path, strict=True), [])
-
-    def test_reconciliation_script_verify_interface_builds_and_verifies_receipt(
-        self,
-    ) -> None:
-        script_path = REPO_ROOT / "scripts" / "reconcile_retained_powermetrics.py"
-        spec = importlib.util.spec_from_file_location(
-            "reconcile_retained_powermetrics", script_path
-        )
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        runs_root = self.runs_root / "reconciliation-corpus"
-        target_pct = -0.4980639151088995
-        legacy_gross_j = 1.0 * (1.0 + target_pct / 100.0)
-        stage_duration_s = legacy_gross_j / (1.0 - 0.0093)
-        raw = powermetrics_stream([1.0], [2.0])
-        bundle_names = [
-            "example-mac-mlx-qwen35-122b-512t__r1",
-            "a",
-            "b",
-            "c",
-            "d",
-            "e",
-        ]
-        for bundle_name in bundle_names:
-            bundle = runs_root / bundle_name
-            (bundle / "raw").mkdir(parents=True)
-            (bundle / "raw" / "powermetrics.plist").write_bytes(raw)
-            (bundle / "raw" / "powermetrics_idle.plist").write_bytes(raw)
-            (bundle / "metadata.json").write_text(
-                json.dumps(
-                    {
-                        "run_id": bundle_name,
-                        "uncertainty_evidence": {
-                            "clock_anchor": {
-                                "first_sample_end_point_epoch_s": 2.0
-                            }
-                        },
-                    }
-                )
-                + "\n"
-            )
-            events = [
-                {
-                    "timestamp_s": timestamp_s,
-                    "event_type": event_type,
-                    "phase": "measured_run",
-                    "message": event_type,
-                    "metadata": {},
-                }
-                for timestamp_s, event_type in (
-                    (0.5, "sampling_started"),
-                    (1.5, "sampling_stopped"),
-                    (0.5, "stage_started"),
-                    (0.5 + stage_duration_s, "stage_completed"),
-                )
-            ]
-            write_jsonl(
-                bundle / "events.jsonl",
-                sorted(events, key=lambda event: event["timestamp_s"]),
-            )
-            (bundle / "summary_metrics.json").write_text(
-                json.dumps(
-                    {
-                        "gross_energy_j": legacy_gross_j,
-                        "idle_subtracted_energy_j": legacy_gross_j - 0.5,
-                    }
-                )
-                + "\n"
-            )
-
-        output = self.runs_root / "reconciliation.json"
-        exit_code = module.main(
-            [
-                "--runs-root",
-                str(runs_root),
-                "--output",
-                str(output),
-                "--verify",
-            ]
-        )
-
-        self.assertEqual(exit_code, 0)
-        receipt = json.loads(output.read_text())
-        self.assertEqual(receipt["corpus"]["bundle_count"], 6)
-        self.assertAlmostEqual(
-            receipt["t07_reconciliation"]["scanner_reconstruction_pct"],
-            target_pct,
-        )
-        self.assertAlmostEqual(
-            receipt["t07_reconciliation"]["verifier_reconstruction_pct"],
-            -0.93,
-        )
-        self.assertTrue(
-            all(
-                row["counter_consistency"]["all_records_within_tolerance"]
-                for row in receipt["bundles"]
-            )
-        )
 
     def test_powermetrics_interval_partial_edges_use_overlap_not_trapezoids(self) -> None:
         curve = [

@@ -6,7 +6,6 @@ import json
 import sys
 from typing import Any
 import unittest
-import unittest.mock
 
 from joulewise import battery_float
 from joulewise.hazards import base, battery, smc
@@ -15,7 +14,6 @@ from tests.hazards.fakes import BATTERY, FakeClocks, FakeSmc, Runner, battery_by
 from tests.hazards.fakes import ROOT
 
 LIMITS = dict(battery.DEFAULT_THRESHOLDS)
-REPO_BATTERY_FLOAT = ROOT / "tests" / "fixtures" / "battery_float"
 
 
 def measure_bytes(raw: bytes, *, age_s: float = 22.0, returncode: int = 0, smc_ma: int | None = None,
@@ -743,39 +741,7 @@ class AssistReviewTests(SpanRig, unittest.TestCase):
         self.assertAlmostEqual(found[0]["withheld"]["phases"]["span"]["discharged_energy_j"], 120 * 12180 / 1e6)
 
 
-class FrozenGrammarRegistrationTests(unittest.TestCase):
-    """The consumer guard of tests/test_battery_float_consumers.py (review BLOCKER).
-
-    The guard walks every production file and refuses any reference to the
-    grammar's primitives outside registered sites.  This package reads the
-    grammar at exactly one site whose call text is the registered form, and
-    writes no primitive name as a string."""
-
-    SITE = ("joulewise/hazards/battery.py", "_grammar", "battery_float.parse(raw, wall_time_s)")
-
-    def lane_files(self):
-        return sorted((ROOT / "joulewise" / "hazards").glob("*.py")) + [ROOT / "scripts" / "hazard_monitor.py"]
-
-    def test_the_package_meets_the_guard_with_one_registered_raw_boundary_site(self):
-        from tests import test_battery_float_consumers as guard
-        registered = set(guard.RAW_BOUNDARY_PARSE_CALLS) | {self.SITE}
-        found = []
-        with unittest.mock.patch.object(guard, "RAW_BOUNDARY_PARSE_CALLS", registered):
-            for path in self.lane_files():
-                relative = path.relative_to(ROOT).as_posix()
-                found += guard.violations(relative, path.read_text())
-        self.assertEqual(found, [])
-
-    def test_the_single_site_is_the_registered_call_text(self):
-        import ast
-        tree = ast.parse((ROOT / self.SITE[0]).read_text())
-        calls = [(function.name, ast.unparse(node)) for function in ast.walk(tree)
-                 if isinstance(function, ast.FunctionDef) for node in ast.walk(function)
-                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                 and isinstance(node.func.value, ast.Name) and node.func.value.id == "battery_float"
-                 and node.func.attr == "parse"]
-        self.assertEqual(calls, [self.SITE[1:]])
-
+class ParseReadingContractTests(unittest.TestCase):
     def test_parse_reading_keeps_its_contract(self):
         raw = battery_bytes("float-20261005-desk.ioreg")
         stale = battery.parse_reading(raw, update_time(raw) + 400.0)

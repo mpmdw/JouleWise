@@ -23,7 +23,6 @@ from joulewise.benchmark_import import (
     PROMPT_TEMPLATE,
     PROMPT_TEMPLATE_SHA256,
     PINNED_QWEN3_TOKENIZER_ID,
-    SCORER_ID,
     build_gsm8k_scored_annotations,
     build_gsm8k_scored_manifest,
     canonical_subset_json_sha256,
@@ -31,7 +30,6 @@ from joulewise.benchmark_import import (
     gold_answer,
     load_gsm8k_test,
     parse_response_answer,
-    render_prompts,
     score_gsm8k_outcome_table,
     select_items,
     selected_item_ids_sha256,
@@ -545,21 +543,8 @@ class BenchmarkImportTests(unittest.TestCase):
             ):
                 build_gsm8k_scored_annotations(manifest, forged)
 
-    def test_public_scoring_surface_refuses_a_foreign_item(self) -> None:
+    def test_public_surface_has_no_single_response_scorer(self) -> None:
         self.assertFalse(hasattr(benchmark_import, "score_gsm8k_response"))
-        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-        sidecar = json.loads(ANNOTATIONS_PATH.read_text(encoding="utf-8"))
-        rows = [
-            {
-                "item_id": annotation["item_id"],
-                "response_text": f"#### {annotation['expected_answer']}",
-                "status": "succeeded",
-            }
-            for annotation in sidecar["annotations"]
-        ]
-        rows[0]["item_id"] = "gsm8k_test_foreign"
-        with self.assertRaisesRegex(ValueError, "gsm8k_pinned_set_foreign"):
-            score_gsm8k_outcome_table(rows, manifest, sidecar)
 
     def test_manifest_builder_refuses_drifted_reviewed_panel_copy(self) -> None:
         with _loaded_synthetic_records() as records:
@@ -591,11 +576,6 @@ class BenchmarkImportTests(unittest.TestCase):
         if importlib.util.find_spec("transformers") is None:
             self.skipTest("transformers is absent")
 
-        imported_before = {
-            name
-            for name in sys.modules
-            if name == "transformers" or name.startswith("transformers.")
-        }
         code = """
 import json
 from pathlib import Path
@@ -635,12 +615,6 @@ print(json.dumps({
                 "tokenizer_hash_len": 64,
             },
         )
-        imported_after = {
-            name
-            for name in sys.modules
-            if name == "transformers" or name.startswith("transformers.")
-        }
-        self.assertEqual(imported_after, imported_before)
 
     def test_local_qwen3_mirrors_match_every_committed_prompt_token_id(self) -> None:
         if not all(path.is_dir() for path in MIRROR_DIRS):

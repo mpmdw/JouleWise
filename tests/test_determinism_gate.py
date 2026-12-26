@@ -194,8 +194,6 @@ class DeterminismGateTests(unittest.TestCase):
             json.dumps(summary, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        if target is None:
-            raise AssertionError(f"missing item_end for {item_id}")
         return target
 
     def rewrite_event_hash_only(
@@ -307,8 +305,6 @@ class DeterminismGateTests(unittest.TestCase):
             json.dumps(summary, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        if target is None:
-            raise AssertionError(f"missing item_end for {item_id}")
         return target
 
     def rewrite_raw_config_value(self, bundle: Path, key: str, value: Any) -> None:

@@ -90,7 +90,7 @@ and [previous prune §4–5](../run_reports/2026-11-06-repo-prune.md).
 | `scripts/build_site.py`, `pack_capsule.py`, `release_check.py`, `build_capstone.py`, `claims_lint.py`; `docs/site/**`, `docs/report_src/**`, `site_capsule/**` and RPT-only tests | Archive/delete as one unit if public site/report pipeline is no longer a deliverable | **DEFER** deliverable decision; `docs/paper/artifact-guide.md` still tells readers to run build_capstone |
 | `joulewise/scored_{packer,reduce,registration}.py` and their tests | Retire dead lane as one unit | **DEFER** until lead closes A291–A296; this task cannot change kernel/state |
 | `scripts/mint_floor_artifact.py`, `joulewise/analysis_manifest.py`, `joulewise/load_transition_alignment.py` | **KEEP** | Generalized mint loads v1 as core; issued manifest reader still needed; load-transition task remains live. “Old” does not imply removable |
-| `configs/pins/registry.json`, `configs/gates/hazard_refusals.json`, number-coverage tables and test timing map | Update in each coupled prune PR, not standalone deletion | Regenerate registry only after reviewed retirement; never repin a protected number from changed bytes. Timing hints for deleted tests can be dropped |
+| `configs/gates/hazard_refusals.json`, number-coverage tables and test timing map | Update in each coupled prune PR, not standalone deletion | Never repin a protected number from changed bytes. Timing hints for deleted tests can be dropped |
 
 Keep independent recompute, its comparator, equivalence comparator and independent
 twins separate. Their independence is intentional. No raw evidence, issued

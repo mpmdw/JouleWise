@@ -1,7 +1,4 @@
 """E3 launch provenance comes from the consumer bracket, using real receipts."""
-import copy
-from dataclasses import replace
-import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -38,9 +35,6 @@ class LaunchLineageContextTests(unittest.TestCase):
                 set(case.row["bundle_ids"]), consumption_session=case.session())
         self.assertFalse(result.admitted)
         self.assertTrue(any(reason.startswith(("launch_", "readiness_")) for reason in result.reasons), result.reasons)
-        with tempfile.TemporaryDirectory(prefix="s3-launch-evidence-") as temporary:
-            (Path(temporary) / "gamma-launch-refusal.json").write_text(json.dumps({"admitted": result.admitted,
-                "reasons": list(result.reasons), "counterfactual": "one tagged member carries another completed launch"}, indent=2) + "\n")
 
     def test_governed_launch_recomputed_without_stored_lineage(self):
         helper = support.LaunchLineageWholeWindowTests()

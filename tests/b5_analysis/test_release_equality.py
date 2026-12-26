@@ -81,10 +81,6 @@ class ReleaseComparisonPrimitiveTests(unittest.TestCase):
                 self.assertIsNotNone(d.release_difference(before,after))
                 self.assertIsNotNone(d.release_difference(after,before))
 
-from contextlib import redirect_stdout, redirect_stderr
-import io
-import json
-from pathlib import Path
 from tests.b5_analysis import test_dry_run as fixture
 DriverDouble=fixture.DriverDouble
 

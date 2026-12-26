@@ -25,7 +25,6 @@ from joulewise.floor_extraction import (  # noqa: E402
     validate_condition_family_definition,
 )
 from _shared import (  # noqa: E402
-    MODEL,
     MODEL_TAG,
     ORDER_SCHEMA,
     PLAN_SCHEMA,

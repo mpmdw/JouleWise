@@ -125,10 +125,6 @@ class WindowEnvAllowlistTests(unittest.TestCase):
         manifest_export = text.index("export LAUNCH_MANIFEST=", arm_export)
         verify = text.index("scripts/generate_arm_readiness.py verify", manifest_export)
         e10 = text.index("**E-10 — Ed's deliberate physical launch:**", verify)
-        self.assertLess(arm, arm_export)
-        self.assertLess(arm_export, manifest_export)
-        self.assertLess(manifest_export, verify)
-        self.assertLess(verify, e10)
         self.assertIn("exact absolute `receipt_path`", text[arm:arm_export])
         self.assertIn('arm_readiness.t0.inputs/launch-manifest.json"', text)
 

@@ -684,10 +684,6 @@ class HorizonMidChainTests(ChainFixture):
         self.assertEqual(("alpha-science-abba-01-05", 94), (flags[0]["observed"]["first_stage_skipped"],
                                                             flags[0]["observed"]["members_not_launched"]))
 
-    def test_the_command_line_horizon_is_24_hours(self):
-        self.assertEqual(86400, b5_chain.CALIBRATION_HORIZON_S)
-        self.assertGreaterEqual(b5_chain.HORIZON_MEMBER_ALLOWANCE_S, 619)  # block 4's larger member allowance
-
 
 class FlagHelperTests(unittest.TestCase):
     def run_helper(self, runs_root, code="roster.horizon_truncated", level="window", run_id="",
@@ -733,10 +729,6 @@ class FlagHelperTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertTrue(stderr.startswith(flags_core.UNWRITTEN_MARKER))
         self.assertEqual("roster.horizon_truncated", json.loads(stderr[len(flags_core.UNWRITTEN_MARKER):])["code"])
-
-    def test_the_chain_codes_are_classified_in_the_core_table(self):
-        for code in ("roster.horizon_truncated", "member.retried"):
-            self.assertEqual(("ROSTER", "REPRESENTATION"), flags_core.CORE_FLAG_CODES[code])
 
     def test_a_write_blocked_past_its_deadline_prints_the_flag_behind_the_marker(self):
         """Review F4: a writer blocked on the flag-file lock was killed by its wall budget before core.emit

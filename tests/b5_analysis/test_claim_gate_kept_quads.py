@@ -108,12 +108,6 @@ class KeptQuadTests(unittest.TestCase):
         self.assertEqual(len(loo['decode']),9);self.assertEqual(len(loo['prefill']),9)
         self.assertNotIn('prefill-'+bid,[row['omitted_block_id'] for row in loo['prefill']])
 
-    def test_j8_reading_ii_alternative_is_not_built(self):
-        inputs=fx.arithmetic_inputs(EXAMPLE,second_removed=(7,))
-        with fx.arithmetic_seams(inputs):p,a,v,loo=fx.prepared_pair(inputs)
-        alternative=[bid for i,bid in enumerate(inputs.manifest['contrasts'][0]['block_ids'],1) if i not in (4,7)]
-        self.assertNotEqual([row['omitted_block_id'] for row in loo['decode']],alternative)
-
     def check_member_code(self,code):
         inputs=fx.arithmetic_inputs(EXAMPLE)
         member=next(row for row in inputs.effective.values() if row.entry['block_number']==1)
@@ -322,7 +316,6 @@ class J8HandHolmS5FixTests(unittest.TestCase):
             prepared, adjusted, evaluated, loo = fx.prepared_pair(loaded)
         kept = {'decode': {k: v for k, v in enumerate(decode, 1) if k != 4},
                 'prefill': {k: v for k, v in enumerate(prefill, 1) if k != 7}}
-        self.assertGreater(statistics.variance(list(kept['prefill'].values())), 0)
         row_maps = {cid: {loaded.manifest['contrasts'][index]['block_ids'].index(row['omitted_block_id']) + 1: row
                          for row in loo[cid]}
                     for index, cid in enumerate(('decode', 'prefill'))}
@@ -338,6 +331,3 @@ class J8HandHolmS5FixTests(unittest.TestCase):
                         self.assertAlmostEqual(row['adjusted_p'], expected[cid], places=6)  # 5e-7 in p exceeds 1e6*u and is far below 1% of the 0.05 decision level.
                         self.assertAlmostEqual(row['raw_p'], raw[cid], places=6)  # 5e-7 in p exceeds 1e6*u and is far below 1% of the 0.05 decision level.
                         self.assertEqual(row['n_blocks'], len(kept[cid]) - 1)
-        # Each asymmetric row's peer stays at its whole kept n.
-        self.assertEqual(len(kept['prefill']), 9)
-        self.assertEqual(len(kept['decode']), 9)

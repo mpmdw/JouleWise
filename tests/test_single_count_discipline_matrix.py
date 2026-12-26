@@ -27,7 +27,7 @@ from joulewise.analysis_engine.artifact import (
 )
 from joulewise.analysis_engine.inputs import (
     AnalysisInputError, FloorRequest, FloorResolution,
-    authenticate_floor_artifact_bytes, resolve_floor,
+    authenticate_floor_artifact_bytes, load_floor_artifact, resolve_floor,
 )
 from joulewise.floor_extraction import validate_d117_mint_consumption_report
 from scripts import mint_floor_artifact as mint
@@ -239,19 +239,26 @@ class DisciplineMatrixTests(unittest.TestCase):
                 self.assertEqual(validate_claim_verdicts(claim_artifact(rule_id)), [])
 
     def test_floor_shape_matrix_bytes_and_preprojection_chains(self):
+        source = Path(self.enterContext(tempfile.TemporaryDirectory())) / "floor.json"
         for rule_id in VERSIONS:
             baseline = versioned(self.floor, rule_id)
+            valid_bytes = json.dumps(baseline).encode()
+            source.write_bytes(valid_bytes)
+            self.assertEqual(load_floor_artifact(source).raw_bytes, valid_bytes)
             for carrier, path in FLOOR_PATHS.items():
                 for shape, bad in shapes(rule_id).items():
                     value = corrupt(baseline, path, bad)
-                    for admission in ("bytes", "resolver_chain", "aggregation_chain"):
-                        with self.subTest(version=rule_id, carrier=carrier, shape=shape, admission=admission):
+                    raw = json.dumps(value).encode()
+                    with self.subTest(version=rule_id, carrier=carrier, shape=shape, admission="bytes"):
+                        with self.assertRaisesRegex(AnalysisInputError, "single.count.*discipline"):
+                            authenticate_floor_artifact_bytes(raw)
+                    # The analysis loader must reject even a locally valid component
+                    # from another version before resolution can select it.
+                    if shape == "mixed_versions":
+                        with self.subTest(version=rule_id, carrier=carrier, admission="loader"):
+                            source.write_bytes(raw)
                             with self.assertRaisesRegex(AnalysisInputError, "single.count.*discipline"):
-                                authenticate_floor_artifact_bytes(json.dumps(value).encode())
-                                if admission != "bytes":
-                                    result = resolve_floor(value, "0" * 64, request_for(value, exact=carrier != "group"))
-                                    if admission == "aggregation_chain":
-                                        _combined_floor([result])
+                                load_floor_artifact(source)
                     if carrier in ("cell", "group") and shape != "mixed_versions":
                         with self.subTest(carrier=carrier, shape=shape, admission="pure_resolver", version=rule_id):
                             result = resolve_floor(value, "0" * 64, request_for(value, exact=carrier == "cell"))

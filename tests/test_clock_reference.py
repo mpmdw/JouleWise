@@ -275,14 +275,6 @@ class ClockReferenceTests(unittest.TestCase):
             [time.CLOCK_MONOTONIC_RAW, time.CLOCK_REALTIME, time.CLOCK_MONOTONIC_RAW],
         )
 
-    def test_anchor_requests_monotonic_raw_never_uptime_raw(self) -> None:
-        clock = SequenceClock([10, 20, 30])
-        clock_reference.sample_anchor(clock)
-        self.assertEqual(clock.clock_ids[0], time.CLOCK_MONOTONIC_RAW)
-        self.assertEqual(clock.clock_ids[2], time.CLOCK_MONOTONIC_RAW)
-        if hasattr(time, "CLOCK_UPTIME_RAW"):
-            self.assertNotIn(time.CLOCK_UPTIME_RAW, clock.clock_ids)
-
     def test_builder_uses_monotonic_raw_for_every_batch_and_leg_timestamp(self) -> None:
         clock = builder_clock()
         clock_reference.build_clock_reference(

@@ -192,7 +192,6 @@ function argumentsFor(name, args) {
   const sandbox = args.sandbox ?? config.sandbox_mode ?? "read-only";
   const approvalPolicy = args["approval-policy"] ?? config.approval_policy ?? "on-request";
   check(model === MODEL, `model must be ${MODEL}`);
-  check(EFFORTS.has(effort), "reasoning effort must be high or xhigh");
   check(["read-only", "workspace-write"].includes(sandbox), "sandbox must be read-only or workspace-write; danger-full-access is forbidden");
   check(["on-request", "untrusted"].includes(approvalPolicy), "approval policy must retain approvals (on-request or untrusted)");
   // Disabled stdio entries still need a command to parse when an untrusted
@@ -456,7 +455,6 @@ async function invoke(message, ctx) {
     checkSelection(state);
     if (ctx.policyError) throw new Error(ctx.policyError);
     if (ctx.cancelled) throw new Error("MCP caller cancelled before turn start");
-    activeThreads.set(ctx.threadId, ctx);
     const token = message.params._meta?.progressToken;
     let progress = 0;
     const heartbeat = () => mcp({ method: "notifications/progress", params: {

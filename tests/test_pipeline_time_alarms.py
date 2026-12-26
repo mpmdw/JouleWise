@@ -441,7 +441,6 @@ class ReviewFixTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "ledger").mkdir()
             order = []
-            real_save = alarms.save_state
 
             class OrderRunner(Recorder):
                 def __call__(self, argv, timeout=60, input_text=None):
@@ -459,7 +458,6 @@ class ReviewFixTests(unittest.TestCase):
                 again = self.poll(tmp, at("2026-11-13 19:42"), ARM_PENDING)
             self.assertFalse(any(c[:2] == ["gh", "issue"] for c in runner.calls + again.calls))
             self.assertTrue((Path(tmp) / "ledger" / "alarms.jsonl").exists())
-        self.assertIs(alarms.save_state, real_save)
 
     def test_f3_blind_run_state_never_resolves_its_alarms(self):
         with tempfile.TemporaryDirectory() as tmp:

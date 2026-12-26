@@ -135,8 +135,6 @@ def _title_from_h1(source: str, renderer: Any) -> str:
         if token.type != "heading_open" or token.tag != "h1":
             continue
         inline = tokens[index + 1]
-        if inline.type != "inline":
-            continue
         extractor = _RenderedText()
         extractor.feed(renderer.renderInline(inline.content))
         title = "".join(extractor.parts).strip()

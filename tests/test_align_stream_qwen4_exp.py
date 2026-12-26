@@ -10,7 +10,6 @@ import struct
 import subprocess
 import tempfile
 import unittest
-from collections import defaultdict
 from contextlib import redirect_stderr, redirect_stdout
 from functools import partial
 from pathlib import Path

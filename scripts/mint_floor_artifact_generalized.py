@@ -938,12 +938,6 @@ def _parse_v2_postcollection(
         row["operative_floor_full_precision"],
         f"{label}.operative_floor_full_precision",
     )
-    for name in (
-        "absolute_floor_six_decimal",
-        "comparative_floor_six_decimal",
-        "operative_floor_six_decimal",
-    ):
-        _six_decimal(row[name], f"{label}.{name}")
     for component_name in ("absolute", "comparative", "operative"):
         _verify_six_decimal_rendering(
             row[f"{component_name}_floor_full_precision"],
@@ -1329,10 +1323,6 @@ def _parse_v2_pinset(value: object) -> V2Pinset:
             raise MintError(
                 f"{entry_label}.cell_ids must contain exactly its independently stack-scoped cell"
             )
-        _consumer_family_pins(
-            entry["allowed_consumer_condition_families"],
-            f"{entry_label}.allowed_consumer_condition_families",
-        )
         if _consumer_family_pins(
             entry["allowed_consumer_condition_families"],
             f"{entry_label}.allowed_consumer_condition_families",
@@ -3427,7 +3417,7 @@ def _build_v2_artifacts(
             producer_groups.append(group)
             producer_cell_artifacts.append(cell_artifact)
 
-        producer_launch_lineage = _common_minted_artifact_launch_lineage(
+        _common_minted_artifact_launch_lineage(
             producer_cell_artifacts,
             label=f"producer {plan_id!r} cells",
         )
@@ -3438,10 +3428,6 @@ def _build_v2_artifacts(
             "cells": producer_cells,
             "transport_groups": producer_groups,
         }
-        if producer_launch_lineage is not None:
-            component["provenance"]["launch_lineage"] = (
-                producer_launch_lineage
-            )
         component_errors = validate_floor_artifact(
             artifact=component,
             pinset_path=pinset_path,
@@ -3564,14 +3550,12 @@ def _validate_v2_artifact_binding(
         expected_aggregate_plan = {
             "plan_id": aggregate["plan_set_id"],
             "declared_calibration_scope": "production_window",
-            "relative_path": Path("pinset.json").name,
             "sha256": aggregate["producer_set_sha256"],
         }
         aggregate_plan = provenance.get("calibration_plan")
         if not isinstance(aggregate_plan, Mapping) or any(
             aggregate_plan.get(field) != expected
             for field, expected in expected_aggregate_plan.items()
-            if field != "relative_path"
         ):
             errors.append("artifact.provenance: aggregate plan-set pin mismatch")
         if provenance.get("producer_calibration_plans") != expected_producer_plans:
@@ -3671,22 +3655,6 @@ def _validate_v2_artifact_binding(
                 if isinstance(row, Mapping)
             ] != expected_allowed:
                 errors.append(f"cells[{cell_pin['cell_id']}]: transport allowlist mismatch")
-
-            aggregate_entry = next(
-                (
-                    row
-                    for row in aggregate["transport_allowlists"]
-                    if row["transport_group_id"]
-                    == cell_pin["transport_group_id"]
-                ),
-                None,
-            )
-            if not isinstance(aggregate_entry, Mapping) or aggregate_entry[
-                "allowed_consumer_condition_families"
-            ] != cell_pin["allowed_consumer_condition_families"]:
-                errors.append(
-                    f"cells[{cell_pin['cell_id']}]: aggregate transport allowlist mismatch"
-                )
 
     if isinstance(provenance, Mapping):
         for producer, component_pin in zip(

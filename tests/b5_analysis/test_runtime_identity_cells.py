@@ -187,7 +187,6 @@ class MintLaunchLineageReaderTests(unittest.TestCase):
         self.assertEqual(errors,[])
 
     def test_hazard_floor_lineage_keeps_closed_keys_and_reference_checks(self):
-        from joulewise import detection_floor
         for attack in ('extra','digest','relative'):
             with self.subTest(attack=attack):
                 lineage=self.hazard_lineage()
@@ -199,7 +198,6 @@ class MintLaunchLineageReaderTests(unittest.TestCase):
                 self.assertTrue(errors)
 
     def test_distinct_window_lineages_document_aggregate_rule_boundary(self):
-        from scripts import mint_floor_artifact_generalized as mint
         from joulewise.window_lineage import validate_lineage
         alpha=self.hazard_lineage();beta=self.hazard_lineage()
         beta.update(pack_id='synthetic-beta-pack',plan_id='synthetic-beta-plan',window_id='synthetic-beta-window')
@@ -210,10 +208,7 @@ class MintLaunchLineageReaderTests(unittest.TestCase):
             mint._common_minted_artifact_launch_lineage(artifacts,label='aggregate components')
 
     def test_component_transport_retains_source_family_beside_consumer_pins(self):
-        import copy
         from scripts import emit_floor_mint_pinset as emit,mint_floor_artifact_generalized as mint
-        from tests.test_mint_floor_artifact_generalized import freeze_synthetic_v2_pinset
-        from tests.test_emit_floor_mint_pinset import contracts_from_pins
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             path,_,inputs,snapshot=freeze_synthetic_v2_pinset(root)
@@ -230,7 +225,6 @@ class MintLaunchLineageReaderTests(unittest.TestCase):
                 ledger_snapshot=snapshot,relative_plan_paths=[p['plan']['relative_path'] for p in original['producer_plans']],
                 pinset_path=issued,project_commit='0'*40)
             raw=mint._artifact_payload(value);issued.write_bytes(raw)
-            import hashlib
             artifact=mint.mint_multi_cell_authenticated_artifact(pinset_path=issued,
                 pinset_sha256=hashlib.sha256(raw).hexdigest(),producer_inputs=inputs,
                 calibration_ledger_snapshot=snapshot,project_commit='0'*40,project_tree_state='clean')

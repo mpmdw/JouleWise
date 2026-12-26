@@ -132,15 +132,6 @@ class FixtureShapeTests(unittest.TestCase):
             self.assertEqual(screen["survivors"]["survivor_screen"], "references_insufficient")
             self.assertTrue(screen["survivors"]["midpoint_lost"])
 
-    def test_build_named_alpha_restores_original_synthetic_bytes(self):
-        with fx.build_named("ALPHA_STD") as built:
-            self.assertTrue(built.claim.is_dir())
-            self.assertTrue(built.entry.claim_usable)
-            record = open_attempt_record(built.entry, seal_pins=self.pins, pack_table=fx.PACK_TABLE)
-            handle = open_archive(fx.selected_window(record, seal_pins=self.pins),
-                                  seal_pins=self.pins, pack_table=fx.PACK_TABLE)
-            self.assertEqual(handle.compare_runs_root(), ())
-
     def test_all_exported_pin2_capture_pairs_use_marker(self):
         for directory in sorted((fx.FIXTURES / "pin2").iterdir()):
             if not directory.is_dir():
@@ -315,11 +306,9 @@ with contextlib.ExitStack() as stack:
 
     def test_pin4_provenance_names_producer_commit(self):
         provenance = (fx.FIXTURES / "pin4/PROVENANCE.md").read_text()
-        self.assertIn(self.pins.pins["pin4"]["head"], provenance)
         self.assertIn("git archive " + self.pins.pins["pin4"]["head"], provenance)
 
     def test_pin4_loading_ignores_tree_program_hashes_and_git(self):
-        import subprocess
         real_run = subprocess.run
         def no_git(argv, *args, **kwargs):
             self.assertNotEqual(Path(argv[0]).name, "git")

@@ -193,7 +193,6 @@ class BundlePackTests(unittest.TestCase):
         ]
         self.assertEqual(len(source_audits), 2)
 
-        self.assertEqual(manifest["schema"], package_bundle_pack.PACK_SCHEMA)
         self.assertEqual(
             manifest["bundle_tree_identity"],
             publication_privacy.tree_identity_descriptor(),

@@ -1,9 +1,6 @@
 """One reference predicate: strict validation OR custody triangle, no config leg."""
-import copy
 import ast
 from dataclasses import replace
-import hashlib
-import json
 from pathlib import Path
 import tempfile
 import unittest

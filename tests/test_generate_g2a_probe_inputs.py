@@ -34,10 +34,6 @@ class _FakeRuntimeTokenizer:
     def encode(self, text: str, add_special_tokens: bool = True) -> list[int]:
         if not add_special_tokens:
             raise AssertionError("the producer must request runtime raw mode")
-        if text == "LONG TEST PROMPT SOURCE":
-            return list(range(4096))
-        if text.startswith("This source is deliberately too short"):
-            return list(range(12))
         if text == probe.PROMPT_SENTENCE:
             return list(range(7))
         for length, closing in probe.CLOSING_SENTENCES.items():

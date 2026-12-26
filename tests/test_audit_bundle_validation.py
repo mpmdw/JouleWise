@@ -220,18 +220,6 @@ class BundleValidationBugPins(BundleAuditCase):
         with self.assertRaisesRegex(BundleReadError, "duplicate"):
             BundleReader(bundle).summed_curve()
 
-    def test_validate_bundle_rejects_duplicate_rail_at_timestamp(self) -> None:
-        bundle = self.make_complete_bundle("audit-duplicate-rail-validate")
-        (bundle / "power_trace.csv").write_text(
-            "timestamp_s,power_w,source,rail\n"
-            "0.0,7.0,mock,mock\n"
-            "0.0,7.0,mock,mock\n"
-            "1.0,7.0,mock,mock\n"
-        )
-
-        problems = validate_bundle(bundle)
-        self.assertTrue(any("duplicate rail row" in problem for problem in problems), problems)
-
     def test_single_rail_duplicate_timestamp_is_rejected(self) -> None:
         bundle = self.make_complete_bundle("audit-single-rail-duplicate")
         (bundle / "power_trace.csv").write_text(

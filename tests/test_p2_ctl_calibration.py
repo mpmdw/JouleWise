@@ -90,16 +90,15 @@ class CountingRefit:
 class StubVerify:
     """A stand-in for the 13 s refit where only the routing is under test."""
 
-    def __init__(self, result: float | None = None, error: Exception | None = None) -> None:
+    def __init__(self, error: Exception | None = None) -> None:
         self.calls = 0
-        self._result = result
         self._error = error
 
     def __call__(self, evidence: Any, *_args: Any) -> float:
         self.calls += 1
         if self._error is not None:
             raise self._error
-        return self._result if self._result is not None else float(evidence["b_fiducial_s"])
+        return float(evidence["b_fiducial_s"])
 
     def patch(self):
         return patch.object(powermetrics_fiducial, "verify_stored_evidence_physics", side_effect=self)

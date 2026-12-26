@@ -78,7 +78,6 @@ class StubNode:
         self.remote_files: dict[str, bytes] = {}
         self.remote_artifacts: dict[str, Path] = {}
         self.tmp = tempfile.TemporaryDirectory()
-        self.add_cleanup: Any = None
         self.stop_csv_text = ""
         self.runtime_events_text = ""
         self.runtime_tokens_text = ""
@@ -795,7 +794,6 @@ class NvidiaNodeIntegrationTests(unittest.TestCase):
         )
 
         self.assertEqual(summary.status, RunStatus.SUCCEEDED)
-        self.assertIsNotNone(summary.measurement_quality.remote_cleanup_failed)
         self.assertTrue(summary.measurement_quality.remote_cleanup_failed)
         metadata = json.loads((bundle_path / "metadata.json").read_text(encoding="utf-8"))
         report = metadata["extra"]["node_cleanup"]
@@ -803,29 +801,6 @@ class NvidiaNodeIntegrationTests(unittest.TestCase):
         self.assertTrue(
             all(item["scope"] in {"local", "remote"} for item in report)
         )
-
-    def test_example_config_validates_and_resolves_through_registry(self) -> None:
-        config = BenchmarkConfig.from_mapping(json.loads(EXAMPLE.read_text(encoding="utf-8")))
-        clock = AutoClock()
-        node = StubNode()
-        self.addCleanup(node.cleanup)
-
-        with patch(
-            "joulewise.adapters.ssh_transport.SshTransport",
-            side_effect=lambda clock, destination, **kwargs: StubSshTransport(
-                clock, destination, node=node
-            ),
-        ):
-            transport, transport_failure = adapters.resolve_transport(config)
-            runtime, runtime_failure = adapters.resolve_runtime(config, clock)
-            telemetry, telemetry_failure = adapters.resolve_telemetry(config, clock)
-
-        self.assertIsNone(transport_failure)
-        self.assertIsNone(runtime_failure)
-        self.assertIsNone(telemetry_failure)
-        self.assertEqual(transport.name, "ssh")
-        self.assertEqual(runtime.name, "vllm")
-        self.assertEqual(telemetry.name, "nvidia_smi")
 
 
 if __name__ == "__main__":

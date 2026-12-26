@@ -70,10 +70,6 @@ REAL_ROWS = (
 )
 
 
-def _rows(sid):
-    return [row for row in REAL_ROWS if row[0] == sid]
-
-
 class RealRevisionSixIdentityReplay(unittest.TestCase):
     """C1 and C2 as recorded: harvest identity fields plus ledger locators."""
 
@@ -121,8 +117,6 @@ class RealRevisionSixIdentityReplay(unittest.TestCase):
         self.assertEqual(self.plan_ids, {
             C1_SID: "d079-epoch-25g83-r6-derivation-c1-20261001T0617Z",
             C2_SID: "d079-epoch-25g83-r6-derivation-c2-20261001T2252Z"})
-        self.assertEqual(len(_rows(C1_SID)), 12)
-        self.assertEqual(len(_rows(C2_SID)), 12)
         for sid, _attempt, locator in REAL_ROWS:
             first = Path(locator).relative_to(REAL_CORPUS_ROOT).parts[0]
             self.assertEqual(first, self.plan_ids[sid])

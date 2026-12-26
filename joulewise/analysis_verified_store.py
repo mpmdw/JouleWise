@@ -154,7 +154,6 @@ import hashlib
 import importlib
 import inspect
 import itertools
-import math
 import os
 from pathlib import Path, PurePath
 import pickle
@@ -1732,9 +1731,6 @@ class VerifiedStore:
             return fn(*args, **kwargs)
         try:
             prepared = self._prepare(spec, fn, args, kwargs)
-        except _Bypass:
-            self._count(f"{leaf_id}:bypass")
-            return fn(*args, **kwargs)
         except Exception:  # noqa: BLE001 - a store failure never changes the leaf's semantics
             self._count(f"{leaf_id}:bypass")
             return fn(*args, **kwargs)
@@ -2136,8 +2132,6 @@ class VerifiedStore:
         try:
             entry = self._entry(prepared, fill, value, views, before, session, snapshot, recorded,
                                 caches, deadline, firings_before, physics_before, layers_before)
-        except _Bypass:
-            entry = None
         except Exception:  # noqa: BLE001 - a store failure never changes the leaf's value
             entry = None
         if entry is None:

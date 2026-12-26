@@ -29,10 +29,6 @@ class ResultsProseTemplateTests(unittest.TestCase):
     def test_real_template_passes(self) -> None:
         LINTER.lint_text(TEMPLATE)
 
-    # The thirteen tests below correspond one-for-one to the extension's ten
-    # mutations plus the three delta-3 evasions. Each changes substantive
-    # template semantics.
-
     def test_refuses_u_publishing_absolute_component(self) -> None:
         old = (
             "[F_1p5B_prompt_operative_J] J operative floor is published "

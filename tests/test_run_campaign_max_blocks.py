@@ -150,7 +150,6 @@ class CampaignMaxBlocksTests(unittest.TestCase):
                     self.runs = self.root / "runs"
                     self.invoked = []
                     auth = self.authentication(permitted, purpose=purpose)
-                    self.assertIsNotNone(auth)
                     rc = self.invoke(authentication=auth, persist_provenance=True)
                     self.assertEqual(self.snapshot(rc), golden["snapshot"])
                     self.assertEqual(self.invoked, [row["run_id"] for row in self.entries])

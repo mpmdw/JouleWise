@@ -98,7 +98,6 @@ def _is_executable_emission_literal(
             if (
                 isinstance(function, ast.Attribute)
                 and function.attr in {"get", "startswith", "endswith"}
-                and node in set(ast.walk(parent))
             ):
                 return False
         current = parent
@@ -187,7 +186,6 @@ class ReasonCodePartitionTests(unittest.TestCase):
             f"multiply_classified={multiply_classified!r}, "
             f"not_registered={unexpected!r}",
         )
-        self.assertEqual(set(membership), REASON_CODES)
 
     def test_every_data_or_contract_reason_has_an_executable_emitter(self) -> None:
         """A live code needs an executable literal, not vocabulary membership."""

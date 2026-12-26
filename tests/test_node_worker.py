@@ -130,10 +130,6 @@ class NodeWorkerTests(unittest.TestCase):
     def run_worker(self, work_root: Path, args: list[str]) -> int:
         return node_worker.main([*args, "--work-root", str(work_root)])
 
-    def test_import_node_worker_directly(self) -> None:
-        self.assertEqual(node_worker.PROTOCOL_VERSION, 1)
-        self.assertTrue(callable(node_worker.main))
-
     def test_in_process_valid_unimplemented_telemetry_task_is_unsupported(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmpdir = Path(tmp)

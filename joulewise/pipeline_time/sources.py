@@ -75,20 +75,12 @@ ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
 # to the research lead.
 RL128_PROBE_ENABLED = False
 RL128_CALIBRATION_RECORD = None  # repo path of the passing calibration record, once it exists
-RL128_MIN_INTERVAL_S = 30 * 60
-RL128_MAX_PER_NIGHT = 60
 
 
 def rl128_probe(state: dict, now: float, deadline_fired: bool = False, runner=default_runner) -> dict:
     """The disabled RL-128 hook. Returns why it did not run; it never opens SSH while disabled."""
     if not RL128_PROBE_ENABLED or not RL128_CALIBRATION_RECORD:
         return {"ran": False, "reason": "RL-128 calibration not passed; probe disabled"}
-    probes = state.setdefault("rl128", {"times": []})
-    recent = [t for t in probes["times"] if now - t < 36 * 3600]
-    if len(recent) >= RL128_MAX_PER_NIGHT:
-        return {"ran": False, "reason": "RL-128 per-night cap reached"}
-    if not deadline_fired and recent and now - max(recent) < RL128_MIN_INTERVAL_S:
-        return {"ran": False, "reason": "RL-128 30-min spacing"}
     raise NotImplementedError("RL-128 probe body lands with its calibration record and key")
 
 

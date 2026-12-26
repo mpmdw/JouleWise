@@ -529,7 +529,6 @@ class ReviewFixTests(unittest.TestCase):
         import json as _json
         from joulewise.pipeline_time import budgets
         self.assertEqual(budgets.BUDGETS_S["rehearsal"], 6000)
-        self.assertEqual(budgets.rehearsal_budget_s(25 * 60), 6000)
         rules = {r["name"]: r["budget_s"] for r in detect.DEFAULT_LOCAL_JOBS}
         self.assertEqual(rules["rehearsal"], 6000)
         config = _json.loads((Path(__file__).resolve().parents[1] / "scripts/air/pipeline_watch_config.json").read_text())

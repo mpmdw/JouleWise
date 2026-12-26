@@ -450,8 +450,6 @@ def prepare(*, kind, t0, head=None, remote=REMOTE, roots_under="/Users/edr",
                 absent(path)
             stage.mkdir()
             prefix = kind_row(kind).plan_id_prefix
-            if not prefix:
-                raise Refused("kind has no plan id prefix")
             prefix += datetime.fromtimestamp(epoch).strftime("%Y%m%d")
             prior = sorted(r["plan_id"] for r in records if r.get("plan_id", "").startswith(prefix))
             state.update(paths, plan_path=str(stage / "night_plan.json"),

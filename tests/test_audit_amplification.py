@@ -13,7 +13,6 @@ from unittest.mock import patch
 
 from joulewise.adapters.powermetrics import (
     RAIL_MANIFEST,
-    RAW_SAMPLES_NAME,
     samples_from_raw_powermetrics,
 )
 from joulewise.clock import FakeClock

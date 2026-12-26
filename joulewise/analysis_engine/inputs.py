@@ -3372,14 +3372,12 @@ def _enforce_registered_realized_identity(
         canonical = {
             json.dumps(identity, sort_keys=True, separators=(",", ":"))
             for identity in identities
-            if identity is not None
         }
         if len(canonical) > 1:
             for row in evidence_rows:
                 _exclude_evidence(row, "config_hash_mismatch")
             continue
         if identities:
-            assert identities[0] is not None
             expected = expected_by_model.get(model_tag)
             observed = normalized_realized_stack_identity(identities[0])
             if expected is not None and observed != expected:
@@ -4814,8 +4812,6 @@ def _floor_request_or_refusal(
         if identity is None:
             return ()
         consumer_identities.add(canonical_json_sha256(identity))
-    if not consumer_identities:
-        return ()
     declared_consumer_identities = _frozen_consumer_identity_set(
         evidence, condition_family_id
     )

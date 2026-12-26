@@ -196,23 +196,18 @@ def _validate_calibration_basis(
         raise _MintEstimatorError(
             "authenticated spec calibration_basis policy literals are not canonical"
         )
-    try:
-        observed = _decimal(
-            calibration_allowance_projection.get("observed_drift_s"),
-            "authenticated observed drift",
-        )
-        screen = _decimal(
-            calibration_allowance_projection.get("bracket_screen_s"),
-            "authenticated bracket screen",
-        )
-        applied = _decimal(
-            calibration_allowance_projection.get("applied_allowance_s"),
-            "authenticated applied allowance",
-        )
-    except AttributeError as exc:
-        raise _MintEstimatorError(
-            "authenticated producer allowance projection is malformed"
-        ) from exc
+    observed = _decimal(
+        calibration_allowance_projection.get("observed_drift_s"),
+        "authenticated observed drift",
+    )
+    screen = _decimal(
+        calibration_allowance_projection.get("bracket_screen_s"),
+        "authenticated bracket screen",
+    )
+    applied = _decimal(
+        calibration_allowance_projection.get("applied_allowance_s"),
+        "authenticated applied allowance",
+    )
     if (
         screen != registered_screen
         or applied != max(observed, registered_screen)
@@ -421,11 +416,6 @@ def _authenticate_mint_launch_lineage(
             "directly authenticated source receipts"
         )
     return authenticated
-
-
-# Preserve the review-pinned Stage 3 test seam while constructors use the
-# public spelling above.  Both names execute the same authentication gate.
-_authenticate_mint_launch_lineage = _authenticate_mint_launch_lineage
 
 
 def _comparative_layout(component: Any, core: Any) -> tuple[

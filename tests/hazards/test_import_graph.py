@@ -166,8 +166,6 @@ class ImportGraphTests(unittest.TestCase):
                                            for item in FLAG_CODE))
 
     def test_flags_package_reaches_no_retired_module(self):
-        if module_path("joulewise.flags") is None:
-            self.skipTest("joulewise/flags (lane L4) is not in this tree yet")
         self.assert_clean(package_modules("joulewise.flags"), is_retired)
 
     def test_the_adapter_import_is_confined_to_the_capture_child(self):

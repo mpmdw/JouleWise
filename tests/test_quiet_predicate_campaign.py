@@ -14,9 +14,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch, Mock
 from joulewise import battery_float, quiet_predicate_campaign as campaign
-# Refusals lazily import the driver. Bind ObservedProcess to the real Popen
+# Refusals lazily import the driver and the bundle writer. Bind their Popen
 # before exercise() replaces subprocess.Popen for the whole interpreter.
-from joulewise import night_gate, t0_rehearsal
+from joulewise import bundle, night_gate, t0_rehearsal
 from tests import test_battery_float as battery_float_tests
 from tests.test_battery_float import raw as battery_raw
 
@@ -479,9 +479,9 @@ class CampaignTests(unittest.TestCase):
         record.assert_not_called()
 
 
-class FrozenExecutorTests(unittest.TestCase):
+class _ExecutorFixture(unittest.TestCase):
     def exercise(self, errors=(), cleanup_failures=(), recorder_dead=False,
-                 off_stdout=None, on_exit=0, timed_log=None, commands=None,
+                 off_stdout=None, on_exit=0, timed_log=None,
                  interrupt_settle=False, protocol=None, burn=0, burn_at=None,
                  settle_overshoot=0, stepped_stop_s=0, window_max_s=9000, spy=None,
                  attest_burn=0, tolerate_raise=False, final_cleanup_unproven=False,
@@ -610,8 +610,7 @@ class FrozenExecutorTests(unittest.TestCase):
         def terminate(pgid, sig): processes[pgid].returncode = -sig
         # Only the OS boundary is faked: set_network_time, the exact-stdout
         # comparator, the timed-log argv, the scanner and the atomic session
-        # rewrite all run for real (the fake sudo/log regressions below run
-        # real executables through the same constants).
+        # rewrite all run for real.
         def run(argv, **kwargs):
             from subprocess import CompletedProcess
             if tuple(argv) == campaign.network_time_off.OFF_ARGV:
@@ -623,14 +622,6 @@ class FrozenExecutorTests(unittest.TestCase):
                 return CompletedProcess(
                     argv, 0, TIMED_LOG_HEADER if timed_log is None else timed_log, '')
             raise AssertionError(f'unexpected command {argv}')
-        real_popen = campaign.subprocess.Popen
-        def popen(argv, **kwargs):
-            # With real fake EXECUTABLES bound to the constants, the sudo and
-            # log calls go through the real subprocess machinery; only the
-            # night's own children stay simulated.
-            if commands and str(argv[0]) in {str(commands[0]), str(commands[1])}:
-                return real_popen(argv, **kwargs)
-            return Child(argv, **kwargs)
         with ExitStack() as stack:
             # A custody exception intentionally bypasses the executor's tail;
             # this fixture must restore process signal state between test cases.
@@ -724,6 +715,8 @@ class FrozenExecutorTests(unittest.TestCase):
                       for path in sorted((Path(tmp)/'evidence').glob('envelope-*/session.json'))]
             return rc, summary, outcome, len(refusals), calls, control, sessions
 
+
+class FrozenExecutorTests(_ExecutorFixture):
     def test_twelve_protocol_envelopes_one_recorder_no_load_and_cleanup(self):
         rc, summary, outcome, refusals, calls, *_ = self.exercise()
         self.assertEqual(rc, 0)
@@ -767,12 +760,13 @@ class FrozenExecutorTests(unittest.TestCase):
     def test_dead_covariate_recorder_refuses_with_document(self):
         rc, summary, outcome, refusals, *_ = self.exercise(recorder_dead=True)
         self.assertTrue(issubclass(t0_rehearsal.ObservedProcess, subprocess.Popen))
+        self.assertIs(bundle._GIT_POPEN, subprocess.Popen)
         self.assertEqual(rc, 2)
         self.assertEqual(outcome['envelopes_attempted'], 1)
         self.assertEqual(refusals, 1)
 
 
-class PermanentOffExecutorTests(FrozenExecutorTests):
+class PermanentOffExecutorTests(_ExecutorFixture):
     def test_missing_off_receipt_prevents_recorder_and_capture(self):
         def spy(stack, module):
             stack.enter_context(patch.object(module, "establish_network_time_off",
@@ -797,9 +791,7 @@ class PermanentOffExecutorTests(FrozenExecutorTests):
 
 # --------------------------------------------------------------------------
 # A267 QPE01-CLOCK-DISCIPLINE-ANCHOR-01 — cold-gate regressions 7 and 12
-# (ruling 10 Q1 rules 1-5, rebuttal ruling 14 R4).  The sudo and log calls run
-# REAL executables here: fake scripts bound to the module constants, because
-# an absolute argv cannot be faked through PATH.
+# (ruling 10 Q1 rules 1-5, rebuttal ruling 14 R4).
 # --------------------------------------------------------------------------
 
 FIXTURES = ROOT / "tests/fixtures/qpe01_pilot_n1_20260922"
@@ -813,56 +805,6 @@ SYSLOG_FIXTURE = FIXTURES / "exhibit-D2-timed-log-0210-0435-syslog.txt"
 ZERO_MATCH_FIXTURE = FIXTURES / "exhibit-D3-timed-log-zero-match-syslog.txt"
 SYSLOG_FIXTURE_SHA256 = "dba7fb7cb92e9179a8e4d09e40290b578bbd68d12f29bb42eb417abcf6a4eb63"
 ZERO_MATCH_FIXTURE_SHA256 = "da1b28eff7848fc42698579387fb9881a2bd1ceda8151ba16617a3b63550718b"
-
-
-class NetworkTimeControlTests(FrozenExecutorTests):
-    """The night establishes OFF, attests every envelope, and restores ON."""
-
-    def fake_commands(self, *, off_stdout=None, off_exit=0, on_exit=0, timed_log=None,
-                      off_sleep=0):
-        import shutil
-        import stat
-        directory = Path(tempfile.mkdtemp(dir="/tmp"))
-        self.addCleanup(shutil.rmtree, directory)
-        off = EXPECTED_OFF if off_stdout is None else off_stdout
-        log_file = directory / "timed.txt"
-        log_file.write_text(TIMED_LOG_HEADER if timed_log is None else timed_log)
-        # The stdout bytes live in files, so the fake prints them verbatim:
-        # a shell escape would be the one thing the exact comparator tests.
-        (directory / "off-stdout.txt").write_text(off)
-        (directory / "on-stdout.txt").write_text("setUsingNetworkTime: On\n")
-        sudo = directory / "sudo"
-        sudo.write_text(
-            "#!/bin/sh\n"
-            f'printf %s "$@" >> "{directory}/sudo-calls.txt"\n'
-            f'printf "\\n" >> "{directory}/sudo-calls.txt"\n'
-            'if [ "$4" = "off" ]; then\n'
-            # ``off_sleep`` outlasts the set form's own timeout: the one way a
-            # toggle leaves without an exit code of its own.
-            + (f'  sleep {off_sleep}\n' if off_sleep else "")
-            + f'  cat "{directory}/off-stdout.txt"\n'
-            f"  exit {off_exit}\n"
-            "fi\n"
-            f'cat "{directory}/on-stdout.txt"\n'
-            f"exit {on_exit}\n")
-        log = directory / "log"
-        log.write_text(f'#!/bin/sh\nprintf %s "$@" >> "{directory}/log-calls.txt"\n'
-                       f'cat "{log_file}"\n')
-        for path in (sudo, log):
-            path.chmod(path.stat().st_mode | stat.S_IXUSR)
-        self.command_directory = directory
-        return sudo, log
-
-    def sudo_calls(self):
-        path = self.command_directory / "sudo-calls.txt"
-        return path.read_text().splitlines() if path.exists() else []
-
-
-
-
-
-
-
 
 
 class TimedLogScannerTests(unittest.TestCase):
@@ -1012,7 +954,7 @@ SCALED = {**PROTOCOL, 'envelope_s': 6, 'slot_pitch_s': 12, 'envelopes': 4,
           'start_drift_abort_s': 2, 'start_drift_max_s': 10}
 
 
-class StartDriftCadenceTests(FrozenExecutorTests):
+class StartDriftCadenceTests(_ExecutorFixture):
     """The pitch schedules, the capture measures, and a late spawn refuses."""
 
     def test_regression_1_the_pitch_absorbs_a_tail_longer_than_the_gap(self):
@@ -1349,7 +1291,7 @@ def fake_log(directory, body):
     return path
 
 
-class AttestationBudgetTests(FrozenExecutorTests):
+class AttestationBudgetTests(_ExecutorFixture):
     """Item 1 (05b B1 residual): the clock query is bounded by its gap."""
 
     def test_a_slow_query_is_abandoned_at_its_bound_and_never_authenticates(self):
@@ -1428,12 +1370,7 @@ class AttestationBudgetTests(FrozenExecutorTests):
 
 
 
-class ZeroOutputGuardTests(FrozenExecutorTests):
-    """Item 2 (05b S1): an empty result is not a clean machine."""
-
-
-
-class UnreadableSessionRecordTests(FrozenExecutorTests):
+class UnreadableSessionRecordTests(_ExecutorFixture):
     """Q5 item 1 (R5.1): an annotation that cannot read what it annotates."""
 
     def test_an_absent_or_malformed_session_record_is_asserted_never_authenticated(self):
@@ -1464,7 +1401,7 @@ class UnreadableSessionRecordTests(FrozenExecutorTests):
 
 
 
-class SessionRewriteFailureTests(FrozenExecutorTests):
+class SessionRewriteFailureTests(_ExecutorFixture):
     """Item 6 (05b S6): an unwritable envelope costs its own claim, not the night."""
 
     def test_a_read_only_envelope_asserts_itself_and_keeps_its_session(self):
@@ -1584,12 +1521,6 @@ class SessionRewriteFailureTests(FrozenExecutorTests):
             self.assertEqual(campaign.attestation_exclusions(attestation["state"]),
                              ["network_time_unattested"])
             self.assertEqual((out / "session.json").read_bytes(), before)
-
-
-
-class RestoreOrderTests(FrozenExecutorTests):
-    """Item 11 (05a S4): the restore is the FIRST action of the finally."""
-
 
 
 class AttestationWindowRecordTests(unittest.TestCase):
@@ -2738,7 +2669,7 @@ class NonObserverProcessTests(unittest.TestCase):
             campaign.non_observer_rule({**PROTOCOL, "exclusions": v2["exclusions"]})
 
 
-class NonObserverAbortTests(FrozenExecutorTests):
+class NonObserverAbortTests(_ExecutorFixture):
     """Ruling 10 Q2: two consecutive excluded envelopes end the chain.
 
     The forcing problem is arithmetic: on 2026-09-22 the night ran its full

@@ -5,12 +5,9 @@ S1-2 (a finite source gate is not transport usability) is a disclosed inherited 
 recompute exposes no transported/exact status (DLE-5), so its witnesses pin the fail-closed behaviour instead.
 No archive locator is followed; all producer calls use small in-memory fixtures.
 """
-import ast
 import copy
 from dataclasses import replace
-import hashlib
 import math
-import sys
 import unittest
 
 from joulewise import detection_floor
@@ -19,7 +16,7 @@ from joulewise.analysis_engine.inputs import FloorRequest, resolve_floor
 from tests.test_detection_floor import condition_family, make_artifact, make_cell, make_consumer
 
 from . import test_release_b5 as release_tests
-from .support import ROOT, recompute
+from .support import recompute
 from .test_comparator import DECODE, cmp
 from .test_floor_limit import CELL_A, CELL_B, floor_prefix
 from .test_sol_delta_review_704 import (
@@ -173,47 +170,6 @@ class Delta2RuleTests(unittest.TestCase):
                 row["floor"].pop("floor_source")
                 copied["floor"]["floor_source"] = value
                 self.assertTrue(cmp.floor_limit_copy_defects(verdict, fill))
-
-    def test_recompute_hash_and_stdlib_independence(self):
-        path = ROOT / "scripts/independent_recompute_b5.py"
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
-                         "d49103e884ccae47242b8efb91ea1f5764e4505a4ad5e54558cc42a399a2e4e0")
-        for path in (path, ROOT / "scripts/compare_b5_recompute.py"):
-            tree = ast.parse(path.read_text())
-            imports = {name.split(".")[0] for n in ast.walk(tree)
-                       for name in ([a.name for a in n.names] if isinstance(n, ast.Import) else
-                                    [n.module or ""] if isinstance(n, ast.ImportFrom) else [])}
-            self.assertLessEqual(imports, sys.stdlib_module_names)
-            self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
-                              and n.func.id in {"exec", "eval", "__import__"}])
-
-
-class Delta2ReleaseTests(unittest.TestCase):
-    def test_actual_comparator_exit_codes_remain_fail_closed(self):
-        # Reuse the existing synthetic release harness without inheriting/rerunning its entire suite.
-        fixture_type = release_tests.ReleaseTests
-        fixture_type.setUpClass()
-        self.addCleanup(fixture_type.tearDownClass)
-        fixture = fixture_type("test_agreement_releases")
-        fixture.setUp()
-        self.addCleanup(fixture.doCleanups)
-        verdict, code, _ = fixture.release()
-        self.assertEqual((code, verdict["reason"]), (0, None))
-        ours = copy.deepcopy(fixture.ours)
-        fixture.within_bar(ours)
-        verdict, code, _ = fixture.release(ours=ours)
-        self.assertEqual((code, verdict["reason"], verdict["stages"]["comparator"]["exit"]),
-                         (1, "within_bar_undetermined", 1))
-        ours = fixture.disagreeing()
-        verdict, code, _ = fixture.release(ours=ours)
-        # Coverage also refuses disagreeing mapped copies, so the comparator exits 2 here; precedence is
-        # refused > hold > agree, so the release is a refusal (exit 2), not a disagreement hold (lead, round 4).
-        self.assertEqual((code, verdict["reason"], verdict["stages"]["comparator"]["exit"]),
-                         (2, "comparator_refused", 2))
-        ours = copy.deepcopy(fixture.ours)
-        ours["comparison_stopped"] = True
-        verdict, code, _ = fixture.release(ours=ours)
-        self.assertEqual((code, verdict["reason"]), (2, "recompute_comparison_stopped"))
 
 
 if __name__ == "__main__":

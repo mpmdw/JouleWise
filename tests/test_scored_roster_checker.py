@@ -34,10 +34,6 @@ def sha(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
 
 
-def _detail(exc):
-    return str(exc).partition(": ")[2]
-
-
 def seal(r):
     pre = deepcopy(r)
     pre.pop('sha256', None)
@@ -870,7 +866,6 @@ class CheckerTests(unittest.TestCase):
         empty.update(block_id=f"{big}:{g['arm']}:1:999", model=big, level=1, items=[],
                      predicted_item_s=[], predicted_s=0, attempt=0, retry_stage='initial',
                      parent_block_id=None, superseded=False, late=False)
-        self.assertEqual('large:decode:1:999', empty['block_id'])
         z['blocks'].append(empty)
         d = c.digest(z); z['sha256'] = d; z['events'][-1]['sha256'] = d
         found = c.check_roster(g, z, p)

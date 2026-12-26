@@ -602,24 +602,6 @@ class StrictValidateTests(CliRunTestCase):
             problems,
         )
 
-    def test_current_era_reducer_0_4_1_cannot_claim_new_reduction(self) -> None:
-        bundle = self.make_bundle("strict-v041-new-metric-absent")
-        summary = json.loads((bundle / "summary_metrics.json").read_text())
-        summary["summary_provenance"]["reducer_version"] = "0.4.1"
-        summary.pop("inter_token_throughput_tokens_s")
-        (bundle / "summary_metrics.json").write_text(
-            json.dumps(summary, indent=2, sort_keys=True) + "\n"
-        )
-
-        self.assertIn(
-            "strict: unsupported reducer version "
-            "'0.4.1' for current-era bundle; superseded versions "
-            "cannot claim the current inter_token_throughput_tokens_s "
-            "reduction shape and explicit re-reduction with 0.5.2 is "
-            "required",
-            validate_bundle(bundle, strict=True),
-        )
-
     def test_current_bundle_with_a_frozen_reducer_label_is_rejected(self) -> None:
         bundle = self.make_bundle("strict-relabel-new-metric")
         path = bundle / "summary_metrics.json"

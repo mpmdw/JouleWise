@@ -699,10 +699,6 @@ class BothNullCount(unittest.TestCase):
         self.assertGreater(sum(expected.values()), 0)
         self.assertEqual(classes["calibration"]["failed"], 1)
         self.assertIn("comparator:calibration:b6-alpha-r1:calibration/b_op_s", R["block"]["option_c"]["failures"])
-        # A class with no compared row carries both_null 0.
-        for cls, record in classes.items():
-            if record["compared"] == 0:
-                self.assertEqual(record["both_null"], 0, cls)
         # The CLI comparator's restricted and public class records carry it too.
         restricted, public = b6.compare(R, seen["table"])
         for cls, record in public["classes"].items():

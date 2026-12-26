@@ -2,7 +2,6 @@
 disk.low, restart with a recorded gap, and its CPU cost on a desk run."""
 from __future__ import annotations
 
-import json
 import os
 import re
 import signal

@@ -301,7 +301,6 @@ class CleanCorpusCapTests(hb.WindowTestCase):
                 if stored["decision"] == "passed":
                     rescreen = self.record(window, "withheld/neg8-rescreen-bracket.json")["bracket"]
                     self.assertEqual(rescreen, stored)
-                    self.assertEqual(rescreen["drift_allowances"], stored["drift_allowances"])
                     self.assertEqual((allowance, problem), (stored, None))
                 else:
                     rescreen = self.record(window, "derived/neg8-screen.json")["rescreen"]

@@ -1,7 +1,6 @@
 """Synthetic R0 tests; no retained capture or live hardware is used here."""
 
 from contextlib import redirect_stdout
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -27,10 +26,9 @@ class BlindOutputAssertions:
             allowed.add("stored B reproduced")
         self.assertTrue(rows)
         for row in rows:
-            self.assertLessEqual(set(row), allowed)
             # A bound or statistic field fails regardless of its spelling or
             # numeric value: only the explicitly enumerated work data pass.
-            self.assertNotIn("b_fiducial_s", row)
+            self.assertLessEqual(set(row), allowed)
             if report:
                 self.assertIs(type(row["stored B reproduced"]), bool)
 
