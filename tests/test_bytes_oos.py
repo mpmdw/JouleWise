@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import gzip
+from importlib import import_module
 from pathlib import Path
 import io
 import json
@@ -230,7 +231,12 @@ class FrozenSources(unittest.TestCase):
             self.assertEqual(harvest.emit.call_args.args, ("model.identity_mismatch",))
 
     def kv_receipt_and_member_identity(self, directory, model, quantization):
-        from joulewise import adapters, identity_pins, schemas
+        # The frozen estimator imports modules inside a temporary sys.modules
+        # patch. Package attributes can still point to those discarded copies.
+        # Patch the modules that kv_with_runtime_pin will actually import.
+        adapters = import_module("joulewise.adapters")
+        identity_pins = import_module("joulewise.identity_pins")
+        schemas = import_module("joulewise.schemas")
 
         config = types.SimpleNamespace(
             model=types.SimpleNamespace(source=str(directory), revision=model["revision"]),
@@ -285,6 +291,7 @@ class FrozenSources(unittest.TestCase):
                 setattr(data, key, prior)
             resolve.assert_not_called()
             receipt = manifest.kv_with_runtime_pin(builder, directory, model["revision"], raw_config)
+            resolve.assert_called_once()
         runtime.prepare.assert_called_once_with(config)
         runtime.cleanup.assert_called_once_with(config)
         load.assert_not_called()

@@ -110,3 +110,54 @@ per interpreter with one existing opt-in skip. Hardware modes stayed off.
 The PR records hosted results, the full test roster and review decisions.
 Local seconds and total worker time cannot be added to estimate CI wall
 time. Jobs overlap and the final check waits for the last job to finish.
+
+## What the first hosted run exposed
+
+On a fresh worker, the frozen estimator imported adapters while a test
+temporarily replaced entries in `sys.modules`. Restoring the dictionary
+left an old adapter on the parent package. The synthetic runtime test then
+patched that old copy. The manifest builder imported a fresh module and
+tried to read a hardware field absent from the fake configuration.
+
+The first seven frozen-source cases reproduced the same exception on
+Python 3.13 and 3.14. The test now resolves the three modules by their
+full import names and checks that the mock runtime resolver ran exactly
+once for the valid input and never for any of the four invalid inputs.
+All 36 tests passed on both versions through the worker. They also passed
+in forward and reverse order with a deliberately stale adapter attribute.
+The runtime, builder and frozen sources are unchanged.
+
+## Updating the Arm schedule
+
+The [first PR run](https://github.com/mpmdw/JouleWise/actions/runs/51886073120)
+failed shard 4 and the dependent check. The table uses only the other
+31 successful ordinary jobs for scheduling. All the listed groups ran
+there. The comparison is the [preceding main run](https://github.com/mpmdw/JouleWise/actions/runs/51885496971).
+Each column sums time inside the indicated tests across workers.
+
+| Group | Main seconds | First PR seconds | PR scheduling estimate |
+| --- | ---: | ---: | ---: |
+| Three reducer cases | 203.62 | 58.66 | 56.30 |
+| Two selection cases | 64.67 | 42.00 | 43.01 |
+| Two source replays | 173.62 | 80.36 | 98.09 |
+| Placement, generation and Git checks | 63.19 | 14.68 | 14.52 |
+| Sensitivity | 161.38 | 139.45 | 155.96 |
+| Four paper groups | 268.59 | 239.88 | 238.61 |
+| Closeout | 165.26 | 158.27 | 161.47 |
+
+Runner speeds differ. For each job take the median ratio of actual to
+planned seconds for other groups with at least five planned seconds.
+Require four observations, lowering the threshold to one second when
+needed. All 31 jobs had enough observations. Multiply the observed
+group time by 0.99836 (the median among job ratios of at least 0.835)
+and divide by that job's ratio. For the one replay sharing a worker
+with another replay, apportion the module time by the two measured
+intervals between start and test completions in
+[job 160416582606](https://github.com/mpmdw/JouleWise/actions/runs/51886073120/job/160416582606).
+Divide shared fixture costs equally within a batch, allowing for rounding.
+
+The map changes 20 unit estimates across nine modules. Split module
+totals sum their parts. The longest planned worker drops from 164.89
+to 158.31 seconds. These hints cannot establish a wall-time saving.
+In particular, splitting closeout reduces its largest piece, with no
+evidence that it uses less total compute after adjusting for runner speed.
