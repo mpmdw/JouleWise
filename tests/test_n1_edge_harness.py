@@ -134,14 +134,66 @@ class GapDeadlineTests(unittest.TestCase):
                 pass
 
         clock = SystemClock()
-        # Without the macOS critical timer the wait is a plain time.sleep, and hosted Linux runners
-        # have returned up to 3.2 ms late (PR #1054). 5 ms clears that and still catches the 8 ms gap overrun
-        # this test exists for (prepare_decode's latency added to the gap).
-        tolerance_ns = 1_000_000 if n1_timing._uses_critical_timer(clock) else 5_000_000
-        for _ in range(4):
-            order = n1_leg_runtime._ordering(sample_gap(clock, 1000, prepare_decode))
-            gap_ns = order["decode_submit_mono_ns"] - order["fence_return_mono_ns"]
-            self.assertLessEqual(abs(gap_ns - 1_000_000_000), tolerance_ns)
+        for attempt in range(4):
+            with self.subTest(attempt=attempt):
+                if sys.platform == "linux":
+                    self._check_linux_gap(clock, prepare_decode)
+                    continue
+                order = n1_leg_runtime._ordering(sample_gap(clock, 1000, prepare_decode))
+                gap_ns = order["decode_submit_mono_ns"] - order["fence_return_mono_ns"]
+                tolerance_ns = 1_000_000 if n1_timing._uses_critical_timer(clock) else 5_000_000
+                self.assertLessEqual(abs(gap_ns - 1_000_000_000), tolerance_ns)
+
+    def _check_linux_gap(self, clock, prepare_decode):
+        # Linux uses time.sleep. Measure only time spent inside that call
+        # beyond the requested interval. Keep both absolute targets pinned:
+        # moving either one can otherwise hide the original 8 ms regression.
+        sleep, wait = time.sleep, n1_timing.sleep_until
+        deadlines = []
+        late_ns = []
+
+        def observed_sleep(seconds):
+            start = time.monotonic_ns()
+            # The sleep itself must also target the same deadline. An
+            # unrelated earlier delay cannot excuse asking for more time.
+            self.assertLessEqual(start + round(seconds * 1e9),
+                                 round(deadlines[-1] * 1e9) + 5_000_000)
+            sleep(seconds)
+            end = time.monotonic_ns()
+            # Count only an overrun that crosses the deadline. An earlier
+            # short sleep can run late without delaying submission.
+            late_ns[-1] = max(0, min(end - start - round(seconds * 1e9),
+                                     end - round(deadlines[-1] * 1e9)))
+
+        def observed_wait(clock, deadline):
+            deadlines.append(deadline)
+            late_ns.append(None)
+            with patch.object(time, "sleep", observed_sleep):
+                wait(clock, deadline)
+
+        def observed_prepare():
+            self.assertEqual(len(deadlines), 1)
+            prepare_decode()
+            self.assertEqual(len(deadlines), 1)
+
+        with patch.object(n1_timing, "sleep_until", observed_wait):
+            events = sample_gap(clock, 1000, observed_prepare)
+        target = events["prefill_complete"]["monotonic_after_s"] + 1
+        self.assertEqual(len(deadlines), 2)
+        self.assertAlmostEqual(deadlines[0], target - .020, delta=1e-6)
+        self.assertAlmostEqual(deadlines[1], target, delta=1e-6)
+        order = n1_leg_runtime._ordering(events)
+        gap_ns = order["decode_submit_mono_ns"] - order["fence_return_mono_ns"]
+        # The first wait ends 20 ms early and preparation needs 8 ms.
+        # Up to 12 ms of lateness on that wait costs no time at submission.
+        # When the final wait sleeps, the first wait's delay has already
+        # been absorbed. Only one wake can be responsible for lateness.
+        overrun = late_ns[1]
+        if overrun is None:
+            overrun = max(0, (late_ns[0] or 0) - 12_000_000)
+        self.assertGreaterEqual(gap_ns, 1_000_000_000)
+        self.assertLessEqual(gap_ns - 1_000_000_000 - overrun, 5_000_000,
+                             (gap_ns, late_ns))
 
 
 class TimingTests(unittest.TestCase):

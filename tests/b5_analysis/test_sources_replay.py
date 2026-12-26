@@ -290,15 +290,28 @@ class SourcesReplayTests(unittest.TestCase):
         self.assertTrue(absent.isdisjoint(survivors.bundle_ids))
         self.assertTrue(absent.isdisjoint(excluded))
         self.assertTrue(absent <= set(survivors.harvest_reference_losses))
-        real = harvest.claim_neg8_sources
-        with fx.adapter_projection(case), mock.patch.object(harvest, "claim_neg8_sources", wraps=real) as claim:
-            result = replay.replay_claim_sources(row, case.window.claim, archive=archive, roster=roster)
-        self.assertIsNone(result.problem)
-        self.assertTrue(absent <= set(roster_references(claim.call_args.kwargs["roster"])))
         units = fx.load_kept_units(archive, sealed_catalog_sha256=fx.PINS.sealed["catalog_sha256"],
             planned_units=fx.s0_planned())
-        with fx.adapter_projection(case):
+        real_replay = replay.replay_claim_sources
+
+        def observe_replay(candidate, runs_root, **inputs):
+            self.assertIs(candidate, row)
+            self.assertEqual(Path(runs_root).resolve(), case.window.claim.resolve())
+            self.assertIs(inputs["archive"], archive)
+            self.assertEqual(inputs["roster"], roster)
+            result = real_replay(candidate, runs_root, **inputs)
+            self.assertIsNone(result.problem)
+            return result
+
+        with (
+            fx.adapter_projection(case),
+            mock.patch.object(replay, "replay_claim_sources", side_effect=observe_replay) as observed,
+            mock.patch.object(harvest, "claim_neg8_sources", wraps=harvest.claim_neg8_sources) as claim,
+        ):
             context = ctx.build_context(archive, units, case.assessment, row, test_only_allow_synthetic_binding=True)
+        observed.assert_called_once()
+        claim.assert_called_once()
+        self.assertTrue(absent <= set(roster_references(claim.call_args.kwargs["roster"])))
         self.assertTrue(context.catalog_manifests)
         self.assertEqual(context.neg8_harvest_archive, case.window.archive)
         self.assertTrue(absent.isdisjoint(context.survivor_bundle_ids))
@@ -597,11 +610,10 @@ class SourcesReplayTests(unittest.TestCase):
 
     def test_original_catalog_bytes_bound_to_archive_census(self):
         case = self.case()
-        result = self.run_replay(case)
-        self.assertIsNone(result.problem)
         archive = case.handle()
         with fx.adapter_projection(case):
-            replay.replay_claim_sources(case.row, case.window.claim, archive=archive, roster=case.roster())
+            result = replay.replay_claim_sources(case.row, case.window.claim, archive=archive, roster=case.roster())
+        self.assertIsNone(result.problem)
         census = {item.path for item in archive.census()}
         self.assertIn("derived/flags.jsonl", census)
         self.assertIn("sources/SHA256SUMS", census)

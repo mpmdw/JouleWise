@@ -7,6 +7,7 @@ import json
 import re
 import tempfile
 import unittest
+from functools import lru_cache
 from pathlib import Path
 
 import joulewise.gensuite as gensuite
@@ -48,42 +49,26 @@ class QuirkyFakeTokenizer:
     special_token_ids = {0, 1, 2, 3}
     empty_decode_ids = {3901, 3902, 3903}
 
+    # Merges win at a piece boundary. Non-ASCII whitespace can continue a word run.
+    _pieces = re.compile(
+        r"ab|# | 0| a| e|\(\)|\{\}|->|\n\n|==|"
+        r"\s[^\S\n]*|(?P<run>[\w\x80-\U0010ffff]+)|."
+    )
+
     def __init__(self) -> None:
         self.encode_inputs: list[tuple[str, bool]] = []
 
     def encode(self, text: str, add_special_tokens: bool) -> list[int]:
         self.encode_inputs.append((text, add_special_tokens))
-        ids: list[int] = []
-        i = 0
-        merges = ["ab", "# ", " 0", " a", " e", "()", "{}", "->", "\n\n", "=="]
-        while i < len(text):
-            hit = next((merge for merge in merges if text.startswith(merge, i)), None)
-            if hit is not None:
-                ids.append(self._piece_id(hit))
-                i += len(hit)
-                continue
-            ch = text[i]
-            if ch.isspace():
-                j = i + 1
-                while j < len(text) and text[j].isspace() and text[j] != "\n":
-                    j += 1
-                ids.append(self._piece_id(text[i:j]))
-                i = j
-                continue
-            if ch.isalnum() or ch == "_" or ord(ch) > 127:
-                j = i + 1
-                while j < len(text) and (text[j].isalnum() or text[j] == "_" or ord(text[j]) > 127):
-                    j += 1
-                run = text[i:j]
-                step = 3 if any(ord(c) > 127 for c in run) else 4
-                for k in range(0, len(run), step):
-                    ids.append(self._piece_id(run[k : k + step]))
-                i = j
-                continue
-            ids.append(self._piece_id(ch))
-            i += 1
-        if add_special_tokens:
-            return [self.bos_token_id] + ids
+        ids = [self.bos_token_id] if add_special_tokens else []
+        for match in self._pieces.finditer(text):
+            piece = match[0]
+            if match.lastgroup == "run":
+                step = 4 if piece.isascii() else 3
+                for k in range(0, len(piece), step):
+                    ids.append(self._piece_id(piece[k : k + step]))
+            else:
+                ids.append(self._piece_id(piece))
         return ids
 
     def decode(self, ids: list[int]) -> str:
@@ -92,8 +77,13 @@ class QuirkyFakeTokenizer:
         return "".join(f"<{token_id}>" for token_id in ids if token_id not in self.special_token_ids)
 
     def _piece_id(self, piece: str) -> int:
+        return 10 + self._piece_hash(piece) % (self.vocab_size - 20)
+
+    @staticmethod
+    @lru_cache(maxsize=512)
+    def _piece_hash(piece: str) -> int:
         digest = hashlib.sha256(piece.encode("utf-8")).digest()
-        return 10 + int.from_bytes(digest[:4], "big") % (self.vocab_size - 20)
+        return int.from_bytes(digest[:4], "big")
 
 
 class ImpossibleBudgetTokenizer(QuirkyFakeTokenizer):
@@ -117,6 +107,20 @@ class ScriptedDrbg(Drbg):
 class GenSuiteTests(unittest.TestCase):
     def fake_tokenizer_id(self) -> str:
         return tokenizer_id_from_manifest(FAKE_TOKENIZER_MANIFEST)
+
+    def test_quirky_fake_tokenizer_pieces(self) -> None:
+        tokenizer = QuirkyFakeTokenizer()
+        text = "abc#  0 a e(){}->\n\n==\t \n \t!\u00a0x_123ab?é\u00a0x中!a\u00a0bcd?\u2014\U0001f600?"
+        expected = [
+            3482, 385, 1727, 1682, 3417, 2486, 1841, 729, 3700, 4018, 3387,
+            1912, 2271, 3474, 2523, 1512, 1293, 793, 2690, 788, 3474,
+            1090, 2025, 793, 780, 793,
+        ]
+        self.assertEqual(tokenizer.encode(text, False), expected)
+        self.assertEqual(tokenizer.encode(text, True), [1] + expected)
+        self.assertEqual(tokenizer.encode_inputs, [(text, False), (text, True)])
+        tokenizer.vocab_size = 120
+        self.assertEqual(tokenizer.encode(text[-9:], False), [26, 97, 21, 60, 21])
 
     def test_tokenizer_manifest_records_absent_candidates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

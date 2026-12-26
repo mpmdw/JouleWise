@@ -254,14 +254,22 @@
     },
     "tests.test_reduce": {
       "granularity": "test",
-      "reason": "Separate costly reducer cases, keep the full negative controls in each method.",
+      "reason": "Three reducer tests share one mock capture per process. Each gets a private copy. Keep the clock-anchor test separate.",
+      "_batch_weight": "The largest of six Arm trials of the shared capture took 59.84 s including startup (run 51843752556). The three equal shares are a provisional weight for one batch.",
       "declared": {
-        "tests.test_reduce.D078R01RegressionTests.test_052_v3_measurement_stale_calibration_still_refuses_stale": 50.786,
-        "tests.test_reduce.D078R01RegressionTests.test_052_v3_relabelled_capture_time_refuses_its_own_taxonomy": 106.292,
-        "tests.test_reduce.D078R01RegressionTests.test_current_admission_gap_overlap_and_post_bracket_fail_independently": 44.611,
+        "tests.test_reduce.D078R01RegressionTests.test_052_v3_measurement_stale_calibration_still_refuses_stale": 20.0,
+        "tests.test_reduce.D078R01RegressionTests.test_052_v3_relabelled_capture_time_refuses_its_own_taxonomy": 20.0,
+        "tests.test_reduce.D078R01RegressionTests.test_current_admission_gap_overlap_and_post_bracket_fail_independently": 20.0,
         "tests.test_reduce.SelfConsistentCalibrationTests.test_clock_anchor_resolves_around_every_cadence_boundary": 124.7
       },
-      "remainder_weight_seconds": 103.843
+      "remainder_weight_seconds": 103.843,
+      "batches": [
+        [
+          "tests.test_reduce.D078R01RegressionTests.test_052_v3_measurement_stale_calibration_still_refuses_stale",
+          "tests.test_reduce.D078R01RegressionTests.test_052_v3_relabelled_capture_time_refuses_its_own_taxonomy",
+          "tests.test_reduce.D078R01RegressionTests.test_current_admission_gap_overlap_and_post_bracket_fail_independently"
+        ]
+      ]
     },
     "tests.test_calibration_writer_crash_matrix": {
       "granularity": "test",
@@ -381,7 +389,7 @@
     },
     "tests.b5_analysis.test_parallel_steps": {
       "granularity": "test",
-      "reason": "Workers and windows are process-local. Repeat the comparison in each named test.",
+      "reason": "Keep the two default selection comparisons together to share the serial baseline. Each runs its own pool.",
       "declared": {
         "tests.b5_analysis.test_parallel_steps.ParallelStepTests.test_observations_after_the_stop_do_not_count": 32.819,
         "tests.b5_analysis.test_parallel_steps.ParallelStepTests.test_step_1_workers_1_and_n_are_identical": 47.651,
@@ -393,7 +401,13 @@
         "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_consumed_observations_fail_closed": 29.023,
         "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_selection_workers_1_and_n_are_identical": 27.013
       },
-      "remainder_weight_seconds": 115.601
+      "remainder_weight_seconds": 115.601,
+      "batches": [
+        [
+          "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_a_raising_member_is_recomputed_serially",
+          "tests.b5_analysis.test_parallel_steps.StepThreeBSelectionTests.test_selection_workers_1_and_n_are_identical"
+        ]
+      ]
     },
     "tests.b5_analysis.test_shared_physics_cache": {
       "granularity": "test",
@@ -727,6 +741,26 @@
         "tests.b5_analysis.test_bracket.BracketTests.test_each_listed_assessment_field_must_match": 72.127
       },
       "remainder_weight_seconds": 140.661
+    },
+    "tests.test_run_d165_closeout_from_custody": {
+      "granularity": "test",
+      "reason": "Batch the four zero-point cases on their private fixture. The remainder uses the other seven fixtures, each built once per worker.",
+      "_batch_weight": "Run 51870157944, job 160365364969. Four zero-point intervals total 38.87 s. Reserve 39 s as a unit and leave the balance in the remainder.",
+      "declared": {
+        "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_r3_zero_point_is_registered_outcome_and_written": 9.75,
+        "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_r8_paper_gate_refusal_on_outcome_arm": 9.75,
+        "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_s2_malformed_ratio_lists_rejected_before_paper_gate": 9.75,
+        "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_s2_mixed_refusals_rejected_before_paper_gate": 9.75
+      },
+      "remainder_weight_seconds": 113.59,
+      "batches": [
+        [
+          "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_r3_zero_point_is_registered_outcome_and_written",
+          "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_r8_paper_gate_refusal_on_outcome_arm",
+          "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_s2_malformed_ratio_lists_rejected_before_paper_gate",
+          "tests.test_run_d165_closeout_from_custody.CloseoutDriverTests.test_s2_mixed_refusals_rejected_before_paper_gate"
+        ]
+      ]
     },
     "tests.test_whole_window_selection": {
       "granularity": "test",
@@ -1208,7 +1242,7 @@
     "tests.test_receipt_histsem": 351.084,
     "tests.test_receipt_oracle": 0.106,
     "tests.test_receipt_provenance_analyzer": 0.75,
-    "tests.test_reduce": 430.232,
+    "tests.test_reduce": 288.543,
     "tests.test_rehearse_t0_unattended": 1.05,
     "tests.test_reissue_calibration_acceptance": 0.049,
     "tests.test_render_results_fills": 0.721,

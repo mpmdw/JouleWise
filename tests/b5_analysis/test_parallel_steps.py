@@ -7,6 +7,7 @@ leave the same record, the same registered bytes, the same custody tree and the
 same log counter, including when the step stops at a refusal.
 """
 import contextlib
+import copy
 import dataclasses
 import hashlib
 import io
@@ -90,8 +91,31 @@ def late_blind_member(task):
 
 
 def raising_member(task):
-    """Member-pool worker wrapper: every task 'raised' in the worker (the caller recomputes)."""
-    return dataclasses.replace(member_pool.run_member(task), ok=False, value=None)
+    """Exercise a real exception in run_member, with serial recomputation in the caller."""
+    def fail(*args, **kwargs):
+        arc.run_physics_store()['partial member'] = {'unfinished': -1.0}
+        raise RuntimeError('synthetic member failure')
+
+    with mock.patch.object(sys.modules[__name__], 'failing_member', create=True, side_effect=fail) as failing:
+        outcome = member_pool.run_member(dataclasses.replace(task, function=f'{__name__}:failing_member'))
+    failing.assert_called_once_with(*task.args, **task.kwargs)
+    if outcome.ok or outcome.value is not None or outcome.firings != 0:
+        # Escapes as a lost worker, so member_map drops the pool and the
+        # callers' "the member pool ran" assertions fail.
+        raise AssertionError('run_member did not report the synthetic failure')
+    return outcome
+
+
+@contextlib.contextmanager
+def observe_failed_member(test):
+    """Distinguish a failed calculation from the fallback for a lost worker."""
+    with mock.patch.object(member_pool, 'consume', wraps=member_pool.consume) as consume:
+        yield
+    outcomes = [call.args[0] for call in consume.call_args_list if call.args[0] is not None]
+    test.assertTrue(outcomes)
+    for outcome in outcomes:
+        test.assertFalse(outcome.ok)
+        test.assertIn('partial member', outcome.physics)
 
 
 def blind_member(task):
@@ -362,6 +386,15 @@ class StepThreeBSelectionTests(unittest.TestCase):
     def setUpClass(cls):
         ParallelStepTests.setUpClass.__func__(cls)
         cls.names = tuple(sorted((*GOOD, REFUSED)))
+        cls.serial_default = None
+        cls.addClassCleanup(setattr, cls, 'serial_default', None)
+
+    def serial_selection(self):
+        """The cold serial run with default inputs: once per class and process, a private copy per caller."""
+        cls = type(self)
+        if cls.serial_default is None:
+            cls.serial_default = self.select(1)
+        return copy.deepcopy(cls.serial_default)
 
     def select(self, workers, *, recorded=GOOD, refuse=None, reader=None, worker=None):
         archive = _SelectionArchive(self.root / RUNS, self.names, recorded, refuse=refuse)
@@ -392,7 +425,7 @@ class StepThreeBSelectionTests(unittest.TestCase):
         self.assertTrue(pooled['pooled'], 'the member pool ran')
 
     def test_selection_workers_1_and_n_are_identical(self):
-        serial = self.select(1)
+        serial = self.serial_selection()
         pooled = self.select(2)
         self.assertEqual(serial['result'], sorted(GOOD), 'the strict-invalid member is not selected')
         self.assertSameSelection(serial, pooled)
@@ -405,9 +438,12 @@ class StepThreeBSelectionTests(unittest.TestCase):
         self.assertSameSelection(serial, pooled)
 
     def test_a_raising_member_is_recomputed_serially(self):
-        serial = self.select(1)
-        pooled = self.select(2, worker=raising_member)
+        serial = self.serial_selection()
+        with observe_failed_member(self):
+            pooled = self.select(2, worker=raising_member)
+        self.assertEqual(serial['result'], sorted(GOOD))
         self.assertSameSelection(serial, pooled)
+        self.assertEqual(serial['store'], pooled['store'])
 
     def test_a_stop_leaves_the_census_and_counts_no_later_observation(self):
         serial = self.select(1, reader=_StoppingReader)
@@ -490,7 +526,12 @@ class StepFourMemberTests(unittest.TestCase):
         self.assertIn('bundle_strict_invalid', serial['report'], 'the tampered member is strict-invalid')
         self.assertEqual((serial['firings'], pooled['firings']), (0, 0))
         self.assertEqual(serial['store'], pooled['store'])
-        self.assertEqual(self.extract(2, worker=raising_member)['report'], serial['report'])
+        with observe_failed_member(self):
+            raised = self.extract(2, worker=raising_member)
+        self.assertEqual(raised['firings'], 0)
+        self.assertEqual(raised['store'], serial['store'])
+        self.assertTrue(raised['pooled'], 'the member pool ran')
+        self.assertEqual(raised['report'], serial['report'])
 
     def test_served_validations_count_only_consumed_members(self):
         paths = [self.bundles[name] for name in GOOD]

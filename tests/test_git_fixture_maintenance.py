@@ -82,6 +82,41 @@ def _constant_command_value(node: ast.AST) -> str | None:
     return None
 
 
+def _joined_literal(node: ast.JoinedStr) -> str:
+    return "".join(
+        part.value if isinstance(part, ast.Constant) else "DYNAMIC"
+        for part in node.values
+    )
+
+
+def _may_contain_git_init(tree: ast.AST) -> bool:
+    """Only build the scope and alias maps when a command could match."""
+    for node in ast.walk(tree):
+        # Every foldable sum contains a direct pair of string literals.
+        # Leave the folding to the resolver, even for deeply nested sums.
+        if (
+            isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)
+            and isinstance(node.left, ast.Constant) and isinstance(node.left.value, str)
+            and isinstance(node.right, ast.Constant) and isinstance(node.right.value, str)
+        ):
+            return True
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            text = node.value
+        elif isinstance(node, ast.JoinedStr):
+            text = _joined_literal(node)
+        else:
+            continue
+        # Aliases point back to this same tree. Wrappers may take a bare
+        # subcommand. For shell strings shlex can strip quotes and escapes.
+        if text == GIT_INIT_SUBCOMMAND:
+            return True
+        if "g" in text and "i" in text:
+            plain = text.replace("'", "").replace('"', "").replace("\\", "")
+            if "git" in plain and GIT_INIT_SUBCOMMAND in plain:
+                return True
+    return False
+
+
 class _CommandLiterals:
     """Resolve literal argv aliases without importing or executing test modules.
 
@@ -120,10 +155,7 @@ class _CommandLiterals:
         elif (folded := _constant_command_value(node)) is not None:
             result = (folded,)
         elif isinstance(node, ast.JoinedStr):
-            result = ("".join(
-                part.value if isinstance(part, ast.Constant) else "DYNAMIC"
-                for part in node.values
-            ),)
+            result = (_joined_literal(node),)
         elif isinstance(node, ast.Name):
             values = ()
             if node.id not in seen:
@@ -158,6 +190,8 @@ def _direct_git_init_lines(
     """Return direct Git initialization sites that bypass the shared helper."""
 
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    if not _may_contain_git_init(tree):
+        return ()
     parents = {
         child: parent
         for parent in ast.walk(tree)
