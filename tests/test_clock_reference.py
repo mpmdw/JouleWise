@@ -98,6 +98,8 @@ class ClockReferenceTests(unittest.TestCase):
             [sample["server"] for sample in samples],  # type: ignore[union-attr]
             list(clock_reference.SERVER_ROSTER),
         )
+        for argv in runner.argvs:
+            self.assertTrue({"-s", "-S", "-a"}.isdisjoint(argv))
 
     def test_report_only_assertion_rejects_every_clock_setting_flag(self) -> None:
         for flag in ("-s", "-S", "-a"):

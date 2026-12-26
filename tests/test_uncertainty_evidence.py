@@ -600,7 +600,9 @@ class AnchorV3ExactTests(unittest.TestCase):
                 ]
                 expected = extremum(values) if values else None
                 with self.subTest(case=case, objective=name):
-                    self.assertEqual(_lp2(rows, name, box=box), expected)
+                    first = _lp2(rows, name, box=box)
+                    self.assertEqual(first, expected)
+                    self.assertEqual(_lp2(rows, name, box=box), first, "solve changed on identical input")
 
     def test_alpha_elimination_matches_direct_three_variable_feasibility(self) -> None:
         from joulewise.uncertainty_evidence import _eliminate_alpha_v3

@@ -1116,6 +1116,7 @@ class ClientAndPrivilegeBoundaryTests(unittest.TestCase):
         )
         self.assertIsNotNone(match)
         assert match is not None
+        self.assertEqual(match.group(1), "t3_char_pair_verdict_missing")
         with mock.patch.object(self.client.subprocess, "run") as run, mock.patch(
             "builtins.print"
         ) as emit:

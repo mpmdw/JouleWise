@@ -21,7 +21,7 @@ class BoundedBackupDiagnosticTests(unittest.TestCase):
     def setUp(self):
         self.root = ledger.BACKUP_ROOTS[0] / "runs/disabled-diagnostic"
 
-    def _probe(self, operation):
+    def _probe(self, operation, *, diagnostics=1):
         original_stat, original_open = Path.stat, Path.open
 
         def no_backup_io(original):
@@ -42,7 +42,7 @@ class BoundedBackupDiagnosticTests(unittest.TestCase):
         ):
             result = operation(ledger.CustodyDeadline(2))
         request.assert_not_called()
-        self.assertEqual(stderr.getvalue(), f"custody_backup_roots_disabled: {self.root}\n")
+        self.assertEqual(stderr.getvalue(), f"custody_backup_roots_disabled: {self.root}\n" * diagnostics)
         return result
 
     def test_bounded_state_emits_disabled_diagnostic_once_without_io(self):
@@ -52,6 +52,18 @@ class BoundedBackupDiagnosticTests(unittest.TestCase):
     def test_bounded_hashes_emit_disabled_diagnostic_once_without_io(self):
         self.assertEqual(self._probe(lambda deadline: ledger.artifact_hashes(
             self.root, custody_deadline=deadline)), {})
+
+    def test_disabled_routes_share_one_deadline_without_io(self):
+        from types import SimpleNamespace
+
+        def probe(deadline):
+            self.assertEqual(ledger._custody_state(self.root, custody_deadline=deadline), "absent")
+            self.assertEqual(ledger.artifact_hashes(self.root, custody_deadline=deadline), {})
+            observation = SimpleNamespace(custody_locator=str(self.root), attempt_id="a",
+                                          disposition="valid", artifact_sha256={"events.jsonl": "a" * 64})
+            return ledger.bounded_custody_reasons([observation], self.root, deadline)
+
+        self.assertEqual(self._probe(probe, diagnostics=3), {"calibration_ledger_custody_invalid"})
 
     def test_bounded_snapshot_emits_disabled_diagnostic_once_without_io(self):
         from tests import test_calibration_ledger as ledger_tests

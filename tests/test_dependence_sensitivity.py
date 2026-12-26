@@ -1184,6 +1184,8 @@ class DependenceSensitivitySheetFixtureTests(unittest.TestCase):
         )["correlation_abs_limit"]
         expected = str(int(guard_limit)) if guard_limit.is_integer() else str(guard_limit)
         self.assertEqual(rendered_limit, expected)
+        with self.assertRaisesRegex(ValueError, r"abs\(rho\) < 1"):
+            dependence_sensitivity.estimate_ar1_rho([1.0, -1.0] * 5, 0.0)
 
     def test_renderer_refuses_registered_alpha_or_multiplicity_constant_drift(
         self,

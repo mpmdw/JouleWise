@@ -246,6 +246,13 @@ class SummarizeG2APrefillProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config_root, inventory, runs_root = self.copy_fixture(temporary)
+            member = runs_root / "g2a-small-p0512-r01"
+            metadata = json.loads((member / "metadata.json").read_text(encoding="utf-8"))
+            summary = json.loads((member / "summary_metrics.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(metadata), RETAINED_METADATA_KEYS)
+            self.assertEqual(set(summary), RETAINED_SUMMARY_KEYS)
+            self.assertNotIn("run_id", summary)
+            self.assertNotIn("workload_provenance", summary)
             self.rewrite_count(runs_root, "g2a-large-p0512-r01", 0)
             code, counts_path, summary_path = self.run_summary(
                 root, config_root, inventory, runs_root

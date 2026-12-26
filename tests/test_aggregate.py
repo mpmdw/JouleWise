@@ -113,6 +113,8 @@ class ConfidenceIntervalTests(AggregateTestCase):
 
     def test_t_table_boundaries_and_floor_fallbacks(self) -> None:
         cases = {
+            1: 12.706,
+            4: 2.776,
             30: 2.042,
             31: 2.042,
             40: 2.021,

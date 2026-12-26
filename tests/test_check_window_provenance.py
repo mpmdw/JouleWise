@@ -759,6 +759,7 @@ class CheckWindowProvenanceTests(unittest.TestCase):
             _write_json(shadow_path, shadow)
             code, output = _run(_normal_argv(fixture))
             self.assertNotEqual(code, 0, output)
+            self.assertIn("FAIL S11-A1 ", output)
             self.assertEqual(self._fail_ids(output), ["S11-A1"], output)
 
     def test_foreign_finalized_collection_id_isolated_to_s11_a2(self) -> None:
@@ -793,6 +794,8 @@ class CheckWindowProvenanceTests(unittest.TestCase):
                     ["S11-A2", "F5-1", "F5-2", "F5-3", "F5-4"],
                     output,
                 )
+                for assertion_id in ("S11-A2", "F5-1", "F5-2", "F5-3", "F5-4"):
+                    self.assertIn(f"FAIL {assertion_id} ", output)
                 self.assertIn(f"{direction}=['{target}']", output)
                 self.assertNotIn("SKIP F5-", output)
 
@@ -1017,6 +1020,7 @@ class CheckWindowProvenanceTests(unittest.TestCase):
             _write_json(fixture["bracket_path"], binding)
             code, output = _run(_normal_argv(fixture))
             self.assertNotEqual(code, 0, output)
+            self.assertIn("FAIL F5-3 ", output)
             self.assertEqual(self._fail_ids(output), ["F5-3"], output)
 
     def test_conflicted_supersession_isolated_to_f5_4(self) -> None:
