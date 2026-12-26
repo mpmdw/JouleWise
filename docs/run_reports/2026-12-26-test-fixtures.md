@@ -144,6 +144,35 @@ and 3.14. Both versions passed the seven arm and 68 continuation tests
 in both module orders without skips. All these tests use synthetic
 inputs or the checked-in acceptance file. No live arm command runs.
 
+## Imports shared with the next test
+
+The [third run](https://github.com/mpmdw/JouleWise/actions/runs/51887963643)
+passed all 45 jobs. Independent review still found 26 stale package
+attributes after importing the frozen estimator. Resolving the adapter
+by name had fixed the immediate failure while the teardown still
+discarded unrelated imports.
+
+The five sets of module doubles in the out-of-sample tests now restore
+only their own names. The archive stand-in covers both imports used by
+the frozen code. The test checks the identities of both stand-ins and
+the two real functions imported by the estimator. Replacing the scoped
+cleanup with the old dictionary rollback failed that check.
+
+On Python 3.13 and 3.14 a fresh process with five JouleWise submodules
+loaded found 38 stale package attributes before the fix. With the fix
+it retained 52 new modules and found zero stale attributes. Starting
+with a missing, null or pre-existing archive entry restored the original
+entry and package attribute after both a successful and a failed load.
+All 36 cases passed in both orders with a clean package and again with
+an unrelated stale adapter reference. No case introduced another one.
+
+The shard worker sorts its inputs. It passed all 111 cases in arm,
+estimator, continuation order. In separate fresh processes, load and
+run the estimator, arm and continuation modules in that order and in
+reverse. Both orders passed on both Python versions without skips.
+The checks compared module objects to their package attributes after
+each suite and verified that the continuation registry stayed shared.
+
 ## Updating the Arm schedule
 
 The [first PR run](https://github.com/mpmdw/JouleWise/actions/runs/51886073120)
