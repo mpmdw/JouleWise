@@ -98,19 +98,13 @@ class ProductionArmEpochSeamTests(unittest.TestCase):
     """``b5.driver._production_arm`` passes the acceptance's judged epochs."""
 
     def _config(self, plan) -> dict:
-        import types
-
         from joulewise.b5 import driver as b5_driver
-
-        seen: dict = {}
 
         class Result:
             decision, document, refused_at, reasons = "GO", {}, None, ()
             path = Path("/fixture/hazards/arm.json")
             go = True
 
-        fake = types.SimpleNamespace(ArmConfig=lambda **kw: seen.setdefault("config", kw),
-                                     run=lambda config: Result())
         root = Path(self.tmp.name)
         context = b5_driver.ArmContext(
             plan=plan, plan_path=root / "plan.json", custody_root=root, night_dir=root / "night",
@@ -119,10 +113,14 @@ class ProductionArmEpochSeamTests(unittest.TestCase):
             disk_targets=(), measurement_tree_pids=(), census={"clean": True},
             arm_deadline_epoch_s=0.0, dry_arm=False, record_only_argv=(),
             network_time_off=dict, record_only_collectors=dict, agent_census=dict)
-        with mock.patch.dict("sys.modules", {"joulewise.hazards.arm": fake}), \
-                mock.patch("joulewise.hazards.arm", fake, create=True):
+        # Restoring all of sys.modules would discard the calibration modules
+        # imported by the driver and split their registry across two copies.
+        with mock.patch.object(arm, "ArmConfig") as config, \
+                mock.patch.object(arm, "run", return_value=Result()) as run:
             b5_driver._production_arm(context)
-        return seen["config"]
+        config.assert_called_once()
+        run.assert_called_once_with(config.return_value)
+        return config.call_args.kwargs
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))

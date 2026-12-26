@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -14,6 +15,18 @@ GIT_MAINTENANCE_CONTROLS = (
 )
 
 
+def _require_local_git_paths() -> None:
+    # git -C changes directory, but an inherited GIT_DIR can still send
+    # fixture commits to the caller's repository. Clearing it only for init
+    # would leave the caller's later add and commit commands exposed.
+    for key in (
+        "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY", "GIT_SHALLOW_FILE", "GIT_CONFIG",
+    ):
+        if key in os.environ:
+            raise RuntimeError(f"Unset {key} before creating a disposable Git repository")
+
+
 def init_git_fixture(repository: Path, *init_arguments: str) -> None:
     """Initialize a disposable repository with detached writers disabled.
 
@@ -22,6 +35,7 @@ def init_git_fixture(repository: Path, *init_arguments: str) -> None:
     can then race the child while it writes below ``.git``.
     """
 
+    _require_local_git_paths()
     subprocess.run(
         ("git", "-C", str(repository), "init", *init_arguments),
         check=True,
@@ -52,6 +66,7 @@ def clone_git_fixture(source: Path, destination: Path, *clone_arguments: str) ->
     fenced too. Configuring the repository after clone returns is too late.
     """
 
+    _require_local_git_paths()
     controls = tuple(
         argument
         for key, value in GIT_MAINTENANCE_CONTROLS

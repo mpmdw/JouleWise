@@ -1,11 +1,12 @@
 """Targeted RL-245 tests. Historical git objects supply code only."""
 import ast
 from collections.abc import Mapping
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import gzip
+from importlib import import_module
 from pathlib import Path
 import io
 import json
@@ -33,6 +34,22 @@ FIXTURES = oos.ROOT / "tests/fixtures/bytes_oos"
 ROSTER = oos.read_json(oos.ROOT / oos.CONFIG / "roster.json")["models"]
 SHA = "a" * 64
 COMMIT = "b" * 40
+
+
+@contextmanager
+def module_stubs(stubs):
+    """Restore only the stubs. Real imports must stay paired with their package attributes."""
+    missing = object()
+    previous = {name: sys.modules.get(name, missing) for name in stubs}
+    try:
+        sys.modules.update(stubs)
+        yield
+    finally:
+        for name, module in previous.items():
+            if module is missing:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
 
 
 def object_source(commit, path):
@@ -136,8 +153,17 @@ class FrozenSources(unittest.TestCase):
         fake = types.ModuleType("joulewise.desk_restore")
         fake.__file__ = __file__
         fake.readable_run = lambda *_args, **_kwargs: self.fail("archive seam reached")
-        with patch.dict(sys.modules, {"joulewise.desk_restore": fake}):
-            return oos.load_code(self.estimator_file, "synthetic_estimator", oos.ESTIMATOR_SHA)
+        # The frozen source uses both "from joulewise import desk_restore"
+        # and "from joulewise.desk_restore import readable_run".
+        with patch.object(import_module("joulewise"), "desk_restore", fake, create=True), \
+                module_stubs({fake.__name__: fake}):
+            estimator = oos.load_code(self.estimator_file, "synthetic_estimator", oos.ESTIMATOR_SHA)
+        self.assertIs(estimator.desk_restore, fake)
+        self.assertIs(estimator.readable_run, fake.readable_run)
+        self.assertIs(estimator.student_t_quantile,
+                      import_module("joulewise.analysis_engine.distributions").student_t_quantile)
+        self.assertIs(estimator.read_bytes, import_module("joulewise.desk_compress").read_bytes)
+        return estimator
 
     def test_all_header_fixtures_through_frozen_arithmetic(self):
         expected = {
@@ -230,7 +256,11 @@ class FrozenSources(unittest.TestCase):
             self.assertEqual(harvest.emit.call_args.args, ("model.identity_mismatch",))
 
     def kv_receipt_and_member_identity(self, directory, model, quantization):
-        from joulewise import adapters, identity_pins, schemas
+        # Patch the modules kv_with_runtime_pin imports even if another test
+        # left a stale reference on the parent package.
+        adapters = import_module("joulewise.adapters")
+        identity_pins = import_module("joulewise.identity_pins")
+        schemas = import_module("joulewise.schemas")
 
         config = types.SimpleNamespace(
             model=types.SimpleNamespace(source=str(directory), revision=model["revision"]),
@@ -264,7 +294,7 @@ class FrozenSources(unittest.TestCase):
         frozen_kv = manifest.with_globals(self.builder.kv, generate_cache=generate)
         builder = types.SimpleNamespace(kv=frozen_kv)
         raw_config = {"hardware_target": {"id": "fixture"}}
-        with patch.dict(sys.modules, modules), patch.object(schemas.BenchmarkConfig, "from_mapping",
+        with module_stubs(modules), patch.object(schemas.BenchmarkConfig, "from_mapping",
                 return_value=config), patch.object(adapters, "resolve_runtime", return_value=(runtime, None)) as resolve, \
                 patch.object(adapters, "resolve_telemetry", return_value=(telemetry, None)), \
                 patch.object(identity_pins, "scientific_config_identity_sha256", return_value=SHA), \
@@ -285,6 +315,7 @@ class FrozenSources(unittest.TestCase):
                 setattr(data, key, prior)
             resolve.assert_not_called()
             receipt = manifest.kv_with_runtime_pin(builder, directory, model["revision"], raw_config)
+            resolve.assert_called_once()
         runtime.prepare.assert_called_once_with(config)
         runtime.cleanup.assert_called_once_with(config)
         load.assert_not_called()
@@ -556,7 +587,7 @@ class FrozenSources(unittest.TestCase):
                        "joulewise.b6.registration": types.SimpleNamespace(load_sizing=load_sizing)}
             inputs = {"registered_sizing_evidence": {"max_non_request_s": 25, "max_stream_non_request_s": 10},
                       "kv_gap": str(gap_path), "identity": receipts}
-            with patch.dict(sys.modules, modules), patch.object(oos, "load_code", side_effect=(
+            with module_stubs(modules), patch.object(oos, "load_code", side_effect=(
                     bpt, types.SimpleNamespace(disk_terms=disk_terms))), patch.object(
                         kit, "baseline", side_effect=lambda _root, path: sources[path]), patch.object(
                             kit, "validate_sizing", wraps=kit.validate_sizing) as validation:
@@ -1232,7 +1263,7 @@ class OrderingAndPublicRecord(unittest.TestCase):
                 (key_dir / "release.json").write_bytes(oos.json_bytes(value))
                 analysis.validate_release(key_dir, COMMIT, models, [{"pack_id": pack}], specs)
 
-            with patch.dict(sys.modules, {"joulewise.b6.blinding": fake}):
+            with module_stubs({"joulewise.b6.blinding": fake}):
                 validate(release)
                 for mutate, reason in (({"blinding_group": "bytes-oos"}, "release_binding"),
                                        ({"stage1_commit": self.merge}, "release_binding"),
@@ -1260,7 +1291,7 @@ class OrderingAndPublicRecord(unittest.TestCase):
                                            BaseException, fake.desk_restore.StorageStop, KeyboardInterrupt)):
                 out = root / f"out-{i}"
                 with self.subTest(exception=exception), patch.object(sys, "argv", [*argv[:-1], str(out)]), \
-                        patch.dict(sys.modules, {"joulewise.b5.chain": chain}), \
+                        module_stubs({"joulewise.b5.chain": chain}), \
                         patch.object(oos, "frozen_estimator", return_value=fake), \
                         patch.object(oos, "named_digest", return_value=SHA), \
                         patch.object(oos, "checked_json", side_effect=[predictions, manifest_data, {}, {}, self.kv]), \

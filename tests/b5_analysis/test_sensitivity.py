@@ -29,10 +29,21 @@ class SeamTests(unittest.TestCase):
             session._prepare(bundle_paths={p.bundle.name:p.bundle}, policy=SimpleNamespace(calibration_bracketing=object()))
         return session
 
+    def mintable(self, session):
+        p = self.member
+        basis = {'consumption_semantics_id':ww.MAX_BRACKET_CONSUMPTION_SEMANTICS_ID,
+            'calibration_bracket_set':ww._calibration_bracket_basis(session.calibration_bracket),
+            'consumption_provenance':{p.bundle.name:session.provenance_for(p.bundle.name)}}
+        return ww._consumption_provenance_valid(basis, [{'bundle_id':p.bundle.name,'bundle_path':p.bundle.name}],
+            runs_root=p.bundle.parent, consumption_session=session)
+
     def test_t1_unset_is_neutral(self):
         p = self.member
         self.assertEqual(p.context, replace(p.context, sensitivity_bound_s=None))
         session = self.session(None)
+        self.assertTrue(session.ready, session.refusal_reasons)
+        with self.subTest("unset bound is mintable"):
+            self.assertTrue(self.mintable(session))
         self.assertEqual(session.summary_for(p.bundle.name), p.session.summary_for(p.bundle.name))
         provenance = session.provenance_for(p.bundle.name)
         self.assertEqual(provenance, p.session.provenance_for(p.bundle.name))
@@ -44,6 +55,10 @@ class SeamTests(unittest.TestCase):
         p = self.member
         session = self.session(p.operative + .006)
         self.assertTrue(session.ready, session.refusal_reasons)
+        with self.subTest("primary is mintable"):
+            self.assertTrue(self.mintable(p.session))
+        with self.subTest("widened bound is unmintable"):
+            self.assertFalse(self.mintable(session))
         self.assertEqual(session.operative_fiducial_bound_s, p.operative + .006)
         self.assertEqual(session.calibration_bracket, p.session.calibration_bracket)
         summary = session.summary_for(p.bundle.name)
@@ -62,20 +77,6 @@ class SeamTests(unittest.TestCase):
             growth.append(other['half_width_j'] > value['half_width_j'])
         self.assertTrue(any(growth))
         self.assertEqual(self.session(p.operative).summary_for(p.bundle.name), p.session.summary_for(p.bundle.name))
-
-    def test_sensitivity_provenance_remains_unmintable(self):
-        p = self.member
-        primary = self.session(None)
-        def basis(session):
-            return {'consumption_semantics_id':ww.MAX_BRACKET_CONSUMPTION_SEMANTICS_ID,
-                'calibration_bracket_set':ww._calibration_bracket_basis(session.calibration_bracket),
-                'consumption_provenance':{p.bundle.name:session.provenance_for(p.bundle.name)}}
-        occurrences = [{'bundle_id':p.bundle.name,'bundle_path':p.bundle.name}]
-        self.assertTrue(ww._consumption_provenance_valid(basis(primary),occurrences,
-            runs_root=p.bundle.parent,consumption_session=primary))
-        sensitivity = self.session(p.operative+.006)
-        self.assertFalse(ww._consumption_provenance_valid(basis(sensitivity),occurrences,
-            runs_root=p.bundle.parent,consumption_session=sensitivity))
 
     def test_r1_below_operative_refuses_before_serving_summary(self):
         session = self.session(self.member.operative - 1e-6)

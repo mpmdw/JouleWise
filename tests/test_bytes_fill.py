@@ -4,6 +4,7 @@ from contextlib import redirect_stderr
 import hashlib
 import os
 from copy import deepcopy
+from functools import cached_property
 from io import StringIO
 import json
 from pathlib import Path
@@ -138,6 +139,16 @@ class LineageGroupTests(unittest.TestCase):
     """Check the grouping and its launcher without building a campaign."""
     module = sys.modules[__name__]
 
+    def test_fixture_paths_keep_pathlib_containment(self):
+        names = (".", "..", "/", "//", "/p", "/p/a", "/p/ab", "/p/../a", "p", "p/a", "p/ab", "é/中")
+        for name in names:
+            ordinary, fixture = Path(name), _FixturePath(name)
+            self.assertEqual(ordinary, fixture)
+            self.assertEqual(tuple(ordinary.parents), fixture.parents)
+            for other in map(Path, names):
+                with self.subTest(name=name, other=other):
+                    self.assertEqual(ordinary.is_relative_to(other), fixture.is_relative_to(other))
+
     def test_wrappers_run_every_default_loaded_test_once(self):
         loader = unittest.TestLoader()
         with mock.patch.object(self.module, "load_tests", lambda loader, suite, pattern: suite):
@@ -271,9 +282,22 @@ def inventory(directory):
     return fill.digest(path)
 
 
+class _FixturePath(type(Path())):
+    """The synthetic exporter asks about the same inventory paths for every bundle.
+
+    Keep pathlib's containment algorithm and reuse its immutable parent paths for
+    the life of each path. No file contents, directory listings or stats are cached.
+    """
+
+    @cached_property
+    def parents(self):
+        return tuple(super().parents)
+
+
 def build(root):
-    manifest = archive_campaign(root, non_claim=False, release="none", pass_duration_scales=(.18, .24),
-                                subpack_sessions=True, uncollected_sessions=("bytes-s4-p2",), battery_assist=True)
+    with mock.patch.object(agreement.export_runs, "Path", _FixturePath):
+        manifest = archive_campaign(root, non_claim=False, release="none", pass_duration_scales=(.18, .24),
+                                    subpack_sessions=True, uncollected_sessions=("bytes-s4-p2",), battery_assist=True)
     write(root / "manifest.json", manifest)
     run_both(root, manifest)
     if sum(path.stat().st_size for path in root.rglob("*") if path.is_file()) >= 200_000_000:
@@ -1115,8 +1139,11 @@ class GoldenCampaignTests(unittest.TestCase):
                 # comparison as well as the resident outcome in stage 2.
                 knobs = {**knobs, "subpack_sessions": True}
             campaign = (world, seed, defects, knobs, missing_stores)
-            with mock.patch.object(agreement, "PASS_SCALES", (.18, .24)), mock.patch.dict(
-                    agreement.CAMPAIGNS, {case: campaign}):
+            with (
+                mock.patch.object(agreement, "PASS_SCALES", (.18, .24)),
+                mock.patch.dict(agreement.CAMPAIGNS, {case: campaign}),
+                mock.patch.object(agreement.export_runs, "Path", _FixturePath),
+            ):
                 manifest = agreement.build(root, case)
             run_both(root, manifest)
             size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
