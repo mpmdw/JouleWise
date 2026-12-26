@@ -103,8 +103,8 @@ The Git fixture timing above includes this additional regression.
 ## Scheduler and timing checks
 
 The proposed schedule keeps 560 ordinary modules, 304 Quick modules and
-both exclusive modules. Four new test methods and the one consolidation
-above change the expected ordinary count from 27,845 to 27,848. Each
+both exclusive modules. Five new test methods and the one consolidation
+above change the expected ordinary count from 27,845 to 27,849. Each
 declared test and remainder is assigned once. Co-located groups are
 indivisible when the 128 worker lanes are planned.
 

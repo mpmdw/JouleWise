@@ -2,6 +2,8 @@
 documentation no test reads, and runs the quick tier, fences and declared extras instead of the shards. The
 former docs-only classifier (scripts/ci_docs_only.sh, no tests at all) is retired: no class runs less."""
 import os
+import re
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -18,11 +20,25 @@ REUSABLE = WORKFLOW.with_name("ci-reusable.yml")
 class StateOnlyClassifierTests(unittest.TestCase):
     """Class A: state records, plus documentation that no test reads (full path, basename, parent dir)."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.seed = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        cls.seed_commit = None
+
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.repo = Path(self.tmp.name)
         self.env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        # Every test writes to its own copy, including the index, refs and
+        # configuration. Build the common starting commit just once.
+        if self.seed_commit is None:
+            self.repo = self.seed
+            self.populate()
+            type(self).seed_commit = self.commit()
+        self.base = self.seed_commit
+        self.repo = Path(self.enterContext(tempfile.TemporaryDirectory())) / "repo"
+        shutil.copytree(self.seed, self.repo)
+
+    def populate(self):
         init_git_fixture(self.repo, "-q")
         self.write({"RUN_STATE.md": "x\n", "TASK_QUEUE.md": "x\n", "docs/process/CURRENT.json": "{}\n",
                     "docs/notes.md": "x\n", "joulewise/core.py": "x = 1\n",
@@ -57,10 +73,6 @@ class StateOnlyClassifierTests(unittest.TestCase):
                                              "E = ROOT / 'CANONICAL.md'\n"
                                              "F = ROOT / 'docs' / 'paper' / 'read_by_test.md'\n"
                                              "G = ROOT / 'docs' / 'paper' / 'round7'\n")})
-        self.base = self.commit()
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True,
@@ -140,7 +152,7 @@ class StateOnlyClassifierTests(unittest.TestCase):
 
     def test_push_step_fetches_a_missing_base_or_runs_everything(self):
         # Runs each workflow's own script in a depth-2 clone, as on a push to main. The origin is a local path.
-        self.git("config", "uploadpack.allowAnySHA1InWant", "true")  # as GitHub serves any commit
+        self.git("config", "uploadpack.allowAnySHA1InWant", "true")  # serve the fixture commits by object ID
         self.write({"scripts/ci_state_only.sh": STATE_SCRIPT.read_text(encoding="utf-8")})
         shas = [self.commit()]
         for files in ({"joulewise/core.py": "x = 2\n"}, {"RUN_STATE.md": "1\n"}, {"RUN_STATE.md": "2\n"},
@@ -182,6 +194,15 @@ class StateOnlyClassifierTests(unittest.TestCase):
             "paper text, forced push": ("push-paper", base, "true", "success", origin, "unusable", full),
             "paper text, base missing": ("push-paper", "", "false", "success", origin, "unusable", full),
         }
+        # Fetch mutates the shallow boundary. Keep one untouched clone per
+        # branch and give every case a separate copy of its entire Git directory.
+        templates = {}
+        for branch in sorted({case[0] for case in cases.values()}):
+            self.git("checkout", "-q", branch)
+            after, parent = self.git("rev-parse", "HEAD", "HEAD^").splitlines()
+            source = self.repo.parent / branch
+            clone_git_fixture(self.repo, source, "--no-local", "--depth=2")
+            templates[branch] = source, after, parent
         for workflow in (WORKFLOW, WORKFLOW.with_name("ci-reusable.yml")):
             step = workflow.read_text(encoding="utf-8").split("        id: paths\n", 1)[1]
             self.assertIn("PUSH_FORCED: ${{ github.event.forced }}\n", step)
@@ -203,11 +224,9 @@ class StateOnlyClassifierTests(unittest.TestCase):
             for why, (branch, before, forced, outcome, url, found, (code, state, extra)) in cases.items():
                 expected = [f"code={code}", f"state={state}", f"extra={extra}"]
                 with self.subTest(workflow=workflow.name, why=why), tempfile.TemporaryDirectory() as checkout:
-                    self.git("checkout", "-q", branch)
-                    after = self.git("rev-parse", "HEAD")
-                    clone_git_fixture(self.repo, Path(checkout), "--no-local", "--depth=2")
-                    self.assertEqual(self.git("-C", checkout, "rev-list", "HEAD").split(),
-                                     [after, self.git("rev-parse", "HEAD^")])
+                    source, after, parent = templates[branch]
+                    shutil.copytree(source, checkout, dirs_exist_ok=True)
+                    self.assertEqual(self.git("-C", checkout, "rev-list", "HEAD").split(), [after, parent])
                     self.git("-C", checkout, "config", "remote.origin.url", url)
                     output = Path(checkout) / "github_output"
                     env = {**self.env, "GITHUB_EVENT_NAME": "push", "GITHUB_EVENT_BEFORE": before,
@@ -393,6 +412,112 @@ class StateOnlyClassifierTests(unittest.TestCase):
                          "code=false\nstate=true\nextra=tests.a\n")
         self.assertEqual(self.detect(REUSABLE, commit, commit, target=""), "code=true\nstate=false\nextra=\n")
 
+    # The fetch must be the exact anonymous, bounded one. It then reads the local repository instead of GitHub.
+    # A "failed" command returns an error after doing its work and printing its complete output.
+    HINT_STUBS = textwrap.dedent("""
+        git() {
+            [[ -z "${GIT_DIR+x}${GIT_CONFIG_COUNT+x}" ]] || exit 3
+            command git "$@" || return
+            [[ "$1 failed" != "$FAULT" ]]
+        }
+        timeout() {
+            local expected="-k 1 5 git -c credential.helper= fetch -q --depth=1 --filter=blob:none"
+            expected+=" --no-tags --no-recurse-submodules --no-auto-maintenance origin $EXPECT_BASE $EXPECT_HEAD"
+            [[ "$GIT_NO_LAZY_FETCH $GIT_TERMINAL_PROMPT $GIT_CONFIG_NOSYSTEM $GIT_CONFIG_GLOBAL" == "1 0 1 /dev/null" &&
+               "$HOME" == "$PWD" && "$PWD" == "$RUNNER_TEMP"/jw-trees.* && "$*" == "$expected" &&
+               "$(command git config remote.origin.url)" == https://github.com/mpmdw/JouleWise.git ]] ||
+                { echo "unexpected fetch: $*" >&2; exit 2; }
+            case "$FAULT" in "fetch timed out") return 124 ;; "no commits after fetch") return 0 ;; esac
+            command git config remote.origin.url "$ORIGIN"
+            shift 3
+            "$@" || return
+            [[ "$FAULT" != "fetch fails after delivery" ]]
+        }
+    """)
+
+    def hint_base(self):
+        """A base commit with the checked-in classifier. The hint's blob ID must match it."""
+        self.git("config", "uploadpack.allowAnySHA1InWant", "true")  # serve the fixture commits by object ID
+        self.git("config", "uploadpack.allowFilter", "true")
+        self.write({"scripts/ci_state_only.sh": STATE_SCRIPT.read_text(encoding="utf-8")})
+        self.base = self.commit()
+        return self.base
+
+    def hint(self, before, after, fault="", event="pull_request"):
+        """What the workflow's root hint adds to GITHUB_OUTPUT, and whether it got as far as making a repository."""
+        step = WORKFLOW.read_text(encoding="utf-8").split("        id: roots\n", 1)[1]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            output, runner_temp = Path(tmp) / "output", Path(tmp) / "runner"
+            output.write_text("kept=1\n", encoding="utf-8")
+            runner_temp.mkdir()
+            env = {**self.env, "GITHUB_OUTPUT": str(output), "RUNNER_TEMP": str(runner_temp), "FAULT": fault,
+                   "ORIGIN": str(self.repo), "GIT_ALLOW_PROTOCOL": "file", "GITHUB_EVENT_NAME": event,
+                   "GIT_DIR": str(Path(tmp) / "outside.git"), "GIT_CONFIG_COUNT": "0",
+                   "EXPECT_BASE": before, "EXPECT_HEAD": after,
+                   "PR_BASE_SHA": "", "PR_HEAD_SHA": "", "PUSH_BASE_SHA": "", "GITHUB_SHA": ""}
+            if event == "pull_request":
+                env.update(PR_BASE_SHA=before, PR_HEAD_SHA=after)
+            else:
+                env.update(PUSH_BASE_SHA=before, GITHUB_SHA=after)
+            done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.HINT_STUBS + script],
+                                  cwd=tmp, env=env, capture_output=True, text=True)
+            # Setup may fail the step, which continues on error. Everything later exits 0.
+            self.assertEqual(done.returncode, int(fault in ("init failed", "remote failed")), done.stderr)
+            self.assertFalse((Path(tmp) / "outside.git").exists())
+            text = output.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("kept=1\n"), text)
+            emitted = text.removeprefix("kept=1\n")
+            self.assertEqual(done.stdout, "JW-ROOTS full=true\n" if emitted else "")
+            return emitted, any(runner_temp.iterdir())
+
+    def test_root_hint_forces_full_only_for_exact_roots_the_classifier_refuses(self):
+        base = self.hint_base()
+        for path in ("tests/new.md", "scripts/new.md", "configs/plan.md", ".github/new.md", "joulewise/new.md",
+                     "pyproject.toml"):
+            with self.subTest(path=path):
+                self.assertEqual(self.classify({"RUN_STATE.md": "y\n", path: "y\n"}), 1)
+                self.assertEqual(self.hint(base, self.git("rev-parse", "HEAD")), ("full=true\n", True))
+        lookalikes = ("tests2/a.py", "test/a.py", "scripts.md", "configs-old/a.json", "xgithub/a.yml", ".github.md",
+                      "myjoulewise/a.py", "pyproject_toml", "pyproject.toml.bak", "sub/pyproject.toml",
+                      "docs/tests/a.md", "tests\nx/a.py", "RUN_STATE.md")
+        self.classify(dict.fromkeys(lookalikes, "y\n"))
+        self.assertEqual(self.hint(base, self.git("rev-parse", "HEAD")), ("", True))
+
+    def test_root_hint_failure_or_unknown_policy_leaves_the_outputs_alone(self):
+        no_policy, base = self.base, self.hint_base()
+        self.write({"scripts/ci_state_only.sh": "exit 0\n"})
+        bogus = self.commit()
+        self.write({"joulewise/core.py": "x = 2\n"})
+        code = self.commit()
+        self.assertEqual(self.hint(base, code), ("full=true\n", True))
+        for why, before, after in (("no base", "", code), ("no head", base, ""), ("short base", base[:39], code),
+                                   ("long head", base, code + "0"), ("base is a name", "HEAD~1", code),
+                                   ("zero base", "0" * 40, code), ("zero head", base, "0" * 40),
+                                   ("head is an option", base, "--all"), ("two lines", base + "\n" + base, code)):
+            with self.subTest(why=why):
+                self.assertEqual(self.hint(before, after), ("", False))
+        for why, before, after in (("changed policy", bogus, code), ("no policy", no_policy, code),
+                                   ("unknown base", "0123456789" * 4, code), ("unknown head", base, "0123456789" * 4)):
+            with self.subTest(why=why):
+                self.assertEqual(self.hint(before, after), ("", True))
+        for fault in ("init failed", "remote failed", "fetch timed out", "no commits after fetch",
+                      "fetch fails after delivery", "ls-tree failed", "diff-tree failed"):
+            with self.subTest(fault=fault):
+                self.assertEqual(self.hint(base, code, fault), ("", True))
+
+    def test_root_hint_uses_the_full_push_range_and_falls_back_for_an_empty_diff(self):
+        base = self.hint_base()
+        self.write({"tests/example.py": "one"})
+        code = self.commit()
+        self.write({"docs/notes.md": "two"})
+        notes = self.commit()
+        self.assertEqual(self.hint(base, notes, event="push"), ("full=true\n", True))
+        self.assertEqual(self.hint(code, notes, event="push"), ("", True))
+        self.assertEqual(self.hint(code, code, event="push"), ("", True))
+        self.assertEqual(self.hint(notes, base, event="push"), ("full=true\n", True))
+        self.assertEqual(self.hint(base, notes, event="workflow_dispatch"), ("", False))
+
     def test_registration_and_other_read_directories_run_everything(self):
         for path in ("docs/registrations/block6_freeze_by_commit_addendum.md", "docs/registrations/new.md",
                      "docs/contracts/c.md",
@@ -462,6 +587,46 @@ class StateOnlyWorkflowTests(unittest.TestCase):
                               "        run: python3 -m unittest $EXTRA_TESTS\n", quick)
                 self.assertIn("if: needs.changes.outputs.code == 'true' || needs.changes.outputs.state == 'true'\n"
                               "        run: python3 scripts/quick_suite.py --tier quick --workers 4", quick)
+
+    def test_root_hint_can_only_skip_the_primary_checkout(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        job = re.split(r"(?m)^  [\w-]+:\n", text.split("\n  changes:\n", 1)[1], maxsplit=1)[0]
+        steps = re.split(r"(?m)^      - ", job)[1:]
+
+        def step(name):
+            [found] = [s for s in steps if f"\n        id: {name}\n" in s]
+            return found
+
+        hint, deadline, checkout, paths = map(step, ("roots", "deadline", "source", "paths"))
+        self.assertEqual([s for s in steps if s in (hint, deadline, checkout, paths)],
+                         [hint, deadline, checkout, paths])
+        header, script = hint.split("        run: |\n", 1)
+        self.assertEqual(textwrap.dedent(header.split("\n", 1)[1]), textwrap.dedent("""\
+            if: >-
+              github.server_url == 'https://github.com' && github.repository == 'mpmdw/JouleWise' &&
+              toJSON(github.event.repository.private) == 'false' &&
+              ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+               (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+                toJSON(github.event.forced) == 'false' &&
+                startsWith(github.event.head_commit.message, 'Merge pull request #')))
+            continue-on-error: true
+            id: roots
+            shell: bash
+            timeout-minutes: 1
+            env:
+              PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              PUSH_BASE_SHA: ${{ github.event.before }}
+            """))
+        self.assertNotIn("${{", script)
+        self.assertEqual(script.count("GITHUB_OUTPUT"), 1)
+        # The hint's only effect: no deadline, so no checkout, which the unchanged paths step treats as full
+        # (test_unsuccessful_checkout_runs_the_full_suite, outcome "skipped").
+        self.assertEqual(text.count("steps.roots"), 2)
+        self.assertIn("\n        if: steps.roots.outcome != 'success' || steps.roots.outputs.full != 'true'\n", deadline)
+        self.assertIn("\n        if: steps.deadline.outcome == 'success'\n        id: source\n", checkout)
+        self.assertIn("\n          CHECKOUT_OUTCOME: ${{ steps.source.outcome }}\n", paths)
+        self.assertNotIn("id: roots\n", REUSABLE.read_text(encoding="utf-8"))
 
     def test_unsuccessful_checkout_runs_the_full_suite(self):
         for path in (WORKFLOW, WORKFLOW.with_name("ci-reusable.yml")):

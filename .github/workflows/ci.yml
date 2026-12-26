@@ -170,7 +170,57 @@ jobs:
           # Main pushes and PRs use the production interpreter.
           pythons='["3.13"]'
           printf 'pythons=%s\n' "$pythons" >> "$GITHUB_OUTPUT"
+      - name: Skip checkout when a changed root already requires the full suite
+        if: >-
+          github.server_url == 'https://github.com' && github.repository == 'mpmdw/JouleWise' &&
+          toJSON(github.event.repository.private) == 'false' &&
+          ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+           (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+            toJSON(github.event.forced) == 'false' &&
+            startsWith(github.event.head_commit.message, 'Merge pull request #')))
+        continue-on-error: true
+        id: roots
+        shell: bash
+        timeout-minutes: 1
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # A merge subject only makes a push eligible. Both endpoints still have to prove the change.
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) before=$PR_BASE_SHA; after=$PR_HEAD_SHA ;;
+            push) before=$PUSH_BASE_SHA; after=$GITHUB_SHA ;;
+            *) exit 0 ;;
+          esac
+          [[ "$before" =~ ^[a-f0-9]{40}$ && "$after" =~ ^[a-f0-9]{40}$ ]] || exit 0
+          [[ ! "$before" =~ ^0+$ && ! "$after" =~ ^0+$ ]] || exit 0
+          repo=$(mktemp -d "$RUNNER_TEMP/jw-trees.XXXXXXXX")
+          cd "$repo"
+          # Keep the bare repository and anonymous fetch independent of any caller's Git paths.
+          unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_SHALLOW_FILE
+          unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG
+          unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_ASKPASS SSH_ASKPASS
+          export HOME="$repo" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+          export GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0
+          git init --quiet --bare
+          git remote add origin https://github.com/mpmdw/JouleWise.git
+          timeout -k 1 5 git -c credential.helper= fetch -q --depth=1 --filter=blob:none --no-tags --no-recurse-submodules --no-auto-maintenance origin "$before" "$after" || exit 0
+          # The base classifier's blob ID. Update it only after checking that the new version refuses every root below.
+          policy=$(git ls-tree --format='%(objectname)' "$before" -- scripts/ci_state_only.sh) || exit 0
+          [[ "$policy" == af5c77402d024b427d75fe225ed37cbe16c722be ]] || exit 0
+          git diff-tree --no-commit-id --no-renames --no-textconv --no-ext-diff --name-only -z "$before" "$after" > roots || exit 0
+          while IFS= read -r -d '' root; do
+            case "$root" in
+              tests|scripts|configs|.github|joulewise|pyproject.toml)
+                echo 'full=true' >> "$GITHUB_OUTPUT"
+                echo 'JW-ROOTS full=true'
+                break ;;
+            esac
+          done < roots
       - name: Bound each Git fetch so checkout can retry
+        if: steps.roots.outcome != 'success' || steps.roots.outputs.full != 'true'
         continue-on-error: true
         id: deadline
         shell: bash
